@@ -256,7 +256,7 @@ impl Plan {
         let bounds = t.edge.bounds();
         let river = t.river.and_then(|r| land.reaches.get(r));
         let market = line.and_then(|l| l.market).and_then(|m| sight.board.towns.get(m)).map(|t| t.middle);
-        let streets: Vec<&Line> = land.streets_in(&bounds.grown(200.0), when.day).into_iter().map(|s| &land.streets[s].line).collect();
+        let streets: Vec<&Line> = land.streets_in(&bounds.grown(500.0), when.day).into_iter().map(|s| &land.streets[s].line).collect();
         for l in &mut self.lots {
             let at = Spot::from_m(l.middle[0], l.middle[1]);
             let mut lies = Lies { free: l.m2, river_m: 2000.0, street_m: 2000.0, ..Lies::default() };
@@ -321,8 +321,10 @@ impl Plan {
                     Use::Orchard => i.market_km * 0.5 + i.steep * 2.0 + i.street_m / 1500.0 + whim,
                     Use::Meadow => i.river_m / 260.0 + (1.0 - i.damp) * 2.0 + i.steep * 4.0 + whim * 0.4,
                     Use::Plough => i.steep * 9.0 + i.market_km * 0.35 + (i.damp - 0.6).max(0.0) * 3.0 + whim,
-                    Use::Common => 1.0 - i.steep * 3.0 + whim * 2.0,
-                    Use::Pasture => i.market_km * 0.3 + (0.7 - i.damp).max(0.0) + whim,
+                    // Cattle are driven out in the morning and home at night, so grass lies by the
+                    // village, and what is left wild lies far from it.
+                    Use::Common => 1.0 - i.steep * 3.0 + whim * 2.0 - 2.5 * (1.0 - i.street_m / 500.0).max(0.0),
+                    Use::Pasture => i.market_km * 0.3 + (0.7 - i.damp).max(0.0) + whim - 2.5 * (1.0 - i.street_m / 500.0).max(0.0),
                     Use::Planted => 1.0 - i.steep * 3.0 + whim * 2.0,
                     // Where trees stand of themselves the wood was left, but not at anybody's door:
                     // what grew there was burnt long ago.

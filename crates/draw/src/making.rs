@@ -36,6 +36,7 @@ pub(crate) struct Going {
     /// Metres along the line at each of its points.
     sums: Vec<f32>,
     pace: f32,
+    size: f32,
     begins: f32,
     back: bool,
     more: u32,
@@ -165,11 +166,12 @@ impl Going {
         if long <= 1.0 || used.is_empty() { return None; }
         let [snow, dry] = sky(weather, m.line[m.line.len() / 2], wide);
         Some(Going {
-            longs: used.iter().map(|r| sizes[*r as usize].long * LARGER).collect(),
+            longs: used.iter().map(|r| sizes[*r as usize].long * LARGER * m.larger).collect(),
             rows: used,
             line: m.line.clone(),
             sums,
             pace: m.metres_a_second,
+            size: LARGER * m.larger,
             begins: m.begins,
             back: m.back,
             // A carriage carries its own light, brighter than a candle and fainter than a street.
@@ -221,7 +223,7 @@ impl Going {
                 at: ((nose + tail) * 0.5).to_array(),
                 // Its front looks toward -z, a quarter further round than its x.
                 turn: (-to.z).atan2(to.x) - std::f32::consts::FRAC_PI_2,
-                size: [LARGER; 3],
+                size: [self.size; 3],
                 top: NO_TOP,
                 slot,
                 tip: (to.y * hills).atan2(level),

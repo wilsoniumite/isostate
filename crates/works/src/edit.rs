@@ -132,6 +132,12 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
 /// waited for: where it is refused the works stands without a place of its own.
 #[allow(clippy::too_many_arguments)]
 pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, recipe: RecipeId, build: BuildId, look: &Look, tray: &mut Tray) {
+    take_free_ground(all, id, near, size, recipe, build, &|_| true, look, tray)
+}
+
+/// The same, where some of the ground is spoken for by those who have not staked it out yet.
+#[allow(clippy::too_many_arguments)]
+pub fn take_free_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, recipe: RecipeId, build: BuildId, free: &dyn Fn(&Ring) -> bool, look: &Look, tray: &mut Tray) {
     let b = &look.facts.builds[build];
     let w = &mut all.works[id];
     // An old mine has its hole and its tip there already.
@@ -150,9 +156,11 @@ pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, recipe: 
         mine: None,
     };
     let luck = look.luck(w.key, "ground by hand");
-    let plots = |within_m: f64| look.land.plots(near, &want(within_m), look.facts, luck);
-    let near_first = if w.lode.is_some() { plots(at_the_ore) } else { Vec::new() };
-    let Some(plot) = near_first.into_iter().chain(plots(far)).find(|p| mine::is_there(look, w.lode.map(|l| l.bed), recipe, p.gate, all.dug.near_of(look, w.lode, p.gate))) else { return };
+    let bed = w.lode.map(|l| l.bed);
+    // Close by first: nobody walks over the hill to his work while there is ground at the gate.
+    let tries = bed.map(|_| at_the_ore).into_iter().chain([0.15, 0.4, 1.0].map(|share| far * share));
+    let suits = |p: &land::Plot| free(&p.edge) && mine::is_there(look, bed, recipe, p.gate, all.dug.near_of(look, w.lode, p.gate));
+    let Some(plot) = tries.into_iter().find_map(|within_m| look.land.plots(near, &want(within_m), look.facts, luck).into_iter().find(|p| suits(p))) else { return };
     let what = match w.lode {
         Some(l) if l.open => SiteUse::Pit,
         Some(_) => SiteUse::Mine,

@@ -11,7 +11,7 @@ use super::course::Course;
 use super::given::*;
 use super::index::Here;
 use super::put::*;
-use super::{around, inks, people, seen, ways as laid};
+use super::{around, inks, people, places, seen, ways as laid};
 use crate::Mover;
 use crate::inner::Bench;
 use base::*;
@@ -60,7 +60,6 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
     let sight = here.sight;
     let all = &sight.facts;
     let l = &sight.ways.links[id];
-    let year = here.year;
     let narrow = kind.wide_m < 5.0;
     let mut out = Vec::new();
 
@@ -164,6 +163,9 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let link = &here.sight.ways.links[id];
     let key = link.key.and(n as u64);
     let half = around::half_way(here.sight, id).max(3.0);
+    // From afar fewer go there, and larger.
+    let larger = places::larger(b.size);
+    let seen_from_afar = |own: Chance| larger <= 1.0 || own.why("seen from afar").happens(1.0 / larger);
     let tracks = link.lanes.max(1) as usize;
     let one_track = course.medium == Medium::Rail && tracks < 2;
     // Metres of way to one drawn vehicle, each way.
@@ -177,6 +179,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
         let count = count.min((course.long / SHORTEST_M).ceil().max(1.0) as usize);
         for i in 0..count {
             let own = luck(key, "one of them").nth(i as i64);
+            if !seen_from_afar(own) { continue; }
             let whole = course.long / count as f64;
             let reach = whole.min(LONGEST_M);
             let from = whole * i as f64 + (whole - reach) * own.why("which part").unit();
@@ -186,7 +189,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
             let line = path(b, course, from, to, off);
             let pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, of: Thing::Link(id) });
+            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, of: Thing::Link(id) });
         }
         return;
     }
@@ -216,8 +219,9 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             for i in 0..on_each {
                 // The same one on every stretch, so that nobody is another when the next begins.
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
+                if !seen_from_afar(own.nth(p as i64)) { continue; }
                 let pieces = pieces(b, here, s, way, own);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, of: Thing::Link(id) });
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, of: Thing::Link(id) });
             }
         }
     }

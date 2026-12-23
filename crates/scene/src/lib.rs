@@ -56,6 +56,10 @@ use std::sync::{Arc, OnceLock};
 /// How many times as large as life houses, trees, animals, people and vehicles are drawn
 /// beside the land, so that a town can be read from above (design page 16, "What is
 /// exaggerated"). One number, so that among themselves they are true.
+///
+/// From so high that one house can no longer be told from the next, what people have built is
+/// drawn fewer and larger still, in steps up to five times this, as the woods are. Only the
+/// picture knows of it: what is drawn stands where it stands, and answers a click as itself.
 pub const LARGER: f32 = 2.5;
 
 /// How many times as wide as life roads and rivers are drawn. A bridge spans the river as
@@ -212,6 +216,8 @@ pub struct Mover {
     /// Where on the line it starts, 0 to 1, and whether it turns round at the end.
     pub begins: f32,
     pub back: bool,
+    /// How many times as large as from near by: a train seen from afar stands for several.
+    pub larger: f32,
     pub of: Thing,
 }
 

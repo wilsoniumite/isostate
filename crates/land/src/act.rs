@@ -24,7 +24,7 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
         GroundAct::PassOn { from, to } => pass_on(land, from, to, day),
         GroundAct::Leave { site, to } => leave(land, site, to, day),
         GroundAct::Split { tract, along } => split::split(land, tract, &along, day).map(GroundDone::Split),
-        GroundAct::LayStreet { town, line, plan } => lay_street(land, town, line, plan, day),
+        GroundAct::LayStreet { town, line, plan, half_m, deep_m } => lay_street(land, town, line, plan, [half_m, deep_m], day),
         GroundAct::House { street, houses } => house(land, street, houses),
         GroundAct::Unhouse { street, build, built, count } => unhouse(land, street, build, built, count),
         GroundAct::Empty { street, build, built, empty } => empty_houses(land, street, build, built, empty),
@@ -411,7 +411,7 @@ fn standing(land: &mut Land, street: StreetId) -> Result<&mut Street, Refused> {
     if s.gone.is_some() { Err(Refused::Gone) } else { Ok(s) }
 }
 
-fn lay_street(land: &mut Land, town: TownId, line: Line, plan: StreetPlan, day: Day) -> Answer {
+fn lay_street(land: &mut Land, town: TownId, line: Line, plan: StreetPlan, [half_m, deep_m]: [f32; 2], day: Day) -> Answer {
     let long = line.length_m();
     if line.0.len() < 2 || long < 1.0 || line.0.iter().any(|s| ask::tract_at(land, *s).is_none()) { return Err(Refused::OutsideRegion); }
     let wet = line.0.iter().filter(|s| ask::under(land, **s).is_some_and(|u| matches!(u.wet, Wet::Sea | Wet::Lake(_)))).count();
@@ -426,14 +426,15 @@ fn lay_street(land: &mut Land, town: TownId, line: Line, plan: StreetPlan, day: 
     let id = land.streets.next_id();
     Arc::make_mut(&mut land.near.streets).put_line(&line.0, 0.0, id);
     let (a, b) = (line.0[0], line.0[line.0.len() - 1]);
-    let sides = if plan == StreetPlan::Quay { 1.0 } else { 2.0 };
     land.streets.add(Street {
         key: key_of("street").and(a.x as i64 as u64).and(a.y as i64 as u64).and(b.x as i64 as u64).and(b.y as i64 as u64).and(day.0 as i64 as u64),
         town,
         plan,
+        half_m: half_m.max(1.0),
+        deep_m: deep_m.max(0.0),
         laid: day,
         gone: None,
-        front_m: (long * sides) as f32,
+        front_m: long as f32 * plan.sides() as f32,
         built_m: 0.0,
         houses: Vec::new(),
         line,

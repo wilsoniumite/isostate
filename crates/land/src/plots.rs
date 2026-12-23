@@ -1,8 +1,8 @@
 //! Looking for a plot, as somebody would who walks about for a day.
 //!
 //! They look first where something stood before, since that ground is level and paid for;
-//! then along the water, if they need it, or over the ore; then here and there round the
-//! spot they started from. A promising place is walked round to see whether it is better a
+//! then along the water, if they need it, or over the ore; then along the streets and here
+//! and there round the spot they started from. A promising place is walked round to see whether it is better a
 //! little further on. The few best are measured properly. They may miss a better place
 //! behind the hill, and so do people.
 
@@ -48,6 +48,7 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
     } else if want.on_water {
         search.by_water(&around, within, chance, &mut stakes);
     } else {
+        search.along_streets(&around, within, chance, &mut stakes);
         search.about(within, chance, &mut stakes);
     }
 
@@ -146,6 +147,43 @@ impl Search<'_> {
         }
     }
 
+    /// With its long side to a street, just behind the paving: that is where one looks for a
+    /// school or a hall, and where a works has its gate.
+    fn along_streets(&self, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
+        const FROM_PAVING_M: f64 = 2.0;
+        let along = maths::sqrt(self.m2 * 1.6);
+        let across = self.m2 / along;
+        let mut near: Vec<(f64, StreetId)> = self
+            .land
+            .near
+            .streets
+            .meeting(around)
+            .into_iter()
+            .filter(|s| self.land.streets[*s].gone.is_none())
+            .filter_map(|s| Some((self.land.streets[s].line.nearest(self.near)?.2, s)))
+            .filter(|s| s.0 <= within)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.truncate(PLACES);
+        for (_, id) in near {
+            let s = &self.land.streets[id];
+            let long = s.line.length_m();
+            let step = along.max(long / 4.0);
+            let mut at = chance.why("along a street").who(s.key).unit() * step;
+            while at < long {
+                if let Some((on, angle)) = s.line.at(at) {
+                    let off = s.half_m as f64 + FROM_PAVING_M + across / 2.0;
+                    let sides: &[f64] = if s.plan.sides() == 1 { &[] } else { &[1.0, -1.0] };
+                    for side in sides {
+                        let middle = on.step(angle + side * maths::PI / 2.0, off);
+                        if middle.far(self.near) <= within { out.push(Stake { middle, along, across, angle }); }
+                    }
+                }
+                at += step;
+            }
+        }
+    }
+
     fn over(&self, bed: BedId, within: f64, chance: Chance, out: &mut Vec<Stake>) {
         let Some(lode) = self.land.beds.get(bed) else { return };
         let (mut spots, _) = shapes::strew(&lode.edge, PLACES);
@@ -173,7 +211,7 @@ impl Search<'_> {
             while at < long {
                 if let Some((s, angle)) = r.line.at(at) {
                     if s.far(self.near) <= within {
-                        let off = r.wide_m as f64 / 2.0 + FROM_BANK_M + across / 2.0;
+                        let off = r.bed_m() as f64 / 2.0 + FROM_BANK_M + across / 2.0;
                         for side in [1.0, -1.0] {
                             out.push(Stake { middle: s.step(angle + side * maths::PI / 2.0, off), along, across, angle });
                         }
@@ -228,13 +266,16 @@ impl Search<'_> {
         // Half of what is off is cut and the other half filled.
         let mut hours = self.m2 * off / 2.0 * (hours_m3 + FILL_HOURS.value + CARRY_HOURS.value);
         if damp > DRAIN_FROM.value { hours += self.m2 * DRAIN_HOURS.value; }
-        for id in self.land.near.streets.meeting(&edge.bounds()) {
+        let near = edge.bounds();
+        for id in self.land.near.streets.meeting(&near.grown(work::DEEPEST_M)) {
             let s = &self.land.streets[id];
-            if s.gone.is_some() { continue; }
-            // Houses along so much of the street would have to go.
-            let inside = shapes::line_inside_m(&s.line, &edge);
+            let reach = (s.half_m + s.deep_m) as f64;
+            if s.gone.is_some() || !s.line.bounds().grown(reach).meets(&near) { continue; }
+            // Nobody shuts a street, and a yard keeps off its paving.
+            if shapes::line_meets(&s.line, &edge) || looks.iter().any(|l| shapes::off_line_m(&s.line, *l) < s.half_m as f64) { return None; }
+            // Houses on so much of its plots would have to go.
             let houses: u32 = s.houses.iter().map(|h| h.count).sum();
-            hours += houses as f64 * inside / s.line.length_m().max(1.0) * HOUSE_HOURS.value;
+            if houses > 0 { hours += houses as f64 * work::street_share(self.land, id, &edge) * HOUSE_HOURS.value; }
         }
         Some(hours + self.sinking(stake.middle))
     }

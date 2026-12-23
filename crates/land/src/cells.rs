@@ -226,7 +226,7 @@ pub(crate) fn wake(land: &mut Land) {
         }
     }
     let mut reaches = Cells::over(&area, 2_000.0);
-    for (id, r) in land.reaches.iter() { reaches.put_line(&r.line.0, r.wide_m as f64 / 2.0, id); }
+    for (id, r) in land.reaches.iter() { reaches.put_line(&r.line.0, r.bed_m() as f64 / 2.0, id); }
     let mut streets = Cells::over(&area, 1_000.0);
     for (id, s) in land.streets.iter() { streets.put_line(&s.line.0, 0.0, id); }
     let mut ponds = Cells::over(&area, 2_000.0);

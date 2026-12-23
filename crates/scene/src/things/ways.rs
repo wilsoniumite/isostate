@@ -108,7 +108,7 @@ fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
 /// Half of the street that runs here, if one does.
 fn in_a_street(here: &Here, at: Spot) -> Option<f64> {
     let land = &here.sight.land;
-    land.streets_in(&Bounds::of(&[at]).grown(4.0), here.sight.day).into_iter().filter(|s| land.streets[*s].line.nearest(at).is_some_and(|n| n.2 < 4.0)).map(|s| super::around::half_street(land.streets[s].plan)).reduce(f64::max)
+    land.streets_in(&Bounds::of(&[at]).grown(4.0), here.sight.day).into_iter().filter(|s| land.streets[*s].line.nearest(at).is_some_and(|n| n.2 < 4.0)).map(|s| land.streets[s].half_m as f64).reduce(f64::max)
 }
 
 /// Lays a way from its first end so many metres on.

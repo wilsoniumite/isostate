@@ -92,7 +92,8 @@ pub use given::GIVENS;
 pub use fair::Fair;
 pub use hands::Hands;
 pub use kept::Ground;
-pub use towns::{Tally, TownTally};
+pub use towns::{Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
+pub use works::{Usual, of_an_age};
 
 use base::*;
 use board::{Beginning, Board, Card, Edit, Happening, Thing};

@@ -41,6 +41,13 @@ pub(crate) fn under(land: &Land, at: Spot) -> Option<Under> {
     })
 }
 
+pub(crate) fn wet(land: &Land, at: Spot) -> Option<Wet> {
+    let triangle = land.terrain.triangle_at(at)?;
+    if land.terrain.tract[triangle] == crate::Terrain::NOWHERE { return None; }
+    let natural = land.terrain.height_at(at)?;
+    Some(wet_at(land, at, triangle, shaped(land, at, natural).0))
+}
+
 /// Water in the ground and goodness of the soil at a spot, 0 to 1.
 pub(crate) fn damp_and_soil(land: &Land, at: Spot) -> Option<(f64, f64)> {
     let triangle = land.terrain.triangle_at(at)?;
@@ -63,7 +70,7 @@ fn wet_at(land: &Land, at: Spot, triangle: usize, height: f64) -> Wet {
     }
     for id in land.near.reaches.at(at) {
         let r = &land.reaches[*id];
-        if shapes::off_line_m(&r.line, at) <= r.wide_m as f64 / 2.0 { return Wet::River(*id); }
+        if shapes::off_line_m(&r.line, at) <= r.bed_m() as f64 / 2.0 { return Wet::River(*id); }
     }
     Wet::Dry
 }
@@ -233,7 +240,7 @@ pub(crate) fn river_from(land: &Land, at: Spot) -> Option<(ReachId, f64)> {
 
 fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
     let r = &land.reaches[reach];
-    (shapes::off_line_m(&r.line, at) - r.wide_m as f64 / 2.0).max(0.0)
+    (shapes::off_line_m(&r.line, at) - r.bed_m() as f64 / 2.0).max(0.0)
 }
 
 pub(crate) fn carries_boats(land: &Land, reach: ReachId) -> bool {

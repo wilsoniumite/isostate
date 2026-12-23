@@ -60,7 +60,7 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
             p = [p[0] + maths::cos(angle) * 9.0, p[1] + maths::sin(angle) * 9.0];
         }
         if line.len() > 1 {
-            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, of: b.of };
+            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, of: b.of };
             return out.roaming.push((mover, if b.kept { On::Out { tract: b.tract } } else { On::Always }));
         }
     }

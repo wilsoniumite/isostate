@@ -67,32 +67,47 @@ pub(crate) fn pick(stage: &Stage, sight: &Sight, eye: &Eye, screen: [f32; 2]) ->
     let way = aim.toward(screen);
     let ground = comes_down(land, &aim, way, hills);
     let most = ground.map_or(2.0e6, |g| g.0);
-    if let Some((_, of, at)) = stands_there(stage, &aim, way, hills, most) { return Some((of, at)); }
+    if let Some((far, of, at)) = stands_there(stage, &aim, way, hills, most) {
+        // From high up a roof is a roof of its town and not of one street in it.
+        return Some((if far * REACH > 18.0 { whole(sight, of) } else { of }, at));
+    }
     let (far, at) = ground?;
     let spot = Spot::from_m(at[0], at[1]);
     Some((lies_there(sight, spot, far * REACH)?, spot))
 }
 
+/// The town that a street belongs to, if it is one of the town's own and no lane of a village.
+fn whole(sight: &Sight, of: Thing) -> Thing {
+    let Thing::Street(s) = of else { return of };
+    let Some(s) = sight.land.streets.get(s) else { return of };
+    let own = sight.board.towns.get(s.town).filter(|t| {
+        let round = 1.5 * maths::sqrt(t.built_m2.max(0) as f64 / maths::PI) + 400.0;
+        s.line.at(s.line.length_m() / 2.0).is_some_and(|m| m.0.far(t.middle) < round)
+    });
+    own.map_or(of, |_| Thing::Town(s.town))
+}
+
 /// The nearest piece the ray goes through, before it comes to the ground.
 fn stands_there(stage: &Stage, aim: &Aim, way: DVec3, hills: f64, most: f64) -> Option<(f64, Thing, Spot)> {
     let mut best: Option<(f64, Thing, Spot)> = None;
-    // Nothing that is built reaches further from its own spot.
-    const ROUND_M: f64 = 60.0 * LARGER as f64;
     for p in &stage.patches {
+        // Nothing that is built reaches further from its own spot, and from afar all of it is
+        // larger.
+        let round_m = 60.0 * LARGER as f64 * crate::things::larger(p.key.size);
         // Seen from above, does the ray pass over this patch at all?
         let (w, side) = (p.wide_m as f64, p.wide_m as f64 / 2.0);
         let middle = dvec3(p.from[0] + side, (p.tall_m[0] + p.tall_m[1]) as f64 / 2.0 * hills, p.from[1] - side);
         let to = middle - aim.stands;
         let along = to.dot(way).max(0.0);
-        let round = w * 0.71 + (p.tall_m[1] - p.tall_m[0]) as f64 / 2.0 * hills + ROUND_M;
+        let round = w * 0.71 + (p.tall_m[1] - p.tall_m[0]) as f64 / 2.0 * hills + round_m;
         if (to - way * along).length() > round || along - round > best.map_or(most, |b| b.0) { continue; }
         for o in &p.placed {
             if o.of == Thing::Region { continue; }
             let foot = dvec3(p.from[0] + o.at[0] as f64, o.at[1] as f64 * hills, p.from[1] - o.at[2] as f64);
             let to = foot - aim.stands;
             let along = to.dot(way);
-            if along < -ROUND_M || along - ROUND_M > best.map_or(most, |b| b.0) { continue; }
-            if (to - way * along).length_squared() > ROUND_M * ROUND_M { continue; }
+            if along < -round_m || along - round_m > best.map_or(most, |b| b.0) { continue; }
+            if (to - way * along).length_squared() > round_m * round_m { continue; }
             let Some(size) = size_of(stage, o.piece) else { continue };
             let half = [size[0] as f64 * o.size[0] as f64 / 2.0, size[2] as f64 * o.size[2] as f64 / 2.0];
             let tall = size[1] as f64 * o.size[1] as f64 * o.risen.clamp(0.05, 1.0) as f64;
@@ -178,8 +193,8 @@ pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
     if let Some(link) = bed { return Some(Thing::Link(link)); }
     if let Some((r, off)) = land.river_from(at) {
         // From high up only the large ones can be seen.
-        let wide = land.reaches[r].wide_m as f64;
-        if off < wide * (WIDER as f64 - 1.0) / 2.0 + if wide > reach * 0.4 { reach } else { 0.0 } { return Some(Thing::Reach(r)); }
+        let wide = land.reaches[r].bed_m() as f64;
+        if off <= if wide > reach * 0.4 { reach } else { 0.0 } { return Some(Thing::Reach(r)); }
     }
     if let Some(t) = land.terrain.triangle_at(at) {
         if let Some(b) = basin(land, t as u32).filter(|b| (land.height(at) as f64) < b.level) { if let Some(l) = b.lake { return Some(Thing::Lake(l)); } }
@@ -207,7 +222,7 @@ pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
         }),
         Thing::Link(l) => sight.ways.links.get(l).map(|l| way(l.kind, &l.line)),
         Thing::Street(s) => land.streets.get(s).map(|s| s.line.strip(14.0)),
-        Thing::Reach(r) => land.reaches.get(r).map(|r| r.line.strip((r.wide_m * WIDER).max(6.0) as f64)),
+        Thing::Reach(r) => land.reaches.get(r).map(|r| r.line.strip(r.bed_m().max(6.0) as f64)),
         Thing::Lake(l) => land.lakes.get(l).map(|l| l.edge.clone()),
         Thing::Bed(b) => land.beds.get(b).map(|b| b.edge.clone()),
         Thing::Town(t) => board.towns.get(t).map(|t| {

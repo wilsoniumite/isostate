@@ -151,7 +151,7 @@ impl Project {
         }
         if let ProjectWhat::Homes { street: None, plan, .. } = &self.plan.what {
             if let Some(line) = self.new_street(look) {
-                tray.ground(self.party(), tag::STREET, GroundAct::LayStreet { town: self.town, line, plan: *plan });
+                tray.ground(self.party(), tag::STREET, GroundAct::LayStreet { town: self.town, line, plan: *plan, half_m: plan.half_m(), deep_m: land::STREET_DEEP_M.value as f32 });
             }
         }
     }

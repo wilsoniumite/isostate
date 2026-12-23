@@ -7,6 +7,9 @@
 //!   takes the ground next to the gate and each later one what is left.
 //! * **Larger is more.** Twice the plant has twice the bays, and then a second shed.
 //! * **The heaps are the stocks.** What lies in the yard is what the books say lies there.
+//! * **Ground that nobody walks on is green.** A powder works has twenty hectares for four small
+//!   mills, so that one can blow up without the next: they stand among trees, with paths between.
+//!   In other yards grass grows where no cart turns.
 //! * **Nothing leaves the outline** and nothing stands on anything else: every building asks
 //!   [`Yard`] for its ground.
 
@@ -15,12 +18,12 @@ use super::put::*;
 use super::steps::{self, Much, Step};
 use super::yard::Yard;
 use super::{given, inks, people, public, scaffolds, seen};
-use crate::GroundInk;
-use crate::inner::Bench;
+use crate::{GroundInk, Placed};
+use crate::inner::{Bench, Tree};
 use base::*;
 use board::{Power, ProjectWhat, SentBy, Thing, WorksLine, WorksState};
 use facts::BuildKind;
-use kit::{Detail, Ink, Load, PersonState, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
+use kit::{Detail, Ink, Load, PersonState, Piece, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
 use land::{Site, Wet};
 
 /// One part of the plant, as it was built at one time.
@@ -69,9 +72,42 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
     out
 }
 
-pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
-    b.taken.push((site.edge.clone(), GroundInk::Yard));
-    lay_out(b, here, id, site, wings(here, id));
+pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) { lay_out(b, here, id, site, wings(here, id)); }
+
+/// Below this share of floor a yard is mostly open ground.
+const OPEN: f64 = 0.03;
+
+/// From afar the pieces of a yard are fewer and larger like all that is built: its tallest and
+/// widest, and at least one chimney. `first` is the first of them on the bench.
+pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, middle: Spot) {
+    let larger = super::places::larger(b.size);
+    if larger <= 1.0 || b.placed.len() <= first { return; }
+    let at = at_level(b, middle, 0.0);
+    let mut own: Vec<(f64, Placed)> = b
+        .placed
+        .drain(first..)
+        .map(|p| {
+            let what = &b.pieces.rows[p.piece as usize].what;
+            let [w, d] = b.kit.stands_on(&Piece { what: what.clone(), turn: 0 }).map(|m| (m * p.size[0]) as f64);
+            // A chimney says more of a works than its longest shed.
+            let says = if matches!(what, PieceWhat::Plant(PlantPart { what: PlantWhat::Chimney | PlantWhat::CoolingTower | PlantWhat::Gasholder | PlantWhat::BlastFurnace, .. })) { 1.0e4 } else { 0.0 };
+            (w * d + says, p)
+        })
+        .collect();
+    own.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let many = (own.len() as f64 / (larger * larger)).ceil().clamp(1.0, 14.0) as usize;
+    // One of the tall ones and then the broad ones.
+    let tall = own.iter().filter(|p| p.0 >= 1.0e4).count();
+    let kept = own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1)));
+    let kept: Vec<Placed> = kept.map(|p| p.1).collect();
+    for mut p in kept {
+        p.size = p.size.map(|s| s * larger as f32);
+        // Nearer to the middle, or half of them would stand among the houses beside it.
+        let pull = (0.45 + 0.55 / larger) as f32;
+        p.at = [at[0] + (p.at[0] - at[0]) * pull, p.at[1], at[2] + (p.at[2] - at[2]) * pull];
+        b.placed.push(p);
+    }
+    b.smoke.truncate(smoke + 1);
 }
 
 /// Waterworks and the like, which belong to a council and stand on no works' list.
@@ -92,9 +128,14 @@ struct Making<'a, 'b, 'k> {
 }
 
 fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>) {
+    let all = &here.sight.facts;
+    let area = site.edge.area_m2().max(1.0);
+    let floor_m2: f64 = wings.iter().map(|w| all.builds[w.build].floor_m2 * w.size).sum();
+    let open = floor_m2 < area * OPEN && !wings.is_empty();
+    let paved = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
+    b.taken.push((site.edge.clone(), if open { GroundInk::Grass } else if paved { GroundInk::Paving } else { GroundInk::Yard }));
     let Some(mut yard) = Yard::of(site, 1.4) else { return };
     let whole = yard.span();
-    let all = &here.sight.facts;
     let old_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
     let hands: f32 = wings.iter().filter_map(|w| w.works).map(|w| seen::steps(w.hands as f64) as f32).fold(0.0, f32::max);
     let lines: Vec<&WorksLine> = here.ix.works_on.get(&id).into_iter().flatten().map(|w| &here.sight.board.works[*w]).collect();
@@ -107,7 +148,6 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     yard.close(Oblong::about(0.0, turn_m / 2.0, gate_m, turn_m));
     let mut m = Making { b, here, site, yard, whole, stood: Vec::new(), old_wall };
 
-    let floor_m2: f64 = wings.iter().map(|w| all.builds[w.build].floor_m2 * w.size).sum();
     let rail = lines.iter().any(|w| w.makes.iter().any(|o| o.sent == SentBy::Rail)) || m.has_rails();
     if rail { m.siding(&lines, runs); }
     if hands > 25.0 { m.office(hands as f64, &wings, id); }
@@ -126,7 +166,10 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     if runs && m.b.detail != Detail::Far { m.sending(&lines, id); }
     if runs && m.b.detail != Detail::Far { m.cars(hands as f64, id); }
     // An outline with hardly anything in it, like a field of panels, has no wall.
-    if floor_m2 > site.edge.area_m2() * 0.02 { m.wall(&wings, id, gate_m, runs); }
+    // Whoever writes and sells has a door on the street and no wall.
+    let houses = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
+    if !open && !houses { m.wall(&wings, id, gate_m, runs); }
+    if m.b.size <= 2 && !houses { m.green(open, runs); }
     if runs && m.b.detail == Detail::Near && hands > 10.0 {
         let gate = m.yard.frame.spot(0.0, turn_m * 0.6);
         people::about(m.b, gate, 1.5, turn_m * 0.4, (hands as f64 / 30.0).clamp(1.0, 7.0) as usize, PersonState::Carrying, site.key, Some(site.level_m), Thing::Site(id));
@@ -381,6 +424,56 @@ impl Making<'_, '_, '_> {
         let [u, v] = block.middle();
         let (at, level) = (self.yard.frame.spot(u, v), self.level());
         smoke(self.b, at, level, tall, Ink::Steam, busy);
+    }
+
+    // ------------------------------------------------------------ open ground
+
+    /// Where nothing stands and nobody walks. In an open yard paths lead to every building and
+    /// trees stand between them; in a crowded one grass grows along the wall.
+    fn green(&mut self, open: bool, runs: bool) {
+        let frame = self.yard.frame;
+        let own = luck(self.site.key, "open ground in a yard");
+        if open {
+            let blocks: Vec<Oblong> = self.stood.iter().map(|s| s.block).collect();
+            for (i, o) in blocks.iter().enumerate() {
+                let [u, v] = o.middle();
+                let round = Oblong { u0: o.u0 - 6.0, v0: o.v0 - 6.0, u1: o.u1 + 6.0, v1: o.v1 + 6.0 };
+                self.b.taken.push((frame.ring(round), GroundInk::Yard));
+                let bend = frame.spot(u * 0.5 + own.nth(i as i64).between(-12.0, 12.0), v * 0.55);
+                self.b.taken.push((Line(vec![frame.spot(0.0, 0.0), bend, frame.spot(u, v)]).strip(5.0), GroundInk::Dirt));
+                self.yard.close(Oblong { u0: round.u0 - 3.0, v0: round.v0 - 3.0, u1: round.u1 + 3.0, v1: round.v1 + 3.0 });
+            }
+        }
+        // Patches of grass, the largest first, from the far corners inward.
+        if !open {
+            let far = [[self.whole.u0, self.whole.v1], [self.whole.u1, self.whole.v1], [self.whole.u0, (self.whole.v0 + self.whole.v1) / 2.0], [self.whole.u1, (self.whole.v0 + self.whole.v1) / 2.0]];
+            let side = self.whole.wide().min(self.whole.deep());
+            for share in [0.5, 0.34, 0.22] {
+                let size = side * share;
+                if size < 12.0 { break; }
+                for (k, near) in far.iter().enumerate() {
+                    if runs && own.nth(k as i64).why("paved all the same").happens(0.25) { continue; }
+                    let Some((o, _)) = self.yard.take_either(size * 1.4, size, *near, 1.5) else { continue };
+                    self.b.taken.push((frame.ring(o), if runs { GroundInk::Grass } else { GroundInk::DryGrass }));
+                    self.plant(o, own.nth(10 + k as i64), if runs { 900.0 } else { 350.0 });
+                }
+            }
+            return;
+        }
+        let whole = self.whole;
+        self.plant(whole, own, 260.0);
+    }
+
+    /// Trees on so much ground, one to so many square metres, where nothing stands.
+    fn plant(&mut self, o: Oblong, own: Chance, each_m2: f64) {
+        let many = ((o.wide() * o.deep() / each_m2) as i64).min(400);
+        for i in 0..many {
+            let own = own.why("a tree").nth(i);
+            let (u, v) = (own.why("along").between(o.u0, o.u1), own.why("across").between(o.v0, o.v1));
+            let at = self.yard.frame.spot(u, v);
+            if !self.site.edge.holds(at) || self.stood.iter().any(|s| u > s.block.u0 - 6.0 && u < s.block.u1 + 6.0 && v > s.block.v0 - 6.0 && v < s.block.v1 + 6.0) { continue; }
+            self.b.trees.push(Tree { at, key: self.site.key.and(0x9a7).and(i as u64), tall_m: own.why("how tall").between(5.0, 11.0) });
+        }
     }
 
     // ------------------------------------------------------------ places

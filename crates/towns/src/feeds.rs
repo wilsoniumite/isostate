@@ -55,17 +55,18 @@ pub(crate) fn whole_land(land: &Land, all: &Catalogue) -> Vec<Feeds> {
 }
 
 /// Hours of work in one measure of each good, everything followed to the ground, by the
-/// ways known in 1750. Only for choosing among houses before there is a price.
-pub(crate) fn hours_in(all: &Catalogue) -> Vec<f64> {
+/// ways known in a year. Only for choosing among houses where nothing has a price.
+pub(crate) fn hours_in(all: &Catalogue, year: i32) -> Vec<f64> {
+    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
     let mut hours = vec![f64::INFINITY; all.goods.len()];
-    for (_, c) in all.crops.iter().filter(|(_, c)| c.knows.is_empty()) {
+    for (_, c) in all.crops.iter().filter(|(_, c)| knows(&c.knows)) {
         let tonnes: f64 = c.gives.iter().map(|g| g.1).sum::<f64>() * c.yields_t_ha;
         let work: f64 = c.hours.iter().map(|h| h.1).sum();
         for (g, _) in &c.gives {
             if tonnes > 0.0 { hours[g.index()] = hours[g.index()].min(work / tonnes); }
         }
     }
-    let known: Vec<RecipeId> = all.recipes.iter().filter(|(_, r)| !r.forbidden && r.knows.is_empty() && !r.makes.is_empty()).map(|(id, _)| id).collect();
+    let known: Vec<RecipeId> = all.recipes.iter().filter(|(_, r)| !r.forbidden && knows(&r.knows) && !r.makes.is_empty()).map(|(id, _)| id).collect();
     // A chain of making is seldom longer than this from the ground to the shelf.
     const STEPS: usize = 14;
     for _ in 0..STEPS {

@@ -67,6 +67,8 @@ base::givens! { pub GIVENS:
     BY_THE_LANDING = 0.4, "share", Chosen, "a guess; the rest have gone to their fields";
     /// From one village of an old country to the next.
     VILLAGES_APART_KM = 2.4, "km", Unchecked, "England has a parish to every ten square kilometres and two villages in many; no field is then more than half an hour away";
+    /// People to one church in an old town.
+    HEADS_A_CHURCH = 2600.0, "people", Unchecked, "from memory: Norwich had one to every thousand, new towns one to several thousand";
     /// Rooms on a hectare of a town of 1750.
     ROOMS_A_HA = 250.0, "rooms/ha", Unchecked, "from memory of old town plans: two or three hundred people to a hectare";
     /// What a great river parts, in metres of a hill that parts as much, for each metre of width.
@@ -120,6 +122,21 @@ base::givens! { pub GIVENS:
     /// Hours to fetch a gigajoule that stays in the room from the woods, where nobody sells
     /// fuel.
     FETCHED_HOURS = 12.0, "h/GJ", Unchecked, "half a tonne of green wood on an open fire: felled, split and carried";
+    /// What a square metre of garden is worth to those who dig it, in hours a year, their own
+    /// work taken off.
+    GARDEN_HOURS = 0.12, "h/m2", Unchecked, "allotment societies count some 2 kg of vegetables to a square metre, worth about a quarter of an hour in 1750, for some minutes of digging";
+    /// More garden than this for each room nobody digs beside his work.
+    GARDEN_M2 = 70.0, "m2", Unchecked, "an allotment of ten rods is 253 m2, for a family in three or four rooms";
+    /// What people give a year for a room with something that older houses have not, such as large
+    /// panes or current in the wall, in hours.
+    BETTER_HOURS = 14.0, "h", Chosen, "a guess: about a quarter of what a room costs a year";
+    /// Share of the houses of wood and straw that burn down in a year where they stand close.
+    BURNT = 0.02, "share", Unchecked, "from memory: thatched market towns lost a good part of themselves once in two or three generations";
+    /// Rent of a square metre at the edge of a town where nobody has named a price, in hours a year.
+    FIELD_HOURS = 0.02, "h/m2", Unchecked, "good land about 1750 was let for a pound an acre, some hundred hours; gardens near a town for several times that";
+    /// What shops give for a room in the middle of a town beyond what a family does, in hours a year,
+    /// for the root of its people: so many more go by on each metre of a high street.
+    CUSTOM_HOURS = 0.1, "h", Chosen, "a guess, used where nothing has a price: twice a home's rent in a city of 300,000";
     /// Share of rooms that stand empty between two tenants when nothing is amiss.
     EMPTY_USUAL = 0.05, "share", Unchecked, "three weeks in a year";
     /// Weeks a landlord thinks it usual to wait for a tenant.
@@ -151,9 +168,11 @@ base::givens! { pub GIVENS:
 
     // Streets
     /// The shortest street anybody lays out.
-    STREET_LEAST_M = 250.0, "m", Chosen, "TOY.md: ten houses stand in one drawn house, and it has two on each side past the corner";
+    STREET_LEAST_M = 55.0, "m", Chosen, "four or five houses on each side past the corner";
     /// The longest laid out at once.
-    STREET_MOST_M = 600.0, "m", Chosen, "TOY.md: nine drawn houses on each side; longer ones are two streets";
+    STREET_MOST_M = 320.0, "m", Chosen, "four minutes on foot; longer ones are two streets";
+    /// How far plots along the old road and the market place reach back.
+    BURGAGE_M = 46.0, "m", Unchecked, "burgage plots were narrow and 40 to 100 m deep, and later filled with courts";
     /// Steeper than this a level row is not laid out.
     EVEN_SLOPE = 0.06, "ratio", Unchecked, "about what a horse and cart like";
     /// Years after which a street without houses is a path in the grass.

@@ -71,6 +71,7 @@ mod week;
 mod year;
 
 pub use given::GIVENS;
+pub use open::{Usual, of_an_age};
 
 use base::keep::Unreadable;
 use base::*;

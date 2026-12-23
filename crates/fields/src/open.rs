@@ -367,7 +367,7 @@ fn covers(f: &Fields, i: usize, plough: f64) -> [(usize, f32); 5] {
     let p = f.lay.place[i];
     let ha = f.ground[i][WILD] as f64;
     let rest = 1.0 - plough;
-    let near = close(plough);
+    let near = close(f, i, plough);
     let grass = (p.grass as f64 / 3.0).min(1.0);
     let meadow = rest * near * grass * maths::ease(0.15, 0.6, p.wet as f64) * 0.45;
     let common = rest * near * 0.30;
@@ -379,8 +379,13 @@ fn covers(f: &Fields, i: usize, plough: f64) -> [(usize, f32); 5] {
     })
 }
 
-/// How closely settled a tract is, 1 being as close as can be.
-fn close(plough: f64) -> f64 { (plough / PLOUGH_MOST.value).clamp(0.05, 1.0) }
+/// How closely settled a tract is, 1 being as close as can be. Within an hour's walk of a town
+/// nothing is left wild, however poor the ground: people fetch their firewood there and graze a
+/// cow.
+fn close(f: &Fields, i: usize, plough: f64) -> f64 {
+    let walk = 1.0 - maths::ease(2.5, 7.5, f.farms[i].road.km as f64);
+    (plough / PLOUGH_MOST.value).max(walk).clamp(0.05, 1.0)
+}
 
 /// Lays a tract out as it has come to lie in the course of centuries.
 fn settle(f: &mut Fields, look: &Look, i: usize, plough: f64, tray: &mut Tray) {
@@ -393,7 +398,7 @@ fn settle(f: &mut Fields, look: &Look, i: usize, plough: f64, tray: &mut Tray) {
     let g = f.ground[i];
     let trees = (g[WILD] + g[WOOD]) / before.max(0.01);
     // Cut over for centuries, so there are more young trees than old ones.
-    let young = close(plough) as f32;
+    let young = close(f, i, plough) as f32;
     let stand: f32 = f.woods[i].ages.iter().sum::<f32>() * trees;
     let old = f.woods[i].ages.map(|a| a * trees);
     let cut = [0.35, 0.28, 0.2, 0.1, 0.07].map(|a| a * stand);

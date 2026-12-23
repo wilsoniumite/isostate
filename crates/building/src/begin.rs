@@ -242,7 +242,8 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
     if !prices::stands(look, town) { return Err(Said::new("building.why.no_town")); }
     // What goes under the roof of a works that stands has its ground already.
     let under_a_roof = matches!(plan.what, ProjectWhat::Plant { onto: Some(_), .. });
-    if plan.plot.is_none() && !under_a_roof && matches!(plan.what, ProjectWhat::Plant { .. } | ProjectWhat::Public { .. }) {
+    let on_the_farms = matches!(plan.what, ProjectWhat::Plant { build, .. } if Some(build) == Named::of(look.facts).farmyard);
+    if plan.plot.is_none() && !under_a_roof && !on_the_farms && matches!(plan.what, ProjectWhat::Plant { .. } | ProjectWhat::Public { .. }) {
         plan.plot = seek(look, town, &plan, key, 0);
         if plan.plot.is_none() { return Err(Said::new("building.why.no_ground")); }
     }

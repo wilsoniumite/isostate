@@ -178,7 +178,7 @@ fn yard(g: &mut Ground) -> Result<(), String> {
 fn town_on_hill(g: &mut Ground) -> Result<(), String> {
     g.lie(&|x, y| 20.0 + 60.0 * bump(x, y, 900.0));
     let line = Line(vec![m(-150.0, 0.0), m(0.0, 20.0), m(150.0, 0.0)]);
-    let street = match g.land.act(GroundAct::LayStreet { town: TownId(0), line, plan: StreetPlan::Lane }, LONG_AGO) {
+    let street = match g.land.act(GroundAct::LayStreet { town: TownId(0), line, plan: StreetPlan::Lane, half_m: 4.0, deep_m: 36.0 }, LONG_AGO) {
         Ok(GroundDone::Street(id)) => id,
         other => return Err(format!("the street could not be laid: {other:?}")),
     };
@@ -415,7 +415,10 @@ fn steepest(plan: &LinePlan) -> f64 {
 
 /// What things cost here, in pounds of about 1800 at two pence and a half for an hour. Made up:
 /// only their order matters.
-struct Made<'a> { facts: &'a Catalogue, land: &'a Land }
+pub(super) struct Made<'a> { pub facts: &'a Catalogue, pub land: &'a Land }
+
+/// The land as it is by now, whenever that is.
+const NOW: Day = Day(i32::MAX);
 
 impl LinePrices for Made<'_> {
     fn dig(&self, rock: RockId) -> f64 { 0.01 * (self.facts.rocks[rock].dig_hours_m3 + 0.5) }
@@ -438,8 +441,8 @@ impl LinePrices for Made<'_> {
     }
     fn ground(&self, at: Spot) -> Option<f64> {
         let here = base::geo::Bounds::of(&[at]);
-        let walled = self.land.sites_in(&here, Day(0)).iter().any(|s| self.land.sites[*s].edge.holds(at));
-        let lived_in = self.land.streets_in(&here.grown(30.0), Day(0)).iter().any(|s| self.land.streets[*s].line.nearest(at).is_some_and(|n| n.2 <= 30.0));
+        let walled = self.land.sites_in(&here, NOW).iter().any(|s| self.land.sites[*s].edge.holds(at));
+        let lived_in = self.land.streets_in(&here.grown(30.0), NOW).iter().any(|s| self.land.streets[*s].line.nearest(at).is_some_and(|n| n.2 <= 30.0));
         (!walled && !lived_in).then_some(0.003)
     }
 }

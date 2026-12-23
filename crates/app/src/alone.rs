@@ -5,6 +5,7 @@
 //! One command is one file here and one line in [`COMMANDS`]. What a command asks for on
 //! its line stands in its own help, beside the code that reads it.
 
+mod a_town;
 mod args;
 mod compare;
 mod counts;

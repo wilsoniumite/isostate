@@ -10,7 +10,6 @@ use crate::given::*;
 use crate::ground;
 use crate::markets;
 use crate::memory::*;
-use crate::place;
 use crate::today::Today;
 use base::*;
 use board::{Call, Happening, Look, Market, Thing, Tray, What};
@@ -70,8 +69,7 @@ impl Towns {
             let at = self.towns[town].at;
             let middle = s.line.at(s.line.length_m() / 2.0).map_or(at, |m| m.0);
             let belongs = if self.towns[town].is_out(middle) { Belongs::Fields } else { Belongs::Town };
-            let deep_m = place::lands("STREET_DEEP_M", 40.0) as f32;
-            self.enter_street(look, id, s.town, middle, deep_m, belongs, 0.0, tray);
+            self.enter_street(look, id, s.town, middle, belongs, 0.0, tray);
         }
     }
 
@@ -88,7 +86,7 @@ impl Towns {
     /// A street has come about that was asked for in the name of a town. Gives the town it
     /// belongs to, which may be another by now.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn enter_street(&mut self, look: &Look, id: StreetId, asked: TownId, middle: Spot, deep_m: f32, belongs: Belongs, saves: f32, tray: &mut Tray) -> Option<TownId> {
+    pub(crate) fn enter_street(&mut self, look: &Look, id: StreetId, asked: TownId, middle: Spot, belongs: Belongs, saves: f32, tray: &mut Tray) -> Option<TownId> {
         let mut town = self.standing(asked)?;
         // The town may have ended while the surveyor was out, and is a village again; or the
         // village may have been given a market.
@@ -105,7 +103,7 @@ impl Towns {
             }
         }
         while self.streets.len() <= id.index() { self.streets.add(None); }
-        self.streets[id] = Some(Along { town, deep_m, village, saves: if village.is_some() { 0.0 } else { saves }, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None });
+        self.streets[id] = Some(Along { town, village, saves: if village.is_some() { 0.0 } else { saves }, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None });
         put_in(&mut self.towns[town].streets, id);
         if let Some(v) = village { put_in(&mut self.villages[v].streets, id); }
         // Laid for one town and come to another: the land hears whose it is.

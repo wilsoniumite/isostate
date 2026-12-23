@@ -142,19 +142,19 @@ impl State {
             if c.stands {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
-                s.of_old.push(build::OfOld::new(c.hall.who, town.at, &services::OF_OLD, people, 0.0));
+                s.of_old.push(build::OfOld::new(c.hall.who, town, &services::OF_OLD, people, 0.0));
                 // The university stands in one of the larger towns, and not always at the seat.
                 let rank = order.iter().position(|o| *o == i).unwrap_or(usize::MAX);
                 if rank < schools {
                     let students = each / 1000.0;
-                    s.of_old.push(build::OfOld::new(c.hall.who, town.at, &["university"], people, students));
+                    s.of_old.push(build::OfOld::new(c.hall.who, town, &["university"], people, students));
                 }
             }
             s.councils.add(c);
         }
         if let Some(i) = seat.filter(|_| old) {
             s.hall.ask_for_purse(look, tray);
-            s.of_old.push(build::OfOld::new(Party::State, opening.towns[i].at, &services::OF_OLD_AT_SEAT, whole as f64, 0.0));
+            s.of_old.push(build::OfOld::new(Party::State, &opening.towns[i], &services::OF_OLD_AT_SEAT, whole as f64, 0.0));
         }
         s
     }

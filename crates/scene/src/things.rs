@@ -2,7 +2,8 @@
 //!
 //! | | |
 //! |---|---|
-//! | `streets`, `houses` | a street filled with the houses the books count in it, and each house |
+//! | `places` | which spot each house of the books has, near by and from afar |
+//! | `streets`, `houses` | a street with its paving, yards and gardens; each house |
 //! | `works`, `steps`, `yard` | a works laid out along the way of its goods; what each plant is made of; finding room |
 //! | `mines`, `ruins` | shafts, wells, pits in steps, tips; and what is left of them |
 //! | `farms`, `public`, `stations` | farmsteads; churches, schools, markets, parks, dams; stations and harbours |
@@ -37,7 +38,9 @@ mod index;
 mod inks;
 mod mines;
 mod people;
+mod places;
 mod public;
+mod quays;
 mod put;
 mod ruins;
 mod scaffolds;
@@ -51,6 +54,7 @@ mod works;
 mod yard;
 
 pub use given::GIVENS;
+pub(crate) use places::larger;
 
 use crate::Lit;
 use crate::inner::Bench;
@@ -75,6 +79,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
     public::markets(b, &here);
     for id in sight.land.sites_in(&b.bounds, sight.day) {
         let site = &sight.land.sites[id];
+        let (first, smoke) = (b.placed.len(), b.smoke.len());
         match site.what {
             SiteUse::Works => works::put(b, &here, id, site),
             SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => mines::put(b, &here, id, site),
@@ -87,6 +92,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
             // Its rails or its tar are drawn from the way itself.
             SiteUse::Way(_) => {}
         }
+        works::from_afar(b, first, smoke, site.edge.middle());
     }
     ways::put(b, &here);
     ways::being_built(b, &here);

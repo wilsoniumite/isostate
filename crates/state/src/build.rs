@@ -271,11 +271,19 @@ pub(crate) fn built(hall: &mut Hall, look: &Look, what: &ProjectWhat, site: Opti
 /// What stood in an old town before anybody can remember: whose it is, the middle of the town,
 /// which services, and for how many people and students.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) struct OfOld { whose: Party, at: Spot, keys: Vec<String>, people: f64, students: f64 }
+pub(crate) struct OfOld {
+    whose: Party,
+    at: Spot,
+    keys: Vec<String>,
+    people: f64,
+    students: f64,
+    /// Ground that was kept for some of them when the streets were laid.
+    kept: Vec<board::OldYard>,
+}
 
 impl OfOld {
-    pub fn new(whose: Party, at: Spot, keys: &[&str], people: f64, students: f64) -> OfOld {
-        OfOld { whose, at, keys: keys.iter().map(|k| k.to_string()).collect(), people, students }
+    pub fn new(whose: Party, town: &board::FirstTown, keys: &[&str], people: f64, students: f64) -> OfOld {
+        OfOld { whose, at: town.at, keys: keys.iter().map(|k| k.to_string()).collect(), people, students, kept: town.kept.clone() }
     }
 }
 
@@ -293,6 +301,17 @@ pub(crate) fn of_old(state: &mut State, look: &Look, tray: &mut Tray, old: &OfOl
         let s = &SERVICES[n];
         let Some(build) = look.facts.build(s.build) else { continue };
         let b = &look.facts.builds[build];
+        // Where ground was kept for it, it stands there, and as large as the ground is.
+        let mut stood = false;
+        for k in old.kept.iter().filter(|k| k.what == build) {
+            let size = (k.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1]);
+            let level_m = look.land.ground_work(&k.edge, b.weighs_t_m2, look.facts).level_m;
+            let tag = state.slips.write(look.day, Asked::Ground { whose: old.whose, build, size, built: k.built as i16 });
+            tray.ground(old.whose, tag, GroundAct::Take { holder: old.whose, what: SiteUse::Public(build), edge: k.edge.clone(), gate: k.gate, level_m, town });
+            taken.push(k.edge.clone());
+            stood = true;
+        }
+        if stood { continue; }
         let rooms = if b.rooms > 0.0 { b.rooms } else { 1.0 };
         let size = match s.size {
             Size::Heads(each) => look.given(each) * old.people / 1000.0 / rooms,

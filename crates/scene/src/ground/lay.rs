@@ -335,6 +335,7 @@ impl Cutting<'_, '_> {
             for p in inside { self.put(&p, Cloth::Plain(ring.ink), self.tract, out); }
             ground = outside;
         }
+        ground = self.banks(ground, out);
         ground = self.shore(ground, out);
         if ground.is_empty() { return; }
 
@@ -419,8 +420,6 @@ impl Cutting<'_, '_> {
         // A corner that knows of no river takes the level of the one that does.
         let level = self.flat.lean(knots.map(|k| self.scope.courses.bank(k.at).filter(|b| b.course == nearest.course || b.off < 30.0).map_or(nearest.level, |b| b.level)));
         let water = out.cloth(Cloth::River { reach: course.reach, tract: self.tract });
-        let rim = (1.2 + course.half * 0.12).min(9.0);
-        let rim_cloth = Cloth::Plain(if course.half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow });
         let mut dry = Vec::new();
         for p in pieces {
             let (land, bed) = p.cut(&bank, Side::Shore);
@@ -437,10 +436,24 @@ impl Cutting<'_, '_> {
                 let own = |c: [f64; 2]| mouth.map_or(1.0, |m| ((maths::hypot(c[0] - m[0], c[1] - m[1]) - course.half) / (course.half * 5.0).max(60.0)).clamp(0.0, 1.0));
                 self.put_water(&bed, &level, &|c| -bank.at(c) * 0.12 * own(c), water, self.tract, out);
             }
-            let Some(land) = land else { continue };
-            // A strip of bare gravel or lush grass at the water's edge.
-            let (land, strip) = land.cut(&bank.plus(-rim), Side::Zone);
-            if let Some(s) = strip { self.put(&s, rim_cloth, self.tract, out); }
+            dry.extend(land);
+        }
+        dry
+    }
+
+    /// A strip of bare gravel or lush grass at the water's edge, where nobody has paved it.
+    fn banks(&self, pieces: Vec<Poly>, out: &mut Laid) -> Vec<Poly> {
+        let bank = self.spread.lean(BANK);
+        if !pieces.iter().any(|p| p.corners().iter().any(|c| bank.at(*c) < 12.0)) { return pieces; }
+        let knots = self.facet.knots.map(|k| &self.net.knots[k as usize]);
+        let nearest = knots.iter().filter_map(|k| self.scope.courses.bank(k.at)).min_by(|a, b| a.off.total_cmp(&b.off));
+        let Some(half) = nearest.map(|n| self.scope.courses.list[n.course].half) else { return pieces };
+        let rim = (1.2 + half * 0.12).min(9.0);
+        let cloth = Cloth::Plain(if half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow });
+        let mut dry = Vec::new();
+        for p in pieces {
+            let (land, strip) = p.cut(&bank.plus(-rim), Side::Zone);
+            if let Some(s) = strip { self.put(&s, cloth, self.tract, out); }
             dry.extend(land);
         }
         dry
@@ -550,13 +563,18 @@ impl Cutting<'_, '_> {
             },
             Use::Meadow => self.put(&p, Cloth::Meadow { tract }, tract, out),
             Use::Orchard => self.put(&p, Cloth::Plain(GroundInk::Meadow), tract, out),
-            Use::Planted => self.put(&p, Cloth::Plain(GroundInk::ForestFloor), tract, out),
+            // Seedlings are set in grass, and it is years before they shade it out.
+            Use::Planted => {
+                const SHADE_YEARS: f64 = 9.0;
+                let day = self.scope.when.day;
+                let since = self.scope.sight.land.tracts.get(tract).map_or(0.0, |t| t.held.iter().filter(|h| h.what == Use::Planted).map(|h| day.years_since(h.since)).fold(0.0, f64::max));
+                if since < SHADE_YEARS { self.open(p, None, tract, out) } else { self.put(&p, Cloth::Plain(GroundInk::ForestFloor), tract, out) }
+            }
             Use::Pasture => self.open(p, None, tract, out),
             Use::Wood => self.open(p, self.spread.kept_woods(plan.stock.held as f64), tract, out),
-            Use::Town => {
-                let ink = if lot.outer < 0.4 { GroundInk::Paving } else if lot.outer < 0.75 { GroundInk::Yard } else { GroundInk::Garden };
-                self.put(&p, Cloth::Plain(ink), tract, out)
-            }
+            // Yards, gardens and streets have ground of their own (`things::streets`). What is left
+            // of a town's ground is its crofts and greens.
+            Use::Town => if lot.outer < 0.3 { self.put(&p, Cloth::Plain(GroundInk::Yard), tract, out) } else { self.open(p, None, tract, out) },
             Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water => self.open(p, self.spread.wild_woods(), tract, out),
         }
         out.tone = [0; 2];

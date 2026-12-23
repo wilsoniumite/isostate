@@ -10,7 +10,7 @@ use crate::WIDER;
 use base::geo::{Bounds, cross};
 use base::*;
 use facts::{Medium, WayKind};
-use land::{SiteUse, StreetPlan, Wet};
+use land::{SiteUse, Wet};
 use record::Sight;
 use ways::PieceWhat;
 
@@ -21,9 +21,8 @@ pub(super) enum Runs { Street(StreetId), Link(LinkId), Reach(ReachId) }
 pub(super) struct Strip {
     pub line: Vec<Spot>,
     pub half_m: f64,
-    /// For a street, how far its front row of houses reaches beyond its paving.
+    /// For a street, how far its plots reach beyond its paving.
     pub built_m: f64,
-    pub laid: Day,
     pub of: Runs,
     around: Bounds,
 }
@@ -32,23 +31,8 @@ pub(super) struct Around {
     pub yards: Vec<(SiteId, Ring, Bounds)>,
     pub strips: Vec<Strip>,
     ponds: Vec<(Ring, Bounds)>,
-    /// Places kept open: a market.
-    open: Vec<(Spot, f64)>,
     /// The sea or a great lake may be near, and then every spot has to be asked for.
     shore: bool,
-}
-
-/// Half the width of a street from wall to wall, as drawn.
-pub(super) fn half_street(plan: StreetPlan) -> f64 {
-    match plan {
-        StreetPlan::OldRoad => 6.5,
-        StreetPlan::Grid => 6.0,
-        StreetPlan::Curve => 5.5,
-        StreetPlan::Row => 5.0,
-        StreetPlan::Close => 4.8,
-        StreetPlan::Lane => 4.4,
-        StreetPlan::Quay => 8.0,
-    }
 }
 
 /// Half the width of a way, as drawn.
@@ -75,7 +59,7 @@ impl Around {
     pub fn of(here: &Here, box_: &Bounds) -> Around {
         let sight = here.sight;
         let (land, day) = (&sight.land, sight.day);
-        let mut a = Around { yards: Vec::new(), strips: Vec::new(), ponds: Vec::new(), open: Vec::new(), shore: false };
+        let mut a = Around { yards: Vec::new(), strips: Vec::new(), ponds: Vec::new(), shore: false };
         for id in land.sites_in(box_, day) {
             let s = &land.sites[id];
             // Rails and roads are asked for as they are drawn, which is wider.
@@ -84,23 +68,24 @@ impl Around {
         }
         for id in land.streets_in(&box_.grown(60.0), day) {
             let s = &land.streets[id];
-            let (half_m, built_m) = here.front(id);
-            a.strips.push(Strip { around: s.line.bounds(), line: s.line.0.clone(), half_m, built_m, laid: s.laid, of: Runs::Street(id) });
+            // The plots behind the houses are somebody's as well.
+            let (half_m, built_m) = (s.half_m as f64, s.deep_m as f64);
+            a.strips.push(Strip { around: s.line.bounds(), line: s.line.0.clone(), half_m, built_m, of: Runs::Street(id) });
         }
         for id in sight.ways.links_in(&box_.grown(40.0), day) {
             let half_m = half_way(sight, id);
             if half_m <= 0.0 || sight.ways.is_natural(id) { continue; }
             let l = &sight.ways.links[id];
             for line in above_ground(l) {
-                a.strips.push(Strip { around: Bounds::of(&line), line, half_m, built_m: 0.0, laid: l.opened, of: Runs::Link(id) });
+                a.strips.push(Strip { around: Bounds::of(&line), line, half_m, built_m: 0.0, of: Runs::Link(id) });
             }
         }
         // A river's own half width is at most some hundreds of metres.
         for (id, around) in here.ix.reaches_in(&box_.grown(400.0)) {
             let r = &land.reaches[id];
-            let half_m = r.wide_m as f64 * WIDER as f64 / 2.0;
+            let half_m = r.bed_m() as f64 / 2.0;
             if !around.grown(half_m + 5.0).meets(box_) { continue; }
-            a.strips.push(Strip { around, line: r.line.0.clone(), half_m, built_m: 0.0, laid: Day(i32::MIN), of: Runs::Reach(id) });
+            a.strips.push(Strip { around, line: r.line.0.clone(), half_m, built_m: 0.0, of: Runs::Reach(id) });
         }
         for (_, p) in land.lakes.iter() {
             let around = p.edge.bounds();
@@ -113,8 +98,6 @@ impl Around {
         });
         a
     }
-
-    pub fn keep_open(&mut self, at: Spot, round_m: f64) { self.open.push((at, round_m)); }
 
     /// How much of a strip somebody has to keep off, or nought if it is their own.
     fn hits_strips(&self, p: Spot, q: Spot, wide: &dyn Fn(&Strip) -> f64) -> bool {
@@ -137,7 +120,6 @@ impl Around {
         for (ring, around) in &self.ponds {
             if around.meets(&here) && (ring.holds(p) || ring.holds(q)) { return false; }
         }
-        if self.open.iter().any(|(at, round)| off_stretch(p, q, *at) < *round) { return false; }
         if self.shore && [p, q].iter().any(|s| sight.land.under(*s).is_none_or(|u| !matches!(u.wet, Wet::Dry | Wet::River(_)))) { return false; }
         !self.hits_strips(p, q, wide)
     }
@@ -153,7 +135,7 @@ impl Around {
 }
 
 /// The parts of a line that do not run under ground.
-fn above_ground(l: &ways::Link) -> Vec<Vec<Spot>> {
+pub(super) fn above_ground(l: &ways::Link) -> Vec<Vec<Spot>> {
     let under: Vec<(f64, f64)> = l.pieces.iter().filter(|p| p.what == PieceWhat::Tunnel).map(|p| (p.from_m as f64, p.to_m as f64)).collect();
     if under.is_empty() { return vec![l.line.0.clone()]; }
     let mut out = Vec::new();

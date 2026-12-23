@@ -47,4 +47,40 @@ pub struct FirstTown {
     pub people: u32,
     pub country_people: u32,
     pub tracts: Vec<TractId>,
+    /// Its own streets with the houses along them, as they have come about by the first day.
+    /// They are drawn before any part opens, so that nobody stakes out a yard across one.
+    pub streets: Vec<FirstStreet>,
+    /// Ground among them that has long been taken for what a town has in common.
+    pub kept: Vec<OldYard>,
+    /// How far from the market place nineteen rooms in twenty lie.
+    pub reach_m: f64,
+}
+
+/// One street of an old town. Its houses have no owner yet.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FirstStreet {
+    pub line: Line,
+    pub plan: land::StreetPlan,
+    pub half_m: f32,
+    pub deep_m: f32,
+    /// What a room there saves its people in journeys, in hours a year.
+    pub saves: f32,
+    pub laid: i32,
+    pub houses: Vec<land::Houses>,
+}
+
+/// A yard for a church, a market hall or the like.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct OldYard { pub what: BuildId, pub built: i32, pub edge: Ring, pub gate: Spot }
+
+impl FirstTown {
+    /// Would a yard lie on one of its streets, their plots or another yard?
+    pub fn stands_on(&self, edge: &Ring) -> bool {
+        let around = edge.bounds();
+        self.kept.iter().any(|k| k.edge.overlaps(edge))
+            || self.streets.iter().any(|s| {
+                let wide = (s.half_m + s.deep_m) as f64;
+                s.line.bounds().grown(wide).meets(&around) && s.line.strip(2.0 * wide).overlaps(edge)
+            })
+    }
 }

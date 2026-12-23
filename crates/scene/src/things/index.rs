@@ -4,8 +4,7 @@
 //! to one patch while it is being made, and remembers what was found for the streets and
 //! towns in it.
 
-use super::around::half_street;
-use super::{houses, inks, seen};
+use super::{houses, inks, places, seen};
 use crate::GroundInk;
 use crate::ground::near::{Box4, Near};
 use base::geo::Bounds;
@@ -15,7 +14,6 @@ use facts::{BuildKind, Medium, Travels};
 use kit::Ink;
 use land::SiteUse;
 use record::Sight;
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -40,6 +38,8 @@ pub(super) struct Index {
     /// Shops that every town counts among its small works.
     shops_of: BTreeMap<TownId, u32>,
     carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
+    /// Streets that lie together, and where to find them.
+    places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
 }
@@ -168,21 +168,25 @@ pub(super) struct Here<'a> {
     pub ix: Arc<Index>,
     /// The year as this patch knows it.
     pub year: i32,
-    fronts: RefCell<BTreeMap<StreetId, (f64, f64)>>,
 }
 
 impl<'a> Here<'a> {
-    pub fn of(sight: &'a Sight, bounds: &Bounds) -> Here<'a> { Here { sight, ix: Index::of(sight), year: seen::year(bounds, sight.day), fronts: RefCell::default() } }
+    pub fn of(sight: &'a Sight, bounds: &Bounds) -> Here<'a> { Here { sight, ix: Index::of(sight), year: seen::year(bounds, sight.day) } }
 
-    /// Half the width of a street as drawn, a road that runs along it included, and how far
-    /// its front row of houses reaches beyond that.
-    pub fn front(&self, id: StreetId) -> (f64, f64) {
-        if let Some(f) = self.fronts.borrow().get(&id) { return *f; }
-        let s = &self.sight.land.streets[id];
-        let deep = houses::deepest(self.sight, &self.ix, id);
-        let front = (half_street(s.plan), deep);
-        self.fronts.borrow_mut().insert(id, front);
-        front
+    /// The places whose streets come near a box, each with the box round it.
+    pub fn places_in(&self, around: &Bounds) -> Vec<(Vec<StreetId>, Bounds)> {
+        let (list, near) = self.ix.places.get_or_init(|| {
+            let list = places::together(&self.sight.land, self.sight.day);
+            let whole = list.iter().map(|p| p.1).reduce(|a, b| Bounds { lo: Spot::new(a.lo.x.min(b.lo.x), a.lo.y.min(b.lo.y)), hi: Spot::new(a.hi.x.max(b.hi.x), a.hi.y.max(b.hi.y)) });
+            let near = whole.map(|w| {
+                let mut near = Near::over(box_of(&w), 2000.0);
+                for (i, p) in list.iter().enumerate() { near.put(box_of(&p.1), i as u32); }
+                near
+            });
+            (list, near)
+        });
+        let Some(near) = near else { return Vec::new() };
+        near.meeting(box_of(around)).into_iter().map(|i| &list[i as usize]).filter(|p| p.1.meets(around)).cloned().collect()
     }
 
     pub fn face(&self, id: TownId) -> Option<Arc<Face>> {

@@ -16,6 +16,8 @@ pub(crate) struct Bench<'a> {
     pub sight: &'a Sight,
     pub when: When,
     pub detail: Detail,
+    /// How many times doubled it is ([`crate::PatchKey::size`]).
+    pub size: u8,
     /// The ground of this patch, and the spot from which its metres are counted.
     pub bounds: Bounds,
     pub from: [f64; 2],
@@ -32,7 +34,13 @@ pub(crate) struct Bench<'a> {
     pub taken: Vec<(Ring, GroundInk)>,
     /// Extra ground of its own height: banks, cuttings, quays, pits, tips.
     pub shaped: GroundMesh,
+    /// Trees in gardens and along streets. `woods` plants them, for they have leaves only while
+    /// the others have.
+    pub trees: Vec<Tree>,
 }
+
+/// A tree that somebody planted by his house.
+pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64 }
 
 /// Pieces asked for in this patch, each once. The stage gives them their final numbers.
 #[derive(Default)]
