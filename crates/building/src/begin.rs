@@ -167,7 +167,7 @@ fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<
 /// Outlines, lakes and everybody who stands there.
 type LaidOut = (Vec<Stake>, Vec<(u32, Ring, f32)>, Vec<GroundWork>);
 
-fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
+pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
     let mut stakes = Vec::new();
     let mut floods = Vec::new();
     let mut works = Vec::new();
@@ -253,11 +253,11 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
 }
 
 /// Something the player puts there: no bill, no purse and nobody to ask.
-pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan) -> Project {
-    let (stakes, floods, _) = lay_out(look, &plan, &[]).unwrap_or_default();
+pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan, also: Vec<Also>) -> Project {
+    let (stakes, floods, _) = lay_out(look, &plan, &also).unwrap_or_default();
     // Its ground is entered when it is there; nothing has to be held for it before.
     let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
-    assemble(look, id, key, plan, Extra::default(), (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
+    assemble(look, id, key, plan, Extra { also, ..Extra::default() }, (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -364,6 +364,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
         let ask = LineAsk {
             kind: line.kind,
             from: ends[0],
+            via: line.via.clone(),
             to: ends[1],
             use_km: brings / km,
             use_m_up: brings / km / 25.0,

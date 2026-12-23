@@ -95,6 +95,7 @@ pub fn in_place(look: &Look, chain: &[(LinkId, bool)], kind: WayKindId) -> Optio
         work: GroundWork::default(),
         on: chain.iter().map(|c| c.0).collect(),
         in_place: true,
+        via: Vec::new(),
         guess: 0.0,
     })
 }

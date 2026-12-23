@@ -155,7 +155,7 @@ pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     // free however far it led, and the track to the next town went ten times round the bay by
     // boat.
     const GOES_KM: f64 = 1000.0;
-    let ask = LineAsk { kind, from, to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
+    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
     look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))
 }

@@ -195,6 +195,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         work,
         on,
         in_place: false,
+        via: c.via.clone(),
         guess: pounds,
     }
 }

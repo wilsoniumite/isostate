@@ -250,7 +250,7 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         let Some(from) = end(1.0) else { continue };
         let to = if on { end(-1.0) } else { None };
         if on && to.is_none() { continue; }
-        let ask = |from: Spot, to: Spot| LineAsk { kind, from, to, use_km: 60_000.0, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: known.clone() };
+        let ask = |from: Spot, to: Spot| LineAsk { kind, from, via: Vec::new(), to, use_km: 60_000.0, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: known.clone() };
         // Straight past the platforms, and only then wherever the ground is kind.
         let (p, q) = (s.step(along, 170.0), s.step(along, -170.0));
         let prices = Made { facts: all, land };
@@ -292,7 +292,7 @@ fn sidings(all: &Catalogue, land: &Land, ways: &mut Ways, board: &Board, id: Tow
         // It leaves the line well before the works, for no engine turns at a right angle.
         let from = [along - far * 1.3 - 120.0, along + far * 1.3 + 120.0].into_iter().find(|m| *m > 60.0 && *m < long - 60.0).and_then(|m| l.line.at(m)).map(|a| a.0);
         let Some(from) = from else { continue };
-        let ask = LineAsk { kind, from, to: gate, use_km: 4000.0, use_m_up: 60.0, reuse: false, most: f64::INFINITY, known: Vec::new() };
+        let ask = LineAsk { kind, from, via: Vec::new(), to: gate, use_km: 4000.0, use_m_up: 60.0, reuse: false, most: f64::INFINITY, known: Vec::new() };
         let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { continue };
         if plan.length_m > 4.0 * from.far(gate) { continue; }
         if !between_houses(land, &plan.line, gate, day) { continue; }

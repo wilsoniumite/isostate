@@ -293,6 +293,7 @@ impl Building {
             work: GroundWork { clears, ..GroundWork::default() },
             on: Vec::new(),
             in_place: false,
+            via: Vec::new(),
             guess: 0.0,
         };
         let why = Said::new("building.line.bridge").with(Arg::WayKind(l.kind)).with(Arg::Number(case.people / 365.0, Unit::Count)).with(Arg::Number(case.tonnes, Unit::Tonnes));

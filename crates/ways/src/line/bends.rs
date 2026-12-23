@@ -37,8 +37,9 @@ impl Course {
 }
 
 /// May the corner here be shifted or left out? Not on an old way, not on a ferry, and not where
-/// one goes on board: what lies behind a landing is land, and has to be built on.
-fn free(marks: &[Mark], i: usize) -> bool { marks[i].on.is_none() && !marks[i - 1..=i + 1].iter().any(|m| m.afloat) }
+/// one goes on board: what lies behind a landing is land, and has to be built on. And not where
+/// whoever asked wants the line to go by.
+fn free(c: &Case, marks: &[Mark], i: usize) -> bool { marks[i].on.is_none() && !marks[i - 1..=i + 1].iter().any(|m| m.afloat) && !c.via.contains(&marks[i].at) }
 
 /// A boat goes straight across. Leaves out what the search went by on the water, but for one
 /// place between two landings.
@@ -67,7 +68,7 @@ pub(crate) fn settle(c: &Case, mut marks: Vec<Mark>, step: f64) -> Vec<Mark> {
         let shift = step * [0.4, 0.2, 0.1][round];
         let mut i = 1;
         while i + 1 < marks.len() {
-            if !free(&marks, i) {
+            if !free(c, &marks, i) {
                 i += 1;
                 continue;
             }

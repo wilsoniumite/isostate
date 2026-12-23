@@ -919,6 +919,7 @@
 "way.costs.earth" = "Earthwork"
 "way.costs.over" = "Bridges, tunnels and locks"
 "way.costs.surface" = "What lies on top"
+"way.costs.stands" = "Stations, basins and lakes"
 "way.costs.ground" = "Ground, and whoever stands there"
 "way.costs.upkeep" = "To keep it, each year"
 "tip.way.costs.upkeep" = "What frost, rain and wheels wear off, and the hands that mind it."

@@ -158,7 +158,7 @@ fn draw(world: &World, setup: &Setup, text: &str) -> Result<(), String> {
     };
     let of = |w: ways::PieceWhat| s.line.pieces.iter().filter(|p| p.what == w).map(|p| (p.to_m - p.from_m) as f64).sum::<f64>();
     println!("  {:.1} km, up {:.0} m and {:.0} m; {:.0} m of bridges and viaducts, {:.0} m of tunnel", s.line.length_m / 1000.0, s.line.climb_m[0], s.line.climb_m[1], of(ways::PieceWhat::Bridge) + of(ways::PieceWhat::Viaduct), of(ways::PieceWhat::Tunnel));
-    println!("  costs {:.0} pounds (earth {:.0}, over and under {:.0}, surface {:.0}) and {:.0} for the ground{}, {:.0} a year to keep, {:.0} weeks", s.cost, s.parts[0], s.parts[1], s.parts[2], s.ground, if s.court { ", by a court" } else { "" }, s.upkeep, s.weeks);
+    println!("  costs {:.0} pounds (earth {:.0}, over and under {:.0}, surface {:.0}, stations and basins {:.0}) and {:.0} for the ground{}, {:.0} a year to keep, {:.0} weeks", s.cost, s.parts[0], s.parts[1], s.parts[2], s.parts[3], s.ground, if s.court { ", by a court" } else { "" }, s.upkeep, s.weeks);
     println!("  {:.0} t and {:.0} travellers a year go now at {:.3} and {:.3}; by it {:.0} and {:.0} at {:.3} and {:.3} and the toll", s.now[0], s.now[1], s.pays[0], s.pays[1], s.then[0], s.then[1], s.would[0], s.would[1]);
     println!("  tolls {:.0} a year, everybody together saves {:.0}; worth {:.0} to {:?}{}", s.tolls, s.saves, s.worth, s.layer, if s.ahead { "; nobody here knows yet how to lay it" } else { "" });
     Ok(())

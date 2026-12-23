@@ -334,6 +334,9 @@ impl Ways {
 pub struct LineAsk {
     pub kind: WayKindId,
     pub from: Spot,
+    /// Spots between the two ends that it has to go by, in their order. It rounds the corner
+    /// there as it would any other, so it may pass a little beside them.
+    pub via: Vec<Spot>,
     pub to: Spot,
     /// Worth of one tonne carried a kilometre and lifted a metre over the whole life of
     /// the way, so that a busy line is laid straighter than a quiet one.
@@ -388,6 +391,8 @@ pub struct LinePlan {
     /// These are all of it: it lies where they lie, and only its surface or its lanes are new.
     /// No line finder says so; it is for whoever betters a way.
     pub in_place: bool,
+    /// Where it had to go by. Whoever has to look for another line asks with these again.
+    pub via: Vec<Spot>,
     pub guess: f64,
 }
 

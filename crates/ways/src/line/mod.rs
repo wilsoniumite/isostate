@@ -73,8 +73,11 @@ pub(crate) struct Case<'a> {
     pub land: &'a Land,
     pub relief: &'a Relief,
     pub bill: Bill<'a>,
+    /// Of the leg that is looked at, and in the end of the whole line.
     pub ends: [End; 2],
     pub far: f64,
+    /// Where the line has to go by. A corner there is rounded and not shifted.
+    pub via: Vec<Spot>,
     pub tracks: Vec<Track>,
     /// Lakes that people have made. The sheet does not know them.
     made: Vec<(Bounds, LakeId)>,
@@ -194,9 +197,12 @@ impl Case<'_> {
                 let n = edge.0.len();
                 let corner = |i: usize| Ring(vec![edge.0[i], edge.0[(i + 1) % n], edge.0[(i + 2) % n]]).middle();
                 let inside = std::iter::once(edge.middle()).chain((0..n).map(corner)).find(|s| edge.holds(*s));
-                inside.is_none_or(|s| self.bill.ground(s).is_some())
-            })
-        })
+                inside.map_or(Some(0.0), |s| self.bill.ground(s).map(|m2| m2 * edge.area_m2()))
+            });
+            // Inside it every square metre has its price already.
+            if !walls::enters(edge, from, to) { all += wants?; } else { wants?; }
+        }
+        Some(all)
     }
 
     /// Pounds for a square metre of a short stretch, the mean of it, and more than anything if a
@@ -237,21 +243,25 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         Medium::River => return afloat::by_river(w, land, kind, ask, prices),
         _ => {}
     }
-    let far = ask.from.far(ask.to);
-    if far < 1.0 { return None; }
+    let mut points = vec![ask.from];
+    for p in ask.via.iter().chain([&ask.to]) { if points[points.len() - 1].far(*p) >= 1.0 { points.push(*p); } }
+    if points.len() < 2 { return None; }
+    let legs: Vec<f64> = points.windows(2).map(|p| p[0].far(p[1])).collect();
+    let (far, longest, shortest) = legs.iter().fold((0.0, 0.0f64, f64::INFINITY), |(all, most, least), l| (all + l, most.max(*l), least.min(*l)));
     let bill = Bill::new(all, ask, prices)?;
     let relief = w.relief(land);
     // As fine as such a way can bend, and no finer than the length of the line deserves. Nobody
     // sets out with a chain what carts wear for themselves: they turn off a furlong before.
     let deserves = far / if kind.worn { 60.0 } else { 200.0 };
-    let finest = (0.5 * bill.tightest).max(deserves.clamp(12.0, 120.0)).min(far / 3.0);
-    let around = Bounds::of(&[ask.from, ask.to]).grown(search::country(far) / 2.0);
+    let finest = (0.5 * bill.tightest).max(deserves.clamp(12.0, 120.0)).min(shortest / 3.0);
+    let around = Bounds::of(&points).grown(search::country(longest) / 2.0);
     let mut c = Case {
         ways: w,
         land,
         relief,
         ends: [ask.from, ask.to].map(|at| End { at, high: height_there(w, land, relief, at) }),
         far,
+        via: points[1..points.len() - 1].to_vec(),
         tracks: tracks::near(w, land, all, ask, &bill, &around),
         walls: Walls::of(land, &around),
         made: land.lakes.iter().filter(|(_, p)| p.dam.is_some()).map(|(id, p)| (p.edge.bounds(), id)).filter(|(b, _)| b.meets(&around)).collect(),
@@ -261,18 +271,18 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         bill,
     };
 
-    let mut step = (far / 36.0).clamp(finest, finest.max(3000.0));
-    let mut last = step <= finest * 1.2;
-    let mut found = search::over(&c, step, &search::Within::Country, last)?;
-    while !last {
-        let before = step;
-        step = (step / 3.0).max(finest);
-        last = step <= finest * 1.2;
-        // Close by, what was free country may turn out to be a yard. Then the line goes
-        // round it, if need be by a wider bend.
-        let near = |half: f64| search::over(&c, step, &search::Within::Near(&found, half), last);
-        found = near(before * 2.2).or_else(|| near(before * 5.0))?;
+    // From each spot that it has to go by to the next.
+    let (mut found, mut step) = (Vec::new(), finest);
+    for (leg, far) in points.windows(2).zip(&legs) {
+        c.ends = [leg[0], leg[1]].map(|at| End { at, high: height_there(w, land, relief, at) });
+        c.far = *far;
+        c.priced.borrow_mut().clear();
+        let one;
+        (one, step) = closer_and_closer(&c, finest)?;
+        found.extend(one.into_iter().skip(usize::from(!found.is_empty())));
     }
+    c.ends = [ask.from, ask.to].map(|at| End { at, high: height_there(w, land, relief, at) });
+    c.far = far;
     c.square_cm = 1000.0;
     c.priced.borrow_mut().clear();
     let (found, from_there) = without_ends(&c, found)?;
@@ -295,6 +305,24 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         break;
     }
     plan
+}
+
+/// The search over the country between the two ends of a leg, and then again and again near the
+/// line that was found; and how far apart the places lay at last.
+fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> {
+    let mut step = (c.far / 36.0).clamp(finest, finest.max(3000.0));
+    let mut last = step <= finest * 1.2;
+    let mut found = search::over(c, step, &search::Within::Country, last)?;
+    while !last {
+        let before = step;
+        step = (step / 3.0).max(finest);
+        last = step <= finest * 1.2;
+        // Close by, what was free country may turn out to be a yard. Then the line goes
+        // round it, if need be by a wider bend.
+        let near = |half: f64| search::over(c, step, &search::Within::Near(&found, half), last);
+        found = near(before * 2.2).or_else(|| near(before * 5.0))?;
+    }
+    Some((found, step))
 }
 
 /// The height at which a way has to begin at a spot: that of the way that is there, or of

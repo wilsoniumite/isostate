@@ -408,6 +408,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
         .part("way.costs.earth", s.parts[0], Unit::Pounds)
         .part("way.costs.over", s.parts[1], Unit::Pounds)
         .part("way.costs.surface", s.parts[2], Unit::Pounds)
+        .part("way.costs.stands", s.parts[3], Unit::Pounds)
         .part("way.costs.ground", s.ground, Unit::Pounds);
     let goes = |n: [f64; 2]| c.say(&Said::new("way.goes").with(Arg::Number(n[0], Unit::Tonnes)).with(Arg::Number(n[1], Unit::Count)));
     let a_line = |word: &str, value: String, about: ui::Tip| pair(term(c.w(word), TextLook::Small, about), body(value));

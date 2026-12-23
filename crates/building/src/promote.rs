@@ -511,6 +511,7 @@ impl Building {
         let ask = LineAsk {
             kind,
             from: spots[0],
+            via: Vec::new(),
             to: spots[1],
             use_km: (tonnes * rate.tonne_km + people * (rate.person_km + rate.hours_km * hour)) * years,
             use_m_up: tonnes * rate.tonne_m_up * years,
@@ -624,6 +625,12 @@ impl Building {
     fn route_of(&self, look: &Look, a: End, b: End) -> Option<Vec<(LinkId, bool)>> {
         if b.works.is_some() { return look.ways.route(look.land, b.spot, a.spot, &look.board.rates, Travels::Loose, look.facts).map(|r| r.links); }
         look.board.routes.get(a.town).and_then(|r| r.loads.get(b.town)).and_then(Option::as_ref).map(|r| r.links.clone())
+    }
+
+    /// The same for a line that somebody else draws to a town.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn stop_in(&self, look: &Look, kind: &WayKind, town: TownId, toward: Spot, tonnes: f64, people: f64, years: f64, which: u8) -> Option<(Spot, Vec<Also>)> {
+        self.stop(look, kind, End::of(look, town)?, toward, tonnes, people, years, which)
     }
 
     /// Where a line stops at one of its ends: at a stop that is there already, at the gate

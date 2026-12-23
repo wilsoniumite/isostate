@@ -6,7 +6,7 @@ use crate::company::{Standing, Stop};
 use crate::joins::Place;
 use crate::menders::Minded;
 use crate::names::Named;
-use crate::project::{Over, Phase, Project, tag};
+use crate::project::{Also, Over, Phase, Project, tag};
 use crate::{Building, Net, SELF, begin, built_call, given, links, prices, roads};
 use base::*;
 use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
@@ -380,7 +380,9 @@ impl Building {
                 let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);
                 // Rails want somebody to mend them, so they are the region's. Nobody keeps a lane.
                 let owner = if own_line { Party::State } else { Party::Nobody };
-                self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [from, to] }, None);
+                let id = self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [from, to] }, None, drawn.also);
+                // Whoever thinks of another such way between the two finds this one.
+                if drawn.towns[0] != drawn.towns[1] { self.leg_towns.insert(id, drawn.towns); }
                 true
             }
             EditWhat::Public { at, build, size } => {
@@ -391,7 +393,7 @@ impl Building {
                 let gate = edge.0[0].toward(edge.0[1], 0.5);
                 let work = look.land.ground_work(&edge, b.weighs_t_m2, look.facts);
                 let plot = Plot { edge, gate, tract, work, to_boats_m: None, to_river_m: None };
-                self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Public { build: *build, size: *size }, Some(plot));
+                self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Public { build: *build, size: *size }, Some(plot), Vec::new());
                 true
             }
             EditWhat::Close { thing: Thing::Link(id) } => self.shut_link(look, tray, *id),
@@ -434,12 +436,14 @@ impl Building {
         there
     }
 
-    fn put_there(&mut self, look: &Look, tray: &mut Tray, town: TownId, for_whom: Party, what: ProjectWhat, plot: Option<Plot>) {
+    #[allow(clippy::too_many_arguments)]
+    fn put_there(&mut self, look: &Look, tray: &mut Tray, town: TownId, for_whom: Party, what: ProjectWhat, plot: Option<Plot>, also: Vec<Also>) -> ProjectId {
         let plan = Plan { for_whom, purse: PurseId(0), town, what, plot, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
         let id = self.new_id();
         let key = begin::key_of_plan(look, &plan).and(key_of("by hand").0);
-        let mut p = begin::by_hand(look, id, key, plan);
+        let mut p = begin::by_hand(look, id, key, plan, also);
         p.go_to_the_ground(look, tray);
         self.live.push(p);
+        id
     }
 }

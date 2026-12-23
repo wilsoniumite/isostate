@@ -355,11 +355,13 @@ impl Project {
     }
 
     /// The day after: another place, and another bill.
-    pub fn find_elsewhere(&mut self, look: &Look, why: Said) {
+    pub fn find_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
         if !begin::find_place_again(look, self) {
             self.over = Some(Over::GivenUp(why));
             return;
         }
+        // What the player puts there has no bill, and nobody to give it coin.
+        if self.purse.is_none() && self.stages.is_empty() { return self.go_to_the_ground(look, tray); }
         // The ground is another, so its bill is too.
         if let Some(drawn) = self.draw(look) {
             self.bill = drawn.coin + self.ground.pays;

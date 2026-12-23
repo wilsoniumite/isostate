@@ -344,7 +344,7 @@ impl Project {
                 }
             }
             Phase::Gathering if self.ground.elsewhere.is_some() => {
-                if look.day > self.asked { if let Some(why) = self.ground.elsewhere.take() { self.find_elsewhere(look, why); } }
+                if look.day > self.asked { if let Some(why) = self.ground.elsewhere.take() { self.find_elsewhere(look, tray, why); } }
             }
             Phase::Gathering => {
                 if look.turn(self.key, 365, "read the plan again") { self.read_again(look, tray); }
