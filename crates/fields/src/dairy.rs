@@ -7,8 +7,9 @@
 //! fire and the dairymaid's hours, and the whey goes to the pigs. That is why there are cows at all
 //! beyond the last mile round a town, and why a hill country sells cheese.
 //!
-//! No rule names milk. Whatever comes off a beast or a field, spoils within days, and is what most
-//! of a kitchen recipe is made of, is made up at the farm in the same way.
+//! No rule names milk. Whatever a living beast gives day by day, that spoils within days and is what
+//! most of a kitchen recipe is made of, is made up at the farm in the same way. What a field gives
+//! all at once in its week goes to those who have a press or a pan for it.
 
 use crate::given::*;
 use crate::lay::Lay;
@@ -40,7 +41,7 @@ pub(crate) fn made_at_the_farm(all: &Catalogue, r: &Recipe, soon: f64) -> Option
     let weight = |t: &&(GoodId, f64)| all.goods[t.0].weight_t * t.1;
     let main = r.takes.iter().max_by(|a, b| weight(a).total_cmp(&weight(b)).then(b.0.cmp(&a.0)))?;
     let whole: f64 = r.takes.iter().map(|t| weight(&t)).sum();
-    let ours = all.herds.rows().iter().flat_map(|h| &h.gives).chain(all.crops.rows().iter().flat_map(|c| &c.gives)).any(|g| g.0 == main.0);
+    let ours = all.herds.rows().iter().flat_map(|h| &h.gives).any(|g| g.0 == main.0);
     let keeps = r.makes.iter().map(|m| all.goods[m.0].spoils_a_day).fold(f64::INFINITY, f64::min);
     (ours && weight(&main) > 0.8 * whole && all.goods[main.0].spoils_a_day > soon && keeps < 0.25 * soon).then_some(main.0)
 }
