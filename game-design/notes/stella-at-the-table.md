@@ -176,3 +176,28 @@ The slip read: *To Sir Henry Loxley, of Skell: the old low pit is dry by January
 - **So there is a desk:** what you have, what you owe and by when, who is away and why. Always in sight, never told. From now on it stands under each turn at the table.
 - **When not choosing costs something, say so in that moment,** with the figure.
 - **Loans: one from each lender, three sizes,** and nothing else to set. Claude's addition: lenders differ in the favour that they ask, not in the rate. When banks become lawful, there is simply one more door to click on.
+
+## Not the price: what is made and what is used
+
+> I'm going to check the price of coal. No, actually, specifically, I would do what I would do in Victoria 3. I wouldn't check the price. I would look at the supply and demand rates. Like, obviously, I probably still want to build it, but if, like, there's a way oversupply of coal, then I'm going to hold off. I mean, I wanted the tech to be able to have it in my back pocket, but I know that, like, mining in an open pit is probably still cheaper. So if we don't need it yet, then maybe I wouldn't actually do it. I might want to save that money for building that tool works that I was looking at earlier.
+
+**What Claude takes from it**
+
+- **The market screen shows two bars for each good: made here, used here.** The third column says where the rest goes: by sea, or on a heap. No price on the first page.
+- In the sandbox a price moves until a market clears, so there is no "oversupply" to read off as in Victoria 3. The honest version of it is *what comes in by sea, what leaves, and what lies in heaps.* All three are last year's true tons, so this shows a gap without forecasting anything.
+- **What two bars cannot say is where.** Good coal is short by 5,000 tons, but nearly all of that is at the coast, and coal is heavy. The map has to stand beside the bars.
+- **"In my back pocket":** she wants to own a way before she uses it. Knowing and building are two steps, and the first must be worth having by itself. [Page 14](../14-getting-ahead.md) has *seen* and *can do*, which fits.
+- She compares two buildings for the same money, unprompted. That is the game she wants to play in 1750.
+- **Claude's own mistake:** the turn before gave the engine's price and forgot her trait *Not afraid of mud* (a third less for what she helps to build). A card has to put itself into the price. Nobody can be asked to remember it.
+
+## A closed region, and a market you can cut out with your finger
+
+> It looks like both are good deals, if I'm right. When you say what comes in by sea, obviously in our region it's isolated, so there's nothing coming in by sea, but I suppose you mean like Garing and a few of the nearby towns. Like I think supply and demand in this case could actually be, you click on a sub part of the full regional box and you can see this breakdown. What is sort of this set of towns or this single town using and selling versus what is the whole economy using and selling? Because that's sort of the distinction. It's like, well, the thing that is profitable is building a coal mine closer to the tool works rather than shipping it from the other side of the region. That's the kind of thing I'm hunting for. I think I'd build the toolworks first. And if I have money left over, then also the coal thingy.
+
+**What Claude takes from it**
+
+- **She caught a real fault, and read it more kindly than it deserved.** The region is closed: "People may arrive by sea; goods do not" ([the game](../../isolated-state-design/01-the-game.md)), and that is her own decision of 18 December. The table game had foreign iron, corn sent abroad and sea coal from nowhere. No checker had noticed, because all of them compared the study with itself.
+- **The market screen is a map with a choice of towns.** Pick one, some or all: what was made there, what was used there, and how much came from elsewhere. In a closed region the whole always balances, so *the gap only exists for a part*, and that is where a works belongs. This is von Thünen's own question, and the best screen of the evening.
+- **What she hunts for: two things made far apart that could be made side by side.**
+
+**To be mended after the game,** all from the same fault: bill 4 (corn sent abroad), 14 (raw wool leaving the region), 15 (a duty on foreign iron and cloth), 23 (corn stays in the region) and perhaps 8 in [the thirty bills](../table/3-thirty-bills.md); the iron with foreign stamps, and what Uncle Simon hears about it; Silas Rook's trade in [the others](../table/4-the-others.md). People and news may still come over the sea, so [page 14](../14-getting-ahead.md) holds, if somebody goes there and no goods come back.
