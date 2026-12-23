@@ -94,6 +94,8 @@ pub struct State {
     /// Houses of the old country that have no ground yet: it is looked for on the first evening,
     /// when the streets lie that they stand along.
     pub(crate) of_old: Vec<build::OfOld>,
+    /// The villages of the old country have their churches as soon as they are on the board.
+    pub(crate) churches: bool,
 }
 
 /// One ware in one town, if the board has it.
@@ -107,7 +109,7 @@ impl State {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         let old = opening.beginning.start != Start::NewLand;
-        let mut s = State { book: laws::Book::open(look), level: 1.0, able: 1.0, stands: old, ..State::default() };
+        let mut s = State { churches: old, book: laws::Book::open(look), level: 1.0, able: 1.0, stands: old, ..State::default() };
         let seat = (0..opening.towns.len()).max_by(|a, b| {
             let size = |i: usize| opening.towns[i].people;
             size(*a).cmp(&size(*b)).then(b.cmp(a))
@@ -281,6 +283,10 @@ impl Part for State {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for old in std::mem::take(&mut self.of_old) { build::of_old(self, look, tray, &old); }
+        if self.churches && !look.board.villages.is_empty() {
+            self.churches = false;
+            build::village_churches(look, tray);
+        }
         self.calls(look, done, tray);
         self.answers(look, done, tray);
         self.received(look, done);

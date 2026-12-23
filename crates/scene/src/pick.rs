@@ -67,11 +67,20 @@ pub(crate) fn pick(stage: &Stage, sight: &Sight, eye: &Eye, screen: [f32; 2]) ->
     let way = aim.toward(screen);
     let ground = comes_down(land, &aim, way, hills);
     let most = ground.map_or(2.0e6, |g| g.0);
-    if let Some((_, of, at)) = stands_there(stage, &aim, way, hills, most) { return Some((of, at)); }
+    // From where its houses cannot be told apart a roof says which village it is in, and from
+    // nearer by which lane.
+    let of_a_village = |of: Thing, far: f64| match of {
+        Thing::Street(s) if far > APART_M => sight.board.lane_of.get(s).copied().flatten().map_or(of, Thing::Village),
+        _ => of,
+    };
+    if let Some((far, of, at)) = stands_there(stage, &aim, way, hills, most) { return Some((of_a_village(of, far), at)); }
     let (far, at) = ground?;
     let spot = Spot::from_m(at[0], at[1]);
-    Some((lies_there(sight, spot, far * REACH)?, spot))
+    Some((of_a_village(lies_there(sight, spot, far * REACH)?, far), spot))
 }
+
+/// From this far a village is a few roofs.
+const APART_M: f64 = 1500.0;
 
 /// The nearest piece the ray goes through, before it comes to the ground.
 fn stands_there(stage: &Stage, aim: &Aim, way: DVec3, hills: f64, most: f64) -> Option<(f64, Thing, Spot)> {
@@ -213,6 +222,17 @@ pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
         Thing::Town(t) => board.towns.get(t).map(|t| {
             let round = (maths::sqrt(t.built_m2.max(0) as f64 / maths::PI) * 1.1).max(60.0);
             Ring((0..48).map(|i| t.middle.step(maths::TAU * i as f64 / 48.0, round)).collect())
+        }),
+        Thing::Village(id) => board.villages.get(id).map(|v| {
+            // As far as its lanes go.
+            let round = land
+                .streets_in(&Bounds::of(&[v.at]).grown(1500.0), sight.day)
+                .into_iter()
+                .filter(|s| board.lane_of.get(*s).copied().flatten() == Some(id))
+                .flat_map(|s| land.streets[s].line.0.iter())
+                .map(|p| p.far(v.at))
+                .fold(120.0, f64::max);
+            Ring((0..48).map(|i| v.at.step(maths::TAU * i as f64 / 48.0, round * 1.1)).collect())
         }),
         _ => None,
     };

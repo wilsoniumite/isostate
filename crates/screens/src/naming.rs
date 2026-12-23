@@ -139,6 +139,8 @@ impl<'a> Names<'a> {
         let site = sight.land.sites.get(id)?;
         if let Some((w, _)) = sight.board.works.iter().find(|(_, w)| w.site == Some(id)) { return self.name(&Arg::Works(w)); }
         let key = match site.what {
+            // The church of a village is not the town's.
+            SiteUse::Public(b) if let Some(v) = self.village_at(site.gate) => return Some(self.say(Said::new("name.public").with(Arg::Build(b)).with(Arg::Village(v)))),
             SiteUse::Public(b) => return Some(match site.town {
                 Some(t) => self.say(Said::new("name.public").with(Arg::Build(b)).with(Arg::Town(t))),
                 None => self.name(&Arg::Build(b))?,
@@ -214,6 +216,14 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// The village a spot belongs to, if it lies among its houses and not in a town.
+    fn village_at(&self, at: Spot) -> Option<VillageId> {
+        const AMONG_M: f64 = 900.0;
+        let b = &self.sight?.board;
+        let (far, v) = b.villages_alive().map(|(id, v)| (v.at.far(at), id)).filter(|v| v.0 < AMONG_M).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
+        b.towns_alive().all(|(_, t)| t.middle.far(at) > far && t.is_out(at)).then_some(v)
+    }
+
     /// The town whose middle lies nearest.
     pub fn nearest(&self, at: Spot) -> Option<TownId> { nearest_town(self.sight?, at) }
     fn near(&self, key: &'static str, at: Spot) -> String {
@@ -227,7 +237,9 @@ impl<'a> Names<'a> {
         let named = match thing {
             Thing::Region => Some(self.word("name.region")),
             Thing::Street(s) => self.sight.and_then(|x| {
+                let village = x.board.lane_of.get(s).copied().flatten();
                 let s = x.land.streets.get(s)?;
+                if let Some(v) = village { return Some(self.say(Said::new("name.lane").with(Arg::Village(v)).with(Arg::Year(s.laid.year())))); }
                 Some(self.say(Said::new("name.street").with(Arg::Town(s.town)).with(Arg::Year(s.laid.year()))))
             }),
             Thing::Reach(r) => self.sight.and_then(|x| {

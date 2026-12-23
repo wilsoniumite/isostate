@@ -605,6 +605,7 @@ impl Running {
         };
         match thing {
             Thing::Town(t) => town(t),
+            Thing::Village(v) => s.board.villages.get(v).map(|v| (v.at, 1800.0)),
             Thing::Tract(t) => s.land.tracts.get(t).map(|t| (t.middle, 3500.0)),
             Thing::Site(x) => site(x),
             Thing::Street(x) => s.land.streets.get(x).and_then(|x| Some((x.line.at(x.line.length_m() / 2.0)?.0, 700.0))),

@@ -19,6 +19,8 @@ pub struct Board {
     /// By `towns`.
     pub towns: Table<TownId, TownLine>,
     pub villages: Table<VillageId, VillageLine>,
+    /// Of which village each street is a lane. None: it is one of a town's own.
+    pub lane_of: Table<StreetId, Option<VillageId>>,
     /// By the world, from the market meetings: every ware in every town.
     pub wares: Cross<TownId, WareId, WareLine>,
     /// By `cost`, each town once a week.

@@ -378,6 +378,8 @@ impl Part for Towns {
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
+        board.lane_of.grow_to(self.streets.len(), None);
+        for (id, a) in self.streets.iter() { board.lane_of[id] = a.as_ref().and_then(|a| a.village); }
         for (id, v) in self.villages.iter() {
             let town = self.sells.get(v.tract).copied().flatten();
             match board.villages.get_mut(id) {
