@@ -15,6 +15,11 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
+    // Banks, as whoever has something there sees them
+    /// Of what a bank owns, the part that one month has to take before anybody comes for his
+    /// savings because of it. When it takes all of it everybody comes.
+    FEARS_FROM = 0.5, "share", Chosen, "a guess: another such month, and savers lose";
+
     // People
     /// Food grown for each head in a year, with drink, seed for the garden and feed for the
     /// working beasts.

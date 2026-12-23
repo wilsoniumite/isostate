@@ -422,12 +422,16 @@ pub struct BankLine {
     pub key: Key,
     pub town: TownId,
     pub till: Coin,
+    /// All that borrowers owe it, and how much of that it does not expect to see again. The
+    /// second is off what it owns already.
     pub lent: Coin,
+    pub doubt: Coin,
     pub to_banks: Coin,
     pub owes_savers: Coin,
     pub own: Coin,
     pub pays: f32,
     pub asks: [f32; 2],
+    /// In the last thirty days.
     pub lost: Coin,
     /// The best plan it had no coin for.
     pub refused: Option<(Party, f32)>,

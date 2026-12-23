@@ -364,6 +364,37 @@ pub fn lasts(all: &Catalogue, part: &BuildPart, way: &PartWay) -> f64 {
     let usual = material.map_or(part.years, |years| if part.years > 0.0 { years.min(part.years) } else { years });
     (if way.years > 0.0 { way.years } else { usual }).max(0.1)
 }
+/// Rooms in one house of a kind that was built so many storeys high. The facts give a house at
+/// its usual height, the middle of its storeys, and more storeys are more of the same.
+pub fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {
+    let Some(b) = all.builds.get(build) else { return 0.0 };
+    let lo = b.storeys[0].max(1) as f64;
+    let hi = (b.storeys[1] as f64).max(lo);
+    b.rooms * storeys.max(1) as f64 / ((lo + hi) / 2.0)
+}
+
+/// What a loan of a kind is lent at round about, as a yearly rate: the least that a bank with
+/// coin in its till asks for the next pound, here or in a town that can be reached. None where
+/// no bank has any to lend.
+///
+/// Whoever needs coin asks this before they say how much they would give for it. However much a
+/// plan should bring in, nobody pays six times what the bank of the next town asks.
+pub fn lends_at(look: &Look, town: TownId, kind: facts::LoanKind) -> Option<f64> {
+    let routes = look.board.routes.get(town);
+    let near = |there: TownId| there == town || routes.and_then(|r| r.loads.get(there)).is_some_and(|r| r.is_some());
+    let kind = facts::Ware::LOANS.iter().position(|k| *k == kind)?;
+    let banks = look.board.banks.iter().filter(|(_, b)| b.gone.is_none() && !b.stopped && b.own.is_some() && b.till.is_some() && near(b.town));
+    banks.map(|(_, b)| b.asks[kind] as f64).filter(|a| *a > 0.0).min_by(f64::total_cmp)
+}
+/// How many of those who have savings at a bank would come for them this week, from what
+/// everybody can see: what it lost in the last thirty days, against what it has left of its
+/// own. If the next month were like the last, would it come out of the savings? Nought for a
+/// bank that has lost little, 1 for one that owns nothing any more.
+pub fn fear_for(look: &Look, bank: BankId) -> f64 {
+    let Some(b) = look.board.banks.get(bank).filter(|b| b.gone.is_none() && b.owes_savers.is_some()) else { return 0.0 };
+    if !b.own.is_some() { return 1.0; }
+    maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64())
+}
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {
     bill::stands_on(build, &Size::new(size))

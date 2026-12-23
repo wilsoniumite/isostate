@@ -381,8 +381,23 @@ impl Project {
         let covered = look.given(&given::COVERED);
         let soon = [now.max(ahead(covered * 0.5)), now.max(ahead(covered)), now.max(ahead(covered * 2.0))];
         let (kind, pledge) = self.loan();
-        let top = self.bears_a_year(look);
-        buying::coin(look, tray, &by, kind, pledge, soon, top, self.pays_back_in(look));
+        let days = self.pays_back_in(look);
+        let top = self.bears_a_year(look).min(self.gives_for_coin(look, kind, soon[1], days));
+        buying::coin(look, tray, &by, kind, pledge, soon, top, days);
+    }
+
+    /// The dearest loan it would take, which is another thing than the dearest it could bear.
+    /// Whoever builds asks round what others lend at, and gives that, a little more for not having
+    /// to haggle, and what a week of standing still would cost, spread over the years of the
+    /// loan. By next week some other lender may have coin.
+    fn gives_for_coin(&self, look: &Look, kind: LoanKind, coin: f64, days: i32) -> f64 {
+        let ware = look.facts.ware(Ware::Loan(kind));
+        let others = cost::lends_at(look, self.town, kind);
+        let seen = self.habit.expects(&look.board.seen(self.town, ware), others.map(Price::from_f64)).map(Price::to_f64);
+        // Where nobody lends and nobody ever did, what people ask for waiting.
+        let usual = seen.into_iter().chain(others).reduce(f64::min).unwrap_or_else(|| self.patience());
+        let years = (days as f64 / 365.0).max(1.0);
+        usual * (1.0 + look.given(&given::HAGGLES)) + self.week_lost(look) / (coin.max(1.0) * years)
     }
 
     /// Days until it could have paid back all of it: the building and the years in which

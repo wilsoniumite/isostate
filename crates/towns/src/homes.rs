@@ -141,9 +141,7 @@ pub(crate) fn times(b: &Build, storeys: u32) -> f64 {
 }
 
 /// Rooms in one house of a kind at a height.
-pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {
-    all.builds.get(build).map_or(0.0, |b| b.rooms * times(b, storeys.max(1) as u32))
-}
+pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 { cost::rooms_in(all, build, storeys) }
 
 #[allow(clippy::too_many_arguments)]
 fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sky: &Sky, comfort: Comfort, close: bool, g: &Givens) {

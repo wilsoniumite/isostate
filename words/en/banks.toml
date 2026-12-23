@@ -11,6 +11,10 @@
 "banks.failed.bank" = "The bank of {0} fails. Its savers lose {1}"
 # {0} is how much more it owed than it had, {1} what it lost in the last month.
 "banks.failed.lost_on_loans" = "It owed {0} more than it had, after losing {1} in a month on loans and at other banks"
+# A month's look through the ledger. {0} is the town, {1} what was lost, {2} what the bank has left of its own.
+"banks.lost" = "The bank of {0} gives up {1} for lost. It has {2} left of its own"
+# {0} is who owes most of it, {1} how much of it.
+"banks.lost.most" = "What it lent stands idle or is not paid. {0} alone will not bring back {1}"
 # {0} is the town, {1} what savers asked for in vain.
 "banks.short" = "Savers wait for {1} at the bank of {0}"
 # {0} is the town.
@@ -32,6 +36,8 @@
 "banks.card.venture" = "Venture loans"
 "tip.banks.card.venture" = "Lent against a plant, a way or a plan. More of these fail, so they cost more."
 "banks.card.other_banks" = "With other banks"
+"banks.card.doubt" = "Given up for lost"
+"tip.banks.card.doubt" = "Owed to the bank by people who do not pay, or lent on something that stands idle and would not bring in as much. The bank looks through its ledger once a month and takes such a loss at once. If they pay after all, it has gained it back."
 "banks.card.asks_safe" = "Asks for a safe loan"
 "banks.card.asks_venture" = "Asks for a venture loan"
 "tip.banks.card.asks_safe" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. What is paid in the end is settled on market day."
@@ -58,6 +64,7 @@
 "tip.banks.card.savers_ask" = "What people want for coin they can have back on any day."
 "banks.card.borrowers" = "Who owes it most"
 "banks.card.owes" = "owes {0}"
+"banks.card.owes_and" = "owes {0}, of which the bank expects {1}"
 "banks.card.owners" = "Who owns it"
 "banks.card.part" = "{0} of it"
 "banks.card.town" = "Town"

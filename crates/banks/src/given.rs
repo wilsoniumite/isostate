@@ -31,6 +31,9 @@ base::givens! { pub GIVENS:
     /// How many years of its own books a banker goes by.
     LEARNS_YEARS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year";
 
+    /// Of what a bank owns, what it has to lose in one month before the town hears of it.
+    TOLD_FROM = 0.1, "share", Chosen, "a guess: a tenth is talked about at the market";
+
     // The till
     /// How much of all savings usually comes or goes in a week, before a bank knows its town.
     UNREST = 0.02, "share a week", Chosen, "a guess";

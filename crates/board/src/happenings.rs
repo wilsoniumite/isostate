@@ -29,7 +29,7 @@ pub enum What {
     IdeaFirst, IdeaSpread, IdeaForgotten,
     HarvestPoor, HarvestGood, Hunger, Sickness, Settlers,
     PriceRan, GoodFirst, GoodGone,
-    FirmFounded, FirmFailed, BankFailed, BankShort,
+    FirmFounded, FirmFailed, BankFailed, BankShort, BankLost,
     LawChanged, TreasuryShort,
     ByHand,
 }

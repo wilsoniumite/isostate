@@ -86,6 +86,8 @@ mod paid;
 mod parts;
 mod wares;
 
+/// For whoever reads the promises of a world from outside.
+pub use books;
 pub use differ::Apart;
 pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;

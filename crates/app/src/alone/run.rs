@@ -15,6 +15,7 @@ use record::{Record, Sight};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use world::books::Terms;
 use world::{Stopped, World};
 
 pub(crate) const RUN: Command = Command {
@@ -304,6 +305,8 @@ fn books(world: &World, setup: &Setup) {
     paid.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     for (what, coin) in paid.iter().take(24) { println!("    {coin:>14.2}  {what}"); }
 
+    debts(world, setup);
+
     println!("\n  Goods since the first day, by what they weigh: come, gone, there now, in tonnes");
     let mut goods: Vec<(f64, String)> = tally
         .goods
@@ -319,6 +322,69 @@ fn books(world: &World, setup: &Setup) {
     goods.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     for (_, line) in goods.iter().take(30) { println!("    {line}"); }
     println!("    {} kinds of goods in all", goods.len());
+}
+
+/// Who owes how much to whom and at what rate, what the banks think of it, and what is left lying
+/// about that belongs to somebody who is no more.
+fn debts(world: &World, setup: &Setup) {
+    let (books, board) = (world.books(), world.board());
+    let mut loans: Vec<(f64, String)> = books
+        .deals()
+        .filter_map(|(id, d)| match d.terms {
+            Terms::Loan { lent, owed, rate, days, against, .. } if owed.is_some() => Some((
+                owed.to_f64(),
+                format!(
+                    "{:>14.2} of {:>12.2} lent, {:>7.1}% a year for {:>5} days, since {}, {}missed {:>3}, D{} {} to {}, {against:?}",
+                    owed.to_f64(), lent.to_f64(), rate.to_f64() * 100.0, days, written(d.since), if d.until.is_some() { "" } else { "rising, " }, d.missed, id.0,
+                    super::follow::called(world, setup, d.from), super::follow::called(world, setup, d.to)
+                ),
+            )),
+            _ => None,
+        })
+        .collect();
+    loans.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    println!("\n  The largest of {} debts, in pounds", loans.len());
+    for (_, line) in loans.iter().take(24) { println!("    {line}"); }
+
+    println!("\n  The banks: till, owed by borrowers, given up for lost of that, at other banks, owed to savers, own, asks");
+    for (id, b) in board.banks.iter().filter(|(_, b)| b.gone.is_none()) {
+        println!(
+            "    {:>12.2} {:>14.2} {:>14.2} {:>12.2} {:>12.2} {:>14.2}  {:>6.1}% {:>6.1}%  {}{}",
+            b.till.to_f64(), b.lent.to_f64(), b.doubt.to_f64(), b.to_banks.to_f64(), b.owes_savers.to_f64(), b.own.to_f64(), b.asks[0] * 100.0, b.asks[1] * 100.0,
+            super::follow::called(world, setup, Party::Bank(id)), if b.stopped { ", savers wait" } else { "" }
+        );
+    }
+
+    let gone = |who: Party| match who {
+        Party::Nobody => true,
+        Party::Works(id) => board.works.get(id).is_some_and(|w| w.state == board::WorksState::Gone),
+        Party::Firm(id) => board.firms.get(id).is_some_and(|f| f.gone.is_some()),
+        Party::Group(id) => board.groups.get(id).is_some_and(|g| g.gone.is_some()),
+        Party::Bank(id) => board.banks.get(id).is_some_and(|b| b.gone.is_some()),
+        Party::Farms(town) | Party::Council(town) => board.towns.get(town).is_some_and(|t| t.gone.is_some()),
+        _ => false,
+    };
+    let kind = |who: Party| format!("{who:?}").split('(').next().unwrap_or("").to_string();
+    let mut left: BTreeMap<String, (usize, f64)> = BTreeMap::new();
+    let mut add = |what: String, much: f64| {
+        let l = left.entry(what).or_default();
+        l.0 += 1;
+        l.1 += much;
+    };
+    for (_, p) in books.purses().filter(|(_, p)| gone(p.owner) && p.coin.is_some()) { add(format!("{}: purses, pounds", kind(p.owner)), p.coin.to_f64()); }
+    for (_, s) in books.stores().filter(|(_, s)| gone(s.owner) && !s.goods.is_empty()) {
+        add(format!("{}: stores, tonnes", kind(s.owner)), s.goods.iter().map(|(g, a)| a.to_f64() * setup.facts.goods[*g].weight_t).sum());
+    }
+    for (_, d) in books.deals() {
+        if let Terms::Loan { owed, .. } | Terms::Savings { owed } = d.terms {
+            if gone(d.from) { add(format!("{}: owes, pounds", kind(d.from)), owed.to_f64()); }
+            if gone(d.to) { add(format!("{}: is owed, pounds", kind(d.to)), owed.to_f64()); }
+        }
+    }
+    for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && gone(s.holder)) { add(format!("{}: sites, square metres", kind(s.holder)), s.edge.area_m2()); }
+    println!("\n  What belongs to somebody who is no more");
+    if left.is_empty() { println!("    nothing"); }
+    for (what, (many, much)) in left { println!("    {many:>7} {much:>14.2}  {what}"); }
 }
 
 /// All that was bought is one line, whatever the good: `Bought(WareId(17))` is "Bought".

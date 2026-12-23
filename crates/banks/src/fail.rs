@@ -29,7 +29,7 @@
 //! meant to be possible.
 
 use crate::Banks;
-use crate::memory::{Bank, at};
+use crate::memory::Bank;
 use crate::till::promise;
 use crate::worth;
 use base::*;
@@ -43,15 +43,23 @@ pub(crate) const LETS_GO: u32 = 1 << 31;
 impl Banks {
     /// So much of a debt was let go today, and whoever was owed it has lost it. A bank learns
     /// from it whether it judged the borrower itself or another bank did.
-    pub(crate) fn let_go(&mut self, look: &Look, deal: DealId, answer: &BookDone) {
+    pub(crate) fn let_go(&mut self, look: &Look, id: DealId, answer: &BookDone) {
         let BookDone::Paid(lost) = answer else { return };
-        let Some(deal) = look.books.get_deal(deal) else { return };
+        let Some(deal) = look.books.get_deal(id) else { return };
         let Party::Bank(lender) = deal.to else { return };
         let Some(bank) = self.banks.get_mut(lender) else { return };
-        if let Terms::Loan { kind, .. } = deal.terms {
-            bank.lost[at(kind)] += lost.to_f64();
+        match deal.terms {
+            // A part of it may have been given up for lost before.
+            Terms::Loan { kind, owed, .. } => {
+                let good = |owed: Coin| bank.loans.get(&id).filter(|n| n.key == deal.key).map_or(owed, |n| n.good(owed));
+                let coin = (good(owed + *lost) - good(owed)).to_f64();
+                bank.loses_on(kind, coin);
+            }
+            _ => {
+                bank.lost_there += lost.to_f64();
+                bank.lost_month += lost.to_f64();
+            }
         }
-        bank.lost_month += lost.to_f64();
     }
 
     /// The owners of a bank that has failed have lost what they put in, and other banks may be
@@ -62,8 +70,23 @@ impl Banks {
             if lost.is_some() {
                 bank.stakes.retain(|s| s.0 != failed);
                 bank.lost_month += lost.to_f64();
+                bank.lost_there += lost.to_f64();
             }
         }
+    }
+}
+
+/// A borrower, for the news.
+pub(crate) fn name_of(who: Party) -> Arg {
+    match who {
+        Party::Firm(f) => Arg::Firm(f),
+        Party::Works(w) => Arg::Works(w),
+        Party::Group(g) => Arg::Group(g),
+        Party::Project(p) => Arg::Project(p),
+        Party::Council(t) => Arg::Town(t),
+        Party::Farms(_) => Arg::Phrase(Word::new("banks.who.farms")),
+        Party::State => Arg::Phrase(Word::new("banks.who.state")),
+        _ => Arg::Phrase(Word::new("banks.who.merchant")),
     }
 }
 
@@ -90,7 +113,7 @@ impl Bank {
         }
     }
 
-    fn judge(&self, look: &Look, me: BankId, id: DealId, who: Party, tray: &mut Tray) {
+    fn judge(&mut self, look: &Look, me: BankId, id: DealId, who: Party, tray: &mut Tray) {
         let family = worth::family(look, who);
         let mut has = worth::Has::default();
         let (mut loans, mut first) = (Vec::new(), 0.0);
@@ -108,6 +131,7 @@ impl Bank {
             // Half as long again as it was to run, from today.
             let from = deal.until.map_or(look.day, |u| Day(u.0.max(look.day.0)));
             tray.book(me_party, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(from + (days / 2).max(90)) });
+            if let Some(note) = self.loans.get_mut(&id) { note.waits = true; }
             return;
         }
 
@@ -131,6 +155,7 @@ impl Bank {
             {
                 // Whoever takes it on begins without anything behind.
                 tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + days.max(365)) });
+                if let Some(note) = self.loans.get_mut(loan) { note.waits = true; }
             }
         }
 
@@ -170,16 +195,6 @@ impl Bank {
     fn tell_failed(&self, look: &Look, me: BankId, who: Party, has: f64, owes: f64, lost: f64, tray: &mut Tray) {
         // The borrower's own story is told by whoever runs it. This is the bank's side of it,
         // so that a crash can be followed from the loan that failed first.
-        let name = match who {
-            Party::Firm(f) => Arg::Firm(f),
-            Party::Works(w) => Arg::Works(w),
-            Party::Group(g) => Arg::Group(g),
-            Party::Project(p) => Arg::Project(p),
-            Party::Council(t) => Arg::Town(t),
-            Party::Farms(_) => Arg::Phrase(Word::new("banks.who.farms")),
-            Party::State => Arg::Phrase(Word::new("banks.who.state")),
-            _ => Arg::Phrase(Word::new("banks.who.merchant")),
-        };
         let what = if matches!(who, Party::State | Party::Council(_)) { What::TreasuryShort } else { What::FirmFailed };
         let own = self.counted.own().to_f64().max(1.0);
         tray.tell(Happening {
@@ -187,7 +202,7 @@ impl Bank {
             what,
             of: vec![Thing::Bank(me), Thing::Town(self.town)],
             at: look.board.towns.get(self.town).map(|t| t.middle),
-            said: Said::new("banks.failed.borrower").with(name).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
+            said: Said::new("banks.failed.borrower").with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
             because: Some(Said::new("banks.failed.owes_more").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes)))),
             // A loss of a tenth of what the bank owns is ordinary news.
             weight: (lost / own * 10.0).min(10.0) as f32,
