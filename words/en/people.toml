@@ -81,6 +81,7 @@
 "people.hours.other" = "Other work for hire"
 "people.hours.bench" = "At their own bench"
 "people.hours.house" = "The house"
+"people.hours.ground" = "On ground of their own"
 "people.hours.idle" = "Looking for work"
 "people.card.bench" = "Makes at home"
 "tip.people.card.bench" = "What they make with hours that nobody hires, and sell in the town. What cannot be bought for it is made at home too, from the ground up if need be."

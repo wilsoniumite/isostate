@@ -31,7 +31,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     let mut me = People { sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
     let ages = Ages::new(look.givens);
     {
-        let ctx = Ctx::new(*look, &kit, &[], &[], &ages, false);
+        let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
         for (i, first) in opening.towns.iter().enumerate() {
             let id = TownId::new(i);
             let key = key_of(&first.name).and(first.at.x as i64 as u64).and(first.at.y as i64 as u64);

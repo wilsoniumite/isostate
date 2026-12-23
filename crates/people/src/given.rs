@@ -154,6 +154,18 @@ base::givens! { pub GIVENS:
     /// How much likelier a child is born where free land offers it a place.
     LAND_CALLS = 0.25, "share", Chosen, "a guess; design page 14: people marry younger while there is free land";
 
+    // Ground of one's own
+    /// Weeks of idle hands after which a family looks for ground to clear.
+    LOOKS_FOR_GROUND = 6.0, "weeks", Chosen, "a guess: it is no light thing to go";
+    /// Days from the first ripe field until there is new flour in the house.
+    NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
+    /// So many times what it will eat until the next harvest a family keeps.
+    KEEPS_BY = 1.1, "ratio", Chosen, "a guess: the next harvest may be late";
+    /// Weeks over which it takes to market what is over.
+    SELLS_WEEKS = 8.0, "weeks", Chosen, "a guess: a cartload now and then through the winter";
+    /// The most of a day's food that people care to have of one thing that will not keep.
+    OF_ONE_THING = 0.4, "share", Chosen, "a guess: milk in the porridge and a bowl beside it";
+
     // Learning
     /// The age at which a child takes up a trade, unless school keeps it longer.
     TAKES_UP_AT = 14.0, "years", Unchecked, "the usual age of apprentices, from memory";

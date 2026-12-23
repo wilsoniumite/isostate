@@ -107,7 +107,9 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64)
             let (least, more) = units(want, now, g.ln_worth, g.poor, needed, steps.least[n] * now.dear.max(1.0) as f64, steps.ln_more[n] + ln_dear);
             let of_least = steps.share_least(n, open, now.miss_least as f64);
             let of_more = steps.share(n, open, now.miss as f64);
-            let a_year = (least * of_least + more * of_more) * (1.0 + short) / gives;
+            // What lies in the larder from their own ground they need not buy.
+            let bought = if Some(w) == kit.food { 1.0 - g.own.food as f64 } else { 1.0 };
+            let a_year = (least * of_least + more * of_more) * (1.0 + short) * bought / gives;
             let much = if k.lasts > 0.0 {
                 // What lasts: as many as it would like to have, less those it has. A stove
                 // is wanted by every home whose fires it would make so much cheaper.

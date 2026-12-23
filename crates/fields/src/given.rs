@@ -270,6 +270,43 @@ base::givens! { pub GIVENS:
     /// And one above this.
     HARVEST_GOOD = 1.12, "share", Chosen, "";
 
+    // ------------------------------------------------ ground of one's own
+    /// What it costs to watch and to house hired hands, beside their wage. Nobody watches his
+    /// own family.
+    WATCHES = 0.125, "share", Chosen, "a guess: a bailiff or a foreman to some eight hands";
+    /// How much more each hour of a team or a machine costs somebody who has work for it on a few
+    /// days only.
+    SMALL_DEARER = 0.5, "share", Chosen, "a guess: the way there, the waiting, and what the owner asks";
+    /// How many more hours a small farm takes for the same field: strips far apart, a short day at
+    /// each, nobody who does one thing all week.
+    SMALL_HOURS = 0.2, "share", Unchecked, "from memory of R. C. Allen on English farms of the 18th century: hands to the acre fell by about a quarter from fifty acres to three hundred";
+    /// How far farmers differ in what they could pay for the same ground, beside what the work on
+    /// it costs.
+    FARMERS_DIFFER = 0.15, "share", Chosen, "a guess";
+    /// The part of a tract's leases that run out in a year.
+    LEASES_END = 0.17, "a year", Chosen, "a guess: from a third in open country, let from year to year, to a tenth on great estates";
+    /// The part of an open common that is grazed by the beasts of families.
+    COMMON_TO_ALL = 0.9, "share", Chosen, "a guess: farms had rights there too";
+    /// Ground behind the house of a smith or weaver in a village, for each head.
+    GARDEN_HA = 0.05, "ha", Chosen, "a guess: half an acre to a cottage of four or five";
+    /// Hectares below which nobody goes out to clear wild ground.
+    A_CLAIM_HA = 2.0, "ha", Chosen, "a guess: what two people can break in a winter or two";
+    /// Kilometres to the market at which wild ground is worth about a third of the same next to it.
+    HEARD_OF_KM = 40.0, "km", Chosen, "a guess: two days there and back";
+    /// Hours to fell the trees of a hectare that are burnt where they lie.
+    FELL_BY_HAND = 200.0, "h/ha", Unchecked, "from memory: an axeman of Ontario felled an acre in about eight days";
+    /// Days over which it shows how well somebody keeps his ground.
+    CARE_DAYS = 120.0, "days", Chosen, "a guess: a season";
+    /// The part of its ground that a family lets go in a week that did nothing of what it asked for.
+    LETS_GO = 0.02, "a week", Chosen, "a guess: half of it within a year";
+    /// The part of threshed corn that families keep back for their beasts until they have enough.
+    TAIL_CORN = 0.3, "share", Chosen, "a guess: the small grain and a little more";
+    /// What spoils quicker than this is carried home on the day, the rest once a week.
+    CARRIED_SOON = 0.05, "a day", Chosen, "milk, and nothing that keeps for a fortnight";
+    /// The chance of a place for hire that farm people of the old country reckon with on the first
+    /// day. Nothing tells it yet.
+    FIRST_PLACE = 0.85, "share", Chosen, "a guess: some two months of the year without work";
+
     // ------------------------------------------------ the first day
     /// What a team leaves of the ploughing that is counted by hand, with its keep.
     TEAM_LEAVES = 0.3, "share", WorkedOut, "the ox team in herds.toml";

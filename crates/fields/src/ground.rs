@@ -63,6 +63,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.rent = v.rent;
     farm.parts = v.parts;
     farm.beside = v.beside;
+    farm.own = v.own;
     for k in 0..3 { farm.feeds[k] = v.feeds[k]; }
     if v.marl > 0.0 {
         let s = &mut f.soils[i];
@@ -416,6 +417,7 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, share: f32, ha: 
             *b += n;
         }
     }
+    crate::held::hand_over(&mut old.small, &mut new.small, share);
     let barns = old.barns * share;
     old.barns -= barns;
     new.barns += barns;

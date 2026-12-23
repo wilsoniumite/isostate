@@ -19,6 +19,7 @@
 
 use crate::Fields;
 use crate::given::*;
+use crate::held;
 use crate::lay::*;
 use crate::plot::*;
 use crate::prices;
@@ -97,6 +98,10 @@ pub struct Verdict {
     pub beside: Option<(TownId, f32)>,
     pub build: Option<Box<Plan>>,
     pub takes_water: f32,
+    /// The part of it that families hold from now on, and the part they would hold if every lease
+    /// ran out today.
+    pub own: f32,
+    pub would: f32,
 }
 
 /// One farmer, looking.
@@ -563,8 +568,31 @@ impl Eye<'_> {
             let n = 1.0 / used;
             v.rent = (whole.leaves() * n) as f32;
             v.parts = [(whole.gross + whole.road) * n, -whole.work * n, -whole.road * n, -(whole.cost - whole.work) * n].map(|x| x as f32);
+            let wage = gate.tf.wage.max(1e-6) as f64;
+            let hour = if gate.tf.small.hour > 0.0 { gate.tf.small.hour as f64 } else { wage * self.look.given(&FIRST_PLACE) };
+            v.would = held::would_hold(self.look, whole.work * n, self.machines(&gate, &v, &g) * n, wage, hour) as f32;
+            v.own = held::drifts(self.look, &gate.tf.small, self.farm.own, v.would as f64);
         }
         v
+    }
+
+    /// Pounds a year that teams and machines cost on the fields of a tract, of all that is paid for
+    /// work there.
+    fn machines(&self, gate: &Gate, v: &Verdict, g: &Ground) -> f64 {
+        let lay = &self.f.lay;
+        let of = |c: u16, ha: f64| -> f64 {
+            let crop = &lay.crops[c as usize];
+            (0..JOBS)
+                .filter_map(|job| {
+                    let tool = &gate.tf.tools[job];
+                    let h = lay.helpers.get(tool.helper as usize)?;
+                    let level = if job == THRESHING { 1.0 } else { self.p.level as f64 };
+                    Some(crop.hours[job] as f64 * h.share as f64 * level * tool.cost as f64 * ha)
+                })
+                .sum()
+        };
+        let sown: f64 = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| of(*c, (share * g[PLOUGH]) as f64)).sum();
+        sown + v.hay.map_or(0.0, |c| of(c, g[MEADOW] as f64)) + v.trees.map_or(0.0, |c| of(c, g[ORCHARD] as f64))
     }
 
     /// Hands ground over from the use that leaves least to the one that leaves most, as far
@@ -583,7 +611,8 @@ impl Eye<'_> {
         let m3 = self.f.lay.kinds.get(woods.kind as usize).copied().flatten().map_or(0.0, |k| k.0 as f64);
         let timber = if could > 0.0 { woods.ages.iter().zip(GROWN).map(|(a, s)| (a * s) as f64).sum::<f64>() * m3 / could } else { 0.0 };
         let common_open = gate.tf.common_open;
-        let hands = gate.tf.hands as f64;
+        // Those who are hired to clear are no reason to clear more.
+        let hands = (gate.tf.hands - gate.tf.need[OTHER] * gate.tf.got[OTHER]).max(0.0) as f64;
         let busy = gate.tf.backlog as f64 > hands * self.look.given(&BACKLOG_DAYS);
 
         let mut done: Vec<(usize, usize)> = Vec::new();

@@ -123,11 +123,19 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
         had[w] += given + fresh + there * share;
     }
+    // A roof is had while one lives under it. Nobody buys it by the week.
+    if let Some(room) = kit.room { had[room] = g.rooms as f64 * WEEK; }
     for (w, now) in g.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }
-    // Each unit of such things gives some hours back, a day.
-    Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0, 6.0);
+    // Each unit of such things gives some hours back, a day; and corn that is ground at home
+    // takes some.
+    let grinds: f64 = kit.goods.iter().zip(&taken).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
+    Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0, 6.0);
+    // What of it came off their own ground they live on as on a wage.
+    if g.own.food > 0.0 {
+        for (k, n) in kit.goods.iter().zip(&taken).filter(|(k, n)| k.grown && k.lasts <= 0.0 && **n > 0.0) { crate::own::eaten(ctx, g, k.good, n * g.own.food as f64); }
+    }
 
     if let Some(food) = kit.food {
         let least = kit.wants[food].least * purse::mouths(g);

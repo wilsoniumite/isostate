@@ -177,8 +177,7 @@ fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     // far as a farm there would feed those who begin it.
     let farm = town.land.place * (town.land.hour / working::common_hour(ctx, town).max(1e-12)).min(1.0);
     let able = (g.able.own + g.able.other) as f64;
-    let [own, other] = g.free();
-    let idle = if able > 0.0 { (own + other) as f64 / able } else { 0.0 };
+    let idle = if able > 0.0 { g.idle() / able } else { 0.0 };
     let work = 1.0 - ctx.given(&IDLE_WEIGHS) * idle * (1.0 - farm) + ctx.given(&LAND_CALLS) * farm;
     let empty = 1.0 + ctx.given(&ROOMS_CALL) * maths::ease(0.0, 0.1, town.face.empty);
     let costs = maths::exp(-child_costs(ctx, town, g) / ctx.given(&CHILD_WEIGHS));
@@ -260,6 +259,7 @@ fn leave_home(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) 
             deals: Vec::new(),
             houses: Vec::new(),
             homes: Vec::new(),
+            ground: 0.0,
             income,
             rent: 0.0,
             why: PassWhy::LeftHome,

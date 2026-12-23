@@ -140,7 +140,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
 
 /// What a square metre leaves in a year when everything but its owner is paid: what the farmers
 /// hope for, and no more than what it has left of late.
-fn leaves_m2(tf: &TownFarm) -> f64 {
+pub fn leaves_m2(tf: &TownFarm) -> f64 {
     let hoped = tf.rent as f64;
     let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / tf.farmed_ha) as f64 } else { hoped };
     hoped.min(left).max(0.0) / 10_000.0
@@ -151,7 +151,8 @@ fn leaves_m2(tf: &TownFarm) -> f64 {
 /// there are landlords and none has a lease yet they are made.
 fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, leases: &[Lease], out: &mut Tray) {
     let who = Party::Farms(town);
-    let ha = (tf.farmed_ha * tf.let_share) as f64;
+    // What families have of their own is nobody's to let.
+    let ha = (tf.farmed_ha * tf.let_share).min(tf.farmed_ha - tf.small.owned()).max(0.0) as f64;
     let m2 = (ha * 10_000.0) as i64;
     if !leases.is_empty() {
         let weights: Vec<f64> = leases.iter().map(|l| l.m2 as f64).collect();
@@ -271,7 +272,7 @@ fn groups(look: &Look, town: TownId, lives_on: LivesOn) -> Vec<(GroupId, PurseId
         .collect()
 }
 
-fn home_tract(look: &Look, town: TownId) -> Option<TractId> { look.land.tract_at(look.board.towns.get(town)?.middle) }
+pub fn home_tract(look: &Look, town: TownId) -> Option<TractId> { look.land.tract_at(look.board.towns.get(town)?.middle) }
 
 /// Barns, byres and cart sheds: about one yard for forty hectares. They wear out like
 /// everything that is built, and new ground needs new ones.

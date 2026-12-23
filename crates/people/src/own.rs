@@ -1,0 +1,217 @@
+//! Ground of one's own (OWNGROUND.md; design pages 9, 10 and 14).
+//!
+//! A family that holds fields has one more use for its hours, beside hire, the bench and the
+//! house, and food that it never bought. `fields` says what there is to do on its ground and
+//! what an hour of it bears (`Board::holdings`); how many hours it gives is decided here, once a
+//! week. It goes out as long as an hour bears more than rest. Those same hours stand on the
+//! hiring day at what they bear at home ([`crate::working`]), so a good wage at harvest draws
+//! people from their own field, and a poor one does not.
+//!
+//! What the ground bears lies in the larder one morning. It is eaten first, and only what it
+//! lacks is bought ([`Own::food`]). What is more than the family needs until there is new corn
+//! goes to market, a part of it each week.
+//!
+//! Whoever has hands to spare and too little ground asks for some of what nobody uses
+//! ([`board::Call::Claim`]).
+
+use crate::given::*;
+use crate::group::{Group, SALES};
+use crate::town::{Ctx, Town};
+use crate::working::{common_hour, rest};
+use crate::{TAG_USE, enjoy};
+use base::*;
+use board::{Call, HoldLine, LivesOn, Tray};
+use books::{BookAct, Why};
+use market::Ask;
+use serde::{Deserialize, Serialize};
+
+/// What a group means to do with ground of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Own {
+    /// Pounds that an hour bears, and hours a working day that it would give for that, the best
+    /// paid first.
+    pub work: [(f32, f32); 5],
+    /// What the best hour bears for which it has no hands left. Nought where there is none.
+    pub misses: f32,
+    /// The part of all it eats that lies in its larder or its ricks until there is new corn.
+    pub food: f32,
+    /// Million kilocalories that it has beyond that and could sell.
+    pub over: f32,
+    /// Pounds that one hour more of its work would bring, wherever that is.
+    pub hour: f32,
+}
+
+impl Group {
+    /// Hours of a working day that go to its own ground: those between children and meals first,
+    /// as far as they go, and then hours that somebody might have hired.
+    pub fn on_ground(&self) -> [f64; 2] {
+        let wish: f64 = self.own.work.iter().map(|w| w.1 as f64).sum();
+        let [own, other] = self.free();
+        let at_home = wish.min(self.able.kitchen as f64);
+        [at_home, (wish - at_home).min((own + other) as f64)]
+    }
+    /// Those of the second kind, by what they bear.
+    pub fn from_the_field(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
+        let [mut at_home, mut left] = self.on_ground();
+        self.own.work.iter().map(move |&(pays, hours)| {
+            let indoors = at_home.min(hours as f64);
+            at_home -= indoors;
+            let out = (hours as f64 - indoors).min(left);
+            left -= out;
+            (pays as f64, out)
+        })
+    }
+    /// Hours of a working day that nobody has a use for, neither for hire nor at home.
+    pub fn idle(&self) -> f64 {
+        let [own, other] = self.free();
+        let bench = self.bench.as_ref().map_or(0.0, |b| b.hours) / books::WORKING_DAYS as f64;
+        let [at_home, out] = self.on_ground();
+        let bench = (bench - (self.able.kitchen as f64 - at_home)).max(0.0);
+        ((own + other) as f64 - out - bench).max(0.0)
+    }
+}
+
+/// Once a week: what to do on the ground, what is in the larder, and whether to ask for more.
+pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
+    let hold = ctx.look.board.holds(g.id).copied();
+    let floor = rest(ctx, g) as f32;
+    let mut work = hold.map_or([(0.0, 0.0); 5], |h| h.work);
+    for w in &mut work {
+        if w.0 <= floor || w.1 <= 0.0 { *w = (0.0, 0.0); }
+    }
+    work.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let free = g.free();
+    let mut left = g.able.kitchen + free[0] + free[1];
+    g.own.misses = 0.0;
+    for w in &work {
+        if w.1 > left + 0.05 && w.1 > 0.0 {
+            g.own.misses = w.0;
+            break;
+        }
+        left -= w.1;
+    }
+    g.own.work = work;
+    (g.own.food, g.own.over) = hold.map_or((0.0, 0.0), |h| in_store(ctx, town, g, &h));
+
+    // What an hour brings that is not taken up yet: hire if a place is to be had, or the bench;
+    // and next to nothing where many of them are idle.
+    let place = [ctx.kit.common, g.kind.trade, g.other].into_iter().flatten().map(|t| &town.trades[t.index()]).map(|t| t.hour * t.place.min(1.0)).fold(0.0, f64::max);
+    let place = if place > 0.0 { place } else { common_hour(ctx, town) };
+    let idle = g.idle();
+    let able = (g.able.own + g.able.other) as f64;
+    let slack = if able > 0.0 { maths::ease(0.02, 0.3, idle / able) } else { 0.0 };
+    g.own.hour = maths::lerp(place, rest(ctx, g).min(place), slack) as f32;
+
+    // Free land. A family with idle hands looks round for some now and then, unless it is too
+    // weak to begin.
+    if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack > 0.5 && g.idle_weeks > ctx.given(&LOOKS_FOR_GROUND) as f32
+        && ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS))
+    {
+        tray.call(Call::Claim { by: g.id, town: town.id, hours: (idle * cost::WORK_DAYS) as f32 });
+    }
+}
+
+/// How long what is in the house and in the ricks will last: the part of all that it eats until
+/// new corn is threshed, and million kilocalories beyond that.
+fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: &HoldLine) -> (f32, f32) {
+    let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return (0.0, 0.0) };
+    let mut there = 0.0;
+    for &(good, amount) in &ctx.look.books.store(store).goods {
+        let Some(k) = ctx.kit.place(good).map(|k| &ctx.kit.goods[k]).filter(|k| k.lasts <= 0.0 && !k.fresh) else { continue };
+        let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
+        let benched = g.bench.as_ref().map_or(0.0, |b| b.holds(good, amount.to_f64()));
+        there += (amount.to_f64() - benched).max(0.0) * much;
+    }
+    let least = ctx.kit.wants[food].least * crate::purse::mouths(g);
+    let a_day = (g.wants[food].plan as f64).max(least) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
+    let wait = ctx.given(&NEW_CORN_DAYS);
+    let since = if h.reaps == u16::MAX { 200.0 } else { (ctx.day.of_year() - h.reaps as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 };
+    let days = if since < wait { wait - since } else { calendar::DAYS_IN_YEAR as f64 - since + wait };
+    let due = h.due as f64;
+    // In the first weeks after the harvest it lies in the ricks and not in the bin.
+    let lasts = ((there + due) / (a_day * days)).min(there / (a_day * 14.0));
+    let over = (there + due - a_day * days * ctx.given(&KEEPS_BY)).min(there - a_day * 28.0);
+    (lasts.clamp(0.0, 1.0) as f32, over.max(0.0) as f32)
+}
+
+/// Milk is drunk on the day it comes from the cow.
+pub(crate) fn fresh(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
+    let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return };
+    let who = g.party();
+    for h in 0..ctx.kit.goods.len() {
+        let k = &ctx.kit.goods[h];
+        if !k.fresh || !k.grown { continue; }
+        let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
+        let there = ctx.look.books.has(store, k.good).to_f64();
+        if there <= 0.0 { continue; }
+        // As much of a day's food as people like to have of one thing.
+        let takes = (there * 0.98).min(g.wants[food].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / much);
+        let much = Amount::from_f64(takes);
+        if much.is_none() { continue; }
+        enjoy(ctx.kit, g, h, much.to_f64());
+        eaten(ctx, g, k.good, much.to_f64());
+        tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why: Why::Eaten });
+    }
+}
+
+/// What a family eats of its own is worth to it what it would have paid for it, and counts among
+/// what it lives on. By the price of some years, so that a dear month makes nobody rich.
+pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, good: GoodId, much: f64) {
+    let line = &ctx.look.board.wares[(g.kind.town, ctx.look.facts.ware(facts::Ware::Good(good)))];
+    let price = line.slow.or(line.price).map_or(0.0, Price::to_f64);
+    g.week.came[SALES] += Coin::from_f64(much * price);
+}
+
+/// On the market day of each good: what the ground has borne beyond their own needs.
+pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
+    let food = ctx.kit.food;
+    for g in groups {
+        let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
+        if ctx.look.board.holds(g.id).is_none() { continue; }
+        // Whoever has less in his purse than a quarter's rent sells quicker.
+        let weeks = if g.last_coin.to_f64() < g.rent as f64 / 4.0 { 2.0 } else { ctx.given(&SELLS_WEEKS) };
+        for &(good, amount) in &ctx.look.books.store(store).goods {
+            if !ctx.kit.grown.get(good.index()).copied().unwrap_or(false) { continue; }
+            let ware = ctx.look.facts.ware(facts::Ware::Good(good));
+            if !town.shelf.meets_today(ctx, ware) { continue; }
+            let there = amount.to_f64();
+            let there = there - g.bench.as_ref().map_or(0.0, |b| b.holds(good, there));
+            let k = ctx.kit.place(good).map(|h| &ctx.kit.goods[h]);
+            let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
+            let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
+                there
+            } else if of_food > 0.0 {
+                // Each kind of corn in the measure in which it lies there.
+                let all = in_all(ctx, g, store);
+                if all > 0.0 { there * (g.own.over as f64 / all).min(1.0) / weeks } else { 0.0 }
+            } else {
+                // Hay for a horse stays; wool and hides are for sale.
+                let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });
+                (there - keeps).max(0.0) / 3.0
+            };
+            let sells = Amount::from_f64(sells);
+            let Some(price) = crate::shelf::price_of(ctx, town.id, good).filter(|_| sells.is_some()) else { continue };
+            let mut left = sells;
+            for (n, (share, least)) in STAIR.iter().enumerate() {
+                let amount = if n + 1 == STAIR.len() { left } else { sells.share(*share).min(left) };
+                left -= amount;
+                if amount.is_some() { tray.ask(town.id, ware, Ask { who: g.party(), purse, store: Some(store), amount, least: Price::from_f64(price * least).max(Price(1)), what: None }); }
+            }
+        }
+    }
+}
+
+/// How smallholders differ: parts of what they bring, and what each asks at least beside the last
+/// price.
+const STAIR: [(f64, f64); 4] = [(0.4, 0.6), (0.3, 0.8), (0.2, 0.95), (0.1, 1.15)];
+
+/// Million kilocalories in the larder, of what keeps.
+fn in_all(ctx: &Ctx, g: &Group, store: StoreId) -> f64 {
+    let goods = &ctx.look.books.store(store).goods;
+    goods.iter().filter_map(|&(good, n)| {
+        let k = &ctx.kit.goods[ctx.kit.place(good)?];
+        if k.fresh || k.lasts > 0.0 { return None; }
+        let (_, much) = k.serves.iter().find(|s| Some(s.0) == ctx.kit.food)?;
+        Some((n.to_f64() - g.bench.as_ref().map_or(0.0, |b| b.holds(good, n.to_f64()))).max(0.0) * much)
+    }).sum()
+}

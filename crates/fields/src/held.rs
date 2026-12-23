@@ -1,0 +1,764 @@
+//! Ground that families hold and work for themselves (OWNGROUND.md; design pages 8, 10, 14).
+//!
+//! Every tract has a part that its families hold ([`crate::plot::Farm::own`]) and a part that
+//! belongs to the farm that hires. The same crops stand on both and the same weather passes
+//! over them. What has to be done and what comes in is divided by that part, so the families of
+//! a town have work, ricks and beasts of their own beside those of the great farm. Which of
+//! them has how much is a short list for each town.
+//!
+//! What their fields bear goes into their own stores, and what becomes of it there is for them
+//! to say. How many hours they give is theirs to say as well: this part tells them what there
+//! is to do and what an hour of it bears (`Board::holdings`), and reads what they give
+//! (`GroupLine::own_hours`).
+//!
+//! # Who gets more of it
+//!
+//! Once a year, on the day of the tract, it is asked what each side could pay for the ground
+//! ([`would_hold`]). A family that hires nobody has nobody to watch, and reckons its own hour at
+//! what it would bring elsewhere, which is little while half of all hands are idle. A great farm
+//! needs fewer hours for the same field, and keeps teams and machines busy that a small one has
+//! for a day and pays dearly for. So where
+//! hands are many and the work is by hand the ground goes to families, and to the great farm
+//! where they find better work or machines do most of it. Both happen a part at a time, as
+//! leases run out.
+
+use crate::Fields;
+use crate::given::*;
+use crate::grow::Side;
+use crate::lay::*;
+use crate::plot::*;
+use crate::tools::*;
+use crate::town::*;
+use base::*;
+use board::{HoldLine, LivesOn, Look, Tray};
+use books::{BookAct, Deal, Leased, Terms, Why};
+use serde::{Deserialize, Serialize};
+
+/// The families' side of the farming of one town.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Small {
+    /// Who holds how much, in the order of the groups.
+    pub held: Vec<Held>,
+    /// The first sharing out is done: until then neighbours do all the work between them.
+    pub shared: bool,
+    /// Hectares of theirs that nobody holds just now, and how many of them come free of rent.
+    pub open: [f32; 2],
+    /// Hectares of fields and grass in their hands, over all tracts, and that part of the grass
+    /// of theirs which is common.
+    pub ha: f32,
+    pub common: f32,
+
+    pub need: [f32; JOBS],
+    pub level: [f32; JOBS],
+    pub got: [f32; JOBS],
+    /// Hours that all of them give to it on a working day.
+    pub hands: f32,
+    /// Tonnes that stand ripe, and that lie reaped and not threshed, by crop.
+    pub ripe: Vec<f32>,
+    pub ricks: Vec<f32>,
+    /// Dry tonnes of hay and straw in their stacks, and of corn that they keep for the beasts.
+    /// None of it ever leaves the farmyard, so the books do not know of it.
+    pub rough: f32,
+    pub bin: f32,
+    pub fed: [f32; 2],
+    pub heads: Vec<f32>,
+    pub pens: Vec<f32>,
+    pub restock: Vec<f32>,
+    /// What waits to be carried into the larders: from the fields, and from the beasts.
+    pub barn: [Vec<f32>; 2],
+    /// Pounds that they owe the great farm for the days of its teams.
+    pub owes: f32,
+
+    /// Once a week: pounds that an hour of the farm families brings elsewhere; what there is to
+    /// do in the weeks to come, by what an hour bears; hours of hands that a hectare asks for in
+    /// a year; hectares that those with idle hands would take.
+    pub hour: f32,
+    pub work: [(f32, f32); 5],
+    pub a_hectare: f32,
+    pub wish: f32,
+    pub reaps: u16,
+}
+
+/// What one group has of it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Held {
+    pub group: GroupId,
+    pub ha: f32,
+    pub owned: f32,
+    /// Its part of all the families' beasts.
+    pub beasts: f32,
+    /// How much of what its ground asked for it has done, over some months. It gets as much less
+    /// of what the ground bears.
+    pub care: f32,
+    /// Hours of clearing that it still has before it.
+    pub clears: f32,
+    /// Pounds that have come of it in about a year.
+    pub brings: f32,
+}
+
+impl Small {
+    pub fn new(lay: &Lay) -> Small {
+        Small {
+            got: [1.0; JOBS],
+            fed: [1.0; 2],
+            ripe: vec![0.0; lay.crops.len()],
+            ricks: vec![0.0; lay.crops.len()],
+            heads: vec![0.0; lay.herds.len()],
+            pens: vec![0.0; lay.herds.len()],
+            restock: vec![0.0; lay.herds.len()],
+            barn: [vec![0.0; lay.goods.len()], vec![0.0; lay.goods.len()]],
+            reaps: NONE,
+            ..Small::default()
+        }
+    }
+    fn row(&mut self, group: GroupId) -> &mut Held {
+        let at = match self.held.binary_search_by_key(&group, |h| h.group) {
+            Ok(at) => at,
+            Err(at) => {
+                self.held.insert(at, Held { group, ha: 0.0, owned: 0.0, beasts: 0.0, care: 1.0, clears: 0.0, brings: 0.0 });
+                at
+            }
+        };
+        &mut self.held[at]
+    }
+    pub fn owned(&self) -> f32 { self.held.iter().map(|h| h.owned).sum::<f32>() + self.open[1] }
+    fn holds(&self) -> f32 { self.held.iter().map(|h| h.ha).sum() }
+}
+
+/// The ground of a tract that families can hold: fields and grass. Woods belong to the great
+/// farm, and a common to nobody alone.
+pub fn fields_of(g: &Ground) -> f32 { g[PLOUGH] + g[MEADOW] + g[PASTURE] + g[ORCHARD] }
+
+/// Which part of the beasts on a tract is the families': as much as they have of its grass.
+pub fn part_of_beasts(own: f32, g: &Ground, common: f32) -> f32 {
+    let grass = g[PASTURE] + 0.35 * g[PLOUGH] + 0.6 * g[MEADOW];
+    let all = grass + g[COMMON];
+    if all <= 0.0 { own } else { (own * grass + common * g[COMMON]) / all }
+}
+
+/// The part of an open common that the beasts of families graze.
+pub fn on_common(look: &Look, tf: &TownFarm) -> f32 { if tf.common_open { look.given(&COMMON_TO_ALL) as f32 } else { 0.0 } }
+
+// ---------------------------------------------------------------- a day
+
+/// How well each of them has kept its ground. `asked` holds the hours of hands that their
+/// fields and their beasts wanted today.
+pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2]) {
+    let ha = s.holds().max(1e-6);
+    for h in &mut s.held {
+        let wants = asked[0] * h.ha / ha + asked[1] * h.beasts;
+        if wants < 1.0 { continue; }
+        let gives = look.board.groups.get(h.group).map_or(0.0, |g| g.own_hours) * WORKING;
+        h.care += ((gives / wants).min(1.0) - h.care) / look.given(&CARE_DAYS) as f32;
+    }
+}
+
+/// Hours that the families of a town give today.
+pub fn hands(look: &Look, s: &Small) -> f32 { s.held.iter().filter_map(|h| look.board.groups.get(h.group)).map(|g| g.own_hours).sum() }
+
+/// What came off their fields today goes into their ricks and stacks, their beasts are fed from
+/// those, and what is threshed, milked or killed is carried home.
+pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &Side, out: &mut Tray) {
+    let mut s = std::mem::take(&mut tf.small);
+    let year = DAYS as f32;
+    (s.need, s.level) = (d.need, d.level);
+    s.ripe.clone_from(&d.ripe);
+    let mut from = [vec![0.0f32; lay.goods.len()], vec![0.0f32; lay.goods.len()]];
+    let work = |s: &mut Small, job: usize, hours: f32, level: f32| {
+        s.need[job] += hours;
+        s.level[job] += hours * level;
+    };
+
+    // Until there is corn again the beasts want so much of it.
+    let until = if s.reaps == NONE { DAYS } else { (s.reaps as i32 - look.day.of_year()).rem_euclid(DAYS) + 30 };
+    let bin = d.corn * until as f32;
+    let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
+    for (c, crop) in lay.crops.iter().enumerate() {
+        s.ricks[c] += d.reaped[c];
+        if s.ricks[c] <= 0.0 { continue; }
+        let hours_t = crop.hours[THRESHING] / crop.yields.max(1e-6);
+        let done = if hours_t > 0.0 {
+            let pace = (s.ricks[c] / thresh_days + 0.01f32.min(s.ricks[c])).min(s.ricks[c]);
+            work(&mut s, THRESHING, pace * hours_t, 1.0);
+            pace * s.got[THRESHING]
+        } else {
+            s.ricks[c]
+        };
+        s.ricks[c] -= done;
+        for (k, n) in &crop.gives {
+            let mut n = done * n;
+            if let Some((_, dry)) = lay.rough.iter().find(|r| r.0 == *k) {
+                s.rough += n * dry;
+                continue;
+            }
+            // The tail corn is for the pig.
+            if let Some((_, dry)) = lay.corn.iter().find(|r| r.0 == *k && r.1 > 0.0) {
+                let keeps = (n * look.given(&TAIL_CORN) as f32).min((bin - s.bin).max(0.0) / dry);
+                s.bin += keeps * dry;
+                n -= keeps;
+            }
+            from[0][*k as usize] += n;
+        }
+    }
+
+    let serve = |there: &mut f32, wanted: f32| {
+        if wanted <= 1e-6 { return 1.0; }
+        let takes = wanted.min(*there);
+        *there -= takes;
+        takes / wanted
+    };
+    let hay = serve(&mut s.rough, d.hay);
+    let corn = serve(&mut s.bin, d.corn);
+    s.fed = [hay, corn];
+    // Old hay rots, and what is more than all the beasts could eat in a winter goes to market.
+    s.rough *= 1.0 - 1.0 / (4.0 * year);
+    let winter: f32 = lay.herds.iter().zip(&d.heads).map(|(k, n)| n * k.eats * k.grass).sum::<f32>() * 0.8;
+    if let Some(k) = lay.ids.hay.filter(|_| s.rough > winter) {
+        let sold = (s.rough - winter) / 60.0;
+        s.rough -= sold;
+        from[0][k as usize] += sold;
+    }
+
+    for (h, herd) in lay.herds.iter().enumerate() {
+        let heads = d.heads[h];
+        s.heads[h] = heads;
+        if heads > 0.0 {
+            work(&mut s, BEASTS, heads * herd.hours / year, if herd.milked { 1.0 } else { 0.0 });
+            let fed = hay * herd.grass + corn * (1.0 - herd.grass);
+            let gives = heads * tf.gives[h] / year * (0.3 + 0.7 * fed) * (0.3 + 0.7 * s.got[BEASTS]);
+            for (k, n) in &herd.gives { from[1][*k as usize] += gives * n; }
+        }
+        s.pens[h] = (s.pens[h] + d.off[h] - d.placed[h]).max(0.0);
+        s.restock[h] = if d.short[h] > 0.0 { (s.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
+        let sold = (s.pens[h] - d.short[h]).max(0.0) * 0.2;
+        s.pens[h] -= sold;
+        if tf.kill[h] {
+            work(&mut s, BEASTS, sold * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
+            for (k, n) in &herd.killed { from[1][*k as usize] += sold * n; }
+        } else {
+            from[1][herd.good as usize] += sold;
+        }
+    }
+
+    // Clearing goes on in whatever weeks leave a hand free.
+    let clears: f32 = s.held.iter().map(|h| h.clears).sum();
+    if clears > 0.0 {
+        let pace = clears / 40.0;
+        work(&mut s, OTHER, pace, 0.5);
+        let left = 1.0 - (pace * s.got[OTHER] / clears).min(1.0);
+        for h in &mut s.held { h.clears *= left; }
+    }
+
+    // The farm whose oxen ploughed for them has its part of the sheaves.
+    let worth: f32 = from[0].iter().zip(&tf.prices).map(|(n, p)| n * p).sum();
+    if s.owes > 0.0 && worth > 0.0 {
+        let pays = s.owes.min(worth * 0.5);
+        s.owes -= pays;
+        for (k, n) in from[0].iter_mut().enumerate() {
+            let goes = *n * pays / worth;
+            *n -= goes;
+            tf.gate[k] += goes;
+        }
+    }
+    for (barn, from) in s.barn.iter_mut().zip(&from) { barn.iter_mut().zip(from).for_each(|(a, b)| *a += b); }
+    for h in &mut s.held { h.brings *= 1.0 - 1.0 / year; }
+    home(look, lay, town, tf, &mut s, out);
+    tf.small = s;
+}
+
+/// Carries what the ground has borne into the stores of those who hold it: milk on the day, the
+/// rest once a week.
+fn home(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, out: &mut Tray) {
+    if !s.shared { return; }
+    let round = (look.day.0 + (tf.key.0 % 7) as i32 + 3).rem_euclid(7) == 0;
+    let soon = look.given(&CARRIED_SOON);
+    let goes: Vec<bool> = lay.goods.iter().map(|g| round || look.facts.goods[*g].spoils_a_day > soon).collect();
+    if !s.barn.iter().any(|b| b.iter().zip(&goes).any(|(n, g)| *g && *n > 0.0)) { return; }
+    let stores: Vec<Option<StoreId>> = s.held.iter().map(|h| look.books.store_at(Party::Group(h.group), town)).collect();
+    let parts = |h: &Held| [h.ha * h.care, h.beasts * h.care];
+    let mut all = [0.0f32; 2];
+    for (h, _) in s.held.iter().zip(&stores).filter(|x| x.1.is_some()) { for (a, p) in all.iter_mut().zip(parts(h)) { *a += p; } }
+    for (h, store) in s.held.iter_mut().zip(&stores) {
+        let Some(store) = store else { continue };
+        let mine = parts(h);
+        let mut gives: Vec<(GoodId, Amount)> = Vec::new();
+        for (k, good) in lay.goods.iter().enumerate().filter(|(k, _)| goes[*k]) {
+            let n: f32 = (0..2).filter(|side| all[*side] > 0.0).map(|side| s.barn[side][k] * mine[side] / all[side]).sum();
+            let n = Amount::from_f64(n as f64);
+            if n.is_none() { continue; }
+            h.brings += (n.to_f64() * tf.price(k as u16)) as f32;
+            gives.push((*good, n));
+        }
+        if !gives.is_empty() { out.book(Party::Group(h.group), TAG_DAILY, BookAct::Run { store: *store, takes: Vec::new(), gives, why: Why::Grown }); }
+    }
+    for side in 0..2 {
+        for (k, n) in s.barn[side].iter_mut().enumerate().filter(|(k, _)| goes[*k]) {
+            // Where nobody has a claim to it, the great farm carts it in.
+            if all[side] <= 0.0 { tf.gate[k] += *n; }
+            *n = 0.0;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- once a week
+
+/// The families' ground of this week, who holds it, what is to be done on it. `coming` is the
+/// work of the next four weeks on their part of the fields: what an hour bears, and hours a day.
+pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut TownFarm, list: &[u32], mut coming: Vec<(f32, f32)>, hours_a_year: f32, monthly: bool, out: &mut Tray) {
+    let lay = rows.lay;
+    let mut s = std::mem::take(&mut tf.small);
+    let on_common = on_common(look, tf);
+    let (mut ha, mut grass, mut common) = (0.0f32, 0.0f32, 0.0f32);
+    for i in list.iter().map(|i| *i as usize) {
+        let g = &rows.ground[i];
+        let own = rows.farms[i].own;
+        ha += own * fields_of(g);
+        grass += own * (g[PASTURE] + 0.35 * g[PLOUGH] + 0.6 * g[MEADOW]);
+        common += on_common * g[COMMON];
+    }
+    (s.ha, s.common) = (ha, if grass + common > 0.0 { common / (grass + common) } else { 0.0 });
+    let cows: f32 = lay.herds.iter().enumerate().map(|(h, k)| s.heads[h] * k.hours).sum::<f32>();
+    s.a_hectare = if ha > 0.0 { (hours_a_year + cows * (1.0 - s.common)) / ha } else { 0.0 };
+    s.reaps = reaps(rows, list, &s, &tf.comes);
+    share_out(look, town, tf, &mut s);
+
+    // From the most pressing work down, in four parts of about the same length.
+    for (c, crop) in lay.crops.iter().enumerate() {
+        let hours = crop.hours[THRESHING] / crop.yields.max(1e-6);
+        if s.ricks[c] <= 0.0 || hours <= 0.0 { continue; }
+        coming.push((crate::week::net(look, lay, tf, crop.gives[0].0, tf.road) as f32 / hours, s.ricks[c] * hours / look.given(&THRESH_DAYS) as f32 * 2.0));
+    }
+    coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
+    coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    let whole: f32 = coming.iter().map(|c| c.1).sum();
+    let mut steps = [(0.0f32, 0.0f32); 5];
+    let mut n = 0;
+    for (pays, hours) in &coming {
+        steps[n].0 = if steps[n].1 == 0.0 { *pays } else { steps[n].0.min(*pays) };
+        steps[n].1 += hours / WORKING;
+        if steps[n].1 * WORKING >= whole / 4.0 && n < 3 { n += 1; }
+    }
+    // The beasts want somebody every day. They are worth what all of them give.
+    let (mut worth, mut hours) = (0.0f64, 0.0f64);
+    for (h, herd) in lay.herds.iter().enumerate().filter(|(h, _)| s.heads[*h] > 0.0) {
+        let gives: f64 = herd.gives.iter().map(|(k, n)| *n as f64 * tf.gives[h] as f64 * tf.price(*k)).sum::<f64>() + (herd.young * look.given(&YOUNG_LIVE) as f32) as f64 * tf.price(herd.good);
+        worth += gives * s.heads[h] as f64;
+        hours += (s.heads[h] * herd.hours) as f64;
+    }
+    if hours > 0.0 { steps[4] = ((worth / hours) as f32, (hours / DAYS as f64) as f32 / WORKING); }
+    s.work = steps;
+    if monthly { rents(look, town, tf, &mut s, out); }
+    tf.small = s;
+}
+
+/// The day of the year on which most of what they eat comes in.
+fn reaps(rows: &crate::week::Rows, list: &[u32], s: &Small, comes: &[u16]) -> u16 {
+    let mut most = (0.0f32, s.reaps);
+    let mut tonnes = vec![0.0f32; rows.lay.goods.len()];
+    for i in list.iter().map(|i| *i as usize) {
+        let own = rows.farms[i].own;
+        for slot in rows.slots[i][..FIELDS_KEPT].iter().filter(|x| !x.is_free()) {
+            let crop = &rows.lay.crops[slot.crop as usize];
+            let (k, n) = crop.gives[0];
+            tonnes[k as usize] += own * slot.ha * crop.yields * n;
+        }
+    }
+    for (k, _) in rows.lay.corn.iter() {
+        let t = tonnes[*k as usize];
+        if t > most.0 && comes.get(*k as usize).is_some_and(|c| *c != NONE) { most = (t, comes[*k as usize]); }
+    }
+    most.1
+}
+
+/// Who holds what: brings the list in line with the ground there is, gives what is free to those
+/// with idle hands, and takes what somebody cannot keep.
+fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
+    let here: Vec<(GroupId, &board::GroupLine)> = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).collect();
+    if here.is_empty() { return; }
+    let out = look.board.towns.get(town).map_or([1.0; 6], |t| t.out);
+    let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f32;
+    let age = |g: &board::GroupLine| calendar::FIRST_YEAR as f64 + look.day.0 as f64 / DAYS as f64 - g.born as f64 - 5.0;
+
+    // Whoever is no longer here has left it to whoever is.
+    let (mut left, mut left_own) = (0.0f32, 0.0f32);
+    s.held.retain(|h| {
+        let stays = here.binary_search_by_key(&h.group, |x| x.0).is_ok();
+        if !stays { (left, left_own) = (left + h.ha, left_own + h.owned); }
+        stays
+    });
+    s.open = [s.open[0] + left, s.open[1] + left_own];
+
+    // A street, a pit or another market has some of it now, or the great farm has given up more.
+    let there = s.holds() + s.open[0];
+    if s.ha >= there {
+        s.open[0] += s.ha - there;
+        // Laid out for the first time: what no landlord has is their own.
+        if !s.shared { s.open[1] = s.open[0] * (1.0 - tf.let_share); }
+    } else if there > 0.0 {
+        let less = there - s.ha;
+        let of_open = less.min(s.open[0]);
+        if s.open[0] > 0.0 { s.open[1] *= 1.0 - of_open / s.open[0]; }
+        s.open[0] -= of_open;
+        let by = 1.0 - (less - of_open) / s.holds().max(1e-6);
+        for h in &mut s.held { (h.ha, h.owned) = (h.ha * by, h.owned * by); }
+    }
+
+    // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
+    let gives = look.given(&LETS_GO) as f32;
+    for h in s.held.iter_mut().filter(|h| h.care < 0.8 && h.ha > 0.0) {
+        let share = (0.8 - h.care) * gives;
+        s.open = [s.open[0] + h.ha * share, s.open[1] + h.owned * share];
+        (h.ha, h.owned) = (h.ha * (1.0 - share), h.owned * (1.0 - share));
+    }
+
+    let garden = look.given(&GARDEN_HA) as f32;
+    let year = cost::WORK_DAYS as f32;
+    let wishes: Vec<f32> = here
+        .iter()
+        .map(|(id, g)| {
+            let has = s.held.binary_search_by_key(id, |h| h.group).ok().map_or(0.0, |n| s.held[n].ha);
+            if g.lives_on == LivesOn::Land {
+                if !s.shared {
+                    // It came to them when they married and when their parents died.
+                    return (g.women + g.men) as f32 * maths::ease(20.0, 40.0, age(g)) as f32 * (1.0 - maths::ease(60.0, 75.0, age(g))) as f32;
+                }
+                // As much as its idle hours would keep.
+                return g.spare_hours.max(0.0) * year * 0.8 / s.a_hectare.max(20.0);
+            }
+            // Smiths and weavers have the ground behind the house.
+            (heads(g) * out[g.lives_on as usize] * garden - has).max(0.0) * matches!(g.lives_on, LivesOn::Shopwork | LivesOn::Office | LivesOn::Savings) as u8 as f32
+        })
+        .collect();
+    let gardens = |g: &board::GroupLine| g.lives_on != LivesOn::Land;
+    if !s.shared {
+        // Gardens first; the rest among those who live from it.
+        let small: f32 = here.iter().zip(&wishes).filter(|(x, _)| gardens(x.1)).map(|(_, w)| w).sum();
+        let by = if small > s.open[0] * 0.2 { s.open[0] * 0.2 / small } else { 1.0 };
+        let rest = s.open[0] - small * by;
+        let hands: f32 = here.iter().zip(&wishes).filter(|(x, _)| !gardens(x.1)).map(|(_, w)| w).sum();
+        let own = if s.open[0] > 0.0 { s.open[1] / s.open[0] } else { 0.0 };
+        for ((id, g), w) in here.iter().zip(&wishes).filter(|x| *x.1 > 0.0) {
+            let ha = if gardens(g) { w * by } else { rest * w / hands.max(1e-6) };
+            let h = s.row(*id);
+            (h.ha, h.owned) = (h.ha + ha, h.owned + ha * own);
+        }
+        if s.holds() > 0.0 { (s.open, s.shared) = ([0.0; 2], true); }
+    } else {
+        s.wish = wishes.iter().sum();
+        let gives = s.wish.min(s.open[0]);
+        if gives > 0.01 {
+            let own = s.open[1] / s.open[0];
+            for ((id, _), w) in here.iter().zip(&wishes).filter(|x| *x.1 > 0.0) {
+                let ha = gives * w / s.wish;
+                let h = s.row(*id);
+                (h.ha, h.owned) = (h.ha + ha, h.owned + ha * own);
+            }
+            s.open = [s.open[0] - gives, s.open[1] - gives * own];
+        }
+    }
+
+    // The beasts on the common are those of all who live beside it, as many as each has mouths.
+    // Those on the families' own grass are theirs.
+    let live_out: f32 = here.iter().map(|(_, g)| heads(g) * out[g.lives_on as usize]).sum();
+    let holds = s.holds().max(1e-6);
+    let common = s.common;
+    if common > 0.0 && live_out > 0.0 {
+        for (id, g) in here.iter().filter(|(_, g)| heads(g) * out[g.lives_on as usize] >= 1.0) {
+            let part = common * heads(g) * out[g.lives_on as usize] / live_out;
+            let h = s.row(*id);
+            h.beasts = part + (1.0 - common) * h.ha / holds;
+        }
+    } else {
+        for h in &mut s.held { h.beasts = h.ha / holds; }
+    }
+    s.held.retain(|h| h.ha > 1e-3 || h.beasts > 1e-5 || h.clears > 0.0);
+
+    // What one hour more brings those who could farm.
+    let (mut sum, mut hands) = (0.0f32, 0.0f32);
+    for (_, g) in here.iter().filter(|(_, g)| g.lives_on == LivesOn::Land) {
+        let n = (g.women + g.men) as f32;
+        (sum, hands) = (sum + g.hour * n, hands + n);
+    }
+    let now = if hands > 0.0 { sum / hands } else { tf.wage };
+    s.hour = if s.hour <= 0.0 { now } else { s.hour + (now - s.hour) * 0.1 };
+}
+
+/// Which part of a tract would be in the hands of families, if every lease on it ran out today:
+/// by what they could pay for it beside what the great farm can. `work` is all that is paid for
+/// work on a hectare in a year, `machines` the part of it that teams and machines cost, `wage`
+/// what an hour of a hired hand costs and `hour` what one of a family's own brings elsewhere.
+///
+/// Farmers differ, and so does the ground within a tract, so it is a part and not all or nothing.
+pub fn would_hold(look: &Look, work: f64, machines: f64, wage: f64, hour: f64) -> f64 {
+    let hours = (work - machines).max(0.0) / wage.max(1e-9);
+    let more = hours * (wage * (1.0 + look.given(&WATCHES)) - hour * (1.0 + look.given(&SMALL_HOURS))) - machines * look.given(&SMALL_DEARER);
+    let spread = work.max(1e-6) * look.given(&FARMERS_DIFFER);
+    1.0 / (1.0 + maths::exp((-more / spread).clamp(-30.0, 30.0)))
+}
+
+/// The families' part of a tract after its yearly day.
+pub fn drifts(look: &Look, s: &Small, own: f32, would: f64) -> f32 {
+    let pace = look.given(&LEASES_END) as f32;
+    let would = would as f32;
+    let own = if would > own {
+        // Only as far as there are families who ask for it.
+        if s.wish > s.open[0] { own + (would - own) * pace } else { own }
+    } else {
+        own + (would - own) * pace
+    };
+    // Ground that no family takes goes back to whoever hires.
+    let waste = if s.ha > 0.0 { (s.open[0] / s.ha).clamp(0.0, 1.0) } else { 0.0 };
+    (own * (1.0 - waste)).clamp(0.0, 1.0)
+}
+
+// ---------------------------------------------------------------- rent
+
+/// What each of them pays for the ground that is not its own, and to whom: the purse of the
+/// farms, out of which landlords and part owners have theirs. It is agreed anew once a year, on
+/// a day of its own, and let down in between if there is not the coin for it.
+fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray) {
+    let Some(to_purse) = tf.purse else { return };
+    let to = Party::Farms(town);
+    let fair = crate::owners::leaves_m2(tf);
+    let Some(tract) = crate::owners::home_tract(look, town) else { return };
+    for h in &mut s.held {
+        let who = Party::Group(h.group);
+        let Some(from_purse) = look.books.purse_at(who, town) else { continue };
+        let m2 = ((h.ha - h.owned).max(0.0) as f64 * 10_000.0) as i64;
+        let mut lease: Option<(DealId, &Deal)> = None;
+        for id in look.books.owes(who) {
+            let d = look.books.deal(id);
+            if d.to != to || !matches!(d.terms, Terms::Lease { what: Leased::Farm { .. }, .. }) { continue; }
+            // Two households that have become one had one each.
+            if lease.is_some() { out.book(who, TAG_DEAL, BookAct::End { deal: id }); } else { lease = Some((id, d)); }
+        }
+        let terms = |a_m2: f64| Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(a_m2 * m2 as f64 / 12.0) };
+        let Some((id, d)) = lease else {
+            if m2 < 500 { continue; }
+            let key = tf.key.and(key_of("holds").0).and(h.group.0 as u64).and(look.day.0 as i64 as u64);
+            let deal = Deal { key, from: who, from_purse, to, to_purse, terms: terms(fair), since: look.day, until: None, every: 91, behind: Coin::NONE, missed: 0, ended: None };
+            out.book(who, TAG_DEAL, BookAct::Agree(deal));
+            continue;
+        };
+        let Terms::Lease { what: Leased::Farm { m2: had, .. }, a_month } = d.terms else { continue };
+        if m2 < 500 {
+            out.book(who, TAG_DEAL, BookAct::End { deal: id });
+            continue;
+        }
+        let each = a_month.to_f64() * 12.0 / had.max(1) as f64;
+        let turn = look.chance.who(d.key).why("rent day").below(13) as i32 == look.day.0.div_euclid(28).rem_euclid(13);
+        let short = d.missed > 0 || look.books.can_pay(from_purse) < a_month.times(3.0);
+        let next = if turn || (short && each > fair) { fair } else { each };
+        if next != each || (had - m2).abs() * 20 > had { out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: terms(next), until: None }); }
+        // Two quarters behind, and nothing in the purse: he sells what is his own, and goes on as
+        // a tenant (`owners::buy_out`). With nothing left to sell the farm has the ground back.
+        if d.missed > 2 && h.owned <= 0.01 && h.ha > 0.0 {
+            let gone = h.ha * 0.25;
+            h.ha -= gone;
+            s.open[0] += gone;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- passing on
+
+/// A part of what one group holds goes to another.
+pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
+    let share = share.clamp(0.0, 1.0);
+    for t in f.towns.iter_mut().filter(|t| t.alive) {
+        let s = &mut t.small;
+        let Ok(at) = s.held.binary_search_by_key(&from, |h| h.group) else { continue };
+        let old = &mut s.held[at];
+        let (ha, owned, clears) = (old.ha * share, old.owned * share, old.clears * share);
+        (old.ha, old.owned, old.clears) = (old.ha - ha, old.owned - owned, old.clears - clears);
+        let care = old.care;
+        let new = s.row(to);
+        if new.ha + ha > 0.0 { new.care += (care - new.care) * ha / (new.ha + ha); }
+        (new.ha, new.owned, new.clears) = (new.ha + ha, new.owned + owned, new.clears + clears);
+    }
+}
+
+/// So large a part of what the families of one town have goes to another town with their land:
+/// ground, ricks and stacks. Who takes it up there shows in the next week.
+pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32) {
+    let share = share.clamp(0.0, 1.0);
+    if share <= 0.0 { return; }
+    let (mut ha, mut owned) = (0.0, 0.0);
+    for h in &mut old.held {
+        (ha, owned) = (ha + h.ha * share, owned + h.owned * share);
+        (h.ha, h.owned) = (h.ha * (1.0 - share), h.owned * (1.0 - share));
+    }
+    let open = old.open.map(|x| x * share);
+    old.open = [old.open[0] - open[0], old.open[1] - open[1]];
+    new.open = [new.open[0] + ha + open[0], new.open[1] + owned + open[1]];
+    new.shared |= old.shared;
+    new.ha += old.ha * share;
+    old.ha *= 1.0 - share;
+    if new.hour <= 0.0 { new.hour = old.hour; }
+    if new.a_hectare <= 0.0 { new.a_hectare = old.a_hectare; }
+    if new.reaps == NONE { new.reaps = old.reaps; }
+    let part = |a: &mut f32, b: &mut f32| {
+        let n = *a * share;
+        (*a, *b) = (*a - n, *b + n);
+    };
+    part(&mut old.rough, &mut new.rough);
+    part(&mut old.bin, &mut new.bin);
+    part(&mut old.owes, &mut new.owes);
+    let [a, b] = &mut old.barn;
+    let [c, d] = &mut new.barn;
+    for (from, to) in [(&mut old.ricks, &mut new.ricks), (&mut old.pens, &mut new.pens), (a, c), (b, d)] {
+        for (x, y) in from.iter_mut().zip(to.iter_mut()) { part(x, y); }
+    }
+}
+
+// ---------------------------------------------------------------- free ground
+
+/// Families who mean to live from ground that nobody uses. They look for the place where an hour
+/// of work feeds them best, not the one from which most could be sold, and rather near a farm or
+/// a road than far from everybody. What they clear is theirs.
+pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: f32, tray: &mut Tray) {
+    let Some(tf) = f.towns.get(town.index()).filter(|t| t.alive && t.small.shared) else { return };
+    let mut wants = hours / tf.small.a_hectare.clamp(60.0, 600.0);
+    let near = look.given(&HEARD_OF_KM) as f32;
+    let least = look.given(&A_CLAIM_HA) as f32;
+    if wants < least { return; }
+    let mut found: Vec<(f32, u32)> = Vec::new();
+    for i in 0..f.farms.len() {
+        let (farm, p) = (&f.farms[i], &f.lay.place[i]);
+        if farm.gone || p.water || f.ground[i][WILD] < least || !(f.town_of[i] == town.0 || f.town_of[i] == NOWHERE) { continue; }
+        let reach = crate::choose::reach(look, TractId(i as u32));
+        let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
+        let feeds = feeds_an_hour(f, i);
+        // A day's walk to the next house is worth much corn.
+        let alone = if farmed(&f.ground[i]) > 1.0 { 1.0 } else { 0.8 };
+        let worth = feeds * alone * maths::exp(-(km / near) as f64) as f32;
+        if worth > 0.0 { found.push((worth, i as u32)); }
+    }
+    found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    // Nobody goes to the best place alone: others have heard of it too.
+    let luck = look.luck(tf.key.and(by.0 as u64), "which ground");
+    found.truncate(12);
+    let mut n = 0;
+    while wants >= least && !found.is_empty() {
+        let weights: Vec<f64> = found.iter().map(|x| (x.0 as f64) * (x.0 as f64)).collect();
+        let Some(at) = luck.nth(n).pick(&weights) else { break };
+        n += 1;
+        let (_, i) = found.swap_remove(at);
+        let i = i as usize;
+        let ha = (f.ground[i][WILD] * 0.4).min(wants);
+        if ha < least { continue; }
+        wants -= ha;
+        settle(f, look, i, by, town, ha, tray);
+    }
+}
+
+/// Million kilocalories that an hour on the best food crops of a tract brings in.
+fn feeds_an_hour(f: &Fields, i: usize) -> f32 {
+    best_food(f, i).first().map_or(0.0, |c| c.0)
+}
+
+/// Food crops that do well on a tract, the best for an hour's work first.
+fn best_food(f: &Fields, i: usize) -> Vec<(f32, u16)> {
+    let lay = &f.lay;
+    let good = 0.35 + 1.1 * lay.place[i].good;
+    let mut list: Vec<(f32, u16)> = lay
+        .crops
+        .iter()
+        .enumerate()
+        .filter(|(c, crop)| crop.cover == PLOUGH && f.feeds.get(*c).is_some_and(|x| *x > 0.0))
+        .map(|(c, crop)| (lay.crop_at(i, c).0[0] as f32 / 255.0 * good * f.feeds[c] * crop.yields / crop.hours.iter().sum::<f32>().max(50.0), c as u16))
+        .filter(|x| lay.crop_at(i, x.1 as usize).0[0] > 60)
+        .collect();
+    list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    list
+}
+
+/// Turns so much wild ground of a tract into a holding: most of it under the spade, some grass
+/// for a cow.
+fn settle(f: &mut Fields, look: &Look, i: usize, by: GroupId, town: TownId, ha: f32, tray: &mut Tray) {
+    let before = fields_of(&f.ground[i]);
+    let own = f.farms[i].own;
+    let wild = f.ground[i][WILD];
+    let trees: f32 = f.woods[i].ages.iter().sum::<f32>();
+    let thick = (trees / (wild + f.ground[i][IDLE] + f.ground[i][WOOD]).max(0.1)).min(1.0);
+    if f.town_of[i] == NOWHERE {
+        tray.call(crate::choose::moved(i, None, town));
+        f.town_of[i] = town.0;
+        f.farms[i].sells_since = look.day;
+        let r = crate::choose::reach(look, TractId(i as u32));
+        f.farms[i].road = r.near.filter(|n| n.0 == town).map_or_else(|| crate::choose::crow(f, look, i, town), |n| Road { tonne: n.1, km: r.km });
+    }
+    let grass = if f.lay.place[i].grass > 1.0 { 0.3 } else { 0.0 };
+    crate::ground::turn(f, look, i, WILD, PLOUGH, ha * (1.0 - grass), town, tray);
+    crate::ground::turn(f, look, i, WILD, PASTURE, ha * grass, town, tray);
+    let turned = fields_of(&f.ground[i]) - before;
+    if turned <= 0.0 { return; }
+    // The trees are burnt where they fall, but for the logs of the cabin.
+    let left = 1.0 - (turned * thick / trees.max(1e-3)).clamp(0.0, 1.0);
+    for a in &mut f.woods[i].ages { *a *= left; }
+    let hours = turned * (look.given(&BREAK_HOURS) as f32 + thick * (look.given(&STUMP_HOURS) + look.given(&FELL_BY_HAND)) as f32);
+    f.farms[i].own = (own * before + turned) / (before + turned);
+    if f.farms[i].plan.iter().all(|p| p.0 == NONE) { f.farms[i].plan = eats_first(f, i); }
+    let s = &mut f.towns[town.index()].small;
+    s.ha += turned;
+    let h = s.row(by);
+    h.care = (h.care * h.ha + turned) / (h.ha + turned);
+    (h.ha, h.owned, h.clears) = (h.ha + turned, h.owned + turned, h.clears + hours);
+}
+
+/// What a family sows where nothing would pay for its way to market: what feeds it best, three or
+/// four kinds of it so that no one bad summer takes everything.
+pub(crate) fn eats_first(f: &Fields, i: usize) -> [(u16, f32); FIELDS_KEPT] {
+    let mut plan = [(NONE, 0.0); FIELDS_KEPT];
+    for (n, (_, c)) in best_food(f, i).into_iter().take(FIELDS_KEPT).enumerate() { plan[n] = (c, [0.3, 0.2, 0.12, 0.08][n]); }
+    plan
+}
+
+/// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it.
+pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
+    let food = cost::food_in(look.facts);
+    lay.crops
+        .iter()
+        .map(|c| {
+            let known = look.facts.crops[c.id].knows.is_empty();
+            let keeps = look.facts.goods[lay.goods[c.gives[0].0 as usize]].spoils_a_day < look.given(&SPOILS_SOON);
+            if !known || !keeps { return 0.0; }
+            c.gives.iter().map(|(k, n)| food[lay.goods[*k as usize].index()] as f32 * n).sum::<f32>() * (1.0 - c.seed)
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------- the board
+
+pub(crate) fn post(f: &Fields, board: &mut board::Board) {
+    board.holdings.clear();
+    for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
+        let s = &tf.small;
+        let ha = s.holds().max(1e-6);
+        let clears: f32 = s.held.iter().map(|h| h.clears).sum::<f32>();
+        let ricks: f32 = s.ricks.iter().zip(&f.feeds).map(|(t, x)| t * x).sum();
+        let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>().max(1e-6);
+        board.holdings.extend(s.held.iter().map(|h| {
+            let mut work = s.work;
+            for w in &mut work[..4] { w.1 *= h.ha / ha; }
+            work[4].1 *= h.beasts;
+            // Clearing is worth what a hired hand would ask for it, and comes last.
+            if clears > 0.0 && h.clears > 0.0 {
+                let hours = h.clears / 40.0 / WORKING;
+                work[3] = if work[3].1 > 0.0 { ((work[3].0 * work[3].1 + tf.wage * hours) / (work[3].1 + hours), work[3].1 + hours) } else { (tf.wage, hours) };
+            }
+            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care / kept }
+        }));
+    }
+    board.holdings.sort_by_key(|h| h.group);
+    board.holdings.dedup_by_key(|h| h.group);
+}
+
+/// Every number of it is one, and nobody holds more than there is.
+pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
+    let s = &tf.small;
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.clears, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour]).chain(s.ricks.iter().copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
+    if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
+    if let Some(h) = s.held.iter().find(|h| h.owned > h.ha * 1.001 + 0.01) { out.push(format!("fields: group {} of town {t} owns {} ha of the {} it holds", h.group.0, h.owned, h.ha)); }
+}

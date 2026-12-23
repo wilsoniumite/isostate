@@ -423,6 +423,8 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
         for (n, (_, c)) in best.into_iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (c, 0.17); }
     }
     f.farms[i].plan = v.plan;
+    // Leases have run out often enough since anybody can remember.
+    f.farms[i].own = v.would;
     f.farms[i].rent = v.rent.max(0.0);
     f.farms[i].parts = v.parts;
     let g = f.ground[i];

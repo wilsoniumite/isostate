@@ -4,6 +4,7 @@
 
 use crate::kit::Kit;
 use crate::making::Bench;
+use crate::own::Own;
 use base::*;
 use board::LivesOn;
 use market::Habit;
@@ -223,6 +224,8 @@ pub(crate) struct Group {
     pub bench: Option<Bench>,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
+    /// What it does on ground of its own, and has from there.
+    pub own: Own,
     /// Hours of housework a day that things and services give back.
     pub spared: f32,
 
@@ -305,6 +308,7 @@ impl Group {
             idle_weeks: 0.0,
             bench: None,
             bench_hour: 0.0,
+            own: Own::default(),
             spared: 0.0,
             body: 1.4,
             hungry_months: 0.0,

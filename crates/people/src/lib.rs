@@ -19,7 +19,7 @@
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
-//! | `working`, `making` | hours for hire, and hours at one's own bench |
+//! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving`, `sickness` | what becomes of people |
 //! | `frontier` | what a farm of one's own on free land would bring |
@@ -45,6 +45,7 @@ mod living;
 mod making;
 mod moving;
 mod opening;
+mod own;
 mod passing;
 mod purse;
 mod rooms;
@@ -178,7 +179,7 @@ impl People {
 
     /// Towns that have come onto the board since yesterday.
     fn meet_new_towns(&mut self, look: &Look, kit: &Kit, ages: &Ages) {
-        let ctx = Ctx::new(*look, kit, &[], &[], ages, false);
+        let ctx = Ctx::new(*look, kit, &[], &[], ages);
         while self.towns.len() < look.board.towns.len() {
             let id = TownId::new(self.towns.len());
             let mut town = Town::new(&ctx, id);
@@ -374,7 +375,7 @@ impl Part for People {
         self.hand_over(look, tray);
         self.free.day(look, &kit, &self.towns);
         let outs = {
-            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages, self.sea.open);
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
             // Towns do not touch one another, so each can have a thread of its own. What
             // they leave to be done is joined in the order of the towns.
             self.towns.par_iter_mut().map(|t| t.day(&ctx)).collect::<Vec<_>>()

@@ -130,10 +130,14 @@ pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
         go(ctx, g, to, a_year, out);
     }
 
-    // With nothing left to hope for within the region, the hungry leave by the nearest port.
+    // With nothing left to hope for within the region, people leave by the nearest port, whether or
+    // not anybody comes in through it. They go while they can still pay their way there and walk
+    // aboard: when they live far worse than people do beyond the sea, or have eaten less than they
+    // need for a month.
     let hopeless = ctx.given(&HOPELESS) * abroad(&ctx.look, ctx.now);
-    let lives = (g.life as f64).max(0.05);
-    if ctx.sea_open && g.body < 1.0 && lives < hopeless {
+    let lives = (g.life as f64).min(g.body as f64).max(0.05);
+    if lives < hopeless || g.hungry_months > 1.0 {
+        let hopeless = hopeless.max(1.0);
         let port = ctx.faces.iter().enumerate().any(|(t, f)| {
             f.alive && f.harbour && (t == town.id.index() || matches!(routes.people.get(TownId::new(t)), Some(Some(r)) if r.tonne < g.last_coin.to_f64() / g.heads().max(1) as f64))
         });

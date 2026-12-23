@@ -19,6 +19,7 @@
 //! | `choose` | the farmer's year: every use of the ground asked what it would leave |
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
+//! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `week` | the town's week: prices, work to come, what to send for |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
@@ -51,6 +52,7 @@ mod gather;
 mod given;
 mod grow;
 mod ground;
+mod held;
 mod lay;
 mod open;
 mod owners;
@@ -117,6 +119,9 @@ pub struct Fields {
     /// Plant food in a tonne of what is spread.
     #[serde(skip)]
     pub(crate) holds: [[f32; 3]; 3],
+    /// Million kilocalories in a tonne of each crop for whoever eats what he grows.
+    #[serde(skip)]
+    pub(crate) feeds: Vec<f32>,
 }
 
 impl Fields {
@@ -129,6 +134,7 @@ impl Fields {
         self.looked.take();
         self.lay.wake(look, &self.water);
         self.holds = week::read_holds(look);
+        if self.feeds.len() != self.lay.crops.len() { self.feeds = held::feeds(look, &self.lay); }
         if self.farms.len() < look.land.tracts.len() { ground::new_rows(self, look); }
     }
 
@@ -299,6 +305,10 @@ impl Part for Fields {
         self.again.retain(|i| (*i as usize) < self.farms.len());
         // What goods brought in, less what was paid for others; and who had what the farms sold:
         // somebody in town, or the villages.
+        // What families pay for ground is what the farms have of it.
+        for r in done.received.iter().filter(|r| r.why == Why::Rent) {
+            if let (Party::Group(_), Party::Farms(town)) = (r.from, r.to) && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += r.coin.to_f64() as f32; }
+        }
         for t in &done.trades {
             let Some(Ware::Good(good)) = look.facts.wares.get(t.ware).copied() else { continue };
             for (who, sign) in [(t.seller, 1.0), (t.buyer, -1.0)] {
@@ -338,6 +348,8 @@ impl Part for Fields {
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
+                Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),
+                Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
                 _ => {}
@@ -409,6 +421,7 @@ impl Part for Fields {
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
             if !sound { out.push(format!("fields: the farms of town {t} hold a number that is none")); }
+            held::check(t, tf, &mut out);
             if tf.store.is_some_and(|s| look.books.store(s).town != TownId(t as u32)) { out.push(format!("fields: the barn of town {t} stands in another town")); }
         }
         out.truncate(40);

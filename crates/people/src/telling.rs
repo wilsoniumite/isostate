@@ -34,6 +34,9 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             coin: Coin::NONE,
             met: Vec::new(),
             hungry_months: 0.0,
+            own_hours: 0.0,
+            spare_hours: 0.0,
+            hour: 0.0,
         };
         board.groups.grow_to(me.places.len(), blank);
     }
@@ -66,10 +69,8 @@ fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.able.own + g.able.other;
-    let free = g.free();
-    // Hours at one's own bench are work too.
-    let bench = g.bench.as_ref().map_or(0.0, |b| b.hours as f32 / books::WORKING_DAYS as f32);
-    let idle = (free[0] + free[1] - bench).max(0.0);
+    // Hours at one's own bench and on one's own ground are work too.
+    let idle = g.idle() as f32;
     let hands = g.able.hands.min(heads);
     let looking = if able > 0.0 { (hands * idle / able).round() as u32 } else { 0 };
     let coin = g.purse.map_or(Coin::NONE, |p| night.books.coin(p));
@@ -92,6 +93,9 @@ fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
         coin: coin + g.saved,
         met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
         hungry_months: g.hungry_months,
+        own_hours: g.on_ground().iter().sum::<f64>() as f32,
+        spare_hours: idle,
+        hour: g.own.hour,
     }
 }
 
@@ -130,7 +134,7 @@ fn number(term: &'static str, value: f64, unit: Unit) -> Block {
 
 pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<Card> {
     let ages = Ages::new(look.givens);
-    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages, me.sea.open);
+    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages);
     let blocks = match thing {
         Thing::Group(id) => group_card(me, &ctx, me.group(me.now(id))?),
         Thing::Trade(id) => trade_card(me, &ctx, id),
@@ -186,8 +190,9 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             (Said::new("people.hours.trade"), days(own)),
             (Said::new("people.hours.other"), days(other)),
             (Said::new("people.hours.bench"), days(bench)),
+            (Said::new("people.hours.ground"), days(g.on_ground().iter().sum::<f64>() as f32)),
             (Said::new("people.hours.house"), days(g.able.house)),
-            (Said::new("people.hours.idle"), days((g.free()[0] + g.free()[1] - bench).max(0.0))),
+            (Said::new("people.hours.idle"), days(g.idle() as f32)),
         ],
     });
     if let Some(b) = &g.bench
@@ -344,6 +349,20 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("free.other".into(), free[1] as f64),
         ("kitchen".into(), g.able.kitchen as f64),
         ("idle_weeks".into(), g.idle_weeks as f64),
+        ("own.hours".into(), g.on_ground().iter().sum::<f64>()),
+        ("own.idle".into(), g.idle()),
+        ("own.food".into(), g.own.food as f64),
+        ("own.over".into(), g.own.over as f64),
+        ("own.misses".into(), g.own.misses as f64),
+        ("own.hour".into(), g.own.hour as f64),
+        ("own.ha".into(), look.board.holds(g.id).map_or(0.0, |h| h.ha as f64)),
+        ("own.owned".into(), look.board.holds(g.id).map_or(0.0, |h| h.owned as f64)),
+        ("own.beasts".into(), look.board.holds(g.id).map_or(0.0, |h| h.beasts as f64)),
+        ("own.care".into(), look.board.holds(g.id).map_or(0.0, |h| h.care as f64)),
+        ("own.brings".into(), look.board.holds(g.id).map_or(0.0, |h| h.brings as f64)),
+        ("own.asks".into(), look.board.holds(g.id).map_or(0.0, |h| h.asks() as f64)),
+        ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
+        ("rest".into(), if g.ln_worth == 0.0 { 0.0 } else { look.given(&REST) * maths::exp(-g.ln_worth) }),
         ("bench.hours".into(), g.bench.as_ref().map_or(0.0, |b| b.hours)),
         ("bench.an_hour".into(), g.bench_hour as f64),
         ("bare".into(), town.shelf.bare * mouths(g)),

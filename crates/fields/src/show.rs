@@ -4,6 +4,7 @@
 use crate::Fields;
 use crate::given::*;
 use crate::grow;
+use crate::held;
 use crate::lay::*;
 use crate::plot::*;
 use crate::soil::SoilRules;
@@ -16,6 +17,7 @@ use rayon::prelude::*;
 /// afresh once a week, a seventh of the tracts each night.
 pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     board.ditches.clone_from(&f.drawn);
+    held::post(f, board);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     board.tracts.grow_to(ready, TractLine::default());
@@ -52,6 +54,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     line.fish = live.fish;
     line.rent = farm.rent;
     line.rent_parts = farm.parts;
+    line.own = if farmed(g) > 0.05 { farm.own } else { 0.0 };
     // Hands at work here if they were spread over the year.
     let year: f32 = f.slots[i].iter().filter(|s| !s.is_free()).map(|s| lay.crops[s.crop as usize].hours.iter().sum::<f32>() * s.ha).sum::<f32>()
         + live.herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].hours).sum::<f32>();
@@ -297,6 +300,19 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
         .sum();
     out.push(("lacks_beasts".to_string(), lacks));
+    let s = &tf.small;
+    let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
+    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
+        out.push((format!("small.{n}"), x as f64));
+    }
+    for (n, w) in s.work.iter().enumerate() {
+        out.push((format!("small.work.{n}.pays"), w.0 as f64));
+        out.push((format!("small.work.{n}.hours"), w.1 as f64));
+    }
+    for (job, name) in JOB_NAMES.iter().enumerate().filter(|(job, _)| s.need[*job] > 0.0) {
+        out.push((format!("small.need.{name}"), s.need[job] as f64));
+        out.push((format!("small.got.{name}"), s.got[job] as f64));
+    }
     for (job, name) in JOB_NAMES.iter().enumerate() {
         if tf.need[job] > 0.0 {
             out.push((format!("need.{name}"), tf.need[job] as f64));

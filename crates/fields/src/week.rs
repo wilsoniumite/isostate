@@ -9,6 +9,7 @@ use crate::Fields;
 use crate::gather;
 use crate::given::*;
 use crate::grow;
+use crate::held;
 use crate::lay::*;
 use crate::owners;
 use crate::plot::*;
@@ -106,6 +107,9 @@ struct Work {
     /// Hours of hands that are left when the machines have done their share, by month.
     hands: [f32; 12],
     coming: Vec<(f32, f32)>,
+    /// The same on the ground that families work for themselves, and all their hours of a year.
+    small: Vec<(f32, f32)>,
+    small_year: f32,
 }
 
 const AHEAD: i32 = 28;
@@ -116,9 +120,9 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     prices::look_round(look, rows.lay, town, tf, monthly);
     whole(look, rows, tf, list);
     crowds(look, rows, town, tf, list);
-    let work = count_work(look, rows, tf, list);
+    let mut work = count_work(look, rows, tf, list);
     for job in 0..JOBS {
-        let steady = if matches!(job, BEASTS | CARTING | FELLING | OTHER) { tf.need[job] * DAYS as f32 } else { 0.0 };
+        let steady = if matches!(job, BEASTS | CARTING | FELLING | OTHER) { (tf.need[job] + tf.small.need[job]) * DAYS as f32 } else { 0.0 };
         tf.yearly[job] = work.year[job].iter().sum::<f32>() + steady;
     }
     tf.comes = when_it_comes(rows, list);
@@ -129,6 +133,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     gather::woods(look, rows, town, tf, list, &mut changes);
     gather::game(look, rows, town, tf, list, &mut changes);
     yards::plan(look, rows, town, tf, list, monthly, &mut out, &mut changes);
+    held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut out);
     hire(look, rows, town, tf, work);
     for w in &mut tf.wants { w.day = prices::market_day(look, town, look.facts.ware(facts::Ware::Good(w.good))); }
     tf.wants.sort_by_key(|w| w.good);
@@ -177,7 +182,7 @@ fn by_hand(lay: &Lay, tf: &TownFarm, job: usize, level: f32) -> f32 {
 
 /// What a measure leaves a farmer after the road, at the town's own view of the price. The
 /// road is paid for as much of it as goes there.
-fn net(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 {
+pub(crate) fn net(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 {
     let g = &look.facts.goods[lay.goods[k as usize]];
     let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { road as f64 * g.weight_t * (1.0 - tf.stays(k as usize)) };
     (tf.price(k) - way).max(0.0)
@@ -191,13 +196,16 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
     let (sow_days, reap_days) = (look.given(&SOW_DAYS) as i32, look.given(&REAP_DAYS) as f32);
     let month = |day: i32| (day.rem_euclid(DAYS) * 12 / DAYS) as usize;
     let ahead = AHEAD as f32;
+    let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     for i in list {
         let i = *i as usize;
         let level = lay.place[i].level;
         let road = rows.farms[i].road.tonne;
         let g = &rows.ground[i];
-        for s in rows.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01) {
+        for (n, s) in rows.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01) {
             let crop = &lay.crops[s.crop as usize];
+            let own = if n == COPPICE { 0.0 } else { rows.farms[i].own };
+            let ours = 1.0 - own;
             let hand = |job: usize| crop.hours[job] * by_hand(lay, tf, job, level);
             let sows = hand(PLOUGHING) + hand(SOWING);
             let reaps = hand(REAPING) + hand(LIFTING) + hand(PICKING) + hand(HAYING);
@@ -209,18 +217,19 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
             let (sow, reap) = (s.sow as i32, s.reap as i32);
             for job in [PLOUGHING, SOWING] { w.year[job][month(sow)] += crop.hours[job] * s.ha * level; }
             for job in [REAPING, LIFTING, PICKING, HAYING] { w.year[job][month(reap)] += crop.hours[job] * s.ha * level; }
-            w.hands[month(sow)] += sows * s.ha;
-            w.hands[month(reap)] += reaps * s.ha;
+            w.hands[month(sow)] += sows * s.ha * ours;
+            w.hands[month(reap)] += reaps * s.ha * ours;
+            w.small_year += (sows + reaps + minds + hand(THRESHING)) * s.ha * own * more;
             let months = (long / 30).max(1);
             for m in 0..months {
                 let at = month(sow + m * 30);
                 for job in [WEEDING, WATERING] { w.year[job][at] += crop.hours[job] * s.ha * level / months as f32; }
-                w.hands[at] += minds * s.ha / months as f32;
+                w.hands[at] += minds * s.ha / months as f32 * ours;
             }
             for m in 0..4 {
                 let at = month(reap + 15 + m * 30);
                 w.year[THRESHING][at] += crop.hours[THRESHING] * s.ha / 4.0;
-                w.hands[at] += hand(THRESHING) * s.ha / 4.0;
+                w.hands[at] += hand(THRESHING) * s.ha / 4.0 * ours;
             }
 
             // What stands or will stand, and what a tonne of it leaves.
@@ -249,7 +258,11 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
                 }
                 Stage::Ripe => (s.todo * reaps * heavy, reaps * heavy + thresh),
             };
-            if hours > 0.0 { w.coming.push((worth as f32 / rest.max(0.1), hours / ahead)); }
+            if hours > 0.0 {
+                let pays = worth as f32 / rest.max(0.1);
+                w.coming.push((pays, hours / ahead * ours));
+                if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
+            }
         }
     }
     w
@@ -588,8 +601,13 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     }
     w.coming.push((mean, tf.need[CARTING] * by_hand(lay, tf, CARTING, 0.9)));
     // Clearing and hedging were found to pay at the wage of the day they were decided on.
-    // If hands have become dearer since, they wait.
-    w.coming.push((tf.cleared_at * 1.15, tf.backlog / 40.0));
+    // If hands have become dearer since, they wait. They wait as well for coin that is not wanted
+    // for the hands of the coming harvest: a farm that spends its purse on new hedges in spring
+    // stands before ripe corn in August and can hire nobody.
+    let harvest = hours / WORKING * tf.wage * books::WORKING_DAYS as f32 * look.given(&KEEP_WEEKS) as f32;
+    let coin = tf.purse.map_or(0.0, |p| look.books.coin(p).to_f64() as f32);
+    let paid = (coin - harvest).max(0.0) / (tf.wage.max(1e-6) * 40.0);
+    w.coming.push((tf.cleared_at * 1.15, (tf.backlog / 40.0).min(paid)));
 
     w.coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
     w.coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
