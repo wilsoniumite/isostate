@@ -287,6 +287,8 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         about.iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).filter(|h| matches!(h.what, What::Hunger | What::Sickness) && !h.said.word.0.starts_with("record.died")).max_by(|a, b| a.weight.total_cmp(&b.weight)).map(|h| (h.what, h.because.clone()))
     };
     let number = |more: f32| Arg::Number(more.round() as f64, Unit::Count);
+    // A game that has only begun has no twelve months to tell of yet.
+    let months = Arg::Number(late.len() as f64, Unit::Count);
     let mut worst: Option<(f32, What, Option<Said>)> = None;
     for (t, line) in s.board.towns_alive() {
         let (Some((what, because)), Some(judged)) = (cause(t), judge(At::Town(t))) else { continue };
@@ -294,7 +296,7 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         if worst.as_ref().is_none_or(|w| more > w.0) { worst = Some((more, what, because.clone())); }
         if !worth(judged, told(Thing::Town(t))) { continue; }
         let word = if what == What::Hunger { "record.died.hunger" } else { "record.died.fever" };
-        let said = Said::new(word).with(Arg::Town(t)).with(number(more)).with(Arg::Number(share as f64, Unit::Share));
+        let said = Said::new(word).with(Arg::Town(t)).with(number(more)).with(Arg::Number(share as f64, Unit::Share)).with(months.clone());
         new.push(tell(s, what, vec![Thing::Town(t)], Some(line.middle), said, because, (more / 60.0).max(0.7)));
     }
     // The whole region together.
@@ -302,7 +304,7 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         && worth(judged, told(Thing::Region))
     {
         let word = if what == What::Hunger { "record.died.region.hunger" } else { "record.died.region.fever" };
-        let said = Said::new(word).with(number(judged.0)).with(Arg::Number(judged.1 as f64, Unit::Share));
+        let said = Said::new(word).with(number(judged.0)).with(Arg::Number(judged.1 as f64, Unit::Share)).with(months);
         new.push(tell(s, what, vec![Thing::Region], None, said, because, (judged.0 / 100.0).max(2.0)));
     }
 }
