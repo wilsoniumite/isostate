@@ -673,8 +673,9 @@ impl<'a> Book<'a> {
                         let worth = if silent[*good] { most } else { users[*good].min(most) };
                         // Scrap and rags lie about in houses too. Nobody sells what his works cut
                         // off for less than it costs to go round with a barrow, since the next man
-                        // has to go round.
-                        amount * if g.left_of.is_some() { worth.max(PICKS.value * g.weight_t) } else { worth }
+                        // has to go round. But that is no reason to pay more for scrap than for
+                        // iron: when a tonne of steel costs twenty hours nobody goes round.
+                        amount * if g.left_of.is_some() { worth.max(PICKS.value * g.weight_t).min(most) } else { worth }
                     }
                 })
                 .collect();
