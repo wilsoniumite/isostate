@@ -20,6 +20,8 @@ pub struct Sheet {
     pub shapes: Vec<Shape>,
     /// Letters seen for the first time, to be put on the card.
     pub new_letters: Vec<Letter>,
+    /// Pictures seen for the first time.
+    pub new_pictures: Vec<Picture>,
     /// Points to dots of the screen.
     pub scale: f32,
 }
@@ -38,6 +40,9 @@ pub enum Shape {
     Letter { id: u32, at: [f32; 2], colour: Rgba },
     /// A small picture, by its place among the icons.
     Icon { id: u32, at: Rect, tint: Rgba },
+    /// A small picture in its own colours, handed over in [`Sheet::new_pictures`]; `solid` below 1
+    /// lets the page show through. It is as large as its own dots.
+    Picture { id: u32, at: [f32; 2], solid: f32 },
     /// Everything until the matching `Unclip` is cut off at this box.
     Clip(Rect),
     Unclip,
@@ -45,3 +50,7 @@ pub enum Shape {
 
 #[derive(Clone, Debug)]
 pub struct Letter { pub id: u32, pub wide: u32, pub high: u32, /** One byte a dot: how much ink. */ pub dots: Vec<u8> }
+
+/// Four bytes a dot, row by row: red, green, blue as they are written on a page, and how solid.
+#[derive(Clone, Debug)]
+pub struct Picture { pub id: u32, pub wide: u32, pub high: u32, pub dots: Vec<u8> }

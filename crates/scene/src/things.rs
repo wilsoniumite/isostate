@@ -54,6 +54,7 @@ mod works;
 mod yard;
 
 pub use given::GIVENS;
+pub(crate) use people::dress;
 pub(crate) use places::larger;
 
 use crate::Lit;

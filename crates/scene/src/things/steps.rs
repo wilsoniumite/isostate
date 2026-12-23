@@ -66,7 +66,8 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "rope_walk" => vec![floor(Shed, 1.0, 3.5)],
         "fibre_works" => vec![each(Tank, 0.4, 10.0, 10.0, 9.0), each(Column, 0.5, 3.4, 3.4, 26.0), floor(PaleFactory, 0.35, 25.0), floor(Shed, 0.65, 9.0)],
         // Food
-        "watermill" => vec![floor(Mill, 1.0, 9.0)],
+        // One house to each wheel, and the wheel at its side.
+        "watermill" => vec![each(Watermill, 1.0, 13.0, 9.0, 8.4)],
         "windmill_mill" => vec![each(Windmill, 1.0, 7.0, 7.0, 13.0)],
         "roller_mill" => vec![each(Silo, 0.35, 5.0, 5.0, 24.0), floor(Mill, 0.7, 23.0), store(y, 0.3)],
         "bakery" => vec![floor(Workshop, 1.0, 4.5), stack(y, 11.0)],
@@ -95,7 +96,8 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "gas_power_station" => vec![one(Tank, 10.0, 10.0, 9.0), hall(y, 1.0, 20.0), each(Chimney, 2.0, 5.0, 5.0, 48.0).hot(), one(Transformers, 14.0, 8.0, 6.0)],
         "nuclear_station" => vec![each(Reactor, 1.0, 34.0, 34.0, 46.0), hall(y, 0.6, 26.0), each(CoolingTower, 1.0, 48.0, 48.0, 90.0), floor(CleanHall, 0.2, 9.0), one(Transformers, 22.0, 10.0, 7.0)],
         "wind_farm" => vec![each(Turbine, 0.3, 4.0, 4.0, if y < 2005 { 65.0 } else { 100.0 }), one(Transformers, 8.0, 5.0, 4.0)],
-        "solar_field" => vec![each(PanelRow, 0.02, 24.0, 3.0, 2.2), one(Transformers, 8.0, 5.0, 4.0)],
+        // Ten megawatts are 25,000 panels, which lie over a good third of their eleven hectares.
+        "solar_field" => vec![each(PanelRow, 0.005, 24.0, 3.0, 2.2), one(Transformers, 8.0, 5.0, 4.0)],
         "dam_power" => vec![hall(y, 1.0, 12.0), one(Transformers, 10.0, 6.0, 5.0)],
         "electrolyser" => vec![one(Transformers, 14.0, 8.0, 6.0), floor(Shed, 1.0, 8.0), each(Tank, 2.0, 4.0, 4.0, 14.0)],
         "uranium_works" => vec![floor(CleanHall, 1.0, 12.0), each(Tank, 4.0, 8.0, 8.0, 9.0)],
@@ -164,7 +166,7 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "drug_works" => vec![each(Tank, 1.0, 4.0, 4.0, 11.0), if late { floor(CleanHall, 1.0, 10.0) } else { shop(y, 1.0, true) }],
         "explosives_works" => vec![each(Workshop, 0.3, 7.0, 5.0, 3.0), each(Tank, 1.0, 6.0, 6.0, 6.0)],
         // Water, for a town and from it
-        "water_works" => vec![floor(EngineHouse, 0.6, 8.0), each(Pond, 0.35, 16.0, 9.0, 0.5), floor(Workshop, 0.4, 4.5), if y < 1930 { stack(y, 24.0) } else { one(Tank, 9.0, 9.0, 7.0) }],
+        "water_works" => vec![floor(EngineHouse, 0.6, 8.0), each(Pond, 0.35, 16.0, 9.0, 0.5), floor(Workshop, 0.4, 4.5), if y < 1880 { stack(y, 24.0) } else { one(WaterTower, 9.0, 9.0, 26.0) }],
         "sewage_works" => vec![floor(Workshop, 1.0, 4.5), each(Vat, 0.2, 9.0, 9.0, 1.4), each(Pond, 0.5, 20.0, 9.0, 0.5)],
         // Stores and offices
         "warehouse" => vec![store(y, 1.0)],

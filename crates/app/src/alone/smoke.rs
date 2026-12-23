@@ -30,7 +30,7 @@ use world::{Hands, World};
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
 pub static ALL: &[Smoke] = &[
-    Smoke { name: "every way of making gives what goes in and has somebody who could run it", run: hands_for_all },
+    Smoke { name: "every way of making gives what goes in and has somebody who could run it, and every thing its picture", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
@@ -141,6 +141,8 @@ fn hands_for_all() -> Result<String, String> {
     let (facts, report) = (worked.catalogue, worked.report);
     let wrong = [("cannot be made", report.cannot.len()), ("give more or less than goes in", report.unbalanced.len()), ("give a metal their ore does not hold", report.from_nowhere.len())];
     if let Some((what, n)) = wrong.iter().find(|w| w.1 > 0) { return Err(format!("{n} {what}; iso-run matter names them")); }
+    let undrawn = super::small::faults(&facts);
+    if !undrawn.is_empty() { return Err(format!("{} small pictures are missing or broken:\n{}", undrawn.len(), undrawn[..undrawn.len().min(12)].join("\n"))); }
     let count = super::who::count(&facts);
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
     Ok(format!("{} recipes", facts.recipes.len()))

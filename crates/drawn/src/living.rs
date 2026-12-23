@@ -6,6 +6,7 @@
 //! for its shape. A plant is as tall as the piece says. An animal is as tall as it is in
 //! life (`TALL`), because the old ones were drawn two to three times too large beside a house.
 
+use crate::hand::Hand;
 use crate::old::colour::shade;
 use crate::old::fauna::{self, Animal, animal};
 use crate::old::flora::{self, Plant, plant};
@@ -109,6 +110,130 @@ const PLANTS: &[(&[&str], P)] = &[
     (&["camphor_tree"], P::Bay),
 ];
 
+/// Blades of grass that lean out of one root, a few of them with their ears.
+fn tuft(tall: u16, state: TreeState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 0.5 };
+    let wide = (t * 0.7).clamp(0.3, 1.1);
+    let dry = matches!(state, TreeState::Autumn | TreeState::Bare);
+    let green = if dry { *h.pal.thatch.rick } else { let c = *h.pal.foliage.vegetables; [c[0] * 1.1, c[1], c[2] * 0.9, marks::LEAF] };
+    let ear = shade(*h.pal.thatch.rick, 1.1);
+    for i in 0..h.by(15, 9, 4) {
+        let (a, far) = (i as f32 * 2.4, wide * (0.25 + 0.75 * h.luck(10 + i)));
+        let (dx, dz) = (a.cos(), a.sin());
+        let (b, high) = (t * 0.045 + 0.02, t * (0.6 + 0.4 * h.luck(30 + i)));
+        let foot = [dx * wide * 0.12, dz * wide * 0.12];
+        let tip = [dx * far, high, dz * far];
+        let c = shade(green, 0.84 + 0.07 * (i % 4) as f32);
+        for s in [1.0f32, -1.0] { h.face(&[[foot[0] - dz * b, 0.0, foot[1] + dx * b], [foot[0] + dz * b, 0.0, foot[1] - dx * b], tip], c, [dx * s, 0.5, dz * s]); }
+        if i % 3 == 0 && !h.far() { h.tube([tip[0] * 0.9, high * 0.9, tip[2] * 0.9], [tip[0] * 1.12, high * 1.14, tip[2] * 1.12], b * 0.9, b * 0.3, 4, ear, None); }
+    }
+    h.done()
+}
+
+/// How the flowers that nobody had drawn carry their blossoms.
+#[derive(Clone, Copy, PartialEq)]
+enum Blossom { Spike, Bells, Cup, Star, OnWater }
+const FLOWERS: &[(&str, Blossom, &str, &str)] = &[
+    ("bluebell", Blossom::Bells, "#5b63c4", "#7d84dc"),
+    ("wood_anemone", Blossom::Star, "#f6f3ee", "#e8c94a"),
+    ("foxglove", Blossom::Spike, "#b8508f", "#d98abf"),
+    ("fireweed", Blossom::Spike, "#c2458c", "#d977ac"),
+    ("ox_eye_daisy", Blossom::Star, "#faf8f2", "#e9b92c"),
+    ("field_poppy", Blossom::Cup, "#d03a26", "#2c2426"),
+    ("wild_tulip", Blossom::Cup, "#d9402f", "#f0c02e"),
+    ("coneflower", Blossom::Star, "#cf6f9d", "#8a4a26"),
+    ("orchid", Blossom::Spike, "#c879c4", "#f0d8ee"),
+    ("water_lily", Blossom::OnWater, "#f8f4f0", "#ecc64a"),
+    ("marsh_marigold", Blossom::Cup, "#f2c11f", "#d99a12"),
+];
+
+/// A tuft of flowers, as tall as the piece says: leaves at the foot and a few stems with their
+/// blossoms, larger than life like everything one is to know by its colour.
+fn flowers(key: Key, tall: u16, state: TreeState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let (_, how, petal, heart) = *FLOWERS.iter().find(|f| key_of(f.0) == key).unwrap_or(&("", Blossom::Star, "#e9c33a", "#b5701f"));
+    let (petal, heart) = (crate::wares::ink(petal), crate::wares::ink(heart));
+    let mut h = Hand::new(turn, detail);
+    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 0.4 };
+    let wide = (t * 1.1).clamp(0.35, 0.9);
+    let green = { let c = *h.pal.foliage.hedge; [c[0] * 1.25, c[1] * 1.3, c[2], marks::LEAF] };
+    let up = [0.0, 1.0, 0.0];
+    let blooms = !matches!(state, TreeState::Bare | TreeState::Young);
+    if how == Blossom::OnWater {
+        for i in 0..h.by(7, 5, 3) { let a = i as f32 * 2.4; let r = 0.42 * (i as f32).sqrt(); h.disc([a.cos() * r, 0.03 + 0.004 * i as f32, a.sin() * r], 0.3, 8, up, shade(green, 0.9 + 0.05 * (i % 3) as f32)); }
+        if blooms { for (x, z) in [(0.1, 0.1), (-0.55, 0.42)] { h.turned([x, 0.05, z], &[[0.05, 0.0], [0.2, 0.09], [0.16, 0.15]], 7, petal); h.disc([x, 0.14, z], 0.1, 6, up, heart); } }
+        return h.done();
+    }
+    for i in 0..h.by(9, 6, 4) {
+        let a = i as f32 * 2.4;
+        let (dx, dz) = (a.cos(), a.sin());
+        let reach = wide * (0.35 + 0.25 * h.luck(20 + i));
+        h.face(&[[dx * 0.05 - dz * 0.05, 0.0, dz * 0.05 + dx * 0.05], [dx * 0.05 + dz * 0.05, 0.0, dz * 0.05 - dx * 0.05], [dx * reach, t * 0.42, dz * reach]], shade(green, 0.86 + 0.06 * (i % 3) as f32), [dx, 0.8, dz]);
+    }
+    for i in 0..h.by(8, 6, 3) {
+        let (a, r) = (i as f32 * 2.4 + 0.7, wide * 0.17 * (i as f32).sqrt());
+        let high = t * (0.74 + 0.26 * h.luck(40 + i));
+        let (foot, head) = ([a.cos() * r * 0.5, 0.0, a.sin() * r * 0.5], [a.cos() * r * 1.2, high, a.sin() * r * 1.2]);
+        if !h.far() { h.bar(foot, head, t * 0.03, green); }
+        if !blooms { continue; }
+        let k = (t * 0.17).clamp(0.05, 0.13);
+        match how {
+            Blossom::Spike => { let [x, y, z] = head; h.turned([x, y - high * 0.42, z], &[[k * 0.7, 0.0], [k * 1.15, high * 0.1], [k * 0.6, high * 0.32], [0.0, high * 0.44]], 6, if i % 2 == 0 { petal } else { heart }); }
+            Blossom::Bells => { let [x, y, z] = head; for n in 0..3 { let b = a + n as f32 * 1.4; h.turned([x + b.cos() * k, y - k * 1.6 - n as f32 * k * 1.1, z + b.sin() * k], &[[k * 0.75, 0.0], [k * 0.55, k * 0.8], [0.0, k * 1.3]], 5, if n == 1 { heart } else { petal }); } }
+            Blossom::Cup => { h.turned(head, &[[k * 0.3, -k * 0.2], [k * 1.25, k * 0.5], [k * 1.3, k * 1.1]], 6, petal); h.disc([head[0], head[1] + k * 0.75, head[2]], k * 0.95, 6, up, heart); }
+            _ => { h.turned(head, &[[0.0, -k * 0.2], [k * 1.75, k * 0.25], [k * 0.5, k * 0.45]], 7, petal); h.disc([head[0], head[1] + k * 0.5, head[2]], k * 0.6, 6, up, heart); }
+        }
+    }
+    h.done()
+}
+
+/// Swords in a ring, the outer ones lying and the inner ones upright: an agave, or an aloe with its
+/// red spike.
+fn swords(key: Key, tall: u16, state: TreeState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let aloe = key == key_of("aloe");
+    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 1.3 };
+    let green = { let c = crate::wares::ink(if aloe { "#6f9a63" } else { "#7f9c8c" }); [c[0], c[1], c[2], marks::NEEDLES] };
+    let n = h.by(20, 13, 7);
+    for i in 0..n {
+        // From the outermost inward, each a little further round than the last.
+        let (a, in_) = (i as f32 * 2.4 + f32::from(turn), i as f32 / n as f32);
+        let (dx, dz) = (a.cos(), a.sin());
+        let (far, high) = (t * (0.78 - 0.62 * in_), t * (0.34 + 0.6 * in_) * (0.9 + 0.1 * h.luck(i as i32)));
+        let half = t * if aloe { 0.055 } else { 0.085 };
+        let at = |along: f32, up: f32, side: f32| [dx * along - dz * side, up, dz * along + dx * side];
+        // Broadest a third of the way out, hollow above, and a thorn for a point.
+        let (foot, mid, tip) = (at(t * 0.05, 0.0, 0.0), (0.45 * far, 0.52 * high), at(far, high, 0.0));
+        let keel = at(mid.0, mid.1 - half * 0.7, 0.0);
+        let c = shade(green, 0.84 + 0.05 * (i % 4) as f32);
+        for s in [-1.0f32, 1.0] {
+            let edge = at(mid.0, mid.1, half * s);
+            let look = [-dx * 0.3 + dz * s * 0.5, 0.8, -dz * 0.3 - dx * s * 0.5];
+            h.face(&[foot, edge, keel], shade(c, if s > 0.0 { 1.06 } else { 0.94 }), look);
+            h.face(&[keel, edge, tip], shade(c, if s > 0.0 { 1.12 } else { 1.0 }), look);
+        }
+    }
+    if aloe && state == TreeState::InFlower {
+        h.bar([0.0, t * 0.3, 0.0], [0.0, t * 1.25, 0.0], t * 0.035, green);
+        h.turned([0.0, t * 1.05, 0.0], &[[t * 0.03, 0.0], [t * 0.075, t * 0.08], [t * 0.05, t * 0.3], [0.0, t * 0.42]], h.by(7, 6, 4), crate::wares::ink("#d9582f"));
+    }
+    h.done()
+}
+
+/// What lies on the ground in cushions: mosses, and the pale lichen that reindeer live on.
+fn cushions(key: Key, tall: u16, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 0.2 };
+    let hue = if key == key_of("reindeer_lichen") { "#c3c9ae" } else if key == key_of("bog_moss") { "#a3a350" } else { "#7d9a45" };
+    let c = { let c = crate::wares::ink(hue); [c[0], c[1], c[2], marks::NEEDLES] };
+    for i in 0..h.by(9, 6, 3) {
+        let (a, r) = (i as f32 * 2.4 + f32::from(turn), t * 0.95 * (i as f32).sqrt());
+        let (wide, high) = (t * (0.75 + 0.45 * h.luck(i)), t * (0.6 + 0.4 * h.luck(20 + i)));
+        h.turned([a.cos() * r, 0.0, a.sin() * r], &[[wide, 0.0], [wide * 0.86, high * 0.62], [0.0, high]], h.by(8, 6, 4), shade(c, 0.9 + 0.06 * (i % 4) as f32));
+    }
+    h.done()
+}
+
 fn form_of(key: Key, shape: PlantShape) -> Option<P> {
     static KNOWN: OnceLock<BTreeMap<Key, P>> = OnceLock::new();
     let known = KNOWN.get_or_init(|| PLANTS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect());
@@ -136,6 +261,10 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
         _ if broom => bush(&mut green, &site, 0.8, round, pal),
         Some(form) => plant(&mut green, &site, &Plant { form, size: 1.0, tint, turn: round }, pal),
         None if shrub_without_name => bush(&mut green, &site, 0.7, round, pal),
+        None if shape == PlantShape::Flower => return flowers(key, tall, state, turn, detail),
+        None if shape == PlantShape::Grass => return tuft(tall, state, turn, detail),
+        None if ["agave", "aloe"].iter().any(|n| key == key_of(n)) => return swords(key, tall, state, turn, detail),
+        None if ["reindeer_lichen", "feather_moss", "bog_moss"].iter().any(|n| key == key_of(n)) => return cushions(key, tall, turn, detail),
         None => return None,
     }
     // As the piece says, or as the kind is where it says nothing. All of a plant grows alike.
@@ -383,9 +512,14 @@ fn coat_of(name: &str) -> Box<Palette> {
     p
 }
 
-pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: Detail) -> Option<Mesh> {
+fn forms() -> &'static BTreeMap<Key, A> {
     static KNOWN: OnceLock<BTreeMap<Key, A>> = OnceLock::new();
-    let known = KNOWN.get_or_init(|| ANIMALS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect());
+    KNOWN.get_or_init(|| ANIMALS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect())
+}
+pub(crate) fn flies(key: Key) -> bool { forms().get(&key).is_some_and(|f| f.flies()) }
+
+pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let known = forms();
     let sheep = key == key_of("sheep") || key == key_of("wild_sheep");
     let form = match known.get(&key) { Some(form) => *form, None if sheep => A::GoiteredGazelle, None => return None };
     let pal: &Palette = coats().get(&key).map_or_else(|| palette(), |p| &**p);

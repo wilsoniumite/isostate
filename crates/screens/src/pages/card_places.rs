@@ -4,7 +4,7 @@
 use super::cards::{from_its_part, head, story, thing_link};
 use super::goods::MONTHS;
 use super::timeline::{Wanted, graph, since, town_ink};
-use super::{Ctx, tips};
+use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::inks;
@@ -102,7 +102,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
             share("council.drains", council.drains),
             share("council.schools", council.schools),
             share("council.beds", council.beds),
-            column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }, faint(year.to_string()))).collect()),
+            column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(pictured::build(c, c.facts(), *build, 17.0, El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }), faint(year.to_string()))).collect()),
         ])));
     }
 }
@@ -128,7 +128,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
             let most = with.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|m| *m.0);
             let share = c.num(coin / whole.max(1e-9), Unit::Share);
             rows.push(row(6.0, vec![
-                fill(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }),
+                fill(pictured::good(c, *g)),
                 most.map_or(El::Nothing, |t| thing_link(c, Thing::Town(t))),
                 wide(44.0, row(0.0, vec![spring(), small(share)])),
             ]));
@@ -191,7 +191,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
         let Some(r) = c.facts().recipes.get(o.recipe) else { continue };
         let good = r.main();
         out.push(pair(
-            El::Term { text: c.thing(Thing::Good(good)), look: TextLook::Body, tip: tips::good(c, good), act: Some(Act::ChooseGood(good)) },
+            pictured::good(c, good),
             row(8.0, vec![El::Term { text: c.thing(Thing::Recipe(o.recipe)), look: TextLook::Small, tip: tip("kind.recipe").title(Arg::Recipe(o.recipe)), act: Some(Act::Choose(Thing::Recipe(o.recipe))) }, El::Text { text: c.names.amount(good, f64::from(o.a_month) * MONTHS), look: TextLook::Number }]),
         ));
     }
@@ -213,7 +213,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
         out.push(column(2.0, takes.iter().map(|(g, n)| {
             let from = b.flows.iter().filter(|f| f.good == *g && f.to == w.town).max_by_key(|f| f.a_month).map(|f| f.from);
             row(8.0, vec![
-                fill(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }),
+                fill(pictured::good(c, *g)),
                 thing_link(c, Thing::Town(from.unwrap_or(w.town))),
                 small(c.names.amount(*g, *n)),
             ])
