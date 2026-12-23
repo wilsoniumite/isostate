@@ -73,6 +73,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     }
     for (who, asked, what) in &done.ground {
         let (kind, n) = tag::split(*asked);
+        if *who == Party::Nobody && kind == tag::COMMON { all.fenced(n, what); }
         let Party::Works(id) = *who else { continue };
         let Some(w) = all.works.get_mut(id) else { continue };
         if let (tag::GROUND, Ok(GroundDone::Site(site))) = (kind, what) {
@@ -88,7 +89,8 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         let good = line.main(look.facts);
         let runs = found / (line.out(look.facts) * mine::tonnes(look, good)).max(1e-12);
         if runs > 0.0 {
-            mine::brought_up(w, found, look);
+            let barren = runs * look.facts.recipes[line.recipe].waste_t;
+            if let Some(lode) = &mut w.lode { mine::brought_up(lode, found, barren, look); }
             // It is brought to the surface tomorrow, with what that takes.
             week::start(id, w, n, runs, Why::Dug, look, tray);
         } else {
@@ -283,7 +285,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         }
         // A new way may lead past somebody's gate.
         Call::Built { what: ProjectWhat::Way { .. }, town, .. } => {
-            for w in all.works.rows_mut().iter_mut().filter(|w| !w.small && w.town == *town) { w.road.on = None; }
+            for w in all.works.rows_mut().iter_mut().filter(|w| w.has_ground() && w.town == *town) { w.road.on = None; }
         }
         Call::Opened { owner: Party::Works(id), purse, store } => {
             // Heard already on the evening it was opened, unless somebody else asked for it.
@@ -292,6 +294,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::Opened { owner: Party::Firm(id), purse, .. } => {
             if let Some(f) = all.firms.get_mut(*id) { f.purse = f.purse.or(Some(*purse)); }
         }
+        Call::Dug { town, bed, tonnes, barren_t } => all.dug_by_hand(*town, *bed, *tonnes, *barren_t, look),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         Call::District { tract, to, .. } => all.district(*tract, *to, look, tray),
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),
@@ -302,6 +305,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
 /// The builders are done. The plant is taken over, and from now on it makes something.
 #[allow(clippy::too_many_arguments)]
 fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size: f64, recipes: &[RecipeId], lode: Option<BedId>, site: Option<SiteId>, cost: Coin, look: &Look, tray: &mut Tray) {
+    let gone = &all.dug;
     let Some(w) = all.works.get_mut(id) else { return };
     let Some(recipe) = recipes.first().copied() else { return };
     let facts = look.facts;
@@ -312,7 +316,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     // The builders have drawn what was theirs. What is left of it is the plant's first stock.
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
     if let Some(site) = site {
-        if w.small {
+        if !w.has_ground() {
             // Small ones are houses among houses: their ground is the town's kind of ground.
             tray.ground(Party::Works(id), 0, land::GroundAct::Leave { site, to: (land::Use::Town, Party::Works(id)) });
         } else {
@@ -323,7 +327,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     if let Some(bed) = lode
         && w.lode.is_none_or(|l| l.bed != bed)
     {
-        w.lode = mine::next_ore(look, bed, w.at, 0.0);
+        w.lode = mine::next_ore(look, bed, w.at, gone.near(look, bed, w.at));
     }
     if let Some(l) = &mut w.lode { l.open = l.open || mine::from_above(look, build); }
 
@@ -334,7 +338,9 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     let skill = of_town.max(knows);
     // Of one kind and small, they are counted together; the mean of old and new is their
     // wear.
-    let same = w.lines.iter().position(|l| w.small && l.recipe == recipe && l.build == build && l.cold.is_none());
+    let way = facts::load::way_name(&facts.recipes[recipe].name);
+    // For small pits it is one way of digging, however deep they have got.
+    let same = w.lines.iter().position(|l| w.small && l.build == build && l.cold.is_none() && (l.recipe == recipe || w.lode.is_some() && facts::load::way_name(&facts.recipes[l.recipe].name) == way));
     let line = match same {
         Some(n) => {
             let l = &mut w.lines[n];
@@ -391,6 +397,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     if w.small { return; }
     let digs = facts.recipes[recipe].digs.is_some();
     let (what, said) = match (first, change) {
+        _ if matches!(was, WorksState::Cold | WorksState::Derelict) => (What::WorksReopened, "works.reopened"),
         (true, _) if digs => (What::MineSunk, "works.mine_sunk"),
         (true, _) => (What::WorksOpened, "works.opened"),
         (false, true) => (What::WorksChanged, "works.changed"),
@@ -401,12 +408,13 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     });
     let mut of = vec![Thing::Works(id), Thing::Firm(w.firm), Thing::Town(w.town), Thing::Good(main), Thing::Project(project)];
     of.extend(lode.map(Thing::Bed));
+    let said = if what == What::WorksReopened { Said::new(said).with(Arg::Works(id)).with(Arg::Town(w.town)) } else { Said::new(said).with(Arg::Works(id)).with(Arg::Good(main)).with(Arg::Town(w.town)).with(Arg::Recipe(recipe)) };
     tray.tell(Happening {
         day: look.day,
         what,
         of,
         at: Some(w.at),
-        said: Said::new(said).with(Arg::Works(id)).with(Arg::Good(main)).with(Arg::Town(w.town)).with(Arg::Recipe(recipe)),
+        said,
         because,
         weight: weight(hands),
     });
@@ -424,7 +432,7 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
     let Some(at) = at else { return };
     w.coming.remove(at);
     // Steps that were to share its ground will never have any.
-    if w.site.is_none() && !w.small { w.later.clear(); }
+    if w.site.is_none() && w.has_ground() { w.later.clear(); }
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
     w.touched = look.day;
     let (town, spot, small, firm) = (w.town, w.at, w.small, w.firm);

@@ -26,8 +26,10 @@ pub(crate) struct Kit {
     /// Goods that are used up by things the home owns: hay by a horse, current by a lamp.
     pub slots: Vec<u16>,
     pub trades: Vec<TradeKit>,
-    /// Recipes that need no plant, no lode and no engine.
+    /// Recipes that need no plant, no lode and no engine; and those that need a lode, for which
+    /// one goes where the villages dig (`board::CommonLine`).
     pub crafts: Vec<RecipeId>,
+    pub digs: Vec<RecipeId>,
     pub food: Option<usize>,
     pub warmth: Option<usize>,
     pub room: Option<usize>,
@@ -292,6 +294,7 @@ impl Kit {
             })
             .collect();
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect();
+        let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
         Kit {
             food: want("food"),
@@ -307,6 +310,7 @@ impl Kit {
             slots,
             trades,
             crafts,
+            digs,
             common,
             field,
             rooms: all.ware(Ware::Room(RoomKind::Home)),

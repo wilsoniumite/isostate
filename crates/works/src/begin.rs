@@ -123,7 +123,7 @@ impl Works {
         if new_works {
             w.lode = p.lode;
             w.told = Some(Box::new(told(&p, next.as_ref(), look)));
-            if !w.small { w.road = road::look_up(look, p.at, p.town, p.good); }
+            if w.has_ground() { w.road = road::look_up(look, p.at, p.town, p.good); }
         }
         // The founder counted on the river, so the works has it: one of the many small mills of
         // a town as much as a mill with a leat of its own.
@@ -151,7 +151,7 @@ impl Works {
                 let id = self.new_works(firm, town, step.good, step.at, small, key, mind, look, tray);
                 let m = &mut self.works[id];
                 m.lode = step.lode;
-                if !small { m.road = road::look_up(look, step.at, town, step.good); }
+                if m.has_ground() { m.road = road::look_up(look, step.at, town, step.good); }
                 m.coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
                 (id, step)
             })
@@ -317,7 +317,7 @@ impl Works {
             rest -= own;
             m.pledged += own;
             tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: own, why: Why::Moved });
-            let onto = m.small.then_some(*id);
+            let onto = (!m.has_ground()).then_some(*id);
             let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), onto };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
             let plan = Plan { for_whom: Party::Works(*id), purse: theirs, town: p.town, what, plot: None, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
@@ -326,8 +326,8 @@ impl Works {
         tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: purse, most: rest, why: Why::Moved });
 
         let w = &mut self.works[b.works];
-        // Small works have no ground of their own, and a works that stands has its already.
-        let onto = (w.small || w.site.is_some()).then_some(b.works);
+        // Small shops have no ground of their own, and a works that stands has its already.
+        let onto = (!w.has_ground() || w.site.is_some()).then_some(b.works);
         // All of it is spoken for until the builders have drawn their part and the plant is
         // there to need the rest.
         w.pledged += rest;
@@ -347,7 +347,7 @@ impl Works {
     pub(crate) fn begin_later(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
         let w = &mut self.works[id];
         let Some(purse) = w.purse else { return };
-        if w.later.is_empty() || (w.site.is_none() && !w.small) { return; }
+        if w.later.is_empty() || (w.site.is_none() && w.has_ground()) { return; }
         let plot = w.site.and_then(|s| look.land.sites.get(s)).map(|s| land::Plot {
             edge: s.edge.clone(),
             gate: s.gate,

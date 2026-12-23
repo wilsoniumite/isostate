@@ -3,10 +3,19 @@
 //! A mine takes its best and nearest ore first. What is near its shaft goes, the workings
 //! follow the bed down, and every metre deeper costs more, until the next tonne costs more
 //! than it brings. Then the mine closes with ore still in it, and opens again if the price
-//! rises. Which way of digging belongs to a depth and a richness, `facts` says.
+//! rises or somebody knows a better way down. Which way of digging belongs to a depth and a
+//! richness, `facts` says.
+//!
+//! **The ground remembers.** What was dug near a spot is gone for whoever comes after, so
+//! every place that was ever dug, a mine or a village's own pits, counts for all that are
+//! within reach of it ([`Workings`]). A mine that has closed keeps its hole, its tip and its
+//! name for as long as there is ore under it.
 
+use crate::Works;
 use crate::given::*;
 use crate::memory::*;
+// Also a line on the ground, in `base`. Here it is a plant.
+use crate::memory::Line;
 use crate::sums::*;
 use base::*;
 use board::{Look, Tray};
@@ -14,16 +23,51 @@ use facts::Worked;
 use facts::load::{suits, way_name};
 use land::GroundAct;
 
+/// Everything that was ever brought up from each bed, and where. Made afresh every morning.
+#[derive(Clone, Debug, Default)]
+pub struct Workings { all: Vec<(BedId, Spot, f64)> }
+
+impl Workings {
+    pub fn of(all: &Works) -> Workings {
+        let mines = all.works.rows().iter().filter_map(|w| w.lode.map(|l| (l.bed, w.at, l.dug_t)));
+        let own = all.commons.iter().map(|c| (c.bed, c.at, c.lode.dug_t));
+        let mut all: Vec<(BedId, Spot, f64)> = mines.chain(own).filter(|x| x.2 > 0.0).collect();
+        // The order is that of the works, whatever order they were found in.
+        all.sort_by_key(|x| x.0);
+        Workings { all }
+    }
+
+    /// Tonnes that are gone from round a spot: all that was dug there, and of what was dug
+    /// farther off the less the farther it is, as two circles overlap less and less.
+    pub fn near(&self, look: &Look, bed: BedId, at: Spot) -> f64 {
+        let reach = look.given(&MINE_REACH);
+        let from = self.all.partition_point(|x| x.0 < bed);
+        self.all[from..].iter().take_while(|x| x.0 == bed).map(|x| x.2 * (1.0 - at.far(x.1) / (2.0 * reach)).max(0.0)).sum()
+    }
+}
+
+impl Workings {
+    /// The same for whoever may be no mine at all.
+    pub fn near_of(&self, look: &Look, lode: Option<Working>, at: Spot) -> f64 { lode.map_or(0.0, |l| self.near(look, l.bed, at)) }
+}
+
+/// Would this way of digging win ore from under a spot? A bed that comes to the surface at one
+/// place lies deep at the next. True for whatever does not dig.
+pub fn is_there(look: &Look, bed: Option<BedId>, recipe: RecipeId, at: Spot, gone_t: f64) -> bool {
+    let Some(bed) = bed else { return true };
+    next_ore(look, bed, at, gone_t).is_some_and(|l| suits(&look.facts.recipes[recipe], l.depth_m as f64, l.grade as f64))
+}
+
 /// Tonnes in one measure of what is dug.
 pub fn tonnes(look: &Look, good: GoodId) -> f64 {
     let t = look.facts.goods[good].weight_t;
     if t > 0.0 { t } else { 1.0 }
 }
 
-/// Where the next tonne of a body of ore would come from, for somebody at this spot who
-/// has brought up so much: which part of it, how deep, how rich. None when all in reach is
+/// Where the next tonne of a body of ore would come from, at a spot round which so much has
+/// been brought up already: which part of it, how deep, how rich. None when all in reach is
 /// gone.
-pub fn next_ore(look: &Look, bed: BedId, at: Spot, dug_t: f64) -> Option<Working> {
+pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Working> {
     let lode = look.land.beds.get(bed)?;
     let b = &lode.bed;
     let class = (0..3).find(|c| lode.left[*c].to_f64() > 1.0 && b.grade[*c] > 0.0)?;
@@ -31,13 +75,13 @@ pub fn next_ore(look: &Look, bed: BedId, at: Spot, dug_t: f64) -> Option<Working
     let reach = look.given(&MINE_REACH);
     let near = (maths::PI * reach * reach / area).min(1.0);
     let all: f64 = b.tonnes.iter().sum::<f64>().max(1.0);
-    let gone = (dug_t / (all * near)).max(1.0 - lode.left.iter().map(|a| a.to_f64()).sum::<f64>() / all);
+    let gone = (gone_t / (all * near)).max(1.0 - lode.left.iter().map(|a| a.to_f64()).sum::<f64>() / all);
     if gone >= 1.0 { return None; }
     let top = look.land.lode_top_m(bed, at).unwrap_or(b.top_m as f64).max(0.0);
     // Down the bed as far as the workings reach, and through its thickness.
     let across = (maths::sqrt(area / maths::PI)).min(reach) / 1000.0;
     let span = b.thick_m.max(0.0) as f64 + b.dips_m_km.abs() as f64 * across;
-    Some(Working { bed, class: class as u8, grade: b.grade[class], depth_m: (top + span * gone) as f32, dug_t, hole_m3: 0.0, open: false })
+    Some(Working { bed, class: class as u8, grade: b.grade[class], depth_m: (top + span * gone) as f32, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false })
 }
 
 /// The recipes that would win this ore from there, of those a works here could use.
@@ -58,23 +102,21 @@ pub fn ways_to_dig(look: &Look, town: TownId, lode: &Working) -> Vec<(RecipeId, 
 pub fn from_above(look: &Look, build: BuildId) -> bool { look.facts.builds.get(build).and_then(|b| b.mine).is_some_and(|m| m.worked == Worked::FromAbove) }
 
 /// Has the ore near the shaft gone down or grown poorer? Then the same plant digs by the
-/// recipe that belongs to where the ore is now. Tells whether anything is left that this
-/// plant can win.
-pub fn follow(w: &mut Workplace, look: &Look) -> bool {
-    let Some(old) = w.lode else { return true };
-    let Some(mut now) = next_ore(look, old.bed, w.at, old.dug_t) else { return false };
-    now.hole_m3 = old.hole_m3;
-    now.open = old.open;
-    w.lode = Some(now);
+/// recipe that belongs to where the ore is now. One that has no such recipe stands still from
+/// today: nobody gets at that ore with it any more.
+pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
+    let Some(old) = w.lode else { return };
     let ore = look.land.beds[old.bed].bed.ore;
-    let mut any = false;
+    let Some(now) = next_ore(look, old.bed, w.at, dug.near(look, old.bed, w.at)) else {
+        for l in w.lines.iter_mut().filter(|l| look.facts.recipes[l.recipe].digs == Some(ore)) { stop(l, look); }
+        return;
+    };
+    let now = Working { dug_t: old.dug_t, hole_m3: old.hole_m3, tip_m3: old.tip_m3, open: old.open, ..now };
+    w.lode = Some(now);
     for line in &mut w.lines {
         let r = &look.facts.recipes[line.recipe];
         if r.digs != Some(ore) { continue; }
-        if suits(r, now.depth_m as f64, now.grade as f64) {
-            any = true;
-            continue;
-        }
+        if suits(r, now.depth_m as f64, now.grade as f64) { continue; }
         // The same way of digging, written out for another depth or richness. One with powder
         // and one without are two ways, and nobody goes from one to the other unasked.
         let same = way_name(&r.name);
@@ -87,35 +129,63 @@ pub fn follow(w: &mut Workplace, look: &Look) -> bool {
             // reckoned afresh right after this. If that cannot be done, the old sum is a better
             // guess than none: a run that costs nothing would always seem to pay.
             line.recipe = next;
-            any = true;
-        } else if line.cold.is_none() {
-            line.cold = Some(look.day);
+        } else {
+            stop(line, look);
         }
     }
-    any
 }
 
-/// A mine has brought up so much ore: the hole it leaves, with the barren rock.
-pub fn brought_up(w: &mut Workplace, ore_t: f64, look: &Look) {
-    let Some(lode) = &mut w.lode else { return };
+/// The hands of one plant go home today, whatever its owner decides on the day for that.
+fn stop(line: &mut Line, look: &Look) {
+    if line.cold.is_none() { line.cold = Some(look.day); }
+    line.runs = 0.0;
+    line.wished = 0.0;
+}
+
+/// Is there ore within reach of a mine, though none that its plant could win?
+pub fn too_deep(w: &Workplace, dug: &Workings, look: &Look) -> bool {
+    let Some(lode) = w.lode else { return false };
+    let ore = look.land.beds[lode.bed].bed.ore;
+    let digs = |l: &Line| look.facts.recipes[l.recipe].digs == Some(ore);
+    let serves = |l: &Line| suits(&look.facts.recipes[l.recipe], lode.depth_m as f64, lode.grade as f64);
+    !is_spent(w, dug, look) && w.lines.iter().any(digs) && !w.lines.iter().any(|l| digs(l) && serves(l))
+}
+
+/// Has it brought up everything within its reach?
+pub fn is_spent(w: &Workplace, dug: &Workings, look: &Look) -> bool {
+    w.lode.is_some_and(|l| next_ore(look, l.bed, w.at, dug.near(look, l.bed, w.at)).is_none())
+}
+
+/// So much ore has come up, and so much barren rock with it: the hole both leave, and the heap
+/// of what is no use to anybody.
+pub fn brought_up(lode: &mut Working, ore_t: f64, barren_t: f64, look: &Look) {
     let ore = &look.facts.ores[look.land.beds[lode.bed].bed.ore];
     lode.dug_t += ore_t;
-    lode.hole_m3 += ore_t / (lode.grade as f64).max(1e-6) / ore.density.max(1.0);
+    lode.hole_m3 += (ore_t + barren_t) / ore.density.max(1.0);
+    lode.tip_m3 += barren_t / look.given(&HEAPED);
 }
 
-/// An open pit gets wider as it gets deeper. Once a year its owner looks whether the fence
-/// has to be moved.
+/// Square metres that a hole takes at its mouth, and the tip beside it at its foot. A pit is a
+/// cone turned over: its hole is a third of its depth times its mouth. A tip is the same cone
+/// the right way up, as steep as loose rock lies.
+pub fn takes_m2(lode: &Working, look: &Look) -> f64 {
+    let mouth = if lode.open { lode.hole_m3 * 3.0 / (lode.depth_m as f64).max(look.given(&LEAST_DEEP)) } else { 0.0 };
+    let round = maths::pow(3.0 * lode.tip_m3 / (maths::PI * look.given(&TIP_RISES)), 1.0 / 3.0);
+    mouth + maths::PI * round * round
+}
+
+/// A pit gets wider as it gets deeper, and a tip as it gets higher. Once a year the owner looks
+/// whether the fence has to be moved.
 pub fn wider(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let (Some(lode), Some(site)) = (w.lode, w.site) else { return };
-    if !lode.open { return; }
-    let Some(site_) = look.land.sites.get(site) else { return };
-    // A pit is a cone turned over: its hole is a third of its depth times its mouth.
-    let mouth = lode.hole_m3 * 3.0 / (lode.depth_m as f64).max(5.0);
+    let Some(site_) = look.land.sites.get(site).filter(|s| s.gone.is_none()) else { return };
     let has = site_.edge.area_m2();
-    let yard: f64 = w.lines.iter().map(|l| look.facts.builds[l.build].floor_m2 * l.size).sum();
-    if mouth + yard <= has * 1.05 || has <= 0.0 { return; }
-    // Not all at once: a tenth more ground in a year is much for a pit.
-    let times = maths::sqrt(((mouth + yard) / has).min(1.25));
+    // The ground a mine begins with has room for its first hole; sheds stand beside any.
+    let ground = |f: fn(&facts::Build) -> f64| w.lines.iter().map(|l| f(&look.facts.builds[l.build]) * l.size).sum::<f64>();
+    let wants = (takes_m2(&lode, look) + ground(|b| b.floor_m2)).max(ground(|b| b.floor_m2 + b.yard_m2));
+    if wants <= has * 1.05 || has <= 0.0 { return; }
+    // Not all at once: a quarter more ground in a year is much for a pit.
+    let times = maths::sqrt((wants / has).min(1.25));
     tray.ground(Party::Works(id), 0, GroundAct::Grow { site, edge: swollen(&site_.edge, times) });
 }
 
@@ -126,7 +196,8 @@ pub fn swollen(edge: &Ring, times: f64) -> Ring {
 }
 
 /// Lodes that somebody has found, that still hold ore, and whose ore would be brought to
-/// one of these towns.
+/// one of these towns. Of each the spot nearest to the town; and where that lies deep, the
+/// nearest one at which the bed comes to the surface as well, if there is any.
 pub fn lodes_of(look: &Look, good: GoodId, towns: &[TownId]) -> Vec<(BedId, TownId, Spot)> {
     look.land
         .beds
@@ -136,17 +207,26 @@ pub fn lodes_of(look: &Look, good: GoodId, towns: &[TownId]) -> Vec<(BedId, Town
                 && look.board.lodes.get(*id).is_some_and(|x| x.found.is_some())
                 && l.left.iter().any(|a| a.to_f64() > 1.0)
         })
-        .filter_map(|(id, l)| {
+        .flat_map(|(id, l)| {
             // A large bed runs under several towns; each digs where it is nearest.
             let middle = l.edge.middle();
             let nearest = towns.iter().copied().filter(|t| look.board.towns[*t].gone.is_none()).min_by(|a, b| {
                 let far = |t: &TownId| look.board.towns[*t].middle.far(middle);
                 far(a).total_cmp(&far(b)).then(a.cmp(b))
-            })?;
+            });
+            let Some(nearest) = nearest else { return Vec::new() };
             let town = look.board.towns[nearest].middle;
             let at = if l.edge.holds(town) { town } else { nearest_in(&l.edge, town, middle) };
-            let market = look.land.tract_at(at).and_then(|t| look.board.tracts.get(t)).and_then(|t| t.market).unwrap_or(nearest);
-            towns.contains(&market).then_some((id, market, at))
+            let deep = |s: Spot| look.land.lode_top_m(id, s).is_none_or(|m| m > look.given(&AT_THE_TOP));
+            let top = if deep(at) && l.bed.shows { crate::commons::spots(look, id).into_iter().filter(|s| !deep(*s)).min_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b))) } else { None };
+            [Some(at), top]
+                .into_iter()
+                .flatten()
+                .filter_map(|at| {
+                    let market = look.land.tract_at(at).and_then(|t| look.board.tracts.get(t)).and_then(|t| t.market).unwrap_or(nearest);
+                    towns.contains(&market).then_some((id, market, at))
+                })
+                .collect()
         })
         .collect()
 }

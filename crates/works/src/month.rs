@@ -14,7 +14,7 @@ use books::{BookAct, Terms, Why};
 use facts::{Medium, Travels};
 
 /// Everything a works can see to by itself.
-pub fn look_again(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
+pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) {
     let who = Party::Works(id);
     w.touched = look.day;
     w.accounts.turn();
@@ -43,7 +43,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) 
     talk_over_wages(id, w, look, tray);
     w.loans = look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. })).collect();
 
-    if w.lode.is_some() { mine::follow(w, look); }
+    if w.lode.is_some() { mine::follow(w, dug, look); }
     road::see_to(w, look);
     mend::sell_worn(id, w, look, tray);
     for n in 0..w.lines.len() {

@@ -226,13 +226,12 @@ impl Works {
         let from = w.town;
         w.town = to;
         tray.book(Party::Works(id), 0, BookAct::Rehome { owner: Party::Works(id), home: to });
-        if w.small
-            && let Some(t) = look.board.towns.get(to)
-        {
-            w.at = t.middle;
+        if w.has_ground() {
+            w.road = road::look_up(look, w.at, to, w.good);
+        } else {
+            if let Some(t) = look.board.towns.get(to) { w.at = t.middle; }
+            if w.river.is_some() { w.river = river(look, w.at, look.given(&PLOT_WITHIN)); }
         }
-        if w.small && w.river.is_some() { w.river = river(look, w.at, look.given(&PLOT_WITHIN)); }
-        if !w.small { w.road = road::look_up(look, w.at, to, w.good); }
         week::other_days(w, look);
         w.touched = look.day;
         if let Some(list) = self.by_town.get_mut(from.index()) { list.retain(|x| *x != id); }

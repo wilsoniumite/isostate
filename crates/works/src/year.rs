@@ -6,6 +6,10 @@
 //! What the player has closed stays closed: such a works decides nothing any more
 //! (TREATIES.md, 43).
 //!
+//! A mine whose ore has gone deeper than its plant can follow asks first what it would take to
+//! go after it. If that does not pay it closes with the ore still in it. It is not cleared away
+//! like another ruin: its hole and its name stay, and every year somebody asks again.
+//!
 //! All of them go through the founder's sum, so a works that grows counts the same rivals
 //! as a stranger who comes to town. An old plant is not thrown out because a better one is
 //! known. It is replaced when a run in it costs more than everything does in the new one,
@@ -55,7 +59,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         return steps;
     }
     let stood = look.day.years_since(w.since);
-    if w.state == WorksState::Derelict && stood > look.given(&CLEARED_YEARS) { return vec![Step::Fold]; }
+    let ore_left = w.lode.is_some() && !mine::is_spent(w, &all.dug, look);
+    if w.state == WorksState::Derelict && stood > look.given(&CLEARED_YEARS) && !(ore_left && !w.small) { return vec![Step::Fold]; }
     if w.shut {
         // It only grows old.
         steps.push(Step::AskLess { coin: Coin::NONE });
@@ -88,14 +93,17 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 } else if l.main(facts) != w.good && bought_cheaper(w, l, look) {
                     // A step it does for itself, and could buy for less than a run costs.
                     steps.push(Step::Cold { line: n, why: Said::new("works.closed.bought_cheaper").with(Arg::Good(l.main(facts))) });
-                } else if w.lode.is_some_and(|x| mine::next_ore(look, x.bed, w.at, x.dug_t).is_none()) && facts.recipes[l.recipe].digs.is_some() {
-                    steps.push(Step::Cold { line: n, why: Said::new("works.closed.spent") });
                 } else {
                     warm += 1;
                 }
             }
             Some(since) => {
                 let years = look.day.years_since(since);
+                // A plant that cannot get at the ore any more is not lit for that.
+                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| facts::load::suits(&facts.recipes[l.recipe], x.depth_m as f64, x.grade as f64))) {
+                    if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
+                    continue;
+                }
                 // And only by whoever can pay for the first week.
                 let coin = w.free(look) + all.firms[w.firm].free(look);
                 let begins = coin > look.given(&FIRST_SALES) * l.most(facts) * gross;
@@ -108,9 +116,23 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             }
         }
     }
+    // The new shaft is being sunk. Until it is there the old one waits.
+    if warm == 0 && w.lode.is_some() && !may_plan(all, w, id) { return steps; }
     if warm == 0 {
+        // A mine asks first what it would take to get at the ore that is left.
+        if ore_left
+            && may_plan(all, w, id)
+            && let Some(step) = go_after_it(all, look, id)
+        {
+            steps.push(step);
+            return steps;
+        }
         if w.state != WorksState::Cold && w.state != WorksState::Derelict {
-            let why = steps.iter().rev().find_map(|s| if let Step::Cold { why, .. } = s { Some(why.clone()) } else { None });
+            let of_the_ore = || {
+                let word = if w.lode.is_some() && !ore_left { "works.closed.spent" } else if mine::too_deep(w, &all.dug, look) { "works.closed.too_deep" } else { return None };
+                Some(Said::new(word).with(Arg::Good(w.good)).with(Arg::Number(w.lode.map_or(0.0, |l| l.depth_m as f64), Unit::Metres)))
+            };
+            let why = of_the_ore().or_else(|| steps.iter().rev().find_map(|s| if let Step::Cold { why, .. } = s { Some(why.clone()) } else { None }));
             steps.push(Step::Close { why: why.unwrap_or_else(|| Said::new("works.closed.no_pay").with(Arg::Good(w.good))) });
         } else {
             let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), stood);
@@ -124,15 +146,16 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         steps.push(Step::Close { why });
         return steps;
     }
-    // One plan at a time.
-    if w.coming.is_empty() && w.later.is_empty()
-        && !all.begun.iter().any(|b| b.works == id)
+    if may_plan(all, w, id)
         && let Some(step) = plans(all, look, id)
     {
         steps.push(step);
     }
     steps
 }
+
+/// One plan at a time.
+fn may_plan(all: &Works, w: &Workplace, id: WorksId) -> bool { w.coming.is_empty() && w.later.is_empty() && !all.begun.iter().any(|b| b.works == id) }
 
 /// Why a plant's runs have not paid: its goods go for less than before, or what goes into
 /// them has got dearer. Said by whichever weighs more.
@@ -263,22 +286,53 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     if let Some(p) = step_after(&eye, &place, w, &luck) { found.push((p, false)); }
 
     found.sort_by(|a, b| b.0.worth.total_cmp(&a.0.worth).then(a.0.recipe.cmp(&b.0.recipe)));
-    let (mut p, change) = found.into_iter().next()?;
+    let (p, change) = found.into_iter().next()?;
     if p.own(look) > own * 1.3 { return Some(Step::Save { coin: p.own(look) }); }
+    on_its_ground(&eye, w, p, change)
+}
+
+/// Where a plan of a works is to stand.
+fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Option<Step> {
+    let look = eye.look;
     // Beside its own walls if there is room, and else on a plot of its own.
     let mut apart = false;
     if !w.small {
-        if !w.site.is_some_and(|site| wider(&eye, &mut p, site)) {
+        if !w.site.is_some_and(|site| wider(eye, &mut p, site)) {
             apart = true;
-            if !stake(&eye, &mut p, w.at, None) { return None; }
+            if !stake(eye, &mut p, w.at, None) { return None; }
         }
     } else if p.hands >= look.given(&SEEN_FROM) {
         // In a trade of many small ones, a plan for a large plant is a works of its own.
         apart = true;
         let near = p.at;
-        if !stake(&eye, &mut p, near, None) { return None; }
+        if !stake(eye, &mut p, near, None) { return None; }
+    } else if let Some(site) = w.site {
+        // A few pits more, beside those that are there.
+        let _ = wider(eye, &mut p, site);
     }
     Some(Step::Build { prospect: Box::new(p), change, apart })
+}
+
+/// A mine that stands still with ore in it: by which way, if by any, would that ore pay today?
+/// A shaft where the pits have got too deep, a pump that somebody has thought of since, or the
+/// old way again at a better price. Whoever has coin in the town is asked for it, as for a new
+/// mine.
+fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
+    let w = &all.works[id];
+    let lode = w.lode?;
+    let firm = &all.firms[w.firm];
+    let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + town_puts_in(look, firm.home);
+    let eye = Eye { all, look, mind: w.mind, coin, asks: true, luck: look.luck(w.key, "how to get at it"), but: Some(id) };
+    let mut place = Place::town(look, w.town)?;
+    place.at = w.at;
+    place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };
+    place.lode = Some(lode);
+    let buyers = buyers(all, look, &w.mind, &place.towns, w.good, Some(id));
+    let best = mine::ways_to_dig(look, w.town, &lode)
+        .into_iter()
+        .filter_map(|(recipe, build)| weigh(&eye, &place, &buyers, recipe, build))
+        .max_by(|a, b| a.worth.total_cmp(&b.worth).then(b.recipe.cmp(&a.recipe)))?;
+    on_its_ground(&eye, w, best, true)
 }
 
 /// A few of the ways it might take: the one everybody talks of, its own, and one more.

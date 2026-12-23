@@ -62,8 +62,8 @@ impl Place {
         let river_kw = river(look, line.middle, look.given(&PLOT_WITHIN)).map_or(0.0, |r| r.1 as f64);
         Some(Place { town, towns: reach(look, town), at: line.middle, lode: None, cart: 0.0, river_kw })
     }
-    pub fn over(look: &Look, town: TownId, bed: BedId, at: Spot) -> Option<Place> {
-        let lode = mine::next_ore(look, bed, at, 0.0)?;
+    pub fn over(all: &Works, look: &Look, town: TownId, bed: BedId, at: Spot) -> Option<Place> {
+        let lode = mine::next_ore(look, bed, at, all.dug.near(look, bed, at))?;
         Some(Place { at, lode: Some(lode), cart: mine::cart(look, at, town), river_kw: 0.0, ..Place::town(look, town)? })
     }
 }
@@ -340,7 +340,7 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
         .collect();
     for (bed, town, at) in mine::lodes_of(look, good, &place.towns[..1]).into_iter().take(3) {
         if town != place.town { continue; }
-        if let Some(lode) = mine::next_ore(look, bed, at, 0.0) {
+        if let Some(lode) = mine::next_ore(look, bed, at, eye.all.dug.near(look, bed, at)) {
             for (r, b) in mine::ways_to_dig(look, town, &lode) {
                 ways.push((r, b, Some(Working { open: mine::from_above(look, b), ..lode }), at));
             }
@@ -446,6 +446,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
         .land
         .plots(near, &want, facts, eye.luck.why("which plot"))
         .into_iter()
+        .filter(|plot| mine::is_there(look, p.lode.map(|l| l.bed), p.recipe, plot.gate, eye.all.dug.near_of(look, p.lode, plot.gate)))
         .filter_map(|plot| {
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;
             let cart = mine::cart(look, plot.gate, p.town);

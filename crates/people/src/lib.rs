@@ -222,8 +222,9 @@ fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
 }
 
 /// What one town hears of today's trades. `trades` are places in `done.trades`, `ran` the
-/// answers to runs at the bench.
-fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)]) -> Tray {
+/// answers to runs at the bench, `found` the tonnes that came out of the ground.
+#[allow(clippy::too_many_arguments)]
+fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
     let Town { id, groups, trades: work, .. } = town;
     for (who, flow) in flows {
@@ -248,6 +249,18 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 }
             }
         }
+    }
+    for (who, tag, tonnes) in found {
+        let Some(n) = place_of(groups, *who) else { continue };
+        let Some(store) = groups[n].store else { continue };
+        let Some(step) = groups[n].bench.as_mut().and_then(|b| b.steps.get_mut((*tag - TAG_MAKE) as usize)) else { continue };
+        let Some(dig) = step.digs else { continue };
+        step.pending = tonnes / step.tonnes.max(1e-12);
+        if *tonnes <= 0.0 { continue; }
+        // It is brought home tomorrow, and the pit is that much larger.
+        let gives = step.gives.iter().map(|&(g, n)| (g, Amount::from_f64(n * step.pending))).filter(|x| x.1.is_some()).collect();
+        tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug });
+        tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
     for t in trades {
         let t = &done.trades[*t as usize];
@@ -390,11 +403,22 @@ impl Part for People {
             }
         }
 
+        let mut found: Vec<Vec<(GroupId, u32, f64)>> = vec![Vec::new(); self.towns.len()];
+        for (who, tag, answer) in &done.ground {
+            if let Party::Group(g) = who
+                && *tag >= TAG_MAKE
+                && let Some(p) = self.places.get(*g)
+            {
+                let tonnes = if let Ok(land::GroundDone::Tonnes(t)) = answer { t.iter().map(|a| a.to_f64()).sum() } else { 0.0 };
+                found[p.town.index()].push((*g, *tag, tonnes));
+            }
+        }
+
         let trays: Vec<Tray> = self
             .towns
             .par_iter_mut()
             .enumerate()
-            .map(|(n, town)| hear_in(look, &kit, done, town, &trades[n], &flows[n], &ran[n]))
+            .map(|(n, town)| hear_in(look, &kit, done, town, &trades[n], &flows[n], &ran[n], &found[n]))
             .collect();
         for t in trays {
             tray.join(t);

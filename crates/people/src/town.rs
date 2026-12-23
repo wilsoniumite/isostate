@@ -8,7 +8,7 @@ use crate::given::*;
 use crate::group::{Group, MEN, WOMEN};
 use crate::kit::Kit;
 use crate::living::Living;
-use crate::making::{Craft, HandWay, Untried};
+use crate::making::{Craft, Dig, HandWay, Untried};
 use crate::passing::Pass;
 use crate::shelf::Shelf;
 use crate::stakes::Asker;
@@ -231,6 +231,8 @@ pub(crate) struct Town {
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
     pub hand: Vec<HandWay>,
     pub crafts: Vec<Craft>,
+    /// Where the people of this town dig, and by which way.
+    pub digs: Vec<Dig>,
     /// What hands could make here and nobody sells, and how likely it is to be thought of.
     pub untried: Vec<Untried>,
     pub land: OwnLand,
@@ -291,6 +293,7 @@ impl Town {
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
             hand: Vec::new(),
             crafts: Vec::new(),
+            digs: Vec::new(),
             untried: Vec::new(),
             land: OwnLand::default(),
             askers: Vec::new(),

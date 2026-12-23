@@ -31,6 +31,8 @@ pub struct Board {
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,
+    /// Where the villages of each town dig for themselves, by town, then by bed.
+    pub commons: Vec<CommonLine>,
     /// By `building`: what is rising, and what is only planned. Founders read it, so
     /// that five of them do not answer one shortage.
     pub projects: Table<ProjectId, ProjectLine>,
@@ -248,13 +250,33 @@ pub struct LivingLine {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WorksState { #[default] Rising, Running, Slack, Cold, Derelict, Gone }
 
+/// Pits that belong to nobody's works: here whoever lives round about digs clay for a wall or
+/// coal for the hearth, and pays whoever holds the ground.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CommonLine {
+    pub town: TownId,
+    pub bed: BedId,
+    pub at: Spot,
+    /// Which part of the bed is dug now, how deep it lies there and how rich it is.
+    pub class: u8,
+    pub depth_m: f32,
+    pub grade: f32,
+    /// Pounds to bring a tonne from there to the market.
+    pub cart: f32,
+    pub owner: Party,
+    /// Once the hole is large enough to be fenced.
+    pub site: Option<SiteId>,
+    pub hole_m3: f32,
+    pub tip_m3: f32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorksLine {
     pub key: Key,
     pub name: String,
     pub firm: FirmId,
     pub town: TownId,
-    /// Small ones are counted together by kind and town and have no site.
+    /// Small ones are counted together by kind and town and have no site, unless they dig.
     pub site: Option<SiteId>,
     pub how_many: u32,
     pub makes: Vec<Output>,
@@ -271,6 +293,12 @@ pub struct WorksLine {
     pub power: Power,
     pub lode: Option<BedId>,
     pub depth_m: f32,
+    /// For a mine: how rich the ore is that it is at now, tonnes of it brought up since it was
+    /// begun, and cubic metres of the hole and of the tip.
+    pub grade: f32,
+    pub dug_t: f64,
+    pub hole_m3: f32,
+    pub tip_m3: f32,
     /// Pounds a year: sales, less everything it took.
     pub earns: f32,
 }

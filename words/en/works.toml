@@ -45,6 +45,7 @@
 "works.closed.worn_out" = "Worn out, and not worth renewing"
 "works.closed.bought_cheaper" = "{0} can be bought for less than it costs to make"
 "works.closed.spent" = "All the ore in reach is gone"
+"works.closed.too_deep" = "What is left of its {0} lies {1} down, too deep or too poor for the way it digs"
 "works.closed.ground" = "The rent of its ground in {0} is more than it earns"
 "works.closed.by_hand" = "Closed by the player"
 

@@ -34,17 +34,17 @@ pub fn look_up(look: &Look, at: Spot, town: TownId, good: GoodId) -> Road {
     }
 }
 
-/// Looks it up again when it is time to, or when something new was built. Small ones live in
+/// Looks it up again when it is time to, or when something new was built. Small shops stand in
 /// the town and have no gate.
 pub fn see_to(w: &mut Workplace, look: &Look) {
-    if w.small || w.lines.is_empty() { return; }
+    if !w.has_ground() || w.lines.is_empty() { return; }
     let old = w.road.on.is_none_or(|on| (look.day - on) as f64 >= look.given(&ROAD_DAYS));
     if old { w.road = look_up(look, w.at, w.town, w.good); }
 }
 
 /// Something went out of the gate or came in.
 pub fn passes(w: &mut Workplace, good: GoodId, amount: f64, out: bool, look: &Look) {
-    if w.small { return; }
+    if !w.has_ground() { return; }
     w.passed[if out { 0 } else { 1 }] += load_t(look, &[(good, amount)]);
 }
 

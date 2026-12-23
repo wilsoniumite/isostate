@@ -18,7 +18,8 @@
 //!   `machine`: what takes work from hands. `road`: from the gate to the town and back.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
-//!   `ending`: closing, failing, changing hands. `mine`: ore. `firm`: owners and shares.
+//!   `ending`: closing, failing, changing hands. `mine`: ore. `commons`: where villages dig.
+//!   `firm`: owners and shares.
 //! * `hear`: answers and calls. `open`: the first day. `page`, `card`, `edit`: for others.
 //!
 //! # What could make this part swing or seize up, and what prevents it
@@ -44,6 +45,7 @@
 
 mod begin;
 mod card;
+mod commons;
 mod demand;
 mod edit;
 mod ending;
@@ -86,6 +88,8 @@ pub(crate) mod tag {
     pub const OPEN: u32 = 6;
     pub const FIT: u32 = 7;
     pub const GROUND: u32 = 8;
+    /// The pits of a village, which nobody owns.
+    pub const COMMON: u32 = 9;
     /// The largest number that can stand beside a kind.
     pub const MOST: u32 = (1 << 24) - 1;
     pub fn of(kind: u32, n: usize) -> u32 { (kind << 24) | (n as u32 & MOST) }
@@ -113,9 +117,13 @@ pub struct Works {
     pub(crate) read_to: u32,
     pub(crate) others_open: Vec<ProjectId>,
     pub(crate) others_rising: Vec<(TownId, RecipeId, f64)>,
-    /// Works by town. Made again from the works themselves every morning.
+    /// Pits where the villages of a town dig for themselves.
+    pub(crate) commons: Vec<commons::Common>,
+    /// Works by town, and what was ever dug where. Made again every morning.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
+    #[serde(skip)]
+    pub(crate) dug: mine::Workings,
 }
 
 /// Could a works ever do this, if everything in it were known and to be had? For whoever counts
@@ -224,7 +232,7 @@ impl Works {
 
     /// A day in the life of one works. Tells whether it sits down with its books today, and
     /// whether it makes its large decisions.
-    fn pass(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) -> (bool, bool) {
+    fn pass(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) -> (bool, bool) {
         if w.state == WorksState::Gone { return (false, false); }
         let today = look.day.of_week() as u8;
         if w.purse.is_some() && w.store.is_some() {
@@ -258,7 +266,7 @@ impl Works {
         // A plant whose run has never been reckoned, as on the first day, does it at once.
         let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
         let month = new || look.turn(w.key, 30, "sits down with the books");
-        if month { month::look_again(id, w, look, tray); }
+        if month { month::look_again(id, w, dug, look, tray); }
         (month, w.stands() && look.turn(w.key, 365, "large decisions"))
     }
 }
@@ -270,6 +278,8 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
+        self.dug = mine::Workings::of(self);
+        let dug = std::mem::take(&mut self.dug);
 
         // Every works by itself: all at once, since none looks at another.
         let batches: Vec<(Tray, Vec<WorksId>, Vec<WorksId>)> = self
@@ -281,7 +291,7 @@ impl Part for Works {
                 let (mut tray, mut months, mut years) = (Tray::new(), Vec::new(), Vec::new());
                 for (n, w) in batch.iter_mut().enumerate() {
                     let id = WorksId((k * BATCH + n) as u32);
-                    let (month, year) = Works::pass(id, w, look, &mut tray);
+                    let (month, year) = Works::pass(id, w, &dug, look, &mut tray);
                     if month { months.push(id); }
                     if year { years.push(id); }
                 }
@@ -294,6 +304,7 @@ impl Part for Works {
             months.extend(m);
             years.extend(y);
         }
+        self.dug = dug;
         for id in months { self.hand_up(id, look, tray); }
 
         // The few whose day it is look at everybody else, and only then does any of them do
@@ -308,6 +319,7 @@ impl Part for Works {
 
         self.go_on(look, tray);
         self.settle_owners(look, tray);
+        self.fence_commons(look, tray);
         self.see_off(look, tray);
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
         for id in due { self.share_out(id, look, tray); }

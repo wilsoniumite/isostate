@@ -174,6 +174,16 @@ base::givens! { pub GIVENS:
     SAVES = 0.5, "share", Unchecked, "British firms of the nineteenth century, from memory: half and more was ploughed back";
     /// How far round its shaft or cut a mine works, in metres.
     MINE_REACH = 1500.0, "metres", Unchecked, "from memory: a mile was far to walk below ground";
+    /// What a tip weighs, and how steeply loose rock lies on it. No hole is reckoned shallower
+    /// than a man is deep.
+    HEAPED = 1.7, "tonnes a cubic metre", Unchecked, "broken rock, from memory: 1.5 to 1.9";
+    TIP_RISES = 0.65, "metres a metre", Unchecked, "loose rock lies at some 33 degrees, from memory";
+    LEAST_DEEP = 2.0, "metres", Chosen, "a man deep, so that he can throw it out";
+    /// A bed that lies no deeper than this can be seen where a stream or a cart has cut into it.
+    AT_THE_TOP = 5.0, "metres", Chosen, "a guess: the bank of a brook";
+    /// Cubic metres of hole from which the villages' own pits are fenced, and count as ground
+    /// that is good for nothing else.
+    FENCED_FROM = 1000.0, "cubic metres", Chosen, "a guess: as large as a house, too large to be ploughed round";
     /// Metres of river that one works can lead to its wheels.
     LEAT = 800.0, "metres", Unchecked, "mill leats, from memory: some hundreds of metres";
     /// What a wheel or turbine makes of the water.
@@ -187,6 +197,8 @@ base::givens! { pub GIVENS:
     /// Hours of work whose fruits one person lives on in a year, for the first guess of what
     /// is made.
     FIRST_BUDGET = 1000.0, "hours a year", Unchecked, "facts/people/wants.toml: 1,100 for a grown person's share";
+    /// Hours of a carter and his horse for a tonne and a kilometre, before there is a rate.
+    FIRST_CART = 1.0, "hours a tonne and kilometre", WorkedOut, "TOY.md: a tonne costs a carter some 22 hours over 22 kilometres";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
 }

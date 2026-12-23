@@ -204,8 +204,9 @@ fn left(k: &mut Knowing, look: &Look, bed: BedId) {
     let v = &mut k.below.beds[bed];
     let dug = (v.left_t - now).max(0.0);
     v.left_t = now;
-    // The last year, gliding.
-    v.dug_t = (v.dug_t * (1.0 - month) + dug).max(0.0);
+    // The last year, gliding. What is gone at the first look is what the old mines of the
+    // country had brought up before anybody counted.
+    if v.found.is_none_or(|day| look.day - day > ROUND) { v.dug_t = (v.dug_t * (1.0 - month) + dug).max(0.0); }
     if dug > 0.0 { v.share += (1.0 - v.share) * shows as f32; }
 }
 
