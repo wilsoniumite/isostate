@@ -12,7 +12,7 @@ The examples tell one history. The games played by hand are other histories.
 | **Tobias** | 1721 | 1750 to 1780 | Sour coal | The canal from Skell to Oldmouth, 1767. The first council dinner at the Marlows', 1774 |
 | **Anna** | 1754 | 1780 to 1816 | Sour coal | The promise to Garing, 1804 to 1814 |
 | Philip | 1779 | 1816 to 1834 | | A no to the hand weavers of Carr, 1829 |
-| **Hester** | 1800 | 1834 to 1871 | Raising the dead: a closed pit opens for her | A school in the middle of Blackford, with her name on it. Eighteen months out of her own company, 1842. The ten-hour day |
+| **Hester** | 1800 | 1834 to 1871 | Raising the dead: a closed pit opens for her | A school in the middle of Blackford, with her name on it. A year out of her own company, 1842. The ten-hour day |
 | **Ruth** | 1838 | 1871 to 1899 | Raising the dead | The winter she opened everything, 1881 |
 | William | 1866 | 1899 to 1912 | | |
 | Clara | 1884 | 1912 to 1946 | | The strike of 1925 |
