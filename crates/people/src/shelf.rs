@@ -10,7 +10,11 @@
 //!   they are, so nobody grows fat on variety;
 //! * the least a body needs is looked for in its cheapest form, so there the pull counts
 //!   three times over (its cube);
-//! * what is not for sale pulls nothing. The coin goes to what can be had, or stays.
+//! * what is not for sale pulls nothing. The coin goes to what can be had, or stays;
+//! * what is scarce fills only as much of a want as can be had of it ([`fill`]). Nobody asks
+//!   for more of it than all they need, and what does not come of it they look for in the
+//!   next cheapest. Otherwise people would wait for cheap potatoes, of which there is one
+//!   sack for twenty, and starve beside the flour.
 //!
 //! What a single group adds is only how much of the want it can afford ([`crate::purse`])
 //! and which of the goods it has no stove or wire for.
@@ -45,10 +49,51 @@ pub(crate) struct Offer {
     pub gain: f64,
     pub since: Option<Day>,
     pub last: Option<Day>,
+    /// The part of its want for which it is asked, where it is wanted as people like it.
+    pub asked: f64,
     /// A household comes for it once in so many weeks.
     pub every: u8,
     /// Which of the wants it serves it is bought for here, by place in `HomeGood::serves`.
     pub main: u8,
+}
+
+/// How a want is filled from all that is for sale.
+#[derive(Clone, Copy, Debug, Default)]
+struct Filled {
+    /// The part of the want that is left when everything scarce has been asked for whole, and
+    /// the pull of the rest among which it is shared.
+    left: f64,
+    pool: f64,
+    /// Units that come for each unit wanted, and what they cost.
+    units: f64,
+    cost: f64,
+}
+
+/// Fills one unit of a want from a list of goods: the pull of each, the share of those who ask
+/// for it that get it, and pounds for a unit. Whatever pulls so strongly that one would ask for
+/// more of it than the whole unit is asked for whole, and gives as much as comes.
+fn fill(list: &mut [(f64, f64, f64)]) -> Filled {
+    list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.total_cmp(&b.2)));
+    let mut out = Filled { left: 1.0, pool: list.iter().map(|g| g.0 * g.1).sum(), ..Filled::default() };
+    let mut whole = 0;
+    for (pull, sure, unit) in list.iter() {
+        if out.left <= 0.0 || out.left * pull <= out.pool { break; }
+        let comes = sure.min(out.left);
+        out.left -= comes;
+        out.units += comes;
+        out.cost += comes * unit;
+        whole += 1;
+        // Added up afresh: what is left may be smaller by far than what was taken off.
+        out.pool = list[whole..].iter().map(|g| g.0 * g.1).sum();
+    }
+    if out.pool > 0.0 && out.left > 0.0 {
+        for (pull, sure, unit) in &list[whole..] {
+            let comes = out.left * pull * sure / out.pool;
+            out.units += comes;
+            out.cost += comes * unit;
+        }
+    }
+    out
 }
 
 /// Everything that serves one want.
@@ -56,8 +101,9 @@ pub(crate) struct Offer {
 pub(crate) struct Aisle {
     pub pull: f64,
     pub pull_least: f64,
+    /// Units that come of all that is on sale for each unit wanted, and pounds for them.
+    pub units: f64,
     cost: f64,
-    cost_least: f64,
     /// Pounds for one more unit, bought as people like it, and in its cheapest form.
     pub more: f64,
     pub least: f64,
@@ -104,10 +150,11 @@ pub(crate) struct Steps {
     /// Pounds for a unit in the cheapest form.
     pub least: [f64; 4],
     pull: [f64; 4],
+    /// What is left of the want beside what is scarce, and all that pulls at it.
+    left: [f64; 4],
     all: [f64; 4],
+    left_least: [f64; 4],
     all_least: [f64; 4],
-    sum: f64,
-    sum_least: f64,
     /// Whether it does anything for its want today: a lamp without current does not.
     pub serves: bool,
     /// How many still ask for something that has not been here for a while.
@@ -119,11 +166,11 @@ impl Steps {
     /// group for which it is `open` and which cannot use so much of the rest.
     pub fn share(&self, n: usize, open: f64, miss: f64) -> f64 {
         let own = open * self.pull[n];
-        if own > 0.0 { own / (self.all[n] - miss * self.sum).max(own) } else { 0.0 }
+        if own > 0.0 { (self.left[n] * own / (self.all[n] * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
     }
     pub fn share_least(&self, n: usize, open: f64, miss: f64) -> f64 {
         let own = open * cube(self.pull[n]);
-        if own > 0.0 { own / (self.all_least[n] - miss * self.sum_least).max(own) } else { 0.0 }
+        if own > 0.0 { (self.left_least[n] * own / (self.all_least[n] * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
     }
 }
 
@@ -279,6 +326,12 @@ impl Shelf {
         }
     }
 
+    /// Is a good for sale here, and bought for this want?
+    fn on_sale(&self, kit: &Kit, h: usize, want: usize) -> bool {
+        let o = &self.offers[h];
+        o.sure > 0.0 && o.pull > 0.0 && self.main(kit, h).is_some_and(|m| m.0 == want)
+    }
+
     fn add_up(&mut self, ctx: &Ctx, town: TownId) {
         let kit = ctx.kit;
         let line = &ctx.look.board.wares[(town, kit.rooms)];
@@ -287,23 +340,29 @@ impl Shelf {
         }
         for (w, want) in kit.wants.iter().enumerate() {
             let mut sum = Aisle::default();
+            let (mut liked, mut plain) = (Vec::with_capacity(want.goods.len()), Vec::with_capacity(want.goods.len()));
             for &h in &want.goods {
                 let o = &self.offers[h as usize];
-                if o.sure <= 0.0 || o.pull <= 0.0 || self.main(kit, h as usize).is_none_or(|m| m.0 != w) {
-                    continue;
-                }
-                let (pull, least) = (o.pull * o.sure, cube(o.pull) * o.sure);
-                sum.pull += pull;
-                sum.cost += pull * o.unit;
-                sum.pull_least += least;
-                sum.cost_least += least * o.unit;
+                if !self.on_sale(kit, h as usize, w) { continue; }
+                sum.pull += o.pull * o.sure;
+                sum.pull_least += cube(o.pull) * o.sure;
+                liked.push((o.pull, o.sure, o.unit));
+                plain.push((cube(o.pull), o.sure, o.unit));
+            }
+            let (liked, plain) = (fill(&mut liked), fill(&mut plain));
+            for &h in &want.goods {
+                if !self.on_sale(kit, h as usize, w) { continue; }
+                let o = &mut self.offers[h as usize];
+                o.asked = if liked.pool > 0.0 { (liked.left * o.pull / liked.pool).min(1.0) } else { 1.0 };
+                sum.units += o.asked * o.sure;
+                sum.cost += o.asked * o.sure * o.unit;
             }
             let a = &mut self.aisles[w];
-            (a.pull, a.cost, a.pull_least, a.cost_least) = (sum.pull, sum.cost, sum.pull_least, sum.cost_least);
+            (a.pull, a.units, a.cost, a.pull_least) = (sum.pull, sum.units, sum.cost, sum.pull_least);
             (a.more, a.least) = if Some(w) == kit.room {
                 (self.rent * MONTHS, self.rent * MONTHS)
-            } else if sum.pull > 0.0 && sum.pull_least > 0.0 {
-                (sum.cost / sum.pull, sum.cost_least / sum.pull_least)
+            } else if liked.units > 0.0 && plain.units > 0.0 {
+                (liked.cost / liked.units, plain.cost / plain.units)
             } else {
                 (0.0, 0.0)
             };
@@ -348,8 +407,10 @@ impl Shelf {
             let mut every = SELDOM;
             if let Some((w, _)) = self.main(kit, h) {
                 let (a, o) = (&self.aisles[w], &self.offers[h]);
-                let all = a.cost + if o.sure > 0.0 { 0.0 } else { o.pull * o.unit };
-                let part = if all > 0.0 { a.part * o.pull * o.unit / all } else { 0.0 };
+                // What is not to be had today is looked for as if it were.
+                let own = if o.sure > 0.0 { o.asked } else if a.pull > 0.0 { (o.pull / (a.pull + o.pull)).min(1.0) } else { 1.0 } * o.unit;
+                let all = a.cost.max(own * o.sure);
+                let part = if all > 0.0 { a.part * (own / all).min(1.0) } else { a.part };
                 if part * trips * SELDOM > 1.0 {
                     every = (1.0 / (trips * part)).round().max(1.0);
                 }
@@ -406,33 +467,40 @@ impl Shelf {
             ln_more: [0.0; 4],
             least: [0.0; 4],
             pull: [0.0; 4],
+            left: [1.0; 4],
             all: [0.0; 4],
+            left_least: [1.0; 4],
             all_least: [0.0; 4],
-            sum: 0.0,
-            sum_least: 0.0,
             serves: false,
             memory,
         };
         let main = self.main(ctx.kit, h);
         let liking = self.liking(ctx, &o, ctx.kit.goods[h].novelty);
+        // Everything else that is on sale for the same want.
+        let others: Vec<(f64, f64, f64)> = main.map_or(Vec::new(), |(w, _)| {
+            let beside = ctx.kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| *b != h && self.on_sale(ctx.kit, *b, w));
+            beside.map(|b| (self.offers[b].pull, self.offers[b].sure, self.offers[b].unit)).collect()
+        });
         for n in 0..4 {
             let price = o.price * RUNGS[n];
             s.price[n] = price;
             let Some((w, _)) = main else { continue };
             let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };
-            let a = &self.aisles[w];
             let pull = self.pull(ctx, w, unit) * liking;
-            let rest = (a.pull - o.pull * o.sure).max(0.0);
-            let cost = (a.cost - o.pull * o.sure * o.unit).max(0.0);
             s.serves = true;
             (s.yearly[n], s.pull[n]) = (yearly, pull);
-            s.all[n] = rest + pull;
-            let rest_least = (a.pull_least - cube(o.pull) * o.sure).max(0.0);
-            let cost_least = (a.cost_least - cube(o.pull) * o.sure * o.unit).max(0.0);
-            s.all_least[n] = rest_least + cube(pull);
-            s.least[n] = (cost_least + cube(pull) * unit) / s.all_least[n].max(f64::MIN_POSITIVE);
-            s.ln_more[n] = maths::ln(((cost + pull * unit) / (rest + pull)).max(1e-12));
-            (s.sum, s.sum_least) = (a.pull, a.pull_least);
+            // Whoever asks for it reckons with getting it.
+            let filled = |by: fn(f64) -> f64| {
+                let mut list: Vec<(f64, f64, f64)> = others.iter().map(|g| (by(g.0), g.1, g.2)).chain(std::iter::once((by(pull), 1.0, unit))).collect();
+                fill(&mut list)
+            };
+            let (liked, plain) = (filled(|p| p), filled(cube));
+            // Where it is asked for whole itself nothing is left for the rest.
+            let of = |f: &Filled, own: f64| if f.pool > 0.0 && f.left > 0.0 && f.left * own <= f.pool { (f.left, f.pool) } else { (1.0, own) };
+            (s.left[n], s.all[n]) = of(&liked, pull);
+            (s.left_least[n], s.all_least[n]) = of(&plain, cube(pull));
+            s.least[n] = plain.cost / plain.units.max(f64::MIN_POSITIVE);
+            s.ln_more[n] = maths::ln((liked.cost / liked.units.max(f64::MIN_POSITIVE)).max(1e-12));
         }
         Some(s)
     }
@@ -463,7 +531,7 @@ pub(crate) fn closed_to(kit: &Kit, shelf: &Shelf, open: impl Fn(&[u16]) -> f64, 
     if a.pull <= 0.0 || kit.wants[want].gated.is_empty() {
         return (0.0, 0.0, 1.0);
     }
-    let (mut lost, mut lost_least, mut lost_cost) = (0.0, 0.0, 0.0);
+    let (mut lost, mut lost_least, mut lost_units, mut lost_cost) = (0.0, 0.0, 0.0, 0.0);
     for &h in &kit.wants[want].gated {
         let o = &shelf.offers[h as usize];
         if o.sure <= 0.0 || shelf.main(kit, h as usize).is_none_or(|m| m.0 != want) {
@@ -472,9 +540,10 @@ pub(crate) fn closed_to(kit: &Kit, shelf: &Shelf, open: impl Fn(&[u16]) -> f64, 
         let shut = 1.0 - open(&kit.goods[h as usize].gates);
         lost += shut * o.pull * o.sure;
         lost_least += shut * cube(o.pull) * o.sure;
-        lost_cost += shut * o.pull * o.sure * o.unit;
+        lost_units += shut * o.asked * o.sure;
+        lost_cost += shut * o.asked * o.sure * o.unit;
     }
-    let left = a.pull - lost;
-    let dear = if left > a.pull * 1e-9 && a.more > 0.0 { ((a.cost - lost_cost).max(0.0) / left / a.more).max(1e-6) } else { 1.0 };
+    let left = a.units - lost_units;
+    let dear = if left > a.units * 1e-9 && a.more > 0.0 { ((a.cost - lost_cost).max(0.0) / left / a.more).max(1e-6) } else { 1.0 };
     ((lost / a.pull).min(1.0), (lost_least / a.pull_least).min(1.0), dear)
 }

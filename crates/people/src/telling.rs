@@ -302,9 +302,9 @@ fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
         }
         for (n, &h) in want.goods.iter().enumerate() {
             let o = &t.shelf.offers.get(h as usize).copied().unwrap_or_default();
-            let all = t.shelf.aisles.get(w).map_or(0.0, |a| a.pull);
+            let all = t.shelf.aisles.get(w).map_or(0.0, |a| a.units);
             if o.sure > 0.0 && all > 0.0 && t.shelf.main(ctx.kit, h as usize).is_some_and(|m| m.0 == w) {
-                served[n] += units * o.pull * o.sure / all;
+                served[n] += units * o.asked * o.sure / all;
             }
         }
     }
