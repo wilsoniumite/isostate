@@ -521,11 +521,12 @@ power_kwh = 70
 plant = "charcoal_furnace"
 runs_a_year = 500
 wears = { building_stone = 0.04, fireclay = 0.01 }
+instead = { fireclay = { takes = { clay = 0.02 } } }
 water_m3 = 4
 days = 2
 joins = true
 mark = "unchecked"
-source = "a stone stack of 7 to 9 m blown by a water wheel; reckoned at ten or twelve hands about one furnace, day and night"
+source = "a stone stack of 7 to 9 m blown by a water wheel; reckoned at ten or twelve hands about one furnace, day and night. Where nobody digs fireclay the hearth of firestone is bedded in common clay, which burns out sooner: from memory, and so for the others with charcoal"
 
 [[recipe]]
 key = "cast_iron.charcoal_magnetite"
@@ -539,6 +540,7 @@ power_kwh = 70
 plant = "charcoal_furnace"
 runs_a_year = 500
 wears = { building_stone = 0.04, fireclay = 0.01 }
+instead = { fireclay = { takes = { clay = 0.02 } } }
 water_m3 = 4
 days = 2
 joins = true
@@ -557,6 +559,7 @@ power_kwh = 70
 plant = "charcoal_furnace"
 runs_a_year = 500
 wears = { building_stone = 0.04, fireclay = 0.01 }
+instead = { fireclay = { takes = { clay = 0.02 } } }
 water_m3 = 4
 days = 2
 joins = true
@@ -575,6 +578,7 @@ power_kwh = 70
 plant = "charcoal_furnace"
 runs_a_year = 500
 wears = { building_stone = 0.04, fireclay = 0.01 }
+instead = { fireclay = { takes = { clay = 0.02 } } }
 water_m3 = 4
 days = 2
 joins = true
@@ -903,6 +907,7 @@ power_kwh = 70
 plant = "charcoal_furnace"
 runs_a_year = 500
 wears = { building_stone = 0.04, fireclay = 0.01 }
+instead = { fireclay = { takes = { clay = 0.02 } } }
 water_m3 = 4
 days = 2
 joins = true
@@ -921,6 +926,7 @@ power_kwh = 70
 plant = "charcoal_furnace"
 runs_a_year = 500
 wears = { building_stone = 0.04, fireclay = 0.01 }
+instead = { fireclay = { takes = { clay = 0.02 } } }
 water_m3 = 4
 days = 2
 joins = true
