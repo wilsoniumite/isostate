@@ -1,101 +1,98 @@
 # 3. The company
 
-The company runs itself, and mostly well. Each January its five chiefs bring one line each for the year's plan, and in a quiet year you need not even read it. But nearly everything your house does in the region is paid for here, and all five can count.
+The company runs itself, and mostly well. It is also rich, and it has your name over the gate. This is your siphon, Stella: you draw on the company, use the weight in the region, bend the region towards the company, and then there is more to draw on.
 
 ## The plan
 
-January 1840, for Hester Marlow:
+Each January the five chiefs bring one line each for the year. In a quiet year you need not read it. January 1840, for Hester Marlow:
 
 | Chief | Line | £ | If it is struck out whole |
 |---|---|---|---|
-| **Works master,** Josiah Pell | New boilers | 2,400 | In six years one works stands cold |
+| **Works master,** Jacob Pell | New boilers | 2,400 | In six years one works stands cold |
 | **Engineer,** Hannah Pryce | A rolling mill at Garing | 5,200 | In ten years the Vances' rails are cheaper |
 | **Agent,** Robert Lisle | A second shaft at Skell | 2,000 | The old one is empty in 1849 |
 | **Traveller,** Ann Crewe | A wire works at Carr | 1,400 | Somebody else builds there |
 | **Treasurer,** Samuel Hale | Kept back | 1,000 | Nothing, until the next wet harvest |
 
-Strike out the mill, and your daughter pays for it. The plot at Garing stays empty, with the surveyor's stakes in it.
+Strike out the mill, and the plot at Garing stays empty, with the surveyor's stakes in it. Your daughter will pay for that.
 
-## Why you will need it
+## What Hester wants
 
-This is your siphon, Stella, and the game turns on it. Draw on the company, use the weight in the region, bend the region towards the company, and there is more to draw on. Nobody does that while there is easier money. The first draft had some, and 73 years of play brought not one crisis.
+She is forty, and she wants three things.
 
-**The share is only a living.** Hester's 54 parts in a hundred bring £5,400 this year. Her forefathers settled £5,100 of it on widows, brothers and dowries. The rest keeps a cook and a carriage.
+- **A school in the middle of Blackford,** £1,000, with HESTER MARLOW over the door in letters a foot high. Blackford has not asked for it. It is the Ashbys' town, and every Ashby will pass those letters on the way to church. People there will thank her for it, which is not why she does it.
+- **A quay at Cragness,** the last £300 of it. That one she promised.
+- **A post for cousin Barnaby,** who sings well, owes his tailor, and has been asked to leave two regiments and a choir.
 
-**The gift feeds the plan.** Where Hester stands, a pit that everybody had given up pays again. No other company has such a thing. It brings £2,000 of the £12,000 above, some £38 for each week she is there. If she wants that money, she has to take it from Pell or Lisle.
+**Her share is only a living.** Her 54 parts in a hundred bring £5,400, and £5,100 of that was settled long ago on widows, brothers and dowries. The rest keeps a cook and a carriage.
 
-## What the house's coin is for
+**Her gift feeds the plan.** Where Hester stands, a pit that everybody had given up pays again, and no other company has anything like it. That is £2,000 of the £12,000 above. If she wants it, she has to take it out of somebody's line.
 
-| It pays for | And leaves you |
-|---|---|
-| **A chair for one spring,** if it would have stayed at home and has been promised nothing | Nothing. Next year he holds out his hand again |
-| **A promise,** at the price of the day ([5](05-the-promises.md)) | Thanks, and now and then a better name |
-| **Something nobody would earn by:** a bridge, a park | Your name in the stone |
-| **Somebody else's promise** that is for sale | The choice of the day |
-| **A demand in a crisis** ([7](07-when-it-goes-wrong.md)) | A town that still speaks to you |
+## First, Barnaby
 
-## Striking
+For what does not pay, you ask the five, and you say whose line shall bear it. Three must agree who are neither paying nor against you.
 
-You asked for a siphon whose size can change. Here it goes by half lines and whole ones, because then every pound is taken from somebody who minds ([page 12](12-where-we-went-another-way.md)).
+Barnaby shall sell spades at Fenwick, for £60 a year, among the Thornes' own farms. "Out of whose line?" asks Lisle, who can guess. "I had thought of Mr Hale's," says Hester. Four people breathe out, and three of them are enough.
 
-Hester needs £1,300, for two chairs and a quay she promised Cragness.
+Fenwick takes to him. He has never held a spade, but he is very good at weddings. After ten years they will believe him there, and their chair will come with him for whatever does them no harm ([5](05-the-promises.md)). The company will have paid for every breakfast.
 
-- *Crewe's wire works, whole.* £1,400, as if made to measure. Ann Crewe turns her back.
-- *Half of Pell's boilers and half of Hale's reserve.* £1,700. Nobody turns. But whoever was struck is open to offers for a year, and now there are two.
-- *Half of Pryce's mill.* £2,600, and only one is open to offers. The Vances would love to have her.
+## Then the pen
 
-**A chief counts five years.** Half a line in 1840 and half in 1843 make a whole one, and Pryce is against you. Strike her again, and she goes, and takes next year's line along. Wait with the second half until 1845, and the first is forgotten. So a patient house can take half a line from each of the five in five years, a tenth of the whole plan, and make no enemy.
+You asked for a siphon whose size can change. Draw your pen through as much of a line as you dare, and the coin is yours. With more than half of the votes you need ask nobody. But every pound is taken from somebody who minds ([page 12](12-where-we-went-another-way.md)). Hester needs £1,300.
 
-**A promise comes off the count.** "To Hannah Pryce: a school for fitters at Garing, by 1843." But it fills one of Hester's three places.
+- *A little from everybody,* eleven pounds in the hundred. Nobody turns, and five people sigh at one table.
+- *Half of Pryce's mill.* £2,600, twice what she needs. This plays one against the other: from the rest she promises Lisle a winding engine for £1,000. That is half of his line, so now he is hers, and no Vance can have him. Pryce bears it, Lisle is pleased, and nobody has turned.
+- *Crewe's wire works, all of it.* £1,400, with £100 over for a clock on the school. One angry woman, thinks Hester, is easier than five sighs. But a chief who is against you goes to whoever offers most.
+
+**A chief bears half a line in five years,** and counts. More than that, and he is against you. Strike him then, and he goes, and takes next year's line along. Whoever sits down in his place goes on counting, because the boilers are still missing. What you give back comes off the count, and so does what you promise. A house that knows when to stop can take £6,000 from these five by 1845, and make no enemy.
 
 **Really a lot hurts the company itself.** In trial sums, one left alone more than tripled in thirty years. One that lost half of every line did not grow.
 
-## The treasurer's page
+## Mr Hale's health
 
-The treasurer writes down whatever you strike, and never says a word. Each January you see the sum and his age, and may pay back what you like.
+The treasurer writes down what you strike. Each January you see the sum and his age, and may pay back what you like. On the day he goes, or you do, the page is read, and within thirteen weeks the house owes the other owners their part. For Hester that is £46 of every £100.
 
-The best thing in play came out of this ([the first evening](notes/played-4-the-first-evening.md)). Nathaniel Hale died on 12 October 1754, at sixty-five. For five Januaries I had taken what was easy, looked at his age and thought: next year. The other owners read the page: £1,697, due in thirteen weeks, and the chest held £387. I sold parts of the company down to 50.1 in a hundred, and dared go no further. I borrowed from Lydia Ashby, who wanted Hale's place for her cousin. On 11 January everything was paid, and I had £3.
+So a clever house takes an interest in his chest. In January 1841 Hester gives Samuel Hale a doctor, a stove and a fur collar. He is touched. He writes down the stove.
 
-That April my law on bread for the hungry fell by one chair, because the Thornes had put £40 on Cragness. I followed it back: the forty pounds, the empty chest, Hale, the five easy Januaries. Nobody had done this to me.
-
-The rule is milder now. The house owes the others only their part, here £781, still twice what I had. And since I kept striking Hale's own line, he would now have walked out in 1752, with the page under his arm.
-
-## Asking
-
-You ask only for what does not pay. It takes three of the five, and the cost comes out of a line you name.
-
-Keeping the old furnace at Blackford lit loses £900 a year. "Out of whose line?" asks Lisle, who can guess. By the third January he has lost £2,700, more than his whole shaft, and is against you. So the furnace goes round the table like a dish nobody ordered.
-
-**Sooner** is the request to learn. The company believes last year's books. In 1795 Anna could see the woods round Garing thinning. She could have asked for a coke hearth years before the books would, and carried the lean years out of somebody's line. She did not, and in 1812 the charcoal furnace she had promised to keep lit cost her £900.
+When I played by hand, his forerunner died in October 1754, at sixty-five. For five Januaries I had looked at his age and thought: next year. It left me £3 ([7](07-when-it-goes-wrong.md)).
 
 ## Choosing people
 
-You asked for ways to help the company decide more wisely. Besides *sooner*, you do it by choosing who decides, because a lever marked *wiser* would simply be pulled ([page 12](12-where-we-went-another-way.md)).
+You asked for ways to help the company decide more wisely. One is **sooner:** you may ask it to do now what its books will only advise in years. In 1795 Anna saw the woods round Garing thinning, and never asked for a coke hearth. In 1812 that cost her £900.
 
-About seven times in a life a place falls empty. Whoever has more of the other four fills it, and if nobody has, the best offer does. In 1836 it was the engineer's:
+The other is who sits there. About seven times in a life a place falls empty. Whoever has more of the other four fills it, and if nobody has, the best offer does. In 1836 it was the engineer's. Will Garth had a boiler burst beside him at twenty, and never takes a way that has not run elsewhere for ten years. Hannah Pryce, at twenty, saw her father's mill struck out for Anna's old furnace. She takes anything new for half of what others ask of it. Want a bolder company? Give Hannah the job.
 
-- **Will Garth,** the deputy, was twenty when a boiler burst beside him. He never takes a way that has not run elsewhere for ten years. Nothing of his has failed, or been first.
-- **Hannah Pryce** was twenty in 1812, when Anna paid for that furnace with the mill Hannah's father had waited four years for. She went to the Vances. She takes anything new for half of what others ask of it.
+In the [warm evening](table/evenings/1-the-warm-judith.md) at the table a chief died, and a Mr Voss with beautiful gloves wanted his place. The player went to stand beside the dead man's niece, who had once lost a post because she could read upside down. What was that paper in his hand? "It says *flatter her,*" says Betty, without turning her head. "And then a price. It's less than you'd think." She got the place.
 
-You cannot order the company to be brave. You can give a brave woman the place.
-
-**One of the family** there carries no promise elsewhere, and counts like any chief. Strike out cousin Thomas's line, and he is against you on Monday at the table and on Sunday at dinner, silently passing the potatoes.
-
-**A program** is nobody's and against nobody. It says no to whatever does not pay, and what you strike from its line goes to all owners alike. With three of them you can never lose the table, and never get a kindness out of it.
+**One of the family** counts like any chief. Strike out cousin Thomas's line, and he is against you on Monday at the table and on Sunday over the potatoes. **A program** is nobody's and against nobody. What you strike from its line goes to all owners alike, and it says no to whatever does not pay. With three of them you can never lose the table, and never ask it for anything.
 
 ## Losing it with the votes in your pocket
 
-Suppose Hester strikes Crewe's line whole in 1840 and half of Pryce's in 1841. Crewe is against her. In spring the Vances make Pryce an offer, and she takes it. In November Samuel Hale, sixty-nine, catches cold at a christening. Of the other four the Vances have one and Hester has none, so they fill his place. That makes three, and the plan is no longer laid before her. The page is read as well: £4,000 struck, £1,840 due by February. She still owns 54 parts in a hundred.
+It takes Hester two years, and she enjoys most of them.
 
-In life she would throw all five out by the weekend. This is bent on purpose: you wanted a controlling share and a hot seat.
+- **January 1840.** She takes Crewe's line, whole. Up goes the school, clock and all. In spring a Vance calls on Ann Crewe with an offer, and she takes it. *One.*
+- **January 1841.** That was so pleasant that Hester does it again. Pryce's whole line, £2,600 this year, becomes an infirmary at Oldmouth, with the same letters over the door. The same Vance calls on Hannah Pryce. *Two.*
+- **November 1841.** Samuel Hale, sixty-nine, goes to a christening, takes off the collar to hold the baby, and catches cold. Ten days later his place is empty. Of the other four the Vances have two and Hester has none, so they name a Mr Strake, and promise him a counting house. *Three.*
 
-She comes back by the same three. Crewe's five years are over in 1845, and whoever the Vances strike is open to offers. Until then promises fall due with nothing to pay them. But she has her people, her chairs and her gift, and the Vances have a drowned pit or two themselves.
+Whoever has three of the five has the company, and in January the plan is laid before the Vances. Hester still owns 54 parts in a hundred. She struck £4,000, if nobody counts Barnaby, and by February she owes the other owners £1,840 of it.
 
-A house that does nothing loses its company too, place by place.
+In life she would throw all five out by the weekend. This is bent on purpose, because you wanted a controlling share and a hot seat.
+
+## Watching somebody else do it
+
+Every January you see what they take, and from whom. In 1842 the Vances strike out Pell's boilers and Lisle's shaft, both whole, and buy a ship. It is just what you did, and you have never been so angry.
+
+It is also the way back, for whoever they strike will talk to you. Hester happens to be in the passage with a hot pie. She has no coin, so she promises Pell herself: seventy-three weeks beside the drowned pit, and whatever it brings goes into his boilers. Her sister Lucy, who lives at Skell, signs for Lisle's shaft. *Two are hers.*
+
+The third is Ann Crewe. The Vances promised her the wire works by Christmas, and Christmas comes, and the money is at sea. On Twelfth Night Hester calls with the drawings, the very ones she struck out for a school. It will cost her more than the school did. *Three,* and in the morning the plan is laid before her again.
+
+Strake stays. On his page stands everything the Vances struck, and on the day he goes they owe Hester more than half of it. She does not send him a doctor.
+
+When this was played by hand ([out of the company](notes/played-5-out-of-the-company.md)), the Vances took nothing. Hester was out for eighteen months from January 1842, and in April 1843, with no company at all, she won her school law, six to five. That was splendid. But losing the company was a relief, so now they strike.
 
 ## Its form
 
-The company changes as the law allows ([4](04-the-region.md)), never by a date. Every claim or treasurer's page that is paid in parts leaves the house with fewer.
+The company changes as the law allows ([4](04-the-region.md)), never by a date. Without more than half of the votes, you need three chiefs to strike at all.
 
 | About | What it is | Your parts in a hundred | Of £100 struck, owed in the end |
 |---|---|---|---|
@@ -104,19 +101,18 @@ The company changes as the law allows ([4](04-the-region.md)), never by a date. 
 | 1925 | Four firms under one name | 12, with 52 votes | £88 |
 | 2042 | A thousand people, many machines | 8 | £92 |
 
-The less of it is yours, the more a struck line tempts, and the more of it you owe. Without more than half of the votes, you need three chiefs to strike at all. Anna the younger counted her 52 like the silver.
-
 ## Signs that it works
 
 - Before striking a line, the player looks at the map.
+- Somebody strikes one for no good reason, and is delighted.
 - Somebody asks after the treasurer's health.
 
 ## What I threw out
 
-- **A number for loyalty.** Five years of struck lines say it, and say why.
-- **Better pay for chiefs.** Then money would answer everything.
+- **Clean money.** In the first draft the gift paid the house. Nobody ever touched the plan, and in 73 years there was not one crisis.
+- **A number for loyalty.** The count says why as well.
 
 ## Open
 
-- Whether a struck line hurts within the same life. The years in the plan are guesses.
-- Whether such a firm lasts a century ([10](10-the-seam.md)).
+- Whether a doctor helps. I would let him: a year or two, and no promises.
+- Whether a struck line hurts within the same life, and whether such a firm lasts a century ([10](10-the-seam.md)).
