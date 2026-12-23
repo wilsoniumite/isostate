@@ -14,6 +14,7 @@ mod carried;
 mod closing;
 mod inner;
 mod lacking;
+mod leavings;
 mod nature;
 mod property;
 mod spine;
@@ -89,6 +90,7 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     let (nature, property) = rayon::join(|| nature::grow(file, here), || property::grow(file, here));
     let mut joined = spine::join(file, here, &hands, nature, property);
     joined.notes.extend(set_aside);
+    leavings::work_out(file, &mut joined.catalogue);
     let report = report(&physics.facts, &joined);
     Ok(Worked { catalogue: joined.catalogue, report })
 }

@@ -308,6 +308,8 @@ pub struct Good {
     pub burns: Option<Burns>,
     /// How it turns a wheel, if it does.
     pub turns: Option<Turns>,
+    /// For what is picked up when other things are worn out: of what, and how much of it.
+    pub left_of: Option<LeftOf>,
     /// About when history had it common. A guide for the picture and the encyclopedia.
     /// No rule reads it.
     pub common: Option<i32>,
@@ -316,6 +318,18 @@ pub struct Good {
     /// Fields that are surer than the rest of the entry, by name, as in a recipe.
     pub marks: BTreeMap<String, Mark>,
     pub source: String,
+}
+
+/// Scrap, rags, old paper. Whatever is made of these stuffs, however many steps ago, leaves so
+/// much of this good behind when it is worn out. How much of them is in a thing follows from
+/// its recipes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LeftOf {
+    /// Keys of goods.
+    pub of: Vec<String>,
+    /// Share by weight that is picked up. The rest rusts, rots, or lies where it fell.
+    pub saved: f64,
 }
 
 /// What a fuel gives. The last four are for one that is laid in a furnace among the ore,

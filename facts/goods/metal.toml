@@ -482,7 +482,8 @@ bulk_m3 = 0.9
 travels = "loose"
 wikipedia = "Scrap"
 mark = "unchecked"
-source = "from old machines, ships, rails and houses, and the ends cut off in works"
+source = "from old machines, ships, rails and houses, and the ends cut off in works. A fifth is rust and what nobody picks up, from memory"
+left_of = { of = ["cast_iron", "cast_iron_clean", "wrought_iron", "steel", "tool_steel", "high_speed_steel", "magnet_steel", "stainless_steel"], saved = 0.8 }
 
 [[good]]
 key = "scrap_copper"
@@ -492,7 +493,8 @@ bulk_m3 = 0.6
 travels = "loose"
 wikipedia = "Scrap"
 mark = "unchecked"
-source = "old wire, pipe, brass and bronze"
+source = "old wire, pipe, brass and bronze. A fifth is lost, a guess after iron: it rusts less, and is thinner and lies in smaller pieces"
+left_of = { of = ["copper", "bronze", "brass"], saved = 0.8 }
 
 [[good]]
 key = "scrap_aluminium"
@@ -502,7 +504,8 @@ bulk_m3 = 2.0
 travels = "loose"
 wikipedia = "Aluminium recycling"
 mark = "unchecked"
-source = "old window frames, engines and cans, pressed"
+source = "old window frames, engines and cans, pressed. About three quarters of what is thrown away is melted again, from memory of about 2000"
+left_of = { of = ["aluminium"], saved = 0.75 }
 
 # ================================================================ pig iron: four ores, five generations of furnace
 

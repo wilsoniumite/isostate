@@ -457,6 +457,17 @@ mark = "unchecked"
 source = "in pressed sheets, a tenth water"
 
 [[good]]
+key = "waste_paper"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 3.0
+travels = "sacks"
+wikipedia = "Paper recycling"
+mark = "unchecked"
+source = "old newspapers, books, boxes and office paper in bales. A third is picked up, from memory of about 1950; much is burnt, and a book is kept"
+left_of = { of = ["paper", "cardboard"], saved = 0.33 }
+
+[[good]]
 key = "paper"
 family = "wood"
 weight_kg = 1000
@@ -703,7 +714,7 @@ source = "a machine ten metres wide running at 90 km an hour; from memory of abo
 [[recipe]]
 key = "paper.recycled"
 makes = { paper = 1.0 }
-takes = { rags = 1.22 }
+takes = { waste_paper = 1.22 }
 hours = { tending = 3.0, judging = 0.3 }
 moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
@@ -719,7 +730,7 @@ joins = true
 knows = ["paper_machine", "induction_motor", "computer_works"]
 instead = { soda_potash = { takes = { lime = 0.02 } }, soap = { takes = { clay = 0.02 } } }
 mark = "unchecked"
-source = "old paper washed free of ink; it stands among the rags"
+source = "old paper washed free of ink; picked up from houses, shops and offices"
 
 [[recipe]]
 key = "cardboard.straw"
@@ -764,7 +775,7 @@ source = "corrugated and folded into boxes; from memory of about 1920"
 [[recipe]]
 key = "cardboard.recycled"
 makes = { cardboard = 1.0 }
-takes = { rags = 0.95, wood_pulp = 0.15, flour = 0.03 }
+takes = { waste_paper = 0.95, wood_pulp = 0.15, flour = 0.03 }
 hours = { tending = 3.5, judging = 0.25 }
 moves = [{ tonnes = 1.5, along_m = 80, up_m = 1 }]
 craft = "machine_hand"

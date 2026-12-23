@@ -1441,13 +1441,25 @@ knows = ["plastics", "induction_motor"]
 mark = "unchecked"
 source = "drawn and laid in one row of machines; the blue rope of every harbour"
 
+[[good]]
+key = "worn_cloth"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 5.0
+travels = "sacks"
+wikipedia = "Rag-and-bone man"
+mark = "unchecked"
+source = "clothes, sheets, sails and rope that are past wearing, as they lie in every house. Of linen, cotton and hemp only: a paper mill has no use for wool. Half ends as patches, wicks and lint, or in the fire, a guess"
+left_of = { of = ["linen", "cotton_cloth", "canvas", "rope"], saved = 0.5 }
+
 [[recipe]]
 key = "rags.old_clothes"
 makes = { rags = 1.0 }
+takes = { worn_cloth = 1.05 }
 hours = { hauling = 850, tending = 150 }
 at_home = true
 mark = "unchecked"
-source = "worn-out clothes asked for from door to door, sorted and tied up: a ragman brought home some ten kilograms of linen and cotton a day, from memory of Mayhew. It takes no cloth, because a good cannot yet say what is left of it when it is worn out; when it can, this way should take that. Until then the ragman's day is what keeps rags from being free"
+source = "worn-out clothes asked for from door to door, sorted and tied up: a ragman brought home some ten kilograms of linen and cotton a day, from memory of Mayhew. The ragman's day is what keeps rags from being free"
 
 # ================================================================ dress
 
