@@ -554,11 +554,14 @@ impl<'a> Ctx<'a> {
         Some(self.run.lines.line(o.id.0, &o.record, figure, self.st.clock))
     }
     /// A figure of this history as the other one numbers it, if it has such a thing.
-    pub fn twin(&self, figure: Figure) -> Option<Figure> { crate::twins::figure(self.sight, &self.other()?.sight, figure) }
+    pub fn twin(&self, figure: Figure) -> Option<Figure> { record::twins::figure(self.sight, &self.other()?.sight, figure) }
     /// How far chance alone spreads a figure, month by month. The coin histories are asked by
-    /// the number a thing has here, so nothing is said of what has another number there.
+    /// the number a thing has in the history without the edits. That is this one while it is
+    /// on show, and otherwise the one beside it.
     pub fn shade(&self, figure: Figure) -> Vec<(Day, f32, f32)> {
-        if self.twin(figure) == Some(figure) { self.run.player.shade(figure) } else { Vec::new() }
+        let standing = &self.run.standing;
+        let there = if standing.shown == standing.played { self.twin(figure) } else { Some(figure) };
+        there.map_or_else(Vec::new, |f| self.run.player.shade(f))
     }
     /// What a figure was so many years ago.
     pub fn ago(&self, figure: Option<Figure>, years: i32) -> Option<f64> {
