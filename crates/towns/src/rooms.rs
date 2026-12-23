@@ -107,6 +107,11 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
         let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.count as f64).sum();
         let let_out = taken.get(sid).copied().unwrap_or(0.0).min(rooms);
         let free = rooms - let_out;
+        // The pace is that of the whole market; but whose street is emptier than the others has
+        // waited longer than they have, and comes down further until somebody takes it. If all
+        // moved by the same step, one that once asked too much would stand empty for ever.
+        let beside = if t.empty > 0.0 && t.rooms > 0.0 && rooms > 0.0 { (free / rooms) / (t.empty as f64 / t.rooms as f64) } else { 1.0 };
+        let home_weeks = (home_weeks * beside).min(52.0);
         all += rooms;
         empty += free;
         let walks = a.village.and_then(|v| me.villages.get(v)).map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
