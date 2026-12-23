@@ -773,10 +773,14 @@ fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck
     // stand by itself among a thousand of brick. How many storeys it got was the ground's to say:
     // chance alone would set a house of four storeys among the cottages at the last field.
     let differ = |of: Chance, kind: BuildId, share: f64| of.why("how they reckoned").nth(kind.index() as i64).around(1.0, g.get(&DIFFER) * share);
+    // A block for thirty families is put up by a company with an architect, which reckons and has no
+    // custom to keep to.
+    const A_COMPANYS_ROOMS: f32 = 40.0;
     let mut best: Option<(f64, Home)> = None;
     for of_a_kind in homes.chunk_by(|a, b| a.build == b.build) {
         let Some(h) = of_a_kind.iter().max_by(|a, b| worth(a, 1.0).total_cmp(&worth(b, 1.0))) else { continue };
-        let worth = worth(h, differ(habit, h.build, 0.9) * differ(luck, h.build, 0.4));
+        let custom = if h.rooms >= A_COMPANYS_ROOMS { 1.0 } else { differ(habit, h.build, 0.9) };
+        let worth = worth(h, custom * differ(luck, h.build, 0.4));
         if best.is_none_or(|b| worth > b.0) { best = Some((worth, *h)); }
     }
     best.map(|b| b.1)

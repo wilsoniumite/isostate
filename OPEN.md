@@ -83,13 +83,13 @@ town keeps its true size, as decided that evening (ROADMAP.md). What is still op
 
 * **A ship at the quay keeps her sails set.** `quays` puts her down with a turn from 4 up, and from
   there on her sails are to be furled; that is drawn in the branch with the new ships.
-* **Flats in closed blocks hardly ever pay.** In a city of 300,000 round a court (4 to 6 storeys) they
-  win over a terrace only where a room saves some 100 hours a year, and that is one street in fifty,
-  most of it taken by offices. So towers stand beside houses of two storeys, with little between
-  them. What a journey and the custom of passers-by are worth (`TOWN_TRIPS`, `CUSTOM_HOURS`) are
-  guesses; so is the width of the belt between.
-* **Half of all rooms in a city of 2040 are in council estates** (54 in 100). The sample reckons in
-  hours and knows no council that has to find the money.
+* **Between the towers and the terraces there is only a thin belt of flats.** Round a court (4 to 6
+  storeys) they win over a terrace only where a room saves some 85 hours a year, one street in
+  twenty about 1900, and offices take many of those: 60 blocks, two rooms in a hundred, in a city of
+  300,000 in 1950. What a journey and the custom of passers-by are worth (`TOWN_TRIPS`, `CUSTOM_HOURS`)
+  are guesses, and they say how broad the belt is.
+* **Nearly half of all rooms in a city of 2040 are in council estates** (45 in 100). The sample reckons
+  in hours and knows no council that has to find the money.
 * **A great pit is a bare sheet from afar.** At a kilometre across, with one road round it, it looks
   like a missing tile beside a town of 1750 (Stratcreek and Ulfkopje on planet 7). It is laid by `mines`.
 * **Shadows cost the most in a large city**: 14 to 22 million triangles in the shadows and 1 to 3
