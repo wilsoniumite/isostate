@@ -344,13 +344,11 @@ impl Town<'_> {
     /// ends near by is led across, and becomes a road on the other side with houses along it. False
     /// if there is no place for it, or no need of another.
     fn go_across(&mut self, reach_m: f64, people: f64, year: i32, luck: Chance) -> bool {
-        /// Nobody bridges a river for fewer, nor within so far of the last bridge.
-        const PEOPLE: f64 = 5000.0;
-        const APART_M: f64 = 520.0;
-        /// Wider than this from bank to bank is a ferry's business.
-        const WIDEST_M: f64 = 170.0;
+        /// No street is led further than this to the bank.
         const FROM_M: f64 = 240.0;
-        if people < PEOPLE { return false; }
+        let g = self.a.g;
+        let (apart_m, widest_m) = (g.get(&BRIDGES_APART_M), g.get(&BRIDGE_MOST_M));
+        if people < g.get(&BRIDGE_PEOPLE) { return false; }
         let (land, middle) = (self.a.land, self.heart.at);
         let wet = |s: Spot| land.under(s).is_none_or(|u| u.wet != land::Wet::Dry || u.slope > 0.16);
         // A street, where on it, which way across, the near edge of what is crossed and the far one.
@@ -360,11 +358,11 @@ impl Town<'_> {
             for m in [0.0, long * 0.5, long] {
                 let Some((s, _)) = l.line.at(m) else { continue };
                 if s.far(middle) > reach_m { continue; }
-                let river = land.river_from(s).filter(|r| r.1 < FROM_M).map(|r| (&land.reaches[r.0].line, land.reaches[r.0].bed_m() as f64 / 2.0, true)).filter(|r| r.1 * 2.0 <= WIDEST_M);
+                let river = land.river_from(s).filter(|r| r.1 < FROM_M).map(|r| (&land.reaches[r.0].line, land.reaches[r.0].bed_m() as f64 / 2.0, true)).filter(|r| r.1 * 2.0 <= widest_m);
                 let rails = self.heart.barriers.iter().map(|b| (&b.line, b.half_m, false));
                 for (line, half, by_bridge) in river.into_iter().chain(rails) {
                     let Some((on, _, far)) = line.nearest_within(s, FROM_M + half) else { continue };
-                    if far < half + 4.0 || self.crossed.iter().any(|c| c.far(on) < APART_M) { continue; }
+                    if far < half + 4.0 || self.crossed.iter().any(|c| c.far(on) < apart_m) { continue; }
                     let way = layout::angle_to(s, on);
                     let (near, beyond) = (on.step(way, -half - 5.0), on.step(way, half + if by_bridge { 14.0 } else { 6.0 }));
                     if [0.0, 40.0, 90.0, 140.0].iter().any(|m| wet(beyond.step(way, *m))) { continue; }
@@ -778,14 +776,12 @@ fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck
     // stand by itself among a thousand of brick. How many storeys it got was the ground's to say:
     // chance alone would set a house of four storeys among the cottages at the last field.
     let differ = |of: Chance, kind: BuildId, share: f64| of.why("how they reckoned").nth(kind.index() as i64).around(1.0, g.get(&DIFFER) * share);
-    // A block for thirty families is put up by a company with an architect, which reckons and has no
-    // custom to keep to.
-    const A_COMPANYS_ROOMS: f32 = 40.0;
     let mut best: Option<(f64, Home)> = None;
     for of_a_kind in homes.chunk_by(|a, b| a.build == b.build) {
         let Some(h) = of_a_kind.iter().max_by(|a, b| worth(a, 1.0).total_cmp(&worth(b, 1.0))) else { continue };
-        let custom = if h.rooms >= A_COMPANYS_ROOMS { 1.0 } else { differ(habit, h.build, 0.9) };
-        let worth = worth(h, custom * differ(luck, h.build, 0.4));
+        // A company keeps to no custom of the town.
+        let custom = if h.rooms as f64 >= g.get(&COMPANY_ROOMS) { 1.0 } else { differ(habit, h.build, g.get(&TOWNS_WAY)) };
+        let worth = worth(h, custom * differ(luck, h.build, g.get(&OWN_WAY)));
         if best.is_none_or(|b| worth > b.0) { best = Some((worth, *h)); }
     }
     best.map(|b| b.1)
