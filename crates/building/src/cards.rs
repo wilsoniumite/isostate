@@ -4,7 +4,7 @@
 use crate::account::Account;
 use crate::company::{Company, Standing};
 use crate::links::income;
-use crate::project::Project;
+use crate::project::{Over, Project};
 use crate::Building;
 use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
@@ -91,6 +91,7 @@ impl Building {
             number("building.card.return_on_rest", p.return_on_rest(look), Unit::ShareAYear),
         ];
         if let Some(w) = &p.why { out.push(said("building.card.waits_for", w)); }
+        if let Some(Over::GivenUp(w)) = &p.over { out.push(said("building.card.given_up", w)); }
         if let Some(g) = p.short_of(look) { out.push(fact("building.card.short_of", Value::Thing(Thing::Good(g)))); }
         // The whole work as one bar, in weeks: what is done of each part, and the rest.
         let mut bar: Vec<(Said, f64)> = p.stages.iter().filter(|s| s.done > 0.0).map(|s| (stage_name(&s.name), s.weeks * s.done)).collect();

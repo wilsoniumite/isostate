@@ -119,8 +119,10 @@ pub struct Building {
     nets: Vec<Net>,
     joins: Vec<Join>,
     joined: u32,
-    /// How many towns the old country has, until its roads are laid.
+    /// How many towns the old country has, until its roads are planned; and which of them are
+    /// still to be joined.
     old_towns: u32,
+    old_pairs: Vec<(TownId, TownId)>,
 
     traffic: Traffic,
     looked: BTreeMap<Looking, Looked>,

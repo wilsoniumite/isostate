@@ -316,15 +316,18 @@ impl Building {
         let hour = roads::travellers_hour(look, town);
         let rate = roads::rate(look, town, l.kind)?;
         let now = roads::over(&rate, km, climb, hour);
-        // Where no goods go at all yet (a path), they go on somebody's back.
-        let now = [if now[0].is_finite() { now[0] } else { look.board.rates.open.tonne_km * km }, if now[1].is_finite() { now[1] } else { hour * km / 4.0 }];
+        // Where no goods go at all yet (a path), they go on somebody's back. And nobody pays more on
+        // a road that is choked than it takes to go beside it, over open ground.
+        let open = &look.board.rates.open;
+        let beside = [open.tonne_km * km + open.tonne_m_up * climb, (open.person_km + open.hours_km * hour) * km];
+        let now = [0, 1].map(|i| now[i].min(beside[i]));
         let full = mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes, rate.carrier));
         let slow = ways::Ways::slowed(full);
         let case = Case {
             tonnes: mean(&|_, l| (l.tonnes[0] + l.tonnes[1]) as f64) * 365.0,
             people: mean(&|_, l| (l.people[0] + l.people[1]) as f64) * 365.0,
             worth_t: now[0] * 4.0,
-            now: now.map(|x| x * slow),
+            now: [0, 1].map(|i| (now[i] * slow).min(beside[i].max(now[i]))),
             hour,
         };
         let waits = look.given(&cost::WAITING);
@@ -341,8 +344,8 @@ impl Building {
             if !k.betters.contains(&l.kind) || stretch::steepest(look, chain) > k.steepest * 1.5 { continue; }
             let Some(rate) = roads::rate(look, town, to) else { continue };
             let then = ways::Ways::slowed(mean(&|id, _| look.ways.full_as(id, to, l.lanes, rate.carrier)));
-            let new = roads::over(&rate, km, climb, hour).map(|x| x * then);
-            let t = traffic::takings(look, &case, new, km, &|_| 0.0);
+            let new = roads::over(&rate, km, climb, hour);
+            let t = traffic::takings(look, &case, [0, 1].map(|i| (new[i] * then).min(beside[i].max(new[i]))), km, &|_| 0.0);
             if t.saves <= 0.0 { continue; }
             let Some(cost) = surface(look, town, k, Some(old), metres, l.lanes) else { continue };
             let lanes = l.lanes.max(1) as f64;
@@ -356,7 +359,7 @@ impl Building {
             if let Some(cost) = surface(look, town, old, None, metres, 1) {
                 // With another lane beside it nobody waits so long for the one in front.
                 let then = ways::Ways::slowed(mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes + 1, rate.carrier)));
-                let t = traffic::takings(look, &case, now.map(|x| x * then), km, &|_| 0.0);
+                let t = traffic::takings(look, &case, [0, 1].map(|i| (now[i] * then).min(beside[i].max(now[i]))), km, &|_| 0.0);
                 let more = if old.worn { 0.0 } else { keeps(old) };
                 let (saves, tolls) = (t.saves - more, t.tolls - more);
                 let toll = [0, 1].map(|i| Price::from_f64(l.toll[i].to_f64() + if is_owners { t.toll[i] } else { 0.0 }));

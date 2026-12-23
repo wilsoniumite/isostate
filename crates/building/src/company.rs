@@ -156,6 +156,16 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
     (least_ever(look) + look.given(&given::LENT_AT_MOST) * held_back).clamp(0.0, 1.0)
 }
 
+/// Coin that lies in the banks of a town, for everybody to see. No venture there is lent more than
+/// that this year, whatever it is worth.
+pub fn lent_here(look: &Look, town: TownId) -> f64 {
+    look.board.banks.iter().filter(|(_, b)| b.town == town && !b.stopped && b.gone.is_none()).map(|(_, b)| b.till.to_f64()).sum()
+}
+
+/// The dearest line that owners can have built with so much of their own, where a bank has so much:
+/// a lender gives the most that lenders ever give, or all there is.
+pub fn bears_with(look: &Look, own: f64, lent: f64) -> f64 { (own / least_ever(look).max(0.01)).min(own + lent) }
+
 /// Coin in each town that people might put into one company, as a promoter guesses it from
 /// what everybody can see: a part of what lies in their purses beyond some months of living.
 pub fn savings(look: &Look) -> BTreeMap<TownId, f64> {
@@ -302,7 +312,10 @@ impl Building {
     /// enough people would put coin in. False when nobody would.
     pub(crate) fn undertake(&mut self, look: &Look, v: Venture, tray: &mut Tray) -> bool {
         let least = least_own(look, &v.leg);
-        // What a lender holds back of the most that lenders give is asked of the owners too.
+        // What a lender holds back of the most that lenders give is asked of the owners too, and so
+        // is what no bank here has.
+        let could = lent_here(look, v.home) / v.leg.cost.max(1.0);
+        let least = least.max(1.0 + look.given(&given::DEARER) - could).min(1.0);
         let own = (look.given(&given::OWNERS_PUT) + least - least_ever(look)).max(least).min(1.0);
         let (put, need) = (v.leg.cost * own, v.leg.cost * least);
         let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
@@ -531,7 +544,8 @@ impl Building {
         let c = &mut self.companies[i];
         let (Some(purse), Some(leg)) = (c.purse, c.next.take()) else { return };
         let leg = *leg;
-        if own < leg.cost * least_own(look, &leg) * 0.99 {
+        let least = least_own(look, &leg).max(1.0 - lent_here(look, c.town) / leg.cost.max(1.0));
+        if own < leg.cost * least * 0.99 {
             // What there was for it has gone elsewhere meanwhile. A work that would stop
             // before its end is not begun.
             c.asked = look.day;
@@ -587,7 +601,7 @@ impl Building {
         let towns = c.later[0];
         let rest = c.later[1..].to_vec();
         // The purse first: its own, and what people along the line could put to it.
-        let bears = (c.free(look, self.upkeep_of(c)) + saved_in(&savings(look), &[towns[0], towns[1], home])) / least_ever(look).max(0.01);
+        let bears = bears_with(look, c.free(look, self.upkeep_of(c)) + saved_in(&savings(look), &[towns[0], towns[1], home]), lent_here(look, home));
         match promote::leg_between(self, look, home, kind, towns, bears) {
             Some(leg) => {
                 self.companies[i].later.clear();

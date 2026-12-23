@@ -318,7 +318,7 @@ fn tell(world: &World, setup: &Setup, who: Party, notes: &Notes, asked: &Asked) 
 }
 
 /// What a ware did at its stall today, if it met.
-fn stall(world: &World, setup: &Setup, town: TownId, ware: WareId) {
+pub(crate) fn stall(world: &World, setup: &Setup, town: TownId, ware: WareId) {
     let l = &world.board().wares[(town, ware)];
     if l.met != world.today() { return; }
     let heard = world.heard();

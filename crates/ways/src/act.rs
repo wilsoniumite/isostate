@@ -342,16 +342,18 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
     let mut olds = plan.on.clone();
     olds.sort_unstable();
     olds.dedup();
-    for old in olds {
-        if let Some(old) = w.now(old) { follow(w, old, kind, &strip, &steps, FOLLOWS_M, 50.0, &mut on, &mut marks, day); }
+    // What is cut off an old way where the two part may lie under the new one again further on.
+    while let Some(old) = olds.pop() {
+        if let Some(old) = w.now(old) { olds.extend(follow(w, old, kind, &strip, &steps, FOLLOWS_M, 50.0, &mut on, &mut marks, day)); }
     }
     // Nobody plans where feet and wheels go. Two tracks laid down on one day in one valley
     // are one track after a week.
     if w.kinds.get(kind).is_some_and(|k| k.worn) {
         let around = Bounds::of(&strip.line).grown(FALLS_IN_M);
-        for old in w.near().links.meeting(&around) {
+        let mut near = w.near().links.meeting(&around);
+        while let Some(old) = near.pop() {
             let new = w.stands(old) && w.joins(kind, w.links[old].kind) && !on.iter().any(|o| o.link == old);
-            if new && w.links[old].line.bounds().meets(&around) { follow(w, old, kind, &strip, &steps, FALLS_IN_M, FALLS_IN_FOR_M, &mut on, &mut marks, day); }
+            if new && w.links[old].line.bounds().meets(&around) { near.extend(follow(w, old, kind, &strip, &steps, FALLS_IN_M, FALLS_IN_FOR_M, &mut on, &mut marks, day)); }
         }
     }
     cross(w, kind, &strip, &on, &mut marks, day);
@@ -426,10 +428,11 @@ impl Steps {
     }
 }
 
-/// Finds the stretch on which the new way keeps to an old link, and cuts the old one where
-/// they meet and part.
+/// Finds the longest stretch on which the new way keeps to an old link, and cuts the old one
+/// where they meet and part. Gives the parts that are cut off: the two may meet again there.
 #[allow(clippy::too_many_arguments)]
-fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Steps, close_m: f64, least_m: f64, on: &mut Vec<On>, marks: &mut Vec<Mark>, day: Day) {
+fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Steps, close_m: f64, least_m: f64, on: &mut Vec<On>, marks: &mut Vec<Mark>, day: Day) -> Vec<LinkId> {
+    let mut rest = Vec::new();
     let line = Boxed::of(&w.links[old].line);
     let mut run: Option<[(f64, f64); 2]> = None;
     let mut best: Option<[(f64, f64); 2]> = None;
@@ -444,7 +447,9 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
             continue;
         }
         next += 1;
-        let near = line.nearest_within(spot, close_m);
+        // What another old way carries already is not carried twice.
+        let carried = on.iter().any(|o| o.from <= here && here <= o.to);
+        let near = if carried { None } else { line.nearest_within(spot, close_m) };
         run = match (near, run) {
             (Some(x), None) => Some([(here, x.1); 2]),
             (Some(x), Some([a, _])) => Some([a, (here, x.1)]),
@@ -454,18 +459,16 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
             if best.is_none_or(|b| r[1].0 - r[0].0 > b[1].0 - b[0].0) { best = Some(r); }
         }
     }
-    let Some([a, b]) = best else { return };
+    let Some([a, b]) = best else { return rest };
     // Crossing it is not following it, and neither is touching it at an end.
-    if b.0 - a.0 < least_m || (b.1 - a.1).abs() < least_m / 2.0 { return; }
+    if b.0 - a.0 < least_m || (b.1 - a.1).abs() < least_m / 2.0 { return rest; }
     // A bridge beside a ford is not the ford.
     let held = |p: &crate::Piece| matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel);
     let bridged = strip.pieces.iter().any(|p| held(p) && (p.to_m as f64) > a.0 && (p.from_m as f64) < b.0);
     let waded = w.links[old].pieces.iter().any(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry));
-    // What another old way carries already is not carried twice.
-    if on.iter().any(|o| o.from < b.0 - 1.0 && a.0 + 1.0 < o.to) { return; }
     let stays = w.as_good(w.links[old].kind, kind);
-    if stays && bridged && waded { return; }
-    if !stays && !w.kinds.get(kind).is_some_and(|k| k.betters.contains(&w.links[old].kind)) { return; }
+    if stays && bridged && waded { return rest; }
+    if !stays && !w.kinds.get(kind).is_some_and(|k| k.betters.contains(&w.links[old].kind)) { return rest; }
     // In the order of the old link: where on it, and where on the new way.
     let (lo, hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
     let whole = w.links[old].length_m;
@@ -475,8 +478,9 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
         let (second, _) = w.cut(old, lo.1, None, day);
         covered = second;
         cut_off = lo.1;
+        rest.push(old);
     }
-    if whole - hi.1 > END_M && hi.1 - cut_off > END_M { w.cut(covered, hi.1 - cut_off, None, day); }
+    if whole - hi.1 > END_M && hi.1 - cut_off > END_M { rest.push(w.cut(covered, hi.1 - cut_off, None, day).0); }
     let ends = w.links[covered].ends;
     for (place, node) in [(lo.0, ends[0]), (hi.0, ends[1])] {
         // The end of the old link may lie a little farther on.
@@ -484,6 +488,7 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
         marks.push(Mark { along: place, node });
     }
     on.push(On { from: a.0, to: b.0, link: covered, stays });
+    rest
 }
 
 fn strip_nearest(strip: &Strip, at: Spot) -> Option<f64> {

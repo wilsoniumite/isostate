@@ -41,10 +41,12 @@ that somebody there would think of, with the sum and what speaks against it.
                       its ideas and those of what goes on it are known, the law lets somebody lay
                       it, everything can be had at what it costs, hands too, people and halls have
                       coin, and loads and travellers go every day between two towns
+  --all               in a trial too, tells of ways of every kind
   --tonnes N          a day each way (default by the kind)
   --people N          a day each way
   --between A,B       the two towns (default: two large ones at a middling distance)
-  --stops YEAR        from then on nothing goes there any more, and nobody gives coin
+  --stall GOOD,TOWN   what this good did at its stall there every week it met
+  --stops YEAR        from then on nothing goes there any more
 ",
         setup_help!()
     ),
@@ -60,10 +62,12 @@ fn run(args: &mut Args) -> Result<(), String> {
     let why = args.text("why")?;
     let quiet = args.flag("quiet");
     let net = args.flag("net");
+    let every = args.flag("all");
     let mut asked = args.text("trial")?.map(|kind| Asked::new(&setup.facts, &kind)).transpose()?;
     let (tonnes, people) = (args.numbers("tonnes")?.map(|n| n[0]), args.numbers("people")?.map(|n| n[0]));
     let between = args.text("between")?;
     let stops: Option<i32> = args.text("stops")?.map(|y| y.parse::<i32>().map_err(|e| format!("--stops {y}: {e}"))).transpose()?;
+    let stall = args.text("stall")?;
     args.done()?;
     if let Some(a) = &mut asked {
         a.tonnes = tonnes.unwrap_or(a.tonnes);
@@ -82,11 +86,20 @@ fn run(args: &mut Args) -> Result<(), String> {
                     Some([find(a)?, find(b)?])
                 }
             };
-            Some(Trial::new(a, &world, ends)?)
+            let trial = Trial::new(a, &world, ends)?;
+            let [a, b] = trial.ends.map(|t| &world.board().towns[t]);
+            println!("{:.0} t and {:.0} people a day go from {} to {}, {:.0} km as the crow flies, and as many back", trial.asked.tonnes, trial.asked.people, a.name, b.name, a.middle.far(b.middle) / 1000.0);
+            Some(trial)
         }
     };
     if net { lie(&world, &setup); }
-    let mut watch = Watched::default();
+    let stall = stall.map(|text| {
+        let (good, town) = text.split_once(',').ok_or("--stall wants a good and a town with a comma between them")?;
+        let at = figures::town(world.board(), town.trim()).ok_or_else(|| unknown("town", town, world.board().towns_alive().map(|t| t.1.name.clone())))?;
+        Ok::<_, String>((at, super::names::ware(&setup.facts, good.trim())?))
+    }).transpose()?;
+    if let Some(at) = stall { world.listen(Some(world::Ear::new(Vec::new(), vec![at]))); }
+    let mut watch = Watched { only: if every { None } else { trial.as_ref().map(|t| t.asked.kind) }, ..Watched::default() };
     let begun = now();
     let mut stopped = None;
     while world.today() + 1 < Day::of(to, Month(0), 1) {
@@ -101,6 +114,7 @@ fn run(args: &mut Args) -> Result<(), String> {
                 break;
             }
         }
+        if let Some((town, good)) = stall { super::follow::stall(&world, &setup, town, good); }
         if world.today().is_year_end() {
             if !quiet { standing(&world, &setup); }
             eprintln!("    {} in {:.0} s", world.today().year(), begun.elapsed().as_secs_f64());
@@ -136,7 +150,7 @@ impl Asked {
 }
 
 /// Everything that a country has to have before one kind of way is worth laying, given to it.
-pub(crate) struct Trial { asked: Asked, pub ends: [TownId; 2], fair: Fair, begun: bool, over: bool }
+pub(crate) struct Trial { asked: Asked, pub ends: [TownId; 2], fair: Fair, begun: bool }
 
 impl Trial {
     pub fn new(asked: Asked, world: &World, ends: Option<[TownId; 2]>) -> Result<Trial, String> {
@@ -153,15 +167,12 @@ impl Trial {
         for (good, _) in facts.goods.iter().filter(|(_, g)| Some(g.travels) == by) {
             for (town, _) in world.board().towns_alive() { fair.in_town(town, good, if town == ends[0] { 1.0 } else { 0.0 }); }
         }
-        Ok(Trial { asked, ends, fair, begun: false, over: false })
+        Ok(Trial { asked, ends, fair, begun: false })
     }
 
-    pub fn stop(&mut self) {
-        self.fair.send(Vec::new());
-        self.over = true;
-    }
+    pub fn stop(&mut self) { self.fair.send(Vec::new()); }
 
-    /// What is given before a day is lived: once the ideas and the law, and every half year coin.
+    /// What is given before the first day is lived: the ideas, the law and coin.
     pub fn morning(&mut self, world: &mut World) -> Vec<Edit> {
         let day = world.today() + 1;
         self.fair.open(world);
@@ -172,22 +183,23 @@ impl Trial {
         if !std::mem::replace(&mut self.begun, true) {
             for idea in needed(&facts, self.asked.kind) { for (town, _) in &towns { put(EditWhat::Teach { town: *town, idea }); } }
             for (law, answer) in laws(&facts, facts.way_kinds[self.asked.kind].medium) { put(EditWhat::Law { law, answer }); }
+            let each = if facts.way_kinds[self.asked.kind].medium == Medium::Road { COIN_A_HEAD } else { 4.0 * COIN_A_HEAD };
             put(EditWhat::GiveCoin { to: Party::State, coin: Coin::from_f64(COIN_STATE) });
-        }
-        if !self.over && (day - Day::FIRST) % 182 == 0 {
             for (town, people) in &towns {
-                put(EditWhat::GiveTown { town: *town, coin: Coin::from_f64(people * COIN_A_HEAD) });
-                put(EditWhat::GiveCoin { to: Party::Council(*town), coin: Coin::from_f64(people * COIN_A_HEAD) });
+                put(EditWhat::GiveTown { town: *town, coin: Coin::from_f64(people * each) });
+                put(EditWhat::GiveCoin { to: Party::Council(*town), coin: Coin::from_f64(people * COIN_COUNCIL) });
             }
         }
         out
     }
 }
 
-/// Pounds that everybody gets twice a year in a trial, and the state once. Plenty: whether
-/// people have the coin is not what is tried here.
-const COIN_A_HEAD: f64 = 60.0;
-const COIN_STATE: f64 = 500_000.0;
+/// Pounds that everybody gets on the first day of a trial, four times as many for what is dearer
+/// than a road, their council for each of them, and the state. Whether people have the coin is not
+/// what is tried here; but were it much more, they would drive up the rents of the ground.
+const COIN_A_HEAD: f64 = 10.0;
+const COIN_COUNCIL: f64 = 1.0;
+const COIN_STATE: f64 = 100_000.0;
 
 /// Every idea without which a kind of way cannot be laid, crossed over or gone upon by its oldest
 /// carrier, with those that these come from.
@@ -245,7 +257,12 @@ fn pair(board: &Board) -> Option<[TownId; 2]> {
 
 /// What is remembered of each line that was planned, to say when it has come further.
 #[derive(Default)]
-pub(crate) struct Watched { seen: BTreeMap<ProjectId, (ProjectState, i32)>, pub told: Vec<Happening> }
+pub(crate) struct Watched {
+    seen: BTreeMap<ProjectId, (ProjectState, i32)>,
+    pub told: Vec<Happening>,
+    /// Only ways of this kind are spoken of.
+    pub only: Option<WayKindId>,
+}
 
 pub(crate) fn is_way(l: &board::ProjectLine) -> bool { matches!(l.what, ProjectWhat::Way { .. }) }
 
@@ -256,7 +273,8 @@ impl Watched {
         let day = world.today();
         for h in told {
             let ways = matches!(h.what, What::WayOpened | What::WayBettered | What::WayClosed) || h.what == What::ProjectStopped && h.of.iter().any(|t| matches!(t, Thing::Project(p) if board.projects.get(*p).is_some_and(is_way)));
-            if !ways { continue; }
+            let ours = self.only.is_none_or(|k| h.said.args.iter().any(|a| *a == Arg::WayKind(k)));
+            if !ways || !ours { continue; }
             if aloud {
                 let because = h.because.as_ref().map(|b| format!(". {}", names.say(b))).unwrap_or_default();
                 println!("  {}  {}{because}", written(h.day), names.say(&h.said));
@@ -265,6 +283,7 @@ impl Watched {
         }
         for (id, line) in board.projects.iter().skip(1).filter(|(_, l)| is_way(l)) {
             let ProjectWhat::Way { line: plan, lanes, .. } = &line.what else { continue };
+            if self.only.is_some_and(|k| k != plan.kind) { continue; }
             let is_company = matches!(line.for_whom, Party::Project(p) if p == id);
             let tenth = (line.share_done * 4.0) as i32;
             let now = (line.state, tenth);
@@ -274,13 +293,24 @@ impl Watched {
             if is_company {
                 println!("  {}  P{} a company for a {kind}, {:.1} km from {}: {}", written(day), id.0, plan.length_m / 1000.0, board.towns[line.town].name, if tenth == 0 { "looks for owners" } else { "stands" });
             } else {
+                let why = if line.state == ProjectState::GivenUp { given_up(world, &names, id) } else { String::new() };
                 println!(
-                    "  {}  P{} {kind} of {:.1} km, {lanes} lane(s), near {}, for {who}: {:?}, {:.0} % done, bill {:.0}, should bring {:.0} a year, {:.0} hands",
+                    "  {}  P{} {kind} of {:.1} km, {lanes} lane(s), near {}, for {who}: {:?}, {:.0} % done, bill {:.0}, should bring {:.0} a year, {:.0} hands{why}",
                     written(day), id.0, plan.length_m / 1000.0, board.towns[line.town].name, line.state, line.share_done * 100.0, line.bill.to_f64(), line.a_year.to_f64(), line.hands
                 );
             }
         }
     }
+}
+
+/// Why somebody let a plan go, as its card says it.
+fn given_up(world: &World, names: &Plain, id: ProjectId) -> String {
+    let blocks = world.card(Thing::Project(id)).map(|c| c.blocks).unwrap_or_default();
+    let said = blocks.into_iter().find_map(|b| match b {
+        board::Block::Fact(board::Fact { term, value: board::Value::Said(s), .. }) if term == Word::new("building.card.given_up") => Some(s),
+        _ => None,
+    });
+    said.map_or(". Nobody says why".to_string(), |s| format!(". {}", names.say(&s)))
 }
 
 /// Every way that was made and not worn.
@@ -339,8 +369,8 @@ fn thoughts(world: &World, setup: &Setup, why: Option<&str>) -> Result<(), Strin
             let to = t.works.map_or_else(|| board.towns[t.towns[1]].name.clone(), |w| format!("W{} {}", w.0, board.works[w].name));
             let n = |x: f64| if x.is_finite() { figures::short(Some(x as f32)) } else { "-".to_string() };
             println!(
-                "{:<14} {:<14} {:<16} {:>6.1} {:>9} {:>9} {:>8} {:>8} {:>7} {:>7} {:>10} {:>11} {:>11}  {:?}",
-                line.name, to, setup.facts.way_kinds[t.kind].name, t.km, n(t.loads[0]), n(t.loads[1]), n(t.now[0]), n(t.new[0]), n(t.now[1]), n(t.new[1]), n(t.brings), n(t.cost), n(t.bears), t.end
+                "{:<14} {:<14} {:<16} {:>6.1} {:>9} {:>9} {:>8} {:>8} {:>7} {:>7} {:>10} {:>11} {:>11}  {:?}{}",
+                line.name, to, setup.facts.way_kinds[t.kind].name, t.km, n(t.loads[0]), n(t.loads[1]), n(t.now[0]), n(t.new[0]), n(t.now[1]), n(t.new[1]), n(t.brings), n(t.cost), n(t.bears), t.end, t.walked.map_or(String::new(), |d| format!(", when it was walked in {}", d.year()))
             );
         }
     }

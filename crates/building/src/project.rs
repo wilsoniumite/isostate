@@ -496,7 +496,11 @@ impl Project {
         let wages = self.wages_a_week();
         // Wages for a fortnight and debts for a month are spoken for.
         let free = (has - 2.0 * wages - 4.0 * self.debts).max(0.0);
-        let lost = self.week_lost(look);
+        // A week of standing still costs so much, and whoever has waited long in vain has to expect
+        // to wait as long again. So a price that has risen for good is refused for some weeks and
+        // then paid.
+        let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
+        let lost = self.week_lost(look) * waited;
 
         if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(), free, lost); }
 
@@ -537,7 +541,9 @@ impl Project {
         if look.day - since < FORTNIGHT || self.plan.purse == purse { return; }
         let wanting = (self.still_to_pay(look) - has).max(0.0);
         let theirs = look.books.can_pay(self.plan.purse).share(look.given(&given::OWNER_SPARES));
-        let most = Coin::from_f64(wanting * look.given(&given::OWNERS_PUT)).min(theirs);
+        // The last crumb no lender troubles with, and half of a crumb every fortnight never ends.
+        let crumb = wanting <= self.bill * look.given(&given::DEARER);
+        let most = Coin::from_f64(wanting * if crumb { 1.0 } else { look.given(&given::OWNERS_PUT) }).min(theirs);
         if !most.is_some() { return; }
         tray.book(self.party(), tag::OWN, BookAct::Pay { from: self.plan.purse, to: purse, most, why: Why::Founded });
         self.low_since = Some(look.day + FORTNIGHT);
