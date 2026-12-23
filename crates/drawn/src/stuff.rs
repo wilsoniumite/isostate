@@ -19,7 +19,7 @@ pub(crate) fn palette() -> &'static Palette {
         let mut p = Palette::standard();
         let mark = |list: &mut [&mut Colour], how: f32| list.iter_mut().for_each(|c| **c = c.settling(how));
         let (g, m, i, v) = (&mut p.glass, &mut p.modern, &mut p.iron, &mut p.vehicles);
-        mark(&mut [&mut g.window, &mut g.mill_lit, &mut g.roof_light, &mut m.curtain_glass, &mut m.tower_glass, &mut m.sky_glass, &mut m.bronze_glass, &mut m.green_glass, &mut m.solar_panel, &mut v.window, &mut v.window_lit], marks::GLASS);
+        mark(&mut [&mut g.window, &mut g.mill_lit, &mut g.roof_light, &mut m.curtain_glass, &mut m.tower_glass, &mut m.sky_glass, &mut m.bronze_glass, &mut m.green_glass, &mut v.window, &mut v.window_lit], marks::GLASS);
         mark(&mut [&mut i.winding_gear, &mut i.steelwork, &mut i.oil_tank, &mut v.engine_jacket, &mut v.engine_brass, &mut v.brightwork, &mut v.tank], marks::METAL);
         mark(&mut [&mut i.glow, &mut g.lighthouse_lamp], marks::GLOWING);
         p

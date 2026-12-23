@@ -347,7 +347,7 @@ fn turbine(h: &mut Hand, o: &Told) {
 /// afar, each in its frame and with the lines between its cells.
 fn panel_row(h: &mut Hand, o: &Told) {
     let p = h.pal;
-    let (blue, frame, post) = (crate::wares::ink("#24457a"), *p.modern.cladding_white, *p.iron.steelwork);
+    let (blue, frame, post) = (*p.modern.solar_panel, *p.modern.cladding_white, *p.iron.steelwork);
     let n = ((o.w / 2.2).round() as usize).max(1);
     let step = o.w / n as f32;
     let (z0, z1) = (o.d * 0.42, -o.d * 0.42);
