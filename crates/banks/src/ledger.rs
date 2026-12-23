@@ -5,7 +5,7 @@
 //! | is paid as agreed, out of something that is at work | all of it |
 //! | is paid, though what it stands on is idle: a cold works, a house nobody lives in | what all that the borrower has would fetch, shared among all lenders |
 //! | is not paid | the same |
-//! | grows with a building that goes up | what is laid and bought, as far as the finished thing will be worth it |
+//! | grows with a building that goes up | what is laid and bought, at no more than was paid for it, as far as the finished thing will be worth it by the custom of today |
 //! | grows with one that stands still | the same, less what is lost by finding somebody else for it |
 //! | is owed out of taxes | some years of those taxes, shared among all who lent on them |
 //!
@@ -34,6 +34,9 @@ struct Asked {
     could_pay: BTreeMap<Party, f64>,
     /// Of a pound lent on a building that goes up, or stands half built.
     rising: BTreeMap<ProjectId, f64>,
+    /// How long a building of a kind lasts in a town, by who builds: a hundred half-built cottages
+    /// are one question.
+    lasts: BTreeMap<(TownId, BuildId, u64), f64>,
 }
 
 impl Bank {
@@ -89,10 +92,16 @@ impl Bank {
             return (worth::taxes(look, payer) / all.max(1e-9)).clamp(0.0, 1.0);
         }
         if let Some((p, line)) = project {
+            if let Some(share) = asked.rising.get(&p) { return *share; }
+            let patience = cost::patience_of(look, line.for_whom).to_bits();
+            let years = match worth::build_of(line) {
+                Some(build) => *asked.lasts.entry((line.town, build, patience)).or_insert_with(|| worth::life_of(look, line)),
+                None => worth::life_of(look, line),
+            };
             return *asked.rising.entry(p).or_insert_with(|| {
                 let (loans, first) = worth::owes(look, deal.from);
                 let all: f64 = loans.iter().map(|l| l.1.to_f64()).sum();
-                ((worth::half_built(look, p, line, self.loans.get(&id).and_then(|n| n.custom), self.patience) - first) / all.max(1e-9)).clamp(0.0, 1.0)
+                ((worth::half_built(look, p, line, self.loans.get(&id).and_then(|n| n.custom), years, self.patience) - first) / all.max(1e-9)).clamp(0.0, 1.0)
             });
         }
         // Whoever pays on time is left alone, as long as what they borrowed for is at work.

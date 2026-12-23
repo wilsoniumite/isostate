@@ -68,20 +68,28 @@ fn life(look: &Look, build: BuildId, made_of: &[(String, Option<MaterialId>)], w
     (years / b.parts.len().max(1) as f64).max(1.0)
 }
 
-/// How long what a plan would build lasts, of the materials that whoever it is for chooses.
-pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
+/// What a plan would build, if it is a building.
+pub(crate) fn build_of(line: &ProjectLine) -> Option<BuildId> {
     match &line.what {
         ProjectWhat::Plant { build, .. }
         | ProjectWhat::Homes { build, .. }
         | ProjectWhat::Public { build, .. }
         | ProjectWhat::Ground { build, .. }
         | ProjectWhat::Dam { build, .. }
-        | ProjectWhat::Net { build, .. } => life(look, *build, &made_of(look, line.town, *build, cost::patience_of(look, line.for_whom)), None),
+        | ProjectWhat::Net { build, .. } => Some(*build),
+        ProjectWhat::Way { .. } | ProjectWhat::Bore { .. } => None,
+    }
+}
+
+/// How long what a plan would build lasts, of the materials that whoever it is for chooses.
+pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
+    if let Some(build) = build_of(line) { return life(look, build, &made_of(look, line.town, build, cost::patience_of(look, line.for_whom)), None); }
+    match &line.what {
         // What it brings in a year is told after its upkeep, and the upkeep lays new rails,
         // sleepers and ballast as the old ones wear out. To let it end with its first rails
         // would count the wear twice.
         ProjectWhat::Way { .. } => FOR_EVER,
-        ProjectWhat::Bore { .. } => 1.0,
+        _ => 1.0,
     }
 }
 
@@ -126,8 +134,9 @@ pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 
 /// and of the walls no more than whoever finishes them would give, which is what the finished thing
 /// is worth less what is still to be paid. If it stands still somebody has first to be found
 /// for it. Where nobody would finish it, it is worth its bricks. And in no case more than was paid
-/// for them: when nails have become a hundred times as dear, the walls that stand have not.
-pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, patience: f64) -> f64 {
+/// for them: when nails have become a hundred times as dear, the walls that stand have not. `years` is
+/// how long the finished thing would last (`life_of`).
+pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, years: f64, patience: f64) -> f64 {
     let who = Party::Project(id);
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
     let yard: f64 = look.books.stores_of(who).into_iter().map(|s| goods(look, s)).sum();
@@ -137,7 +146,7 @@ pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: O
     let hope = Hope {
         a_year: brings(look, line, then),
         grows: 0.0,
-        years: life_of(look, line),
+        years,
         wait: (line.ready - look.day).max(0) as f64 / 365.0,
         scrap: 0.0,
         patience,
