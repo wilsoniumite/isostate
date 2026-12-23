@@ -20,7 +20,7 @@ const WALKS: f32 = 1.35 * 1.6;
 /// Walkers along both sides of a street, going to its end and back.
 pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: usize) {
     let s = &here.sight.land.streets[id];
-    let half = super::around::half_street(s.plan);
+    let half = s.half_m as f64;
     let many = houses::walkers(houses).min(24);
     if many == 0 { return; }
     let long = s.line.length_m();

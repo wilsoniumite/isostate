@@ -70,6 +70,8 @@ base::givens! { pub GIVENS:
     BY_THE_LANDING = 0.4, "share", Chosen, "a guess; the rest have gone to their fields";
     /// From one village of an old country to the next.
     VILLAGES_APART_KM = 2.4, "km", Unchecked, "England has a parish to every ten square kilometres and two villages in many; no field is then more than half an hour away";
+    /// People to one church in an old town.
+    HEADS_A_CHURCH = 2600.0, "people", Unchecked, "from memory: Norwich had one to every thousand, new towns one to several thousand";
     /// Rooms on a hectare of a town of 1750.
     ROOMS_A_HA = 250.0, "rooms/ha", Unchecked, "from memory of old town plans: two or three hundred people to a hectare";
     /// What a great river parts, in metres of a hill that parts as much, for each metre of width.
@@ -123,6 +125,11 @@ base::givens! { pub GIVENS:
     /// Hours to fetch a gigajoule that stays in the room from the woods, where nobody sells
     /// fuel.
     FETCHED_HOURS = 12.0, "h/GJ", Unchecked, "half a tonne of green wood on an open fire: felled, split and carried";
+    /// What a square metre of garden is worth to those who dig it, in hours a year, their own
+    /// work taken off.
+    GARDEN_HOURS = 0.12, "h/m2", Unchecked, "allotment societies count some 2 kg of vegetables to a square metre, worth about a quarter of an hour in 1750, for some minutes of digging";
+    /// More garden than this nobody digs beside his work.
+    GARDEN_M2 = 300.0, "m2", Unchecked, "an allotment of ten rods is 253 m2";
     /// Share of rooms that stand empty between two tenants when nothing is amiss.
     EMPTY_USUAL = 0.05, "share", Unchecked, "three weeks in a year";
     /// Weeks a landlord thinks it usual to wait for a tenant.
@@ -154,9 +161,11 @@ base::givens! { pub GIVENS:
 
     // Streets
     /// The shortest street anybody lays out.
-    STREET_LEAST_M = 250.0, "m", Chosen, "TOY.md: ten houses stand in one drawn house, and it has two on each side past the corner";
+    STREET_LEAST_M = 55.0, "m", Chosen, "four or five houses on each side past the corner";
     /// The longest laid out at once.
-    STREET_MOST_M = 600.0, "m", Chosen, "TOY.md: nine drawn houses on each side; longer ones are two streets";
+    STREET_MOST_M = 320.0, "m", Chosen, "four minutes on foot; longer ones are two streets";
+    /// How far plots along the old road and the market place reach back.
+    BURGAGE_M = 46.0, "m", Unchecked, "burgage plots were narrow and 40 to 100 m deep, and later filled with courts";
     /// Steeper than this a level row is not laid out.
     EVEN_SLOPE = 0.06, "ratio", Unchecked, "about what a horse and cart like";
     /// Years after which a street without houses is a path in the grass.

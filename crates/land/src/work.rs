@@ -175,7 +175,7 @@ fn clears(land: &Land, edge: &Ring) -> Vec<Clears> {
         let s = &land.sites[id];
         if s.gone.is_none() && shapes::common_m2(edge, &s.edge) > 0.5 { out.push(Clears::Site(id)); }
     }
-    let beside = edge.bounds().grown(STREET_DEEP_M.value);
+    let beside = edge.bounds().grown(DEEPEST_M);
     for id in land.near.streets.meeting(&beside) {
         let s = &land.streets[id];
         if s.gone.is_some() || s.houses.is_empty() { continue; }
@@ -208,9 +208,12 @@ fn fields(land: &Land, edge: &Ring, out: &mut Vec<Clears>) {
 /// Ground that is used by the measure and has no outline of its own.
 pub(crate) fn is_open(what: Use) -> bool { !matches!(what, Use::Site | Use::Way | Use::Water | Use::Town) }
 
+/// No plot reaches further back from its street than this.
+pub(crate) const DEEPEST_M: f64 = 120.0;
+
 /// What part of a street's houses stands on some ground: by how much of the plots on
 /// both sides of the street the ground covers.
-fn street_share(land: &Land, street: StreetId, edge: &Ring) -> f64 {
+pub(crate) fn street_share(land: &Land, street: StreetId, edge: &Ring) -> f64 {
     let s = &land.streets[street];
     let (mut looks, mut hits) = (0u32, 0u32);
     for w in s.line.0.windows(2) {
@@ -218,9 +221,10 @@ fn street_share(land: &Land, street: StreetId, edge: &Ring) -> f64 {
         let along = maths::atan2(w[1].y as f64 - w[0].y as f64, w[1].x as f64 - w[0].x as f64);
         for i in 0..n {
             let at = w[0].toward(w[1], (i as f64 + 0.5) / n as f64);
-            for aside in [-0.3, 0.3] {
+            for aside in [-0.7, -0.3, 0.3, 0.7f64] {
                 looks += 1;
-                if edge.holds(at.step(along + maths::PI / 2.0, aside * STREET_DEEP_M.value)) { hits += 1; }
+                let far = s.half_m as f64 + aside.abs() * s.deep_m as f64;
+                if edge.holds(at.step(along + maths::PI / 2.0, far * aside.signum())) { hits += 1; }
             }
         }
     }

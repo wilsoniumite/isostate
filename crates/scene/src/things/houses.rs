@@ -5,16 +5,16 @@
 //! it was built of.
 
 use super::given;
-use super::index::{Face, Here, Index};
-use super::inks;
+use super::index::{Face, Here};
+use super::places::Plot;
 use super::put::*;
+use super::{inks, seen};
 use crate::inner::Bench;
 use base::*;
-use board::{ProjectWhat, Thing};
+use board::Thing;
 use facts::{Build, BuildKind, Catalogue};
 use kit::{Detail, FarmPart, FieldPart, House, PieceWhat, State, Style, Vehicle, VehicleWhat};
 use land::StreetPlan;
-use record::Sight;
 
 /// The forms of design page 17, by the names the facts give them. A house that is in the
 /// facts and not here is drawn as whatever it is most like.
@@ -87,23 +87,25 @@ pub(super) struct Body {
     pub endways: bool,
     /// Metres of street as drawn, one drawn house standing for several.
     pub front: f64,
-    /// From the paving to the back wall, as drawn.
+    /// From the paving to the back wall, and to the front one, as drawn.
     pub reach: f64,
     pub back: f64,
+    /// Real homes side by side in one entry of the books.
+    pub homes: f64,
 }
 
-/// `each` real houses to one entry of the books: ten in an estate.
+/// One house of a kind, by the ground that the books give it.
 pub(super) fn body(all: &Catalogue, build: BuildId) -> Body {
     let style = style(all, build);
-    let (floor, yard) = all.builds.get(build).map_or((40.0, 300.0), |b| (b.floor_m2.max(12.0), b.yard_m2.max(0.0)));
-    let homes = homes_in(style);
-    let plot = (floor + yard) / homes;
-    let floor = floor / homes;
-    // The same frontage as `towns` gives a house, so that a street that is full there is full
-    // here.
-    let front = (plot / 2.5).sqrt().clamp(5.0, 60.0);
+    let Some(b) = all.builds.get(build) else { return Body { style, wide: 7.0, deep: 6.0, endways: false, front: 20.0, reach: 18.0, back: 3.0, homes: 1.0 } };
+    // The same frontage as whoever lays out a street gives it, so that a street that is full in
+    // the books is full here. An estate is entered by the ten.
+    let plot = land::plot_of(b);
+    let homes = plot.homes;
+    let (floor, m2) = (b.floor_m2.max(12.0) / homes, (b.floor_m2 + b.yard_m2) / homes);
+    let front = plot.front_m / homes;
     // The side of the ground that one drawn house has for itself.
-    let side = (plot * LARGE).sqrt();
+    let side = (m2 * LARGE).sqrt();
     let aspect = |wide_to_deep: f64| ((floor * wide_to_deep).sqrt(), (floor / wide_to_deep).sqrt());
     let (wide, deep) = match style {
         Style::Terrace | Style::BayTerrace | Style::WeaverCottage | Style::PlainFront | Style::TimberFrame | Style::OverShops => {
@@ -133,23 +135,9 @@ pub(super) fn body(all: &Catalogue, build: BuildId) -> Body {
     let across = if endways { deep } else { wide };
     let into = if endways { wide } else { deep };
     let drawn = across * LARGE;
-    let front = if joins(style) { drawn } else { (front * LARGE).clamp(drawn + 3.0, drawn + 16.0) };
+    let front = if joins(style) { drawn } else { (front * LARGE).clamp(drawn + 2.0, drawn + 18.0) };
     let back = front_garden(style) * LARGE;
-    Body { style, wide, deep, endways, front, reach: back + into * LARGE, back }
-}
-
-/// Homes that one entry of the books holds side by side: an estate is counted by the ten.
-pub(super) fn homes_in(style: Style) -> f64 { if style == Style::Estate { 10.0 } else { 1.0 } }
-
-/// How far the deepest house of a street reaches back from its paving, as drawn.
-pub(super) fn deepest(sight: &Sight, ix: &Index, id: StreetId) -> f64 {
-    let s = &sight.land.streets[id];
-    let stands = s.houses.iter().filter(|h| h.count > 0).map(|h| h.build);
-    let rises = ix.rising_in.get(&id).into_iter().flatten().filter_map(|p| match &sight.board.projects[*p].what {
-        ProjectWhat::Homes { build, .. } => Some(*build),
-        _ => None,
-    });
-    stands.chain(rises).map(|b| body(&sight.facts, b).reach).fold(0.0, f64::max)
+    Body { style, wide, deep, endways, front, reach: back + into * LARGE, back, homes }
 }
 
 /// Shops are in houses that stand close to the street and to each other.
@@ -157,45 +145,33 @@ pub(super) fn may_have_shop(all: &Catalogue, build: BuildId) -> bool {
     all.builds.get(build).is_some_and(|b: &Build| b.kind == BuildKind::Home && b.yard_m2 < 3.0 * b.floor_m2 && b.storeys[1] >= 2)
 }
 
-/// One house where it will stand.
-pub(super) struct Plot {
-    /// Its own, and that of the houses built with it.
-    pub key: Key,
-    pub row: Key,
-    pub build: BuildId,
-    pub material: Option<MaterialId>,
-    pub built: i32,
-    pub storeys: u8,
-    pub body: Body,
-    /// The middle of its front at the edge of the paving, the way the street runs there, and
-    /// on which side of it: 1 to the left, -1 to the right.
-    pub at: Spot,
-    pub angle: f64,
-    pub side: f64,
-    /// Metres behind the first row.
-    pub behind: f64,
-    /// Has neighbours wall to wall towards the beginning of the street, and towards its end.
-    pub joined: [bool; 2],
-    /// Several joined houses drawn as one long one, from afar.
-    pub many: u32,
-    pub empty: bool,
-    pub shop: bool,
-    /// Still going up: how far.
-    pub rising: Option<f32>,
-}
+/// What a street tells of its houses today.
+pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, shops: u32 }
 
-impl Plot {
-    pub fn frame(&self) -> Frame { Frame::new(self.at, self.angle) }
-    /// The middle of the house.
-    pub fn stands(&self) -> Spot { self.frame().spot(0.0, self.side * (self.behind + (self.body.back + self.body.reach) / 2.0)) }
-    pub fn ground(&self) -> Oblong {
-        let (a, b) = (self.behind + self.body.back, self.behind + self.body.reach);
-        let across = if self.body.endways { self.body.deep } else { self.body.wide } * LARGE * self.many as f64;
-        Oblong { u0: -across / 2.0, u1: across / 2.0, v0: (self.side * a).min(self.side * b), v1: (self.side * a).max(self.side * b) }
+impl Today {
+    pub fn of(here: &Here, id: StreetId, face: Option<&Face>) -> Today {
+        let s = &here.sight.land.streets[id];
+        let mut empty: Vec<((BuildId, i32, u8), (u32, u32))> = Vec::new();
+        for h in &s.houses {
+            let k = (h.build, h.built, h.storeys);
+            match empty.iter_mut().find(|e| e.0 == k) {
+                Some(e) => e.1 = (e.1.0 + h.empty, e.1.1 + h.count),
+                None => empty.push((k, (h.empty, h.count))),
+            }
+        }
+        let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
+        Today { empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
     }
+    pub fn is_empty(&self, p: &Plot) -> bool {
+        let share = self.empty.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
+        p.rising.is_none() && luck(p.key, "nobody lives there").unit() < share
+    }
+    /// The shops of a street are in the houses nearest to the market place.
+    fn is_shop(&self, all: &Catalogue, p: &Plot) -> bool { p.behind == 0.0 && p.rising.is_none() && p.from_market < self.shops && may_have_shop(all, p.build) }
 }
 
-pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, street: StreetId, p: &Plot) {
+/// Puts up a house, so many times as large as from near by.
+pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot, larger: f64) {
     let at = p.stands();
     if !b.mine(at) { return; }
     let all = &*here.sight.facts;
@@ -206,40 +182,44 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, street: Stree
     let of_row = if joins(p.body.style) { luck(p.row, "a row") } else { own };
     let wall = inks::wall(all, p.material, under, p.built, place, of_row);
     let wall = if p.body.style == Style::WhiteLowTile { kit::Ink::Limewash } else { wall };
-    let state = state_of(here.year, p, own);
+    let empty = today.is_empty(p);
+    let state = state_of(here.year, p, empty, own);
     // In the kit the side of x comes first towards the right as one looks at the front; that
     // is towards the beginning of the street for houses on its left.
     let joined = if p.side > 0.0 { [p.joined[1], p.joined[0]] } else { p.joined };
     let what = PieceWhat::House(House {
         style: p.body.style,
         decade: decade(p.built),
-        wide: dm(p.body.wide * p.many as f64, 0.5),
+        wide: dm(p.body.wide, 0.5),
         deep: dm(p.body.deep, 0.5),
         storeys: p.storeys.max(1),
         wall,
-        roof: inks::roof(all, p.build, p.built, face.is_some_and(|f| f.slates)),
-        joined,
-        shop: p.shop || p.body.style == Style::OverShops,
+        roof: inks::roof(all, p.build, p.built, face.is_some_and(|f| f.slates), of_row),
+        joined: if larger > 1.0 { [false; 2] } else { joined },
+        shop: p.body.style == Style::OverShops || (!empty && today.is_shop(all, p)),
         state,
     });
     // It looks at the street, unless its end is turned to it.
     let to_street = p.angle - p.side * QUARTER;
     let faces = if p.body.endways { to_street + QUARTER } else { to_street };
     let level = floor_level(b, p);
-    let of = Thing::Street(street);
-    Item::new(what, at, faces, of).turn(turn_of(own)).level(level).risen(p.rising.unwrap_or(1.0)).put(b);
+    let of = Thing::Street(p.street);
+    let risen = p.rising.map(|id| seen::done(here.sight.board.projects[id].share_done));
+    let item = Item::new(what, at, faces, of).turn(turn_of(own)).risen(risen.unwrap_or(1.0));
+    if larger > 1.0 { return item.scaled(larger).put(b); }
+    item.level(level).put(b);
     plinth(b, p, level);
-    if let Some(done) = p.rising {
-        super::scaffolds::round(b, at, faces, [p.body.wide * p.many as f64, p.body.deep, p.storeys.max(1) as f64 * 3.0 + 2.0], level, done, here.year, of);
+    if let Some(done) = risen {
+        super::scaffolds::round(b, at, faces, [p.body.wide, p.body.deep, p.storeys.max(1) as f64 * 3.0 + 2.0], level, done, here.year, of);
         return;
     }
-    if b.detail != Detail::Far { round_it(b, here, face, p, street, state, level, own); }
+    if b.detail != Detail::Far { round_it(b, here, face, p, state, level, own); }
 }
 
 /// A street empties before its houses go, and a house that nobody has lived in for long
 /// loses its windows and then its roof. How long is not kept, so its age stands in for it.
-fn state_of(year: i32, p: &Plot, own: Chance) -> State {
-    if !p.empty { return State::InUse; }
+fn state_of(year: i32, p: &Plot, empty: bool, own: Chance) -> State {
+    if !empty { return State::InUse; }
     let old = year - p.built;
     let falls = own.why("how it is falling in").unit();
     if old > 90 && falls < 0.08 { State::Roofless } else if old > 60 && falls < 0.3 { State::Broken } else { State::Empty }
@@ -263,9 +243,9 @@ fn plinth(b: &mut Bench, p: &Plot, level: f32) {
 }
 
 /// Hedge, shed, woodpile, privy and car.
-#[allow(clippy::too_many_arguments)]
-fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, street: StreetId, state: State, level: f32, own: Chance) {
-    if p.behind > 0.0 || p.many > 1 { return; }
+fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: State, level: f32, own: Chance) {
+    if p.behind > 0.0 { return; }
+    let street = p.street;
     let of = Thing::Street(street);
     let year = here.year;
     let f = p.frame();
@@ -306,9 +286,6 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, street: S
 
 /// May a car stand before a house? On the roads through a town others have to pass.
 fn has_kerb(plan: StreetPlan) -> bool { !matches!(plan, StreetPlan::OldRoad | StreetPlan::Lane) }
-
-/// How many houses are drawn for so many real ones.
-pub(super) fn drawn(count: u32, homes: f64) -> u32 { if count == 0 { 0 } else { ((count as f64 * homes / LARGE).round() as u32).max(1) } }
 
 /// People about in a street with so many drawn houses.
 pub(super) fn walkers(houses: usize) -> usize { (houses as f64 / given::HOUSES_A_WALKER.value).round() as usize }

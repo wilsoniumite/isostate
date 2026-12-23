@@ -27,19 +27,26 @@ pub(crate) struct Home {
     pub cost: f32,
     /// To mend it for a year.
     pub keep: f32,
-    /// To keep one of its rooms warm in winter and bearable in summer, for a year.
+    /// To keep one of its rooms warm in winter and bearable in summer, for a year, less what its
+    /// people grow behind it.
     pub warm: f32,
     pub years: f32,
     pub months: f32,
     pub steepest: f32,
     pub wall: Option<MaterialId>,
+    /// Metres of street that it takes.
+    pub front_m: f32,
 }
 
 impl Home {
-    /// Metres of street that a house takes, and how far its plot reaches back. A row of
-    /// small houses has narrow plots, a villa broad ones.
-    pub fn front_m(&self) -> f64 { maths::sqrt(self.plot_m2 as f64 / 2.5).clamp(5.0, 60.0) }
-    pub fn deep_m(&self) -> f64 { self.plot_m2 as f64 / self.front_m() }
+    pub fn front_m(&self) -> f64 { self.front_m as f64 }
+    /// How far the plots of a street of such houses reach back, with what lies behind them: a
+    /// path, a drain, a ditch. Nobody lays one house's back wall against another's.
+    pub fn deep_m(&self) -> f64 {
+        const BEHIND_M: f64 = 7.0;
+        const LEAST_M: f64 = 25.0;
+        (self.plot_m2 as f64 / self.front_m() + BEHIND_M).max(LEAST_M)
+    }
     /// What a year of it costs whoever builds it and whoever lives in it, all together, for
     /// each room, at so much for waiting.
     pub fn a_year(&self, rate: f64) -> f64 {
@@ -80,9 +87,20 @@ impl Sky {
 }
 
 /// What living in a house costs beside its rent: pounds for a gigajoule that stays in the
-/// room, and for a room one degree too hot over a month.
+/// room, and for a room one degree too hot over a month. And what an hour is worth.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Comfort { pub gj: f64, pub hot: f64 }
+pub(crate) struct Comfort { pub gj: f64, pub hot: f64, pub hour: f64 }
+
+/// What the garden of a house is worth to those who live in it, a year: cabbages, a pig, and
+/// a place to sit. It is why a cottage in the fields has one and a terrace in town, where the
+/// ground would cost more than the cabbages, has none. The higher one lives above it the less
+/// it is worth.
+fn garden(b: &Build, storeys: u32, comfort: Comfort, g: &Givens) -> f64 {
+    let homes = land::plot_of(b).homes.max(b.rooms / 12.0).max(1.0);
+    let each = (b.yard_m2 / homes).min(g.get(&GARDEN_M2));
+    let near = if storeys <= 3 { 1.0 } else { 0.2 };
+    each * homes * near * g.get(&GARDEN_HOURS) * comfort.hour
+}
 
 /// Heights to choose among: the fewest storeys a house is built with, the most, and between.
 fn heights(b: &Build) -> impl Iterator<Item = u32> {
@@ -108,6 +126,7 @@ pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {
 #[allow(clippy::too_many_arguments)]
 fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sky: &Sky, comfort: Comfort, g: &Givens) {
     let (gj, hot) = sky.asks(b.leaks_warmth, b.weighs_t_m2, g);
+    let front_m = land::plot_of(b).front_m as f32;
     for storeys in heights(b) {
         let n = times(b, storeys);
         let dearer = 1.0 + g.get(&STOREY_DEARER) * (storeys - b.storeys[0].max(1)) as f64;
@@ -119,11 +138,12 @@ fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost
             floor_m2: b.floor_m2 as f32,
             cost: (cost * n * dearer) as f32,
             keep: (keep * n * dearer) as f32,
-            warm: (gj * comfort.gj + hot * comfort.hot) as f32,
+            warm: (gj * comfort.gj + hot * comfort.hot - garden(b, storeys, comfort, g) / (b.rooms * n).max(1.0)) as f32,
             years: walls_last(all, b, wall) as f32,
             months: b.months as f32,
             steepest: b.steepest as f32,
             wall,
+            front_m,
         });
     }
 }
@@ -155,9 +175,10 @@ pub(crate) fn knows(look: &Look, town: TownId, idea: IdeaId) -> bool {
     town.index() < look.board.known.rows() && idea.index() < look.board.known.columns() && look.board.knows(town, idea)
 }
 
-/// Homes of the first day, reckoned in hours of work. Whatever the rock under the tract
-/// gives needs no cart.
-pub(crate) fn of_old(all: &Catalogue, hours: &[f64], t: &Tract, sky: &Sky, g: &Givens) -> Vec<Home> {
+/// Homes of a year before there was any price, reckoned in hours of work by what was known
+/// then. Whatever the rock under the tract gives needs no cart.
+pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: &Sky, g: &Givens) -> Vec<Home> {
+    let known = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
     let near = all.rocks.get(t.rock).and_then(|r| r.good);
     // Beside its making a tonne has to be brought from some miles away.
     let brought = g.get(&CART_HOURS) * 8.0;
@@ -165,9 +186,9 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], t: &Tract, sky: &Sky, g: &G
         let own = hours[good.index()];
         n * if Some(good) == near { own } else { own + brought * all.goods[good].weight_t }
     };
-    let comfort = Comfort { gj: hours_for_heat(all, hours), hot: g.get(&HOT_HOURS) * g.get(&HOUR_WORTH) };
+    let comfort = Comfort { gj: hours_for_heat(all, hours), hot: g.get(&HOT_HOURS) * g.get(&HOUR_WORTH), hour: 1.0 };
     let mut out = Vec::new();
-    for (id, b) in all.builds.iter().filter(|(_, b)| is_home(b) && b.knows.is_empty()) {
+    for (id, b) in all.builds.iter().filter(|(_, b)| is_home(b) && known(&b.knows)) {
         let (mut cost, mut keep) = (b.hours.iter().map(|h| h.hours).sum::<f64>(), 0.0);
         let mut wall = None;
         let mut whole = true;
@@ -175,7 +196,7 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], t: &Tract, sky: &Sky, g: &G
             // What costs least for each year that it lasts, and not what costs least today
             // (treaty 40): that is how a village comes to be of stone.
             let mut best: Option<(f64, f64, f64, Option<MaterialId>)> = None;
-            for w in p.ways.iter().filter(|w| w.knows.is_empty()) {
+            for w in p.ways.iter().filter(|w| known(&w.knows)) {
                 let h = w.goods.iter().map(|x| of(x.0, x.1)).sum::<f64>() + w.hours.iter().map(|h| h.hours).sum::<f64>();
                 let years = cost::lasts(all, p, w).max(1.0);
                 let a_year = h / maths::annuity(g.get(&cost::WAITING), years);
@@ -216,5 +237,5 @@ pub(crate) fn comfort(look: &Look, town: TownId, hour: f64) -> Comfort {
     }
     // Where no fuel is sold people fetch it from the woods with their own hands.
     let own = look.given(&FETCHED_HOURS) * hour * look.given(&HOUR_WORTH);
-    Comfort { gj: gj.min(own), hot: look.given(&HOT_HOURS) * hour * look.given(&HOUR_WORTH) }
+    Comfort { gj: gj.min(own), hot: look.given(&HOT_HOURS) * hour * look.given(&HOUR_WORTH), hour }
 }

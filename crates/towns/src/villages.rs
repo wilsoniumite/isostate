@@ -212,7 +212,7 @@ impl Towns {
         let land = look.land;
         let (at, key) = (self.towns[id].at, self.towns[id].key);
         let luck = look.chance.who(key).why("the first streets");
-        let first_m = look.given(&STREET_LEAST_M);
+        let first_m = 2.0 * look.given(&STREET_LEAST_M);
         let mut lines: Vec<Line> = Vec::new();
         for l in look.ways.links_in(&base::geo::Bounds::of(&[at]).grown(150.0), look.day) {
             let link = &look.ways.links[l];
@@ -227,12 +227,13 @@ impl Towns {
         if lines.is_empty() {
             let nearest = self.towns.iter().filter(|(o, t)| *o != id && t.stands()).map(|(_, t)| t.at).min_by(|a, b| a.far(at).total_cmp(&b.far(at)).then(a.cmp(b)));
             let toward = nearest.map_or(luck.between(0.0, maths::TAU), |o| maths::atan2(o.y as f64 - at.y as f64, o.x as f64 - at.x as f64));
-            for (i, h) in [toward, toward + maths::PI].into_iter().enumerate() { lines.extend(layout::road(land, at, h, first_m, luck.nth(i as i64))); }
+            for (i, h) in [toward, toward + maths::PI].into_iter().enumerate() { lines.extend(layout::road(land, at, h, first_m, first_m * 0.9, luck.nth(i as i64))); }
         }
         for line in lines {
-            const DEEP_M: f64 = 30.0;
-            let ground = layout::ground_under(land, &line, DEEP_M, 2);
-            let new = NewStreet { town: id, plan: StreetPlan::OldRoad, deep_m: DEEP_M as f32, belongs: Belongs::Town, saves: 0.0, first: Vec::new(), ground, price_m2: 0.0, wish: None };
+            let (plan, deep_m) = (StreetPlan::OldRoad, look.given(&BURGAGE_M));
+            let half_m = plan.half_m();
+            let ground = layout::ground_under(land, &line, half_m as f64, deep_m, plan.sides());
+            let new = NewStreet { town: id, plan, half_m, deep_m: deep_m as f32, belongs: Belongs::Town, saves: 0.0, first: Vec::new(), ground, price_m2: 0.0, wish: None };
             self.lay(tray, Party::Council(id), line, new);
         }
     }

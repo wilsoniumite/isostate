@@ -178,7 +178,7 @@ fn yard(g: &mut Ground) -> Result<(), String> {
 fn town_on_hill(g: &mut Ground) -> Result<(), String> {
     g.lie(&|x, y| 20.0 + 60.0 * bump(x, y, 900.0));
     let line = Line(vec![m(-150.0, 0.0), m(0.0, 20.0), m(150.0, 0.0)]);
-    let street = match g.land.act(GroundAct::LayStreet { town: TownId(0), line, plan: StreetPlan::Lane }, LONG_AGO) {
+    let street = match g.land.act(GroundAct::LayStreet { town: TownId(0), line, plan: StreetPlan::Lane, half_m: 4.0, deep_m: 36.0 }, LONG_AGO) {
         Ok(GroundDone::Street(id)) => id,
         other => return Err(format!("the street could not be laid: {other:?}")),
     };

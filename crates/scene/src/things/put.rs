@@ -35,11 +35,13 @@ impl Frame {
         Frame { x, y, c: maths::cos(angle), s: maths::sin(angle), angle }
     }
     pub fn spot(&self, u: f64, v: f64) -> Spot { Spot::from_m(self.x + u * self.c - v * self.s, self.y + u * self.s + v * self.c) }
-    pub fn uv(&self, at: Spot) -> [f64; 2] {
-        let (x, y) = at.m();
-        let (dx, dy) = (x - self.x, y - self.y);
+    pub fn uv(&self, at: Spot) -> [f64; 2] { let (x, y) = at.m(); self.local([x, y]) }
+    /// The same from metres on the sheet, and the way back.
+    pub fn local(&self, at: [f64; 2]) -> [f64; 2] {
+        let (dx, dy) = (at[0] - self.x, at[1] - self.y);
         [dx * self.c + dy * self.s, -dx * self.s + dy * self.c]
     }
+    pub fn metres(&self, u: f64, v: f64) -> [f64; 2] { [self.x + u * self.c - v * self.s, self.y + u * self.s + v * self.c] }
     pub fn ring(&self, o: Oblong) -> Ring { Ring(vec![self.spot(o.u0, o.v0), self.spot(o.u1, o.v0), self.spot(o.u1, o.v1), self.spot(o.u0, o.v1)]) }
 }
 

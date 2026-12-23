@@ -67,6 +67,7 @@ pub use given::{
     BATTER, BOATS_DEEP_M, BOATS_WIDE_M, CARRY_HOURS, DRAIN_FROM, DRAIN_HOURS, FILL_HOURS, FILL_T_M3, OVER_HOURS_T, PILE_HOURS_M, PILE_T, PILE_T_M,
     SINK_HOURS_M, STREET_DEEP_M, WALL_FROM_M, WALL_HOURS_M2,
 };
+pub use given::{bed_of, plot_of, PlotOf};
 pub use split::{SplitWhy, SplitWish};
 
 use base::geo::Bounds;
@@ -264,6 +265,11 @@ pub struct Street {
     pub town: TownId,
     pub line: Line,
     pub plan: StreetPlan,
+    /// Metres from the middle of its paving to the walls on either side, and from there to the
+    /// far end of the plots. This is all the ground that the street and its houses have:
+    /// nobody else may stake out a yard on it, and no house of it stands beyond.
+    pub half_m: f32,
+    pub deep_m: f32,
     pub laid: Day,
     pub gone: Option<Day>,
     /// Metres of frontage, both sides together, and how much of it is built on.
@@ -273,12 +279,32 @@ pub struct Street {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum StreetPlan { OldRoad, Lane, Row, Grid, Curve, Close, Quay }
+pub enum StreetPlan {
+    OldRoad, Lane, Row, Grid, Curve, Close, Quay,
+    /// The market place: the old road where it widens until stalls can stand in it.
+    Market,
+}
 
 impl StreetPlan {
     /// Metres of front that one house takes in such a street. [`Street::built_m`] is
     /// reckoned with it, so whoever asks how many more will fit asks here.
     pub fn front_m(self) -> f32 { given::front_m(self) }
+    /// Metres from the middle of such a street to the walls, where nobody says otherwise.
+    pub fn half_m(self) -> f32 { given::half_m(self) }
+    /// On how many sides houses stand: the other side of a quay is water.
+    pub fn sides(self) -> u32 { if self == StreetPlan::Quay { 1 } else { 2 } }
+}
+
+impl Street {
+    /// The ground of the street with all its plots.
+    pub fn ground(&self) -> Ring { self.line.strip(2.0 * (self.half_m + self.deep_m) as f64) }
+}
+
+impl Reach {
+    /// Metres from the top of one bank to the top of the other. Nobody builds between them,
+    /// and the picture fills them with water. The banks of a brook are as wide as the brook;
+    /// those of a river that carries boats are nothing beside it.
+    pub fn bed_m(&self) -> f32 { given::bed_of(self.wide_m) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -508,7 +534,8 @@ pub enum GroundAct {
     Leave { site: SiteId, to: (Use, Party) },
     /// Cuts a tract along a line because its halves have become unlike.
     Split { tract: TractId, along: Line },
-    LayStreet { town: TownId, line: Line, plan: StreetPlan },
+    /// Half its width and the depth of its plots as in [`Street`].
+    LayStreet { town: TownId, line: Line, plan: StreetPlan, half_m: f32, deep_m: f32 },
     House { street: StreetId, houses: Houses },
     Unhouse { street: StreetId, build: BuildId, built: i32, count: u32 },
     /// How many of a street's houses stand empty.

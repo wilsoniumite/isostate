@@ -6,7 +6,6 @@
 
 use super::given;
 use super::put::toward;
-use crate::WIDER;
 use base::*;
 use facts::{Medium, WayKind};
 use record::Sight;
@@ -128,15 +127,18 @@ impl Course {
     }
 }
 
+/// Metres of bank on either side of a water so wide, which the picture fills with water too.
+fn banks_m(wide_m: f64) -> f64 { land::bed_of(wide_m as f32) as f64 / 2.0 - wide_m / 2.0 }
+
 /// What does not lie on the ground, as long as the picture has it: a bridge spans the river
-/// as it is drawn, which is wider than life.
+/// from bank to bank, as it is drawn.
 fn spans(pieces: &[Piece], long: f64) -> Vec<Span> {
     let mut out: Vec<Span> = Vec::new();
     for p in pieces {
         let (a, b) = (p.from_m as f64, p.to_m as f64);
         let more = match p.what {
-            PieceWhat::Bridge => ((b - a) - 2.0 * ABUT_M).max(2.0) * (WIDER as f64 - 1.0) / 2.0,
-            PieceWhat::Ford | PieceWhat::Ferry => (b - a) * (WIDER as f64 - 1.0) / 2.0,
+            PieceWhat::Bridge => banks_m(((b - a) - 2.0 * ABUT_M).max(2.0)),
+            PieceWhat::Ford | PieceWhat::Ferry => banks_m(b - a),
             PieceWhat::Viaduct | PieceWhat::Tunnel => 0.0,
             PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock => continue,
         };

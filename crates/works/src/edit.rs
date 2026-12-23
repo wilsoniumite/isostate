@@ -130,7 +130,11 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
 
 /// Stakes out ground for a works that is put there and not built. The answer is not
 /// waited for: where it is refused the works stands without a place of its own.
-pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, build: BuildId, look: &Look, tray: &mut Tray) {
+pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, build: BuildId, look: &Look, tray: &mut Tray) { take_free_ground(all, id, near, size, build, &|_| true, look, tray) }
+
+/// The same, where some of the ground is spoken for by those who have not staked it out yet.
+#[allow(clippy::too_many_arguments)]
+pub fn take_free_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, build: BuildId, free: &dyn Fn(&Ring) -> bool, look: &Look, tray: &mut Tray) {
     let b = &look.facts.builds[build];
     let w = &mut all.works[id];
     let want = PlotWant {
@@ -143,7 +147,12 @@ pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, build: B
         within_m: look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size)),
         mine: None,
     };
-    let Some(plot) = look.land.plots(near, &want, look.facts, look.luck(w.key, "ground by hand")).into_iter().next() else { return };
+    // Close by first: nobody walks over the hill to his work while there is ground at the gate.
+    let found = [0.15, 0.4, 1.0].into_iter().find_map(|share| {
+        let near_by = PlotWant { within_m: want.within_m * share, ..want.clone() };
+        look.land.plots(near, &near_by, look.facts, look.luck(w.key, "ground by hand")).into_iter().find(|p| free(&p.edge))
+    });
+    let Some(plot) = found else { return };
     let what = match w.lode {
         Some(l) if l.open => SiteUse::Pit,
         Some(_) => SiteUse::Mine,

@@ -1,23 +1,21 @@
-//! The towns as they stand when the old country is laid out: the high street along the
-//! old road, lanes off it, a quay where boats come in, villages out among the fields, and
-//! houses of many ages in all of them.
+//! The towns and villages as they stand when the old country is laid out.
 //!
-//! Streets are asked for on the first day. Their houses go up on the day after, when it
-//! can be seen on the board who lives in each town and who of them lives from property.
+//! What the streets of a town are and which houses stand along them was drawn with the plan
+//! (`plan`, `ages`), before any part opened. Here they are asked for, with the lanes of the
+//! villages out among the fields. Their houses go up on the day after, when it can be seen on
+//! the board who lives in each town and who of them lives from property.
 
 use crate::Towns;
-use crate::feeds;
+use crate::ages::{Ages, Heart, Known, Past};
 use crate::given::*;
-use crate::homes::{self, Home, Sky};
-use crate::layout::{self, Laid, Wanted};
+use crate::layout;
 use crate::memory::*;
 use crate::name;
 use crate::today::Today;
 use crate::villages::key_of_village;
-use crate::worth::Curve;
 use base::*;
-use board::{FirstTown, LivesOn, Look, Opening, Start, Tray};
-use land::{GroundAct, Houses, Land, StreetPlan};
+use board::{FirstStreet, FirstTown, LivesOn, Look, Opening, Start, Tray};
+use land::{GroundAct, Houses, Land};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use ways::{NodeWhat, WayAct};
@@ -54,33 +52,34 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
     me.rank();
     me.walk_about(look.land);
 
-    let hours = feeds::hours_in(look.facts);
-    let spots: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
-    let old: Vec<Old> = opening.towns.iter().enumerate().map(|(i, f)| Old { look, hours: &hours, new_land, f, town: TownId::new(i), key: me.towns[TownId::new(i)].key }).collect();
-
     // The villages first, since each needs a name that no other has.
+    let known = Known::of(look.facts, std::iter::once(look.day.year()));
+    let old: Vec<Old> = opening.towns.iter().map(|f| Old { look, known: &known, new_land, f }).collect();
     let found: Vec<Vec<(Spot, f64)>> = old.par_iter().map(|o| o.villages()).collect();
     let mut names: BTreeSet<String> = opening.towns.iter().map(|t| t.name.clone()).collect();
-    let mut villages: Vec<Vec<(VillageId, Spot, f64)>> = Vec::new();
-    for (o, list) in old.iter().zip(found) {
-        let mut here = Vec::new();
+    let mut villages: Vec<(TownId, VillageId, Spot, f64)> = Vec::new();
+    for (i, list) in found.into_iter().enumerate() {
+        let town = TownId::new(i);
         for (at, people) in list {
             let Some(tract) = look.land.tract_at(at) else { continue };
             let key = key_of_village(look.land.tracts[tract].key, at);
             let name = name::name(look.land, at, &|n| names.contains(n), look.chance.who(key));
             names.insert(name.clone());
-            let began = if new_land { look.day } else { me.towns[o.town].founded };
-            here.push((me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32 }), at, people));
+            let began = if new_land { look.day } else { me.towns[town].founded };
+            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32 }), at, people));
         }
-        villages.push(here);
     }
-
-    let streets: Vec<Vec<(Line, NewStreet)>> = old.par_iter().zip(&villages).map(|(o, v)| o.town(&spots, v)).collect();
-    for (line, new) in streets.into_iter().flatten() {
-        let who = Party::Council(new.town);
-        let (town, plan) = (new.town, new.plan);
-        let tag = me.ask(Asked::Street(Box::new(new)));
-        tray.ground(who, tag, GroundAct::LayStreet { town, line, plan });
+    let lanes: Vec<Vec<FirstStreet>> = villages.par_iter().map(|(town, id, at, people)| old[town.index()].lanes(me.villages[*id].key, *at, *people)).collect();
+    let mut lay = |s: FirstStreet, town: TownId, belongs: Belongs| {
+        let ground = layout::ground_under(look.land, &s.line, s.half_m as f64, s.deep_m as f64, s.plan.sides());
+        let new = NewStreet { town, plan: s.plan, half_m: s.half_m, deep_m: s.deep_m, belongs, saves: s.saves, first: s.houses, ground, price_m2: 0.0, wish: None };
+        me.lay(tray, Party::Council(town), s.line, new);
+    };
+    for (i, f) in opening.towns.iter().enumerate() {
+        for s in &f.streets { lay(s.clone(), TownId::new(i), Belongs::Town); }
+    }
+    for ((town, id, ..), streets) in villages.iter().zip(lanes) {
+        for s in streets { lay(s, *town, Belongs::Village(*id)); }
     }
     me
 }
@@ -90,38 +89,30 @@ pub(crate) fn key_of_town(land: &Land, at: Spot) -> Key {
     key_of("town").and(ground.0).and(at.x as i64 as u64).and(at.y as i64 as u64)
 }
 
-struct Old<'a> { look: &'a Look<'a>, hours: &'a [f64], new_land: bool, f: &'a FirstTown, town: TownId, key: Key }
-
-/// One place where houses stand together, and what it needs.
-struct Cluster { middle: Spot, headings: Vec<f64>, rooms: f64, a_km: f64, village: Option<VillageId> }
+struct Old<'a> { look: &'a Look<'a>, known: &'a Known, new_land: bool, f: &'a FirstTown }
 
 impl Old<'_> {
-    /// The town's own streets and the lanes of its villages.
-    fn town(&self, spots: &[Spot], villages: &[(VillageId, Spot, f64)]) -> Vec<(Line, NewStreet)> {
-        let (look, f) = (self.look, self.f);
-        let g = look.givens;
-        let luck = look.chance.who(self.key).why("the first streets");
-        // The roads go to the nearest towns, and one goes on where it came from.
-        let mut others: Vec<Spot> = spots.iter().copied().filter(|s| *s != f.at).collect();
-        others.sort_by(|a, b| a.far(f.at).total_cmp(&b.far(f.at)).then(a.cmp(b)));
-        let mut headings: Vec<f64> = Vec::new();
-        for o in others.iter().take(6) {
-            let h = maths::atan2(o.y as f64 - f.at.y as f64, o.x as f64 - f.at.x as f64);
-            let apart = |a: &f64| { let d = (a - h).rem_euclid(maths::TAU); d.min(maths::TAU - d) };
-            if headings.len() < 4 && headings.iter().all(|a| apart(a) > 0.8) { headings.push(h); }
-        }
-        if headings.is_empty() { headings.push(luck.why("which way the road runs").between(0.0, maths::TAU)); }
-        if headings.len() == 1 { headings.push(headings[0] + maths::PI); }
-        let a_head = g.get(&ROOMS_A_HEAD) * (1.0 + g.get(&EMPTY_USUAL));
-        // An hour is worth an hour here: nothing has a price yet.
-        let a_km = g.get(&TOWN_TRIPS) * 2.0 * g.get(&HOUR_WORTH) / g.get(&WALKS_KMH) / g.get(&ROOMS_A_HEAD);
-        let mut out = self.cluster(&Cluster { middle: f.at, headings, rooms: f.people as f64 * a_head, a_km, village: None }, luck);
-        for (n, (id, middle, people)) in villages.iter().enumerate() {
-            let luck = luck.why("a village").nth(n as i64);
-            let h = luck.why("which way its lane runs").between(0.0, maths::TAU);
-            out.extend(self.cluster(&Cluster { middle: *middle, headings: vec![h, h + maths::PI], rooms: people * a_head, a_km: 0.0, village: Some(*id) }, luck));
-        }
-        out
+    /// The lanes of a village, with cottages that have come one by one.
+    fn lanes(&self, key: Key, middle: Spot, people: f64) -> Vec<FirstStreet> {
+        let look = self.look;
+        let luck = look.chance.who(key).why("a village");
+        let to = look.day.year();
+        let from = if self.new_land { to - 1 } else { to - 260 };
+        let h = luck.why("which way its lane runs").between(0.0, maths::TAU);
+        // Another lane leaves the first in the middle of the larger ones.
+        let mut roads = vec![h, h + maths::PI];
+        if people > 260.0 && luck.why("a crossing").happens(0.6) { roads.push(h + maths::PI / 2.0 * if luck.why("on which side").happens(0.5) { 1.0 } else { -1.0 }); }
+        let a_head = look.given(&ROOMS_A_HEAD);
+        let past = Past {
+            from,
+            to,
+            people: &|y| people * (0.7 + 0.3 * (y - from) as f64 / (to - from).max(1) as f64),
+            rooms_a_head: &|_| a_head,
+            pace: &|_| 1.0,
+            at_once: &|_| 1.2,
+        };
+        let ages = Ages { all: look.facts, g: look.givens, land: look.land, day: look.day, known: self.known, luck, surveyed: false };
+        ages.grow(&Heart { at: middle, roads, market: false, quay: false }, &past, Vec::new()).streets
     }
 
     /// Farm people live where their fields are: a village to every few square kilometres,
@@ -156,105 +147,6 @@ impl Old<'_> {
         let whole: f64 = shares.iter().sum::<f64>().max(1e-9);
         at.into_iter().zip(shares).map(|(s, b)| (s, f.country_people as f64 * b / whole)).filter(|v| v.1 >= 1.0).collect()
     }
-
-    fn cluster(&self, c: &Cluster, luck: Chance) -> Vec<(Line, NewStreet)> {
-        let look = self.look;
-        let (land, g) = (look.land, look.givens);
-        let Some(tract) = land.tract_at(c.middle) else { return Vec::new() };
-        let sky = Sky::of(&land.tracts[tract]);
-        let homes = homes::of_old(look.facts, self.hours, &land.tracts[tract], &sky, g);
-        if homes.is_empty() || c.rooms <= 0.0 { return Vec::new(); }
-        let rate = g.get(&cost::WAITING);
-        let radius_km = maths::sqrt(c.rooms / g.get(&ROOMS_A_HA) / 100.0 / maths::PI);
-        let far = c.a_km * radius_km * g.get(&WINDS);
-        let curve = Curve::of(&homes, rate, far, 0.0, g);
-        let saves = |at: Spot| (far - c.a_km * at.far(c.middle) / 1000.0 * g.get(&WINDS)).max(0.0);
-
-        let mut laid: Vec<Laid> = Vec::new();
-        let mut out: Vec<(Line, NewStreet)> = Vec::new();
-        let mut left = c.rooms;
-        let mut add = |line: Line, plan: StreetPlan, laid: &mut Vec<Laid>, left: &mut f64| {
-            let Some((middle, _)) = line.at(line.length_m() / 2.0) else { return };
-            let luck = luck.why("the houses of a street").nth(out.len() as i64);
-            let saves = saves(middle);
-            let slope = land.under(middle).map_or(0.0, |u| u.slope as f64);
-            let Some(home) = likely(&homes, &curve, saves, slope, rate, luck, g) else { return };
-            let deep_m = home.deep_m().max(15.0);
-            let sides = layout::sides(plan);
-            let plots = (line.length_m() * deep_m * sides as f64 / home.plot_m2 as f64 * 0.92) as u32;
-            let count = plots.min((*left / home.rooms as f64).ceil() as u32);
-            if count == 0 { return; }
-            *left -= count as f64 * home.rooms as f64;
-            let ground = layout::ground_under(land, &line, deep_m, sides);
-            laid.push(Laid::new(line.clone(), deep_m));
-            let belongs = c.village.map_or(Belongs::Town, Belongs::Village);
-            let new = NewStreet { town: self.town, plan, deep_m: deep_m as f32, belongs, saves: saves as f32, first: ages(look.day.year(), &home, count, luck), ground, price_m2: 0.0, wish: None };
-            out.push((line, new));
-        };
-
-        let (least, most) = (g.get(&STREET_LEAST_M), g.get(&STREET_MOST_M));
-        let arm_m = (80.0 + 3.0 * maths::sqrt(c.rooms * 10.0)).clamp(least, most);
-        if c.village.is_none() && crate::place::has_landing(land, c.middle) {
-            if let Some(l) = layout::quay(land, c.middle, arm_m) { add(l, StreetPlan::Quay, &mut laid, &mut left); }
-        }
-        for (i, h) in c.headings.iter().enumerate() {
-            if left <= 0.0 { break; }
-            let Some(l) = layout::road(land, c.middle, *h, arm_m, luck.why("an old road").nth(i as i64)) else { continue };
-            // The arms meet at the market place, so they are not asked to keep apart.
-            add(l, if c.village.is_some() { StreetPlan::Lane } else { StreetPlan::OldRoad }, &mut laid, &mut left);
-        }
-        // Lanes off the first streets, then lanes off those, until everybody has a room.
-        let plan = if self.new_land { StreetPlan::Grid } else { StreetPlan::Lane };
-        let near = |at: Spot| -at.far(c.middle);
-        let (mut parent, mut tries) = (0usize, 0i64);
-        while left > 0.0 && parent < laid.len() {
-            let luck = luck.why("a lane").nth(parent as i64 * 8 + tries);
-            let long_m = luck.why("how long").between(least, (least + most) / 2.0);
-            let wanted = Wanted { plan, long_m, deep_m: 25.0 };
-            match layout::branch(land, look.day, &laid, parent, &wanted, &near, 1500.0, luck) {
-                Some(l) if tries < 7 => {
-                    add(l, plan, &mut laid, &mut left);
-                    tries += 1;
-                }
-                _ => {
-                    parent += 1;
-                    tries = 0;
-                }
-            }
-        }
-        out
-    }
-}
-
-/// The house that somebody would most likely have built there, in the course of centuries.
-fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, g: &Givens) -> Option<Home> {
-    let let_out = 1.0 - g.get(&EMPTY_USUAL);
-    let room = (curve.edge_room as f64 + saves) * let_out;
-    let mut best: Option<(f64, Home)> = None;
-    for (i, h) in homes.iter().enumerate() {
-        // Whoever built it reckoned a little differently from the next.
-        let a_year = h.a_year(rate) * luck.why("how they reckoned").nth(i as i64).around(1.0, g.get(&DIFFER));
-        let steep = if slope > h.steepest as f64 { 0.3 * room } else { 0.0 };
-        let leaves = (room - a_year - steep) * h.rooms as f64 / h.plot_m2 as f64;
-        // Where nothing is left over anywhere, what costs least is built.
-        let worth = if leaves > 0.0 { leaves } else { (room - a_year - steep) * 1.0e-3 };
-        if best.is_none_or(|b| worth > b.0) { best = Some((worth, *h)); }
-    }
-    best.map(|b| b.1)
-}
-
-/// Houses of one street, built over some generations.
-fn ages(year: i32, home: &Home, count: u32, luck: Chance) -> Vec<First> {
-    let rows = (1 + count / 12).min(4);
-    (0..rows)
-        .map(|i| {
-            let u = luck.why("when they were built").nth(i as i64).unit().max(0.02);
-            let age = (-maths::ln(u) * 0.6 * home.years as f64) as i32 + 1;
-            let n = count / rows + u32::from(i < count % rows);
-            First { build: home.build, wall: home.wall, storeys: home.storeys, built: year - age, count: n }
-        })
-        .filter(|f| f.count > 0)
-        .collect()
 }
 
 /// Gives the houses of the first day to whoever lives from property in the town, once the
@@ -286,7 +178,7 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
         let weights: Vec<f64> = owners.iter().map(|o| o.1).collect();
         let owner = |i: usize| luck.nth(i as i64).pick(&weights).map_or(Party::Council(w.town), |k| owners[k].0);
         for (i, f) in w.first.iter().enumerate() {
-            let houses = Houses { build: f.build, material: f.wall, built: f.built, storeys: f.storeys, count: f.count, empty: 0, owner: owner(i) };
+            let houses = Houses { owner: owner(i), ..*f };
             tray.ground(houses.owner, NO_ANSWER, GroundAct::House { street: w.street, houses });
         }
         crate::ground::take(look, tray, &w.ground, owner(0), None);

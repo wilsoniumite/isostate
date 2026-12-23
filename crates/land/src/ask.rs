@@ -63,7 +63,7 @@ fn wet_at(land: &Land, at: Spot, triangle: usize, height: f64) -> Wet {
     }
     for id in land.near.reaches.at(at) {
         let r = &land.reaches[*id];
-        if shapes::off_line_m(&r.line, at) <= r.wide_m as f64 / 2.0 { return Wet::River(*id); }
+        if shapes::off_line_m(&r.line, at) <= r.bed_m() as f64 / 2.0 { return Wet::River(*id); }
     }
     Wet::Dry
 }
@@ -233,7 +233,7 @@ pub(crate) fn river_from(land: &Land, at: Spot) -> Option<(ReachId, f64)> {
 
 fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
     let r = &land.reaches[reach];
-    (shapes::off_line_m(&r.line, at) - r.wide_m as f64 / 2.0).max(0.0)
+    (shapes::off_line_m(&r.line, at) - r.bed_m() as f64 / 2.0).max(0.0)
 }
 
 pub(crate) fn carries_boats(land: &Land, reach: ReachId) -> bool {

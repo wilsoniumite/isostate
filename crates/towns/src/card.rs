@@ -139,6 +139,7 @@ fn plan_word(plan: StreetPlan) -> &'static str {
         StreetPlan::Curve => "towns.plan.curve",
         StreetPlan::Close => "towns.plan.close",
         StreetPlan::Quay => "towns.plan.quay",
+        StreetPlan::Market => "towns.plan.market",
     }
 }
 

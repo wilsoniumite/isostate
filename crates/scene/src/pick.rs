@@ -178,8 +178,8 @@ pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
     if let Some(link) = bed { return Some(Thing::Link(link)); }
     if let Some((r, off)) = land.river_from(at) {
         // From high up only the large ones can be seen.
-        let wide = land.reaches[r].wide_m as f64;
-        if off < wide * (WIDER as f64 - 1.0) / 2.0 + if wide > reach * 0.4 { reach } else { 0.0 } { return Some(Thing::Reach(r)); }
+        let wide = land.reaches[r].bed_m() as f64;
+        if off <= if wide > reach * 0.4 { reach } else { 0.0 } { return Some(Thing::Reach(r)); }
     }
     if let Some(t) = land.terrain.triangle_at(at) {
         if let Some(b) = basin(land, t as u32).filter(|b| (land.height(at) as f64) < b.level) { if let Some(l) = b.lake { return Some(Thing::Lake(l)); } }
@@ -207,7 +207,7 @@ pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
         }),
         Thing::Link(l) => sight.ways.links.get(l).map(|l| way(l.kind, &l.line)),
         Thing::Street(s) => land.streets.get(s).map(|s| s.line.strip(14.0)),
-        Thing::Reach(r) => land.reaches.get(r).map(|r| r.line.strip((r.wide_m * WIDER).max(6.0) as f64)),
+        Thing::Reach(r) => land.reaches.get(r).map(|r| r.line.strip(r.bed_m().max(6.0) as f64)),
         Thing::Lake(l) => land.lakes.get(l).map(|l| l.edge.clone()),
         Thing::Bed(b) => land.beds.get(b).map(|b| b.edge.clone()),
         Thing::Town(t) => board.towns.get(t).map(|t| {

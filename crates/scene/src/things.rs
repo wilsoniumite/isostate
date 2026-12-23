@@ -2,7 +2,8 @@
 //!
 //! | | |
 //! |---|---|
-//! | `streets`, `houses` | a street filled with the houses the books count in it, and each house |
+//! | `places` | which spot each house of the books has, near by and from afar |
+//! | `streets`, `houses` | a street with its paving, yards and gardens; each house |
 //! | `works`, `steps`, `yard` | a works laid out along the way of its goods; what each plant is made of; finding room |
 //! | `mines`, `ruins` | shafts, wells, pits in steps, tips; and what is left of them |
 //! | `farms`, `public`, `stations` | farmsteads; churches, schools, markets, parks, dams; stations and harbours |
@@ -37,6 +38,7 @@ mod index;
 mod inks;
 mod mines;
 mod people;
+mod places;
 mod public;
 mod put;
 mod ruins;

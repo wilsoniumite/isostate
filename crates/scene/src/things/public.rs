@@ -3,47 +3,59 @@
 
 use super::index::Here;
 use super::put::*;
-use super::{people, seen, streets};
+use super::{people, places, seen};
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
 use board::Thing;
 use kit::{Detail, Ink, PersonState, PieceWhat, PlantPart, PlantWhat, Public, State, WayPart};
-use land::{Site, SiteUse};
+use land::{Site, SiteUse, StreetPlan};
 
 // ---------------------------------------------------------------- the market place
 
-/// Every town meets somewhere. Round the cross stand the stalls, more of them in a larger
-/// town, until shops have taken their trade.
+/// Every town meets somewhere. In the middle of the place stands the cross and round it the
+/// stalls, more of them in a larger town, until shops have taken their trade.
 pub(super) fn markets(b: &mut Bench, here: &Here) {
     let sight = here.sight;
+    let land = &sight.land;
     for (id, t) in sight.board.towns.iter() {
-        if t.gone.is_some_and(|g| g <= sight.day) || t.founded > sight.day || !b.bounds.grown(streets::MARKET_M * 2.0).holds(t.middle) { continue; }
+        if t.gone.is_some_and(|g| g <= sight.day) || t.founded > sight.day || !b.bounds.grown(260.0).holds(t.middle) { continue; }
         let Some(face) = here.face(id) else { continue };
-        let round = streets::MARKET_M - 1.0;
-        // A road that comes in is a site of its own, and the market is held where they meet.
-        let free = |at: Spot| sight.land.under(at).is_some_and(|u| u.wet == land::Wet::Dry) && !sight.land.sites_in(&base::geo::Bounds::of(&[at]), sight.day).into_iter().any(|s| { let s = &sight.land.sites[s]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) });
-        if !free(t.middle) { continue; }
-        let sides = 12;
-        let ring = Ring((0..sides).map(|i| t.middle.step(maths::TAU * i as f64 / sides as f64, round * luck(t.key, "the shape of the market place").nth(i).between(0.85, 1.0))).collect());
-        b.taken.push((ring, if face.paving == GroundInk::Dirt { GroundInk::Dirt } else { GroundInk::Paving }));
+        // The place itself is a street like others, only wider. A post in the wild has none, and
+        // meets where its lanes do.
+        let place = land.streets_in(&base::geo::Bounds::of(&[t.middle]).grown(300.0), sight.day).into_iter().map(|s| &land.streets[s]).find(|s| s.plan == StreetPlan::Market && s.town == id);
+        let (at, angle, long, half) = match place {
+            Some(s) => {
+                let long = s.line.length_m();
+                let Some((at, angle)) = s.line.at(long / 2.0) else { continue };
+                (at, angle, long, s.half_m as f64)
+            }
+            None => (t.middle, luck(t.key, "which way the cross looks").between(0.0, maths::TAU), 26.0, 13.0),
+        };
+        let free = |at: Spot| land.under(at).is_some_and(|u| u.wet == land::Wet::Dry) && !land.sites_in(&base::geo::Bounds::of(&[at]), sight.day).into_iter().any(|s| { let s = &land.sites[s]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) });
+        if !free(at) { continue; }
         let of = Thing::Town(id);
-        let facing = luck(t.key, "which way the cross looks").between(0.0, maths::TAU);
-        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), t.middle, facing, of).put(b);
+        let larger = places::larger(b.size);
+        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), at, angle, of).scaled(larger).put(b);
         if b.detail == Detail::Far { continue; }
         // One stall for every few hundred people who have no shop to go to.
         let shops: u32 = face.shops.values().sum();
-        let stalls = ((face.people as f64 / 250.0).sqrt() * 2.5 - shops as f64 / 60.0).clamp(1.0, 9.0) as usize;
-        for i in 0..stalls {
+        let stalls = ((face.people as f64 / 250.0).sqrt() * 2.0 - shops as f64 / 60.0).clamp(2.0, 16.0) as usize;
+        // In two rows along the place, with room between them and past them for carts.
+        let f = Frame::new(at, angle);
+        const EACH_M: f64 = 11.0;
+        let across = (half * 0.42).min(8.5);
+        let columns = (((long - 24.0) / EACH_M).floor() as usize).max(2);
+        for i in 0..stalls.min(columns * 2) {
             let own = luck(t.key, "a stall").nth(i as i64);
-            let angle = facing + maths::TAU * (i as f64 + 0.5) / stalls.max(5) as f64;
-            let at = t.middle.step(angle, round * 0.62);
-            // A road goes through; nobody sells in the middle of it.
-            let in_the_road = sight.ways.links_in(&base::geo::Bounds::of(&[at]).grown(8.0), sight.day).into_iter().any(|l| !sight.ways.is_natural(l) && sight.ways.links[l].line.nearest(at).is_some_and(|n| n.2 < super::around::half_way(sight, l) + 3.0));
-            if in_the_road || !free(at) { continue; }
-            Item::new(PieceWhat::Way(WayPart::MarketStall), at, angle + maths::PI, of).turn(turn_of(own)).put(b);
+            // From the cross outward, now on this side and now on that.
+            let step = (i / 4) as f64 + 0.9;
+            let (u, v) = (EACH_M * step * if i % 4 < 2 { 1.0 } else { -1.0 }, across * if i % 2 == 0 { 1.0 } else { -1.0 });
+            let spot = f.spot(u + own.why("a little to the side").between(-1.2, 1.2), v);
+            if !free(spot) { continue; }
+            Item::new(PieceWhat::Way(WayPart::MarketStall), spot, angle + QUARTER * if v > 0.0 { -1.0 } else { 1.0 }, of).turn(turn_of(own)).put(b);
         }
-        if b.detail == Detail::Near { people::about(b, t.middle, 5.0, round * 0.5, stalls * 2, PersonState::Carrying, t.key, None, of); }
+        if b.detail == Detail::Near { people::about(b, at, 5.0, half * 0.9, stalls * 2, PersonState::Carrying, t.key, None, of); }
     }
 }
 

@@ -363,6 +363,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         sight,
         when,
         detail: detail_of(key.size),
+        size: key.size,
         bounds: scope.bounds,
         from: scope.from,
         kit,
@@ -373,6 +374,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         smoke: Vec::new(),
         taken: Vec::new(),
         shaped: GroundMesh::default(),
+        trees: Vec::new(),
     };
     things::put_up(&mut bench);
     scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
@@ -386,7 +388,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
     let runs = lay(&scope, &bench, &mut out);
     fields::fences(&scope, kit, &runs, &mut out);
     fields::harvest(&scope, &mut out);
-    woods::plant(&scope, &mut out);
+    woods::plant(&scope, &bench.trees, &mut out);
     wild::animals(&scope, &mut out);
     out.tracts = std::mem::take(&mut scope.tracts);
     out

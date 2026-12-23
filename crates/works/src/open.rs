@@ -9,7 +9,7 @@
 //! It is only a beginning. The years that are lived before the first day put it right.
 
 use crate::Works;
-use crate::edit::{stand_up, take_ground};
+use crate::edit::{stand_up, take_free_ground};
 use crate::found::mind;
 use crate::given::*;
 use crate::memory::*;
@@ -134,7 +134,16 @@ fn place(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, n: usiz
             goods: r.takes.iter().filter(|t| !quick(&facts.goods[t.0])).map(|(g, a)| (*g, a * runs * weeks * 0.5)).chain(std::iter::once((good, r.makes[0].1 * runs * if quick(&facts.goods[good]) { 0.0 } else { 2.0 }))).collect(),
         };
         w.gift = Some(gift);
-        if !small { take_ground(all, id, at, size, build, look, tray); }
+        if !small {
+            // Where the last houses stand, on whichever side there is dry ground, and not where
+            // the streets of the town are to lie.
+            let t = &opening.towns[n];
+            let luck = look.chance.who(key).why("on which side of the town");
+            let dry = |s: &Spot| look.land.under(*s).is_some_and(|u| u.wet == land::Wet::Dry);
+            let edge = || (0..12).map(|i| t.at.step(luck.nth(i).between(0.0, maths::TAU), t.reach_m + 120.0)).find(dry).unwrap_or(t.at);
+            let near = if lode.is_some() { at } else { edge() };
+            take_free_ground(all, id, near, size, build, &|e| !t.stands_on(e), look, tray);
+        }
     }
 }
 

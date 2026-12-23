@@ -4,7 +4,7 @@ use crate::homes::Home;
 use crate::worth::Curve;
 use base::*;
 use board::Market;
-use land::StreetPlan;
+use land::{Houses, StreetPlan};
 use serde::{Deserialize, Serialize};
 
 /// Directions a town is looked at in: a tram along one road makes that side alone longer.
@@ -137,8 +137,6 @@ pub(crate) struct Called { pub since: Day, pub town: TownId, pub street: StreetI
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Along {
     pub town: TownId,
-    /// How far its plots reach back on each side.
-    pub deep_m: f32,
     /// The village it is a lane of. None: it is one of the town's own streets.
     pub village: Option<VillageId>,
     /// Pounds a year that a room here saves its people in journeys, beside one at the edge.
@@ -183,27 +181,24 @@ pub(crate) struct Wish {
 pub(crate) struct NewStreet {
     pub town: TownId,
     pub plan: StreetPlan,
+    pub half_m: f32,
     pub deep_m: f32,
     pub belongs: Belongs,
     pub saves: f32,
     /// Houses of the first day, and the ground they stand on.
-    pub first: Vec<First>,
+    pub first: Vec<Houses>,
     pub ground: Vec<(TractId, i64)>,
     /// Pounds for a square metre of it.
     pub price_m2: f64,
     pub wish: Option<Wish>,
 }
 
-/// Houses that stood before the first day, waiting for an owner.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct First { pub build: BuildId, pub wall: Option<MaterialId>, pub storeys: u8, pub built: i32, pub count: u32 }
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) enum Asked { Node(TownId), Street(Box<NewStreet>) }
 
 /// Houses and ground of the first day whose street has its number.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) struct Waiting { pub street: StreetId, pub town: TownId, pub first: Vec<First>, pub ground: Vec<(TractId, i64)>, pub since: Day }
+pub(crate) struct Waiting { pub street: StreetId, pub town: TownId, pub first: Vec<Houses>, pub ground: Vec<(TractId, i64)>, pub since: Day }
 
 /// A lease agreed yesterday, to be entered today.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

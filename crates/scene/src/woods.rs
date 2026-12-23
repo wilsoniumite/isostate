@@ -17,6 +17,7 @@ use crate::ground::lay::Laid;
 use crate::ground::net::LAST_FINE;
 use crate::ground::zones::{Footing, footing, is_far_wood};
 use crate::ground::Scope;
+use crate::inner::Tree;
 use crate::water::by_month;
 use crate::{LARGER, Lit, Placed, When};
 use base::*;
@@ -175,12 +176,27 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
 }
 
 /// Everything that grows in a patch and is not a crop.
-pub(crate) fn plant(scope: &Scope, out: &mut Laid) {
+pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
     if scope.size > LAST_FINE { return far_trees(scope, out); }
+    gardens(scope, planted, out);
     let mut stands = Stands { scope, trees: BTreeMap::new(), plants: BTreeMap::new() };
     trees(scope, &mut stands, out);
     if scope.size <= 3 { rows(scope, &mut stands, out); }
     if scope.size <= 1 { shrubs(scope, &mut stands, out); }
+}
+
+/// Trees that somebody planted by his house: apples and pears where it is cool, and whatever is
+/// broad and gives shade elsewhere.
+fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
+    for t in planted {
+        let (x, y) = t.at.m();
+        if !scope.is_mine([x, y]) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0) { continue; }
+        let Some(tract) = scope.sight.land.tract_at(t.at) else { continue };
+        let costume = Costume::Tree { shape: PlantShape::Broadleaf, tall: decimetres(t.tall_m), hard: true, sheds: true, tract, turn: (unit(t.key, 2) * 4.0) as u8 };
+        let piece = out.piece(costume);
+        let size = (LARGER as f64 * (0.8 + 0.25 * unit(t.key, 3))) as f32;
+        out.patch.placed.push(Placed { piece, at: scope.stand([x, y], -0.1), turn: (unit(t.key, 4) * maths::TAU) as f32, size: [size; 3], of: Thing::Tract(tract), risen: 1.0, lit: Lit::default() });
+    }
 }
 
 /// Every place of a net of places that falls in this patch. With a level of one, only one place

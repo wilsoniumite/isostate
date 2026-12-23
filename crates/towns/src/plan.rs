@@ -2,6 +2,7 @@
 //! are and why, and how many live in and round each. Everything here is reckoned in food
 //! and in hours, because nothing has a price yet.
 
+use crate::ages::{Ages, Heart, Known, Past, Where, Yard};
 use crate::feeds::{self, Feeds};
 use crate::given::*;
 use crate::markets::{self, Chosen};
@@ -28,6 +29,7 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
         Start::Settled => land.tracts.rows().iter().map(|t| t.into.is_empty() && !t.is_water()).collect(),
         Start::NewLand => {
             land_in_a_corner(land, &feeds, all, beginning.full, g, chance, &mut opening);
+            streets(land, all, g, chance, true, &mut opening);
             return opening;
         }
     };
@@ -53,10 +55,95 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
         // Too poor even for a post by the sum: its people still meet somewhere.
         let best = (0..tracts.len()).max_by(|a, b| people[*a].total_cmp(&people[*b]).then(b.cmp(a)));
         if let Some(i) = best { settle(land, &tracts, &country, &places, &[Chosen { tract: tracts[i], what: Market::Post, next_km: g.get(&FAR_KM) }], full, in_towns, g, chance, &mut opening); }
+        streets(land, all, g, chance, false, &mut opening);
         return opening;
     }
     settle(land, &tracts, &country, &places, &markets, full, in_towns, g, chance, &mut opening);
+    streets(land, all, g, chance, false, &mut opening);
     opening
+}
+
+/// The day before the first, on which all this is drawn.
+fn eve(beginning: &Beginning) -> Day { Day::FIRST - (beginning.years_before.max(0) * calendar::DAYS_IN_YEAR + 1) }
+
+/// Draws the streets of every town and the houses along them, and keeps ground among them for
+/// what a town has in common.
+fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, new_land: bool, opening: &mut Opening) {
+    let day = eve(&opening.beginning);
+    let to = day.year();
+    let known = Known::of(all, std::iter::once(to));
+    let spots: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
+    let grown: Vec<_> = opening
+        .towns
+        .par_iter()
+        .map(|t| {
+            let luck = chance.who(crate::first::key_of_town(land, t.at)).why("its past");
+            // Nobody remembers when the old ones began; their market charters say so.
+            let from = if new_land { to - 1 } else { to - luck.why("how old it is").between(250.0, 700.0) as i32 };
+            let people = t.people as f64;
+            let a_head = g.get(&ROOMS_A_HEAD);
+            let past = Past {
+                from,
+                to,
+                // Slowly at first, and with the setbacks of centuries left out.
+                people: &|y| people * (0.12 + 0.88 * maths::pow(((y - from) as f64 / (to - from).max(1) as f64).clamp(0.0, 1.0), 1.5)),
+                rooms_a_head: &|_| a_head,
+                pace: &|_| 1.0,
+                at_once: &|_| 2.6,
+            };
+            let ages = Ages { all, g, land, day, known: &known, luck, surveyed: new_land };
+            let heart = Heart { at: t.at, roads: roads_out(t.at, &spots, luck), market: true, quay: place::has_landing(land, t.at) };
+            ages.grow(&heart, &past, if new_land { Vec::new() } else { in_common(all, people, from, to, luck) })
+        })
+        .collect();
+    for (t, grown) in opening.towns.iter_mut().zip(grown) {
+        t.streets = grown.streets;
+        t.kept = grown.kept;
+        t.reach_m = grown.reach_m;
+    }
+}
+
+/// The roads go to the nearest towns, and one goes on where it came from.
+pub(crate) fn roads_out(at: Spot, towns: &[Spot], luck: Chance) -> Vec<f64> {
+    let mut others: Vec<Spot> = towns.iter().copied().filter(|s| *s != at).collect();
+    others.sort_by(|a, b| a.far(at).total_cmp(&b.far(at)).then(a.cmp(b)));
+    let mut roads: Vec<f64> = Vec::new();
+    let apart = |a: f64, b: f64| { let d = (a - b).rem_euclid(maths::TAU); d.min(maths::TAU - d) };
+    for o in others.iter().take(6) {
+        let h = crate::layout::angle_to(at, *o);
+        if roads.len() < 4 && roads.iter().all(|a| apart(*a, h) > 0.8) { roads.push(h); }
+    }
+    if roads.is_empty() { roads.push(luck.why("which way the road runs").between(0.0, maths::TAU)); }
+    if roads.len() == 1 { roads.push(roads[0] + maths::PI); }
+    // The lane to the next village, in the widest gap between two roads.
+    while roads.len() < 4 {
+        roads.sort_by(|a, b| a.rem_euclid(maths::TAU).total_cmp(&b.rem_euclid(maths::TAU)));
+        let n = roads.len();
+        let gap = |i: usize| (roads[(i + 1) % n] - roads[i]).rem_euclid(maths::TAU);
+        let widest = (0..n).max_by(|a, b| gap(*a).total_cmp(&gap(*b)).then(b.cmp(a))).unwrap_or(0);
+        if gap(widest) < 1.7 { break; }
+        roads.push(roads[widest] + gap(widest) * luck.why("where the lane goes").nth(n as i64).between(0.42, 0.58));
+    }
+    roads
+}
+
+/// What an old town had in common: a church by the market place and one in each quarter that
+/// could pay for it, a hall for the corn and the cloth, and a house for its council.
+fn in_common(all: &Catalogue, people: f64, from: i32, to: i32, luck: Chance) -> Vec<Yard> {
+    let mut out = Vec::new();
+    let mut put = |key: &str, size: f64, year: f64, where_: Where| {
+        let Some(what) = all.build(key) else { return };
+        let b = &all.builds[what];
+        let size = size.clamp(b.sizes[0], b.sizes[1]);
+        out.push(Yard { year: from + ((to - from) as f64 * year) as i32, what, m2: (b.floor_m2 + b.yard_m2) * size, where_ });
+    };
+    let churches = (people / HEADS_A_CHURCH.value).round().max(1.0);
+    let seats = (people / churches / 700.0).clamp(0.5, 1.8);
+    put("church", seats, 0.02, Where::Middle);
+    put("market_hall", (people / 7000.0).clamp(0.2, 1.2), 0.45, Where::Middle);
+    if people > 3500.0 { put("town_hall", (people / 12_000.0).clamp(0.3, 1.2), 0.6, Where::Middle); }
+    for i in 1..churches as i64 { put("church", seats, luck.why("a church more").nth(i).between(0.35, 0.95), Where::Quarter); }
+    out
 }
 
 /// Gives every market its land, its people, its reason and its name.
@@ -120,6 +207,9 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
             people: (keepers[i] + others * draws[i] / all_draws) as u32,
             country_people: round[i] as u32,
             tracts: std::mem::take(&mut areas[i]),
+            streets: Vec::new(),
+            kept: Vec::new(),
+            reach_m: 0.0,
         });
     }
 }
@@ -176,5 +266,8 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
         people: (people * g.get(&BY_THE_LANDING)) as u32,
         country_people: (people * (1.0 - g.get(&BY_THE_LANDING))) as u32,
         tracts: opening.old_country.clone(),
+        streets: Vec::new(),
+        kept: Vec::new(),
+        reach_m: 0.0,
     });
 }

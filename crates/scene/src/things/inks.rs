@@ -69,8 +69,10 @@ pub(super) fn wall(all: &Catalogue, material: Option<MaterialId>, under: RockId,
 }
 
 /// The roof of a house, from the goods that its cover is made of. `slates` says that the
-/// town splits its tiles from slate.
-pub(super) fn roof(all: &Catalogue, build: BuildId, year: i32, slates: bool) -> Ink {
+/// town splits its tiles from slate today. A roof is laid anew once in two generations, so in a
+/// town that has changed over some are still of the other kind.
+pub(super) fn roof(all: &Catalogue, build: BuildId, year: i32, slates: bool, own: Chance) -> Ink {
+    let slates = slates != (year >= 1800 && own.why("the roof is of another age").happens(0.22));
     let Some(b) = all.builds.get(build) else { return Ink::RedTile };
     let cover = b.parts.iter().find(|p| p.name.contains("cover")).or(b.parts.iter().find(|p| p.name.contains("roof")));
     let Some(first) = cover.and_then(|p| p.ways.first()).and_then(|w| w.goods.first()) else { return Ink::RedTile };

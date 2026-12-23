@@ -6,7 +6,6 @@
 //! surface. Where one runs into the other they stand equally high, and each piece of the
 //! ground lies under one of them only.
 
-use crate::WIDER;
 use crate::ground::near::{Near, off_stretch, round};
 use crate::ground::relief::{Relief, basin};
 use base::geo::Bounds;
@@ -50,9 +49,10 @@ pub(crate) struct Courses {
     near: Option<Near>,
 }
 
-/// Half the width of a river as it is drawn in a patch of a size.
+/// Half the width of a river as it is drawn in a patch of a size: from bank to bank, which is
+/// where the land says that nobody can build.
 pub(crate) fn half_m(r: &Reach, size: u8) -> f64 {
-    (r.wide_m as f64 * WIDER as f64 / 2.0).max(LEAST_HALF_M[size.min(7) as usize])
+    (r.bed_m() as f64 / 2.0).max(LEAST_HALF_M[size.min(7) as usize])
 }
 
 impl Courses {

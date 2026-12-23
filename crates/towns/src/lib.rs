@@ -13,6 +13,7 @@
 //! | File | Says |
 //! |---|---|
 //! | `plan` with `feeds`, `halves`, `markets` | the old country of the first day |
+//! | `ages` | the past of an old town, street by street and house by house |
 //! | `place`, `name` | what a place has to offer, and what it is called |
 //! | `homes`, `worth` | what each home costs to build, keep and warm; what being near is worth |
 //! | `round` | a town looked at afresh, four times a year |
@@ -47,6 +48,7 @@
 //! * People of a town are those whose rooms are in its own streets; whoever rents in one of
 //!   its villages is of the country, whatever they live from (treaty 45).
 
+mod ages;
 mod card;
 mod edit;
 mod feeds;
@@ -133,9 +135,9 @@ impl Towns {
     }
 
     fn lay(&mut self, tray: &mut Tray, who: Party, line: Line, new: NewStreet) {
-        let (town, plan) = (new.town, new.plan);
+        let (town, plan, half_m, deep_m) = (new.town, new.plan, new.half_m, new.deep_m);
         let tag = self.ask(Asked::Street(Box::new(new)));
-        tray.ground(who, tag, GroundAct::LayStreet { town, line, plan });
+        tray.ground(who, tag, GroundAct::LayStreet { town, line, plan, half_m, deep_m });
     }
 
     fn enter_deed(&mut self, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
@@ -274,7 +276,7 @@ impl Towns {
     fn street_laid(&mut self, look: &Look, id: StreetId, new: NewStreet, tray: &mut Tray) {
         let line = &look.land.streets[id].line;
         let middle = line.at(line.length_m() / 2.0).map_or(self.towns[new.town].at, |m| m.0);
-        let Some(town) = self.enter_street(look, id, new.town, middle, new.deep_m, new.belongs, new.saves, tray) else { return };
+        let Some(town) = self.enter_street(look, id, new.town, middle, new.belongs, new.saves, tray) else { return };
         if !new.first.is_empty() {
             self.waiting.push(Waiting { street: id, town, first: new.first, ground: new.ground, since: look.day });
         } else if let Some(w) = &new.wish {
