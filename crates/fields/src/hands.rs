@@ -34,8 +34,15 @@ fn corn(look: &Look, lay: &Lay, tf: &TownFarm) -> Vec<(GoodId, f64, f64)> {
     list.into_iter().map(|(g, there, price, _)| (g, there, price)).collect()
 }
 
-/// Pounds of wages that could be paid out of the barn.
-pub fn corn_for_wages(look: &Look, lay: &Lay, tf: &TownFarm) -> f64 { corn(look, lay, tf).iter().map(|c| c.1 * c.2).sum::<f64>() * look.given(&CORN_IN_WAGES) }
+/// Pounds of wages that could still be promised out of the barn, beside what is promised already.
+pub fn corn_for_wages(look: &Look, lay: &Lay, tf: &TownFarm) -> f64 {
+    let there = corn(look, lay, tf).iter().map(|c| c.1 * c.2).sum::<f64>() * look.given(&CORN_IN_WAGES);
+    let goes: f64 = tf.board.iter().filter_map(|(id, corn)| match look.books.get_deal(*id)?.terms {
+        Terms::Job { hours_a_day, .. } => Some(hours_a_day.to_f64() * *corn as f64),
+        _ => None,
+    }).sum();
+    (there - goes * look.given(&PAID_AHEAD_DAYS)).max(0.0)
+}
 
 /// Somebody was hired today. As much of the wage as the purse will not have by the next weeks is
 /// promised in corn.
@@ -53,7 +60,9 @@ pub fn hired(look: &Look, town: TownId, tf: &mut TownFarm, trade: &TradeDone, ou
     tf.board.push((deal, corn as f32));
 }
 
-/// Once a week everybody who has a part of his wage in corn carries it home.
+/// Once a week everybody who has a part of his wage in corn carries it home. When the barn has no
+/// more for him he has the rest in coin, and from then on the whole of his wage: what is not paid of
+/// that is owed to him in the books, and after some weeks without it he goes.
 pub fn pays(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
     let who = Party::Farms(town);
     tf.board.retain(|(id, _)| look.books.get_deal(*id).is_some_and(|d| d.from == who && d.ended.is_none() && matches!(d.terms, Terms::Job { hours_a_day, .. } if hours_a_day.is_some())));
@@ -61,9 +70,10 @@ pub fn pays(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut T
     let Some(store) = tf.store else { return };
     let mut barn = corn(look, lay, tf);
     barn.reverse();
+    let mut over: Vec<DealId> = Vec::new();
     for (id, corn) in &tf.board {
         let d = look.books.deal(*id);
-        let Terms::Job { hours_a_day, .. } = d.terms else { continue };
+        let Terms::Job { trade, hours_a_day, wage } = d.terms else { continue };
         let Some(home) = look.books.store_at(d.to, town) else { continue };
         let mut owed = hours_a_day.to_f64() * *corn as f64 * books::WORKING_DAYS as f64;
         while owed > 0.0 && let Some((good, there, price)) = barn.last_mut() {
@@ -74,5 +84,12 @@ pub fn pays(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut T
             if much.is_some() { out.book(who, TAG_PAY, BookAct::Move { from: store, to: home, good: *good, most: much, why: Why::Wages }); }
             if *there <= 1e-6 { barn.pop(); } else { break; }
         }
+        let lacks = Coin::from_f64(owed);
+        if lacks.is_none() { continue; }
+        out.book(who, TAG_PAY, BookAct::Pay { from: d.from_purse, to: d.to_purse, most: lacks, why: Why::Wages });
+        let terms = Terms::Job { trade, hours_a_day, wage: Price::from_f64(wage.to_f64() + *corn as f64) };
+        out.book(who, TAG_DEAL, BookAct::Alter { deal: *id, terms, until: d.until });
+        over.push(*id);
     }
+    tf.board.retain(|b| !over.contains(&b.0));
 }
