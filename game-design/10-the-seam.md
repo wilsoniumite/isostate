@@ -12,7 +12,7 @@ How the game is sewn on to the sandbox, and in what order. The first thing to pl
 - **[Rivals by the rule](table/4-the-others.md).** Each April Claude writes their answers down before it hears yours, so nobody can say it peeked.
 - **[A page for the Claude who hosts](table/1-how-to-host.md).**
 
-**It has been tried twice,** by two pairs of agents who could not see each other's papers, seven and eight years each ([what play taught](notes/what-play-taught.md)). It works better than anything else in this study. It also takes long: by the number of words, an hour and a half to two hours for seven years, and more if you think. Stop when you like. It keeps.
+**It has been tried three times,** by pairs of agents who could not see each other's papers, over seven, eight and three years ([what play taught](notes/what-play-taught.md)). It works better than anything else in this study. It also takes long: by the number of words, an hour and a half to two hours for seven years, and more if you think. Stop when you like. It keeps.
 
 It must tell us:
 

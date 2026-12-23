@@ -107,9 +107,17 @@ What the two players said to the five questions, at the end of the evening or in
 | **The other springs** | "I meddled. I never felt I was waiting" | "I sold them. That is where I won." Twice there was nothing at stake |
 | **Where to stop** | Nowhere. Bored whenever the box was empty again | The day the bill was law, "because nothing could take it away again" |
 
-**What both missed:** somebody who truly turns on them. The warm one: "nobody I liked ever really turned on me. I'd have believed it even more if one of them had." The cold one: "A cynic loses nothing by being good." And neither ever broke a promise, so nobody knows yet what that is like.
+**What both missed:** somebody who truly turns on them. (Both of these were played before Silas Rook.) The warm one: "nobody I liked ever really turned on me. I'd have believed it even more if one of them had." The cold one: "A cynic loses nothing by being good." And neither ever broke a promise, so nobody knows yet what that is like.
 
 **What nobody had expected:** the best things were on no list. A road with half a gate. Harbour mud for the banks of the fens. An iron bell, so that the fishermen's wives need not stand in the fog and hit pans. A stool.
+
+**The third evening, [Edmund](../table/evenings/3-edmund.md),** was played with everything above mended: another January, a treasurer who speaks up, rivals who ride, and Silas Rook, who means it. Three years, 22 minutes for two agents. *(It begins in the January that lies ready for Stella. She should play first.)*
+
+- **It bites.** "Hot seat, properly. Lydia, I wanted to win against her every single time and she kept being cleverer." Caleb did ride, and stood in Clayford from May. In April 1751 a law hung at five to five on a fisherman whom the player had only ever asked politely.
+- **The promise priced afterwards works when it is small.** Corn in the barn at Skell cost £15 to sign and £130 a year later. "I barely noticed signing, and that's the one that came back with snow on its collar."
+- **So does the siphon.** Half a line from each chief felt like "slicing salami", until there were no halves left and Crewe put his ruler down across the page. He went, and Lydia had him by Michaelmas.
+- **The best of the springs that were not theirs** was one in which Lydia offered £260 a year for doing something rotten.
+- **Still wrong:** January. "Too many sums at once, I started saying *pay it* just to get out." And in summer they did not always know what going somewhere was for.
 
 ## What was good, and is kept at any price
 

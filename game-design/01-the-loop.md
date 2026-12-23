@@ -80,7 +80,7 @@ Sometimes it simply goes well. One February Judith stands in the mud with sixty 
 ## Open
 
 - **Whether it is fun.** Each evening was played by two agents who could not see each other's papers, and only one knew the rules. It is still nobody but Claude.
-- **Whether it bites.** After nearly five kind years one player asked: "Is somebody out there actually angry with me and I haven't heard?" In the seventh her works master told her no.
-- The once in a life and the small kindness have been tried by nobody, the dinner only in sums.
+- **Whether it bites.** After nearly five kind years one player asked: "Is somebody out there actually angry with me and I haven't heard?" Since then the table has an enemy who means it, and rivals who ride. The player of [the third evening](table/evenings/3-edmund.md) called it "hot seat, properly". (That one begins in your own January. Play first.)
+- The once in a life has been tried by nobody. The dinner and the small kindness have been played for three years, and the dinner never at your own table.
 - Whether chairs want different enough things in one year ([5](05-the-promises.md)).
 - How long a life takes ([8](08-three-hundred-years.md)), and whether one law or one furnace stands out from chance ([10](10-the-seam.md)).

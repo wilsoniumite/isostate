@@ -6,7 +6,7 @@ You asked Claude to fight for its own ideas. So this page, in Claude's voice, li
 
 **1. A promise, before money.**
 You said: siphon from the company to get weight, and use the weight on the region.
-It is that way round again, after the first draft had it backwards. But coin only holds a chair that does not care and that nothing else holds, for one spring. For anything that matters it takes a promise. *Why:* money has a price and that is the end of it. A promise is priced later, by the region, and not even we know how. In the sums for the second draft, where coin was strong, a house that paid four pounds a chair and never gave its word won fifteen laws of fifteen. *What would change this:* if you play it and miss buying people outright.
+It is that way round again, after the first draft had it backwards. But coin only holds a chair that does not care, for one spring. For anything that matters it takes a promise. *Why:* money has a price and that is the end of it. A promise is priced later, by the region, and not even we know how. In the sums for the second draft, where coin was strong, a house that paid four pounds a chair and never gave its word won fifteen laws of fifteen. *What would change this:* if you play it and miss buying people outright.
 
 **2. How much you siphon is counted in people.**
 You said: how much you siphon off could change.

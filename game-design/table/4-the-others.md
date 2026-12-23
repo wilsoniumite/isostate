@@ -27,7 +27,7 @@ What each wants stands in the News every January. It lays the first on its list 
 1. Count each bill as it stands now, with all holds and no answers.
 2. A house cares about a bill that brings or costs it 30 or more. It looks at the one it cares about most, among those that one or two chairs could turn. Remember that a tie is a no.
 3. If its side is behind by one or two, or ahead by one or two, it answers. Otherwise it keeps its hands in its pockets.
-4. It lays coin on the first chair on its list that shrugs at this bill and that nothing else holds. If there is none, and a promise is free, it promises the chair that would turn the vote for the fewest days. If neither, it does nothing.
+4. It lays coin on the first chair on its list that shrugs at this bill, and whose holder, if it has one, does not care about it. If there is none, and a promise is free, it promises the chair that would turn the vote for the fewest days. If neither, it does nothing.
 5. **It does not go twice running to a chair where it was outbid.** It takes the next on its list.
 
 Two houses on one side do not talk to each other. They may well both pay Clayford.
@@ -48,17 +48,17 @@ When a bill passes or falls because of the player and that costs a house 100 or 
 
 **First he says what he would take instead.** One of these, whichever the player can give: her chairs for his bill, when it comes, both springs. Or two thirds of the sum in coin. Or that a law is not laid. The player can always offer something else. He takes it if it is worth as much by his own sum, and not because she asked nicely. If nothing is agreed when he says it, he rides, and bargains again after a month at the gate.
 
-**If the player's head goes to where he stands:** the one whose people have lived there longer is heard, and the other's gift sleeps. Peter has been in Skell since 1744, and no Thorne has ever lived there. At Garing it is the other way round.
+**If the player's head goes to where he stands:** the one whose people have lived there longer is heard, and the other's gift sleeps. Peter has been in Skell since 1744, and no Thorne has ever lived there. At Garing it is the other way round. Where neither house ever lived, whoever came first is heard.
 
 ## And one who means it
 
 **Silas Rook,** 44, is no house. He behaves like one of the enemies of rule 44, though Josiah made him and no gift did, and comes to see her in the first autumn. He was clerk at the works. In 1738 Josiah dismissed him over thirty pounds. A year later Nathaniel Hale found the thirty pounds behind the desk. **Hale has never told anybody, and will, if he is asked about Rook.** Rook has done well since, in foreign iron. He is clever, rude about the dead, and right about one thing every time. He eats with his mouth open. He does not come to supper, he has no secret sorrow, and he never becomes a friend.
 
 - **He asks first,** each autumn: £600, and three lines in the News that say *Josiah Marlow was a thief,* in his own wording.
-- **His gift:** where he stands, nobody hires on with a Marlow. He uses it on her works, a month at a time, in the year after each no.
+- **His gift:** where he stands, nobody hires on with a Marlow. He uses it on her works, a month at a time, in the year after each no. A month costs £60 of the next plan, once.
 - **After the third no he wants the name off the gate.** Then he puts £100 behind the best offer for any chief who is against her, buys any promise of hers that may be sold, and adds £50 in April to the coin of a house that is against her bill.
 - **He can be paid,** late as well, for each lost year. He counts it at the table, and tells the whole of Oldmouth what it was for.
-- **If she tells him about the thirty pounds,** he goes white, says nothing for a year, and then asks for twelve hundred. He is right about that too.
+- **If he hears about the thirty pounds,** from her or from Hale (who may say it with Rook in the room), he goes white and leaves without a word. That winter he stands at Garing for a month and speaks to nobody. The next autumn he asks for twelve hundred. He is right about that too. The truth buys no peace. It only makes him right.
 
 He is there because both trial players missed somebody like him. Do not soften him.
 
