@@ -197,8 +197,13 @@ impl Fields {
         if town.index() >= self.towns.len() { return; }
         // Each tract goes to whatever market is nearest to it now; those that have none in
         // reach go with the town.
+        if let Some(to) = into {
+            let ended = look.board.towns.get(to).is_some_and(|t| t.gone.is_some());
+            if !ended && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, to, tray); }
+        }
         let theirs: Vec<usize> = (0..self.town_of.len()).filter(|i| self.town_of[*i] == town.0).collect();
         let mut goes: Vec<(TownId, f32)> = Vec::new();
+        let mut each: Vec<(TractId, TownId)> = Vec::new();
         for i in theirs {
             let reach = choose::reach(look, TractId(i as u32));
             let next = [reach.near, reach.next].into_iter().flatten().map(|n| n.0).find(|t| *t != town && self.towns.get(t.index()).is_some_and(|t| t.alive));
@@ -206,7 +211,7 @@ impl Fields {
                 self.town_of[i] = NOWHERE;
                 continue;
             };
-            tray.call(Call::District { tract: TractId(i as u32), from: Some(town), to });
+            each.push((TractId(i as u32), to));
             let ha = farmed(&self.ground[i]);
             match goes.iter_mut().find(|g| g.0 == to) {
                 Some(g) => g.1 += ha,
@@ -227,6 +232,12 @@ impl Fields {
         old.alive = false;
         old.first = None;
         self.towns[town.index()] = old;
+        // Nobody farms for a town that is not there, not even until tomorrow. The others hear of
+        // it then, and whoever would have it otherwise says so like anybody.
+        for (tract, to) in each {
+            tray.call(Call::District { tract, from: Some(town), to });
+            ground::district(self, look, tract, to, tray);
+        }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
         if let Some(to) = heir {
             tray.book(Party::Farms(town), TAG_DEAL, BookAct::PassOn { from: Party::Farms(town), to: Party::Farms(to), home: to });
