@@ -45,6 +45,8 @@ pub struct Workplace {
     pub mind: Habit,
     /// Weeks of sales it likes to have on the shelf.
     pub cover: f64,
+    /// Put by to live on while people come round to what it is the first to sell.
+    pub lean: Option<Lean>,
     /// Plants on their way.
     pub coming: Vec<Coming>,
     /// Steps that will be built on its ground once that is staked.
@@ -87,6 +89,15 @@ pub struct Workplace {
     pub touched: Day,
 }
 
+/// Pounds to live on in the first years, and over how many years they are used up once everything
+/// stands that was planned. Until then all of it is kept.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lean { pub coin: f64, pub years: f64, pub since: Option<Day> }
+
+impl Lean {
+    pub fn left(&self, day: Day) -> f64 { self.coin * (1.0 - self.since.map_or(0.0, |s| day.years_since(s)) / self.years.max(0.1)).clamp(0.0, 1.0) }
+}
+
 /// A plant and the one way of making it was built for. For small works, all their plants
 /// of one kind together.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -95,6 +106,8 @@ pub struct Line {
     pub build: BuildId,
     /// In the sizes of the build, all of them together.
     pub size: f64,
+    /// How much more or less it does here than where its recipe was written (`cost::by_sky`).
+    pub sky: f64,
     pub count: u32,
     pub year: i16,
     /// How much of its life each part of the build has behind it, 1 being worn out; and how
@@ -394,6 +407,7 @@ impl Line {
             recipe,
             build,
             size,
+            sky: 1.0,
             count: count.max(1),
             year: year as i16,
             worn: vec![0.0; lasts.len()],
@@ -419,10 +433,10 @@ impl Line {
     pub fn main(&self, facts: &Catalogue) -> GoodId { facts.recipes[self.recipe].main() }
     /// Measures of the main product in one run.
     pub fn out(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].makes[0].1 }
+    /// Runs in a year of all of it, while it is new and nothing is lacking.
+    pub fn full(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].runs_a_year * self.size * self.sky }
     /// Runs in a week when nothing is lacking.
-    pub fn most(&self, facts: &Catalogue) -> f64 {
-        facts.recipes[self.recipe].runs_a_year * self.size / WEEKS_IN_YEAR * self.fit()
-    }
+    pub fn most(&self, facts: &Catalogue) -> f64 { self.full(facts) / WEEKS_IN_YEAR * self.fit() }
     /// What wear has left of it. A part past its life still serves, worse every month,
     /// and by half a life more it is done for.
     pub fn fit(&self) -> f64 {
@@ -465,7 +479,7 @@ impl Workplace {
         for l in &self.lines {
             let hours: f64 = facts.recipes[l.recipe].hours.iter().map(|h| h.hours).sum::<f64>().max(1e-6);
             done += l.runs * hours;
-            could += facts.recipes[l.recipe].runs_a_year * l.size / WEEKS_IN_YEAR * hours;
+            could += l.full(facts) / WEEKS_IN_YEAR * hours;
         }
         if could > 0.0 { (done / could).min(1.0) } else { 0.0 }
     }
@@ -493,10 +507,15 @@ impl Workplace {
         self.mends.iter().flat_map(|m| m.goods.iter()).filter(|g| g.0 == good).map(|g| g.1).sum()
     }
 
-    /// The working coin it keeps: some weeks of what it lays out.
+    /// The working coin it keeps: some weeks of what it lays out, and what is left of the coin for
+    /// its first years.
     pub fn keeps(&self, look: &Look) -> f64 {
-        self.outlay().max(self.wages()) * look.given(&PURSE_WEEKS)
+        self.outlay().max(self.wages()) * look.given(&PURSE_WEEKS) + self.lean.map_or(0.0, |l| l.left(look.day))
     }
+
+    /// Is a part of what was planned for it still rising? Then what stands already has not had
+    /// its chance: there is current, and the lamps are not made yet.
+    pub fn is_half_done(&self) -> bool { !self.later.is_empty() || self.coming.iter().any(|c| !c.change && !c.halted) }
 
     /// Coin that is not spoken for.
     pub fn free(&self, look: &Look) -> f64 {

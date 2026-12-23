@@ -33,7 +33,7 @@ A file holds one [[edit]] for each, with the day it takes effect:
 
   what            and beside it
   rename          town, name
-  coin            pounds, and to = \"council\", \"farms\", \"state\"; with town
+  coin            pounds, and to = \"people\", \"council\", \"farms\", \"state\"; with town
   goods           town, good, amount
   people          town, people (below nought sends them away)
   harvest         town, times
@@ -149,10 +149,11 @@ impl Written {
             "coin" => {
                 let coin = Coin::from_f64(l.number("pounds")?);
                 let to = match l.text("to")?.as_str() {
+                    "people" => return Ok(EditWhat::GiveTown { town: l.town("town")?, coin }),
                     "council" => Party::Council(l.town("town")?),
                     "farms" => Party::Farms(l.town("town")?),
                     "state" => Party::State,
-                    other => return Err(Trouble::Wrong(format!("to = \"{other}\": there is council, farms and state"))),
+                    other => return Err(Trouble::Wrong(format!("to = \"{other}\": there is people, council, farms and state"))),
                 };
                 EditWhat::GiveCoin { to, coin }
             }

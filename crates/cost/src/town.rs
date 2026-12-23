@@ -47,8 +47,8 @@ pub(crate) struct Sheet {
     pub common: f64,
     /// What clerking is multiplied by.
     pub office: f64,
-    /// The law keeps machines from what only a person may do.
-    pub kept_work: bool,
+    /// By kind of work: the law keeps it for people, and no machine may take any of it.
+    pub kept: Vec<bool>,
     /// By helper: hours of hands' work that it does in an hour of its own here. Nought where
     /// nobody knows it. Those who only just heard of it get less out of it for the same coal,
     /// the same minder and the same wear, so the first machines pay in few places, and in
@@ -127,6 +127,7 @@ pub(crate) fn paid_t(look: &Look, good: GoodId) -> Option<f64> {
     let t = g.weight_t.max(g.bulk_m3 / look.given(&CART_M3).max(0.1));
     match g.travels {
         Travels::Never | Travels::Pipe | Travels::Wire => None,
+        Travels::Signal => Some(0.0),
         Travels::OnFoot => Some(g.weight_t * look.given(&ON_FOOT)),
         Travels::Loose | Travels::Sacks | Travels::Boxed | Travels::Tank => Some(t),
     }
@@ -160,7 +161,7 @@ impl Sheet {
             wages: facts.trades.ids().map(|t| wage(look, town, page, common, t)).collect(),
             common,
             office: effects.times(Some(town), "office.hours", None),
-            kept_work: effects.to(Some(town), "law.kept_work", None).is_some_and(|x| x >= 1.0),
+            kept: page.packed.kinds.iter().map(|k| effects.keeps(town, &facts.trades[k.trade].name, Some(k.task))).collect(),
             does: facts.helpers.iter().map(does).collect(),
             rents,
             brought: Slots::new(facts.goods.len()),
@@ -293,7 +294,12 @@ impl<'t> Town<'t> {
     /// and whether anybody pays that price. A load that comes by pipe or wire is sold in the town where the wire ends,
     /// and where there is none nobody can fetch it with a cart.
     fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64, bool)) {
-        let (Some(routes), Some(t)) = (self.routes, paid_t(&self.look, good)) else { return };
+        let Some(t) = paid_t(&self.look, good) else { return };
+        if self.facts().goods[good].travels == Travels::Signal {
+            // It comes to whoever listens, by no road.
+            return self.page.sellers(&self.look, good).iter().filter(|s| s.0 != self.id).for_each(|(_, price, sold)| each(*price, 0.0, *sold));
+        }
+        let Some(routes) = self.routes else { return };
         for (town, price, sold) in self.page.sellers(&self.look, good) {
             if *town != self.id
                 && let Some(Some(route)) = routes.loads.get(*town)

@@ -1120,9 +1120,9 @@ forms_kj = 577.6
 density = 6950
 hardness = 6.5
 melts_c = 1630
-traces = { Fe = 0.005, Ta = 0.003, Nb = 0.003, W = 0.002 }
+traces = { Fe = 0.005, Ta = 0.003, Nb = 0.003, W = 0.002, In = 0.0009 }
 mark = "unchecked"
-source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+source = "Indium from memory: next to none in most tin ores and a kilogram a tonne in the richest, of which this is one. The rest: Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
 
 [[mineral]]
 key = "ferberite"
@@ -1252,9 +1252,9 @@ forms_kj = 837
 density = 4900
 hardness = 3.7
 melts_c = 865
-traces = { Co = 0.01, Pd = 5e-06, Pt = 3e-06, Se = 0.0001 }
+traces = { Co = 0.01, Pd = 1.5e-05, Pt = 1.4e-05, Se = 0.0001 }
 mark = "unchecked"
-source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+source = "Platinum and palladium from memory of Sudbury: about a gram of the two in a tonne of rock with 12 kg of nickel. The rest: Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
 
 [[mineral]]
 key = "millerite"
@@ -1465,9 +1465,9 @@ forms_kj = 6872
 density = 3200
 hardness = 5
 melts_c = 1650
-traces = { U = 0.0001, Cd = 2e-05, Ce = 0.002, Sr = 0.003, Cl = 0.001 }
+traces = { U = 0.0001, Cd = 2e-05, Ce = 0.0045, Sr = 0.003, Cl = 0.001 }
 mark = "unchecked"
-source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+source = "Cerium stands for all rare earths, some four kilograms in a tonne of rock, from memory: the phosphates of Florida have less than one, those of the Kola peninsula nine. The rest: Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
 
 [[mineral]]
 key = "hydroxylapatite"

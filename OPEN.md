@@ -103,6 +103,54 @@ What each mender said of their own work, before anything had been run. Check in 
 * `building::DRY_DAYS` and `fields::DRY_SEASON` are one number in two crates, and so are the walking pace
   of `towns` and `building`.
 
+**what only works together, and what councils and laws do** (23 December 2026)
+* A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
+  current, so it waits until a station stands. Nobody has watched that chain to its end.
+* A station and an exchange were founded for homes in trials where every founder looks at something
+  new (`works::given::CURIOUS=1`; it is one in four otherwise). Neither was built within the year. The
+  founders had put 387 and 280 pounds into the building; the station's builders then asked for loans of
+  5,000 to 27,000 pounds, the exchange's for 11,000 to 46,000. A bank lent on the exchange every week
+  and took nearly all of it back the next morning, when it had read the plan (`banks/papers.rs`): the
+  plan keeps what it was to earn on the day it was made, while its bill follows the prices.
+* What a founder reckons with is what homes would give *today*. In a town that has just had coin
+  given to it by an edit prices run away within weeks, and a plan that paid in February pays no
+  more in April. Trials with edits should give little coin and look early.
+* What a founder of a gasworks or a power station expects of homes is what they would give for gas or
+  current. That they also pay for being joined, and that the mains are his to lay, he learns only when
+  the works stands (`works/demand.rs`, `building/nets.rs`).
+* A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
+  kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
+* An evening that a park, a church or a library gives shows in how far people have what they want
+  (`people.want.met`), and nobody buys less of other pleasure for it. A labourer of 1750 plans a
+  fifth of an evening a year and the church gives him ten, so to count them as the same thing would
+  end what is sold for pleasure. The want has to say first what of it is bought.
+* A telephone exchange takes current, a kilowatt hour a month for each line, and makes nothing where
+  none is sold. A founder builds a generator with it; one that the player sets down by hand does
+  not have it and stands idle, whatever coin it has. The first ones ran on jars of zinc.
+* A works that is set down by hand within a week of the town hearing of the idea gets one pound: what
+  its parts cost is not worked out until the town's costs are (`works/edit.rs`, `stand_up`).
+* The one station of the trials that could be traced from its founder to its last day, a picture
+  house's own, made current on 7 September 1750 and failed on 21 October owing 1,708 pounds.
+* `the_crafts` stops the mills where the same good is also made by hand. A lorry without a driver in
+  an open pit, and a tractor without one, are helpers of miners and farmhands, and the law on
+  driving does not reach them.
+* What is stolen goes from merchants only. Works, homes and barns lose nothing.
+* `law_accounts` is asked for by firms with ground of their own, a few hours a week in a town, and
+  in fifteen months of the small region not one hour was sold: chambers are kept by a `manager`, and
+  in 1750 there is none for hire anywhere. For the same reason **the old country's court never
+  sits** (`state` asks for six hours a day of a `manager` in vain), so trust in it runs out within
+  some years and lenders count on a quarter less of every pledge. Whoever gives the first people
+  their trades has to give a few of them this one. Whoever writes the sale of land should have the
+  notary paid there as well, and the court should buy its advocates.
+* Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
+  each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
+  it has a waterworks)
+  and `car_park` (a council, once there are cars).
+* A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
+  whether there is one.
+* NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
+  library are guesses or from memory.
+
 ## What a second pair of eyes saw in the first towns at true size (23 December 2026)
 
 True size stays: up to some 5 km it wins clearly. From 20 km outward towns lose against trees and

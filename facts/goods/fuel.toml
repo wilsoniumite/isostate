@@ -1015,10 +1015,12 @@ hours = { tending = 0.08, judging = 0.02 }
 craft = "fitter"
 plant = "wind_farm"
 runs_a_year = 28000
-wears = { lubricating_oil = 0.00003 }
+sky = { by = "wind", hours = 2800 }
+wears = { lubricating_oil = 0.00003, lithium_battery = 0.03 }
+instead = { lithium_battery = { takes = { diesel = 0.03 } } }
 knows = ["large_wind_turbine", "transformer"]
 mark = "unchecked"
-source = "ten megawatts turning at a third of full strength over the year, as on windy coasts"
+source = "ten megawatts turning at a third of full strength over the year, as on windy coasts; elsewhere the place decides. For still days a seventh of it goes through batteries, each good for some five thousand fillings, or an oil engine stands by for an eighth of the hours"
 
 [[recipe]]
 key = "electricity.sun"
@@ -1027,9 +1029,12 @@ hours = { tending = 0.05, judging = 0.02 }
 craft = "fitter"
 plant = "solar_field"
 runs_a_year = 13000
+sky = { by = "sun", hours = 1300 }
+wears = { lithium_battery = 0.08 }
+instead = { lithium_battery = { takes = { diesel = 0.1 } } }
 knows = ["solar_cell", "transformer"]
 mark = "unchecked"
-source = "ten megawatts of panels at 1,300 full hours: 950 in a cool country, 1,900 in a desert"
+source = "ten megawatts of panels at 1,300 full hours: 950 in a cool country, 1,900 in a desert, as the place has it. Two fifths of it are wanted after dark and go through batteries, each good for some five thousand fillings, or an oil engine runs through the night"
 
 [[recipe]]
 key = "electricity.uranium"

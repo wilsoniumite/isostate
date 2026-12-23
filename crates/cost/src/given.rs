@@ -135,6 +135,9 @@ base::givens! { pub GIVENS:
     PLOT_DEEP = 40.0, "m", Unchecked, "a plot of a terrace is some 25 to 40 m deep; as in land";
     /// Metres of new course for a road or railway that has to make room.
     NEW_COURSE = 300.0, "m", Chosen, "round a plot of a hectare or two, with the bends";
+    /// Of what a pledge fetches in a hurry, the part that a lender never sees where no court makes
+    /// anybody hand it over.
+    NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
 
     // Pipes and wires
     /// Of its income, what the home in the middle would give for being joined to a pipe or a wire,

@@ -162,8 +162,12 @@ base::givens! { pub GIVENS:
     BENDS = 1.0, "in a hundred for one in a hundred", Chosen, "what a founder supposes; the buyers decide themselves";
     /// The same for what comes from kitchens, fields and far off, when it gets cheaper.
     OTHERS_BEND = 3.0, "in a hundred for one in a hundred", Chosen, "a guess: hand work gives way soon";
-    /// Share of what is spent on a want that a founder thinks a new good will get at first.
-    NEW_SHARE = 0.05, "share", Chosen, "a guess: a few buy it because it is new";
+    /// Share of the works that could use a new good in what they make which a founder thinks will do
+    /// so at first.
+    NEW_SHARE = 0.05, "share", Chosen, "a guess: a few try it because it is new";
+    /// Years over which homes and works come round to something that pays for them and that they
+    /// have never had. A founder waits so long for all of them, and for half on the mean.
+    FILLS = 5.0, "years", Unchecked, "from memory: the first telephone exchanges and lighting stations had most of the subscribers they were built for within three to seven years";
     /// Of what is over in a firm so much is shared out every quarter.
     SHARED_OUT = 0.5, "share", Chosen, "a guess: owners like an even income better than a large one";
     /// What a firm that is wound up asks for what is left on its shelves.
@@ -207,4 +211,10 @@ base::givens! { pub GIVENS:
     WOODS_KM = 5.0, "kilometres", Chosen, "a guess: from the nearest wood that is not yet cut down";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
+
+    // ---------------------------------------------------------------- papers
+    /// Hours of a lawyer or an accountant that a firm wants in a year for each works with ground of
+    /// its own, and for each partner among its owners.
+    PAPERS_A_WORKS = 12.0, "hours a year", Chosen, "a guess: a lease, the hirings and the yearly account";
+    PAPERS_AN_OWNER = 2.0, "hours a year", Chosen, "a guess: his part has to be written out and proved";
 }

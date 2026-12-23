@@ -814,6 +814,7 @@ takes = { steel = 0.1 }
 asks = { edge_saw = 0.02 }
 hours = { tending = 30 }
 craft = "machine_hand"
+spares = ["smith"]
 plant = "machine_shop"
 runs_a_year = 3300
 power_kwh = 40
@@ -974,6 +975,7 @@ makes = { cotton_gin = 1 }
 takes = { sawn_timber = 0.2, steel = 0.17, cast_iron = 0.16 }
 hours = { tending = 320, judging = 4.3 }
 craft = "machine_hand"
+spares = ["smith"]
 plant = "machine_shop"
 runs_a_year = 310
 wears = { tools = 0.0016 }
@@ -1393,6 +1395,7 @@ takes = { steel = 0.85, tool_steel = 0.1, timber = 0.25 }
 asks = { edge_saw = 0.2 }
 hours = { tending = 215, judging = 4 }
 craft = "machine_hand"
+spares = ["smith"]
 heat_mj = 14000
 heat_c = 1150
 fuels = ["coke", "coal", "town_gas", "natural_gas"]
@@ -1412,6 +1415,7 @@ takes = { steel = 0.6, high_speed_steel = 0.04, polyethylene = 0.18, copper_wire
 asks = { edge_fast = 1 }
 hours = { tending = 260, judging = 5 }
 craft = "machine_hand"
+spares = ["smith"]
 heat_mj = 8000
 heat_c = 1150
 fuels = ["town_gas", "natural_gas"]
