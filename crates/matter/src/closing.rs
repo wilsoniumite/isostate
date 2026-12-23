@@ -33,19 +33,14 @@
 
 use crate::{Terms, spine::hands};
 use base::*;
-use facts::{Catalogue, Crop, FarmWork, FieldWork, HAND_KW, Hours, Measure, Task, TurnsBy, load};
+use facts::{Catalogue, Crop, FarmWork, FieldWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Measure, Task, TurnsBy, YEAR_HOURS, load};
 use std::collections::BTreeMap;
 
 base::givens! { pub(crate) GIVENS:
-    /// What a year of learning adds to an hour's pay, as a share, before any region has
-    /// wages of its own.
-    LEARNING = 0.06, "a year", Unchecked, "what later studies of schooling find, six to ten in a hundred, from memory";
     /// Hours to bring in a tonne of what is worn out, scrap or rags or old paper.
     PICKS = 40.0, "hours a tonne", Chosen, "a guess: a man and a barrow from door to door, two or three hundredweight a day and more from a works";
     /// What people ask for waiting.
     PATIENCE = 0.10, "a year", Chosen, "Stella, 19 Dec 2026";
-    /// Hours of common work that a hectare of ploughland is let for by the year.
-    HECTARE = 200.0, "hours", Unchecked, "England about 1750: twelve shillings an acre, at sixteen pence a day of ten hours, from memory";
     /// Rent of pasture and woodland beside ploughland.
     ROUGH_GROUND = 0.3, "share", Unchecked, "from memory of rentals: a third, and less on hills";
     /// Dry fodder that a hectare of pasture gives in a year.
@@ -56,9 +51,6 @@ base::givens! { pub(crate) GIVENS:
     FELL = 2.5, "hours a cubic metre", Unchecked, "from memory, with axe and horse";
     /// Hours to kill a beast in the yard and cut it up, for each tonne of what it gives.
     KILL = 25.0, "hours a tonne", Unchecked, "from memory: a man and a boy did an ox in half a day";
-    /// Hours in a year that hands are at work, and a machine beside them. A region goes by
-    /// the working year of `cost`; this is for whoever asks before there is one.
-    AT_WORK = 2576.0, "hours a year", Read, "men in England in 1760: Voth 2001, table 5 (comparison/numbers/world.csv), as in cost";
     /// What something that only ever falls off is taken to be worth beside the main thing, by
     /// the tonne, unless its users would give less.
     BESIDE = 0.25, "share", Unchecked, "about 1750 straw stood at an eighth of wheat, tallow and hides somewhat above beef, manure and slag at next to nothing: from memory, and the middle of a wide field";
@@ -89,7 +81,7 @@ const NEVER: f64 = f64::INFINITY;
 
 impl Default for Terms {
     fn default() -> Self {
-        Terms { learning: LEARNING.value, patience: PATIENCE.value, hectare_hours: HECTARE.value, year_hours: AT_WORK.value }
+        Terms { learning: LEARNING.value, patience: PATIENCE.value, hectare_hours: GROUND_HOURS.value, year_hours: YEAR_HOURS.value }
     }
 }
 

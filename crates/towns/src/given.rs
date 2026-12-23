@@ -136,7 +136,7 @@ base::givens! { pub GIVENS:
     /// Share of the houses of wood and straw that burn down in a year where they stand close.
     BURNT = 0.02, "share", Unchecked, "from memory: thatched market towns lost a good part of themselves once in two or three generations";
     /// Rent of a square metre at the edge of a town where nobody has named a price, in hours a year.
-    FIELD_HOURS = 0.02, "h/m2", Unchecked, "good land about 1750 was let for a pound an acre, some hundred hours; gardens near a town for several times that";
+    FIELD_HOURS = 0.046, "h/m2", Unchecked, "good land about 1750 was let for a pound an acre, from memory: 185 hours of common work at cost::given::FIRST_WAGE, for 4,047 square metres; gardens near a town for several times that";
     /// What shops give for a room in the middle of a town beyond what a family does, in hours a year,
     /// for the root of its people: so many more go by on each metre of a high street.
     CUSTOM_HOURS = 0.1, "h", Chosen, "a guess, used where nothing has a price: twice a home's rent in a city of 300,000";

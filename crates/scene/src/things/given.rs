@@ -41,7 +41,7 @@ base::givens! { pub GIVENS:
     /// Wagons drawn behind an engine.
     WAGONS = 6.0, "wagons", Chosen, "design page 16: trains are shorter than life";
     /// The largest number of locks drawn on one slope of a canal.
-    LOCKS = 3.0, "locks", Read, "design page 16: about three large locks, which stand for many";
+    LOCKS = 3.0, "locks", Chosen, "design page 16: about three large locks, which stand for many";
 
     // Works
     /// Share of a yard that buildings may cover as drawn.

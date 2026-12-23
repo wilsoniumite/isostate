@@ -157,15 +157,15 @@ fn too_late(found: &matter::FirstHad, late: i32) {
 fn known_by(facts: &Catalogue, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| facts.ideas.get(i).is_some_and(|i| i.year <= year) }
 
 /// The same waiting, learning and working year as a region is lived by. They stand among the
-/// givens of `cost`.
+/// givens of `cost` and `facts`.
 fn terms() -> Terms {
     let all = world::all_givens();
     let of = |name: &str, usual: f64| all.iter().find(|g| g.key == name).map_or(usual, |g| g.value);
     let usual = Terms::default();
     Terms {
-        learning: of("cost::given::LEARNING", usual.learning),
+        learning: of("facts::given::LEARNING", usual.learning),
         patience: of("cost::given::WAITING", usual.patience),
-        year_hours: of("cost::given::YEAR_HOURS", usual.year_hours),
+        year_hours: of("facts::given::YEAR_HOURS", usual.year_hours),
         ..usual
     }
 }

@@ -184,6 +184,7 @@ impl Reading {
                     self.trouble(file, &entry, format!("stands twice; the other is in {other}"));
                 }
             }
+            for fault in stray_marks(&item) { self.trouble(file, &entry, fault); }
             let mut odd = Vec::new();
             odd_numbers(&item, "", &mut odd);
             for place in odd {
@@ -312,6 +313,22 @@ pub fn suits(recipe: &Recipe, depth_m: f64, grade: f64) -> bool {
 /// A number that says it was read, and not where, counts as not yet checked.
 pub fn honest(mark: Mark, source: &str) -> Mark {
     if matches!(mark, Mark::Read | Mark::ReadBefore) && source.trim().is_empty() { Mark::Unchecked } else { mark }
+}
+
+/// What stands in an entry at `takes.charcoal` or `formed.0.grade.1`: the way through tables by
+/// name and through lists by number, from nought.
+pub fn at_path<'a>(entry: &'a Value, path: &str) -> Option<&'a Value> {
+    path.split('.').try_fold(entry, |at, step| match at {
+        Value::Table(table) => table.get(step),
+        Value::Array(list) => list.get(step.parse::<usize>().ok()?),
+        _ => None,
+    })
+}
+
+/// Marks that belong to no number of the entry they stand in.
+fn stray_marks(item: &Value) -> Vec<String> {
+    let marks = item.get("marks").and_then(Value::as_table).into_iter().flatten();
+    marks.filter(|(path, _)| at_path(item, path).is_none()).map(|(path, _)| format!("marks {path}, and has no such number")).collect()
 }
 
 // ---------------------------------------------------------------- finding
