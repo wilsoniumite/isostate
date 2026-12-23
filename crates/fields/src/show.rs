@@ -5,6 +5,7 @@ use crate::Fields;
 use crate::town::TownFarm;
 use crate::given::*;
 use crate::grow;
+use crate::held::{self, fields_of as fields_of_tract};
 use crate::lay::*;
 use crate::plot::*;
 use crate::soil::SoilRules;
@@ -20,6 +21,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     for (t, (day, lines)) in f.uses.iter().enumerate() {
         if *day == night.day { board::put_uses(&mut board.uses, TownId(t as u32), board::Users::Farms, lines); }
     }
+    held::post(f, board);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     board.tracts.grow_to(ready, TractLine::default());
@@ -56,6 +58,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     line.fish = live.fish;
     line.rent = farm.rent;
     line.rent_parts = farm.parts;
+    line.own = if farmed(g) > 0.05 { farm.own } else { 0.0 };
     // Hands at work here if they were spread over the year.
     let year: f32 = f.slots[i].iter().filter(|s| !s.is_free()).map(|s| lay.crops[s.crop as usize].hours.iter().sum::<f32>() * s.ha).sum::<f32>()
         + live.herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].hours).sum::<f32>();
@@ -133,6 +136,7 @@ fn timber(f: &Fields, lay: &Lay, i: usize) -> f64 {
 pub(crate) fn card(f: &Fields, look: &Look, thing: Thing) -> Option<Card> {
     let blocks = match thing {
         Thing::Tract(t) => tract(f, f.lie(look), look, t.index())?,
+        Thing::Town(t) => town(f, t)?,
         Thing::Plant(p) => plant(f, look, p)?,
         Thing::Animal(a) => animal(f, f.lie(look), look, a)?,
         _ => return None,
@@ -145,6 +149,28 @@ fn with_parts(term: &'static str, value: f64, unit: Unit, parts: Vec<(Word, f64)
     Block::Fact(Fact { term: term.into(), value: Value::Number(value, unit), parts, measure: None })
 }
 fn named(kind: &str, name: &str) -> Said { Said::new(format!("{kind}.{name}")) }
+
+/// Who holds the fields of a town: its families, on ground of their own or let to them, and the
+/// farm that hires.
+fn town(f: &Fields, id: TownId) -> Option<Vec<Block>> {
+    let tf = f.towns.get(id.index()).filter(|t| t.alive && t.farmed_ha > 0.05)?;
+    let s = &tf.small;
+    let common: f64 = (0..f.farms.len()).filter(|i| f.town_of[*i] == id.0).map(|i| f.ground[i][COMMON] as f64).sum();
+    let owned = s.owned().min(s.ha) as f64;
+    let parts = [("fields.holds.own", owned), ("fields.holds.let", s.ha as f64 - owned), ("fields.holds.great", tf.farmed_ha as f64 - s.ha as f64 - common), ("fields.holds.common", common)];
+    let holders = s.held.iter().filter(|h| h.ha > 0.0).count();
+    let mut out = vec![
+        Block::Heading("fields.holds".into()),
+        Block::Shares { term: "fields.holds.ground".into(), parts: parts.into_iter().filter(|p| p.1 > 0.5).map(|(w, ha)| (Said::new(w), ha)).collect() },
+    ];
+    if holders > 0 {
+        let brings: f64 = s.held.iter().map(|h| h.brings as f64).sum();
+        let clears: f64 = s.held.iter().map(|h| h.clears as f64).sum();
+        out.push(number("fields.holds.brings", brings, Unit::PoundsAYear));
+        if clears > 100.0 { out.push(number("fields.holds.clears", clears, Unit::Hours)); }
+    }
+    Some(out)
+}
 
 fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     let rules = SoilRules::of(look.givens);
@@ -173,6 +199,10 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     let herds: Vec<(Said, f64)> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| (named("herd", &all.herds[lay.herds[h.kind as usize].id].name), h.heads as f64)).collect();
     if !herds.is_empty() { out.push(Block::Shares { term: "fields.herds".into(), parts: herds }); }
 
+    if fields_of_tract(g) > 0.05 {
+        let own = farm.own as f64 * fields_of_tract(g) as f64;
+        out.push(Block::Shares { term: "fields.holds.ground".into(), parts: [("fields.holds.families", own), ("fields.holds.great", fields_of_tract(g) as f64 - own)].into_iter().filter(|p| p.1 > 0.05).map(|(w, ha)| (Said::new(w), ha)).collect() });
+    }
     if f.town_of[i] != NOWHERE {
         out.push(Block::Fact(Fact { term: "fields.market".into(), value: Value::Thing(Thing::Town(TownId(f.town_of[i]))), parts: Vec::new(), measure: None }));
         out.push(number("fields.reach", farm.road.tonne as f64, Unit::PoundsEach));
@@ -285,6 +315,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("barn_worth", tf.barn_worth),
         ("outlay", tf.outlay),
         ("backlog", tf.backlog),
+        ("kept", tf.kept),
         ("fed.hay", tf.fed[0]),
         ("fed.corn", tf.fed[1]),
         ("felling", tf.felling),
@@ -302,6 +333,19 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
         .sum();
     out.push(("lacks_beasts".to_string(), lacks));
+    let s = &tf.small;
+    let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
+    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
+        out.push((format!("small.{n}"), x as f64));
+    }
+    for (n, w) in s.work.iter().enumerate() {
+        out.push((format!("small.work.{n}.pays"), w.0 as f64));
+        out.push((format!("small.work.{n}.hours"), w.1 as f64));
+    }
+    for (job, name) in JOB_NAMES.iter().enumerate().filter(|(job, _)| s.need[*job] > 0.0) {
+        out.push((format!("small.need.{name}"), s.need[job] as f64));
+        out.push((format!("small.got.{name}"), s.got[job] as f64));
+    }
     for (job, name) in JOB_NAMES.iter().enumerate() {
         if tf.need[job] > 0.0 {
             out.push((format!("need.{name}"), tf.need[job] as f64));

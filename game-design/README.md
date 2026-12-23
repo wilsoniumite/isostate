@@ -63,5 +63,6 @@ Play an evening with you. Then play the same table on a true region, before anyb
 4. What makes it ours: [the promises](05-the-promises.md), [the others](06-the-others.md), [when it goes wrong](07-when-it-goes-wrong.md).
 5. How it looks, how long it lasts, how it would be built: [9](09-the-room-and-the-window.md), [8](08-three-hundred-years.md), [10](10-the-seam.md).
 6. [The rules](11-the-rules.md), only if you like rules. Nobody has to learn them.
+7. New since you sat down at the table, and partly at odds with the pages above: [the people](13-the-people.md), [getting ahead](14-getting-ahead.md), and [what you said while playing](notes/stella-at-the-table.md).
 
 [Your own words](00-what-stella-said.md) decide over all of it. In [`notes/`](notes/) are the games played by hand and what they taught.

@@ -97,11 +97,12 @@ pub fn would_bring(look: &Look, idea: &facts::Idea, skill: f64, brings: [f64; 3]
     more.sum()
 }
 
-/// Of the farmland of a country, the part that lies in small, middling and large farms.
-pub fn land_by_size(look: &Look) -> [f64; SIZES] {
-    let small = look.given(&LAND_SMALL);
-    let middling = look.given(&LAND_MIDDLING);
-    [small, middling, (1.0 - small - middling).max(0.0)]
+/// Of some farmland, the part that lies in small, middling and large farms. The small are those of
+/// families who work for themselves ([`crate::held`]): so far as one can get with its own hands.
+pub fn land_by_size(look: &Look, own: f64) -> [f64; SIZES] {
+    let own = own.clamp(0.0, 1.0);
+    let middling = (1.0 - own) * look.given(&LAND_MIDDLING);
+    [own, middling, (1.0 - own - middling).max(0.0)]
 }
 
 /// Hectares of the usual farm of each size.
@@ -125,11 +126,14 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
     let known: Vec<usize> = (0..f.lay.new.len()).filter(|n| look.board.knows(town, f.lay.new[*n])).collect();
     let mut out: Vec<UseLine> = known.iter().map(|n| UseLine::new(f.lay.new[*n], Users::Farms)).collect();
     if !known.is_empty() {
-        let hands = tf.hands as f64 / cost::day_hours(look, town).max(1.0);
+        // The hands of the great farm on its part, and those of the families on theirs.
+        let day = cost::day_hours(look, town).max(1.0);
+        let hands = [tf.small.hands as f64 / day, tf.hands as f64 / day];
         let mine: Vec<(usize, f64)> = (0..f.farms.len()).filter(|i| f.town_of[*i] == town.0 && !f.farms[*i].gone).map(|i| (i, farmed(&f.ground[i]) as f64)).filter(|x| x.1 > 0.0).collect();
-        let whole: f64 = mine.iter().map(|x| x.1).sum();
-        let sizes = land_by_size(look);
+        let small: f64 = mine.iter().map(|x| x.1 * f.farms[x.0].own as f64).sum();
+        let great = mine.iter().map(|x| x.1).sum::<f64>() - small;
         for (i, ha) in mine {
+            let sizes = land_by_size(look, f.farms[i].own as f64);
             for (line, n) in out.iter_mut().zip(&known) {
                 let (took, dear) = (f.farms[i].took & (1 << n) != 0, f.farms[i].dear & (1 << n) != 0);
                 for s in 0..SIZES {
@@ -137,13 +141,13 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
                     // A tract holds several small farms and a piece of a large one.
                     let farms = part / USUAL_HA[s];
                     let (all, does) = (farms, if took { 1.0 } else { 0.0 });
-                    let at_work = hands * part / whole.max(1e-9);
+                    let at_work = if s == 0 { hands[0] * part / small.max(1e-9) } else { hands[1] * part / great.max(1e-9) };
                     line.enter(s, all, at_work, does, if dear { WhyNot::TooDear } else { WhyNot::NotThought });
                 }
             }
         }
     }
-    let sizes = land_by_size(look);
+    let sizes = tf.land_by_size(look);
     let year = look.given(&cost::YEAR_HOURS).max(1.0);
     for t in &tf.newer {
         // Machines that are meant and have not come yet do nothing.

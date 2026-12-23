@@ -213,6 +213,11 @@ pub struct Farm {
     /// which would not have paid when they were last thought of.
     pub took: u32,
     pub dear: u32,
+    /// Hours that the stumps on it will take, when they have rotted.
+    pub stumps: f32,
+    /// The part of its fields and grass that families hold and work for themselves
+    /// ([`crate::held`]).
+    pub own: f32,
 }
 
 /// Something found out about a town's tracts that has to be done to them afterwards.

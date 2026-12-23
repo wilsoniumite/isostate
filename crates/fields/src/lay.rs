@@ -62,6 +62,10 @@ pub struct Lay {
     /// water led to it; and the days of the year it is sown and ripe.
     pub fits: Vec<[u8; 2]>,
     pub days: Vec<[u16; 2]>,
+    /// Million kilocalories in a tonne of each crop for whoever eats what he grows; and what an
+    /// hour of work on the best of them brings, by tract.
+    pub feeds: Vec<f32>,
+    pub food_hours: Vec<f32>,
 }
 
 /// Things the design pages name, looked up once. Any of them may be missing.
@@ -202,7 +206,10 @@ impl Lay {
         // worked out again then, as it will be when the game is read back.
         let given: Vec<(String, f64)> = look.givens.changed().filter(|(key, _)| key.starts_with("fields::")).map(|(key, x)| (key.to_string(), x)).collect();
         if given != self.given { *self = Lay { given, ..Lay::default() }; }
-        if self.crops.is_empty() && self.skies.is_empty() { self.learn(look); }
+        if self.crops.is_empty() && self.skies.is_empty() {
+            self.learn(look);
+            self.feeds = crate::held::feeds(look, self);
+        }
         if self.place.len() < look.land.tracts.len() { self.survey(look, water); }
     }
 
@@ -219,6 +226,7 @@ impl Lay {
         let crops = tract * self.crops.len()..(tract + 1) * self.crops.len();
         self.fits[crops.clone()].copy_from_slice(&fits);
         self.days[crops].copy_from_slice(&days);
+        self.food_hours[tract] = crate::held::food_hour(self, tract);
     }
 
     pub fn crop_at(&self, tract: usize, crop: usize) -> ([u8; 2], [u16; 2]) {
@@ -501,6 +509,9 @@ impl Lay {
             self.fits.extend(fits);
             self.days.extend(days);
         }
+        let lay = &*self;
+        let hours: Vec<f32> = (from..lay.place.len()).into_par_iter().map(|i| crate::held::food_hour(lay, i)).collect();
+        self.food_hours.extend(hours);
     }
 
     fn row_of(&self, look: &Look, t: &Tract, water: bool) -> Row {

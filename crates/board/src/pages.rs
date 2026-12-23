@@ -50,6 +50,12 @@ pub struct Board {
     pub projects: Table<ProjectId, ProjectLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
+    /// What each group holds of its town's fields, by [`GroupId`]. Whoever is not on it holds
+    /// nothing.
+    pub holdings: Vec<HoldLine>,
+    /// Hands on the farms who have a part of their wage in corn, by [`DealId`]: pounds an hour that
+    /// come on top of what the promise says.
+    pub board_wages: Vec<(DealId, f32)>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
@@ -90,6 +96,10 @@ impl Board {
         Seen { last: w.price, slow: w.slow, year_ago: w.year_ago }
     }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// Pounds an hour that somebody has in corn beside the coin of a job.
+    pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
+    /// The ground of its own that a group lives from, if it has any.
+    pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
     /// Who uses an idea in a town and who could, one line for each kind of user.
     pub fn uses_of(&self, town: TownId, idea: IdeaId) -> &[UseLine] {
@@ -433,6 +443,43 @@ pub struct GroupLine {
     pub met: Vec<f32>,
     /// Below what a body can live on, for how many months.
     pub hungry_months: f32,
+    /// Hours a working day that it gives to ground of its own, those that nobody has a use for,
+    /// and pounds that one more of them would bring it.
+    pub own_hours: f32,
+    pub spare_hours: f32,
+    pub hour: f32,
+    /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
+    pub rest: f32,
+}
+
+/// The part of a town's fields that one group holds and works for itself: its families' own,
+/// or let to them. By `fields`, once a week.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HoldLine {
+    pub group: GroupId,
+    pub town: TownId,
+    /// Hectares of fields and grass, and how many of them are its own. For the rest it pays rent.
+    pub ha: f32,
+    pub owned: f32,
+    /// Its share of the beasts that the families of the town keep, on the common for the most
+    /// part, 0 to 1.
+    pub beasts: f32,
+    /// What there is to do on it in the weeks to come: pounds that an hour of it bears, and so
+    /// many hours a working day, from the most pressing down. The last is the work with beasts.
+    pub work: [(f32, f32); 5],
+    /// How much of what its ground asked for it has done lately, 0 to 1.
+    pub care: f32,
+    /// Pounds a year that have come from it into the larder lately, at the prices of the town.
+    pub brings: f32,
+    /// The day of the year on which most of its food comes in ([`u16::MAX`]: nobody knows), and
+    /// million kilocalories that lie in its ricks and are not threshed yet.
+    pub reaps: u16,
+    pub due: f32,
+}
+
+impl HoldLine {
+    /// Hours a working day that all of it asks for.
+    pub fn asks(&self) -> f32 { self.work.iter().map(|w| w.1).sum() }
 }
 
 /// The people of a town all together.
@@ -443,6 +490,9 @@ pub struct LivingLine {
     pub came: f32,
     pub left: f32,
     pub from_sea: f32,
+    /// Those who left the region by ship because there was nothing to live on. They are among
+    /// those who left.
+    pub to_sea: f32,
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
     pub lives_to: f32,
@@ -622,6 +672,9 @@ pub struct TractLine {
     /// Pounds a hectare a year, and what it is made of: sales, work, carriage, else.
     pub rent: f32,
     pub rent_parts: [f32; 4],
+    /// The part of its farmed ground that families hold and work for themselves. The rest is the
+    /// farm's that hires.
+    pub own: f32,
     /// The size of one field here, in hectares, as its farm's age, machines and slope make
     /// it. How much is tilled is the sum of `crops`.
     pub field_ha: f32,

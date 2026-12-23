@@ -12,7 +12,7 @@ use crate::making::{Craft, Dig, HandWay, Untried};
 use crate::passing::Pass;
 use crate::shelf::Shelf;
 use crate::stakes::Asker;
-use crate::{buying, life, making, purse, rooms, sickness, stakes, using, working};
+use crate::{buying, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
@@ -31,11 +31,10 @@ pub(crate) struct Ctx<'a> {
     pub now: f64,
     /// The month whose middle is past, and how far it is to the middle of the next.
     pub month: (usize, f64),
-    pub sea_open: bool,
 }
 
 impl<'a> Ctx<'a> {
-    pub fn new(look: Look<'a>, kit: &'a Kit, faces: &'a [Face], free: &'a [Free], ages: &'a Ages, sea_open: bool) -> Ctx<'a> {
+    pub fn new(look: Look<'a>, kit: &'a Kit, faces: &'a [Face], free: &'a [Free], ages: &'a Ages) -> Ctx<'a> {
         let (month, through) = (look.day.month().0 as usize, look.day.through_month());
         Ctx {
             look,
@@ -46,7 +45,6 @@ impl<'a> Ctx<'a> {
             day: look.day,
             now: year_of(look.day),
             month: if through >= 0.5 { (month, through - 0.5) } else { ((month + 11) % 12, through + 0.5) },
-            sea_open,
         }
     }
     pub fn given(&self, given: &Given) -> f64 {
@@ -218,6 +216,8 @@ pub(crate) struct Counted {
     pub came: f64,
     pub left: f64,
     pub from_sea: f64,
+    /// Those of `left` who took ship because there was nothing to live on.
+    pub to_sea: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -357,6 +357,9 @@ impl Town {
             self.own_day(ctx, &groups, &mut out);
         }
         for g in &mut groups {
+            if ctx.look.board.holds(g.id).is_some() {
+                own::fresh(ctx, g, &mut out.tray);
+            }
             if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 {
                 self.week_of(ctx, g, &mut out);
             }
@@ -365,6 +368,7 @@ impl Town {
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
+        own::sell(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
     }
@@ -379,6 +383,7 @@ impl Town {
         purse::promises(ctx, g, &mut out.tray);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);
+        own::week(ctx, self, g, &mut out.tray);
         working::week(ctx, self, g, &mut out.tray);
         making::week(ctx, self, g, &mut out.tray);
         rooms::week(ctx, g, &mut out.tray);
@@ -394,7 +399,9 @@ impl Town {
         if ctx.due(g.key, g.looked_round, ctx.given(&LOOKS_ROUND_DAYS), "look round") {
             crate::moving::look_round(ctx, self, g, out);
         }
-        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS), "think ahead") {
+        // Whoever goes hungry does not wait a year to think of something else.
+        let soon = if g.hungry_months > 0.5 { 0.2 } else { 1.0 };
+        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS) * soon, "think ahead") {
             crate::learning::think_ahead(ctx, self, g, out);
         }
         g.touched = ctx.day;
@@ -404,7 +411,7 @@ impl Town {
     fn fade(&mut self) {
         let keep = 1.0 - 1.0 / 30.0;
         let c = &mut self.counted;
-        for x in [&mut c.born, &mut c.died, &mut c.came, &mut c.left, &mut c.from_sea] {
+        for x in [&mut c.born, &mut c.died, &mut c.came, &mut c.left, &mut c.from_sea, &mut c.to_sea] {
             *x *= keep;
         }
         for (_, n) in &mut self.went_to {
@@ -441,6 +448,7 @@ impl Town {
                 purses.into_iter().find(|p| ctx.look.books.purse(*p).home == self.id).map(|p| (id, p))
             });
         self.parts_of_the_purse(ctx, groups);
+        self.shelf.hour = working::common_hour(ctx, self) * ctx.given(&HOME_HOUR);
         let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
@@ -523,6 +531,7 @@ impl Town {
             came: self.counted.came as f32,
             left: self.counted.left as f32,
             from_sea: self.counted.from_sea as f32,
+            to_sea: self.counted.to_sea as f32,
             ages,
             lives_to: life::lives_to(ctx, self.risk) as f32,
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
