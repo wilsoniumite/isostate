@@ -188,7 +188,8 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
         let new = 1.0 - stands(h, does).clamp(0.0, 1.0);
         for (g, n) in &h.burns {
             let bought = if cost::works_years(look, *g).is_some() { new } else { 1.0 };
-            match cost::to_have(look, town, *g) {
+            let cheapest = feed(lay, *g).into_iter().filter_map(|(g, times)| cost::to_have(look, town, g).map(|p| p * times as f64)).min_by(f64::total_cmp);
+            match cheapest {
                 Some(p) => run += p * *n as f64 * bought,
                 None if bought > 0.0 => can = false,
                 None => {}
@@ -215,6 +216,19 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
         }
     }
     best
+}
+
+/// What can be given to a team in place of something it eats, itself first, and how much of each
+/// is as good as one measure. A list of what an ox eats says hay; when there is none it gets
+/// straw, as the cows beside it do, and it does not stand still beside a full rick.
+pub fn feed(lay: &Lay, good: GoodId) -> Vec<(GoodId, f32)> {
+    let mut out = vec![(good, 1.0)];
+    let Some(k) = lay.good(good) else { return out };
+    for list in [&lay.rough, &lay.corn] {
+        let Some((_, dry)) = list.iter().find(|f| f.0 == k) else { continue };
+        out.extend(list.iter().filter(|f| f.0 != k && f.1 > 0.0).map(|(other, its)| (lay.goods[*other as usize], dry / its)));
+    }
+    out
 }
 
 /// The beasts that have to stand in the yards of a town's farms, when a team is to do so many

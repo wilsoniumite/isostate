@@ -278,7 +278,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                             hours = hours.min(whole * (has / stands.max(1e-9)).min(1.0));
                         } else {
                             // An idle team eats too, but what is not in the barn it cannot eat.
-                            hours = hours.min(((has - used.of(g)) / n.max(1e-9)).max(0.0));
+                            let there: f32 = feed(lay, g).into_iter().map(|(g, times)| (look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0) / times).sum();
+                            hours = hours.min(there / n.max(1e-9));
                         }
                     }
                     if hours <= 0.0 { continue; }
@@ -297,7 +298,15 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     machines[h.good as usize] += hours * (1.0 - got);
                     let hours = hours * got;
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
-                    for (g, n) in h.burns.iter().copied().chain(turns) { used.add(g, n * hours); }
+                    for (g, n) in h.burns.iter().copied().chain(turns) {
+                        let mut wants = n * hours;
+                        for (g, times) in feed(lay, g) {
+                            let takes = (wants * times).min((look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0));
+                            if takes > 0.0 { used.add(g, takes); }
+                            wants -= takes / times;
+                            if wants <= 0.0 { break; }
+                        }
+                    }
                     used.add(lay.tool_goods[h.good as usize], hours * (1.0 + h.upkeep) / h.life);
                 }
             }
