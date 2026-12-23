@@ -70,6 +70,9 @@ pub(crate) struct Chore {
     pub what: Doing,
     /// Hours a day, by trade; measures a month, by good.
     pub hands: Vec<(TradeId, f64)>,
+    /// Those among them without whom nothing of it is done: teachers in a school, nurses in a
+    /// hospital. The rest mind the house.
+    pub needs: Vec<TradeId>,
     pub goods: Vec<(GoodId, f64)>,
     /// What it makes in a month that is sold, and for how little.
     pub gives: Option<(GoodId, f64, f64)>,
@@ -313,7 +316,10 @@ impl Hall {
         for i in 0..self.chores.len() {
             if self.chores[i].on != today { continue; }
             let c = &self.chores[i];
-            let hands = c.hands.iter().map(|(t, _)| self.filled(*t)).fold(1.0, f64::min);
+            // Without teachers there is no school. Without anybody to sweep it there is half of one.
+            let does = c.needs.iter().map(|t| self.filled(*t)).fold(1.0, f64::min);
+            let minding = c.hands.iter().filter(|h| !c.needs.contains(&h.0)).fold((0.0, 0.0), |(all, filled), (t, h)| (all + h, filled + h * self.filled(*t)));
+            let hands = does * if minding.0 > 0.0 { 0.5 + 0.5 * minding.1 / minding.0 } else { 1.0 };
             let week = |month: f64| month / WEEKS * hands;
             let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
             let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);

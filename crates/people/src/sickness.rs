@@ -28,6 +28,8 @@ pub(crate) struct Fever {
     pub immune: f64,
     /// The share that a vaccine keeps from it.
     pub held: f64,
+    /// The town has been told that it is here.
+    pub told: bool,
 }
 
 impl Fever {
@@ -84,12 +86,13 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
             if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
-            if f.immune < 0.3 && luck.why("told").happens(0.5) { out.tray.tell(news(ctx, town, s, f.now, people)); }
+            if !f.told { out.tray.tell(news(ctx, town, s, f.now, people)); }
+            f.told = true;
             travels(ctx, town, n, s, f.now, out);
             // It finds fewer every week who have not had it.
             f.immune = (f.immune + 0.12 * f.now * about.max(0.2) * (1.0 - f.held)).min(1.0);
             f.now *= 1.0 - (1.0 - f.open()) * 0.6;
-            if f.now < 0.03 { f.now = 0.0; }
+            if f.now < 0.03 { (f.now, f.told) = (0.0, false); }
         }
         town.fevers[n] = f;
     }
