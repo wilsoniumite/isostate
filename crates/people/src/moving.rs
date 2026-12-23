@@ -18,6 +18,7 @@ use crate::passing::{EARNED, Pass, PassWhy, abroad};
 use crate::town::{Ctx, Face, Out, Town};
 use base::*;
 use board::LivesOn;
+use facts::Medium;
 
 /// Towns where kin live that somebody looks at, and others they have heard of.
 const LOOKS_AT_KIN: i64 = 2;
@@ -132,15 +133,17 @@ pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
     }
 
     // With nothing left to hope for within the region, people leave by the nearest port, whether or
-    // not anybody comes in through it. They go while they can still pay their way there and walk
-    // aboard: when they live far worse than people do beyond the sea, or have eaten less than they
-    // need for a month.
+    // not anybody comes in through it. They go while they can still walk there: when they live far
+    // worse than people do beyond the sea, or have eaten less than they need for a month.
     let hopeless = ctx.given(&HOPELESS) * abroad(&ctx.look, ctx.now);
     let lives = (g.life as f64).min(g.body as f64).max(0.05);
     if lives < hopeless || g.hungry_months > 1.0 {
         let hopeless = hopeless.max(1.0);
+        // Whoever has no coin for a seat walks. What the board says of a way counts the hours on it,
+        // and nobody pays for those: only for a boat has he to have the fare.
+        let each = g.last_coin.to_f64() / g.heads().max(1) as f64;
         let port = ctx.faces.iter().enumerate().any(|(t, f)| {
-            f.alive && f.harbour && (t == town.id.index() || matches!(routes.people.get(TownId::new(t)), Some(Some(r)) if r.tonne < g.last_coin.to_f64() / g.heads().max(1) as f64))
+            f.alive && f.harbour && (t == town.id.index() || matches!(routes.people.get(TownId::new(t)), Some(Some(r)) if r.tonne < each || on_foot(ctx, r)))
         });
         if port {
             let a_year = ctx.given(&MOVES) * (hopeless / lives - 1.0) * years;
@@ -150,6 +153,12 @@ pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
         }
     }
     g.tidy();
+}
+
+/// Is it a way that somebody can walk from end to end?
+fn on_foot(ctx: &Ctx, route: &ways::Route) -> bool {
+    let kind = |link: LinkId| ctx.look.ways.links.get(link).map(|l| ctx.look.facts.way_kinds[l.kind].medium);
+    route.links.iter().all(|(link, _)| !matches!(kind(*link), None | Some(Medium::River | Medium::Canal | Medium::Sea | Medium::Air)))
 }
 
 /// How readily somebody goes at an age. Most who move are between fifteen and thirty-five
