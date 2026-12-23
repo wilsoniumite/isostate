@@ -215,7 +215,11 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     let brings = brings_now(line, w, look);
     let either = look.given(&EITHER_WAY);
     let pays = if gross > 0.0 { maths::ease(1.0 - either, 1.0 + either, brings / gross) } else { 1.0 };
-    let wish = desired.min(most) * pays;
+    // Where nobody sold any at the last market, what was offered there says little: the crowd that
+    // will not pay the cost hides the few who would. So a little is made and shown at what it
+    // costs, or the few would never meet it.
+    let shown = if good_line(look, w.town, main).price.is_none() { desired.min(most * look.given(&SPARE)) } else { 0.0 };
+    let wish = (desired.min(most) * pays).max(shown);
     let line = &mut w.lines[n];
     line.wished += (wish - line.wished) * look.given(&TURN);
     count(w, look);
@@ -265,12 +269,13 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // takes it up.
     let dry = wish > 0.0 && runs * out * (ONE as f64) < 1.0 && w.free(look) < wish * gross;
     let notice = look.given(&NOTICE);
+    let waits = w.is_half_done();
     let line = &mut w.lines[n];
     if wish > 1e-9 {
         line.fed += (fed - line.fed) * notice;
         line.able += ((runs / wish).min(1.0) - line.able) * notice;
     }
-    line.poor = if brings < gross || dry { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
+    line.poor = if (brings < gross || dry) && !waits { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
 
     if recipe.digs.is_some() {
         // First the ground, then the cart: what is sold tomorrow is what was found today.

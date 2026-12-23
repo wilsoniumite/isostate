@@ -200,6 +200,7 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
 /// used under this roof? Then it reckons with nothing, whatever the good should fetch.
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
     line.cold.is_none()
+        && !w.is_half_done()
         && w.shelf(line.main(look.facts)).is_some_and(|s| {
             let shelf = &w.shelves[s];
             shelf.need <= 0.0 && look.day - shelf.last > SILENT_DAYS

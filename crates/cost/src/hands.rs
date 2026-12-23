@@ -71,7 +71,11 @@ fn machine(by: &Reckon, n: u16, work: f64, wheels: Option<&Wheels>) -> Option<Su
         ..Sum::default()
     };
     for (good, amount) in &h.burns {
-        cost.fuel += amount * by.town.had(*good).each / does;
+        // What runs on current does nothing where none is sold. Whoever counted on it would wait
+        // for a wire with the hands standing by (the same rule as for a motor, `power`).
+        let by_wire = by.town.facts().goods[*good].travels == facts::Travels::Wire;
+        let each = if by_wire { by.town.price(*good)? } else { by.town.had(*good).each };
+        cost.fuel += amount * each / does;
     }
     if h.power_kwh > 0.0 {
         cost += wheels?.cost.times(h.power_kwh / does);

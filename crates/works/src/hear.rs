@@ -323,7 +323,11 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     let change = at.is_some_and(|n| w.coming.remove(n).change);
     if was == WorksState::Gone { return; }
     // The builders have drawn what was theirs. What is left of it is the plant's first stock.
-    if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+    if w.coming.is_empty() && w.later.is_empty() {
+        w.pledged = Coin::NONE;
+        // From today people can come round to it.
+        if let Some(l) = &mut w.lean { l.since = l.since.or(Some(look.day)); }
+    }
     if let Some(site) = site {
         if !w.has_ground() {
             // Small ones are houses among houses: their ground is the town's kind of ground.

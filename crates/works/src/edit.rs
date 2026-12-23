@@ -80,6 +80,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     w.river = crate::water::river(look, at, look.given(&LEAT));
     w.road = crate::road::look_up(look, at, town, r.main());
     stand_up(all, id, recipe, build, size, 1, cost, lode, look);
+    first_of_its_kind(&mut all.works[id], build, size, look);
     take_ground(all, id, at, size, recipe, build, look, tray);
     tray.tell(Happening {
         day: look.day,
@@ -91,6 +92,20 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
         weight: 1.0,
     });
     Some(())
+}
+
+/// Where nobody sells such a thing yet a new works has no customers on its first day, and gets the
+/// coin that a founder would have put by to wait for them ([`Lean`]).
+fn first_of_its_kind(w: &mut Workplace, build: BuildId, size: f64, look: &Look) {
+    let here = good_line(look, w.town, w.good);
+    if here.price.is_some() || here.next.is_some() { return; }
+    let few = look.given(&SPARE);
+    for l in &mut w.lines { (l.wished, l.runs) = (l.most(look.facts) * few, l.most(look.facts) * few); }
+    if let Some(s) = w.shelf(w.good) { w.shelves[s].flow = 0.0; }
+    let years = look.given(&FILLS);
+    let coin = crate::prospect::crew_a_year(look, w.town, build, size) * years / 2.0;
+    w.lean = Some(Lean { coin, years, since: Some(look.day) });
+    if let Some(g) = &mut w.gift { g.coin += coin; }
 }
 
 /// Puts a plant into a works as if it had always stood there, or so many small ones that are

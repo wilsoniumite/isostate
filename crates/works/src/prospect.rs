@@ -117,6 +117,8 @@ pub struct Prospect {
     pub bill: f64,
     pub ground: f64,
     pub stock: f64,
+    /// Of the stock, coin to live on until those have come round who have never had such a thing.
+    pub lean: f64,
     pub upkeep: f64,
     pub months: f64,
     /// Pounds a year; what that is worth to this founder beyond the outlay; the yearly
@@ -246,6 +248,8 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     steps_beside(eye, place, &mut p, buyers.with).ok_or(Not::Step)?;
     // Those who have never had such a thing come round to it one after another.
     p.months += makers_first(look, place, &p).ok_or(Not::Makers)? + buyers.waits;
+    p.lean = lean_years(look, place, &p, buyers.waits / 12.0);
+    p.stock += p.lean;
     p.weigh_again();
     if p.worth <= 0.0 { return Err(Not::Few); }
     if p.own(look) * eye.begins_with() > eye.could_pay(p.back) { return Err(Not::Coin(p.own(look), eye.could_pay(p.back))); }
@@ -307,6 +311,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
         ground,
         // With the machines that help its hands: they are bought when the walls stand.
         stock: each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out),
+        lean: 0.0,
         upkeep: bill.upkeep,
         months: bill.months,
         earns: (left - each) * makes - bill.upkeep,
@@ -373,6 +378,22 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     let next = (step.recipe, step.size, runs, deep);
     p.before.push(step);
     Some(next)
+}
+
+/// What it takes to live through the first years of something that nobody has ever had. Whoever
+/// minds the boards and the boilers is there from the first day for everybody who will come, and
+/// on the mean of those years only half of them have. The founder puts that up himself, since no
+/// lender gives anything on it; and a works that had not got it would close with its first
+/// subscribers on the line.
+fn lean_years(look: &Look, place: &Place, p: &Prospect, years: f64) -> f64 {
+    if years <= 0.0 { return 0.0; }
+    let plants = std::iter::once((p.build, p.size)).chain(p.before.iter().map(|b| (b.build, b.size)));
+    plants.map(|(build, size)| crew_a_year(look, place.town, build, size)).sum::<f64>() * years
+}
+
+/// Pounds a year for whoever minds a plant, whatever it makes.
+pub fn crew_a_year(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
+    look.facts.builds[build].crew.iter().map(|h| h.hours * facts::Grows::Skin.at(size) * cost::wage(look, town, h.trade)).sum()
 }
 
 /// Months that go by before the plant itself can be built, because it wants something that
@@ -480,6 +501,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         bill: asked + mending,
         ground: 0.0,
         stock: sum.each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
+        lean: 0.0,
         upkeep: bill.upkeep,
         months: 1.0,
         earns: (left - sum.each) * makes - bill.upkeep,

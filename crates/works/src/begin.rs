@@ -302,10 +302,10 @@ impl Works {
             tray.tell(Happening { day: look.day, what: What::FirmFounded, of, at: Some(b.prospect.at), said, because: Some(b.prospect.why("works.why.founded")), weight: weight(b.prospect.hands) });
         }
         if !b.new_works { self.works[b.works].told = Some(Box::new(told(&b.prospect, b.next.as_deref(), look))); }
-        if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, tray) }
+        if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
     }
 
-    fn call_builders(&mut self, b: Founding, had: Coin, from: PurseId, tray: &mut Tray) {
+    fn call_builders(&mut self, b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
         let p = &b.prospect;
         let Some(purse) = self.works[b.works].purse else { return };
         let bill = p.bill + p.ground;
@@ -337,6 +337,7 @@ impl Works {
         // All of it is spoken for until the builders have drawn their part and the plant is
         // there to need the rest.
         w.pledged += rest;
+        if p.lean > 0.0 { w.lean = Some(Lean { coin: p.lean, years: look.given(&FILLS), since: None }); }
         let why = p.why(if b.change { "works.why.better_way" } else if b.new_works { "works.why.founded" } else { "works.why.grows" });
         let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), onto };
         // Every part of it is worth its share of what the whole earns. A lender who was told all of
@@ -503,6 +504,7 @@ impl Works {
             loans: Vec::new(),
             mind,
             cover: luck.why("how full a shelf").around(look.given(&COVER), look.given(&HABIT_SPREAD)),
+            lean: None,
             coming: Vec::new(),
             later: Vec::new(),
             mends: Vec::new(),

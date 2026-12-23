@@ -45,6 +45,8 @@ pub struct Workplace {
     pub mind: Habit,
     /// Weeks of sales it likes to have on the shelf.
     pub cover: f64,
+    /// Put by to live on while people come round to what it is the first to sell.
+    pub lean: Option<Lean>,
     /// Plants on their way.
     pub coming: Vec<Coming>,
     /// Steps that will be built on its ground once that is staked.
@@ -81,6 +83,15 @@ pub struct Workplace {
     pub short: u16,
     /// The last day on which anything here changed that the board shows.
     pub touched: Day,
+}
+
+/// Pounds to live on in the first years, and over how many years they are used up once everything
+/// stands that was planned. Until then all of it is kept.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lean { pub coin: f64, pub years: f64, pub since: Option<Day> }
+
+impl Lean {
+    pub fn left(&self, day: Day) -> f64 { self.coin * (1.0 - self.since.map_or(0.0, |s| day.years_since(s)) / self.years.max(0.1)).clamp(0.0, 1.0) }
 }
 
 /// A plant and the one way of making it was built for. For small works, all their plants
@@ -489,10 +500,15 @@ impl Workplace {
         self.mends.iter().flat_map(|m| m.goods.iter()).filter(|g| g.0 == good).map(|g| g.1).sum()
     }
 
-    /// The working coin it keeps: some weeks of what it lays out.
+    /// The working coin it keeps: some weeks of what it lays out, and what is left of the coin for
+    /// its first years.
     pub fn keeps(&self, look: &Look) -> f64 {
-        self.outlay().max(self.wages()) * look.given(&PURSE_WEEKS)
+        self.outlay().max(self.wages()) * look.given(&PURSE_WEEKS) + self.lean.map_or(0.0, |l| l.left(look.day))
     }
+
+    /// Is a part of what was planned for it still rising? Then what stands already has not had
+    /// its chance: there is current, and the lamps are not made yet.
+    pub fn is_half_done(&self) -> bool { !self.later.is_empty() || self.coming.iter().any(|c| !c.change && !c.halted) }
 
     /// Coin that is not spoken for.
     pub fn free(&self, look: &Look) -> f64 {
