@@ -46,7 +46,8 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
             if g.fits == Fits::Again { told.push(El::Text { text: st.w("games.older.again"), look: TextLook::Small }); }
         }
         told.push(faint(st.say(&ago(g.kept))));
-        let mut kids = vec![picture, fill(column(2.0, told))];
+        // In a column of its own, or it would be drawn out to the height of the words.
+        let mut kids = vec![column(0.0, vec![picture, spring()]), fill(column(2.0, told))];
         match (&g.fits, open) {
             (Fits::Whole, Some(act)) => kids.push(column(0.0, vec![spring(), button(st.w("games.go_on"), act), spring()])),
             (_, Some(act)) => kids.push(column(0.0, vec![spring(), tipped(st.w("games.live_again"), act, tip("games.live_again")), spring()])),
