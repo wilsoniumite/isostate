@@ -290,7 +290,10 @@ impl Carrier {
                 continue;
             }
             let l = line(look, self.town, ware);
-            let Some(usual) = l.price.or(l.turned_away).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, *good)) else { continue };
+            // Where nobody sells it, what it used to cost. What was offered in vain is mostly their
+            // own offer of last week, and whoever took that for the price would double it every
+            // market day.
+            let Some(usual) = l.price.or(l.slow).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, *good)) else { continue };
             // An empty manger is worth more than a half full one.
             let worth = usual * (1.0 + look.given(&EMPTY_MANGER) * (lacks / target).clamp(0.0, 1.0));
             let steps = market::steps(Price::from_f64(worth), Amount::from_f64(lacks), look.given(&PUTS_OFF));
