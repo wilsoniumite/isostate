@@ -364,7 +364,13 @@ impl<'a, 'b> Filling<'a, 'b> {
                             let ground = Oblong { u0: -wide / 2.0, u1: wide / 2.0, v0: a.min(b), v1: a.max(b) };
                             // Its middle says at once of most that they are taken.
                             let heart = Oblong::about(0.0, ground.middle()[1], 5.0, 5.0);
-                            if self.is_free(&frame, &heart, l, 1) && self.is_free(&frame, &ground, l, 1) { found.push((i, frame, ground)); }
+                            if !self.is_free(&frame, &heart, l, 1) || !self.is_free(&frame, &ground, l, 1) { continue; }
+                            // Behind it something of the town has to stand as well. Else it is a field.
+                            const BEYOND_M: f64 = 42.0;
+                            let (c, d) = (turn * (back + deep + 2.0), turn * (back + deep + BEYOND_M));
+                            let beyond = Oblong { u0: -wide / 2.0, u1: wide / 2.0, v0: c.min(d), v1: c.max(d) };
+                            if self.is_free(&frame, &beyond, l, 1) { continue; }
+                            found.push((i, frame, ground));
                         }
                     }
                     m += (wide * 0.5).max(10.0);

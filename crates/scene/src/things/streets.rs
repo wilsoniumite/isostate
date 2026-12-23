@@ -124,7 +124,9 @@ fn ground(b: &mut Bench, here: &Here, id: StreetId) {
     let s = &here.sight.land.streets[id];
     if s.houses.is_empty() && !here.ix.rising_in.contains_key(&id) { return; }
     let close = is_close(here, s);
-    let ink = if close { GroundInk::Yard } else { GroundInk::Meadow };
+    // From afar the paths and yards among the gardens are in one colour with them.
+    let afar = b.size >= afar::FROM_SIZE && here.sight.board.towns.get(s.town).is_some_and(|t| t.is_town());
+    let ink = if close { GroundInk::Yard } else if afar { GroundInk::TownGreen } else { GroundInk::Meadow };
     let deep = s.deep_m as f64;
     let sides: &[f64] = if s.plan == StreetPlan::Quay { &[places::dry_side(here, &s.line)] } else { &[1.0, -1.0] };
     for side in sides {
@@ -154,20 +156,22 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
         }
         let open = p.deep - p.body.reach;
         let gardened = matches!(p.body.style, Style::Cottage | Style::Villa | Style::Pair | Style::Detached | Style::Bungalow | Style::Farmhouse | Style::SteepNorth | Style::Estate | Style::Cabin | Style::Sod | Style::RaisedDeepEaves);
+        // Flats by themselves stand in a lawn that nobody digs.
+        let lawn = matches!(p.body.style, Style::LowFlats | Style::Slab | Style::Tower | Style::BalconyFlats | Style::SteppedFlats);
         // The house and the trodden ground about it.
-        lay(b, -half, half, 0.0, p.body.back, if gardened && p.body.back > 2.0 { GroundInk::Grass } else { GroundInk::Yard });
-        lay(b, -half, half, p.body.back, p.body.reach + 2.5f64.min(open.max(0.0)), GroundInk::Yard);
+        lay(b, -half, half, 0.0, p.body.back, if (gardened || lawn) && p.body.back > 2.0 { GroundInk::Grass } else { GroundInk::Yard });
+        lay(b, -half, half, p.body.back, p.body.reach + 2.5f64.min(open.max(0.0)), if lawn { GroundInk::Grass } else { GroundInk::Yard });
         if open < 5.0 { continue; }
         // Behind it a garden, or in town as often a paved yard.
-        let green = own.why("a garden").happens(if gardened { 0.9 } else if close { 0.4 } else { 0.7 });
+        let green = lawn || own.why("a garden").happens(if gardened { 0.9 } else if close { 0.4 } else { 0.7 });
         if !green {
             if !close { lay(b, -half, half, p.body.reach + 2.5, p.deep, GroundInk::Yard); }
             continue;
         }
-        let dug = own.why("cabbages").happens(if p.built < 1920 { 0.6 } else { 0.3 });
+        let dug = !lawn && own.why("cabbages").happens(if p.built < 1920 { 0.6 } else { 0.3 });
         lay(b, -half + 0.4, half - 0.4, p.body.reach + 2.5, p.deep - 0.4, if dug { GroundInk::Garden } else { GroundInk::Grass });
         // A tree or two at the end of it.
-        let trees = own.why("trees").between(0.0, if gardened { 2.4 } else { 1.3 }) as i64;
+        let trees = own.why("trees").between(if lawn { 1.0 } else { 0.0 }, if lawn { 5.0 } else if gardened { 2.4 } else { 1.3 }) as i64;
         for k in 0..trees {
             let own = own.why("a tree").nth(k);
             let at = f.spot(own.why("along").between(-half * 0.7, half * 0.7), p.side * own.why("back").between(p.body.reach + 5.0, (p.deep - 1.0).max(p.body.reach + 5.5)));
@@ -192,12 +196,26 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
         let of = Thing::Street(o.street);
         // How many come here by car, and do not live here.
         let drive = (face.cars as f64 * 2.2).min(1.0) * (1.0 - maths::ease(0.15, 0.6, out)).max(0.18);
+        let parks = wide > 24.0 && own.why("do they park here").happens(drive * 0.85);
+        if b.size >= afar::FROM_SIZE {
+            // From afar it is a little green, with fewer trees and larger ones, or it is lost in the grey.
+            let (least_m, a_tree_m2, larger) = match b.size { 3 => (0.0, 420.0, 1.3), 4 => (24.0, 900.0, 1.9), _ => (38.0, 4500.0, 3.1) };
+            if wide < least_m || (parks && b.size > afar::FROM_SIZE) { continue; }
+            b.taken.push((Ring(o.frame.ring(o.ground).0.iter().map(|s| place.reach.moved(*s, b.size)).collect()), if parks { GroundInk::Tar } else { GroundInk::TownGreen }));
+            let trees = wide * deep / a_tree_m2;
+            let many = if parks { 0 } else { trees as i64 + own.why("one more").happens(trees.fract()) as i64 };
+            for k in 0..many {
+                let own = own.why("a tree from afar").nth(k);
+                let at = o.frame.spot(maths::lerp(o.ground.u0, o.ground.u1, own.why("along").between(0.1, 0.9)), maths::lerp(o.ground.v0, o.ground.v1, own.why("across").between(0.1, 0.9)));
+                b.trees.push(Tree { at: place.reach.moved(at, b.size), key: o.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(6.0, 12.0), larger });
+            }
+            continue;
+        }
         let inner = |by: f64| Oblong { u0: o.ground.u0 + by, u1: o.ground.u1 - by, v0: o.ground.v0 + by, v1: o.ground.v1 - by };
         let mut lay = |ground: Oblong, ink: GroundInk| b.taken.push((o.frame.ring(ground), ink));
-        if own.why("do they park here").happens(drive * 0.85) {
+        if parks {
             lay(o.ground, GroundInk::Tar);
             let decks = PieceWhat::Public(Public::CarPark);
-            if b.detail == Detail::Far { continue; }
             if wide > 45.0 && deep > 30.0 && out < 0.3 && here.year >= 1960 && own.why("on decks").happens(0.55) {
                 Item::new(decks, middle, o.frame.angle - QUARTER, of).turn(turn_of(own)).put(b);
             } else {
@@ -206,8 +224,7 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
             continue;
         }
         let ripe = |k: i64| own.why("a tree").nth(k);
-        let (seen, larger) = if b.size > 2 { (0.55, 1.3) } else { (1.0, 1.0) };
-        let mut plant = |b: &mut Bench, u: f64, v: f64, k: i64, tall: [f64; 2]| if ripe(k).why("is it seen").happens(seen) { b.trees.push(Tree { at: o.frame.spot(u, v), key: o.key.and(0x7ee).and(k as u64), tall_m: ripe(k).why("how tall").between(tall[0], tall[1]), larger }) };
+        let plant = |b: &mut Bench, u: f64, v: f64, k: i64, tall: [f64; 2]| b.trees.push(Tree { at: o.frame.spot(u, v), key: o.key.and(0x7ee).and(k as u64), tall_m: ripe(k).why("how tall").between(tall[0], tall[1]), larger: 1.0 });
         let digs = if here.year < 1800 { 0.35 } else if here.year < 1955 { 0.55 } else { 0.3 };
         if out < 0.22 && own.why("a court").happens(0.55) {
             // A paved court with a tree or two.
@@ -232,7 +249,7 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
             // A green with trees round it.
             lay(o.ground, GroundInk::Grass);
             let round = 2.0 * (wide + deep);
-            let many = (round / 17.0) as i64;
+            let many = (round / 21.0) as i64;
             for k in 0..many {
                 let own = ripe(k);
                 if own.why("was one planted").happens(0.3) { continue; }
@@ -344,7 +361,7 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<Place
         }
         if size == 5 && town { let streets: std::collections::BTreeSet<StreetId> = place.plots.iter().map(|p| p.street).collect(); for id in streets { gardens(b, here, place, id); } }
         if town && size <= 5 { trees_from_afar(b, place); }
-        if size == afar::FROM_SIZE { left_open(b, here, place); }
+        if town && size <= 5 { left_open(b, here, place); }
         if size <= 4 {
             let streets: std::collections::BTreeSet<StreetId> = place.plots.iter().map(|p| p.street).collect();
             // The first size from afar still has the ground as it is from near by, so that no line is
@@ -373,7 +390,7 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<Place
 /// Where a street has gardens behind its houses one sees green between the roofs.
 fn gardens(b: &mut Bench, here: &Here, place: &Place, id: StreetId) {
     let s = &here.sight.land.streets[id];
-    if s.deep_m < 30.0 || is_close(here, s) { return; }
+    if s.deep_m < 17.0 || is_close(here, s) { return; }
     let line = Line(s.line.0.iter().map(|p| place.reach.moved(*p, b.size)).collect());
     if !line.bounds().grown((s.half_m + s.deep_m) as f64 * 2.0).meets(&b.bounds) { return; }
     let grows = place.reach.grows(b.size);
@@ -388,11 +405,11 @@ fn gardens(b: &mut Bench, here: &Here, place: &Place, id: StreetId) {
 /// Trees behind the houses, fewer of them and larger: without them a town would turn from green to
 /// red along the line where it begins to be seen from afar.
 fn trees_from_afar(b: &mut Bench, place: &Place) {
-    let (share, larger) = match b.size { 3 => (0.5, 1.3), 4 => (0.13, 2.1), _ => (0.045, 3.4) };
+    let (share, larger) = match b.size { 3 => (0.3, 1.3), 4 => (0.17, 1.9), _ => (0.05, 3.2) };
     for p in &place.plots {
         let own = luck(p.key, "what is behind the house");
-        if p.behind > 0.0 || p.deep - p.body.reach < 9.0 || !own.why("a tree from afar").happens(share) { continue; }
-        let at = place.reach.moved(p.frame().spot(own.why("along").between(-0.4, 0.4) * p.body.front, p.side * (p.deep - 2.5)), b.size);
+        if p.behind > 0.0 || p.deep - p.body.reach < 3.0 || !own.why("a tree from afar").happens(share) { continue; }
+        let at = place.reach.moved(p.frame().spot(own.why("along").between(-0.4, 0.4) * p.body.front, p.side * (p.deep - 1.0)), b.size);
         if !b.mine(at) { continue; }
         b.trees.push(Tree { at, key: p.key.and(0x7ee), tall_m: own.why("how tall").between(4.0, 8.0), larger });
     }
