@@ -153,7 +153,7 @@ impl Menders {
         let free = (look.books.coin(purse).to_f64() - spoken).max(0.0);
         if free <= 0.0 { return done; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
-        let needs: Vec<Need> = self.goods.iter().filter(|g| g.1 > 1e-6).map(|(g, n)| Need { good: *g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: *n, holds_up: false }).collect();
+        let needs: Vec<Need> = self.goods.iter().filter(|g| g.1 > 1e-6).map(|(g, n)| Need { good: *g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: *n, weeks_each: 0.0, holds_up: false }).collect();
         let by = Buyer { party: self.party(), town: self.town, purse, yard, habit: &self.habit };
         // A leaking roof can wait a week: nothing is lost by a dear one.
         buying::goods(look, tray, &by, &needs, free, 0.0);

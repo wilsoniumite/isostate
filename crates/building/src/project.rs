@@ -209,7 +209,7 @@ impl Project {
                 let all = stage.goods.iter().map(|g| (g, true)).chain(stage.wear.iter().map(|g| (g, false)));
                 for ((g, n), holds_up) in all {
                     let at = out.iter().position(|o| o.good == *g).unwrap_or_else(|| {
-                        out.push(Need { good: *g, soon: [0.0; 4], whole: *n, holds_up });
+                        out.push(Need { good: *g, soon: [0.0; 4], whole: *n, weeks_each: stage.weeks / n.max(UNIT), holds_up });
                         out.len() - 1
                     });
                     out[at].soon[i] += n * share;
