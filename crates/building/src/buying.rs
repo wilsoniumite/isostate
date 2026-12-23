@@ -34,6 +34,9 @@ pub const WEEKS_AHEAD: [f64; 4] = [2.0, 4.0, 8.0, 16.0];
 pub struct Need {
     pub good: GoodId,
     pub soon: Soon,
+    /// What the stage at hand takes of it in all, or where several ask for it the one that takes
+    /// least. A crumb is a crumb of that, and not of the last bit that is still to do.
+    pub whole: f64,
     /// Does the work stand still without it? What the machines use up holds up nothing, so
     /// nobody gives more for it than it costs.
     pub holds_up: bool,
@@ -49,15 +52,15 @@ fn at_least_one(wants: f64) -> Amount {
 /// Bids for the goods that meet their buyers here today. `free` is the coin that is not
 /// spoken for, `delay` what a week of standing still would cost.
 pub fn goods(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64, delay: f64) {
-    let mut today: Vec<(WareId, [f64; 4], f64, bool)> = Vec::new();
-    for Need { good, soon, holds_up } in needs {
+    let mut today: Vec<(WareId, [f64; 4], f64, f64, bool)> = Vec::new();
+    for Need { good, soon, whole, holds_up } in needs {
         let ware = look.facts.ware(Ware::Good(*good));
         if !look.meets(by.town, ware) { continue; }
         let has = look.books.has(by.yard, *good).to_f64();
         let mut wants = [0.0; 4];
         let mut before = 0.0;
         for (want, by_then) in wants.iter_mut().zip(soon) {
-            let short = if by_then - has > by_then * CRUMB { (by_then - has).max(before) } else { before };
+            let short = if by_then - has > whole * CRUMB { (by_then - has).max(before) } else { before };
             *want = short - before;
             before = short;
         }
@@ -65,12 +68,12 @@ pub fn goods(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64
         let seen = look.board.seen(by.town, ware);
         // Its cost has to be asked for only where nothing has ever been sold.
         let cost = if seen.last.is_none() && seen.slow.is_none() { cost::to_have(look, by.town, *good).map(Price::from_f64) } else { None };
-        if let Some(p) = by.habit.expects(&seen, cost).filter(|p| p.0 > 0) { today.push((ware, wants, p.to_f64(), *holds_up)); }
+        if let Some(p) = by.habit.expects(&seen, cost).filter(|p| p.0 > 0) { today.push((ware, wants, soon[0], p.to_f64(), *holds_up)); }
     }
     let n = today.len() as f64;
-    let holding = today.iter().filter(|t| t.3).count().max(1) as f64;
-    for (ware, wants, usual, holds_up) in today {
-        let most = most_for(look, usual, if holds_up { delay / holding } else { 0.0 }, wants[0]);
+    let holding = today.iter().filter(|t| t.4).count().max(1) as f64;
+    for (ware, wants, soon, usual, holds_up) in today {
+        let most = most_for(look, usual, if holds_up { delay / holding } else { 0.0 }, soon);
         let steps = [
             (Price::from_f64(most), at_least_one(wants[0])),
             (Price::from_f64(usual * (1.0 + look.given(&given::HAGGLES))), at_least_one(wants[1])),
@@ -95,31 +98,34 @@ pub fn wishes(look: &Look, tray: &mut Tray, by: &Buyer, rather: &[(GoodId, f64, 
 }
 
 /// The most one would give for what is needed now: the usual price and a little, and on
-/// top of it what the week would cost if the work stood still for want of it.
-fn most_for(look: &Look, usual: f64, delay: f64, amount: f64) -> f64 {
+/// top of it what the week would cost if the work stood still for want of it. That is spread over
+/// all that the work takes and not over what is wanting of it (`takes`): who has all but the last
+/// load of timber goes on with what lies in the yard, and only a small part of the week hangs on
+/// that load.
+fn most_for(look: &Look, usual: f64, delay: f64, takes: f64) -> f64 {
     let easy = usual * (1.0 + look.given(&given::HAGGLES));
-    if amount > 0.0 { easy + delay / amount.max(UNIT) } else { easy }
+    if takes > 0.0 { easy + delay / takes.max(UNIT) } else { easy }
 }
 
-/// Bids for hands. `wants` holds hours a week still to be hired of each trade; `free` is
-/// what can be paid in a week. When hands are cheap more are taken on and the work goes
+/// Bids for hands. `wants` holds hours a week still to be hired of each trade, and how many the
+/// work takes in all; `free` is what can be paid in a week. When hands are cheap more are taken on and the work goes
 /// faster, and when they are dear it goes on with fewer: so builders take up slack hands
 /// and give way to a harvest.
-pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64)], free: f64, delay: f64, luck: Chance) {
+pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64, f64)], free: f64, delay: f64, luck: Chance) {
     let days = prices::WEEK_DAYS;
-    let today: Vec<(TradeId, WareId, f64)> = wants
+    let today: Vec<(TradeId, WareId, f64, f64)> = wants
         .iter()
-        .map(|(t, h)| (*t, look.facts.ware(Ware::Hours(*t)), *h))
-        .filter(|(_, ware, h)| *h > 0.0 && look.meets(by.town, *ware))
+        .map(|(t, h, takes)| (*t, look.facts.ware(Ware::Hours(*t)), *h, *takes))
+        .filter(|(_, ware, h, _)| *h > 0.0 && look.meets(by.town, *ware))
         .collect();
     let n = today.len() as f64;
-    for (trade, ware, week) in today {
+    for (trade, ware, week, takes) in today {
         let seen = look.board.seen(by.town, ware);
         let usual = by.habit.expects(&seen, None).map_or_else(|| prices::wage(look, by.town, trade), |p| p.to_f64());
         if usual <= 0.0 { continue; }
         let a_day = week / days;
         let steps = [
-            (Price::from_f64(most_for(look, usual, delay / n, week)), Amount::from_f64(a_day * 0.5)),
+            (Price::from_f64(most_for(look, usual, delay / n, takes)), Amount::from_f64(a_day * 0.5)),
             (Price::from_f64(usual * (1.0 + look.given(&given::HAGGLES))), Amount::from_f64(a_day * 0.5)),
             (Price::from_f64(usual * look.given(&given::CAN_WAIT)), Amount::from_f64(a_day * 0.4)),
             (Price::from_f64(usual * look.given(&given::STOCKS_AT)), Amount::from_f64(a_day * 0.6)),

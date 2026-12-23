@@ -153,16 +153,16 @@ impl Menders {
         let free = (look.books.coin(purse).to_f64() - spoken).max(0.0);
         if free <= 0.0 { return done; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
-        let needs: Vec<Need> = self.goods.iter().filter(|g| g.1 > 1e-6).map(|(g, n)| Need { good: *g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), holds_up: false }).collect();
+        let needs: Vec<Need> = self.goods.iter().filter(|g| g.1 > 1e-6).map(|(g, n)| Need { good: *g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: *n, holds_up: false }).collect();
         let by = Buyer { party: self.party(), town: self.town, purse, yard, habit: &self.habit };
         // A leaking roof can wait a week: nothing is lost by a dear one.
         buying::goods(look, tray, &by, &needs, free, 0.0);
-        let wants: Vec<(TradeId, f64)> = self
+        let wants: Vec<(TradeId, f64, f64)> = self
             .hours
             .iter()
             .map(|(t, h)| {
                 let hired: f64 = self.jobs.iter().filter(|j| j.trade == *t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * week;
-                (*t, (h / all_in - hired).max(0.0))
+                (*t, (h / all_in - hired).max(0.0), h / all_in)
             })
             .collect();
         buying::hands(look, tray, &by, &wants, free, 0.0, look.luck(self.key, "how long hired"));
