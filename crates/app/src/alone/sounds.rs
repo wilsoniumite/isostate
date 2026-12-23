@@ -17,7 +17,6 @@ use scene::Heard;
 use sound::bed::{BED_LOUD, tried_with_joins};
 use sound::made::{self, EVENT_LOUD, Made, PANEL_LOUD, Recipe};
 use sound::{Rehearsal, judge};
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub(crate) const SOUNDS: Command = Command {
@@ -39,7 +38,8 @@ iso-run sounds: makes every sound of the game and writes it down. Nothing is pla
                     typical views, with the same code as in the game: wood, harbour, town
 
 What the figures say, one line for each sound:
-  loud      LUFS, as an ear takes it. Beds are made to -21, single sounds to -18 or less
+  loud      LUFS, as an ear takes it. Beds are made to -21, those of single blows to a little
+            less, so that no blow has to be cut off at the top; single sounds to -18
   small     the same out of a small loudspeaker, which gives nothing below 200 hertz
   peak      the highest swing, decibels under the most a file can hold; over 0 it would clip
   from, to  nine tenths of its strength lie between these pitches, hertz
@@ -49,6 +49,8 @@ What the figures say, one line for each sound:
   join      the sharpest corner where one take of a bed grows out of another, against the
             corners round about. In noise it is under 6, with things that are struck up to
             30; a cut that clicks has 20 and more in a quiet place
+With --views, kB is the made sound that is held in memory, and work how much of one core of
+the computer the mixing takes, in 100.
 ",
     run: |args| {
         let out = PathBuf::from(args.text("out")?.unwrap_or_else(|| "sounds-out".to_string()));
@@ -123,6 +125,8 @@ fn looked_at(recipe: &Recipe, made: &Made, seconds: f32) -> (Look, usize, f32, F
             for take in takes.iter() {
                 let s = take.samples();
                 let mut f = figures(&s, rate, recipe);
+                f.loud = judge::loudest(&s, rate as f32);
+                f.small = judge::loudest(&judge::small(&s, rate as f32), rate as f32);
                 // A blow is at its height after half a thousandth of a second, and still it begins
                 // from nothing: so only the very first samples are looked at.
                 f.ends = judge::decibels(peak(&s[..3]).max(peak(&s[s.len() - rate as usize / 1000..])) / peak(&s).max(1e-6));
@@ -149,7 +153,7 @@ fn figures(s: &[f32], rate: u32, recipe: &Recipe) -> Figures {
     let spread = judge::spread(s, 4096);
     Figures {
         loud: judge::loudness(s, rate),
-        small: judge::loudness_small(s, rate),
+        small: judge::loudness(&judge::small(s, rate), rate),
         cuts: judge::cuts(s, rate),
         peak: judge::decibels(peak(s)),
         from: judge::below(&spread, rate, 0.05),
@@ -171,7 +175,7 @@ fn faults(recipe: &Recipe, made: &Made, f: &Figures) -> Vec<String> {
     if f.peak > -0.2 { say(format!("it reaches {:.1} dB and clips", f.peak)); }
     if f.meant < 0.85 { say(format!("only {:.0} in 100 of it lie between {:.0} and {:.0} Hz, and should: {}", f.meant * 100.0, recipe.lies[0], recipe.lies[1], recipe.why)); }
     let (aim, slack) = match made {
-        Made::Bed(_) => (BED_LOUD, 2.5),
+        Made::Bed(_) => (BED_LOUD, 4.0),
         Made::Short(_) if recipe.name.starts_with("screens/") => (PANEL_LOUD - 2.0, 7.0),
         Made::Short(_) => (EVENT_LOUD, 4.5),
     };
@@ -330,24 +334,21 @@ static VIEWS: [View; 12] = [
 fn all_views(out: &Path, only: &str, seconds: f32, wavs: bool) -> Result<(), String> {
     let folder = carried::sounds();
     let mut looks = Vec::new();
-    println!("{:<30}{:>7}{:>7}{:>7}  the loudest beds", "", "loud", "peak", "kB");
+    println!("{:<30}{:>7}{:>7}{:>7}{:>7}  the loudest beds", "", "loud", "peak", "kB", "work");
     for view in VIEWS.iter().filter(|v| v.name.contains(only)) {
-        let mut mix = Rehearsal::new(&folder)?;
-        let mut heard = Heard::default();
-        (view.heard)(&mut heard);
-        let trades: BTreeMap<GoodId, String> = view.works.iter().enumerate().map(|(n, w)| (GoodId(n as u32), w.0.to_string())).collect();
-        heard.works = view.works.iter().enumerate().map(|(n, w)| (GoodId(n as u32), w.1)).collect();
-        mix.trades(trades);
+        let (mut mix, heard) = begun(view, &folder)?;
         // The beds come in over the first seconds; what is measured begins after them.
         mix.hear(&heard, 3.0);
+        let begun = now();
         let both = mix.hear(&heard, seconds);
+        let work = begun.elapsed().as_secs_f32() / seconds * 100.0;
         let left: Vec<f32> = both.iter().step_by(2).copied().collect();
         let right: Vec<f32> = both.iter().skip(1).step_by(2).copied().collect();
         let (loud, most) = (judge::loudness(&left, Rehearsal::RATE as f32), judge::decibels(peak(&both)));
         let mut beds = mix.playing();
         beds.sort_by(|a, b| b.1.total_cmp(&a.1));
         let beds: Vec<String> = beds.iter().map(|b| format!("{} {:.2}", b.0.split('/').next_back().unwrap_or(&b.0), b.1)).collect();
-        println!("{:<30}{:>7.1}{:>7.1}{:>7}  {}", view.name, loud, most, mix.bytes() / 1024, beds.join(", "));
+        println!("{:<30}{:>7.1}{:>7.1}{:>7}{:>7.2}  {}", view.name, loud, most, mix.bytes() / 1024, work, beds.join(", "));
         for line in mix.told() { println!("      {line}"); }
         if wavs { save_quietly(&out.join(format!("{}.wav", view.name)), &wav(&both, Rehearsal::RATE, 2))?; }
         looks.push(Look { name: view.name.to_string(), about: format!("{loud:.1} lufs  peak {most:.1} db"), left, right, rate: Rehearsal::RATE, marks: Vec::new(), meant: None });
@@ -393,4 +394,27 @@ fn seasons(folder: &Path) -> Result<(), String> {
         println!("a year in {year:.0} s: the birds of spring go from {lo:.2} to {hi:.2}");
     }
     Ok(())
+}
+
+/// Whether every sound the game asks for has a recipe, and whether the loudest view there can
+/// be plays, is heard and does not clip.
+pub(super) fn all_at_once() -> Result<String, String> {
+    if let Some(name) = sound::every_file().iter().find(|n| made::recipe(n).is_none()) { return Err(format!("nobody has written how {name} is made")); }
+    let view = VIEWS.last().ok_or("there is no view")?;
+    let (mut mix, heard) = begun(view, Path::new(""))?;
+    let both = mix.hear(&heard, 4.0);
+    if let Some(line) = mix.told().first() { return Err(line.clone()); }
+    let most = peak(&both);
+    if !(0.01..1.0).contains(&most) { return Err(format!("the highest swing of all sounds together is {most}")); }
+    Ok(format!("{} sounds, {} beds at once, {:.1} dB", made::ALL.len(), mix.playing().len(), judge::decibels(most)))
+}
+
+/// A mix that is about to play this view.
+fn begun(view: &View, folder: &Path) -> Result<(Rehearsal, Heard), String> {
+    let mut mix = Rehearsal::new(folder)?;
+    let mut heard = Heard::default();
+    (view.heard)(&mut heard);
+    mix.trades(view.works.iter().enumerate().map(|(n, w)| (GoodId(n as u32), w.0.to_string())).collect());
+    heard.works = view.works.iter().enumerate().map(|(n, w)| (GoodId(n as u32), w.1)).collect();
+    Ok((mix, heard))
 }

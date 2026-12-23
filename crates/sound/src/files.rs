@@ -17,7 +17,11 @@ pub(crate) type Stream = StreamingSoundData<FromFileError>;
 
 enum Want { Bed(String), Short(String) }
 
-pub(crate) enum Got { Bed(String, Ground), Short(String, Takes), Bad(String, String) }
+/// What was fetched, and what was wrong on the way. A file that cannot be read is told, and
+/// the made sound takes its place.
+struct Got { name: String, what: Option<Found>, trouble: Option<String> }
+
+enum Found { Bed(Ground), Short(Takes) }
 
 /// A bed from the disc, read as it plays, or one that was made.
 pub(crate) enum Ground { File(Box<Stream>), Made(Arc<Bed>) }
@@ -116,8 +120,11 @@ impl Files {
         loop {
             let got = self.from.try_recv().ok()?;
             self.waiting -= 1;
-            match got {
-                Got::Bed(name, ground) => {
+            let name = got.name;
+            if let Some(why) = got.trouble { log.push(format!("sound {name}: {why}")); }
+            match got.what {
+                None => {}
+                Some(Found::Bed(ground)) => {
                     // It can be asked for again after it was put away.
                     self.asked.remove(&name);
                     if let Ground::Made(bed) = &ground {
@@ -126,8 +133,7 @@ impl Files {
                     }
                     return Some((name, ground));
                 }
-                Got::Short(name, takes) => { self.short.insert(name, takes); }
-                Got::Bad(name, why) => log.push(format!("no sound for {name}: {why}")),
+                Some(Found::Short(takes)) => { self.short.insert(name, takes); }
             }
         }
     }
@@ -167,35 +173,33 @@ fn fetch(folder: &Path, wants: &Mutex<Receiver<Want>>, to: &Sender<Got>) {
 }
 
 fn bed(folder: &Path, name: String) -> Got {
+    let mut trouble = None;
     if let Some(path) = takes(folder, &name).into_iter().next() {
-        return match Stream::from_file(&path) {
-            Ok(data) => Got::Bed(name, Ground::File(Box::new(data))),
-            Err(why) => Got::Bad(name, why.to_string()),
-        };
+        match Stream::from_file(&path) {
+            Ok(data) => return Got { name, what: Some(Found::Bed(Ground::File(Box::new(data)))), trouble },
+            Err(why) => trouble = Some(format!("{} cannot be read: {why}", path.display())),
+        }
     }
-    match made::make(&name) {
-        Some(Made::Bed(bed)) => Got::Bed(name, Ground::Made(bed)),
-        _ => Got::Bad(name, NOBODY.to_string()),
-    }
+    let what = if let Some(Made::Bed(bed)) = made::make(&name) { Some(Found::Bed(Ground::Made(bed))) } else { None };
+    if what.is_none() { trouble.get_or_insert_with(|| NOBODY.to_string()); }
+    Got { name, what, trouble }
 }
 
 fn short(folder: &Path, name: String) -> Got {
-    let mut why = NOBODY.to_string();
+    let mut trouble = None;
     let mut read = Vec::new();
     for path in takes(folder, &name) {
         match StaticSoundData::from_file(&path) {
             Ok(data) => read.push(data),
-            Err(e) => why = e.to_string(),
+            Err(why) => trouble = Some(format!("{} cannot be read: {why}", path.display())),
         }
     }
-    if !read.is_empty() { return Got::Short(name, Takes::Files(read)); }
-    match made::make(&name) {
-        Some(Made::Short(takes)) => Got::Short(name, Takes::Made(takes)),
-        _ => Got::Bad(name, why),
-    }
+    let what = if !read.is_empty() { Some(Found::Short(Takes::Files(read))) } else if let Some(Made::Short(takes)) = made::make(&name) { Some(Found::Short(Takes::Made(takes))) } else { None };
+    if what.is_none() { trouble.get_or_insert_with(|| NOBODY.to_string()); }
+    Got { name, what, trouble }
 }
 
-const NOBODY: &str = "there is no such file, and nobody has written how it is made";
+const NOBODY: &str = "there is no file, and nobody has written how it is made";
 
 /// `name.ogg`, or `name_1.ogg`, `name_2.ogg` and so on.
 fn takes(folder: &Path, name: &str) -> Vec<PathBuf> {

@@ -29,7 +29,7 @@ use world::{Hands, World};
 /// One check: what it says of itself when it passes, and what it does.
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
-pub static ALL: [Smoke; 9] = [
+pub static ALL: [Smoke; 10] = [
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
@@ -39,6 +39,7 @@ pub static ALL: [Smoke; 9] = [
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
+    Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
 
 /// Runs all of them with a word in their name, with a line for each. True if every one passed.

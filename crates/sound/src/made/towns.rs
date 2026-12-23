@@ -239,9 +239,9 @@ pub(super) fn harbour(luck: Chance) -> Made {
 /// Wagons are put together: a roll, and a row of buffers that takes the push from one to
 /// the next.
 fn yard(luck: Chance) -> (Ground, Vec<Strewn>) {
-    let roll = ground(luck, "yard", 2, 0.28, 0.8, |l| {
+    let roll = ground(luck, "yard", 2, 0.5, 0.8, |l| {
         let rattle = wander(l, "rattle", 5.0);
-        Tape::pink(LOW, 5.0 + GROWS, l.why("roll")).high(90.0).low(480.0).shaped(|t| 0.7 + 0.5 * rattle.at(t))
+        Tape::pink(LOW, 5.0 + GROWS, l.why("roll")).low(700.0).shaped(|t| 0.7 + 0.5 * rattle.at(t))
     }).swaying(0.3, 0.25, 1.0);
     let buffers = strewn(luck, "buffers", comes(4, 1, 11.0, [0.4, 0.65]), |l| {
         let mut out = Tape::silent(MID, 0.05);
@@ -282,7 +282,7 @@ pub(super) fn railway_later(luck: Chance) -> Made {
         let long = between(l.why("long"), 4.0, 5.5);
         let hz = between(l.why("hz"), 31.0, 40.0);
         let load = move |t: f32| step(0.4, 1.4, t) * (1.0 - step(long - 1.5, long - 0.4, t));
-        motor(LOW, long, |t| hz * (1.0 + 0.5 * load(t)), 0.12, l).shaped(|t| 0.45 + 0.55 * load(t)).faded(0.6, 0.8).from_afar(110.0)
+        motor(LOW, long, |t| hz * (1.0 + 0.5 * load(t)), 0.12, l).bump(450.0, 0.7, 8.0).shaped(|t| 0.45 + 0.55 * load(t)).faded(0.6, 0.8).from_afar(110.0)
     }));
     single.push(strewn(luck, "brakes", comes(3, 1, 18.0, [0.12, 0.2]), |l| {
         let long = between(l.why("long"), 0.5, 1.1);

@@ -3,19 +3,13 @@
 
 use std::f32::consts::{PI, TAU};
 
-/// How loud a sound is to an ear, in LUFS (ITU-R BS.1770-4): high notes count for more and
-/// the lowest for nothing, and for a long sound what is silent is left out. A short one is
-/// as loud as its loudest four tenths of a second.
+/// How loud a sound that goes on is to an ear, in LUFS (ITU-R BS.1770-4): high notes count
+/// for more and the lowest for nothing, and what is silent is left out.
 pub fn loudness(samples: &[f32], rate: f32) -> f32 {
     let heard = weighted(samples, rate);
     let each = ((rate * 0.4) as usize).max(1);
     let mean = |b: &[f32]| b.iter().map(|s| s * s).sum::<f32>() / each as f32;
-    if heard.len() < each * 5 {
-        // The window slides by a hundredth of a second. What lies beyond the ends is silence.
-        let hop = (each / 40).max(1);
-        let most = (0..heard.len().max(1)).step_by(hop).map(|i| mean(&heard[i..(i + each).min(heard.len())])).fold(0.0, f32::max);
-        return lufs(most);
-    }
+    if heard.len() < each { return lufs(mean(&heard)); }
     let blocks: Vec<f32> = (0..=heard.len() - each).step_by(each / 4).map(|i| mean(&heard[i..i + each])).collect();
     let over = |least: f32| {
         let loud: Vec<f32> = blocks.iter().copied().filter(|b| lufs(*b) > least).collect();
@@ -23,6 +17,16 @@ pub fn loudness(samples: &[f32], rate: f32) -> f32 {
     };
     let first = over(-70.0);
     lufs(over(lufs(first) - 10.0))
+}
+
+/// How loud a single sound is: its loudest four tenths of a second. What lies beyond its ends
+/// is silence.
+pub fn loudest(samples: &[f32], rate: f32) -> f32 {
+    let heard = weighted(samples, rate);
+    let each = ((rate * 0.4) as usize).max(1);
+    let hop = (each / 40).max(1);
+    let most = (0..heard.len().max(1)).step_by(hop).map(|i| heard[i..(i + each).min(heard.len())].iter().map(|s| s * s).sum::<f32>()).fold(0.0, f32::max);
+    lufs(most / each as f32)
 }
 
 fn lufs(power: f32) -> f32 { -0.691 + 10.0 * power.max(1e-12).log10() }
@@ -125,9 +129,9 @@ pub fn between(spread: &[f32], rate: f32, from: f32, to: f32) -> f32 {
     spread.iter().enumerate().filter(|(i, _)| (from..=to).contains(&((*i as f32 + 0.5) * hz))).map(|p| p.1).sum::<f32>() / all.max(1e-20)
 }
 
-/// As loud as it is out of the loudspeaker of a small computer, which gives almost nothing
-/// below two hundred hertz.
-pub fn loudness_small(samples: &[f32], rate: f32) -> f32 {
+/// What is left of a sound out of the loudspeaker of a small computer, which gives almost
+/// nothing below two hundred hertz.
+pub fn small(samples: &[f32], rate: f32) -> Vec<f32> {
     let mut out = samples.to_vec();
     // Twelve decibels an octave, twice.
     let w = TAU * 200.0 / rate;
@@ -143,7 +147,7 @@ pub fn loudness_small(samples: &[f32], rate: f32) -> f32 {
             *s = y;
         }
     }
-    loudness(&out, rate)
+    out
 }
 
 /// Seconds at which a sound is cut off: a corner far sharper than all that came just before,

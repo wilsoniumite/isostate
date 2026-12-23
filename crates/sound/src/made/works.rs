@@ -122,7 +122,7 @@ pub(super) fn food(luck: Chance) -> Made {
     let stones = ground(luck, "stones", 2, 1.0, 0.0, |l| {
         const TURN: f32 = 0.5;
         let long = 5.0 + GROWS;
-        let mut out = Tape::pink(LOW, long, l.why("stones")).high(55.0).low(480.0).to_strength(1.0).shaped(|t| 0.8 + 0.22 * (TAU * t / TURN).sin());
+        let mut out = Tape::pink(LOW, long, l.why("stones")).high(55.0).low(480.0).to_strength(0.30).shaped(|t| 0.8 + 0.22 * (TAU * t / TURN).sin());
         for n in 0..(long / TURN * 4.0) as i64 {
             let one = l.why("tap").nth(n);
             let hz = between(l.why("damsel"), 480.0, 560.0);
@@ -162,7 +162,7 @@ pub(super) fn metal(luck: Chance) -> Made {
         }),
         strewn(luck, "heavy hammer", comes(3, 1, 12.0, [0.5, 0.75]), |l| {
             let beat = between(l.why("beat"), 0.72, 0.9);
-            let mut out = taps(LOW, l, [3.0, 6.0], [beat, beat * 1.03], |l| blow(LOW, 62.0, 380.0, 2400.0, 0.3, l));
+            let mut out = taps(LOW, l, [3.0, 6.0], [beat, beat * 1.03], |l| blow(LOW, 85.0, 380.0, 2400.0, 0.3, l));
             // Steam lifts it again.
             for n in 0..(out.seconds() / beat) as i64 { out.lay(&puff(LOW, 0.3, 420.0, l.why("steam").nth(n)), (n as f32 + 0.42) * beat, 0.16); }
             in_hall(out)
@@ -175,14 +175,15 @@ pub(super) fn metal(luck: Chance) -> Made {
 /// home; then the same from the other side.
 fn loom(rate: f32, long: f32, beat: f32, l: Chance) -> Tape {
     let mut out = Tape::silent(rate, long);
-    let k = between(l.why("k"), 0.72, 1.38);
+    // No two looms are of the same wood and iron, and each part of one has a note of its own.
+    let k: [f32; 5] = std::array::from_fn(|n| glide(0.66, 1.5, u(l.why("k"), n as i64)));
     let begin = u(l, 1) * beat;
     for n in 0..(long / beat) as i64 + 1 {
         let one = l.why("pick").nth(n);
         let at = begin + (n as f32 + between(one.nth(1), -0.015, 0.015)) * beat;
         let side = if n % 2 == 0 { 1.0 } else { 1.09 };
-        let throw = struck(rate, &[(540.0 * k * side, 0.045, 1.0), (1180.0 * k * side, 0.035, 0.8), (2350.0 * k, 0.02, 0.4)], 0.0008);
-        let home = struck(rate, &[(165.0 * k, 0.07, 1.0), (340.0 * k, 0.05, 0.6), (3100.0 * k, 0.018, 0.12)], 0.0022);
+        let throw = struck(rate, &[(540.0 * k[0] * side, 0.045, 1.0), (1180.0 * k[1] * side, 0.035, 0.8), (2350.0 * k[2], 0.02, 0.5)], 0.0008);
+        let home = struck(rate, &[(190.0 * k[3], 0.07, 1.0), (360.0 * k[4], 0.05, 0.7), (3100.0 * k[2], 0.018, 0.15)], 0.0022);
         out.lay(&throw, at.max(0.0), 0.7 * between(one.nth(2), 0.75, 1.0));
         out.lay(&throw, at.max(0.0) + 0.105, 0.34 * between(one.nth(3), 0.75, 1.0));
         out.lay(&home, at.max(0.0) + beat * 0.52, 0.8 * between(one.nth(4), 0.8, 1.0));
@@ -291,7 +292,7 @@ pub(super) fn chemical(luck: Chance) -> Made {
 
 /// Coke, gas, oil and current: ovens in a row, coal down a chute.
 pub(super) fn fuel(luck: Chance) -> Made {
-    let ovens = ground(luck, "ovens", 2, 0.6, 0.8, |l| fire(LOW, 6.0 + GROWS, l).bump(150.0, 1.0, 3.0)).swaying(0.3, 0.6, 1.0);
+    let ovens = ground(luck, "ovens", 2, 0.4, 0.8, |l| fire(LOW, 6.0 + GROWS, l).bump(150.0, 1.0, 3.0)).swaying(0.3, 0.6, 1.0);
     laid(luck, vec![ovens], vec![
         strewn(luck, "chute", comes(3, 1, 10.0, [0.35, 0.55]), |l| { let mut out = Tape::silent(MID, 0.05); rubble(&mut out, 0.0, between(l.why("long"), 1.2, 2.2), 110.0, l); in_hall(out.dull(2600.0)) }),
         strewn(luck, "shovel", comes(4, 1, 7.0, [0.25, 0.45]), |l| in_hall(shovel(MID, l))),

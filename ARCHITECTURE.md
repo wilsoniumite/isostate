@@ -95,7 +95,8 @@ houses six times smaller, because every builder took "true" at its word.
 | `scene` | what stands where on a given day | why it is there |
 | `draw`, `ui` | the graphics card; panels, letters, tooltips | what a town is |
 | `views`, `screens` | which figure each map and page shows | how the figure came about |
-| `sound`, `app` | mixing; the window | |
+| `sound` | how each sound is put together by rules, and mixing | why a train passes |
+| `app` | the window; everything that can be done by command | |
 
 ## A day
 

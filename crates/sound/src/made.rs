@@ -128,11 +128,12 @@ pub fn make(name: &str) -> Option<Made> { recipe(name).map(|r| (r.make)(crate::l
 /// end with a jump. The few tops of a hard blow are rounded rather than all of it being
 /// made quieter.
 ///
+/// `how_loud` measures it: one way for what goes on, another for what is over at once.
 /// `floor` is the lowest pitch that is kept. A toy has no deep notes, and most computers have
 /// a loudspeaker of the size of a coin, which would only rattle with them.
-pub(crate) fn settled(tape: Tape, loud: f32, floor: f32) -> Tape {
+pub(crate) fn settled(tape: Tape, loud: f32, floor: f32, how_loud: fn(&[f32], f32) -> f32) -> Tape {
     let tape = tape.high(floor);
-    let is = judge::loudness(&tape.s, tape.rate);
+    let is = how_loud(&tape.s, tape.rate);
     let tape = tape.times(10f32.powf((loud - is) / 20.0));
     let over = tape.peak() / HIGHEST;
     if over <= 1.0 { return tape; }
@@ -140,14 +141,17 @@ pub(crate) fn settled(tape: Tape, loud: f32, floor: f32) -> Tape {
     // Half of what is too much is rounded off, and the rest is made quieter.
     let tape = tape.times(much / over).driven(1.0).to_peak(HIGHEST);
     // What was quiet has come up with it, so it is measured again.
-    let is = judge::loudness(&tape.s, tape.rate);
+    let is = how_loud(&tape.s, tape.rate);
     if is > loud { tape.times(10f32.powf((loud - is) / 20.0)) } else { tape }
 }
 
 const FLOOR: f32 = 75.0;
+/// And of what a bed lies on. Six or eight beds sound at once, and what each has at the foot
+/// would run into one rumble that hides what is on top.
+const GROUND_FLOOR: f32 = 130.0;
 
 /// One that begins and ends by itself.
-fn single(tape: Tape, loud: f32, floor: f32) -> Tape { settled(tape, loud, floor).faded(0.0004, 0.006) }
+fn single(tape: Tape, loud: f32, floor: f32) -> Tape { settled(tape, loud, floor, judge::loudest).faded(0.0004, 0.006) }
 
 pub(crate) fn short_of(luck: Chance, takes: i64, loud: f32, make: impl Fn(Chance) -> Tape) -> Made {
     Made::Short(Arc::new((0..takes).map(|n| Wave::of(&single(make(luck.why("take").nth(n)), loud, FLOOR * 0.6))).collect()))
@@ -156,7 +160,7 @@ pub(crate) fn short_of(luck: Chance, takes: i64, loud: f32, make: impl Fn(Chance
 /// What a bed lies on. The takes must be long enough to grow into each other, and what
 /// keeps time has to hold a whole number of beats beside that ([`GROWS`]).
 pub(crate) fn ground(luck: Chance, name: &str, takes: i64, loud: f32, wide: f32, make: impl Fn(Chance) -> Tape) -> Ground {
-    let takes = (0..takes).map(|n| Thin::of(&settled(make(luck.why(name).nth(n)), BED_LOUD, FLOOR))).collect();
+    let takes = (0..takes).map(|n| Thin::of(&settled(make(luck.why(name).nth(n)), BED_LOUD, GROUND_FLOOR, judge::loudness))).collect();
     Ground { takes, loud, wide, alike: false, sways: None }
 }
 
