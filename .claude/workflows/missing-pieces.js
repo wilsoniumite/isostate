@@ -1,10 +1,12 @@
 export const meta = {
   name: 'missing-pieces',
   description: 'Builders for the pieces of Isolated State that are still missing, each in a copy of the project of its own',
-  whenToUse: 'args: { which: [names of pieces, as in TASKS], more: { name: what was seen since }, resume: { name: { dir, digest, transcript } } for a piece whose builder was cut off, scratch: folder, by: hour to hand in }. Start one run for each piece, so that each is merged as soon as it is done. See the gap table in ROADMAP.md for which are done.',
+  whenToUse: 'args: { which: [names of pieces, as in TASKS], more: { name: what was seen since }, resume: { name: { dir, digest, transcript } } for a piece whose builder was cut off, home: folder for copies and scratch files (usually left out: D:/WS/isostate-work), by: hour to hand in }. Start one run for each piece, so that each is merged as soon as it is done. See the gap table in ROADMAP.md for which are done.',
   phases: [{ title: 'Build', detail: 'one builder for each piece asked for' }, { title: 'Second eyes', detail: 'somebody who did not build it tries to refute the report and mends what is wrong' }],
 }
-const SCRATCH = (args && args.scratch) || 'C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad'
+// The large and quick disk: copies of the project, what is built in them, and scratch files all lie there.
+const HOME = (args && args.home) || 'D:/WS/isostate-work'
+const SCRATCH = (args && args.scratch) || `${HOME}/scratch`
 const BY = (args && args.by) ? `\nHand in by ${args.by} (look at the clock with date). What is not whole by then is left out and named under not_done; a whole part merged today is worth more than a large one merged tomorrow.` : ''
 const REPORT = { type: 'object', properties: {
   branch: { type: 'string' }, worktree: { type: 'string' }, commits: { type: 'number' },
@@ -18,7 +20,7 @@ const REPORT = { type: 'object', properties: {
   for_the_manager: { type: 'array', items: { type: 'string' } },
 }, required: ['branch', 'worktree', 'commits', 'blocks_everybody', 'done', 'not_done', 'measured', 'still_wrong', 'other_crates', 'pictures', 'for_the_manager'] }
 
-const PRE = (name) => `You work on Isolated State, a simulation of 300 years of economic history on a small planet, shown as a diorama, in Rust, in a git worktree of your own at the root of the project. Read BUILDERS.md (its rules bind you), ROADMAP.md, ARCHITECTURE.md and TREATIES.md first, then the doors (crates/*/src/lib.rs) of what you touch and the pages of isolated-state-design/ your task needs.
+const PRE = (name) => `You work on Isolated State, a simulation of 300 years of economic history on a small planet, shown as a diorama, in Rust, in a copy of the project (a git worktree) of your own. Read BUILDERS.md (its rules bind you), ROADMAP.md, ARCHITECTURE.md and TREATIES.md first, then the doors (crates/*/src/lib.rs) of what you touch and the pages of isolated-state-design/ your task needs.
 The stage is "it is all there": every piece of the first release becomes a full implementation somebody could be proud of. Nobody tunes: no number is changed to make a run come out well, and nothing is held up by hunger or prices. Plain faults are mended at their cause.
 Your worktree has to stand on the newest main: if git log --oneline -1 main shows a commit you do not have, git merge main first. Merge main again every hour or so and before your last commit: others finish while you work, and you know best what your side means. OPEN.md says what is known to be weak.
 Build with cargo build --release -p app; look with target/release/iso-run (--help): view and its --script take pictures of land and pages, follow walks behind somebody, check --all runs the smoke tests, which have to pass at your last commit. RAYON_NUM_THREADS=8, CARGO_BUILD_JOBS=8: others are at work on this computer. Keep single commands short, long ones in the background. Scratch files only in ${SCRATCH}/${name}. Commit at least every twenty minutes. Look at your own pictures with your own eyes and mend what is wrong before you call a thing done. The entries for saltpetre and explosives in facts/ are the designer's own: use them like any good, and do not describe or change them. Your report is data for the managing session; be honest in it.
@@ -65,8 +67,11 @@ const EYES = { type: 'object', properties: {
 const TAKE_OVER = (r) => `YOU TAKE OVER FROM SOMEBODY. The builder of this piece was cut off in mid-work. Their copy of the project is yours now: ${r.dir}. Your shell begins in the main folder every time, so begin every command with cd to that copy, and give Read, Edit and Write full paths inside it. Never build, write, commit or switch a branch in the main folder or in another copy. First read what they did, saw and thought, in order: ${r.digest} (a digest, the last third in more detail; the whole of it is in ${r.transcript}). Then git log main..HEAD, git status and git diff in the copy. Keep what is good of the changes not yet committed, commit it, and merge main, which has moved since (villages, posts and the founding of towns came in). Then go through the task below point by point: do not build again what stands, distrust what was only claimed, and finish the rest. Their scratch files are in C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad; read them, write only in your own.
 
 `
+const OWN_COPY = (name) => `YOUR COPY OF THE PROJECT is a git worktree on the quick disk: ${HOME}/copies/${name}, on the branch piece/${name}. Your shell begins in the main folder every time, C:/Users/wilso/Documents/GitHub/isostate. Make the copy first: git worktree add -b piece/${name} ${HOME}/copies/${name} main (if it is there already, somebody was cut off in it: look at git log main..HEAD, git status and git diff there, and go on from what is good). From then on begin every command with cd ${HOME}/copies/${name} && and give Read, Edit and Write full paths inside it. Never build, write, commit or switch a branch in the main folder or in another copy, and put nothing large on drive C, which is nearly full.
+
+`
 const MANNER = `
-How to spend the time: many cores are free. Start slow commands that do not need each other side by side in one message; a script that measures something should be done in about a minute unless the answer needs a longer run; never leave out a check to save time. The disk is small and a dozen of you share it: use one shelf again rather than a new one for each run, and before you hand in delete the trial planets, games and unpacked releases that you yourself made in your scratch folder. Keep the pictures and the printouts, for others look at those. When you hand in, your branch has main merged into it and everything is committed.`
+How to spend the time: many cores are free. Start slow commands that do not need each other side by side in one message; a script that measures something should be done in about a minute unless the answer needs a longer run; never leave out a check to save time. A dozen of you share the disk: use one shelf again rather than a new one for each run, and before you hand in delete the trial planets, games and unpacked releases that you yourself made in your scratch folder. Keep the pictures and the printouts, for others look at those. When you hand in, your branch has main merged into it and everything is committed.`
 
 const which = (args && args.which) || Object.keys(TASKS)
 const wanted = which.filter(k => TASKS[k])
@@ -78,8 +83,7 @@ const reports = await pipeline(wanted,
     const r = args && args.resume && args.resume[k]
     const more = args && args.more && args.more[k] ? `\nAND THIS, seen since: ${args.more[k]}` : ''
     const opts = { label, phase: 'Build', effort: 'xhigh', schema: REPORT }
-    if (!r) opts.isolation = 'worktree'
-    return agent((r ? TAKE_OVER(r) : '') + PRE(name) + task + more + MANNER + BY, opts)
+    return agent((r ? TAKE_OVER(r) : OWN_COPY(name)) + PRE(name) + task + more + MANNER + BY, opts)
   },
   (built, k) => {
     if (!built) return { piece: k, built: null, eyes: null }
