@@ -719,11 +719,22 @@ impl Eye<'_> {
         let drain = known(ids.drains).or(known(ids.ditch));
         let river = p.river.and_then(|r| Some((r, look.land.reaches.get(r)?)));
         let litres = look.given(&WATER_L_S_HA) / 1000.0;
-        // What the river has in its driest months, less what others take out of it above.
-        let spare = river.map_or(0.0, |(id, reach)| {
-            let low = reach.flow.iter().copied().fold(f32::INFINITY, f32::min) as f64;
-            let mean = reach.flow.iter().sum::<f32>() as f64 / 12.0;
-            if reach.salt { 0.0 } else { (low * 0.5 + mean * 0.1 - self.f.drawn.get(id.index()).copied().unwrap_or(0.0) as f64).max(0.0) }
+        // What the river has in its driest months, less what others take out of it above; here
+        // and all the way down, for whoever has a ditch or a mill below was there first. A mill
+        // gives its water back, and needs it all the same.
+        let spare = river.map_or(0.0, |(id, _)| {
+            let (mut at, mut least, mut steps) = (Some(id), f64::INFINITY, 0);
+            while let Some((id, reach)) = at.and_then(|r| Some((r, look.land.reaches.get(r)?))) {
+                if reach.salt || steps > look.land.reaches.len() { break; }
+                let low = reach.flow.iter().copied().fold(f32::INFINITY, f32::min) as f64;
+                let mean = reach.flow.iter().sum::<f32>() as f64 / 12.0;
+                let mills = look.board.mills.get(id).filter(|m| m.kw > 0.0).map_or(0.0, |m| (m.taken_kw / m.kw) as f64);
+                let drawn = self.f.drawn.get(id.index()).copied().unwrap_or(0.0) as f64;
+                least = least.min((low * 0.5 + mean * 0.1) * (1.0 - mills).max(0.0) - drawn);
+                at = reach.down;
+                steps += 1;
+            }
+            if least.is_finite() { least.max(0.0) } else { 0.0 }
         });
         let tries = [
             (0, drain.filter(|_| p.wet > 0.45)),

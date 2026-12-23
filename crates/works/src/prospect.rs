@@ -12,6 +12,7 @@ use crate::found::joins;
 use crate::given::*;
 use crate::memory::*;
 use crate::sums::*;
+use crate::water::river;
 use crate::{machine, mine};
 use base::*;
 use board::{CostParts, Look, Power};

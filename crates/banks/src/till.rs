@@ -20,6 +20,8 @@ use facts::Ware;
 use market::Bid;
 
 /// Working days in a year.
+/// Design page 7 names it.
+const BANKING: &str = "banking_insurance";
 const DAYS_OF_WORK: f64 = WORKING_DAYS as f64 * 365.0 / 7.0;
 
 impl Bank {
@@ -30,6 +32,8 @@ impl Bank {
         let before = self.counted;
         let days = (look.day - before.day).max(0) as f64;
         self.lost_month *= 1.0 - (days / 30.0).min(1.0);
+        // The ledgers that others kept this week.
+        self.bought += (std::mem::take(&mut self.today) - self.bought) / 4.0;
         self.went_under(look, who);
         let mut now = Counted { day: look.day, till: look.books.coin(purse), ..Counted::default() };
         let mut stakes = Vec::new();
@@ -128,7 +132,7 @@ impl Bank {
 
         // What borrowers paid, less the clerks. Savers and owners share it in the measure of
         // what each asks for waiting, because the owners' coin is lost first.
-        let left = (self.earned - self.counted.wages * days / 365.0).max(0.0);
+        let left = (self.earned - self.counted.wages * days / 365.0 - std::mem::take(&mut self.work)).max(0.0);
         let weight = own * self.patience / look.given(&given::SAVERS_ASK).max(1e-6);
         let part = if savers > 0.0 { left * savers / (savers + weight) } else { 0.0 };
         if savers > 0.0 {
@@ -316,6 +320,40 @@ impl Bank {
 
     // ------------------------------------------------------------ clerks
 
+    /// Hours of ledgers in a year: so many for each saver and each loan.
+    fn ledgers(&self, look: &Look) -> f64 {
+        let c = &self.counted;
+        (c.heads * look.given(&given::HOURS_A_SAVER)
+            + c.loans[0] as f64 * look.given(&given::HOURS_SAFE)
+            + c.loans[1] as f64 * look.given(&given::HOURS_VENTURE))
+            * look.board.effects.times(Some(self.town), "office.hours", None)
+    }
+
+    /// A bank is a till and its promises. Its counting house can be somebody else's: whoever
+    /// keeps a parlour or a house with a counter and ten desks for such work sells hours of it
+    /// in the town (design page 7, "Banking and insurance"), and the bank buys there what its own
+    /// clerks do not do.
+    pub fn buy_work(&self, look: &Look, me: BankId, tray: &mut Tray) {
+        let (Some(purse), Some(store), Some(good), Some(clerk)) = (self.purse, look.books.stores_of(Party::Bank(me)).first().copied(), look.facts.good(BANKING), look.facts.trade("clerk")) else { return };
+        let ware = look.facts.ware(Ware::Good(good));
+        if !look.meets(self.town, ware) { return; }
+        let c = &self.counted;
+        let week = self.ledgers(look) / 52.0 - c.hired.to_f64() * DAYS_OF_WORK / 52.0;
+        if week < 0.5 { return; }
+        // An hour of somebody who has the desk and the ledgers is worth no less than a clerk's.
+        let worth = line(look, self.town, ware).and_then(|l| l.price.or(l.slow)).unwrap_or_else(|| Price::from_f64(cost::wage(look, self.town, clerk)));
+        let spend = (worth.to_f64() * 2.0 * week).min(c.till.to_f64() / 52.0);
+        tray.bid(self.town, ware, Bid {
+            who: Party::Bank(me),
+            purse,
+            store: Some(store),
+            steps: market::steps(worth, Amount::from_f64(week), 0.5),
+            spend: Coin::from_f64(spend),
+            days: 0,
+            pledge: None,
+        });
+    }
+
     /// Hires a clerk where the ledgers have grown, on the day clerks are hired in this town.
     pub fn hire(&self, look: &Look, me: BankId, tray: &mut Tray) {
         let (Some(purse), Some(clerk)) = (self.purse, look.facts.trade("clerk")) else { return };
@@ -324,11 +362,7 @@ impl Bank {
             return;
         }
         let c = &self.counted;
-        let year = (c.heads * look.given(&given::HOURS_A_SAVER)
-            + c.loans[0] as f64 * look.given(&given::HOURS_SAFE)
-            + c.loans[1] as f64 * look.given(&given::HOURS_VENTURE))
-            * look.board.effects.times(Some(self.town), "office.hours", None);
-        let gap = year / DAYS_OF_WORK - c.hired.to_f64();
+        let gap = (self.ledgers(look) - self.bought * 52.0) / DAYS_OF_WORK - c.hired.to_f64();
         // Less than a morning a week the banker does alone.
         if gap < 0.5 {
             return;

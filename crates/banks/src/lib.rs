@@ -100,6 +100,7 @@ impl Bank {
         }
         self.offer(look, me, tray);
         self.hire(look, me, tray);
+        self.buy_work(look, me, tray);
     }
 }
 
@@ -159,6 +160,12 @@ impl Part for Banks {
             }
         }
         for trade in &done.trades {
+            if let (Party::Bank(id), Ware::Good(_)) = (trade.buyer, look.facts.wares[trade.ware])
+                && let Some(bank) = self.banks.get_mut(id)
+            {
+                bank.today += trade.amount.to_f64();
+                bank.work += trade.coin.to_f64();
+            }
             if let (Party::Bank(id), Some(deal)) = (trade.seller, trade.deal)
                 && matches!(look.facts.wares[trade.ware], Ware::Loan(_))
                 && let Some(bank) = self.banks.get_mut(id)

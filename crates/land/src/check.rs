@@ -39,7 +39,8 @@ pub(crate) fn check(land: &Land) -> Vec<String> {
             faults.push(format!("land: a site stands on tract {}, which there is not", t.0));
             continue;
         };
-        if !tract.into.is_empty() { faults.push(format!("land: a site is still counted on tract {}, which was split", t.0)); }
+        if !tract.into.is_empty() { for (id, s) in land.sites.iter().filter(|(_, s)| s.gone.is_none() && s.on.iter().any(|o| o.0 == t)) { eprintln!("SPLIT FAULT tract {} since {:?} into {:?} bounds {:?} site {} {:?} holder {:?} since {:?} tract {:?} on {:?} bounds {:?} meets {}", t.0, tract.since, tract.into.iter().map(|c| land.tracts[*c].since).collect::<Vec<_>>(), tract.edge.bounds(), id.0, s.what, s.holder, s.since, s.tract, s.on, s.edge.bounds(), land.near.sites.meeting(&tract.edge.bounds()).contains(&id)); }
+            faults.push(format!("land: a site is still counted on tract {}, which was split", t.0)); }
         let held: i64 = tract.held.iter().filter(|h| h.what == what && h.holder == holder).map(|h| h.m2).sum();
         // Ways may also be held by the measure, without an outline.
         if held < staked || (what == Use::Site && held != staked) {

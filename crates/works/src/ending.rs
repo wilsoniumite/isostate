@@ -3,7 +3,8 @@
 use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
-use crate::sums::{day_hours, river};
+use crate::sums::day_hours;
+use crate::water::river;
 use crate::{road, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What, WorksState};

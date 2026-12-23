@@ -31,6 +31,8 @@ pub struct Board {
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,
+    /// The power in each stretch of river that mills stand on, and how much of it is taken.
+    pub mills: Table<ReachId, MillLine>,
     /// Where the villages of each town dig for themselves, by town, then by bed.
     pub commons: Vec<CommonLine>,
     /// By `building`: what is rising, and what is only planned. Founders read it, so
@@ -38,6 +40,9 @@ pub struct Board {
     pub projects: Table<ProjectId, ProjectLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
+    /// Cubic metres a second that ditches take out of each stretch of river, there and above.
+    /// By [`ReachId`].
+    pub ditches: Vec<f32>,
     /// By `trade`.
     pub rates: Rates,
     pub routes: Table<TownId, Arc<RoutesFrom>>,
@@ -266,6 +271,11 @@ pub struct LivingLine {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WorksState { #[default] Rising, Running, Slack, Cold, Derelict, Gone }
+
+/// A stretch of river, in kilowatts of a dry month at the shaft: all that falls there, and what
+/// the wheels on it use when they turn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MillLine { pub kw: f32, pub taken_kw: f32 }
 
 /// Pits that belong to nobody's works: here whoever lives round about digs clay for a wall or
 /// coal for the hearth, and pays whoever holds the ground.

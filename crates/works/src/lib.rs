@@ -16,6 +16,7 @@
 //!   a price will be once everything that is rising stands. `prospect`: the founder's sum.
 //! * `week`: what to make. `market_day`: selling, buying, hiring. `mend`: wear and scrap.
 //!   `machine`: what takes work from hands. `road`: from the gate to the town and back.
+//!   `water`: mills that share a river.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `mine`: ore. `commons`: where villages dig.
@@ -65,6 +66,7 @@ mod page;
 mod prospect;
 mod road;
 mod sums;
+mod water;
 mod week;
 mod year;
 
@@ -124,6 +126,9 @@ pub struct Works {
     pub(crate) by_town: Vec<Vec<WorksId>>,
     #[serde(skip)]
     pub(crate) dug: mine::Workings,
+    /// Stretches of river with a mill on them, and how much of their power is taken.
+    #[serde(skip)]
+    pub(crate) mills: Vec<(ReachId, board::MillLine)>,
 }
 
 /// Could a works ever do this, if everything in it were known and to be had? For whoever counts
@@ -278,6 +283,7 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
+        self.share_rivers(look);
         self.dug = mine::Workings::of(self);
         let dug = std::mem::take(&mut self.dug);
 
@@ -342,6 +348,12 @@ impl Part for Works {
             }
             if w.shelves.iter().any(|s| !s.flow.is_finite() || !s.drawn.is_finite()) { wrong.push(format!("works {} has lost count of its sales", id.0)); }
             if w.pledged.0 < 0 { wrong.push(format!("works {} has promised less than nothing", id.0)); }
+        }
+        for (reach, m) in &self.mills {
+            if m.taken_kw > m.kw * 1.001 + 0.01 { wrong.push(format!("mills on reach {} turn with {} kW of {}", reach.0, m.taken_kw, m.kw)); }
+        }
+        for c in &self.commons {
+            if !c.lode.hole_m3.is_finite() || c.lode.hole_m3 < 0.0 { wrong.push(format!("a pit of town {} has a hole of {} cubic metres", c.town.0, c.lode.hole_m3)); }
         }
         for (id, f) in self.firms.iter() {
             if f.pledged.0 < 0 { wrong.push(format!("firm {} has promised less than nothing", id.0)); }

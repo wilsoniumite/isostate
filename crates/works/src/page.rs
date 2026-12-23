@@ -72,6 +72,11 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.tip_m3 = w.lode.map_or(0.0, |l| l.tip_m3 as f32);
         line.earns = w.accounts.earns() as f32;
     }
+    for m in board.mills.rows_mut() { *m = board::MillLine::default(); }
+    for (reach, line) in &all.mills {
+        board.mills.grow_to(reach.index() + 1, board::MillLine::default());
+        board.mills[*reach] = *line;
+    }
     board.commons.clear();
     board.commons.extend(all.commons.iter().filter_map(|c| c.line()));
     board.commons.sort_by_key(|c| (c.town, c.bed));

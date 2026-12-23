@@ -103,11 +103,24 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         });
         if a.lenders > 0.0 { out.push(number("works.year.lenders", a.lenders, Unit::PoundsAYear)); }
     }
+    if let Some((reach, kw)) = w.river
+        && kw > 0.0
+        && let Some(m) = look.board.mills.get(reach)
+    {
+        out.push(Block::Fact(Fact {
+            term: Word::new("works.water"),
+            value: Value::Number(kw as f64, Unit::Kilowatts),
+            parts: vec![(Word::new("works.water_all"), m.kw as f64), (Word::new("works.water_taken"), m.taken_kw as f64)],
+            measure: None,
+        }));
+    }
     if let Some(l) = w.lode {
         out.push(fact("works.lode", Value::Thing(Thing::Bed(l.bed))));
         out.push(number("works.depth", l.depth_m as f64, Unit::Metres));
         out.push(number("works.grade", l.grade as f64, Unit::Share));
         out.push(number("works.dug", l.dug_t, Unit::Tonnes));
+        if l.open && l.hole_m3 > 0.0 { out.push(number("works.hole", l.hole_m3, Unit::CubicMetres)); }
+        if l.tip_m3 > 0.0 { out.push(number("works.tip", l.tip_m3, Unit::CubicMetres)); }
     }
     for c in &w.coming {
         out.push(Block::Fact(Fact {

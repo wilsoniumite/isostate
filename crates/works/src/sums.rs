@@ -236,24 +236,3 @@ pub fn list(look: &Look, most: f64, usual: f64, amount: f64) -> [(Price, Amount)
     let bends = maths::ln(first) / maths::ln(most / worth);
     market::steps(Price::from_f64(worth), Amount::from_f64(amount), bends)
 }
-
-// ---------------------------------------------------------------- water
-
-/// The nearest river, and the kilowatts that one works beside it could lead to its wheels
-/// in the dry months.
-pub fn river(look: &Look, at: Spot, within_m: f64) -> Option<(ReachId, f32)> {
-    let (reach, far) = look.land.river_from(at)?;
-    if far > within_m { return None; }
-    let r = look.land.reaches.get(reach)?;
-    let kw = kilowatts(look, r);
-    (kw > 0.5).then_some((reach, kw as f32))
-}
-
-pub fn kilowatts(look: &Look, r: &land::Reach) -> f64 {
-    let long = r.line.length_m().max(1.0);
-    let head = r.fall_m.max(0.0) as f64 * (look.given(&LEAT) / long).min(1.0);
-    let mut flow = r.flow;
-    flow.sort_by(f32::total_cmp);
-    // Mills stood still in the driest months; they were built for the fourth driest.
-    9.81 * look.facts.gravity * flow[3] as f64 * head * look.given(&WHEEL)
-}

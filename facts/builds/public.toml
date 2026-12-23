@@ -228,7 +228,7 @@ source = "Dimensions from memory of about 1990: 50 square metres to a bed. Carer
 
 [[build]]
 key = "bank_house"
-kind = "public"
+kind = "office"
 size_is = "one house with a counter, a vault and ten desks"
 parts = [
   { key = "walls", asks = { wall_town_house = 520 }, grows = "skin", years = 150 },
@@ -254,7 +254,7 @@ rooms = 10
 storeys = [2, 5]
 leaks_warmth = 1
 mark = "unchecked"
-source = "Dimensions from memory of a country bank of about 1850."
+source = "Dimensions from memory of a country bank of about 1850. Of kind `office`: whoever founds one sells hours of banking and insurance, to the bank of the town first of all"
 
 [[build]]
 key = "court"

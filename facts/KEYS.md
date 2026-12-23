@@ -12,9 +12,9 @@ says what becomes of the entry that names it.
 `beeswax` `hides` `manure` `cottonseed` `cattle`(piece) `sheep`(piece) `pigs`(piece) `horses`(piece) `oxen`(piece)
 
 **cloth** `wool` `flax` `hemp` `cotton` `raw_silk` `nylon` `polyester` `yarn` `woollen_cloth` `linen` `cotton_cloth`
-`silk_cloth` `nylon_cloth` `canvas` `plant_dyes` `coal_tar_dyes` `leather` `clothes`(piece: an outfit) `shoes`(piece: a pair) `rope` `rags`
+`silk_cloth` `nylon_cloth` `canvas` `plant_dyes` `coal_tar_dyes` `leather` `clothes`(piece: an outfit) `shoes`(piece: a pair) `rope` `rags` `worn_cloth`
 
-**wood** `timber`(m3) `firewood` `sawn_timber`(m3) `plywood`(m3) `barrels_boxes` `furniture` `paper` `cardboard` `books_newspapers` `wood_pulp` `bark`
+**wood** `timber`(m3) `firewood` `sawn_timber`(m3) `plywood`(m3) `barrels_boxes` `furniture` `paper` `cardboard` `books_newspapers` `wood_pulp` `bark` `waste_paper`
 
 **stone** `building_stone` `clay` `limestone` `gypsum` `sand_gravel` `quartz_sand` `lime` `cement` `bricks` `roof_tiles` `drainpipes`
 `plasterboard` `concrete_parts` `firebrick` `glass` `bottles` `glass_wool` `pottery` `porcelain` `baths_basins` `slag`
@@ -26,6 +26,7 @@ says what becomes of the entry that names it.
 `lead` `zinc` `antimony` `bronze` `brass` `pewter` `gold` `silver` `platinum` `mercury` `aluminium` `titanium` `manganese` `nickel` `tungsten`
 `chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails` `steel_beams` `sheet_tinplate` `pipes` `nails_screws` `iron_wire`
 `copper_wire` `tungsten_wire` `ferrite_magnets` `neodymium_magnets` `scrap_iron` `scrap_copper` `scrap_aluminium`
+(What is left of worn things says so itself, with `left_of`: scrap, `worn_cloth`, `waste_paper`.)
 
 **chemical** `soda_potash` `soap` `detergent` `sulphur` `sulphuric_acid` `chlorine_bleach` `hydrochloric_acid` `hydrofluoric_acid`
 `saltpetre` `explosives` `fertiliser` `pesticides` `ammonia` `coal_tar` `paint` `matches` `carbon_electrodes` `natural_rubber`
@@ -58,7 +59,7 @@ says what becomes of the entry that names it.
 
 ## Plants (builds of kind `plant`, `mine`, `shop`, `office`, `farm`), with whoever writes the family that uses them
 
-`home_yard` `workshop` `shop` `office_house` `office_block` `warehouse` `store_shed` · food: `watermill` `windmill_mill` `roller_mill` `bakery` `bread_factory` `brewery`
+`home_yard` `workshop` `shop` `office_house` `bank_house` `office_block` `warehouse` `store_shed` · food: `watermill` `windmill_mill` `roller_mill` `bakery` `bread_factory` `brewery`
 `slaughterhouse` `dairy` `cannery` `freezing_works` `salt_pans` `sugar_house` `oil_mill` `farmyard` `greenhouse` · cloth: `spinning_mill_water` `spinning_mill_steam`
 `weaving_shed` `dye_house` `tannery` `clothing_factory` `shoe_factory` `rope_walk` `fibre_works` · wood: `saw_pit` `sawmill` `joinery` `paper_mill` `pulp_mill` `printing_works` ·
 stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` `cement_kilns` `cement_works` `concrete_yard` · fuel: `charcoal_clamp` `coke_ovens` `gasworks` `oil_still` `refinery`
@@ -72,7 +73,7 @@ stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` 
 
 Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_town_house` `weaver_cottage` `brick_terrace` `bay_terrace` `villa` `court_block` `flats_over_shops`
 `semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house`
-Public: `church` `market_hall` `school` `university` `town_hall` `hospital` `care_home` `bank_house` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
+Public: `church` `market_hall` `school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`
 `gas_main_metre` `sewer_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
 `tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one)

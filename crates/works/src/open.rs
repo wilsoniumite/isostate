@@ -116,7 +116,7 @@ fn place(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, n: usiz
         let size = if small { one * many as f64 } else { one };
         let paid = guess.plant[build] * PAID_OVER * size * look.given(&FIRST_WAGE);
         // The small mills of a town stand wherever the river is near enough to walk to.
-        all.works[id].river = crate::sums::river(look, at, look.given(if small { &PLOT_WITHIN } else { &LEAT }));
+        all.works[id].river = crate::water::river(look, at, look.given(if small { &PLOT_WITHIN } else { &LEAT }));
         stand_up(all, id, recipe, build, size, if small { many } else { 1 }, paid, lode.map(|l| l.0), look);
         let luck = look.chance.who(key).why("how old it is on the first day");
         let w = &mut all.works[id];

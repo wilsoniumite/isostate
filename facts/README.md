@@ -51,6 +51,7 @@ a key that stands twice.
 |---|---|---|
 | a good | `burns` | megajoules in one measure, how hot a furnace gets with it, its soot; for a coal also what is in it. One more fuel is one more good with this line |
 | a good | `turns` | what an engine, a wheel or a beast gives at its shaft, and what it asks for that. One more engine is one more good with this line |
+| a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |

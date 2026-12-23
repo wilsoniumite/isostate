@@ -38,6 +38,11 @@ pub(crate) struct Bank {
     /// What its owners ask for a year in which their own coin is at risk.
     pub patience: f64,
     pub counted: Counted,
+    /// Hours of ledgers bought in a week, gliding, and since the last market day; and pounds paid
+    /// for them since savers were last paid.
+    pub bought: f64,
+    pub today: f64,
+    pub work: f64,
     pub loans: BTreeMap<DealId, Note>,
     /// Banks of younger towns that it put coin into. It has shares in them for it.
     pub stakes: Vec<(BankId, Coin)>,
@@ -91,6 +96,9 @@ impl Bank {
             loses,
             lost: [0.0; 2],
             lost_month: 0.0,
+            bought: 0.0,
+            today: 0.0,
+            work: 0.0,
             earned: 0.0,
             paid_on: since,
             pays: 0.0,

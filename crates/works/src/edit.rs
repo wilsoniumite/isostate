@@ -77,7 +77,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let id = all.new_works(firm, town, r.main(), at, false, key, mind, look, tray);
     let cost = cost::build(look, town, build, size).map_or(0.0, |x| x.coin);
     let w = &mut all.works[id];
-    w.river = river(look, at, look.given(&LEAT));
+    w.river = crate::water::river(look, at, look.given(&LEAT));
     w.road = crate::road::look_up(look, at, town, r.main());
     stand_up(all, id, recipe, build, size, 1, cost, lode, look);
     take_ground(all, id, at, size, recipe, build, look, tray);

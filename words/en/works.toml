@@ -107,6 +107,13 @@
 "works.grade" = "Ore in the rock"
 "tip.works.grade" = "The share of clean ore in what is dug. The rest goes on the tip."
 "works.dug" = "Brought up so far"
+"works.hole" = "The hole"
+"works.tip" = "The tip"
+"tip.works.tip" = "Barren rock that came up with the ore. It greens over when the mine has closed."
+"works.water" = "Power from the river"
+"tip.works.water" = "What the water that is left for this mill can turn in a dry month. Mills on one stretch share its fall, the oldest first, and ditches above take some of its water."
+"works.water_all" = "in the whole stretch"
+"works.water_taken" = "taken by mills"
 
 # ------------------------------------------------------------------ the founder's sum
 

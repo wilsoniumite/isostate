@@ -25,6 +25,7 @@ use crate::memory::*;
 use crate::memory::Line;
 use crate::prospect::*;
 use crate::sums::*;
+use crate::water::river;
 use crate::{machine, mend, mine, week};
 use base::*;
 use board::{Call, Happening, Look, Thing, Tray, What, WorksState};
