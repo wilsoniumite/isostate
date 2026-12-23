@@ -9,6 +9,7 @@ use board::{Look, ProjectLine, ProjectState, ProjectWhat, WareLine, WorksState};
 use books::{Pledge, Terms, Why};
 use cost::Hope;
 use facts::{BuildPart, RoomKind, Ware};
+use land::Use;
 use std::collections::BTreeMap;
 
 pub(crate) fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'a WareLine> {
@@ -179,8 +180,19 @@ const FOR_EVER: f64 = 100.0;
 /// Pounds a year that all somebody holds of a tract lets for: fields, meadows and pasture.
 fn ground_rent(look: &Look, tract: TractId, who: Party) -> f64 {
     let (Some(land), Some(line)) = (look.land.tracts.get(tract), look.board.tracts.get(tract)) else { return 0.0 };
-    let m2: i64 = land.held.iter().filter(|h| h.holder == who).map(|h| h.m2).sum();
-    line.rent.max(0.0) as f64 * m2 as f64 / 10_000.0
+    // What lies idle brings nothing, whatever it might bring. A third of the ploughland rests in turn
+    // and is in use all the same.
+    let sown: f64 = line.crops.iter().map(|c| c.1 as f64).sum::<f64>() * 10_000.0 * 1.5;
+    let fields: i64 = [Use::Plough, Use::Meadow, Use::Orchard].iter().map(|u| land.m2_of(*u)).sum();
+    let grazed = line.herds.iter().any(|h| h.1 > 0.0);
+    let in_use = |what: Use| match what {
+        Use::Plough | Use::Meadow | Use::Orchard => (sown / fields.max(1) as f64).min(1.0),
+        Use::Pasture | Use::Common => if grazed { 1.0 } else { 0.0 },
+        Use::Wood | Use::Planted => 1.0,
+        _ => 0.0,
+    };
+    let m2: f64 = land.held.iter().filter(|h| h.holder == who).map(|h| h.m2 as f64 * in_use(h.what)).sum();
+    line.rent.max(0.0) as f64 * m2 / 10_000.0
 }
 
 /// What somebody holds of a tract, at what it lets for.
