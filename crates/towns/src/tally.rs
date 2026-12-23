@@ -16,6 +16,7 @@ pub struct Tally {
 }
 
 pub struct TownTally {
+    pub id: TownId,
     pub name: String,
     pub what: Market,
     pub founded: Day,
@@ -35,6 +36,10 @@ pub struct TownTally {
     /// What it saves and what it costs to keep, in millions of hours a year.
     pub saves: Option<f64>,
     pub keep: Option<f64>,
+    /// How far it is to a better market, if one is within reach, and since when it has asked
+    /// itself whether it should end.
+    pub better_km: Option<f64>,
+    pub poor_since: Option<Day>,
 }
 
 impl Towns {
@@ -58,12 +63,15 @@ impl Towns {
             let worth = self.worth_its_keep(look, &today, id);
             let rooms = t.streets.iter().filter_map(|s| self.streets.get(*s)?.as_ref()).filter(|a| a.village.is_none()).map(|a| a.rooms as f64).sum();
             towns.push(TownTally {
+                id,
                 name: t.name.clone(), what: t.what, founded: t.founded, people: t.own(), country: t.country, villages, km2: t.area_m2 as f64 / 1.0e6, rooms,
                 way_km: if heads > 0.0 { way / heads } else { 0.0 },
                 road_km: (known > 0.0).then(|| road / known),
                 full_hands: ground::full_hands(look, id),
                 saves: worth.map(|w| w.saves / 1.0e6),
                 keep: worth.map(|w| w.keep(t.what) / 1.0e6),
+                better_km: worth.and_then(|w| w.better_km),
+                poor_since: t.poor_since,
             });
         }
         towns.sort_by(|a, b| b.people.cmp(&a.people).then(a.name.cmp(&b.name)));

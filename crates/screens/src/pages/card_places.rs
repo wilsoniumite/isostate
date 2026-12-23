@@ -25,6 +25,10 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
     }
     match t {
         Thing::Town(id) => town(c, id, &mut out),
+        Thing::Village(id) => {
+            let line = c.board().villages.get(id);
+            out.push(head(c, t, line.and_then(|v| v.market.or(v.town)).map_or(Vec::new(), |t| vec![thing_link(c, Thing::Town(t))])));
+        }
         Thing::Works(id) => works(c, id, &mut out),
         Thing::Link(id) => link(c, id, &mut out),
         Thing::Tract(id) => tract(c, id, &mut out),

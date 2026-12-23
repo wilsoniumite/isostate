@@ -49,7 +49,7 @@ pub use given::GIVENS;
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Board, Call, Card, CarterLine, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use books::{BookAct, BookDone, Why};
 use carrier::{Carrier, Job};
 use common::{Common, Hauler};
@@ -79,10 +79,6 @@ struct Fresh {
     routes: Vec<(TownId, Arc<RoutesFrom>)>,
     reach: Option<Arc<Table<TractId, Reaching>>>,
 }
-
-/// Horses, carts and feed that the roads of an old country use up in a year, for so many
-/// people, at the prices on the board: whoever lays out the country has to breed them.
-pub fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> { fares::old_hauls(look, people) }
 
 /// What a tonne takes for each kilometre on the roads of an old country, at the prices on the
 /// board: feed, the wear of horses and carts, and the hours of whoever goes with them.
@@ -214,7 +210,9 @@ impl Trade {
         // It looks at every field in the region, so new ways are gathered for a while first.
         let every = if self.common.new_ways { every / 3 } else { every };
         if towns > 0 && self.common.swept.is_none_or(|d| look.day - d >= every) {
-            self.fresh.reach = Some(legs::sweep(look, &self.common));
+            let (reach, carted) = legs::sweep(look, &self.common);
+            self.fresh.reach = Some(reach);
+            self.common.carted = carted;
             self.common.swept = Some(look.day);
             self.common.new_ways = false;
         }
@@ -281,7 +279,7 @@ impl Trade {
         for (who, tag, what) in &done.book {
             let (Party::Merchant(id), true) = (*who, *tag != 0) else { continue };
             match (self.seats.get(id).copied(), what) {
-                (Some(Seat::Carrier(at)), BookDone::Ran(share)) if *tag == RUN => self.carriers[at as usize].ran(*share),
+                (Some(Seat::Carrier(at)), BookDone::Ran(share)) if *tag >= RUN => self.carriers[at as usize].ran((*tag - RUN) as usize, *share),
                 (Some(Seat::House(at)), BookDone::Moved(_) | BookDone::Refused) if *tag < RUN => {
                     let moved = if let BookDone::Moved(a) = what { *a } else { Amount::NONE };
                     let h = &mut self.houses[at as usize];
@@ -483,6 +481,10 @@ impl Part for Trade {
             }
         }
         self.hear_partners(done);
+        for r in done.received.iter().filter(|r| r.why == Why::Freight && matches!(r.from, Party::Group(_))) {
+            let Party::Merchant(id) = r.to else { continue };
+            if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
+        }
         self.hear_trades(look, done, &mut passing, tray);
         let common = &self.common;
         let outs: Vec<Out> = self
@@ -498,6 +500,10 @@ impl Part for Trade {
             .collect();
         self.gather(look, outs, tray);
         self.flows.turn();
+        // Farmers and villagers were on the lanes too. A seventh of the links each day, with a
+        // week's carts on each.
+        let weekday = look.day.of_week() as u32;
+        for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { passing.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
         passing.tell(look, |act| tray.way(Party::Nobody, 0, act));
     }
 
@@ -513,6 +519,14 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
+        board.carters.grow_to(board.towns.len(), CarterLine::default());
+        board.carters.rows_mut().fill(CarterLine::default());
+        for c in self.carriers.iter().filter(|c| c.stands()) {
+            // Nobody waits longer than from one round to the next. While the carriers are further
+            // behind than that, villagers go with a cart of their own.
+            let comes = c.round_waits <= 7.0;
+            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0 }; }
+        }
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

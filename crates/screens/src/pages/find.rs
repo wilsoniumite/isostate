@@ -37,6 +37,7 @@ fn hits(c: &Ctx, sought: &str) -> Vec<Hit> {
     for (n, v) in views::views().iter().enumerate() { add(c.w(&v.name().0), 550.0, "kind.view", Act::View(c.run.plain(ViewId(n as u16))), &|| tip(v.name()).says(Said::new(v.question()))); }
     // Works and firms by their names, once two letters are there: there are many of them.
     if sought.chars().count() > 1 {
+        for (v, l) in b.villages_alive() { add(l.name.clone(), f64::from(l.people) / 10.0, "kind.village", Act::GoTo(Thing::Village(v)), &|| tip("kind.village").title(Arg::Village(v))); }
         for (w, l) in b.works.iter().filter(|(_, l)| !l.name.is_empty()) { add(l.name.clone(), f64::from(l.hands), "kind.works", Act::GoTo(Thing::Works(w)), &|| tip("kind.works").title(Arg::Works(w))); }
         for (x, l) in b.firms.iter().filter(|(_, l)| !l.name.is_empty()) { add(l.name.clone(), l.worth.to_f64() / 100.0, "kind.firm", Act::Choose(Thing::Firm(x)), &|| tip("kind.firm").title(Arg::Firm(x))); }
         // The terms of the screens themselves.

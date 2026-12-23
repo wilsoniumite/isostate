@@ -18,6 +18,9 @@ pub struct Board {
     pub day: Day,
     /// By `towns`.
     pub towns: Table<TownId, TownLine>,
+    pub villages: Table<VillageId, VillageLine>,
+    /// Of which village each street is a lane. None: it is one of a town's own.
+    pub lane_of: Table<StreetId, Option<VillageId>>,
     /// By the world, from the market meetings: every ware in every town.
     pub wares: Cross<TownId, WareId, WareLine>,
     /// By `cost`, each town once a week.
@@ -49,8 +52,15 @@ pub struct Board {
     /// The two nearest markets of every tract. Swept afresh now and then; each farm reads
     /// it on its own day.
     pub reach: Arc<Table<TractId, ways::Reaching>>,
+    /// Who lives out in the country, tract by tract: those who live from its fields, with the
+    /// smiths and weavers of the villages among them, and those who live from a pit or a works
+    /// that stands there. All tracts of a town together are its [`TownLine::country`]. Whoever
+    /// asks who would come along with a piece of land asks this. By `towns`.
+    pub live: Table<TractId, [f32; 2]>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
+    /// Who carries between each town and its villages, and for how much.
+    pub carters: Table<TownId, CarterLine>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
     /// By `state`.
@@ -87,6 +97,26 @@ impl Board {
         }
         out
     }
+    /// How much of somebody is out in the country, among the villages of a town's land and not
+    /// in its streets: 1 for its farms and for a pit out there, 0 for a merchant, and for people
+    /// the share of their kind who rent in the villages. The small workshops that are counted
+    /// together are where those who work in them live. What passes from one who is out there to
+    /// another never sees the town.
+    pub fn out_there(&self, who: Party, land: &land::Land) -> f64 {
+        let lives = |town: TownId, kind: LivesOn| self.towns.get(town).map_or(0.0, |t| t.out[kind as usize] as f64);
+        match who {
+            Party::Farms(_) => 1.0,
+            Party::Group(g) => self.groups.get(g).map_or(0.0, |l| lives(l.town, l.lives_on)),
+            Party::Works(w) => self.works.get(w).map_or(0.0, |w| match w.site.and_then(|s| land.sites.get(s)) {
+                Some(s) => self.towns.get(w.town).map_or(0.0, |t| if t.is_out(s.gate) { 1.0 } else { 0.0 }),
+                None => lives(w.town, LivesOn::Shopwork),
+            }),
+            _ => 0.0,
+        }
+    }
+    pub fn villages_alive(&self) -> impl Iterator<Item = (VillageId, &VillageLine)> + '_ {
+        self.villages.iter().filter(|(_, v)| v.stands())
+    }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
     }
@@ -117,6 +147,13 @@ pub struct TownLine {
     /// that sells here. Nobody is in both. Councils plan for the first, markets serve both.
     pub people: u32,
     pub country: u32,
+    /// Of the people who live in each way, in the order of [`LivesOn`], the share whose rooms
+    /// are in those villages.
+    pub out: [f32; 6],
+    /// Kilometres by road from its villages to its market, over all who live there, and how
+    /// many journeys there they make in a year, all together.
+    pub way_km: f32,
+    pub journeys: f32,
     /// Square kilometres that sell here, and square metres built over in the town itself.
     pub area_km2: f32,
     pub built_m2: i64,
@@ -133,8 +170,42 @@ pub struct TownLine {
 impl TownLine {
     /// A post trades like a town and is none: it is not counted, ranked or named among them.
     pub fn is_town(&self) -> bool { self.what == Market::Town }
+    /// Is a spot so far from its last houses that whoever works there lives there too?
+    pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > 2500.0 + maths::sqrt(self.built_m2.max(0) as f64) }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
+    /// Of what is made or dug out there for sale, the part that goes to the market place. The
+    /// villages have their share of what people want for themselves from the gate or the pit; what
+    /// others work up goes to the town, where they are (treaty 59).
+    pub fn sent_in(&self, good: &facts::Good) -> f64 { if good.serves.is_empty() { 1.0 } else { 1.0 - self.country as f64 / self.everybody().max(1) as f64 } }
+}
+
+/// A place on a town's land where people live together. It has a name, lanes and perhaps a
+/// church, and no prices of its own: it trades at the town's, less or more by the carriage. A
+/// town comes about only by giving a village a market, and stands on this list too.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VillageLine {
+    pub key: Key,
+    pub name: String,
+    pub at: Spot,
+    /// The tract it lies in, and the town where that sells.
+    pub tract: TractId,
+    pub town: Option<TownId>,
+    /// The market that is held here. It is a town or a post then, and no village.
+    pub market: Option<TownId>,
+    /// Those who rent in its lanes. While a market is held here they are the town's.
+    pub people: u32,
+    pub began: Day,
+    pub gone: Option<Day>,
+    /// What a market here would save everybody round about in a year, and what it would take to
+    /// keep one, in hours of common work, when it was last asked. Nought before that.
+    pub saves: f32,
+    pub keep: f32,
+}
+
+impl VillageLine {
+    /// Is it a village today, neither a market nor a ruin?
+    pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
 }
 
 /// One ware in one town. The most read line in the game.
@@ -407,6 +478,8 @@ pub struct TractLine {
     /// it. How much is tilled is the sum of `crops`.
     pub field_ha: f32,
     pub machines: f32,
+    /// Tonnes a year that go from here to town on the farms' own carts.
+    pub carts: f32,
     /// Growing now, for the picture: the crop's own time from sown (0) to reaped (1).
     pub season: f32,
     pub snow: f32,
@@ -419,6 +492,18 @@ pub struct Flow {
     pub to: TownId,
     pub a_month: Amount,
     pub coin: Coin,
+}
+
+/// The weekly round of a town's carriers through its villages (treaty 59).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CarterLine {
+    /// Where the freight is paid. None while nobody carries here, or not before next week: then
+    /// people carry themselves.
+    pub purse: Option<PurseId>,
+    /// Pounds for a tonne between the town and its villages, over the mean of the way.
+    pub tonne: f32,
+    /// Tonnes that villagers had brought out to them or taken to town in the last thirty days.
+    pub a_month: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

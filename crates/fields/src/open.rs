@@ -48,7 +48,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     // And all of them together grow what is wanted.
     if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, &wanted, 1.0); }
     for v in thoughts { plant(&mut f, look, v.tract, v); }
-    for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].people); }
+    for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].people + opening.towns[t].country_people); }
     f
 }
 
@@ -84,6 +84,8 @@ impl Country {
             let key = look.board.towns.get(TownId(t as u32)).map_or_else(|| key_of(&first.name), |l| l.key);
             let mut tf = TownFarm::new(key, &f.lay);
             tf.let_share = look.given(&LET_SHARE) as f32;
+            // What the villages eat and burn of theirs never goes to town.
+            tf.villagers = (first.country_people as f64 / (first.people + first.country_people).max(1) as f64) as f32;
             f.towns.push(tf);
             for i in first.tracts.iter().map(|t| t.index()) {
                 if i >= f.farms.len() || f.farms[i].gone || f.lay.place[i].water { continue; }
@@ -596,7 +598,8 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
     live.sward = 0.8;
 }
 
-/// Barns as full as they are on this day, tools, and a purse for some months of wages.
+/// Barns as full as they are on this day, tools, and a purse for some months of wages. They
+/// serve everybody who buys there, in the town and in its villages.
 fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
     let lay = &f.lay;
     let mut stores = Load::default();

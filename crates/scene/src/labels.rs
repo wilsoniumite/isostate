@@ -1,5 +1,5 @@
-//! Names on the map: towns by their size, and from closer by the works and mines that have
-//! a name of their own. No two hide each other.
+//! Names on the map: towns by their size, from nearer by the villages, and from closer still
+//! the works and mines that have a name of their own. No two hide each other.
 //!
 //! The largest name is placed first and the rest where there is room left, in an order that
 //! does not depend on the eye. So a name does not come and go because its neighbour grew by
@@ -21,6 +21,9 @@ const LINE: f64 = 0.034;
 const MOST: usize = 70;
 /// From this far one can tell a works, in metres.
 const WORKS_FROM_M: f64 = 9000.0;
+/// And a large village. The nearer one comes the smaller are those that have their names.
+const VILLAGES_FROM_M: f64 = 40_000.0;
+const VILLAGE_A_KM: f64 = 14.0;
 
 struct Name { at: [f64; 2], text: String, of: Thing, weight: f64, key: Key, up_m: f64 }
 
@@ -42,13 +45,21 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
         // A little above the roofs.
         names.push(Name { at: [x, y], text: t.name.clone(), of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64) });
     }
+    if eye.far < VILLAGES_FROM_M {
+        for (id, v) in sight.board.villages_alive() {
+            if (v.people as f64) < eye.far as f64 / 1000.0 * VILLAGE_A_KM || v.people == 0 { continue; }
+            let (x, y) = v.at.m();
+            // After all towns, and before the works.
+            names.push(Name { at: [x, y], text: v.name.clone(), of: Thing::Village(id), weight: 0.9 + (v.people as f64 / 100_000.0).min(0.09), key: v.key, up_m: 30.0 });
+        }
+    }
     if eye.far < WORKS_FROM_M {
         for (id, w) in sight.board.works.iter() {
             let Some(site) = w.site.and_then(|s| land.sites.get(s)) else { continue };
             if w.state == WorksState::Gone || site.gone.is_some() || w.name.is_empty() { continue; }
             let (x, y) = site.edge.middle().m();
             // Always after the towns.
-            names.push(Name { at: [x, y], text: w.name.clone(), of: Thing::Works(id), weight: (w.hands as f64 / 10_000.0).min(0.9), key: w.key, up_m: 45.0 });
+            names.push(Name { at: [x, y], text: w.name.clone(), of: Thing::Works(id), weight: (w.hands as f64 / 10_000.0).min(0.85), key: w.key, up_m: 45.0 });
         }
     }
     // In steps of a tenth, so that two towns of one size do not change places every month.
@@ -63,7 +74,8 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
         let ground = ground_m(land, n.at) + n.up_m / hills;
         let Some((w, deep)) = aim.on_window(dvec3(n.at[0], ground * hills, n.at[1])) else { continue };
         if !(-0.02..=1.02).contains(&w[0]) || !(-0.02..=1.02).contains(&w[1]) { continue; }
-        if matches!(n.of, Thing::Works(_)) && deep > WORKS_FROM_M { continue; }
+        let from_m = match n.of { Thing::Works(_) => WORKS_FROM_M, Thing::Village(_) => VILLAGES_FROM_M, _ => f64::INFINITY };
+        if deep > from_m { continue; }
         // Places on the window in heights of it, so that a wide window holds more names.
         let (x, y) = (w[0] * eye.shape.max(0.1) as f64, w[1]);
         // The name of a city is written larger.

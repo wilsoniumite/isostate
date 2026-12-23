@@ -188,6 +188,9 @@ pub(crate) struct Group {
     /// The day on which its first coin arrives. It does not reckon before that.
     pub coin_comes: Option<Day>,
     pub last_coin: Coin,
+    /// Tonnes that the carrier brought out to its people in the villages or took to town for
+    /// them, and has not been paid for yet.
+    pub carried_t: f32,
     pub week: Week,
     /// Pounds a year for the whole group, slowly, by where they came from.
     pub income: [f32; 5],
@@ -281,6 +284,7 @@ impl Group {
             fed_first: false,
             coin_comes: None,
             last_coin: Coin::NONE,
+            carried_t: 0.0,
             week: Week::default(),
             income: [0.0; 5],
             rent: 0.0,

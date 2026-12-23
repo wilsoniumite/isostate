@@ -127,23 +127,27 @@ pub(crate) fn least(next_km: f64, g: &Givens) -> Market { if next_km >= g.get(&F
 /// when it was held for the first time.
 pub(crate) struct Chosen { pub tract: TractId, pub what: Market, pub next_km: f64 }
 
-/// What a step from one tract to the next is to a carter, in metres of level road, and how
-/// long it is. He goes round a steep hill if he can, and loses an hour at a ferry.
+/// What a step from one tract to the next is to somebody with a cart, in metres of level road,
+/// and how many metres of way it is. He goes round a steep hill if he can. A river is waded or
+/// crossed on a ferry, as `ways` has it for everybody, and so is a strait: on open water there is
+/// always a boat for whoever waits for it. This is the one measure of how far a market is, in
+/// the plan of the old country, for whoever would found one and for one that asks whether it
+/// is still needed. With another measure on one of these days a market is begun and given up
+/// for no reason but the measuring.
 fn step(land: &Land, from: TractId, b: &land::Beside) -> (f64, f64) {
     let (t, o) = (&land.tracts[from], &land.tracts[b.tract]);
-    let climb = (o.height_m as f64 - t.height_m as f64).abs();
-    let river = b.over.map_or(0.0, |r| {
-        let r = &land.reaches[r];
-        if r.wide_m < 10.0 { 200.0 } else if r.deep_m < 1.5 { 800.0 } else { 3000.0 }
-    });
+    let (afloat, sails) = (t.is_water(), o.is_water());
     let long = t.middle.far(o.middle);
-    (long * (1.0 + 4.0 * (t.slope + o.slope) as f64 / 2.0) + climb * 10.0 + river, long)
+    if afloat && sails { return (long, long); }
+    let wait = if sails { ways::FERRY_KM.value } else if afloat { 0.0 } else { b.over.map_or(0.0, |r| ways::wade_km(&land.reaches[r])) } * 1000.0;
+    let climb = (o.height_m as f64 - t.height_m as f64).abs();
+    (long * (1.0 + 4.0 * (t.slope + o.slope) as f64 / 2.0) + climb * 10.0 + wait, long + wait)
 }
 
-/// Goes from a tract over the dry land round it as carts would, the nearest first, and says
-/// of each how many kilometres that is by road. It goes on beyond a tract only if `on` says
-/// so. This is how far a market lies that has no road yet: round the bay and round the hill,
-/// like those that have.
+/// Goes from a tract over the country round it as carts and boats would, the nearest first, and
+/// says of each how many kilometres that is by road. It goes on beyond a tract only if `on`
+/// says so. This is how far a market lies that has no road yet: round the hill or over the
+/// bay, like those that have.
 pub(crate) fn walk_out(land: &Land, from: TractId, far_km: f64, mut on: impl FnMut(TractId, f64) -> bool) {
     // Metres of effort, whole ones, and metres of way.
     let mut heap: BinaryHeap<Reverse<(i64, TractId, i64)>> = BinaryHeap::from([Reverse((0, from, 0))]);
@@ -155,7 +159,7 @@ pub(crate) fn walk_out(land: &Land, from: TractId, far_km: f64, mut on: impl FnM
         if !on(id, way as f64 / 1000.0) { continue; }
         for b in &land.tracts[id].beside {
             let Some(o) = land.tracts.get(b.tract) else { continue };
-            if !o.into.is_empty() || o.is_water() { continue; }
+            if !o.into.is_empty() { continue; }
             let (more, long) = step(land, id, b);
             let (effort, way) = (effort + (more as i64).max(1), way + long as i64);
             if way > far_m || least[b.tract.index()] <= effort { continue; }
@@ -181,7 +185,7 @@ pub(crate) fn walks(land: &Land, markets: &[(TownId, TractId)]) -> Walks {
         for b in &land.tracts[id].beside {
             let Some(o) = land.tracts.get(b.tract) else { continue };
             let full = match two[b.tract.index()] { [Some(a), None] => a.0 == town, [Some(_), Some(_)] => true, _ => false };
-            if full || !o.into.is_empty() || o.is_water() { continue; }
+            if full || !o.into.is_empty() { continue; }
             let (more, long) = step(land, id, b);
             heap.push(Reverse((effort + (more as i64).max(1), town, b.tract, way + long as i64)));
         }
@@ -190,18 +194,21 @@ pub(crate) fn walks(land: &Land, markets: &[(TownId, TractId)]) -> Walks {
 }
 
 /// What a market at one place would do for the old country.
-struct Would { saved: f64, at_the_door: f64, reaches: Vec<(u32, f32)> }
+struct Would { saved: f64, at_the_door: f64, reaches: Vec<(TractId, f32)> }
 
 /// `people` and `places` go by the place in `tracts`; `full` is the hands of a full market.
 pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[Place], full: f64, g: &Givens, chance: Chance) -> Vec<Chosen> {
     let at: Vec<(f64, f64)> = tracts.iter().map(|t| land.tracts[*t].middle.km()).collect();
     let around = Around::new(at.clone(), 5.0);
-    let mut place = vec![u32::MAX; land.tracts.len()];
-    for (i, t) in tracts.iter().enumerate() { place[t.index()] = i as u32; }
+    let mut lives = vec![0.0f64; land.tracts.len()];
+    for (t, p) in tracts.iter().zip(people) { lives[t.index()] = *p; }
     // They are country people, whatever they live from.
     let (each, far, door_m) = (hours_a_km(goes(g)[0], g), g.get(&FAR_KM), g.get(&AT_THE_DOOR_KM) * 1000.0);
-    let mut now = vec![far as f32; tracts.len()];
-    // People do not all see the same worth in a place, and old chances count.
+    // By tract, with the wild ones and the water between: the way to market leads over them too.
+    let mut now = vec![far as f32; land.tracts.len()];
+    // Of two places that would save as much, people take the ford or the harbour, and old
+    // chances count. That says which place it is, and not whether a market pays there: later
+    // years will ask that afresh, and they see only what is saved.
     let favour: Vec<f64> = tracts
         .iter()
         .zip(places)
@@ -215,19 +222,18 @@ pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[
         let mut w = Would { saved: 0.0, at_the_door: 0.0, reaches: Vec::new() };
         let middle = land.tracts[tracts[i]].middle;
         walk_out(land, tracts[i], far, |t, km| {
-            let j = place[t.index()] as usize;
-            // The old country ends here, or another market is nearer to all that lie beyond.
-            if j >= now.len() || km as f32 >= now[j] { return false; }
-            w.saved += people[j] * (now[j] as f64 - km);
-            if land.tracts[t].middle.far(middle) <= door_m { w.at_the_door += people[j]; }
-            w.reaches.push((j as u32, km as f32));
+            // Another market is nearer to all that lie beyond.
+            if km as f32 >= now[t.index()] { return false; }
+            w.saved += lives[t.index()] * (now[t.index()] as f64 - km);
+            if land.tracts[t].middle.far(middle) <= door_m { w.at_the_door += lives[t.index()]; }
+            w.reaches.push((t, km as f32));
             true
         });
-        w.saved *= each * favour[i];
+        w.saved *= each;
         w
     };
     // What kind of market a place could have, if any.
-    let holds = |i: usize, w: &Would, now: &[f32]| [Market::Town, least(now[i] as f64, g)].into_iter().find(|m| w.saved > 0.0 && w.saved >= keep_hours(*m, full, w.at_the_door, g));
+    let holds = |i: usize, w: &Would, now: &[f32]| [Market::Town, least(now[tracts[i].index()] as f64, g)].into_iter().find(|m| w.saved > 0.0 && w.saved >= keep_hours(*m, full, w.at_the_door, g));
 
     // First a glance at each: hardly any road is straighter than this.
     const STRAIGHT: f64 = 1.1;
@@ -246,21 +252,21 @@ pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[
         let mut look: Vec<usize> = Vec::new();
         while look.len() < TOGETHER && heap.peek().is_some_and(|x| x.2 != out.len()) { look.extend(heap.pop().map(|x| x.1.0)); }
         if !look.is_empty() {
-            let seen: Vec<Option<i64>> = look.par_iter().map(|i| { let w = would(*i, &now); holds(*i, &w, &now).map(|_| w.saved as i64) }).collect();
+            let seen: Vec<Option<i64>> = look.par_iter().map(|i| { let w = would(*i, &now); holds(*i, &w, &now).map(|_| (w.saved * favour[*i]) as i64) }).collect();
             for (i, saved) in look.into_iter().zip(seen) { if let Some(s) = saved { heap.push((s, Reverse(i), out.len())); } }
             continue;
         }
         let Some((_, Reverse(i), _)) = heap.pop() else { break };
         let w = would(i, &now);
         let Some(what) = holds(i, &w, &now) else { continue };
-        out.push(Chosen { tract: tracts[i], what, next_km: now[i] as f64 / g.get(&WINDS) });
-        for (j, km) in w.reaches { now[j as usize] = km; }
+        out.push(Chosen { tract: tracts[i], what, next_km: now[tracts[i].index()] as f64 / g.get(&WINDS) });
+        for (t, km) in w.reaches { now[t.index()] = km; }
     }
     out
 }
 
-/// Which market is nearest to each tract, over the ground as it is: hills and rivers count,
-/// so the borders fall along them. By the place of the market in the list.
+/// Which market is nearest to each tract, over the ground as it is: hills, rivers and straits
+/// count, so the borders fall along them. By the place of the market in the list.
 pub(crate) fn areas(land: &Land, markets: &[TractId], open: &dyn Fn(TractId) -> bool) -> Vec<Option<(u32, f32)>> {
     let mut near: Vec<Option<(u32, f32)>> = vec![None; land.tracts.len()];
     // Metres, whole ones.

@@ -4,8 +4,7 @@ use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
 use crate::sums::day_hours;
-use crate::water::river;
-use crate::{road, week};
+use crate::{road, water, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What, WorksState};
 use books::{BookAct, Terms, Why};
@@ -224,7 +223,7 @@ impl Works {
             w.road = road::look_up(look, w.at, to, w.good);
         } else {
             if let Some(t) = look.board.towns.get(to) { w.at = t.middle; }
-            if w.river.is_some() { w.river = river(look, w.at, look.given(&PLOT_WITHIN)); }
+            if w.river.is_some() { w.river = water::streams_of(look, to, w.lines.iter().map(|l| l.count).sum()); }
         }
         week::other_days(w, look);
         w.touched = look.day;

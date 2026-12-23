@@ -276,9 +276,10 @@ impl Eye<'_> {
                 Travels::Never => (0.0, 0.0),
                 _ => {
                     // A day of gathering and waiting for the cart, and the way itself.
-                    let days = 1.0 + road.km as f64 / self.look.given(&CART_KM_DAY);
+                    // Both only for what goes to town; the village buys at the barn.
+                    let share = 1.0 - tf.stays(k);
+                    let days = (1.0 + road.km as f64 / self.look.given(&CART_KM_DAY)) * share;
                     let kept = maths::exp(-g.spoils_a_day * days);
-                    let share = if lay.rough.iter().any(|(r, _)| *r as usize == k) { 0.3 } else { 1.0 };
                     (price * kept - tonne * g.weight_t * share, tonne * g.weight_t * share + price * (1.0 - kept))
                 }
             };

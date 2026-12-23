@@ -259,6 +259,7 @@ fn leave_home(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) 
             coin,
             deals: Vec::new(),
             houses: Vec::new(),
+            homes: Vec::new(),
             income,
             rent: 0.0,
             why: PassWhy::LeftHome,

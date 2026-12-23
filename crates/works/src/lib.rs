@@ -124,6 +124,8 @@ pub struct Works {
     pub(crate) others_rising: Vec<(TownId, RecipeId, f64)>,
     /// Pits where the villages of a town dig for themselves.
     pub(crate) commons: Vec<commons::Common>,
+    /// Streams of the villages of each town that has small mills. Looked for once a week.
+    pub(crate) streams: std::collections::BTreeMap<TownId, Vec<ReachId>>,
     /// Works by town, and what was ever dug where. Made again every morning.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
@@ -219,7 +221,7 @@ impl Works {
                 // has to be added.
                 let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 });
                 if price <= 0.0 { continue; }
-                let cart = w.road.tonne * (sums::load_t(look, &r.makes) + sums::load_t(look, &run.takes)) / r.makes[0].1;
+                let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;
                 let earns = (price - run.each - cart) * a_year * r.makes[0].1;
                 let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
                 let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));
@@ -286,7 +288,10 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
-        self.share_rivers(look);
+        {
+            let _step = base::watch!("act/works/rivers");
+            self.share_rivers(look);
+        }
         self.dug = mine::Workings::of(self);
         let dug = std::mem::take(&mut self.dug);
 
