@@ -29,6 +29,12 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     let me = look.chance.who(s.hall.key);
     if s.hall.town.is_none_or(|t| look.board.towns.get(t).is_none_or(|l| l.gone.is_some())) { take_seat(s, look, tray); }
     if look.day.is_turn_of(me, MONTH, "looks whether it can stand") { stand(s, look, tray, force); }
+    if look.day.is_turn_of(me, MONTH, "is trusted to judge") {
+        // Trust in a court comes and goes more slowly than its judges, and goes too where there is
+        // no government left to pay them.
+        let sits = if s.stands { chores::met(look, &s.hall, "court", force, &reach(s, look, force)) } else { 0.0 };
+        s.court += (sits - s.court) * (MONTH as f64 / (look.given(&COURT_YEARS).max(0.1) * calendar::DAYS_IN_YEAR as f64)).min(1.0);
+    }
     if !s.stands { return; }
     s.hall.ask_for_purse(look, tray);
     if look.day.is_turn_of(me, QUARTER, "sets the taxes") { set_taxes(s, look, force); }
@@ -36,9 +42,6 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     if look.day.is_turn_of(me, calendar::DAYS_IN_YEAR, "thinks of building") {
         if let Some(t) = s.hall.town { s.hall.places.iter_mut().for_each(|p| build::look_after(p, look, t)); }
         let reach = reach(s, look, force);
-    // Trust in a court comes and goes more slowly than its judges.
-    let sits = if s.stands { chores::met(look, &s.hall, "court", force, &reach) } else { 0.0 };
-    s.court += (sits - s.court) * (30.0 / (look.given(&COURT_YEARS).max(0.1) * calendar::DAYS_IN_YEAR as f64)).min(1.0);
         build::think(&mut s.hall, look, force, &reach);
     }
     s.hall.to_market(look, tray);

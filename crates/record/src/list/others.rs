@@ -65,6 +65,7 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, coin(&s.board.treasury.spent, |_| true))),
     Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
+    Measure::new("court", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.court)),
 ];
 
 fn known(s: &Sight, mut each: impl FnMut(TownId, IdeaId, &board::Known)) {

@@ -380,6 +380,8 @@
 "tip.measure.public_buildings" = "Schools, hospitals, halls and other buildings that the council keeps."
 "measure.treasury" = "Treasury"
 "tip.measure.treasury" = "What the state has in hand."
+"measure.court" = "Trust in the court"
+"tip.measure.court" = "How far people count on judges to make somebody pay or hand over. It takes years to grow where a court is opened, and years to go where it is closed. Lenders ask for less where it is high."
 "measure.state_owes" = "Debt of the state"
 "tip.measure.state_owes" = "What the state has borrowed and not paid back."
 "measure.taxes" = "Taxes"
