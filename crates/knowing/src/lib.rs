@@ -1,7 +1,8 @@
 //! What is known, and where: ideas, and what lies in the ground (design pages 13 and 14).
 //!
 //! Knows: which town knows which idea and how well; which beds of ore have been found.
-//! Does not know: whether anybody will use it.
+//! Does not know: whether any works or farm will use it. That is theirs to say (`cost::pace`), and a
+//! town in which one man knows a thing is a long way from one that lives by it.
 //! An idea comes by chance once its year has come, its forerunners are known and its goods
 //! are in use; it begins in one town, is learnt by doing, and travels with trade and with
 //! people.
@@ -13,6 +14,10 @@
 //! * `coming`: how an idea is had for the first time, and in which town.
 //! * `skill`: how well a town can do it: learning by doing, and forgetting.
 //! * `spread`: from town to town.
+//! * `gain`: what an idea would bring a town, so that it comes sooner to where it pays.
+//! * `using`: how many go by what is known: what people have before their eyes, and how far a cure
+//!   or a way of keeping books has got about. Works, farms and hands at home say for themselves
+//!   what they go by (`Board::uses`).
 //! * `effects`: what ideas change that is no way of making something.
 //! * `seen`: what is made where and who studies, looked at once a month.
 //! * `below`: which beds are known. `search`: who bores for more.
@@ -24,11 +29,13 @@ mod below;
 mod cards;
 mod coming;
 mod effects;
+mod gain;
 mod given;
 mod search;
 mod seen;
 mod skill;
 mod spread;
+mod using;
 
 pub use given::GIVENS;
 
@@ -48,6 +55,11 @@ pub struct Knowing {
     /// When a town's row was last changed, so that only those are written out at night.
     pub(crate) fresh: Table<TownId, Day>,
     pub(crate) seen: seen::Seen,
+    /// Of what everybody has about them and no works or farm decides on: the share of a town's
+    /// people who go by it.
+    pub(crate) used: Cross<TownId, IdeaId, f32>,
+    /// The lines on that for the board, and the day they were written.
+    pub(crate) lines: Table<TownId, (Day, Vec<board::UseLine>)>,
     /// Who came to each town within about a year, and from where.
     pub(crate) came: Table<TownId, Vec<(TownId, f32)>>,
     pub(crate) said: effects::Posted,
@@ -79,11 +91,15 @@ impl Knowing {
         let mut k = Knowing::default();
         k.learn_the_list(look);
         k.make_room(look, opening.towns.len());
-        // Settlers bring to new land what is known in the country they come from.
-        for (id, idea) in look.facts.ideas.iter().filter(|(_, i)| i.year <= calendar::FIRST_YEAR) {
-            let skill = skill::of_old(look, idea.year) as f32;
+        // What is old everybody knows. What was new in their fathers' time has got to some towns and
+        // not to others, and settlers bring it to new land in the same way.
+        for (id, idea) in look.facts.ideas.iter().filter(|(_, i)| i.year <= look.day.year()) {
             for t in (0..opening.towns.len()).map(TownId::new) {
-                k.set(look.day, t, id, Known { skill, since: look.day, from: None });
+                let Some(years) = cost::had_for(look, id, t) else { continue };
+                let skill = skill::of_old(look, years) as f32;
+                let since = look.day - (years * calendar::DAYS_IN_YEAR as f64) as i32;
+                k.set(look.day, t, id, Known { skill, since, ..Known::default() });
+                k.used[(t, id)] = cost::share_after(look, cost::usual_pace(look, None, &idea.branch), years) as f32;
             }
         }
         below::first_day(&mut k, look, opening);
@@ -104,10 +120,13 @@ impl Knowing {
         if self.known.columns() != ideas {
             self.known = Cross::new(0, ideas);
             self.done = Cross::new(0, ideas);
+            self.used = Cross::new(0, ideas);
             self.ideas.rows_mut().iter_mut().for_each(|lore| lore.towns = 0);
         }
         self.known.grow_to(towns);
         self.done.grow_to(towns);
+        self.used.grow_to(towns);
+        self.lines.grow_to(towns, (look.day, Vec::new()));
         self.fresh.grow_to(towns, look.day);
         self.came.grow_to(towns, Vec::new());
         self.said.grow(towns, ideas, look.day);
@@ -149,7 +168,8 @@ impl Knowing {
                 let of_home = self.known[(home, id)];
                 if of_home.skill <= 0.0 || self.skill(t, id) > 0.0 { continue; }
                 let skill = (of_home.skill as f64 * look.given(&given::SETTLERS_KEEP)) as f32;
-                self.set(look.day, t, id, Known { skill, since: look.day, from: Some(home) });
+                self.set(look.day, t, id, Known { skill, since: look.day, from: Some(home), ..of_home });
+                self.used[(t, id)] = self.used[(home, id)];
                 self.done[(t, id)] = look.day;
             }
             effects::town(self, look, t);
@@ -167,6 +187,7 @@ impl Knowing {
                 skill::learn(self, look, tray, into, id, Heard { from: Some(t), because, by_hand: false });
             }
             self.set(look.day, t, id, Known::default());
+            self.used[(t, id)] = 0.0;
         }
         self.seen.town_ends(t);
         self.came[t].clear();
@@ -192,6 +213,10 @@ impl Part for Knowing {
         skill::practise(self, look, tray);
         coming::today(self, look, tray);
         for t in &today { skill::month(self, look, tray, *t); }
+        for t in &today {
+            using::month(self, look, *t);
+            gain::month(self, look, *t);
+        }
         spread::today(self, look, tray, &today);
         effects::region(self, look, false);
         for t in &today { effects::town(self, look, *t); }
@@ -226,6 +251,9 @@ impl Part for Knowing {
         board.known.grow_to(rows);
         for t in (0..rows).map(TownId::new) {
             if t.index() >= had || self.fresh[t] >= night.day - 1i32 { board.known.row_mut(t).copy_from_slice(self.known.row(t)); }
+        }
+        for (t, (day, lines)) in self.lines.iter() {
+            if *day >= night.day - 1i32 { board::put_uses(&mut board.uses, t, board::Users::All, lines); }
         }
         self.said.post(night, board);
         below::post(self, night, board);
@@ -280,6 +308,7 @@ impl Part for Knowing {
         }
         for t in (0..self.known.rows()).map(TownId::new) {
             for (i, k) in self.known.row(t).iter().enumerate() {
+                if !(0.0..=1.0).contains(&self.used[(t, IdeaId::new(i))]) { out.push(format!("in town {} a share of {} goes by idea {}", t.0, self.used[(t, IdeaId::new(i))], i)); }
                 if !(0.0..=1.0).contains(&k.skill) { out.push(format!("town {} has a skill of {} in idea {}", t.0, k.skill, i)); }
             }
         }

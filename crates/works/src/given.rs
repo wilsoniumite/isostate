@@ -83,6 +83,13 @@ base::givens! { pub GIVENS:
     WAGE_FOLLOWS = 0.5, "share", Chosen, "a guess; up and down alike, which design page 10 leaves open";
     WAGE_TALKED_OF = 0.03, "share", Chosen, "a guess: a halfpenny a day";
 
+    /// How far one works can run ahead of its trade in what it has learnt.
+    AHEAD = 0.25, "skill", Chosen, "a guess. A new trade learns as a whole: looms doubled their speed in some twenty years of a whole trade's work (Allen 2017, pp. 8-9)";
+    /// How far works of one trade differ in how well they are run: added to skill, two in three within
+    /// this much of the middle.
+    KNACKS = 0.27, "skill", Unchecked, "from memory of C. Syverson 2004: in one American trade the plant that is better than nine in ten gets 1.9 times as much out of the same as the one that nine in ten are better than. French cotton mills after 1806 lay wider still";
+    /// Of the machines that a plant is to have, those that are put up for a trial.
+    TRIES_FIRST = 0.2, "share", ReadBefore, "farmers in Iowa first tried hybrid seed on 15 to 30 in 100 of their corn (Ryan and Gross 1943, in comparison/reading/ideas.md)";
     /// Years of full work in which two thirds of what is still to be learnt are learnt.
     LEARN_YEARS = 4.0, "years", Unchecked, "learning curves of cotton mills and shipyards, from memory: most of the gain in the first five years";
     /// A new works begins with this share of the skill its town has.

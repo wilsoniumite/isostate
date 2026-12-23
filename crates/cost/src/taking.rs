@@ -1,0 +1,108 @@
+//! How fast a new way is taken up by those who know of it (design page 13).
+//!
+//! Between knowing and using stands taking up. In every count that has been made the share of
+//! users draws a long S: slow while there is hardly anybody to copy, then quick, then slow again.
+//! How steep it is follows from what there is to be gained: Mansfield found it for twelve machines
+//! in large American firms, and it is used here for its shape. How steep it was in the usual case
+//! is read from some fifteen counts between 1712 and 1970 (`comparison/reading/ideas.md`).
+//!
+//! `cost` has no memory. It says how likely somebody is to think of it, and those who
+//! decide (works, farms, hands at home) ask on their own day of the year and remember the answer.
+
+use crate::given::*;
+use base::*;
+use board::Look;
+
+/// What somebody would have of a new way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gain {
+    /// How many times over it pays for itself: what it leaves in a year, for each pound that has to
+    /// be laid by in that year for its price and for waiting. At 1 it is no better than what is there.
+    pub pays: f64,
+    /// Its price as a share of everything the buyer owns.
+    pub weighs: f64,
+}
+
+impl Gain {
+    /// From what one measure costs by the old way and by the new one, and how much of the new cost is
+    /// for things that have to be bought first. Changing over costs something too, beside the
+    /// price: hands that have to learn, stuff that is spoiled, days on which all stands still.
+    pub fn of(look: &Look, old: f64, new: f64, laid_out: f64, weighs: f64) -> Gain {
+        let laid_out = laid_out.max(0.0) + look.given(&CHANGING_OVER) * new.max(0.0);
+        Gain { pays: if laid_out > 0.0 { (1.0 + (old - new) / laid_out).max(0.0) } else { 0.0 }, weighs }
+    }
+}
+
+/// How steep the S is, a year: from a tenth of the users to nine tenths takes 4.4 years divided by
+/// this. Nought where it does not pay. `branch` is that of the idea: print, posts and schools carry
+/// some kinds of news faster than others.
+pub fn pace(look: &Look, town: Option<TownId>, branch: &str, gain: Gain) -> f64 {
+    if gain.pays < 1.0 { return 0.0; }
+    let shape = |pays: f64, weighs: f64| look.given(&GAIN_HURRIES) * pays - look.given(&PRICE_SLOWS) * weighs * 100.0 - look.given(&HOLDS_BACK);
+    let usual = usual_pace(look, town, branch) / look.given(&USUAL_SHAPE).max(1e-6);
+    // What only just pays would by that line be taken up in centuries, and what pays tenfold in
+    // weeks. Neither has been counted anywhere, so the line ends where the counts end.
+    (usual * shape(gain.pays, gain.weighs)).clamp(look.given(&SLOWEST), look.given(&QUICKEST))
+}
+
+/// The same where nobody can say what there is to gain: a cure, a way of keeping books.
+pub fn usual_pace(look: &Look, town: Option<TownId>, branch: &str) -> f64 { look.given(&TAKES_UP) * look.board.effects.times(town, "idea.spread", Some(branch)) }
+
+/// Has somebody who is not bound to any old plant given an idea a thought by now, of those that his
+/// town knows? He has had all the years since the first there had it. `who` is his luck for life:
+/// whoever has once thought of it does not forget.
+pub fn has_thought_of(look: &Look, town: TownId, idea: IdeaId, who: Chance) -> bool {
+    let k = &look.board.known[(town, idea)];
+    let i = &look.facts.ideas[idea];
+    // Whether it pays him he reckons himself. This is only about how much there is to talk of.
+    let pace = k.pays.map_or_else(|| usual_pace(look, Some(town), &i.branch), |p| pace(look, Some(town), &i.branch, Gain { pays: p.max(1.0) as f64, weighs: 0.0 }));
+    who.why("has heard of it").who(i.key).happens(takes_to_it(look, pace, k.seen as f64, look.day.years_since(k.since)))
+}
+
+/// How likely somebody takes to a way within some years, where a share of all who could use it does
+/// (`seen`). A few come to it by themselves, from a paper or a fair.
+pub fn takes_to_it(look: &Look, pace: f64, seen: f64, years: f64) -> f64 { 1.0 - maths::exp(-pace * (seen.clamp(0.0, 1.0) + look.given(&BY_THEMSELVES)) * years.max(0.0)) }
+
+/// Which share of the users has it when it has been known for some years: the S itself, for what
+/// was on its way already when the game begins.
+pub fn share_after(look: &Look, pace: f64, years: f64) -> f64 {
+    if pace <= 0.0 || years <= 0.0 { return 0.0; }
+    let few = look.given(&BY_THEMSELVES).max(1e-6);
+    let grown = maths::exp((pace * (1.0 + few) * years).min(200.0));
+    few * (grown - 1.0) / (1.0 + few * grown)
+}
+
+/// How many years ago the first in a town of the old country had an idea, if anybody there has yet:
+/// some towns have it at once, and in some it is news fifty years later. On the first day nobody
+/// can look it up, so all who begin on that day ask here and get the same answer.
+pub fn had_for(look: &Look, idea: IdeaId, town: TownId) -> Option<f64> {
+    let i = look.facts.ideas.get(idea)?;
+    let luck = look.chance.who(i.key).why("when the first in a town had it").nth(town.0 as i64);
+    // Nine tenths lie 1.28 spreads above the middle of a bell.
+    let spread = (look.given(&HAD_BY_MOST) - look.given(&HAD_BY_HALF)) / 1.28;
+    let waits = (look.given(&HAD_BY_HALF) + spread * luck.bell()).max(0.0);
+    let years = (look.day.year() - i.year) as f64 - waits;
+    (years > 0.0).then_some(years)
+}
+
+/// How much sooner or later an idea comes to a town for what it would bring there. Sellers and
+/// copiers go first where the gain is. Where that cannot be said it travels as fast as talk does.
+pub fn draws(look: &Look, pays: Option<f64>) -> f64 {
+    let Some(pays) = pays else { return 1.0 };
+    if pays < 1.0 { return 0.0; }
+    let far = ((pays - 1.0) / (look.given(&PAYS_WELL) - 1.0).max(1e-6)).min(1.0);
+    maths::lerp(look.given(&DRAWN_LEAST), look.given(&DRAWN_MOST), far)
+}
+
+/// How many times over a machine would pay for itself in a town, in the hands of people who are
+/// so good at it, where so many hours of the work that it takes are done in a year at one place.
+/// Beside the way in which that work is done there now, which may be another machine. None where
+/// it cannot be had, or does no work of that town's.
+pub fn machine_pays(look: &Look, town: TownId, helper: usize, skill: f64, a_year: f64) -> Option<f64> {
+    crate::town::with(look, town, |t| crate::hands::pays(&t.reckon(t.waiting), helper, skill, a_year, t.wheels()))
+}
+
+/// What makes a way new: of the ideas in it, the one that came last. Looms, motors and hard steel
+/// are all in a loom that fills its own shuttle, and whoever has weaving sheds and motors has not
+/// taken to it before he has that.
+pub fn newest(facts: &facts::Catalogue, ideas: &[IdeaId]) -> Option<IdeaId> { ideas.iter().copied().max_by_key(|i| (facts.ideas[*i].year, *i)) }

@@ -26,13 +26,16 @@ use crate::memory::Line;
 use crate::prospect::*;
 use crate::sums::*;
 use crate::water::river;
-use crate::{machine, mend, mine, week};
+use crate::taking::Took;
+use crate::{machine, mend, mine, taking, week};
 use base::*;
 use board::{Call, Happening, Look, Thing, Tray, What, WorksState};
 
 /// What a works has decided about itself.
 pub enum Step {
     Mend,
+    /// How far it is now with everything new that it could go by.
+    Takes(Vec<Took>),
     Cold { line: usize, why: Said },
     Light { line: usize },
     /// Pulled down for what is in it.
@@ -68,6 +71,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         return steps;
     }
     steps.push(Step::Mend);
+    steps.push(Step::Takes(taking::think(all, look, id)));
 
     // Plant by plant: does a run pay, and has it long enough?
     let light = look.given(&LIGHT_AGAIN);
@@ -227,7 +231,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: w.mind, coin: own * 2.0, asks: false, luck, but: Some(id) };
+    let eye = Eye { all, look, mind: w.mind, coin: own * 2.0, asks: false, luck, but: Some(id), unheard: taking::does_without(look, w) };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -242,10 +246,9 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let mine_now = w.lode;
     let could: f64 = lines.iter().filter(|l| l.main(facts) == w.good).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * WEEKS_IN_YEAR;
     let makes: f64 = w.makes_a_week(w.good, facts) * WEEKS_IN_YEAR;
-    let ways: Vec<(RecipeId, BuildId)> = match &mine_now {
-        Some(lode) => mine::ways_to_dig(look, w.town, lode),
-        None => facts.find.made_by[w.good].iter().filter(|r| facts.recipes[**r].digs.is_none() && facts.recipes[**r].main() == w.good).filter_map(|r| plant_for(look, w.town, *r).map(|b| (*r, b))).collect(),
-    };
+    let mut ways = taking::ways_here(look, w);
+    // Only what it has taken to, and what it stands in already.
+    ways.retain(|(r, b)| w.takes_to(look, &taking::ideas_of(look, *r, Some(*b))) > 0.0 || w.lines.iter().any(|l| l.recipe == *r));
     if mine_now.is_some() { place.lode = mine_now; }
 
     // More of it. Only a works that is busy thinks of it; the sum then counts its own
@@ -259,32 +262,37 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     // A better way: the whole cost of a measure there against a run in the plant it has.
     // What is saved on what it makes now has to pay for the new one.
     if let Some(old) = lines.iter().filter(|l| l.main(facts) == w.good).max_by(|a, b| a.sum.each.total_cmp(&b.sum.each)) {
-        let have: Vec<RecipeId> = w.lines.iter().map(|l| l.recipe).collect();
+        // Of small ones that are counted together some have gone over to a new way and some
+        // have not: it is built for those who mean to and have not got it yet.
+        let by = |recipe: RecipeId| w.lines.iter().filter(|l| l.recipe == recipe).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * WEEKS_IN_YEAR;
+        let meant = |recipe: RecipeId, build: BuildId| w.takes_to(look, &taking::ideas_of(look, recipe, Some(build)));
+        let have = |recipe: RecipeId, build: BuildId| if w.small { by(recipe) >= meant(recipe, build) * could * 0.9 } else { by(recipe) > 0.0 };
         let month = old.runs * old.out(facts) * WEEKS_IN_MONTH;
         if month > 0.0 {
             // To its owner a measure is worth what it costs now.
             let price = old.sum.each.min(expects(look, &w.mind, w.town, w.good, None).unwrap_or(old.sum.each));
-            let saves = new_buyers(look, w.town, price, month / look.given(&USE));
             for (recipe, build) in some_ways(look, &luck.nth(2), &ways, w) {
-                if have.contains(&recipe) { continue; }
+                if have(recipe, build) || recipe == old.recipe { continue; }
+                let part = if w.small { (meant(recipe, build) - by(recipe) / could.max(1e-9)).clamp(0.0, 1.0) } else { 1.0 };
+                let saves = new_buyers(look, w.town, price, month * part / look.given(&USE));
                 if let Some(p) = weigh(&eye, &place, &saves, recipe, build) { found.push((p, true)); }
             }
         }
     }
+    // In a trade that is not its own its owner knows what any founder does.
+    let other_trade: Vec<IdeaId> = taking::not_thought_of(look, w.town, luck).into_iter().filter(|i| !w.took.iter().any(|t| t.idea == *i && t.share > 0.0)).collect();
     // Make or buy: the step before, for what weighs most in its bill.
     if let Some((good, need, usual)) = heaviest_input(w, &luck, look) {
         let saves = new_buyers(look, w.town, usual, need * WEEKS_IN_MONTH / look.given(&USE));
         let inside = Place { lode: None, ..place.clone() };
-        for r in facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].joins && facts.recipes[**r].digs.is_none() && facts.recipes[**r].main() == good).take(4) {
-            if let Some(build) = plant_for(look, w.town, *r)
-                && let Some(p) = weigh(&eye, &inside, &saves, *r, build)
-            {
-                found.push((p, false));
-            }
+        let mut ways: Vec<(RecipeId, BuildId)> = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].joins && facts.recipes[**r].digs.is_none() && facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, w.town, *r).map(|b| (*r, b))).collect();
+        taking::in_mind(look, &mut ways, &other_trade);
+        for (r, build) in ways.into_iter().take(4) {
+            if let Some(p) = weigh(&eye, &inside, &saves, r, build) { found.push((p, false)); }
         }
     }
     // The step after: whoever makes yarn looks at what cloth fetches.
-    if let Some(p) = step_after(&eye, &place, w, &luck) { found.push((p, false)); }
+    if let Some(p) = step_after(&eye, &place, w, &luck, &other_trade) { found.push((p, false)); }
 
     found.sort_by(|a, b| b.0.worth.total_cmp(&a.0.worth).then(a.0.recipe.cmp(&b.0.recipe)));
     let (p, change) = found.into_iter().next()?;
@@ -323,7 +331,7 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let lode = w.lode?;
     let firm = &all.firms[w.firm];
     let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + town_puts_in(look, firm.home);
-    let eye = Eye { all, look, mind: w.mind, coin, asks: true, luck: look.luck(w.key, "how to get at it"), but: Some(id) };
+    let eye = Eye { all, look, mind: w.mind, coin, asks: true, luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w) };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };
@@ -355,12 +363,15 @@ fn heaviest_input(w: &Workplace, luck: &Chance, look: &Look) -> Option<(GoodId, 
 }
 
 /// Something that is made of what it makes, on the same ground.
-fn step_after(eye: &Eye, place: &Place, w: &Workplace, luck: &Chance) -> Option<Prospect> {
+fn step_after(eye: &Eye, place: &Place, w: &Workplace, luck: &Chance, unheard: &[IdeaId]) -> Option<Prospect> {
     let look = eye.look;
     let users: Vec<RecipeId> = look.facts.find.used_by[w.good].iter().copied().filter(|r| look.facts.recipes[*r].joins && look.facts.recipes[*r].digs.is_none()).collect();
     if users.is_empty() { return None; }
     let recipe = users[luck.why("the step after").below(users.len() as u64) as usize];
     let build = plant_for(look, w.town, recipe)?;
+    let mut way = vec![(recipe, build)];
+    taking::in_mind(look, &mut way, unheard);
+    if way.is_empty() { return None; }
     let good = look.facts.recipes[recipe].main();
     if w.lines.iter().any(|l| l.main(look.facts) == good) { return None; }
     let buyers = buyers(eye.all, look, &w.mind, &place.towns, good, None);
@@ -430,6 +441,7 @@ impl Works {
                     mend_what_is_due(w, look);
                     mine::wider(id, w, look, tray);
                 }
+                Step::Takes(took) => self.works[id].took = took,
                 Step::Cold { line, .. } => {
                     let w = &mut self.works[id];
                     let l = &mut w.lines[line];

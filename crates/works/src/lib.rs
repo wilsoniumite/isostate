@@ -66,6 +66,7 @@ mod page;
 mod prospect;
 mod road;
 mod sums;
+mod taking;
 mod water;
 mod week;
 mod year;
@@ -124,6 +125,8 @@ pub struct Works {
     pub(crate) commons: Vec<commons::Common>,
     /// Streams of the villages of each town that has small mills. Looked for once a week.
     pub(crate) streams: std::collections::BTreeMap<TownId, Vec<ReachId>>,
+    /// Who goes by what in each town, looked at once a month, and the day of that.
+    pub(crate) uses: Table<TownId, (Day, Vec<board::UseLine>)>,
     /// Works by town, and what was ever dug where. Made again every morning.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
@@ -347,6 +350,13 @@ impl Part for Works {
         self.read_again(look, tray);
         for (id, steps) in steps { self.carry_out(id, steps, look, tray); }
         for f in found { self.begin(f, look, tray); }
+
+        let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 30, "who goes by what")).map(|(id, _)| id).collect();
+        let lines: Vec<(TownId, Vec<board::UseLine>)> = due.par_iter().map(|t| (*t, self.who_uses(look, *t))).collect();
+        for (town, lines) in lines {
+            self.uses.grow_to(town.index() + 1, (look.day, Vec::new()));
+            self.uses[town] = (look.day, lines);
+        }
 
         self.go_on(look, tray);
         self.settle_owners(look, tray);

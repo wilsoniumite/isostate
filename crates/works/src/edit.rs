@@ -119,6 +119,10 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     let skill = town_skill(look, w.town, recipe);
     let mut line = Line::new(recipe, build, size, count, look.day.year(), cost, skill, mend::lasts_of(look, w.town, build, w.mind.patience));
     line.sky = cost::by_sky(look, w.at, recipe);
+    // It was built for that way, and what is put there has the machines that belong to it.
+    let new = look.facts.helpers.iter().filter(|h| known(look, w.town, &h.knows)).filter_map(|h| cost::newest(look.facts, &h.knows));
+    let ways = cost::newest(look.facts, &crate::taking::ideas_of(look, recipe, Some(build)));
+    for idea in new.chain(ways).collect::<Vec<_>>() { w.takes_up(look, idea, 1.0); }
     line.wished = 0.6 * line.most(facts);
     line.runs = line.wished;
     w.lines.push(line);

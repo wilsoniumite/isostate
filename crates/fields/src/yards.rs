@@ -133,7 +133,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
             town,
             runs_a_year: size * recipe.runs_a_year,
             size,
-            skill: None,
+            skill: None, but: &[],
             patience,
             river_kw: 0.0,
             ground: None,

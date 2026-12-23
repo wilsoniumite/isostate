@@ -62,7 +62,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         let left = price + paid.iter().sum::<f64>();
         let lines = SUM.iter().map(|s| Word::new(*s)).zip(std::iter::once(price).chain(paid).chain([left])).collect();
         out.push(Block::Sum { term: Word::new("works.a_run"), lines, beside: None, unit: Unit::PoundsEach });
-        out.push(number("works.skill", l.skill as f64, Unit::Share));
+        out.push(number("works.skill", w.skill_of(l), Unit::Share));
     }
     for l in &w.lines {
         out.push(Block::Fact(Fact {

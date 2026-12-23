@@ -14,7 +14,6 @@ use crate::found::mind;
 use crate::given::*;
 use crate::memory::*;
 use crate::mine;
-use base::calendar::FIRST_YEAR;
 use base::*;
 use board::{Look, Opening, Tray};
 use facts::load::suits;
@@ -38,6 +37,8 @@ struct Guess<'a> {
     /// Hours in one measure of a good, all told, and the way it is made with the fewest.
     hours: Table<GoodId, f64>,
     way: Table<GoodId, Option<RecipeId>>,
+    /// The best way that was there before anything new, and the hours in it.
+    plain: Table<GoodId, Option<(RecipeId, f64)>>,
     /// Hours of building that a plant of size 1 uses up in a year.
     plant: Table<BuildId, f64>,
     /// Where ore that shows lies.
@@ -94,7 +95,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     let mut all = Works::default();
     if opening.towns.is_empty() { return all; }
     let facts = look.facts;
-    let mut guess = Guess::new(facts, look.givens, FIRST_YEAR);
+    let mut guess = Guess::new(facts, look.givens, look.day.year());
     guess.shows = ore_that_shows(look, opening);
     guess.ores = guess.shows.iter().map(|s| look.land.beds[s.bed].bed.ore).collect();
     guess.from_the_land();
@@ -110,26 +111,44 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
         let Some(recipe) = guess.way[good].filter(|_| *need > 0.0) else { continue };
         let r = &facts.recipes[recipe];
         let Some(build) = crate::sums::plant_of(look, recipe) else { continue };
-        let one = r.runs_a_year * r.makes[0].1;
         if r.digs.is_some() {
             let wanted: Vec<f64> = (0..opening.towns.len()).map(|n| people(n) * need * look.given(&FIRST_FULL)).collect();
             pits(&mut all, &guess, look, opening, good, &wanted, tray);
             continue;
         }
-        let least = facts.builds[build].sizes[0].max(1e-6);
-        for n in 0..opening.towns.len() {
-            let size = people(n) * need * look.given(&FIRST_FULL) / one;
-            if size >= least * 0.5 || (facts.goods[good].travels == Travels::Never && size > least * 0.1) {
-                place(&mut all, &guess, look, opening, n, recipe, build, size.max(least), None, tray);
-            } else {
-                left_over[good] += size;
+        // What is new has not reached everybody: a part of it is still made as it always was, by
+        // whoever has not heard of the new way or has his old plant yet.
+        let old = guess.plain[good].filter(|p| p.0 != recipe).and_then(|(r, hours)| crate::sums::plant_of(look, r).map(|b| (r, b, hours)));
+        let new_in = |n: usize, luck: Chance, plants: f64| {
+            let share = guess.gone_over(look, TownId(n as u32), recipe, guess.hours[good], old.map(|o| o.2));
+            // One furnace is of the old kind or of the new.
+            if plants >= 2.0 { share } else if luck.nth(n as i64).happens(share) { 1.0 } else { 0.0 }
+        };
+        let luck = look.chance.who(facts.goods[good].key).why("the old way or the new on the first day");
+        let mut some = |n: usize, much: f64, forced: bool| {
+            let mut left = 0.0;
+            let ways = [Some((recipe, build)), old.map(|o| (o.0, o.1))];
+            let of = |b: BuildId| facts.builds[b].sizes[0].max(1e-6);
+            let one = |r: RecipeId| facts.recipes[r].runs_a_year * facts.recipes[r].makes[0].1;
+            let new = new_in(n, luck, much / one(recipe) / of(build));
+            for ((recipe, build), part) in ways.into_iter().flatten().zip([new, 1.0 - new]).filter(|x| x.1 > 0.0) {
+                let (size, least) = (much * part / one(recipe), of(build));
+                if forced || size >= least * 0.5 || (facts.goods[good].travels == Travels::Never && size > least * 0.1) {
+                    place(&mut all, &guess, look, opening, n, recipe, build, size.max(least), None, tray);
+                } else {
+                    left += much * part;
+                }
             }
-        }
-        let size = left_over[good];
+            left
+        };
+        for n in 0..opening.towns.len() { left_over[good] += some(n, people(n) * need * look.given(&FIRST_FULL), false); }
+        let least = facts.builds[build].sizes[0].max(1e-6);
+        let one = r.runs_a_year * r.makes[0].1;
+        let size = left_over[good] / one;
         if size >= least * 0.3 {
             // A few of the largest towns make it for everybody.
             let towns = ((size / least.max(1.0)).ceil() as usize).clamp(1, 8.min(by_size.len()));
-            for n in by_size.iter().take(towns) { place(&mut all, &guess, look, opening, *n, recipe, build, (size / towns as f64).max(least), None, tray); }
+            for n in by_size.iter().take(towns) { some(*n, (size / towns as f64).max(least) * one, true); }
         }
     }
     commons(&mut all, look, opening);
@@ -257,7 +276,11 @@ fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: Go
         .iter()
         .filter(|s| facts.ores[look.land.beds[s.bed].bed.ore].good == good)
         .filter_map(|s| {
-            let (recipe, hours) = guess.dug_by(good, &s.lode)?;
+            let (mut recipe, mut hours) = guess.dug_by(good, &s.lode, false)?;
+            if let Some((old, more)) = guess.dug_by(good, &s.lode, true) {
+                let share = guess.gone_over(look, TownId(s.town as u32), recipe, hours, Some(more));
+                if !look.chance.who(look.land.beds[s.bed].bed.key).why("the old way or the new on the first day").happens(share) { (recipe, hours) = (old, more); }
+            }
             let could = crate::prospect::ore_near(look, &s.lode) / look.given(&HORIZON) / tonne;
             Some((s, recipe, crate::sums::plant_of(look, recipe)?, hours / tonne, could))
         })
@@ -361,6 +384,7 @@ impl<'a> Guess<'a> {
             year,
             hours: Table::filled(facts.goods.len(), f64::INFINITY),
             way: Table::filled(facts.goods.len(), None),
+            plain: Table::filled(facts.goods.len(), None),
             plant: Table::filled(facts.builds.len(), 0.0),
             shows: Vec::new(),
             ores: Vec::new(),
@@ -446,6 +470,8 @@ impl<'a> Guess<'a> {
                 // The main thing bears the whole of it; what falls off beside it is worth
                 // its share by weight where nobody makes it for itself.
                 let each = if n == 0 { hours / amount } else { hours * weigh(*good, *amount) / all / amount };
+                // The plainest way is reckoned afresh in every round, by what the goods in it take now.
+                if n == 0 && !self.is_new(id) && self.plain[*good].is_none_or(|p| p.0 == id || each < p.1 * 0.999) { self.plain[*good] = Some((id, each)); }
                 if each < self.hours[*good] * 0.999 {
                     self.hours[*good] = each;
                     if n == 0 { self.way[*good] = Some(id); }
@@ -454,11 +480,32 @@ impl<'a> Guess<'a> {
         }
     }
 
-    /// The way with the fewest hours that wins this ore from where it lies.
-    fn dug_by(&self, good: GoodId, lode: &Working) -> Option<(RecipeId, f64)> {
+    /// Does it take anything that has been thought of since men began to write such things down?
+    fn is_new(&self, recipe: RecipeId) -> bool {
+        let r = &self.facts.recipes[recipe];
+        !r.knows.is_empty() || r.plant.is_some_and(|b| !self.facts.builds[b].knows.is_empty())
+    }
+
+    /// Of all who could go by a way on the first day, the share that does in a town. It has been on
+    /// its way there since somebody first had it, sooner where it saves much; and some towns have
+    /// not heard of it. Everybody, where there is no other way.
+    fn gone_over(&self, look: &Look, town: TownId, recipe: RecipeId, new: f64, old: Option<f64>) -> f64 {
+        let (Some(old), true) = (old, self.is_new(recipe)) else { return 1.0 };
+        let Some(idea) = cost::newest(self.facts, &crate::taking::ideas_of(look, recipe, None)) else { return 1.0 };
+        let Some(years) = cost::had_for(look, idea, town) else { return 0.0 };
+        // No prices yet, so what it saves is told by the hours, and all that is bought first is
+        // among them.
+        let gain = cost::Gain::of(look, old, new, 0.0, 0.0);
+        cost::share_after(look, cost::pace(look, Some(town), &self.facts.ideas[idea].branch, gain), years)
+    }
+
+    /// The way with the fewest hours that wins this ore from where it lies. `plain`: of those that
+    /// need nothing new.
+    fn dug_by(&self, good: GoodId, lode: &Working, plain: bool) -> Option<(RecipeId, f64)> {
         let f = self.facts;
         f.find.made_by[good]
             .iter()
+            .filter(|r| !plain || !self.is_new(**r))
             .filter(|r| {
                 let r = &f.recipes[**r];
                 r.digs.is_some() && r.plant.is_some() && !r.at_home && self.known(&r.knows) && r.plant.is_none_or(|b| self.known(&f.builds[b].knows)) && suits(r, lode.depth_m as f64, lode.grade as f64)

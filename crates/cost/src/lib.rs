@@ -44,6 +44,7 @@ mod page;
 mod power;
 mod run;
 mod sum;
+mod taking;
 mod town;
 mod whole;
 mod worth;
@@ -51,6 +52,7 @@ mod worth;
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
+pub use taking::{Gain, draws, had_for, has_thought_of, machine_pays, newest, pace, share_after, takes_to_it, usual_pace};
 
 use base::*;
 use board::{CostLine, CostParts, Look};
@@ -239,15 +241,18 @@ pub fn fetches(look: &Look, town: TownId, good: GoodId) -> f64 {
 
 /// One run of a recipe, somewhere in particular and by somebody in particular.
 #[derive(Clone, Debug)]
-pub struct RunAsk {
+pub struct RunAsk<'a> {
     pub recipe: RecipeId,
     pub town: TownId,
     /// Runs a year that are planned, and the size of the plant: decides overseers and
     /// how much of the plant falls on each run. Nought: as many as the plant can do.
     pub runs_a_year: f64,
     pub size: f64,
-    /// 0 to 1; None takes the town's.
+    /// 1 is as well as the recipe says, and the gifted are a little over it; None takes the town's.
     pub skill: Option<f64>,
+    /// Ideas that the town knows and this maker has not taken to yet: he does without their
+    /// machines.
+    pub but: &'a [IdeaId],
     pub patience: f64,
     pub river_kw: f64,
     /// Ground rent a year, if it is known for this very plot.

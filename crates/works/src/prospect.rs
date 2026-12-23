@@ -13,7 +13,7 @@ use crate::given::*;
 use crate::memory::*;
 use crate::sums::*;
 use crate::water::river;
-use crate::{machine, mine};
+use crate::{machine, mine, taking};
 use base::*;
 use board::{CostParts, Look, Power};
 use cost::Hope;
@@ -34,6 +34,8 @@ pub struct Eye<'a> {
     pub luck: Chance,
     /// The works that asks, which is not its own rival.
     pub but: Option<WorksId>,
+    /// Ideas that are known where they are and that they have not given a thought (`taking`).
+    pub unheard: Vec<IdeaId>,
 }
 
 impl Eye<'_> {
@@ -136,6 +138,9 @@ pub struct Prospect {
     pub worth: f64,
     pub back: f64,
     pub patience: f64,
+    /// New machines that are known here and that it goes without, because the founder does not
+    /// think of them.
+    pub without: Vec<IdeaId>,
 }
 
 impl Prospect {
@@ -233,7 +238,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let now = buyers.best();
     if now <= 0.0 { return Err(Not::Few); }
     let usual = 1.0f64.clamp(lo, hi);
-    let rough = run_of(look, place.town, recipe, usual, r.runs_a_year * sky * usual * use_, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?.each + cartage;
+    let rough = run_but(look, &eye.unheard, place.town, recipe, usual, r.runs_a_year * sky * usual * use_, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?.each + cartage;
     if rough >= now { return Err(Not::Dear); }
     let room = buyers.room((rough + now) / 2.0).max(buyers.room(rough) * 0.7) * 12.0;
     if room <= 0.0 { return Err(Not::Few); }
@@ -281,7 +286,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     if p.own(look) * eye.begins_with() > eye.could_pay(p.back) { return Err(Not::Coin(p.own(look), eye.could_pay(p.back))); }
     p.price_now = now;
     // For the card, the whole cost taken apart, the plant and the waiting in it.
-    let whole = run_of(look, place.town, recipe, p.size, p.makes / out, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?;
+    let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?;
     p.parts = whole.parts;
     Ok(p)
 }
@@ -292,7 +297,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
     let b = &look.facts.builds[build];
     let out = r.makes[0].1;
     let could = r.runs_a_year * cost::by_sky(look, place.at, recipe) * out * size * look.given(&USE);
-    let run = run_of(look, place.town, recipe, size, could / out, None, None, eye.mind.patience, place.river_kw, true)?;
+    let run = run_but(look, &eye.unheard, place.town, recipe, size, could / out, None, None, eye.mind.patience, place.river_kw, true)?;
     let mut each = run.each + cartage;
     if let Some(bed) = place.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)) { each /= 1.0 - cost::royalty(look, bed.bed.ore); }
     // It makes as much as it can, or as much as still pays a run.
@@ -336,7 +341,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
         bill: bill.coin,
         ground,
         // With the machines that help its hands: they are bought when the walls stand.
-        stock: each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out),
+        stock: each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out, &eye.unheard),
         lean: 0.0,
         waits: 0.0,
         upkeep: bill.upkeep,
@@ -346,6 +351,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
+        without: eye.unheard.clone(),
     };
     p.weigh_again();
     Some(p)
@@ -374,7 +380,7 @@ fn steps_beside(eye: &Eye, place: &Place, p: &mut Prospect, with: Option<(GoodId
         p.before.iter_mut().for_each(|b| b.along = true);
     }
     while let Some((recipe, size, runs, deep)) = open.pop() {
-        let run = run_of(look, place.town, recipe, size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
+        let run = run_but(look, &eye.unheard, place.town, recipe, size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
         for (good, amount) in &run.takes {
             if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || to_be_had(look, &place.towns, *good) { continue; }
             // Kitchens make it, or could: it will come when somebody asks for it.
@@ -400,7 +406,7 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     p.hands += step.hands;
     // Everything was reckoned at what the good costs with its plant. Here the plant is
     // paid for in the bill, so what it would have to bring back comes home.
-    let one = run_of(look, place.town, step.recipe, step.size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
+    let one = run_but(look, &eye.unheard, place.town, step.recipe, step.size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
     p.earns += ((had - one.each) * a_year).max(0.0);
     let next = (step.recipe, step.size, runs, deep);
     p.before.push(step);
@@ -448,12 +454,13 @@ fn makers_first(look: &Look, place: &Place, p: &Prospect) -> Option<f64> {
 /// The cheapest way to make so much of a good in a year for oneself here.
 fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Before> {
     let look = eye.look;
-    let mut ways: Vec<(RecipeId, BuildId, Option<Working>, Spot)> = look.facts.find.made_by[good]
+    let mut ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good]
         .iter()
         .filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good)
-        .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b, None, place.at)))
-        .take(6)
-        .collect();
+        .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b)))
+        .collect::<Vec<_>>();
+    taking::in_mind(look, &mut ways, &eye.unheard);
+    let mut ways: Vec<(RecipeId, BuildId, Option<Working>, Spot)> = ways.into_iter().take(6).map(|(r, b)| (r, b, None, place.at)).collect();
     for (bed, town, at) in mine::lodes_of(look, good, &place.towns[..1]).into_iter().take(3) {
         if town != place.town { continue; }
         if let Some(lode) = mine::next_ore(look, bed, at, eye.all.dug.near(look, bed, at)) {
@@ -467,7 +474,7 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
             let r = &look.facts.recipes[recipe];
             let b = &look.facts.builds[build];
             let size = (a_year / (r.makes[0].1 * r.runs_a_year * look.given(&USE))).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-            let run = run_of(look, place.town, recipe, size, a_year / r.makes[0].1, None, None, eye.mind.patience, place.river_kw, false)?;
+            let run = run_but(look, &eye.unheard, place.town, recipe, size, a_year / r.makes[0].1, None, None, eye.mind.patience, place.river_kw, false)?;
             let bill = cost::build_by(look, place.town, build, size, eye.mind.patience)?;
             let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, place.town) * DAYS * WEEKS_IN_YEAR);
             Some((run.each, Before { good, recipe, build, size, bill: bill.coin, hands, lode, at, along: false }))
@@ -537,6 +544,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
+        without: eye.unheard.clone(),
     };
     p.weigh_again();
     // What is bought cannot be borrowed on before it runs: all of it has to be there.

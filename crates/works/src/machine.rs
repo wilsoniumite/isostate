@@ -20,7 +20,8 @@ use facts::Helper;
 
 /// The machines in a run as `cost` reckoned it, each with what it does there. How many are
 /// wanted and how many there are is for [`as_it_stands`].
-pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost) -> Vec<Help> {
+/// `but` are ideas that whoever runs it does without.
+pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost, but: &[IdeaId]) -> Vec<Help> {
     let facts = look.facts;
     let r = &facts.recipes[recipe];
     let mut out = Vec::new();
@@ -34,6 +35,7 @@ pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost) -> V
             .helpers
             .iter()
             .filter(|h| h.good == *good && h.does_hours > 0.0 && h.life_hours > 0.0 && known(look, town, &h.knows))
+            .filter(|h| !cost::newest(facts, &h.knows).is_some_and(|i| but.contains(&i)))
             .filter_map(|h| Some((h, work_of(look, recipe, h)?)))
             .max_by(|a, b| a.0.share.total_cmp(&b.0.share));
         let Some((h, (trade, most))) = used else { continue };
@@ -56,7 +58,7 @@ pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost) -> V
 }
 
 /// Whose work a machine takes in a recipe, and the most hours of it that a run can hold.
-fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f64)> {
+pub fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f64)> {
     let facts = look.facts;
     let r = &facts.recipes[recipe];
     let takes = |trade: TradeId| h.trades.contains(&trade) || h.recipes.contains(&recipe) || (h.trades.is_empty() && h.recipes.is_empty());
@@ -71,7 +73,7 @@ fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f64)> 
 
 /// Machines wanted by one plant that runs one of them so many hours in a year. They are
 /// bought whole.
-fn many(look: &Look, hours: f64) -> f64 { (hours / look.given(&YEAR_HOURS).max(1.0) - 1e-9).ceil().max(1.0) }
+pub fn many(look: &Look, hours: f64) -> f64 { (hours / look.given(&YEAR_HOURS).max(1.0) - 1e-9).ceil().max(1.0) }
 
 /// Machines of a kind that can do a full day's work. Of a hall full some are always worn; only
 /// when most of them are does the work go slower.
@@ -109,9 +111,40 @@ pub fn as_it_stands(look: &Look, line: &Line, pace: f64, out: f64, sum: &mut Run
     helps
 }
 
+/// Of the machines that a works means to have, how large a part has come, for each of the ways that
+/// it has taken to. What is still on its way does no work, and until it is there the old
+/// machines go on.
+pub fn has_come(look: &Look, line: &Line, pace: f64, helps: &[Help], idea: IdeaId) -> f64 {
+    let n = line.count.max(1) as f64;
+    let brings = |good: GoodId| look.facts.helpers.iter().any(|h| h.good == good && cost::newest(look.facts, &h.knows) == Some(idea));
+    helps.iter().filter(|h| brings(h.good)).map(|h| (at_work(line, h.good, look) / (many(look, h.hours * pace / n) * n)).clamp(0.0, 1.0)).fold(1.0, f64::min)
+}
+
+/// What is there and what is meant to be, put together: the first is what a run is done with today,
+/// and the second is what is sent for. Old machines that nobody would buy again stay for as long
+/// as they have work.
+pub fn as_meant(look: &Look, line: &Line, pace: f64, there: Vec<Help>, mut meant: Vec<Help>) -> Vec<Help> {
+    let n = line.count.max(1) as f64;
+    for h in &mut meant { h.wants = many(look, h.hours * pace / n) * n; }
+    for mut h in there {
+        let done = h.wear * h.there;
+        match meant.iter_mut().find(|m| m.good == h.good) {
+            Some(m) => m.there = if m.wear > 0.0 { done / m.wear } else { 0.0 },
+            None => {
+                let has = line.machines.iter().find(|m| m.good == h.good).map_or(0.0, |m| m.count);
+                if has <= 0.0 { continue; }
+                h.wants = h.wants.min(has);
+                h.saves = 0.0;
+                meant.push(h);
+            }
+        }
+    }
+    meant
+}
+
 /// Pounds for the machines that a plant of some size would buy beside its walls.
-pub fn outlay(look: &Look, town: TownId, recipe: RecipeId, run: &RunCost, pace: f64) -> f64 {
-    in_a_run(look, town, recipe, run).iter().map(|h| many(look, h.hours * pace) * h.price).sum()
+pub fn outlay(look: &Look, town: TownId, recipe: RecipeId, run: &RunCost, pace: f64, but: &[IdeaId]) -> f64 {
+    in_a_run(look, town, recipe, run, but).iter().map(|h| many(look, h.hours * pace) * h.price).sum()
 }
 
 // ---------------------------------------------------------------- buying them

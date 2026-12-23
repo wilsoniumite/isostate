@@ -30,8 +30,8 @@ const COMMON_TO: f64 = 0.8;
 /// Laws are posted by `state` on the same page, under names that begin so.
 const OF_LAWS: &str = "law.";
 
-/// The effects of one idea at some skill. A multiplier works as far as people can do it;
-/// a setting holds once they can do half of it.
+/// The effects of one idea at some skill, in the hands of those who go by it. A multiplier works as
+/// far as people can do it and as many as do; a setting holds once half of that is there.
 fn lines(idea: &Idea, skill: f64, out: &mut Vec<Line>) {
     // In steps of a fiftieth, so that the page is not written anew for every grain of skill.
     let skill = in_steps(skill);
@@ -76,7 +76,7 @@ pub(crate) fn town(k: &mut Knowing, look: &Look, t: TownId) {
     let mut out = Vec::new();
     for (id, idea) in look.facts.ideas.iter() {
         if idea.effects.is_empty() || k.said.common[id] { continue; }
-        let skill = k.skill(t, id) as f64;
+        let skill = k.skill(t, id) as f64 * crate::using::share(k, look, t, id);
         if skill > 0.0 { lines(idea, skill, &mut out); }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -109,7 +109,7 @@ pub(crate) fn region(k: &mut Knowing, look: &Look, now: bool) {
             let s = k.skill(*t, id) as f64;
             if s > 0.0 {
                 know += w;
-                can += w * s;
+                can += w * s * crate::using::share(k, look, *t, id);
             }
         }
         let share = know / people;

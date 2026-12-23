@@ -1,6 +1,9 @@
 //! How an idea gets from town to town: with goods, with people who settle, and along the
 //! road. Each town listens on a day of its own every month.
 //!
+//! It does not travel blind. Whoever sells engines, and whoever goes out to copy them, goes first
+//! where they would bring most (`gain`); and nobody tells a town of what would not pay there.
+//!
 //! No rule here knows of mountains. A range makes the road between two towns longer in
 //! hours, fewer people and goods pass, and so an idea waits there for years.
 
@@ -115,7 +118,9 @@ fn listen(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, talks: &[Tal
         };
         let alike = 1.0 + look.given(&ALIKE) * crafts[idea.craft as usize] as f64;
         let unheard = idea.after.iter().filter(|a| k.skill(t, **a) <= 0.0).count();
-        let a_year = look.given(&PASSES) * sum * ready * alike * spread * maths::pow(look.given(&UNFOUNDED), unheard as f64);
+        let draws = cost::draws(look, k.known[(t, id)].pays.map(f64::from));
+        if draws <= 0.0 { continue; }
+        let a_year = look.given(&PASSES) * draws * sum * ready * alike * spread * maths::pow(look.given(&UNFOUNDED), unheard as f64);
         let likely = 1.0 - maths::exp(-a_year * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
         let luck = luck.who(idea.key);
         if !luck.happens(likely) { continue; }
