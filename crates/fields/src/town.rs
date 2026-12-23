@@ -144,6 +144,8 @@ pub struct TownFarm {
     /// taken into keeping round here since it was last told of.
     pub stumpage: f32,
     pub kept_ha: f32,
+    /// Hectares that they keep.
+    pub forest_ha: f32,
     /// Hours of clearing, hedging and spreading that wait for hands, and the wage at which
     /// they were found worth doing.
     pub backlog: f32,

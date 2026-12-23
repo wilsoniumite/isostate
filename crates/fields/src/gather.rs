@@ -157,6 +157,7 @@ fn of_state(rows: &Rows, tract: u32, planted: bool) -> bool {
 /// forests, less the wages of its foresters.
 pub fn pay_the_state(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], out: &mut Tray) {
     let ha: f32 = list.iter().map(|i| *i as usize).filter(|i| rows.woods[*i].keeper == forest::Keeper::State).map(|i| rows.ground[i][WOOD] + rows.ground[i][PLANTED]).sum();
+    tf.forest_ha = ha;
     if ha <= 0.0 { return; }
     let hours = ha as f64 * look.given(&FORESTER_HOURS) / 52.0;
     tf.cleared_at = (tf.cleared_at * tf.backlog + tf.wage * hours as f32) / (tf.backlog + hours as f32).max(1e-6);

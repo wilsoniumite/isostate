@@ -278,6 +278,9 @@ pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
     Road { tonne: (km * rate + open.tonne_load * 2.0) as f32, km: km as f32 }
 }
 
+/// Tonnes in a cubic metre of wood, dry enough to burn.
+const WOOD_T_M3: f32 = 0.6;
+
 /// Where this part of the beasts would not live through the winter, hay is worth all that they would
 /// leave.
 const HAY_PRESSES: f64 = 0.3;
@@ -684,7 +687,7 @@ impl Eye<'_> {
         let grazing = winter::grazing(g, self.f.lives[self.i].turf, crowd);
         let wants = winter::wants(self.look, self.p, gate.tf, grazing);
         if wants <= 0.0 { return 1.0; }
-        let has = winter::brings(self.look, &self.rules, &self.f.lay, gate.tf, self.i, self.farm.works(tilled(self.ground)), self.soil, g, &r.plan, r.hay);
+        let has = winter::brings(self.look, &self.rules, &self.f.lay, gate.tf, self.i, self.farm.works(tilled(self.ground)), self.soil, g, r.plan.iter().copied(), r.hay);
         winter::carried(wants, has, gate.tf.winters.lent as f64)
     }
 
@@ -819,7 +822,8 @@ impl Eye<'_> {
 
     /// Should the state's foresters take a wood of nobody's into keeping? Where they know how, and a
     /// year's timber out of it is worth more than the forester who walks it. That is where people
-    /// come to fell already, for farther out the stem is worth nothing.
+    /// come to fell already, for farther out the stem is worth nothing. And only until as much grows
+    /// in their forests as the town fells: the rest is there for whoever wants to clear a farm.
     fn keeps_a_wood(&self, gate: &Gate, v: &mut Verdict, g: &Ground) {
         let wild = g[WILD] as f64;
         let forestry = gate.tf.grows > 1.0;
@@ -832,6 +836,8 @@ impl Eye<'_> {
         let stand = forest::Stand { m3: *m3 as f64 * self.p.trees as f64, years: *years as f64 / gate.tf.grows as f64, timber, cords: 0.0, planting: 0.0 };
         let Some(w) = forest::woodman(&stand, 0.0, 0.0) else { return };
         if w.leaves <= self.look.given(&FORESTER_HOURS) * gate.hour[OTHER] { return; }
+        let a_year = (gate.tf.felling + gate.tf.cords / WOOD_T_M3) as f64 * DAYS as f64;
+        if (gate.tf.forest_ha as f64) * stand.m3 / stand.years.max(1.0) >= a_year { return; }
         // Not what a farmer would clear next year.
         v.kept = (wild * 0.8) as f32;
         v.keeper = Keeper::State;

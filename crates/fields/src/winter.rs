@@ -77,8 +77,8 @@ pub fn wants(look: &Look, p: &Place, tf: &TownFarm, grazing: f64) -> f64 {
 
 /// Dry tonnes of hay, straw and the like that a tract brings in in a usual year, as it is sown.
 #[allow(clippy::too_many_arguments)]
-pub fn brings(look: &Look, rules: &SoilRules, lay: &Lay, tf: &TownFarm, i: usize, works: [f64; 3], soil: &Soil, g: &Ground, plan: &[(u16, f64)], hay: Option<u16>) -> f64 {
-    let sown = plan.iter().map(|(c, share)| (*c, share * g[PLOUGH] as f64));
+pub fn brings(look: &Look, rules: &SoilRules, lay: &Lay, tf: &TownFarm, i: usize, works: [f64; 3], soil: &Soil, g: &Ground, plan: impl Iterator<Item = (u16, f64)>, hay: Option<u16>) -> f64 {
+    let sown = plan.map(|(c, share)| (c, share * g[PLOUGH] as f64));
     let mown = hay.map(|c| (c, g[MEADOW] as f64));
     let mut sum = 0.0;
     for (c, ha) in sown.chain(mown).filter(|x| x.1 > 0.01) {
@@ -92,6 +92,9 @@ pub fn brings(look: &Look, rules: &SoilRules, lay: &Lay, tf: &TownFarm, i: usize
     }
     sum
 }
+
+/// What a farmer means to sow: crop, and the share of his ploughland.
+pub fn sown(farm: &Farm) -> impl Iterator<Item = (u16, f64)> + '_ { farm.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.0, p.1 as f64)) }
 
 /// The part of the beasts that the summer's grass would feed which the winter's barn feeds too.
 pub fn carried(wants: f64, has: f64, lent: f64) -> f64 {
@@ -109,9 +112,9 @@ fn spare(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> [f64; 2] {
         if farmed(g) <= 0.05 { continue; }
         let crowd = if tf.common_open { COMMON_CROWD } else { 1.0 };
         let wants = wants(look, &lay.place[i], tf, grazing(g, rows.lives[i].turf, crowd));
-        let plan: Vec<(u16, f64)> = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|p| (p.0, p.1 as f64)).collect();
+        let plan = sown(&rows.farms[i]);
         let hay = Some(rows.slots[i][HAY].crop).filter(|c| *c != NONE);
-        let has = brings(look, &rules, lay, tf, i, rows.farms[i].works(tilled(g)), &rows.soils[i], g, &plan, hay);
+        let has = brings(look, &rules, lay, tf, i, rows.farms[i].works(tilled(g)), &rows.soils[i], g, plan, hay);
         out[if has > wants { 0 } else { 1 }] += (has - wants).abs();
     }
     out

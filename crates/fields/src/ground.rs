@@ -149,7 +149,7 @@ fn keep_wood(f: &mut Fields, look: &Look, i: usize, ha: f32, tray: &mut Tray) {
     let ha = (m2 as f64 / M2) as f32;
     f.ground[i][WILD] -= ha;
     f.ground[i][WOOD] += ha;
-    if let Some(t) = f.towns.get_mut(f.town_of[i] as usize) { t.kept_ha += ha; }
+    if let Some(t) = f.towns.get_mut(f.town_of[i] as usize) { (t.kept_ha, t.forest_ha) = (t.kept_ha + ha, t.forest_ha + ha); }
 }
 
 /// Fells hectares of natural wood for fields. The timber goes to the town's barn: it is the
