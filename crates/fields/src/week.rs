@@ -319,6 +319,7 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
         // Dry tonnes a year from the barn: as hay while no grass grows, and as corn.
         let whole = herd.eats_with(tf.rears[h]);
         let eats = [whole * herd.grass * bare / 12.0, whole * (1.0 - herd.grass)].map(f64::from);
+        tf.earns[h] = (brings - eats[0] * costs[0] - eats[1] * costs[1]) as f32;
         for n in 0..2 {
             if eats[n] <= 1e-3 { continue; }
             // What is left for one when the other is paid.
@@ -502,6 +503,23 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         if worth > 0.0 { tf.wants.push(Want { good, amount: n, worth: worth as f32, day: 0 }); }
     }
     keep_teams(look, lay, town, tf, yards);
+    stock_up(look, lay, tf);
+}
+
+/// Sends for beasts to breed from where the farmers have grass for more than their neighbours part
+/// with, a few each week. One is worth what it will leave while it lives.
+fn stock_up(look: &Look, lay: &Lay, tf: &mut TownFarm) {
+    let Some(store) = tf.store else { return };
+    let own = prices::patience(look, tf.key);
+    for (h, herd) in lay.herds.iter().enumerate() {
+        let lacks = tf.short[h] - tf.pens[h];
+        if lacks < 1.0 || tf.earns[h] <= 0.0 { continue; }
+        let price = tf.price(herd.good);
+        let worth = (tf.earns[h] as f64 * maths::annuity(own, herd.life as f64) + price * maths::discount(own, herd.life as f64)).min(price * DEARLY as f64);
+        let good = lay.goods[herd.good as usize];
+        if worth <= 0.0 || tf.wants.iter().any(|w| w.good == good) { continue; }
+        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * TEAMS_A_WEEK, worth: worth as f32, day: 0 });
+    }
 }
 
 /// Keeps the beasts of work that stand in the yards, and sends for those that are missing, a

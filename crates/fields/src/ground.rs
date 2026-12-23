@@ -83,7 +83,8 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         t.backlog = all;
         t.won += won;
     }
-    herds(&mut f.lives[i], &v.herds);
+    let rears = f.towns.get(holds.index()).map_or(&[][..], |t| &t.rears);
+    herds(&mut f.lives[i], &v.herds, &f.lay, rears);
     standing(f, i, &v);
     if let Some(plan) = v.build {
         f.farms[i].digging = true;
@@ -177,18 +178,33 @@ fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
     }
 }
 
-/// The herds a farmer wants. Kinds he has and no longer wants are sold off over some
-/// months; a new kind needs a place that is free.
-fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT]) {
+/// The herds a farmer wants. A new kind needs a place that is free.
+///
+/// Nobody drives his sheep to the butcher because cows would pay better, and then looks at an empty
+/// pasture until a cow is for sale. The old ones go as the new ones come: of a kind that he would
+/// rather not have he keeps as many as the grass feeds that the others do not eat yet.
+fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &[f32]) {
+    let eats = |kind: u16| { let k = &lay.herds[kind as usize]; k.eats_with(rears.get(kind as usize).copied().unwrap_or(k.reared)) * k.grass };
     for h in &mut live.herds { h.want = 0.0; }
+    let (mut meant, mut there) = (0.0f32, 0.0f32);
     for (kind, heads) in wants.iter().filter(|w| w.0 != NONE && w.1 > 0.05) {
+        let shed = lay.herds[*kind as usize].shed;
+        if !shed { meant += heads * eats(*kind); }
         let at = live.herds.iter().position(|h| h.kind == *kind).or_else(|| live.herds.iter().position(|h| h.kind == NONE));
         // Otherwise it waits until the last of the old kind has gone.
         let Some(at) = at else { continue };
         let h = &mut live.herds[at];
         h.kind = *kind;
+        if !shed { there += h.heads.min(*heads) * eats(*kind); }
         // Half of the way in a year at the most: the byre has to be built and the flock bred.
         h.want = if h.heads <= 0.0 { heads * 0.4 } else { h.heads + (heads - h.heads) * 0.6 };
+    }
+    let mut left = (meant - there).max(0.0);
+    for h in live.herds.iter_mut().filter(|h| h.kind != NONE && h.want <= 0.0 && !lay.herds[h.kind as usize].shed) {
+        // A few less each year all the same, or the last ewe would keep a cow from her stall.
+        h.want = (left / eats(h.kind).max(1e-3)).min(h.heads * 0.8);
+        if h.want < 0.5 { h.want = 0.0; }
+        left -= h.want * eats(h.kind);
     }
 }
 

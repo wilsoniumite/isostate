@@ -126,8 +126,11 @@ pub struct TownFarm {
     /// nobody has bought anything yet.
     pub villagers: f32,
     pub heads: Vec<f32>,
-    /// Beasts parted with and not yet sold or put to another flock.
+    /// Beasts parted with and not yet sold or put to another flock; those that farmers would put on
+    /// their grass and have not got; and pounds that one of them leaves in a year.
     pub pens: Vec<f32>,
+    pub short: Vec<f32>,
+    pub earns: Vec<f32>,
     pub restock: Vec<f32>,
     /// Share of the hay and of the corn that the beasts wanted and got, and dry tonnes of
     /// corn that they want in a day.
@@ -220,6 +223,8 @@ impl TownFarm {
             gives: vec![1.0; lay.herds.len()],
             heads: vec![0.0; lay.herds.len()],
             pens: vec![0.0; lay.herds.len()],
+            short: vec![0.0; lay.herds.len()],
+            earns: vec![0.0; lay.herds.len()],
             restock: vec![0.0; lay.herds.len()],
             ripe: vec![0.0; lay.crops.len()],
             ricks: vec![0.0; lay.crops.len()],
@@ -449,6 +454,13 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         }
         tf.pens[h] = (tf.pens[h] + d.off[h] - d.placed[h]).max(0.0);
         let good = lay.goods[herd.good as usize];
+        tf.short[h] = d.short[h];
+        // A heifer off the hill makes a cow: what one kind of herd parts with can go to another.
+        for o in (0..lay.herds.len()).filter(|o| *o != h && lay.herds[*o].good == herd.good) {
+            let takes = (d.short[h] - tf.pens[h]).min(tf.pens[o] - d.short[o]).max(0.0);
+            tf.pens[o] -= takes;
+            tf.pens[h] += takes;
+        }
         // New flocks are made up from what others part with, and bought where that is not
         // enough.
         let lacks = d.short[h] - tf.pens[h];
