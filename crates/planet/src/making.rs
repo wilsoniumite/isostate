@@ -156,6 +156,7 @@ fn run(asked: Vec<Asked>, from: Option<String>, here: &Here, all: &Catalogue, wa
     watch.stage(Said::new("planet.stage.stopped"), 0.95);
     let mut stands = Stands::itself(&work);
     let sea = work.sea_m;
+    wear::open_gorges(&mut work);
     level_to_sea(&mut work, &mut stands, sea);
     sky::weather(&mut work);
     bench.close(work, stands, None, &last.settings, from, here, all)
@@ -170,6 +171,7 @@ fn empty(settings: Settings, chance: Chance, net: Arc<Net>) -> Work {
         age: 0,
         height: vec![0.0; n],
         sea_m: 0.0,
+        gorge_m: vec![0.0; n],
         rises: vec![0.0; n],
         crust_km: Vec::new(),
         land_crust: Vec::new(),
@@ -416,7 +418,11 @@ impl Bench<'_> {
         work.plate = carry.near.iter().map(|q| coarse.plate[*q as usize]).collect();
         work.rises = carry.blend(&coarse.net, &fine, &self.crust.rises_on(coarse, FINISH_MY.value));
         let mut stands = Stands::on(coarse, &fine, &carry, &self.crust.fold);
-        let sea = sea_for(&fine, &work.height, settings.land);
+        // Some coasts will rise a little more and others sink: the share of land is asked of
+        // the land as it will be.
+        let will: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * FINISH_MY.value).collect();
+        let sea = sea_for(&fine, &will, settings.land);
+        drop(will);
         level_to_sea(&mut work, &mut stands, sea);
         stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
         look(watch, &work);
@@ -442,6 +448,8 @@ impl Bench<'_> {
             watch.stage(Said::new("planet.stage.valleys"), AGES_SHARE + 0.10 + 0.13 * (i + 1) as f32);
         }
 
+        wear::open_gorges(&mut work);
+        stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
         watch.stage(Said::new("planet.stage.last_ice"), AGES_SHARE + 0.38);
         ice::last_spells(&mut work);
         stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
@@ -468,7 +476,8 @@ impl Bench<'_> {
                 let hard = 1.0 / (0.55 + 0.6 * coarse.wears[p]).min(2.5);
                 let laid = maths::ease(4.0, 24.0, coarse.loose_m[p]);
                 let sea = if coarse.height[p] < coarse.sea_m - 30.0 { 0.4 } else { 1.0 };
-                (0.28 * steep[p].min(400.0) * wide * hard + 14.0 * hard) * (1.0 - 0.85 * laid) * sea + 3.0
+                // How steep the land is says already how hard it is.
+                (0.28 * steep[p].min(400.0) * wide + 14.0 * hard) * (1.0 - 0.85 * laid) * sea + 3.0
             })
             .collect();
         let hilly = carry.plain(&hilly);

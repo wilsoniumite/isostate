@@ -19,6 +19,9 @@ pub(crate) struct Work {
     /// Metres above the sea of the first age; what counts as sea is `sea_m`.
     pub height: Vec<f64>,
     pub sea_m: f64,
+    /// How far below that the river of a point runs, where its valley is narrower than what
+    /// the point stands for.
+    pub gorge_m: Vec<f32>,
     /// Metres a million years: by the plates, and by the crust floating up again as it
     /// is worn thin.
     pub rises: Vec<f64>,

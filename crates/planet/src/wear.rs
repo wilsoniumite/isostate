@@ -149,6 +149,16 @@ pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, floats: &dy
     floated
 }
 
+/// Every point shows its river from now on: what is left of a gorge narrower than the point
+/// is opened to its whole width. For the finished net, where water and ways run over the
+/// heights as they are.
+pub(crate) fn open_gorges(work: &mut Work) {
+    work.height.par_iter_mut().zip(work.gorge_m.par_iter_mut()).with_min_len(LOT).for_each(|(h, g)| {
+        *h -= *g as f64;
+        *g = 0.0;
+    });
+}
+
 /// How much higher than at its end the sea stands through most of so long a time.
 pub(crate) fn sea_stands(million_years: f64) -> f64 { SEA_STANDS_M.value * (million_years / STANDS_MY.value).min(1.0) }
 
@@ -187,6 +197,7 @@ impl Ground {
         work.rises.resize(n, 0.0);
         work.wears.resize(n, 1.0);
         work.sinks.resize(n, 0.0);
+        work.gorge_m.resize(n, 0.0);
         let set = &work.settings;
         let older = work.age + 1 < set.ages as usize;
         let pace = set.wear * if older { set.deep_time } else { 1.0 };
@@ -221,7 +232,8 @@ impl Ground {
     /// The ways of water with the sea at a height, and which points are sea.
     fn drains(&self, work: &Work, sea_m: f64) -> (Vec<bool>, Drains) {
         let sea = sea_of(&self.net, &work.height, sea_m, INLAND_SEA_KM2.value);
-        let top: Vec<f64> = (0..sea.len()).into_par_iter().map(|p| if sea[p] { sea_m } else { work.height[p] }).collect();
+        let river = |p: usize| if work.gorge_m[p] > 0.0 { (work.height[p] - work.gorge_m[p] as f64).max(sea_m + 0.1).min(work.height[p]) } else { work.height[p] };
+        let top: Vec<f64> = (0..sea.len()).into_par_iter().map(|p| if sea[p] { sea_m } else { river(p) }).collect();
         let keeps = (work.down.len() == sea.len()).then_some(work.down.as_slice());
         let rough = ROUGH.value * work.settings.wandering_rivers;
         let drains = flood(&self.net, self.radius_km, &top, &sea, keeps, |p, q| {
@@ -244,7 +256,7 @@ impl Ground {
 
         let rivers = Rivers::of(step, self.pace, work.settings.river_load, work.settings.wandering_rivers);
         valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| {
-            v.gather(rivers.wander);
+            v.gather(rivers.wander, step);
             if ice.is_some() {
                 for c in v.cells.iter_mut() {
                     let wide_m = LOOPS_WIDE.value * WIDE_M.value * maths::sqrt(c.water.max(0.0));
@@ -265,10 +277,11 @@ impl Ground {
         let before: Vec<f64> = (0..n).into_par_iter().map(|p| work.height[p] + work.rises[p] * step).collect();
         let mut height: Vec<f64> = before.par_iter().zip(&creeps).with_min_len(LOT).map(|(b, c)| b + c).collect();
         for c in &cells {
-            height[c.at as usize] = c.now;
+            height[c.at as usize] = c.mean;
+            work.gorge_m[c.at as usize] = (c.mean - c.now) as f32;
         }
         spread(&low, &cells, &mut height);
-        fill_hollows(&drains, &stretches, &cells, &basins, &mut height);
+        fill_hollows(&drains, &stretches, &cells, &basins, &mut height, &mut work.gorge_m);
 
         // The sea takes what comes out of the rivers and off the cliffs.
         let shore = Shore { net: &self.net, radius_km: self.radius_km, sea: &sea, sea_m, step };
@@ -342,10 +355,12 @@ impl Ground {
             (c.runs, c.loses) = (self.runs[p], self.loses[p]);
             let runs_m = c.runs as f64 * grade::YEAR_S / (c.km2 as f64 * 1.0e6);
             c.melts = (runs_m * step * self.pace * if work.sinks[p] > 0.0 { grade::LIME_MELTS.value } else { grade::MELTS.value }) as f32;
-            c.before = work.height[p] + work.rises[p] * step + creeps[p];
-            c.bed = c.before - work.loose_m[p];
-            c.now = c.before;
-            c.base = if drains.at[down] == NONE { drains.level[down] } else { work.height[p] };
+            let deep = work.gorge_m[p] as f64;
+            c.ground = work.height[p] + work.rises[p] * step + creeps[p];
+            c.before = c.ground - deep;
+            c.bed = c.before - (work.loose_m[p] - deep).max(0.0);
+            (c.now, c.mean) = (c.before, c.ground);
+            c.base = if drains.at[down] == NONE { drains.level[down] } else { c.before };
         });
     }
 
@@ -366,12 +381,12 @@ impl Ground {
                         continue;
                     }
                     let r = &cells[j as usize];
-                    let floods = r.pool == NONE && r.load > 0.0 && r.now > c.now && r.water > COMMANDS.value * c.water + 1e-6;
+                    let floods = r.pool == NONE && r.load > 0.0 && r.now > c.mean && r.water > COMMANDS.value * c.water + 1e-6;
                     if floods && river.is_none_or(|k| r.water > cells[k].water) {
                         river = Some(j as usize);
                     }
                 }
-                river.map(|j| (i as u32, j as u32, cells[j].now - c.now))
+                river.map(|j| (i as u32, j as u32, cells[j].now - c.mean))
             })
             .collect();
         for (i, j, lacks) in &low {
@@ -449,7 +464,7 @@ fn spread(low: &[(u32, u32, f64)], cells: &[Cell], height: &mut [f64]) {
 
 /// Lays what came into each hollow on its floor, the deepest places first, so that the
 /// floor ends level.
-fn fill_hollows(drains: &Drains, stretches: &[flood::Stretch], cells: &[Cell], basins: &[Basin], height: &mut [f64]) {
+fn fill_hollows(drains: &Drains, stretches: &[flood::Stretch], cells: &[Cell], basins: &[Basin], height: &mut [f64], gorge_m: &mut [f32]) {
     let filled: Vec<Vec<(u32, f64)>> = stretches
         .par_iter()
         .map(|s| {
@@ -477,7 +492,9 @@ fn fill_hollows(drains: &Drains, stretches: &[flood::Stretch], cells: &[Cell], b
         })
         .collect();
     for (p, to) in filled.into_iter().flatten() {
-        height[p as usize] = to;
+        let p = p as usize;
+        height[p] = height[p].max(to);
+        gorge_m[p] = (height[p] - to) as f32;
     }
 }
 
@@ -522,7 +539,7 @@ fn see_water(work: &mut Work, ground: &Ground) {
     let stretches = drains.stretches();
     let (mut cells, mut basins) = lay_out(&drains, &stretches);
     ground.fill_in(work, 0.0, None, &drains, &vec![0.0; n], &mut cells);
-    valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| v.gather(0.0));
+    valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| v.gather(0.0, 0.0));
 
     let mut flow = vec![0f64; n];
     let mut water: Vec<Water> = sea.iter().map(|s| if *s { Water::Sea } else { Water::Dry }).collect();

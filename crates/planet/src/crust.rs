@@ -47,7 +47,7 @@ base::givens! { pub(crate) GIVENS:
     /// How far it flows in an age.
     FLOWS_FAR = 30.0, "km", Chosen, "some hundred kilometres under the east of Tibet, Clark and Royden 2000; drawn in with the ranges";
     /// Slow swelling and sinking of what lies below the plates, which drowns the middle of a continent at one time and lifts it at another: the most that it lifts or lowers a place.
-    SWELL = 600.0, "m", Unchecked, "a kilometre up and down over the oceans, Hoggard, White and Al-Attar 2016; some hundred metres less under the lands, Flament, Gurnis and Müller 2013";
+    SWELL = 500.0, "m", Unchecked, "a kilometre up and down over the oceans, Hoggard, White and Al-Attar 2016; some hundred metres less under the lands, Flament, Gurnis and Müller 2013";
     /// It is another swell after so long. Within an age most places have gone up and down once.
     SWELLS_LAST = 15.0, "million years", Unchecked, "the south of Africa, Angola, Madagascar and the Colorado Plateau rose by 500 to 1,500 m in 10 to 30 million years, Roberts and White 2010";
     /// The cold keel below an old land is heavy in one place and light in another, and stays so while the land drifts. The light parts are worn to their hard roots and stand as shields, the heavy ones go under again and again and fill with soft rock. The most that it lifts or lowers a place.
@@ -530,6 +530,7 @@ impl Crust {
         work.loose_m = loose;
         work.plate = owner.to_vec();
         work.iced = follow(&from, &work.iced, 0.0);
+        work.gorge_m = follow(&from, &work.gorge_m, 0.0);
         self.fold = follow(&from, &self.fold, 0.0).iter().zip(&deeds).map(|(f, d)| (f + d.fold).min(3.0)).collect();
         // New ground belongs to the land it lies beside.
         self.old_land = (0..n)
