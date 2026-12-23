@@ -134,13 +134,13 @@ fn table(best: &[WorksId], lives: &BTreeMap<WorksId, Life>, world: &World, setup
         let w = &board.works[*id];
         let good = l.years.iter().rev().find_map(|y| y.good).map_or("", |g| setup.facts.goods[g].name.as_str());
         println!(
-            "{:>6} {:<14} {good:<16} {:<16} {:>5} {runs:>8} {:>13} {:>9.0} {:>9.0} {:>6.0}  {:<10} {:?}",
+            "{:>6} {:<14} {good:<16} {:<16} {:>5} {runs:>8} {:>13} {:>9} {:>9.0} {:>6.0}  {:<10} {:?}",
             id.0,
             if w.name.is_empty() { "(small pits)" } else { &w.name },
             board.towns[w.town].name,
             l.years.len(),
             format!("{:.0} to {:.0}", first.depth_m, last.depth_m),
-            l.dug(),
+            tonnes(l.dug()),
             last.hole_m3,
             l.years.iter().map(|y| y.hands).fold(0.0, f32::max),
             w.site.and_then(|s| world.land().sites.get(s)).map_or(String::new(), |s| at(s.gate)),
@@ -165,13 +165,14 @@ fn tell(id: WorksId, life: &Life, board: &Board, names: &Plain) {
         let dug = before.map_or(0.0, |b: f64| y.dug_t - b);
         before = Some(y.dug_t);
         println!(
-            "{:<5} {:<9} {:>6.0} {:>7.1} {:>6.1} {dug:>10.0} {:>11.0} {:>10.0} {:>9.0} {:>9} {:>9.0}  {}",
+            "{:<5} {:<9} {:>6.0} {:>7.1} {:>6.2} {:>10} {:>11} {:>10.0} {:>9.0} {:>9} {:>9.0}  {}",
             y.year,
             format!("{:?}", y.state).to_lowercase(),
             y.hands,
             y.depth_m,
             y.grade * 100.0,
-            y.dug_t,
+            tonnes(dug),
+            tonnes(y.dug_t),
             y.hole_m3,
             y.tip_m3,
             y.price.map_or("-".to_string(), |p| format!("{p:.2}")),
@@ -180,6 +181,9 @@ fn tell(id: WorksId, life: &Life, board: &Board, names: &Plain) {
         );
     }
 }
+
+/// Tonnes, of silver ore as of coal.
+fn tonnes(t: f64) -> String { if t.abs() < 0.0005 { "0".to_string() } else if t.abs() < 10.0 { format!("{t:.3}") } else { format!("{t:.0}") } }
 
 fn villages(world: &World, setup: &Setup) {
     let board = world.board();

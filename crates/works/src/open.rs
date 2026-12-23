@@ -210,12 +210,24 @@ fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: Go
     for t in &there {
         if !of_bed.iter().any(|b| b.0 == t.0.bed) { of_bed.push((t.0.bed, look.land.beds[t.0.bed].bed.tonnes.iter().sum::<f64>() / look.given(&HORIZON) / tonne)); }
     }
+    // Coal hardly leaves its valley before there is a boat or a rail for it. The dearer a cart
+    // makes it beside what the woods near by give for the same warmth, the fewer burn it.
+    let burns = |g: GoodId| facts.goods[g].burns.map(|b| b.mj).filter(|mj| *mj > 0.0);
+    let wood = facts
+        .goods
+        .ids()
+        .filter(|g| !facts.find.made_by[*g].iter().any(|r| facts.recipes[*r].digs.is_some()))
+        .filter_map(|g| Some((guess.hours[g] + facts.goods[g].weight_t * look.given(&WOODS_KM) * look.given(&FIRST_CART)) / burns(g)?))
+        .fold(f64::INFINITY, f64::min);
+    let as_wood = burns(good).map(|mj| wood * mj / tonne).filter(|h| h.is_finite());
+    let swaps = facts.want("warmth").map_or(1.0, |w| facts.wants[w].swaps.max(1.0));
+    let burnt = |hours: f64| as_wood.map_or(1.0, |w| 1.0 / (1.0 + maths::pow(hours / w.max(1e-9), swaps)));
     let mut asked: Vec<f64> = vec![0.0; there.len()];
     for (n, much) in wanted.iter().enumerate() {
         let far = |s: &Outcrop| s.at.far(opening.towns[n].at) / 1000.0 * look.given(&FIRST_CART);
         let mut order: Vec<usize> = (0..there.len()).collect();
         order.sort_by(|a, b| (there[*a].3 + far(there[*a].0)).total_cmp(&(there[*b].3 + far(there[*b].0))).then(a.cmp(b)));
-        let mut left = *much;
+        let mut left = *much * order.first().map_or(1.0, |k| burnt(there[*k].3 + far(there[*k].0)));
         for k in order {
             if left <= 0.0 { break; }
             let Some(bed) = of_bed.iter_mut().find(|b| b.0 == there[k].0.bed) else { continue };

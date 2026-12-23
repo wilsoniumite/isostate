@@ -201,6 +201,8 @@ base::givens! { pub GIVENS:
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.
     OLD_TAKEN = 0.3, "share", Chosen, "a guess: what was nearly spent had been given up";
+    /// How far firewood is carted on the first day.
+    WOODS_KM = 5.0, "kilometres", Chosen, "a guess: from the nearest wood that is not yet cut down";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
 }
