@@ -215,7 +215,6 @@ impl Part<'_> {
             Transformers => told(self.transformers()),
             Wall => told(self.with(|c| c.wall_run((-self.w * 0.5, 0.0), (self.w * 0.5, 0.0), self.h, self.d.max(0.0016), if self.year >= 1925 { *self.pal.modern.mullion } else { c.yard_wall() }, self.year < 1925))),
             Gate => told(self.with(|c| { let side = self.d.max(0.004); for x in [-1.0f32, 1.0] { c.pier(x * (self.w * 0.5 - side * 0.5), 0.0, side, self.h, if self.year >= 1925 { *self.pal.modern.concrete } else { c.yard_wall() }); } })),
-            PanelRow => into(self.rigged(1.0, |r| diggers::solar(r, ((self.w / 0.0165).round() as usize).max(1), &self.pal))),
             WaterTower => told(self.with(|c| { let r = self.w.min(self.d) * 0.48; c.water_tower(0.0, 0.0, self.h - r * 2.1, r); })),
             // Barrels in rows, or whatever is stacked square, of the stuff the scene says.
             Stacks if self.turn % 3 == 1 => told(self.with(|c| c.drums(0.0, 0.0, self.w, self.d, self.goods()))),

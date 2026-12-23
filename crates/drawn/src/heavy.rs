@@ -27,6 +27,7 @@ pub(crate) fn make(p: &PlantPart, [w, d, t]: P, turn: u8, detail: Detail) -> Opt
         Gasholder => gasholder(b, &o),
         Reactor => reactor(b, &o),
         Turbine => turbine(b, &o),
+        PanelRow => panel_row(b, &o),
         Dam => dam(b, &o),
         Glasshouse => glasshouse(b, &o),
         Boxes => boxes(b, &o),
@@ -340,6 +341,36 @@ fn turbine(h: &mut Hand, o: &Told) {
         }
     }
     if !h.far() { h.block([0.0, 0.0, foot * 1.6], [1.2, 0.5, 2.3], *p.modern.mullion); }
+}
+
+/// Panels that lean toward the front in one long row: dark blue, so that a field of them is known from
+/// afar, each in its frame and with the lines between its cells.
+fn panel_row(h: &mut Hand, o: &Told) {
+    let p = h.pal;
+    let (blue, frame, post) = (crate::wares::ink("#24457a"), *p.modern.cladding_white, *p.iron.steelwork);
+    let n = ((o.w / 2.2).round() as usize).max(1);
+    let step = o.w / n as f32;
+    let (z0, z1) = (o.d * 0.42, -o.d * 0.42);
+    let (y0, y1) = (o.t * 0.3, o.t * 0.3 + (z0 - z1) * 0.5);
+    let toward = [0.0, 1.0, 0.5];
+    let on = |x: f32, v: f32, out: f32| [x, y0 + (y1 - y0) * v + out, z0 + (z1 - z0) * v];
+    for i in 0..n {
+        let (a, b) = (-o.w * 0.5 + step * (i as f32 + 0.03), -o.w * 0.5 + step * (i as f32 + 0.97));
+        if !o.whole && h.luck(60 + i as i32) < 0.35 { continue; }
+        // The back is pale, and is what one sees from behind.
+        h.face(&[on(a, 0.0, -0.08), on(b, 0.0, -0.08), on(b, 1.0, -0.08), on(a, 1.0, -0.08)], shade(frame, 0.72), [0.0, -1.0, -0.5]);
+        if h.far() { h.face(&[on(a, 0.0, 0.0), on(b, 0.0, 0.0), on(b, 1.0, 0.0), on(a, 1.0, 0.0)], blue, toward); continue; }
+        h.face(&[on(a, 0.0, 0.0), on(b, 0.0, 0.0), on(b, 1.0, 0.0), on(a, 1.0, 0.0)], frame, toward);
+        // Two rows of glass, and the sky a little lighter in the upper one.
+        let (e, cells) = (step * 0.035, h.by(3, 1, 1));
+        for (v0, v1, k) in [(0.02f32, 0.485f32, 0.92f32), (0.515, 0.98, 1.12)] {
+            for c in 0..cells {
+                let (u0, u1) = (a + e + (b - a - 2.0 * e) * (c as f32 + 0.02) / cells as f32, a + e + (b - a - 2.0 * e) * (c as f32 + 0.98) / cells as f32);
+                h.face(&[on(u0, v0, 0.02), on(u1, v0, 0.02), on(u1, v1, 0.02), on(u0, v1, 0.02)], shade(blue, k * (0.96 + 0.08 * h.luck(i as i32 * 3 + c as i32))), toward);
+            }
+        }
+        if i % 2 == 0 { for v in [0.2f32, 0.8] { let q = on((a + b) * 0.5, v, -0.1); h.bar([q[0], 0.0, q[2]], q, h.by(0.1, 0.14, 0.2), post); } }
+    }
 }
 
 fn dam(h: &mut Hand, o: &Told) {

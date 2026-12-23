@@ -176,9 +176,11 @@ fn haunts(scope: &Scope, out: &mut Laid) {
     }
 }
 
-/// Metres from one place over which birds may be seen to pass to the next, and how high they go.
+/// Metres from one place over which birds may be seen to pass to the next, and how high they go. Up
+/// there they are larger still than what stands on the ground, or nobody would notice them.
 const SKY_M: f64 = 1700.0;
 const UP_M: f64 = 75.0;
+const ALOFT: f64 = 1.8;
 
 /// Geese, cranes and storks in the air, one behind the other to both sides of the first. They fly
 /// round in a wide ring over the ground they live on, so nobody sees them come from nowhere.
@@ -210,7 +212,7 @@ fn overhead(scope: &Scope, out: &mut Laid) {
                 // The first in the middle, the next to its left and its right, each a little behind.
                 let rank = (k + 1) / 2;
                 let side = if k % 2 == 0 { -1.0 } else { 1.0 };
-                let far = wide + side * rank as f64 * 2.6 * LARGER as f64;
+                let far = wide + side * rank as f64 * 2.0 * ALOFT * LARGER as f64;
                 let up = (level + UP_M + 30.0 * unit(key, 5) - rank as f64 * 0.4) as f32;
                 let line: Vec<[f32; 3]> = (0..=32).map(|p| {
                     let angle = maths::TAU * p as f64 / 32.0;
@@ -219,8 +221,8 @@ fn overhead(scope: &Scope, out: &mut Laid) {
                 }).collect();
                 let turn = (unit(own, 1) * 8.0) as u8;
                 let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Animal { key: a.key, male: false, state: AnimalState::Flying }, turn }));
-                let behind = rank as f64 * 3.4 * LARGER as f64 / (maths::TAU * far);
-                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: 1.0, of: Thing::Animal(id) };
+                let behind = rank as f64 * 2.6 * ALOFT * LARGER as f64 / (maths::TAU * far);
+                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, of: Thing::Animal(id) };
                 out.roaming.push((mover, On::Always));
             }
         }
