@@ -3,8 +3,8 @@
 //!
 //! The facts name more kinds than were drawn. A kind without a drawing of its own borrows that of a
 //! near relation, as `comparison/assets.csv` pairs them, and where there is none it is the stand-in
-//! for its shape. A plant is as tall as the piece says. An animal is as tall as the stand-in's
-//! table has it, because the old ones were drawn two to three times too large beside a house.
+//! for its shape. A plant is as tall as the piece says. An animal is as tall as it is in
+//! life (`TALL`), because the old ones were drawn two to three times too large beside a house.
 
 use crate::old::colour::shade;
 use crate::old::fauna::{self, Animal, animal};
@@ -327,6 +327,20 @@ const ANIMALS: &[(&[&str], A)] = &[
     (&["hens"], A::Junglefowl),
 ];
 
+/// Metres to the top of the head of a grown female without horns, watching. The stand-ins go by
+/// outline, so that a bustard was as tall there as an ostrich and a wolverine as a bear.
+const TALL: &[(&str, f32)] = &[
+    ("dairy_cows", 1.6), ("beef_cattle", 1.6), ("oxen", 1.65), ("horses", 1.9), ("sheep", 0.95), ("goats", 1.0), ("pigs", 0.8), ("hens", 0.4), ("camels", 2.3), ("reindeer", 1.35), ("water_buffalo", 1.6),
+    ("wild_reindeer", 1.5), ("musk_ox", 1.35), ("arctic_fox", 0.42), ("lemming", 0.12), ("arctic_hare", 0.5), ("barnacle_goose", 0.65), ("polar_bear", 1.6), ("chamois", 1.0), ("marmot", 0.32), ("moose", 2.1), ("brown_bear", 1.35),
+    ("wolf", 0.95), ("beaver", 0.38), ("grouse", 0.42), ("wolverine", 0.5), ("lynx", 0.75), ("sable", 0.26), ("red_deer", 1.6), ("roe_deer", 1.0), ("white_tailed_deer", 1.25), ("fox", 0.5), ("badger", 0.36), ("wild_boar", 0.9), ("hare", 0.5),
+    ("rabbit", 0.33), ("hedgehog", 0.2), ("black_bear", 1.05), ("raccoon", 0.37), ("wild_turkey", 0.95), ("pheasant", 0.45), ("grey_partridge", 0.3), ("otter", 0.32), ("crane", 1.2), ("heron", 0.95), ("fallow_deer", 1.15),
+    ("wild_sheep", 1.0), ("ibex", 1.1), ("stork", 1.05), ("wild_horse", 1.65), ("steppe_antelope", 0.95), ("bison", 1.75), ("pronghorn", 1.15), ("prairie_dog", 0.3), ("coyote", 0.7), ("two_humped_camel", 2.3), ("wild_ass", 1.5),
+    ("great_bustard", 0.95), ("dromedary", 2.3), ("golden_wolf", 0.65), ("desert_hare", 0.5), ("oryx", 1.5), ("sand_gazelle", 0.95), ("fennec", 0.32), ("monitor_lizard", 0.32), ("elephant", 3.3), ("giraffe", 4.8), ("zebra", 1.65),
+    ("wildebeest", 1.5), ("cape_buffalo", 1.65), ("lion", 1.1), ("cheetah", 0.9), ("spotted_hyena", 0.95), ("hippopotamus", 1.55), ("ostrich", 2.4), ("impala", 1.2), ("warthog", 0.75), ("baboon", 0.8), ("crocodile", 0.5), ("tiger", 1.1),
+    ("forest_elephant", 2.7), ("gaur", 1.8), ("spotted_deer", 1.15), ("macaque", 0.55), ("howler_monkey", 0.55), ("chimpanzee", 0.9), ("sloth", 0.5), ("jaguar", 0.85), ("tapir", 1.05), ("capybara", 0.6), ("peafowl", 0.95),
+    ("red_kangaroo", 1.5), ("wallaby", 0.8), ("emu", 1.7), ("koala", 0.6), ("wombat", 0.42), ("guanaco", 1.6), ("puma", 0.85), ("rhea", 1.4), ("swan", 1.1), ("mallard", 0.4), ("flamingo", 1.3), ("caiman", 0.36),
+];
+
 /// The coats of what people keep. Nobody drew cattle, pigs, goats or horses before, so each wears
 /// the shape of the wild kind it comes from, or of one as near, in the coat that breeders gave it.
 fn coats() -> &'static BTreeMap<Key, Box<Palette>> {
@@ -334,7 +348,7 @@ fn coats() -> &'static BTreeMap<Key, Box<Palette>> {
     COATS.get_or_init(|| KEPT.iter().map(|name| (key_of(name), coat_of(name))).collect())
 }
 
-const KEPT: [&str; 10] = ["dairy_cows", "beef_cattle", "oxen", "pigs", "goats", "ibex", "chamois", "horses", "polar_bear", "camels"];
+const KEPT: [&str; 17] = ["dairy_cows", "beef_cattle", "oxen", "pigs", "goats", "ibex", "chamois", "horses", "polar_bear", "camels", "heron", "flamingo", "jaguar", "chimpanzee", "baboon", "oryx", "cheetah"];
 
 /// A palette is large, so it is never carried about by value.
 #[inline(never)]
@@ -356,6 +370,14 @@ fn coat_of(name: &str) -> Box<Palette> {
         "chamois" => (f.goitered_gazelle, f.goitered_gazelle_winter) = (hex("#96683f"), hex("#4e3b2e")),
         "horses" => (f.takhi, f.takhi_winter, f.takhi_dark, f.takhi_pale) = (hex("#7d4b2c"), hex("#7d4b2c"), hex("#2f221b"), hex("#8d5936")),
         "polar_bear" => (f.brown_bear, f.brown_bear_pale, f.brown_bear_dark) = (hex("#efe8d6"), hex("#f6f1e4"), hex("#d9cfb8")),
+        // Near relations in the shape of another: a heron is no small crane, nor a jaguar a tiger.
+        "heron" => (f.crane, f.crane_black, f.crane_white, f.crane_red, f.crane_bill) = (hex("#8f9aa6"), hex("#3a4048"), hex("#eeeae0"), hex("#eeeae0"), hex("#d9a441")),
+        "flamingo" => (f.crane, f.crane_black, f.crane_white, f.crane_red, f.crane_bill, f.crane_bill_dark) = (hex("#f0a49c"), hex("#dd6a70"), hex("#f6c3bb"), hex("#f0a49c"), hex("#e8cfc0"), hex("#2b2326")),
+        "jaguar" => (f.tiger, f.tiger_stripes) = (hex("#cf9a4a"), hex("#7d5424")),
+        "chimpanzee" => (f.macaque, f.macaque_rump, f.macaque_face) = (hex("#2d2826"), hex("#2d2826"), hex("#6a5446")),
+        "baboon" => (f.macaque, f.macaque_rump) = (hex("#8c7c56"), hex("#b0605a")),
+        "oryx" => (f.impala, f.impala_flank, f.impala_dark) = (hex("#dccdb4"), hex("#cdb898"), hex("#2f2723")),
+        "cheetah" => f.puma = hex("#dcb06a"),
         _ => {}
     }
     p
@@ -368,8 +390,9 @@ pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: 
     let form = match known.get(&key) { Some(form) => *form, None if sheep => A::GoiteredGazelle, None => return None };
     let pal: &Palette = coats().get(&key).map_or_else(|| palette(), |p| &**p);
     let site = Site::level(Vec3::ZERO, 0.0);
-    // How tall its head stands, by the stand-in's table: a female without horns, watching.
-    let plain = high(&Plain.make(&Piece { what: PieceWhat::Animal { key, male: false, state: AnimalState::Standing }, turn: 1 }, Detail::Far));
+    static HEIGHTS: OnceLock<BTreeMap<Key, f32>> = OnceLock::new();
+    let told = HEIGHTS.get_or_init(|| TALL.iter().map(|(n, m)| (key_of(n), *m)).collect()).get(&key).copied();
+    let plain = told.unwrap_or_else(|| high(&Plain.make(&Piece { what: PieceWhat::Animal { key, male: false, state: AnimalState::Standing }, turn: 1 }, Detail::Far)));
     let build = |a: &Animal| { let mut b = MeshBuf::default(); if sheep { fleece(&mut b, a, key == key_of("sheep")); } else { animal(&mut b, &site, a, pal); } b };
     let usual = build(&Animal::standing(form));
     let high = usual.bounds()?.1.y;
