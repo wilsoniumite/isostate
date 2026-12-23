@@ -94,7 +94,41 @@ pub(crate) struct Closed {
 
 /// `set` are goods whose cost is known from elsewhere, in hours.
 pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, set: &[(GoodId, f64)]) -> Closed {
-    let mut book = Book::open(all, known, terms);
+    let (book, state) = settled(all, known, terms, set, &[]);
+    let mut recipes = Table::filled(all.recipes.len(), None);
+    for run in &book.runs {
+        if let Some(id) = run.recipe {
+            let whole = state.of_run(run);
+            let (_, amount) = run.gives[0];
+            recipes[id] = Some(whole * run.shares[0] / amount).filter(|c| c.is_finite());
+        }
+    }
+    let goods = Table::from_vec(state.cost.rows().iter().map(|c| Some(*c).filter(|c| c.is_finite())).collect());
+    Closed { goods, recipes }
+}
+
+/// Hours to put up one of each of these.
+pub(crate) fn raised(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, builds: &[BuildId], of: Option<MaterialId>) -> Vec<Option<crate::Raised>> {
+    let (book, state) = settled(all, known, terms, &[], builds);
+    let bill = |id: BuildId| {
+        let r = &book.raised.iter().find(|r| r.0 == id)?.1;
+        // Of each part the way that is cheapest to own is built, and paid for in full.
+        let part = |(part, ways): (&facts::BuildPart, &Vec<Way>)| {
+            let asked = of.is_some() && ways.iter().any(|w| w.material == of);
+            let (a_year, way) = ways.iter().filter(|w| !asked || w.material == of).map(|w| (state.of_way(w), w)).filter(|w| w.0.is_finite()).min_by(|a, b| a.0.total_cmp(&b.0))?;
+            Some((part.name.clone(), way.material, a_year / way.a_year))
+        };
+        let parts = all.builds[id].parts.iter().zip(&r.parts).map(part).collect::<Option<Vec<_>>>()?;
+        let work = state.of_work(&r.work);
+        Some(crate::Raised { hours: work + parts.iter().map(|p| p.2).sum::<f64>(), work, parts })
+    };
+    builds.iter().map(|id| bill(*id)).collect()
+}
+
+/// The book with all costs sunk as far as they go. `also` are builds to be reckoned beside the
+/// plants that the ways of making stand in.
+fn settled<'a>(all: &'a Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, set: &[(GoodId, f64)], also: &[BuildId]) -> (Book<'a>, State) {
+    let mut book = Book::open(all, known, terms, also);
     for (good, hours) in set {
         book.set[*good] = Some(*hours);
     }
@@ -114,16 +148,7 @@ pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Ter
         }
         state = book.settle();
     }
-    let mut recipes = Table::filled(all.recipes.len(), None);
-    for run in &book.runs {
-        if let Some(id) = run.recipe {
-            let whole = state.of_run(run);
-            let (_, amount) = run.gives[0];
-            recipes[id] = Some(whole * run.shares[0] / amount).filter(|c| c.is_finite());
-        }
-    }
-    let goods = Table::from_vec(state.cost.rows().iter().map(|c| Some(*c).filter(|c| c.is_finite())).collect());
-    Closed { goods, recipes }
+    (book, state)
 }
 
 // ---------------------------------------------------------------- what is reckoned with
@@ -175,6 +200,7 @@ struct Raised {
 }
 
 struct Way {
+    material: Option<MaterialId>,
     goods: Vec<(GoodId, f64)>,
     work: Vec<Work>,
     power_kwh: f64,
@@ -333,7 +359,7 @@ impl Kinds<'_> {
 }
 
 impl<'a> Book<'a> {
-    fn open(all: &'a Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Book<'a> {
+    fn open(all: &'a Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, also: &[BuildId]) -> Book<'a> {
         let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| known(*i));
         // A machine or a wall is paid for once and used for years. Each year has to bring
         // back its share with what was asked for waiting.
@@ -389,7 +415,7 @@ impl<'a> Book<'a> {
         }
         on_the_land(all, &knows, terms, &mut kinds, &mut runs);
 
-        let mut wanted: Vec<BuildId> = runs.iter().filter_map(|r| r.plant.map(|(b, _)| b)).collect();
+        let mut wanted: Vec<BuildId> = runs.iter().filter_map(|r| r.plant.map(|(b, _)| b)).chain(also.iter().copied()).collect();
         wanted.sort_unstable();
         wanted.dedup();
         let raised = wanted
@@ -405,6 +431,7 @@ impl<'a> Book<'a> {
                     .map(|part| {
                         let known_ways = part.ways.iter().filter(|w| knows(&w.knows));
                         let way = |w: &facts::PartWay| Way {
+                            material: w.material,
                             goods: w.goods.clone(),
                             work: kinds.work(&w.hours, None),
                             power_kwh: w.power_kwh,
