@@ -48,6 +48,30 @@ impl Cause {
             Cause::ByHand => Said::new("towns.why.by_hand"),
         }
     }
+    /// The same with the name of the river, the bay or the country that made the place, where it
+    /// has one: whoever reads it later finds that name on the map.
+    pub fn said_at(self, land: &Land, at: Spot) -> Said {
+        const BAY_M: f64 = 14_000.0;
+        let names = land.names();
+        let plain = self.said();
+        let word = match self {
+            Cause::Ford => "towns.why.ford.of",
+            Cause::Mouth => "towns.why.mouth.of",
+            Cause::Head => "towns.why.head.of",
+            Cause::Meeting => "towns.why.meeting.of",
+            Cause::Mills => "towns.why.mills.of",
+            Cause::Harbour => "towns.why.harbour.of",
+            Cause::Landing => "towns.why.landing.of",
+            Cause::Soil => "towns.why.soil.of",
+            _ => return plain,
+        };
+        let name = match self {
+            Cause::Harbour | Cause::Landing => names.all.iter().filter(|l| l.kind == land::name::LieKind::Bay).map(|l| (l.at.iter().map(|s| s.far(at)).fold(f64::INFINITY, f64::min) - l.km * 500.0, l)).filter(|l| l.0 < BAY_M).min_by(|a, b| a.0.total_cmp(&b.0)).map(|l| &l.1.name),
+            Cause::Soil => land.tract_at(at).and_then(|t| names.country(land, t)).map(|l| &l.name),
+            _ => land.river_from(at).filter(|r| r.1 < 2000.0).and_then(|r| names.river(r.0)).map(|l| &l.name),
+        };
+        match name { Some(n) => Said::new(word).with(Arg::Name(n.clone())), None => plain }
+    }
     /// What it can be pointed at with, beside the town.
     pub fn thing(self) -> Option<Thing> {
         match self {

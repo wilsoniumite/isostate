@@ -72,7 +72,7 @@ fn rows(st: &State, list: &[&'static Given], now: &dyn Fn(&Given) -> f64, set: &
         if differs { about = about.says(Said::new("rules.own").with(Arg::Number(g.value, Unit::OfGood))); }
         let is_open = open == g.key;
         out.push(row(6.0, vec![
-            wide(8.0, if differs { El::Bar { parts: vec![(1.0, inks::ORANGE, None)], high: 8.0 } } else { El::Nothing }),
+            wide(8.0, if differs { El::Bar { parts: vec![(1.0, inks::orange(), None)], high: 8.0 } } else { El::Nothing }),
             fill(El::Term { text: name(words, g), look: TextLook::Small, tip: about, act: Some(Act::Put("rules.open".to_string(), if is_open { String::new() } else { g.key.to_string() })) }),
             El::Text { text: number(words, value), look: if differs { TextLook::Number } else { TextLook::Small } },
             wide(86.0, faint(g.unit)),
@@ -137,7 +137,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let givens = in_force(c);
     let mut marks: BTreeMap<Mark, usize> = BTreeMap::new();
     for g in every() { *marks.entry(g.mark).or_default() += 1; }
-    let inks = [inks::RISES, inks::part(1), inks::part(2), inks::GOLD, inks::ORANGE];
+    let inks = [inks::rises(), inks::part(1), inks::part(2), inks::gold(), inks::orange()];
     column(8.0, vec![
         heading(c.w("page.rules")),
         // How many of the numbers are read, worked out, remembered and guessed.

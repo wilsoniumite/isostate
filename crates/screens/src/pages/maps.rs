@@ -153,7 +153,7 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
         });
         out.push(flowing(8.0, 38, kinds.collect()));
     }
-    for (points, stands) in &k.widths { out.push(row(8.0, vec![wide(44.0, El::Bar { parts: vec![(1.0, inks::FAINT, None)], high: points.clamp(1.0, 14.0) }), faint(sized(*stands))])); }
+    for (points, stands) in &k.widths { out.push(row(8.0, vec![wide(44.0, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: points.clamp(1.0, 14.0) }), faint(sized(*stands))])); }
     if !k.discs.is_empty() {
         let discs = k.discs.iter().map(|(across, stands)| row(4.0, vec![El::Icon { icon: c.icon("disc"), size: across.clamp(4.0, 30.0), tip: None, act: None }, faint(sized(*stands))]));
         out.push(row(8.0, discs.collect()));

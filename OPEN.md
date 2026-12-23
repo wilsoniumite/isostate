@@ -14,8 +14,6 @@ each in the code first: some were done by their owner in the same hour.
 * **people** (asked by works): INTO_ONE (0.3) and the form of `gives` in stakes.rs are now mirrored by works::VENTURE and `found::joins`. Whoever changes one has to change the other. A word beside INTO_ONE would help.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
 * **cost** (asked by fields and trade): Wish, not a break: a door such as `pub fn does(look, town, helper: usize) -> f64` that hands out `Sheet::does`. The formula for practice with a machine now stands twice, in cost/src/town.rs and fields/src/tools.rs, and works, building and screens need it too (see also_found). With that door, `does_here` in fields becomes one call.
-* **screens** (asked by world, record and game): Optional; nothing is wrong without it. `Ctx::shade` in screens/src/pages.rs still gives nothing where the played and the compared history number a thing differently. `game` can answer for those now. Pass the figure as the compared history numbers it: the figure itself while the history on show is the `Without` one, otherwise `self.twin(figure)`. The comment there, that the coin histories are asked by number, is no longer true.
-* **screens** (asked by world, record and game): screens/src/twins.rs holds a second copy of `same` and `figure`. Use `record::twins::{same, figure}` and keep only `thing` and `is_to_come` there, so that the rule stands once.
 * **works** (asked by ui, views, screens and app): works/src/machine.rs:41 reckons the hands' hours a machine saves as wear * life / (1 + upkeep) * h.does_hours, the full rate. The wear comes from `cost::run`, which since D4 divides does_hours by the town's practice (cost/src/hands.rs, `Crew::set`). So where the idea is young, `does`, `instead` and `saves` come out too large, by up to NOVICE (2.5) times and bounded only by `most`, and a works would buy machines that do not pay. It should use the practised rate, as fields/src/tools.rs `does_here` does. Read in the code, not run.
 * **cost** (asked by ui, views, screens and app): A wish, not a fault: a public `cost::does(look, town, helper) -> f64` would give one answer for what a machine does in an hour in a town. cost and fields each have the sum, works and building lack it, and screens now has a third copy because it has no Look.
 
@@ -99,8 +97,6 @@ What each mender said of their own work, before anything had been run. Check in 
 
 **ui, views, screens and app**
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
-* The outline of a town is a circle of the size of its built ground, as `scene::outline` makes it, not its true edge.
-* The outline follows a click one picture later, because the maps are laid before clicks are carried out. The map views have the same delay.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
 **what only works together, and what councils and laws do** (23 December 2026)
@@ -213,3 +209,39 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   load, wandering rivers, cold spells, oil. From afar they show too little; a cut or a valley would do.
 * A town laid out for 2020 (`view --town`) still has its workhouses, and `view --cut` means two
   things: how much of the region is lived, and that the land is cut open.
+
+## What the player has now, and where it is thin (23 December 2026)
+
+* A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
+  two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
+  cannot be shown early. A packed copy can bring them made, at 260 MB each.
+* **A first game does not start in seconds, as page 18 wants.** A whole region (240 by 336 km, twenty
+  years lived before the first day) stood at 40 in 100 after ten minutes with 16 threads, while four
+  others were building on the same computer. The loading page says what one waits for and how one gets
+  about. What would help most: a packed copy brings each ready planet with a region already begun, kept
+  as a game of 1 January 1750.
+* **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
+  before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
+  23 December, eight threads, 15 minutes) and nobody in 120 by 160 km of its middle either, with all
+  that had been merged by one o'clock on the 24th. With one or two years before the first day 74,000 to 198,000 are there, and three
+  in four of them are dead within a year or two. Until families have ground of their own and the first
+  day has one plan, a newcomer finds an empty country.
+* On the same region with the program of main before the sourced numbers the world stopped on 30
+  September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
+  looked into: `iso-run run --number 21 --days 1`.
+* A world gets no quicker beyond eight threads (15 seconds for a year of 120 by 160 km on 8, 16 on 47),
+  and takes up to four times as long on 47 when others are at work on the computer. The game still
+  takes all but one (`game/src/inside.rs`).
+* What happens hangs on what towns are called: `people`, `banks`, `trade` and `fields` draw their luck
+  by a key made of a town's name (`key_of(&first.name)`). Another word in the list of names is another
+  history. A key made of the place would not be.
+* `World::keep_year` is known by the number `FORM`, which somebody has to raise. Where that is
+  forgotten a game says "Whole" on the page of kept games and is lived again when it is opened.
+* Countries on the map are kinds of ground (moor, woods, vale). Woods are guessed from rain and soil and
+  not from the trees that `fields` puts there, so a wood can have a name and few trees.
+* Hills, bays and rivers cannot be renamed by the player yet. Only the first page of a game's own words is
+  in the language of the reader: names are English in every language.
+* The script for macOS and the workflow have never been run. That for Linux was run on Windows with a program
+  that was built already, and packed as it should.
+* Deaths beyond the usual are told against 35 in a thousand a year at most (`marks.rs`), by memory of
+  Wrigley and Schofield.

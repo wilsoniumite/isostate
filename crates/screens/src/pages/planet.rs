@@ -56,6 +56,12 @@ fn kept(st: &State) -> El<Act> {
         row(6.0, vec![button(st.w("back"), Act::ToStart), spring()]),
         heading(st.w("planet.page")),
         if ready { tipped(st.w("planet.new"), Act::NewPlanet, tip("planet.new")) } else { off(st.w("planet.new"), tip("planet.new").says(Said::new("planet.busy"))) },
+        faint(st.w("start.ready")),
+        lines_of(4.0, 5, crate::globe::READY.iter().enumerate().map(|(n, p)| {
+            let word = format!("planet.ready.{}", p.key);
+            let here = g.planet.as_ref().is_some_and(|x| x.name == st.w(&word) && x.settings.seed == p.seed);
+            El::Picture { picture: st.gallery.carried(p.key, p.picture), wide: 35.0, high: 28.0, on: here, tip: Some(tip(word)), act: (ready || st.facts().is_none()).then_some(Act::Ready(n)) }
+        }).collect()),
         faint(st.w("planet.ready_made")),
         lines_of(5.0, 2, PRESETS.iter().enumerate().map(|(n, p)| tipped(st.w(p.0), Act::Preset(n), tip(p.0))).collect()),
         El::Rule,
@@ -69,10 +75,14 @@ fn kept(st: &State) -> El<Act> {
             let here = g.path.as_ref() == Some(&p.path);
             let about = Said::new("planet.kept.about").with(Arg::Name(p.seed.to_string())).with(Arg::Number(p.games as f64, Unit::Count));
             let drop = Act::Sure(Box::new(Act::DeletePlanet(p.path.clone())), Said::new("planet.delete.sure").with(Arg::Name(p.name.clone())));
-            column(2.0, vec![
-                row(6.0, vec![fill(toggle(p.name.clone(), here, Act::OpenPlanet(p.path.clone()), None)), mark(st.icons.find("delete"), 16.0, drop, tip("planet.delete"))]),
+            // One that came with the game is known by the picture it had on the first page.
+            let own = crate::globe::READY.iter().find(|r| r.seed == p.seed && st.w(&format!("planet.ready.{}", r.key)) == p.name).map(|r| st.gallery.carried(r.key, r.picture));
+            let picture = own.or_else(|| p.picture.as_ref().map(|f| st.gallery.file(f, p.seed))).map(|picture| El::Picture { picture, wide: 58.0, high: 48.0, on: here, tip: None, act: Some(Act::OpenPlanet(p.path.clone())) });
+            let told = column(2.0, vec![
+                row(6.0, vec![fill(toggle(p.name.clone(), here, Act::OpenPlanet(p.path.clone()), None)), if st.shelf.is_own(&p.path) { mark(st.icons.find("delete"), 16.0, drop, tip("planet.delete")) } else { El::Nothing }]),
                 faint(st.say(&about)),
-            ])
+            ]);
+            match picture { Some(p) => row(6.0, vec![p, fill(told)]), None => told }
         })
         .collect();
     top.push(column(8.0, list));
@@ -164,17 +174,19 @@ fn knob(st: &State, n: usize, k: &planet::Knob) -> El<Act> {
         .says(Said::new("planet.knob.low").with(Arg::Phrase(Word::from(format!("planet.low.{}", k.name)))))
         .says(Said::new("planet.knob.high").with(Arg::Phrase(Word::from(format!("planet.high.{}", k.name)))));
     // The small pictures beside a setting: the same planet from its lowest value to its
-    // highest, with the present one marked. Where none is drawn the value stands alone.
-    let step = ((now - k.lo) / (k.hi - k.lo) * 4.0).round() as usize;
-    let strip: Vec<El<Act>> = (0..5)
+    // highest, under the slider that says where it stands now. None is drawn larger than another:
+    // of the size of a planet that would say something wrong. Where there are none the value stands
+    // alone.
+    let slide = SLIDERS.get(n).copied().unwrap_or(|_| Act::Nothing);
+    const STEPS: usize = 5;
+    let strip: Vec<El<Act>> = (0..STEPS)
         .map(|i| (i, st.icons.find(&format!("planet.strip.{}.{i}", k.name))))
         .filter(|(_, icon)| st.icons.is_drawn(*icon))
-        .map(|(i, icon)| El::Icon { icon, size: if i == step { 34.0 } else { 26.0 }, tip: None, act: None })
+        .map(|(i, icon)| El::Icon { icon, size: 46.0, tip: None, act: Some(slide(k.lo + (k.hi - k.lo) * i as f64 / (STEPS - 1) as f64)) })
         .collect();
-    let slide = SLIDERS.get(n).copied().unwrap_or(|_| Act::Nothing);
     let mut out = vec![
         pair(term(st.w(&word), TextLook::Small, about), El::Text { text: value, look: if differs { TextLook::Number } else { TextLook::Faint } }),
-        El::Slider { id: id(&word), lo: k.lo, hi: k.hi, at: now, ticks: vec![(k.usual, inks::GOLD)], act: slide },
+        El::Slider { id: id(&word), lo: k.lo, hi: k.hi, at: now, ticks: vec![(k.usual, inks::gold())], act: slide },
     ];
     if !strip.is_empty() { out.push(row(4.0, strip)); }
     column(2.0, out)
@@ -186,7 +198,7 @@ fn making(st: &State) -> El<Act> {
     if let Some(m) = &g.making {
         let (said, share) = m.said().unwrap_or((Said::new("planet.stage.begins"), 0.0));
         let stop = if m.stopping() { off(st.w("planet.stopping"), tip("planet.stop")) } else { tipped(st.w("planet.stop"), Act::StopMaking, tip("planet.stop")) };
-        return column(6.0, vec![small(st.say(&said)), gauge(f64::from(share), inks::NAVY, 6.0), stop]);
+        return column(6.0, vec![small(st.say(&said)), gauge(f64::from(share), inks::navy(), 6.0), stop]);
     }
     if g.opening() { return small(st.w("planet.opening")); }
     if st.facts().is_none() { return small(st.w("start.physics")); }
@@ -217,9 +229,9 @@ fn ages(st: &State) -> El<Act> {
     let g = &st.globe;
     if let Some(m) = &g.making {
         let (said, share) = m.said().unwrap_or((Said::new("planet.stage.begins"), 0.0));
-        return column(8.0, vec![heading(st.say(&said)), gauge(f64::from(share), inks::NAVY, 8.0)]);
+        return column(8.0, vec![heading(st.say(&said)), gauge(f64::from(share), inks::navy(), 8.0)]);
     }
-    let Some(p) = &g.planet else { return small(st.w("planet.nothing_yet")) };
+    let Some(p) = &g.planet else { return small(st.w(if g.wanted.is_some() { "start.physics" } else { "planet.nothing_yet" })) };
     let n = p.ages.len();
     if n == 0 { return small(st.w("planet.no_ages")); }
     let (when, what) = match g.age.and_then(|a| p.ages.get(a).map(|age| (a, age))) {
@@ -233,7 +245,7 @@ fn ages(st: &State) -> El<Act> {
     };
     // Its last stop is today.
     let at = g.age.map_or(n as f64, |a| a as f64);
-    let ticks = (0..=n).map(|i| (i as f64, if i == n { inks::NAVY } else { inks::GOLD })).collect();
+    let ticks = (0..=n).map(|i| (i as f64, if i == n { inks::navy() } else { inks::gold() })).collect();
     let step = |by: i64| {
         let to = (at as i64 + by).clamp(0, n as i64) as usize;
         Act::PlanetAge((to < n).then_some(to))

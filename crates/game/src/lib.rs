@@ -62,7 +62,7 @@ mod scribe;
 pub use world::{Layer, Sketch, all_givens};
 
 pub mod shelf;
-pub use shelf::{KeptGame, KeptPlanet, Shelf};
+pub use shelf::{Fits, KeptGame, KeptPlanet, Shelf};
 
 /// All that a game is. Everything else can be lived again from it.
 #[derive(Clone, Serialize, Deserialize)]

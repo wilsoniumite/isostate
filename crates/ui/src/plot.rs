@@ -50,7 +50,7 @@ impl<Act: Clone> Show<'_, Act> {
         let first = g.from.or_else(|| g.lines.iter().filter_map(|l| l.points.iter().find(known)).map(|p| p.0).min());
         let last = g.to.or_else(|| g.lines.iter().filter_map(|l| l.points.iter().rev().find(known)).map(|p| p.0).max());
         let (Some(first), Some(last)) = (first, last) else {
-            self.pen.label(self.words.find("ui.graph.nothing").unwrap_or("–"), TextLook::Small, Look::FAINT, at, Side::Middle);
+            self.pen.label(self.words.find("ui.graph.nothing").unwrap_or("–"), TextLook::Small, Look::faint(), at, Side::Middle);
             return;
         };
         let (from, to) = (first.0, last.0.max(first.0 + 30));
@@ -63,7 +63,7 @@ impl<Act: Clone> Show<'_, Act> {
         let whole = Field { at, from, to, scale: Scale::UNIT };
         let ends = if g.stacked { Some((0.0, 1.0)) } else { ends_of(g, &whole) };
         let Some((lo, hi)) = ends else {
-            self.pen.label(self.words.find("ui.graph.nothing").unwrap_or("–"), TextLook::Small, Look::FAINT, at, Side::Middle);
+            self.pen.label(self.words.find("ui.graph.nothing").unwrap_or("–"), TextLook::Small, Look::faint(), at, Side::Middle);
             return;
         };
         let (aim, marks) = scale_for(lo, hi, g.by_ratio && !g.stacked, g.from_nought || g.stacked, g.small, at.h / (30.0 * z));
@@ -105,9 +105,9 @@ impl<Act: Clone> Show<'_, Act> {
                 continue;
             }
             if !g.small {
-                self.pen.across(plot.x, y, plot.w, self.pen.hair(), Look::HAIR);
+                self.pen.across(plot.x, y, plot.w, self.pen.hair(), Look::hair());
             }
-            self.pen.label(text, TextLook::Faint, Look::FAINT, rect(at.x, y - line_high / 2.0, left, line_high), Side::Right);
+            self.pen.label(text, TextLook::Faint, Look::faint(), rect(at.x, y - line_high / 2.0, left, line_high), Side::Right);
         }
         if !bare {
             self.years_below(&f, g.small, line_high);
@@ -117,7 +117,7 @@ impl<Act: Clone> Show<'_, Act> {
         self.pen.clip(grown(plot, 1.5 * z));
         if let Some(now) = g.now {
             if now.0 >= from && now.0 <= to {
-                self.pen.upright(f.x(now), plot.y, plot.h, z.max(self.pen.hair()), with_alpha(Look::NAVY, 0.55));
+                self.pen.upright(f.x(now), plot.y, plot.h, z.max(self.pen.hair()), with_alpha(Look::navy(), 0.55));
             }
         }
         if let Some(shade) = &g.shade {
@@ -207,23 +207,23 @@ impl<Act: Clone> Show<'_, Act> {
             let short = b.0 - a.0 < 3 * 365;
             let say = |d: Day| if short { self.words.date(d) } else { d.year().to_string() };
             let (a, b) = (say(a), say(b));
-            self.pen.label(&a, TextLook::Faint, Look::FAINT, half, Side::Left);
-            self.pen.label(&b, TextLook::Faint, Look::FAINT, rect(half.x + half.w, y, half.w, high), Side::Right);
+            self.pen.label(&a, TextLook::Faint, Look::faint(), half, Side::Left);
+            self.pen.label(&b, TextLook::Faint, Look::faint(), rect(half.x + half.w, y, half.w, high), Side::Right);
             return;
         }
         let (days, months) = day_marks(Day(f.from), Day(f.to), f.at.w / z);
-        self.pen.across(f.at.x, f.at.y + f.at.h, f.at.w, self.pen.hair(), Look::EDGE);
+        self.pen.across(f.at.x, f.at.y + f.at.h, f.at.w, self.pen.hair(), Look::edge());
         // The first one is pushed in from the edge, and may then reach into the second.
         let mut free = f32::NEG_INFINITY;
         for day in days {
             let x = f.x(day);
             let text = if months { self.words.date(day) } else { day.year().to_string() };
             let wide = self.pen.wide(&text, TextLook::Faint);
-            self.pen.upright(x, f.at.y + f.at.h, 3.0 * z, self.pen.hair(), Look::EDGE);
+            self.pen.upright(x, f.at.y + f.at.h, 3.0 * z, self.pen.hair(), Look::edge());
             let from = (x - wide / 2.0).max(f.at.x - 4.0 * z).min(f.at.x + f.at.w - wide / 2.0);
             if from < free { continue; }
             free = from + wide + 6.0 * z;
-            self.pen.label(&text, TextLook::Faint, Look::FAINT, rect(from, y, wide + 1.0, high), Side::Left);
+            self.pen.label(&text, TextLook::Faint, Look::faint(), rect(from, y, wide + 1.0, high), Side::Left);
         }
     }
 
@@ -241,9 +241,9 @@ impl<Act: Clone> Show<'_, Act> {
                 }
                 last = x;
                 let long = if edit { 9.0 * z } else { 6.0 * z };
-                self.pen.upright(x - 0.75 * z, top, long, 1.5 * z, if edit { Look::ORANGE } else { Look::KINDS[6] });
+                self.pen.upright(x - 0.75 * z, top, long, 1.5 * z, if edit { Look::orange() } else { Look::kind(6) });
                 if edit {
-                    self.pen.upright(x, top + long, (f.at.y + f.at.h - top - long).max(0.0), self.pen.hair(), with_alpha(Look::ORANGE, 0.35));
+                    self.pen.upright(x, top + long, (f.at.y + f.at.h - top - long).max(0.0), self.pen.hair(), with_alpha(Look::orange(), 0.35));
                 }
             }
         }
@@ -281,7 +281,7 @@ impl<Act: Clone> Show<'_, Act> {
         let right = f.at.x + f.at.w;
         for (e, y) in ends.iter().zip(ys) {
             // Darker than the line itself: thin letters need more ink than a stroke does.
-            let ink = if e.faint { Look::FAINT } else { blend(e.ink, Look::BROWN, 0.3) };
+            let ink = if e.faint { Look::faint() } else { blend(e.ink, Look::brown(), 0.3) };
             let x = right + 8.0 * z;
             if (y - e.y).abs() > 3.0 * z && (right - e.x).abs() < 6.0 * z {
                 self.pen.line(vec![[right + 1.5 * z, e.y], [x - 1.5 * z, y]], self.pen.hair().max(0.8 * z), with_alpha(ink, 0.5));
@@ -296,11 +296,11 @@ impl<Act: Clone> Show<'_, Act> {
         let whole = stack::lay(&g.lines, f);
         for band in whole.bands {
             let l = &g.lines[band.line];
-            let paper = blend(l.colour, Look::CREAM, if l.faint { 0.6 } else { 0.18 });
+            let paper = blend(l.colour, Look::cream(), if l.faint { 0.6 } else { 0.18 });
             // A hair of paper between the bands, because colours alone tell nothing apart.
             let edge = band.upper.clone();
             self.pen.band(band.upper, band.lower, paper);
-            self.pen.line(edge, self.pen.hair().max(0.8 * self.z), Look::CREAM);
+            self.pen.line(edge, self.pen.hair().max(0.8 * self.z), Look::cream());
         }
         whole
             .last
@@ -329,7 +329,7 @@ impl<Act: Clone> Show<'_, Act> {
             .min_by_key(|d| (d.0 - wanted.0).abs());
         let Some(day) = nearest else { return };
         let x = f.x(day);
-        self.pen.upright(x, f.at.y, f.at.h, self.pen.hair(), Look::FAINT);
+        self.pen.upright(x, f.at.y, f.at.h, self.pen.hair(), Look::faint());
 
         let shares = g.stacked.then(|| stack::shares_at(&g.lines, day));
         let mut said: Vec<(Rgba, String, String, f32)> = Vec::new();
@@ -375,22 +375,22 @@ impl<Act: Clone> Show<'_, Act> {
         let left = if x > f.at.x + f.at.w * 0.5 { x - wide - 8.0 * z } else { x + 8.0 * z };
         let top = f.at.y.min(self.window[1] - tall - 4.0).max(4.0);
         let on = rect(left, top, wide, tall);
-        self.pen.frame(on, with_alpha(Look::CREAM, 0.95), 5.0 * z, self.pen.hair(), Look::EDGE);
+        self.pen.frame(on, with_alpha(Look::cream(), 0.95), 5.0 * z, self.pen.hair(), Look::edge());
         let mut y = top + pad;
         let line = |y: f32| rect(left + pad, y, wide - 2.0 * pad, high);
-        self.pen.label(&head, TextLook::Small, Look::NAVY, line(y), Side::Left);
+        self.pen.label(&head, TextLook::Small, Look::navy(), line(y), Side::Left);
         for (ink, name, value, _) in &said {
             y += high;
             let l = line(y);
             self.pen.fill(rect(l.x, y + high * 0.5 - 1.5 * z, 8.0 * z, 3.0 * z), *ink, 1.0);
-            let number = self.pen.label(value, TextLook::Small, Look::BROWN, l, Side::Right);
-            self.pen.label(name, TextLook::Small, Look::BROWN, rect(l.x + 12.0 * z, y, (number.x - l.x - 16.0 * z).max(1.0), high), Side::Left);
+            let number = self.pen.label(value, TextLook::Small, Look::brown(), l, Side::Right);
+            self.pen.label(name, TextLook::Small, Look::brown(), rect(l.x + 12.0 * z, y, (number.x - l.x - 16.0 * z).max(1.0), high), Side::Left);
         }
         for t in events {
             y += high;
             let l = line(y);
-            self.pen.fill(rect(l.x + 2.0 * z, y + 4.0 * z, 1.5 * z, high - 8.0 * z), if t.edit { Look::ORANGE } else { Look::KINDS[6] }, 0.0);
-            self.pen.label(&t.what, TextLook::Small, Look::BROWN, rect(l.x + 12.0 * z, y, l.w - 12.0 * z, high), Side::Left);
+            self.pen.fill(rect(l.x + 2.0 * z, y + 4.0 * z, 1.5 * z, high - 8.0 * z), if t.edit { Look::orange() } else { Look::kind(6) }, 0.0);
+            self.pen.label(&t.what, TextLook::Small, Look::brown(), rect(l.x + 12.0 * z, y, l.w - 12.0 * z, high), Side::Left);
         }
     }
 }

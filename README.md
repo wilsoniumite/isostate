@@ -39,7 +39,7 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | Command | What it does |
 |---|---|
 | `check` | Does it work at all? A small planet, a region, five years. With `--all` the smoke tests below |
-| `planet`, `look` | Makes a planet; says what it, a place or a region is like |
+| `planet`, `look`, `ready` | Makes a planet; says what it, a place or a region is like; makes the ten that come with the game |
 | `follow` | A few people, farms, works or banks through their days: what they had, bid, asked, got and paid |
 | `run` | Lives to a year. Figures, the books, limits that decided, seconds and a fingerprint for each year |
 | `compare` | Lays two runs side by side: when they part, by how much, and whether that is more than chance |
@@ -64,6 +64,19 @@ the economy fares.
 
 `iso-run run --stopwatch` prints where the time of each year went. What was found with it, and
 what to change next, stands in `SPEED.md`.
+
+## Handing it to somebody
+
+`packing/windows.ps1`, `packing/macos.sh` and `packing/linux.sh` each build the program on their own
+system and make a folder and an archive in `target/packed`: the game, how to start it, the credits,
+and the licence of every library in it (`packing/licences.py`, which needs Python 3). With `-Planets`
+or `--planets` the ten ready planets are made and put beside the program, so that a first game begins
+at once; the archive is then some 2.6 GB. `.github/workflows/pack.yml` would build all three when
+somebody presses its button. Nothing is signed.
+
+The planets on the first page are listed in `crates/screens/src/ready.rs`, with pictures in
+`assets/planets`. When the making of planets changes, they are other planets: look at them again
+(`iso-run look --number 21 --bare --picture ...`).
 
 A first round, from the quickest to the slowest:
 
