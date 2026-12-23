@@ -9,8 +9,7 @@
 //! breed, walk to market on their own feet, and so do the hides.
 //!
 //! What holds a herder back is not land. He has to begin with beasts, which somebody has to part with
-//! and he has to pay for. So the first ranches begin small, and near a town with more cattle than its
-//! grass feeds.
+//! and he has to pay for. So the first ranches begin with a few heifers, and are years in growing.
 //!
 //! It lasts until the plough comes. On his own day each year whoever works the tract asks what corn
 //! would leave there (`choose`), and when a road or a railway has brought the market near enough the
@@ -64,11 +63,18 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     let Some(tf) = f.towns.get(town.index()) else { return false };
     let who = Party::Group(by);
     let (Some(farm), Some(purse)) = (tf.purse, look.books.purse_at(who, town)) else { return false };
-    // Of each kind: how many somebody parts with, and what of that the family can pay for.
+    // Whoever comes with coin in his hand has a few heifers out of the largest herd of the country.
+    let mut from = vec![(0.0f32, 0usize); f.lay.herds.len()];
+    for i in (0..f.farms.len()).filter(|i| f.town_of[*i] == town.0) {
+        for b in f.lives[i].herds.iter().filter(|b| b.kind != NONE) {
+            let most = &mut from[b.kind as usize];
+            if b.heads > most.0 { *most = (b.heads, i); }
+        }
+    }
     let coin = look.books.can_pay(purse).to_f64() * look.given(&STAKES_ON_BEASTS);
-    let can: Vec<f64> = f.lay.herds.iter().enumerate().map(|(h, k)| {
-        let price = tf.price(k.good);
-        if price <= 0.0 || tf.pens[h] <= tf.short[h] { 0.0 } else { ((tf.pens[h] - tf.short[h]) as f64).min(coin / price) }
+    let can: Vec<f64> = f.lay.herds.iter().zip(&from).map(|(k, (heads, _))| {
+        let price = tf.price(k.good) * look.given(&HEIFERS_COST);
+        if price <= 0.0 { 0.0 } else { (*heads as f64 * SPARES).min(coin / price) }
     }).collect();
     if !can.iter().any(|n| *n >= FIRST_BEASTS) { return false; }
     let feeds = feeds(look, &f.lay);
@@ -96,10 +102,10 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     // As much land as his hours would ever mind the beasts of, or as there is.
     let ha = (hours as f64 / (r.heads_ha * f.lay.herds[h].hours as f64).max(1e-3)).min(f.ground[i][WILD] as f64 * 0.8) as f32;
     if ha < 20.0 { return false; }
-    let price = f.towns[town.index()].price(f.lay.herds[h].good);
+    let price = f.towns[town.index()].price(f.lay.herds[h].good) * look.given(&HEIFERS_COST);
     let ware = look.facts.ware(facts::Ware::Good(f.lay.goods[f.lay.herds[h].good as usize]));
     tray.book(who, TAG_PAY, BookAct::Pay { from: purse, to: farm, most: Coin::from_f64(price * n), why: Why::Bought(ware) });
-    f.towns[town.index()].pens[h] -= n as f32;
+    for b in f.lives[from[h].1].herds.iter_mut().filter(|b| b.kind == r.kind) { b.heads = (b.heads - n as f32).max(0.0); }
 
     crate::held::sells_here(f, look, i, town, tray);
     let (before, own) = (fields_of(&f.ground[i]), f.farms[i].own);
@@ -121,6 +127,8 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     (row.ha, row.owned) = (row.ha + turned, row.owned + turned);
     true
 }
+/// So large a part of his herd a farmer parts with at once.
+const SPARES: f64 = 0.2;
 /// Nobody goes out with fewer than this, and nobody can mind more in his first year.
-const FIRST_BEASTS: f64 = 4.0;
+const FIRST_BEASTS: f64 = 2.0;
 const MOST_AT_FIRST: f64 = 60.0;

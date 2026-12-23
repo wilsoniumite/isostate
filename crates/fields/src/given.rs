@@ -159,6 +159,8 @@ base::givens! { pub GIVENS:
     STRAW_SPARED = 0.5, "share", Unchecked, "";
     /// Share of its coin that a family puts into beasts when it goes out to live behind a herd.
     STAKES_ON_BEASTS = 0.6, "share", Chosen, "the rest is flour and powder for the first winter";
+    /// What a beast to breed from costs beside one for the butcher.
+    HEIFERS_COST = 1.4, "ratio", Chosen, "a heifer in calf is two beasts";
     /// What a herd that is only beginning feeds, beside one as large as its grass.
     HERD_GROWS_FOR = 0.4, "share", Chosen, "a herd doubles in four or five years";
     /// Hours to rear a beast for a year, beside those a grown one takes.
