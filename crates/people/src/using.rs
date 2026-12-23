@@ -144,8 +144,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // takes some.
     let grinds: f64 = kit.goods.iter().zip(&taken).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
     Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0, 6.0);
-    // What of it came off their own ground they live on as on a wage.
-    if g.own.food > 0.0 {
+    // What of it came off their own ground they live on as on a wage. Corn that was a wage stands
+    // among the wages already ([`crate::purse::promises`]).
+    if g.own.food > 0.0 && ctx.look.board.holds(g.id).is_some() {
         for (k, n) in kit.goods.iter().zip(&taken).filter(|(k, n)| k.grown && k.lasts <= 0.0 && **n > 0.0) { crate::own::eaten(ctx, g, k.good, n * g.own.food as f64); }
     }
 
