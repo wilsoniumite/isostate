@@ -1,5 +1,6 @@
 //! What goes on a road or on the rails of a street, as far as the earlier version had not drawn it:
-//! carts and coaches with their horses, vans, buses and trams of every age, and aeroplanes.
+//! carts and coaches with their horses, vans, buses and trams of every age, aeroplanes, and the
+//! machines of the harvest, which had been blocks on wheels.
 //!
 //! All are built with the nose to +x. The horses are the drawn ones.
 
@@ -30,6 +31,9 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         Van => van(&mut h, v.decade),
         Aeroplane => plane(&mut h, v.decade),
         PortableEngine => portable(&mut h, v),
+        Reaper => { reaper(&mut h, v); team.extend([[2.5, -0.5], [2.5, 0.5]]); }
+        Combine => combine(&mut h, v.decade),
+        Tractor if v.decade >= 203 => driverless(&mut h),
         _ => return None,
     }
     let mut out = h.gone()?;
@@ -540,4 +544,146 @@ fn portable(h: &mut Hand, v: &Vehicle) {
     }
     h.block([1.2, 0.46, 0.0], [0.5, 0.8, 0.42], black);
     h.bar([1.4, 0.5, 0.0], [2.9, 0.34, 0.0], h.by(0.09, 0.12, 0.16), *p.timber.headframe);
+}
+
+// ---------------------------------------------------------------- on the farm
+
+/// Boards that turn about a shaft and press the corn against the knives: the shaft lies along z.
+fn reel(h: &mut Hand, at: P, r: f32, half: f32, boards: usize, wood: Rgba, iron: Rgba) {
+    let [x, y, z] = at;
+    h.bar([x, y, z - half], [x, y, z + half], h.by(0.07, 0.11, 0.2), iron);
+    if h.far() { return; }
+    for i in 0..boards {
+        let a = PI * 2.0 * i as f32 / boards as f32 + 0.4;
+        let (c, s) = (a.cos(), a.sin());
+        for e in [-0.92f32, 0.92] { h.bar([x, y, z + half * e], [x + c * r, y + s * r, z + half * e], h.by(0.05, 0.08, 0.1), iron); }
+        // Each stands across its own arms.
+        let (u, v) = (r + 0.09, r - 0.09);
+        h.sheet(&[[x + c * u, y + s * u, z - half], [x + c * u, y + s * u, z + half], [x + c * v, y + s * v, z + half], [x + c * v, y + s * v, z - half]], wood, [-s, c, 0.0]);
+    }
+}
+
+/// Knives low at the side of two horses, a reel over them, and a man on an iron seat who rakes the
+/// sheaves off. Later a cloth carries the corn up and a string is tied round it.
+fn reaper(h: &mut Hand, v: &Vehicle) {
+    let p = h.pal;
+    let binds = v.decade >= 189;
+    let (red, iron, wood) = (if h.turn % 2 == 0 { *p.vehicles.engine_red } else { *p.vehicles.engine }, *p.iron.plate, *p.timber.planks);
+    let straw = *p.thatch.rick;
+    // The pole between the horses, and the frame on its two iron wheels.
+    h.bar([0.3, 0.72, 0.0], [3.5, 0.86, 0.0], h.by(0.09, 0.13, 0.2), *p.timber.headframe);
+    h.bar([1.45, 0.76, -0.62], [1.45, 0.76, 0.62], h.by(0.07, 0.11, 0.2), *p.timber.headframe);
+    h.soft([-0.1, 0.5, 0.0], [1.3, 0.62, 0.34], 0.08, red);
+    for (z, r) in [(-0.46f32, 0.5f32), (0.46, 0.5)] { h.spoked([-0.05, r, z], r, 0.14, h.by(8, 6, 4), iron, iron); }
+    h.bar([-0.35, 0.8, 0.0], [-0.85, 1.12, 0.0], h.by(0.06, 0.1, 0.2), iron);
+    h.block([-0.88, 1.12, 0.0], [0.36, 0.42, 0.06], iron);
+    driver(h, [-0.84, 1.2, 0.0], v.decade, 2);
+    // The table with the knives before it, and at its far end a small wheel and the board that
+    // parts what is cut from what stands.
+    let (z0, z1) = (0.62f32, 2.5f32);
+    let mid = (z0 + z1) * 0.5;
+    h.block([-0.05, 0.16, mid], [1.15, z1 - z0, 0.09], wood);
+    h.block([0.56, 0.14, mid], [0.12, z1 - z0, 0.07], iron);
+    if h.near() { let n = 12; for i in 0..n { let z = z0 + (z1 - z0) * (i as f32 + 0.5) / n as f32; h.face(&[[0.6, 0.19, z - 0.05], [0.6, 0.19, z + 0.05], [0.84, 0.16, z]], shade(iron, 1.5), [0.0, 1.0, 0.0]); } }
+    if !h.far() { h.wheel([-0.3, 0.24, z1 + 0.1], 0.24, 0.07, iron, iron); h.cut(&[[-0.6, 0.12], [1.0, 0.12], [0.2, 0.62], [-0.6, 0.5]], z1, z1 + 0.05, red, red); }
+    reel(h, [0.5, 0.98, mid], 0.62, (z1 - z0) * 0.5 - 0.05, h.by(6, 5, 4), wood, red);
+    if binds {
+        // Up over the wheel on cloth, and down on the other side as a sheaf.
+        h.sheet(&[[0.45, 0.32, z0 + 0.1], [-0.6, 0.32, z0 + 0.1], [-0.6, 1.24, -0.2], [0.45, 1.24, -0.2]], *p.vehicles.sail, [0.0, 1.0, 0.6]);
+        h.sheet(&[[0.45, 1.24, -0.2], [-0.6, 1.24, -0.2], [-0.6, 0.62, -0.95], [0.45, 0.62, -0.95]], wood, [0.0, 1.0, -0.8]);
+        if !h.far() { h.tube([0.5, 0.86, -0.85], [-0.62, 0.86, -0.85], 0.2, 0.24, h.by(8, 6, 4), straw, Some(shade(straw, 1.1))); }
+    } else if !h.far() {
+        h.soft([-0.1, 0.25, mid - 0.2], [0.9, 1.0, 0.2], 0.08, straw);
+    }
+}
+
+/// The machine that cuts, threshes and cleans in one go: first with a man in the open on top of it,
+/// then with a cabin of glass, and at last with nobody.
+fn combine(h: &mut Hand, decade: u8) {
+    let p = h.pal;
+    let k = usize::from(h.turn);
+    let (late, alone) = (decade >= 198, decade >= 203);
+    let hue = [*p.modern.panels[0], *p.modern.panels[2], shade(*p.vehicles.engine, 1.25), *p.modern.panels[2]][k % 4];
+    let (black, iron, glass, straw) = (*p.vehicles.engine_black, *p.iron.plate, *p.vehicles.window, *p.thatch.rick);
+    let g = if late { 1.3f32 } else { 1.0 };
+    let wide = 0.86 * g;
+    // Seen from its side: a chest on wheels that ends in a hood from which the straw falls.
+    let side = [[-2.75, 0.95], [-1.9, 0.78], [1.15, 0.78], [1.45, 1.3], [1.45, 2.1], [-1.6, 2.2], [-2.75, 1.8]].map(|q| [q[0] * g, q[1] * g]);
+    h.cut(&side, -wide, wide, hue, shade(hue, 1.05));
+    if !h.far() {
+        for z in [-1.0f32, 1.0] {
+            let zz = z * (wide + 0.02);
+            h.face(&[[-1.6 * g, 0.92 * g, zz], [0.7 * g, 0.92 * g, zz], [0.7 * g, 1.42 * g, zz], [-1.6 * g, 1.42 * g, zz]], shade(hue, 0.82), [0.0, 0.0, z]);
+            h.face(&[[-2.2 * g, 1.66 * g, zz], [1.2 * g, 1.6 * g, zz], [1.2 * g, 1.74 * g, zz], [-2.2 * g, 1.82 * g, zz]], *p.walls.window_frame, [0.0, 0.0, z]);
+        }
+        h.face(&[[-2.77 * g, 1.0 * g, -wide * 0.8], [-2.77 * g, 1.0 * g, wide * 0.8], [-2.77 * g, 1.62 * g, wide * 0.8], [-2.77 * g, 1.62 * g, -wide * 0.8]], straw, [-1.0, 0.0, 0.0]);
+    }
+    // The tank for the grain, wider at its mouth, and what is in it.
+    let (t0, t1) = (2.12 * g, 2.62 * g);
+    let ring = |a: f32, b: f32, w: f32, y: f32| [[a * g, y, w], [b * g, y, w], [b * g, y, -w], [a * g, y, -w]];
+    let (lo, hi) = (ring(-1.0, 0.45, wide * 0.8, t0), ring(-1.2, 0.6, wide * 1.04, t1));
+    for (i, n) in [[0.0, 0.3, 1.0], [1.0, 0.3, 0.0], [0.0, 0.3, -1.0], [-1.0, 0.3, 0.0]].into_iter().enumerate() { let j = (i + 1) % 4; h.face(&[lo[i], lo[j], hi[j], hi[i]], shade(hue, [0.96, 0.9, 0.84, 0.92][i]), n); }
+    h.face(&hi.map(|q| [q[0], q[1] - 0.05, q[2]]), straw, [0.0, 1.0, 0.0]);
+    // Behind it the engine with its pipe, and along one side the spout, folded back.
+    h.soft([-1.75 * g, 2.12 * g, 0.0], [0.95 * g, wide * 1.5, 0.42 * g], 0.1, shade(hue, 0.7));
+    if !h.far() { h.tube([-1.6 * g, 2.5 * g, wide * 0.5], [-1.6 * g, 3.0 * g, wide * 0.5], 0.07, 0.07, 6, black, Some(black)); }
+    let spout = wide + 0.16;
+    h.tube([0.5 * g, 2.3 * g, spout], [-2.5 * g, 2.5 * g, spout], 0.15 * g, 0.13 * g, h.by(8, 6, 4), shade(hue, 0.9), Some(black));
+    h.tube([0.5 * g, 1.2 * g, spout - 0.05], [0.5 * g, 2.34 * g, spout], 0.17 * g, 0.17 * g, h.by(8, 6, 4), shade(hue, 0.9), None);
+    // Great wheels before, small ones that steer behind.
+    for z in [-1.0f32, 1.0] {
+        h.wheel([0.85 * g, 0.74 * g, z * (wide + 0.12)], 0.74 * g, 0.46 * g, *p.vehicles.tyres, *p.walls.ochre);
+        h.wheel([-1.75 * g, 0.42 * g, z * wide * 0.82], 0.42 * g, 0.28 * g, *p.vehicles.tyres, *p.walls.ochre);
+    }
+    // The throat, and the trough with its knives, its screw and its reel. A later one is wider.
+    let half = if late { 2.75f32 } else { 1.75 };
+    let nose = 2.35 * g;
+    h.cut(&[[1.2 * g, 0.95 * g], [nose, 0.3], [nose, 0.86], [1.3 * g, 1.6 * g]], -wide * 0.55, wide * 0.55, black, shade(iron, 1.1));
+    h.block([nose + 0.12, 0.2, 0.0], [0.1, half * 2.0, 0.78], hue);
+    h.block([nose + 0.55, 0.16, 0.0], [0.95, half * 2.0, 0.09], iron);
+    for z in [-1.0f32, 1.0] { h.cut(&[[nose + 0.05, 0.14], [nose + 1.5, 0.14], [nose + 0.95, 0.66], [nose + 0.05, 0.98]], z * half - 0.04, z * half + 0.04, hue, hue); }
+    if !h.far() {
+        h.tube([nose + 0.5, 0.45, -half + 0.1], [nose + 0.5, 0.45, half - 0.1], 0.17, 0.17, h.by(8, 6, 4), shade(iron, 1.6), None);
+        for z in [-1.0f32, 1.0] { h.bar([nose + 0.1, 0.95, z * half * 0.96], [nose + 0.95, 1.12, z * half * 0.96], h.by(0.07, 0.11, 0.2), black); }
+    }
+    reel(h, [nose + 0.95, 1.1, 0.0], if late { 0.56 } else { 0.5 }, half - 0.14, h.by(6, 5, 4), if late { black } else { *p.timber.planks }, shade(iron, 1.3));
+    let up = 2.1 * g;
+    if alone {
+        // Where the cabin was sits what it sees by.
+        h.soft([1.15 * g, up, 0.0], [0.62, wide * 1.7, 0.2], 0.06, black);
+        h.block([1.15 * g + 0.32, up + 0.05, 0.0], [0.04, wide * 1.4, 0.09], *p.glass.lighthouse_lamp);
+        if !h.far() { h.bar([1.0 * g, up + 0.2, 0.0], [1.0 * g, up + 0.75, 0.0], 0.07, black); h.drum([1.0 * g, up + 0.75, 0.0], 0.13, 0.13, 0.12, 8, *p.walls.window_frame, Some(black)); }
+    } else if late {
+        h.soft([1.35 * g, up - 0.42, 0.0], [1.35, wide * 1.7, 1.75], 0.16, glass);
+        h.soft([1.35 * g, up + 1.3, 0.0], [1.6, wide * 1.86, 0.2], 0.08, *p.walls.window_frame);
+        if !h.far() { for z in [-0.5f32, 0.5] { h.block([1.35 * g + 0.82, up + 1.34, z], [0.05, 0.3, 0.12], *p.glass.lighthouse_lamp); } for (x, z) in [(-0.66f32, -1.0f32), (-0.66, 1.0), (0.66, -1.0), (0.66, 1.0)] { h.bar([1.35 * g + x, up - 0.4, z * wide * 0.85], [1.35 * g + x, up + 1.3, z * wide * 0.85], 0.07, black); } }
+    } else {
+        h.block([1.15, up, 0.0], [0.9, wide * 1.8, 0.08], iron);
+        h.railing(&[[0.75, up + 0.08, -wide * 0.86], [1.56, up + 0.08, -wide * 0.86], [1.56, up + 0.08, wide * 0.86], [0.75, up + 0.08, wide * 0.86]], 0.85, 0.8, hue);
+        h.block([0.86, up + 0.08, 0.0], [0.4, 0.42, 0.42], black);
+        driver(h, [0.9, up + 0.56, 0.0], decade, 3);
+        if !h.far() { h.bar([1.42, up + 0.1, 0.0], [1.3, up + 0.92, 0.0], 0.06, black); h.disc([1.27, up + 0.95, 0.0], 0.2, h.by(9, 7, 5), [-0.8, 0.6, 0.0], black); }
+    }
+}
+
+/// Four wheels alike and no seat: a bonnet, a coupling at either end, and eyes on a post.
+fn driverless(h: &mut Hand) {
+    let p = h.pal;
+    let hue = [*p.modern.panels[0], *p.walls.window_frame, *p.modern.panels[1], shade(*p.vehicles.engine, 1.25)][usize::from(h.turn) % 4];
+    let (black, iron, lamp) = (*p.vehicles.engine_black, *p.iron.plate, *p.glass.lighthouse_lamp);
+    h.block([0.0, 0.62, 0.0], [3.5, 0.62, 0.5], black);
+    let side = [[-1.75, 1.02], [1.9, 1.02], [1.95, 1.4], [1.5, 1.78], [-1.3, 1.92], [-1.8, 1.6]];
+    h.cut(&side, -0.56, 0.56, hue, shade(hue, 1.05));
+    if !h.far() {
+        for z in [-1.0f32, 1.0] { h.face(&[[-1.4, 1.34, z * 0.575], [1.55, 1.34, z * 0.575], [1.4, 1.52, z * 0.575], [-1.4, 1.58, z * 0.575]], black, [0.0, 0.0, z]); }
+        for (x, s) in [(1.99f32, 1.0f32), (-1.83, -1.0)] { h.face(&[[x, 1.16, -0.46], [x, 1.16, 0.46], [x, 1.3, 0.46], [x, 1.3, -0.46]], lamp, [s, 0.0, 0.0]); }
+        h.bar([0.2, 1.8, 0.0], [0.2, 2.5, 0.0], h.by(0.07, 0.1, 0.14), black);
+        h.drum([0.2, 2.5, 0.0], 0.16, 0.16, 0.16, h.by(9, 7, 5), *p.walls.window_frame, Some(black));
+        // Three arms behind for whatever it draws.
+        for z in [-0.4f32, 0.0, 0.4] { h.bar([-1.6, 0.7, z * 0.6], [-2.35, if z == 0.0 { 1.05 } else { 0.5 }, z], h.by(0.07, 0.11, 0.2), iron); }
+    }
+    for x in [-1.12f32, 1.12] {
+        h.bar([x, 0.8, -0.9], [x, 0.8, 0.9], h.by(0.16, 0.2, 0.3), iron);
+        for z in [-1.0f32, 1.0] { h.wheel([x, 0.8, z * 0.98], 0.8, 0.52, *p.vehicles.tyres, hue); if !h.far() { h.soft([x, 1.62, z * 0.98], [1.0, 0.56, 0.08], 0.04, hue); } }
+    }
 }

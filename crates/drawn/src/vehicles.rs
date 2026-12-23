@@ -1,11 +1,11 @@
 //! Whatever goes. Lorries, cars and tractors by the rung of their ladder, engines by what drives
 //! them, wagons by what is in them.
 //!
-//! Carts, coaches, trams, buses and aeroplanes are new, in `wheels`, and whatever floats in `boats`.
+//! Carts, coaches, trams, buses, aeroplanes and the machines of the harvest are new, in `wheels`, and
+//! whatever floats in `boats`.
 
 use crate::houses::level;
 use crate::old::colour::{pick, shade};
-use crate::old::farm_ages::{FarmMachine, Machine, farm_machine};
 use crate::old::trains::{self, Cargo, Engine, Traction, Wagon, WagonKind, What, carriage};
 use crate::old::vehicles::{Car, CarGood, Load as Lies, Lorry, LorryRung, Stuff, Tractor, TractorRung, car, lorry, tractor};
 use crate::old::works::diggers::{self, Rig};
@@ -32,7 +32,6 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
     let site = Site::level(Vec3::ZERO, 0.0);
     let pal = palette();
     let (seed, lod) = (seed(turn), level(detail));
-    // A vehicle of the farm has its front to +z, all others their nose to +x.
     let mut taking = Taking::nose();
     match v.what {
         Bicycle => car(&mut b, &site, &self::Car { good: CarGood::Bicycle, detail: lod, seed }, pal),
@@ -53,12 +52,7 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         }
         Tractor => {
             let rung = match v.decade { ..193 => TractorRung::Steel, 193..198 => TractorRung::Rubber, _ => TractorRung::FourWheel };
-            if v.decade >= 203 { taking = Taking { bare: true, ..Taking::front() }; farm_machine(&mut b, &site, &FarmMachine { machine: Machine::Driverless, detail: lod, seed }, pal) } else { tractor(&mut b, &site, &self::Tractor { rung, detail: lod, seed }, pal) }
-        }
-        Reaper | Combine | PortableEngine => {
-            taking = Taking { bare: true, ..Taking::front() };
-            let machine = match v.what { Reaper => Machine::Reaper, PortableEngine => Machine::PortableEngine, _ if v.decade >= 198 => Machine::RotaryCombine, _ => Machine::Combine };
-            farm_machine(&mut b, &site, &FarmMachine { machine, detail: lod, seed }, pal);
+            tractor(&mut b, &site, &self::Tractor { rung, detail: lod, seed }, pal);
         }
         Engine | SteamEngine | DieselEngine | ElectricEngine | BatteryEngine => engine(&mut b, v.what, year, turn, detail),
         Truck => wagon(&mut b, self::Wagon::for_load(cargo(v.load, turn), year, v.load == Load::Containers), v.load != Load::Empty, turn, detail),
@@ -73,10 +67,8 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         Hauler => rig(&mut b, detail, |r| diggers::hauler(r, v.decade >= 203, stuff(v.load), pal)),
         _ => return None,
     }
-    // The machines of the farm were made to stand beside half-sized animals: a combine was shorter
-    // than a car, and the horses of a reaper came up to a man's hip.
-    let larger = match v.what { Reaper => 2.0, Combine => 2.1, PortableEngine => 1.6, Tractor if v.decade >= 203 => 1.9, Tractor => 1.3, _ => 1.0 };
-    if larger != 1.0 { taking = taking.scaled(larger); }
+    // It was made to stand beside half-sized animals.
+    if v.what == Tractor { taking = taking.scaled(1.3); }
     let mut out = Mesh::default();
     taking.plain(&b, &mut out);
     if out.corners.is_empty() { None } else { Some(out) }
