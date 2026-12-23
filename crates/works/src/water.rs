@@ -6,6 +6,9 @@
 //! the law on millstreams mostly had it; the next has what is left, and buys oats for the rest.
 //! What farmers lead on to their fields above is gone for all mills below.
 //!
+//! The small mills of a town stand in its villages, each at a place of its own: all together
+//! they have the streams of the whole country, and not only the one that runs past the town.
+//!
 //! It is shared out afresh every morning and posted (`board::MillLine`), so that whoever looks
 //! for a place for a mill sees what is taken.
 
@@ -16,6 +19,10 @@ use base::*;
 use board::{Look, MillLine, Power, WorksState};
 use facts::{BuildKind, Measure};
 use land::Reach;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// For less than this, two thirds of a horse, nobody builds a wheel.
+const LEAST_KW: f64 = 0.5;
 
 /// Cubic metres a second for the wheels in a dry month, when the ditches have had theirs.
 /// Mills stood still in the driest months; they were built for the fourth driest.
@@ -35,15 +42,37 @@ fn in_a_stretch(look: &Look, id: ReachId) -> Option<(f64, f64)> {
     Some((all, all * (look.given(&LEAT) / r.line.length_m().max(1.0)).min(1.0)))
 }
 
-/// The nearest river, and the kilowatts that one more works beside it could lead to its wheels
-/// in the dry months, with those that are there already.
+/// Kilowatts that one more works beside a stretch could lead to its wheels in the dry months,
+/// with those that are there already.
+pub fn one_more(look: &Look, reach: ReachId) -> f64 {
+    let Some((all, one)) = in_a_stretch(look, reach) else { return 0.0 };
+    let taken = look.board.mills.get(reach).map_or(0.0, |m| m.taken_kw as f64);
+    Some(one.min(all - taken)).filter(|kw| *kw > LEAST_KW).unwrap_or(0.0)
+}
+
+/// The nearest river, and what one more works beside it could have of it.
 pub fn river(look: &Look, at: Spot, within_m: f64) -> Option<(ReachId, f32)> {
     let (reach, far) = look.land.river_from(at)?;
     if far > within_m { return None; }
-    let (all, one) = in_a_stretch(look, reach)?;
-    let taken = look.board.mills.get(reach).map_or(0.0, |m| m.taken_kw as f64);
-    let kw = one.min(all - taken);
-    (kw > 0.5).then_some((reach, kw as f32))
+    Some((reach, one_more(look, reach) as f32)).filter(|r| r.1 > 0.0)
+}
+
+/// What so many small mills would have if they were put on the streams of these tracts today: the
+/// best stretch, and the kilowatts of all of them. From tomorrow on they have what
+/// [`Works::share_rivers`] gives them.
+pub fn streams(look: &Look, tracts: impl Iterator<Item = TractId>, many: u32) -> Option<(ReachId, f32)> {
+    let mut reaches: Vec<ReachId> = tracts.filter_map(|t| look.land.tracts.get(t)?.river).collect();
+    reaches.sort_unstable();
+    reaches.dedup();
+    let mut free: Vec<(f64, ReachId)> = reaches.into_iter().map(|r| (one_more(look, r), r)).filter(|r| r.0 > 0.0).collect();
+    free.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let best = free.first()?.1;
+    Some((best, free.iter().take(many.max(1) as usize).map(|r| r.0).sum::<f64>() as f32))
+}
+
+/// The same for a town that stands on the board.
+pub fn streams_of(look: &Look, town: TownId, many: u32) -> Option<(ReachId, f32)> {
+    streams(look, look.board.tracts.iter().filter(|(_, l)| l.market == Some(town)).map(|t| t.0), many)
 }
 
 /// Kilowatts that its plants would turn with if they had them, at full work.
@@ -67,27 +96,70 @@ fn wants(w: &Workplace, look: &Look) -> f64 {
         .sum()
 }
 
+/// A stretch while it is being shared out: all its power, what one mill can lead off, and what
+/// nobody has taken yet.
+#[derive(Clone, Copy)]
+struct Stretch { all: f64, one: f64, left: f64 }
+
 impl Works {
     /// Every morning: each mill has what its river has left for it, the oldest first.
     pub(crate) fn share_rivers(&mut self, look: &Look) {
-        let mut by: Vec<(ReachId, Day, WorksId)> = self.works.iter().filter(|(_, w)| w.state != WorksState::Gone).filter_map(|(id, w)| Some((w.river?.0, w.founded, id))).collect();
+        let mut by: Vec<(Day, WorksId)> = self.works.iter().filter(|(_, w)| w.state != WorksState::Gone && w.river.is_some()).map(|(id, w)| (w.founded, id)).collect();
         by.sort_unstable();
         self.mills.clear();
-        let mut n = 0;
-        while n < by.len() {
-            let reach = by[n].0;
-            let (all, one) = in_a_stretch(look, reach).unwrap_or((0.0, 0.0));
-            let mut left = all;
-            while let Some((_, _, id)) = by.get(n).filter(|b| b.0 == reach) {
-                let w = &mut self.works[*id];
-                // The small mills of a town stand each at a place of its own.
-                let places: u32 = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>().max(1) } else { 1 };
-                let has = (one * places as f64).min(left);
-                w.river = Some((reach, has as f32));
-                left -= wants(w, look).min(has);
-                n += 1;
+        let mut found: BTreeMap<ReachId, Stretch> = BTreeMap::new();
+        let stretch = |reach: ReachId| in_a_stretch(look, reach).map_or(Stretch { all: 0.0, one: 0.0, left: 0.0 }, |(all, one)| Stretch { all, one, left: all });
+        // To find the streams of a whole country takes a while, and they hardly change.
+        let small: BTreeSet<TownId> = by.iter().map(|(_, id)| &self.works[*id]).filter(|w| !w.has_ground()).map(|w| w.town).collect();
+        if look.day.of_week() == 0 || small.iter().any(|t| !self.streams.contains_key(t)) { self.streams = village_streams(small, look); }
+        for (_, id) in by {
+            let w = &mut self.works[id];
+            let Some((stands_on, _)) = w.river else { continue };
+            // Those of the villages go to the best places that are left, one mill to a place.
+            let own = [stands_on];
+            let (reaches, mut places) = if w.has_ground() {
+                (&own[..], 1)
+            } else {
+                (self.streams.get(&w.town).map_or(&[][..], |v| v), w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>().max(1))
+            };
+            let mut has: Vec<(ReachId, f64)> = Vec::new();
+            for reach in reaches {
+                if places == 0 { break; }
+                let s = found.entry(*reach).or_insert_with(|| stretch(*reach));
+                let mut here = 0.0;
+                while places > 0 && s.one.min(s.left - here) > LEAST_KW {
+                    here += s.one.min(s.left - here);
+                    places -= 1;
+                }
+                if here > 0.0 { has.push((*reach, here)); }
             }
-            self.mills.push((reach, MillLine { kw: all as f32, taken_kw: (all - left) as f32 }));
+            w.river = Some((has.first().map_or(stands_on, |h| h.0), has.iter().map(|h| h.1).sum::<f64>() as f32));
+            let mut turns = wants(w, look);
+            for (reach, kw) in has {
+                let Some(s) = found.get_mut(&reach) else { continue };
+                let takes = turns.min(kw);
+                s.left -= takes;
+                turns -= takes;
+            }
         }
+        self.mills.extend(found.into_iter().map(|(reach, s)| (reach, MillLine { kw: s.all as f32, taken_kw: (s.all - s.left) as f32 })));
     }
+}
+
+/// The streams that run through the villages of these towns, the best places for a mill first.
+fn village_streams(towns: BTreeSet<TownId>, look: &Look) -> BTreeMap<TownId, Vec<ReachId>> {
+    let mut out: BTreeMap<TownId, Vec<ReachId>> = towns.into_iter().map(|t| (t, Vec::new())).collect();
+    if out.is_empty() { return out; }
+    for (id, line) in look.board.tracts.iter() {
+        let Some(list) = line.market.and_then(|town| out.get_mut(&town)) else { continue };
+        list.extend(look.land.tracts.get(id).and_then(|t| t.river));
+    }
+    for list in out.values_mut() {
+        list.sort_unstable();
+        list.dedup();
+        let mut all: Vec<(f64, ReachId)> = list.iter().map(|r| (in_a_stretch(look, *r).map_or(0.0, |s| s.1), *r)).filter(|s| s.0 > LEAST_KW).collect();
+        all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        *list = all.into_iter().map(|s| s.1).collect();
+    }
+    out
 }

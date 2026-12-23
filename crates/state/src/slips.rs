@@ -21,6 +21,8 @@ pub(crate) enum Asked {
     Silver(Amount),
     /// Ground for a public building of the old country.
     Ground { whose: Party, build: BuildId, size: f64, built: i16 },
+    /// The same for a church out in a village.
+    Church { build: BuildId, built: i16 },
 }
 
 /// For what needs no answer.

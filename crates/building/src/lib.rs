@@ -123,6 +123,9 @@ pub struct Building {
     /// still to be joined.
     old_towns: u32,
     old_pairs: Vec<(TownId, TownId)>,
+    /// Villages that have their lane, or were found to need none: those of lower numbers.
+    lanes_to: u32,
+    lanes_from: Day,
 
     traffic: Traffic,
     looked: BTreeMap<Looking, Looked>,
@@ -234,6 +237,10 @@ impl Part for Building {
         {
             let _step = watch!("act/building/roads of the old country");
             self.old_roads(look, tray);
+        }
+        {
+            let _step = watch!("act/building/lanes to the villages");
+            self.village_lanes(look, tray);
         }
         if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
         // Rain and wheels, once a week for all ways together.

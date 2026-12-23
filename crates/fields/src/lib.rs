@@ -178,6 +178,8 @@ impl Fields {
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives) = (old.yields.clone(), old.gives.clone());
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
+            // As large a part of its corn as there will stay in the villages here.
+            (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
             tf.tools = old.tools;
         } else {
             prices::look_round(look, &self.lay, town, &mut tf, true);
@@ -203,15 +205,22 @@ impl Fields {
         tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown });
     }
 
-    /// A tract sells in this town now.
-    fn sells_in(&mut self, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
-        // It may have been founded today, or have ended since somebody chose it. Then its
-        // farmers go to the next one, as they would have done with those of the town.
+    /// The town whose farms a tract comes to when somebody says that it sells in this one. That
+    /// may have been founded today, or have ended since it was chosen: then its farmers go to the
+    /// next one, as they would have done with those of the town. Never to the one that is `ending`
+    /// this evening.
+    fn farms_of(&mut self, look: &Look, tract: TractId, to: TownId, ending: Option<TownId>, tray: &mut Tray) -> TownId {
         let ended = |t: TownId| look.board.towns.get(t).is_some_and(|t| t.gone.is_some());
         let at = self.lay.place.get(tract.index()).map(|p| p.at);
-        let next = at.and_then(|at| look.board.towns_alive().filter(|(t, _)| self.towns.get(t.index()).is_some_and(|t| t.alive)).min_by(|a, b| at.far(a.1.middle).total_cmp(&at.far(b.1.middle)).then(a.0.cmp(&b.0))).map(|(t, _)| t));
-        let to = if ended(to) { next.unwrap_or(to) } else { to };
+        let next = at.filter(|_| ended(to)).and_then(|at| look.board.towns_alive().filter(|(t, _)| Some(*t) != ending && self.towns.get(t.index()).is_some_and(|t| t.alive)).min_by(|a, b| at.far(a.1.middle).total_cmp(&at.far(b.1.middle)).then(a.0.cmp(&b.0))).map(|(t, _)| t));
+        let to = next.unwrap_or(to);
         if !ended(to) && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, to, tray); }
+        to
+    }
+
+    /// A tract sells in this town now.
+    fn sells_in(&mut self, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
+        let to = self.farms_of(look, tract, to, None, tray);
         ground::district(self, look, tract, to, tray);
     }
 
@@ -229,6 +238,8 @@ impl Fields {
                 self.town_of[i] = NOWHERE;
                 continue;
             };
+            // Those with no other market in reach go where the town did, and that may have ended too.
+            let to = self.farms_of(look, TractId(i as u32), to, Some(town), tray);
             tray.call(Call::District { tract: TractId(i as u32), from: Some(town), to });
             moves.push((TractId(i as u32), to));
             let ha = farmed(&self.ground[i]);
@@ -251,9 +262,10 @@ impl Fields {
         old.alive = false;
         old.first = None;
         self.towns[town.index()] = old;
-        // `towns` names the land it knew to be the town's, and that comes to the same. But a farmer
-        // may have chosen this market on the very day it was given up.
-        for (tract, to) in moves { self.sells_in(look, tract, to, tray); }
+        // Nobody farms for a town that is not there, not even until tomorrow. `towns` names the land
+        // it knew to be the town's, and that comes to the same. But a farmer may have chosen this
+        // market on the very day it was given up. Whoever would have it otherwise says so tomorrow.
+        for (tract, to) in moves { ground::district(self, look, tract, to, tray); }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
         if let Some(to) = heir {
             tray.book(Party::Farms(town), TAG_DEAL, BookAct::PassOn { from: Party::Farms(town), to: Party::Farms(to), home: to });
@@ -285,10 +297,16 @@ impl Part for Fields {
             if matches!(who, Party::Farms(_)) && *tag >= TAG_TRACT && answer.is_err() { self.again.push(*tag - TAG_TRACT); }
         }
         self.again.retain(|i| (*i as usize) < self.farms.len());
-        // What goods brought in, less what was paid for others.
-        for t in done.trades.iter().filter(|t| matches!(look.facts.wares.get(t.ware), Some(Ware::Good(_)))) {
+        // What goods brought in, less what was paid for others; and who had what the farms sold:
+        // somebody in town, or the villages.
+        for t in &done.trades {
+            let Some(Ware::Good(good)) = look.facts.wares.get(t.ware).copied() else { continue };
             for (who, sign) in [(t.seller, 1.0), (t.buyer, -1.0)] {
                 if let Party::Farms(town) = who && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += (sign * t.coin.to_f64()) as f32; }
+            }
+            if let Party::Farms(town) = t.seller && let (Some(tf), Some(k)) = (self.towns.get_mut(town.index()), self.lay.good(good)) {
+                let n = t.amount.to_f64();
+                tf.leaves(k as usize, n as f32, (n * look.board.out_there(t.buyer, look.land)) as f32);
             }
         }
         // Hands hired today are at work tomorrow.

@@ -17,6 +17,10 @@ base::givens! { pub(crate) GIVENS:
     /// From here on the mud of shut-in seas gives oil, and from the next on gas.
     GIVES_OIL = 700.0, "m", Chosen, "the same";
     GIVES_GAS = 900.0, "m", Chosen, "the same";
+    /// Loose ground of the last age holds beds from this depth on. Less is soil.
+    LOOSE_BED_M = 8.0, "m", Chosen, "deeper than frost, roots and ploughs mix it";
+    /// A stream from this flow on has banks of gravel and sand that are worth a pit.
+    GRAVEL_FROM = 1.0, "m³ a second", Chosen, "a stream some five metres wide";
     /// How far a river carries heavy grains before two thirds are left behind.
     GRAINS_GO = 28.0, "km", Unchecked, "placers lie within some tens of kilometres of their veins";
 }
@@ -74,10 +78,13 @@ fn at(g: &Ground, ore: &Ore, f: &Formed, luck: Chance, p: usize, out: &mut Vec<S
         }
     };
     let was = |age: usize, mark: u32| past.was(age, p, mark);
-    let layer = |age: usize| of_age(column, age as u8);
+    let last = g.ages - 1;
+    // What the last age laid lies loose at the top wherever it is not thick enough to have
+    // been pressed: the brown coal of the Rhine lies in sand and clay.
+    let loose = (now.cover_m > LOOSE_BED_M.value as f32).then_some((0.0, now.cover_m));
+    let layer = |age: usize| of_age(column, age as u8).or(loose.filter(|_| age == last));
     // Somewhere inside a layer, not always at its top.
     let within = |l: (f32, f32), age: usize| l.0 + (l.1 - l.0).min(1500.0) * luck.nth(age as i64).why("within").unit() as f32;
-    let last = g.ages - 1;
     let fold = past.fold.get(p).copied().unwrap_or(0.0) as f64;
     let y = now.year;
 
@@ -169,8 +176,14 @@ fn at(g: &Ground, ore: &Ore, f: &Formed, luck: Chance, p: usize, out: &mut Vec<S
         }
         // For stone and sand; what rivers wash together from veins is found by `below`.
         Origin::RiverGravel => {
-            let gravel = g.all.rocks.get(now.rock).is_some_and(|k| k.good == Some(ore.good));
-            if gravel || now.flow > 3.0 { found(last, if gravel { 2.0 } else { 1.0 }, 0.0, Lie::River); }
+            if sells(g, now.rock, ore) {
+                found(last, 2.0, 0.0, Lie::River);
+            } else if now.river.1 as f64 > GRAVEL_FROM.value {
+                // In the bed and the banks of the river itself.
+                out.push(Spot { p: p as u32, fine: now.river.0, age: last as u8, weight: 1.5, deep_m: least, lie: Lie::River });
+            } else if yields(g, now.rock, ore) {
+                found(last, 1.0, 0.0, Lie::Skin);
+            }
         }
         Origin::SeaFloorOnLand => {
             if let Some(l) = of_rock(column, &[r.ophiolite], None) {
@@ -281,10 +294,13 @@ fn at(g: &Ground, ore: &Ore, f: &Formed, luck: Chance, p: usize, out: &mut Vec<S
         Origin::OrdinaryRock => {
             if sells(g, now.rock, ore) {
                 found(last, 3.0, 0.0, Lie::Skin);
+            } else if yields(g, now.rock, ore) {
+                found(last, 2.0, 0.0, Lie::Skin);
             } else {
                 let sand = !quarried(g.all, ore);
-                let good = |k: &Layer| sells(g, k.rock, ore) || sand && (k.rock == r.sandstone || k.rock == r.quartzite);
-                if let Some(l) = column.iter().find(|l| good(l)) { found(l.age as usize, 1.0, l.from_m, Lie::Layer); }
+                let good = |k: &Layer| yields(g, k.rock, ore) || sand && (k.rock == r.sandstone || k.rock == r.quartzite);
+                // The columns begin below the loose ground.
+                if let Some(l) = column.iter().find(|l| good(l)) { found(l.age as usize, 1.0, l.from_m + now.cover_m, Lie::Layer); }
             }
         }
         Origin::SeaWater => {
@@ -335,6 +351,9 @@ pub(super) fn below(g: &Ground, sources: &[Spot], f: &Formed, luck: Chance) -> V
 }
 
 fn sells(g: &Ground, rock: RockId, ore: &Ore) -> bool { g.all.rocks.get(rock).is_some_and(|r| r.good == Some(ore.good)) }
+
+/// Is it dug there at all, be it as the rock's own good or beside that?
+fn yields(g: &Ground, rock: RockId, ore: &Ore) -> bool { sells(g, rock, ore) || g.all.rocks.get(rock).is_some_and(|r| r.also.contains(&ore.good)) }
 
 /// Is it one of the metals that only dark rock from deep below holds?
 fn from_dark_rock(ore: &Ore) -> bool { matches!(ore.wanted_for.as_deref(), Some("Ni" | "Co" | "Cr" | "Pt")) }

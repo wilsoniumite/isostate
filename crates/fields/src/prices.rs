@@ -81,6 +81,8 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         tf.harvest_wage += (tf.wage - tf.harvest_wage) * (0.01 + 0.3 * busy).min(0.3);
     }
 
+    if let Some(t) = look.board.towns.get(town).filter(|t| t.everybody() > 0) { tf.villagers = t.country as f32 / t.everybody() as f32; }
+
     // The board tells what was sold in a month. In the first weeks of a market most of that month
     // was before anybody sold anything, and it would look as if nothing ever sold.
     let days = look.day - *tf.began.get_or_insert(look.day);

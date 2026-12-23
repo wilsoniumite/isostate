@@ -21,6 +21,7 @@
 "tip.ways.piece.ferry" = "A flat boat on a rope. Cheap to set up, and everybody waits for it."
 
 "ways.node.town" = "Town"
+"ways.node.village" = "Village"
 "ways.node.gate" = "Gate"
 "ways.node.junction" = "Junction"
 "ways.node.ford" = "Ford"

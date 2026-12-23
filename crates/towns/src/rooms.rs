@@ -8,7 +8,9 @@
 //! All rooms of a town are let at one price, so the better ones have to go first. A cold
 //! house, or one far out, asks more by as much as living in it costs more. In a town with
 //! rooms to spare it is therefore the cold, far, old houses that stand empty, and they are
-//! the first to fall.
+//! the first to fall. A room in a village is further out than any in the town: it costs its
+//! people the way to market. Otherwise a town would be the first to empty in a bad year, and
+//! nobody would be left at its market place.
 //!
 //! Who does not pay is put out by the common rule: `people` end an agreement that they have
 //! not kept for some months, and the rooms are free at the next market.
@@ -19,6 +21,7 @@
 use crate::Towns;
 use crate::given::*;
 use crate::homes;
+use crate::markets;
 use crate::memory::*;
 use crate::streets;
 use crate::today::{self, Today};
@@ -79,6 +82,9 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
         if t.empty <= 0.0 { 0.0 } else if sold <= 0.0 { 52.0 } else { (t.empty as f64 / sold).min(52.0) }
     };
     let (home_weeks, shop_weeks) = (slow_to_go(today.wares.home), slow_to_go(today.wares.shop));
+    // Pounds a year for each room and each kilometre that its people have to market.
+    let trips = markets::goes(look.givens)[0].trips;
+    let a_km = 2.0 * trips / look.given(&WALKS_KMH) * look.given(&HOUR_WORTH) * hour / look.given(&ROOMS_A_HEAD);
     let mut purses: BTreeMap<Party, Option<PurseId>> = BTreeMap::new();
     let (mut all, mut empty) = (0.0f64, 0.0f64);
 
@@ -101,8 +107,14 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
         let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.count as f64).sum();
         let let_out = taken.get(sid).copied().unwrap_or(0.0).min(rooms);
         let free = rooms - let_out;
+        // The pace is that of the whole market; but whose street is emptier than the others has
+        // waited longer than they have, and comes down further until somebody takes it. If all
+        // moved by the same step, one that once asked too much would stand empty for ever.
+        let beside = if t.empty > 0.0 && t.rooms > 0.0 && rooms > 0.0 { (free / rooms) / (t.empty as f64 / t.rooms as f64) } else { 1.0 };
+        let home_weeks = (home_weeks * beside).min(52.0);
         all += rooms;
         empty += free;
+        let walks = a.village.and_then(|v| me.villages.get(v)).map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
         let mut told = Told { rooms: rooms as f32, let_out: let_out as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
         if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
             if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
@@ -163,7 +175,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             let last = last.unwrap_or(cost);
             let ask = habit.next_ask(last, floor, home_weeks, look.given(&WAITS_WEEKS));
             // What a tenant would have to be let off for a colder room, or one further out.
-            let worse = (r.warm - t.usual_warm as f64) - (a.saves - t.usual_saves) as f64;
+            let worse = (r.warm - t.usual_warm as f64) - (a.saves - t.usual_saves) as f64 + walks;
             let least = |p: Price| Price::from_f64(p.to_f64() + worse / 12.0).max(floor);
             if homes_meet { told.ask = Some(ask); }
 
@@ -209,7 +221,7 @@ impl Towns {
         if let Some(lets) = l.lets { t.lets = lets; }
         if let Some((rooms, empty)) = l.town { (t.rooms, t.empty) = (rooms, empty); }
         if let Some(h) = l.housed {
-            t.inside = h.inside;
+            (t.out, t.counted) = (h.out, true);
             for (v, people) in h.villages { self.villages[v].people = people; }
         }
     }

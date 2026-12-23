@@ -68,7 +68,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
                     Outside a game: start, planets, beginning, settings, credits, whats_new,
                     games. No region is lived for these, and --shelf says whose games they show
   --choose KIND:NAME  with this chosen, and its card open if there is no --page. Can be given
-                    several times. town, works, firm, group, bank, project, street, tract,
+                    several times. town, village, works, firm, group, bank, project, street, tract,
                     site, link, bed, reach, lake by number, by name or by their town (then the
                     largest there), or \"largest\"; tract also by EAST,NORTH; good, recipe, idea,
                     law, trade, want, way_kind, plant, animal by their name in the facts
