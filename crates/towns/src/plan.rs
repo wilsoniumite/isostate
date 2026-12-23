@@ -65,10 +65,10 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
     let mut at = vec![usize::MAX; land.tracts.len()];
     for (i, t) in tracts.iter().enumerate() { at[t.index()] = i; }
     let first: Vec<TractId> = markets.iter().map(|m| m.tract).collect();
-    let near = markets::areas(land, &first, &|t| at[t.index()] != usize::MAX);
+    let near = markets::areas(land, &first, &|t| land.tracts[t].into.is_empty());
     let mut areas: Vec<Vec<TractId>> = vec![Vec::new(); markets.len()];
     for t in tracts {
-        // Land that no road can reach from any market is no part of the old country.
+        // Where not even a boat goes nobody has settled.
         if let Some((m, _)) = near[t.index()] {
             areas[m as usize].push(*t);
             opening.old_country.push(*t);

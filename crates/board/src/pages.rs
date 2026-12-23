@@ -42,6 +42,11 @@ pub struct Board {
     /// The two nearest markets of every tract. Swept afresh now and then; each farm reads
     /// it on its own day.
     pub reach: Arc<Table<TractId, ways::Reaching>>,
+    /// Who lives out in the country, tract by tract: those who live from its fields, with the
+    /// smiths and weavers of the villages among them, and those who live from a pit or a works
+    /// that stands there. All tracts of a town together are its [`TownLine::country`]. Whoever
+    /// asks who would come along with a piece of land asks this. By `towns`.
+    pub live: Table<TractId, [f32; 2]>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
     /// By `banks`.
@@ -93,6 +98,9 @@ pub struct TownLine {
     /// that sells here. Nobody is in both. Councils plan for the first, markets serve both.
     pub people: u32,
     pub country: u32,
+    /// Of the people who live in each way, in the order of [`LivesOn`], the share whose rooms
+    /// are in those villages.
+    pub out: [f32; 6],
     /// Square kilometres that sell here, and square metres built over in the town itself.
     pub area_km2: f32,
     pub built_m2: i64,

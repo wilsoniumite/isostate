@@ -39,6 +39,9 @@ base::givens! { pub GIVENS:
     WINDS = 1.25, "ratio", Unchecked, "usual for country roads";
     /// Beyond this nobody goes to market and home again.
     FAR_KM = 60.0, "km", Chosen, "TOY.md: two days with a cart";
+    /// Of that, how near a better market has to be before a post gives way to it. What was
+    /// founded because nobody could reach another is not given up for a bend less in the road.
+    GIVES_WAY = 0.9, "share", Chosen, "roads to one place differ by about a tenth in length, and from year to year another of them is the cheapest";
     /// What an hour on the way is worth beside an hour's pay.
     HOUR_WORTH = 0.4, "ratio", Unchecked, "transport studies put it between a third and a half";
     /// People who live from the work of one pair of hands.

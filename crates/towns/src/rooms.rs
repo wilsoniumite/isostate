@@ -209,7 +209,7 @@ impl Towns {
         if let Some(lets) = l.lets { t.lets = lets; }
         if let Some((rooms, empty)) = l.town { (t.rooms, t.empty) = (rooms, empty); }
         if let Some(h) = l.housed {
-            t.inside = h.inside;
+            (t.out, t.counted) = (h.out, true);
             for (v, people) in h.villages { self.villages[v].people = people; }
         }
     }

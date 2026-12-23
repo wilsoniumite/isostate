@@ -104,6 +104,9 @@ pub struct Towns {
     asks: u32,
     /// Houses of the first day that have no owner yet.
     waiting: Vec<Waiting>,
+    /// Who lives where, for the board: worked out every day.
+    #[serde(skip)]
+    live: Table<TractId, [f32; 2]>,
     /// Leases of yesterday.
     fresh: Vec<Fresh>,
     called: Vec<Called>,
@@ -153,8 +156,8 @@ impl Towns {
             if look.board.groups.is_empty() { continue; }
             let all = today.heads.get(id.index()).copied().unwrap_or_default();
             t.people = all;
-            // Where they live was looked up on the last market day for rooms.
-            t.country = all - (all as f64 * t.inside as f64) as u32;
+            if let Some(o) = today.out.get(id.index()) { t.out = *o; }
+            t.country = today.country.get(id.index()).map_or(0, |n| (n.round() as u32).min(all));
             if all > t.most.0 { t.most = (all, look.day); }
         }
     }
@@ -224,7 +227,7 @@ impl Towns {
                 villages::VillageWish::Gone => self.villages[id].gone = Some(look.day),
                 // One after the other, so that two founders of one day know of each other.
                 villages::VillageWish::Raised => {
-                    if let Some(site) = villages::weigh(self, look, today, id) { self.raise(look, site, tray); }
+                    if let Some(site) = villages::weigh(self, look, today, id) { self.raise(look, today, site, tray); }
                 }
             }
         }
@@ -337,6 +340,7 @@ impl Part for Towns {
         self.streets_day(look, &today, tray);
         self.villages_day(look, &today, tray);
         self.tracts_day(look, &today, tray);
+        self.live = today.live;
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
@@ -370,6 +374,7 @@ impl Part for Towns {
     }
 
     fn post(&self, night: &Night, board: &mut Board) {
+        board.live.clone_from(&self.live);
         for (id, t) in self.towns.iter() {
             // One asked for on the very day it is posted may have no point on the roads yet.
             let node = t.node.or_else(|| night.ways.nearest(t.at)).unwrap_or(NodeId(0));
@@ -385,6 +390,7 @@ impl Part for Towns {
                     what: t.what,
                     people: 0,
                     country: 0,
+                    out: [0.0; 6],
                     area_km2: 0.0,
                     built_m2: 0,
                     streets_m: 0.0,
@@ -403,6 +409,7 @@ impl Part for Towns {
             line.what = t.what;
             // Those in the town itself, and those on the land that sells here (treaty 45).
             (line.people, line.country) = if t.stands() { (t.own(), t.country) } else { (0, 0) };
+            line.out = t.out;
             line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
             line.built_m2 = t.built_m2;
             line.streets_m = t.streets_m;

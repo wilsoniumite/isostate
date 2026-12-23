@@ -61,7 +61,8 @@ mod trip;
 mod water;
 mod words;
 
-pub use given::GIVENS;
+pub use given::{FERRY_KM, GIVENS};
+pub use ground::wade_km;
 
 use base::geo::Bounds;
 use base::*;

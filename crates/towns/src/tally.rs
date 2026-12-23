@@ -35,6 +35,10 @@ pub struct TownTally {
     /// What it saves and what it costs to keep, in millions of hours a year.
     pub saves: Option<f64>,
     pub keep: Option<f64>,
+    /// How far it is to a better market, if one is within reach, and since when it has asked
+    /// itself whether it should end.
+    pub better_km: Option<f64>,
+    pub poor_since: Option<Day>,
 }
 
 impl Towns {
@@ -64,6 +68,8 @@ impl Towns {
                 full_hands: ground::full_hands(look, id),
                 saves: worth.map(|w| w.saves / 1.0e6),
                 keep: worth.map(|w| w.keep(t.what) / 1.0e6),
+                better_km: worth.and_then(|w| w.better_km),
+                poor_since: t.poor_since,
             });
         }
         towns.sort_by(|a, b| b.people.cmp(&a.people).then(a.name.cmp(&b.name)));

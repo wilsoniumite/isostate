@@ -55,6 +55,15 @@ fn live(world: &mut World, days: i32) -> Result<(), String> {
     Ok(())
 }
 
+/// What a market has to fear, if anything.
+fn fate(t: &TownTally) -> String {
+    let better = t.better_km.filter(|_| t.what == Market::Post).map_or(String::new(), |km| format!("a better one {km:.0} km away"));
+    match t.poor_since {
+        Some(d) => format!("may end, since {} {better}", d.year()),
+        None => better,
+    }
+}
+
 fn count(world: &World, all: bool) {
     let tally = world.tally();
     let of = |what: Market| tally.towns.iter().filter(move |t| t.what == what);
@@ -80,9 +89,9 @@ fn count(world: &World, all: bool) {
     if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
     println!("  a village has {:.0} people", country / tally.towns.iter().map(|t| t.villages).sum::<u32>().max(1) as f64);
     if !all { return; }
-    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh");
+    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8}  {}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh", "");
     let num = |x: Option<f64>, n: usize| x.map_or("-".to_string(), |x| format!("{x:.n$}"));
     for t in &tally.towns {
-        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2));
+        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), fate(t));
     }
 }

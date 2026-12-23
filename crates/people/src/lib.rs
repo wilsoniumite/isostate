@@ -397,16 +397,17 @@ impl Part for People {
         }
 
         self.meet_new_towns(look, &kit, &ages);
-        let mut moved: Vec<(TownId, TownId, f64)> = Vec::new();
+        let mut moved: Vec<passing::Moved> = Vec::new();
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, from: Some(from), to } => {
                     let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
-                    match moved.iter_mut().find(|m| m.0 == *from && m.1 == *to) {
-                        Some(m) => m.2 += hands,
-                        None => moved.push((*from, *to, hands)),
+                    let people = look.board.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64);
+                    match moved.iter_mut().find(|m| m.from == *from && m.to == *to) {
+                        Some(m) => (m.hands, m.people) = (m.hands + hands, m.people + people),
+                        None => moved.push(passing::Moved { from: *from, to: *to, hands, people }),
                     }
                 }
                 Call::Stake { by, purse, town, coin, earns, parts, until, .. } => {
@@ -429,7 +430,7 @@ impl Part for People {
                 _ => {}
             }
         }
-        moved.retain(|m| m.2 > 0.0);
+        moved.retain(|m| m.hands > 0.0 || m.people > 0.0);
         if !moved.is_empty() {
             self.districts(look, &kit, &moved, tray);
         }
