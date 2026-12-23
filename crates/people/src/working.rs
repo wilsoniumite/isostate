@@ -175,9 +175,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     if g.other.is_none() || ctx.luck(g.key, "other work").happens(1.0 / 13.0) {
         let women = g.women() as f64;
         let part = women / (women + g.men() as f64).max(1.0);
+        // By what is paid for hire and the likelihood of a place, for these are hours to be hired
+        // out. What the trade brings at a bench of one's own is no reason to stand where nobody
+        // hires: a bench is chosen by what is made there.
         let pays = |t: usize| {
-            let p = town.trades[t].pay;
-            part * p[WOMEN] + (1.0 - part) * p[MEN]
+            let (now, strength) = (&town.trades[t], ctx.kit.trades[t].strength);
+            now.hour * now.place * (part * effect(ctx, WOMEN, strength) + (1.0 - part) * effect(ctx, MEN, strength))
         };
         let best = (0..ctx.kit.trades.len())
             .filter(|&t| ctx.kit.trades[t].quick)
