@@ -112,6 +112,9 @@ pub struct Fields {
     /// days together; and which of them stand over their banks.
     #[serde(default)]
     pub(crate) runs: Vec<f32>,
+    /// By tract: hectares and pounds a year that are lost for want of water in summer.
+    #[serde(default)]
+    pub(crate) thirst: std::collections::BTreeMap<u32, (f32, f32)>,
     #[serde(default)]
     pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
@@ -287,6 +290,7 @@ impl Part for Fields {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.wake(look);
+        rivers::let_down(self, look);
         ground::look_again(self, look, tray);
         let sky = sky::today(look, self.lay.skies.len());
         town::hands(self, look, tray);

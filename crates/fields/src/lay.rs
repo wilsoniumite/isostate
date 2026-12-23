@@ -50,6 +50,8 @@ pub struct Lay {
 
     /// Which river each tract drains to, and how the rivers run into one another.
     pub drains: crate::rivers::Drains,
+    /// Cubic metres a second that lakes let down each stretch in the dry months.
+    pub kept_m3_s: Vec<f32>,
 
     // By tract
     pub place: Vec<Place>,

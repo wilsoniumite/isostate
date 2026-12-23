@@ -228,7 +228,9 @@ impl Building {
 
     /// Would more of the town pay for it? One stretch of streets at a time.
     fn go_on_laying(&mut self, look: &Look, tray: &mut Tray, town: TownId, build: BuildId, goods: &[GoodId], fronts: &[Front]) {
+        let dbg = std::env::var("NETS").is_ok();
         let Some((seller, gate)) = self.source(look, town, goods) else { return };
+        if dbg { eprintln!("NETS {} source {seller:?}", look.facts.builds[build].name); }
         let rising = |p: &Project| p.town == town && matches!(p.plan.what, ProjectWhat::Net { build: b, .. } if b == build);
         if self.live.iter().any(rising) { return; }
         let there = self.nets.iter().position(|n| n.town == town && n.build == build);
@@ -251,6 +253,7 @@ impl Building {
             .filter(|n| look.day.years_since(n.since) > look.given(&given::NET_SEEN) && n.homes > 0.0)
             .map_or(guess, |n| (joined * everybody / n.homes as f64).min(1.0));
         let (homes, metres) = close_half(fronts, gate);
+        if dbg { eprintln!("NETS coin {:.2} costs {:.3} asks {:.3} homes {homes:.0} metres {metres:.0} purse {} fronts {}", metre.coin, metre.costs, metre.asks, look.books.coin(purse).to_f64(), fronts.len()); }
         if homes <= 0.0 { return; }
         let charge = there.map(|i| self.nets[i].charge as f64).filter(|c| *c > 0.0).unwrap_or(metre.asks * metres / (homes * guess));
         let worth = Worth { metre: metre.costs, home: joins * charge };

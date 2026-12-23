@@ -216,6 +216,14 @@ base::givens! { pub GIVENS:
     /// Years without repair after which a bank is no bank any more.
     WALL_ROTS = 12.0, "years", Chosen, "a guess: moles, cattle and willows";
 
+    // Water for towns and fields
+    /// How near a river has to run for a town to drink from it.
+    WATER_NEAR_M = 4000.0, "m", Chosen, "an hour's leat or a wheel and a pipe";
+    /// Of what a river carries in its driest month, what a town may lead off.
+    WATER_TAKES = 0.3, "share", Chosen, "a guess: the mills and the people below were there first";
+    /// How far from a town, or from the fields, the valley of a lake may lie.
+    LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
+
     // Keeping up
     /// Years without repair after which houses and halls fall down.
     FALLS_AFTER = 25.0, "years", Chosen, "a guess: roof, then floors, then walls";

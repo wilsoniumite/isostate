@@ -34,6 +34,7 @@
 
 mod acres;
 mod bill;
+mod dams;
 mod flood;
 mod food;
 pub mod given;
@@ -49,6 +50,7 @@ mod town;
 mod whole;
 mod worth;
 
+pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use flood::{Low, bridge_hurt, bridges, low_sites, low_streets, wet_house};
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};

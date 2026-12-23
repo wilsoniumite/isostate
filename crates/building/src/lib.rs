@@ -118,6 +118,8 @@ pub struct Building {
     stops: Vec<Stop>,
     nets: Vec<Net>,
     trams: Vec<trams::Tram>,
+    /// Lakes that keep water for the fields below.
+    dams: Vec<water::FieldDam>,
     /// Banks along rivers, those that are being raised, and what places remember of floods.
     walls: Vec<walls::Wall>,
     walling: Vec<(ProjectId, walls::Wall)>,
@@ -273,6 +275,7 @@ impl Part for Building {
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
         self.run_trams(look, tray);
+        self.dams_for_fields(look, tray);
         self.see_floods(look, tray);
         self.mind_rivers(look, tray);
         {

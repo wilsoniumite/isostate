@@ -139,6 +139,12 @@ base::givens! { pub GIVENS:
     /// Metres of new course for a road or railway that has to make room.
     NEW_COURSE = 300.0, "m", Chosen, "round a plot of a hectare or two, with the bends";
 
+    // Dams
+    /// Of the power of falling water, what comes out at the shaft of a turbine.
+    TURBINE = 0.88, "share", Unchecked, "from memory: 0.85 to 0.93 for large ones";
+    /// Of what a year brings down a stream, what a lake can hope to catch.
+    LAKE_FILLS = 0.6, "share", Chosen, "a guess: the rest runs over in the wet months, or the river has to have it";
+
     // Rivers over their banks
     /// Of what a house costs to build, what has to be made good after a metre of water: floors,
     /// plaster, doors, the oven.

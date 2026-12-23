@@ -259,3 +259,31 @@ impl Fields {
         }
     }
 }
+
+/// What the lakes above let down to each stretch in summer, as it stands on the board.
+pub fn let_down(f: &mut Fields, look: &Look) {
+    f.lay.kept_m3_s.clear();
+    if look.board.dams.is_empty() { return; }
+    f.lay.kept_m3_s.resize(look.land.reaches.len(), 0.0);
+    for d in &look.board.dams {
+        let a_second = d.m3 / (look.given(&DRY_SEASON) as f32 * 86_400.0);
+        let mut at = Some(d.reach);
+        for _ in 0..look.land.reaches.len() {
+            let Some(r) = at.and_then(|r| look.land.reaches.get(r).map(|x| (r, x))) else { break };
+            f.lay.kept_m3_s[r.0.index()] += a_second;
+            at = r.1.down;
+        }
+    }
+}
+
+/// What farmers would lead to their fields, river by river.
+pub fn thirst(f: &Fields, givens: &Givens) -> Vec<board::ThirstLine> {
+    let mut by: std::collections::BTreeMap<ReachId, (f32, f32)> = Default::default();
+    for (i, (ha, a_year)) in &f.thirst {
+        let Some(r) = f.lay.place.get(*i as usize).and_then(|p| p.river).filter(|_| f.farms.get(*i as usize).is_some_and(|x| !x.gone)) else { continue };
+        let t = by.entry(r).or_default();
+        (t.0, t.1) = (t.0 + ha, t.1 + a_year);
+    }
+    let litres = givens.get(&WATER_L_S_HA) as f32 / 1000.0;
+    by.into_iter().map(|(reach, (ha, a_year))| board::ThirstLine { reach, ha, a_year, m3_s: ha * litres }).collect()
+}

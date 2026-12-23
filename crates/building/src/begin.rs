@@ -46,7 +46,7 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
             let wide = look.facts.builds.get(*build)?.floor_m2;
             (*build, if wide > 0.0 { *m2 as f64 / wide } else { *m2 as f64 / 10_000.0 })
         }
-        ProjectWhat::Dam { build, reach, high_m } => (*build, water::dam_size(look, *build, *reach, *high_m as f64)?),
+        ProjectWhat::Dam { build, reach, along_m, high_m } => (*build, water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64)?),
         ProjectWhat::Net { build, km, .. } => (*build, *km as f64 * 1000.0),
         ProjectWhat::Bore { deep_m, .. } => (Named::of(look.facts).borehole?, *deep_m as f64),
         ProjectWhat::Way { .. } => return None,
@@ -181,6 +181,11 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
             if let Some(p) = &plan.plot {
                 stakes.push(stake(p, site_use(look, *build, recipes), grows));
                 works.push(p.work.clone());
+                // A works that is a dam has its lake behind it, and that land is bought first.
+                if let Some(lake) = water::behind_a_works(look, *build, p) {
+                    works.push(drowned(look, &lake.edge));
+                    floods.push((0, lake.edge, lake.level_m));
+                }
             }
         }
         ProjectWhat::Public { build, .. } => {
@@ -200,8 +205,8 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
                 works.push(ground::under_a_track(look, line));
             }
         }
-        ProjectWhat::Dam { reach, high_m, .. } => {
-            let lake = water::lake(look.land, *reach, None, *high_m as f64)?;
+        ProjectWhat::Dam { reach, along_m, high_m, .. } => {
+            let lake = cost::lake(look.land, *reach, Some(*along_m as f64), *high_m as f64)?;
             let (s, w) = dam(look, &lake);
             stakes.push(s);
             floods.push((0, lake.edge, lake.level_m));
@@ -220,7 +225,7 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
     Some((stakes, floods, works))
 }
 
-fn dam(look: &Look, lake: &water::Lake) -> (Stake, Vec<GroundWork>) {
+fn dam(look: &Look, lake: &cost::Lake) -> (Stake, Vec<GroundWork>) {
     let s = Stake { what: SiteUse::Reservoir, edge: lake.dam.clone(), gate: lake.gate, level_m: lake.level_m, site: None, for_now: false, grows: None, stood: false };
     let at_dam = GroundWork { clears: look.land.clears(&lake.dam), ..GroundWork::default() };
     (s, vec![at_dam, drowned(look, &lake.edge)])

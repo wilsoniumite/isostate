@@ -320,7 +320,7 @@ fn a_net() -> Result<String, String> {
 /// What it did is on the board, and those who look back on one year only soon want a wall.
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
-    for (key, value) in [("fields::STORMS", 1.4), ("fields::BANKS_HOLD", 0.6), ("building::FLOOD_YEARS", 1.0)] { setup.givens.set(key, value); }
+    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.5), ("building::given::FLOOD_YEARS", 1.0)] { setup.givens.set(key, value); }
     let mut world = begun(&setup)?;
     let (mut floods, mut ha, mut most) = (0, 0.0, 0.0f32);
     for _ in 0..20 {

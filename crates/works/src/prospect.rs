@@ -154,6 +154,15 @@ pub fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build:
     let look = eye.look;
     let r = &look.facts.recipes[recipe];
     let b = &look.facts.builds[build];
+    // A dam makes its own fall: how much power there is depends on the valley that is found for it.
+    let dammed;
+    let place = if crate::water::is_dam(look, recipe, build) && place.lode.is_none() {
+        let a_mwh = buyers.best() - run_of(look, place.town, recipe, 1.0, r.runs_a_year, None, None, eye.mind.patience, f64::INFINITY, true)?.each;
+        dammed = Place { river_kw: crate::water::valley(look, place.town, place.at, a_mwh)?.kw, ..place.clone() };
+        &dammed
+    } else {
+        place
+    };
     let out = r.makes[0].1;
     let one = r.runs_a_year * out;
     let use_ = look.given(&USE);
@@ -436,6 +445,17 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let look = eye.look;
     let facts = look.facts;
     let b = &facts.builds[p.build];
+    if p.buys.is_none() && crate::water::is_dam(look, p.recipe, p.build) {
+        let Some(d) = crate::water::valley(look, p.town, near, p.price_left) else { return false };
+        let work = land::GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..Default::default() };
+        let Some(tract) = look.land.tract_at(d.lake.gate) else { return false };
+        // What the wall takes of earth and stone is in its bill; here is the land it drowns.
+        p.ground = d.drowned;
+        p.at = d.lake.gate;
+        p.plot = Some(Plot { edge: d.lake.dam, gate: d.lake.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) });
+        p.weigh_again();
+        return p.worth > 0.0 && p.own(look) * eye.begins_with() <= eye.could_pay(p.back) * 1.05;
+    }
     let inside: Vec<&Before> = p.before.iter().filter(|x| x.lode.is_none()).collect();
     let floor: f64 = b.floor_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].floor_m2 * x.size).sum::<f64>();
     let yard: f64 = b.yard_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].yard_m2 * x.size).sum::<f64>();

@@ -134,3 +134,4 @@
 "building.told.wall_gone" = "The river wall at {0} is no wall any more"
 "building.tram.saves" = "{0} journeys a day would go by it over {1}, for {2} of fares a year"
 "building.closed.tram" = "The fares no longer kept the rails in the street"
+"building.dam.fields" = "With water in summer {0} more could be led to, and bear {1} a year more"

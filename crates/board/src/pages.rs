@@ -50,8 +50,11 @@ pub struct Board {
     pub ditches: Vec<f32>,
     /// Rivers that stand over their banks, and those that did until this week. By `fields`.
     pub floods: Vec<FloodLine>,
-    /// Walls along rivers, by `building`.
+    /// Walls along rivers, and lakes that keep water for the fields below, by `building`.
     pub walls: Vec<WallLine>,
+    pub dams: Vec<DamLine>,
+    /// What farmers would lead to their fields if the river had it in summer. By `fields`.
+    pub thirst: Vec<ThirstLine>,
     /// By `trade`.
     pub rates: Rates,
     pub routes: Table<TownId, Arc<RoutesFrom>>,
@@ -520,6 +523,15 @@ impl FloodLine {
     /// Did it go back last night? Everybody sees that on one morning only.
     pub fn is_just_over(&self, today: Day) -> bool { self.over.is_some_and(|d| d + 1 == today) }
 }
+
+/// A lake whose water is let down to the fields along a river in the dry months.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DamLine { pub reach: ReachId, pub site: SiteId, pub m3: f32 }
+
+/// Along one stretch of river: hectares that would pay for a ditch and have no water for one, what
+/// they would bear more in a year, in pounds, and the cubic metres a second that would take.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThirstLine { pub reach: ReachId, pub ha: f32, pub a_year: f32, pub m3_s: f32 }
 
 /// A bank of earth along a stretch of river that keeps its floods out up to a height.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

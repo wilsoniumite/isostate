@@ -1,6 +1,5 @@
-//! Dams and the lakes behind them. A lake is as large as its valley makes it: one walks up
-//! the stream from the dam and out to both sides until the ground is as high as the water
-//! will stand.
+//! Dams and the lakes behind them: for the locks of a canal, for the water of a town, for fields
+//! below. Where one could stand and how much it holds is worked out by `cost::best_dam`.
 
 use crate::names::Named;
 use crate::project::Also;
@@ -8,86 +7,16 @@ use crate::{begin, given, ground};
 use base::*;
 use board::Look;
 use facts::BuildKind;
-use land::{GroundWork, Land, Plot, SiteUse};
+use cost::{DamFor, lake};
+use land::{GroundWork, Plot, SiteUse};
 use ways::LinePlan;
-
-pub struct Lake {
-    pub edge: Ring,
-    pub level_m: f32,
-    pub m3: f64,
-    /// The outline of the dam itself, and where one comes to it.
-    pub dam: Ring,
-    pub gate: Spot,
-}
-
-/// Metres between two looks up the valley, and between two looks to the side.
-const UP_M: f64 = 60.0;
-const ASIDE_M: f64 = 20.0;
-/// A valley wider than this on one side holds no lake behind one dam.
-const WIDE_M: f64 = 1500.0;
-
-/// The lake behind a dam so high on a stretch of river, so many metres along its line as
-/// it is written, or near the lower end. None where the valley is open at the side or falls too little.
-pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Option<Lake> {
-    let r = land.reaches.get(reach)?;
-    let long = r.line.length_m();
-    let (first, last) = (r.line.0.first()?, r.line.0.last()?);
-    // The line may be written from either end; water says which is down.
-    let falls = land.height(*first) >= land.height(*last);
-    let down = |m: f64| r.line.at(if falls { m } else { long - m });
-    let dam_m = at_m.map_or(long * 0.9, |m| if falls { m } else { long - m }).clamp(0.0, long);
-    let (foot, angle) = down(dam_m)?;
-    let level = land.height(foot) as f64 + high_m;
-
-    let (mut left, mut right) = (Vec::new(), Vec::new());
-    let mut m3 = 0.0;
-    let mut wide_at_dam = 0.0;
-    let mut up = 0.0;
-    while up <= dam_m {
-        let (bed, angle) = down(dam_m - up)?;
-        if land.height(bed) as f64 >= level { break; }
-        // Square metres of water across, left and right of the bed.
-        let (a, ma) = shore(land, bed, angle + maths::PI / 2.0, level)?;
-        let (b, mb) = shore(land, bed, angle - maths::PI / 2.0, level)?;
-        if up == 0.0 { wide_at_dam = a.far(b); }
-        m3 += (ma + mb) * UP_M;
-        left.push(a);
-        right.push(b);
-        up += UP_M;
-    }
-    if left.len() < 2 || m3 <= 0.0 { return None; }
-    right.reverse();
-    left.extend(right);
-    let mut edge = Ring(left);
-    if edge.twice_area() < 0 { edge.0.reverse(); }
-    // The bank stands just below its lake, so that neither takes the other's ground.
-    let thick = high_m * 4.0 + 8.0;
-    let below = if falls { angle } else { angle + maths::PI };
-    let middle = foot.step(below, thick / 2.0 + 2.0);
-    let dam = Ring::rectangle(middle, wide_at_dam + 20.0, thick, below + maths::PI / 2.0);
-    let gate = middle.step(below, thick / 2.0);
-    Some(Lake { edge, level_m: level as f32, m3, dam, gate })
-}
-
-/// From the bed of a stream out to where the ground is as high as the water; and the
-/// square metres of water in a cut across that half of the valley.
-fn shore(land: &Land, bed: Spot, angle: f64, level: f64) -> Option<(Spot, f64)> {
-    let (mut m, mut m2) = (0.0, 0.0);
-    while m < WIDE_M {
-        let deep = level - land.height(bed.step(angle, m)) as f64;
-        if deep <= 0.0 { return Some((bed.step(angle, m), m2)); }
-        m2 += deep * ASIDE_M;
-        m += ASIDE_M;
-    }
-    None
-}
 
 /// How much of a build a dam is: a lake is counted by what it holds, a power dam by its
 /// river and its fall.
-pub fn dam_size(look: &Look, build: BuildId, reach: ReachId, high_m: f64) -> Option<f64> {
+pub fn dam_size(look: &Look, build: BuildId, reach: ReachId, along_m: f64, high_m: f64) -> Option<f64> {
     let b = look.facts.builds.get(build)?;
     let size = if b.kind == BuildKind::Public {
-        lake(look.land, reach, None, high_m)?.m3 / 1_000_000.0
+        lake(look.land, reach, Some(along_m), high_m)?.m3 / 1_000_000.0
     } else {
         // Size 1 is ten megawatts. A cubic metre a second falling a metre gives 9.8 kW, and
         // turbines keep some nine tenths of it; gravity is the planet's own.
@@ -140,4 +69,108 @@ pub fn feeder(look: &Look, town: TownId, plan: &LinePlan, tonnes_a_day: f64) -> 
         }
     }
     Feeds::Dry
+}
+
+/// What a hall that lifts water needs in a second when all its pumps go: by the recipe that
+/// takes the most.
+fn drinks_m3_s(look: &Look, build: BuildId, size: f64) -> f64 {
+    let a_year = look.facts.recipes.iter().filter(|(_, r)| r.plant == Some(build)).map(|(_, r)| r.water_m3 * r.runs_a_year).fold(0.0, f64::max);
+    a_year * size / (calendar::DAYS_IN_YEAR as f64 * 86_400.0)
+}
+
+/// A town that drinks more than its river has in the dry months wants a lake in the hills. None
+/// where the river will do, or no valley.
+pub fn for_a_town(look: &Look, plan: &board::Plan) -> Option<Also> {
+    let board::ProjectWhat::Public { build, size } = &plan.what else { return None };
+    let needs = drinks_m3_s(look, *build, *size as f64);
+    if needs <= 0.0 { return None; }
+    let here = look.board.towns.get(plan.town)?;
+    let within = look.given(&given::WATER_NEAR_M);
+    // Of the driest month, what may be taken without the mills and the fish below going short.
+    let has = look
+        .land
+        .reaches
+        .iter()
+        .filter(|(_, r)| !r.salt && !r.tidal && r.line.nearest_within(here.middle, within).is_some())
+        .map(|(id, r)| (r.flow.iter().copied().fold(f32::INFINITY, f32::min) - look.board.ditches.get(id.index()).copied().unwrap_or(0.0)).max(0.0) as f64)
+        .fold(0.0, f64::max)
+        * look.given(&given::WATER_TAKES);
+    if has >= needs { return None; }
+    let reservoir = Named::of(look.facts).reservoir?;
+    let sizes = look.facts.builds.get(reservoir)?.sizes;
+    let m3 = (needs - has) * look.given(&given::DRY_DAYS) * 86_400.0;
+    let d = cost::best_dam(look, plan.town, here.middle, look.given(&given::LAKE_WITHIN_M), None, DamFor::Water { m3 }, plan.for_whom)?;
+    Some(as_beside(look, reservoir, sizes[0], plan.town, d))
+}
+
+fn as_beside(look: &Look, build: BuildId, least: f64, town: TownId, d: cost::DamSite) -> Also {
+    let work = GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..GroundWork::default() };
+    let tract = look.land.tract_at(d.lake.gate).unwrap_or(TractId(0));
+    let plot = Plot { edge: d.lake.dam, gate: d.lake.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) };
+    Also { build, size: (d.lake.m3 / 1_000_000.0).max(least), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((d.lake.edge, d.lake.level_m)) }
+}
+
+/// The lake behind a works that is itself a dam: its outline was drawn across a valley, at the
+/// height at which the water is to stand.
+pub fn behind_a_works(look: &Look, build: BuildId, plot: &Plot) -> Option<cost::Lake> {
+    if look.facts.builds.get(build)?.kind != BuildKind::Water { return None; }
+    let (reach, along, high) = cost::dam_at(look.land, &plot.edge, plot.work.level_m)?;
+    lake(look.land, reach, Some(along), high)
+}
+
+/// A dam that keeps the wet months for the fields below it.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct FieldDam { pub project: ProjectId, pub reach: ReachId, pub m3: f64, pub stands: bool, pub site: Option<SiteId> }
+
+impl crate::Building {
+    /// Farmers along a river who would water more land than it has water for in summer
+    /// (`Board::thirst`) look for a valley above them.
+    pub(crate) fn dams_for_fields(&mut self, look: &Look, tray: &mut board::Tray) {
+        // A lake lives as long as its dam.
+        for d in &mut self.dams { if let Some(s) = d.site { d.stands &= look.land.sites.get(s).is_some_and(|s| s.gone.is_none()); } }
+        let Some(build) = Named::of(look.facts).reservoir else { return };
+        let Some(b) = look.facts.builds.get(build) else { return };
+        for t in &look.board.thirst {
+            let Some(r) = look.land.reaches.get(t.reach) else { continue };
+            if !look.turn(r.key, 365, "water for the fields") || self.dams.iter().any(|d| d.reach == t.reach && !d.stands && d.site.is_none()) { continue; }
+            let Some(middle) = r.line.at(r.line.length_m() / 2.0).map(|m| m.0) else { continue };
+            let Some(town) = crate::links::town_near(look, middle) else { continue };
+            let who = Party::Farms(town);
+            let Some(purse) = crate::prices::purse_of(look.books, who, town) else { continue };
+            // A second of water over the season in which the ditches run.
+            let m3 = t.m3_s as f64 * look.given(&given::DRY_DAYS) * 86_400.0;
+            let Some(d) = cost::best_dam(look, town, middle, look.given(&given::LAKE_WITHIN_M), Some(t.reach), DamFor::Water { m3 }, who) else { continue };
+            let size = (d.lake.m3 / 1_000_000.0).max(b.sizes[0]);
+            let patience = cost::patience_of(look, who);
+            let Some(bill) = cost::build_by(look, town, build, size, patience) else { continue };
+            let years = maths::annuity(patience, look.given(&given::RECKONS));
+            let a_year = t.a_year as f64 - bill.upkeep;
+            let costs = bill.coin + d.drowned;
+            if a_year * years < costs { continue; }
+            let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
+            if own < costs * look.given(&given::WALL_LEAST) { continue; }
+            let plan = board::Plan {
+                for_whom: who,
+                purse,
+                town,
+                what: board::ProjectWhat::Dam { build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 },
+                plot: None,
+                cost: Coin::from_f64(costs),
+                a_year: Coin::from_f64(a_year),
+                own: Coin::from_f64(own.min(costs)),
+                why: Said::new("building.dam.fields").with(Arg::Number(t.ha as f64, Unit::Hectares)).with(Arg::Coin(Coin::from_f64(t.a_year as f64))),
+            };
+            let Some(project) = self.begin(look, plan, begin::Extra::default(), tray) else { continue };
+            self.dams.push(FieldDam { project, reach: d.reach, m3: d.lake.m3, stands: false, site: None });
+        }
+    }
+
+    /// The dam is there, or will not be.
+    pub(crate) fn dam_built(&mut self, project: ProjectId, site: Option<SiteId>) {
+        let Some(i) = self.dams.iter().position(|d| d.project == project) else { return };
+        match site {
+            Some(s) => { self.dams[i].stands = true; self.dams[i].site = Some(s); }
+            None => { self.dams.remove(i); }
+        }
+    }
 }

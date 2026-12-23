@@ -18,6 +18,8 @@ impl Building {
         for id in new.chain(changed) {
             if let Some(line) = self.line_of(night, id) { board.projects[id] = line; }
         }
+        board.dams.clear();
+        board.dams.extend(self.dams.iter().filter(|d| d.stands).filter_map(|d| Some(board::DamLine { reach: d.reach, site: d.site?, m3: d.m3 as f32 })));
         board.walls.clear();
         board.walls.extend(self.wall_lines());
         board.nets.clear();

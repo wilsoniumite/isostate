@@ -19,8 +19,11 @@ impl Building {
     pub(crate) fn hear_call(&mut self, look: &Look, call: &Call, tray: &mut Tray) {
         match call {
             Call::Build(plan) => {
-                let plan = self.find_streets(look, (**plan).clone());
-                self.begin(look, plan, begin::Extra::default(), tray);
+                let mut plan = self.find_streets(look, (**plan).clone());
+                let also: Vec<_> = crate::water::for_a_town(look, &plan).into_iter().collect();
+                // The lake is on the same bill, and whoever lends on it is told so.
+                if let Some(bill) = also.first().and_then(|a| cost::build(look, plan.town, a.build, a.size)) { plan.cost += Coin::from_f64(bill.coin); }
+                self.begin(look, plan, begin::Extra { also, ..begin::Extra::default() }, tray);
             }
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
@@ -263,6 +266,7 @@ impl Building {
         }
         self.laid(look, &p, tray);
         self.wall_built(look, &p, true, tray);
+        self.dam_built(p.id, p.site());
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {
@@ -342,6 +346,7 @@ impl Building {
     pub(crate) fn gave_up(&mut self, look: &Look, mut p: Project, why: Said, tray: &mut Tray) {
         self.leave_standing(look, &mut p, why.clone(), tray);
         self.wall_built(look, &p, false, tray);
+        self.dam_built(p.id, None);
         self.closing.push(p.id);
         self.fresh.push(p.id);
         self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));

@@ -39,7 +39,7 @@ base::givens! { pub GIVENS:
     /// A river answers to the rain a day later for so many kilometres of the width of its land.
     RISES_KM = 15.0, "km/day", Unchecked, "from memory: the Severn takes three or four days from the hills to Gloucester";
     /// What the bed holds, beside what comes down in the wettest month of a usual year.
-    BANKS_HOLD = 1.35, "ratio", WorkedOut, "so that half of the rivers come over their banks about every second year, as gauged rivers do (Leopold: the full bed is the flood of a year and a half); see iso-run floods";
+    BANKS_HOLD = 0.85, "ratio", WorkedOut, "so that about one river in seven stands a hand over its banks in a usual year, which a bed does that is just full every second year (Leopold); counted with iso-run water. It is less than one because the weather here comes by the week and a peak lasts a day";
     /// Of the height that it would rise in its bed, what is left when it can spread.
     SPREADS = 0.6, "share", Chosen, "a guess: the plain is wide and the grass is slow";
     /// Metres over the bank at which people speak of a flood.
@@ -52,6 +52,8 @@ base::givens! { pub GIVENS:
     SILT_KG = 12.0, "kg/ha", Unchecked, "from memory of the Nile, a tonne of mud to a hectare for each millimetre";
     /// Of the food in the barns of flooded farms, what gets wet.
     BARNS_LOW = 0.15, "share", Chosen, "a guess: a barn stands on the highest corner of the farm";
+    /// Days in which ditches run on what a lake has kept.
+    DRY_SEASON = 100.0, "days", Unchecked, "from memory: May to August; the same as building::DRY_DAYS";
     /// How much higher the water stands below a stretch that is walled in from end to end.
     PUSHED_ON = 0.5, "share", Chosen, "design page 4: the river runs higher past the next town; how much is a guess";
 
