@@ -399,7 +399,7 @@ pub fn carriage(look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<f
     if matches!(g.travels, Travels::Never) {
         return None;
     }
-    if from == to {
+    if from == to || g.travels == Travels::Signal {
         return Some(0.0);
     }
     if matches!(g.travels, Travels::Pipe | Travels::Wire) {

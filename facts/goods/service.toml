@@ -1260,6 +1260,108 @@ knows = ["ai_models"]
 mark = "chosen"
 source = "a guess: nine seconds of an accelerator for each minute of a clerk, 40,000 hours to its life, 1.2 kW with its cooling; judging is the making of the models shared out. Off by ten either way"
 
+# ================================================================ work by wire
+#
+# What is asked and answered over a line can be done in any town, at a table at home. It is an
+# hour like any other of its craft, but the whole region is one market for it
+# (`travels = "signal"`), so a clerk in a small town where rooms are cheap sells to an office in a
+# large one. Whoever buys it does so in place of hands of his own: the helpers stand in
+# machine.toml. A line and a screen are part of what it costs to do.
+
+[[good]]
+key = "clerking_by_wire"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "signal"
+common = 2005
+wikipedia = "Remote work"
+mark = "chosen"
+source = "an hour of a clerk at the other end of a line: orders, bookings, accounts, answers to callers"
+
+[[recipe]]
+key = "clerking_by_wire.telephone"
+makes = { clerking_by_wire = 1 }
+takes = { telephone_net = 0.012, paper = 0.00001 }
+hours = { clerking = 1.15 }
+craft = "clerk"
+at_home = true
+wears = { telephone = 0.00003, home_computer = 0.00012 }
+knows = ["telephone", "desk_computer"]
+mark = "chosen"
+source = "a guess at the first who typed at home about 1985 and sent it down the telephone: a line's month is some eighty hours of it, and a seventh of the time goes in waiting for the line"
+
+[[recipe]]
+key = "clerking_by_wire.net"
+makes = { clerking_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { clerking = 1.02 }
+craft = "clerk"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "desk_computer"]
+mark = "chosen"
+source = "a guess: a line's month is a month's work, and a laptop lasts for five years of it"
+
+[[good]]
+key = "advice_by_wire"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "signal"
+common = 2010
+wikipedia = "Remote work"
+mark = "chosen"
+source = "an hour of an engineer, a designer or a programmer who sends what he has drawn or written"
+
+[[recipe]]
+key = "advice_by_wire.programmer"
+makes = { advice_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { judging = 1.05 }
+craft = "programmer"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "desk_computer"]
+mark = "chosen"
+source = "a guess: an hour in twenty goes in asking what was meant"
+
+[[recipe]]
+key = "advice_by_wire.engineer"
+makes = { advice_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { judging = 1.1 }
+craft = "engineer"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "desk_computer"]
+mark = "chosen"
+source = "a guess: drawings go by wire, and now and then he has to come and look"
+
+[[good]]
+key = "doctor_by_wire"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "signal"
+serves = { care = 2 }
+common = 2020
+wikipedia = "Telehealth"
+mark = "chosen"
+source = "an hour of a doctor who sees his patients on a screen. He asks and prescribes and cannot lay a hand on anybody, so it counts for two thirds of an hour of a modern doctor; that is a guess"
+
+[[recipe]]
+key = "doctor_by_wire.screen"
+makes = { doctor_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { being_there = 0.6, judging = 0.4 }
+craft = "doctor"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "mobile_telephone", "modern_medicine"]
+mark = "chosen"
+source = "a guess, as for the others who work by wire"
+
 # ================================================================ rooms to do it in
 #
 # These serve every family, and stand here because services fill most of them.

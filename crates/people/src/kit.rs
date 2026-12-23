@@ -141,7 +141,7 @@ pub(crate) struct CureKit { pub a_head: f64, pub by: Option<f64>, pub keeps: f64
 /// What one measure of a good weighs for whoever has to fetch it from town.
 pub(crate) fn on_a_cart(g: &facts::Good) -> f64 {
     match g.travels {
-        facts::Travels::OnFoot | facts::Travels::Never | facts::Travels::Wire | facts::Travels::Pipe => 0.0,
+        facts::Travels::OnFoot | facts::Travels::Never | facts::Travels::Wire | facts::Travels::Pipe | facts::Travels::Signal => 0.0,
         _ => g.weight_t.max(0.0),
     }
 }

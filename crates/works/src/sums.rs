@@ -112,7 +112,7 @@ pub fn run_of(look: &Look, town: TownId, recipe: RecipeId, size: f64, runs_a_yea
 /// pipe or a wire does not.
 pub fn load_t(look: &Look, list: &[(GoodId, f64)]) -> f64 {
     let goods = &look.facts.goods;
-    list.iter().filter(|x| !matches!(goods[x.0].travels, Travels::Never | Travels::Pipe | Travels::Wire)).map(|(g, a)| a * goods[*g].weight_t).sum()
+    list.iter().filter(|x| !matches!(goods[x.0].travels, Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal)).map(|(g, a)| a * goods[*g].weight_t).sum()
 }
 
 /// Tonnes that come and go for one measure of the main product, before anybody knows with

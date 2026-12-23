@@ -67,7 +67,7 @@ pub fn takes(medium: Medium, travels: Travels) -> bool {
     match medium {
         Medium::Pipe => matches!(travels, Travels::Pipe | Travels::Tank),
         Medium::Wire => travels == Travels::Wire,
-        _ => !matches!(travels, Travels::Pipe | Travels::Wire | Travels::Never),
+        _ => !matches!(travels, Travels::Pipe | Travels::Wire | Travels::Signal | Travels::Never),
     }
 }
 

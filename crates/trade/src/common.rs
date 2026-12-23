@@ -207,7 +207,7 @@ impl Common {
 /// Goods that somebody can carry and that outlast the night after a market. What goes by wire
 /// or pipe needs no merchant: towns that are joined are one market for it (`TREATIES.md`, 14).
 fn keeps_a_night(good: &facts::Good) -> bool {
-    !matches!(good.travels, Travels::Never | Travels::Wire | Travels::Pipe) && good.spoils_a_day < 0.4999
+    !matches!(good.travels, Travels::Never | Travels::Wire | Travels::Pipe | Travels::Signal) && good.spoils_a_day < 0.4999
 }
 
 /// Can some of it be had without anybody finding anything out?
@@ -231,7 +231,7 @@ fn counter_hours(look: &Look, good: &facts::Good) -> f64 {
         Travels::Sacks | Travels::Tank => look.given(&BUYS_SACKS_KG),
         Travels::Boxed => look.given(&BUYS_BOXED_KG),
         Travels::OnFoot => 0.0,
-        Travels::Pipe | Travels::Wire | Travels::Never => return 0.0,
+        Travels::Pipe | Travels::Wire | Travels::Signal | Travels::Never => return 0.0,
     };
     // A clock is one purchase whatever it weighs.
     let purchases = if good.measure == Measure::Piece || at_once <= 0.0 { 1.0 } else { good.weight_t * 1000.0 / at_once };

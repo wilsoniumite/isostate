@@ -183,7 +183,7 @@ fn held_to(w: &Workplace, look: &Look) -> Option<Price> {
 /// How its goods leave, for whoever draws the yard.
 fn sent_by(w: &Workplace, look: &Look) -> SentBy {
     let good = &look.facts.goods[w.good];
-    if matches!(good.travels, Travels::Pipe | Travels::Wire) { return SentBy::Pipe; }
+    if matches!(good.travels, Travels::Pipe | Travels::Wire | Travels::Signal) { return SentBy::Pipe; }
     let near = look.ways.nearest(w.at);
     let town = look.board.towns.get(w.town).map(|t| t.node);
     let rail = near.into_iter().chain(town).filter_map(|n| look.ways.nodes.get(n)).filter(|n| n.at.far(w.at) < 1500.0).flat_map(|n| n.links.iter()).any(|l| {
