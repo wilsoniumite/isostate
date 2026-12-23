@@ -205,9 +205,9 @@ pub(super) fn harbour(luck: Chance) -> Made {
         out.dull(2500.0)
     });
     laid(luck, vec![water], vec![
-        strewn(luck, "slap", comes(4, 2, 5.0, [0.4, 0.8]), |l| {
+        strewn(luck, "slap", comes(4, 2, 6.0, [0.3, 0.65]), |l| {
             // A small wave under the planks: a hollow knock, and water that runs off.
-            let mut out = Tape::noise(MID, 1.4, l.why("splash")).swept(|t| 900.0 * (-t * 1.6).exp() + 260.0, 0.9).to_strength(0.3).shaped(|t| step(0.0, 0.05, t) * (-t * 4.0).exp());
+            let mut out = Tape::noise(MID, 1.4, l.why("splash")).swept(|t| 900.0 * (-t * 1.6).exp() + 260.0, 0.9).dull(1800.0).to_strength(0.3).shaped(|t| step(0.0, 0.11, t) * (-t * 3.6).exp());
             out.lay(&struck(MID, &[(between(l.nth(1), 150.0, 210.0), 0.16, 0.9), (between(l.nth(2), 330.0, 420.0), 0.09, 0.4)], 0.006), 0.03, 0.7);
             for n in 0..14 { let one = l.why("drop").nth(n); bubble(&mut out, 0.08 + 0.9 * one.unit() as f32, between(one.nth(1), 1.8, 6.0), 0.12, 0.15); }
             out
@@ -246,7 +246,7 @@ fn yard(luck: Chance) -> (Ground, Vec<Strewn>) {
     let roll = ground(luck, "yard", 2, 0.5, 0.8, |l| {
         let long = 7.0 + GROWS;
         let slow = wander(l, "slow", 0.4);
-        Tape::pink(LOW, long, l.why("roll")).high(50.0).low(300.0).to_strength(1.0).shaped(|t| 0.35 + slow.at(t))
+        Tape::pink(LOW, long, l.why("roll")).high(90.0).low(480.0).to_strength(1.0).shaped(|t| 0.35 + slow.at(t))
     });
     let buffers = strewn(luck, "buffers", comes(4, 1, 11.0, [0.4, 0.65]), |l| {
         let mut out = Tape::silent(MID, 0.05);

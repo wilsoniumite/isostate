@@ -125,6 +125,51 @@ pub fn between(spread: &[f32], rate: f32, from: f32, to: f32) -> f32 {
     spread.iter().enumerate().filter(|(i, _)| (from..=to).contains(&((*i as f32 + 0.5) * hz))).map(|p| p.1).sum::<f32>() / all.max(1e-20)
 }
 
+/// As loud as it is out of the loudspeaker of a small computer, which gives almost nothing
+/// below two hundred hertz.
+pub fn loudness_small(samples: &[f32], rate: f32) -> f32 {
+    let mut out = samples.to_vec();
+    // Twelve decibels an octave, twice.
+    let w = TAU * 200.0 / rate;
+    let (c, a) = (w.cos(), w.sin() / (2.0 * 0.707));
+    let (b0, b1, a1, a2) = ((1.0 + c) / 2.0 / (1.0 + a), -(1.0 + c) / (1.0 + a), -2.0 * c / (1.0 + a), (1.0 - a) / (1.0 + a));
+    for _ in 0..2 {
+        let (mut z1, mut z2) = (0.0f32, 0.0f32);
+        for s in &mut out {
+            let x = *s;
+            let y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b0 * x - a2 * y;
+            *s = y;
+        }
+    }
+    loudness(&out, rate)
+}
+
+/// Seconds at which a sound is cut off: a corner far sharper than all that came just before,
+/// after which there is less than there was. A blow has a sharp corner too, but there is
+/// more after it.
+pub fn cuts(samples: &[f32], rate: f32) -> Vec<f32> {
+    let near = (rate * 0.008) as usize;
+    if samples.len() < near * 3 { return Vec::new(); }
+    let bend: Vec<f32> = samples.windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).powi(2)).collect();
+    // Sums from the beginning, so that any stretch can be had at once.
+    let sums = |of: &mut dyn Iterator<Item = f32>| { let mut all = vec![0.0f64]; for x in of { all.push(all[all.len() - 1] + f64::from(x)); } all };
+    let (bends, loud) = (sums(&mut bend.iter().copied()), sums(&mut samples.iter().map(|s| s * s)));
+    let mean = |s: &[f64], a: usize, b: usize| ((s[b] - s[a]) / (b - a) as f64) as f32;
+    let mut out: Vec<f32> = Vec::new();
+    for i in near..bend.len() - near {
+        // The step of a sixteen-bit number is no corner.
+        if bend[i] < 1e-7 { continue; }
+        let (before, after) = (mean(&bends, i - near, i - 2), mean(&bends, i + 3, i + near));
+        if bend[i] > 200.0 * before.max(after) && mean(&loud, i + 2, i + near) < 0.6 * mean(&loud, i - near, i) {
+            let at = i as f32 / rate;
+            if out.last().is_none_or(|last| at - last > 0.01) { out.push(at); }
+        }
+    }
+    out
+}
+
 /// How sharp the sharpest corner near a place is against the corners round about, as a
 /// ratio. In noise the sharpest of a few hundred is four or five times the usual one. A
 /// click, where one sound is cut and another begins, is twenty times it or more.

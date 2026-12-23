@@ -264,7 +264,8 @@ fn rook(l: Chance) -> Tape {
         out.lay_and_grow(&caw, at, between(one.nth(3), 0.7, 1.0));
         at += long + between(one.nth(4), 0.18, 0.4);
     }
-    in_the_open(out, 130.0)
+    // So small a body gives nothing deep.
+    in_the_open(out.high(380.0), 130.0)
 }
 
 /// Small birds in a hedge that keep in touch.
@@ -323,7 +324,7 @@ fn parrot(l: Chance) -> Tape {
         let cry = mouth(&buzz, &[(2300.0, 900.0, 0.9), (3400.0, 900.0, 0.8), (5200.0, 1200.0, 0.3)]).faded(0.012, 0.06);
         out.lay_and_grow(&cry, n as f32 * between(l.why("gap"), 0.33, 0.45), 1.0);
     }
-    in_wood(out, 140.0)
+    in_wood(out.high(700.0), 140.0)
 }
 
 fn comes(takes: i64, many: usize, every: f32, loud: [f32; 2]) -> Comes { Comes { takes, many, every, loud, differ: 0.035 } }
@@ -337,7 +338,7 @@ pub(super) fn spring(luck: Chance) -> Made {
         strewn(luck, "great tit", comes(2, 1, 12.0, [0.35, 0.6]), great_tit),
         strewn(luck, "chiffchaff", comes(2, 1, 16.0, [0.3, 0.5]), chiffchaff),
         strewn(luck, "wren", comes(2, 1, 17.0, [0.3, 0.55]), wren),
-        strewn(luck, "cuckoo", comes(2, 1, 26.0, [0.3, 0.45]), cuckoo),
+        strewn(luck, "cuckoo", comes(2, 1, 29.0, [0.22, 0.34]), cuckoo),
     ];
     laid(luck, vec![], all)
 }
@@ -346,11 +347,11 @@ pub(super) fn spring(luck: Chance) -> Made {
 pub(super) fn summer(luck: Chance) -> Made {
     let air = ground(luck, "air", 2, 0.05, 0.9, |l| { let slow = wander(l, "slow", 0.5); Tape::noise(LOW, 4.0 + GROWS, l.why("air")).high(900.0).dull(2500.0).shaped(|t| 0.5 + slow.at(t)) });
     laid(luck, vec![air], vec![
-        strewn(luck, "pigeon", comes(3, 2, 17.0, [0.4, 0.8]), pigeon),
+        strewn(luck, "pigeon", comes(3, 2, 24.0, [0.3, 0.55]), pigeon),
         strewn(luck, "swallow", comes(4, 2, 9.0, [0.3, 0.75]), swallow),
         strewn(luck, "yellowhammer", comes(2, 1, 13.0, [0.35, 0.6]), yellowhammer),
         strewn(luck, "blackbird", comes(2, 1, 15.0, [0.4, 0.6]), blackbird),
-        strewn(luck, "bee", comes(3, 1, 11.0, [0.2, 0.35]), bee),
+        strewn(luck, "bee", comes(3, 1, 13.0, [0.10, 0.18]), bee),
     ])
 }
 
@@ -366,7 +367,7 @@ pub(super) fn fields(luck: Chance) -> Made {
 /// Bare trees: rooks, a robin, small voices in a hedge, and much silence.
 pub(super) fn winter(luck: Chance) -> Made {
     laid(luck, vec![], vec![
-        strewn(luck, "rook", comes(4, 3, 11.0, [0.25, 0.7]), rook),
+        strewn(luck, "rook", comes(4, 2, 12.0, [0.25, 0.5]), rook),
         strewn(luck, "robin", comes(4, 1, 10.0, [0.5, 0.75]), robin),
         strewn(luck, "tits", comes(3, 2, 10.0, [0.25, 0.5]), tits),
     ])

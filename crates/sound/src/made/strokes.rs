@@ -104,7 +104,7 @@ pub(super) fn scaffold(luck: Chance) -> Made {
 /// One iron shoe on a road: the hollow of the hoof gives the "clop", the iron a small click.
 pub(super) fn hoof(rate: f32, l: Chance, side: bool) -> Tape {
     let hz = if side { 560.0 } else { 660.0 } * between(l.nth(1), 0.94, 1.06);
-    let clop = struck(rate, &[(hz, 0.055, 1.0), (hz * 1.74, 0.045, 0.75), (hz * 2.9, 0.028, 0.32), (150.0, 0.07, 0.30)], 0.0011);
+    let clop = struck(rate, &[(hz, 0.055, 1.0), (hz * 1.74, 0.045, 0.75), (hz * 2.9, 0.028, 0.32), (165.0, 0.06, 0.22)], 0.0011);
     let iron = struck(rate, &[(between(l.nth(2), 3000.0, 3900.0), 0.03, 0.10), (between(l.nth(3), 4600.0, 5600.0), 0.02, 0.06)], 0.000_25);
     clop.with(&iron, 1.0)
 }
@@ -138,20 +138,20 @@ pub(super) fn rolling(rate: f32, l: Chance, speed: f32, wagons: i64) -> Tape {
     let mut out = Tape::silent(rate, long);
     for joint in -2..=2i64 {
         let off = joint as f32 * 18.0;
-        let near = 1.0 / (1.0 + (off / 12.0).powi(2));
+        let near = 1.0 / (1.0 + (off / 7.0).powi(2));
         let rail = l.why("rail").nth(joint);
         let ring = between(rail.nth(1), 0.92, 1.08);
         for w in 0..wagons {
             for (a, place) in AXLES.iter().enumerate() {
                 let at = (w as f32 * WAGON + place + off + 35.0) / speed;
                 let one = l.why("axle").nth(w * 4 + a as i64);
-                let hit = struck(rate, &[(72.0, 0.11, 1.0), (165.0, 0.09, 0.8), (430.0 * ring, 0.05, 0.4), (910.0 * ring, 0.07, 0.24), (1720.0 * ring, 0.05, 0.12)], 0.0022);
+                let hit = struck(rate, &[(88.0, 0.10, 0.8), (185.0, 0.09, 0.9), (430.0 * ring, 0.05, 0.6), (910.0 * ring, 0.07, 0.36), (1720.0 * ring, 0.05, 0.2)], 0.0016);
                 out.lay(&hit, at, near * between(one, 0.7, 1.0));
             }
         }
     }
     let passes = move |t: f32| { let x = (t / long * 2.0 - 1.0) * 1.35; step(1.3, 0.35, x.abs()) };
-    let roll = Tape::pink(rate, long, l.why("roll")).high(70.0).low(700.0).to_strength(0.055).shaped(passes);
+    let roll = Tape::pink(rate, long, l.why("roll")).high(110.0).low(900.0).to_strength(0.045).shaped(passes);
     out.with(&roll, 1.0).faded(0.25, 0.5)
 }
 
@@ -166,7 +166,7 @@ pub(super) fn blast(luck: Chance) -> Made {
         // Several holes, one after another, a few hundredths of a second apart.
         for n in 0..between(l.why("holes"), 2.0, 5.0) as i64 {
             let one = l.why("hole").nth(n);
-            let boom = Tape::noise(LOW, 1.6, one).low(260.0).dull(110.0).to_strength(1.0).shaped(|t| step(0.0, 0.012, t) * (0.8 * (-t * 7.0).exp() + 0.2 * (-t * 2.4).exp()));
+            let boom = Tape::noise(LOW, 1.6, one).low(260.0).dull(110.0).to_strength(1.0).shaped(|t| step(0.0, 0.012, t) * (0.8 * (-t * 7.0).exp() + 0.2 * (-t * 2.4).exp())).faded(0.0, 0.5);
             out.lay(&boom, n as f32 * between(one.nth(1), 0.05, 0.13), between(one.nth(2), 0.6, 1.0));
         }
         let dry = out.clone();

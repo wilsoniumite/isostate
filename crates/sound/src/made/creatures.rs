@@ -54,7 +54,7 @@ fn hen(l: Chance) -> Tape {
         out.lay_and_grow(&bok, at, if last { 0.85 } else { between(one.nth(3), 0.4, 0.75) });
         at += long + between(one.nth(4), 0.09, 0.28);
     }
-    out.from_afar(25.0)
+    out.high(220.0).from_afar(25.0)
 }
 
 /// Four cries: two short, a high one, and a long one that sinks.
@@ -85,7 +85,7 @@ fn pig(l: Chance) -> Tape {
         out.lay_and_grow(&grunt, at, between(one.nth(3), 0.6, 1.0));
         at += long + between(one.nth(4), 0.12, 0.5);
     }
-    out.from_afar(40.0)
+    out.high(110.0).from_afar(40.0)
 }
 
 pub(super) fn farmyard(luck: Chance) -> Made {
@@ -117,7 +117,7 @@ fn gull(l: Chance) -> Tape {
         out.lay_and_grow(&cry, at, if laugh { 0.6 + 0.4 * (PI * x).sin() } else { between(one.nth(3), 0.7, 1.0) });
         at += long + if laugh { 0.05 } else { between(one.nth(4), 0.12, 0.5) };
     }
-    out.from_afar(110.0).echoing(0.5, 22.0, 2500.0, 0.13)
+    out.high(450.0).from_afar(110.0).echoing(0.5, 22.0, 2500.0, 0.13)
 }
 
 pub(super) fn gulls(luck: Chance) -> Made { short_of(luck, 6, EVENT_LOUD, gull) }
@@ -137,7 +137,7 @@ pub(super) fn bark(l: Chance) -> Tape {
         out.lay_and_grow(&bark, at, between(one.nth(3), 0.75, 1.0));
         at += long + between(one.nth(4), 0.12, 0.34);
     }
-    out.from_afar(120.0).echoing(0.45, 20.0, 1800.0, 0.22)
+    out.high(230.0).from_afar(120.0).echoing(0.45, 20.0, 1800.0, 0.22)
 }
 
 pub(super) fn dog(luck: Chance) -> Made { short_of(luck, 5, EVENT_LOUD, bark) }
@@ -210,10 +210,7 @@ pub(super) fn crowd(seconds: f32, many: i64, metres: f32, l: Chance) -> Tape {
         let one = l.why("person").nth(n);
         out.lay(&talk(LOW, seconds, one).to_strength(0.2), 0.0, between(one.why("near"), 0.35, 1.0));
     }
-    let long = out.s.len();
-    let mut out = out.from_afar(metres).echoing(0.8, 26.0, 1500.0, 0.5);
-    out.s.truncate(long);
-    out
+    out.from_afar(metres).under_a_roof(0.8, 26.0, 1500.0, 0.5)
 }
 
 /// A call over the water or across a yard: two long vowels, the second higher or lower.

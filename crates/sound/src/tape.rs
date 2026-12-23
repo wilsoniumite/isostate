@@ -147,6 +147,15 @@ impl Tape {
         if hz > self.rate * 0.42 { self } else { self.low(hz) }
     }
 
+    /// The same for something that has no end of its own: the echo is there, and the tape
+    /// stays as long as it was, so that what keeps time still does.
+    pub fn under_a_roof(self, long: f32, size: f32, dull: f32, wet: f32) -> Tape {
+        let n = self.s.len();
+        let mut out = self.echoing(long, size, dull, wet);
+        out.s.truncate(n);
+        out
+    }
+
     /// What comes back from walls, trees or hills: eight long paths that feed each other.
     /// `long` is how many seconds it takes to die away by sixty decibels, `size` the length
     /// of the longest path in metres, `wet` how loud it is against the sound itself.
@@ -274,10 +283,14 @@ pub(crate) fn struck(rate: f32, modes: &[Mode], touch: f32) -> Tape {
         let w = TAU * hz / rate;
         let r = 10f32.powf(-3.0 / (ring * rate));
         let (c, d) = (2.0 * r * w.cos(), r * r);
-        let push = loud * w.sin() / whole;
+        // It is moved by the blow and not pressed aside for good, so what counts is how the
+        // blow changes. Otherwise every tap would have a deep thump under it that is no way in
+        // which the thing rings.
+        let push = loud * (w * 0.5).cos() / whole;
         let (mut y1, mut y2) = (0.0f32, 0.0f32);
         for (i, s) in out.s.iter_mut().enumerate() {
-            let x = blow.get(i).map_or(0.0, |b| b * push);
+            let of = |i: usize| blow.get(i).copied().unwrap_or(0.0);
+            let x = (of(i) - if i == 0 { 0.0 } else { of(i - 1) }) * push;
             let y = x + c * y1 - d * y2;
             (y2, y1) = (y1, y);
             *s += y;

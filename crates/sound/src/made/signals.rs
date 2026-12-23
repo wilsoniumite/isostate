@@ -125,8 +125,8 @@ pub(super) fn town_bell(luck: Chance) -> Made {
         let mut out = Tape::silent(LOW, 5.6);
         let bell = luck.why("the bell");
         out.lay(&rung(LOW, 523.25, 0.8, between(l.why("hard"), 0.55, 1.0), bell), 0.0, 1.0);
-        if l.nth(1).unit() < 0.4 { out.lay(&rung(LOW, 523.25, 0.8, 0.5, bell), 1.9, 0.45); }
-        out.from_afar(130.0).echoing(1.3, 50.0, 1500.0, 0.25).faded(0.0, 1.8)
+        if l.nth(1).unit() < 0.4 { out.lay_and_grow(&rung(LOW, 523.25, 0.8, 0.5, bell), 1.9, 0.45); }
+        out.from_afar(130.0).echoing(1.3, 50.0, 1500.0, 0.25).faded(0.0, 2.6)
     })
 }
 

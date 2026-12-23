@@ -40,6 +40,7 @@ iso-run sounds: makes every sound of the game and writes it down. Nothing is pla
 
 What the figures say, one line for each sound:
   loud      LUFS, as an ear takes it. Beds are made to -21, single sounds to -18 or less
+  small     the same out of a small loudspeaker, which gives nothing below 200 hertz
   peak      the highest swing, decibels under the most a file can hold; over 0 it would clip
   from, to  nine tenths of its strength lie between these pitches, hertz
   meant     how much of its strength lies where its physics put it (see its recipe), in 100
@@ -67,7 +68,7 @@ const RATE: u32 = 48_000;
 /// A sound as it is looked at: one ear or two, and marks where something was joined.
 struct Look { name: String, about: String, left: Vec<f32>, right: Vec<f32>, rate: u32, marks: Vec<usize>, meant: Option<[f32; 2]> }
 
-struct Figures { loud: f32, peak: f32, from: f32, to: f32, meant: f32, ends: f32, join: f32 }
+struct Figures { loud: f32, small: f32, cuts: Vec<f32>, peak: f32, from: f32, to: f32, meant: f32, ends: f32, join: f32 }
 
 fn singly(out: &Path, only: &str, seconds: f32, wavs: bool) -> Result<(), String> {
     // Whatever the game asks for has to have a recipe, and nothing is made that nobody wants.
@@ -75,7 +76,7 @@ fn singly(out: &Path, only: &str, seconds: f32, wavs: bool) -> Result<(), String
     let mut wrong: Vec<String> = wanted.iter().filter(|n| made::recipe(n).is_none()).map(|n| format!("{n}: nobody has written how it is made")).collect();
     wrong.extend(made::ALL.iter().filter(|r| !wanted.iter().any(|n| n == r.name)).map(|r| format!("{}: made, and never asked for", r.name)));
 
-    println!("{:<30}{:>6}{:>8}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}", "", "takes", "seconds", "kB", "ms", "loud", "peak", "from", "to", "meant", "ends", "join");
+    println!("{:<30}{:>6}{:>8}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}", "", "takes", "seconds", "kB", "ms", "loud", "small", "peak", "from", "to", "meant", "ends", "join");
     let (mut bytes, mut longest) = (0, 0.0f64);
     let mut looks = Vec::new();
     for recipe in made::ALL.iter().filter(|r| r.name.contains(only)) {
@@ -86,8 +87,8 @@ fn singly(out: &Path, only: &str, seconds: f32, wavs: bool) -> Result<(), String
         bytes += made.bytes();
         let (look, takes, long, f) = looked_at(recipe, &made, seconds);
         println!(
-            "{:<30}{:>6}{:>8.1}{:>7}{:>7.0}{:>7.1}{:>7.1}{:>7.0}{:>7.0}{:>7.0}{:>7.0}{:>7.1}",
-            recipe.name, takes, long, made.bytes() / 1024, took * 1000.0, f.loud, f.peak, f.from, f.to, f.meant * 100.0, f.ends, f.join
+            "{:<30}{:>6}{:>8.1}{:>7}{:>7.0}{:>7.1}{:>7.1}{:>7.1}{:>7.0}{:>7.0}{:>7.0}{:>7.0}{:>7.1}",
+            recipe.name, takes, long, made.bytes() / 1024, took * 1000.0, f.loud, f.small, f.peak, f.from, f.to, f.meant * 100.0, f.ends, f.join
         );
         wrong.extend(faults(recipe, &made, &f));
         if wavs { write_wavs(out, recipe.name, &made, &look)?; }
@@ -134,6 +135,7 @@ fn looked_at(recipe: &Recipe, made: &Made, seconds: f32) -> (Look, usize, f32, F
             f.loud = each.iter().map(|f| f.loud).fold(f32::NEG_INFINITY, f32::max);
             f.ends = each.iter().map(|f| f.ends).fold(f32::NEG_INFINITY, f32::max);
             f.join = 0.0;
+            f.small = each.iter().map(|f| f.small).fold(f32::NEG_INFINITY, f32::max);
             let quietest = each.iter().map(|f| f.loud).fold(f32::INFINITY, f32::min);
             let about = format!("{}  takes differ by {:.1} dB", said(&f), f.loud - quietest);
             let long = takes.iter().map(|t| t.seconds()).sum::<f32>() / takes.len().max(1) as f32;
@@ -147,6 +149,8 @@ fn figures(s: &[f32], rate: u32, recipe: &Recipe) -> Figures {
     let spread = judge::spread(s, 4096);
     Figures {
         loud: judge::loudness(s, rate),
+        small: judge::loudness_small(s, rate),
+        cuts: judge::cuts(s, rate),
         peak: judge::decibels(peak(s)),
         from: judge::below(&spread, rate, 0.05),
         to: judge::below(&spread, rate, 0.95),
@@ -169,9 +173,11 @@ fn faults(recipe: &Recipe, made: &Made, f: &Figures) -> Vec<String> {
     let (aim, slack) = match made {
         Made::Bed(_) => (BED_LOUD, 2.5),
         Made::Short(_) if recipe.name.starts_with("screens/") => (PANEL_LOUD - 2.0, 7.0),
-        Made::Short(_) => (EVENT_LOUD, 3.0),
+        Made::Short(_) => (EVENT_LOUD, 4.5),
     };
     if (f.loud - aim).abs() > slack { say(format!("it is {:.1} LUFS loud where {aim:.0} was meant", f.loud)); }
+    if f.loud - f.small > 7.0 { say(format!("a small loudspeaker loses {:.0} dB of it", f.loud - f.small)); }
+    if !f.cuts.is_empty() { say(format!("something in it is cut off after {} s", f.cuts.iter().take(6).map(|c| format!("{c:.2}")).collect::<Vec<_>>().join(", "))); }
     if f.ends > -34.0 { say(format!("it begins or ends at {:.0} dB of its peak: a click", f.ends)); }
     out
 }

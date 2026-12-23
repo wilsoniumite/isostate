@@ -104,7 +104,7 @@ pub static ALL: [Recipe; 55] = [
     short("events/whistle", [500.0, 4000.0], signals::whistle, "three stopped pipes of 11 to 16 cm sound at 523, 659 and 784 Hz and at three and five times that"),
     short("events/train_horn", [280.0, 3000.0], signals::train_horn, "two reeds, 370 and 311 Hz, rich up to 3 kHz"),
     short("events/ship_horn", [90.0, 1200.0], signals::ship_horn, "a large ship's horn lies between 70 and 200 Hz"),
-    short("events/ship_bell", [500.0, 6000.0], signals::ship_bell, "a bell of 25 cm strikes at some 1,000 Hz"),
+    short("events/ship_bell", [450.0, 6000.0], signals::ship_bell, "a bell of 25 cm strikes at some 1,000 Hz and hums an octave lower"),
     short("events/hooter", [200.0, 2500.0], signals::hooter, "steam through a bell of 25 cm: some 300 Hz, rising as it warms"),
     short("events/bell_of_the_year", [200.0, 3500.0], signals::town_bell, "a tuned bell: 0.5, 1, 1.2, 1.5 and 2 times its strike note"),
     short("events/gulls", [600.0, 5000.0], creatures::gulls, "a herring gull calls at 700 to 1,500 Hz with strong overtones to 5 kHz"),
@@ -127,27 +127,35 @@ pub fn make(name: &str) -> Option<Made> { recipe(name).map(|r| (r.make)(crate::l
 /// Brings a tape to a loudness, holds it under the highest swing, and lets nothing begin or
 /// end with a jump. The few tops of a hard blow are rounded rather than all of it being
 /// made quieter.
-pub(crate) fn settled(tape: Tape, loud: f32) -> Tape {
-    let tape = tape.high(32.0);
+///
+/// `floor` is the lowest pitch that is kept. A toy has no deep notes, and most computers have
+/// a loudspeaker of the size of a coin, which would only rattle with them.
+pub(crate) fn settled(tape: Tape, loud: f32, floor: f32) -> Tape {
+    let tape = tape.high(floor);
     let is = judge::loudness(&tape.s, tape.rate);
     let tape = tape.times(10f32.powf((loud - is) / 20.0));
     let over = tape.peak() / HIGHEST;
     if over <= 1.0 { return tape; }
-    let much = over.min(1.6);
+    let much = over.min(2.5);
     // Half of what is too much is rounded off, and the rest is made quieter.
-    tape.times(much / over).driven(1.0).to_peak(HIGHEST)
+    let tape = tape.times(much / over).driven(1.0).to_peak(HIGHEST);
+    // What was quiet has come up with it, so it is measured again.
+    let is = judge::loudness(&tape.s, tape.rate);
+    if is > loud { tape.times(10f32.powf((loud - is) / 20.0)) } else { tape }
 }
 
-fn kept(tape: Tape, loud: f32) -> Wave { Wave::of(&settled(tape, loud).faded(0.0015, 0.004)) }
+const FLOOR: f32 = 75.0;
+
+fn kept(tape: Tape, loud: f32, floor: f32) -> Wave { Wave::of(&settled(tape, loud, floor).faded(0.0004, 0.006)) }
 
 pub(crate) fn short_of(luck: Chance, takes: i64, loud: f32, make: impl Fn(Chance) -> Tape) -> Made {
-    Made::Short(Arc::new((0..takes).map(|n| kept(make(luck.why("take").nth(n)), loud)).collect()))
+    Made::Short(Arc::new((0..takes).map(|n| kept(make(luck.why("take").nth(n)), loud, FLOOR * 0.6)).collect()))
 }
 
 /// What a bed lies on. The takes must be long enough to grow into each other, and what
 /// keeps time has to hold a whole number of beats beside that ([`GROWS`]).
 pub(crate) fn ground(luck: Chance, name: &str, takes: i64, loud: f32, wide: f32, make: impl Fn(Chance) -> Tape) -> Ground {
-    let takes = (0..takes).map(|n| Wave::of(&settled(make(luck.why(name).nth(n)), BED_LOUD))).collect();
+    let takes = (0..takes).map(|n| Wave::of(&settled(make(luck.why(name).nth(n)), BED_LOUD, FLOOR))).collect();
     Ground { takes, loud, wide, alike: false }
 }
 
@@ -156,7 +164,7 @@ pub(crate) fn ground(luck: Chance, name: &str, takes: i64, loud: f32, wide: f32,
 pub(crate) struct Comes { pub takes: i64, pub many: usize, pub every: f32, pub loud: [f32; 2], pub differ: f32 }
 
 pub(crate) fn strewn(luck: Chance, name: &str, c: Comes, make: impl Fn(Chance) -> Tape) -> Strewn {
-    let takes = (0..c.takes).map(|n| kept(make(luck.why(name).nth(n)), BED_LOUD)).collect();
+    let takes = (0..c.takes).map(|n| kept(make(luck.why(name).nth(n)), BED_LOUD, FLOOR)).collect();
     Strewn { takes, many: c.many, every: c.every, loud: c.loud, differ: c.differ }
 }
 

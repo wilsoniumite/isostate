@@ -85,17 +85,17 @@ pub(super) fn sea(luck: Chance) -> Made {
         let foam = Tape::noise(MID, long, l.why("foam")).high(500.0).dull(1300.0).to_strength(0.42);
         low.with(&foam, 1.0).shaped(|t| 0.55 + 0.6 * slow.at(t))
     });
-    let breakers = strewn(luck, "breaker", Comes { takes: 4, many: 2, every: 9.0, loud: [0.7, 1.0], differ: 0.08 }, |l| {
-        let long = 6.0;
-        let falls = between(l.why("falls"), 1.3, 1.7);
+    let breakers = strewn(luck, "breaker", Comes { takes: 4, many: 2, every: 11.0, loud: [0.7, 1.0], differ: 0.08 }, |l| {
+        let long = 7.0;
+        let falls = between(l.why("falls"), 1.6, 2.1);
         let after = move |t: f32| (t - falls).max(0.0);
         // Before it falls the water is only heard to gather itself.
-        let boom = Tape::pink(MID, long, l.why("boom")).low(260.0).to_strength(1.0).shaped(|t| 0.5 * step(0.0, falls, t).powi(2) * (-after(t) * 1.1).exp() + 0.8 * step(falls - 0.12, falls + 0.08, t) * (-after(t) * 1.9).exp());
+        let boom = Tape::pink(MID, long, l.why("boom")).low(260.0).to_strength(1.0).shaped(|t| 0.55 * step(0.0, falls, t).powi(2) * (-after(t) * 1.0).exp() + 0.65 * step(falls - 0.25, falls + 0.2, t) * (-after(t) * 1.5).exp());
         // The foam opens upward as it bursts and closes slowly as it runs back.
-        let burst = Tape::noise(MID, long, l.why("burst")).swept(|t| 350.0 + 1900.0 * step(falls - 0.2, falls + 0.35, t) * (-after(t) * 0.35).exp(), 0.6).to_strength(1.0).shaped(|t| step(falls - 0.25, falls + 0.18, t) * (0.75 * (-after(t) * 1.6).exp() + 0.25 * (-after(t) * 0.55).exp()));
+        let burst = Tape::noise(MID, long, l.why("burst")).swept(|t| 350.0 + 1500.0 * step(falls - 0.5, falls + 0.6, t) * (-after(t) * 0.35).exp(), 0.6).to_strength(1.0).shaped(|t| step(falls - 0.55, falls + 0.35, t) * (0.6 * (-after(t) * 1.15).exp() + 0.4 * (-after(t) * 0.5).exp()));
         let fizz = wander(l, "fizz", 30.0);
-        let hiss = Tape::noise(MID, long, l.why("hiss")).high(1800.0).dull(3500.0).to_strength(0.32).shaped(|t| step(falls, falls + 0.9, t) * (-after(t) * 0.75).exp() * (0.6 + 0.6 * fizz.at(t)));
-        boom.with(&burst, 0.8).with(&hiss, 1.0).faded(0.3, 1.2)
+        let hiss = Tape::noise(MID, long, l.why("hiss")).high(1800.0).dull(3500.0).to_strength(0.30).shaped(|t| step(falls - 0.1, falls + 1.2, t) * (-after(t) * 0.75).exp() * (0.6 + 0.6 * fizz.at(t)));
+        boom.with(&burst, 0.8).with(&hiss, 1.0).faded(0.3, 1.6)
     });
     laid(luck, vec![wash], vec![breakers])
 }
@@ -106,14 +106,15 @@ pub(super) fn river(luck: Chance) -> Made {
     laid(luck, vec![ground(luck, "water", 3, 1.0, 0.8, |l| {
         let long = 6.5 + GROWS;
         let babble = wander(l, "babble", 4.0);
-        let mut water = Tape::pink(MID, long, l.why("rush")).high(180.0).low(900.0).to_strength(0.05);
-        for (n, at) in strewn_at(l.why("bubbles"), long, 420.0).into_iter().enumerate() {
+        let mut water = Tape::pink(MID, long, l.why("rush")).high(220.0).low(1100.0).to_strength(0.010);
+        for (n, at) in strewn_at(l.why("bubbles"), long, 230.0).into_iter().enumerate() {
             let one = l.why("bubble").nth(n as i64);
             // They come in clusters, where the water folds over a stone.
             if one.nth(3).unit() as f32 > 0.25 + babble.at(at) { continue; }
             // Many small ones and few large.
-            let size = glide(1.15, 8.0, (one.nth(1).unit() as f32).powf(1.5));
-            let loud = 0.02 * size.powf(0.6) / (0.05 + one.nth(2).unit() as f32).powf(0.5);
+            let size = glide(1.15, 6.5, (one.nth(1).unit() as f32).powf(2.4));
+            // A large one rings longer, and would drown the small ones if it were as loud.
+            let loud = 0.02 / size.sqrt() / (0.05 + one.nth(2).unit() as f32).powf(0.5);
             bubble(&mut water, at, size, loud, 0.10 * one.nth(4).unit() as f32);
         }
         water.dull(3800.0)
@@ -128,7 +129,7 @@ pub(super) fn crickets(luck: Chance) -> Made {
         let (a, b) = (wander(l, "a", 9.0), wander(l, "b", 0.5));
         Tape::noise(HIGH, 5.0 + GROWS, l.why("noise")).high(5000.0).band(8200.0, 1.6).shaped(|t| (0.25 + a.at(t)) * (0.3 + b.at(t)))
     });
-    let chirps = strewn(luck, "cricket", Comes { takes: 4, many: 6, every: 3.1, loud: [0.12, 0.7], differ: 0.045 }, |l| {
+    let chirps = strewn(luck, "cricket", Comes { takes: 4, many: 3, every: 5.2, loud: [0.2, 0.7], differ: 0.045 }, |l| {
         let mut notes = Vec::new();
         let pace = between(l.why("pace"), 0.29, 0.36);
         for c in 0..between(l.why("many"), 6.0, 10.0) as i64 {
