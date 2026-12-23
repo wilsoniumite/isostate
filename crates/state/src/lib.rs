@@ -96,6 +96,8 @@ pub struct State {
     pub(crate) of_old: Vec<build::OfOld>,
     /// The villages of the old country have their churches as soon as they are on the board.
     pub(crate) churches: bool,
+    /// Those churches, and the year each was built.
+    pub(crate) parish: Vec<(BuildId, SiteId, i16)>,
 }
 
 /// One ware in one town, if the board has it.
@@ -167,7 +169,14 @@ impl State {
             }
         }
         for (_, tag, answer) in done.ground.iter().filter(|a| public(a.0) && a.1 != NO_ANSWER) {
-            let Some(Asked::Ground { whose, build, size, built }) = self.slips.answer(*tag) else { continue };
+            let (whose, build, size, built) = match self.slips.answer(*tag) {
+                Some(Asked::Ground { whose, build, size, built }) => (whose, build, size, built),
+                Some(Asked::Church { build, built }) => {
+                    if let Ok(GroundDone::Site(site)) = answer { self.parish.push((build, *site, built)); }
+                    continue;
+                }
+                _ => continue,
+            };
             // Where somebody else stands, that old house never was.
             let Ok(GroundDone::Site(site)) = answer else { continue };
             if let Some(h) = self.hall_of(whose) { build::add_place(h, look, build, size, *site, built, 0.0); }
@@ -285,7 +294,7 @@ impl Part for State {
         for old in std::mem::take(&mut self.of_old) { build::of_old(self, look, tray, &old); }
         if self.churches && !look.board.villages.is_empty() {
             self.churches = false;
-            build::village_churches(look, tray);
+            build::village_churches(self, look, tray);
         }
         self.calls(look, done, tray);
         self.answers(look, done, tray);
@@ -320,6 +329,11 @@ impl Part for State {
         };
         board.councils.grow_to(self.councils.len(), Default::default());
         for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), ..c.line() }; }
+        // The churches of its villages stand on a council's list behind its own houses.
+        for (build, site, built) in &self.parish {
+            let Some(s) = night.land.sites.get(*site).filter(|s| s.gone.is_none()) else { continue };
+            if let Party::Council(t) = s.holder && let Some(line) = board.councils.get_mut(t) { line.public.push((*build, *site, *built)); }
+        }
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

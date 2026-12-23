@@ -231,7 +231,7 @@ impl Works {
         {
             w.at = t.middle;
         }
-        if w.small && w.river.is_some() { w.river = river(look, w.at, look.given(&PLOT_WITHIN)); }
+        if w.small && w.river.is_some() { w.river = crate::sums::streams_of(look, to); }
         if !w.small { w.road = road::look_up(look, w.at, to, w.good); }
         week::other_days(w, look);
         w.touched = look.day;

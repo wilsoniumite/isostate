@@ -113,10 +113,40 @@ pub fn load_t(look: &Look, list: &[(GoodId, f64)]) -> f64 {
 }
 
 /// Tonnes that come and go for one measure of the main product, before anybody knows with
-/// what it will be heated.
-pub fn load_each(look: &Look, recipe: RecipeId) -> f64 {
+/// what it will be heated, at a gate that stands here or there.
+pub fn load_each(look: &Look, town: TownId, at: Spot, recipe: RecipeId) -> f64 {
     let r = &look.facts.recipes[recipe];
-    (load_t(look, &r.makes) + load_t(look, &r.takes)) / r.makes[0].1
+    load_by_town(look, town, at, &r.makes, &r.takes) / r.makes[0].1
+}
+
+/// Of what goes out of a gate and comes in, the tonnes that have to go by the market of the
+/// town. All of it for a works in the town. One that stands among the villages has corn, wood
+/// and wool from the barns round it, and sells to the villages as well as to the town, and
+/// neither of these ever sees the market place (treaty 51).
+pub fn load_by_town(look: &Look, town: TownId, at: Spot, goes: &[(GoodId, f64)], comes: &[(GoodId, f64)]) -> f64 {
+    let Some(t) = look.board.towns.get(town).filter(|t| t.is_out(at)) else { return load_t(look, goes) + load_t(look, comes) };
+    let villagers = t.country as f64 / t.everybody().max(1) as f64;
+    let facts = look.facts;
+    let each = |list: &[(GoodId, f64)], by_town: &dyn Fn(GoodId) -> f64| list.iter().map(|(g, a)| load_t(look, &[(*g, *a)]) * by_town(*g)).sum::<f64>();
+    // What nobody makes grows by itself, on somebody's land.
+    let bought = each(comes, &|g| if facts.find.made_by[g].is_empty() { 0.0 } else { 1.0 });
+    let sold = each(goes, &|g| if facts.goods[g].serves.is_empty() { 1.0 } else { 1.0 - villagers });
+    bought + sold
+}
+
+/// The water that turns the small mills of a town. They stand in its villages, one on every
+/// stream that falls enough, so all of them together have the streams of the whole country and
+/// not the one that runs past the town. Gives the best of them, and the kilowatts of all.
+pub fn streams(look: &Look, tracts: impl Iterator<Item = TractId>) -> Option<(ReachId, f32)> {
+    let reaches: std::collections::BTreeSet<ReachId> = tracts.filter_map(|t| look.land.tracts.get(t)?.river).collect();
+    let all: Vec<(f64, ReachId)> = reaches.into_iter().filter_map(|r| Some((kilowatts(look, look.land.reaches.get(r)?), r))).filter(|r| r.0 > 0.5).collect();
+    let best = all.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?.1;
+    Some((best, all.iter().map(|r| r.0).sum::<f64>() as f32))
+}
+
+/// The same for a town that stands on the board.
+pub fn streams_of(look: &Look, town: TownId) -> Option<(ReachId, f32)> {
+    streams(look, look.board.tracts.iter().filter(|(_, l)| l.market == Some(town)).map(|t| t.0))
 }
 
 /// Reckons a plant's run afresh, at today's prices, at the pace it has and with the machines
@@ -148,7 +178,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         let used = |g: GoodId| w.shelf(g).is_some_and(|s| w.shelves[s].need > 0.0);
         let comes: Vec<(GoodId, f64)> = sum.takes.iter().filter(|t| !made(t.0)).copied().collect();
         let goes: Vec<(GoodId, f64)> = facts.recipes[line.recipe].makes.iter().filter(|m| !used(m.0)).copied().collect();
-        let load = load_t(look, &comes) + load_t(look, &goes);
+        let load = load_by_town(look, w.town, w.at, &goes, &comes);
         // The toll is paid by the load to whoever owns the way.
         put(&mut hands, carter, load * (w.road.tonne - w.road.toll).max(0.0) / cost::wage(look, w.town, carter).max(1e-9));
         let cart = load * w.road.tonne;

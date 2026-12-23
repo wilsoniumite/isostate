@@ -19,7 +19,7 @@ use crate::{
     hall::{Hall, Place, Wish, Wished},
     laws::InForce,
     services::{self, SERVICES, Service, Size},
-    slips::{Asked, NO_ANSWER},
+    slips::Asked,
 };
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
@@ -319,7 +319,7 @@ pub(crate) fn of_old(state: &mut State, look: &Look, tray: &mut Tray, old: &OfOl
 /// A church in every village of the old country where some hundreds live. They have stood for
 /// centuries and belong to the council, who is the parish as well: the menders ask it for their
 /// keep. They are no part of what it plans for the town.
-pub(crate) fn village_churches(look: &Look, tray: &mut Tray) {
+pub(crate) fn village_churches(state: &mut State, look: &Look, tray: &mut Tray) {
     let Some((service, build)) = Service::find("church").map(|n| &SERVICES[n]).and_then(|s| Some((s, look.facts.build(s.build)?))) else { return };
     let b = &look.facts.builds[build];
     let Size::Heads(seats) = service.size else { return };
@@ -339,9 +339,11 @@ pub(crate) fn village_churches(look: &Look, tray: &mut Tray) {
             plots.into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))
         })
         .collect();
-    for ((town, _), plot) in villages.iter().zip(plots) {
+    for ((town, v), plot) in villages.iter().zip(plots) {
         let Some(plot) = plot else { continue };
-        tray.ground(Party::Council(*town), NO_ANSWER, GroundAct::Take { holder: Party::Council(*town), what: SiteUse::Public(build), edge: plot.edge, gate: plot.gate, level_m: plot.work.level_m, town: Some(*town) });
+        let built = look.chance.who(v.key).why("when its church was built").between(1100.0, look.day.year() as f64) as i16;
+        let tag = state.slips.write(look.day, Asked::Church { build, built });
+        tray.ground(Party::Council(*town), tag, GroundAct::Take { holder: Party::Council(*town), what: SiteUse::Public(build), edge: plot.edge, gate: plot.gate, level_m: plot.work.level_m, town: Some(*town) });
     }
 }
 

@@ -128,7 +128,7 @@ impl Works {
         // The founder counted on the river, so the works has it: one of the many small mills of
         // a town as much as a mill with a leat of its own.
         if p.power == Power::Water && w.river.is_none() {
-            w.river = crate::sums::river(look, p.at, look.given(if w.small { &PLOT_WITHIN } else { &LEAT }));
+            w.river = if w.small { crate::sums::streams_of(look, p.town) } else { crate::sums::river(look, p.at, look.given(&LEAT)) };
         }
         w.touched = look.day;
         if p.buys.is_none() {
