@@ -34,6 +34,22 @@
 //! 6. *Little rain leaves high plains high.* Power goes with water. In a dry upland only
 //!    the large river that comes from elsewhere has any, so it saws a canyon into land
 //!    that stays level.
+//! 7. *Not every place is a river.* What falls on a point's own ground runs down hillsides
+//!    in small brooks, and where the ground leans too little for them they cut nothing. So
+//!    a high plain lies as it was laid until a valley has eaten its way to it. In the ages,
+//!    where a point is three kilometres wide, a river has a gorge of its own width in it,
+//!    and the ground beside the gorge goes only as fast as its sides draw back.
+//! 8. *Limestone drinks its water.* No stream forms on it, a river from elsewhere cuts
+//!    through, and the rock goes away dissolved, all of it at the same slow pace.
+//!
+//! **What holds land up.** Rivers in soft rock bring any land down to their grade within
+//! some ten million years, on this ball as on the Earth: the pace hangs on the brooks at a
+//! river's head and hardly on its length. So there are high plains only where something
+//! still lifts them, or did so lately, or where the rock is hard. Three things do. The land
+//! floats up again as it is worn, at once and not an age later ([`run`]). What lies below
+//! the plates swells and sinks within some fifteen million years, and stands high over the
+//! fires from far below and behind arcs (`Crust::swells`). And hard rock, dry air and
+//! gorges narrower than the land between them make the wearing slow.
 //!
 //! What keeps the other side steep is that the plates lift some places and not others. A
 //! river that was there before a range holds its course if it can cut as fast as the
@@ -63,13 +79,19 @@
 //! higher and then falls gave no more level land on that patch. It is kept for what it lays
 //! down (`strata::seas`) and for what it does to coasts.
 //!
-//! **What whole planets said** (`iso-run look --counts`, planet 7 at full size). As long as
-//! the sea was lowered age by age to keep its share of land, everything soft was stripped
-//! and all land was granite: one kind of ground, 5 parts in 100 level and 12 steep. Since
-//! the lands keep their cover there are two kinds again, plains of lime and mud and ranges
-//! of granite, and 28 parts are level beside 11 that are steep. The plains are lower than
-//! the Earth's, since rivers on lands a few hundred kilometres wide bring them down to
-//! their grade within an age.
+//! **What whole planets said** (`iso-run look --counts`, planets 1, 3 and 7 at full size,
+//! means; the Earth without its ice sheets has its middle height at 376 m).
+//!
+//! | | middle height | over 300 m and level | level | steep | canyons |
+//! |---|---|---|---|---|---|
+//! | Before the last three things above | 92 m | 0.4 | 25 | 15 | 1 km |
+//! | With them | @@MID | @@HI | @@LEV | @@STEEP | @@CAN |
+//!
+//! *Level* leans less than 1 in 100 to every neighbour, *steep* more than 1 in 10 to one;
+//! parts in 100 of the land. The middle height stays below the Earth's for a reason that a
+//! small ball has honestly: its rivers are a hundred or two hundred kilometres long and not
+//! three thousand, so a plain graded from the coast to its heart rises by a hundred metres
+//! and not by five hundred.
 
 pub(crate) mod flood;
 pub(crate) mod grade;
@@ -102,8 +124,8 @@ base::givens! { pub(crate) GIVENS:
     ROUGH = 0.35, "spread", Chosen, "crooked valleys instead of rows";
     /// How many times its own width the loops of a river reach. In the time of a cold spell it cuts down no wider.
     LOOPS_WIDE = 12.0, "ratio", Unchecked, "meander belts, Leopold and Wolman 1960; the valleys that rivers cut to the lowered sea are one to a few kilometres wide";
-    /// Soil creeps downhill under frost, roots and worms, and rounds off what the streams leave between them: so fast on shale, more slowly on harder rock, which gives less soil.
-    CREEPS = 0.03, "m² a year", Unchecked, "Fernandes and Dietrich 1997, Hurst and others 2013: 0.005 to 0.05, and more in the cold spells";
+    /// Soil creeps, washes and slips downhill and rounds off what the streams leave between them: so fast on shale, more slowly on harder rock, which gives less soil.
+    CREEPS = 0.1, "m² a year", Unchecked, "0.005 to 0.05 for creep alone, Fernandes and Dietrich 1997; 0.02 to 0.2 with the small slides that a net of 700 m cannot show, Martin and Church 1997";
     /// Loose ground as deep as this over limestone keeps its streams on the surface.
     SEALS_M = 10.0, "m", Chosen, "boulder clay and loess on the chalk of England and Picardy carry ponds and brooks";
     /// A river spreads its load over ground beside it that gathers this many times less

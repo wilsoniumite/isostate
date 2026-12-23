@@ -375,6 +375,14 @@ pub struct Counted {
     /// Leaning less than 1 in 100 to every neighbour; more than 1 in 10 to one of them.
     pub level: f64,
     pub steep: f64,
+    /// Higher than 300 metres and leaning less than 1 in 50: tablelands and high plains.
+    pub high_plain: f64,
+    /// Kilometres of river with such ground at least 200 metres above it on a fifth of all
+    /// that lies within three kilometres.
+    pub canyon_km: f64,
+    /// Lakes beside the land without them, and the largest river, m³ a second.
+    pub lakes: f64,
+    pub largest_river: f64,
     /// How many beds of each ore, and the share of the land that has one within reach.
     pub ores: Vec<(OreId, usize, f64)>,
     pub ages: Vec<CountedAge>,

@@ -141,8 +141,8 @@ base::givens! { pub(crate) GIVENS:
     ORDINARY_RUNOFF_M = 0.3, "m a year", Unchecked, "mean run-off of the Earth's land";
     /// Water begins to cut solid ground where the area it has gathered, times the square of the slope, is more than this. Below a gentler slope there is no stream, only hillside: so a high plain lies as it was laid until a valley has eaten its way to it.
     STREAM_BEGINS = 100.0, "m²", Unchecked, "Montgomery and Dietrich 1989 and 1992, 25 to 4,000 m² under grass and scrub";
-    /// What falls on a point's own ground does not run off in one stream but down hillsides, in brooks that gather no more than this. So the ground between two rivers is eaten from its edges, at the pace of a cliff that draws back: some kilometre in a million years in shale, some fifty metres in granite.
-    HILLSIDE_KM2 = 0.5, "km²", Unchecked, "cliffs of the Colorado Plateau draw back by 0.5 to 7 km in a million years, Schmidt 1989, those of the Drakensberg by 50 to 100 m, Fleming and others 1999";
+    /// What falls on a point's own ground does not run off in one stream but down hillsides, in brooks that gather no more than this. So the ground between two rivers is eaten from its edges, at the pace of a cliff that draws back: a kilometre and a half in a million years in shale, some fifty metres in granite.
+    HILLSIDE_KM2 = 2.0, "km²", Unchecked, "cliffs of the Colorado Plateau draw back by 0.5 to 7 km in a million years, Schmidt 1989, those of the Drakensberg by 50 to 100 m, Fleming and others 1999";
     /// Rain dissolves so much of ordinary rock and of limestone, for each metre of water that runs off, and washes the finest of it away where no stream runs.
     MELTS = 20.0, "m in a million years a m", Unchecked, "Gaillardet and others 1999 and Summerfield and Hulton 1994: 2 to 10 m in a million years from the large basins of the world";
     LIME_MELTS = 85.0, "m in a million years a m", WorkedOut, "0.22 kg of lime in a cubic metre of spring water, over 2,600 kg";
