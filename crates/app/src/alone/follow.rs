@@ -400,6 +400,21 @@ fn hungry(world: &World, setup: &Setup) {
         let weeks = g.coin.to_f64() / (heads * least * 0.85 * meals[g.town.index()] / 52.0).max(1e-9);
         row[if weeks < 1.0 { 4 } else if weeks < 8.0 { 5 } else { 6 }] += heads;
     }
+    // Where all coin lies: whoever has too little of it stops paying wages.
+    let mut coin: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    for (_, p) in world.books().purses().filter(|(_, p)| !p.closed) {
+        let who = match p.owner {
+            Party::Group(g) => format!("people on {:?}", board.groups[g].lives_on).to_lowercase(),
+            other => kind(other).to_string(),
+        };
+        coin.entry(who).or_default().0 += p.coin.to_f64();
+    }
+    for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        coin.entry(format!("people on {:?}", g.lives_on).to_lowercase()).or_default().1 += g.income.iter().map(|x| *x as f64).sum::<f64>() * (g.women + g.men + g.children) as f64;
+    }
+    let mut coin: Vec<_> = coin.into_iter().collect();
+    coin.sort_by(|a, b| b.1.0.total_cmp(&a.1.0));
+    println!("      coin in purses (income a year): {}", joined(coin.iter().map(|(who, c)| if c.1 > 0.0 { format!("{who} {} ({})", n(c.0), n(c.1)) } else { format!("{who} {}", n(c.0)) })));
     println!("      {:<14} {:>8} {:>8} {:>10} {:>8}   coin for: {:>8} {:>8} {:>8}", "hungry", "heads", "hungry", "pounds/yr", "at work", "<1 week", "1 to 8", "more");
     let mut rows: Vec<_> = by.into_iter().collect();
     rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]).then(a.0.cmp(&b.0)));
