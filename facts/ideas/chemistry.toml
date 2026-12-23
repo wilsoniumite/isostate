@@ -20,7 +20,7 @@ craft = "alkalis"
 wikipedia = "Leblanc process"
 mark = "unchecked"
 marks = { year = "read_before" }
-source = "From memory: Leblanc, 1791. Year: (INPI, 'La soude artificielle 1791'; Sicilia, 'Leblanc, Nicolas', Encyclopedia.com)"
+source = "From memory: Leblanc, 1791. Year: 1791 (INPI, 'La soude artificielle 1791'; Sicilia, 'Leblanc, Nicolas', Encyclopedia.com)"
 
 [[idea]]
 key = "gasworks"

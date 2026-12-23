@@ -100,7 +100,7 @@ craft = "programs"
 wikipedia = "Cloud computing"
 mark = "unchecked"
 marks = { year = "read_before" }
-source = "From memory: Amazon, 2006. Year: Amazon's EC2 rented computing by the hour from 24 August 2006: AWS"
+source = "From memory: Amazon, 2006. Year: Amazon's EC2 rented computing by the hour from 24 August 2006 (AWS)"
 
 [[idea]]
 key = "ai_accelerator"

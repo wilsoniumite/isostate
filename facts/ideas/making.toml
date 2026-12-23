@@ -78,7 +78,7 @@ craft = "factory_order"
 wikipedia = "Computer-integrated manufacturing"
 mark = "unchecked"
 marks = { year = "read_before" }
-source = "Design page 13. Year: ASEA ran a flexible system with one manned and two unmanned shifts from 1979 (Darrow (1986), appendix C, as docs/designs/ladders.md cites it)"
+source = "Design page 13. Year: ASEA ran a flexible system with one manned and two unmanned shifts from 1979 (Darrow (1986), appendix C, as the earlier version's page on ladders cites it)"
 
 [[idea]]
 key = "general_robot"

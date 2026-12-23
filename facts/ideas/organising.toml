@@ -106,7 +106,7 @@ craft = "selling"
 wikipedia = "Vehicle routing problem"
 mark = "unchecked"
 marks = { year = "read_before" }
-source = "Design page 13. Its gain is with the lorries that use it. Year: Britain allowed 38 tonnes on five axles from 1983 (Lyness (1992), as docs/designs/ladders.md cites it; 44 tonnes on six axles from 1 February 2001 (Hansard, written answer of that day))"
+source = "Design page 13. Its gain is with the lorries that use it. Year: Britain allowed 38 tonnes on five axles from 1983 (Lyness (1992), as the earlier version's page on ladders cites it; 44 tonnes on six axles from 1 February 2001 (Hansard, written answer of that day))"
 
 [[idea]]
 key = "resource_planning"

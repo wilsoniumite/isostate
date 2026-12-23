@@ -5,6 +5,8 @@
 //! size, the load and the stuff of the real thing, and set beside what that took. The sums
 //! have to give roughly that: within three times. What lies further off is a fault to be
 //! looked for in the formula, and never one to be hidden by a number chosen to fit.
+//!
+//! The pages of 23 December 2026 were read through a tool that answers questions about a page.
 
 use base::*;
 use facts::{Build, Catalogue, Does};
@@ -211,7 +213,7 @@ fn things(b: &Bench) -> Vec<Thing> {
         t("Plate of a locomotive's boiler, 1.2 m across, 8.3 bar", "mm", plate("wrought_iron", 1.2, 3.5, 8.3), 12.7, Unchecked, LIST, "wrought iron, riveted"),
         t("Plate of a Lancashire boiler, 2.1 m across, 10 bar", "mm", plate("mild_steel", 2.1, 8.5, 10.0), 20.0, Unchecked, LIST, "mild steel, riveted"),
         t("Wall of a cast-iron water main 300 mm across", "mm", plate("cast_iron", 0.3, 3.6, 15.7), 13.0, Unchecked, LIST, "60 m of head and 100 of surge"),
-        t("Steel in the Empire State Building", "tonnes a m2 of floor", frame(102.0, "steel_sections"), 0.203, Read, "57,480 short tons (AISC, 23 December 2026) for 257,211 m2 (Wikipedia, the same day)", "bays of 6 m: three beams, a girder and the pillar of the middle floor"),
+        t("Steel in the Empire State Building", "tonnes a m2 of floor", frame(102.0, "steel_sections"), 0.203, Read, "57,480 short tons (the American Institute of Steel Construction, as a search of 23 December 2026 quotes it) for 257,211 m2 (Wikipedia, the same day)", "bays of 6 m: three beams, a girder and the pillar of the middle floor"),
         t("Concrete in a tall frame", "m3 a m2 of floor", concrete(), 0.35, Unchecked, "0.3 to 0.4 by handbooks", "the tower block of facts/builds/homes.toml: floors, beams and pillars"),
         t("A rail of 1830", "kg a metre", rail("wrought_iron", 4.5), 17.4, Read, "35 lb a yard, Liverpool and Manchester (Wikipedia, Rail profile, 23 December 2026)", "a beam from sleeper to sleeper under an axle of 4.5 t"),
         t("A rail of 1900", "kg a metre", rail("mild_steel", 18.0), 45.0, Unchecked, LIST, "the same under 18 t"),
