@@ -70,6 +70,11 @@ impl Walls {
     }
 }
 
+/// Does the middle of a stretch come into an outline?
+pub(crate) fn enters(edge: &Ring, from: Spot, to: Spot) -> bool {
+    edge.holds(from) || edge.holds(to) || (0..edge.0.len()).any(|i| cross(from, to, edge.0[i], edge.0[(i + 1) % edge.0.len()]))
+}
+
 /// Where a stretch runs into an outline, or passes it nearer than so much.
 fn comes_near(edge: &Ring, from: Spot, to: Spot, aside_m: f64) -> Option<Spot> {
     if edge.holds(from) { return Some(from); }

@@ -82,8 +82,9 @@ pub(crate) struct Case<'a> {
     /// What ground costs where it has been asked, in squares some metres wide, and how wide.
     priced: RefCell<Priced>,
     square_cm: f64,
-    /// The yards that have been asked for: whether their owners would sell.
-    sells: RefCell<BTreeMap<SiteId, bool>>,
+    /// The yards that have been asked for: what their owners want for the whole of it, if they
+    /// would sell.
+    sells: RefCell<BTreeMap<SiteId, Option<f64>>>,
 }
 
 /// What ground costs, by row and column of its square. A search asks a million times about
@@ -135,12 +136,21 @@ impl Case<'_> {
         let own = self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M);
         let price = match self.bill.ground(at) {
             _ if drowned => f64::INFINITY,
-            Some(p) => p,
+            Some(p) => p * self.whole_yard(at),
             None if own => 0.0,
             None => f64::INFINITY,
         };
         self.priced.borrow_mut().put(key, price as f32);
         price
+    }
+
+    /// Nobody sells a strip out of the middle of his works. Whoever goes through a yard buys all of
+    /// it, and what a square metre of the strip comes to is that much more: it is reckoned as if he
+    /// went through from side to side.
+    fn whole_yard(&self, at: Spot) -> f64 {
+        let holds = |id: &SiteId| { let s = &self.land.sites[*id]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) };
+        let yard = self.land.sites_in(&Bounds::of(&[at]), NOW).into_iter().find(holds);
+        yard.map_or(1.0, |id| (maths::sqrt(self.land.sites[id].edge.area_m2()) / self.bill.buys).max(1.0))
     }
 
     /// The same where the line follows this, or nothing that is there.
@@ -170,14 +180,17 @@ impl Case<'_> {
         self.land.streets_in(&here.grown(PLOTS_M + beyond), NOW).into_iter().any(lined) && !self.land.sites_in(&here, NOW).into_iter().any(shut)
     }
 
-    /// Does a stretch run through a yard that nobody would sell, or so close by one that the way
-    /// has no room beside it? At its own two ends it may: a gate stands in a wall.
-    fn is_shut(&self, from: Spot, to: Spot) -> bool {
+    /// Pounds for the yards beside a stretch that it comes so near to that the way has no room: it
+    /// takes no more than a corner of them, and has to buy them whole. None where one of them is not
+    /// for sale, or the stretch runs through one that is not. At its own two ends the line may: a
+    /// gate stands in a wall.
+    fn corners_cut(&self, from: Spot, to: Spot) -> Option<f64> {
         let aside = self.bill.wide / 2.0 + MARGIN_M;
-        self.walls.yards(self.land, from, to, aside).any(|(id, at)| {
-            if self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M) { return false; }
-            !*self.sells.borrow_mut().entry(id).or_insert_with(|| {
-                let edge = &self.land.sites[id].edge;
+        let mut all = 0.0;
+        for (id, at) in self.walls.yards(self.land, from, to, aside) {
+            if self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M) { continue; }
+            let edge = &self.land.sites[id].edge;
+            let wants = *self.sells.borrow_mut().entry(id).or_insert_with(|| {
                 let n = edge.0.len();
                 let corner = |i: usize| Ring(vec![edge.0[i], edge.0[(i + 1) % n], edge.0[(i + 2) % n]]).middle();
                 let inside = std::iter::once(edge.middle()).chain((0..n).map(corner)).find(|s| edge.holds(*s));
@@ -197,9 +210,11 @@ impl Case<'_> {
         };
         if self.walls.near(from, to) {
             // Along an old track the yards beside it leave it as much room as it had.
-            if on != Some(How::Worn) && How::is_bought(on) && self.is_shut(from, to) { return f64::INFINITY; }
-            let n = (from.far(to) / CLOSE_M).ceil().max(1.0) as i32;
-            return (0..n).map(|i| at((i as f64 + 0.5) / n as f64)).sum::<f64>() / n as f64;
+            let corners = if on != Some(How::Worn) && How::is_bought(on) { self.corners_cut(from, to) } else { Some(0.0) };
+            let Some(corners) = corners else { return f64::INFINITY };
+            let long = from.far(to);
+            let n = (long / CLOSE_M).ceil().max(1.0) as i32;
+            return (0..n).map(|i| at((i as f64 + 0.5) / n as f64)).sum::<f64>() / n as f64 + corners / (self.bill.buys * long.max(1.0));
         }
         // Where one of the ends cannot be had, what lies between still may.
         if ends[0].is_finite() && ends[1].is_finite() { maths::lerp(ends[0], ends[1], share) } else { at(0.5) }
