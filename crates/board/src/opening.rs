@@ -1,8 +1,10 @@
 //! How a region stands on its first day (design page 15).
 //!
-//! `towns` draws the plan; every part then opens to it with a guess of its own; and
-//! `world` lets the region live for some years before 1750 until prices, stocks and
-//! people have settled on what the region's own rules make of them.
+//! `towns` says where the towns stand. Then a usual year of that country is worked out once, with
+//! its prices ([`TownYear`]), and the parts open to it: whoever has trades, benches, plants, crops
+//! or carts reads there how many. After that `world` lets the region live for some years before
+//! 1750, if it is asked to, until what the plan has wrong has been put right by the region's own
+//! rules.
 
 use base::*;
 use crate::LivesOn;
@@ -72,6 +74,9 @@ pub struct LandYear {
     /// Hours that felling a measure of each good of the woods takes. They grow whether or not
     /// anybody fells them, so what is felled is what is wanted.
     pub felled: Vec<(GoodId, f64)>,
+    /// What can be made in a yard of its farms, and for how many runs a year nature gives enough: no
+    /// more fish is landed than grows again, and none where there is no water near.
+    pub yards: Vec<(RecipeId, f64)>,
 }
 
 /// Hours a year of each head of people who live in one way, children and the old counted in.
@@ -207,8 +212,6 @@ pub struct WorkYear {
 pub enum WorkPlace {
     /// At somebody's own bench or hearth.
     Home,
-    /// Where the villages of the town dig for themselves.
-    Common(BedId),
     /// In plants of this size, all of them together.
     Plant { build: BuildId, size: f64 },
     /// In a yard of the farms: boats, hives.

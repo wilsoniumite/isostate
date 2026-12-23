@@ -202,6 +202,16 @@ base::givens! { pub GIVENS:
     /// A good goes to the next town of the old country where the cart costs no more than so much of
     /// its price.
     SENT_FOR = 0.5, "share", Chosen, "a guess: for a gap of half the price somebody loads a cart, and nobody has twice the price of his neighbour for long";
+    /// How much longer the road from town to town is than the flight of a crow.
+    WINDS = 1.25, "ratio", Unchecked, "usual for country roads; `towns` goes by the same";
+    /// How sharply the makers of an old country choose between two ways: at 7 of one that costs a tenth
+    /// more there is half as much. No two of them reckon alike, and no two have the same mill-stream or
+    /// the same corn at the door.
+    SHARPLY = 7.0, "power", Chosen, "a guess";
+    /// Under this part beside the cheapest a way is no way of the country.
+    HARDLY = 0.05, "share", Chosen, "a guess";
+    /// How a master's household lives beside a landlord's.
+    MASTERS_LIVE = 0.5, "share", Unchecked, "from memory of Massie's table of 1759: gentlemen some 300 pounds a year, master manufacturers and merchants 100 to 200";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.

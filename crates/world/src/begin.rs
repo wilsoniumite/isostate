@@ -1,9 +1,9 @@
 //! How a region begins (design page 15).
 //!
-//! The land is cut, the plan of the old country drawn, and every part opens to it with a
-//! guess of its own. Then the region lives for some years unseen, until prices, stocks and
-//! people have settled on what its own rules make of them. What the guesses were is soon
-//! forgotten.
+//! The land is cut, and `towns` says where the towns of the old country stand. Then one plan is
+//! worked out for its first day, with the prices that belong to it (`think_out`), and the parts open
+//! to that. After it the region lives for some years unseen, if it is asked to, until its own rules
+//! have put right what the plan has wrong.
 //!
 //! The day on which it is laid out is no day like others: nobody acts and no market meets.
 //! What the parts ask for as they open (purses, streets, the first churches) is carried out
@@ -220,6 +220,9 @@ impl World {
         }
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let mut wanted = vec![0.0f64; goods];
+        // What a thing costs to make of which there is only so much, but as many as anybody asked for.
+        let mut alone = vec![0.0f64; goods];
+        let caught = country.caught(&look!(self));
         let mut closed = 0;
         for tried in 0..TRIED {
             let corn = self.put_worth(&here, &lets, &never, &fetch);
@@ -229,10 +232,12 @@ impl World {
             let last = if tried == 0 { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             let hour = self.givens.get(&cost::FIRST_WAGE);
-            for (g, over) in year.wanted_over(&asks.with(), &country.beside()) {
+            for (g, over) in year.wanted_over(&asks.with(), &country.beside(), &caught) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
-                // What can be dug by whoever will pay for the digging is worth no less than that.
-                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > at_the_pit[g.index()]); }
+                // What can be dug or caught by whoever will pay for the work is worth no less than that.
+                if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }
+                let least = at_the_pit[g.index()].max(alone[g.index()]);
+                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > least); }
             }
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }

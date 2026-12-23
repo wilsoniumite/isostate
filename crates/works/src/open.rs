@@ -86,7 +86,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
         for work in &year.work {
             let (build, size, lode) = match work.place {
                 // Homes and farms open their own.
-                WorkPlace::Home | WorkPlace::Common(_) | WorkPlace::Yard { .. } => continue,
+                WorkPlace::Home | WorkPlace::Yard { .. } => continue,
                 WorkPlace::Plant { build, size } => (build, size, None),
                 WorkPlace::Pit { build, size, bed, at } => {
                     let Some(lode) = mine::next_ore(look, bed, at, 0.0) else { continue };

@@ -112,15 +112,22 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
   it sinks and arcs add little new land. That would move the continents.
 * **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
-  (200) are from memory. The plan of the first day (treaty 63) needs only about half of the hours the
-  people have. Three causes are known. Clogs serve the want for clothes at a seventh of what a coat
+  (200) are from memory. The plan of the first day (treaty 63) needs only about two thirds of the
+  hours the people have (planet 7; fewer where the land is good). Three causes are known. Clogs serve the want for clothes at a seventh of what a coat
   costs, so the plan clothes people in clogs and leaves the wheel and the loom, the largest industry
   of 1750, almost idle: shoes should come with an outfit and not stand in for one. Owners have more
   than they can spend on what is to be had in 1750. And the hours on a hectare in the facts are few
   beside what farm people of the time are said to have put into it.
-  Weak in the plan itself: hay is short on planet 7 (a quarter of what is wanted), a yard for boats
-  is planned for towns without water and then not built, servants are hours at a bench and no
-  household of a master has any living in, and no trade in the facts is a surveyor's.
+  Weak in the plan itself: hay is short everywhere (a tenth to a half of what is wanted), potatoes by
+  a quarter and fruit by half on some planets. Where a farmer by himself would plough nothing
+  nobody ploughs, however dear corn is: `LaidOut::ploughed` only multiplies what he would do, and it
+  stands at its bound of 20 where people are many. Trees are not the kind each town lacks most, but
+  what the whole country does. Swine eat half as much corn as people. Servants are hours at a bench
+  and no household of a master has any living in, and no trade in the facts is a surveyor's.
+  The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the weeks of the year.
+  Idle hands make what is asked for in vain (people, making.rs) only where nothing at all that is
+  made in the town would pay them, and that is hardly ever so: some eight times in a month among
+  1.4 million people.
 * **Purses and prices of the first day**: the first price of scrap iron (0.2 hours a tonne) is far
   too low; within four months it stands at 48,000 times that.
 

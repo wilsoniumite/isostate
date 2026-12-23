@@ -230,7 +230,6 @@ fn plan(world: &World, setup: &Setup, all: bool) {
             let r = &facts.recipes[w.recipe];
             let place = match w.place {
                 board::WorkPlace::Home => "at home".to_string(),
-                board::WorkPlace::Common(_) => "village pit".to_string(),
                 board::WorkPlace::Plant { build, .. } | board::WorkPlace::Yard { build, .. } | board::WorkPlace::Pit { build, .. } => facts.builds[build].name.clone(),
             };
             let row = by_whom[r.main().index()].entry(format!("{} {place}", r.name)).or_default();
