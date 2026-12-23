@@ -549,6 +549,7 @@ impl Eye<'_> {
         let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
+        held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);
         self.move_ground(&gate, r, &mut v, &mut g);
         self.stock(&gate, r, &mut v, &g);
         self.feed(&gate, r, &mut v, &g);

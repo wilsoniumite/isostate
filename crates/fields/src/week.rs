@@ -32,6 +32,8 @@ pub(crate) struct Rows<'a> {
     pub lives: &'a [Live],
     pub woods: &'a [Woods],
     pub lay: &'a Lay,
+    /// What an hour of work on each tract feeds.
+    pub food_hours: &'a [f32],
 }
 
 pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray) {
@@ -47,8 +49,9 @@ pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray) {
     for (i, t) in f.town_of.iter().enumerate() {
         if turns.get(*t as usize).is_some_and(|t| *t > 0) { lists[*t as usize].push(i as u32); }
     }
-    let Fields { farms, ground, soils, slots, lives, woods, towns, lay, .. } = &mut *f;
-    let rows = Rows { farms: &*farms, ground: &*ground, soils: &*soils, slots: &*slots, lives: &*lives, woods: &*woods, lay: &*lay };
+    if f.food_hours.len() != f.farms.len() { f.food_hours = held::food_hours(f); }
+    let Fields { farms, ground, soils, slots, lives, woods, towns, lay, food_hours, .. } = &mut *f;
+    let rows = Rows { food_hours: &*food_hours, farms: &*farms, ground: &*ground, soils: &*soils, slots: &*slots, lives: &*lives, woods: &*woods, lay: &*lay };
     let rows = &rows;
     let done: Vec<(Tray, Vec<Change>)> = towns
         .par_iter_mut()

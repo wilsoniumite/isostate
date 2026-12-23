@@ -84,6 +84,10 @@ pub struct Small {
     pub a_hectare: f32,
     pub wish: f32,
     pub reaps: u16,
+    /// Million kilocalories that those who live from it eat in a year, for each hectare of their
+    /// ploughland; and hectares of wild ground in their country that would feed them as well.
+    pub eats: f32,
+    pub free: f32,
 }
 
 /// What one group has of it.
@@ -317,10 +321,18 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     let lay = rows.lay;
     let mut s = std::mem::take(&mut tf.small);
     let on_common = on_common(look, tf);
-    let (mut ha, mut grass, mut common) = (0.0f32, 0.0f32, 0.0f32);
+    let (mut ha, mut grass, mut common, mut plough) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let (mut feeds, mut free) = (0.0f32, 0.0f32);
+    for i in list.iter().map(|i| *i as usize) {
+        let own = rows.farms[i].own;
+        plough += own * rows.ground[i][PLOUGH];
+        feeds += own * rows.ground[i][PLOUGH] * rows.food_hours.get(i).copied().unwrap_or(0.0);
+    }
+    let as_good = 0.7 * feeds / plough.max(1e-6);
     for i in list.iter().map(|i| *i as usize) {
         let g = &rows.ground[i];
         let own = rows.farms[i].own;
+        if rows.food_hours.get(i).is_some_and(|x| *x > as_good) { free += g[WILD]; }
         ha += own * fields_of(g);
         grass += own * (g[PASTURE] + 0.35 * g[PLOUGH] + 0.6 * g[MEADOW]);
         common += on_common * g[COMMON];
@@ -329,7 +341,10 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     let cows: f32 = lay.herds.iter().enumerate().map(|(h, k)| s.heads[h] * k.hours).sum::<f32>();
     s.a_hectare = if ha > 0.0 { (hours_a_year + cows * (1.0 - s.common)) / ha } else { 0.0 };
     s.reaps = reaps(rows, list, &s, &tf.comes);
+    s.free = free;
     share_out(look, town, tf, &mut s);
+    let heads: u32 = s.held.iter().filter_map(|h| look.board.groups.get(h.group)).filter(|g| g.lives_on == LivesOn::Land).map(|g| g.women + g.men + g.children).sum();
+    s.eats = if plough > 0.1 { heads as f32 * look.given(&cost::EATS) as f32 / plough } else { 0.0 };
 
     // From the most pressing work down, in four parts of about the same length.
     for (c, crop) in lay.crops.iter().enumerate() {
@@ -539,7 +554,11 @@ pub fn drifts(look: &Look, s: &Small, own: f32, would: f64) -> f32 {
 fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray) {
     let Some(to_purse) = tf.purse else { return };
     let to = Party::Farms(town);
+    // Nobody pays more for a field than it would take him to make one as good out of the wild, while
+    // there is enough of that for all who look for ground.
+    let clearing = (look.given(&BREAK_HOURS) + look.given(&STUMP_HOURS) + look.given(&FELL_BY_HAND)) * s.hour.max(tf.wage * 0.2) as f64 * look.given(&cost::WAITING) / 10_000.0;
     let fair = crate::owners::leaves_m2(tf);
+    let fair = if s.free > s.wish { fair.min(clearing) } else { fair };
     let Some(tract) = crate::owners::home_tract(look, town) else { return };
     for h in &mut s.held {
         let who = Party::Group(h.group);
@@ -792,6 +811,43 @@ pub(crate) fn eats_first(f: &Fields, i: usize) -> [(u16, f32); FIELDS_KEPT] {
     for (n, (_, c)) in best_food(f, i).into_iter().take(FIELDS_KEPT).enumerate() { plan[n] = (c, [0.3, 0.2, 0.12, 0.08][n]); }
     plan
 }
+
+/// Sees to it that so much of a tract's plan is food as the families on it eat. Whoever lives from
+/// a field sows his bread first and tobacco on what is left: he cannot wait to see what the market
+/// will have for him in March.
+pub(crate) fn bread_first(f: &Fields, i: usize, own: f32, eats: f32, plan: &mut [(u16, f32); FIELDS_KEPT]) {
+    if own <= 0.02 || eats <= 0.0 { return; }
+    let list = best_food(f, i);
+    let Some(&(_, best)) = list.first() else { return };
+    let crop = &f.lay.crops[best as usize];
+    let bears = f.lay.crop_at(i, best as usize).0[0] as f32 / 255.0 * f.feeds[best as usize] * crop.yields * (0.35 + 1.1 * f.lay.place[i].good) * 0.7;
+    let wants = own * (eats / bears.max(0.05)).min(FED_FROM);
+    let is_food = |c: u16| c != NONE && f.feeds.get(c as usize).is_some_and(|x| *x > 0.0);
+    let has: f32 = plan.iter().filter(|p| is_food(p.0)).map(|p| p.1).sum();
+    let sown: f32 = plan.iter().filter(|p| p.0 != NONE).map(|p| p.1).sum();
+    let mut lacks = wants - has;
+    if lacks <= 0.02 { return; }
+    // First ground that would have lain bare, then that of everything else.
+    let bare = (FED_FROM - sown).max(0.0).min(lacks);
+    let others = sown - has;
+    let less = if others > 0.0 { (1.0 - (lacks - bare) / others).max(0.0) } else { 1.0 };
+    lacks = bare + others * (1.0 - less);
+    for p in plan.iter_mut().filter(|p| p.0 != NONE && !is_food(p.0)) {
+        p.1 *= less;
+        if p.1 < 0.02 { *p = (NONE, 0.0); }
+    }
+    // Two kinds of it, so that no one bad summer takes everything.
+    let mut kinds: Vec<u16> = plan.iter().map(|p| p.0).filter(|c| is_food(*c)).collect();
+    for (_, c) in &list { if kinds.len() < 2 && !kinds.contains(c) { kinds.push(*c); } }
+    let each = lacks / kinds.len().max(1) as f32;
+    for c in kinds {
+        if let Some(p) = plan.iter_mut().find(|p| p.0 == c) { p.1 += each; continue; }
+        let at = plan.iter().position(|p| p.0 == NONE).or_else(|| (0..plan.len()).filter(|n| !is_food(plan[*n].0)).min_by(|a, b| plan[*a].1.total_cmp(&plan[*b].1)));
+        if let Some(at) = at { plan[at] = (c, each + if plan[at].0 == NONE { 0.0 } else { plan[at].1 }); }
+    }
+}
+/// The most of a field that bears food in a year: the rest has to lie fallow.
+const FED_FROM: f32 = 0.7;
 
 /// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it.
 pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
