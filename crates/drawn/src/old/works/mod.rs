@@ -17,7 +17,6 @@ pub mod furnaces;
 pub mod kit;
 pub mod diggers;
 pub mod plant;
-pub mod steel;
 pub mod trades;
 pub mod woodland;
 

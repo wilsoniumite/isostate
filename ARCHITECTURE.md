@@ -91,7 +91,8 @@ houses six times smaller, because every builder took "true" at its word.
 | `world` | the order of a day | economics |
 | `record` | every figure and every happening since the first day | why |
 | `game` | histories, going back, undo, saving | what is on the screen |
-| `kit` | the shapes of things (bare blocks until the drawn assets come over) | the economy |
+| `kit` | the list of everything that can be drawn, and a bare block for each | the economy |
+| `drawn` | how each piece of `kit` looks: houses, works, trains, plants, animals | the economy, places, the graphics card |
 | `scene` | what stands where on a given day | why it is there |
 | `draw`, `ui` | the graphics card; panels, letters, tooltips | what a town is |
 | `views`, `screens` | which figure each map and page shows | how the figure came about |
@@ -123,7 +124,7 @@ any list in `facts/`, any map view, all of the drawing.
 | What may come | Where |
 |---|---|
 | A good, material, recipe, machine, idea, law | an entry in `facts/`, a name in `words/` |
-| A kind of building and its look | an entry in `facts/builds/`, a piece in `kit` |
+| A kind of building and its look | an entry in `facts/builds/`, a piece in `kit`, its drawing in `drawn` |
 | A kind of way | an entry in `facts/ways.toml` |
 | Another way of dividing people | `people`, and one field on its page of the board |
 | Another way for prices to be found | `market` |
