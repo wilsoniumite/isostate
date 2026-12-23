@@ -312,6 +312,7 @@ impl Project {
             self.jobs.retain(|j| stands(look, me, j));
             self.debts = self.debts_a_week(look);
         }
+        if !matches!(self.phase, Phase::Ending(_)) && look.turn(self.key, 28, "what it owes") { self.count_debts(look); }
         match self.phase {
             Phase::Opening => {
                 if self.purse.is_some() && self.yard.is_some() {
@@ -362,7 +363,12 @@ impl Project {
         let soon = [now.max(ahead(covered * 0.5)), now.max(ahead(covered)), now.max(ahead(covered * 2.0))];
         let (kind, pledge) = self.loan();
         let top = self.return_on_rest(look);
-        buying::coin(look, tray, &by, kind, pledge, soon, top, self.pays_back_in(look));
+        // The last pound earns the whole house. But the lender adds his interest to the debt until it
+        // stands, and nobody knows how long that is: all that is owed, and a year's interest on it,
+        // has to come out of what the house will be worth.
+        let owes = self.debts(look) + soon[0];
+        let bears = (self.worth(look) / owes.max(1.0) - 1.0) / (self.weeks_left() / 52.0).max(1.0);
+        buying::coin(look, tray, &by, kind, pledge, soon, top.min(bears), self.pays_back_in(look));
     }
 
     /// Days until it could have paid back all of it: the building and the years in which
@@ -375,6 +381,21 @@ impl Project {
 
     fn buyer(&self) -> Option<Buyer<'_>> {
         Some(Buyer { party: self.party(), town: self.town, purse: self.purse?, yard: self.yard?, habit: &self.habit })
+    }
+
+    /// Also while the coin is still being gathered or the ground staked: whoever owes more than his
+    /// house will ever be worth cannot go on, and no more can his lender,
+    /// who would add interest to the debt for ever while it stands still.
+    fn count_debts(&mut self, look: &Look) {
+        let owes = self.debts(look);
+        if self.over.is_none() && owes > self.worth(look) {
+            self.over = Some(Over::GivenUp(Said::new("building.why.owes_too_much").with(Arg::Coin(Coin::from_f64(owes)))));
+        }
+    }
+
+    /// Everything it has borrowed and not paid back, with the interest on it.
+    pub(crate) fn debts(&self, look: &Look) -> f64 {
+        look.books.owes(self.party()).into_iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum()
     }
 
     /// Interest and repayment, by the promises that stand.
