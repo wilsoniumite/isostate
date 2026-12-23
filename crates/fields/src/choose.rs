@@ -610,8 +610,11 @@ impl Eye<'_> {
             let heads = p.grass as f64 * self.look.given(&GRASS_EATEN) / (eats * grass * summer).max(1e-6);
             let mut claim = Claim::default();
             claim.add(&one, heads, 1.0);
-            // Fences, once in some years.
-            let fence = self.look.given(&FENCE_HOURS) * gate.hour[OTHER];
+            // Fences, once in some years. Where a hectare feeds next to nothing nobody fences it, and
+            // the herder keeps them together: that is a range, and farther in "the fences get
+            // tighter" (Stella, 22 Dec).
+            let feeds = heads * eats * grass / self.look.given(&FENCED_FROM_T);
+            let fence = self.look.given(&FENCE_HOURS) * feeds.min(1.0) * gate.hour[OTHER];
             claim.cost += fence;
             claim.work += fence;
             if claim.leaves() > 0.0 || self.f.lives[self.i].herds.iter().any(|b| b.kind == h as u16) {
@@ -774,6 +777,8 @@ impl Eye<'_> {
     fn work_to_turn(&self, from: usize, to: usize, thick: f64, timber: f64) -> f64 {
         let g = |x: &Given| self.look.given(x);
         let open = match from {
+            // Beasts are driven onto wild grass as it is. Only the plough has to turn the sod.
+            WILD | IDLE if to == PASTURE => 0.0,
             WILD => g(&BREAK_HOURS),
             IDLE => g(&BREAK_HOURS) * 0.5,
             // Hedges and ditches round what was open to all.

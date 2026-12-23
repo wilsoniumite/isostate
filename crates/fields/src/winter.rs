@@ -44,7 +44,8 @@ pub struct Winters {
     /// part of the grass left over elsewhere that this takes.
     pub finds: f32,
     pub visited: f32,
-    /// Dry tonnes that they did not find where they stood, and found by walking, in about a year.
+    /// Dry tonnes that they did not find where they stood in months without growth, and those of
+    /// them that they found by walking, over about a year.
     pub lacked: f32,
     pub walked: f32,
     /// When it was last told of that beasts were killed for want of hay.
@@ -154,8 +155,8 @@ pub(crate) fn tell(look: &Look, town: TownId, tf: &mut TownFarm, tray: &mut Tray
 /// grass was left over on other tracts. Tomorrow they walk there.
 pub(crate) fn walk(tf: &mut TownFarm, d: &TownDay) {
     let w = &mut tf.winters;
-    w.lacked += d.lacked - w.lacked / DAYS as f32;
-    w.walked += d.walked - w.walked / DAYS as f32;
+    w.lacked += d.winter[0] - w.lacked / DAYS as f32;
+    w.walked += d.winter[1] - w.walked / DAYS as f32;
     // Whoever has grass to spare lets others onto half of it: he will want it himself.
     let there = 0.5 * d.spare;
     let finds = if d.lacked > 1e-6 { (there / d.lacked).min(1.0) } else { 0.0 };

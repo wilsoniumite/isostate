@@ -46,11 +46,12 @@ pub struct TownDay {
     pub placed: Vec<f32>,
     /// Of those, the young that were killed in their first weeks today.
     pub calves: Vec<f32>,
-    /// Dry tonnes that herds did not find where they stood, those they found by walking to somebody
-    /// else's grass, and what stood there ready to be bitten and was not.
+    /// Dry tonnes that herds did not find where they stood, and what stood ready to be bitten
+    /// elsewhere and was not.
     pub lacked: f32,
-    pub walked: f32,
     pub spare: f32,
+    /// Of the first of them and of those found elsewhere, what fell in months without growth.
+    pub winter: [f32; 2],
     /// Harvest of today and what it would have been in a usual year, in pounds.
     pub harvest: [f32; 2],
 }
@@ -74,7 +75,7 @@ impl TownDay {
         sum(&mut self.calves, &o.calves);
         sum(&mut self.harvest, &o.harvest);
         self.lacked += o.lacked;
-        self.walked += o.walked;
+        for k in 0..2 { self.winter[k] += o.winter[k]; }
         self.spare += o.spare;
         self.hay += o.hay;
         self.corn += o.corn;
@@ -98,6 +99,8 @@ struct Rules {
     wilts: f32,
     full: f32,
     bite: f32,
+    buried: f32,
+    stops: f32,
     worn: f32,
     heals: f32,
     wild: f32,
@@ -128,6 +131,8 @@ impl Rules {
             wilts: g(&GRASS_WILTS),
             full: g(&GRASS_FULL),
             bite: g(&GRASS_BITE),
+            buried: g(&SNOW_BURIES),
+            stops: g(&GRASS_STOPS),
             worn: g(&TURF_WORN),
             heals: g(&TURF_HEALS),
             wild: g(&WILD_GROWS),
@@ -406,7 +411,9 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     let grows = grass_grows(now.c, now.mm, p.wet) * r.grass * p.grass_fed * (0.5 + 0.7 * p.good) * (0.35 + 0.65 * live.turf);
     live.sward = (live.sward + grows * (1.0 - live.sward / r.full).max(0.0) - live.sward * r.wilts).max(0.0);
     // Other people's herds, that found nothing where they stood. Nobody lets them bite it short.
-    let left = if live.sward > 2.0 * r.worn { ha * live.sward * r.bite } else { 0.0 };
+    // Nor is there anything to be had under snow, but for what sheep scrape free.
+    let open = 1.0 - live.snow * r.buried;
+    let left = if live.sward > 2.0 * r.worn { ha * live.sward * r.bite * open } else { 0.0 };
     if live.herds.iter().all(|h| h.kind == NONE) {
         sum.spare += left;
         if ha > 0.0 { live.sward -= left * tf.winters.visited / ha; }
@@ -429,13 +436,17 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     let falls = r.scraps * (g[PLOUGH] + 0.3 * g[WOOD]);
     let scraps = at_the_door.min(falls / year);
     corn -= scraps;
-    let eaten = if ha > 0.0 { grass.min(ha * live.sward * r.bite) } else { 0.0 };
+    let eaten = if ha > 0.0 { grass.min(ha * live.sward * r.bite * open) } else { 0.0 };
     let left = (left - eaten).max(0.0);
     let guests = left * tf.winters.visited;
     if ha > 0.0 { live.sward -= (eaten + guests) / ha; }
     let walked = (grass - eaten) * tf.winters.finds;
     sum.lacked += grass - eaten;
-    sum.walked += walked;
+    // What walking saves of the hay shows in the months in which nothing grows.
+    if grows < r.stops * r.grass {
+        sum.winter[0] += grass - eaten;
+        sum.winter[1] += walked;
+    }
     sum.spare += left;
     live.guests += (guests - live.guests) / 7.0;
     live.away += (if grass > 0.0 { walked / grass } else { 0.0 } - live.away) / 7.0;

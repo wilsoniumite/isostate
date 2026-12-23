@@ -123,6 +123,8 @@ base::givens! { pub GIVENS:
     // ------------------------------------------------ grass and beasts
     /// Dry grass that grows on a good hectare on its best day.
     GRASS_BEST = 0.034, "t/ha a day", Unchecked, "gives four to five tonnes a year in England, unfed";
+    /// Share of the standing grass that lies out of reach under a full cover of snow.
+    SNOW_BURIES = 0.8, "share", Unchecked, "sheep and horses scrape some of it free, cattle hardly any";
     /// Dry grass that the food in a good hectare is enough for in a year, if nobody spreads any.
     GRASS_GROUND_FEEDS = 6.0, "t/ha a year", Unchecked, "clover and the air bring in 50 to 60 kg of nitrogen and the beasts leave most of what they eat on the ground; a tonne of grass holds 15 to 20 kg. Natural pastures in warm wet countries give 4 to 8";
     /// Below this share of its best grass counts as not growing.
@@ -173,6 +175,8 @@ base::givens! { pub GIVENS:
     THRESHED_WEEKS = 2.0, "weeks", Chosen, "a fortnight's bin";
     /// How much worse one kind of beast does on all the grass than on a little of it.
     SAME_BEASTS = 0.12, "share", Unchecked, "sheep and cattle together use a pasture better";
+    /// Dry tonnes that the beasts eat on a hectare in a year from which on it is fenced.
+    FENCED_FROM_T = 1.5, "t/ha", Unchecked, "half of what an English pasture gives; the ranges of the American plains, at a beast to ten hectares and more, stood open until wire was cheap";
     /// Hours a year for the fences and gates of a hectare of pasture.
     FENCE_HOURS = 6.0, "h/ha", Unchecked, "";
 
