@@ -125,16 +125,19 @@ impl Bank {
 
         let bears = if owed > 0.0 { ((has.hurried - first) / owed).clamp(0.0, 1.0) } else { 0.0 };
         let mut lost_here = 0.0;
+        let mut takes: Vec<(Party, PurseId, Coin)> = Vec::new();
         for (loan, owed) in &loans {
             let deal = look.books.deal(*loan);
             let lost = *owed - owed.share(bears);
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
             if deal.to == me_party { lost_here += lost.to_f64(); }
-            // A lender on farmland has the land for what it does not get back, and sells it.
-            if let (Party::Farms(town), Terms::Loan { against: Pledge::Ground(_), .. }) = (who, &deal.terms)
-                && lost.is_some()
-            {
-                tray.call(Call::GroundTaken { by: deal.to, purse: deal.to_purse, from: who, town, coin: lost });
+            // A lender on farmland has the land for what it does not get back, and sells it. One
+            // piece for all it had lent.
+            if matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { against: Pledge::Ground(_), .. })) && lost.is_some() {
+                match takes.iter_mut().find(|t| t.0 == deal.to) {
+                    Some(t) => t.2 += lost,
+                    None => takes.push((deal.to, deal.to_purse, lost)),
+                }
             }
             if bears > 0.0
                 && let Terms::Loan { days, .. } = deal.terms
@@ -142,6 +145,10 @@ impl Bank {
                 // Whoever takes it on begins without anything behind.
                 tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + days.max(365)) });
             }
+        }
+
+        if let Party::Farms(town) = who {
+            for (by, purse, coin) in takes { tray.call(Call::GroundTaken { by, purse, from: who, town, coin }); }
         }
 
         let deal = look.books.deal(id);

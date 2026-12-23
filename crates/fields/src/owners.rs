@@ -35,12 +35,14 @@ pub(crate) struct Lease {
     pub m2: i64,
     pub a_month: Coin,
     pub until: Option<Day>,
+    /// Rent that is due and has not been paid.
+    pub behind: Coin,
 }
 
 impl Lease {
     fn of(id: DealId, d: &Deal) -> Option<Lease> {
         let Terms::Lease { what: Leased::Farm { tract, m2 }, a_month } = d.terms else { return None };
-        Some(Lease { id, key: d.key, to: d.to, to_purse: d.to_purse, tract, m2, a_month, until: d.until })
+        Some(Lease { id, key: d.key, to: d.to, to_purse: d.to_purse, tract, m2, a_month, until: d.until, behind: d.behind })
     }
     /// The same rent for each square metre, over so many of them.
     fn over(&self, m2: i64) -> Terms { Terms::Lease { what: Leased::Farm { tract: self.tract, m2 }, a_month: self.a_month.times(m2 as f64 / self.m2.max(1) as f64) } }
@@ -128,6 +130,12 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
         for l in leases.iter().filter(|l| l.a_month.to_f64() * 12.0 > fair * l.m2 as f64 * 1.02) {
             let terms = Terms::Lease { what: Leased::Farm { tract: l.tract, m2: l.m2 }, a_month: Coin::from_f64(fair * l.m2 as f64 / 12.0) };
             out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms, until: l.until });
+        }
+        // And what stands against him from more than half a year ago the landlord strikes out: nobody
+        // has it, and a tenant who can never be quit goes in the night.
+        for l in &leases {
+            let old = l.behind - l.a_month.times(6.0);
+            if old.is_some() { out.book(l.to, TAG_PAY, BookAct::WriteOff { deal: l.id, coin: old }); }
         }
     } else {
         landlords(look, town, tf, purse, &leases, out);
