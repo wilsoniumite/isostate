@@ -29,7 +29,7 @@ in is divided by `own`.
 - **The harvest** goes into the family's own store. Wheat and rye are ground at home. They eat from
   there first, buy what is lacking, and sell a part each week of what will be left over at the next
   harvest. Whoever lives from a field sows his bread first.
-- **Hay, straw and the pig's corn** never leave the yard.
+- **Hay, straw, pig's corn** never leave the yard.
 
 ## Who gets the ground
 
@@ -58,9 +58,9 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
 
 ## Farms that need hands, and hands that need work
 
-What kept them apart, and is mended: the farm spent its coin on hedges in spring; the hungry asked the more
+Mended: the farm spent its coin on hedges in spring; the hungry asked the more
 for an hour the dearer bread was; rye fed nobody without a mill; a farm with full ricks and an empty purse
-could not pay. Now it pays in corn (`fields/hands.rs`, `Board::in_corn`). Not mended: when nobody is hired
+could not pay. It pays in corn (`fields/hands.rs`, `Board::in_corn`). Not mended: when nobody is hired
 the idle still come down only over months from the wage they remember.
 
 ## The first day
