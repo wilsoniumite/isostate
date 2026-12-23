@@ -65,7 +65,13 @@ pub(crate) fn make(h: &House, turn: u8, detail: Detail) -> Option<Mesh> {
         level: level(detail),
         dress: dress(h.wall, h.roof, year, framed, u32::from(turn), row, alike),
     };
-    let built = draw(&asked)?;
+    let mut built = draw(&asked)?;
+    // What was drawn with a least size of its own is made smaller where there is less ground, or it
+    // would stand in the house next door.
+    if let Some((lo, hi)) = built.model.solid.bounds() {
+        let (reach, room) = (hi.x.max(-lo.x) * 2.0 * built.scale, asked.w + units(4.0));
+        if reach > room { built.scale *= room / reach; }
+    }
     let mut taking = Taking { mirrored: built.mirrored, ..Taking::front().scaled(built.scale) };
     // Its front stands where the piece's front is.
     taking.shift[2] = units(deep) * 0.5 / built.scale - built.front;
@@ -123,7 +129,8 @@ fn draw(a: &Asked) -> Option<Built> {
         Style::Bungalow if a.year < 1944 => Some(a.housing(Kind::VerandaBungalow)),
         Style::Bungalow if a.year < 1957 && a.turn % 3 == 0 => Some(a.housing(Kind::PanelBungalow)),
         Style::Bungalow => Some(a.detached()),
-        Style::Estate if a.year < 1945 => Some(a.housing(Kind::CottageRow)),
+        // A whole row of cottages was drawn in one. One house of a row is a house of a terrace.
+        Style::Estate if a.year < 1945 && a.w >= units(16.5) => Some(a.housing(Kind::CottageRow)),
         Style::Estate => Some(a.terrace()),
         Style::LowFlats if a.year >= 1966 || (a.year >= 1953 && a.turn % 2 == 0) => Some(a.housing(Kind::DeckFlats)),
         Style::LowFlats => Some(a.low_flats()),

@@ -35,3 +35,5 @@ fn saved_and_opened() { passes("a game saved, closed and opened goes on the same
 fn one_thread_and_eight() { passes("one thread and eight live the same history") }
 #[test]
 fn pictures() { passes("a picture of the land and one of a page are made") }
+#[test]
+fn every_piece() { passes("every piece is put together, whatever its size and age") }

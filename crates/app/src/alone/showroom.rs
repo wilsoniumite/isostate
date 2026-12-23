@@ -12,7 +12,7 @@ use super::planet::save;
 use base::key_of;
 use glam::Vec3;
 use super::sheets::{self, Air};
-use kit::{AnimalState, Detail, Kit, Mesh, Piece, PieceWhat, Plain, State, TreeState};
+use kit::{AnimalState, WayPart, Detail, Kit, Mesh, Piece, PieceWhat, Plain, State, TreeState};
 use std::fmt::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -200,6 +200,54 @@ fn beasts() -> Vec<(base::Key, String)> {
         let f = &earth.facts;
         f.herd.iter().map(|h| &h.key).chain(f.animal.iter().map(|a| &a.key)).chain(f.plant.iter().map(|p| &p.key)).map(|k| (key_of(k), k.clone())).collect()
     })
+}
+
+/// All that is on the sheets in each of its turns, and then houses, works, trains and trees of
+/// whatever size, age and state comes out of a hat.
+pub fn many() -> Vec<Piece> {
+    let mut all = kit::showroom();
+    living(&mut all);
+    let shown: Vec<Piece> = all.into_iter().flat_map(|g| g.1).collect();
+    let mut out: Vec<Piece> = shown.iter().flat_map(|p| [0u8, 3, 6].map(|turn| Piece { turn, ..p.clone() })).collect();
+    let hat = base::Chance::new(key_of("pieces out of a hat").0);
+    for n in 0..9000i64 {
+        let own = hat.nth(n);
+        let pick = |why: &str, from: i64, to: i64| (from + own.why(why).below((to - from + 1) as u64) as i64) as u16;
+        let Some(shown) = shown.get(own.why("which").below(shown.len() as u64) as usize) else { continue };
+        let mut p = shown.clone();
+        p.turn = pick("turn", 0, 7) as u8;
+        let state = [State::InUse, State::Empty, State::Cold, State::Broken, State::Roofless][pick("state", 0, 4) as usize];
+        match &mut p.what {
+            PieceWhat::House(h) => {
+                (h.wide, h.deep, h.storeys, h.decade, h.state) = (pick("wide", 40, 420), pick("deep", 40, 260), pick("storeys", 0, if matches!(h.style, kit::Style::Slab | kit::Style::Tower) { 22 } else { 6 }) as u8, pick("decade", 170, 206) as u8, state);
+                // A tower stands on a square, and a slab is long.
+                if h.style == kit::Style::Tower { h.deep = h.wide.clamp(140, 300); h.wide = h.deep; }
+                if h.style == kit::Style::Slab { h.wide = h.wide.max(240); }
+                h.joined = [pick("left", 0, 1) == 1, pick("right", 0, 1) == 1];
+                h.shop = pick("shop", 0, 3) == 0;
+            }
+            PieceWhat::Plant(w) => {
+                use kit::PlantWhat::*;
+                // What stands about its middle is as deep as it is wide, and what is laid out is not
+                // much longer one way than the other.
+                let round = matches!(w.what, ArcFurnace | BlastFurnace | BottleKiln | RoundKiln | Chimney | Column | Converter | CoolingTower | Flare | Furnace | Gasholder | Reactor | Silo | Tank | Vat | WaterTower | Windmill | Turbine);
+                let wide = pick("wide", 15, if round { 500 } else { 1600 });
+                let deep = if round { wide } else if matches!(w.what, Wall | Gate | Conveyor | PipeBridge) { pick("thick", 3, 40) } else { pick("deep", i64::from(wide) * 3 / 10, i64::from(wide) * 13 / 10).max(12) };
+                (w.wide, w.deep, w.tall, w.decade, w.state) = (wide, deep, pick("tall", 20, 400), pick("decade", 170, 206) as u8, state);
+            }
+            PieceWhat::Tree { tall, .. } => *tall = pick("tall", 1, 800),
+            PieceWhat::Vehicle(v) => v.decade = pick("decade", 170, 206) as u8,
+            PieceWhat::Heap { wide, .. } => *wide = pick("wide", 5, 700),
+            PieceWhat::Ruin { wide, deep, tall } => (*wide, *deep, *tall) = (pick("wide", 20, 700), pick("deep", 20, 500), pick("tall", 10, 200)),
+            PieceWhat::Way(WayPart::StoneArch { long, high, .. }) => (*long, *high) = (pick("long", 5, 520), pick("high", 5, 700)),
+            PieceWhat::Mine(kit::MinePart::Tip { wide, tall, .. }) => (*wide, *tall) = (pick("wide", 20, 3000), pick("tall", 10, 900)),
+            PieceWhat::Farm(kit::FarmPart::Barn { wide, .. } | kit::FarmPart::SteelShed { wide }) => *wide = pick("wide", 30, 900),
+            PieceWhat::Public(kit::Public::Church { wide, .. }) => *wide = pick("wide", 30, 260),
+            _ => {}
+        }
+        out.push(p);
+    }
+    out
 }
 
 /// Every plant and every animal of the facts, as tall as a grown one usually is, and then the few
