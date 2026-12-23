@@ -25,6 +25,7 @@ mod same;
 mod setup;
 mod sheets;
 mod showroom;
+mod small;
 pub mod smoke;
 mod sounds;
 mod stopwatch;

@@ -13,7 +13,7 @@ const DECK: f32 = 6.0;
 
 pub(crate) fn size(p: &WayPart) -> [f32; 3] {
     match p {
-        WayPart::StoneArch { long, high, .. } | WayPart::TimberBridge { long, high } | WayPart::IronBridge { long, high } | WayPart::Truss { long, high } | WayPart::ConcreteBridge { long, high } => [dm(*long, 20.0), DECK, dm(*high, 5.0)],
+        WayPart::StoneArch { long, high, .. } | WayPart::TimberBridge { long, high } | WayPart::IronBridge { long, high } | WayPart::Truss { long, high } | WayPart::ConcreteBridge { long, high } | WayPart::Cable { long, high, .. } => [dm(*long, 20.0), DECK, dm(*high, 5.0)],
         WayPart::Pier { high, .. } => [3.0, DECK, dm(*high, 8.0)],
         WayPart::TunnelMouth { rail, .. } => if *rail { [11.0, 5.0, 8.5] } else { [12.0, 5.0, 7.0] },
         WayPart::Lock { high } => [30.0, 9.0, dm(*high, 3.0)],
@@ -21,13 +21,13 @@ pub(crate) fn size(p: &WayPart) -> [f32; 3] {
         WayPart::WindingHouse => [12.0, 8.0, 7.0],
         WayPart::EngineShed => [11.0, 5.0, 4.5],
         WayPart::Station { size, decade } => {
-            let long = [12.0, 24.0, 48.0, 90.0][usize::from(*size).min(3)];
+            let long = [12.0, 24.0, 48.0, 90.0, 110.0][usize::from(*size).min(4)];
             [long, if *size >= 3 { 26.0 } else { 9.0 }, if *decade < 195 { 4.0 } else { 5.0 }]
         }
         WayPart::SignalBox => [4.5, 3.5, 5.5],
-        WayPart::Signal => [0.6, 0.6, 6.5],
+        WayPart::Signal { .. } => [0.6, 0.6, 6.5],
         WayPart::BufferStop => [2.6, 1.6, 1.4],
-        WayPart::Crossing => [9.0, 5.0, 1.3],
+        WayPart::Crossing { .. } => [9.0, 5.0, 1.3],
         WayPart::Quay { long } => [dm(*long, 30.0), 6.0, 2.0],
         WayPart::Lighthouse => [7.0, 7.0, 26.0],
         WayPart::HarbourCrane { decade } => match decade {
@@ -35,11 +35,11 @@ pub(crate) fn size(p: &WayPart) -> [f32; 3] {
             185..197 => [6.0, 6.0, 18.0],
             _ => [16.0, 26.0, 48.0],
         },
-        WayPart::Pylon => [7.0, 7.0, 38.0],
+        WayPart::Pylon { .. } => [7.0, 7.0, 38.0],
         WayPart::Substation => [24.0, 18.0, 6.0],
         WayPart::Lamp { .. } => [0.5, 0.5, 4.5],
         WayPart::TollHouse => [5.5, 5.5, 2.8],
-        WayPart::PetrolStation => [18.0, 14.0, 5.0],
+        WayPart::PetrolStation { .. } => [18.0, 14.0, 5.0],
         WayPart::MarketStall => [2.6, 2.0, 2.4],
     }
 }
@@ -49,7 +49,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
     let o = Vec3::ZERO;
     match p {
         WayPart::StoneArch { ink, .. } => arches(b, w, d, t, *ink),
-        WayPart::ConcreteBridge { .. } => {
+        WayPart::ConcreteBridge { .. } | WayPart::Cable { .. } => {
             deck(b, w, d, t, 0.9, Ink::Concrete, Ink::Concrete);
             legs(b, w, d, t - 0.9, 22.0, 1.2, Ink::Concrete);
         }
@@ -178,7 +178,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
             b.roof(vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), Roof { form: RoofForm::Gable, rise: t * 0.3, over: 0.2, ends: 0.2, along_x: true, ink: Ink::Slate, gable: Ink::DarkBrick });
             b.door(walls(lo, hi)[1], d * 0.5, [d * 0.5, t * 0.6], Ink::Coal);
         }
-        WayPart::Signal => {
+        WayPart::Signal { .. } => {
             b.drum(o, 0.35, 0.25, t, 6, Ink::Limewash, Some(Ink::Iron));
             let up = if turn % 2 == 0 { 0.0 } else { 0.7 };
             b.bar(vec3(0.0, t * 0.92, -0.2), vec3(1.6, t * 0.92 + up, -0.2), 0.28, Ink::Paint2);
@@ -190,7 +190,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
             }
             b.cube(vec3(-w / 2.0, t * 0.65, -d * 0.5), vec3(w / 2.0, t, -d * 0.3), Ink::Paint2);
         }
-        WayPart::Crossing => {
+        WayPart::Crossing { .. } => {
             // Gates that shut the road.
             for (x, turned) in [(-0.5, 0.0), (0.5, PI)] {
                 b.put(vec3(x * w, 0.0, x * d), turned, |b| {
@@ -248,7 +248,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
                 b.stand(vec3(0.0, t * 0.56, -d * (0.5 + 0.1 * turn as f32)), 6.0, 2.5, 2.4, Ink::Paint1);
             }
         }
-        WayPart::Pylon => {
+        WayPart::Pylon { .. } => {
             b.lattice(o, w, 1.4, t, Ink::Steel);
             for (y, reach) in [(0.72, 7.0), (0.83, 5.5), (0.94, 4.2)] {
                 b.bar(vec3(-reach, t * y, 0.0), vec3(reach, t * y, 0.0), 0.35, Ink::Steel);
@@ -281,7 +281,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
                 b.cube(vec3(-0.18, high + 0.15, -2.2), vec3(0.18, high + 0.32, -1.5), Ink::LitGlass);
             }
         }
-        WayPart::PetrolStation => {
+        WayPart::PetrolStation { .. } => {
             for x in [-0.3, 0.3] {
                 b.stand(vec3(x * w, 0.0, -d * 0.2), 0.5, 0.5, t, Ink::Limewash);
                 b.stand(vec3(x * w, 0.0, -d * 0.2 + 1.0), 0.8, 0.5, 1.6, Ink::Paint1);

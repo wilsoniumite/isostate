@@ -3,7 +3,7 @@
 
 use super::goods::{head, spare};
 use super::timeline::change;
-use super::{Ctx, tips};
+use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::held::{self, Rank};
@@ -109,7 +109,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
                     term(c.num(r.people, Unit::Count), TextLook::Number, tip("term.people").title(Arg::Town(r.town)).figure(c.figure(figures::PEOPLE, At::Town(r.town)))),
                     term(c.num(r.real_wage, Unit::Ratio), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
                     change(c, Some(r.people), r.was),
-                    r.trade.map_or(El::Nothing, |g| El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) }),
+                    r.trade.map_or(El::Nothing, |g| pictured::filled(c, Thing::Good(g), 17.0, El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) })),
                     mark(c.icon("goto"), 14.0, Act::GoTo(t), tip("card.go")),
                 ],
                 act: Some(Act::Choose(t)),

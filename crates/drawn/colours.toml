@@ -256,7 +256,7 @@ gravel = "#bfb08f"
 # sedum on a green roof (it grows: winter takes it as it takes a garden)
 green_roof = "#769553"
 # a row of solar panels
-solar_panel = "#4a5a72"
+solar_panel = "#2a4a7c"
 # the bright panels of the 1960s, a balcony's front, a retailer's band
 panels = ["#c65b45", "#4f8a9a", "#d9a443", "#e8cc7e"]
 

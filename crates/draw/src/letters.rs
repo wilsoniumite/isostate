@@ -2,11 +2,15 @@
 
 use crate::card::Card;
 use crate::hand::Inked;
+use crate::sheet::Picture;
 use std::collections::BTreeMap;
 
 const WIDE: u32 = 2048;
 const FIRST: u32 = 512;
 const TALLEST: u32 = 4096;
+
+/// Pictures in colours are kept under numbers that no letter can have.
+pub(crate) const PICTURE: u64 = 1 << 49;
 
 struct Kept { wide: u32, high: u32, dots: Vec<u8>, place: Option<[u32; 2]> }
 
@@ -54,6 +58,14 @@ impl Letters {
     pub fn keep(&mut self, id: u64, wide: u32, high: u32, dots: Vec<u8>) {
         if dots.len() < (wide * high) as usize { return; }
         self.kept.insert(id, Kept { wide, high, dots, place: None });
+    }
+    /// The sheet has one number to a dot. So a picture in colours lies on it as four squares side by
+    /// side: how red, how green, how blue, how solid.
+    pub fn keep_picture(&mut self, p: &Picture) {
+        let (wide, high) = (p.wide as usize, p.high as usize);
+        if p.dots.len() < wide * high * 4 { return; }
+        let dots = (0..high).flat_map(|y| (0..4).flat_map(move |k| (0..wide).map(move |x| (y * wide + x) * 4 + k))).map(|i| p.dots[i]).collect();
+        self.keep(PICTURE | p.id as u64, p.wide * 4, p.high, dots);
     }
     pub fn corner(&self, id: u64) -> Option<[i32; 2]> { self.corners.get(&id).copied() }
     pub fn keep_own(&mut self, id: u64, inked: Inked) -> [i32; 2] {

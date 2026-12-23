@@ -23,7 +23,7 @@ use crate::{LARGER, Lit, Placed, When};
 use base::*;
 use board::Thing;
 use facts::{Plant, PlantShape};
-use kit::{AnimalState, Piece, PieceWhat, TreeState};
+use kit::{AnimalState, FieldPart, Ink, Piece, PieceWhat, TreeState};
 use land::{Tract, Use};
 use record::Sight;
 use stands::{Stand, choose, stand_of};
@@ -360,6 +360,9 @@ fn far_trees(scope: &Scope, out: &mut Laid) {
     });
 }
 
+/// How long one piece of a row of bushes is, in metres of life.
+const BUSHES_M: f64 = 10.0;
+
 /// Trees in rows: planted to be felled, or to bear fruit.
 fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
     let all = &scope.sight.facts;
@@ -379,7 +382,8 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         for lot in plan.lots.iter().filter(|l| matches!(l.what, Use::Planted | Use::Orchard)) {
             let (step, across) = match lot.what {
                 Use::Planted => (13.0 * every, 17.0 * every),
-                _ if bush => (7.0 * every, 12.0 * every),
+                // A row of vines or of tea is one piece after another, end to end.
+                _ if bush => (BUSHES_M * LARGER as f64 * every, 9.0 * every),
                 _ => (19.0 * every, 21.0 * every),
             };
             let middle = plan.uv(lot.middle, natural(lot.middle));
@@ -400,9 +404,14 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let grown = ((since + 1.5) / plant.grown_years.max(5.0)).clamp(0.06, USUAL);
                         let state = (grown < 0.25).then_some(TreeState::Young);
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
+                    } else if bush {
+                        let on = plan.sheet([uv[0] + 1.0, uv[1]], natural);
+                        let along = maths::atan2(on[1] - at[1], on[0] - at[0]);
+                        let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Field(FieldPart::Row { ink: Ink::DarkLeaf, tall: 13 }), turn: (unit(key, 2) * 8.0) as u8 }));
+                        let size = (LARGER as f64 * every) as f32;
+                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });
                     } else {
-                        let (shape, tall) = if bush { (PlantShape::Shrub, 14) } else { (PlantShape::Broadleaf, 48) };
-                        let costume = Costume::Tree { key: Key(0), shape, tall, hard: true, sheds: true, blooms: Some(3), tract: *id, turn: (unit(key, 2) * 4.0) as u8 };
+                        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: 48, hard: true, sheds: true, blooms: Some(3), tract: *id, turn: (unit(key, 2) * 4.0) as u8 };
                         let piece = out.piece(costume);
                         let size = (LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3))) as f32;
                         out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: (unit(key, 4) * maths::TAU) as f32, size: [size; 3], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });

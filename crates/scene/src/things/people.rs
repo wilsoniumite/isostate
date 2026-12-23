@@ -12,7 +12,7 @@ use kit::{PersonState, Piece, PieceWhat};
 use std::sync::Arc;
 
 /// Which of the four ages of dress a year belongs to.
-pub(super) fn dress(year: i32) -> u8 { match year { ..1815 => 0, 1815..1914 => 1, 1914..1965 => 2, _ => 3 } }
+pub(crate) fn dress(year: i32) -> u8 { match year { ..1815 => 0, 1815..1914 => 1, 1914..1965 => 2, _ => 3 } }
 
 /// Metres a second that people are drawn to walk: larger than life they take larger steps.
 const WALKS: f32 = 1.35 * 1.6;
