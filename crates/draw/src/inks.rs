@@ -187,14 +187,17 @@ impl Palette {
     pub const BYTES: u64 = ((GROUND_INKS + PIECE_INKS) * 32) as u64;
 }
 
-/// Behind the inks of the pieces: how many times as red, green and blue as in summer a leaf is
-/// that has a colour of its own. It goes with the leaves of the small set.
+/// Behind the inks of the pieces: toward which green a leaf leans that has a colour of its own, now
+/// and in a drought, and how far. It goes with the leaves of the small set, but by its hue only. A
+/// pale leaf that was made as many times redder as a dark one would be pink.
 const TURN_OF_LEAVES: usize = 52;
 fn turn_of_leaves(season: f32, strong: f32) -> InkRow {
     let leaf = piece(Ink::Leaf);
     let (now, summer) = (row(&leaf, season, strong), linear(leaf.year[2]));
-    let times = |c: [f32; 4]| std::array::from_fn(|i| if i < 3 { c[i] / summer[i] } else { 0.6 });
-    InkRow { now: times(now.now), dry: times(now.dry) }
+    let off: f32 = (0..3).map(|i| (now.now[i] - summer[i]).abs()).sum::<f32>() / summer.iter().sum::<f32>();
+    let [r, g, b, _] = now.now;
+    let [x, y, z, _] = now.dry;
+    InkRow { now: [r, g, b, (off * 1.4).min(0.55)], dry: [x, y, z, 0.6] }
 }
 
 fn row(s: &Shades, season: f32, strong: f32) -> InkRow {

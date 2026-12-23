@@ -47,7 +47,7 @@ const PLANTS: &[(&[&str], P)] = &[
     (&["juniper"], P::Juniper),
     (&["ash", "walnut"], P::Ash),
     (&["crack_willow"], P::Willow),
-    (&["yew", "podocarp"], P::Yew),
+    (&["yew"], P::Yew),
     (&["holly"], P::Holly),
     (&["hawthorn", "blackthorn"], P::Hawthorn),
     (&["hazel"], P::Hazel),
@@ -57,7 +57,7 @@ const PLANTS: &[(&[&str], P)] = &[
     (&["grass_tree", "cabbage_tree"], P::Vellozia),
     (&["maple", "beech", "hornbeam", "wild_cherry", "southern_beech"], P::Maple),
     (&["tulip_tree"], P::TulipTree),
-    (&["western_hemlock"], P::Hemlock),
+    (&["western_hemlock", "podocarp"], P::Hemlock),
     (&["grey_mangrove"], P::Baen),
     (&["red_mangrove"], P::Goran),
     (&["nipa_palm"], P::Golpata),
@@ -148,7 +148,13 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
     let crown = [&green.evergreen, &green.leaves, &green.bare].into_iter().filter_map(|b| b.bounds()).map(|b| b.1.y).fold(0.0f32, f32::max);
     if crown <= 0.0 { return None; }
     if state == TreeState::Bare && green.bare.is_empty() && !green.leaves.is_empty() { limbs(&mut green.bare, Vec3::ZERO, crown / 0.11, round, *pal.foliage.bare_limb); }
-    let taking = Taking::front().scaled(height / crown / crate::taken::METRE);
+    // The scene leaves so much room round a crown as its shape wants. A crown drawn much wider would
+    // stand in its neighbours, and over the road.
+    let reach = [&green.evergreen, &green.leaves].into_iter().filter_map(|b| b.bounds()).map(|(lo, hi)| (hi.x - lo.x).max(hi.z - lo.z)).fold(0.0f32, f32::max) * height / crown;
+    let room = Plain.stands_on(&Piece { what: PieceWhat::Tree { key, shape, tall, hard: true, state: if state == TreeState::Young { state } else { TreeState::Leaf } }, turn })[0] * 1.35;
+    let high = height / crown;
+    let woody = matches!(shape, PlantShape::Broadleaf | PlantShape::Conifer | PlantShape::Umbrella | PlantShape::Mangrove);
+    let taking = Taking { scale: [if woody && reach > room { high * room / reach } else { high }, high], ..Taking::front() };
     let mut out = Mesh::default();
     taking.plain(&green.evergreen, &mut out);
     let leaf = |c: Rgba| [c[0], c[1], c[2], marks::LEAF];

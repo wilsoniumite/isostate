@@ -67,10 +67,13 @@ fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
     out.colour = to_light(own);
     out.how = vec2<f32>(1.0, 0.0);
     if (ink == LEAF) {
-        // How many times as red, green and blue as in summer.
+        // As light as it is of its own, and nearer to the green of the month.
         let turn = palette.pieces[52];
-        out.colour = min(out.colour * mix(turn.now.rgb, turn.dry.rgb, dry), vec3<f32>(1.0));
-        out.how.x = turn.now.w;
+        let weigh = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let light = dot(out.colour, weigh);
+        out.colour = mix(out.colour, turn.now.rgb * (light / dot(turn.now.rgb, weigh)), turn.now.w);
+        out.colour = mix(out.colour, turn.dry.rgb * (light * 1.12 / dot(turn.dry.rgb, weigh)), turn.dry.w * dry);
+        out.how.x = 0.6;
     }
     if (ink == GLASS) { out.how = vec2<f32>(0.3, 0.5); }
     if (ink == METAL) { out.how = vec2<f32>(0.8, 0.22); }
