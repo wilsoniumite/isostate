@@ -39,7 +39,7 @@ without compiling:
 |---|---|
 | `--as-if-written --stuck` | what cannot be begun even if nothing were unwritten: a furnace that needs its own iron. The good at the head of the list is where the ring has to be broken |
 | `--as-if-written --late 5` | what can be made only years after history had it, and what it waits for: a pit of 1839 that wants electric motors |
-| `--hangs-on` | what a land goes without that lacks one ore or one crop. Where much hangs on a small thing, history mostly had a second way |
+| `--hangs-on` | what a land goes without: whole kinds of land by their weather, two things lacking at once, and each ore and crop by itself. Where much hangs on a small thing, history mostly had a second way |
 | `--costs --year 1750,1900 --of wheat,coal` | the hours in a thing. `--good NAME` sets its ways side by side, the cheapest first |
 
 The loader stops only for what cannot be read: a missing bracket, a field that is not there,
