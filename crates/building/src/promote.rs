@@ -628,6 +628,7 @@ impl Building {
     #[allow(clippy::too_many_arguments)]
     fn stop(&self, look: &Look, kind: &WayKind, end: End, toward: Spot, tonnes: f64, people: f64, years: f64, which: u8) -> Option<(Spot, Vec<Also>)> {
         if end.works.is_some() { return Some((end.spot, Vec::new())); }
+        if matches!(kind.medium, Medium::Pipe | Medium::Wire) { return Some((beside_town(look, end, toward), Vec::new())); }
         if let Some(s) = self.stops.iter().filter(|s| s.town == end.town && s.medium == kind.medium && !s.at_works).min_by(|a, b| a.spot.far(toward).total_cmp(&b.spot.far(toward)).then(a.spot.cmp(&b.spot))) {
             return Some((s.spot, Vec::new()));
         }
@@ -667,6 +668,22 @@ pub fn leg_between(me: &Building, look: &Look, home: TownId, kind: WayKindId, to
     let seen = cost::Prices::new(*look, home);
     let leg = me.leg(look, home, kind, ends, &case, &waits, &Takings::default(), &Payer::Company, &seen, bears, &mut Vec::new()).ok()?;
     (me.hope(look, home, leg.a_year, leg.weeks).worth() >= leg.cost).then_some(leg)
+}
+
+/// Where a pipe or a wire comes to a town: at its edge, on open ground, from where what lies under
+/// the streets leads on. No mast stands in the market place.
+fn beside_town(look: &Look, end: End, toward: Spot) -> Spot {
+    let out = begin::radius_m(look, end.town) + 150.0;
+    let straight = maths::atan2(toward.y as f64 - end.spot.y as f64, toward.x as f64 - end.spot.x as f64);
+    let is_free = |s: Spot| {
+        let here = geo::Bounds::of(&[s]);
+        look.land.tract_at(s).is_some_and(|t| look.land.tracts[t].held.iter().any(|h| !matches!(h.what, land::Use::Water | land::Use::Town)))
+            && !look.land.sites_in(&here.grown(30.0), look.day).into_iter().any(|id| look.land.sites[id].edge.holds(s))
+            && look.land.streets_in(&here.grown(60.0), look.day).is_empty()
+    };
+    // The nearest side first, then further and further round, and further out.
+    let turns = [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2];
+    [1.0, 1.5, 2.2].iter().flat_map(|far| turns.iter().map(move |t| (far, t))).map(|(far, t)| end.spot.step(straight + t, out * far)).find(|s| is_free(*s)).unwrap_or(end.spot)
 }
 
 /// What a line of a kind ends in, and how large it has to be for so much a year.
