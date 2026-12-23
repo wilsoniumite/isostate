@@ -67,24 +67,25 @@ pub(crate) fn pick(stage: &Stage, sight: &Sight, eye: &Eye, screen: [f32; 2]) ->
     let way = aim.toward(screen);
     let ground = comes_down(land, &aim, way, hills);
     let most = ground.map_or(2.0e6, |g| g.0);
-    if let Some((far, of, at)) = stands_there(stage, &aim, way, hills, most) {
-        // From high up a roof is a roof of its town and not of one street in it.
-        return Some((if far * REACH > 18.0 { whole(sight, of) } else { of }, at));
-    }
+    if let Some((far, of, at)) = stands_there(stage, &aim, way, hills, most) { return Some((whole(sight, of, far), at)); }
     let (far, at) = ground?;
     let spot = Spot::from_m(at[0], at[1]);
-    Some((lies_there(sight, spot, far * REACH)?, spot))
+    Some((whole(sight, lies_there(sight, spot, far * REACH)?, far), spot))
 }
 
-/// The town that a street belongs to, if it is one of the town's own and no lane of a village.
-fn whole(sight: &Sight, of: Thing) -> Thing {
+/// From this far a village is a few roofs, and none of its lanes can be told from the next.
+const LANES_FROM_M: f64 = 1500.0;
+/// From this far the pointer is wider than a street of a town.
+const STREETS_FROM_M: f64 = 18.0 / REACH;
+
+/// From high up a roof is a roof of its village or its town, and not of one street in it.
+fn whole(sight: &Sight, of: Thing, far: f64) -> Thing {
     let Thing::Street(s) = of else { return of };
-    let Some(s) = sight.land.streets.get(s) else { return of };
-    let own = sight.board.towns.get(s.town).filter(|t| {
-        let round = 1.5 * maths::sqrt(t.built_m2.max(0) as f64 / maths::PI) + 400.0;
-        s.line.at(s.line.length_m() / 2.0).is_some_and(|m| m.0.far(t.middle) < round)
-    });
-    own.map_or(of, |_| Thing::Town(s.town))
+    match sight.board.lane_of.get(s) {
+        Some(Some(village)) if far > LANES_FROM_M => Thing::Village(*village),
+        Some(None) if far > STREETS_FROM_M => sight.land.streets.get(s).map_or(of, |s| Thing::Town(s.town)),
+        _ => of,
+    }
 }
 
 /// The nearest piece the ray goes through, before it comes to the ground.
@@ -228,6 +229,17 @@ pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
         Thing::Town(t) => board.towns.get(t).map(|t| {
             let round = (maths::sqrt(t.built_m2.max(0) as f64 / maths::PI) * 1.1).max(60.0);
             Ring((0..48).map(|i| t.middle.step(maths::TAU * i as f64 / 48.0, round)).collect())
+        }),
+        Thing::Village(id) => board.villages.get(id).map(|v| {
+            // As far as its lanes go.
+            let round = land
+                .streets_in(&Bounds::of(&[v.at]).grown(1500.0), sight.day)
+                .into_iter()
+                .filter(|s| board.lane_of.get(*s).copied().flatten() == Some(id))
+                .flat_map(|s| land.streets[s].line.0.iter())
+                .map(|p| p.far(v.at))
+                .fold(120.0, f64::max);
+            Ring((0..48).map(|i| v.at.step(maths::TAU * i as f64 / 48.0, round * 1.1)).collect())
         }),
         _ => None,
     };

@@ -8,7 +8,7 @@ use land::SiteUse;
 /// Whose thing it is. That part speaks first.
 fn owner(w: &World, of: Thing) -> usize {
     match of {
-        Thing::Town(_) | Thing::Street(_) => TOWNS,
+        Thing::Town(_) | Thing::Village(_) | Thing::Street(_) => TOWNS,
         Thing::Tract(_) | Thing::Plant(_) | Thing::Animal(_) => FIELDS,
         Thing::Site(id) => match w.land.sites.get(id).map(|s| s.what) {
             // Who keeps a public house open has more to say of it than who built it.

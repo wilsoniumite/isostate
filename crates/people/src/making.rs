@@ -11,8 +11,9 @@
 //! and finds no place in it tries first what that trade makes: weavers weave.
 //!
 //! What lies in the ground is dug in the same way, where the villages of the town have their
-//! pits (`board::CommonLine`). A tonne of clay costs the spade work, the cart to the market and
-//! what whoever holds the ground asks for it.
+//! pits (`board::CommonLine`). A tonne of clay costs the spade work, the cart to the market for as
+//! much of it as goes there, and what whoever holds the ground asks for it. The family goes with
+//! the cart, so no carrier is paid for it as well.
 //!
 //! Against everybody spinning at once: a group keeps to one bench, looks at what else it
 //! might make a few times a year, sees how much of a good is wanted beside what is offered
@@ -48,8 +49,10 @@ pub(crate) struct Dig {
     pub bed: BedId,
     /// Which part of the bed is dug there now.
     pub class: u8,
-    /// Pounds to bring one run of it to the market, for whoever has to hire a cart.
+    /// Pounds to bring one run of it to the market, for whoever has to hire a cart, and the part
+    /// of what is sold that goes there.
     pub cart: f64,
+    pub sent: f64,
     pub owner: Party,
 }
 
@@ -161,6 +164,8 @@ impl Bench {
     fn stuff(&self, ctx: &Ctx, town: &Town) -> f64 {
         self.needs.iter().map(|&(good, much)| much * price_of(ctx, town.id, good).unwrap_or(0.0)).sum()
     }
+    /// Is this what they dig for sale?
+    pub fn digs(&self, good: GoodId) -> bool { self.steps.first().is_some_and(|s| s.digs.is_some() && s.gives.iter().any(|g| g.0 == good)) }
     /// Pounds that an hour of it has brought.
     pub fn an_hour(&self) -> f64 {
         if self.hours > 0.5 { (self.brought / self.hours).max(0.0) } else { 0.0 }
@@ -248,12 +253,13 @@ fn places<'a>(ctx: &'a Ctx, town: TownId) -> impl Iterator<Item = Dig> + 'a {
         let ore = ctx.look.land.beds.get(c.bed)?.bed.ore;
         let recipe = ctx.kit.digs.iter().copied().find(|r| all.recipes[*r].digs == Some(ore) && facts::load::suits(&all.recipes[*r], c.depth_m as f64, c.grade as f64))?;
         let r = &all.recipes[recipe];
-        Some(Dig { recipe, bed: c.bed, class: c.class, cart: c.cart as f64 * r.makes[0].1 * all.goods[r.main()].weight_t, owner: c.owner })
+        let sent = ctx.look.board.towns.get(town).filter(|t| t.is_out(c.at)).map_or(1.0, |t| t.sent_in(&all.goods[r.main()]));
+        Some(Dig { recipe, bed: c.bed, class: c.class, cart: c.cart as f64 * r.makes[0].1 * all.goods[r.main()].weight_t, sent, owner: c.owner })
     })
 }
 
-/// Hours for bringing what is dug to the market: the family goes with it.
-fn carting(dig: &Dig, an_hour: f64) -> f64 { dig.cart / an_hour.max(1e-9) }
+/// Hours for bringing so large a part of what is dug to the town: the family goes with it.
+fn carting(dig: &Dig, part: f64, an_hour: f64) -> f64 { dig.cart * part / an_hour.max(1e-9) }
 
 /// The trade that has most of the hours in it.
 fn whose(r: &facts::Recipe) -> Option<TradeId> {
@@ -284,7 +290,7 @@ fn one_run(ctx: &Ctx, recipe: RecipeId, digs: &[Dig], an_hour: f64, cost: &dyn F
     }
     let mut hours: f64 = r.hours.iter().map(|h| h.hours).sum();
     if let Some(dig) = digs.iter().find(|d| d.recipe == recipe) {
-        hours += carting(dig, an_hour);
+        hours += carting(dig, dig.sent, an_hour);
         stuff += dues(ctx, dig, r.makes[0].1, cost(r.main()));
     }
     Some((stuff, hours))
@@ -586,7 +592,9 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
         // Without a place for it nobody digs.
         if r.digs.is_some() && digs.is_none() { return None; }
         let an_hour = common_hour(ctx, town) * ctx.given(&HOME_HOUR);
-        let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, an_hour));
+        // What a villager digs for his own bench never leaves the village.
+        let at_home = ctx.look.board.towns.get(town.id).map_or(0.0, |t| 1.0 - t.out[g.kind.lives as usize] as f64);
+        let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, if id == recipe { d.sent } else { at_home }, an_hour));
         stuff += per * digs.map_or(0.0, |d| dues(ctx, &d, r.makes[0].1, price(r.main())));
         steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
     }

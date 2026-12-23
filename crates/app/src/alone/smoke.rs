@@ -99,7 +99,7 @@ pub fn side_by_side() -> bool {
         .map(|n| std::process::Command::new(&program).args(["check", "--part", &format!("{},{COPIES}", n + 1)]).env("RAYON_NUM_THREADS", &threads).spawn())
         .collect();
     let well = copies.into_iter().map(|c| c.and_then(|mut c| c.wait())).fold(true, |well, c| well & c.is_ok_and(|c| c.success()));
-    println!("{} of {} in {:.0} s", if well { "All passed" } else { "Not all passed" }, ALL.len(), begun.elapsed().as_secs_f64());
+    println!("{} of the {} passed, in {:.0} s", if well { "All" } else { "Not all" }, ALL.len(), begun.elapsed().as_secs_f64());
     well
 }
 

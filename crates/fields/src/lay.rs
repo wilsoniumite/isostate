@@ -21,9 +21,14 @@ pub struct Lay {
     pub at: Vec<u16>,
     /// Hours of common work in a measure of each, about, for a time before any market.
     pub hours_in: Vec<f32>,
-    /// And in taking a tonne a kilometre by cart, for a time before any carrier has said what
-    /// he asks.
+    /// And in taking a tonne a kilometre by cart on a track that carts have worn, driver, horse
+    /// and all: that is what it costs. Of the driver alone, for the hands it takes: what his
+    /// beasts eat is theirs, and counted when they are fed. In putting a tonne on and off; and
+    /// which kind of way such a track is.
     pub cart_hours: f64,
+    pub cart_crew: f64,
+    pub cart_load: f64,
+    pub cart_way: Option<WayKindId>,
     pub crops: Vec<CropLay>,
     pub herds: Vec<HerdLay>,
     /// Timber on a hectare grown up, and years to get there, by plant.
@@ -345,7 +350,7 @@ impl Lay {
         };
         self.fodder(look);
         self.first_hours(look);
-        self.cart_hours = self.first_cart(all);
+        self.first_cart(all);
         let (helpers, tools_for, tool_goods) = crate::tools::learn(all, farmhand);
         self.helpers = helpers;
         self.tools_for = tools_for;
@@ -420,23 +425,23 @@ impl Lay {
     /// The same for a tonne taken a kilometre on a road that wheels have worn for themselves:
     /// the man with the cart, and what his horse eats, by the cheapest carrier that nobody has
     /// to find out first. As `trade` reckons it once there are prices.
-    fn first_cart(&self, all: &Catalogue) -> f64 {
+    fn first_cart(&mut self, all: &Catalogue) {
         let hours = |g: GoodId| self.good(g).map_or(0.0, |k| self.hours_in[k as usize] as f64);
         let least = all
             .way_kinds
-            .rows()
             .iter()
-            .filter(|kind| kind.worn && kind.medium == Medium::Road)
-            .flat_map(|kind| &kind.carriers)
-            .filter(|c| c.carries_t > 0.0 && c.knows.is_empty())
-            .map(|c| {
+            .filter(|(_, kind)| kind.worn && kind.medium == Medium::Road)
+            .flat_map(|(id, kind)| kind.carriers.iter().map(move |c| (id, c)))
+            .filter(|(_, c)| c.carries_t > 0.0 && c.knows.is_empty())
+            .map(|(id, c)| {
                 let crew: f64 = c.crew.iter().map(|(_, n)| n).sum();
                 let feed: f64 = c.burns.iter().map(|(g, n)| n * hours(*g)).sum();
-                (crew / c.km_an_hour.max(0.01) + feed) / c.carries_t
+                let drives = crew / c.km_an_hour.max(0.01);
+                ((drives + feed) / c.carries_t, drives / c.carries_t, 2.0 * c.load_hours_t, id)
             })
-            .fold(f64::INFINITY, f64::min);
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.3.cmp(&b.3)));
         // Facts without a single cart: then an hour is as good a guess as any.
-        if least.is_finite() { least } else { 1.0 }
+        (self.cart_hours, self.cart_crew, self.cart_load, self.cart_way) = least.map_or((1.0, 1.0, 0.0, None), |(km, crew, load, id)| (km, crew, load, Some(id)));
     }
 
     // ------------------------------------------------------------ the sky's districts
