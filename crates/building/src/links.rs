@@ -145,8 +145,12 @@ impl Building {
     /// True when the line was closed or passed on.
     fn judge_tolls(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, costs: f64) -> bool {
         let brings = income(look, id);
+        let asks = self.asks_anew(look, town, id, l);
         // A line has to be known before it can be judged.
-        if look.day.years_since(l.opened) < look.given(&given::KNOWN_AFTER) { return false; }
+        if look.day.years_since(l.opened) < look.given(&given::KNOWN_AFTER) {
+            self.set_toll(tray, id, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i])));
+            return false;
+        }
         let t = self.tolling.entry(id).or_default();
         let step = look.given(&given::TOLL_STEP);
         if brings < t.brought as f64 * 0.99 { t.down = !t.down; }
@@ -159,8 +163,7 @@ impl Building {
             let laid = self.of_link.get(&id).and_then(|p| self.past.get(p)).map_or(0.0, |a| a.cost.to_f64());
             times = times.min((costs + laid * look.given(&cost::WAITING)) / brings);
         }
-        let toll = l.toll.map(|p| p.times(times));
-        if toll != l.toll && toll.iter().any(|p| p.0 > 0) { tray.way(SELF, tag::OTHER, WayAct::Toll { link: id, toll }); }
+        self.set_toll(tray, id, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i].times(times))));
         if (lean as f64) < look.given(&given::LEAN_YEARS) { return false; }
 
         // It does not even pay for its own repair. If everybody together gains more by it
@@ -186,6 +189,40 @@ impl Building {
         }
         self.close_link(look, tray, id, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))));
         true
+    }
+
+    fn set_toll(&self, tray: &mut Tray, link: LinkId, l: &Link, toll: [Price; 2]) {
+        if toll != l.toll { tray.way(SELF, tag::OTHER, WayAct::Toll { link, toll }); }
+    }
+
+    /// What the owner of a line between two towns would better ask of loads and of travellers. An
+    /// owner whose tolls bring something feels his way (None). But if everybody goes by another way,
+    /// he can see what that costs them, and asks so much that they gain by coming back; and if
+    /// they come although nobody thought they would, he begins to ask something.
+    fn asks_anew(&self, look: &Look, town: TownId, id: LinkId, l: &Link) -> [Option<Price>; 2] {
+        let none = [None, None];
+        let Some([a, b]) = self.link_towns.get(&id).copied().filter(|[a, b]| a != b) else { return none };
+        let (Some(k), Some(rate), Some(case)) = (look.facts.way_kinds.get(l.kind), roads::rate(look, town, l.kind), traffic::case(look, &self.traffic, a, b)) else { return none };
+        // All pieces of the line, wherever others have joined it.
+        let all: Vec<&Link> = self.link_towns.iter().filter(|(x, t)| **t == [a, b] && self.of_link.get(x) == self.of_link.get(&id)).filter_map(|(x, _)| look.ways.links.get(*x)).filter(|l| l.closed.is_none()).collect();
+        let km = all.iter().map(|l| l.length_m).sum::<f64>() / 1000.0;
+        if km <= 0.0 { return none; }
+        let climb = all.iter().map(|l| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>();
+        let own = traffic::with_ends(look, town, &rate, k.medium, km, climb, case.hour, 1.0);
+        let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
+        let routes = look.board.routes.get(a);
+        let come = [comes(routes.and_then(|r| r.loads.get(b))), comes(routes.and_then(|r| r.people.get(b)))];
+        let best = traffic::takings(look, &case, own, km, &|_| 0.0).toll;
+        [0, 1].map(|i| {
+            if !come[i] {
+                Some(Price::from_f64(best[i]))
+            } else if l.toll[i].0 == 0 && own[i].is_finite() {
+                // As much again as the journey costs him, to begin with.
+                Some(Price::from_f64(own[i] / km))
+            } else {
+                None
+            }
+        })
     }
 
     /// Takes a link up: the net first, then its ground, which stays with whoever held it.
