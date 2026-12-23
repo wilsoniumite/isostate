@@ -135,7 +135,9 @@ impl Trade {
         let p = &self.houses[parent];
         let Some(from) = p.desk_in(town) else { return };
         let Some((purse, store)) = p.desks[from].open() else { return };
-        let under = |good: GoodId| p.trips.iter().filter(|t| t.left && t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
+        // All that is on its way to this desk, also what the books moved in today and have not told
+        // the house of yet: it hears of the new purse first.
+        let under = |good: GoodId| p.trips.iter().filter(|t| t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
         for s in self.houses[child].shelves.iter().filter(|s| s.desk as usize == d) {
             let most = look.books.has(store, s.good) - under(s.good);
             if most.is_some() {
