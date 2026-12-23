@@ -167,8 +167,9 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * **Herds and land** (fields, people): there is no fur among the goods, so hunters bring meat and
   hides alone. Land is bought by whoever has more coin than half a year's income, at 0.45 of what he
   asks of a mill (`GROUND_ASKS`). In the first years few have that, and a field then goes for some ten
-  years' rent, below which nobody sells, where England paid twenty to thirty. No family borrows to buy
-  one. An estate asks 4 in 100 for its woods (`ESTATE_WAITS`), and which woods are an estate's is luck
+  years of what it has left of late, below which nobody sells, where England paid twenty to thirty; and
+  that is far less than the rent it should bear, so it is a few pounds a hectare. No family borrows to
+  buy one. A bank that has taken land for a debt still counts the whole debt as lost, until it sells. An estate asks 4 in 100 for its woods (`ESTATE_WAITS`), and which woods are an estate's is luck
   by the share of let land.
 * **The first day** (fields, trade): FIRST_HAULS (6 t km a head a year), BEAST_WORKS (6 years for an
   ox) and GROUND_HOURS (200) are from memory.

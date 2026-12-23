@@ -229,6 +229,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         out.push(Block::Sum { term: "fields.rent".into(), lines, beside: None, unit: Unit::PoundsAHectare });
         // What it would be sold for: as much more or less than the ground round here as it is let for.
         if let Some(tf) = f.towns.get(f.town_of[i] as usize).filter(|t| t.land_years > 0.0) {
+            out.push(number("fields.land_leaves", tf.land_ha(farm.rent) / tf.land_years as f64, Unit::PoundsAHectare));
             out.push(number("fields.land_price", tf.land_ha(farm.rent), Unit::PoundsAHectare));
             out.push(number("fields.land_years", tf.land_years as f64, Unit::Years));
         }
