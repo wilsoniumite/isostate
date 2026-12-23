@@ -168,7 +168,9 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     // An outline with hardly anything in it, like a field of panels, has no wall.
     // Whoever writes and sells has a door on the street and no wall.
     let houses = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
-    if !open && !houses { m.wall(&wings, id, gate_m, runs); }
+    // A country mill stands by its stream or on its hill, and there is no wall round it either.
+    let mill = !m.stood.is_empty() && m.stood.iter().all(|s| matches!(s.what, PlantWhat::Watermill | PlantWhat::Windmill));
+    if !open && !houses && !mill { m.wall(&wings, id, gate_m, runs); }
     if m.b.size <= 2 && !houses { m.green(open, runs); }
     if runs && m.b.detail == Detail::Near && hands > 10.0 {
         let gate = m.yard.frame.spot(0.0, turn_m * 0.6);
@@ -225,7 +227,8 @@ impl Making<'_, '_, '_> {
                     let real = (w.size / size).ceil().max(1.0);
                     let most = match step.what { PlantWhat::PanelRow => 400.0, PlantWhat::Turbine => 120.0, _ => 20.0 };
                     let count = (real / LARGE).ceil().clamp(1.0, most) as usize;
-                    self.vessels(w, step, count, [wide, deep], near, luck);
+                    // What is the whole of its works, like a mill, takes most of the ground there is.
+                    self.vessels(w, step, count, [wide, deep], near, luck, if plan.len() == 1 { 0.8 } else { 0.45 });
                 }
             }
         }
@@ -319,11 +322,13 @@ impl Making<'_, '_, '_> {
     }
 
     /// Vessels stand in rows, as whoever laid their pipes would have them.
-    fn vessels(&mut self, w: &Wing, step: &Step, count: usize, size: [f64; 2], near: [f64; 2], luck: Chance) {
-        // In a small works everything that comes in one piece is smaller too.
+    #[allow(clippy::too_many_arguments)]
+    fn vessels(&mut self, w: &Wing, step: &Step, count: usize, size: [f64; 2], near: [f64; 2], luck: Chance, share: f64) {
+        // In a small works everything that comes in one piece is smaller too: no wider than this share
+        // of the yard.
         let small = self.whole.wide().min(self.whole.deep());
-        let fit = (small * 0.45 / (size[0].min(size[1]) * LARGE)).min(self.whole.wide().max(self.whole.deep()) * 0.8 / (size[0].max(size[1]) * LARGE)).min(1.0);
-        if fit < 0.25 { return; }
+        let fit = (small * share / (size[0].min(size[1]) * LARGE)).min(self.whole.wide().max(self.whole.deep()) * 0.8 / (size[0].max(size[1]) * LARGE)).min(1.0);
+        if fit < 0.18 { return; }
         let [wide, deep] = [size[0] * fit, size[1] * fit];
         let tall = if step.what == PlantWhat::Chimney { step.tall * (0.65 + 0.35 * w.size.max(0.1).cbrt()).min(1.6) } else { step.tall } * fit.max(0.6);
         // From afar the small ones are left out, but they keep their places: nothing moves
@@ -335,7 +340,8 @@ impl Making<'_, '_, '_> {
             PlantWhat::Chimney | PlantWhat::BoilerHouse | PlantWhat::EngineHouse => self.beside(near),
             _ => near,
         };
-        let air = 1.2;
+        // What stands alone needs no way round it.
+        let air = if share > 0.5 { 0.3 } else { 1.2 };
         let (cw, cd) = (wide * LARGE + 2.0 * air, deep * LARGE + 2.0 * air);
         // As many to a row as makes the block about twice as wide as deep.
         let across = ((count as f64 * 1.8 * cd / cw).sqrt().ceil() as usize).clamp(1, count);
@@ -369,6 +375,9 @@ impl Making<'_, '_, '_> {
                 spots.push(s);
             }
         }
+        // By its gasholder one knows a gasworks. Where the halls have left too little room it is a smaller
+        // one, and not none.
+        if spots.is_empty() && share > 0.2 { return self.vessels(w, step, count, size, near, luck, share * 0.85); }
         let wall = self.wall_of(step.what, w.year, luck);
         let what = PieceWhat::Plant(PlantPart { what: step.what, decade: decade(w.year), wide: dm(wide, 0.2), deep: dm(deep, 0.2), tall: dm(tall, 1.0), wall, state: w.state });
         for (i, (block, turned)) in spots.into_iter().enumerate() {
