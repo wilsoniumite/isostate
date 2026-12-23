@@ -187,6 +187,7 @@ impl Common {
             }
         }
         self.seasons.day(look);
+        crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
             self.owners = owners(look);
             self.seeks_owners = false;
