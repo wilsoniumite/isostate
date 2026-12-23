@@ -178,7 +178,7 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             TableRow {
                 key,
                 cells: vec![
-                    k.trade.map_or_else(|| same_wide(c.icon("people.group")), |t| same_wide(c.icon(&format!("trade.{}", c.facts().trades[t].name))))(El::Term {
+                    k.trade.map_or_else(|| same_wide(c.icon(lives_on(k.lives))), |t| same_wide(c.icon(&format!("trade.{}", c.facts().trades[t].name))))(El::Term {
                         text: if twice(k.trade) { format!("{} · {}", kind_name(c, k), c.w(&format!("{word}.short"))) } else { kind_name(c, k) },
                         look: TextLook::Body,
                         tip: about.part("group.school", k.school, Unit::Years).part("group.coin", k.coin, Unit::Pounds).see(word),

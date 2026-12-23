@@ -179,7 +179,7 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
         let face = mesh.faces[i[0]];
         let mut look = { let q = turned(&face); let l = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt().max(1e-6); q.map(|v| v / l) };
         if look[2] < 0.0 { look = look.map(|v| -v); }
-        let light = 0.70 + 0.42 * (look[0] * sun[0] + look[1] * sun[1] + look[2] * sun[2]).max(0.0);
+        let light = 0.75 + 0.41 * (look[0] * sun[0] + look[1] * sun[1] + look[2] * sun[2]).max(0.0);
         let cols = i.map(|k| colour(mesh.dyes[k], light));
         let range = |k: usize| {
             let (a, b) = (p[0][k].min(p[1][k]).min(p[2][k]), p[0][k].max(p[1][k]).max(p[2][k]));
@@ -234,6 +234,8 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
 
     let mut out = Vec::with_capacity(dots * dots * 4);
     let whole = (FINE * FINE) as f32;
+    // In a small picture such a line is as wide as what it parts, so it is only hinted at.
+    let between = if dots < 28 { 0.22 } else { 0.5 };
     for y in 0..dots {
         for x in 0..dots {
             let (mut sum, mut cover) = ([0.0f32; 3], 0.0f32);
@@ -241,7 +243,7 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
                 for u in 0..FINE {
                     let at = (y * FINE + v) * n + x * FINE + u;
                     if deep[at] != f32::MIN {
-                        let dark = if parted[at] { 0.5 } else { 0.0 };
+                        let dark = if parted[at] { between } else { 0.0 };
                         for k in 0..3 { sum[k] += inked[at][k] * (1.0 - dark) + LINE[k] * dark; }
                         cover += 1.0;
                     } else if near[at] {

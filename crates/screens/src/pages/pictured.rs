@@ -46,7 +46,10 @@ pub(crate) fn of(c: &Ctx, t: Thing) -> Option<Icon> {
             _ => return None,
         },
         Thing::Link(x) => format!("way.{}", f.way_kinds.get(c.sight.ways.links.get(x)?.kind)?.name),
-        Thing::Group(x) => b.groups.get(x)?.trade.and_then(|t| Some(format!("trade.{}", f.trades.get(t)?.name))).unwrap_or_else(|| "people.group".to_string()),
+        Thing::Group(x) => {
+            let g = b.groups.get(x)?;
+            g.trade.and_then(|t| Some(format!("trade.{}", f.trades.get(t)?.name))).unwrap_or_else(|| crate::naming::lives_on(g.lives_on).to_string())
+        }
         _ => return None,
     };
     Some(c.icon(&key)).filter(|i| c.st.icons.is_drawn(*i))
