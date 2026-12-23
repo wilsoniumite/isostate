@@ -393,7 +393,10 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         let (mut brings, mut hands) = (0.0, 0.0);
         for g in groups.iter().filter(|g| g.kind.lives == board::LivesOn::Land) {
             hands += g.able.hands as f64;
-            brings += ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings as f64);
+            // Bread from one's own field is worth what it costs in the shop this week, to whoever
+            // cannot buy any there.
+            let eats = kit.food.map_or(0.0, |w| g.own.food as f64 * g.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.least));
+            brings += ctx.look.board.holds(g.id).map_or(0.0, |h| (h.brings as f64).max(eats));
         }
         let own = if hands > 0.0 { brings / hands * town.land.place } else { 0.0 };
         for (sex, pay) in town.trades[t.index()].pay.iter_mut().enumerate() { *pay = pay.max(own * effect(ctx, sex, kit.trade(t).strength)); }

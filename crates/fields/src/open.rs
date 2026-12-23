@@ -193,6 +193,21 @@ impl Country {
     /// The part of what all its people eat that so much would be.
     pub fn feeds(&self, grown: &[f64]) -> f64 { grown.iter().sum::<f64>() / self.eats.iter().sum::<f64>().max(1e-9) }
 
+    /// Which part of the fields of each town, and so of their work and of what they bear, is in the
+    /// hands of families on the first day. For whoever plans the hours and the bread of that day:
+    /// they do that part themselves ([`SMALL_HOURS`] more of it than hired hands would take) and
+    /// eat from it, and only the rest is hired for and sold.
+    pub fn families(&mut self, look: &Look) -> Vec<f64> {
+        let mut parts = vec![[0.0f64; 2]; self.eats.len()];
+        for (town, own, ha) in self.asked(look, ASKED, |f, v| {
+            let ha = crate::held::fields_of(&f.ground[v.tract]) as f64;
+            (f.town_of[v.tract] as usize, v.would as f64 * ha, ha)
+        }) {
+            parts[town] = [parts[town][0] + own, parts[town][1] + ha];
+        }
+        parts.into_iter().map(|[own, ha]| if ha > 0.0 { own / ha } else { 0.0 }).collect()
+    }
+
     /// Beasts of work: how many of each would be bred in a usual year at the prices that stand
     /// on the board, and how many the teams of the farms would wear out. `roads` says how many
     /// the carriers do.
