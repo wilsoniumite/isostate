@@ -14,16 +14,34 @@ use crate::ground::wade_km;
 use crate::pack::{OPEN, Weight, weigh_link};
 use crate::queue::{FAR, Queue, whole};
 use crate::relief::{BEYOND, Relief, WET};
-use crate::{NodeWhat, Rates, Reaching, Ways};
+use crate::{Carted, NodeWhat, Rates, Reaching, Ways};
 use base::*;
 use facts::{Catalogue, Medium, Travels};
 use land::Land;
 
-/// One town that a place can sell in.
+/// One town that a place can sell in, and the next step on the way there.
 #[derive(Clone, Copy, Debug)]
-struct Market { town: u32, cost: u64, km: f32 }
+struct Market { town: u32, cost: u64, km: f32, step: Step }
 
-const NONE: Market = Market { town: u32::MAX, cost: u64::MAX, km: 0.0 };
+/// How a load goes on from a place towards its market. Followed step by step it leads there,
+/// always by what is remembered of the same town.
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    /// It is there.
+    There,
+    /// At a node: over a link, or over open ground, or from one vehicle to the next, to another
+    /// standing at a node (by its place among them).
+    Node { to: u32, by: u32 },
+    /// From a tract to where a link passes, and along so large a part of it to one of its ends.
+    Link { to: u32, by: u32, part: f32 },
+    /// From a tract to the next.
+    Tract(u32),
+}
+
+/// No link: over open ground, or on the spot.
+const NO_LINK: u32 = u32::MAX;
+
+const NONE: Market = Market { town: u32::MAX, cost: u64::MAX, km: 0.0, step: Step::There };
 
 /// The two cheapest, the cheaper first, never the same town twice.
 type Two = [Market; 2];
@@ -47,38 +65,109 @@ fn put_in(two: &mut Two, m: Market) -> bool {
     false
 }
 
-pub(crate) fn reaching(w: &Ways, land: &Land, towns: &[(TownId, NodeId)], rates: &Rates, all: &Catalogue) -> Table<TractId, Reaching> {
+/// Where a tract sells, tonnes that go there from it in a day, tonnes that come back, and
+/// people who go there and home again.
+pub type Sends<'a> = &'a (dyn Fn(TractId) -> Option<(TownId, [f64; 3])> + Sync);
+
+/// The two nearest markets of every tract, and what the loads between them and the farms and
+/// villages come to on every link that they use.
+pub(crate) fn reaching(w: &Ways, land: &Land, towns: &[(TownId, NodeId)], rates: &Rates, all: &Catalogue, sends: Sends) -> (Table<TractId, Reaching>, Vec<Carted>) {
     let fares = Fares::for_loads(rates, Travels::Sacks, all);
     let relief = w.relief(land);
-    let at_nodes = over_ways(w, towns, &fares);
+    let (at_nodes, order) = over_ways(w, towns, &fares);
     let mut at_tracts = beside_ways(w, land, relief, &at_nodes, &fares);
-    over_ground(land, relief, &mut at_tracts, &fares);
+    let across = over_ground(land, relief, &mut at_tracts, &fares);
+    let carted = poured(w, towns, &at_nodes, &order, &at_tracts, &across, sends);
     let of = |m: Market| (m.town != u32::MAX).then(|| (towns[m.town as usize].0, (m.cost as f64 / 1.0e6) as f32));
     // What nobody reaches is no kilometres away: that is how `NONE` stands.
-    Table::from_vec(at_tracts.into_iter().map(|two| Reaching { near: of(two[0]), next: of(two[1]), km: two[0].km, next_km: two[1].km }).collect())
+    (Table::from_vec(at_tracts.into_iter().map(|two| Reaching { near: of(two[0]), next: of(two[1]), km: two[0].km, next_km: two[1].km }).collect()), carted)
+}
+
+/// Lets every load run down to its market, like water down a valley: each place hands on what
+/// came to it and its own, the furthest first. So it takes no longer than the sweep outward.
+fn poured(w: &Ways, towns: &[(TownId, NodeId)], at: &AtNodes, order: &[(u32, u8)], tracts: &[Two], across: &[(u32, u8)], sends: Sends) -> Vec<Carted> {
+    // Which of the two markets of a place a load is for.
+    let of = |two: &Two, town: u32| two.iter().position(|m| m.town == town);
+    let mut from_tracts = vec![[[0.0f64; 3]; 2]; tracts.len()];
+    for (i, two) in tracts.iter().enumerate() {
+        let Some((town, much)) = sends(TractId::new(i)).filter(|s| s.1.iter().any(|x| *x > 0.0)) else { continue };
+        // Where it does not go by what lies nearest it goes there all the same.
+        let n = (0..2).find(|n| two[*n].town != u32::MAX && towns[two[*n].town as usize].0 == town).unwrap_or(0);
+        if two[n].town != u32::MAX { from_tracts[i][n] = much; }
+    }
+    let mut at_nodes = vec![[[0.0f64; 3]; 2]; at.two.len()];
+    // By link: tonnes forth and back, people forth and back.
+    let mut on = vec![[0.0f64; 4]; w.links.len()];
+    let add = |a: &mut [f64; 3], b: [f64; 3]| for k in 0..3 { a[k] += b[k]; };
+    let passes = |on: &mut Vec<[f64; 4]>, by: u32, to: u32, part: f64, much: [f64; 3]| {
+        if by == NO_LINK { return; }
+        // Towards the market is towards the end that lies at `to`.
+        let forth = w.links.rows()[by as usize].ends[1].index() == to as usize / at.wide;
+        let (go, home) = if forth { (0, 1) } else { (1, 0) };
+        let l = &mut on[by as usize];
+        l[go] += much[0] * part;
+        l[home] += much[1] * part;
+        for side in 2..4 { l[side] += much[2] * part; }
+    };
+    for (i, n) in across.iter().rev() {
+        let (i, n) = (*i as usize, *n as usize);
+        let much = std::mem::take(&mut from_tracts[i][n]);
+        if much == [0.0; 3] { continue; }
+        let m = tracts[i][n];
+        match m.step {
+            Step::Tract(next) => if let Some(k) = of(&tracts[next as usize], m.town) { add(&mut from_tracts[next as usize][k], much); },
+            Step::Link { to, by, part } => {
+                passes(&mut on, by, to, part as f64, much);
+                if let Some(k) = of(&at.two[to as usize], m.town) { add(&mut at_nodes[to as usize][k], much); }
+            }
+            Step::Node { .. } | Step::There => {}
+        }
+    }
+    for (i, n) in order.iter().rev() {
+        let (i, n) = (*i as usize, *n as usize);
+        let much = at_nodes[i][n];
+        if much == [0.0; 3] { continue; }
+        let m = at.two[i][n];
+        let Step::Node { to, by } = m.step else { continue };
+        passes(&mut on, by, to, 1.0, much);
+        if let Some(k) = of(&at.two[to as usize], m.town) { add(&mut at_nodes[to as usize][k], much); }
+    }
+    let mut out = Vec::new();
+    for (i, l) in on.iter().enumerate() {
+        let id = LinkId::new(i);
+        for (side, forth) in [(0, true), (1, false)] {
+            let (tonnes, people) = (l[side] as f32, l[2 + side] as f32);
+            if tonnes > 0.0 || people > 0.0 { out.push(Carted { link: id, forth, tonnes, people }); }
+        }
+    }
+    out
 }
 
 /// What is known at every node after the first part: for each family of vehicle and for
 /// the ground, by node and then by standing.
 struct AtNodes { wide: usize, two: Vec<Two> }
 
-fn over_ways(w: &Ways, towns: &[(TownId, NodeId)], fares: &Fares) -> AtNodes {
+/// Also gives the order in which they were reached, and as which of the two of each place.
+fn over_ways(w: &Ways, towns: &[(TownId, NodeId)], fares: &Fares) -> (AtNodes, Vec<(u32, u8)>) {
     let wide = fares.families + 1;
     let ground = wide - 1;
     let pack = w.pack();
     let mut two = vec![[NONE; 2]; w.nodes.len() * wide];
     let mut settled = vec![0u8; two.len()];
-    let mut queue: Queue<(u32, u32, f32)> = Queue::new();
+    let mut order: Vec<(u32, u8)> = Vec::new();
+    let mut queue: Queue<(u32, u32, f32, [u32; 2])> = Queue::new();
+    const START: [u32; 2] = [u32::MAX; 2];
     for (i, (_, node)) in towns.iter().enumerate() {
-        if w.nodes.get(*node).is_some_and(|n| n.gone.is_none()) { queue.put(0, ((node.index() * wide + ground) as u32, i as u32, 0.0)); }
+        if w.nodes.get(*node).is_some_and(|n| n.gone.is_none()) { queue.put(0, ((node.index() * wide + ground) as u32, i as u32, 0.0, START)); }
     }
     // Each link weighed once for whoever goes towards its first end, and towards its second.
     let weights: Vec<[Weight; 2]> = w.links.rows().iter().map(|l| if l.closed.is_none() { [weigh_link(l, false), weigh_link(l, true)] } else { [Weight::default(); 2] }).collect();
-    while let Some((cost, (at, town, km))) = queue.take() {
+    while let Some((cost, (at, town, km, from))) = queue.take() {
         let i = at as usize;
         let known = &mut two[i];
         if settled[i] == 2 || (settled[i] == 1 && known[0].town == town) { continue; }
-        known[settled[i] as usize] = Market { town, cost, km };
+        known[settled[i] as usize] = Market { town, cost, km, step: if from == START { Step::There } else { Step::Node { to: from[0], by: from[1] } } };
+        order.push((at, settled[i]));
         settled[i] += 1;
         let (node, standing) = (i / wide, i % wide);
         let row = &w.nodes.rows()[node];
@@ -90,13 +179,13 @@ fn over_ways(w: &Ways, towns: &[(TownId, NodeId)], fares: &Fares) -> AtNodes {
             if link.closed.is_some() || !fares.of(kind).runs { continue; }
             let family = fares.family(kind);
             if standing == ground {
-                queue.put(cost + whole(fares.load(kind, bare)), ((node * wide + family) as u32, town, km));
+                queue.put(cost + whole(fares.load(kind, bare)), ((node * wide + family) as u32, town, km, [at, NO_LINK]));
             } else if standing == family {
                 off = off.min(fares.load(kind, bare));
                 // The load comes from the other end to this one.
                 let weight = &weights[l.index()][usize::from(link.ends[1].index() == node)];
                 let to = link.other_end(NodeId::new(node)).index() * wide + family;
-                if settled[to] < 2 { queue.put(cost + whole(fares.along(kind, weight)), (to as u32, town, km + weight.km)); }
+                if settled[to] < 2 { queue.put(cost + whole(fares.along(kind, weight)), (to as u32, town, km + weight.km, [at, l.0])); }
             }
         }
         if let Some(c) = pack.corner(NodeId::new(node)).filter(|_| fares.of(OPEN).runs) {
@@ -105,18 +194,18 @@ fn over_ways(w: &Ways, towns: &[(TownId, NodeId)], fares: &Fares) -> AtNodes {
                 let s = pack.stretch(k);
                 if s.kind != OPEN { continue; }
                 if standing == ground {
-                    queue.put(cost + whole(fares.load(OPEN, false)), ((node * wide + family) as u32, town, km));
+                    queue.put(cost + whole(fares.load(OPEN, false)), ((node * wide + family) as u32, town, km, [at, NO_LINK]));
                     break;
                 }
                 if standing != family { break; }
                 off = off.min(fares.load(OPEN, false));
                 let to = pack.corners[s.to as usize].node.index() * wide + family;
-                if settled[to] < 2 { queue.put(cost + whole(fares.along(OPEN, &s.weight.back())), (to as u32, town, km + s.weight.km)); }
+                if settled[to] < 2 { queue.put(cost + whole(fares.along(OPEN, &s.weight.back())), (to as u32, town, km + s.weight.km, [at, NO_LINK])); }
             }
         }
-        if standing != ground && off.is_finite() { queue.put(cost + whole(off), ((node * wide + ground) as u32, town, km)); }
+        if standing != ground && off.is_finite() { queue.put(cost + whole(off), ((node * wide + ground) as u32, town, km, [at, NO_LINK])); }
     }
-    AtNodes { wide, two }
+    (AtNodes { wide, two }, order)
 }
 
 /// The tract in use at a spot. The sheet knows those of the first day.
@@ -135,9 +224,9 @@ fn beside_ways(w: &Ways, land: &Land, relief: &Relief, at: &AtNodes, fares: &Far
     let field_km = |kind: u16| if open.runs { open.km } else { fares.of(kind).km };
     let mut offer = |tract: TractId, from: Spot, m: Market, extra: f64, per_km: f64| {
         let km = land.tracts[tract].middle.far(from) * WINDS.value / 1000.0;
-        put_in(&mut out[tract.index()], Market { town: m.town, cost: m.cost.saturating_add(whole(extra + km * per_km)), km: m.km + km as f32 });
+        put_in(&mut out[tract.index()], Market { town: m.town, cost: m.cost.saturating_add(whole(extra + km * per_km)), km: m.km + km as f32, step: m.step });
     };
-    for (_, l) in w.links.iter() {
+    for (link, l) in w.links.iter() {
         let kind = l.kind.0 as u16;
         if l.closed.is_some() || !fares.of(kind).runs { continue; }
         let Some(k) = w.kinds.get(l.kind) else { continue };
@@ -160,7 +249,8 @@ fn beside_ways(w: &Ways, land: &Land, relief: &Relief, at: &AtNodes, fares: &Far
                 let part = if end == 0 { share } else { 1.0 - share };
                 for m in ends[end] {
                     if m.town == u32::MAX { continue; }
-                    let m = Market { km: m.km + (l.length_m / 1000.0 * part) as f32, ..m };
+                    let to = (l.ends[end].index() * at.wide + family) as u32;
+                    let m = Market { km: m.km + (l.length_m / 1000.0 * part) as f32, step: Step::Link { to, by: link.0, part: part as f32 }, ..m };
                     offer(tract, spot, m, load + whole_link[end] * part, field_km(kind));
                 }
             }
@@ -173,6 +263,7 @@ fn beside_ways(w: &Ways, land: &Land, relief: &Relief, at: &AtNodes, fares: &Far
             if n.gone.is_some() || two[0].town == u32::MAX { continue; }
             let Some(tract) = tract_now(land, relief, n.at) else { continue };
             for m in two {
+                let m = Market { step: Step::Link { to: (i * at.wide + at.wide - 1) as u32, by: NO_LINK, part: 0.0 }, ..m };
                 if m.town != u32::MAX { offer(tract, n.at, m, 2.0 * open.load, open.km); }
             }
         }
@@ -201,9 +292,11 @@ impl<'a> Walker<'a> {
     }
 }
 
-fn over_ground(land: &Land, relief: &Relief, two: &mut [Two], fares: &Fares) {
+/// Gives the order in which the tracts were reached, and as which of the two of each.
+fn over_ground(land: &Land, relief: &Relief, two: &mut [Two], fares: &Fares) -> Vec<(u32, u8)> {
+    let mut order: Vec<(u32, u8)> = Vec::new();
     let open = *fares.of(OPEN);
-    if !open.runs { return; }
+    if !open.runs { return order; }
     // Only what is asked of every neighbour, close together.
     #[derive(Clone, Copy)]
     struct Here { x: f32, y: f32, high: f32, dry: bool }
@@ -218,17 +311,18 @@ fn over_ground(land: &Land, relief: &Relief, two: &mut [Two], fares: &Fares) {
         })
         .collect();
     let wades: Vec<f32> = land.reaches.rows().iter().map(|r| wade_km(r) as f32).collect();
-    let mut queue: Queue<(u32, u32, f32)> = Queue::new();
+    let mut queue: Queue<(u32, u32, f32, Step)> = Queue::new();
     let mut settled = vec![0u8; two.len()];
     for (i, known) in two.iter_mut().enumerate() {
         for m in std::mem::replace(known, [NONE; 2]) {
-            if m.town != u32::MAX { queue.put(m.cost, (i as u32, m.town, m.km)); }
+            if m.town != u32::MAX { queue.put(m.cost, (i as u32, m.town, m.km, m.step)); }
         }
     }
-    while let Some((cost, (at, town, km))) = queue.take() {
+    while let Some((cost, (at, town, km, step))) = queue.take() {
         let i = at as usize;
         if settled[i] == 2 || (settled[i] == 1 && two[i][0].town == town) { continue; }
-        two[i][settled[i] as usize] = Market { town, cost, km };
+        two[i][settled[i] as usize] = Market { town, cost, km, step };
+        order.push((at, settled[i]));
         settled[i] += 1;
         let a = here[i];
         for b in &land.tracts.rows()[i].beside {
@@ -241,7 +335,8 @@ fn over_ground(land: &Land, relief: &Relief, two: &mut [Two], fares: &Fares) {
             let far = maths::sqrt(dx * dx + dy * dy) * WINDS.value / 1000.0 + wade;
             // Somebody comes from there to here.
             let up = (a.high - to.high).max(0.0) as f64;
-            queue.put(cost + whole(far * open.km + up * open.up), (o as u32, town, km + far as f32));
+            queue.put(cost + whole(far * open.km + up * open.up), (o as u32, town, km + far as f32, Step::Tract(at)));
         }
     }
+    order
 }

@@ -70,6 +70,14 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             g.leases.push(id);
         }
     }
+    // The carrier comes round once a week, and is paid for what he brought and took.
+    let carried = std::mem::take(&mut g.carried_t) as f64;
+    if let Some(c) = ctx.look.board.carters.get(g.kind.town)
+        && let (Some(to), freight) = (c.purse, Coin::from_f64(carried * c.tonne as f64))
+        && freight.is_some()
+    {
+        tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight });
+    }
     g.last_coin = books.coin(purse) + g.saved;
     // Rents from houses in other towns come into purses there. They are sent home.
     for other in books.purses_of(who) {

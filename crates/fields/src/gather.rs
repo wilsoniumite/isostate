@@ -68,12 +68,14 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let want = wanted_a_day(look, town, tf, good) * 7.0;
     if want <= 0.0 && lay.ids.firewood.is_none() { return; }
 
+    // The village fetches its own from the nearest wood.
+    let goes = 1.0 - tf.stays(timber as usize);
     let mut stems: Vec<Source> = Vec::new();
     for i in list {
         let w = &rows.woods[*i as usize];
         let road = rows.farms[*i as usize].road.tonne as f64;
         let steep = 1.0 + 2.0 * rows.lay.place[*i as usize].slope as f64;
-        let cost = look.given(&FELL_HOURS) * steep * hour + road * weight;
+        let cost = look.given(&FELL_HOURS) * steep * hour + road * weight * goes;
         for (rows_of, kind, ages) in [(false, w.kind, &w.ages), (true, w.plant, &w.rows)] {
             let Some(Some((m3, _))) = lay.kinds.get(kind as usize) else { continue };
             for a in RIPE..AGES {
@@ -100,12 +102,13 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize]) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
     if want <= 0.0 { return; }
     let price = tf.price(fire);
+    let goes = 1.0 - tf.stays(fire as usize);
     let mut cords: Vec<Source> = Vec::new();
     for i in list {
         let w = &rows.woods[*i as usize];
         let road = rows.farms[*i as usize].road.tonne as f64;
         let steep = 1.0 + 2.0 * rows.lay.place[*i as usize].slope as f64;
-        let cost = look.given(&CORD_HOURS) * steep * hour + road;
+        let cost = look.given(&CORD_HOURS) * steep * hour + road * goes;
         for a in 1..RIPE {
             let there = w.ages[a] as f64 * per_ha(rows, *i, false, a) * weight;
             if there > 0.5 { cords.push(Source { cost, tract: *i, there, part: a as u8 }); }
@@ -140,11 +143,12 @@ pub fn game(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
     let hides = ids.hides.map_or(0.0, |k| tf.price(k) * look.given(&GAME_HIDES));
     let price = tf.price(meat) + hides;
     let wage = tf.wage.max(1e-5) as f64;
+    let goes = 1.0 - tf.stays(meat as usize);
     let mut herds: Vec<Source> = Vec::new();
     for i in list {
         let k = *i as usize;
         let wild = rows.lives[k].wild as f64;
-        let road = rows.farms[k].road.tonne as f64;
+        let road = rows.farms[k].road.tonne as f64 * goes;
         if wild <= 0.0 || price <= road { continue; }
         // The fewer there are the longer one looks for them. So nobody hunts the last ones:
         // it ends where the next would cost more than it brings.

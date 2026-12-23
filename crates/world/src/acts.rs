@@ -257,7 +257,7 @@ impl Clerk<'_> {
                 Some(owner) => Watch::Mints { by: who, owner, purse: *purse },
                 None => Watch::Nothing,
             },
-            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::WriteOff { .. } => Watch::Nothing,
+            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::TakeOver { .. } | BookAct::WriteOff { .. } => Watch::Nothing,
         }
     }
 

@@ -118,7 +118,9 @@ impl Cell {
 /// A figure by the month after one more market.
 fn glide(stood: &mut Amount, new: i64, quiet: &mut u8) {
     *quiet = if new > 0 { 0 } else { quiet.saturating_add(1) };
-    stood.0 = if *quiet >= QUIET { 0 } else { stood.0 - (stood.0 as i128 * 7 / 30) as i64 + new.max(0) };
+    // More than can be counted counts as the most that can: a merchant who values his shelf at
+    // famine prices wishes for a loan of more pounds than there are numbers for.
+    stood.0 = if *quiet >= QUIET { 0 } else { (stood.0 - (stood.0 as i128 * 7 / 30) as i64).saturating_add(new.max(0)) };
 }
 
 /// A price in two bytes: the power of two below it, and ten bits of what is over. Right to a
