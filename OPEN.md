@@ -76,6 +76,26 @@ What each mender said of their own work, before anything had been run. Check in 
 * The outline follows a click one picture later, because the maps are laid before clicks are carried out. The map views have the same delay.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
+**what only works together, and what councils and laws do** (23 December 2026)
+* A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
+  current, so it waits until a station stands. Nobody has watched that chain to its end.
+* What a founder reckons with is what homes would give *today*. In a town that has just had coin
+  given to it by an edit prices run away within weeks, and a plan that paid in February pays no
+  more in April. Trials with edits should give little coin and look early.
+* The wire into the house, the poles in the street and the gas main still cost nobody anything
+  (`building`, `towns`; the brief on water and mains has it).
+* A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
+  kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
+* What is stolen goes from merchants only. Works, homes and barns lose nothing.
+* `law_accounts` is bought by firms with ground of their own. Whoever writes the sale of land
+  should have the notary paid there as well, and the court should buy its advocates.
+* Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
+  each kind of way; `building` should choose by the span), `river_wall_metre` and `gas_main_metre`
+  (the brief on water and mains), `well_shaft` (a village, or a council before it has a waterworks)
+  and `car_park` (a council, once there are cars).
+* NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
+  library are guesses or from memory.
+
 ## What a second pair of eyes saw in the first towns at true size (23 December 2026)
 
 True size stays: up to some 5 km it wins clearly. From 20 km outward towns lose against trees and
