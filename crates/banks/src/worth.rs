@@ -102,12 +102,11 @@ fn rent_of_a_room(look: &Look, town: TownId) -> Option<f64> {
     Some(rent * let_out)
 }
 
-/// How good custom is for what a plan would build: of houses what a room of the town brings, and
-/// of a mill how much is sold in a month, in all towns together, of what it is to make. None where
-/// nobody can say, as with a thing that was never sold before.
+/// How good custom is for what a plan would build: of a mill how much is sold in a month, in all
+/// towns together, of what it is to make. None where nobody can say, as with a thing that was never
+/// sold before.
 pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
     match &line.what {
-        ProjectWhat::Homes { .. } => rent_of_a_room(look, line.town),
         ProjectWhat::Plant { recipes, .. } => {
             let makes = look.facts.recipes.get(*recipes.first()?)?.main();
             let ware = *look.facts.find.good_ware.get(makes)?;
@@ -118,12 +117,19 @@ pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
 }
 
 /// What a plan will bring in a year, as a lender sees it today. The asker wrote it down on the
-/// day he asked, and building takes a year. How many rooms stand empty since then, and whether
-/// anybody still buys flour, everybody can see: so less is expected in the measure in which custom
-/// has fallen off since the papers were read. What a mill will earn as long as things stay as they
-/// are its owner knows better than any bank.
+/// day he asked, and building takes a year.
+///
+/// What rooms let for in the town and how many stand empty everybody can see. So of houses that are
+/// to be built no more is expected than of those that stand (`houses`), whatever their builder hopes.
+/// What a mill will earn its owner knows better than any bank, as long as things stay as they are;
+/// but whether anybody still buys flour can be seen as well, and less is expected in the measure in
+/// which custom has fallen off since the papers were read.
 pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 {
     let said = line.a_year.to_f64();
+    if let ProjectWhat::Homes { build, count, storeys, .. } = &line.what {
+        let rooms = cost::rooms_in(look.facts, *build, *storeys) * *count as f64;
+        return rent_of_a_room(look, line.town).map_or(said, |rent| said.min(rent * rooms * (1.0 - look.given(&given::KEEP_UP))));
+    }
     match then {
         Some(then) if then > 0.0 => said * (custom(look, line).unwrap_or(then) / then).min(1.0),
         _ => said,
