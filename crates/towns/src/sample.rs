@@ -71,8 +71,8 @@ fn shops_m2(people: f64, year: i32) -> f64 {
 }
 
 /// What is laid out: its streets with their houses, its yards by their place on the list that was
-/// given, its shops and offices, and how far it reaches.
-pub struct Laidout { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub premises: Vec<Premises>, pub reach_m: f64 }
+/// given, its shops and offices, the bridges it built for itself, and how far it reaches.
+pub struct Laidout { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub premises: Vec<Premises>, pub bridges: Vec<Line>, pub reach_m: f64 }
 
 pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) -> Laidout {
     const FROM: i32 = 1250;
@@ -118,5 +118,5 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         behind: &soon,
     };
     let grown = ages.grow_with(&heart, &past, &yards, Some(&wanted));
-    Laidout { streets: grown.streets, kept: grown.kept, premises: grown.premises, reach_m: grown.reach_m }
+    Laidout { streets: grown.streets, kept: grown.kept, premises: grown.premises, bridges: grown.bridges, reach_m: grown.reach_m }
 }

@@ -122,7 +122,9 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
 
     let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, kept: rail.iter().map(|r| r.station.clone()).collect(), yards: &yards };
     let begun = crate::pace::now();
-    let world::Laidout { streets, kept, premises, .. } = world::sample(&land, all, &givens, day, &asked);
+    let world::Laidout { streets, kept, premises, bridges, .. } = world::sample(&land, all, &givens, day, &asked);
+    let over = bridges.iter().filter(|l| bridge(all, &land, &mut ways, l, a.year, sight.day)).count();
+    if !bridges.is_empty() { eprintln!("    {over} bridges of its own"); }
 
     let took = begun.elapsed().as_secs_f64();
 
@@ -303,6 +305,21 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         return Some(Rail { lines, station, gate: s.step(beside, deep + 11.0) });
     }
     None
+}
+
+/// A bridge that a town built from one of its streets to the other bank.
+fn bridge(all: &Catalogue, land: &Land, ways: &mut Ways, line: &Line, year: i32, day: Day) -> bool {
+    let key = match year { ..1790 => "dirt_road", 1790..1912 => "gravel_road", _ => "paved_road" };
+    let Some(kind) = all.find.way_kind.get(key).copied() else { return false };
+    let k = &all.way_kinds[kind];
+    let (Some(from), Some(to)) = (line.0.first().copied(), line.0.last().copied()) else { return false };
+    let ask = LineAsk { kind, from, to, use_km: 1.0e6, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+    let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { return false };
+    // One that goes round by somewhere else is no bridge.
+    if plan.length_m > 1.5 * from.far(to) + 10.0 { return false; }
+    let mut node = |at: Spot| match ways.act(WayAct::Node { at, what: NodeWhat::Junction }, day) { Ok(WayDone::Node(n)) => Some(n), _ => None };
+    let (Some(p), Some(q)) = (node(from), node(to)) else { return false };
+    ways.act(WayAct::Open { plan: Box::new(plan), ends: [p, q], owner: Party::State, lanes: 2 }, day).is_ok()
 }
 
 fn heading(from: Spot, to: Spot) -> f64 { maths::atan2(to.y as f64 - from.y as f64, to.x as f64 - from.x as f64) }

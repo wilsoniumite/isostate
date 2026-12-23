@@ -114,7 +114,7 @@ impl Row {
 
 /// What became of a place.
 /// Its yards stand with their place on the list that was asked for.
-pub(crate) struct Grown { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub premises: Vec<Premises>, pub reach_m: f64 }
+pub(crate) struct Grown { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub premises: Vec<Premises>, pub bridges: Vec<Line>, pub reach_m: f64 }
 
 struct Town<'a> {
     a: &'a Ages<'a>,
@@ -126,6 +126,9 @@ struct Town<'a> {
     kept: Vec<(usize, OldYard)>,
     /// Shops and offices with a house of their own, and the outline of each among `shut`.
     premises: Vec<Premises>,
+    /// Where the town itself has gone over a river or a railway, and the bridges for it.
+    crossed: Vec<Spot>,
+    bridges: Vec<Line>,
     /// The roads out of it, how far along each of them houses stand, and whether carts go there
     /// already, over every river on the way.
     roads: Vec<(Line, f64, bool)>,
@@ -138,9 +141,9 @@ impl Ages<'_> {
 
     /// The same with shops and offices that have a house of their own.
     pub fn grow_with(&self, heart: &Heart, past: &Past, yards: &[Yard], wanted: Option<&premises::Wanted>) -> Grown {
-        let empty = Grown { streets: Vec::new(), kept: Vec::new(), premises: Vec::new(), reach_m: 0.0 };
+        let empty = Grown { streets: Vec::new(), kept: Vec::new(), premises: Vec::new(), bridges: Vec::new(), reach_m: 0.0 };
         let Some(tract) = self.land.tract_at(heart.at) else { return empty };
-        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), premises: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
+        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), premises: Vec::new(), crossed: Vec::new(), bridges: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
         let mut yards: Vec<(usize, Yard)> = yards.iter().copied().enumerate().collect();
         yards.sort_by_key(|y| (y.1.year, y.0));
         let mut yards = yards.into_iter().peekable();
@@ -161,7 +164,7 @@ impl Ages<'_> {
             .filter(|(l, r)| !r.houses.is_empty() || r.plan == StreetPlan::Market || (r.plan == StreetPlan::OldRoad && l.around.lo.far(self_at) < reach_m))
             .map(|(l, r)| FirstStreet { line: l.line, plan: r.plan, half_m: l.half_m as f32, deep_m: l.deep_m as f32, saves: r.saves as f32, laid: r.laid, houses: r.houses })
             .collect();
-        Grown { streets, kept: t.kept, premises: t.premises, reach_m }
+        Grown { streets, kept: t.kept, premises: t.premises, bridges: t.bridges, reach_m }
     }
 
     fn homes(&self, year: i32, tract: TractId, sky: &Sky, close: bool) -> Vec<Home> {
@@ -314,6 +317,58 @@ impl Town<'_> {
         true
     }
 
+    /// A town that has come to the bank of a river, or to a railway, goes on beyond it: a street that
+    /// ends near by is led across, and becomes a road on the other side with houses along it. False
+    /// if there is no place for it, or no need of another.
+    fn go_across(&mut self, reach_m: f64, people: f64, year: i32, luck: Chance) -> bool {
+        /// Nobody bridges a river for fewer, nor within so far of the last bridge.
+        const PEOPLE: f64 = 5000.0;
+        const APART_M: f64 = 520.0;
+        /// Wider than this from bank to bank is a ferry's business.
+        const WIDEST_M: f64 = 170.0;
+        const FROM_M: f64 = 240.0;
+        if people < PEOPLE { return false; }
+        let (land, middle) = (self.a.land, self.heart.at);
+        let wet = |s: Spot| land.under(s).is_none_or(|u| u.wet != land::Wet::Dry || u.slope > 0.16);
+        // A street, where on it, which way across, the near edge of what is crossed and the far one.
+        let mut best: Option<(f64, usize, Spot, f64, Spot, Spot, bool)> = None;
+        for (i, l) in self.laid.iter().enumerate() {
+            let long = l.line.length_m();
+            for m in [0.0, long * 0.5, long] {
+                let Some((s, _)) = l.line.at(m) else { continue };
+                if s.far(middle) > reach_m { continue; }
+                let river = land.river_from(s).filter(|r| r.1 < FROM_M).map(|r| (&land.reaches[r.0].line, land.reaches[r.0].bed_m() as f64 / 2.0, true)).filter(|r| r.1 * 2.0 <= WIDEST_M);
+                let rails = self.heart.barriers.iter().map(|b| (&b.line, b.half_m, false));
+                for (line, half, by_bridge) in river.into_iter().chain(rails) {
+                    let Some((on, _, far)) = line.nearest_within(s, FROM_M + half) else { continue };
+                    if far < half + 4.0 || self.crossed.iter().any(|c| c.far(on) < APART_M) { continue; }
+                    let way = layout::angle_to(s, on);
+                    let (near, beyond) = (on.step(way, -half - 5.0), on.step(way, half + if by_bridge { 14.0 } else { 6.0 }));
+                    if [0.0, 40.0, 90.0, 140.0].iter().any(|m| wet(beyond.step(way, *m))) { continue; }
+                    let worth = beyond.far(middle) + far * 1.5 + luck.why("where to go across").nth(i as i64).between(0.0, 60.0);
+                    if best.as_ref().is_none_or(|b| worth < b.0) && self.room().may_lie(Some(i), Line(vec![s, near]), &Wanted { plan: StreetPlan::OldRoad, long_m: s.far(near), half_m: StreetPlan::OldRoad.half_m() as f64, deep_m: 30.0, front_m: 0.0 }).is_none_or(|f| f.line.length_m() > s.far(near) - 16.0) {
+                        best = Some((worth, i, s, way, near, beyond, by_bridge));
+                    }
+                }
+            }
+        }
+        let Some((_, i, s, way, near, beyond, by_bridge)) = best else { return false };
+        let far_m = 300.0 + reach_m;
+        let Some(road) = layout::road(land, beyond, way, far_m, STREET_LEAST_M.value, luck.why("the road beyond")) else { self.crossed.push(near); return true };
+        let plan = StreetPlan::OldRoad;
+        let wanted = Wanted { plan, long_m: s.far(near), half_m: plan.half_m() as f64, deep_m: 30.0, front_m: 0.0 };
+        if s.far(near) > STREET_LEAST_M.value * 0.8 {
+            if let Some(f) = self.room().may_lie(Some(i), Line(vec![s, near]), &wanted) { self.enter(f.line, plan, wanted.half_m, 30.0, f.front_m, year); }
+        }
+        self.crossed.push(near);
+        if by_bridge { self.bridges.push(Line(vec![if s.far(near) < 45.0 { s } else { near.step(way, -12.0) }, beyond.step(way, 12.0)])); }
+        // Its first houses stand there at once, however far the arms of the town reach by now.
+        self.roads.push((road, 0.0, false));
+        let n = self.roads.len() - 1;
+        self.along_the_road(n, 1.0, year);
+        true
+    }
+
     // ------------------------------------------------------------ one age
 
     fn age(&mut self, past: &Past, before: i32, year: i32, wanted: Option<&premises::Wanted>) {
@@ -352,6 +407,7 @@ impl Town<'_> {
             if left <= 0.0 { break; }
             left -= self.build(i, &homes, &curve, far, rate, at_once, before, year, left, luck);
         }
+        if !village { for _ in 0..3 { if !self.go_across(1000.0 * round_km + 250.0, (past.people)(year), year, luck) { break; } } }
         // Then new streets, until everybody has a room.
         let mut tries = 0i64;
         // Streets that send out no other in this age: what would be built there is too deep.

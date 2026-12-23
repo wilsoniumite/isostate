@@ -17,6 +17,8 @@ const FREEBOARD_M: f64 = 0.5;
 
 /// So high above the sea or a lake the land has to be for a river in it to be all its own.
 pub(crate) const SHELVES_M: f64 = 4.0;
+/// A river keeps its mouth open to this depth at the least.
+const BAR_M: f64 = 1.1;
 
 /// By the size of a patch: the least width of a river worth drawing in it; half the width
 /// that every river has there at least, or it would be too thin to see; and how fine the
@@ -113,11 +115,12 @@ impl Courses {
             // Inland its banks are steep under the water. Out in the bay it runs in a shallow bowl, or
             // one would see the line of its bank go on across the sea.
             let inland = c.into.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
-            return natural.min(b.level - 0.1 - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
+            return natural.min(b.level - maths::lerp(BAR_M, 0.1, inland) - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
         }
         // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
         // through the old shore, and none of that is left before it.
-        if c.into.is_some_and(|l| natural < l) { return natural; }
+        // But for the bar that would lie just under the water on either side, with surf on it.
+        if let Some(l) = c.into.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (c.half * 0.7 + 15.0)).max(0.0)); }
         let wide = 0.02 * b.off * b.off;
         natural.clamp(b.level + 0.2 - 0.12 * b.off - wide, b.level + 0.35 + 0.45 * b.off + wide)
     }
