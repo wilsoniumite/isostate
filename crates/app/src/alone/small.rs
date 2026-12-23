@@ -18,6 +18,8 @@ pub(crate) fn asked(all: &Catalogue) -> Vec<String> {
     for (_, w) in all.way_kinds.iter() { take("way", &w.name); }
     for (_, c) in all.crops.iter() { take("crop", &c.name); }
     for (_, h) in all.herds.iter() { take("herd", &h.name); }
+    // The maps of the list are no facts, but they stand on a page as well.
+    keys.extend(views::views().iter().map(|v| v.name().0.to_string()));
     keys
 }
 

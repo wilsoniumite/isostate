@@ -17,7 +17,7 @@
 
 use crate::{Drawn, wares};
 use base::key_of as named;
-use kit::{AnimalState, Behaves, Detail, Dye, Kit, Mesh, Piece, PieceWhat, TreeState};
+use kit::{AnimalState, Behaves, Detail, Dye, Ink, Kit, Mesh, Piece, PieceWhat, TreeState};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -262,7 +262,22 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
 
 /// A colour in the light that falls on it. A lamp or a fire has its own.
 fn colour(dye: Dye, light: f32) -> [f32; 3] {
-    let Dye::Own(c, how) = dye else { return [150.0 * light, 140.0 * light, 125.0 * light] };
+    let (c, how) = match dye {
+        Dye::Own(c, how) => (c, how),
+        // What nobody has drawn keeps the ink of its stand-in.
+        Dye::Ink(ink) => (match ink {
+            Ink::Leaf | Ink::PaleLeaf => [126, 164, 78],
+            Ink::DarkLeaf | Ink::Needle => [72, 108, 62],
+            Ink::Blossom => [226, 160, 184],
+            Ink::Grass | Ink::DryGrass => [158, 166, 92],
+            Ink::Straw | Ink::Grain | Ink::Amber => [220, 185, 94],
+            Ink::Water => [93, 159, 196],
+            Ink::Bark | Ink::DarkHide | Ink::Mud => [110, 82, 58],
+            Ink::Hide | Ink::Russet => [160, 106, 60],
+            Ink::WhiteHide | Ink::Snow | Ink::Steam => [240, 236, 226],
+            _ => [150, 140, 125],
+        }, Behaves::Plain),
+    };
     let c = c.map(f32::from);
     match how {
         Behaves::Glowing => c,

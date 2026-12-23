@@ -84,6 +84,10 @@ impl Kit for Drawn {
     }
 }
 
+/// Is this animal drawn in flight ([`kit::AnimalState::Flying`]) as well as on its feet? Geese,
+/// cranes and storks are.
+pub fn flies(key: base::Key) -> bool { living::flies(key) }
+
 /// Sizes come in decimetres, and nought is the usual one.
 fn dm(v: u16, usual: f32) -> f32 { if v > 0 { f32::from(v) / 10.0 } else { usual } }
 

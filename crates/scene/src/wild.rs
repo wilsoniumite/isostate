@@ -22,7 +22,7 @@ use crate::{LARGER, Lit, Mover, Placed};
 use base::*;
 use board::{Thing, TractLine};
 use facts::Animal;
-use kit::AnimalState;
+use kit::{AnimalState, Piece, PieceWhat};
 use land::{Tract, Use};
 use std::sync::Arc;
 
@@ -35,6 +35,7 @@ pub(crate) fn animals(scope: &Scope, out: &mut Laid) {
     if scope.size > 1 { return; }
     kept(scope, out);
     haunts(scope, out);
+    if scope.size == 0 { overhead(scope, out); }
 }
 
 /// One beast about to be put down.
@@ -170,6 +171,57 @@ fn haunts(scope: &Scope, out: &mut Laid) {
                 };
                 let wanders = scope.size == 0 && unit(own, 22) < 0.5;
                 put(scope, Beast { key: a.key, of: Thing::Animal(id), at, own, tract, wanders, up_m, kept: false }, out);
+            }
+        }
+    }
+}
+
+/// Metres from one place over which birds may be seen to pass to the next, and how high they go.
+const SKY_M: f64 = 1700.0;
+const UP_M: f64 = 75.0;
+
+/// Geese, cranes and storks in the air, one behind the other to both sides of the first. They fly
+/// round in a wide ring over the ground they live on, so nobody sees them come from nowhere.
+fn overhead(scope: &Scope, out: &mut Laid) {
+    let all = &scope.sight.facts;
+    let land = &scope.sight.land;
+    let [w, s, e, n] = scope.area;
+    let cell = |v: f64| (v / SKY_M).floor() as i64;
+    for j in cell(s)..=cell(n) {
+        for i in cell(w)..=cell(e) {
+            let key = key_of("birds overhead").and(i as u64).and(j as u64);
+            let middle = [(i as f64 + unit(key, 1)) * SKY_M, (j as f64 + unit(key, 2)) * SKY_M];
+            if !scope.is_mine(middle) { continue; }
+            let Some(tract) = land.tract_at(Spot::from_m(middle[0], middle[1])) else { continue };
+            let Some(t) = land.tracts.get(tract) else { continue };
+            let sky = Clime::of(&t.warmth_c, &t.rain_mm);
+            let best = all.animals.iter().filter(|(_, a)| drawn::flies(a.key)).filter_map(|(id, a)| {
+                let suits = lives_here(a, t, scope.line(tract), &sky);
+                (suits > 0.0).then(|| (unit(key, a.key.0) / suits, id))
+            }).min_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((luck, id)) = best else { continue };
+            if luck > 0.8 { continue; }
+            let a = &all.animals[id];
+            let Some((_, level)) = scope.natural(middle) else { continue };
+            let many = (a.together as f64 * (0.3 + 0.6 * unit(key, 3))).clamp(3.0, 11.0) as i32;
+            let wide = 170.0 + 130.0 * unit(key, 4);
+            for k in 0..many {
+                let own = key.and(60 + k as u64);
+                // The first in the middle, the next to its left and its right, each a little behind.
+                let rank = (k + 1) / 2;
+                let side = if k % 2 == 0 { -1.0 } else { 1.0 };
+                let far = wide + side * rank as f64 * 2.6 * LARGER as f64;
+                let up = (level + UP_M + 30.0 * unit(key, 5) - rank as f64 * 0.4) as f32;
+                let line: Vec<[f32; 3]> = (0..=32).map(|p| {
+                    let angle = maths::TAU * p as f64 / 32.0;
+                    let l = scope.local([middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far]);
+                    [l[0] as f32, up, -l[1] as f32]
+                }).collect();
+                let turn = (unit(own, 1) * 8.0) as u8;
+                let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Animal { key: a.key, male: false, state: AnimalState::Flying }, turn }));
+                let behind = rank as f64 * 3.4 * LARGER as f64 / (maths::TAU * far);
+                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: 1.0, of: Thing::Animal(id) };
+                out.roaming.push((mover, On::Always));
             }
         }
     }

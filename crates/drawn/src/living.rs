@@ -6,6 +6,7 @@
 //! for its shape. A plant is as tall as the piece says. An animal is as tall as it is in
 //! life (`TALL`), because the old ones were drawn two to three times too large beside a house.
 
+use crate::hand::Hand;
 use crate::old::colour::shade;
 use crate::old::fauna::{self, Animal, animal};
 use crate::old::flora::{self, Plant, plant};
@@ -109,6 +110,62 @@ const PLANTS: &[(&[&str], P)] = &[
     (&["camphor_tree"], P::Bay),
 ];
 
+/// How the flowers that nobody had drawn carry their blossoms.
+#[derive(Clone, Copy, PartialEq)]
+enum Blossom { Spike, Bells, Cup, Star, OnWater }
+const FLOWERS: &[(&str, Blossom, &str, &str)] = &[
+    ("bluebell", Blossom::Bells, "#5b63c4", "#7d84dc"),
+    ("wood_anemone", Blossom::Star, "#f6f3ee", "#e8c94a"),
+    ("foxglove", Blossom::Spike, "#b8508f", "#d98abf"),
+    ("fireweed", Blossom::Spike, "#c2458c", "#d977ac"),
+    ("ox_eye_daisy", Blossom::Star, "#faf8f2", "#e9b92c"),
+    ("field_poppy", Blossom::Cup, "#d03a26", "#2c2426"),
+    ("wild_tulip", Blossom::Cup, "#d9402f", "#f0c02e"),
+    ("coneflower", Blossom::Star, "#cf6f9d", "#8a4a26"),
+    ("orchid", Blossom::Spike, "#c879c4", "#f0d8ee"),
+    ("water_lily", Blossom::OnWater, "#f8f4f0", "#ecc64a"),
+    ("marsh_marigold", Blossom::Cup, "#f2c11f", "#d99a12"),
+];
+
+/// A tuft of flowers, as tall as the piece says: leaves at the foot and a few stems with their
+/// blossoms, larger than life like everything one is to know by its colour.
+fn flowers(key: Key, tall: u16, state: TreeState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let (_, how, petal, heart) = *FLOWERS.iter().find(|f| key_of(f.0) == key).unwrap_or(&("", Blossom::Star, "#e9c33a", "#b5701f"));
+    let (petal, heart) = (crate::wares::ink(petal), crate::wares::ink(heart));
+    let mut h = Hand::new(turn, detail);
+    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 0.4 };
+    let wide = (t * 1.1).clamp(0.35, 0.9);
+    let green = { let c = *h.pal.foliage.hedge; [c[0] * 1.25, c[1] * 1.3, c[2], marks::LEAF] };
+    let up = [0.0, 1.0, 0.0];
+    let blooms = !matches!(state, TreeState::Bare | TreeState::Young);
+    if how == Blossom::OnWater {
+        for i in 0..h.by(7, 5, 3) { let a = i as f32 * 2.4; let r = 0.42 * (i as f32).sqrt(); h.disc([a.cos() * r, 0.03 + 0.004 * i as f32, a.sin() * r], 0.3, 8, up, shade(green, 0.9 + 0.05 * (i % 3) as f32)); }
+        if blooms { for (x, z) in [(0.1, 0.1), (-0.55, 0.42)] { h.turned([x, 0.05, z], &[[0.05, 0.0], [0.2, 0.09], [0.16, 0.15]], 7, petal); h.disc([x, 0.14, z], 0.1, 6, up, heart); } }
+        return h.done();
+    }
+    for i in 0..h.by(9, 6, 4) {
+        let a = i as f32 * 2.4;
+        let (dx, dz) = (a.cos(), a.sin());
+        let reach = wide * (0.35 + 0.25 * h.luck(20 + i));
+        h.face(&[[dx * 0.05 - dz * 0.05, 0.0, dz * 0.05 + dx * 0.05], [dx * 0.05 + dz * 0.05, 0.0, dz * 0.05 - dx * 0.05], [dx * reach, t * 0.42, dz * reach]], shade(green, 0.86 + 0.06 * (i % 3) as f32), [dx, 0.8, dz]);
+    }
+    for i in 0..h.by(8, 6, 3) {
+        let (a, r) = (i as f32 * 2.4 + 0.7, wide * 0.17 * (i as f32).sqrt());
+        let high = t * (0.74 + 0.26 * h.luck(40 + i));
+        let (foot, head) = ([a.cos() * r * 0.5, 0.0, a.sin() * r * 0.5], [a.cos() * r * 1.2, high, a.sin() * r * 1.2]);
+        if !h.far() { h.bar(foot, head, t * 0.03, green); }
+        if !blooms { continue; }
+        let k = (t * 0.17).clamp(0.05, 0.13);
+        match how {
+            Blossom::Spike => { let [x, y, z] = head; h.turned([x, y - high * 0.42, z], &[[k * 0.7, 0.0], [k * 1.15, high * 0.1], [k * 0.6, high * 0.32], [0.0, high * 0.44]], 6, if i % 2 == 0 { petal } else { heart }); }
+            Blossom::Bells => { let [x, y, z] = head; for n in 0..3 { let b = a + n as f32 * 1.4; h.turned([x + b.cos() * k, y - k * 1.6 - n as f32 * k * 1.1, z + b.sin() * k], &[[k * 0.75, 0.0], [k * 0.55, k * 0.8], [0.0, k * 1.3]], 5, if n == 1 { heart } else { petal }); } }
+            Blossom::Cup => { h.turned(head, &[[k * 0.3, -k * 0.2], [k * 1.25, k * 0.5], [k * 1.3, k * 1.1]], 6, petal); h.disc([head[0], head[1] + k * 0.75, head[2]], k * 0.95, 6, up, heart); }
+            _ => { h.turned(head, &[[0.0, -k * 0.2], [k * 1.75, k * 0.25], [k * 0.5, k * 0.45]], 7, petal); h.disc([head[0], head[1] + k * 0.5, head[2]], k * 0.6, 6, up, heart); }
+        }
+    }
+    h.done()
+}
+
 fn form_of(key: Key, shape: PlantShape) -> Option<P> {
     static KNOWN: OnceLock<BTreeMap<Key, P>> = OnceLock::new();
     let known = KNOWN.get_or_init(|| PLANTS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect());
@@ -136,6 +193,7 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
         _ if broom => bush(&mut green, &site, 0.8, round, pal),
         Some(form) => plant(&mut green, &site, &Plant { form, size: 1.0, tint, turn: round }, pal),
         None if shrub_without_name => bush(&mut green, &site, 0.7, round, pal),
+        None if shape == PlantShape::Flower => return flowers(key, tall, state, turn, detail),
         None => return None,
     }
     // As the piece says, or as the kind is where it says nothing. All of a plant grows alike.
@@ -383,9 +441,14 @@ fn coat_of(name: &str) -> Box<Palette> {
     p
 }
 
-pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: Detail) -> Option<Mesh> {
+fn forms() -> &'static BTreeMap<Key, A> {
     static KNOWN: OnceLock<BTreeMap<Key, A>> = OnceLock::new();
-    let known = KNOWN.get_or_init(|| ANIMALS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect());
+    KNOWN.get_or_init(|| ANIMALS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect())
+}
+pub(crate) fn flies(key: Key) -> bool { forms().get(&key).is_some_and(|f| f.flies()) }
+
+pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let known = forms();
     let sheep = key == key_of("sheep") || key == key_of("wild_sheep");
     let form = match known.get(&key) { Some(form) => *form, None if sheep => A::GoiteredGazelle, None => return None };
     let pal: &Palette = coats().get(&key).map_or_else(|| palette(), |p| &**p);
