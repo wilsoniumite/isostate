@@ -317,7 +317,7 @@ pub const BESIDE_M: f64 = 600.0;
 /// So many places for a station or a quay are tried before a line is given up.
 const QUAYS: i64 = 4;
 /// And each so far from the one before.
-const SHUNS_M: f64 = 300.0;
+pub const SHUNS_M: f64 = 300.0;
 
 /// Other places for whatever stands at the ends of a line, and the line between them. Without a
 /// line only the places. False when no line leads from the one to the other. It keeps away from

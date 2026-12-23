@@ -188,6 +188,9 @@ struct Idea<'a> {
 /// Weeks before the work itself: lists of owners lie open, lenders are asked, ground is staked.
 const FIRST_WEEKS: f64 = 26.0;
 
+/// So many places for stations are tried in vain before a line is given up, both ends together.
+const STOPS_TRIED: usize = 8;
+
 /// So many times what may be spent somebody looks before they say that there is no line at all.
 const LOOKS_PAST: f64 = 4.0;
 
@@ -499,25 +502,45 @@ impl Building {
         let most = (hope.worth() / look.given(&given::PENCIL).max(0.01)).min(bears);
         if most <= 0.0 { return Err(EndOfIt::BringsTooLittle); }
 
-        let mut also: Vec<Also> = Vec::new();
-        let mut spots = [ends[0].spot, ends[1].spot];
-        for (i, end) in ends.iter().enumerate() {
-            let toward = ends[1 - i].spot;
-            let (spot, own) = self.stop(look, k, *end, toward, tonnes, people, years, i as u8).ok_or(EndOfIt::NoStop)?;
-            spots[i] = spot;
-            also.extend(own);
-        }
         let hour = case.hour;
-        let ask = LineAsk {
-            kind,
-            from: spots[0],
-            via: Vec::new(),
-            to: spots[1],
-            use_km: (tonnes * rate.tonne_km + people * (rate.person_km + rate.hours_km * hour)) * years,
-            use_m_up: tonnes * rate.tonne_m_up * years,
-            reuse: k.medium == Medium::Road,
-            most,
-            known: roads::known_builds(look, town),
+        // A station can be put where no rails get to, among houses that are not for sale. Whoever finds
+        // that out looks for another place, further out, and does not give up the line.
+        let mut shuns: Vec<Spot> = Vec::new();
+        let (spots, also, found) = loop {
+            let mut also: Vec<Also> = Vec::new();
+            let mut spots = [ends[0].spot, ends[1].spot];
+            for (i, end) in ends.iter().enumerate() {
+                let toward = ends[1 - i].spot;
+                let (spot, own) = self.stop(look, k, *end, toward, tonnes, people, years, i as u8, &shuns).ok_or(EndOfIt::NoStop)?;
+                spots[i] = spot;
+                also.extend(own);
+            }
+            let ask = LineAsk {
+                kind,
+                from: spots[0],
+                via: Vec::new(),
+                to: spots[1],
+                use_km: (tonnes * rate.tonne_km + people * (rate.person_km + rate.hours_km * hour)) * years,
+                use_m_up: tonnes * rate.tonne_m_up * years,
+                reuse: k.medium == Medium::Road,
+                most,
+                known: roads::known_builds(look, town),
+            };
+            let found = look.ways.find_line(look.land, look.facts, &ask, seen).ok_or_else(|| {
+                // Whoever comes home without a line at least knows what one would come to here, and the
+                // next with a pencil goes by that.
+                let far = LineAsk { most: most * LOOKS_PAST, ..ask.clone() };
+                match look.ways.find_line(look.land, look.facts, &far, seen) {
+                    Some(line) => {
+                        learnt.push((line.guess, line.length_m));
+                        EndOfIt::TooDear
+                    }
+                    None => EndOfIt::NoLine,
+                }
+            });
+            let own: Vec<Spot> = also.iter().filter_map(|a| a.end).map(|e| spots[e as usize]).collect();
+            if !matches!(found, Err(EndOfIt::NoLine)) || own.is_empty() || shuns.len() >= STOPS_TRIED { break (spots, also, found); }
+            shuns.extend(own);
         };
         // By what it brings and takes, drawn up as it would be laid.
         let draw_up = |line: LinePlan, new: [f64; 2], also: Vec<Also>| -> Result<Leg, EndOfIt> {
@@ -559,18 +582,6 @@ impl Building {
         // A road is bettered where it lies before a new one is cut (design page 8).
         let as_it_lies = if is_road && !roads::is_own_line(k) { self.where_it_lies(look, town, kind, &rate, ends[0], ends[1], case) } else { None };
         let as_it_lies = as_it_lies.and_then(|(line, new)| draw_up(line, new, also.clone()).ok());
-        let found = look.ways.find_line(look.land, look.facts, &ask, seen).ok_or_else(|| {
-            // Whoever comes home without a line at least knows what one would come to here, and the
-            // next with a pencil goes by that.
-            let far = LineAsk { most: most * LOOKS_PAST, ..ask.clone() };
-            match look.ways.find_line(look.land, look.facts, &far, seen) {
-                Some(line) => {
-                    learnt.push((line.guess, line.length_m));
-                    EndOfIt::TooDear
-                }
-                None => EndOfIt::NoLine,
-            }
-        });
         let afresh = found.and_then(|line| {
             let mut also = also;
             if k.medium == Medium::Canal {
@@ -630,7 +641,7 @@ impl Building {
     /// The same for a line that somebody else draws to a town.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn stop_in(&self, look: &Look, kind: &WayKind, town: TownId, toward: Spot, tonnes: f64, people: f64, years: f64, which: u8) -> Option<(Spot, Vec<Also>)> {
-        self.stop(look, kind, End::of(look, town)?, toward, tonnes, people, years, which)
+        self.stop(look, kind, End::of(look, town)?, toward, tonnes, people, years, which, &[])
     }
 
     /// Where a line stops at one of its ends: at a stop that is there already, at the gate
@@ -638,7 +649,7 @@ impl Building {
     /// carting to the middle of the town cost least together. That is why the first
     /// railway stops at the edge of an old town, and why a very busy one buys a street.
     #[allow(clippy::too_many_arguments)]
-    fn stop(&self, look: &Look, kind: &WayKind, end: End, toward: Spot, tonnes: f64, people: f64, years: f64, which: u8) -> Option<(Spot, Vec<Also>)> {
+    fn stop(&self, look: &Look, kind: &WayKind, end: End, toward: Spot, tonnes: f64, people: f64, years: f64, which: u8, shuns: &[Spot]) -> Option<(Spot, Vec<Also>)> {
         if end.works.is_some() { return Some((end.spot, Vec::new())); }
         if matches!(kind.medium, Medium::Pipe | Medium::Wire) { return Some((beside_town(look, end, toward), Vec::new())); }
         if let Some(s) = self.stops.iter().filter(|s| s.town == end.town && s.medium == kind.medium && !s.at_works).min_by(|a, b| a.spot.far(toward).total_cmp(&b.spot.far(toward)).then(a.spot.cmp(&b.spot))) {
@@ -654,8 +665,11 @@ impl Building {
         for (n, (build, size, what)) in ends_of(look, kind, tonnes, people).into_iter().enumerate() {
             let b = look.facts.builds.get(build)?;
             let found = begin::plots(look, end.town, b, size, near, if n == 0 { within } else { begin::BESIDE_M }, false, None, Party::Nobody, look.luck(key, "where to stop").nth(n as i64));
+            // What stands beside it stays beside it, wherever that is.
+            let elsewhere = |p: &land::Plot| n > 0 || !shuns.iter().any(|s| s.far(p.gate) < begin::SHUNS_M);
             let plot = found
                 .into_iter()
+                .filter(|(_, p)| elsewhere(p))
                 .map(|(coin, p)| (coin + p.gate.far(end.spot) * far_costs, p))
                 .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
                 .map(|p| p.1);
