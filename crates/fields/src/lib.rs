@@ -25,6 +25,7 @@
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
 //! | `forest` | who holds a wood, and for how long he can wait |
 //! | `dairy` | what is made up at the farm because it would not keep |
+//! | `range` | herders and hunters beyond the last field |
 //! | `estates` | farmland that is sold and mortgaged |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
@@ -67,6 +68,7 @@ mod open;
 mod owners;
 mod plot;
 mod prices;
+mod range;
 mod sell;
 mod show;
 mod sky;

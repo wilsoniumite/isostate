@@ -157,6 +157,10 @@ base::givens! { pub GIVENS:
     FOGGAGE = 0.35, "share", Unchecked, "grass that stood in autumn is grazed until about Christmas, and sheep scrape for it under a little snow";
     /// Share of the straw that can be fed. The rest is bedding, thatch and chaff in the wind.
     STRAW_SPARED = 0.5, "share", Unchecked, "";
+    /// Share of its coin that a family puts into beasts when it goes out to live behind a herd.
+    STAKES_ON_BEASTS = 0.6, "share", Chosen, "the rest is flour and powder for the first winter";
+    /// What a herd that is only beginning feeds, beside one as large as its grass.
+    HERD_GROWS_FOR = 0.4, "share", Chosen, "a herd doubles in four or five years";
     /// Hours to rear a beast for a year, beside those a grown one takes.
     REAR_HOURS = 0.25, "share", Unchecked, "young stock run on the rough grass and are fed once a day in winter";
     /// How far straw goes as feed beside hay.

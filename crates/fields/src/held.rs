@@ -777,6 +777,9 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     let near = look.given(&HEARD_OF_KM) as f32;
     let least = look.given(&A_CLAIM_HA) as f32;
     if wants < least { return; }
+    // Behind a herd, if grass feeds them better than corn and somebody has beasts to sell.
+    if crate::range::take_up(f, look, by, town, hours, tray) { return; }
+    let Some(tf) = f.towns.get(town.index()) else { return };
     let mut found: Vec<(f32, u32)> = Vec::new();
     for i in 0..f.farms.len() {
         let (farm, p) = (&f.farms[i], &f.lay.place[i]);
@@ -851,6 +854,16 @@ pub(crate) fn stumps(f: &mut Fields, look: &Look, i: usize) {
     tf.small.falls_to(own);
 }
 
+/// Whoever goes out to live on a tract that sold nowhere sells in the town he came from.
+pub(crate) fn sells_here(f: &mut Fields, look: &Look, i: usize, town: TownId, tray: &mut Tray) {
+    if f.town_of[i] != NOWHERE { return; }
+    tray.call(crate::choose::moved(i, None, town));
+    f.town_of[i] = town.0;
+    f.farms[i].sells_since = look.day;
+    let r = crate::choose::reach(look, TractId(i as u32));
+    f.farms[i].road = r.near.filter(|n| n.0 == town).map_or_else(|| crate::choose::crow(f, look, i, town), |n| Road { tonne: n.1, km: r.km });
+}
+
 /// Turns so much wild ground of a tract into a holding: most of it under the spade, some grass
 /// for a cow.
 fn settle(f: &mut Fields, look: &Look, i: usize, by: GroupId, town: TownId, ha: f32, tray: &mut Tray) {
@@ -858,13 +871,7 @@ fn settle(f: &mut Fields, look: &Look, i: usize, by: GroupId, town: TownId, ha: 
     let own = f.farms[i].own;
     let trees: f32 = f.woods[i].ages.iter().sum::<f32>();
     let thick = thick(f, i);
-    if f.town_of[i] == NOWHERE {
-        tray.call(crate::choose::moved(i, None, town));
-        f.town_of[i] = town.0;
-        f.farms[i].sells_since = look.day;
-        let r = crate::choose::reach(look, TractId(i as u32));
-        f.farms[i].road = r.near.filter(|n| n.0 == town).map_or_else(|| crate::choose::crow(f, look, i, town), |n| Road { tonne: n.1, km: r.km });
-    }
+    sells_here(f, look, i, town, tray);
     let grass = if f.lay.place[i].grass > 1.0 { 0.3 } else { 0.0 };
     crate::ground::turn(f, look, i, WILD, PLOUGH, ha * (1.0 - grass), town, tray);
     crate::ground::turn(f, look, i, WILD, PASTURE, ha * grass, town, tray);

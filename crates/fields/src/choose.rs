@@ -563,7 +563,7 @@ impl Eye<'_> {
         let lay = &self.f.lay;
         let (p, herd) = (self.p, &lay.herds[h]);
         if !gate.tf.herds[h] { return None; }
-        let fit = climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64);
+        let fit = thrives(p, herd);
         // A shed keeps out some of the weather.
         let fit = if herd.shed { fit.max(0.5) } else { fit };
         if fit < 0.1 { return None; }
@@ -1010,6 +1010,11 @@ impl Eye<'_> {
             why: Said::new(why).with(Arg::Tract(TractId(self.i as u32))).with(Arg::Number(ha, Unit::Hectares)),
         }));
     }
+}
+
+/// How well a herd thrives in this weather and on this ground: 0 not at all, 1 as well as anywhere.
+pub fn thrives(p: &Place, herd: &HerdLay) -> f64 {
+    climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64)
 }
 
 /// Shares out a piece of ground among claims so that the last hectare of each leaves the
