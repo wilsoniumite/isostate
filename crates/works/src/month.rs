@@ -165,7 +165,8 @@ fn sent_by(w: &Workplace, look: &Look) -> SentBy {
     if look.land.boats_within(w.at, 300.0).is_some_and(|b| b.1 < 300.0) { return SentBy::Boat; }
     let lorry = look.board.rates.by_kind.iter().any(|(kind, rate)| {
         let k = &look.facts.way_kinds[kind];
-        k.medium == Medium::Road && k.carriers.get(rate.carrier as usize).is_some_and(|c| rate.tonne_km > 0.0 && c.burns.iter().any(|b| look.facts.goods[b.0].burns.is_some()))
+        // Hay would burn too, and a horse is no lorry for it. Nor is one that nobody has heard of.
+        k.medium == Medium::Road && k.carriers.get(rate.carrier as usize).is_some_and(|c| rate.tonne_km > 0.0 && known(look, w.town, &c.knows) && known(look, w.town, &k.knows) && c.burns.iter().any(|b| look.facts.goods[b.0].family == "fuel"))
     });
     if lorry { SentBy::Lorry } else { SentBy::Cart }
 }

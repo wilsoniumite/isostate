@@ -78,7 +78,7 @@ up most ore for its kind and was at work in most years.
         let of = |id: WorksId| lives[&id].years.last().map(|y| y.good);
         let mut best: Vec<WorksId> = lives.keys().copied().filter(|id| good.is_none_or(|g| of(*id) == Some(Some(g)))).collect();
         best.sort_by(|a, b| lives[b].worth_telling().total_cmp(&lives[a].worth_telling()).then(a.cmp(b)));
-        if list { table(&best, &lives, board, &setup); }
+        if list { table(&best, &lives, &world, &setup); }
         let one = match &name {
             Some(n) => best.iter().copied().find(|id| board.works[*id].name == *n || id.0.to_string() == *n),
             None => best.first().copied(),
@@ -121,8 +121,12 @@ fn year_of(w: &WorksLine, board: &Board, setup: &Setup, year: i32) -> Year {
     Year { year, state: w.state, good, way, hands: w.hands, depth_m: w.depth_m, grade: w.grade, dug_t: w.dug_t, hole_m3: w.hole_m3, tip_m3: w.tip_m3, price, earns: w.earns }
 }
 
-fn table(best: &[WorksId], lives: &BTreeMap<WorksId, Life>, board: &Board, setup: &Setup) {
-    println!("{:>6} {:<14} {:<16} {:<16} {:>5} {:>8} {:>13} {:>9} {:>9} {:>6}  {}", "number", "name", "good", "town", "years", "of them", "metres down", "tonnes", "hole m3", "hands", "today");
+/// Kilometres east and north of the middle, as `iso-run view --at` takes them.
+fn at(spot: Spot) -> String { format!("{:.1},{:.1}", spot.x as f64 / 100_000.0, spot.y as f64 / 100_000.0) }
+
+fn table(best: &[WorksId], lives: &BTreeMap<WorksId, Life>, world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("{:>6} {:<14} {:<16} {:<16} {:>5} {:>8} {:>13} {:>9} {:>9} {:>6}  {:<10} {}", "number", "name", "good", "town", "years", "of them", "metres down", "tonnes", "hole m3", "hands", "at", "today");
     for id in best {
         let l = &lives[id];
         let (Some(first), Some(last)) = (l.years.first(), l.years.last()) else { continue };
@@ -130,7 +134,7 @@ fn table(best: &[WorksId], lives: &BTreeMap<WorksId, Life>, board: &Board, setup
         let w = &board.works[*id];
         let good = l.years.iter().rev().find_map(|y| y.good).map_or("", |g| setup.facts.goods[g].name.as_str());
         println!(
-            "{:>6} {:<14} {good:<16} {:<16} {:>5} {runs:>8} {:>13} {:>9.0} {:>9.0} {:>6.0}  {:?}",
+            "{:>6} {:<14} {good:<16} {:<16} {:>5} {runs:>8} {:>13} {:>9.0} {:>9.0} {:>6.0}  {:<10} {:?}",
             id.0,
             if w.name.is_empty() { "(small pits)" } else { &w.name },
             board.towns[w.town].name,
@@ -139,6 +143,7 @@ fn table(best: &[WorksId], lives: &BTreeMap<WorksId, Life>, board: &Board, setup
             l.dug(),
             last.hole_m3,
             l.years.iter().map(|y| y.hands).fold(0.0, f32::max),
+            w.site.and_then(|s| world.land().sites.get(s)).map_or(String::new(), |s| at(s.gate)),
             w.state,
         );
     }
@@ -178,9 +183,9 @@ fn tell(id: WorksId, life: &Life, board: &Board, names: &Plain) {
 
 fn villages(world: &World, setup: &Setup) {
     let board = world.board();
-    println!("\nWhere the villages dig for themselves\n{:<16} {:<16} {:>7} {:>6} {:>9} {:>10} {:>9}  {}", "town", "good", "metres", "ore %", "cart, £/t", "hole m3", "tip m3", "ground of");
+    println!("\nWhere the villages dig for themselves\n{:<16} {:<16} {:>7} {:>6} {:>9} {:>10} {:>9}  {}", "town", "good", "metres", "ore %", "cart, £/t", "hole m3", "tip m3", "at and whose ground");
     for c in &board.commons {
         let good = &setup.facts.goods[setup.facts.ores[world.land().beds[c.bed].bed.ore].good].name;
-        println!("{:<16} {good:<16} {:>7.1} {:>6.1} {:>9.2} {:>10.0} {:>9.0}  {:?}", board.towns[c.town].name, c.depth_m, c.grade * 100.0, c.cart, c.hole_m3, c.tip_m3, c.owner);
+        println!("{:<16} {good:<16} {:>7.1} {:>6.1} {:>9.2} {:>10.0} {:>9.0}  {} {:?}", board.towns[c.town].name, c.depth_m, c.grade * 100.0, c.cart, c.hole_m3, c.tip_m3, at(c.at), c.owner);
     }
 }

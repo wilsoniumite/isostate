@@ -170,7 +170,11 @@ fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, size: f64, luck: C
             continue;
         };
         let mut lode = Working { open: new.open, ..now };
-        mine::brought_up(&mut lode, ore, runs * years * r.waste_t, look);
+        // What was dug longer ago has been filled with what came out of the next pit, and is
+        // under the plough again.
+        let seen = (look.given(&OLD_HOLES) / years).min(1.0);
+        mine::brought_up(&mut lode, ore * seen, runs * years * seen * r.waste_t, look);
+        lode.dug_t = ore;
         w.lode = Some(lode);
         // The rich ore went first.
         let (mut from, mut rest) = ([Amount::NONE; 3], Amount::from_f64(ore));
