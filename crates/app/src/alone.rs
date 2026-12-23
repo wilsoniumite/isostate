@@ -20,6 +20,7 @@ mod same;
 mod setup;
 mod showroom;
 pub mod smoke;
+mod sounds;
 mod stopwatch;
 mod towns;
 mod view;
@@ -36,7 +37,7 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 14] = [
+static COMMANDS: [Command; 15] = [
     planet::MAKE,
     planet::LOOK,
     run::RUN,
@@ -51,6 +52,7 @@ static COMMANDS: [Command; 14] = [
     landscapes::LINES,
     matter::MATTER,
     showroom::SHOWROOM,
+    sounds::SOUNDS,
 ];
 
 pub fn main(words: Vec<String>) -> ExitCode {

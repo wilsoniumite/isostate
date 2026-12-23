@@ -50,7 +50,7 @@ mod told;
 
 pub mod sheet;
 pub use sheet::*;
-pub use shot::{OnPicture, look_through};
+pub use shot::{OnPicture, look_through, written};
 
 pub(crate) use inside::Inside;
 

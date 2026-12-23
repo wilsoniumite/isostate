@@ -279,6 +279,8 @@ pub struct Heard {
     /// What the works in view make, and how loud each trade is.
     pub works: Vec<(GoodId, f32)>,
     pub trains: f32, pub harbour: f32, pub building: f32, pub year: i32,
+    /// Share of it that has no winter: other birds live there.
+    pub warm: f32,
     /// Share of the year gone as the north has it: south of the equator it is turned round by
     /// half a year, so that spring is spring.
     pub season: f32,

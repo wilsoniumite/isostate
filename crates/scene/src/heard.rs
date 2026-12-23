@@ -63,11 +63,15 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
             if let Some((_, off)) = land.river_from(at) { out.river += much * (1.0 - off as f32 / 250.0).clamp(0.0, 1.0); }
             let month = season * 12.0;
             out.rain += much * ((by_month(&tract.rain_mm, month) - 25.0) / 150.0).clamp(0.0, 1.0) * if by_month(&tract.warmth_c, month) > 1.0 { 1.0 } else { 0.0 };
+            // Warm is where even the coldest month is mild: from ten degrees on a little, from
+            // eighteen altogether.
+            let coldest = tract.warmth_c.iter().copied().fold(f32::INFINITY, f32::min);
+            out.warm += much * ((coldest - 10.0) / 8.0).clamp(0.0, 1.0);
             // It blows over open and high ground.
             out.wind += much * (0.25 + tract.height_m / 1500.0 + 0.3 * (1.0 - trees)).clamp(0.0, 1.0);
         }
     }
-    if all > 0.0 { for s in [&mut out.woods, &mut out.fields, &mut out.town, &mut out.sea, &mut out.river, &mut out.rain, &mut out.wind] { *s = (*s / all).clamp(0.0, 1.0); } }
+    if all > 0.0 { for s in [&mut out.woods, &mut out.fields, &mut out.town, &mut out.sea, &mut out.river, &mut out.rain, &mut out.wind, &mut out.warm] { *s = (*s / all).clamp(0.0, 1.0); } }
     out.wind = out.wind.max(out.height * 0.7);
 
     // How loud something is that stands at a spot: nought out of view and far away.
