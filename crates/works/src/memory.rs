@@ -37,6 +37,8 @@ pub struct Workplace {
     pub lines: Vec<Line>,
     /// Older walls in which they stand, if it was made of a works that had died ([`crate::refit`]).
     pub walls: Vec<Walls>,
+    /// People live in them, and nothing is made there any more.
+    pub homes: bool,
     /// Every good it makes, needs or still has lying about, in the order of the goods.
     pub shelves: Vec<Shelf>,
     /// Every trade it has work for, in the order of the trades.

@@ -195,3 +195,4 @@
 "towns.card.empty_since" = "Houses empty since"
 "towns.card.protected" = "Protected by law"
 "tip.towns.card.protected" = "Houses so old that the law does not let anybody pull them down."
+"towns.build.old_walls" = "The walls of {0} stand empty, and a room lets for {1} a month"

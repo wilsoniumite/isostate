@@ -498,6 +498,7 @@ impl Works {
             founded: look.day,
             lines: Vec::new(),
             walls: Vec::new(),
+            homes: false,
             shelves: Vec::new(),
             posts: Vec::new(),
             jobs: Vec::new(),

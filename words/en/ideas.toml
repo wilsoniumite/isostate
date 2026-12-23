@@ -847,6 +847,8 @@
 "build.council_estate" = "Council estate"
 "build.bungalow" = "Bungalow"
 "build.low_flats" = "Low flats"
+"build.flats_in_old_walls" = "Flats in old walls"
+"tip.build.flats_in_old_walls" = "An old mill or warehouse with homes in it. The walls were there, so it costs a good deal less than a new block."
 "build.slab_block" = "Slab block"
 "build.tower_block" = "Tower block"
 "build.balcony_flats" = "Flats with balconies"

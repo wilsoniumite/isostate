@@ -89,7 +89,37 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
     best
 }
 
+/// What stood in it goes to whoever melts it.
+fn clear_out(id: WorksId, w: &mut Workplace, walls: Vec<Walls>, look: &Look, tray: &mut Tray) {
+    for line in std::mem::take(&mut w.lines) {
+        let goods = mend::all_but_shell(look, w.town, &line, w.mind.patience);
+        mend::sell_old(id, w, &goods, look, tray);
+    }
+    w.mends.clear();
+    w.walls = walls;
+}
+
 impl Works {
+    /// Somebody has bought the walls to let rooms in them ([`board::Call::TakeWalls`]).
+    pub(crate) fn walls_taken(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
+        let Some(w) = self.works.get_mut(id).filter(|w| w.for_sale.is_some() && matches!(w.state, WorksState::Cold | WorksState::Derelict)) else { return };
+        w.for_sale = None;
+        let walls = walls_of(w, look);
+        clear_out(id, w, walls, look, tray);
+        w.homes = true;
+        w.change(WorksState::Running, look.day);
+        w.touched = look.day;
+        tray.tell(Happening {
+            day: look.day,
+            what: What::WorksSold,
+            of: vec![Thing::Works(id), Thing::Town(w.town)],
+            at: Some(w.at),
+            said: Said::new("works.lived_in").with(Arg::Works(id)).with(Arg::Town(w.town)),
+            because: Some(Said::new("works.why.lived_in").with(Arg::Good(w.good))),
+            weight: 1.0,
+        });
+    }
+
     /// The old works is bought. Its machines go to whoever melts them, the walls stay, and the
     /// builders come for what goes inside.
     pub(crate) fn refit(&mut self, mut b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
@@ -98,12 +128,7 @@ impl Works {
         let Some(asked) = w.for_sale.take() else { return };
         let (old, was) = (w.firm, w.good);
         let walls = walls_of(w, look);
-        for line in std::mem::take(&mut w.lines) {
-            let goods = mend::all_but_shell(look, w.town, &line, w.mind.patience);
-            mend::sell_old(id, w, &goods, look, tray);
-        }
-        w.mends.clear();
-        w.walls = walls;
+        clear_out(id, w, walls, look, tray);
         w.good = b.prospect.good;
         w.mind = market::Habit { patience: b.prospect.patience, ..w.mind };
         w.change(WorksState::Rising, look.day);

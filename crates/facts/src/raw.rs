@@ -647,6 +647,8 @@ pub struct Build {
     pub storeys: [u32; 2],
     /// How much warmth a room of it loses, beside a brick cottage at 1.
     pub leaks_warmth: f64,
+    /// It is put into walls that stand, and has none of its own.
+    pub within: bool,
     pub mark: Mark,
     pub source: String,
 }

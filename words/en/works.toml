@@ -165,3 +165,5 @@
 "works.why.old_walls" = "They stood empty and were to be had for {0}. Nobody made {1} there any more"
 "works.walls" = "In old walls"
 "tip.works.walls" = "It was put into a works that had died. The walls, the floors and the roof are older than what is in them, and were cheaper than new ones."
+"works.lived_in" = "Flats are made in the old walls of {0} in {1}"
+"works.why.lived_in" = "Nobody makes {0} there any more, and rooms are dear"

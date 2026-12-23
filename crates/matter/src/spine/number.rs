@@ -353,6 +353,7 @@ fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {
         rooms: r.rooms,
         storeys: if r.storeys[1] > 0 { r.storeys } else { [1, 1] },
         leaks_warmth: r.leaks_warmth,
+        within: r.within,
         mark: load::honest(r.mark, &r.source),
     }
 }

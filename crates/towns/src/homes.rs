@@ -179,7 +179,8 @@ fn walls_last(all: &Catalogue, b: &Build, wall: Option<MaterialId>) -> f64 {
     p.ways.iter().find(|w| w.material == wall).or(p.ways.first()).map_or(p.years, |w| cost::lasts(all, p, w)).max(10.0)
 }
 
-fn is_home(b: &Build) -> bool { b.kind == BuildKind::Home && b.rooms > 0.0 }
+/// A house of its own. What is put into old walls is reckoned where those stand (`lofts`).
+fn is_home(b: &Build) -> bool { b.kind == BuildKind::Home && b.rooms > 0.0 && !b.within }
 
 /// Every home that is known in a town and can be had there, at the prices of the place.
 pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> Vec<Home> {

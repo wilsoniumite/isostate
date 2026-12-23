@@ -241,6 +241,8 @@ pub struct Build {
     pub rooms: f64,
     pub storeys: [u32; 2],
     pub leaks_warmth: f64,
+    /// It is put into walls that stand, and has none of its own.
+    pub within: bool,
     pub mark: Mark,
 }
 
