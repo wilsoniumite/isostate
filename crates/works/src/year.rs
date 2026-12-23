@@ -87,7 +87,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                         steps.push(Step::Fewer { line: n, share: (idle - look.given(&IDLE_FEW)).max(0.0) * look.given(&IDLE_GO) });
                     }
                     warm += 1;
-                } else if l.fit() <= 0.05 {
+                } else if l.fit() <= 0.05 && !w.mends.iter().any(|m| m.line == n) && worth_mending(w, n, look).is_none() {
                     steps.push(Step::Cold { line: n, why: Said::new("works.closed.worn_out") });
                 } else if l.poor as f64 >= look.given(&POOR_WEEKS) {
                     steps.push(Step::Cold { line: n, why: no_pay(w, l, look) });
@@ -386,7 +386,8 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
     // Without the part the plant stands still. So all it earns above its runs is what the
     // part is worth, for as long as the shortest of them lasts.
     let could = look.facts.recipes[l.recipe].runs_a_year * l.size;
-    let pace = if l.cold.is_some() { could * 0.6 } else { l.runs.max(l.wished * 0.5) * WEEKS_IN_YEAR };
+    // One that is worn out does nothing now, and that is no measure of what it would do.
+    let pace = if l.cold.is_some() || l.fit() < look.given(&LIT_WITH) { could * 0.6 } else { l.runs.max(l.wished * 0.5) * WEEKS_IN_YEAR };
     let a_year = (brings(l, w, look) - l.sum.gross) * pace;
     let years = due.iter().map(|a| a.2.years * a.1).fold(f64::INFINITY, f64::min).min(look.given(&HORIZON));
     let worth = a_year * maths::annuity(w.mind.patience.max(0.01), years.max(1.0));
