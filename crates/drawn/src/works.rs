@@ -40,10 +40,20 @@ struct Part<'p> {
 }
 
 pub(crate) fn make(p: &PlantPart, turn: u8, detail: Detail) -> Option<Mesh> {
-    if p.state == State::Roofless { return None; }
     let piece = Piece { what: PieceWhat::Plant(p.clone()), turn };
     let [wide, deep] = Plain.stands_on(&piece);
     let tall = if p.tall > 0 { f32::from(p.tall) / 10.0 } else { usual_height(p.what) };
+    let cold = |c: Rgba| match p.state {
+        // Colour goes out of what stands cold: from afar that is all there is to see of it.
+        State::Cold | State::Empty => { let g = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) * 0.85; [c[0] * 0.5 + g * 0.5, c[1] * 0.5 + g * 0.5, c[2] * 0.5 + g * 0.5, c[3]] }
+        _ => c,
+    };
+    if p.state == State::Roofless && is_building(p.what) { return crate::rest::shell(wide, deep, tall, p.wall, false, turn, detail); }
+    if let Some(h) = crate::heavy::make(p, [wide, deep, tall], turn, detail) {
+        let mut out = Mesh::default();
+        Taking::front().add(&h.b, &mut out, cold, |_| true);
+        return if out.corners.is_empty() { None } else { Some(out) };
+    }
     let year = i32::from(p.decade) * 10 + i32::from(turn);
     let told = dress(p.wall, Ink::Slate, year, false, u32::from(turn), u32::from(p.decade), true);
     let mut pal = told.palette;
@@ -79,20 +89,32 @@ pub(crate) fn make(p: &PlantPart, turn: u8, detail: Detail) -> Option<Mesh> {
         taking.shift = [-(lo.x + hi.x) * 0.5, 0.0, -(lo.z + hi.z) * 0.5];
     }
     let mut out = Mesh::default();
-    let tint = |c: Rgba| match p.state {
-        // Colour goes out of what stands cold: from afar that is all there is to see of it.
-        State::Cold | State::Empty => { let g = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) * 0.85; [c[0] * 0.5 + g * 0.5, c[1] * 0.5 + g * 0.5, c[2] * 0.5 + g * 0.5, c[3]] }
-        _ => c,
-    };
-    taking.add(&model.solid, &mut out, tint, |_| true);
+    taking.add(&model.solid, &mut out, cold, |_| true);
     if out.corners.is_empty() { None } else { Some(out) }
 }
 
 /// Is a thing as large as it was told, or has it to be made so afterwards?
 enum Fit { Told, Into }
 
+fn is_building(what: PlantWhat) -> bool {
+    use PlantWhat::*;
+    matches!(what, Workshop | Mill | SawRoof | Hall | PaleFactory | Shed | CleanHall | Office | Gatehouse | BoilerHouse | EngineHouse | Watermill)
+}
+
 fn usual_height(what: PlantWhat) -> f32 {
     match what {
+        PlantWhat::Windmill => 13.0,
+        PlantWhat::Watermill => 8.4,
+        PlantWhat::Gasholder => 20.0,
+        PlantWhat::Reactor => 48.0,
+        PlantWhat::Turbine => 90.0,
+        PlantWhat::Dam => 30.0,
+        PlantWhat::Glasshouse => 2.5,
+        PlantWhat::Boxes => 7.8,
+        PlantWhat::Slipway => 10.0,
+        PlantWhat::ArcFurnace => 8.0,
+        PlantWhat::Pond => 0.5,
+        PlantWhat::Gantry => 12.0,
         PlantWhat::Workshop => 4.0,
         PlantWhat::Mill => 16.0,
         PlantWhat::SawRoof => 5.0,

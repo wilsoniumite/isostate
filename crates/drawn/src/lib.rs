@@ -24,9 +24,11 @@ mod diggings;
 mod farms;
 mod folk;
 mod hand;
+mod heavy;
 mod houses;
 mod living;
 mod public;
+mod rest;
 mod spans;
 mod stops;
 mod old;
@@ -54,14 +56,16 @@ impl Kit for Drawn {
             PieceWhat::Animal { key, male, state } => living::beast(*key, *male, *state, turn, detail),
             PieceWhat::Vehicle(v) => boats::make(v, turn, detail).or_else(|| wheels::make(v, turn, detail)).or_else(|| vehicles::make(v, turn, detail)),
             PieceWhat::Mine(m) => diggings::make(m, turn, detail),
-            PieceWhat::Farm(f) => farms::make(f, turn, detail),
+            PieceWhat::Farm(f) => rest::farm(f, turn, detail).or_else(|| farms::make(f, turn, detail)),
+            PieceWhat::Field(f) => rest::field(f, turn, detail),
             PieceWhat::Public(p) => civic::make(p, turn, detail).or_else(|| public::make(p, turn, detail)),
             PieceWhat::Way(w) => spans::make(w, turn, detail).or_else(|| stops::make(w, turn, detail)).or_else(|| ways::make(w, turn, detail)),
             PieceWhat::Heap { ink, wide } => diggings::heaped(*ink, *wide, turn, detail),
+            PieceWhat::Scaffold { wide, deep, tall, steel } => rest::scaffold(dm(*wide, 8.0), dm(*deep, 8.0), dm(*tall, 7.0), *steel, turn, detail),
+            PieceWhat::Crane { tall, kind } if *kind >= 2 => rest::tower_crane(dm(*tall, 40.0), turn, detail),
             PieceWhat::Crane { tall, kind } => diggings::crane(*tall, *kind, turn, detail),
             PieceWhat::Person { dress, state } => folk::make(*dress, *state, turn, detail),
             PieceWhat::Ruin { wide, deep, tall } => diggings::ruin(*wide, *deep, *tall, turn, detail),
-            _ => None,
         };
         drawn.unwrap_or_else(|| stuff::of_the_same_stuff(Plain.make(piece, detail)))
     }
@@ -77,6 +81,9 @@ impl Kit for Drawn {
         if own { measured(piece) } else { Plain.stands_on(piece) }
     }
 }
+
+/// Sizes come in decimetres, and nought is the usual one.
+fn dm(v: u16, usual: f32) -> f32 { if v > 0 { f32::from(v) / 10.0 } else { usual } }
 
 /// How wide and how deep a piece came out. A scene asks for thousands of them, so each kind is
 /// measured once, whatever its turn.

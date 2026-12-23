@@ -71,11 +71,16 @@ impl Hull {
     fn x(&self, u: f32) -> f32 { self.long * (u - 0.5) }
 }
 
-fn hull(h: &mut Hand, s: &Hull) {
+/// Where along her length her ribs stand: finer where she narrows.
+fn ribs_at(h: &Hand, s: &Hull) -> Vec<f32> {
     let n = h.by(14, 9, 6);
     let mut shares: Vec<f32> = (0..=n).map(|i| i as f32 / n as f32).collect();
-    // Finer where she narrows.
     if !h.far() { shares.extend([0.5 + 0.5 * s.bow, 0.965, s.bow]); shares.sort_by(f32::total_cmp); }
+    shares
+}
+
+fn hull(h: &mut Hand, s: &Hull) {
+    let shares = ribs_at(h, s);
     let line = (s.deck * 0.24).clamp(0.12, 2.4);
     let rib = |u: f32| -> Vec<P> {
         let (x, w, top) = (s.x(u), s.half(u), s.top(u) + s.rail);
@@ -113,10 +118,10 @@ fn hull(h: &mut Hand, s: &Hull) {
 /// A stripe along her sides, as high as it is told from the deck down.
 fn stripe(h: &mut Hand, s: &Hull, from: f32, high: f32, col: Rgba) {
     if h.far() { return; }
-    let n = 12;
-    for i in 0..n {
-        let (a, b) = (0.02 + 0.97 * i as f32 / n as f32, 0.02 + 0.97 * (i + 1) as f32 / n as f32);
-        for z in [-1.0f32, 1.0] { let p = |u: f32, d: f32| [s.x(u), s.top(u) + s.rail - d, z * (s.half(u) + 0.04)]; h.face(&[p(a, from + high), p(b, from + high), p(b, from), p(a, from)], col, [0.0, 0.0, z]); }
+    for w in ribs_at(h, s).windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if b - a < 1e-4 { continue; }
+        for z in [-1.0f32, 1.0] { let p = |u: f32, d: f32| [s.x(u) + if u > 0.99 { 0.06 } else { 0.0 }, s.top(u) + s.rail - d, z * (s.half(u) + 0.06)]; h.face(&[p(a, from + high), p(b, from + high), p(b, from), p(a, from)], col, [0.0, 0.0, z]); }
     }
 }
 

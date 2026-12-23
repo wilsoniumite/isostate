@@ -89,7 +89,7 @@ fn houses() -> Vec<Piece> {
 
 fn plants() -> Vec<Piece> {
     use PlantWhat::*;
-    let rows: [(PlantWhat, u8, Ink); 46] = [
+    let rows: [(PlantWhat, u8, Ink); 57] = [
         (Workshop, 178, Ink::RedBrick), (Mill, 183, Ink::RedBrick), (SawRoof, 187, Ink::RedBrick), (Hall, 188, Ink::RedBrick), (PaleFactory, 193, Ink::Limewash),
         (Shed, 200, Ink::Tin), (CleanHall, 201, Ink::Limewash), (Office, 192, Ink::YellowBrick), (Gatehouse, 188, Ink::RedBrick), (BoilerHouse, 186, Ink::RedBrick),
         (EngineHouse, 183, Ink::RedBrick), (WaterWheel, 178, Ink::Timber), (Windmill, 178, Ink::GreyStone), (Furnace, 176, Ink::GreyStone), (BlastFurnace, 190, Ink::GreyStone),
@@ -99,6 +99,7 @@ fn plants() -> Vec<Piece> {
         (Conveyor, 192, Ink::Iron), (PipeBridge, 194, Ink::Iron), (YardCrane, 188, Ink::Iron), (Gantry, 195, Ink::Iron), (Transformers, 193, Ink::Steel),
         (Wall, 185, Ink::RedBrick), (Gate, 185, Ink::RedBrick), (Slipway, 188, Ink::Iron), (Turbine, 201, Ink::Limewash), (PanelRow, 202, Ink::Panel),
         (Reactor, 197, Ink::Concrete), (Glasshouse, 193, Ink::Glass), (Boxes, 198, Ink::Paint1),
+        (Watermill, 178, Ink::GreyStone), (Windmill, 182, Ink::Limewash), (Gasholder, 184, Ink::Iron), (Gasholder, 193, Ink::Iron), (Stacks, 188, Ink::RedBrick), (Stacks, 188, Ink::DarkTimber), (Stacks, 188, Ink::Limewash), (Stacks, 188, Ink::Paint1), (Vat, 193, Ink::Steel), (Pond, 180, Ink::GreyStone), (Slipway, 180, Ink::Timber),
     ];
     let part = |(what, decade, wall): (PlantWhat, u8, Ink), state| piece(PieceWhat::Plant(PlantPart { what, decade, wide: 0, deep: 0, tall: 0, wall, state }), 1);
     let mut all: Vec<Piece> = rows.into_iter().map(|row| part(row, State::InUse)).collect();
@@ -107,6 +108,7 @@ fn plants() -> Vec<Piece> {
     for state in [State::Cold, State::Broken, State::Roofless] {
         all.push(part((Mill, 183, Ink::RedBrick), state));
     }
+    all.push(piece(PieceWhat::Plant(PlantPart { what: Vat, decade: 192, wide: 90, deep: 90, tall: 14, wall: Ink::Concrete, state: State::InUse }), 1));
     all
 }
 
@@ -236,6 +238,7 @@ fn sites() -> Vec<Piece> {
     let mut all: Vec<PieceWhat> = [Ink::Coal, Ink::Ore, Ink::GreyStone, Ink::Sand].into_iter().map(|ink| PieceWhat::Heap { ink, wide: 80 }).collect();
     all.extend([false, true].map(|steel| PieceWhat::Scaffold { wide: 80, deep: 80, tall: 80, steel }));
     all.extend([(100, 0), (140, 1), (450, 2)].map(|(tall, kind)| PieceWhat::Crane { tall, kind }));
+    all.push(PieceWhat::Scaffold { wide: 160, deep: 90, tall: 120, steel: true });
     all.push(PieceWhat::Ruin { wide: 100, deep: 80, tall: 50 });
     all.into_iter().map(|what| piece(what, 3)).collect()
 }
