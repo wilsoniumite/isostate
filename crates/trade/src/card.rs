@@ -4,6 +4,7 @@
 use crate::Trade;
 use crate::common::heads;
 use crate::fares::{kilometre, seen_from};
+use crate::house::Seat;
 use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
 use facts::Travels;
@@ -94,4 +95,53 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
         blocks.push(number("merchant.season", ahead, Unit::Weeks));
     }
     Some(blocks)
+}
+
+/// The figures behind what a house or a carrier does, for `iso-run follow`. Those of a shelf
+/// are called by their good and their town: `maize@Birchford.want`.
+pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64)> {
+    let Party::Merchant(id) = who else { return Vec::new() };
+    let mut out: Vec<(String, f64)> = Vec::new();
+    match trade.seats.get(id) {
+        Some(Seat::House(h)) => {
+            let Some(h) = trade.houses.get(*h as usize) else { return out };
+            let name = |d: u8| look.board.towns.get(h.desks[d as usize].town).map_or("?", |t| t.name.as_str());
+            for (k, x) in [("house.worth", h.worth), ("house.gains", h.gains), ("house.borrows", h.borrows), ("house.margin", h.habit.margin as f32), ("house.patience", h.habit.patience as f32)] { out.push((k.to_string(), x as f64)); }
+            for (n, d) in h.desks.iter().enumerate() {
+                let desk = format!("desk@{}", name(n as u8));
+                out.push((format!("{desk}.coin"), d.purse.map_or(0.0, |p| look.books.coin(p).to_f64())));
+                out.push((format!("{desk}.outlay"), d.outlay as f64));
+            }
+            for (i, s) in h.shelves.iter().enumerate() {
+                let shelf = format!("{}@{}", look.facts.goods[s.good].name, name(s.desk));
+                let figures = [("buys", f64::from(u8::from(s.buys))), ("has", h.lies(look, i)), ("road", s.road), ("sells", s.sells as f64), ("want", s.want as f64), ("lot", s.lot as f64), ("worth", s.worth as f64), ("paid", s.paid as f64), ("lead", s.lead as f64)];
+                for (k, x) in figures { out.push((format!("{shelf}.{k}"), x)); }
+                let town = h.desks[s.desk as usize].town;
+                out.push((format!("{shelf}.keeping"), crate::sack::keeping(look, &trade.common, &h.habit, town, s.good, s.worth as f64)));
+                if s.desk != 0 {
+                    if let Some(way) = trade.common.way(look, town, h.home(), s.good) { out.push((format!("{shelf}.way_home"), way.pounds)); }
+                }
+                for (n, p) in h.pulls(i, look, &trade.common).iter().take(3).enumerate() {
+                    out.push((format!("{shelf}.to{n}.{}.top", name(p.desk)), p.top));
+                    out.push((format!("{shelf}.to{n}.{}.lacks", name(p.desk)), p.lacks));
+                }
+            }
+        }
+        Some(Seat::Carrier(c)) => {
+            let Some(c) = trade.carriers.get(*c as usize) else { return out };
+            let kinds = look.facts.way_kinds.rows();
+            for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.0 || w.people > 0.0) {
+                out.push((format!("{}.km_a_day", kinds[k].name), w.km as f64));
+                out.push((format!("{}.tonne_km", kinds[k].name), c.fares[k].rate.tonne_km));
+                out.push((format!("{}.tonne_load", kinds[k].name), c.fares[k].rate.tonne_load));
+                // A kilometre of the vehicle it sends, taken apart.
+                let Some(sends) = kinds[k].carriers.get(c.fares[k].rate.carrier as usize) else { continue };
+                let km = seen_from(look, &trade.common, c.town, c.habit.patience.max(0.0), &|_| true, |sees| kilometre(sees, sends));
+                for (part, x) in [("hands", km.hands), ("burns", km.burns), ("vehicle", km.vehicle), ("waiting", km.waiting), ("keeps", km.keeps)] { out.push((format!("{}.{}.{part}", kinds[k].name, sends.name), x)); }
+            }
+            for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
+        }
+        None => {}
+    }
+    out
 }
