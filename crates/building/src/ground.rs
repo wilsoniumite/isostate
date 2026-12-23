@@ -110,7 +110,8 @@ impl Project {
 
     /// Since the coin was gathered a pit may have been sunk where the line was to go, and what is
     /// asked for the ground is another sum. Nobody is bought out before all of it can be paid. False
-    /// when it is not worth that any more, or when more coin has to be found first.
+    /// when it is not worth that any more, and another line or plot is looked for; or when more coin
+    /// has to be found first.
     fn can_still_pay(&mut self, look: &Look, tray: &mut Tray) -> bool {
         // The player's hand pays nobody.
         let Some(purse) = self.purse else { return true };
@@ -118,11 +119,10 @@ impl Project {
         self.bill = self.spent.to_f64() + rest;
         self.fresh = true;
         if self.plan.a_year.is_some() && self.worth(look) < rest {
-            self.give_back(look, tray);
-            self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
+            self.look_elsewhere(look, tray, Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest))));
             return false;
         }
-        if look.books.can_pay(purse).to_f64() >= self.to_begin(look) * 0.99 { return true; }
+        if look.books.can_pay(purse).to_f64() >= self.ground.pays * (1.0 + self.ground.costs) { return true; }
         // Stakes that are in stay in: what is lacking is asked for on the next day on which loans
         // meet, and then the ground is gone to again.
         self.phase = Phase::Gathering;
