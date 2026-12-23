@@ -29,6 +29,7 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         Bus => bus(&mut h, v.decade),
         Van => van(&mut h, v.decade),
         Aeroplane => plane(&mut h, v.decade),
+        PortableEngine => portable(&mut h, v),
         _ => return None,
     }
     let mut out = h.gone()?;
@@ -507,4 +508,36 @@ fn plane(h: &mut Hand, decade: u8) {
     }
     h.wheel([13.2, 0.45, 0.0], 0.45, 0.5, *p.vehicles.tyres, silver);
     h.bar([13.2, 0.5, 0.0], [13.0, 2.2, 0.0], h.by(0.24, 0.3, 0.4), silver);
+}
+
+/// The engine that horses draw from farm to farm: a boiler on four wheels with its cylinder on its
+/// back, a wheel at its side for the belt, and a chimney that is folded down on the road.
+fn portable(h: &mut Hand, v: &Vehicle) {
+    let p = h.pal;
+    let green = h.one(&[*p.vehicles.engine, *p.vehicles.engine_jacket, shade(*p.iron.plate, 1.2)], 1);
+    let (black, brass, red) = (*p.vehicles.engine_black, *p.iron.glow, *p.walls.lighthouse_red);
+    let round = h.by(12, 9, 6);
+    let y = 1.35;
+    h.tube([-0.9, y, 0.0], [1.15, y, 0.0], 0.46, 0.46, round, green, None);
+    for x in [-0.55f32, 0.05, 0.62] { if !h.far() { h.tube([x - 0.04, y, 0.0], [x + 0.04, y, 0.0], 0.475, 0.475, round, shade(brass, 0.8), None); } }
+    // Before it the box where the smoke gathers, behind it the one with the fire.
+    h.tube([1.15, y, 0.0], [1.6, y, 0.0], 0.5, 0.5, round, black, Some(shade(black, 1.7)));
+    h.capped([-1.2, 0.62, 0.0], [0.72, 1.0, 1.32], green, shade(green, 1.1));
+    if !h.far() { h.block([-1.58, 0.86, 0.0], [0.06, 0.5, 0.42], black); }
+    h.tube([1.38, y + 0.46, 0.0], [1.38, 3.5, 0.0], 0.15, 0.14, h.by(9, 7, 5), black, None);
+    h.turned([1.38, 3.42, 0.0], &[[0.15, 0.0], [0.26, 0.26], [0.2, 0.34]], h.by(9, 7, 5), if v.decade < 188 { shade(brass, 0.85) } else { black });
+    // The cylinder over the fire, its rod, the crank and the wheel that the belt goes round.
+    h.block([-0.98, 1.92, 0.16], [0.62, 0.34, 0.34], shade(green, 0.8));
+    h.bar([-0.7, 2.1, 0.16], [0.42, 2.06, 0.16], h.by(0.07, 0.1, 0.14), *p.iron.steelwork);
+    h.tube([0.45, 2.06, -0.5], [0.45, 2.06, 0.74], 0.06, 0.06, h.by(7, 5, 4), *p.iron.steelwork, None);
+    for z in [-0.26f32, 0.4] { h.block([0.45, y + 0.36, z], [0.16, 0.1, 0.36], black); }
+    h.spoked([0.45, 2.06, 0.78], 0.6, 0.16, h.by(6, 5, 4), red, red);
+    if !h.far() { h.spoked([0.45, 2.06, -0.5], 0.3, 0.1, 5, black, black); h.drum([-0.2, y + 0.44, 0.0], 0.1, 0.06, 0.34, 6, brass, Some(brass)); }
+    // Wheels of iron, the hind ones larger, and the pole for the horses.
+    for (x, r) in [(-1.05f32, 0.66f32), (1.2, 0.46)] {
+        h.bar([x, r, -0.66], [x, r, 0.66], 0.1, black);
+        for z in [-0.72f32, 0.72] { h.spoked([x, r, z], r, 0.14, h.by(8, 6, 4), red, red); }
+    }
+    h.block([1.2, 0.46, 0.0], [0.5, 0.8, 0.42], black);
+    h.bar([1.4, 0.5, 0.0], [2.9, 0.34, 0.0], h.by(0.09, 0.12, 0.16), *p.timber.headframe);
 }

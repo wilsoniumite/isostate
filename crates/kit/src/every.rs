@@ -105,6 +105,8 @@ fn plants() -> Vec<Piece> {
     let mut all: Vec<Piece> = rows.into_iter().map(|row| part(row, State::InUse)).collect();
     all.push(part((Dam, 193, Ink::Concrete), State::InUse));
     all.push(part((Chimney, 197, Ink::Concrete), State::InUse));
+    // Offices grow with their years, so each stands here as large as its time would build it.
+    all.extend([(186, 160, 110, 100, Ink::PaleStone), (191, 260, 180, 240, Ink::RedBrick), (193, 280, 220, 480, Ink::PaleStone), (197, 320, 180, 400, Ink::Glass), (201, 280, 260, 720, Ink::Glass)].map(|(decade, wide, deep, tall, wall)| piece(PieceWhat::Plant(PlantPart { what: Office, decade, wide, deep, tall, wall, state: State::InUse }), 2)));
     for state in [State::Cold, State::Broken, State::Roofless] {
         all.push(part((Mill, 183, Ink::RedBrick), state));
     }
