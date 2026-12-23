@@ -53,7 +53,7 @@ base::givens! { pub GIVENS:
     /// How full wild ground is, beside what comes in and is lost being even.
     FIRST_FOOD = 0.9, "share", Chosen, "new land bears well for some years and then less";
     /// The same for ground that has borne corn for centuries.
-    OLD_FIELDS = 0.55, "share", Chosen, "makes wheat give about 1.2 t a hectare on middling ground";
+    OLD_FIELDS = 0.55, "share", Chosen, "only where the search sets out: what old fields hold follows from what they bear and what is brought to them";
     /// Nitrogen that wild clover brings into a meadow.
     GRASS_FIXES = 28.0, "kg/ha a year", Unchecked, "old meadows, 20 to 50";
     /// What the sourest ground loses of its harvest.

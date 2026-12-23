@@ -172,16 +172,13 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
 /// as corn leaves more than grass, each further hectare being worse than the last
 /// ([`GROUND_SPREAD`]). The same weighing by which a farmer turns a field over to something
 /// else ([`Eye::move_ground`]), so that nobody finds much to turn over in the first years. What
-/// it once took to clear the ground is long forgotten. `worn` is what is left of the plant food
-/// in fields so old.
-pub(crate) fn ploughs(f: &Fields, look: &Look, i: usize, worn: f32) -> f64 {
+/// it once took to clear the ground is long forgotten.
+pub(crate) fn ploughs(f: &Fields, look: &Look, i: usize) -> f64 {
     let (p, farm) = (&f.lay.place[i], &f.farms[i]);
     let town = f.town_of[i];
     if p.water || farm.gone || town == NOWHERE { return 0.0; }
     let patience = prices::patience(look, farm.key);
-    let mut soil = f.soils[i].clone();
-    for x in &mut soil.food { *x *= worn; }
-    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &soil, ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new() };
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new() };
     let r = eye.reckon(town as usize, farm.road, farm.works(0.0));
     let (corn, grass) = (&r.uses[PLOUGH], r.uses[PASTURE].leaves().max(0.0));
     if corn.gross <= 0.0 { return 0.0; }
