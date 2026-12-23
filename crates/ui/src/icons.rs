@@ -45,6 +45,8 @@ impl Icons {
     }
     /// Has somebody drawn it?
     pub fn is_drawn(&self, icon: Icon) -> bool { icon.0 & STANDS_IN == 0 }
+    /// Is it a picture of a thing of the world, in its own colours, and no sign?
+    pub fn is_picture(&self, icon: Icon) -> bool { self.is_drawn(icon) && icon.0 & PAINTED != 0 }
 }
 
 const STANDS_IN: u32 = 1 << 31;

@@ -127,32 +127,5 @@ pub(crate) fn heaped(ink: Ink, wide: u16, turn: u8, detail: Detail) -> Option<Me
         _ => return None,
     };
     let w = if wide > 0 { f32::from(wide) / 10.0 } else { 6.0 };
-    heap(units(w * 0.5), units(w * 0.5 * 0.62), col, 0.0, turn, detail)
-}
-
-/// Three legs with a rope for whoever builds by hand, and the great pole and jib of a quarry.
-pub(crate) fn crane(tall: u16, kind: u8, turn: u8, detail: Detail) -> Option<Mesh> {
-    let p = palette();
-    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 14.0 };
-    let b = match kind {
-        0 => rigged(detail, |r| { diggers::sheer_legs(r, p); }),
-        1 => rigged(detail, |r| diggers::derrick(r, turn % 2 == 0, true, *p.stone.limestone, p)),
-        // A tower with a long arm: only the new game has one.
-        _ => return None,
-    };
-    let high = b.bounds()?.1.y;
-    let mut out = Mesh::default();
-    Taking { bare: false, scale: [t / high; 2], ..Taking::nose() }.plain(&b, &mut out);
-    Some(out)
-}
-
-/// Four walls broken down to heights of their own.
-pub(crate) fn ruin(wide: u16, deep: u16, tall: u16, turn: u8, detail: Detail) -> Option<Mesh> {
-    let m = |v: u16, usual: f32| units(if v > 0 { f32::from(v) / 10.0 } else { usual });
-    let p = palette();
-    let col = [*p.stone.shed, *p.brick.shed, *p.stone.works][usize::from(turn) % 3];
-    let b = penned(detail, |pen| pen.ruin(0.0, 0.0, m(wide, 9.0), m(deep, 7.0), m(tall, 4.0), Seed::of(41 + u32::from(turn) * 3), col));
-    let mut out = Mesh::default();
-    Taking::front().plain(&b, &mut out);
-    Some(out)
+    crate::rest::heap(w, col, turn, detail)
 }

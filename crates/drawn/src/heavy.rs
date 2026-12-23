@@ -100,7 +100,7 @@ fn windmill(h: &mut Hand, o: &Told) {
         if h.near() { for k in 1..7 { let yy = y + high * k as f32 / 7.0; for side in 0..4 { h.plate([0.0, yy, 0.0], [w, d], side, [-if side % 2 == 0 { w } else { d } * 0.5, if side % 2 == 0 { w } else { d } * 0.5], [0.0, 0.05], 0.02, shade(boards, 0.78)); } } }
         sails(h, [0.0, y + high * 0.86, d * 0.5 + 0.7], o.t * 0.62, o.works, !o.whole);
         // The ladder, and the pole by which it is turned.
-        let foot = -d * 0.5 - y * 0.6;
+        let foot = -d * 0.5 - (y * 0.6).min(1.9);
         for x in [-0.45f32, 0.45] { h.bar([x, 0.0, foot], [x, y, -d * 0.5], h.by(0.12, 0.18, 0.24), *p.timber.headframe); }
         for k in 0..h.by(8, 4, 0) { let u = (k as f32 + 0.5) / h.by(8.0, 4.0, 1.0); h.block([0.0, y * u, foot + (-d * 0.5 - foot) * u], [0.95, 0.3, 0.07], *p.timber.planks); }
         h.bar([0.0, y + 0.3, -d * 0.5], [0.0, 0.5, foot - 0.5], h.by(0.16, 0.22, 0.3), *p.timber.headframe);

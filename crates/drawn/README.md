@@ -10,6 +10,9 @@ goes. The wild plants and animals (`src/old/flora.rs`, `src/old/fauna.rs`) and t
 | `src/old/` | The old generators as they were. A closed box: nobody edits what is in it |
 | `colours.toml` | Every colour they are put together in, by name |
 | `src/lib.rs` | The door, and `Drawn`, which implements `kit::Kit` by calling the box |
+| `src/hand.rs` | The hand with which everything new is built, in metres, with the houses' own walls, windows and eaves |
+| `src/civic.rs`, `spans.rs`, `stops.rs`, `boats.rs`, `wheels.rs`, `heavy.rs`, `rest.rs`, `folk.rs` | What the old game never drew: public buildings, bridges, stations and what stands by a way, ships, road vehicles, heavy works, scaffolds and fences, people |
+| `pictures.toml`, `src/pictures.rs`, `src/wares.rs`, `src/globes.rs` | The small pictures of the pages |
 | the other files in `src/` | One for each family of pieces: which old generator answers to which piece, and what it is told |
 
 A generator is a plain function. It is handed a buffer, a level site, a few parameters with a seed
@@ -35,15 +38,29 @@ A script did most of it, so that the box can be compared with its source line by
 
 ## What the old game never drew
 
-Whatever has no drawing comes out as the bare block of `kit::Plain`, in the colours of the drawn
-brick and slate beside it: school, hospital, town hall, larger stations, ships, trams, people.
+It is built here by hand, with the old kit, so that it has the same doors and eaves as the rest.
+Each maker takes the decade and the size it is told and has the one part by which its use is known
+from the usual height: a school its bell, a mill its wheel, a hospital its wings and later its H.
 
-New in this crate, built with the old kit so that it has the same doors and eaves as the rest: the
-houses of four climates (`climates.rs`), a sheep, the coats of cattle, pigs, goats and horses
-(`living.rs`), and a carriage of the years after steam (`vehicles.rs`).
+Animals that Lexi had not drawn stand in `beasts.rs`, wild flowers and tufts of grass in `living.rs`.
+
+Two mosses, a lichen, the agave and the aloe are the bare shape of `kit::Plain` still. A new piece
+that nobody has drawn comes out that way as well, in the colours of its drawn neighbours.
 
 A model that was drawn for one distance only loses its smallest parts as one goes away from it
 (`thinned` in `living.rs`).
+
+## The small pictures
+
+Every good, trade, want, law, build, way, crop, herd, idea, plant, animal and map of the list has a
+line in `pictures.toml`. The line names a ware (`src/wares.rs`: a sack, a chip, a crown, with its
+colours), a piece of the map with its measures, or another line. `src/pictures.rs` makes the mesh and
+paints it, without the graphics card, for exactly as many dots as it is wanted in. So one shape
+serves flour, salt and cement, and a new good needs one line and mostly no new shape.
+
+`iso-run showroom --pictures` puts all of them on sheets, three sizes on light and on dark, and says
+what the facts name and nobody has drawn. The smoke test "every way of making" fails if one is
+missing or its line has a slip in it.
 
 ## To add a drawing
 

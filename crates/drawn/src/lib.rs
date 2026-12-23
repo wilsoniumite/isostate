@@ -6,6 +6,7 @@
 //! Does not know: the economy, places, the graphics card.
 //! Promises: the same [`kit::Piece`] is the same mesh, always. Whatever nobody has drawn yet
 //! comes out as the bare block of [`kit::Plain`], in the colours of its drawn neighbours.
+//! And every key of `pictures.toml` is the same small picture, always ([`pictures`]).
 //!
 //! # How a piece comes about
 //!
@@ -14,15 +15,20 @@
 //! looks. The brick is told as well, because the economy knows what was cheap there: a generator
 //! is handed a palette in which its own choice of brick is the brick it was told (`stuff`). What
 //! comes out is turned to face the way the kit faces and measured in metres (`taken`).
+//!
+//! What the earlier version never drew is built by `hand`, in metres, out of the same walls, windows
+//! and eaves: `civic`, `spans`, `stops`, `boats`, `wheels`, `heavy`, `rest`, `folk`.
 
 #![allow(clippy::disallowed_methods)]
 
+mod beasts;
 mod boats;
 mod civic;
 mod climates;
 mod diggings;
 mod farms;
 mod folk;
+mod globes;
 mod hand;
 mod heavy;
 mod houses;
@@ -55,7 +61,7 @@ impl Kit for Drawn {
             PieceWhat::House(h) => houses::make(h, turn, detail),
             PieceWhat::Plant(p) => works::make(p, turn, detail),
             PieceWhat::Tree { key, shape, tall, state, .. } => living::tree(*key, *shape, *tall, *state, turn, detail),
-            PieceWhat::Animal { key, male, state } => living::beast(*key, *male, *state, turn, detail),
+            PieceWhat::Animal { key, male, state } => beasts::make(*key, *state, turn, detail).or_else(|| living::beast(*key, *male, *state, turn, detail)),
             PieceWhat::Vehicle(v) => boats::make(v, turn, detail).or_else(|| wheels::make(v, turn, detail)).or_else(|| vehicles::make(v, turn, detail)),
             PieceWhat::Mine(m) => diggings::make(m, turn, detail),
             PieceWhat::Farm(f) => rest::farm(f, turn, detail).or_else(|| farms::make(f, turn, detail)),
@@ -65,9 +71,10 @@ impl Kit for Drawn {
             PieceWhat::Heap { ink, wide } => diggings::heaped(*ink, *wide, turn, detail),
             PieceWhat::Scaffold { wide, deep, tall, steel } => rest::scaffold(dm(*wide, 8.0), dm(*deep, 8.0), dm(*tall, 7.0), *steel, turn, detail),
             PieceWhat::Crane { tall, kind } if *kind >= 2 => rest::tower_crane(dm(*tall, 40.0), turn, detail),
-            PieceWhat::Crane { tall, kind } => diggings::crane(*tall, *kind, turn, detail),
+            PieceWhat::Crane { tall, kind: 0 } => rest::sheers(dm(*tall, 14.0), turn, detail),
+            PieceWhat::Crane { tall, .. } => rest::derrick(dm(*tall, 14.0), turn, detail),
             PieceWhat::Person { dress, state } => folk::make(*dress, *state, turn, detail),
-            PieceWhat::Ruin { wide, deep, tall } => diggings::ruin(*wide, *deep, *tall, turn, detail),
+            PieceWhat::Ruin { wide, deep, tall } => rest::shell(dm(*wide, 9.0), dm(*deep, 7.0), dm(*tall, 4.0), [kit::Ink::GreyStone, kit::Ink::RedBrick, kit::Ink::PaleStone][usize::from(turn) % 3], true, turn, detail),
         };
         drawn.unwrap_or_else(|| stuff::of_the_same_stuff(Plain.make(piece, detail)))
     }

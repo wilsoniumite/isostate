@@ -15,7 +15,7 @@
 //! "idea.lorry" = "= good.lorry"
 //! ```
 
-use crate::{Drawn, wares};
+use crate::{Drawn, globes, wares};
 use base::key_of as named;
 use kit::{AnimalState, Behaves, Detail, Dye, Ink, Kit, Mesh, Piece, PieceWhat, TreeState};
 use serde::Deserialize;
@@ -24,6 +24,8 @@ use std::sync::OnceLock;
 use toml::{Table, Value};
 
 const TABLE: &str = include_str!("../pictures.toml");
+/// The small planets beside the settings are counted from here on.
+const PLANETS: u32 = 500_000;
 
 /// How far round to the right one stands, and how far above, in degrees; and how much of the
 /// picture the thing fills.
@@ -57,6 +59,7 @@ fn known() -> &'static Known {
 
 /// The number of the picture for a key: `good.wheat`, `idea.lorry`. None if nobody drew one.
 pub fn find(key: &str) -> Option<u32> {
+    if let Some(rest) = key.strip_prefix("planet.strip.") { return globes::find(rest).map(|n| PLANETS + n); }
     let all = known();
     all.by_key.get(key).copied().filter(|n| !all.lines[*n as usize].starts_with('='))
 }
@@ -133,6 +136,7 @@ pub fn is_whole(number: u32) -> bool {
 /// So many dots wide and high, row by row from the top: red, green, blue and how solid, as they are
 /// written on a page. Nothing but clear dots for a number nobody gave.
 pub fn paint(number: u32, dots: u32) -> Vec<u8> {
+    if (PLANETS..PLANETS + globes::MANY).contains(&number) { return globes::paint(number - PLANETS, dots); }
     let empty = || vec![0; (dots * dots * 4) as usize];
     let Some((mesh, seen)) = known().lines.get(number as usize).and_then(|l| read(l)) else { return empty() };
     painted(&mesh, seen, dots as usize).unwrap_or_else(empty)

@@ -9,7 +9,7 @@ use crate::old::Rgba;
 use crate::old::colour::shade;
 use crate::taken::marks;
 use kit::{Detail, FarmPart, FieldPart, Ink, Mesh};
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 fn leaf(c: Rgba) -> Rgba { [c[0], c[1], c[2], marks::LEAF] }
 
@@ -365,5 +365,118 @@ pub(crate) fn shell(wide: f32, deep: f32, tall: f32, wall: Ink, house: bool, tur
     for i in 0..h.by(6, 3, 0) { let (u, v, w) = (h.luck(200 + i), h.luck(220 + i), h.luck(240 + i)); let r = 0.6 + 0.9 * w; h.turned([wide * 0.7 * (u - 0.5), 0.0, deep * 0.6 * (v - 0.5)], &[[r, 0.0], [r * 0.6, r * 0.32], [0.0, r * 0.45]], 6, shade(c, 0.86 + 0.2 * w)); }
     let green = leaf(*p.foliage.hedge);
     for i in 0..h.by(5, 3, 0) { let (u, v, w) = (h.luck(300 + i), h.luck(320 + i), h.luck(340 + i)); let r = 0.5 + 0.7 * w; let q = [wide * 0.8 * (u - 0.5), 0.0, deep * 0.8 * (v - 0.5)]; let at = h.at([q[0], r * 0.8, q[2]]); h.b.ball(at, crate::taken::units(r), crate::taken::units(r * 1.1), h.by(7, 5, 4), 4, shade(green, 0.9 + 0.3 * w), w * 5.0); }
+    h.done()
+}
+
+// ---------------------------------------------------------------- to lift and to lay down
+
+/// Three poles that lean together, a winch at their foot and a stone on the rope: how whoever built
+/// by hand got a beam onto a wall.
+pub(crate) fn sheers(tall: f32, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let p = h.pal;
+    let (wood, pale, rope) = (*p.timber.headframe, *p.timber.boards, *p.rail.rope);
+    let thick = h.by(0.26, 0.32, 0.5) * (tall / 14.0).clamp(0.7, 1.3);
+    let top = [0.0, tall * 0.97, 0.0];
+    let feet = [[-tall * 0.17, 0.0, tall * 0.15], [tall * 0.17, 0.0, tall * 0.15], [0.0, 0.0, -tall * 0.24]];
+    for (i, f) in feet.iter().enumerate() {
+        // Each goes on a little past the lashing that holds them.
+        let past = [top[0] - f[0] * 0.05, tall * (1.0 + 0.012 * i as f32), top[2] - f[2] * 0.05];
+        h.tube(*f, past, thick * 0.6, thick * 0.4, h.by(7, 6, 4), if i == 2 { wood } else { shade(wood, 1.12) }, None);
+        if !h.far() { h.block(*f, [0.9, 0.9, 0.12], pale); }
+    }
+    if !h.far() { h.turned([0.0, tall * 0.93, 0.0], &[[thick * 1.3, 0.0], [thick * 1.45, 0.25], [thick * 1.3, 0.5]], 7, rope); }
+    // The winch hangs between the two legs in front.
+    let y = 1.1;
+    let x = tall * 0.17 * (1.0 - y / tall) + 0.1;
+    let z = tall * 0.15 * (1.0 - y / tall);
+    h.tube([-x, y, z], [x, y, z], 0.16, 0.16, h.by(8, 6, 4), pale, Some(shade(pale, 0.8)));
+    if !h.far() {
+        h.tube([-0.5, y, z], [0.5, y, z], 0.24, 0.24, 8, rope, None);
+        for s in [-1.0f32, 1.0] { for a in [0.4f32, 0.4 + FRAC_PI_2] { let q = [a.cos() * 0.8, a.sin() * 0.8]; h.bar([s * x * 0.72, y - q[1], z - q[0]], [s * x * 0.72, y + q[1], z + q[0]], 0.09, wood); } }
+    }
+    let line = h.by(0.06, 0.1, 0.2);
+    let hangs = tall * (0.3 + 0.3 * h.luck(3));
+    h.bar([0.0, tall * 0.92, 0.0], [0.0, y + 0.2, z], line, rope);
+    for a in [-0.12f32, 0.12] { h.bar([a, tall * 0.92, 0.0], [a, hangs + 1.4, 0.0], line, rope); }
+    h.block([0.0, hangs + 1.0, 0.0], [0.34, 0.24, 0.5], wood);
+    load(&mut h, [0.0, hangs, 0.0], turn);
+    h.done()
+}
+
+/// What hangs on the hook: a dressed stone, a beam, or a tub of mortar.
+fn load(h: &mut Hand, [x, y, z]: P, turn: u8) {
+    let p = h.pal;
+    let line = h.by(0.05, 0.08, 0.16);
+    match turn % 3 {
+        0 => { h.block([x, y - 0.7, z], [1.3, 0.8, 0.7], *p.stone.limestone); for s in [-1.0f32, 1.0] { h.bar([x, y + 1.0, z], [x + s * 0.55, y, z], line, *p.rail.rope); } }
+        1 => { h.block([x, y - 0.4, z], [4.6, 0.34, 0.36], *p.timber.boards); for s in [-1.0f32, 1.0] { h.bar([x, y + 1.0, z], [x + s * 1.3, y, z], line, *p.rail.rope); } }
+        _ => { h.turned([x, y - 0.8, z], &[[0.36, 0.0], [0.5, 0.8]], h.by(9, 7, 5), *p.timber.planks); h.disc([x, y - 0.06, z], 0.48, h.by(9, 7, 5), [0.0, 1.0, 0.0], *p.ground.lane_dust); for s in [-1.0f32, 1.0] { h.bar([x, y + 1.0, z], [x + s * 0.46, y, z], line, *p.rail.rope); } }
+    }
+}
+
+/// A mast held by two stiff legs, an arm that swings from its foot, and an engine with its boiler
+/// that winds both: what builders had from the first steam winches to the tower crane.
+pub(crate) fn derrick(tall: f32, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let p = h.pal;
+    let steel = turn % 2 == 1;
+    let c = if steel { *p.iron.steelwork } else { *p.timber.headframe };
+    let t = h.by(0.36, 0.42, 0.6);
+    let mast = tall * 0.72;
+    h.bar([0.0, 0.5, 0.0], [0.0, mast, 0.0], t, c);
+    h.block([0.0, 0.0, 0.0], [1.5, 1.5, 0.5], *p.timber.planks);
+    let back = tall * 0.42;
+    for s in [-1.0f32, 1.0] {
+        let foot = [s * back * 0.72, 0.3, -back];
+        h.bar([0.0, mast, 0.0], foot, t * 0.8, c);
+        h.bar([0.0, 0.4, 0.0], foot, t * 0.7, shade(c, 0.9));
+        h.block([foot[0], 0.0, foot[2]], [1.6, 1.6, 0.9], *p.stone.works);
+    }
+    // The arm, swung somewhere over the work.
+    let swing = (f32::from(turn) - 3.5) * 0.24;
+    let (long, lift) = (tall * 0.86, 0.95f32);
+    let tip = [swing.sin() * long * lift.cos(), 0.9 + long * lift.sin(), swing.cos() * long * lift.cos()];
+    if steel && !h.far() { h.girder([0.0, 0.9, 0.4], tip, 0.6, 0.6, (long / 1.6) as usize, h.by(0.1, 0.16, 0.3), c); } else { h.bar([0.0, 0.9, 0.3], tip, t * 0.75, c); }
+    let line = h.by(0.06, 0.1, 0.2);
+    h.bar([0.0, mast, 0.0], tip, line, *p.iron.plate);
+    let hangs = (tip[1] * (0.3 + 0.35 * h.luck(4))).max(1.6);
+    h.bar(tip, [tip[0], hangs + 1.4, tip[2]], line, *p.iron.plate);
+    h.block([tip[0], hangs + 1.0, tip[2]], [0.34, 0.3, 0.5], *p.iron.plate);
+    load(&mut h, [tip[0], hangs, tip[2]], turn);
+    // The winch between the legs, with its boiler standing up behind it.
+    let z = -back * 0.55;
+    h.block([0.0, 0.0, z], [2.3, 3.0, 0.3], *p.timber.planks);
+    h.drum([0.0, 0.3, z - 0.8], 0.55, 0.55, 1.9, h.by(11, 8, 6), *p.vehicles.engine_black, Some(shade(*p.vehicles.engine_black, 1.5)));
+    h.drum([0.0, 2.2, z - 0.8], 0.14, 0.14, 1.3, h.by(7, 5, 4), *p.vehicles.engine_black, Some(*p.smoke.soot));
+    h.tube([-0.8, 0.85, z + 0.7], [0.8, 0.85, z + 0.7], 0.36, 0.36, h.by(10, 7, 5), *p.rail.rope, Some(*p.iron.plate));
+    for s in [-1.0f32, 1.0] { h.tube([s * 0.82, 0.85, z + 0.7], [s * 0.96, 0.85, z + 0.7], 0.56, 0.56, h.by(10, 7, 5), *p.walls.lighthouse_red, Some(*p.walls.lighthouse_red)); }
+    h.bar([0.0, 1.2, z + 0.7], [0.0, mast * 0.98, 0.0], line, *p.iron.plate);
+    h.done()
+}
+
+/// A heap as it falls from a cart: as steep as loose stuff lies, not quite round, with a second
+/// load against its side and some that rolled away.
+pub(crate) fn heap(wide: f32, col: Rgba, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let (r, high) = (wide * 0.5, wide * 0.31);
+    let sides = h.by(11, 8, 6);
+    let cone = |h: &mut Hand, [cx, cz]: [f32; 2], r: f32, high: f32, n: i32| {
+        let at = |h: &Hand, i: usize, k: f32, y: f32| { let i = i % sides; let a = TAU * i as f32 / sides as f32; let j = 0.84 + 0.18 * h.luck(n * 40 + i as i32); [cx + a.cos() * r * k * j, y, cz + a.sin() * r * k * j] };
+        let top = [cx + r * 0.05, high, cz - r * 0.04];
+        for i in 0..sides {
+            let a = TAU * (i as f32 + 0.5) / sides as f32;
+            let toward = [a.cos(), 0.9, a.sin()];
+            let c = shade(col, 0.88 + 0.16 * h.luck(n * 40 + 20 + i as i32));
+            let (p, q, s, t) = (at(h, i, 1.0, 0.0), at(h, i + 1, 1.0, 0.0), at(h, i + 1, 0.52, high * 0.56), at(h, i, 0.52, high * 0.56));
+            h.face(&[p, q, s, t], c, toward);
+            h.face(&[t, s, top], shade(c, 1.07), toward);
+        }
+    };
+    cone(&mut h, [-r * 0.12, -r * 0.08], r * 0.86, high, 1);
+    if !h.far() { cone(&mut h, [r * 0.42, r * 0.3], r * 0.55, high * 0.62, 2); }
+    if h.near() {
+        for i in 0..7 { let a = i as f32 * 2.4 + 0.6; let k = r * (0.86 + 0.16 * h.luck(300 + i)); let s = (wide * 0.035).clamp(0.05, 0.4); h.within([a.cos() * k, 0.0, a.sin() * k], a, |h| h.block([0.0; 3], [s * 1.3, s, s * 0.8], shade(col, 1.05))); }
+    }
     h.done()
 }

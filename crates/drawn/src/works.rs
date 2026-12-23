@@ -49,8 +49,9 @@ pub(crate) fn make(p: &PlantPart, turn: u8, detail: Detail) -> Option<Mesh> {
         _ => c,
     };
     if p.state == State::Roofless && is_building(p.what) { return crate::rest::shell(wide, deep, tall, p.wall, false, turn, detail); }
-    // A reactor with its halls is never smaller than this. Asked for on less ground, all of it is.
-    let less = if p.what == PlantWhat::Reactor { (wide.min(deep) / 20.0).min(1.0) } else { 1.0 };
+    // A reactor or a clean hall, with all that stands about it, is never smaller than this. Asked
+    // for on less ground, all of it is.
+    let less = if matches!(p.what, PlantWhat::Reactor | PlantWhat::CleanHall) { (wide.min(deep) / 20.0).min(1.0) } else { 1.0 };
     if let Some(h) = crate::heavy::make(p, [wide / less, deep / less, tall / less], turn, detail) {
         let mut out = Mesh::default();
         Taking::front().scaled(less).add(&h.b, &mut out, cold, |_| true);
