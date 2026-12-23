@@ -17,7 +17,6 @@ each in the code first: some were done by their owner in the same hour.
 * **screens** (asked by world, record and game): Optional; nothing is wrong without it. `Ctx::shade` in screens/src/pages.rs still gives nothing where the played and the compared history number a thing differently. `game` can answer for those now. Pass the figure as the compared history numbers it: the figure itself while the history on show is the `Without` one, otherwise `self.twin(figure)`. The comment there, that the coin histories are asked by number, is no longer true.
 * **screens** (asked by world, record and game): screens/src/twins.rs holds a second copy of `same` and `figure`. Use `record::twins::{same, figure}` and keep only `thing` and `is_to_come` there, so that the rule stands once.
 * **works** (asked by ui, views, screens and app): works/src/machine.rs:41 reckons the hands' hours a machine saves as wear * life / (1 + upkeep) * h.does_hours, the full rate. The wear comes from `cost::run`, which since D4 divides does_hours by the town's practice (cost/src/hands.rs, `Crew::set`). So where the idea is young, `does`, `instead` and `saves` come out too large, by up to NOVICE (2.5) times and bounded only by `most`, and a works would buy machines that do not pay. It should use the practised rate, as fields/src/tools.rs `does_here` does. Read in the code, not run.
-* **building** (asked by ui, views, screens and app): building/src/bill.rs:106 (`by_hand`) divides the minding by the full h.does_hours, while the hired machine on the bill was reckoned at the practised rate. Where the idea is young the extra hours for hands come out somewhat too many. Small. Read in the code, not run.
 * **cost** (asked by ui, views, screens and app): A wish, not a fault: a public `cost::does(look, town, helper) -> f64` would give one answer for what a machine does in an hour in a town. cost and fields each have the sum, works and building lack it, and screens now has a third copy because it has no Look.
 
 ## Known to be weak
@@ -63,15 +62,24 @@ What each mender said of their own work, before anything had been run. Check in 
 
 **building and towns**
 
-* **Ways that get built (23 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
-  country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`).
-  There a pipeline takes nine months from the first spade at the longest, a canal a year or two, a railway two to three.
-* An old dirt road may cross sixty kilometres of open sea on ferries (Reedwood to Raventhorpe, planet 7), and when it is
-  bettered where it lies it counts as one stone road of that length. `building/src/stretch.rs` should end a stretch at a long
-  ferry, and `old.rs` should leave such a pair of towns to the ships.
+* **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
+  country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for.
+  A pipeline takes about half a year from the first spade, a canal or a railway one to three.
+* **A canal once stood still for good** (planet 7, `--trial canal`, an earlier build): 63 of 100 done, "no lime to be had" for
+  three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
+  and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
+  twice its remembered price is refused for some two months before it is paid (`project::go_on`, `waited`): begin there.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
-* A railway between towns has a station at both ends; a branch into a works' yard is planned (`promote::pits`) and none was
-  seen laid. No trial has run until a way that lost its traffic was given up of itself.
+* A railway between towns has a station at both ends. Roads to a works are laid; a branch of rails into its yard is planned
+  (`promote::pits`) and none was seen laid.
+* A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
+  canal or a railway was not watched so long.
+* Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
+  What turns off to a third town on the way is still counted as going all the way.
+* While a line waits for its last stage its coin lies idle, and one that is refused its first place starts with what was
+  gathered for the first bill: such lines take two years where one would do.
+* A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
 * A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
 * Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
 * A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose
