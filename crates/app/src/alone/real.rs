@@ -30,7 +30,7 @@ const LIST: &str = "the earlier version's list of thirty, which names no source"
 const ROUGHLY: f64 = 3.0;
 
 pub(crate) fn print(facts: &Catalogue, terms: Terms) {
-    let bench = Bench { facts, terms, costs: [1750, 1800, 1992].map(|y| (y, matter::costs_in_hours(facts, &known_by(facts, y), &terms))).to_vec() };
+    let bench = Bench { facts, terms, costs: [1750, 1800, 1900, 1992].map(|y| (y, matter::costs_in_hours(facts, &known_by(facts, y), &terms))).to_vec() };
     println!("Real things beside what they come to here. A miss is off by more than {ROUGHLY} times.\n");
     println!("     {:<62} {:>10} {:>10} {:>6}", "", "here", "really", "times");
     let things = things(&bench);
@@ -256,6 +256,11 @@ fn sold_for(b: &Bench) {
         let ours = b.facts.good(name).and_then(|g| b.cost(1750, g)).map(|h| h / b.facts.good(name).map_or(1.0, |g| b.facts.goods[g].weight_t));
         Thing { what, unit: "hours a tonne", ours, real: pounds * 240.0 / wage, mark, source, how: format!("{name}, {} pounds a tonne", figure(pounds)) }
     };
+    // What somebody has turned into hours of common work already, a tonne of it.
+    let hours = |what, name: &str, year, real, source| {
+        let ours = b.facts.good(name).and_then(|g| b.cost(year, g));
+        Thing { what, unit: "hours a tonne", ours, real, mark: ReadBefore, source, how: format!("{name} as made in {year}") }
+    };
     let built = |what, unit, year, name, real, source| {
         let ours = b.raised(year, name);
         Thing { what, unit, ours: ours.as_ref().map(|o| o.hours), real, mark: ReadBefore, source, how: ours.map_or(String::new(), |o| b.made_of(&o)) }
@@ -268,6 +273,8 @@ fn sold_for(b: &Bench) {
         good("Oats, 1750", "oats", 4.9, ReadBefore, corn),
         good("Rye, 1750", "rye", 6.0, ReadBefore, corn),
         good("Coal at the pit, 1750", "black_coal", 0.128, ReadBefore, "2.6 shillings a ton (G. Clark and D. Jacks 2006, table 1)"),
+        hours("Bricks at the kiln, 1778", "bricks", 1800, 28.0, "13 shillings a thousand at Stroud (comparison/reading/ways.md); the weight of a brick is assumed"),
+        hours("Steel rails at the works, 1902", "rails", 1900, 230.0, "5.44 pounds a ton in the north of England (Hansard 1903, in comparison/reading/ways.md)"),
         good("Bar iron, 1750", "wrought_iron", 17.0, Unchecked, "about 17 pounds a ton"),
         good("Meat, 1750", "meat", 33.0, Unchecked, "some threepence halfpenny a pound"),
         t("A thousand lumen hours in 1800", "hours of work", b.light(1800), 5.4, Unchecked, "W. Nordhaus 1996", "the cheapest candle or lamp, with what it burns"),
@@ -275,6 +282,8 @@ fn sold_for(b: &Bench) {
         built("A tunnel for two tracks", "hours of common work a metre", 1850, "tunnel_metre", 4600.0, "the middle of six tunnels of 1835 to 1875, from 1,740 to 8,250 (Simms 1844; A. L. Bowley 1900; Wikipedia), money turned into hours at 1.65 pounds a month of 220"),
         built("A viaduct 40 m high for two tracks", "hours of common work a metre", 1850, "viaduct_40_metre", 9200.0, "a line through what seven viaducts cost, as with the tunnels"),
         built("A canal lock", "hours of common work", 1800, "lock", 127_000.0, "950 pounds each on the Grantham Canal, 1793 to 1797, at 1.65 a month of 220 hours (Beadle; Wikipedia)"),
+        built("A tunnel for a canal", "hours of common work a metre", 1800, "canal_tunnel_metre", 2900.0, "2,400 to 3,500: Standedge, 1794 to 1811, and Harecastle, 1827 (comparison/reading/ways.md)"),
+        built("A tramway, one track", "hours of common work a metre", 1900, "tram_metre", 130.0, "the way without wires, cars and sheds, 1908 (comparison/reading/ways.md)"),
     ];
     let mut times: Vec<f64> = list.iter().filter_map(|t| Some(t.ours? / t.real)).collect();
     times.sort_by(f64::total_cmp);

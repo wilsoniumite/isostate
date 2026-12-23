@@ -14,7 +14,10 @@
 # Those nine numbers are taken from tables that the earlier version of the game cites
 # (comparison/numbers/world.csv). How much of each belongs to which idea nobody has measured: the
 # guesses that stood here first are all bent by one power, so that the ideas of a time come to its
-# number together and keep their order. A nurse or a doctor at the bed comes on top
+# number together and keep their order. The tables count people of 15 to 64 together, while the game
+# parts their dangers into one that is the same at every age and one that grows with it, so the
+# column of the grown fits only roughly; comparison/reading/deaths.md has a fit to the game's own three
+# dangers, for whoever works on dying next. A nurse or a doctor at the bed comes on top
 # (`people::given::CARE_SAVES`), and so do pipes, drains and room.
 
 [[idea]]

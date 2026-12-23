@@ -6,7 +6,7 @@ the heading is 1), with what became of it and why. "Had been taken before" are t
 rounds had already put in. Every number taken carries `read_before` and its source where it stands; what
 I had to work out from a reading says `worked_out`.
 
-`iso-run matter --real` sets some of them, and thirty-two real things, beside what the game makes of them.
+`iso-run matter --real` sets some of them, and thirty-two real things and sixteen prices, beside what the game makes of them.
 
 **What I had to decide**
 
@@ -69,13 +69,13 @@ I had to work out from a reading says `worked_out`.
 
 | Row | What | Draft | Source | What became of it |
 |---|---|---|---|---|
-| 1 | health.toml: deaths.young: all ideas of 1851 to 1931 multiplied | 0.585 | 0.477 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 2 | health.toml: deaths.grown: all ideas of 1851 to 1931 multiplied | 0.858 | 0.651 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 3 | health.toml: deaths.old: all ideas of 1851 to 1931 multiplied | 0.951 | 0.861 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 4 | health.toml: deaths.young: all ideas of 1932 to 1951 multiplied | 0.598 | 0.353 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 5 | health.toml: deaths.young: all ideas of 1952 to 2018 multiplied | 0.495 | 0.129 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 6 | health.toml: deaths.grown: all ideas of 1952 to 2018 multiplied | 0.664 | 0.364 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 7 | health.toml: deaths.old: all ideas of 1952 to 2018 multiplied | 0.594 | 0.512 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
+| 1 | health.toml: deaths.young: all ideas of 1851 to 1931 multiplied | 0.585 | 0.477 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 2 | health.toml: deaths.grown: all ideas of 1851 to 1931 multiplied | 0.858 | 0.651 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 3 | health.toml: deaths.old: all ideas of 1851 to 1931 multiplied | 0.951 | 0.861 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 4 | health.toml: deaths.young: all ideas of 1932 to 1951 multiplied | 0.598 | 0.353 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 5 | health.toml: deaths.young: all ideas of 1952 to 2018 multiplied | 0.495 | 0.129 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 6 | health.toml: deaths.grown: all ideas of 1952 to 2018 multiplied | 0.664 | 0.364 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 7 | health.toml: deaths.old: all ideas of 1952 to 2018 multiplied | 0.594 | 0.512 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
 | 8 | cost: FIRST_WAGE | 0.0067 (unchecked) | 0.0054 | had been taken before: one number for everybody, `cost::FIRST_WAGE` |
 | 9 | people: FIRST_WAGE | 0.0067 (unchecked) | 0.0054 | had been taken before: one number for everybody, `cost::FIRST_WAGE` |
 | 10 | works: FIRST_WAGE | 0.0067 (unchecked) | 0.0054 | had been taken before: one number for everybody, `cost::FIRST_WAGE` |
@@ -145,8 +145,8 @@ I had to work out from a reading says `worked_out`.
 | 74 | ways.toml: lock: everything in it | 7,920 hours, 450 m3 of … | 127000 | not taken: the same: with walls that stand by their own weight the lock comes to 0.28 |
 | 75 | health.toml: antiseptic_surgery.year | 1867 (chosen) | 1865 | taken: 1865 |
 | 76 | metal.toml: cheap_steel.year | 1856 (unchecked) | 1858 | taken: 1858 |
-| 77 | health.toml: deaths.grown: all ideas of 1932 to 1951 multiplied | 0.704 | 0.712 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
-| 78 | health.toml: deaths.old: all ideas of 1932 to 1951 multiplied | 0.864 | 0.923 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml) |
+| 77 | health.toml: deaths.grown: all ideas of 1932 to 1951 multiplied | 0.704 | 0.712 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
+| 78 | health.toml: deaths.old: all ideas of 1932 to 1951 multiplied | 0.864 | 0.923 | taken: the product of the ideas of these years is this now; each idea has its part of it (head of facts/ideas/health.toml). The page reading/deaths.md, which came in the same evening, has a fit to the three dangers of the game itself and is the better ground for whoever works on dying next |
 | 79 | fields: FIRST_WAGE | 0.0055 (unchecked) | 0.0054 | had been taken before: one number for everybody |
 | 80 | people: WEAKER | 0.55 (unchecked) | 0.60 of a man's pay (here 1 - 0.55 x … | taken: 0.5: (1 - 0.60) over the labourer's strength of 0.8 |
 | 81 | towns: HAND_HOURS | 2500.0 (unchecked) | 2576 | had been taken before: gone: it asks for the one working year |
