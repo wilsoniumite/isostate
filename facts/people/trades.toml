@@ -12,8 +12,9 @@
 # `school_years` counts all years at school from the first letter on; `work_years` are the
 # years beside somebody who knows it. The two together are what a wage has to pay back.
 # `study_years` are the last of the years at school, for those who learn them at a university.
-# The times are those of the table on page 9, spread over its neighbours; nobody has
-# looked them up. `strength` decides how far the work was closed to women and the old, and
+# The times are those of the table on page 9, spread over its neighbours. Where `work_years`
+# is marked as read, a list of 12,000 titles of America in the 1970s has the same or stood in
+# its place; it counts schooling apart too, and is surer of the order than of the years. `strength` decides how far the work was closed to women and the old, and
 # falls to nothing where a machine lifts.
 
 [[trade]]
@@ -58,7 +59,8 @@ work_years = 1.5
 strength = 0.3
 at_home = true
 mark = "unchecked"
-source = "Design page 9: one to two years, at home."
+marks = { work_years = "read_before" }
+source = "Design page 9: one to two years, at home. Years at work, the nearest title: weaver at a hand loom, 1 to 2 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "smith"
@@ -102,7 +104,8 @@ work_years = 2.0
 strength = 0.9
 at_home = false
 mark = "unchecked"
-source = "From memory: boys went down at ten and hewed at about twenty; two years for a grown man is a guess."
+marks = { work_years = "read_before" }
+source = "From memory: boys went down at ten and hewed at about twenty; two years for a grown man is a guess. Years at work, the nearest title: miner, 1 to 2 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "founder"
@@ -120,11 +123,12 @@ key = "fitter"
 does = { tending = 1.0, judging = 0.5, hauling = 0.6, clerking = 0.3 }
 usual_for = []
 school_years = 1.0
-work_years = 6.0
+work_years = 4.0
 strength = 0.4
 at_home = false
 mark = "unchecked"
-source = "Design page 9: five to seven years, at work. Millwrights and electricians too."
+marks = { work_years = "read_before" }
+source = "Design page 9: five to seven years, at work. Millwrights and electricians too. Years at work, the nearest title: machinist, 2 to 4 years; the upper end, since a fitter was bound for five or so (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "machine_hand"
@@ -135,18 +139,20 @@ work_years = 0.3
 strength = 0.3
 at_home = false
 mark = "unchecked"
-source = "From memory: some months beside a machine that does the clever part."
+marks = { work_years = "read_before" }
+source = "From memory: some months beside a machine that does the clever part. Years at work, the nearest title: weaver at a power loom, three to six months (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "carter"
 does = { hauling = 1.0, tending = 0.7, being_there = 0.3 }
 usual_for = []
 school_years = 0.0
-work_years = 0.5
+work_years = 0.2
 strength = 0.5
 at_home = true
 mark = "unchecked"
-source = "Taken from its nearest kin, the farmhand. Learnt with the horses at home."
+marks = { work_years = "read_before" }
+source = "Taken from its nearest kin, the farmhand. Learnt with the horses at home. Years at work, the nearest title: teamster, one to three months (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "seaman"
@@ -175,22 +181,24 @@ key = "shop_hand"
 does = { being_there = 1.0, clerking = 0.6, tending = 0.6, hauling = 0.5, judging = 0.2 }
 usual_for = []
 school_years = 2.0
-work_years = 0.5
+work_years = 0.2
 strength = 0.2
 at_home = false
 mark = "unchecked"
-source = "From memory: must read, write and give change."
+marks = { work_years = "read_before" }
+source = "From memory: must read, write and give change. Years at work, the nearest title: sales clerk, one to three months (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "servant"
 does = { being_there = 1.0, tending = 0.8, hauling = 0.6 }
 usual_for = ["being_there"]
 school_years = 0.0
-work_years = 0.5
+work_years = 0.2
 strength = 0.3
 at_home = true
 mark = "unchecked"
-source = "Taken from its nearest kin, housework, which is learnt at home. Cleaners, waiters, porters and hairdressers too."
+marks = { work_years = "read_before" }
+source = "Taken from its nearest kin, housework, which is learnt at home. Cleaners, waiters, porters and hairdressers too. Years at work, the nearest title: house worker, one to three months (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "cook"
@@ -212,7 +220,8 @@ work_years = 3.0
 strength = 0.1
 at_home = false
 mark = "unchecked"
-source = "From memory: shorter than a smith's time. Seamstresses, shoemakers, saddlers too."
+marks = { work_years = "read_before" }
+source = "From memory: shorter than a smith's time. Seamstresses, shoemakers, saddlers too. Years at work, the nearest title: dressmaker, 2 to 4 years; a tailoress in London in 1904 had two (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "clerk"
@@ -223,7 +232,8 @@ work_years = 1.0
 strength = 0.0
 at_home = false
 mark = "unchecked"
-source = "Design page 9: five years, at school and then at work."
+marks = { work_years = "read_before" }
+source = "Design page 9: five years, at school and then at work. Years at work, the nearest title: typist and bookkeeper, four months to 2 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "manager"
@@ -234,7 +244,8 @@ work_years = 7.0
 strength = 0.0
 at_home = false
 mark = "unchecked"
-source = "Taken from its nearest kin: a clerk's schooling and a fitter's years at work. Foremen, merchants' agents, buyers."
+marks = { work_years = "read_before" }
+source = "Taken from its nearest kin: a clerk's schooling and a fitter's years at work. Foremen, merchants' agents, buyers. Years at work, the nearest title: manager of a shop to a wholesaler, 2 to 10 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "engineer"
@@ -246,7 +257,8 @@ work_years = 5.0
 strength = 0.0
 at_home = false
 mark = "unchecked"
-source = "Design page 9: fifteen years, both ways. Surveyors and architects too."
+marks = { work_years = "read_before" }
+source = "Design page 9: fifteen years, both ways. Surveyors and architects too. Years at work, the nearest title: mechanical engineer, 4 to 10 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "chemist"
@@ -265,22 +277,24 @@ key = "teacher"
 does = { being_there = 1.0, clerking = 0.8, judging = 0.6 }
 usual_for = []
 school_years = 6.0
-work_years = 1.0
+work_years = 3.0
 strength = 0.0
 at_home = false
 mark = "unchecked"
-source = "Design page 9: one to five years beyond what is taught."
+marks = { work_years = "read_before" }
+source = "Design page 9: one to five years beyond what is taught. Years at work, the nearest title: secondary school teacher, 2 to 4 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "nurse"
 does = { being_there = 1.0, tending = 0.8, clerking = 0.5, judging = 0.3, hauling = 0.5 }
 usual_for = []
 school_years = 3.0
-work_years = 1.5
+work_years = 3.0
 strength = 0.3
 at_home = false
 mark = "unchecked"
-source = "Design page 9: one to five years, both ways. Midwives and care workers too."
+marks = { work_years = "read_before" }
+source = "Design page 9: one to five years, both ways. Midwives and care workers too. Years at work, the nearest title: nurse on general duty, 2 to 4 years (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "doctor"
@@ -292,7 +306,8 @@ work_years = 4.0
 strength = 0.0
 at_home = false
 mark = "unchecked"
-source = "Design page 9: fifteen years, both ways."
+marks = { work_years = "read_before" }
+source = "Design page 9: fifteen years, both ways. Years at work, the nearest title: general practitioner, 4 to 10 years; a surgeon more than ten (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "printer"
@@ -303,7 +318,8 @@ work_years = 4.0
 strength = 0.2
 at_home = false
 mark = "unchecked"
-source = "From memory: a printer's boy had to read, and was bound as long as a joiner."
+marks = { work_years = "read_before" }
+source = "From memory: a printer's boy had to read, and was bound as long as a joiner. Years at work, the nearest title: compositor, 4 to 10 years; one was bound for seven in Glasgow in 1909 (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"
 
 [[trade]]
 key = "artist"
@@ -322,8 +338,9 @@ does = { judging = 1.0, clerking = 1.0 }
 usual_for = []
 school_years = 9.0
 study_years = 3.0
-work_years = 2.0
+work_years = 4.0
 strength = 0.0
 at_home = false
 mark = "unchecked"
-source = "Taken from its nearest kin, the engineer, and shortened: many taught themselves."
+marks = { work_years = "read_before" }
+source = "Taken from its nearest kin, the engineer, and shortened: many taught themselves. Years at work, the nearest title: software engineer, 4 to 10 years; the lower end, since not every one designs (Dictionary of Occupational Titles, 4th edition, 1991, vocational preparation, read through a tool)"

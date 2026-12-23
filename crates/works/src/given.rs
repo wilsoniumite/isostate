@@ -4,7 +4,7 @@
 //! How patient people are, how long they work in a year, the first wage and the share of
 //! whoever holds the ground above a mine are said once for everybody, in `cost`.
 
-pub use cost::{FIRST_WAGE, ROYALTY, WAITING, YEAR_HOURS};
+pub use cost::{FIRST_WAGE, WAITING, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// How far people differ in patience: two in three lie within this share of the middle.
@@ -19,7 +19,7 @@ base::givens! { pub GIVENS:
     CLEARS_OUT = 0.5, "hours", Chosen, "a guess: machines are taken apart and carted off, and the floors swept";
 
     /// From so many hands on a place has a name and a building of its own on the map.
-    SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026";
+    SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026. The least that historians count as a factory is 16 (J. Atack, F. Bateman and R. Margo 2008, pp. 185-187, after Sokoloff)";
 
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";

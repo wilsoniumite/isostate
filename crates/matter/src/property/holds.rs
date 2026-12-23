@@ -25,6 +25,24 @@ const FLANGES: f64 = 1.15;
 /// a half of firebrick, 35 centimetres, at 1,300 degrees.
 const WORTH_LAYING: f64 = 0.0096;
 
+/// One cubic metre of room in a basin dug into the ground, a lock or a dock, five times as long
+/// as it is wide. It stands empty as often as full, and then the wet earth behind leans on
+/// straight walls that nothing ties together. So no hoop holds it, and each wall has to be
+/// heavy enough to stand by itself, as a dam is, and hard enough not to give at its foot.
+fn basin(stuff: &Stuff, place: &Place, holds: f64, high: f64) -> Option<Need> {
+    let foot = (high * sqrt(WATER / stuff.density)).max(stuff.thinnest(0.0)?);
+    // When it leans as far as it may, all its weight comes on the outer third of its foot.
+    if foot > high || stuff.crush < 3.0 * stuff.density * place.g * high {
+        return None;
+    }
+    let floor = holds / high;
+    let round = 12.0 * sqrt(floor / 5.0);
+    // The walls thin toward the top. The floor holds them apart and keeps the springs down.
+    let mean = 0.5 * foot;
+    let tonnes = stuff.density * mean * (round * high + floor) / 1000.0 / holds;
+    Some(Need { tonnes, shaping: 1.0, up_m: 0.5 * high, thick_m: foot })
+}
+
 /// One cubic metre of room in an upright round vessel that holds `holds_m3` in all.
 /// Full of water unless a pressure is given.
 pub(super) fn vessel(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
@@ -36,6 +54,9 @@ pub(super) fn vessel(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> 
     let round = sqrt(holds / (PI * high));
     if !stuff.serves_at(celsius) {
         return None;
+    }
+    if size.get("dug", 0.0) > 0.0 {
+        return basin(stuff, place, holds, high);
     }
     let from = stuff.thinnest(0.0)?;
     let press = WATER * place.g * high + bar * BAR;
@@ -55,7 +76,7 @@ pub(super) fn vessel(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> 
     let shell = 2.0 * PI * (round + 0.5 * mean) * high * (mean + rust);
     let bottom = ends * PI * round * round * (mean + rust);
     let tonnes = stuff.density * (shell + bottom) / 1000.0 / holds;
-    Some(Need { tonnes, shaping: 1.0, up_m: 0.5 * high })
+    Some(Need { tonnes, shaping: 1.0, up_m: 0.5 * high, thick_m: foot + rust })
 }
 
 /// One boiler with its flues. The shell is a ring in tension, p D / 2 t (Mariotte). A metal
@@ -79,7 +100,7 @@ pub(super) fn boiler(stuff: &Stuff, size: &Size, _place: &Place) -> Option<Need>
     }
     let shell = PI * across * long * thick + 2.0 * 1.2 * PI * across * across / 4.0 * thick;
     let beside = if across >= ROOM_FOR_FLUES { FLUES } else { FLANGES };
-    Some(Need { tonnes: stuff.density * shell * beside / 1000.0, shaping: 1.5, up_m: 2.0 })
+    Some(Need { tonnes: stuff.density * shell * beside / 1000.0, shaping: 1.5, up_m: 2.0, thick_m: thick })
 }
 
 /// So many square metres of furnace lining, as thick as it is worth laying.
@@ -90,7 +111,7 @@ pub(super) fn lining(stuff: &Stuff, size: &Size, _place: &Place) -> Option<Need>
         return None;
     }
     let thick = (WORTH_LAYING * sqrt(stuff.heat * (celsius - 100.0).max(0.0))).max(stuff.thinnest(0.0)?);
-    Some(Need { tonnes: stuff.density * thick * area / 1000.0, shaping: 1.2, up_m: 3.0 })
+    Some(Need { tonnes: stuff.density * thick * area / 1000.0, shaping: 1.2, up_m: 3.0, thick_m: thick })
 }
 
 /// So many square metres of something that keeps warmth in, until no more than
@@ -107,5 +128,5 @@ pub(super) fn insulation(stuff: &Stuff, size: &Size, _place: &Place) -> Option<N
     if thick > 0.5 {
         return None;
     }
-    Some(Need { tonnes: stuff.density * thick * area / 1000.0, shaping: 1.0, up_m: 2.0 })
+    Some(Need { tonnes: stuff.density * thick * area / 1000.0, shaping: 1.0, up_m: 2.0, thick_m: thick })
 }

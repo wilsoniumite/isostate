@@ -700,6 +700,7 @@ fn ore(o: &raw::Ore, keys: &Keys) -> Ore {
         density: o.density,
         shows: o.shows,
         key_ground: o.key_ground,
+        royalty: Some(o.royalty).filter(|share| *share > 0.0),
     }
 }
 

@@ -153,7 +153,7 @@ fn child_costs(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let fees = [FIRST, HIGH_SCHOOL].map(|n| price(n) * g.school_need[n] as f64).iter().sum::<f64>() / (g.children() as f64).max(1.0);
     // The hours it takes, at what its mother could be paid for them.
     let pay = g.other.map_or(0.0, |t| town.trades[t.index()].pay[WOMEN]);
-    let hours = pay * ctx.given(&CHILD_HOURS) / ctx.given(&LONG_DAY).max(1.0) * ctx.given(&CHILD_HOLDS);
+    let hours = pay * ctx.given(&CHILD_HOURS) / ctx.given(&cost::WORKED_DAY).max(1.0) * ctx.given(&CHILD_HOLDS);
     // It earns from about ten, or from the end of school, and until it leaves at twenty.
     let from = (g.school_to as f64).max(town.times.work_from).max(9.0);
     let earns = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]) * ctx.given(&CHILD_EARNS) * (20.0 - from).max(0.0) / 20.0;

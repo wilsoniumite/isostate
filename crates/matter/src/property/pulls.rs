@@ -26,21 +26,30 @@ pub(super) fn wire(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
     let tonnes = stuff.density * area * long / 1000.0;
     // Fine wire goes through more dies: the work follows its length more than its weight.
     let across = sqrt(4.0 * area / PI);
-    Some(Need { tonnes, shaping: 1.0 + 0.001 / across, up_m: if long > 50.0 { 8.0 } else { 1.0 } })
+    Some(Need { tonnes, shaping: 1.0 + 0.001 / across, up_m: if long > 50.0 { 8.0 } else { 1.0 }, thick_m: 0.0 })
 }
 
+/// How much more a cable bears that hangs still than one that runs. What `pull` says of a rope
+/// has a margin of about seven left on it, for being bent over wheels day after day, for jerks
+/// and for wear nobody sees. The cable of a hanging bridge knows none of that and is trusted
+/// with a margin of 2.7: the Golden Gate's with 82,000 pounds a square inch of 220,000, from
+/// memory.
+const HANGS_STILL: f64 = 2.6;
+
 /// One rope that lifts `pull_t` from `long_m` below. It carries itself as well, so there
-/// is a depth past which a rope of one stuff lifts nothing: strength over weight.
+/// is a depth past which a rope of one stuff lifts nothing: strength over weight. With `still`
+/// at 1 it never runs: a stay, or the cable of a bridge.
 pub(super) fn rope(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
     let load = size.get("pull_t", 1.0) * 1000.0 * place.g;
     let long = size.get("long_m", 50.0);
-    let left = stuff.pull - stuff.density * place.g * long;
+    let bears = stuff.pull * if size.get("still", 0.0) > 0.0 { HANGS_STILL } else { 1.0 };
+    let left = bears - stuff.density * place.g * long;
     if left <= 0.0 {
         return None;
     }
     // A cord thinner than three millimetres cuts the hand.
     let area = (load / left).max(PI / 4.0 * 0.003 * 0.003);
-    Some(Need { tonnes: stuff.density * area * long / 1000.0, shaping: 1.0, up_m: 0.0 })
+    Some(Need { tonnes: stuff.density * area * long / 1000.0, shaping: 1.0, up_m: 0.0, thick_m: 0.0 })
 }
 
 /// Metres a second at which the skin of something softer than wrought iron may slide in its
@@ -74,7 +83,7 @@ pub(super) fn shaft(stuff: &Stuff, size: &Size, _place: &Place) -> Option<Need> 
     if flung > stuff.pull || (stuff.hard < KEEPS_TRUE && slides > SOFT_SLIDES) || across > 0.5 * long.max(2.0) {
         return None;
     }
-    Some(Need { tonnes: stuff.density * PI / 4.0 * across * across * long / 1000.0, shaping: 1.5, up_m: 1.0 })
+    Some(Need { tonnes: stuff.density * PI / 4.0 * across * across * long / 1000.0, shaping: 1.5, up_m: 1.0, thick_m: 0.0 })
 }
 
 /// One spring that stores so many joules. A cubic metre pulled to its limit holds
@@ -87,7 +96,7 @@ pub(super) fn spring(stuff: &Stuff, size: &Size, _place: &Place) -> Option<Need>
     }
     let holds = stuff.pull * stuff.pull / (2.0 * stuff.stiff) / 3.0;
     let tonnes = stuff.density * joules / holds / 1000.0;
-    Some(Need { tonnes: tonnes.max(1.0e-6), shaping: 2.0, up_m: 0.0 })
+    Some(Need { tonnes: tonnes.max(1.0e-6), shaping: 2.0, up_m: 0.0, thick_m: 0.0 })
 }
 
 /// One edge: a bit of 20 cubic centimetres, ground until it is gone. It has to be harder
@@ -101,7 +110,7 @@ pub(super) fn cutting_edge(stuff: &Stuff, size: &Size, _place: &Place) -> Option
         return None;
     }
     let used = BIT_M3 / pow(1.5, spare);
-    Some(Need { tonnes: stuff.density * used / 1000.0, shaping: 3.0, up_m: 0.0 })
+    Some(Need { tonnes: stuff.density * used / 1000.0, shaping: 3.0, up_m: 0.0, thick_m: 0.0 })
 }
 
 /// Joules that a cubic metre of a magnet holds outside itself (its energy product) where the
@@ -116,5 +125,5 @@ pub(super) fn magnet(stuff: &Stuff, size: &Size, _place: &Place) -> Option<Need>
     if !stuff.serves_at(size.get("celsius", 60.0)) {
         return None;
     }
-    Some(Need { tonnes: stuff.density * joules / (0.25 * product) / 1000.0, shaping: 1.0, up_m: 0.0 })
+    Some(Need { tonnes: stuff.density * joules / (0.25 * product) / 1000.0, shaping: 1.0, up_m: 0.0, thick_m: 0.0 })
 }

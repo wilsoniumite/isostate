@@ -50,7 +50,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         g.able = Able::default();
         return;
     }
-    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&LONG_DAY).max(1.0));
+    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
     let works = |born: i16| Ages::at(&ctx.ages.works, ctx.age(born));
     // The starving cannot work a full day.
     let fit = (g.body as f64).min(1.0);

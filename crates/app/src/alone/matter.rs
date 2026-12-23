@@ -18,6 +18,7 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   iso-run matter
   iso-run matter --facts facts            after a change to the files, without compiling
   iso-run matter --good steel             every way to one good, and what it goes into
+  iso-run matter --real                   real things beside what the sums make of them
   iso-run matter --costs                  every good in hours of common work, by the year
 
   --facts FOLDER   reads the facts there, and not those the program carries
@@ -31,6 +32,9 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
                    what the nearest way to each lacks; with --year only by what is known then
   --late YEARS     goods that can be made only after history had them common, and ways that
                    wait so many years or more for a thing that goes into them
+  --real           some thirty real things, from the Eiffel tower's iron to a hectare of wheat,
+                   worked out by the game's own sums and set beside what they really took, and
+                   the hours of thirty goods beside those that somebody counted
   --who            by whom each way of making could ever be run: homes, small diggings, mines,
                    works, farm yards, councils, or nobody. By the rules that the parts of the
                    economy go by themselves
@@ -57,7 +61,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let year = years.as_ref().and_then(|years| years.first().copied());
     let of = args.text("of")?;
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
-    let (hangs_on, who) = (args.flag("hangs-on"), args.flag("who"));
+    let (hangs_on, who, real) = (args.flag("hangs-on"), args.flag("who"), args.flag("real"));
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     args.done()?;
     let facts = &worked.catalogue;
@@ -72,6 +76,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         let found = matter::stuck(facts, &known_by(facts, year));
         println!("cannot be begun with land and hands: {}", found.len());
         for s in found { println!("  {:<22} by {:<40} lacks {}\n{:26}frees {}: {}", s.good, s.way, s.lacks.join(", "), "", s.frees.len(), s.frees.join(", ")); }
+        return Ok(());
+    }
+    if real {
+        super::real::print(facts, terms());
         return Ok(());
     }
     if who {
@@ -157,15 +165,15 @@ fn too_late(found: &matter::FirstHad, late: i32) {
 fn known_by(facts: &Catalogue, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| facts.ideas.get(i).is_some_and(|i| i.year <= year) }
 
 /// The same waiting, learning and working year as a region is lived by. They stand among the
-/// givens of `cost`.
+/// givens of `cost` and `facts`.
 fn terms() -> Terms {
     let all = world::all_givens();
     let of = |name: &str, usual: f64| all.iter().find(|g| g.key == name).map_or(usual, |g| g.value);
     let usual = Terms::default();
     Terms {
-        learning: of("cost::given::LEARNING", usual.learning),
+        learning: of("facts::given::LEARNING", usual.learning),
         patience: of("cost::given::WAITING", usual.patience),
-        year_hours: of("cost::given::YEAR_HOURS", usual.year_hours),
+        year_hours: of("facts::given::YEAR_HOURS", usual.year_hours),
         ..usual
     }
 }
