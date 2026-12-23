@@ -123,7 +123,7 @@ fn project(mesh: &Mesh, to: Vec3, out: &mut Vec<Face>) {
         let points: Vec<Vec3> = corners.iter().map(|c| Vec3::from_array(mesh.points[*c as usize]) + to).collect();
         let far = points.iter().map(|p| p.dot(eye)).sum::<f32>() / points.len() as f32;
         let light = 0.66 + 0.42 * facing.dot(sun).max(0.0);
-        out.push(Face { at: points.iter().map(|p| [p.dot(right), -p.dot(up)]).collect(), far, ink: shaded(draw::colour_of(mesh.inks[first]), light) });
+        out.push(Face { at: points.iter().map(|p| [p.dot(right), -p.dot(up)]).collect(), far, ink: shaded(draw::colour_of(mesh.dyes[first]), light) });
     }
 }
 

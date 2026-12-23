@@ -158,9 +158,19 @@ fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
 }
 
 // Snow lies on what faces up, and on some things better than on others.
+fn snow_on(holds: f32, n: vec3<f32>, snow: f32) -> f32 {
+    return smoothstep(0.35, 0.75, n.y) * smoothstep(0.04, 0.7, snow) * holds;
+}
 fn snowed(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32) -> vec3<f32> {
-    let lies = smoothstep(0.35, 0.75, n.y) * smoothstep(0.04, 0.7, snow) * holds;
-    return mix(ink, SNOW, lies);
+    return mix(ink, SNOW, snow_on(holds, n, snow));
+}
+
+// Snow on a slope, lit as if it lay level. A slope turned from the sun is in no shadow but its
+// own, and that one does not count here.
+fn lit_snow(n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
+    var open = 1.0;
+    if (dot(n, scene.sun.xyz) > 0.02) { open = mix(1.0, in_sun(rel, n), scene.sun.w); }
+    return SNOW * (scene.sunlight.rgb * scene.sun.y * open * under_clouds(rel) + scene.skylight.rgb);
 }
 
 fn hazy(col: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {

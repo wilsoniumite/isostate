@@ -107,9 +107,9 @@ pub struct Sun {
 #[derive(Debug)]
 pub struct NoCard(pub String);
 
-/// What an ink of the kit looks like on level ground in the full sun of summer, as it is written
-/// on a page (sRGB): for whoever shows the pieces without a card.
-pub fn colour_of(ink: kit::Ink) -> [f32; 3] { inks::on_a_page(ink) }
+/// What a corner of a piece looks like on level ground in the full sun of summer, as it is
+/// written on a page (sRGB): for whoever shows the pieces without a card.
+pub fn colour_of(dye: kit::Dye) -> [f32; 3] { inks::on_a_page(dye) }
 
 impl Painter {
     pub fn new(window: Arc<Window>, quality: Quality) -> Result<Painter, NoCard> { Ok(Painter { inside: Box::new(Inside::open(Some(window), quality)?) }) }

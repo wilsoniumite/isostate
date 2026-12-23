@@ -4,9 +4,13 @@
 //! Does not know: the economy, places, or the graphics card.
 //! Promises: the same [`Piece`] is the same mesh, always.
 //!
-//! **The drawn assets come later, from the earlier version** (Stella, 22 Dec 2026). Until
-//! then [`Plain`] stands in with bare blocks of the right size and ink. What replaces it
-//! implements [`Kit`] and nothing else changes.
+//! The list of pieces is here, and [`Kit`], which whoever draws them implements. The drawn assets
+//! of the earlier version are in the crate `drawn`. [`Plain`] puts up bare blocks of the right
+//! size and ink, and stands in for whatever nobody has drawn yet.
+//!
+//! **Who says what colour a thing is.** Whoever puts a thing down says it by an [`Ink`]: red
+//! brick, slate. Whoever draws it gives each corner a [`Dye`]: that same ink, or a colour of its
+//! own, darker under the eaves and at the foot of a wall, and one word for how it [`Behaves`].
 
 mod blocks;
 mod every;
@@ -25,10 +29,10 @@ use base::*;
 use facts::PlantShape;
 use serde::{Deserialize, Serialize};
 
-/// Flat faces in plain inks. Metres; y is up; the piece stands on nought, its front to -z.
+/// Flat faces in plain colours. Metres; y is up; the piece stands on nought, its front to -z.
 ///
-/// `points`, `faces` and `inks` go together, one entry of each for every point: where it
-/// is, which way the flat face it belongs to looks, and in what ink. Three `corners`
+/// `points`, `faces` and `dyes` go together, one entry of each for every point: where it
+/// is, which way the flat face it belongs to looks, and in what colour. Three `corners`
 /// make a triangle, and turn left as one looks at it from outside.
 ///
 /// Whatever has a length lies along x: hedges, walls, bridges, quays, conveyors, terraces.
@@ -37,8 +41,39 @@ use serde::{Deserialize, Serialize};
 pub struct Mesh {
     pub points: Vec<[f32; 3]>,
     pub faces: Vec<[f32; 3]>,
-    pub inks: Vec<Ink>,
+    pub dyes: Vec<Dye>,
     pub corners: Vec<u32>,
+}
+
+/// What one corner of a face is coloured with. Between the corners of a face one colour runs
+/// over into the next, which is how a wall gets darker toward its foot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dye {
+    /// One of the small set, by name.
+    Ink(Ink),
+    /// A colour of its own as it is written on a page (sRGB: red, green, blue), with the shade it
+    /// stands in already in it.
+    Own([u8; 3], Behaves),
+}
+impl Default for Dye { fn default() -> Dye { Dye::Ink(Ink::default()) } }
+
+/// How a surface answers to light, to snow and to the time of year.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u8)]
+pub enum Behaves {
+    /// Dull, and snow lies on it where it faces the sky.
+    #[default] Plain,
+    /// Its green goes with the year, and bleaches in a drought.
+    Leaf,
+    /// Shows the sky by day, and at night the lamp behind it.
+    Glass,
+    Metal,
+    /// A fire or a lamp: shines by itself.
+    Glowing,
+    /// No snow stays on it: a coat, a wheel, the mouth of a flue, a road that is driven on.
+    Bare,
+    /// Standing water, which is ice when the land is white.
+    Freezes,
 }
 
 /// A colour by name. What it looks like depends on the season, snow and light, and is
@@ -171,7 +206,7 @@ pub trait Kit: Send + Sync {
     fn stands_on(&self, piece: &Piece) -> [f32; 2];
 }
 
-/// Bare blocks of the right size, until the drawn assets are brought over.
+/// Bare blocks of the right size, for whatever nobody has drawn.
 ///
 /// A size of nought in a piece means the usual one for its kind.
 pub struct Plain;

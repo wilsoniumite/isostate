@@ -7,7 +7,7 @@
 use crate::card::Card;
 use crate::pipes::PIECE_BYTES;
 use bytemuck::{Pod, Zeroable};
-use kit::{Detail, FieldPart, Kit, Mesh, Piece, PieceWhat, State, WayPart};
+use kit::{Detail, Dye, FieldPart, Kit, Mesh, Piece, PieceWhat, State, WayPart};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -319,15 +319,23 @@ impl Pieces {
     }
 }
 
-/// Sixteen bytes a corner: where it is, which way it faces, its ink.
+/// Colours of their own come after all inks in the byte that says which of them it is, in the
+/// order of [`kit::Behaves`]. `pieces.wgsl` knows the same number.
+const OWN: u8 = 128;
+
+/// Twenty bytes a corner: where it is, which way it faces, its ink or how it behaves, and its
+/// own colour if it has one.
 fn packed(mesh: &Mesh) -> (Vec<u8>, Vec<u32>) {
     let mut points = Vec::with_capacity(mesh.points.len() * PIECE_BYTES as usize);
     for (i, p) in mesh.points.iter().enumerate() {
         let face = mesh.faces.get(i).copied().unwrap_or([0.0, 1.0, 0.0]);
-        let ink = mesh.inks.get(i).copied().unwrap_or_default() as u8;
+        let (which, [r, g, b]) = match mesh.dyes.get(i).copied().unwrap_or_default() {
+            Dye::Ink(ink) => (ink as u8, [255; 3]),
+            Dye::Own(colour, behaves) => (OWN + behaves as u8, colour),
+        };
         points.extend_from_slice(bytemuck::bytes_of(p));
         points.extend(face.map(|v| snorm(v) as u8));
-        points.push(ink);
+        points.extend([which, r, g, b, 255]);
     }
     let last = mesh.points.len() as u32;
     let whole = mesh.corners.len() / 3 * 3;
