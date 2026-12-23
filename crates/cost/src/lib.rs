@@ -375,12 +375,12 @@ pub fn build_by(look: &Look, town: TownId, build: BuildId, size: f64, patience: 
 pub fn shaft(look: &Look, town: TownId, build: BuildId, size: f64, deep_m: f64) -> Option<Bill> {
     with(look, town, |t| bill::shaft(t, build, size, deep_m))
 }
-/// How deep anybody in a town could wind with the ropes that are known there. A rope hangs by its
+/// How deep anybody in a town could wind with the ropes that are known and to be had there. A rope hangs by its
 /// own strength, and past a certain depth it can only just hold itself; which depth that is
 /// follows from what it is made of. No end for what has no rope.
 pub fn winds_to(look: &Look, town: TownId, build: BuildId) -> f64 {
     let Some(b) = look.facts.builds.get(build).filter(|b| b.mine.is_some_and(|m| m.worked == facts::Worked::Shaft)) else { return f64::INFINITY };
-    let known = |w: &&PartWay| w.knows.iter().all(|i| look.board.knows(town, *i));
+    let known = |w: &&PartWay| w.knows.iter().all(|i| look.board.knows(town, *i)) && w.goods.iter().all(|(g, _)| is_to_be_had(look, town, *g));
     let bears = |w: &PartWay| {
         let m = look.facts.materials.get(w.material?)?;
         Some(m.pull * 1.0e6 / (m.density * EARTH_PULL * look.facts.gravity.max(0.01)) * look.given(&given::ROPE_BEARS))
