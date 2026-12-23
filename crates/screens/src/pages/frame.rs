@@ -56,7 +56,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         out.push(place(at, panel(pages::notes::line(&c))));
     }
     if let Some(hand) = in_the_hand(&c) {
-        let at = middle(if run.preview.as_ref().is_some_and(|p| p.sketch().is_some()) { 238.0 } else { 66.0 } * k, up);
+        let at = middle(if run.preview.as_ref().is_some_and(|p| p.sketch().is_some()) { 262.0 } else { 66.0 } * k, up);
         up = at.y;
         out.push(place(at, panel(hand)));
     }
@@ -408,8 +408,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
         .part("way.costs.earth", s.parts[0], Unit::Pounds)
         .part("way.costs.over", s.parts[1], Unit::Pounds)
         .part("way.costs.surface", s.parts[2], Unit::Pounds)
-        .part("way.costs.ground", s.ground, Unit::Pounds)
-        .part("way.costs.upkeep", s.upkeep, Unit::Pounds);
+        .part("way.costs.ground", s.ground, Unit::Pounds);
     let goes = |n: [f64; 2]| c.say(&Said::new("way.goes").with(Arg::Number(n[0], Unit::Tonnes)).with(Arg::Number(n[1], Unit::Count)));
     let a_line = |word: &str, value: String, about: ui::Tip| pair(term(c.w(word), TextLook::Small, about), body(value));
     let mut kids = vec![
@@ -425,6 +424,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
         kids.push(a_line("way.spares", c.num(s.saves, Unit::Pounds), tip("way.spares")));
     }
     let who = match s.layer { game::Layer::Company => "way.who.company", game::Layer::County => "way.who.county", game::Layer::Nobody => "way.who.nobody" };
+    kids.push(a_line("way.costs.upkeep", c.num(s.upkeep, Unit::Pounds), tip("way.costs.upkeep")));
     kids.push(a_line("way.who", c.w(who), tip("way.who").part("way.who.worth", s.worth, Unit::Pounds).part("way.costs", whole, Unit::Pounds)));
     // One word for what speaks against it, the weightiest first.
     let verdict = if s.ahead { "way.speaks.ahead" } else if s.layer == game::Layer::Nobody { "way.speaks.law" } else if !s.pays_off() { "way.speaks.too_little" } else if s.court { "way.speaks.court" } else { "way.speaks.nothing" };

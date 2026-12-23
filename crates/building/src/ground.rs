@@ -258,7 +258,7 @@ impl Project {
     }
 
     /// One answer to the stakes. What follows from all of them is for [`Project::all_heard`].
-    pub fn staked(&mut self, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
+    pub fn staked(&mut self, look: &Look, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
         if self.phase != Phase::Staking {
             // An answer that came after the place was given up: give the ground back.
             if let Ok(GroundDone::Site(site)) = answer {
@@ -275,7 +275,7 @@ impl Project {
             }
             Ok(_) => return,
             Err(Refused::Stands(id)) => {
-                if std::env::var("DBG").is_ok() { eprintln!("DBG P{} stake {i} of {} refused by {id:?}, gate {:?}", self.id.0, self.stakes.len(), self.stakes.get(i).map(|s| s.gate.m())); }
+                if std::env::var("DBG").is_ok() { eprintln!("DBG P{} stake {i} of {} refused by {id:?} {:?}, gate {:?}", self.id.0, self.stakes.len(), look.land.sites.get(*id).map(|s| (s.what, s.holder, s.edge.area_m2() as i64, s.edge.middle().m())), self.stakes.get(i).map(|s| s.gate.m())); }
                 "building.why.taken"
             }
             Err(Refused::UnderWater) => "building.why.under_water",

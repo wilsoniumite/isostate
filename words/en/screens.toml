@@ -921,6 +921,7 @@
 "way.costs.surface" = "What lies on top"
 "way.costs.ground" = "Ground, and whoever stands there"
 "way.costs.upkeep" = "To keep it, each year"
+"tip.way.costs.upkeep" = "What frost, rain and wheels wear off, and the hands that mind it."
 "way.goes" = "{0}, {1} people a year"
 "way.goes.now" = "Goes there now"
 "tip.way.goes.now" = "Loads and travellers between the two towns in a year, and what each pays today with the time it takes."

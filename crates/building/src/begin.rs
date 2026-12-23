@@ -314,25 +314,13 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
 /// How far from the first building at an end of a line the second is looked for.
 pub const BESIDE_M: f64 = 600.0;
 
-/// Another place for a project that was refused its first. False when there is none.
-pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
-    let tries = p.ground.tries as i64;
-    let named = Named::of(look.facts);
-    match &p.plan.what {
-        ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
-            let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
-            p.plan.plot = Some(plot);
-        }
-        ProjectWhat::Homes { street: None, .. } => {
-            // Without the plot it goes on from the edge of the town.
-            p.plan.plot = None;
-            return true;
-        }
-        // A road is made where it lies or not at all.
-        ProjectWhat::Way { line, .. } if !line.in_place => {}
-        _ => return false,
-    }
+/// So many places for a station or a quay are tried before a line is given up.
+const QUAYS: i64 = 4;
 
+/// Other places for whatever stands at the ends of a line, and the line between them. Without a
+/// line only the places. False when no line leads from the one to the other.
+fn ends_again(look: &Look, p: &mut Project, tries: i64) -> bool {
+    let named = Named::of(look.facts);
     // First whatever stands beside it, since rails end at the gate of their station.
     let luck = look.luck(p.key, "which plot for a station").nth(tries);
     let beside = p.plan.plot.as_ref().map(|m| m.gate);
@@ -379,12 +367,45 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
             known: roads::known_builds(look, p.town),
         };
         let seen = cost::Prices::new(*look, p.town);
-        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
+        let new = look.ways.find_line(look.land, look.facts, &ask, &seen);
+        if std::env::var("DBG").is_ok() { eprintln!("DBG {} P{} again: line {:?} most {:.0}", look.day.0, p.id.0, new.as_ref().map(|n| (n.length_m, n.guess)), ask.most); }
+        let Some(new) = new else { return false };
         p.plan.what = ProjectWhat::Way { lanes: *lanes, ends, line: Box::new(new) };
     }
+    true
+}
+
+/// Another place for a project that was refused its first. False when there is none.
+pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
+    let tries = p.ground.tries as i64;
+    let named = Named::of(look.facts);
+    match &p.plan.what {
+        ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
+            let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
+            p.plan.plot = Some(plot);
+        }
+        ProjectWhat::Homes { street: None, .. } => {
+            // Without the plot it goes on from the edge of the town.
+            p.plan.plot = None;
+            return true;
+        }
+        // A road is made where it lies or not at all.
+        ProjectWhat::Way { line, .. } if !line.in_place => {}
+        _ => return false,
+    }
+
+    // A quay can be put where no canal gets to. Whoever finds that out looks for another quay, and
+    // does not give up the canal.
+    let had = p.also.clone();
+    if !(0..QUAYS).any(|n| {
+        p.also = had.clone();
+        ends_again(look, p, tries + n * 100)
+    }) { return false; }
 
     let Some((stakes, floods, works)) = lay_out(look, &p.plan, &p.also) else { return false };
-    let Some((pays, court)) = asks(look, &p.plan, &works) else { return false };
+    let asked = asks(look, &p.plan, &works);
+    if std::env::var("DBG").is_ok() && asked.is_none() { eprintln!("DBG {} P{} nobody sells: {:?}", look.day.0, p.id.0, works.iter().flat_map(|w| &w.clears).filter_map(|c| if let land::Clears::Site(s) = c { look.land.sites.get(*s).map(|x| (*s, x.what, x.holder)) } else { None }).collect::<Vec<_>>()); }
+    let Some((pays, court)) = asked else { return false };
     p.stakes = stakes;
     p.floods = floods;
     // A court that has let a line through lets it swerve a little.

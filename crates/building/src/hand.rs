@@ -65,11 +65,16 @@ fn line_through(look: &Look, town: TownId, kind: WayKindId, points: &[Spot], use
     let seen = cost::Prices::new(*look, town).unasked();
     let known = roads::known_builds(look, town);
     let mut whole: Option<LinePlan> = None;
-    for pair in points.windows(2) {
-        if pair[0].far(pair[1]) < 1.0 { continue; }
-        // Whoever draws a line wants it there, and not along the old road beside it.
-        let ask = LineAsk { kind, from: pair[0], to: pair[1], use_km, use_m_up, reuse: false, most: f64::INFINITY, known: known.clone() };
-        let next = look.ways.find_line(look.land, look.facts, &ask, &seen)?;
+    let mut from = *points.first()?;
+    // Whoever draws a line wants it there, and not along the old road beside it.
+    let find = |from: Spot, to: Spot| look.ways.find_line(look.land, look.facts, &LineAsk { kind, from, to, use_km, use_m_up, reuse: false, most: f64::INFINITY, known: known.clone() }, &seen);
+    for to in &points[1..] {
+        if from.far(*to) < 1.0 { continue; }
+        // A hand points at a hill and not at the one spot on it that rails can get to. So where no
+        // line leads to the spot itself, it is brought as near to it as it will go.
+        let near = |m: f64| (0..8).map(move |i| to.step(maths::TAU * i as f64 / 8.0, m)).filter_map(|s| find(from, s)).min_by(|a, b| a.guess.total_cmp(&b.guess));
+        let next = find(from, *to).or_else(|| near(80.0)).or_else(|| near(250.0))?;
+        from = *next.line.0.last()?;
         whole = Some(match whole { Some(w) => joined(w, next), None => next });
     }
     whole.filter(|w| w.line.0.len() > 1)
@@ -136,9 +141,8 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
         (Some((c, _)), Some(r)) => ((c.tonnes * r.tonne_km + c.people * (r.person_km + r.hours_km * c.hour)) * years, c.tonnes * r.tonne_m_up * years),
         _ => (0.0, 0.0),
     };
-    let line = line_through(look, town, kind, points, use_km, use_m_up);
-    if std::env::var("DBG").is_ok() { let p = cost::Prices::new(*look, town); eprintln!("DBG sketch {} ahead {ahead} metre {} fill {} ferry {:?} bridge {:?} line {:?} known {}", k.name, ways::LinePrices::metre(&p, kind), ways::LinePrices::fill(&p), k.ferry.map(|b| ways::LinePrices::crossing(&p, b, 4.0)), k.bridge.map(|b| ways::LinePrices::crossing(&p, b, 4.0)), line.as_ref().map(|l| l.length_m), roads::known_builds(look, town).len()); }
-    let line = line?;
+    let line = line_through(look, town, kind, points, use_km, use_m_up)?;
+    let (first, last) = (*line.line.0.first()?, *line.line.0.last()?);
 
     let climb = (line.climb_m[0] + line.climb_m[1]) as f64 / 2.0;
     let km = line.length_m / 1000.0;
@@ -155,9 +159,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     };
     let case = case.map_or(none, |c| c.0);
     let plan = plan_of(town, line, [first, last]);
-    let drawn = begin::draw(look, town, &plan, &[]);
-    if std::env::var("DBG").is_ok() { eprintln!("DBG drawn {}", drawn.is_some()); }
-    let drawn = drawn?;
+    let drawn = begin::draw(look, town, &plan, &[])?;
     let works = [match &plan.what { ProjectWhat::Way { line, .. } => line.work.clone(), _ => return None }];
     let (ground, court) = match begin::asks(look, &plan, &works) {
         Some((pays, court)) => (pays, court),
@@ -169,6 +171,9 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
         drawn.stages.iter().filter(|s| s.name == name).map(|s| hours(s) + goods(s)).sum()
     };
     let parts = ["earth", "over and under", "surface"].map(coin);
+    // With their share of what is on no gang's list: sheds, overseers, and the waiting.
+    let sum = parts.iter().sum::<f64>();
+    let parts = parts.map(|c| if sum > 0.0 { c * drawn.coin / sum } else { 0.0 });
     let weeks: f64 = drawn.stages.iter().map(|s| s.weeks).sum();
     let me = Building::default();
     let layer = match me.payer(look, town, k) { Some(Payer::Company) => Layer::Company, Some(Payer::State) => Layer::County, None => Layer::Nobody };

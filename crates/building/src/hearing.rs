@@ -103,7 +103,7 @@ impl Building {
             let Party::Project(id) = who else { continue };
             let Some(p) = self.project_mut(*id) else { continue };
             if *which >= tag::STAKE {
-                p.staked(tray, (*which - tag::STAKE) as usize, answer);
+                p.staked(look, tray, (*which - tag::STAKE) as usize, answer);
             } else if *which == tag::STREET {
                 p.street_laid(answer);
             } else {
@@ -367,10 +367,12 @@ impl Building {
                 let points: Vec<Spot> = [*from].iter().chain(via).chain([to]).copied().collect();
                 let Some(drawn) = crate::hand::sketch(look, *kind, &points, false) else { return false };
                 let town = drawn.towns[0];
+                // It ends where it could, which may lie a little beside the spot that was meant.
+                let (Some(from), Some(to)) = (drawn.line.line.0.first().copied(), drawn.line.line.0.last().copied()) else { return false };
                 self.open_again(look, &drawn.line);
                 if *offered {
                     // Whoever would lay it looks at the sum as he always does, and may well leave it.
-                    let Some((venture, payer)) = self.propose(look, drawn, [*from, *to]) else { return false };
+                    let Some((venture, payer)) = self.propose(look, drawn, [from, to]) else { return false };
                     let cost = venture.leg.cost;
                     return self.take_up(look, venture, payer, cost, tray);
                 }
@@ -378,7 +380,7 @@ impl Building {
                 let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);
                 // Rails want somebody to mend them, so they are the region's. Nobody keeps a lane.
                 let owner = if own_line { Party::State } else { Party::Nobody };
-                self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [*from, *to] }, None);
+                self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [from, to] }, None);
                 true
             }
             EditWhat::Public { at, build, size } => {
