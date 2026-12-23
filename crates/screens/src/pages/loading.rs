@@ -7,7 +7,7 @@ use crate::act::Act;
 use crate::later::{Come, Later};
 use crate::parts::*;
 use crate::running::Running;
-use game::{Game, Order, Player, Speed};
+use game::{Game, Order, Player};
 use planet::Region;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -74,7 +74,7 @@ impl State {
             match later.come() {
                 Come::NotYet => {}
                 Come::Here(Ok(player)) => {
-                    let mut run = Running::new(player, super::new_stage(), shape);
+                    let mut run = Running::new(player, super::new_stage(), shape, crate::speed_named(&self.settings.speed));
                     run.surprise = coming.surprise.take();
                     coming.region = Some(run.game.region.clone());
                     // An opened game brings its own planet.
@@ -129,7 +129,7 @@ impl State {
         let Some(Coming { run: Some(mut run), plays, .. }) = self.coming.take() else { return true };
         super::start::first_look(&mut run);
         super::surprise::begun(&mut run);
-        if plays { run.order(Order::Play(Speed::Steady)); }
+        if plays { run.order(Order::Play(run.speed)); }
         self.run = Some(run);
         self.at = Where::Game;
         self.games = self.shelf.games();

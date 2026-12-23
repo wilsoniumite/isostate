@@ -7,7 +7,7 @@ use crate::running::{Beside, Running};
 use crate::tool::{Amounted, BRUSHES, Placing, Preview, Stroke, Tool};
 use base::*;
 use board::{EditWhat, Start, Thing};
-use game::{Note, Order};
+use game::{Note, Order, Speed};
 use planet::Region;
 use scene::ball::BallLayer;
 
@@ -29,7 +29,11 @@ impl State {
             }
             Act::ToBeginning => if self.globe.region.is_some() { self.go(Where::Beginning); },
             Act::ToGame => if self.run.is_some() { self.go(Where::Game); },
-            Act::ToSettings => self.go(Where::Settings),
+            Act::ToSettings => {
+                self.puts.remove("settings.language.said");
+                self.spoken = (self.tongues.all)(&self.shelf.folder);
+                self.go(Where::Settings);
+            }
             Act::ToCredits => self.go(Where::Credits),
             Act::ToWhatsNew => {
                 self.kept.read = pages::whats_new::ITEMS.len();
@@ -198,8 +202,8 @@ impl State {
                 if run.standing.looking_at.is_some() { run.look_at(None); run.choice.day = None; }
                 run.order(if run.playing() { Order::Pause } else { Order::Play(run.speed) });
             },
-            Act::Faster => if let Some(run) = &mut self.run { run.speed = run.speed.faster(); if run.playing() { run.order(Order::Play(run.speed)); } },
-            Act::Slower => if let Some(run) = &mut self.run { run.speed = run.speed.slower(); if run.playing() { run.order(Order::Play(run.speed)); } },
+            Act::Faster => self.pace(|s| s.faster()),
+            Act::Slower => self.pace(|s| s.slower()),
             Act::Step(months) => if let Some(run) = &mut self.run {
                 let at = run.day();
                 let to = Day::of_month_count(at.month_count() + months);
@@ -228,6 +232,7 @@ impl State {
                 run.choice.day = None;
             },
             Act::Season(season) => if let Some(run) = &mut self.run { run.season = season; },
+            Act::Hour(hour) => if let Some(run) = &mut self.run { run.hour = hour.map(|h| h.rem_euclid(24.0)); },
             Act::Loop(years) => if let Some(run) = &mut self.run {
                 if run.playing() { run.order(Order::Pause); }
                 run.over_and_over = years;
@@ -318,6 +323,14 @@ impl State {
             },
             Act::Setting(name, value) => self.set(&name, &value),
             Act::KeyFor(what) => self.key_for = Some(what),
+            Act::WriteWords => {
+                let said = match (self.tongues.write)(&self.shelf.folder) {
+                    Ok(file) => self.say(&Said::new("settings.language.written").with(Arg::Name(file.display().to_string()))),
+                    Err(why) => self.say(&Said::new("settings.language.not_written").with(Arg::Name(why))),
+                };
+                self.puts.insert("settings.language.said".to_string(), said);
+                self.spoken = (self.tongues.all)(&self.shelf.folder);
+            }
             Act::Typed(field, text) => {
                 if let Some(run) = &mut self.run {
                     match field.as_str() {
@@ -354,6 +367,14 @@ impl State {
                 run.show(Some(Side::Compare));
             },
         }
+    }
+
+    /// Another speed, for this game and for the next one.
+    fn pace(&mut self, to: fn(Speed) -> Speed) {
+        let Some(run) = &mut self.run else { return };
+        run.speed = to(run.speed);
+        self.settings.speed = crate::name_of_speed(run.speed).to_string();
+        if run.playing() { run.order(Order::Play(run.speed)); }
     }
 
     fn go(&mut self, to: Where) {
@@ -554,8 +575,24 @@ impl State {
             "quality" => s.quality = value.to_string(),
             "at_most" => s.at_most = value.parse().ok(),
             "hills" => if let Some(n) = number { s.hills = n.clamp(1.0, 3.0); },
+            "papers" => s.papers = value.to_string(),
+            "apart" => s.apart = value == "yes",
+            "narrow_focus" => s.narrow_focus = value == "yes",
+            "speed" => {
+                s.speed = value.to_string();
+                if let Some(run) = &mut self.run { run.speed = crate::speed_named(value); }
+            }
             "text" => if let Some(n) = number { s.text = n.clamp(0.8, 2.0); },
-            "language" => s.language = value.to_string(),
+            "language" => match (self.tongues.words)(value, &self.shelf.folder) {
+                Ok(words) => {
+                    s.language = value.to_string();
+                    self.words = std::sync::Arc::new(words.clone());
+                    self.new_words = Some(words);
+                    self.puts.remove("settings.language.said");
+                }
+                // The one before stays, and the reason stands under the list.
+                Err(why) => { self.puts.insert("settings.language.said".to_string(), why); }
+            },
             "news" => if let Some(n) = s.news.iter().position(|k| k == value) { s.news.remove(n); } else { s.news.push(value.to_string()); },
             "keys" => s.keys = crate::keys::usual(),
             loud => if let (Some(kind), Some(n)) = (loud.strip_prefix("loud."), number) { s.loud.insert(kind.to_string(), n.clamp(0.0, 1.0)); },

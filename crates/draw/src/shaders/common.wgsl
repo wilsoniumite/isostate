@@ -22,7 +22,7 @@ struct Scene {
     right: vec4<f32>,        // as long as half the window at a distance of one
     up: vec4<f32>,
     sun: vec4<f32>,          // whence it shines; w how dark shadows are
-    sunlight: vec4<f32>,     // w: 1 at night
+    sunlight: vec4<f32>,     // w: 0 by day to 1 at night
     skylight: vec4<f32>,     // w: seconds, begun again every ten minutes
     bounce: vec4<f32>,       // w: how many times too tall the land is
     haze: vec4<f32>,         // w: how thick, for each metre

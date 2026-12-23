@@ -20,8 +20,11 @@ use glam::Vec3;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+/// So dark it has to be before the lamps in the streets are lit.
+const LAMPS_FROM: f32 = 0.25;
+
 /// What a picture of the region needs once everything lies ready.
-pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pub nets: Option<Nets>, pub falls: u32, pub pools: u32, pub plumes: u32, pub night: bool }
+pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pub nets: Option<Nets>, pub falls: u32, pub pools: u32, pub plumes: u32 }
 
 impl Inside {
     pub(crate) fn take_letters(&mut self, frame: &Frame) {
@@ -59,7 +62,7 @@ impl Inside {
                 self.above.make_room(&self.card, &self.layouts, &self.even, &self.layers);
                 self.face = match slice { Some(s) => Face::follow(self.face.take(), &self.card, s, &view), None => None };
 
-                let (season, strong) = sun.year_here(when.season, when.night);
+                let (season, strong) = sun.year_here(when.season);
                 let inks = Palette::of(season, strong);
                 if self.painted_with.as_ref() != Some(&inks) {
                     self.card.queue.write_buffer(&self.inks, 0, inks.bytes());
@@ -71,7 +74,7 @@ impl Inside {
                 d.numbers(&[eye.turn, eye.tip, hills, self.ground, when.season]);
                 d.numbers(&sun.from);
                 d.numbers(&[sun.warm, sun.haze, sun.rain, sun.snow]);
-                d.add(when.night as u64);
+                d.numbers(&[sun.dark, sun.up, sun.latitude]);
                 d.add(self.patches.version);
                 d.add(self.pieces.version);
                 d.add(self.layers.digest());
@@ -124,9 +127,9 @@ impl Inside {
 
     /// Works out what is in view and tells the card everything about this one picture.
     pub(crate) fn ready_region(&mut self, frame: &Frame, view: View) -> Option<Region> {
-        let Shown::Region { when, sun, slice, chosen, .. } = &frame.what else { return None };
+        let Shown::Region { sun, slice, chosen, .. } = &frame.what else { return None };
         let seconds = frame.seconds as f64;
-        let light = sun::light(sun, when.night);
+        let light = sun::light(sun);
         let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.shades.dots));
         let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), &self.quality, seconds, *chosen, self.count);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
@@ -145,7 +148,7 @@ impl Inside {
         }
 
         let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
-        let mut row = told::scene(&view, sun, &light, when.night, seconds, shades.as_ref(), self.quality.narrow_focus);
+        let mut row = told::scene(&view, sun, &light, seconds, shades.as_ref(), self.quality.narrow_focus);
         if let Some(s) = slice { row.cut = told::cut_row(&view, s.ends); }
         row.overlay = [(self.layers.origin[0] - view.stands.x) as f32, (self.layers.origin[1] - view.stands.z) as f32, scale, 1.2 * scale];
         if let Some(at) = self.layers.parted { row.focus[2] = at * view.dots[0]; }
@@ -173,9 +176,9 @@ impl Inside {
         self.card.queue.write_buffer(&self.scene, 0, bytemuck::bytes_of(&row));
 
         let falls = self.let_fall(&view, sun, seconds);
-        let pools = if when.night { self.light_lamps(&view, &orders) } else { 0 };
+        let pools = if sun.dark > LAMPS_FROM { self.light_lamps(&view, &orders, ((sun.dark - LAMPS_FROM) / 0.3).min(1.0)) } else { 0 };
         self.bind_again();
-        Some(Region { view, sun: sun.way(), orders, nets, falls, pools, plumes: self.lists.plumes.len() as u32, night: when.night })
+        Some(Region { view, sun: sun.way(), orders, nets, falls, pools, plumes: self.lists.plumes.len() as u32 })
     }
 
     /// How many drops are in the air near the eye, and where they have got to.
@@ -207,7 +210,8 @@ impl Inside {
         many
     }
 
-    pub(crate) fn light_lamps(&mut self, view: &View, orders: &Orders) -> u32 {
+    /// `bright` is how far they have been turned up, 0 to 1.
+    pub(crate) fn light_lamps(&mut self, view: &View, orders: &Orders, bright: f32) -> u32 {
         let mut rows: Vec<PoolRow> = Vec::new();
         for n in &orders.ground {
             let o = &self.patches.on_card[*n];
@@ -215,7 +219,7 @@ impl Inside {
             for p in &o.pools {
                 let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
                 if !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
-                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(to_light), spare: 0.0 });
+                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright), spare: 0.0 });
             }
         }
         self.pools.write(&self.card, bytemuck::cast_slice(&rows));

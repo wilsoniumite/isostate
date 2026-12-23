@@ -21,6 +21,8 @@ pub enum Act {
     Surprise, SurpriseNumber(String), LoadGame(PathBuf), CopyGame(PathBuf), DeleteGame(PathBuf),
     // Time
     Order(Order), Season(Option<f32>),
+    /// The light of an hour of the day; None is that of an afternoon, whatever the clock says.
+    Hour(Option<f32>),
     // Maps
     View(views::Chosen), Unview(usize), ViewSet(usize), KeepSet(String), Compare2(Option<Day>), Slice(bool), HideAll(bool), Loop(Option<(Day, Day)>), PictureSheet,
     // Changing
@@ -59,6 +61,8 @@ pub enum Act {
     CloseTool,
     /// A small choice a page keeps for itself: which tab, which column.
     Put(String, String),
+    /// Every phrase of the game goes into a file, to be put into another language.
+    WriteWords,
     /// The next key pressed will do this.
     KeyFor(String),
     WriteNote, KeepNote, GoToNote(usize),

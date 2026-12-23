@@ -1,12 +1,13 @@
 //! Making a patch ready for the card: its ground laid out by clean zones of ink, equal pieces
 //! put together, everything that moves measured, and the heights that others stand on.
 
-use crate::pieces::{self, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
+use crate::pieces::{self, AT_WORK_ALL_NIGHT, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use kit::{Kit, Piece};
 use scene::{GroundMesh, LARGER, Lit, Mover, Patch, Weather};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 #[repr(C)]
@@ -115,6 +116,9 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         patch.placed.iter().enumerate().filter(|(_, p)| (p.piece as usize) < rows.len()).map(|(n, p)| (p.piece, cell(p.at), n)).collect();
     order.sort_unstable();
 
+    // Where one oven of a works is kept hot the men about it are awake as well.
+    let all_night: BTreeSet<Of> = patch.placed.iter().filter(|p| rows.get(p.piece as usize).is_some_and(pieces::never_rests)).map(|p| p.of).collect();
+
     let mut things = Vec::with_capacity(order.len());
     let mut groups: Vec<Group> = Vec::new();
     let mut owners = Vec::with_capacity(order.len());
@@ -138,7 +142,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let mut more = snow | dry << 8 | chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
-        if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY; }
+        if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY | if all_night.contains(&p.of) { AT_WORK_ALL_NIGHT } else { 0 }; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
         owners.push((p.of, things.len() as u32));
         things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: 0.0, more, spare: 0 });

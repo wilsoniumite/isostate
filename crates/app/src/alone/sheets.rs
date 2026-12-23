@@ -167,8 +167,8 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
             what: Shown::Region {
                 stage: &stage,
                 eye,
-                when: When { day: Day::FIRST, season: air.season, night: air.night },
-                sun: Sun::over(50.0, air.season, air.night),
+                when: When { day: Day::FIRST, season: air.season, hour: air.night.then_some(screens::EVENING) },
+                sun: Sun::over(50.0, air.season, air.night.then_some(screens::EVENING)),
                 hills: 1.0,
                 layers: &[],
                 labels: &labels,

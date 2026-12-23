@@ -48,7 +48,7 @@ impl State {
             && self.run.is_none()
             && self.coming.is_none()
         {
-            let mut run = Running::new(player, super::new_stage(), self.size[0] / self.size[1]);
+            let mut run = Running::new(player, super::new_stage(), self.size[0] / self.size[1], crate::speed_named(&self.settings.speed));
             run.season = Some(0.45);
             self.behind.run = Some(run);
             self.behind.since = -VIEW_S;

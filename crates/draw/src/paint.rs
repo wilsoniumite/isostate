@@ -332,7 +332,7 @@ impl Inside {
         run.set_pipeline(&p.beyond);
         run.draw(0..3, 0..1);
 
-        if r.night && r.pools > 0 {
+        if r.pools > 0 {
             run.set_pipeline(&p.lamps);
             run.set_bind_group(2, &self.pooling.0, &[]);
             run.draw(0..6, 0..r.pools);

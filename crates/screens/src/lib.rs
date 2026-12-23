@@ -58,6 +58,15 @@ pub struct Choice { pub place: Option<Thing>, pub good: Option<GoodId>, pub idea
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Page { Goods, Towns, People, Ideas, Money, Government, News, Edits, Rules }
 
+/// The hour at which night is switched on: it is dark, and whoever has a lamp sits by it.
+pub const EVENING: f32 = 21.5;
+
+/// The speeds by the names they have in the settings and, after `speed.`, among the words.
+pub(crate) const SPEEDS: [(&str, game::Speed); 5] =
+    [("slow", game::Speed::Slow), ("steady", game::Speed::Steady), ("quick", game::Speed::Quick), ("fast", game::Speed::Fast), ("as_fast", game::Speed::AsFastAsItGoes)];
+pub(crate) fn speed_named(name: &str) -> game::Speed { SPEEDS.iter().find(|s| s.0 == name).map_or(game::Speed::Steady, |s| s.1) }
+pub(crate) fn name_of_speed(speed: game::Speed) -> &'static str { SPEEDS.iter().find(|s| s.1 == speed).map_or("steady", |s| s.0) }
+
 /// The sun over a place of the region, with the rain or the snow of that month.
 pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::Sun { pages::sky(sight, eye, when) }
 
@@ -68,11 +77,25 @@ pub fn cut(sight: &record::Sight, eye: &scene::Eye, times: f32, unknown_too: boo
     scene::slice(sight, from, to, deep, times, unknown_too)
 }
 
+/// A language the pages can be read in: by what it stands in the settings, and its own name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tongue { pub key: String, pub name: String }
+
+/// Where words come from. The program knows, because it carries some of them and finds others
+/// in files beside the kept games; the folder is that of the shelf.
+#[derive(Clone, Copy)]
+pub struct Tongues {
+    pub all: fn(&std::path::Path) -> Vec<Tongue>,
+    pub words: fn(&str, &std::path::Path) -> Result<ui::Words, String>,
+    /// Writes every phrase into a new file, to be put into another language, and says where.
+    pub write: fn(&std::path::Path) -> Result<std::path::PathBuf, String>,
+}
+
 /// Everything the program does after its window is open.
 pub struct Screens { pub(crate) inside: Box<pages::Inside> }
 
 /// Settings of the program, not of a game.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Settings {
     pub language: String,
     pub full_screen: bool,
@@ -81,6 +104,15 @@ pub struct Settings {
     pub at_most: Option<u32>,
     pub hills: f32,
     pub text: f32,
+    /// What the pages are laid on: "day" or "dark".
+    pub papers: String,
+    /// Inks that can be told apart without seeing red and green.
+    pub apart: bool,
+    /// Only what is looked at is sharp, which makes the land look like a photographed model.
+    pub narrow_focus: bool,
+    /// How fast a game runs when it is begun or opened: as it was last wanted. By the names of
+    /// [`speed_named`].
+    pub speed: String,
     /// By kind of sound, 0 to 1.
     pub loud: std::collections::BTreeMap<String, f32>,
     pub news: Vec<String>,
@@ -96,6 +128,10 @@ impl Default for Settings {
             at_most: Some(60),
             hills: 1.6,
             text: 1.0,
+            papers: "day".to_string(),
+            apart: false,
+            narrow_focus: false,
+            speed: "steady".to_string(),
             loud: pages::settings::LOUD.iter().map(|k| (k.to_string(), 0.7)).collect(),
             news: pages::news::KINDS.iter().map(|k| k.to_string()).collect(),
             keys: keys::usual(),
@@ -104,7 +140,9 @@ impl Default for Settings {
 }
 
 impl Screens {
-    pub fn new(shelf: Shelf, settings: Settings, words: ui::Words) -> Screens { Screens { inside: Box::new(pages::Inside::new(shelf, settings, words)) } }
+    pub fn new(shelf: Shelf, settings: Settings, words: ui::Words, tongues: Tongues) -> Screens {
+        Screens { inside: Box::new(pages::Inside::new(shelf, settings, words, tongues)) }
+    }
     pub fn hear(&mut self, doing: Doing) { self.inside.hear(doing); }
     /// Moves everything on by the seconds since the last picture and paints. Never waits
     /// for the world. True if another picture is wanted soon.

@@ -125,6 +125,8 @@ pub(crate) struct Running {
     pub maps_out: bool,
 
     pub season: Option<f32>,
+    /// The hour of the day whose light lies over the land. None: that of an afternoon.
+    pub hour: Option<f32>,
     pub speed: Speed,
     /// The year the timeline is being pulled to, while the button is held.
     pub pulled: Option<f64>,
@@ -157,7 +159,8 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    pub fn new(player: Player, stage: Stage, shape: f32) -> Running {
+    /// `speed` is how fast it will run once somebody lets it.
+    pub fn new(player: Player, stage: Stage, shape: f32, speed: Speed) -> Running {
         let game = player.game();
         let standing = player.standing();
         let b = game.region.outline.bounds();
@@ -192,7 +195,8 @@ impl Running {
             hidden: false,
             maps_out: true,
             season: None,
-            speed: Speed::Steady,
+            hour: None,
+            speed,
             pulled: None,
             over_and_over: None,
             over_at: 0.0,
@@ -552,7 +556,7 @@ impl Running {
 
     pub fn when(&self) -> When {
         let day = self.day();
-        When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: false }
+        When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: self.hour }
     }
 
     // ---------------------------------------------------------------- what is chosen

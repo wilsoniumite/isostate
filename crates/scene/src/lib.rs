@@ -92,7 +92,10 @@ pub struct When {
     pub day: Day,
     /// Share of the year gone, 0 to 1: nought is the first of January.
     pub season: f32,
-    pub night: bool,
+    /// The hour of the day the light is of, 0 to 24. None is the light of an afternoon, as it
+    /// is as long as nobody asks for another: a day is too short to be seen at the speed of the
+    /// calendar (design page 16).
+    pub hour: Option<f32>,
 }
 
 /// Everything standing in one patch.

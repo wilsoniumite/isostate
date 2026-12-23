@@ -176,7 +176,7 @@ fn date(c: &Ctx) -> El<Act> {
     let date = shown.date();
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
-    let speed = SPEEDS[run.speed as usize % SPEEDS.len()];
+    let speed = format!("speed.{}", crate::name_of_speed(run.speed));
     let people: u32 = c.board().towns_alive().map(|(_, t)| t.people).sum();
     let mut kids = vec![
         row(8.0, vec![
@@ -189,7 +189,7 @@ fn date(c: &Ctx) -> El<Act> {
         row(6.0, vec![
             El::Button { text: c.w(if playing { "time.pause" } else { "time.play" }), icon: Some(c.icon(if playing { "pause" } else { "play" })), on: playing, off: false, act: Act::PlayPause, tip: Some(tip("time.play")) },
             button("−", Act::Slower),
-            fill(term(c.w(speed), TextLook::Body, tip("time.speed"))),
+            fill(term(c.w(&speed), TextLook::Body, tip("time.speed"))),
             button("+", Act::Faster),
         ]),
     ];
@@ -202,19 +202,33 @@ fn date(c: &Ctx) -> El<Act> {
     } else if playing && wanted.is_none_or(|w| really > w * 1.3) && really > 0.0 {
         kids.push(term(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
     } else {
-        kids.push(row(6.0, vec![
+        let focus = c.st.settings.narrow_focus;
+        kids.push(row(5.0, vec![
             toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.when().season) }), Some(tip("season.hold"))),
-            match run.season {
-                Some(s) => fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::gold())], act: |s| Act::Season(Some(s as f32)) }),
-                None => spring(),
-            },
+            toggle(c.w("light.night"), run.hour.is_some(), Act::Hour(if run.hour.is_some() { None } else { Some(crate::EVENING) }), Some(tip("light.night"))),
+            toggle(c.w("light.focus"), focus, Act::Setting("narrow_focus".to_string(), if focus { "no" } else { "yes" }.to_string()), Some(tip("light.focus"))),
+        ]));
+    }
+    // What is held can be moved: the day of the year, the hour of the day.
+    let word = |text: String, tip: ui::Tip| wide(64.0, term(text, TextLook::Small, tip));
+    if let Some(s) = run.season {
+        let month = MONTHS[(s * 12.0) as usize % 12];
+        kids.push(row(6.0, vec![
+            word(c.w(&format!("month.{month}")), tip("season.hold")),
+            fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::gold())], act: |s| Act::Season(Some(s as f32)) }),
+        ]));
+    }
+    if let Some(h) = run.hour {
+        let minutes = (h * 60.0).round() as u32;
+        kids.push(row(6.0, vec![
+            word(format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60 / 15 * 15), tip("light.hour")),
+            fill(El::Slider { id: id("hour"), lo: 0.0, hi: 23.75, at: f64::from(h), ticks: vec![(6.0, inks::gold()), (12.0, inks::gold()), (18.0, inks::gold())], act: |h| Act::Hour(Some((h as f32 * 4.0).round() / 4.0)) }),
         ]));
     }
     column(6.0, kids)
 }
 
 pub(crate) const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const SPEEDS: [&str; 5] = ["speed.slow", "speed.steady", "speed.quick", "speed.fast", "speed.as_fast"];
 
 // ---------------------------------------------------------------- names over the land
 

@@ -89,7 +89,7 @@ pub(crate) struct Walk<'a> {
 
 impl<'a> Walk<'a> {
     pub fn begin(painter: &'a mut Painter, shelf: Shelf, settings: Settings, size: [u32; 2], out: &'a dyn Fn(&str) -> PathBuf) -> Result<Walk<'a>, String> {
-        let mut screens = Screens::new(shelf, settings, carried::words("en")?);
+        let mut screens = Screens::new(shelf, settings, carried::words("en")?, carried::TONGUES);
         screens.ui().note(true);
         screens.hear(Doing::Resized(size.map(|s| s as f32)));
         Ok(Walk { painter, screens, size, out, faults: 0 })
@@ -129,6 +129,8 @@ impl<'a> Walk<'a> {
 
     pub fn shot(&mut self, name: &str) -> Result<(), String> {
         let [wide, high] = self.size;
+        // The window follows the settings; here nobody else does.
+        self.painter.quality(draw::Quality { narrow_focus: self.screens.settings().narrow_focus, ..super::planet::fine() });
         let png = self.screens.photograph(self.painter, wide, high);
         save(&(self.out)(name), &png)
     }

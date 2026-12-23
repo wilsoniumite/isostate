@@ -52,7 +52,7 @@ use crate::naming::Names;
 use crate::parts::E;
 use crate::pointer::Mouse;
 use crate::running::{Other, Running};
-use crate::{Page, Settings};
+use crate::{Page, Settings, Tongue, Tongues};
 use base::*;
 use board::{Board, Thing};
 use draw::{Frame, Painter, Rect, Shown, Sun};
@@ -78,6 +78,11 @@ pub(crate) enum Physics { Coming(Later<Result<Arc<Catalogue>, String>>), Here(Ar
 
 pub(crate) struct State {
     pub words: Arc<Words>,
+    pub tongues: Tongues,
+    /// The languages there are to choose from, and the words of a new one on their way to the
+    /// toolkit.
+    pub spoken: Vec<Tongue>,
+    pub new_words: Option<Words>,
     pub icons: Icons,
     pub ruler: ui::Ruler,
     pub settings: Settings,
@@ -142,9 +147,10 @@ pub(crate) struct Shots {
 }
 
 impl Inside {
-    pub fn new(shelf: Shelf, settings: Settings, words: Words) -> Inside {
+    pub fn new(shelf: Shelf, settings: Settings, words: Words, tongues: Tongues) -> Inside {
         let mut ui = Ui::new(words.clone());
         ui.scale(settings.text);
+        choose_inks(&settings);
         let (icons, ruler) = (ui.icons().clone(), ui.ruler());
         let kept = Kept::fetch(&shelf.folder);
         let physics = Physics::Coming(Later::start(work_out_physics));
@@ -153,6 +159,9 @@ impl Inside {
         let globe = Globe::new(shelf.planets());
         let st = State {
             words: Arc::new(words),
+            tongues,
+            spoken: Vec::new(),
+            new_words: None,
             icons,
             ruler,
             settings,
@@ -251,11 +260,20 @@ impl Inside {
         again |= st.hear_all();
         st.ring(shown, clicked);
         ui.scale(st.settings.text);
+        choose_inks(&st.settings);
+        if let Some(words) = st.new_words.take() { ui.speak(words); }
         if let Some(id) = st.focus.take() { ui.focus(id); }
 
         st.draw_over(&mut sheet);
         (sheet, again)
     }
+}
+
+/// The papers and inks of the pages, and the inks of the graphs that lie on them.
+fn choose_inks(settings: &Settings) {
+    let dark = settings.papers == "dark";
+    ui::Look::choose(dark, settings.apart);
+    views::colour::choose(dark, settings.apart);
 }
 
 /// Earth's own physics, with everything that can be made by it.
@@ -436,7 +454,7 @@ impl State {
     /// A game goes on from the page that chose it.
     pub fn play(&mut self, player: Player) {
         let shape = self.size[0] / self.size[1];
-        self.run = Some(Running::new(player, new_stage(), shape));
+        self.run = Some(Running::new(player, new_stage(), shape, crate::speed_named(&self.settings.speed)));
         self.at = Where::Game;
         self.behind.run = None;
         self.orders.forget_all();
@@ -466,7 +484,7 @@ fn chosen_on_map(run: &Running) -> Option<Thing> {
 /// one month to the next. Beyond the coast and the edge of the region the sky is fair.
 pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
     let land = &sight.land;
-    let sun = Sun::over(land.region.middle.lat + eye.at[1] / 1000.0 / (land.radius_km * std::f64::consts::PI / 180.0), when.season, when.night);
+    let sun = Sun::over(land.region.middle.lat + eye.at[1] / 1000.0 / (land.radius_km * std::f64::consts::PI / 180.0), when.season, when.hour);
     let Some(tract) = land.tract_at(Spot::from_m(eye.at[0], eye.at[1])).and_then(|t| land.tracts.get(t)) else { return sun };
     // The figure of a month is that of its middle.
     let along = (when.season * 12.0 - 0.5).rem_euclid(12.0);
@@ -482,7 +500,7 @@ fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<
         stage: &run.stage,
         eye,
         when,
-        sun: run.sight.as_ref().map_or_else(|| Sun::over(run.game.region.middle.lat, when.season, when.night), |s| sky(s, &eye, when)),
+        sun: run.sight.as_ref().map_or_else(|| Sun::over(run.game.region.middle.lat, when.season, when.hour), |s| sky(s, &eye, when)),
         hills,
         layers: run.over_the_land(chosen.is_some()),
         // Names are laid by `ui`, over the picture, where they can be clicked.
@@ -619,7 +637,9 @@ impl State {
         let panel = (wide * k).min(w - side - rail - 4.0 * gap).max(300.0);
         let find = 28.0 * k + 8.0;
         let top = gap + find + 8.0;
-        let date = 128.0 * k;
+        // A slider for the season and one for the hour open under the date while either is held.
+        let held = self.run.as_ref().map_or(0, |r| u8::from(r.season.is_some()) + u8::from(r.hour.is_some()));
+        let date = (128.0 + 32.0 * f32::from(held)) * k;
         Room {
             find: Rect { x: gap, y: gap, w: (rail + 8.0 + 200.0 * k).min(w * 0.4), h: find },
             rail: Rect { x: gap, y: top, w: rail, h: over - top },

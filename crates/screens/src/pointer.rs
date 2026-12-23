@@ -335,6 +335,8 @@ impl State {
             "hide" => { let hide = self.run.as_ref().is_some_and(|r| !r.hidden); self.act(Act::HideAll(hide)); }
             "picture" => self.act(Act::Picture),
             "ideas" => self.act(Act::Open(crate::Page::Ideas)),
+            "night" => { let on = self.run.as_ref().is_some_and(|r| r.hour.is_none()); self.act(Act::Hour(on.then_some(crate::EVENING))); }
+            "focus" => { let on = self.settings.narrow_focus; self.act(Act::Setting("narrow_focus".to_string(), if on { "no" } else { "yes" }.to_string())); }
             _ => {}
         }
     }
