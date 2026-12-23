@@ -8,6 +8,7 @@ use crate::later::{Come, Later};
 use crate::parts::*;
 use crate::running::Running;
 use game::{Game, Order, Player};
+use base::{Arg, Said, Unit};
 use planet::Region;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -146,9 +147,13 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         _ => (st.w("loading.begins"), 0.0),
     };
     let name = if coming.name.is_empty() { st.w("loading.game") } else { coming.name.clone() };
-    let mut at = st.middle(420.0, 104.0);
+    let mut kids = vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)];
+    // A new game takes some minutes to be ready, and whoever waits wants to know for what.
+    if coming.plays { kids.push(faint(st.say(&Said::new("loading.why").with(Arg::Number(f64::from(board::Beginning::default().years_before), Unit::Count))))); }
+    let k = st.settings.text.max(1.0);
+    let mut at = st.middle(460.0 * k.sqrt(), (if coming.plays { 148.0 } else { 104.0 }) * k);
     at.y = st.size[1] - at.h - 24.0;
-    let mut out = vec![place(at, panel(column(8.0, vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)])))];
+    let mut out = vec![place(at, panel(column(8.0, kids)))];
     // Somebody's first game: while they wait they can read how one gets about in it.
     if st.games.len() <= 1 {
         let k = st.settings.text.max(1.0);

@@ -1,0 +1,7 @@
+# What somebody sees who has never played: iso-run view --quick --page start --script crates/app/looks/first_minutes.txt --shelf an-empty-folder --out pictures-out/
+# The first page, a ready planet (it is made if the shelf does not hold it), a region, the beginning,
+# the way down, and the first questions. A whole region takes some minutes to begin.
+wait 1; shot first_page; check first_page
+click "Averil"; wait 3; shot planet; check planet
+click "Start here"; wait 1; shot beginning
+click "Begin"; wait 3; snap on_the_way
