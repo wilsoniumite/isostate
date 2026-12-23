@@ -123,10 +123,10 @@ impl Board {
             _ => 0.0,
         }
     }
-    /// How high the walls between a river and the streets of a town are, or between it and
-    /// everything else along it.
-    pub fn walled(&self, reach: ReachId, town: Option<TownId>) -> f32 {
-        self.walls.iter().filter(|w| w.reach == reach && (w.town.is_none() || w.town == town)).map(|w| w.high_m).fold(0.0, f32::max)
+    /// How high the walls are between a river and what lies beside it so many metres along its line, on
+    /// its left or on its right.
+    pub fn walled(&self, reach: ReachId, along_m: f64, left: bool) -> f32 {
+        self.walls.iter().filter(|w| w.reach == reach && w.guards(along_m, left)).map(|w| w.high_m).fold(0.0, f32::max)
     }
     /// What lies in the streets of a town by which one kind of thing comes to its houses, all of
     /// it together. None where nobody has ever laid any.
@@ -544,6 +544,16 @@ pub struct WallLine {
     pub since: Day,
     pub high_m: f32,
     pub metres: f32,
+    /// From where to where along the line of the river, and on which side. None: on both, from end
+    /// to end.
+    pub stands: Option<([f32; 2], bool)>,
+}
+
+impl WallLine {
+    /// Does whatever lies so far along the river, on that side of it, stand behind this wall?
+    pub fn guards(&self, along_m: f64, left: bool) -> bool {
+        self.stands.is_none_or(|(m, side)| side == left && (m[0] as f64..=m[1] as f64).contains(&along_m))
+    }
 }
 
 /// What a tract bears and who gets it.

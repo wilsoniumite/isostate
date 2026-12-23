@@ -50,6 +50,8 @@ pub struct Wall {
     pub size: f64,
     /// Pounds a year that those behind it owe for it.
     pub a_year: f64,
+    /// As in [`WallLine`].
+    pub stands: Option<([f32; 2], bool)>,
 }
 
 /// Metres high for which the bill of a metre of bank is written.
@@ -74,7 +76,7 @@ impl Building {
             let mut each: BTreeMap<(TownId, BuildId), f64> = BTreeMap::new();
             for low in cost::low_streets(look, f.reach, rise) {
                 let Some(town) = low.town.filter(|t| prices::stands(look, *t)) else { continue };
-                if look.board.walled(f.reach, Some(town)) as f64 >= rise { continue; }
+                if look.board.walled(f.reach, low.along_m, low.left) as f64 >= rise { continue; }
                 let (falls, wet) = cost::wet_house(look, low.deep_m);
                 for h in &look.land.streets[low.what].houses {
                     let one = *each.entry((town, h.build)).or_insert_with(|| cost::build(look, town, h.build, 1.0).map_or(0.0, |b| b.coin));
@@ -86,7 +88,7 @@ impl Building {
             }
             for low in cost::low_sites(look, f.reach, rise) {
                 let Some(town) = low.town.filter(|t| prices::stands(look, *t)) else { continue };
-                if look.board.walled(f.reach, Some(town)) as f64 >= rise { continue; }
+                if look.board.walled(f.reach, low.along_m, low.left) as f64 >= rise { continue; }
                 let Some(worth) = self.worth_of_site(look, town, low.what) else { continue };
                 let (_, wet) = cost::wet_house(look, low.deep_m);
                 *by_town.entry(town).or_default() += worth * wet;
@@ -205,21 +207,21 @@ impl Building {
         let high = (r.most_m as f64 * (1.0 + look.given(&given::WALL_OVER))).max(look.given(&given::WALL_LEAST_M));
         let there = self.walls.iter().filter(|w| w.metres > 0.0 && w.reach == reach && (w.town == town || w.town.is_none())).map(|w| w.high_m as f64).fold(0.0, f64::max);
         if there >= high * 0.95 { return; }
-        // How much of the bank: before the low streets, on whichever side they stand; or all of it.
-        let metres = match town {
+        // How much of the bank: before the low streets, on the side where most of them stand, and
+        // beyond the last house back to the high ground; or all of it.
+        let (metres, stands) = match town {
             Some(t) => {
                 let low: Vec<_> = cost::low_streets(look, reach, r.most_m as f64).into_iter().filter(|l| l.town == Some(t)).collect();
-                [true, false]
-                    .into_iter()
-                    .filter_map(|left| {
-                        let of = low.iter().filter(|l| l.left == left).map(|l| l.along_m);
-                        let (lo, hi) = of.fold((f64::INFINITY, 0.0f64), |s, m| (s.0.min(m), s.1.max(m)));
-                        // Beyond the last house it turns back to the high ground.
-                        lo.is_finite().then(|| hi - lo + 2.0 * look.given(&given::WALL_TURNS_M))
-                    })
-                    .sum::<f64>()
+                let rooms = |s: StreetId| look.land.streets[s].houses.iter().map(|h| h.count as f64).sum::<f64>();
+                let on = |left: bool| low.iter().filter(|l| l.left == left).map(|l| rooms(l.what)).sum::<f64>();
+                let left = on(true) >= on(false);
+                let turns = look.given(&given::WALL_TURNS_M);
+                let (lo, hi) = low.iter().filter(|l| l.left == left).fold((f64::INFINITY, 0.0f64), |s, l| (s.0.min(l.along_m), s.1.max(l.along_m)));
+                if !lo.is_finite() { return; }
+                let ends = [(lo - turns).max(0.0), (hi + turns).min(line.length_m())];
+                (ends[1] - ends[0], Some((ends.map(|m| m as f32), left)))
             }
-            None => line.length_m() * 2.0,
+            None => (line.length_m() * 2.0, None),
         };
         if metres <= 0.0 { return; }
         let holder = match town {
@@ -252,7 +254,7 @@ impl Building {
             why,
         };
         let Some(id) = self.begin(look, plan, begin::Extra::default(), tray) else { return };
-        self.walling.push((id, Wall { reach, town, holder: who, at, since: look.day, high_m: high as f32, metres, size, a_year }));
+        self.walling.push((id, Wall { reach, town, holder: who, at, since: look.day, high_m: high as f32, metres, size, a_year, stands }));
     }
 
     /// It stands, or it is given up.
@@ -309,7 +311,8 @@ impl Building {
     fn collect(&self, look: &Look, tray: &mut Tray, w: &Wall, town: TownId) {
         let Some(to) = prices::purse_of(look.books, w.holder, town) else { return };
         let mut owners: BTreeMap<Party, f64> = BTreeMap::new();
-        for low in cost::low_streets(look, w.reach, w.high_m as f64).into_iter().filter(|l| l.town == Some(town)) {
+        let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && w.stands.is_none_or(|(m, left)| l.left == left && (m[0] as f64..=m[1] as f64).contains(&l.along_m));
+        for low in cost::low_streets(look, w.reach, w.high_m as f64).into_iter().filter(behind) {
             for h in &look.land.streets[low.what].houses {
                 *owners.entry(h.owner).or_default() += look.facts.builds.get(h.build).map_or(0.0, |b| b.rooms) * h.count as f64 * h.storeys.max(1) as f64;
             }
@@ -324,6 +327,6 @@ impl Building {
     }
 
     pub(crate) fn wall_lines(&self) -> impl Iterator<Item = WallLine> + '_ {
-        self.walls.iter().filter(|w| w.metres > 0.0).map(|w| WallLine { reach: w.reach, town: w.town, holder: w.holder, since: w.since, high_m: w.high_m, metres: w.metres as f32 })
+        self.walls.iter().filter(|w| w.metres > 0.0).map(|w| WallLine { reach: w.reach, town: w.town, holder: w.holder, since: w.since, high_m: w.high_m, metres: w.metres as f32, stands: w.stands })
     }
 }

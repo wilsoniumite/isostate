@@ -44,7 +44,7 @@ fn cuts(b: &Bench, reach: ReachId, every_m: f64) -> Vec<Cut> {
 
 pub(super) fn put(b: &mut Bench, here: &Here) {
     let board = &here.sight.board;
-    for f in board.floods.iter().filter(|f| f.over.is_none() && !f.held && f.rise_m > 0.05) { flood(b, f.reach, f.rise_m as f64); }
+    for f in board.floods.iter().filter(|f| f.over.is_none() && !f.held && f.rise_m > 0.05) { flood(b, here, f.reach, f.rise_m as f64); }
     if b.detail == Detail::Far { return; }
     for w in &board.walls { wall(b, here, w); }
 }
@@ -59,13 +59,19 @@ fn dry(b: &Bench, c: &Cut, out: f64, level: f64) -> f64 {
     m
 }
 
-fn flood(b: &mut Bench, reach: ReachId, rise_m: f64) {
+fn flood(b: &mut Bench, here: &Here, reach: ReachId, rise_m: f64) {
     let all = cuts(b, reach, 24.0);
+    let Some(river) = here.sight.land.reaches.get(reach) else { return };
+    // Behind a wall that is higher than the water it is dry.
+    let kept_out = |c: &Cut, left: bool| river.line.nearest(c.at).is_some_and(|n| here.sight.board.walled(reach, n.1, left) as f64 >= rise_m);
     let edges: Vec<(Spot, Spot, f32)> = all
         .iter()
         .map(|c| {
             let level = c.level + UNDER_THE_BANK_M + rise_m;
-            let [l, r] = [1.0, -1.0].map(|side| c.at.step(c.along + side * QUARTER, dry(b, c, c.along + side * QUARTER, level)));
+            let [l, r] = [1.0, -1.0].map(|side| {
+                let out = c.along + side * QUARTER;
+                c.at.step(out, if kept_out(c, side > 0.0) { c.half + 5.0 } else { dry(b, c, out, level) })
+            });
             (l, r, level as f32)
         })
         .collect();
@@ -81,20 +87,12 @@ fn flood(b: &mut Bench, reach: ReachId, rise_m: f64) {
 fn wall(b: &mut Bench, here: &Here, w: &board::WallLine) {
     let all = cuts(b, w.reach, 18.0);
     if all.len() < 2 { return; }
-    // One before a town keeps to the part of the river that is nearest to its middle.
-    let town = w.town.and_then(|t| here.sight.board.towns.get(t)).map(|t| t.middle);
-    let near = |c: &Cut| town.is_none_or(|t| c.at.far(t) < nearest(&all, t) + w.metres as f64 / 2.0);
-    let sides: &[f64] = match town {
-        Some(t) => {
-            let c = all.iter().min_by(|x, y| x.at.far(t).total_cmp(&y.at.far(t)));
-            if c.is_some_and(|c| off(toward(c.at, t), c.along) >= 0.0) { &[1.0] } else { &[-1.0] }
-        }
-        None => &[1.0, -1.0],
-    };
+    let Some(river) = here.sight.land.reaches.get(w.reach) else { return };
+    let behind = |c: &Cut, side: f64| river.line.nearest(c.at).is_some_and(|n| w.guards(n.1, side > 0.0));
     let high = w.high_m as f64;
-    for side in sides {
+    for side in [1.0, -1.0] {
         for pair in all.windows(2) {
-            if !near(&pair[0]) || !near(&pair[1]) { continue; }
+            if !behind(&pair[0], side) || !behind(&pair[1], side) { continue; }
             // From the water outward: foot, crown, crown, foot; slopes of one in two.
             let row = |c: &Cut| {
                 let out = c.along + side * QUARTER;
@@ -109,10 +107,8 @@ fn wall(b: &mut Bench, here: &Here, w: &board::WallLine) {
                 let corners = [up(b, p[n], n), up(b, q[n], n), up(b, q[n + 1], n + 1), up(b, p[n + 1], n + 1)];
                 face(&mut b.shaped, &corners, if n == 1 { GroundInk::Dirt } else { GroundInk::Meadow }, tract, glam::Vec3::Y);
             }
-            let foot = if *side > 0.0 { vec![p[0], q[0], q[3], p[3]] } else { vec![p[3], q[3], q[0], p[0]] };
+            let foot = if side > 0.0 { vec![p[0], q[0], q[3], p[3]] } else { vec![p[3], q[3], q[0], p[0]] };
             b.taken.push((Ring(foot), GroundInk::Meadow));
         }
     }
 }
-
-fn nearest(all: &[Cut], to: Spot) -> f64 { all.iter().map(|c| c.at.far(to)).fold(f64::INFINITY, f64::min) }

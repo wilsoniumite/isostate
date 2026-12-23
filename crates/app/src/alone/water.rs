@@ -92,7 +92,8 @@ impl Year {
         if board.walls.len() != kept.walls {
             if let Some(w) = board.walls.last() {
                 let r = &world.land().reaches[w.reach];
-                let near = w.town.map(|t| board.towns[t].middle).and_then(|t| r.line.nearest(t)).map(|n| n.0).or_else(|| r.line.at(r.line.length_m() / 2.0).map(|m| m.0)).unwrap_or_default();
+                let m = w.stands.map_or(r.line.length_m() / 2.0, |(m, _)| (m[0] + m[1]) as f64 / 2.0);
+                let near = r.line.at(m).map(|m| m.0).unwrap_or_default();
                 let (x, y) = near.m();
                 println!("    {}  at {:.1},{:.1} a wall of {:.1} km, {:.1} m high, {}", written(day), x / 1000.0, y / 1000.0, w.metres / 1000.0, w.high_m, w.town.map_or("along the fields".to_string(), |t| format!("before {}", board.towns[t].name)));
             }
