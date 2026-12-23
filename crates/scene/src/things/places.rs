@@ -593,22 +593,29 @@ impl Place {
             })
             .collect();
         order.sort_unstable();
-        // Metres from one house to the next where they stand close.
-        const APART_M: f64 = 17.0;
+        // Metres from one house to the next where they stand close. A block of flats and a villa in
+        // its garden keep as much more ground about them as their plots have, or a town would be
+        // redder the further off it is. Spots strewn so far apart that no other fits between them
+        // have rather more than a square of that length each.
+        const APART_M: f64 = 15.0;
+        const MOST_M: f64 = 60.0;
+        const STREWN: f64 = 0.76;
+        let room = |p: &Plot| (STREWN * maths::sqrt(p.body.front * (p.deep + 6.0))).clamp(APART_M, MOST_M);
         let mut near = Near::over(box4(&self.around), APART_M * larger(size));
-        let mut taken: Vec<[f64; 2]> = Vec::new();
+        let mut taken: Vec<([f64; 2], f64)> = Vec::new();
         let mut out: Vec<u32> = Vec::new();
         let mut has = vec![false; self.plots.len()];
         for s in (size..=6).rev() {
             if s < 6 && (larger(s) - larger(s + 1)).abs() < 1e-9 { continue; }
-            let apart = APART_M * larger(s);
             for (_, i) in &order {
                 if has[*i as usize] { continue; }
                 let p = m2(self.plots[*i as usize].stands());
-                let around = [p[0] - apart, p[1] - apart, p[0] + apart, p[1] + apart];
-                if near.meeting(around).iter().any(|k| { let q = taken[*k as usize]; (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) < apart * apart }) { continue; }
+                let own = room(&self.plots[*i as usize]);
+                let far = (own + MOST_M) / 2.0 * larger(s);
+                let around = [p[0] - far, p[1] - far, p[0] + far, p[1] + far];
+                if near.meeting(around).iter().any(|k| { let (q, its) = taken[*k as usize]; let apart = (own + its) / 2.0 * larger(s); (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) < apart * apart }) { continue; }
                 near.put([p[0], p[1], p[0], p[1]], taken.len() as u32);
-                taken.push(p);
+                taken.push((p, own));
                 has[*i as usize] = true;
                 out.push(*i);
             }
