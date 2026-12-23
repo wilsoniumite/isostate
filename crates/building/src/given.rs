@@ -168,6 +168,9 @@ base::givens! { pub GIVENS:
     /// Days in a year when the streams at the top give nothing to spare.
     DRY_DAYS = 100.0, "days", Unchecked, "from memory: canals of the English midlands stored for some three to four months";
 
+    /// Years for which somebody waits with a plan for a thing that nobody makes yet.
+    ORDER_WAITS = 2.0, "years", Chosen, "a guess: a kiln or a foundry is built in one, once somebody has seen the order";
+
     // Keeping up
     /// Weeks of work the menders of a town like to have before them.
     MENDERS_WEEKS = 8.0, "weeks", Chosen, "a guess";

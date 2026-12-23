@@ -369,12 +369,35 @@ impl Project {
         if look.day - self.asked < 2 { return; }
         // It adds up its bill on the days on which it could do something about it.
         if !self.is_weekday(look.day) && !self.is_loan_day(look) { return; }
+        // What can be made in one way only, of something that nobody has, is ordered before anybody
+        // breaks ground. The walls would stand in the rain until somebody makes it.
+        let nowhere = self.nowhere(look);
+        if let Some((good, ..)) = nowhere.first() {
+            if look.day.years_since(self.since) > look.given(&given::ORDER_WAITS) {
+                self.over = Some(Over::GivenUp(Said::new("building.stopped.no_good").with(Arg::Good(*good))));
+                return;
+            }
+            self.why = Some(Said::new("building.stopped.no_good").with(Arg::Good(*good)));
+            let coin = look.books.can_pay(purse).to_f64();
+            if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
+            return;
+        }
         let needs = self.to_begin(look);
         if look.books.can_pay(purse).to_f64() >= needs * 0.99 {
             self.go_to_the_ground(look, tray);
         } else {
             self.borrow(look, tray, needs - look.books.can_pay(purse).to_f64());
         }
+    }
+
+    /// Goods without which the work would stop and that nobody here sells, brings or could soon make:
+    /// how much of each, and what one would cost.
+    fn nowhere(&self, look: &Look) -> Vec<(GoodId, f64, f64)> {
+        let mut out: Vec<(GoodId, f64)> = Vec::new();
+        for (g, n) in self.stages.iter().flat_map(|s| &s.goods) {
+            if !cost::is_to_be_had(look, self.town, *g) { put(&mut out, *g, *n); }
+        }
+        out.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES))))).collect()
     }
 
     fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {

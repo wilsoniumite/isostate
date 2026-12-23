@@ -180,14 +180,25 @@ fn ground_rent(look: &Look, tract: TractId, who: Party) -> f64 {
 }
 
 /// What somebody holds of a tract, at what it lets for.
-fn ground(look: &Look, tract: TractId, who: Party) -> f64 { by_rent(look, ground_rent(look, tract, who), FOR_EVER) }
+fn ground(look: &Look, tract: TractId, who: Party) -> f64 {
+    let town = look.board.tracts.get(tract).and_then(|t| t.market);
+    by_rent(look, ground_rent(look, tract, who) * town.map_or(0.0, |t| tilled(look, t)), FOR_EVER)
+}
+
+/// The part of the land of a town for which there are hands. What a field would bring with somebody
+/// to plough it pays no debt where nobody is left, however dear bread has become.
+fn tilled(look: &Look, town: TownId) -> f64 {
+    let asked: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| t.hands as f64).sum();
+    let there: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
+    if asked > 0.0 { (there / asked).min(1.0) } else { 1.0 }
+}
 
 /// The land of all the farms of a town. What goes to landlords is not theirs to pledge.
 fn farms(look: &Look, town: TownId) -> f64 {
     let who = Party::Farms(town);
     let bears: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(id, _)| ground_rent(look, id, who)).sum();
     let lets: f64 = look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Lease { .. })).map(|d| d.a_year()).sum();
-    by_rent(look, (bears - lets).max(0.0), FOR_EVER)
+    by_rent(look, (bears - lets).max(0.0) * tilled(look, town), FOR_EVER)
 }
 
 /// A way, by its tolls.

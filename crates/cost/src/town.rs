@@ -319,8 +319,11 @@ impl<'t> Town<'t> {
     fn within_a_season(&self) -> Box<[bool]> {
         let (facts, packed) = (self.facts(), self.packed);
         if !self.page.has_traded(&self.look) { return vec![true; facts.goods.len()].into(); }
+        // Somebody could make it, and for a month people have asked for it and gone home without:
+        // then nobody does.
+        let in_vain = |g: GoodId| self.wares.get(facts.find.good_ware[g].index()).is_some_and(|w| w.unmet.is_some() && !w.sold.is_some() && w.price.is_none() && w.next.is_none());
         // Timber, straw and hides come from the land here, and from no bench.
-        let grows = |g: GoodId| facts.find.made_by[g].is_empty() && self.own(g).is_finite();
+        let grows = |g: GoodId| facts.find.made_by[g].is_empty() && self.own(g).is_finite() && !in_vain(g);
         let there = |g: GoodId| grows(g) || self.price(g).is_some() || self.offered(g).is_some() || self.lately(g).is_some() || self.brought(g).can();
         let mut soon: Box<[bool]> = facts.goods.ids().map(there).collect();
         // Goods before what is made of them, as far as that goes. A second round finds the few
@@ -329,15 +332,17 @@ impl<'t> Town<'t> {
             for id in &packed.order {
                 let r = &facts.recipes[*id];
                 let flat = &packed.recipes[id.index()];
-                if r.forbidden || r.makes.iter().all(|m| soon[m.0.index()]) { continue; }
+                // What falls off beside it comes in crumbs, unless nothing else gives it.
+                let gives = || r.makes.iter().enumerate().filter(|(n, m)| *n == 0 || !packed.sought[m.0.index()]).map(|(_, m)| m.0.index());
+                if r.forbidden || gives().all(|m| soon[m]) { continue; }
                 let stands = self.page.is_done(&self.look, self.id, *id);
                 let at_home = match r.plant {
                     // Whoever holds the fields can turn to anything that grows there.
                     Some(b) => facts.builds[b].kind == BuildKind::Farm,
                     None => flat.digs.is_none() || r.makes.iter().any(|m| self.page.is_dug(&self.look, self.id, m.0)),
                 };
-                let can = (stands || at_home) && self.knows(flat.knows.of(&packed.ideas)) && r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]);
-                if can { r.makes.iter().for_each(|m| soon[m.0.index()] = true); }
+                let can = (stands || at_home) && !in_vain(r.main()) && self.knows(flat.knows.of(&packed.ideas)) && r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]);
+                if can { gives().for_each(|m| soon[m] = true); }
             }
         }
         soon

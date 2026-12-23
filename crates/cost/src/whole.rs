@@ -18,7 +18,9 @@
 //! Of the others each bears the part of the cost that it has in the sales, so that a
 //! founder who looks at tar and one who looks at coke see the same gain. What was never
 //! sold anywhere has no part in the sales; it bears its part of the weight, which is only a
-//! place to begin, and goes as soon as somebody pays for it.
+//! place to begin, and goes as soon as somebody pays for it. That is for slag and offcuts. What is
+//! also gone for by itself costs what that takes: a thousandth part of gold in the copper does not
+//! make gold as cheap as copper, and nobody can count on it for a roof.
 
 use crate::acres;
 use crate::bill::{choices, ground_for, stands_on};
@@ -303,7 +305,7 @@ impl<'c> Closing<'c> {
                 left
             } else if brings(one) > 0.0 {
                 all * brings(one) / (main + beside)
-            } else if weight > 0.0 && weighs(one) > 0.0 {
+            } else if weight > 0.0 && weighs(one) > 0.0 && !(recipe.is_some() && town.packed.sought[one.0.index()]) {
                 all * weighs(one) / weight
             } else {
                 continue;

@@ -15,6 +15,10 @@ base::givens! { pub GIVENS:
     /// From so many hands on a place has a name and a building of its own on the map.
     SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026";
 
+    /// What no more trades than this can use has no market of its own: whoever makes it has nobody
+    /// to sell it to but the works next door.
+    FEW_USERS = 2.0, "trades", Chosen, "a guess: with three, one of them is always short of it";
+
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";
     /// Weeks in which a shelf that is too full or too empty is put right. Slowly, because
