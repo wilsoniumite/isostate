@@ -34,7 +34,8 @@
 //!
 //! Its farmer decides that for every piece of land in reach of a market, wood and moor
 //! included, and [`board::Call::District`] tells it. Nothing changes hands before that is
-//! heard, here as little as elsewhere.
+//! heard, here as little as elsewhere. Only the land of a town that has ended goes to the next
+//! one at once: nobody can farm for a town that is not there, not even until tomorrow.
 //!
 //! # What should keep it from swinging
 //!
@@ -202,12 +203,25 @@ impl Fields {
         tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown });
     }
 
+    /// A tract sells in this town now.
+    fn sells_in(&mut self, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
+        // It may have been founded today, or have ended since somebody chose it. Then its
+        // farmers go to the next one, as they would have done with those of the town.
+        let ended = |t: TownId| look.board.towns.get(t).is_some_and(|t| t.gone.is_some());
+        let at = self.lay.place.get(tract.index()).map(|p| p.at);
+        let next = at.and_then(|at| look.board.towns_alive().filter(|(t, _)| self.towns.get(t.index()).is_some_and(|t| t.alive)).min_by(|a, b| at.far(a.1.middle).total_cmp(&at.far(b.1.middle)).then(a.0.cmp(&b.0))).map(|(t, _)| t));
+        let to = if ended(to) { next.unwrap_or(to) } else { to };
+        if !ended(to) && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, to, tray); }
+        ground::district(self, look, tract, to, tray);
+    }
+
     fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
         if town.index() >= self.towns.len() { return; }
         // Each tract goes to whatever market is nearest to it now; those that have none in
         // reach go with the town.
         let theirs: Vec<usize> = (0..self.town_of.len()).filter(|i| self.town_of[*i] == town.0).collect();
         let mut goes: Vec<(TownId, f32)> = Vec::new();
+        let mut moves: Vec<(TractId, TownId)> = Vec::new();
         for i in theirs {
             let reach = choose::reach(look, TractId(i as u32));
             let next = [reach.near, reach.next].into_iter().flatten().map(|n| n.0).find(|t| *t != town && self.towns.get(t.index()).is_some_and(|t| t.alive));
@@ -216,6 +230,7 @@ impl Fields {
                 continue;
             };
             tray.call(Call::District { tract: TractId(i as u32), from: Some(town), to });
+            moves.push((TractId(i as u32), to));
             let ha = farmed(&self.ground[i]);
             match goes.iter_mut().find(|g| g.0 == to) {
                 Some(g) => g.1 += ha,
@@ -236,6 +251,9 @@ impl Fields {
         old.alive = false;
         old.first = None;
         self.towns[town.index()] = old;
+        // `towns` names the land it knew to be the town's, and that comes to the same. But a farmer
+        // may have chosen this market on the very day it was given up.
+        for (tract, to) in moves { self.sells_in(look, tract, to, tray); }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
         if let Some(to) = heir {
             tray.book(Party::Farms(town), TAG_DEAL, BookAct::PassOn { from: Party::Farms(town), to: Party::Farms(to), home: to });
@@ -300,16 +318,7 @@ impl Part for Fields {
                 Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, tray),
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
-                Call::District { tract, to, .. } => {
-                    // It may have been founded today, or have ended since somebody chose it. Then its
-                    // farmers go to the next one, as they would have done with those of the town.
-                    let ended = |t: TownId| look.board.towns.get(t).is_some_and(|t| t.gone.is_some());
-                    let at = self.lay.place.get(tract.index()).map(|p| p.at);
-                    let next = at.and_then(|at| look.board.towns_alive().filter(|(t, _)| self.towns.get(t.index()).is_some_and(|t| t.alive)).min_by(|a, b| at.far(a.1.middle).total_cmp(&at.far(b.1.middle)).then(a.0.cmp(&b.0))).map(|(t, _)| t));
-                    let to = &if ended(*to) { next.unwrap_or(*to) } else { *to };
-                    if !ended(*to) && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, *to, tray); }
-                    ground::district(self, look, *tract, *to, tray);
-                }
+                Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
@@ -377,7 +386,7 @@ impl Part for Fields {
             let used: f32 = self.slots[i][..FIELDS_KEPT].iter().map(Slot::takes).sum();
             if used > self.ground[i][PLOUGH] * 1.02 + 1.0 { out.push(format!("fields: tract {i} has {used} ha of crops on {} ha of ploughland", self.ground[i][PLOUGH])); }
             let t = self.town_of[i];
-            if t != NOWHERE && farmed(&self.ground[i]) > 0.1 && !self.towns.get(t as usize).is_some_and(|t| t.alive) { out.push(format!("fields: tract {i} is farmed for a town that is not there")); }
+            if t != NOWHERE && farmed(&self.ground[i]) > 0.1 && !self.towns.get(t as usize).is_some_and(|t| t.alive) { out.push(format!("fields: tract {i} is farmed for town {t}, which is not there (it ended on {:?}; the tract has sold there since {:?})", look.board.towns.get(TownId(t)).map(|t| t.gone), self.farms[i].sells_since)); }
         }
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
