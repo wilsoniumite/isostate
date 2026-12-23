@@ -130,18 +130,20 @@ fn apart(a: &Front, b: &Front) -> f64 {
     if far < MEETS_M { 0.0 } else { far }
 }
 
-/// The next streets for a net that lies in some already, or begins at a spot. None where nothing
-/// that could be added pays for its own.
-///
-/// All streets are hung on one tree, each on the nearest that is nearer to where the net lies. Then
-/// from the twigs inward every branch says what it would bring beside what it costs, its own way to
-/// the stem counted, and one that brings less is left off. So a street with few houses is laid
-/// through where close rows stand behind it, and not for its own sake.
-fn next(fronts: &[Front], lies: &[StreetId], from: Spot, most_m: f64, worth: Worth) -> Option<Wave> {
+/// All streets hung on one tree that grows from where a net lies already, or from the spot where it
+/// would begin: each on the nearest that is nearer to that.
+struct Tree {
+    /// It lies in these already.
+    lain: Vec<bool>,
+    /// The others from the nearest outward; and of each street on what it hangs and how far that is.
+    order: Vec<usize>,
+    hangs: Vec<(Option<usize>, f64)>,
+}
+
+fn tree(fronts: &[Front], lies: &[StreetId], from: Spot) -> Tree {
     let n = fronts.len();
     let lain: Vec<bool> = fronts.iter().map(|f| lies.binary_search(&f.id).is_ok()).collect();
     let begins = !lain.iter().any(|t| *t);
-    // The nearest first, on what each hangs, and how far that is.
     let mut order: Vec<usize> = Vec::with_capacity(n);
     let mut hangs: Vec<(Option<usize>, f64)> = fronts.iter().map(|f| (None, if begins { f.line.nearest(from).map_or(f64::INFINITY, |n| n.2) } else { f64::INFINITY })).collect();
     let mut met = lain.clone();
@@ -158,7 +160,15 @@ fn next(fronts: &[Front], lies: &[StreetId], from: Spot, most_m: f64, worth: Wor
         order.push(i);
         reach_out(i, &met, &mut hangs);
     }
-    // From the twigs inward.
+    Tree { lain, order, hangs }
+}
+
+/// The next streets for a net. None where nothing that could be added pays for its own.
+///
+/// From the twigs of the tree inward every branch says what it would bring beside what it costs, its
+/// own way to the stem counted, and one that brings less is left off. So a street with few houses is
+/// laid through where close rows stand behind it, and not for its own sake.
+fn next(fronts: &[Front], Tree { lain, order, hangs }: &Tree, most_m: f64, worth: Worth) -> Option<Wave> {
     let mut brings: Vec<f64> = fronts.iter().map(|f| f.homes * worth.home - f.metres * worth.metre).collect();
     for i in order.iter().rev() {
         let left = brings[*i] - hangs[*i].1 * worth.metre;
@@ -167,7 +177,7 @@ fn next(fronts: &[Front], lies: &[StreetId], from: Spot, most_m: f64, worth: Wor
     // And outward again, over what was kept, as far as the purse goes.
     let mut wave = Wave::default();
     let mut kept = lain.clone();
-    for i in order {
+    for i in order.iter().copied() {
         let (on, way) = hangs[i];
         if brings[i] - way * worth.metre <= 0.0 || on.is_some_and(|on| !kept[on]) { continue; }
         let metres = fronts[i].metres + way;
@@ -190,13 +200,14 @@ fn first_charge(look: &Look, town: TownId, fronts: &[Front], gate: Spot, most_m:
     let income: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
     let half = fronts.iter().filter(|f| !f.lane).map(|f| f.homes).sum::<f64>() / 2.0;
     let guess = look.given(&given::NET_JOIN);
+    let tree = tree(fronts, &[], gate);
     // From what five metres cost, each step a quarter more.
     const STEPS: usize = 28;
     let mut best: Option<(f64, (Wave, f64, f64))> = None;
     let mut charge = metre.asks * 5.0;
     for _ in 0..STEPS {
         let joins = guess * cost::would_join(look, income / everybody, charge);
-        if let Some(w) = next(fronts, &[], gate, most_m, Worth { metre: metre.costs, home: joins * charge }) {
+        if let Some(w) = next(fronts, &tree, most_m, Worth { metre: metre.costs, home: joins * charge }) {
             if w.homes >= half { return Some((w, joins, charge)); }
             let leaves = w.homes * joins * charge - w.metres * metre.costs;
             if best.as_ref().is_none_or(|b| leaves > b.0) { best = Some((leaves, (w, joins, charge))); }
@@ -303,7 +314,7 @@ impl Building {
                 let seen = look.day.years_since(n.since) > look.given(&given::NET_SEEN) && n.homes > 0.0;
                 let joins = if seen { (joined * everybody / n.homes as f64).min(1.0) } else { guess };
                 let charge = n.charge as f64;
-                let Some(w) = next(&near, lies, gate, most_m, Worth { metre: metre.costs, home: joins * charge }) else { return };
+                let Some(w) = next(&near, &tree(&near, lies, gate), most_m, Worth { metre: metre.costs, home: joins * charge }) else { return };
                 (w, joins, charge)
             }
             None => {
@@ -363,7 +374,7 @@ impl Building {
         let own: Vec<Front> = fronts.into_iter().filter(|f| !f.lane).collect();
         let longest = own.iter().map(|f| f.metres).fold(0.0, f64::max);
         let most = (*km as f64 * 1000.0).max(longest) + from.far(here.middle);
-        if let Some(wave) = next(&own, &lies, from, most, Worth { metre: 0.0, home: 1.0 }) {
+        if let Some(wave) = next(&own, &tree(&own, &lies, from), most, Worth { metre: 0.0, home: 1.0 }) {
             (*km, *streets) = ((wave.metres / 1000.0) as f32, wave.streets);
         }
         plan
