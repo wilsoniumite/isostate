@@ -31,8 +31,15 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     for p in &all { yards(b, here, p); }
     for p in &all { stand(b, here, p, &reach); }
     // What is put down last lies on top: the paving of one street over the yards of another.
-    for id in &streets { pave(b, *id, here); }
+    let mut doors: BTreeMap<StreetId, [f64; 2]> = BTreeMap::new();
+    for p in all.iter().flat_map(|p| &p.plots) {
+        let half = p.body.front / 2.0;
+        let d = doors.entry(p.street).or_insert([f64::MAX, f64::MIN]);
+        *d = [d[0].min(p.along - half), d[1].max(p.along + half)];
+    }
+    for id in &streets { pave(b, *id, here, doors.get(id).copied()); }
     for id in &streets { if land.streets[*id].plan == StreetPlan::Quay { quays::put(b, here, *id); } }
+    for id in &streets { front(b, here, *id); }
 }
 
 /// The houses of a place that a patch has to put up.
@@ -51,6 +58,30 @@ fn stand(b: &mut Bench, here: &Here, place: &Place, reach: &Bounds) {
 }
 
 // ---------------------------------------------------------------- the ground
+
+/// Where the water comes up to the plots of a town its people have built a wall: nobody leaves the
+/// land that his house stands on to the waves.
+fn front(b: &mut Bench, here: &Here, id: StreetId) {
+    const BEYOND_M: f64 = 34.0;
+    let s = &here.sight.land.streets[id];
+    let Some(face) = here.face(s.town) else { return };
+    // A village pulls its boats up the beach.
+    if s.houses.is_empty() || here.sight.board.towns.get(s.town).is_none_or(|t| t.people < 1500 || !t.is_town()) || s.line.0.iter().all(|p| p.far(face.middle) > 6000.0) { return; }
+    let reach = (s.half_m + s.deep_m) as f64 + BEYOND_M;
+    let near = s.line.bounds().grown(reach);
+    if !near.meets(&b.bounds) { return; }
+    let long = s.line.length_m();
+    let steps = (long / 25.0).ceil().max(1.0) as usize;
+    let wet = |at: Spot| here.sight.land.under(at).is_none_or(|u| u.wet != land::Wet::Dry);
+    let by_water = (0..=steps).filter_map(|k| s.line.at(long * k as f64 / steps as f64)).any(|(at, a)| [0.45, 0.7, 1.0].iter().any(|t| wet(at.step(a + QUARTER, reach * t)) || wet(at.step(a - QUARTER, reach * t))) || wet(at.step(a, reach)) || wet(at.step(a + maths::PI, reach)));
+    if !by_water { return; }
+    let ends = [s.line.at(0.0), s.line.at(long)].map(|e| e.unwrap_or((s.line.0[0], 0.0)));
+    // A little beyond both of its ends as well.
+    let mut line = s.line.clone();
+    line.0.insert(0, ends[0].0.step(ends[0].1, -BEYOND_M));
+    line.0.push(ends[1].0.step(ends[1].1, BEYOND_M));
+    b.fronts.push(line.strip(2.0 * reach));
+}
 
 /// The strip on one side of a street, from so many metres off its middle to so many.
 fn strip(line: &Line, side: f64, from: f64, to: f64) -> Ring {
@@ -156,15 +187,45 @@ fn paving(here: &Here, s: &Street) -> GroundInk {
     }
 }
 
-fn pave(b: &mut Bench, id: StreetId, here: &Here) {
+/// The part of a street that is paved: all of it as far as another street or a road goes on from its
+/// end, and otherwise to the last door. Nobody lays a street into the grass.
+fn paved(here: &Here, id: StreetId, doors: Option<[f64; 2]>) -> (Line, [bool; 2]) {
+    let sight = here.sight;
+    let s = &sight.land.streets[id];
+    let long = s.line.length_m();
+    let ends = [s.line.0[0], s.line.0[s.line.0.len() - 1]];
+    let goes_on = ends.map(|end| {
+        let near = Bounds::of(&[end]).grown(12.0);
+        sight.land.streets_in(&near, sight.day).into_iter().filter(|o| *o != id).any(|o| { let o = &sight.land.streets[o]; o.line.nearest_within(end, o.half_m as f64 + 3.0).is_some() })
+            || sight.ways.links_in(&near, sight.day).into_iter().any(|l| !sight.ways.is_natural(l) && sight.facts.way_kinds.get(sight.ways.links[l].kind).is_some_and(|k| k.medium == facts::Medium::Road) && sight.ways.links[l].line.nearest_within(end, 7.0).is_some())
+    });
+    if s.plan == StreetPlan::Market || goes_on == [true; 2] { return (s.line.clone(), goes_on); }
+    // A works, a school or a church has its door on the street as well.
+    let [mut from, mut to] = doors.unwrap_or([long * 0.4, long * 0.6]);
+    for y in sight.land.sites_in(&s.line.bounds().grown(s.half_m as f64 + 5.0), sight.day) {
+        let y = &sight.land.sites[y];
+        if matches!(y.what, land::SiteUse::Way(_)) { continue; }
+        if let Some((_, m, _)) = s.line.nearest_within(y.gate, s.half_m as f64 + 5.0) { (from, to) = (from.min(m - 8.0), to.max(m + 8.0)); }
+    }
+    const PAST_M: f64 = 2.0;
+    let from = if goes_on[0] { 0.0 } else { (from - PAST_M).clamp(0.0, long) };
+    let to = if goes_on[1] { long } else { (to + PAST_M).clamp(from, long) };
+    (Line(super::around::part(&s.line, from, to)), goes_on)
+}
+
+fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
     let s = &here.sight.land.streets[id];
     let ink = paving(here, s);
     let half = s.half_m as f64;
-    let ring = s.line.strip(half * 2.0);
+    let (line, goes_on) = paved(here, id, doors);
+    if line.0.len() < 2 { return; }
+    let ring = line.strip(half * 2.0);
     if ring.0.len() < 3 || !ring.bounds().grown(half).meets(&b.bounds) { return; }
-    // Round where it ends, so that no gap is left where two of them meet at an angle.
+    // Round where another begins, so that no gap is left where two of them meet at an angle; and at
+    // the end of a close, where cars turn.
     if b.detail != Detail::Far && s.plan != StreetPlan::Market {
-        for end in [s.line.0.first(), s.line.0.last()].into_iter().flatten() {
+        for (end, goes_on) in [line.0.first(), line.0.last()].into_iter().flatten().zip(goes_on) {
+            if !goes_on && s.plan != StreetPlan::Close { continue; }
             b.taken.push((Ring((0..10).map(|k| end.step(maths::TAU * k as f64 / 10.0, half)).collect()), ink));
         }
     }

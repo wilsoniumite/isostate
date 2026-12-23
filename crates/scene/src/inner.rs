@@ -37,6 +37,10 @@ pub(crate) struct Bench<'a> {
     /// Trees in gardens and along streets. `woods` plants them, for they have leaves only while
     /// the others have.
     pub trees: Vec<Tree>,
+    /// Ground of a town by the water, where the shore is a wall and no beach, and the quays that have
+    /// a wall of their own already.
+    pub fronts: Vec<Ring>,
+    pub quays: Vec<Ring>,
     /// Outlines of towns as they are drawn, for whatever keeps its distance from them.
     pub towns: Vec<Ring>,
     /// What is being put down stands somewhere else in this patch, and larger, because it is seen

@@ -76,6 +76,9 @@ pub(crate) struct Scope<'a> {
     /// Towns that are seen from afar, in the patch's own metres. No tree stands so near to one that
     /// it would hide its roofs.
     pub towns: Vec<TakenRing>,
+    /// Ground of a town by the water, and its quays ([`crate::inner::Bench::fronts`]).
+    pub fronts: Vec<TakenRing>,
+    pub quays: Vec<TakenRing>,
     pub rocks: Vec<GroundInk>,
 }
 
@@ -106,6 +109,8 @@ impl<'a> Scope<'a> {
             plans: BTreeMap::new(),
             taken: Taken::new(&[], [w, n], side_m(key.size)),
             towns: Vec::new(),
+            fronts: Vec::new(),
+            quays: Vec::new(),
             rocks: sky::rock_inks(&sight.facts),
         };
         if key.size <= net::LAST_FINE {

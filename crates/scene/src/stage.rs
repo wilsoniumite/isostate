@@ -374,11 +374,15 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         taken: Vec::new(),
         shaped: GroundMesh::default(),
         trees: Vec::new(),
+        fronts: Vec::new(),
+        quays: Vec::new(),
         towns: Vec::new(),
         moved: None,
     };
     things::put_up(&mut bench);
     scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
+    let local = |list: &[base::Ring]| list.iter().map(|r| TakenRing::of(r, GroundInk::Masonry, scope.from)).collect::<Vec<_>>();
+    (scope.fronts, scope.quays) = (local(&bench.fronts), local(&bench.quays));
     scope.towns = bench.towns.iter().map(|r| TakenRing::of(r, GroundInk::Town, scope.from)).collect();
 
     let mut out = Laid::new(key, scope.from);

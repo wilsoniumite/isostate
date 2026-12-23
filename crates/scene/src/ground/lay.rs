@@ -324,6 +324,7 @@ impl Cutting<'_, '_> {
         }
         // Rivers
         ground = self.rivers(ground, out);
+        self.sea_wall(&ground, out);
 
         // What people have dug, heaped up and built on
         if let Some(near) = &lines.works_near {
@@ -459,6 +460,41 @@ impl Cutting<'_, '_> {
         dry
     }
 
+    /// Is this the ground of a town, whose shore is a wall?
+    fn in_a_town(&self, p: [f64; 2]) -> bool { self.scope.fronts.iter().any(|r| r.holds(p)) }
+
+    /// The wall that holds the land of a town against the water, wherever it has no quay.
+    fn sea_wall(&self, pieces: &[Poly], out: &mut Laid) {
+        /// How thick it is, how high it stands over the land behind it, and how far down it goes.
+        const THICK_M: f64 = 1.5;
+        const OVER_M: f64 = 1.0;
+        const FOOT_M: f64 = 5.0;
+        if self.scope.fronts.is_empty() || self.scope.size > 3 { return; }
+        let mut cloth = None;
+        for (a, b, made) in pieces.iter().flat_map(|p| p.edges()) {
+            if made != Side::Shore { continue; }
+            let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            // A brook runs through a town in its own bed.
+            let at = self.scope.sheet(m);
+            if self.scope.courses.bank(at).is_some_and(|k| k.off < 3.0 && self.scope.courses.list[k.course].half < 9.0) { continue; }
+            if !self.in_a_town(m) || self.scope.quays.iter().any(|r| r.holds(m)) { continue; }
+            let Some(inward) = Lean::left_of(a, b) else { continue };
+            let cloth = *cloth.get_or_insert_with(|| out.cloth(Cloth::Plain(GroundInk::Masonry)));
+            let n = [inward.east, inward.north];
+            let back = |p: [f64; 2]| [p[0] + n[0] * THICK_M, p[1] + n[1] * THICK_M];
+            let top = |p: [f64; 2]| self.up.at(p).max(self.up.at(back(p))) + OVER_M;
+            let tract = self.tract;
+            let mut face = |corners: [([f64; 2], f64); 4], looks: [f32; 3]| {
+                let c = corners.map(|(p, up)| out.corner(Sheet::Ground, [p[0] as f32, up as f32, -p[1] as f32], looks, cloth, [0; 2], tract));
+                out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
+            };
+            let (out_of, into) = ([-n[0] as f32, 0.0, n[1] as f32], [n[0] as f32, 0.0, -n[1] as f32]);
+            face([(b, self.up.at(b) - FOOT_M), (a, self.up.at(a) - FOOT_M), (a, top(a)), (b, top(b))], out_of);
+            face([(a, top(a)), (back(a), top(a)), (back(b), top(b)), (b, top(b))], [0.0, 1.0, 0.0]);
+            face([(back(a), self.up.at(a) - 0.5), (back(b), self.up.at(b) - 0.5), (back(b), top(b)), (back(a), top(a))], into);
+        }
+    }
+
     /// A strip of bare gravel or lush grass at the water's edge, where nobody has paved it.
     fn banks(&self, pieces: Vec<Poly>, out: &mut Laid) -> Vec<Poly> {
         let bank = self.spread.lean(BANK);
@@ -471,7 +507,7 @@ impl Cutting<'_, '_> {
         let mut dry = Vec::new();
         for p in pieces {
             let (land, strip) = p.cut(&bank.plus(-rim), Side::Zone);
-            if let Some(s) = strip { self.put(&s, cloth, self.tract, out); }
+            if let Some(s) = strip { let own = if half > 6.0 && self.in_a_town(s.middle()) { Cloth::Plain(GroundInk::Paving) } else { cloth }; self.put(&s, own, self.tract, out); }
             dry.extend(land);
         }
         dry
@@ -488,6 +524,13 @@ impl Cutting<'_, '_> {
             let (land, rim) = p.cut(&off.plus(-reach), Side::Zone);
             dry.extend(land);
             let Some(rim) = rim else { continue };
+            // Behind a sea wall one walks on stones, and further in is somebody's green.
+            if self.in_a_town(rim.middle()) {
+                let (green, paved) = rim.cut(&off.plus(-9.0), Side::Zone);
+                if let Some(p) = paved { self.put(&p, Cloth::Plain(GroundInk::Paving), self.tract, out); }
+                if let Some(p) = green { self.put(&p, Cloth::Plain(GroundInk::Grass), self.tract, out); }
+                continue;
+            }
             let (rock, sand) = rim.cut(&bare, Side::Zone);
             if let Some(r) = rock { self.put(&r, Cloth::Plain(self.spread.rock()), self.tract, out); }
             if let Some(s) = sand { self.put(&s, Cloth::Plain(GroundInk::Beach), self.tract, out); }

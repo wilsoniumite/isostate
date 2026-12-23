@@ -162,7 +162,7 @@ fn premises(b: &mut Bench, here: &Here, site: &Site, w: &Wing) {
     let (wide, back) = ((along - 1.0) / LARGE, (deep - 1.5) / LARGE);
     // It is drawn taller than it is broad, for its ground is not enlarged. Where that would make a
     // pencil of it, it has fewer storeys.
-    let most = (wide.min(back) * 1.15).max(4.0);
+    let most = (wide.min(back) * 0.95).max(3.0);
     let storeys = storeys.round().clamp(1.0, most);
     let what = if all.builds[w.build].kind == BuildKind::Shop {
         PieceWhat::House(kit::House { style: kit::Style::OverShops, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(back, 0.5), storeys: storeys.clamp(3.0, 7.0) as u8, wall: town_wall, roof: Ink::Slate, joined: [false; 2], shop: true, state })

@@ -292,7 +292,8 @@ fn pieces(b: &mut Bench, here: &Here, s: &Stream, way: usize, own: Chance) -> Ve
     // Bought some time in the last dozen years, and not before there were any.
     let made = |since: i32| decade((year - own.why("how old it is").below(14) as i32).max(since));
     let load = |own: Chance| -> Load {
-        let Some(list) = &s.load[way] else { return Load::Empty };
+        // Where nobody says what it is there is some of everything that is carted about.
+        let Some(list) = &s.load[way] else { return [Load::Crates, Load::Coal, Load::Sacks, Load::Crates, Load::Timber, Load::Barrels, Load::Coal][own.why("what it carries").below(7) as usize] };
         let weights: Vec<f64> = list.iter().map(|l| l.1 as f64).collect();
         own.why("what it carries").pick(&weights).map_or(Load::Empty, |i| list[i].0)
     };

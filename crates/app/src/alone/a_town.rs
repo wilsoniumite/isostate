@@ -221,9 +221,11 @@ fn learn(all: &Catalogue, board: &mut Board, year: i32) {
             if i.year <= year && idea.index() < board.known.columns() { board.known[(town, idea)].skill = 1.0; }
         }
     }
-    // On each kind of way goes the best that is known.
+    // On each kind of way goes the best of those that have been known for a while: an engine is
+    // not on every line in the year it is thought of.
+    const COMES_YEARS: i32 = 25;
     for (kind, k) in all.way_kinds.iter() {
-        let best = (0..k.carriers.len()).filter(|c| k.carriers[*c].knows.iter().all(|i| all.ideas[*i].year <= year) && k.carriers[*c].carries_t > 0.0).last();
+        let best = (0..k.carriers.len()).filter(|c| k.carriers[*c].knows.iter().all(|i| all.ideas[*i].year <= year - COMES_YEARS) && k.carriers[*c].carries_t > 0.0).last();
         if let (Some(r), Some(c)) = (board.rates.by_kind.get_mut(kind), best) { r.carrier = c as u8; }
     }
 }

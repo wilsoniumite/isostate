@@ -652,9 +652,9 @@ impl Town<'_> {
                         let mut m2 = kind.plot_m2((at_once[n] * luck.why("how large").around(1.0, 0.6)).min(left * 1.2)).max(foot);
                         // Where there is no room for all of it, for as much as there is.
                         for _ in 0..4 {
-                            let deep = maths::sqrt(m2 * 0.9).clamp(12.0, DEEPEST_M);
+                            let deep = maths::sqrt(m2 * 0.9).clamp(14.0, DEEPEST_M);
                             if m2 < foot * 0.5 { break; }
-                            let along = (m2 / deep).clamp(11.0, 95.0);
+                            let along = (m2 / deep).clamp(20.0, 95.0);
                             let at = m + along / 2.0;
                             if at + along / 2.0 < long - 3.0 {
                                 if let Some((edge, gate)) = self.room().beside(i, at, side, along, deep) {

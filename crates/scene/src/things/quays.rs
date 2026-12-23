@@ -57,6 +57,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: StreetId) {
         for w in row.windows(2) {
             let (p, q) = (w[0], w[1]);
             if !touches(b, &[p.inner, q.inner, p.outer, q.outer]) { continue; }
+            b.quays.push(Ring(vec![p.inner, q.inner, q.outer, p.outer]));
             b.taken.push((Ring(if side > 0.0 { vec![p.inner, q.inner, q.outer, p.outer] } else { vec![p.outer, q.outer, q.inner, p.inner] }), GroundInk::Paving));
             let corner = |s: Spot, z: f32| at_level(b, s, z);
             let top = [corner(p.inner, p.level), corner(q.inner, q.level), corner(q.outer, q.level), corner(p.outer, p.level)];
@@ -84,14 +85,6 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
     let own = luck(land.streets[id].key, "a quay");
     let long = (row.len() - 1) as f64 * EACH_M;
     let place = |m: f64| row[((m / EACH_M).round() as usize).min(row.len() - 1)];
-    // Cranes at the edge, well apart.
-    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 15) });
-    let cranes = ((people / PEOPLE_A_CRANE) as usize).min(4).min((long / 80.0) as usize);
-    for i in 0..cranes {
-        let p = place(long * (i as f64 + 0.5) / cranes as f64);
-        let out = p.along + side * QUARTER;
-        Item::new(crane.clone(), p.outer.step(out, -5.0), out, of).turn(turn_of(own.nth(i as i64))).scaled(0.7).level(p.level).put(b);
-    }
     let at_sea = land.boats_within(row[row.len() / 2].outer, 60.0).is_some_and(|w| matches!(w.0, Wet::Sea)) || near_sea(land, row[row.len() / 2].outer);
     let kind = |i: usize| match (at_sea, year, i % 3) {
         (false, ..1940, _) => VehicleWhat::Barge,
@@ -100,19 +93,40 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
         (true, ..1960, _) => VehicleWhat::Smack,
         (true, ..) => if i == 0 { VehicleWhat::MotorShip } else { VehicleWhat::Smack },
     };
+    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 15) });
+    let mut cranes = ((people / PEOPLE_A_CRANE) as usize).min(4);
     let many = ((people / PEOPLE_A_BOAT).ceil() as usize).clamp(1, BOATS);
-    let mut from = own.why("the first").between(4.0, 30.0);
+    // One after the other along the edge: each has a berth as long as she is, and where one ends and
+    // the next begins there is room for a crane, clear of both.
+    let mut from = own.why("the first").between(6.0, 26.0);
     for i in 0..many {
-        let boat = PieceWhat::Vehicle(Vehicle { what: kind(i), decade: decade(year - 10), load: if i % 2 == 0 { Load::Crates } else { Load::Barrels } });
+        let what = kind(i);
+        let boat = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: if i % 2 == 0 { Load::Crates } else { Load::Barrels } });
         let [wide, whole] = takes(b, &boat);
-        if from + whole > long { break; }
+        if from + whole > long - 2.0 { break; }
         let p = place(from + whole / 2.0);
-        from += whole + own.why("a gap").nth(i as i64).between(8.0, 45.0);
-        let at = p.outer.step(p.along + side * QUARTER, wide / 2.0 + 1.5);
-        let floats = [-0.45, 0.0, 0.45].iter().all(|t| land.under(at.step(p.along, whole * t)).is_some_and(|u| u.wet != Wet::Dry));
-        if !floats { continue; }
-        let turned = own.why("which way she lies").nth(i as i64).happens(0.5);
-        Item::new(boat, at, p.along + if turned { maths::PI } else { 0.0 }, of).turn(i as u8 % 8).level(p.water).put(b);
+        let ends = [place(from), place(from + whole)];
+        from += whole;
+        // Along a bend she lies between its two ends and not in it.
+        let along = toward(ends[0].outer, ends[1].outer);
+        let bow = (0..=4).map(|k| { let m = place(from - whole + whole * k as f64 / 4.0).outer; Frame::new(p.outer, along).uv(m)[1] * side }).fold(0.0, f64::max);
+        let out = along + side * QUARTER;
+        let at = p.outer.step(out, wide / 2.0 + 1.5 + bow);
+        let floats = [-0.48, -0.25, 0.0, 0.25, 0.48].iter().all(|t| land.under(at.step(along, whole * t)).is_some_and(|u| u.wet != Wet::Dry));
+        if floats {
+            let turned = own.why("which way she lies").nth(i as i64).happens(0.5);
+            // With her sails furled: whoever draws them has them so in the second half of the turns.
+            let turn = if matches!(what, VehicleWhat::Sailer | VehicleWhat::Smack) { 4 + i as u8 % 4 } else { i as u8 % 8 };
+            Item::new(boat, at, along + if turned { maths::PI } else { 0.0 }, of).turn(turn).level(p.water).put(b);
+        }
+        let gap = if cranes > 0 && (i % 2 == 0 || i + 1 == many) { 24.0 } else { own.why("a gap").nth(i as i64).between(9.0, 30.0) };
+        if gap >= 24.0 && from + gap < long {
+            cranes -= 1;
+            let c = place(from + gap / 2.0);
+            let out = c.along + side * QUARTER;
+            Item::new(crane.clone(), c.outer.step(out, -5.0), out, of).turn(turn_of(own.nth(i as i64))).scaled(0.7).level(c.level).put(b);
+        }
+        from += gap;
     }
 }
 
