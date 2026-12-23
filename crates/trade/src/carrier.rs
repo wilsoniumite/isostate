@@ -34,6 +34,9 @@ pub(crate) struct Carrier {
     pub purse: Option<PurseId>,
     pub store: Option<StoreId>,
     pub first_coin: Coin,
+    /// The carriers of the old country begin with the yard that so many tonne-kilometres a day
+    /// had filled in the years before. Nought once it stands.
+    pub first_km: f32,
     /// Whose money set it up, until that has come.
     pub from: Option<MerchantId>,
     /// By kind of way.
@@ -49,7 +52,9 @@ pub(crate) struct Carrier {
     /// Hours of work that wait, and how many days that is.
     pub waits_h: f32,
     pub wait_days: f32,
-    /// How much of its last week's work had feed, fuel and vehicles enough.
+    /// How much of its last weeks' work had feed, fuel and vehicles enough: on each kind of way,
+    /// and on all of them together by the hours that go into each.
+    pub fed_on: Vec<f32>,
     pub fed: f32,
     /// Owed to the owners of ways.
     pub tolls: Vec<(LinkId, f32)>,
@@ -107,6 +112,7 @@ impl Carrier {
             purse: None,
             store: None,
             first_coin: Coin::NONE,
+            first_km: 0.0,
             from: None,
             fares: Vec::new(),
             repriced: false,
@@ -117,6 +123,7 @@ impl Carrier {
             jobs: Vec::new(),
             waits_h: 0.0,
             wait_days: 0.0,
+            fed_on: vec![1.0; kinds],
             fed: 1.0,
             tolls: Vec::new(),
             round: 0.0,
@@ -131,10 +138,23 @@ impl Carrier {
     /// What it asks beside its cost while loads are waiting.
     pub fn rush(&self, look: &Look) -> f64 { look.given(&RUSH) * self.wait_days as f64 / 7.0 }
 
-    /// Hours of work it can do in a day.
-    fn able(&self, look: &Look) -> f64 {
+    /// Hours of work that its hands can do in a day, if so large a part of them has a cart and
+    /// a horse to do it with.
+    fn able(&self, look: &Look, fed: f64) -> f64 {
         let hired: f64 = self.jobs.iter().map(|j| j.hours as f64).sum();
-        ((hired * self.fed as f64 + look.given(&FAMILY_HOURS)) * look.given(&UNDER_WAY)).max(1.0)
+        ((hired * fed + look.given(&FAMILY_HOURS)) * look.given(&UNDER_WAY)).max(1.0)
+    }
+
+    /// Carts, horses and some weeks of feed, as they stand in any carter's yard in an old
+    /// country. Nobody could buy so many in one week, and without a cart nothing moves.
+    fn first_yard(&mut self, look: &Look, common: &Common, store: StoreId, out: &mut Out) {
+        let Some((k, _)) = self.track(look) else { return };
+        self.work[k].km = std::mem::take(&mut self.first_km);
+        self.work[k].loads = (self.work[k].km as f64 / look.given(&HAUL_KM) * 2.0) as f32;
+        let needs = self.needs(look, common);
+        let weeks = look.given(&FEED_WEEKS);
+        let gives: Vec<(GoodId, Amount)> = needs.goods.iter().map(|(g, a_day, stands)| (*g, Amount::from_f64(stands + a_day * 7.0 * weeks))).filter(|g| g.1.is_some()).collect();
+        if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
     }
 
     /// Loads handed over in the town today.
@@ -192,7 +212,7 @@ impl Carrier {
     pub fn day(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.rounds = [self.rounds[0] + (self.rounds[1] - self.rounds[0]) / 30.0, 0.0];
         // What waited is a day's work less, and yesterday's loads go into the month's mean.
-        let able = self.able(look);
+        let able = self.able(look, self.fed as f64);
         self.waits_h = (self.waits_h as f64 - able).max(0.0) as f32;
         self.wait_days = (self.waits_h as f64 / able) as f32;
         for k in 0..self.work.len() {
@@ -215,6 +235,7 @@ impl Carrier {
         }
         self.round = self.round_costs(look) as f32;
         let Some((purse, store)) = self.purse.zip(self.store).filter(|_| here) else { return };
+        if self.first_km > 0.0 { self.first_yard(look, common, store, out); }
         let needs = self.needs(look, common);
         self.hire(look, common, &needs, purse, store, out);
         self.buy(look, common, &needs, purse, store, out);
@@ -270,8 +291,9 @@ impl Carrier {
             return;
         }
         let under_way = look.given(&UNDER_WAY);
-        // More than the month's mean while loads are waiting.
-        let catch = 1.0 + self.wait_days as f64 / look.given(&CLEARS_DAYS);
+        // More than the month's mean while loads are waiting for hands. Where they wait for a
+        // cart, more hands would only stand beside it.
+        let catch = 1.0 + self.waits_h as f64 / self.able(look, 1.0) / look.given(&CLEARS_DAYS);
         let family = look.given(&FAMILY_HOURS) * under_way;
         let hired = (1.0 - family / (whole * catch).max(1e-9)).max(0.0);
         let mut trades: Vec<TradeId> = needs.hours.iter().map(|h| h.0).chain(self.jobs.iter().map(|j| j.trade)).collect();
@@ -407,10 +429,11 @@ impl Carrier {
     /// Once a week: what the week's work used up, tolls, and what is left over.
     fn reckon(&mut self, look: &Look, common: &Common, needs: &Needs, purse: PurseId, store: StoreId, out: &mut Out) {
         let me = self.party();
-        let mut takes: Vec<(GoodId, Amount)> = Vec::new();
+        // Each kind of way by itself: for want of a sail no cart stands still.
         for k in 0..self.week.len() {
             let w = std::mem::take(&mut self.week[k]);
             let Some(c) = self.sends(look, k, false).filter(|_| w.km > 0.0) else { continue };
+            let mut takes: Vec<(GoodId, Amount)> = Vec::new();
             let drives = w.km as f64 / c.carries_t.max(1e-6);
             for (g, n) in &c.burns {
                 add(&mut takes, *g, Amount::from_f64(n * drives));
@@ -418,10 +441,10 @@ impl Carrier {
             if let Some(v) = c.vehicle {
                 add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0)));
             }
-        }
-        takes.retain(|t| t.1.is_some());
-        if !takes.is_empty() {
-            out.tray.book(me, RUN, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
+            takes.retain(|t| t.1.is_some());
+            if !takes.is_empty() {
+                out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
+            }
         }
 
         let mut tolls = std::mem::take(&mut self.tolls);
@@ -468,8 +491,14 @@ impl Carrier {
         seek_owners(look, common, &asks, &mut self.asked, out);
     }
 
-    /// How much of last week's work had all it takes.
-    pub fn ran(&mut self, share: f64) { self.fed += ((share.clamp(0.0, 1.0) - self.fed as f64) * 0.3) as f32; }
+    /// How much of last week's work on one kind of way had all it takes.
+    pub fn ran(&mut self, kind: usize, share: f64) {
+        let Some(on) = self.fed_on.get_mut(kind) else { return };
+        *on += ((share.clamp(0.0, 1.0) - *on as f64) * 0.3) as f32;
+        let hours = |k: usize| self.work[k].km as f64 * self.fares.get(k).map_or(0.0, |f| f.hours_km as f64);
+        let (all, done) = (0..self.work.len()).fold((0.0, 0.0), |s, k| (s.0 + hours(k), s.1 + hours(k) * self.fed_on[k] as f64));
+        self.fed = if all > 0.0 { (done / all) as f32 } else { 1.0 };
+    }
 
     /// Has it a purse and a yard to work with?
     pub fn stands(&self) -> bool { self.gone.is_none() && self.purse.is_some() && self.store.is_some() }

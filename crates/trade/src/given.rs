@@ -124,6 +124,9 @@ base::givens! { pub GIVENS:
     REACH_DAYS = 120.0, "days", Chosen, "ways change slowly";
 
     // ---------------------------------------------------------------- the first day
+    /// What the carriers of the old country had moved for each head in the years before, by which
+    /// their first yards are filled.
+    FIRST_TONNE_KM = 12.0, "t km a year", WorkedOut, "0.3 t a head out to the villages over 25 km (TOY.md: 0.6 t a head, half of it corn that farmers cart themselves), and 0.1 t from town to town over 45: a cart to some 140 people";
     /// Days from the laying out of a region in which houses and carriers are given to somebody.
     /// Later whoever wants a share pays for it.
     GIVEN_DAYS = 60.0, "days", Chosen, "until every town has people with a purse and every house has reckoned once";

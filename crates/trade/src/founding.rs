@@ -33,6 +33,7 @@ impl Trade {
             let people = (plan.people + plan.country_people) as f64;
             let key = key_of(&plan.name).and(at as u64);
             trade.new_carrier(look, town, key, Coin::from_f64(people * look.given(&FIRST_CARRIER_COIN)), None, tray);
+            if let Some(c) = trade.carriers.last_mut() { c.first_km = (people * look.given(&FIRST_TONNE_KM) / calendar::DAYS_IN_YEAR as f64) as f32; }
             // A small town has a few merchants who deal in everything between them, a large
             // one has somebody for each family of goods.
             let mut families: Vec<(u8, f64)> = trade.common.families.iter().enumerate().map(|(i, f)| (i as u8, f.weight)).collect();
