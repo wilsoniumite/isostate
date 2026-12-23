@@ -174,14 +174,15 @@ fn knob(st: &State, n: usize, k: &planet::Knob) -> El<Act> {
         .says(Said::new("planet.knob.low").with(Arg::Phrase(Word::from(format!("planet.low.{}", k.name)))))
         .says(Said::new("planet.knob.high").with(Arg::Phrase(Word::from(format!("planet.high.{}", k.name)))));
     // The small pictures beside a setting: the same planet from its lowest value to its
-    // highest, with the present one marked. Where none is drawn the value stands alone.
-    let step = ((now - k.lo) / (k.hi - k.lo) * 4.0).round() as usize;
+    // highest, under the slider that says where it stands now. None is drawn larger than another:
+    // of the size of a planet that would say something wrong. Where there are none the value stands
+    // alone.
     let slide = SLIDERS.get(n).copied().unwrap_or(|_| Act::Nothing);
     const STEPS: usize = 5;
     let strip: Vec<El<Act>> = (0..STEPS)
         .map(|i| (i, st.icons.find(&format!("planet.strip.{}.{i}", k.name))))
         .filter(|(_, icon)| st.icons.is_drawn(*icon))
-        .map(|(i, icon)| El::Icon { icon, size: if i == step { 50.0 } else { 38.0 }, tip: None, act: Some(slide(k.lo + (k.hi - k.lo) * i as f64 / (STEPS - 1) as f64)) })
+        .map(|(i, icon)| El::Icon { icon, size: 46.0, tip: None, act: Some(slide(k.lo + (k.hi - k.lo) * i as f64 / (STEPS - 1) as f64)) })
         .collect();
     let mut out = vec![
         pair(term(st.w(&word), TextLook::Small, about), El::Text { text: value, look: if differs { TextLook::Number } else { TextLook::Faint } }),
