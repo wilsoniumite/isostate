@@ -44,8 +44,8 @@ from the usual height: a school its bell, a mill its wheel, a hospital its wings
 
 Animals that Lexi had not drawn stand in `beasts.rs`, wild flowers and tufts of grass in `living.rs`.
 
-Two mosses, a lichen, the agave and the aloe are the bare shape of `kit::Plain` still. A new piece
-that nobody has drawn comes out that way as well, in the colours of its drawn neighbours.
+A new piece that nobody has drawn comes out as the bare shape of `kit::Plain`, in the colours of its
+drawn neighbours. So do a hive of bees, a stump and a stack of logs, which want no more than that.
 
 A model that was drawn for one distance only loses its smallest parts as one goes away from it
 (`thinned` in `living.rs`).

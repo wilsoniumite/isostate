@@ -132,7 +132,12 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * Solar panels stand square to the street of their field and not to the sun. `Making::vessels` in
   scene would have to turn what is a `PanelRow` to the south, or to the north in the other half.
 * A mill made into flats is drawn (`Style::MillFlats`), and nobody makes one yet: that waits for the
-  rule by which works become homes. Two mosses, a lichen, the agave and the aloe are still bare shapes.
+  rule by which works become homes.
+* A country mill has 310 m2 of ground (`facts/goods/food.toml`), and everything stands on its ground two
+  and a half times larger than life. So it is drawn as a tower three metres wide. The mill would have to
+  reach over its edge where the field beside it is free, or be given the bank and the pond it has in life.
+* A wind farm shows as many turbines as can turn inside its yard, mostly one. In life they stand in the
+  fields of others, and `begin` in building asks for no such ground.
 * Each small picture is painted when a page first shows it, some three thousandths of a second each.
   A page of forty new ones stumbles for a tenth of a second. If that is felt, paint them on another
   thread and let `ui` show the quiet square until they come.
