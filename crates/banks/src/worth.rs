@@ -87,21 +87,37 @@ pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
 
 /// Pounds a year that the usual room of a town brings its landlord: what rooms are let for, and as
 /// many of them as are let. Where every second one stands empty, half.
-pub(crate) fn rent_of_a_room(look: &Look, town: TownId) -> Option<f64> {
+fn rent_of_a_room(look: &Look, town: TownId) -> Option<f64> {
     let rent = line(look, town, look.facts.ware(Ware::Room(RoomKind::Home))).and_then(|l| l.slow.or(l.price))?.to_f64() * 12.0;
     let t = look.board.towns.get(town)?;
     let let_out = if t.rooms > 0 { 1.0 - (t.rooms_empty as f64 / t.rooms as f64).min(1.0) } else { 1.0 };
     Some(rent * let_out)
 }
 
+/// How good custom is for what a plan would build: of houses what a room of the town brings, and
+/// of a mill how much is sold in a month, in all towns together, of what it is to make. None where
+/// nobody can say, as with a thing that was never sold before.
+pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
+    match &line.what {
+        ProjectWhat::Homes { .. } => rent_of_a_room(look, line.town),
+        ProjectWhat::Plant { recipes, .. } => {
+            let makes = look.facts.recipes.get(*recipes.first()?)?.main();
+            let ware = *look.facts.find.good_ware.get(makes)?;
+            Some(look.board.towns_alive().filter_map(|(t, _)| self::line(look, t, ware)).map(|l| l.sold.to_f64()).sum())
+        }
+        _ => None,
+    }
+}
+
 /// What a plan will bring in a year, as a lender sees it today. The asker wrote it down on the
-/// day he asked, and building takes a year. How many rooms stand empty since then everybody can
-/// see, so of houses less is expected in the measure in which rooms bring less. What a mill will
-/// earn its owner knows better than any bank.
-pub(crate) fn brings(look: &Look, line: &ProjectLine, rent_then: Option<f64>) -> f64 {
+/// day he asked, and building takes a year. How many rooms stand empty since then, and whether
+/// anybody still buys flour, everybody can see: so less is expected in the measure in which custom
+/// has fallen off since the papers were read. What a mill will earn as long as things stay as they
+/// are its owner knows better than any bank.
+pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 {
     let said = line.a_year.to_f64();
-    match (&line.what, rent_then) {
-        (ProjectWhat::Homes { .. }, Some(then)) if then > 0.0 => said * (rent_of_a_room(look, line.town).unwrap_or(then) / then).min(1.0),
+    match then {
+        Some(then) if then > 0.0 => said * (custom(look, line).unwrap_or(then) / then).min(1.0),
         _ => said,
     }
 }
@@ -109,27 +125,29 @@ pub(crate) fn brings(look: &Look, line: &ProjectLine, rent_then: Option<f64>) ->
 /// What a lender would see again of something half built: the coin and the goods that lie there,
 /// and of the walls no more than whoever finishes them would give, which is what the finished thing
 /// is worth less what is still to be paid. If it stands still somebody has first to be found
-/// for it. Where nobody would finish it, it is worth its bricks.
-pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, rent_then: Option<f64>, patience: f64) -> f64 {
+/// for it. Where nobody would finish it, it is worth its bricks. And in no case more than was paid
+/// for them: when nails have become a hundred times as dear, the walls that stand have not.
+pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, patience: f64) -> f64 {
     let who = Party::Project(id);
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
-    let yard: f64 = look.books.stores_of(who).into_iter().map(|s| goods(look, s)).sum::<f64>() * (1.0 - look.given(&given::HASTE_GOODS));
+    let yard: f64 = look.books.stores_of(who).into_iter().map(|s| goods(look, s)).sum();
     let bill = line.bill.to_f64();
-    let laid = bill * (line.share_done as f64).clamp(0.0, 1.0);
+    let done = bill * (line.share_done as f64).clamp(0.0, 1.0);
+    let laid = done.min((line.spent.to_f64() - yard).max(0.0));
     let hope = Hope {
-        a_year: brings(look, line, rent_then),
+        a_year: brings(look, line, then),
         grows: 0.0,
         years: life_of(look, line),
         wait: (line.ready - look.day).max(0) as f64 / 365.0,
         scrap: 0.0,
         patience,
     };
-    let stands = (hope.worth() - (bill - laid)).max(laid * look.given(&given::SCRAP)).min(laid);
+    let stands = (hope.worth() - (bill - done)).max(laid * look.given(&given::SCRAP)).min(laid);
     let haste = match line.state {
         ProjectState::Stopped => look.given(if matches!(line.what, ProjectWhat::Homes { .. }) { &given::HASTE_HOUSES } else { &given::HASTE_PLANT }),
         _ => 0.0,
     };
-    coin + yard + stands * (1.0 - haste)
+    coin + yard * (1.0 - look.given(&given::HASTE_GOODS)) + stands * (1.0 - haste)
 }
 
 /// Is what a loan stands on at work, so that it can bring in what is due on it?

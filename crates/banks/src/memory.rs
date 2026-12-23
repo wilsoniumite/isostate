@@ -170,8 +170,8 @@ pub(crate) struct Note {
     pub read: bool,
     /// What was paid for the thing, where the bank knows.
     pub paid: Option<f64>,
-    /// What the usual room of the town brought in a year when the plan of a row of houses was read.
-    pub rent: Option<f64>,
+    /// How good custom was when the plan was read (`worth::custom`).
+    pub custom: Option<f64>,
     /// The yearly rate that was agreed. While a debt that rises with a building stands higher
     /// than the building will ever be worth no interest is counted, and later it is again.
     pub agreed: Price,

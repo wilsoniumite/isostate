@@ -94,6 +94,7 @@ impl Account {
             ready: self.ended,
             share_done: if self.state == ProjectState::Finished { 1.0 } else { 0.0 },
             bill: if self.cost.is_some() { self.cost } else { self.bill },
+            spent: self.cost,
             a_year: Coin::NONE,
             hands: 0.0,
             state: self.state,

@@ -444,6 +444,9 @@ pub struct ProjectLine {
     pub ready: Day,
     pub share_done: f32,
     pub bill: Coin,
+    /// What has been paid out for it so far: ground, wages, and goods, those in its yard among them.
+    /// The bill goes up and down with today's prices, and this does not.
+    pub spent: Coin,
     /// What the asker reckons will come in for it in a year once it runs, after everything it
     /// takes: what a works or a railway earns, or what a council sets aside. Lenders value it
     /// by this. Nought where nothing comes in, and it is wanted for itself.

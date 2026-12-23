@@ -92,7 +92,7 @@ impl Bank {
             return *asked.rising.entry(p).or_insert_with(|| {
                 let (loans, first) = worth::owes(look, deal.from);
                 let all: f64 = loans.iter().map(|l| l.1.to_f64()).sum();
-                ((worth::half_built(look, p, line, self.rent_then(p), self.patience) - first) / all.max(1e-9)).clamp(0.0, 1.0)
+                ((worth::half_built(look, p, line, self.loans.get(&id).and_then(|n| n.custom), self.patience) - first) / all.max(1e-9)).clamp(0.0, 1.0)
             });
         }
         // Whoever pays on time is left alone, as long as what they borrowed for is at work.
@@ -113,9 +113,6 @@ impl Bank {
     /// Does the borrower keep up? Not whoever was given time and has shown nothing for it yet, and
     /// not whoever still builds.
     pub fn is_paid(&self, id: DealId, deal: &Deal) -> bool { deal.missed == 0 && deal.until.is_some() && self.loans.get(&id).is_none_or(|n| !n.waits) }
-
-    /// The rents that a row of houses was reckoned with when its papers were read.
-    pub fn rent_then(&self, project: ProjectId) -> Option<f64> { self.loans.values().find(|n| n.project == Some(project)).and_then(|n| n.rent) }
 
     /// A month that took a good part of what a bank owns is news, with whoever cost it most.
     fn tell_lost(&self, look: &Look, me: BankId, had: Coin, mut fell: Vec<(f64, Party)>, tray: &mut Tray) {

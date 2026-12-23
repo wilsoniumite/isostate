@@ -30,9 +30,9 @@ use books::{BookAct, Pledge, Terms};
 use cost::Hope;
 
 /// What somebody hopes a plan will bring, seen by a lender.
-fn hope(look: &Look, line: &ProjectLine, rent_then: Option<f64>, patience: f64) -> Hope {
+fn hope(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> Hope {
     Hope {
-        a_year: worth::brings(look, line, rent_then),
+        a_year: worth::brings(look, line, then),
         grows: 0.0,
         years: worth::life_of(look, line),
         wait: (line.ready - look.day).max(0) as f64 / 365.0,
@@ -46,12 +46,12 @@ fn hope(look: &Look, line: &ProjectLine, rent_then: Option<f64>, patience: f64) 
 fn for_itself(line: &ProjectLine) -> bool { !line.a_year.is_some() && matches!(line.for_whom, Party::Council(_) | Party::State) }
 
 /// What a finished plant will be worth: no more than its bill, and no more than it earns.
-fn plan_worth(look: &Look, line: &ProjectLine, rent_then: Option<f64>, patience: f64) -> f64 {
+fn plan_worth(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> f64 {
     let bill = line.bill.to_f64();
     if for_itself(line) {
         return bill;
     }
-    cost::pledge_worth(bill, bill, 0.0, &hope(look, line, rent_then, patience)).max(0.0)
+    cost::pledge_worth(bill, bill, 0.0, &hope(look, line, then, patience)).max(0.0)
 }
 
 /// Loans of the same borrower against the same thing, this one left out: what is owed on
@@ -99,8 +99,8 @@ impl Bank {
                     worth::taxes(look, line.for_whom) - promised
                 } else {
                     note.paid = Some(line.bill.to_f64());
-                    note.rent = worth::rent_of_a_room(look, line.town);
-                    plan_worth(look, line, note.rent, patience) * (1.0 - look.given(&given::HASTE_PLANT))
+                    note.custom = worth::custom(look, line);
+                    plan_worth(look, line, note.custom, patience) * (1.0 - look.given(&given::HASTE_PLANT))
                 }
             }
             borrower => {
@@ -251,13 +251,13 @@ impl Bank {
         }
         // Bricks that turned out dearer are shared: the bank lends its part of the new bill.
         note.paid = Some(line.bill.to_f64());
-        let bears = plan_worth(look, line, note.rent, patience) * (1.0 - look.given(&given::HASTE_PLANT));
+        let bears = plan_worth(look, line, note.custom, patience) * (1.0 - look.given(&given::HASTE_PLANT));
         note.most = note.most.max(Coin::from_f64(bears));
         if for_itself(line) {
             return;
         }
         let rest = (line.bill.to_f64() * (1.0 - line.share_done as f64)).max(1.0);
-        let earns = hope(look, line, note.rent, patience).earns_on(rest);
+        let earns = hope(look, line, note.custom, patience).earns_on(rest);
         let who = Party::Bank(me);
         if earns < patience && !note.halted && line.state != ProjectState::Waiting {
             note.halted = true;
