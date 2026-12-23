@@ -94,6 +94,19 @@ pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, t
 
 impl Camera {
     /// Is it a picture of the screens, and not of the land alone?
+    /// One number cuts the land open in the picture. Two say how much of the region is lived
+    /// (`--cut 120,160`), and whoever makes the region wants to see those.
+    fn cut_open(args: &mut Args) -> Result<Option<f32>, String> {
+        let Some(cut) = args.numbers("cut")? else { return Ok(None) };
+        match cut.as_slice() {
+            [times] => Ok(Some(*times as f32)),
+            two => {
+                args.put_back("cut", &two.iter().map(f64::to_string).collect::<Vec<_>>().join(","));
+                Ok(None)
+            }
+        }
+    }
+
     fn is_of_pages(&self) -> bool { self.page.is_some() || !self.choose.is_empty() || self.script.is_some() }
 }
 
@@ -117,7 +130,7 @@ impl Camera {
             check: args.flag("check"),
             pace: args.flag("pace"),
             sound: args.flag("sound"),
-            cut: args.numbers("cut")?.and_then(|c| c.first().map(|c| *c as f32)),
+            cut: Self::cut_open(args)?,
         })
     }
 }
