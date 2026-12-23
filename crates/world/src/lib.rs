@@ -28,6 +28,7 @@
 //! | `market_day`, `joined` | the markets of all towns; towns that hang on one wire or pipe |
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
+//! | `fair` | a market without end beside the parts, for trials of one of them |
 //! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
 //!
 //! # What comes when
@@ -71,6 +72,7 @@ mod check;
 mod day;
 mod differ;
 mod edits;
+mod fair;
 mod given;
 mod hands;
 mod joined;
@@ -82,6 +84,7 @@ mod wares;
 
 pub use differ::Apart;
 pub use given::GIVENS;
+pub use fair::Fair;
 pub use hands::Hands;
 pub use kept::Ground;
 pub use towns::{Tally, TownTally};
@@ -176,6 +179,17 @@ impl World {
 
     /// One day, the one after [`World::today`]. `edits` are those that take effect on it.
     pub fn day(&mut self, edits: &[Edit]) -> Result<DayPaper, Stopped> { self.live(edits) }
+
+    /// Puts something on tomorrow's trays that belongs to none of the parts, looking at the
+    /// world as it stands tonight. For trials: whoever wants to see one part at work while
+    /// others are not well yet can stand in for what they lack. A game never does this.
+    pub(crate) fn beside(&mut self, what: &mut dyn FnMut(&board::Look, &mut board::Tray)) {
+        let mut tray = board::Tray::new();
+        let mut look = look!(self);
+        look.day = self.day + 1;
+        what(&look, &mut tray);
+        self.carried.push(tray);
+    }
 
     /// The day that was lived last. The board, the land and the books are as it left them.
     pub fn today(&self) -> Day { self.day }
