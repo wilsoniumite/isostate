@@ -50,6 +50,10 @@ pub(crate) struct Wish {
     pub steps: [(Price, Amount); 4],
     /// Pounds, if all of it could be had.
     pub coin: f64,
+    /// Pounds for as much of it as comes to this market in a usual week. A purse is filled for
+    /// that. A house that would like a thousand camels where none are for sale needs no coin
+    /// for them, and would only keep it from the desk where corn lies cheap.
+    pub finds: f64,
     /// Pounds gained for each pound laid out.
     pub gain: f64,
 }
@@ -274,7 +278,8 @@ impl House {
         let at_price = |p: f64| market.map_or(p, |m| m.min(p));
         let coin = lists.iter().map(|p| p.lacks * at_price(p.top)).sum::<f64>();
         let gain = first.top / at_price(first.top).max(1e-9) - 1.0;
-        Some(Wish { desk: s.desk, ware, steps, coin, gain })
+        let finds = coin.min(line.offered.to_f64() / WEEKS_IN_MONTH * at_price(first.top));
+        Some(Wish { desk: s.desk, ware, steps, coin, finds, gain })
     }
 
     /// Lays out the coin at each desk among the day's wishes, the most gainful first. Not all
@@ -285,14 +290,14 @@ impl House {
         for w in wishes {
             let desk = &mut self.desks[w.desk as usize];
             let Some((purse, store)) = desk.open() else { continue };
-            desk.meant += w.coin as f32;
+            desk.meant += w.finds as f32;
             let coin = match left {
                 Some((d, coin)) if d == w.desk => coin,
                 _ => look.books.coin(purse).share(look.given(&ONE_DAY)),
             };
             // A little over, since the price may have gone up since last week.
             let most = Coin::from_f64(w.coin * (1.0 + self.habit.margin.max(0.0))).min(coin);
-            left = Some((w.desk, coin - most));
+            left = Some((w.desk, coin - most.min(Coin::from_f64(w.finds))));
             if most.is_some() {
                 let town = self.desks[w.desk as usize].town;
                 out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: 0, pledge: None });

@@ -3,31 +3,8 @@
 
 use crate::given::*;
 use base::*;
-use facts::{Catalogue, Limits};
-use land::{Land, Tract};
-
-/// Is the sky and the ground of a tract within what a plant bears? A pair of noughts in the
-/// facts says nothing.
-pub(crate) fn bears(limits: &Limits, t: &Tract) -> bool {
-    let within = |x: f64, pair: [f64; 2]| pair == [0.0, 0.0] || (x >= pair[0] && x <= pair[1]);
-    let coldest = t.warmth_c.iter().fold(f64::MAX, |m, c| m.min(*c as f64));
-    let warmest = t.warmth_c.iter().fold(f64::MIN, |m, c| m.max(*c as f64));
-    let warm = t.warmth_c.iter().filter(|c| **c >= 10.0).count() as f64;
-    // A month is dry when less rain falls, in millimetres, than twice its warmth (Gaussen).
-    let (mut longest, mut run) = (0u32, 0u32);
-    for m in 0..24 {
-        run = if t.rain_mm[m % 12] < 2.0 * t.warmth_c[m % 12] { run + 1 } else { 0 };
-        longest = longest.max(run.min(12));
-    }
-    let rain: f64 = t.rain_mm.iter().map(|r| *r as f64).sum();
-    within(coldest, limits.coldest_month_c)
-        && within(warmest, limits.warmest_month_c)
-        && warm >= limits.warm_months
-        && within(rain, limits.rain_mm)
-        && (limits.driest_months <= 0.0 || longest as f64 <= limits.driest_months)
-        && within(t.wet as f64, limits.wetness)
-        && (limits.steepest <= 0.0 || t.slope as f64 <= limits.steepest)
-}
+use facts::Catalogue;
+use land::{Land, Sky, Tract};
 
 /// Food crops that keep until the next harvest: a country lives on what lies in its barns
 /// in March. Each with the food of a hectare of good ground, seed taken off.
@@ -52,17 +29,16 @@ pub(crate) struct Feeds { pub people: f64, pub sky: f64 }
 
 pub(crate) fn feeds(t: &Tract, all: &Catalogue, staples: &[(CropId, f64)]) -> Feeds {
     if t.is_water() { return Feeds::default(); }
-    let ground = |id: CropId| bears(&all.crops[id].limits, t);
-    let sky = |id: CropId| {
-        // The same test with the slope and the wetness left out.
-        let l = Limits { wetness: [0.0, 0.0], steepest: 0.0, ..all.crops[id].limits.clone() };
-        bears(&l, t)
-    };
-    let best = |f: &dyn Fn(CropId) -> bool| staples.iter().filter(|s| f(s.0)).map(|s| s.1).fold(0.0, f64::max);
-    let (corn, under_sky) = (best(&ground), best(&sky));
-    let rain: f64 = t.rain_mm.iter().map(|r| *r as f64).sum();
-    let warmest = t.warmth_c.iter().fold(f64::MIN, |m, c| m.max(*c as f64));
-    let grass = maths::ease(200.0, 650.0, rain) * maths::ease(3.0, 13.0, warmest) * (1.0 - maths::ease(0.25, 0.6, t.slope as f64));
+    // As the farmers will find it: near its edge a crop thins out, and does not end at a line.
+    let sky = Sky::over(t);
+    let (mut corn, mut under_sky) = (0.0f64, 0.0f64);
+    for (id, ha) in staples {
+        let limits = &all.crops[*id].limits;
+        let grows = ha * land::climate_fit(limits, &sky);
+        under_sky = under_sky.max(grows);
+        corn = corn.max(grows * land::wet_fit(limits, t.wet as f64) * land::steep_fit(limits, t.slope as f64));
+    }
+    let grass = maths::ease(200.0, 650.0, sky.rain_mm) * maths::ease(3.0, 13.0, sky.warmest) * (1.0 - maths::ease(0.25, 0.6, t.slope as f64));
     let ha = t.area_m2 as f64 / 10_000.0;
     let soil = t.soil as f64;
     let ploughed = PLOUGHED.value * (1.0 - maths::ease(0.06, 0.28, t.slope as f64));
