@@ -260,6 +260,9 @@ fn paint_water(in: GroundOut) -> Painted {
     // Seen along the water, it gives back the sky.
     let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);
     col = mix(col, scene.haze.rgb, pow(along, 5.0) * 0.55);
+    // Its colour is that of daylight sent back from below. At night there is none, and the water
+    // is the darkest thing in the land.
+    col *= mix(1.0, 0.3, scene.sunlight.w * (1.0 - ice));
     col = snowed(col, ice, n, in.weather.x);
     // Shade lies on water more faintly than on land.
     let shade_now = mix(lit(col, n, in.rel), col * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
