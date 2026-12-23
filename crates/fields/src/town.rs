@@ -73,8 +73,13 @@ pub struct TownFarm {
     /// Pounds to bring a tonne in, over all its tracts, and the hectares they farm.
     pub road: f32,
     pub farmed_ha: f32,
-    /// Pounds a hectare that land leaves after everything, over all its tracts.
+    /// Pounds a hectare that land leaves after everything, over all its tracts, if everything goes
+    /// as the farmers mean it to.
     pub rent: f32,
+    /// Pounds that came in for goods since the last month was counted, less those paid for
+    /// goods; and pounds that the farms have really left in a year, rent not yet taken off.
+    pub took: f32,
+    pub left: f32,
 
     // Learnt once a month: what is known here and what ideas and laws have changed.
     pub crops: Vec<bool>,

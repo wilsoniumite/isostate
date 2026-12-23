@@ -259,6 +259,12 @@ impl Part for Fields {
             if matches!(who, Party::Farms(_)) && *tag >= TAG_TRACT && answer.is_err() { self.again.push(*tag - TAG_TRACT); }
         }
         self.again.retain(|i| (*i as usize) < self.farms.len());
+        // What goods brought in, less what was paid for others.
+        for t in done.trades.iter().filter(|t| matches!(look.facts.wares.get(t.ware), Some(Ware::Good(_)))) {
+            for (who, sign) in [(t.seller, 1.0), (t.buyer, -1.0)] {
+                if let Party::Farms(town) = who && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += (sign * t.coin.to_f64()) as f32; }
+            }
+        }
         // Hands hired today are at work tomorrow.
         for t in 0..self.towns.len() {
             let tf = &mut self.towns[t];

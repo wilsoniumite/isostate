@@ -274,6 +274,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("farmed_ha", tf.farmed_ha),
         ("road", tf.road),
         ("rent", tf.rent),
+        ("left_a_year", tf.left),
         ("borrow", tf.borrow),
         ("barn_worth", tf.barn_worth),
         ("outlay", tf.outlay),
