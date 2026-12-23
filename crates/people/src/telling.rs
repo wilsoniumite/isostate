@@ -211,6 +211,20 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         }
     }
 
+    if let Some(h) = ctx.look.board.holds(g.id).filter(|h| h.ha > 0.01 || h.beasts > 0.0) {
+        let homes = g.homes().max(1.0);
+        blocks.push(Block::Heading(Word::new("people.card.ground")));
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.holds"),
+            value: Value::Number(h.ha as f64 / homes, Unit::Hectares),
+            parts: vec![(Word::new("people.ground.own"), h.owned as f64 / homes), (Word::new("people.ground.let"), (h.ha - h.owned).max(0.0) as f64 / homes)],
+            measure: None,
+        }));
+        blocks.push(number("people.card.ground_brings", h.brings as f64 / heads, Unit::PoundsAYear));
+        blocks.push(number("people.card.ground_feeds", g.own.food as f64, Unit::Share));
+        blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
+    }
+
     blocks.push(Block::Heading(Word::new("people.card.work")));
     let days = |hours: f32| hours as f64 / town.times.day_hours.max(1.0);
     let [own, other] = g.at_work();
@@ -235,19 +249,6 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             parts: vec![(Word::new("people.bench.an_hour"), b.an_hour())],
             measure: None,
         }));
-    }
-    if let Some(h) = ctx.look.board.holds(g.id).filter(|h| h.ha > 0.01 || h.beasts > 0.0) {
-        let homes = g.homes().max(1.0);
-        blocks.push(Block::Heading(Word::new("people.card.ground")));
-        blocks.push(Block::Fact(Fact {
-            term: Word::new("people.card.holds"),
-            value: Value::Number(h.ha as f64 / homes, Unit::Hectares),
-            parts: vec![(Word::new("people.ground.own"), h.owned as f64 / homes), (Word::new("people.ground.let"), (h.ha - h.owned).max(0.0) as f64 / homes)],
-            measure: None,
-        }));
-        blocks.push(number("people.card.ground_brings", h.brings as f64 / heads, Unit::PoundsAYear));
-        blocks.push(number("people.card.ground_feeds", g.own.food as f64, Unit::Share));
-        blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
     if let Some(t) = g.kind.trade {
         let (effect, open) = pay_gap(ctx, town, t);
