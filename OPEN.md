@@ -80,8 +80,11 @@ What each mender said of their own work, before anything had been run. Check in 
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
   current, so it waits until a station stands. Nobody has watched that chain to its end.
 * A station and an exchange were founded for homes in trials where every founder looks at something
-  new (`works::given::CURIOUS=1`; it is one in four otherwise). Both then waited for their builders to
-  the end of the year: the bill had grown twentyfold since the plan, and no bank had the coin.
+  new (`works::given::CURIOUS=1`; it is one in four otherwise). Neither was built within the year. The
+  founders had put 387 and 280 pounds into the building; the station's builders then asked for loans of
+  5,000 to 27,000 pounds, the exchange's for 11,000 to 46,000. A bank lent on the exchange every week
+  and took nearly all of it back the next morning, when it had read the plan (`banks/papers.rs`): the
+  plan keeps what it was to earn on the day it was made, while its bill follows the prices.
 * What a founder reckons with is what homes would give *today*. In a town that has just had coin
   given to it by an edit prices run away within weeks, and a plan that paid in February pays no
   more in April. Trials with edits should give little coin and look early.
