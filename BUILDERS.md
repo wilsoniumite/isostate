@@ -58,7 +58,7 @@ stage now is: get it running well enough to look at, mend plain faults, then spe
    side means. Treaties you add take the next free numbers at that moment. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`; drive C is nearly full). A plain fault that blocks everybody goes into a
    commit of its own, named at the top of your report.
-8. No stubs, no "for now". Leave the tree compiling at every commit.
+9. No stubs, no "for now". Leave the tree compiling at every commit.
 
 ## What the facts are like now
 
