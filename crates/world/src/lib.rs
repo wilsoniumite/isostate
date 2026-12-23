@@ -79,7 +79,7 @@ mod paid;
 mod parts;
 mod wares;
 
-pub use ear::{Coins, Ear, Heard, Lent, Ran};
+pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
 pub use kept::Ground;
 

@@ -86,9 +86,12 @@ impl World {
                     .iter()
                     .map(|turn| {
                         let (who, tag, act) = lift(&mut books, turn, nothing());
-                        let copy = clerk.ear.filter(|e| e.to(who)).map(|_| act.clone());
+                        let copy = clerk.ear.filter(|e| e.to(who) || matches!(act, BookAct::Run { .. })).map(|_| act.clone());
                         let done = clerk.enter(who, act);
-                        if let Some(act) = copy { clerk.heard.note(who, act, &done); }
+                        if let Some(act) = copy {
+                            clerk.heard.sum(who, &act, &done);
+                            if clerk.ear.is_some_and(|e| e.to(who)) { clerk.heard.note(who, act, &done); }
+                        }
                         (who, tag, done)
                     })
                     .collect();

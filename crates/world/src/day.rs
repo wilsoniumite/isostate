@@ -74,7 +74,9 @@ impl World {
         self.coin.fade();
         done.kept = self.books.fall_due(day);
         self.note_kept(&done.kept);
+        let before = self.weigh_stores();
         self.books.spoil(&self.facts, day);
+        self.note_spoiled(before);
         self.by_hand(edits, &mut done, &mut news);
 
         // 2. Everybody acts, on last night's board. What was asked for while hearing

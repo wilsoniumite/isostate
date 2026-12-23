@@ -12,7 +12,7 @@ use base::*;
 use board::{Board, LivesOn};
 use facts::Ware;
 use std::collections::BTreeMap;
-use world::{Ear, Lent, World};
+use world::{Ear, Lent, World, kind};
 
 pub(crate) const FOLLOW: Command = Command {
     name: "follow",
@@ -112,6 +112,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if asked.country {
             country(&world, &setup);
             hungry(&world, &setup);
+            balance(&mut world, &setup);
         }
         for who in &whom {
             tell(&world, &setup, *who, &notes.remove(who).unwrap_or_default(), &asked);
@@ -201,21 +202,6 @@ pub(crate) fn called(world: &World, setup: &Setup, who: Party) -> String {
 }
 
 /// Which kind somebody is, for sums.
-fn kind(who: Party) -> &'static str {
-    match who {
-        Party::Group(_) => "people",
-        Party::Farms(_) => "farms",
-        Party::Works(_) => "works",
-        Party::Firm(_) => "firms",
-        Party::Merchant(_) => "merchants",
-        Party::Bank(_) => "banks",
-        Party::Council(_) => "councils",
-        Party::State => "state",
-        Party::Project(_) => "projects",
-        Party::Nobody | Party::Hand => "nobody",
-    }
-}
-
 /// Four figures that count, whatever the size.
 fn n(x: f64) -> String {
     let a = x.abs();
@@ -419,6 +405,30 @@ fn hungry(world: &World, setup: &Setup) {
     rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]).then(a.0.cmp(&b.0)));
     for (who, r) in rows.iter().filter(|r| r.1[1] > 0.0).take(12) {
         println!("      {who:<14} {:>8.0} {:>8.0} {:>10.2} {:>8.0}   {:>18.0} {:>8.0} {:>8.0}", r[0], r[1], r[2] / r[1], r[3], r[4], r[5], r[6]);
+    }
+}
+
+/// Where the food of the whole country came from and went since the last report: thousands of
+/// millions of kilocalories, corn reckoned as the flour in it.
+fn balance(world: &mut World, setup: &Setup) {
+    let on_table = world.food_in();
+    let sums = world.sums();
+    let mut by: BTreeMap<(&str, &str), (f64, BTreeMap<GoodId, f64>)> = BTreeMap::new();
+    for ((who, why, good), much) in &sums {
+        let food = much * on_table[good.index()] / 1000.0;
+        if food == 0.0 { continue; }
+        let row = by.entry((*who, why.as_str())).or_default();
+        row.0 += food;
+        *row.1.entry(*good).or_default() += food;
+    }
+    let mut rows: Vec<_> = by.into_iter().filter(|r| r.1.1.values().any(|x| x.abs() > 0.05)).collect();
+    rows.sort_by(|a, b| b.1.0.total_cmp(&a.1.0).then(a.0.cmp(&b.0)));
+    let lies: f64 = world.books().stores().flat_map(|(_, s)| s.goods.iter()).map(|(g, a)| a.to_f64() * on_table[g.index()]).sum::<f64>() / 1000.0;
+    println!("      food, thousand Mkcal: {:.1} in all stores", lies);
+    for ((who, why), (sum, goods)) in rows {
+        let mut goods: Vec<_> = goods.into_iter().collect();
+        goods.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()).then(a.0.cmp(&b.0)));
+        println!("        {:>8.1}  {who} {why}: {}", sum, joined(goods.iter().take(7).map(|(g, x)| format!("{} {x:.1}", setup.facts.goods[*g].name))));
     }
 }
 

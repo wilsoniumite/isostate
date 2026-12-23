@@ -9,6 +9,7 @@ use base::*;
 use board::{TradeDone, Tray};
 use books::{BookAct, BookDone, Pledge, Terms, Why};
 use market::{Ask, Bid};
+use std::collections::BTreeMap;
 
 /// Whom to listen to, and at which stalls. Both lists sorted.
 #[derive(Clone, Debug, Default)]
@@ -30,6 +31,9 @@ pub struct Heard {
     pub runs: Vec<Ran>,
     /// Everything else they had entered in the books, and the answer, as the books write it.
     pub acts: Vec<(Party, String)>,
+    /// Goods made and used up in the whole region since somebody last asked, by everybody: who,
+    /// why and which. What was used up stands below nought.
+    pub sums: BTreeMap<(&'static str, String, GoodId), f64>,
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +79,21 @@ impl World {
     }
 
     pub fn heard(&self) -> &Heard { &self.bench.heard }
+
+    /// The sums heard since this was last asked.
+    pub fn sums(&mut self) -> BTreeMap<(&'static str, String, GoodId), f64> { std::mem::take(&mut self.bench.heard.sums) }
+
+    /// What lies in all stores, by good, when somebody listens.
+    pub(crate) fn weigh_stores(&self) -> Vec<f64> {
+        if self.bench.ear.is_none() { return Vec::new(); }
+        let mut all = vec![0.0; self.facts.goods.len()];
+        for (_, s) in self.books.stores() { for (g, a) in &s.goods { all[g.index()] += a.to_f64(); } }
+        all
+    }
+    pub(crate) fn note_spoiled(&mut self, before: Vec<f64>) {
+        let after = self.weigh_stores();
+        for (n, (a, b)) in before.iter().zip(after).enumerate().filter(|(_, (a, b))| *a > b) { *self.bench.heard.sums.entry(("all", "spoiled".to_string(), GoodId::new(n))).or_default() -= a - b; }
+    }
 
     /// What somebody thinks who is no more than a number on the board: whatever the parts
     /// care to say of them, each figure with its name.
@@ -133,7 +152,28 @@ impl World {
     }
 }
 
+/// What somebody is called whom nobody follows by name.
+pub fn kind(who: Party) -> &'static str {
+    match who {
+        Party::Group(_) => "people",
+        Party::Farms(_) => "farms",
+        Party::Works(_) => "works",
+        Party::Firm(_) => "firms",
+        Party::Merchant(_) => "merchants",
+        Party::Bank(_) => "banks",
+        Party::Council(_) => "councils",
+        Party::State => "state",
+        Party::Project(_) => "projects",
+        Party::Nobody | Party::Hand => "nobody",
+    }
+}
+
 impl Heard {
+    /// Adds up what a run took and gave, whoever it was.
+    pub(crate) fn sum(&mut self, who: Party, act: &BookAct, done: &BookDone) {
+        let (BookAct::Run { takes, gives, why, .. }, BookDone::Ran(share)) = (act, done) else { return };
+        for (g, a) in takes.iter().map(|(g, a)| (*g, -a.to_f64())).chain(gives.iter().map(|(g, a)| (*g, a.to_f64()))) { *self.sums.entry((kind(who), word(*why), g)).or_default() += a * share; }
+    }
     /// Something that was carried out for somebody who is listened to.
     pub(crate) fn note(&mut self, who: Party, act: BookAct, done: &BookDone) {
         match (act, done) {
