@@ -230,7 +230,7 @@ impl Ui {
         self.inside.new_pictures.push(picture);
     }
     /// For a new graphics card: hands over every letter once more with the next sheet.
-    pub fn letters_again(&mut self) { self.inside.letters.again(); }
+    pub fn letters_again(&mut self) { self.inside.letters.again(); self.inside.painted.clear(); }
 
     pub fn hear(&mut self, doing: &Doing) { self.inside.hear(doing); }
     /// Would the toolkit use this key itself, because somebody is typing or a tooltip is open?

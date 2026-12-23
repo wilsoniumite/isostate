@@ -76,8 +76,7 @@ somebody presses its button. Nothing is signed.
 
 The planets on the first page are listed in `crates/screens/src/ready.rs`, with pictures in
 `assets/planets`. When the making of planets changes, they are other planets: look at them again
-(`iso-run look --number 21 --bare --picture ...`), and run `tools/strips.py` for the small pictures
-beside the settings.
+(`iso-run look --number 21 --bare --picture ...`).
 
 A first round, from the quickest to the slowest:
 

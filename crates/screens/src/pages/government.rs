@@ -4,7 +4,7 @@
 
 use super::money::why;
 use super::timeline::{Wanted, graph};
-use super::{Ctx, cards};
+use super::{Ctx, cards, pictured};
 use crate::act::Act;
 use crate::figures;
 use crate::inks;
@@ -68,6 +68,7 @@ fn laws(c: &Ctx) -> El<Act> {
         let wanted = best.filter(|b| b.0[0] > b.0[1]);
         let head = column(1.0, vec![
             row(8.0, vec![
+                pictured::of(c, Thing::Law(id)).map_or(El::Nothing, |icon| pictured::plain(icon, 20.0)),
                 fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
                 faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
             ]),

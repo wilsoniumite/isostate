@@ -3,7 +3,7 @@
 //!
 //! "there's a lot of options there, but it seems really hard to use" (Stella, 20 Dec 2026).
 
-use super::{Ctx, place};
+use super::{Ctx, pictured, place};
 use crate::act::Act;
 use crate::doing::safe;
 use crate::inks;
@@ -70,7 +70,11 @@ fn line(c: &Ctx, v: ViewId) -> El<Act> {
         _ => None,
     };
     let one = !matches!(view.drawn, Drawn::Flows | Drawn::Arcs | Drawn::Discs | Drawn::Squares);
-    let check = |on: bool, off: bool, act: Act, tip: ui::Tip| El::Check { text: c.w(&view.name().0), on, one, off, act, tip: Some(tip) };
+    let icon = c.icon(&view.name().0);
+    let check = |on: bool, off: bool, act: Act, tip: ui::Tip| {
+        let el = El::Check { text: c.w(&view.name().0), on, one, off, act, tip: Some(tip) };
+        if c.st.icons.is_drawn(icon) { row(4.0, vec![pictured::plain(icon, 19.0), fill(el)]) } else { el }
+    };
     match (on, lacks) {
         (Some(n), _) => check(true, false, Act::Unview(n), about),
         (None, Some(why)) => check(false, true, Act::Nothing, about.says(Said::new(why))),

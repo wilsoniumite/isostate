@@ -19,6 +19,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct Inside {
     pub words: Words,
     pub icons: Icons,
+    /// The pictures in colours that lie on the card already, each by its number and its size.
+    pub painted: BTreeSet<u32>,
     pub letters: Letters,
     /// Those that have been handed over, and those that wait for the next sheet.
     pub pictures: BTreeSet<PictureId>,
@@ -108,6 +110,7 @@ impl Memory {
 /// the mouse and give back what was written on it.
 pub(crate) struct Show<'a, Act> {
     pub pen: Pen<'a>,
+    pub painted: &'a mut BTreeSet<u32>,
     pub layouts: &'a mut Layouts,
     pub memory: &'a mut Memory,
     pub hand: &'a mut Hand,
@@ -183,6 +186,7 @@ impl Inside {
         Inside {
             words,
             icons: Icons::default(),
+            painted: BTreeSet::new(),
             letters: Letters::new(),
             pictures: BTreeSet::new(),
             new_pictures: Vec::new(),
@@ -215,10 +219,11 @@ impl Inside {
         let hot = self.hot().map(|z| z.id);
         let pointed = self.hand.at.and_then(|p| top(&self.zones, p, |_| true)).map(|z| z.level);
         let mut roots = self.match_roots(places);
-        let mut sheet = Sheet { shapes: Vec::with_capacity(self.shapes + 64), new_letters: Vec::new(), new_pictures: std::mem::take(&mut self.new_pictures), scale: self.letters.dots() };
+        let mut sheet = Sheet { shapes: Vec::with_capacity(self.shapes + 64), new_letters: Vec::new(), new_pictures: std::mem::take(&mut self.new_pictures), new_painted: Vec::new(), scale: self.letters.dots() };
         let mut tips = std::mem::take(&mut self.tips);
         let mut show = Show {
             pen: Pen::new(&mut sheet, &mut self.letters, self.noted.is_some()),
+            painted: &mut self.painted,
             layouts: &mut self.layouts,
             memory: &mut self.memory,
             hand: &mut self.hand,

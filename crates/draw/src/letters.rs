@@ -9,6 +9,9 @@ const WIDE: u32 = 2048;
 const FIRST: u32 = 512;
 const TALLEST: u32 = 4096;
 
+/// The small pictures of things are kept under numbers that no other picture can have.
+pub(crate) const PAINTED: u64 = 1 << 49;
+
 struct Kept { wide: u32, high: u32, dots: Vec<u8>, place: Option<[u32; 2]> }
 
 /// Where a letter lies on the sheet, in dots.

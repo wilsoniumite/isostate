@@ -352,7 +352,7 @@ pub(crate) fn grows_with_hills(piece: &Piece) -> bool {
     matches!(
         &piece.what,
         PieceWhat::Way(
-            WayPart::StoneArch { .. } | WayPart::TimberBridge { .. } | WayPart::IronBridge { .. } | WayPart::Truss { .. } | WayPart::ConcreteBridge { .. }
+            WayPart::StoneArch { .. } | WayPart::TimberBridge { .. } | WayPart::IronBridge { .. } | WayPart::Truss { .. } | WayPart::ConcreteBridge { .. } | WayPart::Cable { .. }
                 | WayPart::Pier { .. } | WayPart::Lock { .. }
         )
     )
@@ -364,7 +364,7 @@ pub(crate) fn is_lived_in(piece: &Piece) -> bool {
         PieceWhat::House(h) => h.state == State::InUse,
         PieceWhat::Plant(p) => p.state == State::InUse,
         PieceWhat::Public(_) | PieceWhat::Farm(_) => true,
-        PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::SignalBox | WayPart::LockCottage | WayPart::TollHouse | WayPart::PetrolStation | WayPart::Lighthouse),
+        PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::SignalBox | WayPart::LockCottage | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::Lighthouse),
         _ => false,
     }
 }

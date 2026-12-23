@@ -1,6 +1,7 @@
 //! The cards of whoever acts without standing on the map, and of whatever is known: a firm,
 //! a bank, a group of people, a trade, a want, a kind of way, a plant, an animal.
 
+use super::pictured;
 use super::cards::{from_its_part, head, story, thing_link};
 use super::timeline::{Wanted, graph};
 use super::Ctx;
@@ -108,7 +109,7 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
         let met = f64::from(*g.met.get(w.index())?);
         let look = if met < 0.5 { TextLook::Bad } else { TextLook::Small };
         Some(row(8.0, vec![
-            wide(130.0, El::Term { text: c.thing(Thing::Want(w)), look, tip: tip(format!("want.{}", want.name)).figure(c.figure(&["want_met"], At::GroupWant(id, w))), act: Some(Act::Choose(Thing::Want(w))) }),
+            wide(130.0, pictured::filled(c, Thing::Want(w), 17.0, El::Term { text: c.thing(Thing::Want(w)), look, tip: tip(format!("want.{}", want.name)).figure(c.figure(&["want_met"], At::GroupWant(id, w))), act: Some(Act::Choose(Thing::Want(w))) })),
             fill(gauge(met, if met < 0.5 { inks::falls() } else { inks::part(2) }, 8.0)),
             wide(40.0, small(c.num(met, Unit::Share))),
         ]))

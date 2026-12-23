@@ -3,7 +3,7 @@
 
 use crate::card::Card;
 use crate::hand;
-use crate::letters::Letters;
+use crate::letters::{Letters, PAINTED};
 use crate::sheet::{ICON, Rect, Rgba, Shape, Sheet};
 use bytemuck::{Pod, Zeroable};
 use std::f32::consts::TAU;
@@ -100,6 +100,14 @@ impl<'a> Marks<'a> {
                     ..Default::default()
                 };
                 self.upright(at.x * k, at.y * k, at.x * k + wide, at.y * k + high, mark);
+            }
+            Shape::Painted { id, at, solid } => {
+                if let Some(f) = self.pictures.find(self.card, PAINTED | *id as u64) {
+                    let [wide, high] = f.size;
+                    let [x, y] = at.map(|v| (v * k).round());
+                    let mark = Mark { fill: [1.0, 1.0, 1.0, *solid], edge: [wide * 0.5, high * 0.5, 0.0, 0.0], shape: [PICTURE, 0.0, 0.0, 0.0], more: [f.at[0], f.at[1], f.at[0] + wide, f.at[1] + high], ..Default::default() };
+                    self.upright(x, y, x + wide, y + high, mark);
+                }
             }
             Shape::Clip(r) => {
                 let c = self.clip();

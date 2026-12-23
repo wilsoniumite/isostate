@@ -8,6 +8,7 @@ use crate::eye::View;
 use crate::face::{self, Face};
 use crate::inks::{Palette, light as to_light};
 use crate::inside::{FallRow, Inside, PoolRow, STEP, Targets, maps_group, overlay_group, things_group};
+use crate::letters::PAINTED;
 use crate::lists::Orders;
 use crate::marks::{Mark, Marks};
 use crate::names::Names;
@@ -33,6 +34,7 @@ impl Inside {
             let dots = p.dots.chunks_exact(3).flat_map(|d| [d[0], d[1], d[2], 255]).collect();
             self.pictures.keep(p.id as u64, p.wide, p.high, dots);
         }
+        for p in &frame.sheet.new_painted { self.pictures.keep(PAINTED | p.id as u64, p.wide, p.high, p.dots.clone()); }
     }
 
     /// Follows what is to be shown and works out from where it is seen. The number stands for

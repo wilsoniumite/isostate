@@ -177,11 +177,11 @@ fn knob(st: &State, n: usize, k: &planet::Knob) -> El<Act> {
     // highest, with the present one marked. Where none is drawn the value stands alone.
     let step = ((now - k.lo) / (k.hi - k.lo) * 4.0).round() as usize;
     let slide = SLIDERS.get(n).copied().unwrap_or(|_| Act::Nothing);
-    let strip: Vec<El<Act>> = (0..crate::gallery::STEPS)
-        .filter_map(|i| {
-            let to = k.lo + (k.hi - k.lo) * i as f64 / (crate::gallery::STEPS - 1) as f64;
-            Some(El::Picture { picture: st.gallery.strip(k.name, i)?, wide: 50.0, high: 41.0, on: i == step, tip: None, act: Some(slide(to)) })
-        })
+    const STEPS: usize = 5;
+    let strip: Vec<El<Act>> = (0..STEPS)
+        .map(|i| (i, st.icons.find(&format!("planet.strip.{}.{i}", k.name))))
+        .filter(|(_, icon)| st.icons.is_drawn(*icon))
+        .map(|(i, icon)| El::Icon { icon, size: if i == step { 50.0 } else { 38.0 }, tip: None, act: Some(slide(k.lo + (k.hi - k.lo) * i as f64 / (STEPS - 1) as f64)) })
         .collect();
     let mut out = vec![
         pair(term(st.w(&word), TextLook::Small, about), El::Text { text: value, look: if differs { TextLook::Number } else { TextLook::Faint } }),

@@ -44,6 +44,7 @@ mod wild;
 mod woods;
 
 pub use ball::Ball;
+pub use drawn::pictures;
 pub use layer::*;
 pub use things::GIVENS;
 

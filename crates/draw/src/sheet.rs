@@ -24,6 +24,8 @@ pub struct Sheet {
     pub new_letters: Vec<Letter>,
     /// Pictures in many colours seen for the first time, or changed since.
     pub new_pictures: Vec<Picture>,
+    /// Small pictures of things seen for the first time.
+    pub new_painted: Vec<Painted>,
     /// Points to dots of the screen.
     pub scale: f32,
 }
@@ -45,27 +47,21 @@ pub enum Shape {
     /// One of [`Sheet::new_pictures`], this one's or an earlier sheet's, with round corners. It
     /// fills the box, and what is too long or too high for it is left out at both sides alike.
     Picture { id: u32, at: Rect, round: f32 },
+    /// A small picture of a thing in its own colours, handed over in [`Sheet::new_painted`]; `solid`
+    /// below 1 lets the page show through. It is as large as its own dots.
+    Painted { id: u32, at: [f32; 2], solid: f32 },
     /// Everything until the matching `Unclip` is cut off at this box.
     Clip(Rect),
     Unclip,
 }
 
-/// A picture in many colours: a kept game as it was left, a planet, what a setting does.
+/// A picture in many colours that was taken and not drawn: a kept game as it was left, a planet.
 #[derive(Clone, Debug)]
 pub struct Picture { pub id: u32, pub wide: u32, pub high: u32, /** Red, green and blue of each dot. */ pub dots: Arc<Vec<u8>> }
 
-impl Picture {
-    /// A piece of it as a picture of its own.
-    pub fn part(&self, id: u32, from: [u32; 2], size: [u32; 2]) -> Picture {
-        let mut dots = Vec::with_capacity((size[0] * size[1] * 3) as usize);
-        for y in from[1]..(from[1] + size[1]).min(self.high) {
-            let at = |x: u32| ((y * self.wide + x.min(self.wide)) * 3) as usize;
-            dots.extend_from_slice(&self.dots[at(from[0])..at(from[0] + size[0])]);
-        }
-        dots.resize((size[0] * size[1] * 3) as usize, 0);
-        Picture { id, wide: size[0], high: size[1], dots: Arc::new(dots) }
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Letter { pub id: u32, pub wide: u32, pub high: u32, /** One byte a dot: how much ink. */ pub dots: Vec<u8> }
+
+/// Four bytes a dot, row by row: red, green, blue as they are written on a page, and how solid.
+#[derive(Clone, Debug)]
+pub struct Painted { pub id: u32, pub wide: u32, pub high: u32, pub dots: Vec<u8> }

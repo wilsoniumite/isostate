@@ -172,6 +172,22 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   makes.
 * The crowd in the sounds comes from people() in sound/src/made/towns.rs, one number for a town.
   Nobody has listened yet.
+* Solar panels stand square to the street of their field and not to the sun. `Making::vessels` in
+  scene would have to turn what is a `PanelRow` to the south, or to the north in the other half.
+* A mill made into flats is drawn (`Style::MillFlats`), and nobody makes one yet: that waits for the
+  rule by which works become homes.
+* A country mill has 310 m2 of ground (`facts/goods/food.toml`), and everything stands on its ground two
+  and a half times larger than life. So it is drawn as a tower three metres wide. The mill would have to
+  reach over its edge where the field beside it is free, or be given the bank and the pond it has in life.
+* A wind farm shows as many turbines as can turn inside its yard, mostly one. In life they stand in the
+  fields of others, and `begin` in building asks for no such ground.
+* Each small picture is painted when a page first shows it, some three thousandths of a second each.
+  A page of forty new ones stumbles for a tenth of a second. If that is felt, paint them on another
+  thread and let `ui` show the quiet square until they come.
+* Seven settings of a planet have no row of small planets yet: ages, stiff crust, sky squeeze, river
+  load, wandering rivers, cold spells, oil. From afar they show too little; a cut or a valley would do.
+* A town laid out for 2020 (`view --town`) still has its workhouses, and `view --cut` means two
+  things: how much of the region is lived, and that the land is cut open.
 
 ## What the player has now, and where it is thin (23 December 2026)
 
@@ -183,9 +199,6 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   others were building on the same computer. The loading page says what one waits for and how one gets
   about. What would help most: a packed copy brings each ready planet with a region already begun, kept
   as a game of 1 January 1750.
-* The strips beside a planet's settings show one planet, number 26, on a coarse net. For settings that
-  move the continents (plates, stiff crust, wear) the five pictures differ by chance as much as by the
-  setting; five numbers side by side would tell more.
 * **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
   before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
   23 December, eight threads, 15 minutes) and nobody in 120 by 160 km of its middle either, with all
@@ -207,6 +220,7 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   not from the trees that `fields` puts there, so a wood can have a name and few trees.
 * Hills, bays and rivers cannot be renamed by the player yet. Only the first page of a game's own words is
   in the language of the reader: names are English in every language.
-* The scripts for macOS and Linux and the workflow have never been run, only read and checked for slips.
+* The script for macOS and the workflow have never been run. That for Linux was run on Windows with a program
+  that was built already, and packed as it should.
 * Deaths beyond the usual are told against 35 in a thousand a year at most (`marks.rs`), by memory of
   Wrigley and Schofield.

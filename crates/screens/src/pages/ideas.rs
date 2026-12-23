@@ -219,7 +219,7 @@ fn tree(c: &Ctx, stands: &[Stand], shown: &[IdeaId], branch: &str) -> El<Act> {
 }
 
 /// An idea has a picture of its own, or else that of its branch.
-fn picture(c: &Ctx, i: &facts::Idea) -> ui::Icon {
+pub(crate) fn picture(c: &Ctx, i: &facts::Idea) -> ui::Icon {
     let own = c.icon(&format!("idea.{}", i.name));
     if c.st.icons.is_drawn(own) { own } else { c.icon(&format!("branch.{}", i.branch)) }
 }

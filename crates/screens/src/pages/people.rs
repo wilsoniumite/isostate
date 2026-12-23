@@ -4,7 +4,7 @@
 
 use super::goods::{head, spare};
 use super::timeline::{Wanted, graph};
-use super::{Ctx, cards};
+use super::{Ctx, cards, pictured};
 use crate::act::Act;
 use crate::figures;
 use crate::held::{self, Rank};
@@ -120,6 +120,9 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
 // ---------------------------------------------------------------- groups
 
+/// The name of a way of living with a picture before it.
+fn same_wide(icon: ui::Icon) -> impl FnOnce(El<Act>) -> El<Act> { move |name| row(5.0, vec![pictured::plain(icon, 19.0), fill(name)]) }
+
 fn kind_name(c: &Ctx, k: &Kind) -> String { k.trade.map_or_else(|| c.w(lives_on(k.lives)), |t| c.thing(Thing::Trade(t))) }
 
 fn groups(c: &Ctx, f: &Folk) -> El<Act> {
@@ -175,12 +178,12 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             TableRow {
                 key,
                 cells: vec![
-                    El::Term {
+                    k.trade.map_or_else(|| same_wide(c.icon(lives_on(k.lives))), |t| same_wide(c.icon(&format!("trade.{}", c.facts().trades[t].name))))(El::Term {
                         text: if twice(k.trade) { format!("{} · {}", kind_name(c, k), c.w(&format!("{word}.short"))) } else { kind_name(c, k) },
                         look: TextLook::Body,
                         tip: about.part("group.school", k.school, Unit::Years).part("group.coin", k.coin, Unit::Pounds).see(word),
                         act: k.trade.map(|t| Act::Choose(Thing::Trade(t))),
-                    },
+                    }),
                     body(c.st.words.short(k.heads, Unit::Count)),
                     small(k.trade.and_then(|t| wage(c, t)).map_or_else(dash, |w| c.st.words.short(w, Unit::PoundsAnHour))),
                     small(buys(k).map_or_else(dash, |b| c.num(b, Unit::Ratio))),
@@ -213,7 +216,7 @@ fn wants(c: &Ctx, f: &Folk) -> El<Act> {
     for (w, want) in c.facts().wants.iter() {
         let met = f.met.get(w.index()).copied().unwrap_or_default();
         let name = El::Term { text: c.thing(Thing::Want(w)), look: TextLook::Body, tip: tip(format!("want.{}", want.name)), act: Some(Act::Choose(Thing::Want(w))) };
-        let mut kids = vec![wide(110.0, name)];
+        let mut kids = vec![wide(110.0, pictured::filled(c, Thing::Want(w), 19.0, name))];
         // Nothing stands under a way of living that nobody here has, and less than one in a
         // hundred is as good as nothing.
         kids.extend(met.iter().zip(LIVINGS).map(|(m, l)| {
