@@ -24,6 +24,14 @@ const WORKS_FROM_M: f64 = 9000.0;
 
 struct Name { at: [f64; 2], text: String, of: Thing, weight: f64, key: Key, up_m: f64 }
 
+/// How much higher the name of a town stands when the town is small on the window, so that it
+/// hides what lies behind the town and not its roofs. From near by there is room between them.
+fn over(people: f64, far_m: f64) -> f64 {
+    // About as far as its houses reach, at twenty thousand people to a square kilometre.
+    let reach = maths::sqrt(people / 20_000.0 / maths::PI) * 1000.0 + 60.0;
+    1.2 * reach * maths::ease(8.0, 24.0, far_m / reach)
+}
+
 pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
@@ -32,7 +40,7 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     for (id, t) in sight.board.towns_alive() {
         let (x, y) = t.middle.m();
         // A little above the roofs.
-        names.push(Name { at: [x, y], text: t.name.clone(), of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 });
+        names.push(Name { at: [x, y], text: t.name.clone(), of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64) });
     }
     if eye.far < WORKS_FROM_M {
         for (id, w) in sight.board.works.iter() {

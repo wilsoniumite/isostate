@@ -55,10 +55,10 @@ pub(crate) enum Where {
 
 /// The market place and the roads that meet there: which way each of them goes, and the road
 /// itself if it is there already.
-pub(crate) struct Heart { pub at: Spot, pub roads: Vec<(f64, Option<Line>)>, pub market: bool, pub quay: bool, pub barriers: Vec<Laid> }
+pub(crate) struct Heart { pub at: Spot, pub roads: Vec<(f64, Option<Line>)>, pub market: bool, pub quay: bool, pub barriers: Vec<Laid>, pub kept: Vec<Ring> }
 
 impl Heart {
-    pub fn new(at: Spot, roads: Vec<f64>, market: bool, quay: bool) -> Heart { Heart { at, roads: roads.into_iter().map(|h| (h, None)).collect(), market, quay, barriers: Vec::new() } }
+    pub fn new(at: Spot, roads: Vec<f64>, market: bool, quay: bool) -> Heart { Heart { at, roads: roads.into_iter().map(|h| (h, None)).collect(), market, quay, barriers: Vec::new(), kept: Vec::new() } }
 }
 
 pub(crate) struct Ages<'a> {
@@ -134,7 +134,7 @@ impl Ages<'_> {
     pub fn grow(&self, heart: &Heart, past: &Past, yards: &[Yard]) -> Grown {
         let empty = Grown { streets: Vec::new(), kept: Vec::new(), reach_m: 0.0 };
         let Some(tract) = self.land.tract_at(heart.at) else { return empty };
-        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: Vec::new(), kept: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
+        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
         let mut yards: Vec<(usize, Yard)> = yards.iter().copied().enumerate().collect();
         yards.sort_by_key(|y| (y.1.year, y.0));
         let mut yards = yards.into_iter().peekable();

@@ -550,7 +550,13 @@ impl Cutting<'_, '_> {
             },
             Use::Meadow => self.put(&p, Cloth::Meadow { tract }, tract, out),
             Use::Orchard => self.put(&p, Cloth::Plain(GroundInk::Meadow), tract, out),
-            Use::Planted => self.put(&p, Cloth::Plain(GroundInk::ForestFloor), tract, out),
+            // Seedlings are set in grass, and it is years before they shade it out.
+            Use::Planted => {
+                const SHADE_YEARS: f64 = 9.0;
+                let day = self.scope.when.day;
+                let since = self.scope.sight.land.tracts.get(tract).map_or(0.0, |t| t.held.iter().filter(|h| h.what == Use::Planted).map(|h| day.years_since(h.since)).fold(0.0, f64::max));
+                if since < SHADE_YEARS { self.open(p, None, tract, out) } else { self.put(&p, Cloth::Plain(GroundInk::ForestFloor), tract, out) }
+            }
             Use::Pasture => self.open(p, None, tract, out),
             Use::Wood => self.open(p, self.spread.kept_woods(plan.stock.held as f64), tract, out),
             // Yards, gardens and streets have ground of their own (`things::streets`). What is left

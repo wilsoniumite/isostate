@@ -24,6 +24,8 @@ pub struct Sample<'a> {
     pub roads: Vec<Line>,
     /// Railways and canals, and half the width that each keeps.
     pub barriers: Vec<(Line, f64)>,
+    /// Ground that no street or house may take: a station's.
+    pub kept: Vec<Ring>,
     pub yards: &'a [SampleYard],
 }
 
@@ -78,7 +80,7 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         let apart = |a: f64| { let d = (a - h).rem_euclid(maths::TAU); d.min(maths::TAU - d) };
         if roads.len() < 4 && there.iter().all(|a| apart(*a) > 0.7) { roads.push((h, None)); }
     }
-    let heart = Heart { at: s.at, roads, market: true, quay: crate::place::has_landing(land, s.at), barriers: s.barriers.iter().map(|(l, half)| Laid::new(l.clone(), *half, 0.0)).collect() };
+    let heart = Heart { at: s.at, roads, market: true, quay: crate::place::has_landing(land, s.at), barriers: s.barriers.iter().map(|(l, half)| Laid::new(l.clone(), *half, 0.0)).collect(), kept: s.kept.clone() };
     let yards: Vec<Yard> = s
         .yards
         .iter()

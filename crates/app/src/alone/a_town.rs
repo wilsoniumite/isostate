@@ -85,7 +85,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
 
     // Its yards: first what it has in common, then its works.
     let mut yards: Vec<SampleYard> = Vec::new();
-    let shape = Sample { at, people: a.people, year: a.year, chance, roads: roads.clone(), barriers: Vec::new(), yards: &[] };
+    let shape = Sample { at, people: a.people, year: a.year, chance, roads: roads.clone(), barriers: Vec::new(), kept: Vec::new(), yards: &[] };
     let grew_to = |people: f64| (1300..=a.year).find(|y| world::people_in(&shape, *y) >= people);
     for (key, since, each, from, stands) in IN_COMMON {
         let Some(what) = all.build(key) else { continue };
@@ -114,7 +114,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
         yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if clerks(w) { Stands::Middle } else if wet { Stands::Water } else { Stands::Edge } });
     }
 
-    let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, yards: &yards };
+    let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, kept: rail.iter().map(|r| r.station.clone()).collect(), yards: &yards };
     let begun = crate::pace::now();
     let (streets, kept, _) = world::sample(&land, all, &givens, day, &asked);
 
@@ -232,7 +232,7 @@ struct Rail { lines: Vec<Line>, station: Ring, gate: Spot }
 fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, chance: Chance, day: Day) -> Option<Rail> {
     let kind = *all.find.way_kind.get(if a.year >= 1935 { "electric_railway" } else { "railway" })?;
     let k = &all.way_kinds[kind];
-    let shape = Sample { at, people: a.people, year: a.year, chance, roads: Vec::new(), barriers: Vec::new(), yards: &[] };
+    let shape = Sample { at, people: a.people, year: a.year, chance, roads: Vec::new(), barriers: Vec::new(), kept: Vec::new(), yards: &[] };
     let then = world::people_in(&shape, 1845);
     let off = 90.0 + (then * 62.0 / std::f64::consts::PI).sqrt();
     let dry = |s: Spot| land.under(s).is_some_and(|u| u.wet == Wet::Dry && u.slope < 0.06);
@@ -287,11 +287,32 @@ fn sidings(all: &Catalogue, land: &Land, ways: &mut Ways, board: &Board, id: Tow
         let ask = LineAsk { kind, from, to: gate, use_km: 4000.0, use_m_up: 60.0, reuse: false, most: f64::INFINITY, known: Vec::new() };
         let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { continue };
         if plan.length_m > 4.0 * from.far(gate) { continue; }
+        if !between_houses(land, &plan.line, gate, day) { continue; }
         let Ok(WayDone::Two(..) | WayDone::Node(_)) = ways.act(WayAct::Branch { link, at: from }, day) else { continue };
         let (Some(a), Ok(WayDone::Node(b))) = (ways.nodes.iter().filter(|(_, n)| n.gone.is_none()).min_by(|a, b| a.1.at.far(from).total_cmp(&b.1.at.far(from))).map(|n| n.0), ways.act(WayAct::Node { at: gate, what: NodeWhat::Junction }, day)) else { continue };
         if ways.act(WayAct::Open { plan: Box::new(plan), ends: [a, b], owner: Party::State, lanes: 1 }, day).is_ok() { laid += 1; }
     }
     eprintln!("    {laid} works have a siding");
+}
+
+/// Whether a track runs through nobody's yard and across hardly a plot. Streets it may cross.
+fn between_houses(land: &Land, line: &Line, gate: Spot, day: Day) -> bool {
+    const EACH_M: f64 = 10.0;
+    const MOST_M: f64 = 30.0;
+    let around = line.bounds().grown(150.0);
+    let (sites, streets) = (land.sites_in(&around, day), land.streets_in(&around, day));
+    let mut on_plots = 0.0;
+    for n in 1..(line.length_m() / EACH_M) as usize {
+        let Some((s, _)) = line.at(n as f64 * EACH_M) else { break };
+        if s.far(gate) < 25.0 { continue; }
+        if sites.iter().any(|i| { let i = &land.sites[*i]; !matches!(i.what, SiteUse::Way(_)) && i.edge.holds(s) }) { return false; }
+        // In a street it is only crossing; beside one it goes through somebody's house.
+        let far = |t: &StreetId| { let t = &land.streets[*t]; t.line.nearest_within(s, (t.half_m + t.deep_m) as f64).map(|n| n.2 - t.half_m as f64) };
+        let near: Vec<f64> = streets.iter().filter_map(far).collect();
+        if !near.is_empty() && near.iter().all(|f| *f > 6.0) { on_plots += EACH_M; }
+        if on_plots > MOST_M { return false; }
+    }
+    true
 }
 
 /// The year in which a works was built: sometime since anybody knew how, and more of them late.
