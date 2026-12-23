@@ -44,6 +44,13 @@ pub struct TownDay {
     pub off: Vec<f32>,
     pub short: Vec<f32>,
     pub placed: Vec<f32>,
+    /// Of those, the young that were killed in their first weeks today.
+    pub calves: Vec<f32>,
+    /// Dry tonnes that herds did not find where they stood, those they found by walking to somebody
+    /// else's grass, and what stood there ready to be bitten and was not.
+    pub lacked: f32,
+    pub walked: f32,
+    pub spare: f32,
     /// Harvest of today and what it would have been in a usual year, in pounds.
     pub harvest: [f32; 2],
 }
@@ -52,7 +59,7 @@ impl TownDay {
     fn of(town: u32, lay: &Lay) -> Self {
         let herds = || vec![0.0; lay.herds.len()];
         let crops = || vec![0.0; lay.crops.len()];
-        Self { town, reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), ..Self::default() }
+        Self { town, reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), calves: herds(), ..Self::default() }
     }
     fn add(&mut self, o: &TownDay) {
         let sum = |a: &mut [f32], b: &[f32]| a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
@@ -64,7 +71,11 @@ impl TownDay {
         sum(&mut self.off, &o.off);
         sum(&mut self.short, &o.short);
         sum(&mut self.placed, &o.placed);
+        sum(&mut self.calves, &o.calves);
         sum(&mut self.harvest, &o.harvest);
+        self.lacked += o.lacked;
+        self.walked += o.walked;
+        self.spare += o.spare;
         self.hay += o.hay;
         self.corn += o.corn;
         self.dung += o.dung;
@@ -392,9 +403,14 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     let under_crop: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let mown = slots[HAY].days < 120;
     let ha = g[PASTURE] + g[COMMON] + 0.35 * (g[PLOUGH] - under_crop).max(0.0) + 0.5 * g[IDLE] + 0.12 * g[WOOD] + if mown { 0.6 * g[MEADOW] } else { 0.0 };
-    let grows = grass_grows(now.c, now.mm, p.wet) * r.grass * (0.5 + 0.7 * p.good) * (0.35 + 0.65 * live.turf);
+    let grows = grass_grows(now.c, now.mm, p.wet) * r.grass * p.grass_fed * (0.5 + 0.7 * p.good) * (0.35 + 0.65 * live.turf);
     live.sward = (live.sward + grows * (1.0 - live.sward / r.full).max(0.0) - live.sward * r.wilts).max(0.0);
+    // Other people's herds, that found nothing where they stood. Nobody lets them bite it short.
+    let left = if live.sward > 2.0 * r.worn { ha * live.sward * r.bite } else { 0.0 };
     if live.herds.iter().all(|h| h.kind == NONE) {
+        sum.spare += left;
+        if ha > 0.0 { live.sward -= left * tf.winters.visited / ha; }
+        live.guests += (left * tf.winters.visited - live.guests) / 7.0;
         live.turf = (live.turf + (1.0 - live.turf) * r.heals).min(1.0);
         return;
     }
@@ -403,8 +419,9 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     let (mut grass, mut corn, mut at_the_door) = (0.0f32, 0.0f32, 0.0f32);
     for h in live.herds.iter().filter(|h| h.kind != NONE) {
         let k = &lay.herds[h.kind as usize];
-        let feed = h.heads * k.eats * (1.0 - k.grass) / year;
-        grass += h.heads * k.eats * k.grass / year;
+        let eats = k.eats_with(tf.rears.get(h.kind as usize).copied().unwrap_or(k.reared));
+        let feed = h.heads * eats * (1.0 - k.grass) / year;
+        grass += h.heads * eats * k.grass / year;
         corn += feed;
         if k.shed { at_the_door += feed; }
     }
@@ -413,7 +430,17 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     let scraps = at_the_door.min(falls / year);
     corn -= scraps;
     let eaten = if ha > 0.0 { grass.min(ha * live.sward * r.bite) } else { 0.0 };
-    if ha > 0.0 { live.sward -= eaten / ha; }
+    let left = (left - eaten).max(0.0);
+    let guests = left * tf.winters.visited;
+    if ha > 0.0 { live.sward -= (eaten + guests) / ha; }
+    let walked = (grass - eaten) * tf.winters.finds;
+    sum.lacked += grass - eaten;
+    sum.walked += walked;
+    sum.spare += left;
+    live.guests += (guests - live.guests) / 7.0;
+    live.away += (if grass > 0.0 { walked / grass } else { 0.0 } - live.away) / 7.0;
+    // What the walking has not found comes out of the barn.
+    let eaten = eaten + walked;
     sum.hay += grass - eaten;
     sum.corn += corn;
     // Bitten to the ground the turf goes, and it is slow to come back.
@@ -429,7 +456,10 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     for h in live.herds.iter_mut().filter(|h| h.kind != NONE) {
         let k = &lay.herds[h.kind as usize];
         let kind = h.kind as usize;
-        let born = h.heads * k.young * r.lives * fed * fed / year;
+        let rears = tf.rears.get(kind).copied().unwrap_or(k.reared);
+        let all_born = h.heads * k.born * r.lives * fed * fed / year;
+        let born = all_born * rears;
+        sum.calves[kind] += all_born - born;
         let old = h.heads / k.life / year;
         let lost = h.heads * (0.85 - fed).max(0.0) * r.starves;
         // Nobody lets a pig starve in its sty: what cannot be fed there is killed for its meat.
@@ -437,7 +467,9 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
         // While corn costs more than such a beast brings, only as many are wanted as it pays
         // for (`week::what_beasts_bear`). The tract's own day decides about the rest.
         let pays = tf.pays.get(kind).copied().unwrap_or(1.0);
-        let want = if pays < 1.0 { (h.want * pays).max(h.want.min(falls / (k.eats * (1.0 - k.grass)).max(1e-3))) } else { h.want };
+        // And of those that live on hay as many as the barn will carry to the next grass.
+        let pays = if k.shed { pays } else { pays.min(tf.winters.carries) };
+        let want = if !k.shed && pays < 1.0 { h.want * pays } else if pays < 1.0 { (h.want * pays).max(h.want.min(falls / (k.eats * (1.0 - k.grass)).max(1e-3))) } else { h.want };
         let lacks = (want - h.heads).max(0.0);
         let keep = (born - old).min(lacks / 45.0).max(0.0);
         let bought = lacks * tf.restock.get(kind).copied().unwrap_or(0.0);

@@ -5,16 +5,19 @@
 //! nearest to it go first, and each year's timber comes from a little further away and is a
 //! little dearer. Nothing is taken that costs more to fetch than it brings. What is left
 //! alone grows back, day by day (`grow`). Fish follow the same rule from the landings
-//! (`yards`).
+//! (`yards`). In a wood that somebody holds he has a say in what is ready to be felled
+//! (`forest`).
 
+use crate::forest;
 use crate::given::*;
 use crate::plot::*;
 use crate::prices;
 use crate::tools::*;
-use crate::town::TownFarm;
+use crate::town::{TAG_PAY, TownFarm};
 use crate::week::Rows;
 use base::*;
-use board::Look;
+use board::{Look, Tray};
+use books::{BookAct, Why};
 
 /// Something to be had on a tract: pounds to fetch a measure, and how many there are.
 pub struct Source {
@@ -77,15 +80,18 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let steep = 1.0 + 2.0 * rows.lay.place[*i as usize].slope as f64;
         let cost = look.given(&FELL_HOURS) * steep * hour + road * weight * goes;
         for (rows_of, kind, ages) in [(false, w.kind, &w.ages), (true, w.plant, &w.rows)] {
-            let Some(Some((m3, _))) = lay.kinds.get(kind as usize) else { continue };
+            let Some(Some((m3, years))) = lay.kinds.get(kind as usize) else { continue };
             for a in RIPE..AGES {
-                let there = (ages[a] * m3 * GROWN[a]) as f64;
+                // What whoever holds the wood is ready to part with.
+                let there = (ages[a] * m3 * GROWN[a]) as f64 * forest::may_fell(w, &rows.ground[*i as usize], rows_of, a, *years as f64)[0];
                 // Old trees before young ones, planted before wild: they were planted for it.
                 if there > 0.5 { stems.push(Source { cost, tract: *i, there, part: a as u8 + if rows_of { 16 } else { 0 } }); }
             }
         }
     }
     let mut got = 0.0;
+    // Pounds that this week's felling leaves in the state's forests.
+    let mut stumpage = 0.0;
     // Last week's hands say how much of a plan is really felled.
     let done = tf.got[FELLING].clamp(0.05, 1.0) as f64;
     for (n, takes) in nearest_first(&mut stems, price, want) {
@@ -93,11 +99,13 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let (planted, age) = (s.part >= 16, (s.part % 16) as usize);
         changes.push(Change::Fell { tract: s.tract, rows: planted, age, ha: (takes * done / per_ha(rows, s.tract, planted, age).max(1e-6)) as f32 });
         got += takes;
+        if of_state(rows, s.tract, planted) { stumpage += takes * done * (price - s.cost).max(0.0); }
     }
     tf.felling = (got / 7.0) as f32;
 
     // Firewood that coppices and branches do not give is cut in the woods, from trees of
     // any size but the smallest. A hearth does not mind.
+    tf.stumpage = stumpage as f32;
     let Some(fire) = lay.ids.firewood else { return };
     let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize]) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
     if want <= 0.0 { return; }
@@ -109,19 +117,54 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let road = rows.farms[*i as usize].road.tonne as f64;
         let steep = 1.0 + 2.0 * rows.lay.place[*i as usize].slope as f64;
         let cost = look.given(&CORD_HOURS) * steep * hour + road * goes;
-        for a in 1..RIPE {
-            let there = w.ages[a] as f64 * per_ha(rows, *i, false, a) * weight;
-            if there > 0.5 { cords.push(Source { cost, tract: *i, there, part: a as u8 }); }
+        for (planted, kind, ages) in [(false, w.kind, &w.ages), (true, w.plant, &w.rows)] {
+            let Some(Some((_, years))) = lay.kinds.get(kind as usize) else { continue };
+            for a in 1..RIPE {
+                let [felled, thinned] = forest::may_fell(w, &rows.ground[*i as usize], planted, a, *years as f64);
+                let there = ages[a] as f64 * per_ha(rows, *i, planted, a) * weight;
+                let part = a as u8 + if planted { 16 } else { 0 };
+                if there * felled > 0.5 { cords.push(Source { cost, tract: *i, there: there * felled, part }); }
+                // From a stand that is to grow old only what is in the way of the others is taken.
+                let thins = there * thinned * look.given(&THINNED) / 52.0;
+                if thins > 0.01 { cords.push(Source { cost, tract: *i, there: thins, part: part + THINS }); }
+            }
         }
     }
     let mut got = 0.0;
     for (n, takes) in nearest_first(&mut cords, price, want) {
         let s = &cords[n];
-        let t_ha = per_ha(rows, s.tract, false, s.part as usize) * weight;
-        changes.push(Change::Fell { tract: s.tract, rows: false, age: s.part as usize, ha: (takes * done / t_ha.max(1e-6)) as f32 });
         got += takes;
+        let (planted, age) = (s.part & 16 > 0, (s.part & 15) as usize);
+        if of_state(rows, s.tract, planted) { stumpage += takes * done * (price - s.cost).max(0.0); }
+        if s.part >= THINS { continue; }
+        let t_ha = per_ha(rows, s.tract, planted, age) * weight;
+        changes.push(Change::Fell { tract: s.tract, rows: planted, age, ha: (takes * done / t_ha.max(1e-6)) as f32 });
     }
     tf.cords = (got / 7.0) as f32;
+    tf.stumpage = stumpage as f32;
+}
+/// Marks what is thinned out of a stand and not felled with it.
+const THINS: u8 = 32;
+
+/// Does the state's purse get what is left of the price? Of the trees that came by themselves only
+/// if most of the wood here is the state's.
+fn of_state(rows: &Rows, tract: u32, planted: bool) -> bool {
+    let i = tract as usize;
+    rows.woods[i].keeper == forest::Keeper::State && (planted || forest::held(&rows.ground[i]) > 0.5)
+}
+
+/// Every week the farms, whose carts and axes are hired for it, pay the state for what stood in its
+/// forests, less the wages of its foresters.
+pub fn pay_the_state(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], out: &mut Tray) {
+    let ha: f32 = list.iter().map(|i| *i as usize).filter(|i| rows.woods[*i].keeper == forest::Keeper::State).map(|i| rows.ground[i][WOOD] + rows.ground[i][PLANTED]).sum();
+    if ha <= 0.0 { return; }
+    let hours = ha as f64 * look.given(&FORESTER_HOURS) / 52.0;
+    tf.cleared_at = (tf.cleared_at * tf.backlog + tf.wage * hours as f32) / (tf.backlog + hours as f32).max(1e-6);
+    tf.backlog += hours as f32;
+    let owes = tf.stumpage as f64 - hours * tf.wage as f64;
+    let (Some(from), Some(to)) = (tf.purse, look.books.purses_of(Party::State).first().copied()) else { return };
+    let most = Coin::from_f64(owes.max(0.0));
+    if most.is_some() { out.book(Party::Farms(town), TAG_PAY, BookAct::Pay { from, to, most, why: Why::Rent }); }
 }
 
 /// Cubic metres on a hectare of trees of one age.

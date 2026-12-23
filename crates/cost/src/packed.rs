@@ -479,7 +479,7 @@ fn order(all: &Catalogue) -> Vec<RecipeId> {
     }
     for herd in all.herds.rows() {
         have(herd.good);
-        herd.gives.iter().chain(&herd.killed).for_each(|g| have(g.0));
+        herd.leaves().for_each(&mut have);
     }
     all.good(facts::load::TIMBER).into_iter().for_each(&mut have);
 

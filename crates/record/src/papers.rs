@@ -49,6 +49,7 @@ fn matters(what: What) -> (f32, f32) {
         PriceRan => (1.0, 0.0),
         HarvestPoor => (0.8, 0.0),
         HarvestGood => (0.5, 0.0),
+        WoodKept => (0.3, 1.2),
         WayOpened => (0.8, 3.5),
         WayBettered => (0.5, 3.5),
         WayClosed => (0.6, 0.0),

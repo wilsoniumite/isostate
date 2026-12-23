@@ -19,7 +19,7 @@ pub(crate) const KINDS: [&str; 8] = ["hunger", "harvests", "markets", "towns", "
 pub(crate) fn kind(what: What) -> &'static str {
     match what {
         What::Hunger | What::Sickness => "hunger",
-        What::HarvestPoor | What::HarvestGood => "harvests",
+        What::HarvestPoor | What::HarvestGood | What::WoodKept => "harvests",
         What::PriceRan | What::GoodFirst | What::GoodGone | What::FirmFounded | What::FirmFailed | What::BankFailed | What::BankShort => "markets",
         What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::HousesBuilt => "towns",
         What::IdeaFirst | What::IdeaSpread | What::IdeaForgotten => "inventions",
@@ -38,7 +38,7 @@ pub(crate) fn rings(what: What) -> Option<&'static str> {
         What::WorksOpened | What::WorksReopened | What::MineSunk | What::OreFound | What::WayOpened | What::WayBettered | What::PublicOpened => Some("good_news"),
         What::Hunger | What::Sickness | What::HarvestPoor | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
         What::FirmFailed | What::BankFailed | What::BankShort | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::ProjectStopped => Some("bad_news"),
-        What::PriceRan | What::FirmFounded | What::TownOvertook | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::ByHand => None,
+        What::PriceRan | What::FirmFounded | What::TownOvertook | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::WoodKept | What::ByHand => None,
     }
 }
 

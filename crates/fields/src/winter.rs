@@ -1,0 +1,165 @@
+//! What the herds live on while no grass grows (design page 5: "hay decides how many live through
+//! the winter").
+//!
+//! A pasture feeds a great many beasts in June. In February it feeds what still stands from
+//! October, and beyond that a beast eats what was mown and led in for it. So a farmer counts his
+//! hay, his straw and his clover before he counts his beasts, and keeps as many as those will carry
+//! to the next grass, with what a neighbour can spare. Ground on which more hay is made carries more
+//! of them, and that is what a meadow is worth to him, whether or not anybody buys hay
+//! ([`worth_of_hay`]).
+//!
+//! Three things follow in the course of a year, and each has a place here.
+//!
+//! * When growth stops, the barn is looked at. If the summer was poor, the beasts that it will not
+//!   carry go to the butcher now, while they are fat, and not in March when they are bones
+//!   ([`Winters::carries`]). Meat is cheap in November for that reason.
+//! * Beasts that find nothing where they stand walk to where something grows: up to the hills in
+//!   summer, down to the valley in winter, after the rains in a dry country. All tracts of a town
+//!   lie within a day or two of each other, and whose grass is left over lets others have it
+//!   ([`walk`]).
+//! * What the walking has saved of the winter's hay is remembered, and next year so many more are
+//!   kept.
+
+use crate::given::*;
+use crate::grow::TownDay;
+use crate::lay::{Lay, Place};
+use crate::plot::*;
+use crate::soil::{self, SoilRules};
+use crate::town::TownFarm;
+use crate::week::Rows;
+use base::*;
+use board::{Happening, Look, Thing, Tray, What};
+use serde::{Deserialize, Serialize};
+
+/// What the farms of a town know of their winters.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Winters {
+    /// The part of what some tracts have too little of that others have to spare.
+    pub lent: f32,
+    /// The part of the herds that the barn will carry to the next grass.
+    pub carries: f32,
+    /// Months without grass between now and the next hay, on the tract with most beasts.
+    pub bare: f32,
+    /// Today: the part of what herds do not find where they stand that they find by walking, and the
+    /// part of the grass left over elsewhere that this takes.
+    pub finds: f32,
+    pub visited: f32,
+    /// Dry tonnes that they did not find where they stood, and found by walking, in about a year.
+    pub lacked: f32,
+    pub walked: f32,
+    /// When it was last told of that beasts were killed for want of hay.
+    pub told: Day,
+}
+impl Default for Winters {
+    fn default() -> Self { Self { lent: 0.0, carries: 1.0, bare: 0.0, finds: 0.0, visited: 0.0, lacked: 0.0, walked: 0.0, told: Day(i32::MIN / 2) } }
+}
+
+impl Winters {
+    /// Of what grass does not give where they stand, the part that a year's walking finds elsewhere.
+    pub fn moves(&self) -> f64 { if self.lacked > 1.0 { (self.walked / self.lacked).clamp(0.0, 0.9) as f64 } else { 0.0 } }
+}
+
+/// Hectares of grass that beasts have on a tract, counted as good pasture. `crowd` says how many
+/// times too many stand on a common.
+pub fn grazing(g: &Ground, turf: f32, crowd: f64) -> f64 {
+    let turf = (0.35 + 0.65 * turf) as f64;
+    (g[PASTURE] as f64 + g[COMMON] as f64 * crowd + 0.2 * g[PLOUGH] as f64 + 0.3 * g[MEADOW] as f64) * turf
+}
+
+/// Dry tonnes that as many beasts as the summer feeds want from the barn in a usual winter.
+pub fn wants(look: &Look, p: &Place, tf: &TownFarm, grazing: f64) -> f64 {
+    let winter = (p.winter as f64).min(0.95);
+    // In the months of growth they eat what grows in them, and in the others as much a month.
+    let a_summer = grazing * p.grass as f64 * look.given(&GRASS_EATEN);
+    a_summer * winter / (1.0 - winter) * (1.0 - look.given(&FOGGAGE)) * (1.0 - tf.winters.moves())
+}
+
+/// Dry tonnes of hay, straw and the like that a tract brings in in a usual year, as it is sown.
+#[allow(clippy::too_many_arguments)]
+pub fn brings(look: &Look, rules: &SoilRules, lay: &Lay, tf: &TownFarm, i: usize, works: [f64; 3], soil: &Soil, g: &Ground, plan: &[(u16, f64)], hay: Option<u16>) -> f64 {
+    let sown = plan.iter().map(|(c, share)| (*c, share * g[PLOUGH] as f64));
+    let mown = hay.map(|c| (c, g[MEADOW] as f64));
+    let mut sum = 0.0;
+    for (c, ha) in sown.chain(mown).filter(|x| x.1 > 0.01) {
+        let crop = &lay.crops[c as usize];
+        let fodder = |list: &[(u16, f32)]| -> f64 {
+            list.iter().filter_map(|(k, dry)| crop.gives.iter().enumerate().find(|(_, g)| g.0 == *k).map(|(n, g)| (g.1 * dry) as f64 * if n == 0 { 1.0 } else { look.given(&STRAW_SPARED) })).sum()
+        };
+        let each = fodder(&lay.rough);
+        if each <= 0.0 { continue; }
+        sum += ha * each * soil::bears(rules, lay, i, works, soil, c as usize, tf.yields.get(c as usize).copied().unwrap_or(1.0) as f64).tonnes;
+    }
+    sum
+}
+
+/// The part of the beasts that the summer's grass would feed which the winter's barn feeds too.
+pub fn carried(wants: f64, has: f64, lent: f64) -> f64 {
+    if wants <= 0.0 || has >= wants { return 1.0; }
+    ((has + (wants - has) * lent) / wants).clamp(0.0, 1.0)
+}
+
+/// Dry tonnes of what a farmer has to spare and what he is short of, over all tracts of a town.
+fn spare(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> [f64; 2] {
+    let lay = rows.lay;
+    let rules = SoilRules::of(look.givens);
+    let mut out = [0.0f64; 2];
+    for i in list.iter().map(|i| *i as usize) {
+        let g = &rows.ground[i];
+        if farmed(g) <= 0.05 { continue; }
+        let crowd = if tf.common_open { COMMON_CROWD } else { 1.0 };
+        let wants = wants(look, &lay.place[i], tf, grazing(g, rows.lives[i].turf, crowd));
+        let plan: Vec<(u16, f64)> = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|p| (p.0, p.1 as f64)).collect();
+        let hay = Some(rows.slots[i][HAY].crop).filter(|c| *c != NONE);
+        let has = brings(look, &rules, lay, tf, i, rows.farms[i].works(tilled(g)), &rows.soils[i], g, &plan, hay);
+        out[if has > wants { 0 } else { 1 }] += (has - wants).abs();
+    }
+    out
+}
+/// How many times as many beasts stand on an open common as one owner would keep there, about.
+const COMMON_CROWD: f64 = 1.5;
+
+/// Once a week. `need` is what the herds would want from the barn until the next hay if they
+/// found nothing outside, and `has` what lies in it and in the ricks, both in dry tonnes.
+pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], need: f32, has: f32) {
+    let [over, short] = spare(look, rows, tf, list);
+    let lent = if short > 0.0 { (over / short).min(1.0) } else { 1.0 } as f32;
+    let mut w = tf.winters;
+    w.lent = if tf.began == Some(look.day) { lent } else { w.lent + (lent - w.lent) * 0.1 };
+    // Before growth has stopped nobody knows what will still be mown.
+    let outside = look.given(&FOGGAGE).max(w.moves()) as f32;
+    let need = need * (1.0 - outside);
+    let carries = if w.bare < 1.0 || need <= 0.0 { 1.0 } else { (has / need).clamp(0.05, 1.0) };
+    w.carries += (carries - w.carries) * if carries < w.carries { 0.5 } else { 0.2 };
+    if w.carries > 0.97 { w.carries = 1.0; }
+    tf.winters = w;
+}
+
+/// So many beasts killed before a winter that a town talks of it, and not twice in one winter.
+pub(crate) fn tell(look: &Look, town: TownId, tf: &mut TownFarm, tray: &mut Tray) {
+    let w = &mut tf.winters;
+    if w.carries > 0.8 || look.day - w.told < 300 { return; }
+    w.told = look.day;
+    tray.tell(Happening {
+        day: look.day,
+        what: What::HarvestPoor,
+        of: vec![Thing::Town(town)],
+        at: look.board.towns.get(town).map(|t| t.middle),
+        said: Said::new("fields.winter.culled").with(Arg::Town(town)).with(Arg::Number((1.0 - w.carries) as f64, Unit::Share)),
+        because: Some(Said::new("fields.because.hay")),
+        weight: (1.0 - w.carries) * 1.5,
+    });
+}
+
+/// What the day has told: how much the herds of a town did not find where they stood, and how much
+/// grass was left over on other tracts. Tomorrow they walk there.
+pub(crate) fn walk(tf: &mut TownFarm, d: &TownDay) {
+    let w = &mut tf.winters;
+    w.lacked += d.lacked - w.lacked / DAYS as f32;
+    w.walked += d.walked - w.walked / DAYS as f32;
+    // Whoever has grass to spare lets others onto half of it: he will want it himself.
+    let there = 0.5 * d.spare;
+    let finds = if d.lacked > 1e-6 { (there / d.lacked).min(1.0) } else { 0.0 };
+    // A herd is a week on its way, and does not turn round because of one day.
+    w.finds += (finds - w.finds) / 7.0;
+    w.visited = if d.spare > 1e-6 { (w.finds * d.lacked / d.spare).min(1.0) } else { 0.0 };
+}

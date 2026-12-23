@@ -152,7 +152,14 @@ pub struct Live {
     pub fish: f32,
     /// 0 bare to 1 covered.
     pub snow: f32,
+    /// Share of its herds' grass that they find elsewhere now, and dry tonnes a day that herds from
+    /// elsewhere find here.
+    pub away: f32,
+    pub guests: f32,
 }
+
+/// A living beast weighs about so many times what a butcher sells of it.
+pub const DEAD_WEIGHT: f64 = 2.0;
 
 /// Trees by age: fifths, of which the first four are quarters of the time a kind needs to
 /// grow up and the last is everything older.
@@ -172,9 +179,13 @@ pub struct Woods {
     /// What was planted in rows.
     pub plant: u16,
     pub rows: [f32; AGES],
+    /// Who holds the wood, and from which age on he fells it: what came by itself, and the rows.
+    /// Nought while he has not thought about it, or sees no use in it.
+    pub keeper: crate::forest::Keeper,
+    pub fells: [u8; 2],
 }
 impl Default for Woods {
-    fn default() -> Self { Self { kind: NONE, ages: [0.0; AGES], plant: NONE, rows: [0.0; AGES] } }
+    fn default() -> Self { Self { kind: NONE, ages: [0.0; AGES], plant: NONE, rows: [0.0; AGES], keeper: Default::default(), fells: [0; 2] } }
 }
 
 /// The way to market: pounds for a tonne, and kilometres.

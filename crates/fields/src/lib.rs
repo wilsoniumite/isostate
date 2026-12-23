@@ -20,6 +20,9 @@
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
 //! | `week` | the town's week: prices, work to come, what to send for |
+//! | `winter` | what the herds live on while no grass grows, and where they go for it |
+//! | `forest` | who holds a wood, and for how long he can wait |
+//! | `dairy` | what is made up at the farm because it would not keep |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
 //!
@@ -47,6 +50,8 @@
 //! the wage; no two promises of work run out together.
 
 mod choose;
+mod dairy;
+mod forest;
 mod gather;
 mod given;
 mod grow;
@@ -63,6 +68,7 @@ mod soil;
 mod tools;
 mod town;
 mod week;
+mod winter;
 mod yards;
 
 pub use given::GIVENS;
@@ -79,8 +85,11 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use town::*;
 
-/// Could the farms of a town ever do this, in a yard of their own? By the rule they go by.
-pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool { facts.recipes.get(recipe).is_some_and(|r| lay::yard_of(facts, r).is_some()) }
+/// Could the farms of a town ever do this, in a yard or a kitchen of their own? By the rule they go
+/// by.
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool {
+    facts.recipes.get(recipe).is_some_and(|r| lay::yard_of(facts, r).is_some() || dairy::made_at_the_farm(facts, r, given::SPOILS_SOON.value).is_some())
+}
 
 /// Is this something that a farmer has done to the ground, or a yard of a farm?
 pub fn could_build(facts: &facts::Catalogue, build: BuildId) -> bool {

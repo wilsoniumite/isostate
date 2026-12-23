@@ -123,6 +123,8 @@ base::givens! { pub GIVENS:
     // ------------------------------------------------ grass and beasts
     /// Dry grass that grows on a good hectare on its best day.
     GRASS_BEST = 0.034, "t/ha a day", Unchecked, "gives four to five tonnes a year in England, unfed";
+    /// Dry grass that the food in a good hectare is enough for in a year, if nobody spreads any.
+    GRASS_GROUND_FEEDS = 6.0, "t/ha a year", Unchecked, "clover and the air bring in 50 to 60 kg of nitrogen and the beasts leave most of what they eat on the ground; a tonne of grass holds 15 to 20 kg. Natural pastures in warm wet countries give 4 to 8";
     /// Below this share of its best grass counts as not growing.
     GRASS_STOPS = 0.1, "share", Chosen, "a week's growth would not fill a sheep";
     /// Share of the year's grass that beasts really eat.
@@ -149,6 +151,12 @@ base::givens! { pub GIVENS:
     STARVES = 0.01, "a day", Unchecked, "half of them in ten weeks";
     /// Hours to kill and cut up a tonne of living beast.
     KILL_HOURS = 27.0, "h/t", WorkedOut, "the yard recipes in food.toml, by live weight";
+    /// Share of what beasts want in the months without growth that they find outside all the same.
+    FOGGAGE = 0.35, "share", Unchecked, "grass that stood in autumn is grazed until about Christmas, and sheep scrape for it under a little snow";
+    /// Share of the straw that can be fed. The rest is bedding, thatch and chaff in the wind.
+    STRAW_SPARED = 0.5, "share", Unchecked, "";
+    /// Hours to rear a beast for a year, beside those a grown one takes.
+    REAR_HOURS = 0.25, "share", Unchecked, "young stock run on the rough grass and are fed once a day in winter";
     /// How far straw goes as feed beside hay.
     STRAW_FEEDS = 0.45, "share", Unchecked, "feeding tables";
     /// Dry feed in a tonne of roots.
@@ -185,6 +193,14 @@ base::givens! { pub GIVENS:
     HEDGE_HOURS = 90.0, "h/ha", Unchecked, "";
     /// Hours to plant a hectare with trees and keep them until they stand.
     PLANT_HOURS = 100.0, "h/ha", Unchecked, "";
+    /// What the owner of an estate asks for a year's waiting for his woods.
+    ESTATE_WAITS = 0.04, "a year", Read, "design page 11: from 1750 to 1900 safe loans in Britain paid three to five";
+    /// Share of a young stand that is taken out in a year so that the rest has light.
+    THINNED = 0.012, "a year", Unchecked, "a stand loses some two fifths of all it ever grows to thinnings, from yield tables as remembered";
+    /// Hours a year of a forester for each hectare that he keeps.
+    FORESTER_HOURS = 2.0, "h/ha", Unchecked, "one man to about a thousand hectares, and planters in spring";
+    /// The smallest wood that is worth a forester's way.
+    FOREST_HA = 30.0, "ha", Chosen, "";
     /// Years in which trees come back on ground that is left alone.
     SCRUB_YEARS = 18.0, "years", Unchecked, "Broadbalk Wilderness was a thicket after twenty";
     /// How quickly wild animals fill the room they have.

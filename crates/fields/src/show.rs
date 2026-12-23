@@ -7,6 +7,7 @@ use crate::grow;
 use crate::lay::*;
 use crate::plot::*;
 use crate::soil::SoilRules;
+use crate::winter;
 use crate::tools::*;
 use base::*;
 use board::{Block, Board, Card, Fact, Look, Night, Thing, TractLine, Value};
@@ -44,7 +45,16 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     line.crops.clear();
     line.crops.extend(f.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01).map(|s| (lay.crops[s.crop as usize].id, s.ha)));
     line.herds.clear();
-    line.herds.extend(live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.01).map(|h| (lay.herds[h.kind as usize].id, h.heads)));
+    line.herds.extend(live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.01).map(|h| (lay.herds[h.kind as usize].id, h.heads * (1.0 - live.away))));
+    // And whoever has walked here because nothing grows where they come from: what most of the
+    // grazing beasts of the town are.
+    if let Some((h, k)) = f.towns.get(town as usize).filter(|_| live.guests > 0.01).and_then(|t| lay.herds.iter().enumerate().filter(|h| !h.1.shed).max_by(|a, b| (t.heads[a.0] * a.1.eats).total_cmp(&(t.heads[b.0] * b.1.eats)).then(b.0.cmp(&a.0)))) {
+        let heads = live.guests * DAYS as f32 / (k.eats * k.grass).max(1e-3);
+        match line.herds.iter_mut().find(|l| l.0 == lay.herds[h].id) {
+            Some(l) => l.1 += heads,
+            None => line.herds.push((k.id, heads)),
+        }
+    }
     line.harvest = harvest(f, lay, rules, i) as f32;
     line.soil = goodness(rules, p, soil) as f32;
     line.timber_m3 = timber(f, lay, i) as f32;
@@ -168,6 +178,31 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     }
     let herds: Vec<(Said, f64)> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| (named("herd", &all.herds[lay.herds[h.kind as usize].id].name), h.heads as f64)).collect();
     if !herds.is_empty() { out.push(Block::Shares { term: "fields.herds".into(), parts: herds }); }
+    if let Some(tf) = f.towns.get(f.town_of[i] as usize).filter(|_| f.lives[i].herds.iter().any(|h| h.kind != NONE && !lay.herds[h.kind as usize].shed)) {
+        // Why there are not more of them: what they want from the barn in a winter, and what is
+        // mown and led in here.
+        let wants = winter::wants(look, p, tf, winter::grazing(g, f.lives[i].turf, 1.0));
+        if wants > 0.5 {
+            let plan: Vec<(u16, f64)> = farm.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.0, p.1 as f64)).collect();
+            let has = winter::brings(look, &rules, lay, tf, i, farm.works(tilled(g)), &f.soils[i], g, &plan, Some(f.slots[i][HAY].crop).filter(|c| *c != NONE));
+            out.push(number("fields.winter_wants", wants, Unit::Tonnes));
+            out.push(number("fields.winter_has", has, Unit::Tonnes));
+        }
+        if f.lives[i].away > 0.05 { out.push(number("fields.away", f.lives[i].away as f64, Unit::Share)); }
+        // What the two best paid beasts would leave here.
+        if !f.lay.place.is_empty() {
+            let mut each: Vec<(usize, crate::choose::Beast)> = crate::choose::beasts(f, look, i).into_iter().filter(|(h, _)| !lay.herds[*h].shed).collect();
+            let a_tonne = |b: &crate::choose::Beast| (b.all.gross - b.all.cost) / b.eats.max(1e-6);
+            each.sort_by(|a, b| a_tonne(&b.1).total_cmp(&a_tonne(&a.1)).then(a.0.cmp(&b.0)));
+            let name = |h: usize| named("herd", &all.herds[lay.herds[h].id].name);
+            let sum = |b: &crate::choose::Beast| [b.all.gross, -b.all.work, -b.hay - b.corn, -b.waits, b.all.gross - b.all.cost].to_vec();
+            if let Some((h, b)) = each.first() {
+                out.push(Block::Fact(Fact { term: "fields.best_beast".into(), value: Value::Said(name(*h)), parts: Vec::new(), measure: None }));
+                let lines = ["fields.beast.brings", "fields.beast.work", "fields.beast.feed", "fields.beast.waits", "fields.beast.leaves"].iter().zip(sum(b)).map(|(w, n)| (Word::new(*w), n)).collect();
+                out.push(Block::Sum { term: "fields.beast".into(), lines, beside: each.get(1).map(|(h, b)| (name(*h), sum(b))), unit: Unit::PoundsAYear });
+            }
+        }
+    }
 
     if f.town_of[i] != NOWHERE {
         out.push(Block::Fact(Fact { term: "fields.market".into(), value: Value::Thing(Thing::Town(TownId(f.town_of[i]))), parts: Vec::new(), measure: None }));
@@ -196,6 +231,13 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         out.push(number("fields.timber", timber(f, lay, i), Unit::CubicMetres));
         let ages = ["fields.age.new", "fields.age.young", "fields.age.middle", "fields.age.grown", "fields.age.old"];
         out.push(Block::Shares { term: "fields.ages".into(), parts: ages.iter().enumerate().map(|(a, word)| (Said::new(*word), (w.ages[a] + w.rows[a]) as f64)).collect() });
+        if g[WOOD] + g[PLANTED] > 0.05 {
+            out.push(Block::Fact(Fact { term: "fields.keeper".into(), value: Value::Said(Said::new(w.keeper.word())), parts: Vec::new(), measure: None }));
+            // The age at which he fells, of what covers most of it.
+            let planted = w.rows.iter().sum::<f32>() > w.ages.iter().sum::<f32>();
+            let kind = if planted { w.plant } else { w.kind };
+            if let (Some(Some((_, years))), from @ 1..) = (lay.kinds.get(kind as usize), w.fells[planted as usize]) { out.push(number("fields.felled_at", (from as f32 * years / (RIPE + 1) as f32) as f64, Unit::Years)); }
+        }
         let kinds = [w.kind, w.plant].into_iter().filter(|k| *k != NONE).map(|k| (Thing::Plant(PlantId(k as u32)), None)).collect();
         out.push(Block::Links { term: "fields.kinds".into(), to: kinds });
     }
@@ -274,6 +316,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("hands", tf.hands),
         ("idle", tf.idle),
         ("farmed_ha", tf.farmed_ha),
+        ("on_the_road", (0..lay.goods.len()).filter(|k| look.facts.goods[lay.goods[*k]].travels == facts::Travels::OnFoot).map(|k| tf.gate[k]).sum()),
         ("road", tf.road),
         ("rent", tf.rent),
         ("left_a_year", tf.left),
@@ -310,6 +353,33 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         let [ricks, ripe] = tf.to_come(lay, k as u16);
         if ricks > 0.0 { out.push((format!("ricks.{name}"), ricks)); }
         if ripe > 0.0 { out.push((format!("ripe.{name}"), ripe)); }
+    }
+    // The herds, and what one beast of each kind would bring and cost in a year on the tract that
+    // has most grass.
+    for (h, heads) in tf.heads.iter().enumerate().filter(|h| *h.1 > 0.0) {
+        let name = &look.facts.herds[lay.herds[h].id].name;
+        out.push((format!("heads.{name}"), *heads as f64));
+        out.push((format!("rears.{name}"), tf.rears[h] as f64));
+    }
+    let w = &tf.winters;
+    out.extend([("winter.lent", w.lent), ("winter.carries", w.carries), ("winter.bare", w.bare), ("winter.finds", w.finds), ("winter.moves", w.moves() as f32)].map(|(n, x)| (n.to_string(), x as f64)));
+    for (n, c) in lay.churns.iter().enumerate() {
+        let name = &look.facts.recipes[c.recipe].name;
+        out.push((format!("churned.{name}"), tf.churned[n] as f64));
+        out.push((format!("churned.{name}.worth"), tf.made_worth[n] as f64));
+    }
+    let most = (0..f.town_of.len()).filter(|i| f.town_of[*i] == town.0).max_by(|a, b| f.ground[*a][PASTURE].total_cmp(&f.ground[*b][PASTURE]).then(b.cmp(a)));
+    // A world that is only looked at has its lay outside `f`, and nobody asks a farmer there.
+    if let Some(i) = most.filter(|_| !f.lay.place.is_empty()) {
+        for (h, b) in crate::choose::beasts(f, look, i) {
+            let name = &look.facts.herds[lay.herds[h].id].name;
+            for (what, x) in [("brings", b.all.gross), ("work", b.all.work), ("hay", b.hay), ("corn", b.corn), ("waits", b.waits), ("leaves", b.all.gross - b.all.cost), ("a_tonne", (b.all.gross - b.all.cost) / b.eats.max(1e-6)), ("fit", b.fit)] { out.push((format!("beast.{name}.{what}"), x)); }
+        }
+    }
+    for y in &tf.yards {
+        let name = &look.facts.recipes[lay.yards[y.kind as usize].recipe].name;
+        for (what, x) in [("size", y.size), ("rising", y.rising), ("runs", y.runs), ("hands", if y.runs > 0.0 { crate::yards::at_hand(tf, y) } else { 0.0 })] { out.push((format!("yard.{name}.{what}"), x as f64)); }
+        for (what, x) in &y.why { out.push((format!("yard.{name}.{what}"), *x as f64)); }
     }
     for h in &tf.hire {
         let name = &look.facts.trades[h.trade].name;

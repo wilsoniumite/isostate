@@ -73,6 +73,8 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         w.plant = kind;
         w.rows[0] += ha;
     }
+    (f.woods[i].keeper, f.woods[i].fells) = (v.keeper, v.fells);
+    if v.kept > 0.05 { keep_wood(f, look, i, v.kept, tray); }
     if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
     if let Some(t) = f.towns.get_mut(holds.index()) {
@@ -133,6 +135,28 @@ pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize
         let left = 1.0 - (ha / (g[PLANTED] + ha).max(1e-3)).clamp(0.0, 1.0);
         for r in &mut f.woods[i].rows { *r *= left; }
     }
+}
+
+/// The state takes a wood that was nobody's into keeping.
+fn keep_wood(f: &mut Fields, look: &Look, i: usize, ha: f32, tray: &mut Tray) {
+    let tract = TractId(i as u32);
+    let Some(t) = look.land.tracts.get(tract) else { return };
+    let there: i64 = t.held.iter().filter(|h| h.what == Use::Wild && h.holder == Party::Nobody).map(|h| h.m2).sum();
+    let m2 = ((ha as f64 * M2) as i64).min(there);
+    if m2 <= 0 { return; }
+    tray.ground(Party::State, TAG_TRACT + tract.0, GroundAct::Turn { tract, from: (Use::Wild, Party::Nobody), to: (Use::Wood, Party::State), m2 });
+    let ha = (m2 as f64 / M2) as f32;
+    f.ground[i][WILD] -= ha;
+    f.ground[i][WOOD] += ha;
+    tray.tell(board::Happening {
+        day: look.day,
+        what: board::What::WoodKept,
+        of: vec![board::Thing::Tract(tract)],
+        at: Some(t.middle),
+        said: Said::new("fields.forest.kept").with(Arg::Number(ha as f64, Unit::Hectares)).with(Arg::Tract(tract)),
+        because: Some(Said::new("fields.because.timber_dear")),
+        weight: (ha / 200.0).min(1.5),
+    });
 }
 
 /// Fells hectares of natural wood for fields. The timber goes to the town's barn: it is the
@@ -247,7 +271,8 @@ fn of_book(t: &Tract) -> Ground {
     for h in &t.held {
         let cover = match (h.what, h.holder) {
             (Use::Wild | Use::Idle, Party::Nobody) => WILD,
-            (_, Party::Farms(_)) => match USES.iter().position(|u| *u == h.what) {
+            // The state's forests are tended by the same hands.
+            (Use::Wood | Use::Planted, Party::State) | (_, Party::Farms(_)) => match USES.iter().position(|u| *u == h.what) {
                 Some(WILD) | None => continue,
                 Some(k) => k,
             },
@@ -336,6 +361,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         let mut live = f.lives[i];
         for h in &mut live.herds { (h.heads, h.want) = (h.heads * part, h.want * part); }
         live.fish *= part;
+        live.guests *= part;
         f.lives[k] = live;
         let mut woods = f.woods[i];
         for a in woods.ages.iter_mut().chain(&mut woods.rows) { *a *= part; }
