@@ -153,6 +153,8 @@ pub(super) struct Face {
     pub shops: BTreeMap<StreetId, u32>,
     /// Cars to a head.
     pub cars: f32,
+    /// Share of its houses in which nobody lives.
+    pub left: f32,
     /// What its streets are laid with: the same as the best road that comes to it.
     pub paving: GroundInk,
     pub lamp: Option<u8>,
@@ -262,6 +264,8 @@ impl<'a> Here<'a> {
             Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
             other => other,
         };
-        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
+        let (empty, all_houses) = streets.iter().flat_map(|s| &sight.land.streets[*s].houses).fold((0u64, 0u64), |s, h| (s.0 + h.empty as u64, s.1 + h.count as u64));
+        let left = seen::share(empty as f32 / all_houses.max(1) as f32);
+        Some(Face { left, middle: t.middle, luck, people: people as u32, shops, cars, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
     }
 }

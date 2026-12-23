@@ -96,6 +96,11 @@ town keeps its true size, as decided that evening (ROADMAP.md). What is still op
   million in the picture, between 2.5 and 15 km over a city of 300,000. It was 12 to 19 before the
   greens and trees came.
 * Slabs still have an end wall without a window (`drawn`).
+* **Half of all houses stand empty by the books in March 1750** (planet 7, region 120 by 160 km). A town
+  with its villages: Stratcreek 20,901 houses, 13,938 of them empty, 43,441 of 70,834 rooms free;
+  Marfell 8,591 of 16,903; Ulfkopje 8,192 of 20,121. The picture drew shells without roofs from it. It
+  does so no more in the first ten years, but the count is wrong or far too much was built
+  (`towns`: what the first day lays out against who moves in).
 * The region of planet 7 that was looked at has no frost. Snow on roofs and slush in the streets
   were looked at before the last merge only.
 
