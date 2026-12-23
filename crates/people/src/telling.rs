@@ -355,6 +355,9 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         out.push((format!("had.{name}"), now.had as f64));
         out.push((format!("heads.{name}"), now.heads as f64));
         out.push((format!("costs.{name}"), town.shelf.aisles.get(w).map_or(0.0, |a| a.more)));
+        // Pounds a year for the least of it, as this group can use what is on sale.
+        let least = town.shelf.aisles.get(w).map_or(0.0, |a| look.facts.wants[WantId::new(w)].least * now.heads as f64 * a.least * now.dear.max(1.0) as f64);
+        if least > 0.0 { out.push((format!("least.{name}"), least)); }
     }
     out
 }
