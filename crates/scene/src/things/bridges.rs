@@ -200,7 +200,7 @@ fn signals(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, 
         let (at, angle) = course.at(m);
         let side = if i % 2 == 0 { 1.0 } else { -1.0 };
         let spot = at.step(angle + side * QUARTER, half + 0.6);
-        Item::new(PieceWhat::Way(WayPart::Signal), spot, angle + if side > 0.0 { maths::PI } else { 0.0 }, of).turn(i as u8 % 8).level(course.level(m)).put(b);
+        Item::new(PieceWhat::Way(WayPart::Signal { decade: decade(here.year - 12) }), spot, angle + if side > 0.0 { maths::PI } else { 0.0 }, of).turn(i as u8 % 8).level(course.level(m)).put(b);
     }
     // A box where a line parts from another.
     let ways = &here.sight.ways;
@@ -237,7 +237,7 @@ fn crossings(b: &mut Bench, here: &Here, link: &Link, course: &Course, of: Thing
                 let on = ways.links[other].line.nearest(at).map_or(0.0, |n| n.1);
                 let (rails, wheels) = (course.level(m + whole * t), o.level(on));
                 if (rails - wheels).abs() > 2.0 || course.span(m + whole * t).is_some() { continue; }
-                Item::new(PieceWhat::Way(WayPart::Crossing), at, toward(v[0], v[1]), of).level(rails).put(b);
+                Item::new(PieceWhat::Way(WayPart::Crossing { decade: decade(here.year - 12) }), at, toward(v[0], v[1]), of).level(rails).put(b);
             }
             m += whole;
         }
@@ -257,7 +257,7 @@ fn beside_a_road(b: &mut Bench, here: &Here, l: &Link, course: &Course, half: f6
             let NodeWhat::Town(t) = sight.ways.nodes[l.ends[end]].what else { continue };
             let Some(face) = here.face(t) else { continue };
             // One to every few hundred cars, on the roads that lead out.
-            if face.cars as f64 * face.people as f64 > 300.0 && luck(l.key, "a petrol station").nth(end as i64).happens(0.6) { wanted.push((WayPart::PetrolStation, m, 30.0)); }
+            if face.cars as f64 * face.people as f64 > 300.0 && luck(l.key, "a petrol station").nth(end as i64).happens(0.6) { wanted.push((WayPart::PetrolStation { decade: decade(year - 12) }, m, 30.0)); }
         }
     }
     for (what, m, off_m) in wanted {
@@ -270,7 +270,7 @@ fn beside_a_road(b: &mut Bench, here: &Here, l: &Link, course: &Course, half: f6
         let free = around.is_free(sight, at.step(out, half + 2.0), at.step(out, half + off_m * 1.8), &|s| if s.of == super::around::Runs::Link(link_of(of)) { 0.0 } else { all_of(s) });
         if !free { continue; }
         let level = sight.land.height(spot);
-        if what == WayPart::PetrolStation {
+        if matches!(what, WayPart::PetrolStation { .. }) {
             let f = Frame::new(spot, angle);
             b.taken.push((f.ring(Oblong::about(0.0, 0.0, 60.0, off_m * 2.0)), crate::GroundInk::Tar));
         }
@@ -298,7 +298,7 @@ pub(super) fn wires(b: &mut Bench, here: &Here) {
             let around = Around::of(here, &Bounds::of(&[at]).grown(80.0));
             let free = [0.0, 25.0, -25.0, 50.0, -50.0].into_iter().map(|m| at.step(angle, m)).find(|s| around.is_free(sight, *s, *s, &|x| all_of(x) + 8.0));
             let Some(at) = free else { continue };
-            Item::new(PieceWhat::Way(WayPart::Pylon), at, angle, of).put(b);
+            Item::new(PieceWhat::Way(WayPart::Pylon { decade: decade(l.opened.year()) }), at, angle, of).put(b);
         }
         if b.detail == Detail::Far { continue; }
         for (end, m) in [(0usize, 0.0), (1, course.long)] {

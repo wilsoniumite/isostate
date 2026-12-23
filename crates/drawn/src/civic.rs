@@ -243,7 +243,7 @@ fn infirmary(h: &mut Hand) {
     h.course(at, [27.0, 10.5], 3.2, 0.24, 0.12, s.trim);
     let door = [hole(FRONT, 0.0, 0.3, 1.5, 2.7, fanlight(h.paint()))];
     h.body(&Body::new([0.0, 0.0, 0.7], [9.0, 11.2, 9.9], s.wall, s.trim, s.frame).top(Top::Open, s.slate).rows(&rows).holes(&door).lit([true, false, false, false]).show([true, true, false, true]));
-    h.course([0.0, 0.0, 0.7], [9.0, 11.2], 9.5, 0.4, 0.2, s.trim);
+    h.cap([0.0, 0.0, 0.7], [9.0, 11.2], 9.5, 0.4, 0.2, s.trim);
     h.pediment(0.0, 9.2, 9.9, 2.5, -1.0, 6.35, s.wall, s.slate);
     medallion(h, [0.0, 10.75, 6.5], 0.62);
     h.block([0.0, 0.0, 6.9], [2.6, 1.3, 0.3], s.trim);
@@ -293,7 +293,7 @@ fn pavilions(h: &mut Hand, size: u8) {
         for t in [-1.0f32, 1.0] {
             let slit: Vec<Row> = (0..floors).map(|i| Row { y: each * i as f32 + 1.4, w: 0.6, h: 1.4, every: 2.2, kind: SASH }).collect();
             h.body(&Body::new([x + t * 4.2, 0.0, 13.0], [3.0, 3.0, high + 1.6], s.wall, s.trim, s.frame).top(Top::Open, s.roof).rows(&slit));
-            h.course([x + t * 4.2, 0.0, 13.0], [3.0, 3.0], high + 1.4, 0.34, 0.2, s.trim);
+            h.cap([x + t * 4.2, 0.0, 13.0], [3.0, 3.0], high + 1.4, 0.34, 0.2, s.trim);
             h.drum([x + t * 4.2, high + 1.74, 13.0], 2.3, 0.0, 2.8, 4, s.slate, None);
         }
         for z in [-5.0f32, 5.0] { h.stack(x, 2.0 + z, high + 2.4, high + 4.8, [0.9, 1.5], 2); }
@@ -309,7 +309,7 @@ fn pavilions(h: &mut Hand, size: u8) {
     h.body(&Body::new(at, [12.0, 11.0, high], s.wall, s.trim, s.frame).top(Top::Pitched(3.6, HIPS), s.roof).rows(&mid).holes(&door));
     h.course(at, [12.0, 11.0], high - 0.35, 0.4, 0.22, s.trim);
     h.body(&Body::new([0.0, 0.0, 8.4], [4.6, 7.4, high + 4.6], s.wall, s.trim, s.frame).top(Top::Open, s.roof).rows(&mid).holes(&door).lit([true, false, false, false]));
-    h.course([0.0, 0.0, 8.4], [4.6, 7.4], high + 4.3, 0.44, 0.26, s.trim);
+    h.cap([0.0, 0.0, 8.4], [4.6, 7.4], high + 4.3, 0.44, 0.26, s.trim);
     h.drum([0.0, high + 4.74, 8.4], 4.3, 0.9, 3.4, 4, s.slate, Some(s.slate));
     h.lantern([0.0, high + 8.1, 8.4], 0.8, 3.0, h.by(6, 6, 4), *h.pal.walls.window_frame, s.copper, true);
     medallion(h, [0.0, high + 2.6, 12.2], 0.8);
@@ -469,7 +469,7 @@ fn over_the_market(h: &mut Hand, decade: u8) {
     let y = t + 2.3;
     h.block([0.0, y, 0.0], [2.5, 2.5, 2.2], white);
     h.clock([0.0, y + 1.25, 0.0], 1.25, 0.72);
-    h.course([0.0, 0.0, 0.0], [2.5, 2.5], y + 2.1, 0.2, 0.14, white);
+    h.cap([0.0, 0.0, 0.0], [2.5, 2.5], y + 2.1, 0.2, 0.14, white);
     h.lantern([0.0, y + 2.3, 0.0], 0.98, 3.6, h.by(8, 6, 4), white, s.copper, true);
 }
 
@@ -492,12 +492,12 @@ fn with_columns(h: &mut Hand, decade: u8) {
 /// A square tower on a roof: a plain stage, a stage for the bells, clocks, and a dome or a spire.
 fn tower(h: &mut Hand, [x, y, z]: P, wide: f32, high: f32, s: &Stuff, spire: bool) {
     h.block([x, y, z], [wide, wide, high * 0.55], s.wall);
-    h.course([x, 0.0, z], [wide, wide], y + high * 0.55, 0.4, 0.24, s.trim);
+    h.cap([x, 0.0, z], [wide, wide], y + high * 0.55, 0.4, 0.24, s.trim);
     let inner = wide * 0.9;
     let bell = [hole(FRONT, 0.0, high * 0.06, inner * 0.42, high * 0.24, crate::old::kit::Open::Louvre), hole(RIGHT, 0.0, high * 0.06, inner * 0.42, high * 0.24, crate::old::kit::Open::Louvre), hole(BACK, 0.0, high * 0.06, inner * 0.42, high * 0.24, crate::old::kit::Open::Louvre), hole(LEFT, 0.0, high * 0.06, inner * 0.42, high * 0.24, crate::old::kit::Open::Louvre)];
     h.body(&Body { foot: false, ..Body::new([x, y + high * 0.55 + 0.4, z], [inner, inner, high * 0.36], s.wall, s.trim, s.frame).holes(&bell) });
     let top = y + high * 0.91 + 0.4;
-    h.course([x, 0.0, z], [inner, inner], top, 0.4, 0.28, s.trim);
+    h.cap([x, 0.0, z], [inner, inner], top, 0.4, 0.28, s.trim);
     h.clock([x, y + high * 0.41, z], wide * 0.5, wide * 0.27);
     if spire {
         h.drum([x, top + 0.4, z], inner * 0.72, 0.0, high * 0.72, h.by(8, 8, 4), s.copper, None);
@@ -526,7 +526,7 @@ fn great_hall(h: &mut Hand) {
         for (z, deep) in [(8.4f32, 6.0f32), (-12.4, 6.0)] {
             let c = [x * (w * 0.5 - 3.9), 0.0, z];
             h.body(&Body::new(c, [9.0, deep, t + 1.0], s.wall, s.trim, s.frame).top(Top::Open, s.slate).rows(&rows));
-            h.course(c, [9.0, deep], t + 0.8, 0.6, 0.36, s.trim);
+            h.cap(c, [9.0, deep], t + 0.8, 0.6, 0.36, s.trim);
             let y = t + 1.4;
             let (a, b, r) = ([4.7, deep * 0.5 + 0.2], [2.6, deep * 0.5 - 1.6], 6.2);
             steep(h, [c[0], y, z], a, b, r, s.slate);
@@ -537,7 +537,7 @@ fn great_hall(h: &mut Hand) {
     let doors: Vec<Hole> = [-3.4f32, 0.0, 3.4].into_iter().map(|x| hole(FRONT, x, 0.5, 2.1, 3.9, leaves(h.paint(), true))).chain([-3.4f32, 0.0, 3.4].into_iter().map(|x| hole(FRONT, x, 5.9, 1.9, 4.2, paned(2, 6, true)))).collect();
     let c = [0.0, 0.0, 9.0];
     h.body(&Body::new(c, [13.0, 6.0, t + 0.6], s.wall, s.trim, s.frame).top(Top::Open, s.slate).holes(&doors).show([true, true, false, true]));
-    h.course(c, [13.0, 6.0], t + 0.4, 0.6, 0.36, s.trim);
+    h.cap(c, [13.0, 6.0], t + 0.4, 0.6, 0.36, s.trim);
     h.pediment(0.0, 13.4, t + 1.0, 3.4, 4.0, 12.2, s.wall, s.slate);
     for i in 0..h.by(4, 2, 1) { let k = i as f32; h.block([0.0, 0.0, 12.9 - 0.45 * k], [12.0 - 0.8 * k, 2.6, 0.16 * (k + 1.0)], shade(s.trim, 0.94 + 0.02 * k)); }
     tower(h, [0.0, t - 1.0, -0.5], 8.4, 26.0, &s, true);
@@ -582,7 +582,7 @@ fn plain_tower(h: &mut Hand, size: u8) {
     let at = [w * 0.5 - side * 0.5 - 1.0, 0.0, d * 0.5 - side * 0.5 + 0.8];
     let slits = [hole(FRONT, 0.0, high * 0.2, 0.7, high * 0.45, glazed(glass, 1, 8)), hole(RIGHT, 0.0, high * 0.2, 0.7, high * 0.45, glazed(glass, 1, 8))];
     h.body(&Body::new(at, [side, side, high], brick, white, white).holes(&slits));
-    h.course(at, [side, side], high - 0.1, 0.5, 0.25, white);
+    h.cap(at, [side, side], high - 0.1, 0.5, 0.25, white);
     h.clock([at[0], high - side * 0.55, at[2]], side * 0.5, side * 0.34);
     h.body(&Body { foot: false, ..Body::new([at[0], high + 0.4, at[2]], [side * 0.7, side * 0.7, 2.6], white, white, white).rows(&[Row { y: 0.2, w: 0.5, h: 2.1, every: 0.95, kind: mouth(*p.smoke.soot, false) }]) });
     h.drum([at[0], high + 3.0, at[2]], side * 0.62, 0.0, side * 0.55, 4, s.copper, None);
@@ -598,9 +598,9 @@ fn slab_and_drum(h: &mut Hand, size: u8) {
     let each = 3.5;
     let t = each * floors as f32 + 3.6;
     let at = [0.0, 0.0, -6.0];
-    let rows: Vec<Row> = (0..floors).map(|i| Row { y: 3.6 + each * i as f32 + 1.0, w: 2.7, h: 1.9, every: 2.9, kind: glazed(glass, 2, 1) }).collect();
-    h.body(&Body { foot: false, ..Body::new([at[0], 3.6, at[2]], [w, 11.0, t - 3.6], conc, conc, *p.modern.mullion).top(Top::Flat(0.6), *p.modern.felt) });
-    h.body(&Body { foot: false, ..Body::new(at, [w, 11.0, t], conc, conc, *p.modern.mullion).rows(&rows).lit([true, false, true, false]).show([true, false, true, false]) });
+    let rows: Vec<Row> = (0..floors).map(|i| Row { y: each * i as f32 + 1.0, w: 2.7, h: 1.9, every: 2.9, kind: glazed(glass, 2, 1) }).collect();
+    h.body(&Body { foot: false, ..Body::new([at[0], 3.6, at[2]], [w, 11.0, t - 3.6], conc, conc, *p.modern.mullion).top(Top::Flat(0.6), *p.modern.felt).rows(&rows).lit([true, false, true, false]) });
+    for x in [-1.0f32, 1.0] { h.within([x * (w * 0.5 + 0.03), 0.0, at[2]], x * std::f32::consts::FRAC_PI_2, |h| h.body(&Body { foot: false, ..Body::new([0.0, 3.6, -0.5], [1.6, 1.0, t - 3.6], conc, conc, *p.modern.mullion).holes(&[hole(FRONT, 0.0, 1.0, 1.0, t - 5.6, glazed(glass, 1, (floors * 2) as u8))]).show([true, false, false, false]) })); }
     let (n, step) = share(w - 0.6, 2.9);
     if !h.far() { for i in 0..=n { for side in [FRONT, BACK] { let m = -(w - 0.6) * 0.5 + step * i as f32; h.plate(at, [w, 11.0], side, [m - 0.2, m + 0.2], [3.6, t], 0.32, shade(conc, 1.1)); } } }
     // It stands on piers over an open floor of glass.
@@ -907,7 +907,7 @@ fn brick_college(h: &mut Hand) {
     if !h.far() { for a in [-1.0f32, 1.0] { for b in [-1.0f32, 1.0] { h.block([tx + a * 2.7, 0.0, tz + b * 2.7], [0.8, 0.8, high], shade(s.wall, 1.05)); } } }
     h.course([tx, 0.0, tz], [5.6, 5.6], high * 0.72, 0.5, 0.4, s.trim);
     h.clock([tx, high * 0.86, tz], 2.8, 1.7);
-    h.course([tx, 0.0, tz], [5.6, 5.6], high, 0.7, 0.6, s.trim);
+    h.cap([tx, 0.0, tz], [5.6, 5.6], high, 0.7, 0.6, s.trim);
     h.drum([tx, high + 0.7, tz], 3.6, 0.0, 8.4, 4, s.slate, None);
 }
 

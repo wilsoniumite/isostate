@@ -1,5 +1,5 @@
-//! Bridges of timber, iron, steel, concrete and cable, the piers under them, and the lock of a
-//! canal. The bridges of stone came with the earlier version and are in `ways`.
+//! Bridges of timber, stone, iron, steel, concrete and cable, the piers under them, and the lock of
+//! a canal. The earlier version had one of stone, which was made for low water and not for a valley.
 //!
 //! A bridge lies along x with its middle on nought, and the top of its deck is as high as it is
 //! told. The scene makes the deck as wide as the way, and stands one behind the other where a
@@ -19,6 +19,7 @@ fn dm(v: u16, usual: f32) -> f32 { if v > 0 { f32::from(v) / 10.0 } else { usual
 pub(crate) fn make(w: &WayPart, turn: u8, detail: Detail) -> Option<Mesh> {
     let mut h = Hand::new(turn, detail);
     match w {
+        WayPart::StoneArch { long, high, ink } => arches(&mut h, dm(*long, 40.0).max(2.0), dm(*high, 6.0).max(0.8), *ink),
         WayPart::TimberBridge { long, high } => timber(&mut h, dm(*long, 20.0), dm(*high, 5.0)),
         WayPart::IronBridge { long, high } => iron(&mut h, dm(*long, 30.0), dm(*high, 8.0)),
         WayPart::Truss { long, high } => truss(&mut h, dm(*long, 44.0), dm(*high, 8.0)),
@@ -76,6 +77,75 @@ fn timber(h: &mut Hand, long: f32, high: f32) {
         h.bar([-long * 0.5, high + 0.55, zz], [long * 0.5, high + 0.55, zz], h.by(0.09, 0.14, 0.2), beam);
         let (n, step) = share(long, h.by(2.6, 5.2, 9.0));
         for i in 0..=n { let x = -long * 0.5 + step * i as f32; h.bar([x, high - 0.3, zz], [x, high + 1.06, zz], h.by(0.14, 0.2, 0.26), beam); if h.near() && i > 0 && i < n { h.bar([x, high + 0.9, zz], [x, high - 0.2, zz + z * 0.8], 0.09, beam); } }
+    }
+}
+
+/// Arches of stone or brick: round and tall where the valley is deep, flat over a stream, with a ring
+/// of larger stones to each and a wall on top as high as a man's chest.
+fn arches(h: &mut Hand, long: f32, high: f32, ink: Ink) {
+    let p = h.pal;
+    let (stone, ring) = match ink {
+        Ink::RedBrick | Ink::DarkBrick => (*p.rail.viaduct_brick, *p.stone.works),
+        Ink::PaleStone => (*p.stone.limestone, shade(*p.stone.limestone, 1.08)),
+        Ink::Concrete => (*p.modern.concrete, shade(*p.modern.concrete, 1.08)),
+        _ => (*p.rail.stone, shade(*p.stone.works, 1.1)),
+    };
+    let half = DECK * 0.5;
+    let crown = (high * 0.16).clamp(0.35, 1.1);
+    let span = (high * 1.15).clamp(4.6, 13.5);
+    let many = (long / span).round().max(1.0) as usize;
+    let step = long / many as f32;
+    let pier = (step * 0.17 + high * 0.012).clamp(0.6, 2.8).min(step * 0.42);
+    let r = (step - pier) * 0.5;
+    let rise = r.min((high - crown) * if high > 8.0 { 1.0 } else { 0.72 });
+    let spring = high - crown - rise;
+    let n = h.by(12, 8, 4);
+    let curve = |i: usize, k: f32| { let a = PI * (1.0 - i as f32 / n as f32); [a.cos() * r * k, spring + a.sin() * (rise + r * (k - 1.0))] };
+    let shadow = shade(stone, 0.62);
+    for m in 0..many {
+        let x = -long * 0.5 + step * (m as f32 + 0.5);
+        for i in 0..n {
+            let (a, b) = (curve(i, 1.0), curve(i + 1, 1.0));
+            for z in [-1.0f32, 1.0] { h.face(&[[x + a[0], a[1], z * half], [x + b[0], b[1], z * half], [x + b[0], high, z * half], [x + a[0], high, z * half]], shade(stone, if z > 0.0 { 1.0 } else { 0.88 }), [0.0, 0.0, z]); }
+            h.face(&[[x + a[0], a[1], half], [x + b[0], b[1], half], [x + b[0], b[1], -half], [x + a[0], a[1], -half]], shadow, [-a[0] - b[0], -1.0, 0.0]);
+            if h.far() { continue; }
+            let k = 1.0 + (0.5 / r).min(0.16);
+            let (c, d) = (curve(i, k), curve(i + 1, k));
+            for z in [-1.0f32, 1.0] { let zz = z * (half + 0.07); h.face(&[[x + a[0], a[1], zz], [x + b[0], b[1], zz], [x + d[0], d[1].min(high), zz], [x + c[0], c[1].min(high), zz]], shade(ring, if h.near() && i % 2 == 0 { 0.96 } else { 1.04 }), [0.0, 0.0, z]); }
+        }
+    }
+    for m in 0..=many {
+        let x = -long * 0.5 + step * m as f32;
+        // Each is a little thicker at its foot, and half of one where the next bridge begins.
+        let grow = 1.0 + 0.012 * spring.max(0.0);
+        let side = |s: f32, y: f32| { let w = pier * 0.5 * if y < 0.01 { grow } else { 1.0 }; (x + s * w).clamp(-long * 0.5, long * 0.5) };
+        let hz = |y: f32| half * if y < 0.01 { 1.0 + 0.008 * spring.max(0.0) } else { 1.0 };
+        let base = shade(stone, 0.84);
+        for z in [-1.0f32, 1.0] {
+            h.shaded([[side(-1.0, 0.0), 0.0, z * hz(0.0)], [side(1.0, 0.0), 0.0, z * hz(0.0)], [side(1.0, spring), spring, z * half], [side(-1.0, spring), spring, z * half]], [base, base, stone, stone], [0.0, 0.0, z]);
+            h.face(&[[side(-1.0, 1.0), spring, z * half], [side(1.0, 1.0), spring, z * half], [side(1.0, 1.0), high, z * half], [side(-1.0, 1.0), high, z * half]], shade(stone, if z > 0.0 { 1.0 } else { 0.88 }), [0.0, 0.0, z]);
+        }
+        for s in [-1.0f32, 1.0] { h.shaded([[side(s, 0.0), 0.0, half], [side(s, 0.0), 0.0, -half], [side(s, spring), spring, -half], [side(s, spring), spring, half]], [shade(base, 0.9), shade(base, 0.9), shade(stone, 0.9), shade(stone, 0.9)], [s, 0.0, 0.0]); }
+        if h.far() || m == 0 || m == many { continue; }
+        if spring > 1.2 { h.block([x, spring - 0.28, 0.0], [pier + 0.36, DECK + 0.36, 0.3], ring); }
+        if high < 9.0 {
+            // In a river it parts the water, and there is a place to step aside from a cart above it.
+            for z in [-1.0f32, 1.0] {
+                let top = (spring + 0.4).max(0.8).min(high - 0.3);
+                let tip = [x, z * (half + pier * 0.75)];
+                for s in [-1.0f32, 1.0] { h.face(&[[x + s * pier * 0.5, 0.0, z * half], [tip[0], 0.0, tip[1]], [tip[0], top, tip[1]], [x + s * pier * 0.5, top, z * half]], shade(stone, 0.94), [s, 0.0, z]); h.face(&[[x + s * pier * 0.5, top, z * half], [tip[0], top, tip[1]], [x, top + 0.5, z * half]], ring, [0.0, 1.0, z * 0.3]); }
+            }
+        } else {
+            for z in [-1.0f32, 1.0] { h.block([x, spring, z * (half + 0.12)], [pier * 0.7, 0.3, high - spring + 0.9], shade(stone, 1.04)); }
+        }
+    }
+    h.face(&[[-long * 0.5, high, half], [long * 0.5, high, half], [long * 0.5, high, -half], [-long * 0.5, high, -half]], *p.ground.road_gravel, [0.0, 1.0, 0.0]);
+    for z in [-1.0f32, 1.0] {
+        h.block([0.0, high - 0.05, z * (half - 0.16)], [long, 0.46, 0.95], stone);
+        if h.far() { continue; }
+        h.block([0.0, high + 0.86, z * (half - 0.16)], [long, 0.62, 0.16], ring);
+        h.face(&[[-long * 0.5, high - 0.26, z * (half + 0.12)], [long * 0.5, high - 0.26, z * (half + 0.12)], [long * 0.5, high, z * (half + 0.12)], [-long * 0.5, high, z * (half + 0.12)]], ring, [0.0, 0.0, z]);
+        h.face(&[[-long * 0.5, high, z * (half + 0.12)], [long * 0.5, high, z * (half + 0.12)], [long * 0.5, high, z * half], [-long * 0.5, high, z * half]], ring, [0.0, 1.0, 0.0]);
     }
 }
 

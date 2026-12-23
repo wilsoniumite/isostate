@@ -165,10 +165,17 @@ impl Hand {
         let v = p.map(|q| self.at(q));
         self.b.quad_toward(v, col, d);
     }
-    /// A sheet that is seen from both sides.
+    /// A sheet that is seen from both sides. Its underside lies a hand's breadth lower, because the
+    /// drawing shows every face from behind as well.
     pub fn sheet(&mut self, p: &[P], col: Rgba, toward: P) {
+        if p.len() < 3 { return; }
+        let v = |i: usize| Vec3::from_array(p[i]);
+        let mut n = (v(1) - v(0)).cross(v(p.len() - 1) - v(0)).normalize_or_zero();
+        if n.dot(Vec3::from_array(toward)) < 0.0 { n = -n; }
+        let thick = n * self.by(0.05, 0.09, 0.2);
         self.face(p, col, toward);
-        self.face(p, shade(col, 0.86), toward.map(|v| -v));
+        let under: Vec<P> = p.iter().map(|q| (Vec3::from_array(*q) - thick).to_array()).collect();
+        self.face(&under, shade(col, 0.86), toward.map(|v| -v));
     }
 
     // ------------------------------------------------------------ boxes
@@ -478,12 +485,21 @@ impl Hand {
     /// A course of stone round a building, standing out a little: between two floors or, larger,
     /// under the roof.
     pub fn course(&mut self, at: P, [w, d]: [f32; 2], y: f32, high: f32, out: f32, col: Rgba) {
-        let [x, y0, z] = at;
         if self.far() && high < 0.5 { return; }
-        let size = [w + 2.0 * out, d + 2.0 * out, high];
-        self.capped([x, y0 + y, z], size, col, shade(col, 1.08));
-        // From the street one looks at its underside.
-        if self.near() { let (a, b) = (size[0] * 0.5, size[1] * 0.5); self.face(&[[x - a, y0 + y, z + b], [x + a, y0 + y, z + b], [x + a, y0 + y, z - b], [x - a, y0 + y, z - b]], shade(col, 0.55), [0.0, -1.0, 0.0]); }
+        let [x, y0, z] = at;
+        let ring = |by: f32, up: f32| { let (a, b) = (w * 0.5 + by, d * 0.5 + by); [[x - a, y0 + up, z + b], [x + a, y0 + up, z + b], [x + a, y0 + up, z - b], [x - a, y0 + up, z - b]] };
+        let (lo, hi, inner, under) = (ring(out, y), ring(out, y + high), ring(-0.02, y + high), ring(-0.02, y));
+        for (i, (n, k)) in [([0.0, 0.0, 1.0], 1.0), ([1.0, 0.0, 0.0], 0.93), ([0.0, 0.0, -1.0], 0.86), ([-1.0, 0.0, 0.0], 0.95)].into_iter().enumerate() {
+            let j = (i + 1) % 4;
+            self.face(&[lo[i], lo[j], hi[j], hi[i]], shade(col, k), n);
+            self.face(&[hi[i], hi[j], inner[j], inner[i]], shade(col, 1.08), [0.0, 1.0, 0.0]);
+            // From the street one looks at its underside.
+            if self.near() { self.face(&[lo[i], lo[j], under[j], under[i]], shade(col, 0.55), [0.0, -1.0, 0.0]); }
+        }
+    }
+    /// The same with a lid, where nothing else closes what is under it.
+    pub fn cap(&mut self, [x, y0, z]: P, [w, d]: [f32; 2], y: f32, high: f32, out: f32, col: Rgba) {
+        self.capped([x, y0 + y, z], [w + 2.0 * out, d + 2.0 * out, high], col, shade(col, 1.08));
     }
 
     /// A gable of stone with its slopes, `wide` across the front, from `z0` behind to `z1`.

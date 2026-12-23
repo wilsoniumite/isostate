@@ -238,8 +238,8 @@ pub enum WayPart {
     Cable { long: u16, high: u16, stayed: bool },
     Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool, decade: u8, ink: Ink }, Lock { high: u16 }, LockCottage,
     /// From a halt, 0, by way of a village, a town and a city to a terminus of many tracks, 4.
-    Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
-    Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation, MarketStall,
+    Station { size: u8, decade: u8 }, SignalBox, Signal { decade: u8 }, BufferStop, Crossing { decade: u8 },
+    Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon { decade: u8 }, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation { decade: u8 }, MarketStall,
     /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
     WindingHouse, EngineShed,
 }

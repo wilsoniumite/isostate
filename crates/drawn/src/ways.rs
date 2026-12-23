@@ -105,7 +105,7 @@ fn quay(w: &WayPart, _turn: u8, detail: Detail) -> Option<Mesh> {
     let WayPart::Quay { long } = w else { return None };
     let pal = palette();
     let (l, d, t) = (units(if *long > 0 { f32::from(*long) / 10.0 } else { 30.0 }), units(6.0), units(2.0));
-    let (stone, top) = (*pal.stone.yard_wall, *pal.ground.station_platform);
+    let (stone, top) = (*pal.stone.yard_wall, shade(*pal.ground.market_paving, 0.94));
     let mut b = MeshBuf::default();
     b.block(Vec3::ZERO, l, d, t, 0.0, stone, Some(top), 0.01);
     if detail != Detail::Far {

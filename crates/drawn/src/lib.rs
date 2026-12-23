@@ -17,19 +17,24 @@
 
 #![allow(clippy::disallowed_methods)]
 
+mod boats;
 mod civic;
 mod climates;
 mod diggings;
 mod farms;
+mod folk;
 mod hand;
 mod houses;
 mod living;
 mod public;
+mod spans;
+mod stops;
 mod old;
 mod stuff;
 mod taken;
 mod vehicles;
 mod ways;
+mod wheels;
 mod works;
 
 use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain, WayPart};
@@ -47,13 +52,14 @@ impl Kit for Drawn {
             PieceWhat::Plant(p) => works::make(p, turn, detail),
             PieceWhat::Tree { key, shape, tall, state, .. } => living::tree(*key, *shape, *tall, *state, turn, detail),
             PieceWhat::Animal { key, male, state } => living::beast(*key, *male, *state, turn, detail),
-            PieceWhat::Vehicle(v) => vehicles::make(v, turn, detail),
+            PieceWhat::Vehicle(v) => boats::make(v, turn, detail).or_else(|| wheels::make(v, turn, detail)).or_else(|| vehicles::make(v, turn, detail)),
             PieceWhat::Mine(m) => diggings::make(m, turn, detail),
             PieceWhat::Farm(f) => farms::make(f, turn, detail),
             PieceWhat::Public(p) => civic::make(p, turn, detail).or_else(|| public::make(p, turn, detail)),
-            PieceWhat::Way(w) => ways::make(w, turn, detail),
+            PieceWhat::Way(w) => spans::make(w, turn, detail).or_else(|| stops::make(w, turn, detail)).or_else(|| ways::make(w, turn, detail)),
             PieceWhat::Heap { ink, wide } => diggings::heaped(*ink, *wide, turn, detail),
             PieceWhat::Crane { tall, kind } => diggings::crane(*tall, *kind, turn, detail),
+            PieceWhat::Person { dress, state } => folk::make(*dress, *state, turn, detail),
             PieceWhat::Ruin { wide, deep, tall } => diggings::ruin(*wide, *deep, *tall, turn, detail),
             _ => None,
         };
@@ -65,7 +71,7 @@ impl Kit for Drawn {
         // is as large as it was drawn.
         let own = match &piece.what {
             PieceWhat::Vehicle(_) | PieceWhat::Mine(_) | PieceWhat::Farm(_) | PieceWhat::Public(_) => true,
-            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed),
+            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed | WayPart::HarbourCrane { .. } | WayPart::SignalBox | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::MarketStall | WayPart::LockCottage | WayPart::Substation),
             _ => false,
         };
         if own { measured(piece) } else { Plain.stands_on(piece) }
