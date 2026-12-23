@@ -166,7 +166,11 @@ pub struct GroundMesh {
 
 impl GroundMesh {
     /// The tone of water so many metres deep: fine steps in the shallows, where one sees them.
-    pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 0] }
+    /// It lies far from any shore.
+    pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 255] }
+    /// The same of the sea or a lake, so many metres off its shore: there the rim of foam lies, as wide
+    /// everywhere. Told from how the depth falls it had teeth, for each triangle fell in its own way.
+    pub fn off_shore(m: f64, off_m: f64) -> [u8; 2] { [GroundMesh::deep(m)[0], off_m.clamp(0.0, 255.0).round() as u8] }
     /// The same of a river near its mouth: which share of it, 0 to 1, is sea or lake already.
     pub fn joins(m: f64, share: f64, lake: bool) -> [u8; 2] {
         let n = (share.clamp(0.0, 1.0) * 127.0) as u8;

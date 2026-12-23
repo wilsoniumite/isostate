@@ -389,6 +389,7 @@ impl Cutting<'_, '_> {
         // Where a river has cut down through dry land to this level the water is still the river's.
         let natural = self.flat.lean(self.facet.knots.map(|k| self.net.knots[k as usize].natural));
         let bank = self.spread.lean(BANK);
+        let off = self.spread.lean(SHORE);
         let mut sea = Vec::with_capacity(pieces.len());
         for p in pieces {
             if !p.corners().iter().any(|c| bank.at(*c) < 0.0) { sea.push(p); continue; }
@@ -409,7 +410,7 @@ impl Cutting<'_, '_> {
             let level = Lean::even(water.level);
             if water.lake.is_some() {
                 let cloth = out.cloth(Cloth::Lake { tract });
-                self.put_water(&wet, &level, &|c| GroundMesh::deep(deep.at(c)), cloth, tract, out);
+                self.put_water(&wet, &level, &|c| GroundMesh::off_shore(deep.at(c), -off.at(c)), cloth, tract, out);
                 continue;
             }
             // Where the sea may freeze, what lies along the shore does so first.
@@ -418,7 +419,7 @@ impl Cutting<'_, '_> {
             for (p, open) in [(near, false), (open, true)] {
                 let Some(p) = p else { continue };
                 let cloth = out.cloth(Cloth::Sea { tract, open });
-                self.put_water(&p, &level, &|c| GroundMesh::deep(deep.at(c)), cloth, tract, out);
+                self.put_water(&p, &level, &|c| GroundMesh::off_shore(deep.at(c), -off.at(c)), cloth, tract, out);
             }
         }
         dry
