@@ -201,7 +201,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
     if let Some(fell) = p.fell {
         // Two walls and a chimney at first, and in the end a rim under the nettles.
         let left = 1.0 - ((here.year - fell) as f64 / 60.0).clamp(0.0, 1.0);
-        let what = PieceWhat::Ruin { wide: dm(p.body.wide, 0.5), deep: dm(p.body.deep, 0.5), tall: dm(0.5 + 2.6 * left * left, 0.5) };
+        let high = (0.4 + 2.8 * left * left) * own.why("how much of the walls stands").between(0.35, 1.0);
+        let what = PieceWhat::Ruin { wide: dm(p.body.wide, 0.5), deep: dm(p.body.deep, 0.5), tall: dm(high.max(0.4), 0.4) };
         return Item::new(what, at, p.angle - p.side * QUARTER, Thing::Street(p.street)).turn(turn_of(own)).scaled(larger).put(b);
     }
     // In the kit the side of x comes first towards the right as one looks at the front; that

@@ -383,6 +383,22 @@ fn debts(world: &World, setup: &Setup) {
     let share = |i: usize, n: u64| worn[i] / 10.0 / n.max(1) as f64;
     println!("\n  Houses: {lived} lived in, {:.0}% worn; {empty} empty, {:.0}% worn; walls of {fallen} that fell", share(0, lived), share(1, empty));
 
+    // Mines by their depth, those that are at work first; and works of more than one step.
+    let mut mines: Vec<_> = board.works.iter().filter(|(_, w)| w.lode.is_some() && w.state != board::WorksState::Gone).collect();
+    mines.sort_by(|a, b| (b.1.hands > 0.0).cmp(&(a.1.hands > 0.0)).then(b.1.depth_m.total_cmp(&a.1.depth_m)).then(a.0.cmp(&b.0)));
+    let at_work = mines.iter().filter(|m| m.1.hands > 0.0).count();
+    println!("\n  {} mines and pits, {at_work} at work, the deepest of them", mines.len());
+    for (id, w) in mines.iter().take(6) {
+        let digs = w.makes.first().map_or("", |m| setup.facts.recipes[m.recipe].name.as_str());
+        println!("    {:>6.0} m  {:>6.1} hands  {:?}  {} {digs}", w.depth_m, w.hands, w.state, super::follow::called(world, setup, Party::Works(*id)));
+    }
+    let several: Vec<String> = board.works.iter().filter(|(_, w)| w.makes.len() > 1 && w.state != board::WorksState::Gone).map(|(id, w)| {
+        let steps: Vec<&str> = w.makes.iter().map(|m| setup.facts.recipes[m.recipe].name.as_str()).collect();
+        format!("W{} {}", id.0, steps.join(" + "))
+    }).collect();
+    println!("\n  {} works with more than one step under their roof", several.len());
+    for line in several.iter().take(12) { println!("    {line}"); }
+
     let gone = |who: Party| match who {
         Party::Nobody => true,
         Party::Works(id) => board.works.get(id).is_some_and(|w| w.state == board::WorksState::Gone),
