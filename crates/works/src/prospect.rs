@@ -286,7 +286,7 @@ fn steps_before(eye: &Eye, place: &Place, p: &mut Prospect) -> Option<()> {
     while let Some((recipe, size, runs, deep)) = open.pop() {
         let run = run_of(look, place.town, recipe, size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
         for (good, amount) in &run.takes {
-            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || to_be_had(look, &place.towns, *good) { continue; }
+            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || to_be_had(look, &place.towns, *good) { continue; }
             // Kitchens make it, or could: it will come when somebody asks for it.
             if look.facts.find.made_by[*good].iter().any(|r| look.facts.recipes[*r].at_home && look.facts.recipes[*r].digs.is_none() && known(look, place.town, &look.facts.recipes[*r].knows)) { continue; }
             if p.before.iter().any(|b| b.good == *good) { continue; }

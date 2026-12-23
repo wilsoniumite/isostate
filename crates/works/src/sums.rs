@@ -10,7 +10,7 @@ use base::*;
 use board::{Board, Look, WareLine};
 pub use cost::day_hours;
 use cost::{RunAsk, RunCost};
-use facts::{BuildKind, Catalogue, Task, Travels};
+use facts::{BuildKind, Catalogue, Task, Travels, TurnsBy};
 use market::{Habit, Seen};
 
 // ---------------------------------------------------------------- the board
@@ -212,6 +212,24 @@ pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
     let r = &look.facts.recipes[recipe];
     let g = &look.facts.goods[good];
     g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good)
+}
+
+/// Is this only fodder for whatever beast turns the windlass here? A day without hay does not
+/// stop a pit: hands go to the crank (design page 10: "When only the current fails, its machines
+/// stop and its hands go on with what hands can do").
+pub fn is_feed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
+    let r = &look.facts.recipes[recipe];
+    r.power_kwh > 0.0
+        && !r.fuels.contains(&good)
+        && !r.takes.iter().any(|t| t.0 == good)
+        && look.facts.goods.rows().iter().any(|g| g.turns.as_ref().is_some_and(|t| t.by == TurnsBy::Beast) && g.uses.iter().any(|u| u.0 == good))
+}
+
+/// How much of the pace is left where hands have to turn a share of what beasts should have.
+pub fn by_the_crank(look: &Look, line: &Line, share: f64) -> f64 {
+    let hours: f64 = line.sum.hands.iter().map(|h| h.1).sum();
+    let crank = look.facts.recipes[line.recipe].power_kwh / look.given(&facts::HAND_KW) * share.clamp(0.0, 1.0);
+    if hours + crank > 0.0 { hours / (hours + crank) } else { 1.0 }
 }
 
 /// How far somebody goes over the usual price who could bear more: all the way for what is
