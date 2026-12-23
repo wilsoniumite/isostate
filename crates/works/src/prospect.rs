@@ -369,6 +369,10 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     let n = (0..w.lines.len()).filter(|n| w.lines[*n].main(look.facts) == w.good).min_by(|a, b| w.lines[*a].sum.each.total_cmp(&w.lines[*b].sum.each))?;
     let line = &w.lines[n];
     plant_for(look, w.town, line.recipe)?;
+    // Nobody buys pits for ore that they do not reach. What it takes to get at that is for
+    // whoever has the mine to find out (`year`).
+    let r = &look.facts.recipes[line.recipe];
+    if r.digs.is_some() && !w.lode.is_some_and(|l| facts::load::suits(r, l.depth_m as f64, l.grade as f64)) { return None; }
     let out = line.out(look.facts);
     let could = look.facts.recipes[line.recipe].runs_a_year * line.size * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;
