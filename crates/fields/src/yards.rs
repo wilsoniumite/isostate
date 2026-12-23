@@ -206,7 +206,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
 
 /// Would one more yard of this kind pay, with its building, for what is wanted in vain?
 #[allow(clippy::too_many_arguments)]
-fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &YardLay, runs_a_year: f64, wants: f64, brings: f64, harder: f64, ask: &dyn Fn(bool, f64) -> cost::RunAsk, patience: f64, out: &mut Tray) {
+fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &YardLay, runs_a_year: f64, wants: f64, brings: f64, harder: f64, ask: &dyn Fn(bool, f64) -> cost::RunAsk<'static>, patience: f64, out: &mut Tray) {
     let build = &look.facts.builds[yard.build];
     let y = place(tf, kind);
     let (size, rising) = (y.size as f64, y.rising as f64);

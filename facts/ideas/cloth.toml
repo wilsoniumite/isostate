@@ -57,13 +57,25 @@ source = "From memory: Whitney, 1793."
 [[idea]]
 key = "power_loom"
 branch = "cloth"
-year = 1822
+year = 1803
 after = ["spinning_mill"]
 in_use = [["woollen_cloth", "linen", "cotton_cloth", "silk_cloth"], ["cast_iron", "wrought_iron"]]
 craft = "weaving"
 wikipedia = "Power loom"
 mark = "unchecked"
-source = "From memory: Cartwright 1785; Roberts's iron loom of 1822 was the first that paid."
+marks = { year = "read_before" }
+source = "Cartwright 1785. Year: Allen 2017 has Horrocks's loom of 1802 with the dressing machine of 1803 as the first that paid, and calls it only just worth having, at the high pay of 1800 to 1817 (comparison/reading/ideas.md, 8). It beat 35 picks a minute, where a good hand weaver beat 65. What came of it later is `iron_power_loom`."
+
+[[idea]]
+key = "iron_power_loom"
+branch = "cloth"
+year = 1822
+after = ["power_loom", "machine_shop"]
+in_use = [["power_loom"], ["cast_iron", "wrought_iron"]]
+craft = "weaving"
+wikipedia = "Roberts Loom"
+mark = "unchecked"
+source = "From memory: Roberts's iron loom, 1822. Allen 2017, pp. 8-9, has 76 picks a minute after 1822 and 100 in 1836, against 35 in 1802 (comparison/reading/ideas.md). By 1820 looms of the first kind wove a tenth of the cotton cloth, and by 1835 seven tenths came from power looms"
 
 [[idea]]
 key = "sewing_machine"

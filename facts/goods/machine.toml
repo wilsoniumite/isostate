@@ -1097,7 +1097,36 @@ uses = { diesel = 5 }
 common = 1940
 wikipedia = "Combine harvester"
 mark = "unchecked"
-source = "from memory: a self-moving combine cutting 5 m, 250 hours a year; its fuel is for a year"
+source = "from memory: a self-moving combine cutting 5 m, 250 hours a year; its fuel is for a year. Those before 1935 were pulled and lighter (`pulled_combine`)"
+
+[[good]]
+key = "pulled_combine"
+family = "machine"
+measure = "piece"
+weight_kg = 5000
+bulk_m3 = 40
+travels = "loose"
+lasts_years = 15
+uses = { petrol = 1.5 }
+common = 1925
+wikipedia = "Combine harvester"
+mark = "unchecked"
+source = "from memory of the 1920s: a combine that a tractor pulls, cutting 4 m, on iron wheels, with an engine of its own for the drum; its petrol is for a year of 150 hours"
+
+[[recipe]]
+key = "pulled_combine.works"
+makes = { pulled_combine = 1 }
+takes = { steel = 3.5, cast_iron = 0.8, sawn_timber = 1.2, petrol_engine = 1 }
+asks = { edge_lathe = 3 }
+hours = { tending = 3000, judging = 45 }
+craft = "machine_hand"
+moves = [{ tonnes = 5.4, along_m = 500, up_m = 8 }]
+plant = "car_factory"
+runs_a_year = 700
+wears = { tools = 0.015 }
+knows = ["combine"]
+mark = "unchecked"
+source = "from memory of the 1920s"
 
 [[recipe]]
 key = "combine.works"
@@ -1110,7 +1139,7 @@ moves = [{ tonnes = 9.7, along_m = 500, up_m = 8 }]
 plant = "car_factory"
 runs_a_year = 700
 wears = { tools = 0.021 }
-knows = ["combine"]
+knows = ["combine", "driving_combine"]
 instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.02 }, hours = { tending = 18 } } }
 mark = "unchecked"
 source = "from memory"
@@ -1126,7 +1155,7 @@ moves = [{ tonnes = 9.7, along_m = 500, up_m = 8 }]
 plant = "car_factory"
 runs_a_year = 770
 wears = { tools = 0.019 }
-knows = ["combine", "synthetic_rubber", "plastics"]
+knows = ["combine", "driving_combine", "synthetic_rubber", "plastics"]
 instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.02 }, hours = { tending = 18 } } }
 mark = "unchecked"
 source = "from memory"
@@ -3265,6 +3294,21 @@ mark = "unchecked"
 source = "from memory: rings and later rotors, one hand to a thousand spindles"
 
 [[helper]]
+key = "first_power_loom"
+good = "power_loom"
+task = "tending"
+at = ["weaver"]
+share = 0.88
+does_hours = 1.6
+minding = { tending = 0.5 }
+life_hours = 70000
+power_kwh = 0.15
+upkeep_share = 0.6
+knows = ["power_loom"]
+mark = "unchecked"
+source = "The loom below at 35 picks a minute in place of 76 (Allen 2017, pp. 8-9, in comparison/reading/ideas.md), two to a weaver. It hardly does more than its weaver would by hand"
+
+[[helper]]
 key = "power_loom"
 good = "power_loom"
 task = "tending"
@@ -3275,7 +3319,7 @@ minding = { tending = 0.5 }
 life_hours = 70000
 power_kwh = 0.3
 upkeep_share = 0.6
-knows = ["power_loom"]
+knows = ["power_loom", "iron_power_loom"]
 mark = "unchecked"
 source = "from memory: two looms to a weaver in 1830, each three times as fast as a hand loom"
 

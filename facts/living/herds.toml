@@ -502,6 +502,22 @@ mark = "unchecked"
 source = "REAP, potatoes and beet: one or two rows lifted at a time with pickers riding behind, by the tonne of machine. From memory of the 1950s"
 
 [[helper]]
+key = "pulled_combine"
+good = "pulled_combine"
+task = "tending"
+at = ["farmhand"]
+does = ["reap", "thresh"]
+share = 0.9
+does_hours = 95.0
+minding = { tending = 3.2 }
+life_hours = 3000.0
+burns = { petrol = 0.02 }
+upkeep_share = 0.8
+knows = ["combine"]
+mark = "unchecked"
+source = "REAP and THRESH at once, corn that stands dry: half a hectare an hour behind a tractor, with one to drive that, one on the machine and one for the grain, on bad ground not at all. From memory of the 1920s; the tractor stands in what is burnt and in the minding"
+
+[[helper]]
 key = "combine"
 good = "combine"
 task = "tending"
@@ -513,7 +529,7 @@ minding = { tending = 1.6 }
 life_hours = 4500.0
 burns = { diesel = 0.014 }
 upkeep_share = 1.0
-knows = ["combine"]
+knows = ["combine", "driving_combine"]
 mark = "unchecked"
 source = "REAP and THRESH at once, corn, rice and oil seeds: 0.9 of a hectare an hour, with somebody to lead the grain away. The same machine with other fingers picks cotton at half the pace. From memory of the 1950s"
 
@@ -529,7 +545,7 @@ minding = { tending = 1.5 }
 life_hours = 5000.0
 burns = { diesel = 0.045 }
 upkeep_share = 1.8
-knows = ["combine", "satellite_steering", "microprocessor"]
+knows = ["combine", "driving_combine", "satellite_steering", "microprocessor"]
 mark = "unchecked"
 source = "REAP and THRESH: 7 m wide and more, 3 hectares an hour; the upkeep holds what makes it larger than the machine it is counted in. From memory"
 
@@ -545,7 +561,7 @@ minding = { tending = 0.12, judging = 0.04 }
 life_hours = 6000.0
 burns = { diesel = 0.045 }
 upkeep_share = 2.2
-knows = ["combine", "satellite_steering", "driverless"]
+knows = ["combine", "driving_combine", "satellite_steering", "driverless"]
 mark = "chosen"
 source = "A guess, as for `tractor_alone`"
 
