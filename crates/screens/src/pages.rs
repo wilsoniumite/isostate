@@ -261,8 +261,15 @@ impl Inside {
         again |= out.again || !out.acts.is_empty();
         let clicked = !out.acts.is_empty() && std::mem::take(&mut st.pressed);
         let shown = st.shown();
+        let acted = !out.acts.is_empty();
         for act in out.acts { st.act(act); }
         again |= st.hear_all();
+        // What was just chosen or switched on is on the land in this very picture.
+        if acted && st.at == Where::Game && let Some(run) = &mut st.run {
+            run.lay(st.clock, st.size[1]);
+            let chosen = chosen_on_map(run);
+            run.mark(chosen);
+        }
         st.ring(shown, clicked);
         ui.scale(st.settings.text);
         choose_inks(&st.settings);

@@ -207,6 +207,37 @@ pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
 /// The way back: from a thing that has no piece of its own to the ground that belongs to it. A
 /// road and a river are as wide as they are drawn. Empty for what lies nowhere, and for a piece
 /// of land as well, because nobody is to see how the country is divided.
+/// The tightest line without a dent round the plots of a town's streets, some steps outside them.
+fn round_streets(sight: &Sight, id: TownId) -> Option<Ring> {
+    const STEPS_M: f64 = 25.0;
+    let (land, board) = (&sight.land, &sight.board);
+    let own = land.streets.iter().filter(|(s, l)| l.town == id && l.gone.is_none() && !l.houses.is_empty() && board.lane_of.get(*s).copied().flatten().is_none());
+    let mut all: Vec<Spot> = own.flat_map(|(_, l)| l.ground().0).collect();
+    all.sort_unstable();
+    all.dedup();
+    if all.len() < 3 { return None; }
+    // From left to right along the foot, and back along the top; whoever makes a dent goes.
+    let half = |spots: &mut dyn Iterator<Item = Spot>| {
+        let mut out: Vec<Spot> = Vec::new();
+        for s in spots {
+            while out.len() > 1 && s.side(out[out.len() - 2], out[out.len() - 1]) <= 0 { out.pop(); }
+            out.push(s);
+        }
+        out.pop();
+        out
+    };
+    let mut ring = half(&mut all.iter().copied());
+    ring.extend(half(&mut all.iter().rev().copied()));
+    let middle = Ring(ring.clone()).middle();
+    let (mx, my) = middle.m();
+    let out = ring.iter().map(|s| {
+        let (x, y) = s.m();
+        let far = middle.far(*s).max(1.0);
+        Spot::from_m(x + (x - mx) / far * STEPS_M, y + (y - my) / far * STEPS_M)
+    });
+    Some(Ring(out.collect())).filter(|r| r.0.len() >= 3)
+}
+
 pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
     let (land, board) = (&sight.land, &sight.board);
     let site = |s: SiteId| land.sites.get(s).map(|s| s.edge.clone());
@@ -226,6 +257,8 @@ pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
         Thing::Reach(r) => land.reaches.get(r).map(|r| r.line.strip(r.bed_m().max(6.0) as f64)),
         Thing::Lake(l) => land.lakes.get(l).map(|l| l.edge.clone()),
         Thing::Bed(b) => land.beds.get(b).map(|b| b.edge.clone()),
+        // Round everything that stands along its own streets, and not those of its villages.
+        Thing::Town(id) if let Some(round) = round_streets(sight, id) => Some(round),
         Thing::Town(t) => board.towns.get(t).map(|t| {
             let round = (maths::sqrt(t.built_m2.max(0) as f64 / maths::PI) * 1.1).max(60.0);
             Ring((0..48).map(|i| t.middle.step(maths::TAU * i as f64 / 48.0, round)).collect())
