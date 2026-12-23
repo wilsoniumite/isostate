@@ -7,11 +7,11 @@
 //! company whose line brings it here. Water and drains are the council's, who says how much of them
 //! it can feed (`state`), and this file finds the streets.
 //!
-//! **Where they go.** A net begins at the gate of its works and grows from street to street, first
-//! where most homes stand along a metre of it. A street is taken when the homes in it that would be
-//! joined pay for the metres to it and along it, the waiting and the mending counted. So the
-//! close rows in the middle have gas first, the villas at the edge get it when more of their kind have
-//! come to want it, and a village two kilometres out may never see it.
+//! **Where they go.** A net begins at the gate of its works and grows from street to street. A
+//! street is taken when the homes in it that would be joined, and those in the streets behind it, pay for
+//! the metres to it and along it, the waiting and the mending counted. So the close rows in the
+//! middle have gas first, the villas at the edge get it when more of their kind have come to want it,
+//! and a village two kilometres out may never see it.
 //!
 //! **What a home pays.** So much a year for being joined, beside what it uses. It is what the pipe
 //! in the first streets and the way there from the works cost in a year, with a fair gain on it,
@@ -67,7 +67,8 @@ impl Net {
 }
 
 /// One street with the homes along it.
-struct Front<'a> { id: StreetId, line: &'a Line, metres: f64, homes: f64, lane: bool }
+#[derive(Clone)]
+struct Front<'a> { id: StreetId, line: &'a Line, around: base::geo::Bounds, middle: Spot, metres: f64, homes: f64, lane: bool }
 
 /// Streets that are taken together, with the metres to them and along them.
 #[derive(Clone, Debug, Default)]
@@ -96,10 +97,12 @@ fn fronts<'a>(look: &Look<'a>, town: TownId) -> Vec<Front<'a>> {
     let mut rooms = 0.0;
     let mut out: Vec<Front> = Vec::new();
     for (id, s) in look.land.streets.iter() {
-        if s.town != town || s.gone.is_some() || s.houses.is_empty() { continue; }
+        if s.town != town || s.gone.is_some() { continue; }
         let here: f64 = s.houses.iter().map(|h| rooms_of(look.facts, h)).sum();
         rooms += here;
-        out.push(Front { id, line: &s.line, metres: s.line.length_m(), homes: here, lane: look.board.lane_of.get(id).copied().flatten().is_some() });
+        let metres = s.line.length_m();
+        let Some((middle, _)) = s.line.at(metres / 2.0) else { continue };
+        out.push(Front { id, line: &s.line, around: s.line.bounds(), middle, metres, homes: here, lane: look.board.lane_of.get(id).copied().flatten().is_some() });
     }
     let grown: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
     let each = grown / look.given(&given::GROWN_A_HOME).max(1.0) / rooms.max(1.0);
@@ -113,74 +116,94 @@ pub fn own_streets(look: &Look, town: TownId) -> Vec<(Spot, f64)> {
 }
 
 /// Metres from one street to another: nought where they meet or cross.
-fn apart(a: &Line, b: &Line) -> f64 {
+fn apart(a: &Front, b: &Front) -> f64 {
     /// Half of a wide street: beyond it lies something that is not the crossing.
     const MEETS_M: f64 = 12.0;
-    let (here, there) = (a.bounds(), b.bounds());
-    if !here.grown(FAR_M).meets(&there) { return here.lo.toward(here.hi, 0.5).far(there.lo.toward(there.hi, 0.5)); }
-    if a.0.windows(2).any(|p| b.0.windows(2).any(|q| base::geo::cross(p[0], p[1], q[0], q[1]))) { return 0.0; }
+    /// Two streets further from one another than this are not measured to the metre: what joins
+    /// them is a trunk through the fields in any case.
+    const FAR_M: f64 = 300.0;
+    if !a.around.grown(FAR_M).meets(&b.around) { return a.middle.far(b.middle).max(FAR_M); }
+    let (p, q) = (&a.line.0, &b.line.0);
+    if p.windows(2).any(|p| q.windows(2).any(|q| base::geo::cross(p[0], p[1], q[0], q[1]))) { return 0.0; }
     let from = |a: &Line, b: &Line| a.0.iter().filter_map(|s| b.nearest(*s)).map(|n| n.2).fold(f64::INFINITY, f64::min);
-    let far = from(a, b).min(from(b, a));
+    let far = from(a.line, b.line).min(from(b.line, a.line));
     if far < MEETS_M { 0.0 } else { far }
 }
 
-/// Two streets further from one another than this are not measured to the metre: it is a trunk through
-/// the fields in any case.
-const FAR_M: f64 = 400.0;
-
-/// The next streets for a net that lies in some already, or begins at a spot. None where no
-/// street pays for its own.
+/// The next streets for a net that lies in some already, or begins at a spot. None where nothing
+/// that could be added pays for its own.
+///
+/// All streets are hung on one tree, each on the nearest that is nearer to where the net lies. Then
+/// from the twigs inward every branch says what it would bring beside what it costs, its own way to
+/// the stem counted, and one that brings less is left off. So a street with few houses is laid
+/// through where close rows stand behind it, and not for its own sake.
 fn next(fronts: &[Front], lies: &[StreetId], from: Spot, most_m: f64, worth: Worth) -> Option<Wave> {
-    let mut taken: Vec<bool> = fronts.iter().map(|f| lies.binary_search(&f.id).is_ok()).collect();
-    let there: Vec<&Line> = fronts.iter().zip(&taken).filter(|(_, t)| **t).map(|(f, _)| f.line).collect();
-    let begins = there.is_empty();
-    let mut gap: Vec<f64> = fronts
-        .iter()
-        .zip(&taken)
-        .map(|(f, t)| if *t { 0.0 } else if begins { f.line.nearest(from).map_or(f64::INFINITY, |n| n.2) } else { there.iter().map(|l| apart(f.line, l)).fold(f64::INFINITY, f64::min) })
-        .collect();
+    let n = fronts.len();
+    let lain: Vec<bool> = fronts.iter().map(|f| lies.binary_search(&f.id).is_ok()).collect();
+    let begins = !lain.iter().any(|t| *t);
+    // The nearest first, on what each hangs, and how far that is.
+    let mut order: Vec<usize> = Vec::with_capacity(n);
+    let mut hangs: Vec<(Option<usize>, f64)> = fronts.iter().map(|f| (None, if begins { f.line.nearest(from).map_or(f64::INFINITY, |n| n.2) } else { f64::INFINITY })).collect();
+    let mut met = lain.clone();
+    let reach_out = |i: usize, met: &[bool], hangs: &mut [(Option<usize>, f64)]| {
+        for k in 0..n {
+            if met[k] || hangs[k].1 <= 0.0 { continue; }
+            let far = apart(&fronts[i], &fronts[k]);
+            if far < hangs[k].1 { hangs[k] = (Some(i), far); }
+        }
+    };
+    for i in (0..n).filter(|i| lain[*i]) { reach_out(i, &met, &mut hangs); }
+    while let Some(i) = (0..n).filter(|i| !met[*i] && hangs[*i].1.is_finite()).min_by(|a, b| hangs[*a].1.total_cmp(&hangs[*b].1).then(a.cmp(b))) {
+        met[i] = true;
+        order.push(i);
+        reach_out(i, &met, &mut hangs);
+    }
+    // From the twigs inward.
+    let mut brings: Vec<f64> = fronts.iter().map(|f| f.homes * worth.home - f.metres * worth.metre).collect();
+    for i in order.iter().rev() {
+        let left = brings[*i] - hangs[*i].1 * worth.metre;
+        if left > 0.0 { if let Some(on) = hangs[*i].0 { brings[on] += left; } }
+    }
+    // And outward again, over what was kept, as far as the purse goes.
     let mut wave = Wave::default();
-    loop {
-        // The way from the works to the first street is borne by all that follow, so it is looked
-        // at when the whole wave is known.
-        let first = begins && wave.streets.is_empty();
-        let dense = |i: usize| fronts[i].homes / (fronts[i].metres + gap[i]).max(1.0);
-        let best = (0..fronts.len())
-            .filter(|i| {
-                let m = fronts[*i].metres + gap[*i];
-                !taken[*i] && fronts[*i].homes > 0.0 && wave.metres + m <= most_m && (first || fronts[*i].homes * worth.home > m * worth.metre)
-            })
-            .max_by(|a, b| dense(*a).total_cmp(&dense(*b)).then(b.cmp(a)));
-        let Some(i) = best else { break };
-        taken[i] = true;
+    let mut kept = lain.clone();
+    for i in order {
+        let (on, way) = hangs[i];
+        if brings[i] - way * worth.metre <= 0.0 || on.is_some_and(|on| !kept[on]) { continue; }
+        let metres = fronts[i].metres + way;
+        if wave.metres + metres > most_m { continue; }
+        kept[i] = true;
         wave.streets.push(fronts[i].id);
-        wave.metres += fronts[i].metres + gap[i];
+        wave.metres += metres;
         wave.homes += fronts[i].homes;
-        for (k, g) in gap.iter_mut().enumerate() { if !taken[k] { *g = g.min(apart(fronts[k].line, fronts[i].line)); } }
     }
-    if std::env::var("NETS").is_ok() {
-        let mut by: Vec<(f64, f64, f64, bool)> = fronts.iter().zip(&gap).map(|(f, g)| (f.homes, f.metres, *g, f.lane)).collect();
-        by.sort_by(|a, b| (b.0 / b.1).total_cmp(&(a.0 / a.1)));
-        eprintln!("NETS wave {} streets {:.0} m {:.0} homes; most {most_m:.0}, a home {:.4}, a metre {:.4}; {by:.0?}", wave.streets.len(), wave.metres, wave.homes, worth.home, worth.metre, by = &by[..by.len().min(14)]);
-    }
+    // A purse that gives out half way must not leave a stem without its branches.
     let bears = wave.homes * worth.home > wave.metres * worth.metre;
     (bears && !wave.streets.is_empty()).then(|| { wave.streets.sort_unstable(); wave })
 }
 
-/// Homes along the streets where most stand to a metre, and those metres with the way there from
-/// the works: half of the homes of the town itself.
-fn close_half(fronts: &[Front], from: Spot) -> (f64, f64) {
-    let mut by: Vec<&Front> = fronts.iter().filter(|f| !f.lane && f.metres > 0.0).collect();
-    by.sort_by(|a, b| (b.homes / b.metres).total_cmp(&(a.homes / a.metres)).then(a.id.cmp(&b.id)));
-    let half = by.iter().map(|f| f.homes).sum::<f64>() / 2.0;
-    let (mut homes, mut metres, mut way) = (0.0, 0.0, f64::INFINITY);
-    for f in by {
-        if homes >= half { break; }
-        homes += f.homes;
-        metres += f.metres;
-        way = way.min(f.line.nearest(from).map_or(f64::INFINITY, |n| n.2));
+/// What a home is asked when a net is begun, how many of those before whose door it lies would then
+/// be joined, and the streets it goes to first. The council gives leave to dig up its streets to
+/// whoever brings the thing to half of the town; so it is the least at which that many streets
+/// pay, and if it never comes to that many, whatever leaves the owner most.
+fn first_charge(look: &Look, town: TownId, fronts: &[Front], gate: Spot, most_m: f64, metre: &Metre, everybody: f64) -> Option<(Wave, f64, f64)> {
+    let income: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
+    let half = fronts.iter().filter(|f| !f.lane).map(|f| f.homes).sum::<f64>() / 2.0;
+    let guess = look.given(&given::NET_JOIN);
+    // From what five metres cost, each step a quarter more.
+    const STEPS: usize = 28;
+    let mut best: Option<(f64, (Wave, f64, f64))> = None;
+    let mut charge = metre.asks * 5.0;
+    for _ in 0..STEPS {
+        let joins = guess * cost::would_join(look, income / everybody, charge);
+        if let Some(w) = next(fronts, &[], gate, most_m, Worth { metre: metre.costs, home: joins * charge }) {
+            if w.homes >= half { return Some((w, joins, charge)); }
+            let leaves = w.homes * joins * charge - w.metres * metre.costs;
+            if best.as_ref().is_none_or(|b| leaves > b.0) { best = Some((leaves, (w, joins, charge))); }
+        }
+        charge *= 1.25;
     }
-    (homes, metres + if way.is_finite() { way } else { 0.0 })
+    best.map(|b| b.1)
 }
 
 impl Building {
@@ -241,40 +264,54 @@ impl Building {
 
     /// Would more of the town pay for it? One stretch of streets at a time.
     fn go_on_laying(&mut self, look: &Look, tray: &mut Tray, town: TownId, build: BuildId, goods: &[GoodId], fronts: &[Front]) {
-        let dbg = std::env::var("NETS").is_ok();
         let Some((seller, gate)) = self.source(look, town, goods) else { return };
-        if dbg { eprintln!("NETS {} source {seller:?}", look.facts.builds[build].name); }
         let rising = |p: &Project| p.town == town && matches!(p.plan.what, ProjectWhat::Net { build: b, .. } if b == build);
         if self.live.iter().any(rising) { return; }
         let there = self.nets.iter().position(|n| n.town == town && n.build == build);
         // Whoever sells here now takes what an owner who is no more has left in the ground.
-        if let Some(n) = there.map(|i| &mut self.nets[i]) && n.owner != seller && !still_sells(look, n.owner, town) { n.owner = seller; }
+        if let Some(n) = there.map(|i| &mut self.nets[i]) && n.owner != seller && (n.metres <= 0.0 || !still_sells(look, n.owner, town)) { n.owner = seller; }
         let owner = there.map_or(seller, |i| self.nets[i].owner);
         let Some(purse) = prices::purse_of(look.books, owner, town) else { return };
         // A works that cannot fill the pipes it has lays no more of them.
         let ware = |g: &GoodId| prices::line(look, town, look.facts.find.good_ware[*g]);
         let (sold, short) = goods.iter().filter_map(ware).fold((0.0, 0.0), |s, w| (s.0 + w.sold.to_f64(), s.1 + w.short.to_f64()));
-        if sold > 0.0 && short > sold * look.given(&given::NET_SHORT) { return; }
+        let lain = there.map(|i| &self.nets[i]).filter(|n| n.metres > 0.0);
+        if lain.is_some() && sold > 0.0 && short > sold * look.given(&given::NET_SHORT) { return; }
         let Some(metre) = metre_a_year(look, town, build, owner) else { return };
-        // How many of those before whose door it lies have it led in: as many as did so far, once
-        // there has been time to see it.
-        let joined = look.board.living.get(town).map_or(0.0, |l| l.joined.iter().filter(|j| goods.contains(&j.0)).map(|j| j.1 as f64).fold(0.0, f64::max));
-        let guess = look.given(&given::NET_JOIN);
-        let everybody = fronts.iter().map(|f| f.homes).sum::<f64>().max(1.0);
-        let joins = there
-            .map(|i| &self.nets[i])
-            .filter(|n| look.day.years_since(n.since) > look.given(&given::NET_SEEN) && n.homes > 0.0)
-            .map_or(guess, |n| (joined * everybody / n.homes as f64).min(1.0));
-        let (homes, metres) = close_half(fronts, gate);
-        if dbg { eprintln!("NETS coin {:.2} costs {:.3} asks {:.3} homes {homes:.0} metres {metres:.0} purse {} fronts {}", metre.coin, metre.costs, metre.asks, look.books.coin(purse).to_f64(), fronts.len()); }
-        if homes <= 0.0 { return; }
-        let charge = there.map(|i| self.nets[i].charge as f64).filter(|c| *c > 0.0).unwrap_or(metre.asks * metres / (homes * guess));
-        let worth = Worth { metre: metre.costs, home: joins * charge };
         // As far as the owner's purse and a lender go.
         let own = look.books.coin(purse).to_f64() * look.given(&given::NET_PUTS);
         let most_m = own / look.given(&given::NET_LEAST).max(0.05) / metre.coin.max(1e-9);
-        let lies: &[StreetId] = there.map_or(&[], |i| &self.nets[i].streets);
-        let Some(wave) = next(fronts, lies, gate, most_m, worth) else { return };
+        // Nobody walks out to villages half a day away to ask who wants a pipe.
+        let far = look.given(&given::NET_FAR_M);
+        let lies: &[StreetId] = lain.map_or(&[], |n| &n.streets);
+        let near: Vec<Front> = fronts.iter().filter(|f| !f.lane || f.middle.far(gate) < far || lies.binary_search(&f.id).is_ok()).cloned().collect();
+        let everybody = fronts.iter().map(|f| f.homes).sum::<f64>().max(1.0);
+        let guess = look.given(&given::NET_JOIN);
+        let (wave, joins, charge) = match lain {
+            Some(n) => {
+                // How many of those before whose door it lies have it led in: as many as did so
+                // far, once there has been time to see it.
+                let joined = look.board.living.get(town).map_or(0.0, |l| l.joined.iter().filter(|j| goods.contains(&j.0)).map(|j| j.1 as f64).fold(0.0, f64::max));
+                let seen = look.day.years_since(n.since) > look.given(&given::NET_SEEN) && n.homes > 0.0;
+                let joins = if seen { (joined * everybody / n.homes as f64).min(1.0) } else { guess };
+                let charge = n.charge as f64;
+                let Some(w) = next(&near, lies, gate, most_m, Worth { metre: metre.costs, home: joins * charge }) else { return };
+                (w, joins, charge)
+            }
+            None => {
+                let Some(found) = first_charge(look, town, &near, gate, most_m, &metre, everybody) else { return };
+                found
+            }
+        };
+        if lain.is_none() {
+            // It begins on paper: what is asked of a home goes with the price of a metre from here on.
+            let a_home_m = (charge / metre.asks.max(1e-9)) as f32;
+            match there {
+                Some(i) => self.nets[i].a_home_m = a_home_m,
+                None => self.nets.push(Net { town, build, owner, since: look.day, metres: 0.0, streets: Vec::new(), reach: [0.0; 2], homes: 0.0, charge: 0.0, a_home_m }),
+            }
+        }
+        let worth = Worth { metre: metre.costs, home: joins * charge };
         let cost = metre.coin * wave.metres;
         let brings = (wave.homes * worth.home - metre.keeps * wave.metres).max(0.0);
         let why = Said::new("building.net.pays").with(Arg::Build(build)).with(Arg::Number(wave.homes, Unit::Count)).with(Arg::Coin(Coin::from_f64(brings)));
@@ -330,15 +367,13 @@ impl Building {
         let metres = *km as f64 * 1000.0;
         let fronts = fronts(look, p.town);
         let there = self.nets.iter().position(|n| n.town == p.town && n.build == *build);
-        let first = there.is_none();
+        // What nobody but the council sees to is asked of no home.
         let i = there.unwrap_or_else(|| {
-            let homes: f64 = fronts.iter().filter(|f| streets.contains(&f.id)).map(|f| f.homes).sum();
-            // Of a council nobody asks anything by the home.
-            let pays = !matches!(p.plan.for_whom, Party::Council(_) | Party::State | Party::Hand | Party::Nobody);
-            let a_home_m = if pays { (metres / (homes * look.given(&given::NET_JOIN)).max(1.0)) as f32 } else { 0.0 };
-            self.nets.push(Net { town: p.town, build: *build, owner: p.plan.for_whom, since: look.day, metres: 0.0, streets: Vec::new(), reach: [0.0; 2], homes: 0.0, charge: 0.0, a_home_m });
+            self.nets.push(Net { town: p.town, build: *build, owner: p.plan.for_whom, since: look.day, metres: 0.0, streets: Vec::new(), reach: [0.0; 2], homes: 0.0, charge: 0.0, a_home_m: 0.0 });
             self.nets.len() - 1
         });
+        let first = self.nets[i].metres <= 0.0;
+        if first { self.nets[i].since = look.day; }
         let n = &mut self.nets[i];
         n.metres += metres;
         n.streets.extend(streets);

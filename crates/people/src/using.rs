@@ -196,10 +196,7 @@ fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)>
     let Some(led) = ctx.look.board.led(town.id, build) else { return Some((0.0, 0.0)) };
     let out = ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
     let reach = led.reach[0] as f64 * (1.0 - out) + led.reach[1] as f64 * out;
-    // Half of them would where it takes the share of an income that is given; the more the less.
-    let bears = g.yearly() / g.homes().max(1e-6) * ctx.given(&JOINED_FOR);
-    let charge = led.charge as f64;
-    Some((reach.min(1.0), if charge > 0.0 { bears * bears / (bears * bears + charge * charge) } else { 1.0 }))
+    Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.homes().max(1e-6), led.charge as f64)))
 }
 
 /// What a group pays this week for being joined: by the home and by the pipe, to whoever owns it.

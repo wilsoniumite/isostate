@@ -174,6 +174,8 @@ base::givens! { pub GIVENS:
     /// Of the homes before whose door a pipe is laid, those that whoever lays the first one
     /// expects to be joined.
     NET_JOIN = 0.3, "share", Unchecked, "from memory: gas was in a quarter to a third of the houses along its mains for decades, and in most only when meters with a slot came";
+    /// How far from his works he looks for streets.
+    NET_FAR_M = 5000.0, "m", Chosen, "a guess: villages further out are reached by a line of their own or not at all";
     /// Years before he goes by how many have really come.
     NET_SEEN = 3.0, "years", Chosen, "a guess";
     /// What the owner of a net asks above what it costs him in a year, his waiting counted.

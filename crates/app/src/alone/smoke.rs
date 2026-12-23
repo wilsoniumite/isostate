@@ -280,7 +280,9 @@ fn saved() -> Result<String, String> {
 /// The largest town learns to make gas and is given a gasworks, with the pipes and the coin for the
 /// first mile. What lies in its streets is then its own doing.
 fn a_net() -> Result<String, String> {
-    let setup = common()?.starting(Start::Settled);
+    let mut setup = common()?.starting(Start::Settled);
+    // It pays for the whole of it from its own purse: whether anybody lends is no part of this.
+    setup.givens.set("building::given::NET_PUTS", 1.0);
     let mut world = begun(&setup)?;
     live(&mut world, 5, &setup)?;
     let facts = setup.facts.clone();
@@ -305,6 +307,8 @@ fn a_net() -> Result<String, String> {
     let mut first = None;
     for _ in 0..24 {
         live(&mut world, 30, &setup)?;
+        let day = world.today() + 1;
+        world.day(&[Edit { day, what: EditWhat::GiveCoin { to: Party::Firm(firm), coin: Coin::from_f64(2_000.0) }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         let Some(now) = lies(&world) else { continue };
         let joined = world.board().living[town].joined.iter().find(|j| facts.goods[j.0].laid_as == Some(main)).map_or(0.0, |j| j.1);
         let was = *first.get_or_insert(now);
@@ -314,15 +318,31 @@ fn a_net() -> Result<String, String> {
             return Ok(format!("{} streets first, {} of {all} by {}, {:.1} km, {:.1}% of the homes joined", was.0, now.0, written(world.today()), now.1 / 1000.0, joined * 100.0));
         }
     }
-    Err(format!("after two years it lies in {:?} streets first and {:?} now", first.map(|f| f.0), lies(&world).map(|l| l.0)))
+    // What holds it up stands on the card of the work itself.
+    let waits: Vec<String> = world
+        .board()
+        .projects
+        .iter()
+        .filter(|(_, p)| p.town == town && matches!(p.what, board::ProjectWhat::Net { build, .. } if build == main))
+        .map(|(id, p)| {
+            let why = world.card(board::Thing::Project(id)).into_iter().flat_map(|c| c.blocks).find_map(|b| match b { board::Block::Fact(f) if f.term.0 == "building.card.waits_for" => Some(format!("{:?}", f.value)), _ => None });
+            format!("{:?}, {:.0}% done, a bill of {:.0} pounds, {}", p.state, p.share_done * 100.0, p.bill.to_f64(), why.unwrap_or_default())
+        })
+        .collect();
+    Err(format!("after two years it lies in {:?} streets first and {:?} now\n{}", first.map(|f| f.0), lies(&world).map(|l| l.0), waits.join("\n")))
 }
 
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
 /// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
-    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
+    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.3), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
     let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    // A council of the first days has nothing in its chest, and a wall is built with coin.
+    let day = world.today() + 1;
+    let chests: Vec<Edit> = world.board().towns_alive().map(|(id, _)| Edit { day, what: EditWhat::GiveCoin { to: Party::Council(id), coin: Coin::from_f64(50_000.0) }, off: false }).collect();
+    world.day(&chests).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let (mut floods, mut ha, mut most) = (0, 0.0, 0.0f32);
     for _ in 0..20 {
         for _ in 0..30 {

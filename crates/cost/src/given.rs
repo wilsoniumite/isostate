@@ -139,6 +139,11 @@ base::givens! { pub GIVENS:
     /// Metres of new course for a road or railway that has to make room.
     NEW_COURSE = 300.0, "m", Chosen, "round a plot of a hectare or two, with the bends";
 
+    // Pipes and wires
+    /// Of its income, what the home in the middle would give for being joined to a pipe or a wire,
+    /// beside what comes through it.
+    JOINED_FOR = 0.015, "share", Chosen, "a guess: five days' pay a year, the rent of a meter and of the pipe to the door";
+
     // Dams
     /// Of the power of falling water, what comes out at the shaft of a turbine.
     TURBINE = 0.88, "share", Unchecked, "from memory: 0.85 to 0.93 for large ones";
