@@ -14,7 +14,7 @@ You asked for challenges as unreal as the strength. Here they always come as a p
 | One head, one gift | **Caleb.** Nothing passes the town he stands in | **Abel.** Whoever dies childless with him at the bedside leaves him everything | **Lydia.** No lender says no to her |
 | Once in a life | Nothing passes any town | Whoever dies childless anywhere leaves him everything | Every purse in the region opens, and she goes shopping |
 
-The way stays with the house. The gift changes with each head, and the wish with the times. When a house has lost everything, another takes its place. So the Ashbys go down with the hand loom, and the Pikes arrive by train.
+Each new head brings a new gift. The way of the house stays. When a house has lost everything, another takes its place. So the Ashbys go down with the hand loom, and the Pikes arrive by train.
 
 ## What they want
 
@@ -42,7 +42,7 @@ No house ever asks who is ahead. Big houses get hit more because they own more.
 
 What you cost a house in a year, or kept from it, is written on its page. It will harm you by that much and no more, and then it goes home.
 
-This was played tonight, by two Claudes who could not see each other's papers. In April 1750 Judith Marlow stops the toll road by one chair. On the stairs waits Caleb Thorne, whom that costs £420 a year. He says first what he would take instead: her chairs for his next bill, or £280, or no canal. Otherwise he will stand at the pit gate of Skell from May. Who stands there with him, she asks?
+This was played at the table, by two Claudes who could not see each other's papers ([the cold evening](table/evenings/2-the-cold-judith.md)). In April 1750 Judith Marlow stops the toll road by one chair. On the stairs waits Caleb Thorne, whom that costs £420 a year. He says first what he would take instead: her chairs for his next bill, or £280, or no canal. Otherwise he will stand at the pit gate of Skell from May. Who stands there with him, she asks?
 
 "Myself," says Caleb. "And a stool."
 
@@ -54,7 +54,7 @@ She takes the half egg. His corn shall ride on her canal at half toll for five y
 
 ## Once in his life
 
-There is one thing worse than Caleb on his stool, and you can see it coming. His page shows what stands there now, and beside it the most that ever did. When the first passes the second, he may do it for the whole region at once: for one season nothing passes any town.
+There is one thing worse than Caleb on his stool, and you can see it coming. His page shows what stands there now, and beside it the most that ever did. When he is angrier than he has ever been, he may do it for the whole region at once: for one season nothing passes any town.
 
 The toll road was £420. In 1767 the common at Stratmoor was £600. In April 1776, in the extra spring that the dinner gives him ([4](04-the-region.md)), Tobias Marlow lays a law that keeps corn in the region in a dear year. Caleb's corn goes to sea on Tobias's canal now, and he would lose £900. The evening before, he sits at your table, seventy-four years old, and has two helpings. "If it wins again next April," he says, "I shall have to stop everything. From Christmas to Lady Day. I thought you would like to know before the pudding."
 
@@ -64,7 +64,7 @@ That is twelve towns in the snow without a cart of coal or a sack of flour, and 
 - **Fill the barns.** Corn is cheap this year. Anna, twenty-two, goes round with a list.
 - **Choose your gate.** Where Tobias stands, and Marlows have lived longer than Thornes, the carts go in even then. That is one town of twelve. Which?
 - **Let the law fall,** and have a quiet winter.
-- **Let him come.** With full barns it is thirteen weeks of candles, cards and neighbours, and then his gift sleeps for seven years, and his heir's too. A sly house annoys him on purpose.
+- **Let him come.** With full barns it is thirteen weeks of candles, cards and neighbours, and then his gift sleeps for seven years. A sly house annoys him on purpose.
 
 ## Dealing with them
 
@@ -106,5 +106,5 @@ Rivals make enemies too. Twelve years after Caleb starves a town, somebody from 
 
 ## Open
 
-- The once in a life is unplayed. Does it stop when his page is empty, or run the whole season? I let it run.
+- The once in a life is unplayed.
 - It may still be cheaper to let a town starve than to pay Caleb. Now it writes to you, and turns away for seven years if you refuse. Is that enough?

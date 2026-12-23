@@ -14,15 +14,13 @@ She rides. She gets down on the side where the four hundred are, and tells them 
 
 "Four hundred," he says through the gap. "Two," says Judith, "and children." He wants ninety pounds for what the corn would have brought him. She has ninety-nine. She stands in the door till dark, and somebody's girl gives her a button. Near the end Tuke comes down and holds the sack.
 
-That is how I want one: a clock, one place to be, and you in the doorway.
-
 ## How often
 
 Two or three times in thirty years. That is what the sums give for a careful house ([what play taught](notes/what-play-taught.md)). One that signs whatever it is asked gets four or five. One that does nothing gets none, and loses its company instead. In the two evenings of the 23rd the first came after five years and after six. I think that is about right.
 
 ## What changes
 
-**The clock goes by weeks.** Stop it as often as you like, and make tea. The pressure never lies in the speed of your hand.
+**The clock goes by weeks.** Stop it as often as you like, and make tea. You never have to be quick.
 
 **You are in one place.** What is paid is settled. For the rest, where you are, it goes your way. Where one of the family or a chief is, it goes theirs, and they lean towards the people round them. Where nobody is, you have refused.
 
@@ -30,13 +28,13 @@ On 3 March 1871 Hester dies, and you are Ruth, at Skell. Your mother's gift kept
 
 Or you spend, at thirty-three, the one time in your life when the gift works everywhere. Every drowned pit in the region opens until June, the two you need and a good many that people had stopped talking about. Bells ring in towns that never liked you. The law has its chair. Then the gift sleeps until 1878, and both towns with it.
 
-**Fear opens a door for you.** When half of the chairs have real trouble at home, the council sits within the week, and what passes begins at once. In the other evening of that night six towns were hungry in February 1756. Judith's box was empty, she owed £284, and a letter with forty names had come from Garing: *we make your iron.* She laid that the hungry be fed out of the rents. Old Sir Henry had voted against that in 1740. "I had a very good reason," he said. "I've forgotten what it was." It passed nine to three, with bread by Friday. In an earlier game a corn law lay ready in the drawer until the third thin harvest, and then passed seven to three. So you may even wait for people to be hungry. One of yours will write to you about it.
+**Fear opens a door for you.** When half of the chairs have real trouble at home, the council sits within the week, and what passes begins at once. In the [warm evening](table/evenings/1-the-warm-judith.md) six towns were hungry in February 1756. Judith's box was empty, she owed £284, and a letter with forty names had come from Garing: *we make your iron.* She laid that the hungry be fed out of the rents. Old Sir Henry had voted against that in 1740. "I had a very good reason," he said. "I've forgotten what it was." It passed nine to three, with bread by Friday. In an earlier game a corn law lay ready in the drawer until the third thin harvest, and then passed seven to three. So you may even wait for people to be hungry. One of yours will write to you about it.
 
 **And one for the others.** In a crisis the five can sit within the week, and if three are against you, or held by others, you have lost the company by Friday. Owning more than half does not help. And the quickest coin is half a line more, which may be the half that turns the third chief.
 
 ## What a no costs
 
-You may always say no. Break a promise, and the town turns away for as long as the person lives to whom you gave it. Your name is good for half for seven years, and whatever you promised above that can be sold. Refuse people you promised nothing, and it is seven years. Refuse an enemy three times, and they want your fall. What you broke can still be made good, at the price of each lost year ([5](05-the-promises.md)).
+You may always say no. Break a promise, and the town turns away for as long as the person lives who held it that day. Your name is good for half for seven years, and whatever you promised above that can be sold. Refuse people you promised nothing, and it is seven years. Refuse an enemy three times, and they want your fall. What you broke can still be made good, at the price of each lost year ([5](05-the-promises.md)).
 
 **The looms. Carr, 1829.** An ordinary no. Nobody ever promised the hand weavers anything. But the looms that halved their pay are the company's, so they write to Philip Marlow. Their bread club has money for forty days. If he goes himself, a new mill takes them on, for £1,100 a year out of some chief's line. If he leaves it to George, his son, twelve years in Carr, they get the mill and the company's barn as well, because George cannot refuse anybody he has had breakfast with. Or Philip says no. No word is broken. Carr turns away until 1836, and comes against whatever the house lays in 1830 and 1834. The mill would have cost £7,700 by then, a great deal for one chair. George will not see it that way.
 
