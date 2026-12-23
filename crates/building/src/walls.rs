@@ -6,8 +6,9 @@
 //! That memory fades: after some years without a flood people build in the meadows again.
 //!
 //! Once a year each place that has had a flood asks whether a bank of earth would have cost less. A
-//! town asks for the stretch before its low streets, and its council builds; the owners of the houses
-//! behind it pay for it year by year, each by the rooms that stand dry. The farmers along a stretch ask
+//! town asks for the stretch before its low streets, on each side of the river by itself, and its
+//! council builds; the owners of the houses behind it pay for it year by year, each by the rooms that
+//! stand dry. What the river does to bridges is remembered by no place, since no wall keeps it off them. The farmers along a stretch ask
 //! for all of it, and pay out of the purse that they have in common. A bank is as high as the
 //! highest water anybody remembers and somewhat more, so one day a higher one comes over it.
 
@@ -22,8 +23,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ways::WayAct;
 
-/// The streets of one town along a stretch of river, or everything along it.
-pub type Place = (ReachId, Option<TownId>);
+/// The streets of one town on one side of a stretch of river (its left, looking along the line), or
+/// everything along it.
+pub type Place = (ReachId, Option<(TownId, bool)>);
 
 /// What people remember of the floods of a place.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -54,6 +56,10 @@ pub struct Wall {
     pub stands: Option<([f32; 2], bool)>,
 }
 
+impl Wall {
+    fn place(&self) -> Place { (self.reach, self.town.map(|t| (t, self.stands.is_some_and(|s| s.1)))) }
+}
+
 /// Metres high for which the bill of a metre of bank is written.
 const WRITTEN_HIGH_M: f64 = 3.0;
 
@@ -70,7 +76,9 @@ impl Building {
 
     fn after_a_flood(&mut self, look: &Look, tray: &mut Tray, f: &board::FloodLine) {
         let rise = f.peak_m as f64;
-        let mut by_town: BTreeMap<TownId, f64> = BTreeMap::new();
+        // By town and side of the river; and what it did to bridges.
+        let mut by_side: BTreeMap<(TownId, bool), f64> = BTreeMap::new();
+        let mut at_bridges: BTreeMap<TownId, f64> = BTreeMap::new();
         let mut houses = 0u32;
         if !f.held {
             let mut each: BTreeMap<(TownId, BuildId), f64> = BTreeMap::new();
@@ -82,7 +90,7 @@ impl Building {
                     let one = *each.entry((town, h.build)).or_insert_with(|| cost::build(look, town, h.build, 1.0).map_or(0.0, |b| b.coin));
                     let worth = one * h.count as f64;
                     houses += h.count;
-                    *by_town.entry(town).or_default() += worth * (falls + (1.0 - falls) * wet);
+                    *by_side.entry((town, low.left)).or_default() += worth * (falls + (1.0 - falls) * wet);
                     self.make_good(look, tray, town, h.owner, h.build, Minded::Street(low.what), worth * (1.0 - falls) * wet);
                 }
             }
@@ -91,27 +99,26 @@ impl Building {
                 if look.board.walled(f.reach, low.along_m, low.left) as f64 >= rise { continue; }
                 let Some(worth) = self.worth_of_site(look, town, low.what) else { continue };
                 let (_, wet) = cost::wet_house(look, low.deep_m);
-                *by_town.entry(town).or_default() += worth * wet;
+                *by_side.entry((town, low.left)).or_default() += worth * wet;
                 self.mend_at_once(look, tray, low.what, Coin::from_f64(worth * wet));
             }
         }
         // A bridge stands in the river itself, behind no wall.
         let hurt = cost::bridge_hurt(look, rise);
-        let (mut bridges, mut at_bridges) = (0u32, 0.0);
+        let mut bridges = 0u32;
         for (link, metres, build) in cost::bridges(look, f.reach) {
             let l = &look.ways.links[link];
             tray.way(SELF, tag::OTHER, WayAct::Hurt { link, by: hurt as f32 });
             bridges += 1;
             let Some(town) = l.line.at(l.length_m / 2.0).and_then(|m| links::town_near(look, m.0)) else { continue };
             let Some(bill) = build.and_then(|b| cost::build(look, town, b, metres)) else { continue };
-            at_bridges += bill.coin * hurt;
-            *by_town.entry(town).or_default() += bill.coin * hurt;
+            *at_bridges.entry(town).or_default() += bill.coin * hurt;
             // What belongs to nobody is seen to by the council, or by nobody.
             let owner = if l.owner == Party::Nobody { links::parish(look, town).map_or(Party::Nobody, |p| p.0) } else { l.owner };
             if let Some(b) = build { self.make_good(look, tray, town, owner, b, Minded::Link(link), bill.coin * hurt); }
         }
 
-        let built: f64 = by_town.values().sum();
+        let built: f64 = by_side.values().sum();
         let years = look.given(&given::FLOOD_YEARS).max(1.0);
         let mut note = |place: Place, lost: f64| {
             let r = self.rivers.entry(place).or_default();
@@ -120,9 +127,12 @@ impl Building {
             r.last = look.day;
             r.floods += 1;
         };
-        for (town, lost) in &by_town { note((f.reach, Some(*town)), *lost); }
+        for (at, lost) in &by_side { note((f.reach, Some(*at)), *lost); }
         // Those who hold the land count all of it: their fields, and what stands on them.
-        if f.lost as f64 + built > 0.0 { note((f.reach, None), f.lost as f64 + built - at_bridges); }
+        if f.lost as f64 + built > 0.0 { note((f.reach, None), f.lost as f64 + built); }
+        let mut by_town = at_bridges;
+        for ((town, _), lost) in &by_side { *by_town.entry(*town).or_default() += lost; }
+        let built: f64 = by_town.values().sum();
 
         let at = look.land.reaches.get(f.reach).and_then(|r| r.line.at(r.line.length_m() / 2.0)).map(|m| m.0);
         let near = by_town.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|t| *t.0).or_else(|| at.and_then(|s| links::town_near(look, s)));
@@ -186,7 +196,7 @@ impl Building {
     // ------------------------------------------------------------ is a wall worth it?
 
     pub(crate) fn mind_rivers(&mut self, look: &Look, tray: &mut Tray) {
-        let key = |p: &Place| look.land.reaches.get(p.0).map_or(key_of("river"), |r| r.key).and(p.1.map_or(0, |t| t.0 as u64 + 1));
+        let key = |p: &Place| look.land.reaches.get(p.0).map_or(key_of("river"), |r| r.key).and(p.1.map_or(0, |(t, left)| (t.0 as u64 + 1) * 2 + left as u64));
         let fades = 1.0 - 1.0 / look.given(&given::FLOOD_YEARS).max(1.0);
         let today: Vec<Place> = self.rivers.keys().filter(|p| look.turn(key(p), 365, "what the river has cost")).copied().collect();
         for place in today {
@@ -200,23 +210,21 @@ impl Building {
     }
 
     fn think_of_a_wall(&mut self, look: &Look, tray: &mut Tray, place: Place, r: &Remembered) {
-        let (reach, town) = place;
+        let (reach, before) = place;
+        let town = before.map(|b| b.0);
         let Some(build) = bank(look.facts) else { return };
         let Some(line) = look.land.reaches.get(reach).map(|r| &r.line) else { return };
-        if self.walling.iter().any(|w| (w.1.reach, w.1.town) == place) { return; }
+        if self.walling.iter().any(|w| w.1.place() == place) { return; }
         let high = (r.most_m as f64 * (1.0 + look.given(&given::WALL_OVER))).max(look.given(&given::WALL_LEAST_M));
-        let there = self.walls.iter().filter(|w| w.metres > 0.0 && w.reach == reach && (w.town == town || w.town.is_none())).map(|w| w.high_m as f64).fold(0.0, f64::max);
+        let there = self.walls.iter().filter(|w| w.metres > 0.0 && w.reach == reach && (w.place() == place || w.town.is_none())).map(|w| w.high_m as f64).fold(0.0, f64::max);
         if there >= high * 0.95 { return; }
-        // How much of the bank: before the low streets, on the side where most of them stand, and
-        // beyond the last house back to the high ground; or all of it.
-        let (metres, stands) = match town {
-            Some(t) => {
-                let low: Vec<_> = cost::low_streets(look, reach, r.most_m as f64).into_iter().filter(|l| l.town == Some(t)).collect();
-                let rooms = |s: StreetId| look.land.streets[s].houses.iter().map(|h| h.count as f64).sum::<f64>();
-                let on = |left: bool| low.iter().filter(|l| l.left == left).map(|l| rooms(l.what)).sum::<f64>();
-                let left = on(true) >= on(false);
+        // How much of the bank: before the low streets on that side and some way beyond the last
+        // house; or all of it, on both.
+        let (metres, stands) = match before {
+            Some((t, left)) => {
+                let low = cost::low_streets(look, reach, r.most_m as f64).into_iter().filter(|l| l.town == Some(t) && l.left == left);
                 let turns = look.given(&given::WALL_TURNS_M);
-                let (lo, hi) = low.iter().filter(|l| l.left == left).fold((f64::INFINITY, 0.0f64), |s, l| (s.0.min(l.along_m), s.1.max(l.along_m)));
+                let (lo, hi) = low.fold((f64::INFINITY, 0.0f64), |s, l| (s.0.min(l.along_m), s.1.max(l.along_m)));
                 if !lo.is_finite() { return; }
                 let ends = [(lo - turns).max(0.0), (hi + turns).min(line.length_m())];
                 (ends[1] - ends[0], Some((ends.map(|m| m as f32), left)))
@@ -263,7 +271,7 @@ impl Building {
         let (_, mut new) = self.walling.remove(i);
         if !stands { return; }
         new.since = look.day;
-        match self.walls.iter_mut().find(|w| (w.reach, w.town) == (new.reach, new.town)) {
+        match self.walls.iter_mut().find(|w| w.place() == new.place()) {
             // The old bank stands inside the new one.
             Some(w) => { let (size, a_year) = if w.metres > 0.0 { (w.size + new.size, w.a_year + new.a_year) } else { (new.size, new.a_year) }; *w = Wall { size, a_year, ..new }; }
             None => self.walls.push(new),

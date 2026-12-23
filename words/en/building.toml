@@ -145,7 +145,7 @@
 "building.card.tram" = "Journeys a day by tram"
 "tip.building.card.tram" = "Those who live near the rails and too far out to walk. With a tram people live further from their work"
 "building.card.floods" = "What the river has cost"
-"tip.building.card.floods" = "Floods that people remember here, and what they have cost in a year, houses, works and bridges together. A wall is built when it would cost less"
+"tip.building.card.floods" = "Floods that people remember here, and what they have cost in a year, houses and works together, on each side of the river by itself. A wall is built where it would cost less"
 "building.flood.remembered" = "{0} floods, {1} a year"
 "building.card.wall" = "River wall, high"
 "tip.building.card.wall" = "A bank of earth between the river and the low streets. A flood that stands higher than this comes over it"

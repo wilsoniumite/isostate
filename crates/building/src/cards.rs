@@ -165,7 +165,7 @@ impl Building {
             if n.charge > 0.0 { out.push(number("building.card.net_charge", n.charge as f64, Unit::PoundsAYear)); }
         }
         for t in self.trams.iter().filter(|t| t.town == id) { out.push(number("building.card.tram", t.riders as f64, Unit::Count)); }
-        let (cost, floods) = self.rivers.iter().filter(|(p, _)| p.1 == Some(id)).fold((0.0, 0u32), |s, (_, r)| (s.0 + r.a_year, s.1 + r.floods as u32));
+        let (cost, floods) = self.rivers.iter().filter(|(p, _)| p.1.is_some_and(|b| b.0 == id)).fold((0.0, 0u32), |s, (_, r)| (s.0 + r.a_year, s.1 + r.floods as u32));
         if floods > 0 { out.push(said("building.card.floods", &Said::new("building.flood.remembered").with(Arg::Number(floods as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(cost))))); }
         for w in self.walls.iter().filter(|w| w.town == Some(id) && w.metres > 0.0) { out.push(number("building.card.wall", w.high_m as f64, Unit::Metres)); }
         (!out.is_empty()).then_some(out)
