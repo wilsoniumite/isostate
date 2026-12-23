@@ -9,6 +9,7 @@ use crate::old::Rgba;
 use crate::old::colour::shade;
 use crate::wares::ink;
 use base::{Key, key_of};
+use glam::Vec3;
 use kit::{AnimalState, Detail, Mesh};
 use std::f32::consts::TAU;
 
@@ -58,6 +59,17 @@ pub(crate) fn make(key: Key, state: AnimalState, turn: u8, detail: Detail) -> Op
     h.gone()
 }
 
+/// A wing, a fin, a tail: a sheet as thin as such things are, seen from both sides.
+fn leaf(h: &mut Hand, p: &[P], col: Rgba, toward: P) {
+    let v = |i: usize| Vec3::from_array(p[i]);
+    let across = (1..p.len()).map(|i| (v(i) - v(0)).length()).fold(0.0f32, f32::max);
+    let mut n = (v(1) - v(0)).cross(v(p.len() - 1) - v(0)).normalize_or_zero();
+    if n.dot(Vec3::from_array(toward)) < 0.0 { n = -n; }
+    h.face(p, col, toward);
+    let under: Vec<P> = p.iter().map(|q| (Vec3::from_array(*q) - n * across * 0.04).to_array()).collect();
+    h.face(&under, shade(col, 0.8), toward.map(|v| -v));
+}
+
 fn round(h: &Hand) -> usize { h.by(9, 7, 5) }
 fn egg(h: &mut Hand, at: P, [long, high, wide]: P, lean: f32, c: Rgba) {
     // Rings along its own axis, which goes from tail to breast.
@@ -92,7 +104,7 @@ fn bird(h: &mut Hand, b: &Bird, low: bool, lyre: bool) {
         // Wings laid to its sides, with their tips over the tail.
         for z in [-1.0f32, 1.0] {
             let w = z * thick * 0.97;
-            h.sheet(&[on(long * 0.62, thick * 0.3, w), on(long * 0.1, -thick * 0.34, w * 1.04), on(-long * 1.25, thick * 0.02, w * 0.5), on(-long * 0.3, thick * 0.66, w * 0.9)], shade(back, 0.84), [0.0, 0.2, z]);
+            leaf(h, &[on(long * 0.62, thick * 0.3, w), on(long * 0.1, -thick * 0.34, w * 1.04), on(-long * 1.25, thick * 0.02, w * 0.5), on(-long * 0.3, thick * 0.66, w * 0.9)], shade(back, 0.84), [0.0, 0.2, z]);
         }
     }
     if b.tail > 0.0 {
@@ -101,7 +113,7 @@ fn bird(h: &mut Hand, b: &Bird, low: bool, lyre: bool) {
             for z in [-1.0f32, 1.0] { h.bars(&[on(-long * 0.7, 0.0, z * thick * 0.2), on(-long * 1.6, long * 1.1, z * thick * 1.5), on(-long * 1.1, long * 2.1, z * thick * 1.2), on(-long * 1.5, long * 2.5, z * thick * 1.7)], long * 0.14, shade(ink("#a8743f"), 1.0)); }
             for q in -2..=2i32 { h.bar(on(-long * 0.7, 0.0, 0.0), on(-long * 1.3, long * 1.9, q as f32 * thick * 0.45), long * 0.05, ink("#d9cbb5")); }
         } else {
-            h.sheet(&[on(-long * 0.62, thick * 0.24, -thick * 0.3), on(-long * 0.62, thick * 0.24, thick * 0.3), on(end, 0.0, thick * 0.42), on(end, 0.0, -thick * 0.42)], shade(back, 0.74), UP);
+            leaf(h, &[on(-long * 0.62, thick * 0.24, -thick * 0.3), on(-long * 0.62, thick * 0.24, thick * 0.3), on(end, 0.0, thick * 0.42), on(end, 0.0, -thick * 0.42)], shade(back, 0.74), UP);
         }
     }
     // The neck goes up from the breast, or down when it feeds.
@@ -144,7 +156,7 @@ fn turtle(h: &mut Hand, long: f32, swims: bool) {
     for (x, z) in [(1.0f32, 1.0f32), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
         if swims {
             let long = if x > 0.0 { long * 0.62 } else { long * 0.3 };
-            h.sheet(&[[x * r * 0.8, y + 0.05, z * r * 0.5], [x * r * 0.4, y + 0.05, z * r * 0.72], [x * r * 0.5 - long * 0.5, y, z * (r * 0.5 + long)], [x * r * 0.9 - long * 0.2, y, z * (r * 0.5 + long * 0.9)]], skin, UP);
+            leaf(h, &[[x * r * 0.8, y + 0.05, z * r * 0.5], [x * r * 0.4, y + 0.05, z * r * 0.72], [x * r * 0.5 - long * 0.5, y, z * (r * 0.5 + long)], [x * r * 0.9 - long * 0.2, y, z * (r * 0.5 + long * 0.9)]], skin, UP);
         } else { h.tube([x * r * 0.7, y + high * 0.12, z * r * 0.62], [x * r * 0.86, 0.0, z * r * 0.76], long * 0.065, long * 0.075, 6, skin, None); }
     }
 }
@@ -162,8 +174,8 @@ fn seal(h: &mut Hand, long: f32, tusks: bool) {
     eyes(h, [head[0] + r * 0.3, head[1] + r * 0.18, r * 0.36], r * 0.08);
     if tusks { for z in [-0.14f32, 0.14] { h.tube([head[0] + r * 0.5, head[1] - r * 0.24, z * r * 1.2], [head[0] + r * 0.36, head[1] - r * 1.3, z * r * 1.5], r * 0.08, r * 0.03, 6, ink("#f2e8d0"), None); } }
     for z in [-1.0f32, 1.0] {
-        h.sheet(&[[long * 0.26, r * 0.5, z * r * 0.8], [long * 0.12, r * 0.4, z * r * 0.86], [long * 0.02, 0.02, z * r * 1.9], [long * 0.16, 0.02, z * r * 2.0]], shade(coat, 0.8), UP);
-        h.sheet(&[[-long * 0.46, r * 0.2, 0.0], [-long * 0.48, r * 0.1, z * r * 0.1], [-long * 0.62, 0.02, z * r * 0.62], [-long * 0.64, 0.02, z * r * 0.2]], shade(coat, 0.8), UP);
+        leaf(h, &[[long * 0.26, r * 0.5, z * r * 0.8], [long * 0.12, r * 0.4, z * r * 0.86], [long * 0.02, 0.02, z * r * 1.9], [long * 0.16, 0.02, z * r * 2.0]], shade(coat, 0.8), UP);
+        leaf(h, &[[-long * 0.46, r * 0.2, 0.0], [-long * 0.48, r * 0.1, z * r * 0.1], [-long * 0.62, 0.02, z * r * 0.62], [-long * 0.64, 0.02, z * r * 0.2]], shade(coat, 0.8), UP);
     }
 }
 
@@ -188,7 +200,7 @@ fn anteater(h: &mut Hand) {
     h.tube([0.82, 0.44, 0.0], [1.22, 0.24, 0.0], 0.09, 0.025, 7, shade(coat, 1.15), None);
     for z in [-1.0f32, 1.0] { h.face(&[[0.1, 0.62, z * 0.2], [0.5, 0.38, z * 0.17], [0.44, 0.58, z * 0.17]], dark, [0.0, 0.0, z]); }
     // The tail is a third of it, and falls to the ground like a curtain.
-    for z in [-1.0f32, 1.0] { h.sheet(&[[-0.5, 0.62, z * 0.03], [-0.52, 0.36, z * 0.1], [-1.2, 0.04, z * 0.12], [-1.36, 0.3, z * 0.03]], shade(coat, 0.8), [0.0, 0.2, z]); }
+    for z in [-1.0f32, 1.0] { leaf(h, &[[-0.5, 0.62, z * 0.03], [-0.52, 0.36, z * 0.1], [-1.2, 0.04, z * 0.12], [-1.36, 0.3, z * 0.03]], shade(coat, 0.8), [0.0, 0.2, z]); }
     eyes(h, [0.84, 0.48, 0.09], 0.018);
 }
 
@@ -212,8 +224,8 @@ fn bat(h: &mut Hand) {
     for z in [-1.0f32, 1.0] {
         h.face(&[[0.16, 0.51, z * 0.02], [0.14, 0.5, z * 0.05], [0.13, 0.57, z * 0.05]], skin, [1.0, 0.0, 0.0]);
         let (arm, wrist, tip) = ([0.09, 0.45, z * 0.06], [0.2, 0.56, z * 0.3], [0.05, 0.5, z * 0.62]);
-        h.sheet(&[arm, wrist, [-0.12, 0.44, z * 0.34], [-0.13, 0.4, z * 0.05]], skin, UP);
-        h.sheet(&[wrist, tip, [-0.08, 0.45, z * 0.5], [-0.12, 0.44, z * 0.34]], shade(skin, 1.25), UP);
+        leaf(h, &[arm, wrist, [-0.12, 0.44, z * 0.34], [-0.13, 0.4, z * 0.05]], skin, UP);
+        leaf(h, &[wrist, tip, [-0.08, 0.45, z * 0.5], [-0.12, 0.44, z * 0.34]], shade(skin, 1.25), UP);
     }
     eyes(h, [0.22, 0.485, 0.035], 0.012);
 }
@@ -221,10 +233,10 @@ fn bat(h: &mut Hand) {
 fn platypus(h: &mut Hand) {
     let coat = ink("#5f4632");
     egg(h, [0.0, 0.1, 0.0], [0.21, 0.075, 0.1], 0.0, coat);
-    h.sheet(&[[-0.17, 0.11, -0.05], [-0.17, 0.11, 0.05], [-0.36, 0.05, 0.07], [-0.36, 0.05, -0.07]], shade(coat, 0.75), UP);
+    leaf(h, &[[-0.17, 0.11, -0.05], [-0.17, 0.11, 0.05], [-0.36, 0.05, 0.07], [-0.36, 0.05, -0.07]], shade(coat, 0.75), UP);
     egg(h, [0.22, 0.11, 0.0], [0.075, 0.05, 0.06], 0.0, shade(coat, 1.1));
     h.soft([0.33, 0.07, 0.0], [0.14, 0.09, 0.03], 0.01, ink("#4a5058"));
-    for (x, z) in [(0.12f32, 1.0f32), (0.12, -1.0), (-0.12, 1.0), (-0.12, -1.0)] { h.sheet(&[[x, 0.06, z * 0.08], [x + 0.05, 0.05, z * 0.08], [x + 0.06, 0.012, z * 0.17], [x - 0.02, 0.012, z * 0.16]], ink("#4a5058"), UP); }
+    for (x, z) in [(0.12f32, 1.0f32), (0.12, -1.0), (-0.12, 1.0), (-0.12, -1.0)] { leaf(h, &[[x, 0.06, z * 0.08], [x + 0.05, 0.05, z * 0.08], [x + 0.06, 0.012, z * 0.17], [x - 0.02, 0.012, z * 0.16]], ink("#4a5058"), UP); }
     eyes(h, [0.25, 0.14, 0.045], 0.01);
 }
 
