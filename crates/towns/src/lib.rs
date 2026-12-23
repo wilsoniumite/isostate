@@ -460,5 +460,31 @@ pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, givens
     plan::plan(land, all, givens, beginning, chance)
 }
 
+/// The towns of the plan as they stand on the board while the first prices are looked for. Once
+/// this part has opened it writes them itself.
+pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
+    let one = |f: &board::FirstTown| TownLine {
+        key: first::key_of_town(land, f.at),
+        name: f.name.clone(),
+        node: NodeId(0),
+        middle: f.at,
+        founded: Day::FIRST,
+        gone: None,
+        why_here: f.why.clone(),
+        what: f.what,
+        people: f.people,
+        country: f.country_people,
+        area_km2: 0.0,
+        built_m2: 0,
+        streets_m: 0.0,
+        ground: [Price::default(); 2],
+        rooms: 0,
+        rooms_empty: 0,
+        harbour: place::has_landing(land, f.at),
+        seat: false,
+    };
+    opening.towns.iter().map(one).collect()
+}
+
 /// A name for a place, after the place it stands in. Never one used before.
 pub fn name(land: &land::Land, at: Spot, taken: &dyn Fn(&str) -> bool, luck: Chance) -> String { name::name(land, at, taken, luck) }

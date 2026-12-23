@@ -197,6 +197,24 @@ impl Shelf {
         self.add_up(ctx, town);
     }
 
+    /// The shops of an old town before any market has met: whatever stands on the board can be
+    /// had, and a room for a month is `rent`.
+    pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: f64) {
+        let kit = ctx.kit;
+        self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
+        self.aisles = vec![Aisle { cold: 1.0, season: 1.0, ..Aisle::default() }; kit.wants.len()];
+        self.rent = rent;
+        // What runs on something is judged when it is known what that costs, and what serves two
+        // wants when it is known what each is worth.
+        for _ in 0..4 {
+            for h in 0..self.offers.len() { self.read(ctx, town, h); }
+            self.weather(ctx, warmth);
+            self.add_up(ctx, town);
+            for h in 0..self.offers.len() { self.bought_for(ctx, h); }
+        }
+        self.add_up(ctx, town);
+    }
+
     fn begin(&mut self, ctx: &Ctx, town: TownId) {
         let (kit, wares) = (ctx.kit, ctx.look.facts.wares.len());
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
@@ -387,6 +405,20 @@ impl Shelf {
         w.least * a.cold * unit
     }
 
+    /// Lamp oil gives light and heat. It is bought for whichever would cost more to have another way,
+    /// and the habit changes only when that is plain.
+    fn bought_for(&mut self, ctx: &Ctx, h: usize) {
+        let g = &ctx.kit.goods[h];
+        let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * self.aisles[w].more);
+        let now = self.offers[h].main as usize;
+        if let Some(best) = (0..g.serves.len()).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
+            && worth(best) > 1.5 * worth(now)
+        {
+            self.offers[h].main = best as u8;
+            self.judge(ctx, h);
+        }
+    }
+
     /// Once a week: how often each good is worth a trip, and what a stove would save.
     /// `each_home` holds the units of every want that a usual home here has in a year.
     pub fn weekly(&mut self, ctx: &Ctx, each_home: &[f64]) {
@@ -394,16 +426,7 @@ impl Shelf {
         let trips = ctx.given(&TRIPS);
         for h in 0..self.offers.len() {
             let g = &kit.goods[h];
-            // Lamp oil gives light and heat. It is bought for whichever would cost more to
-            // have another way, and the habit changes only when that is plain.
-            let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * self.aisles[w].more);
-            let now = self.offers[h].main as usize;
-            if let Some(best) = (0..g.serves.len()).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
-                && worth(best) > 1.5 * worth(now)
-            {
-                self.offers[h].main = best as u8;
-                self.judge(ctx, h);
-            }
+            self.bought_for(ctx, h);
             let mut every = SELDOM;
             if let Some((w, _)) = self.main(kit, h) {
                 let (a, o) = (&self.aisles[w], &self.offers[h]);

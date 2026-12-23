@@ -135,7 +135,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<Grou
         g.school = way.school as f32;
         g.school_to = (ctx.given(&SCHOOL_FROM) + way.school) as f32;
         g.learnt = crate::learning::knows(ctx, town, kind.trade);
-        g.skill = 0.9;
+        g.skill = FIRST_SKILL;
         let heads = g.heads() as f64;
         // What it lives on until it has seen a few weeks of its own.
         g.income[crate::group::WAGES] = (g.grown_ups() as f64 * 0.6 * hours * ctx.given(&cost::given::FIRST_WAGE) * way.rich) as f32;
@@ -154,7 +154,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<Grou
 
 /// How many are left alive at each age where dangers are those of 1750 and there are a few
 /// more births than deaths.
-fn ages(ctx: &Ctx) -> Vec<f64> {
+pub(crate) fn ages(ctx: &Ctx) -> Vec<f64> {
     let danger = [1.35, 1.2, 1.3];
     let mut alive = 1.0;
     let mut list = Vec::with_capacity(ctx.ages.young.len());

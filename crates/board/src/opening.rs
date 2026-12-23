@@ -5,6 +5,7 @@
 //! people have settled on what the region's own rules make of them.
 
 use base::*;
+use crate::LivesOn;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +36,151 @@ pub struct Opening {
     /// Tracts of the old country. Everything else is empty.
     pub old_country: Vec<TractId>,
     pub towns: Vec<FirstTown>,
+    /// What a usual year of the old country takes and gives, in the order of the towns. Worked
+    /// out once, before anybody opens.
+    pub year: Vec<TownYear>,
+}
+
+/// So much of each good and so many hours of each trade, in a year.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Takes { pub goods: Vec<(GoodId, f64)>, pub hours: Vec<(TradeId, f64)> }
+
+/// What the land that sells in a town gives and takes in a usual year.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LandYear {
+    /// Seed and what its own beasts eat of it taken off.
+    pub gives: Vec<(GoodId, f64)>,
+    pub takes: Takes,
+    /// Pounds that it leaves whoever holds it.
+    pub rent: f64,
+    /// Hours that felling a measure of each good of the woods takes. They grow whether or not
+    /// anybody fells them, so what is felled is what is wanted.
+    pub felled: Vec<(GoodId, f64)>,
+}
+
+/// Hours a year of each head of people who live in one way, children and the old counted in.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HandHours {
+    /// For hire in their own trade, as hours of somebody who knows it well; for hire in work that
+    /// anybody can do; and at home, between children and meals.
+    pub own: f64,
+    pub other: f64,
+    pub kitchen: f64,
+}
+
+/// What a head of people who live in one way buys in a year, and has.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Basket {
+    /// Measures that are used up in a year.
+    pub uses: Vec<(GoodId, f64)>,
+    /// What has to stand in the house for that.
+    pub stands: Vec<(GoodId, f64)>,
+    pub rooms: f64,
+    /// Pounds a year for all of it, and what of that is rent.
+    pub costs: f64,
+    pub rent: f64,
+}
+
+/// The households of a country that nobody has moved into yet, for whoever plans it. `people`
+/// answers by the rules its groups will live by.
+pub trait Households: Sync {
+    fn hours(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64) -> HandHours;
+    /// With so many pounds a year, at the prices on the board.
+    fn basket(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket;
+    /// How somebody lives who works at a trade, and how long they went to school.
+    fn lives(&self, trade: TradeId) -> (LivesOn, f64);
+    /// Work that anybody can take up.
+    fn quick(&self, trade: TradeId) -> bool;
+    /// Hours that hands from another trade need for an hour of practised ones at their own bench.
+    /// None where they could not do it at all.
+    fn slowness(&self, trade: TradeId) -> Option<f64>;
+    /// Can this be made with what stands in every house?
+    fn at_a_bench(&self, recipe: RecipeId) -> bool;
+    /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
+    fn home_hour(&self, look: &crate::Look) -> f64;
+    /// Landlords, and masters, as a share of the people of a town of which so large a part lives
+    /// on the land.
+    fn owners(&self, look: &crate::Look, country: f64) -> [f64; 2];
+}
+
+/// What the plan of the first day is told by those who will live by it, in the order of the towns.
+pub struct YearAsks<'a> {
+    pub folk: &'a dyn Households,
+    pub land: &'a [LandYear],
+    /// What halls, houses and roads take to stay as they are, and those who are paid by all.
+    pub upkeep: &'a [Takes],
+    /// What a tonne takes for each kilometre from town to town.
+    pub carts: &'a Takes,
+}
+
+/// **The one plan for the first day.** A usual year of one town and its villages, as a country
+/// lives it that has fed and clothed itself in these ways for centuries: what its people buy
+/// with what they earn, who makes that, by which way and in how many hours, and who has those
+/// hours. The hours that are wanted and those that people have are the same sum seen from its
+/// two sides, so trades, benches, plants, pits, stores and purses that are all read from here
+/// fit one another.
+///
+/// It is a beginning and no law. From the first morning on everybody goes by what they see.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TownYear {
+    /// Who lives how, and on what.
+    pub folk: Vec<FolkYear>,
+    /// What is made by whom.
+    pub work: Vec<WorkYear>,
+    /// By [`TradeId`]: hours that are wanted here in a year, hours for hire of those who live by
+    /// the trade, and hours of it that are done at home.
+    pub wanted: Vec<f64>,
+    pub had: Vec<f64>,
+    pub at_home: Vec<f64>,
+    /// Measures that all who live and work here use in a year, and what comes about here.
+    pub uses: Vec<(GoodId, f64)>,
+    pub makes: Vec<(GoodId, f64)>,
+    /// What is brought from other towns.
+    pub comes: Vec<(GoodId, TownId, f64)>,
+    /// Tonnes and kilometres that the carriers of this town go for others.
+    pub hauls: f64,
+}
+
+/// Some of a town's people who live in the same way, the children with their parents.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FolkYear {
+    pub lives: LivesOn,
+    pub trade: Option<TradeId>,
+    /// All of them, as a share of everybody in the town and round it.
+    pub share: f64,
+    /// Years at school of the grown.
+    pub school: f64,
+    /// Pounds a head and year: from wages, from what they make at home, from what they own.
+    pub income: [f64; 3],
+    /// Measures a head that they use up in a year, and things that stand in their houses.
+    pub uses: Vec<(GoodId, f64)>,
+    pub stands: Vec<(GoodId, f64)>,
+}
+
+/// Something made in a town in a usual year.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WorkYear {
+    pub recipe: RecipeId,
+    pub place: WorkPlace,
+    /// Runs in a year; and what each takes, with the wear of its tools, and the hours of each
+    /// trade.
+    pub runs: f64,
+    pub takes: Vec<(GoodId, f64)>,
+    pub hours: Vec<(TradeId, f64)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum WorkPlace {
+    /// At somebody's own bench or hearth.
+    Home,
+    /// Where the villages of the town dig for themselves.
+    Common(BedId),
+    /// In plants of this size, all of them together.
+    Plant { build: BuildId, size: f64 },
+    /// In a yard of the farms: boats, hives.
+    Yard { build: BuildId, size: f64 },
+    /// A mine or a quarry over a bed of ore, at this spot.
+    Pit { build: BuildId, size: f64, bed: BedId, at: Spot },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

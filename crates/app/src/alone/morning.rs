@@ -28,6 +28,8 @@ can bring, and which prices have left their first value.
 
   --days LIST         after how many days it looks (default 0,1,7,14,30)
   --all               every trade and good, and not only the largest
+  --plan              first the plan of the first day: who lives by what, what a head uses in a
+                      year, who makes it and where, and whether hours wanted and hours had meet
 ",
         setup_help!()
     ),
@@ -41,8 +43,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         None => vec![0, 1, 7, 14, 30],
     };
     let all = args.flag("all");
+    let shows_plan = args.flag("plan");
     args.done()?;
     let mut world = begin(&setup)?;
+    if shows_plan { plan(&world, &setup, all); }
     let first = First::of(&world);
     let begun = world.today();
     for day in days {
@@ -145,6 +149,104 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     println!("  prices: {gone} of {} goods that matter are more than three times over or under their first; the farthest (mean, least and most of the towns):", far.len());
     for some in far.iter().take(many).collect::<Vec<_>>().chunks(5) {
         println!("    {}", some.iter().map(|g| format!("{} x{:.2} ({:.2}..{:.2})", name(g), g.ratio, g.least, g.most)).collect::<Vec<_>>().join("; "));
+    }
+}
+
+/// The plan of the first day, over all towns.
+fn plan(world: &World, setup: &Setup, all: bool) {
+    let facts = &setup.facts;
+    let years = world.planned();
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    let whole: f64 = heads.iter().sum::<f64>().max(1.0);
+    let pounds = |g: GoodId, t: usize| world.board().wares[(TownId::new(t), facts.ware(Ware::Good(g)))].price.map_or(0.0, Price::to_f64);
+    println!("\nTHE PLAN  {} people in {} towns", n(whole), years.len());
+    let mut by: BTreeMap<String, [f64; 7]> = BTreeMap::new();
+    for (t, y) in years.iter().enumerate() {
+        for f in &y.folk {
+            let name = f.trade.map_or(format!("({})", format!("{:?}", f.lives).to_lowercase()), |k| facts.trades[k].name.clone());
+            let row = by.entry(name).or_default();
+            row[0] += f.share * heads[t];
+            for (sum, x) in row[4..].iter_mut().zip(f.income) { *sum += x * f.share * heads[t]; }
+        }
+        for (k, trade) in facts.trades.iter() {
+            let row = by.entry(trade.name.clone()).or_default();
+            row[1] += y.wanted[k.index()];
+            row[2] += y.had[k.index()];
+            row[3] += y.at_home[k.index()];
+        }
+    }
+    println!("  {:<16}{:>9}{:>7}{:>10}{:>10}{:>10}   pounds a head: wages, bench, owned", "lives by", "heads", "in 100", "wanted h", "had h", "at home h");
+    let mut rows: Vec<_> = by.iter().filter(|r| r.1[..4].iter().any(|x| *x > 0.0)).collect();
+    rows.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(b.0)));
+    for (name, r) in rows {
+        println!("  {name:<16}{:>9}{:>7.2}{:>10}{:>10}{:>10}   {:.2} {:.2} {:.2}", n(r[0]), 100.0 * r[0] / whole, n(r[1]), n(r[2]), n(r[3]), r[4] / r[0].max(1.0), r[5] / r[0].max(1.0), r[6] / r[0].max(1.0));
+    }
+    let sum = |f: &dyn Fn(&board::TownYear) -> f64| years.iter().map(f).sum::<f64>();
+    println!("  hours a head: wanted for hire {:.0}, at home {:.0}; those who live by a trade have {:.0} in it", sum(&|y| y.wanted.iter().sum()) / whole, sum(&|y| y.at_home.iter().sum()) / whole, sum(&|y| y.had.iter().sum()) / whole);
+    println!("  tonnes and kilometres between towns, a head: {:.1}", sum(&|y| y.hauls) / whole);
+    // Where the purse goes, for those who earn and for those who own: by the want that a good is
+    // first of all bought for, in hundredths; and the dearest goods in it.
+    for (who, is) in [("those who earn", true), ("those who own", false)] {
+        let mut wants: BTreeMap<String, f64> = BTreeMap::new();
+        let mut goods: BTreeMap<GoodId, f64> = BTreeMap::new();
+        let (mut people, mut income) = (0.0, 0.0);
+        for (t, y) in years.iter().enumerate() {
+            for f in y.folk.iter().filter(|f| f.trade.is_some() == is) {
+                let n = f.share * heads[t];
+                people += n;
+                income += n * f.income.iter().sum::<f64>();
+                for (g, much) in &f.uses {
+                    let coin = n * much * pounds(*g, t);
+                    let good = &facts.goods[*g];
+                    let counts = |s: &(WantId, f64)| s.1 * facts.wants[s.0].weight / facts.wants[s.0].enough;
+                    let want = good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map_or("else".to_string(), |s| facts.wants[s.0].name.clone());
+                    *wants.entry(want).or_default() += coin;
+                    *goods.entry(*g).or_default() += coin;
+                }
+            }
+        }
+        let goods_cost: f64 = wants.values().sum();
+        let mut wants: Vec<_> = wants.into_iter().collect();
+        wants.push(("rooms and waiting".to_string(), income - goods_cost));
+        wants.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut goods: Vec<_> = goods.into_iter().collect();
+        goods.sort_by(|a, b| b.1.total_cmp(&a.1));
+        println!("  {who}: {} people, {:.2} pounds a head; in 100 of it: {}", n(people), income / people.max(1.0), wants.iter().map(|(w, c)| format!("{w} {:.1}", 100.0 * c / income)).collect::<Vec<_>>().join(", "));
+        println!("    {}", goods.iter().take(30).map(|(g, c)| format!("{} {:.1}", facts.goods[*g].name, 100.0 * c / income)).collect::<Vec<_>>().join(", "));
+    }
+    // What a head uses, and by whom it is made.
+    let (mut uses, mut makes, mut comes) = (vec![0.0f64; facts.goods.len()], vec![0.0f64; facts.goods.len()], vec![0.0f64; facts.goods.len()]);
+    let mut worth = vec![0.0f64; facts.goods.len()];
+    let mut own = vec![0.0f64; facts.goods.len()];
+    let mut by_whom: Vec<BTreeMap<String, (f64, u32)>> = vec![BTreeMap::new(); facts.goods.len()];
+    for (t, y) in years.iter().enumerate() {
+        for (g, much) in &y.uses { uses[g.index()] += much; worth[g.index()] += much * pounds(*g, t); }
+        for f in &y.folk { for (g, much) in &f.uses { own[g.index()] += much * f.share * heads[t]; } }
+        for (g, much) in &y.makes { makes[g.index()] += much; }
+        for (g, _, much) in &y.comes { comes[g.index()] += much; }
+        for w in &y.work {
+            let r = &facts.recipes[w.recipe];
+            let place = match w.place {
+                board::WorkPlace::Home => "at home".to_string(),
+                board::WorkPlace::Common(_) => "village pit".to_string(),
+                board::WorkPlace::Plant { build, .. } | board::WorkPlace::Yard { build, .. } | board::WorkPlace::Pit { build, .. } => facts.builds[build].name.clone(),
+            };
+            let row = by_whom[r.main().index()].entry(format!("{} {place}", r.name)).or_default();
+            row.0 += w.runs * r.makes[0].1;
+            row.1 += 1;
+        }
+    }
+    println!("  what a head uses in a year (of that at home), what it is worth, who makes it (in how many places), share brought from other towns:");
+    let mut list: Vec<GoodId> = facts.goods.ids().filter(|g| uses[g.index()] > 0.0).collect();
+    list.sort_by(|a, b| worth[b.index()].total_cmp(&worth[a.index()]).then(a.cmp(b)));
+    for g in list.iter().take(if all { usize::MAX } else { 90 }) {
+        let k = g.index();
+        let kg = facts.goods[*g].weight_t * 1000.0;
+        let much = |x: f64| if kg > 0.0 { format!("{:.3} kg", x / whole * kg) } else { format!("{:.3}", x / whole) };
+        let whom: Vec<String> = by_whom[k].iter().map(|(w, x)| format!("{w} x{} {:.0}%", x.1, 100.0 * x.0 / uses[k])).collect();
+        println!("    {:<18}{:>14} ({:>12}) {:>7.4} pounds; {}{}{}", facts.goods[*g].name, much(uses[k]), much(own[k]), worth[k] / whole, if whom.is_empty() { "off the land".to_string() } else { whom.join(", ") },
+            if comes[k] > 0.0 { format!("; {:.0}% brought", 100.0 * comes[k] / uses[k]) } else { String::new() },
+            if makes[k] < 0.98 * uses[k] { format!("; ONLY {:.0}% THERE", 100.0 * makes[k] / uses[k]) } else if makes[k] > 1.1 * uses[k] { format!("; {:.1} times as much there", makes[k] / uses[k]) } else { String::new() });
     }
 }
 

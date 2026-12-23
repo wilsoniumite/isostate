@@ -342,6 +342,10 @@ impl Group {
     pub fn homes(&self) -> f64 {
         self.grown_ups() as f64 / GROWN_IN_A_HOME
     }
+    /// How much more there is to clean, heat and carry in its homes than in a usual one.
+    pub fn large_house(&self, usual_rooms: f64) -> f64 {
+        (self.rooms as f64 / (self.homes() * usual_rooms).max(1e-6)).max(1.0)
+    }
     /// Everything that came in, pounds a year.
     pub fn yearly(&self) -> f64 {
         self.income.iter().map(|x| *x as f64).sum()

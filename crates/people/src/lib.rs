@@ -25,7 +25,8 @@
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
 //! | `passing` | who joins which group, and what they bring |
-//! | `opening`, `telling` | the first day; the board, cards and checks |
+//! | `usual`, `opening` | what the households of an old country do in a year; the first day |
+//! | `telling` | the board, cards and checks |
 //!
 //! # Who has a turn when
 //!
@@ -53,6 +54,7 @@ mod sickness;
 mod stakes;
 mod telling;
 mod town;
+mod usual;
 mod using;
 mod working;
 
@@ -71,6 +73,7 @@ use serde::{Deserialize, Serialize};
 use stakes::Asker;
 use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
+pub use usual::Folk;
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
 /// which benches are chosen.

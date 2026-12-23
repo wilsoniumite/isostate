@@ -304,11 +304,12 @@ fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: Go
 }
 
 /// A place in the old country where ore comes to the surface, and the town it is nearest to.
-struct Outcrop { bed: BedId, at: Spot, town: usize, lode: Working }
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub lode: Working }
 
 /// Ore that anybody can see who walks about in the old country: of every bed the spot nearest
 /// to each town at which a spade gets at it, or else the one where it lies least deep.
-fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
+pub(crate) fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
     let mut out = Vec::new();
     for (bed, _) in look.land.beds.iter().filter(|(_, l)| l.bed.shows) {

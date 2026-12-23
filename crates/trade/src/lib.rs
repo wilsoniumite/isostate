@@ -84,6 +84,10 @@ struct Fresh {
 /// people, at the prices on the board: whoever lays out the country has to breed them.
 pub fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> { fares::old_hauls(look, people) }
 
+/// What a tonne takes for each kilometre on the roads of an old country, at the prices on the
+/// board: feed, the wear of horses and carts, and the hours of whoever goes with them.
+pub fn usual_carts(look: &Look) -> board::Takes { fares::usual_carts(look) }
+
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
 

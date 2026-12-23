@@ -123,6 +123,9 @@ base::givens! { pub GIVENS:
     // The house
     /// Hours of a long day that a home takes: water, fire, bread, washing, spinning for itself.
     HOUSE_HOURS = 7.5, "hours", Unchecked, "from memory: some fifty hours a week about 1750 and still about 1900";
+    /// Rooms of a home that takes so much. One with more takes more by its rooms, to those who live
+    /// in it or to their servants.
+    HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
     /// The same for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth";
     /// The part of all this that nothing takes away.
@@ -374,3 +377,6 @@ base::givens! { pub GIVENS:
     /// Mean degrees below that in the cool country for which the wants were written.
     USUAL_COLD = 8.3, "degrees", Unchecked, "from memory: some 3,000 heating degree days in northern England";
 }
+
+/// How well the grown people of an old country know their trade on the first day.
+pub(crate) const FIRST_SKILL: f32 = 0.9;
