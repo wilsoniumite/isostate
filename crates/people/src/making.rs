@@ -499,6 +499,8 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
             let mut good: Vec<(RecipeId, f64, f64)> = Vec::new();
             for c in &town.crafts {
                 let r = &ctx.look.facts.recipes[c.recipe];
+                // What is new comes to those at home one after another, as to everybody.
+                if r.knows.iter().any(|i| !cost::has_thought_of(&ctx.look, town.id, *i, ctx.look.chance.who(g.key))) { continue; }
                 let Some(hours) = hours_of(ctx, g, c.recipe) else { continue };
                 let an_hour = c.an_hour * r.hours.iter().map(|h| h.hours).sum::<f64>() / hours;
                 if an_hour > floor {

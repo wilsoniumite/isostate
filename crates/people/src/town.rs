@@ -266,6 +266,8 @@ pub(crate) struct Town {
     pub line: LivingLine,
     /// What its homes would give for what they cannot have yet.
     pub wishes: Vec<WishLine>,
+    /// Who has what is new, once a month, and the day of that.
+    pub uses: (Day, Vec<board::UseLine>),
     pub face: Face,
     pub touched: Day,
 }
@@ -325,6 +327,7 @@ impl Town {
             hungry_since: None,
             line: LivingLine::default(),
             wishes: Vec::new(),
+            uses: (Day::default(), Vec::new()),
             face: Face::default(),
             touched: ctx.day,
         }
@@ -442,6 +445,7 @@ impl Town {
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
         self.wishes = self.wish_for(ctx, groups);
+        if ctx.day - self.uses.0 >= 28 || self.uses.1.is_empty() { self.uses = (ctx.day, crate::taking::lines(ctx, self, groups)); }
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
         sickness::week(ctx, self, out);

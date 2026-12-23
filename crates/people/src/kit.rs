@@ -112,6 +112,8 @@ pub(crate) struct HomeGood {
     pub spares: bool,
     pub burns: bool,
     pub novelty: bool,
+    /// The idea without which there would be no such thing ([`crate::taking::new_by`]).
+    pub new: Option<IdeaId>,
     pub phase: u32,
     /// Tonnes of one measure on a cart. Nought for what walks, or comes by wire or pipe.
     pub tonnes: f64,
@@ -226,6 +228,7 @@ impl Kit {
                 spares: home && runs,
                 burns: g.burns.is_some(),
                 novelty: g.novelty,
+                new: crate::taking::new_by(all, id),
                 phase: (g.key.0 >> 17) as u32,
                 tonnes: on_a_cart(g),
             });

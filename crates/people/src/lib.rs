@@ -51,6 +51,7 @@ mod rooms;
 mod shelf;
 mod sickness;
 mod stakes;
+mod taking;
 mod telling;
 mod town;
 mod using;
