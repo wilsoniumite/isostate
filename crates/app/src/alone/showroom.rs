@@ -12,7 +12,7 @@ use super::planet::save;
 use base::key_of;
 use glam::Vec3;
 use super::sheets::{self, Air};
-use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain, State};
+use kit::{AnimalState, Detail, Kit, Mesh, Piece, PieceWhat, Plain, State, TreeState};
 use std::fmt::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -74,7 +74,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     let wide = args.text("wide")?.map(|w| w.parse::<f32>().map_err(|_| format!("--wide {w}: that is no number"))).transpose()?;
     let dots = args.number("dots", 2000u32)?;
     args.done()?;
-    let all = kit::showroom();
+    let mut all = kit::showroom();
+    living(&mut all);
     let names: Vec<&str> = all.iter().map(|g| g.0).collect();
     if let Some(g) = group.as_deref().filter(|g| !names.contains(g)) { return Err(format!("there is no group \"{g}\"; there are {}", names.join(", "))); }
     let beasts = beasts();
@@ -193,9 +194,35 @@ fn shaded(ink: [f32; 3], light: f32) -> String {
     format!("#{:02x}{:02x}{:02x}", part(0, light), part(1, light), part(2, light * 0.5 + 0.5 * light.max(0.86)))
 }
 
-/// Animals are known by a scramble of their names; here are the names.
+/// Plants and animals are known by a scramble of their names; here are the names.
 fn beasts() -> Vec<(base::Key, String)> {
-    matter::earth().map_or_else(|_| Vec::new(), |earth| earth.facts.herd.iter().map(|h| &h.key).chain(earth.facts.animal.iter().map(|a| &a.key)).map(|k| (key_of(k), k.clone())).collect())
+    matter::earth().map_or_else(|_| Vec::new(), |earth| {
+        let f = &earth.facts;
+        f.herd.iter().map(|h| &h.key).chain(f.animal.iter().map(|a| &a.key)).chain(f.plant.iter().map(|p| &p.key)).map(|k| (key_of(k), k.clone())).collect()
+    })
+}
+
+/// Every plant and every animal of the facts, as tall as a grown one usually is, and then the few
+/// that stand for all in their states.
+fn living(all: &mut [(&'static str, Vec<Piece>)]) {
+    let Ok(earth) = matter::earth() else { return };
+    let f = &earth.facts;
+    let dm = |m: f64| (m * 7.4).round().clamp(1.0, 9999.0) as u16;
+    for (name, pieces) in all {
+        let named: Vec<Piece> = match *name {
+            "trees" => f.plant.iter().enumerate().map(|(n, p)| Piece { what: PieceWhat::Tree { key: key_of(&p.key), shape: p.shape, tall: dm(p.tall_m), hard: p.hard, state: TreeState::Leaf }, turn: (n % 8) as u8 }).collect(),
+            "animals" => {
+                let keys = f.herd.iter().map(|h| &h.key).chain(f.animal.iter().map(|a| &a.key));
+                keys.enumerate().map(|(n, k)| Piece { what: PieceWhat::Animal { key: key_of(k), male: n % 2 == 0 && n >= f.herd.len(), state: AnimalState::Standing }, turn: (n % 8) as u8 }).collect()
+            }
+            _ => continue,
+        };
+        // The trees of the kit's own list have no names, so its states are shown on an oak.
+        for p in pieces.iter_mut() { if let PieceWhat::Tree { key, .. } = &mut p.what { *key = key_of("oak"); } }
+        pieces.retain(|p| !matches!(&p.what, PieceWhat::Tree { state: TreeState::Leaf, .. } | PieceWhat::Animal { state: AnimalState::Standing, .. }));
+        let states = std::mem::replace(pieces, named);
+        pieces.extend(states);
+    }
 }
 
 fn label(piece: &Piece, beasts: &[(base::Key, String)]) -> String {
@@ -204,8 +231,8 @@ fn label(piece: &Piece, beasts: &[(base::Key, String)]) -> String {
     match &piece.what {
         PieceWhat::House(h) => format!("{:?} {}{}{}", h.style, year(h.decade), if h.shop { ", with a shop" } else { "" }, state(h.state)),
         PieceWhat::Plant(p) => format!("{:?} {}{}", p.what, year(p.decade), state(p.state)),
-        PieceWhat::Tree { shape, state, .. } => format!("{shape:?}, {state:?}"),
-        PieceWhat::Animal { key, state } => format!("{}, {state:?}", beasts.iter().find(|b| b.0 == *key).map_or("an animal", |b| b.1.as_str())),
+        PieceWhat::Tree { key, shape, state, .. } => format!("{}, {state:?}", beasts.iter().find(|b| b.0 == *key).map_or(format!("{shape:?}"), |b| b.1.clone())),
+        PieceWhat::Animal { key, male, state } => format!("{}{}, {state:?}", beasts.iter().find(|b| b.0 == *key).map_or("an animal", |b| b.1.as_str()), if *male { ", male" } else { "" }),
         PieceWhat::Vehicle(v) => format!("{:?} {}, {:?}", v.what, year(v.decade), v.load),
         PieceWhat::Person { dress, state } => format!("dress {dress}, {state:?}"),
         // What is left says enough of itself.

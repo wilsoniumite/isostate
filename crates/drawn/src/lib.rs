@@ -18,6 +18,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod houses;
+mod living;
 mod old;
 mod stuff;
 mod taken;
@@ -34,6 +35,8 @@ impl Kit for Drawn {
         let drawn = match &piece.what {
             PieceWhat::House(h) => houses::make(h, turn, detail),
             PieceWhat::Plant(p) => works::make(p, turn, detail),
+            PieceWhat::Tree { key, shape, tall, state, .. } => living::tree(*key, *shape, *tall, *state, turn, detail),
+            PieceWhat::Animal { key, male, state } => living::beast(*key, *male, *state, turn, detail),
             _ => None,
         };
         drawn.unwrap_or_else(|| Plain.make(piece, detail))

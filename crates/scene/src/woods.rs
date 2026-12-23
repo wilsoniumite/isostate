@@ -42,25 +42,28 @@ pub(crate) enum Costume {
     /// The same all year.
     Same(Piece),
     /// A tree under the sky of a tract: in leaf, turning, or bare.
-    Tree { shape: PlantShape, tall: u16, hard: bool, sheds: bool, tract: TractId, turn: u8 },
+    /// `blooms` is the month of its flowers, for a kind that is seen to flower from afar.
+    Tree { key: Key, shape: PlantShape, tall: u16, hard: bool, sheds: bool, blooms: Option<u8>, tract: TractId, turn: u8 },
     /// A beast, which has a thicker coat in the cold and young ones in spring.
-    Beast { key: Key, state: AnimalState, tract: TractId, turn: u8 },
+    Beast { key: Key, male: bool, state: AnimalState, tract: TractId, turn: u8 },
 }
 
 impl Costume {
     pub fn on(&self, sight: &Sight, when: When) -> Piece {
         match self {
             Costume::Same(p) => p.clone(),
-            Costume::Tree { shape, tall, hard, sheds, tract, turn } => {
-                let state = match sight.land.tracts.get(*tract) {
+            Costume::Tree { key, shape, tall, hard, sheds, blooms, tract, turn } => {
+                let t = sight.land.tracts.get(*tract);
+                let state = match t {
+                    Some(t) if blooms.is_some_and(|m| in_flower(t, m, when, *turn)) => TreeState::InFlower,
                     Some(t) if *sheds => leaves(t, when, *turn),
                     _ => TreeState::Leaf,
                 };
-                Piece { what: PieceWhat::Tree { shape: *shape, tall: *tall, hard: *hard, state }, turn: *turn }
+                Piece { what: PieceWhat::Tree { key: *key, shape: *shape, tall: *tall, hard: *hard, state }, turn: *turn }
             }
-            Costume::Beast { key, state, tract, turn } => {
+            Costume::Beast { key, male, state, tract, turn } => {
                 let state = sight.land.tracts.get(*tract).map_or(*state, |t| coat(t, when, *state, *turn));
-                Piece { what: PieceWhat::Animal { key: *key, state }, turn: *turn }
+                Piece { what: PieceWhat::Animal { key: *key, male: *male, state }, turn: *turn }
             }
         }
     }
@@ -78,6 +81,13 @@ fn leaves(t: &Tract, when: When, turn: u8) -> TreeState {
     }
     let falling = by_month(&t.warmth_c, month + 0.6) < by_month(&t.warmth_c, month - 0.6);
     if now < 5.5 { TreeState::Bare } else if falling && now < 11.0 { TreeState::Autumn } else { TreeState::Leaf }
+}
+
+/// Four weeks round the month the facts give, turned round in the south.
+fn in_flower(t: &Tract, month: u8, when: When, turn: u8) -> bool {
+    let now = when.season * 12.0 + if crate::fields::crops::is_south(t) { 6.0 } else { 0.0 } + (turn % 4) as f32 * 0.12 - 0.18;
+    let off = (now - (month as f32 + 0.5)).rem_euclid(12.0);
+    off.min(12.0 - off) < 0.5
 }
 
 fn coat(t: &Tract, when: When, state: AnimalState, turn: u8) -> AnimalState {
@@ -151,8 +161,13 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
     let turn = ((g.plant.key.0 >> 7) % 4) as u8;
     let turn = if unit(g.key, 81) < 0.12 { (turn + 1) % 4 } else { turn };
     let costume = match g.state {
-        Some(state) => Costume::Same(Piece { what: PieceWhat::Tree { shape: g.plant.shape, tall, hard: g.plant.hard, state }, turn }),
-        None => Costume::Tree { shape: g.plant.shape, tall, hard: g.plant.hard, sheds: g.plant.sheds, tract: g.tract, turn },
+        Some(state) => Costume::Same(Piece { what: PieceWhat::Tree { key: g.plant.key, shape: g.plant.shape, tall, hard: g.plant.hard, state }, turn }),
+        None => {
+            // What only shows in its month is put down in its month, below. The rest keep standing
+            // and change what they wear.
+            let blooms = g.plant.flowers.filter(|_| g.plant.shape != PlantShape::Flower).map(|m| m.0);
+            Costume::Tree { key: g.plant.key, shape: g.plant.shape, tall, hard: g.plant.hard, sheds: g.plant.sheds, blooms, tract: g.tract, turn }
+        }
     };
     let piece = out.piece(costume);
     let own = 0.88 + 0.26 * unit(g.key, 82);
@@ -371,7 +386,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
                     } else {
                         let (shape, tall) = if bush { (PlantShape::Shrub, 14) } else { (PlantShape::Broadleaf, 48) };
-                        let costume = Costume::Tree { shape, tall, hard: true, sheds: true, tract: *id, turn: (unit(key, 2) * 4.0) as u8 };
+                        let costume = Costume::Tree { key: Key(0), shape, tall, hard: true, sheds: true, blooms: Some(3), tract: *id, turn: (unit(key, 2) * 4.0) as u8 };
                         let piece = out.piece(costume);
                         let size = (LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3))) as f32;
                         out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: (unit(key, 4) * maths::TAU) as f32, size: [size; 3], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });

@@ -110,8 +110,9 @@ pub enum PieceWhat {
     Mine(MinePart),
     Public(Public),
     Farm(FarmPart),
-    Tree { shape: PlantShape, tall: u16, hard: bool, state: TreeState },
-    Animal { key: Key, state: AnimalState },
+    /// `key` says which plant of the facts it is; nought for one that nobody has named.
+    Tree { key: Key, shape: PlantShape, tall: u16, hard: bool, state: TreeState },
+    Animal { key: Key, male: bool, state: AnimalState },
     Vehicle(Vehicle),
     Way(WayPart),
     Person { dress: u8, state: PersonState },
@@ -179,9 +180,9 @@ pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo, Steel
 pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, Row { ink: Ink, tall: u8 } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack }
+pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack, InFlower }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat }
+pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat, Flying }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum PersonState { Walking, Carrying, Working }
 
@@ -221,8 +222,8 @@ impl Kit for Plain {
             PieceWhat::Mine(m) => mine::make(&mut b, m, turn),
             PieceWhat::Public(p) => public::make(&mut b, p, turn),
             PieceWhat::Farm(f) => farm::make(&mut b, f, turn),
-            PieceWhat::Tree { shape, tall, hard, state } => living::tree(&mut b, *shape, *tall, *hard, *state, turn),
-            PieceWhat::Animal { key, state } => living::animal(&mut b, *key, *state, turn),
+            PieceWhat::Tree { shape, tall, hard, state, .. } => living::tree(&mut b, *shape, *tall, *hard, *state, turn),
+            PieceWhat::Animal { key, state, .. } => living::animal(&mut b, *key, *state, turn),
             PieceWhat::Vehicle(v) => vehicle::make(&mut b, v, turn),
             PieceWhat::Way(w) => way::make(&mut b, w, turn),
             PieceWhat::Person { dress, state } => living::person(&mut b, *dress, *state, turn),

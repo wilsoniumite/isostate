@@ -79,7 +79,7 @@ fn lay(kit: &dyn Kit, pieces: &[(Piece, String)], house: &Piece, turn: f32, tip:
             let at = rows.iter().position(|p| p == piece).unwrap_or_else(|| { rows.push(piece.clone()); rows.len() - 1 });
             page.puts.push(Put { row: at as u32, at: [*x, z], front: measured[n + k].1[1], name: name.clone() });
         }
-        page.deep = z + front + wide * 0.035;
+        page.deep = z + front + wide * 0.055;
         page.high = page.high.max(high);
         n += row.len();
     }
@@ -156,8 +156,8 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
             .enumerate()
             .filter(|(_, p)| !p.name.is_empty())
             .map(|(k, p)| Label {
-                at: [f64::from(p.at[0] * LARGER), -f64::from((p.at[1] + p.front + page.wide * 0.012) * LARGER), 0.0],
-                text: p.name.clone(),
+                at: [f64::from(p.at[0] * LARGER), -f64::from((p.at[1] + p.front + page.wide * 0.03) * LARGER), 0.0],
+                text: p.name.replace('_', " "),
                 of: Thing::Tract(TractId(k as u32)),
                 weight: 1.0,
                 under: None,

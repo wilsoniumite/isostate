@@ -1,0 +1,410 @@
+//! Plants and animals, by their own names in the facts. All of what is drawn here is Lexi's:
+//! her 111 wild plants and 111 wild animals, with their colours.
+//!
+//! The facts name more kinds than were drawn. A kind without a drawing of its own borrows that of a
+//! near relation, as `comparison/assets.csv` pairs them, and where there is none it is the stand-in
+//! for its shape. A plant is as tall as the piece says. An animal is as tall as the stand-in's
+//! table has it, because the old ones were drawn two to three times too large beside a house.
+
+use crate::old::colour::shade;
+use crate::old::fauna::{self, Animal, animal};
+use crate::old::flora::{self, Plant, plant};
+use crate::old::trees::{bush, limbs};
+use crate::old::{Greenery, MeshBuf, Palette, Rgba, Site};
+use crate::stuff::palette;
+use crate::taken::{Taking, marks};
+use base::{Key, key_of};
+use facts::PlantShape;
+use glam::Vec3;
+use kit::{AnimalState, Detail, Kit, Mesh, Piece, PieceWhat, Plain, TreeState};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+// ---------------------------------------------------------------------------- plants
+
+use flora::Form as P;
+
+/// Which drawing answers to which plant of the facts. First those that were drawn as themselves,
+/// then their near relations.
+const PLANTS: &[(&[&str], P)] = &[
+    (&["oak", "hickory", "sweet_chestnut"], P::Oak),
+    (&["aleppo_pine", "white_pine", "monterey_pine"], P::Pine),
+    (&["mahogany", "meranti"], P::RainforestGiant),
+    (&["coconut_palm", "oil_palm_wild", "chilean_palm", "palmyra_palm"], P::Palm),
+    (&["umbrella_thorn", "mesquite"], P::Acacia),
+    (&["saguaro", "prickly_pear"], P::Cactus),
+    (&["creosote_bush", "chamise"], P::DryShrub),
+    (&["wild_olive", "holm_oak", "soapbark"], P::Olive),
+    (&["cypress", "japanese_cedar"], P::Cypress),
+    (&["spruce", "fir", "black_spruce", "douglas_fir", "coast_redwood"], P::Spruce),
+    (&["larch", "swamp_cypress"], P::Larch),
+    (&["birch"], P::Birch),
+    (&["dwarf_birch", "crowberry", "bilberry"], P::DwarfShrub),
+    (&["scots_pine", "mountain_pine", "lodgepole_pine", "yellow_pine"], P::ScotsPine),
+    (&["aspen"], P::Aspen),
+    (&["alder"], P::GreyAlder),
+    (&["rowan"], P::Rowan),
+    (&["juniper"], P::Juniper),
+    (&["ash", "walnut"], P::Ash),
+    (&["crack_willow"], P::Willow),
+    (&["yew", "podocarp"], P::Yew),
+    (&["holly"], P::Holly),
+    (&["hawthorn", "blackthorn"], P::Hawthorn),
+    (&["hazel"], P::Hazel),
+    (&["ipe_tree"], P::Ipe),
+    (&["banksia"], P::Candeia),
+    (&["tree_fern"], P::TreeFern),
+    (&["grass_tree", "cabbage_tree"], P::Vellozia),
+    (&["maple", "beech", "hornbeam", "wild_cherry", "southern_beech"], P::Maple),
+    (&["tulip_tree"], P::TulipTree),
+    (&["western_hemlock"], P::Hemlock),
+    (&["grey_mangrove"], P::Baen),
+    (&["red_mangrove"], P::Goran),
+    (&["nipa_palm"], P::Golpata),
+    (&["river_gum", "mountain_ash_gum", "blue_gum"], P::SmoothGum),
+    (&["ironbark"], P::Stringybark),
+    (&["snow_gum"], P::SwampGum),
+    (&["golden_wattle"], P::Wattle),
+    (&["date_palm"], P::DatePalm),
+    (&["desert_acacia"], P::Sunt),
+    (&["tamarisk"], P::Tamarisk),
+    (&["kapok"], P::Samauma),
+    (&["kauri"], P::Angelim),
+    (&["rubber_tree"], P::Matamata),
+    (&["savanna_acacia"], P::WhistlingThorn),
+    (&["fever_tree"], P::FeverTree),
+    (&["strangler_fig"], P::SycamoreFig),
+    (&["baobab"], P::Corkwood),
+    (&["candelabra_tree"], P::CandelabraTree),
+    (&["stone_pine", "cedar", "parana_pine", "monkey_puzzle"], P::StonePine),
+    (&["cork_oak"], P::CorkOak),
+    (&["myrtle"], P::Lentisk),
+    (&["rosemary"], P::BesomHeath),
+    (&["rockrose"], P::Halimium),
+    (&["elm", "lime_tree", "quebracho"], P::Elm),
+    (&["black_poplar"], P::DesertPoplar),
+    (&["saxaul"], P::Saxaul),
+    (&["cottongrass"], P::Cottongrass),
+    (&["saxifrage", "cushion_plant", "arctic_poppy"], P::Avens),
+    (&["dwarf_willow"], P::PolarWillow),
+    (&["teak"], P::Teak),
+    (&["sal", "ebony"], P::Ain),
+    (&["bamboo"], P::Bamboo),
+    (&["steppe_wormwood"], P::Wormwood),
+    (&["sagebrush"], P::Sagebrush),
+    (&["gorse"], P::Gorse),
+    (&["alpine_rhododendron"], P::Rhododendron),
+    (&["bracken"], P::Bracken),
+    (&["protea"], P::Treelet),
+    (&["heliconia", "wild_banana"], P::Heliconia),
+    (&["reeds", "pampas_grass", "elephant_grass"], P::Reed),
+    (&["papyrus"], P::Papyrus),
+    (&["sedge", "marram_grass", "tussock_grass", "feather_grass"], P::Sedge),
+    (&["cordgrass", "red_grass", "bluestem"], P::Flatsedge),
+    (&["glasswort"], P::Glasswort),
+    (&["saltbush"], P::Reaumuria),
+    (&["moor_heather", "lavender"], P::Heather),
+    (&["bulrush"], P::Cattail),
+    (&["strawberry_tree"], P::StrawberryTree),
+    (&["camphor_tree"], P::Bay),
+];
+
+fn form_of(key: Key, shape: PlantShape) -> Option<P> {
+    static KNOWN: OnceLock<BTreeMap<Key, P>> = OnceLock::new();
+    let known = KNOWN.get_or_init(|| PLANTS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect());
+    known.get(&key).copied().or(match shape {
+        // Fruit trees in rows have no name of their own, and somebody planted a tree all the same.
+        PlantShape::Broadleaf => Some(P::Oak),
+        PlantShape::Conifer => Some(P::Pine),
+        PlantShape::Palm => Some(P::Palm),
+        PlantShape::Umbrella => Some(P::Acacia),
+        PlantShape::Mangrove => Some(P::Baen),
+        _ => None,
+    })
+}
+
+pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, turn: u8, detail: Detail) -> Option<Mesh> {
+    if matches!(state, TreeState::Stump | TreeState::Stack) { return None; }
+    let pal = palette();
+    let (tint, round) = ((f32::from(turn) * 0.37 + 0.11).fract(), f32::from(turn) * 0.79);
+    let site = Site::level(Vec3::ZERO, 0.0);
+    let mut green = Greenery::default();
+    let broom = key == key_of("broom") || key == key_of("bramble");
+    let shrub_without_name = shape == PlantShape::Shrub && form_of(key, shape).is_none();
+    let form = form_of(key, shape);
+    match form {
+        _ if broom => bush(&mut green, &site, 0.8, round, pal),
+        Some(form) => plant(&mut green, &site, &Plant { form, size: 1.0, tint, turn: round }, pal),
+        None if shrub_without_name => bush(&mut green, &site, 0.7, round, pal),
+        None => return None,
+    }
+    // As the piece says, or as the kind is where it says nothing. All of a plant grows alike.
+    let height = {
+        let what = PieceWhat::Tree { key, shape, tall, hard: true, state: if state == TreeState::Young { TreeState::Young } else { TreeState::Leaf } };
+        // A young one is a share of what it will be, and the stand-ins know which.
+        let stands = high(&Plain.make(&Piece { what, turn: 3 }, Detail::Far));
+        stands / 0.99
+    };
+    let crown = [&green.evergreen, &green.leaves, &green.bare].into_iter().filter_map(|b| b.bounds()).map(|b| b.1.y).fold(0.0f32, f32::max);
+    if crown <= 0.0 { return None; }
+    if state == TreeState::Bare && green.bare.is_empty() && !green.leaves.is_empty() { limbs(&mut green.bare, Vec3::ZERO, crown / 0.11, round, *pal.foliage.bare_limb); }
+    let taking = Taking::front().scaled(height / crown / crate::taken::METRE);
+    let mut out = Mesh::default();
+    taking.plain(&green.evergreen, &mut out);
+    let leaf = |c: Rgba| [c[0], c[1], c[2], marks::LEAF];
+    let autumn = pal.foliage.tint_autumn;
+    let turned = |c: Rgba| [c[0] * autumn[0], c[1] * autumn[1], c[2] * autumn[2], 1.0];
+    match state {
+        TreeState::Bare => taking.plain(&green.bare, &mut out),
+        TreeState::Autumn => taking.add(&green.leaves, &mut out, turned, |_| true),
+        _ => taking.add(&green.leaves, &mut out, leaf, |_| true),
+    }
+    if state == TreeState::InFlower {
+        if green.blossom.is_empty() {
+            // Its flowers were never drawn: they lie on the crown.
+            let petals = |c: Rgba| [c[0] * 0.35 + 0.52, c[1] * 0.35 + 0.36, c[2] * 0.35 + 0.38, 1.0];
+            if key == Key(0) { out = Mesh::default(); taking.plain(&green.evergreen, &mut out); taking.add(&green.leaves, &mut out, petals, |_| true); }
+        } else {
+            taking.plain(&green.blossom, &mut out);
+        }
+    }
+    Some(thinned(out, detail))
+}
+
+fn high(m: &Mesh) -> f32 { m.points.iter().map(|p| p[1]).fold(0.0, f32::max) }
+
+// ---------------------------------------------------------------------------- fewer parts from afar
+
+/// What was drawn at one level of detail only loses its smallest parts as one goes away from it:
+/// first what is less than a dot at the usual height, then all but the outline. A part is
+/// whatever hangs together, a tuft, an ear, a limb.
+fn thinned(m: Mesh, detail: Detail) -> Mesh {
+    let (least, most) = match detail { Detail::Near => return m, Detail::Usual => (0.045, 220), Detail::Far => (0.16, 36) };
+    let many = m.corners.len() / 3;
+    if many <= most / 2 { return m; }
+    // Corners at one place belong together.
+    let mut places: BTreeMap<[i32; 3], u32> = BTreeMap::new();
+    let at: Vec<u32> = m.points.iter().map(|p| { let next = places.len() as u32; *places.entry(p.map(|v| (v * 512.0).round() as i32)).or_insert(next) }).collect();
+    let mut of: Vec<u32> = (0..places.len() as u32).collect();
+    fn root(of: &mut [u32], mut a: u32) -> u32 { while of[a as usize] != a { of[a as usize] = of[of[a as usize] as usize]; a = of[a as usize]; } a }
+    for t in m.corners.chunks_exact(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| root(&mut of, at[i as usize]));
+        of[b as usize] = a;
+        let c = root(&mut of, c);
+        of[c as usize] = root(&mut of, a);
+    }
+    struct Bit { lo: [f32; 3], hi: [f32; 3], triangles: usize }
+    let mut bits: BTreeMap<u32, Bit> = BTreeMap::new();
+    for t in m.corners.chunks_exact(3) {
+        let r = root(&mut of, at[t[0] as usize]);
+        let bit = bits.entry(r).or_insert(Bit { lo: [f32::MAX; 3], hi: [f32::MIN; 3], triangles: 0 });
+        bit.triangles += 1;
+        for i in t { for k in 0..3 { bit.lo[k] = bit.lo[k].min(m.points[*i as usize][k]); bit.hi[k] = bit.hi[k].max(m.points[*i as usize][k]); } }
+    }
+    let size = |b: &Bit| (0..3).map(|k| b.hi[k] - b.lo[k]).fold(0.0, f32::max);
+    let whole = m.points.iter().flatten().fold(0.0f32, |s, v| s.max(v.abs()));
+    let mut order: Vec<(f32, u32, usize)> = bits.iter().map(|(r, b)| (size(b), *r, b.triangles)).collect();
+    order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let (mut keep, mut sum) = (Vec::new(), 0);
+    for (n, (size, root, triangles)) in order.into_iter().enumerate() {
+        if n > 0 && (size < whole * least || sum + triangles > most) { continue; }
+        keep.push(root);
+        sum += triangles;
+    }
+    let mut out = Mesh::default();
+    let mut mine = vec![u32::MAX; m.points.len()];
+    for t in m.corners.chunks_exact(3) {
+        if !keep.contains(&root(&mut of, at[t[0] as usize])) { continue; }
+        for i in t {
+            let i = *i as usize;
+            if mine[i] == u32::MAX {
+                mine[i] = out.points.len() as u32;
+                out.points.push(m.points[i]);
+                out.faces.push(m.faces[i]);
+                out.dyes.push(m.dyes[i]);
+            }
+            out.corners.push(mine[i]);
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------- animals
+
+use fauna::Form as A;
+
+const ANIMALS: &[(&[&str], A)] = &[
+    (&["moose"], A::Moose),
+    (&["roe_deer"], A::RoeDeer),
+    (&["fox"], A::Fox),
+    (&["otter"], A::Otter),
+    (&["capybara"], A::Capybara),
+    (&["white_tailed_deer"], A::WhiteTailedDeer),
+    (&["raccoon"], A::Raccoon),
+    (&["spotted_deer"], A::Chital),
+    (&["wild_boar", "pigs"], A::WildBoar),
+    (&["macaque", "baboon", "chimpanzee"], A::Macaque),
+    (&["tiger", "jaguar"], A::Tiger),
+    (&["monitor_lizard"], A::WaterMonitor),
+    (&["red_kangaroo"], A::Kangaroo),
+    (&["wallaby"], A::SwampWallaby),
+    (&["koala"], A::Koala),
+    (&["wombat"], A::Wombat),
+    (&["hedgehog"], A::Echidna),
+    (&["rabbit"], A::Rabbit),
+    (&["golden_wolf", "coyote"], A::GoldenWolf),
+    (&["sable"], A::Mongoose),
+    (&["hare", "desert_hare"], A::CapeHare),
+    (&["howler_monkey"], A::Howler),
+    (&["sloth"], A::Sloth),
+    (&["tapir"], A::Peccary),
+    (&["caiman", "crocodile"], A::Caiman),
+    (&["wildebeest"], A::Wildebeest),
+    (&["zebra"], A::Zebra),
+    (&["impala", "pronghorn", "oryx"], A::Impala),
+    (&["cape_buffalo", "water_buffalo"], A::Buffalo),
+    (&["giraffe"], A::Giraffe),
+    (&["elephant", "forest_elephant"], A::Elephant),
+    (&["warthog"], A::Warthog),
+    (&["hippopotamus"], A::Hippo),
+    (&["lion"], A::Lion),
+    (&["spotted_hyena"], A::Hyena),
+    (&["ostrich"], A::Ostrich),
+    (&["red_deer"], A::RedDeer),
+    (&["fallow_deer"], A::FallowDeer),
+    (&["lynx"], A::Lynx),
+    (&["badger", "wolverine"], A::Badger),
+    (&["wild_horse", "horses"], A::Takhi),
+    (&["marmot", "prairie_dog"], A::Marmot),
+    (&["steppe_antelope"], A::MongolianGazelle),
+    (&["fennec"], A::Corsac),
+    (&["sand_gazelle", "ibex", "chamois", "goats"], A::GoiteredGazelle),
+    (&["wild_reindeer", "reindeer"], A::Reindeer),
+    (&["arctic_fox"], A::ArcticFox),
+    (&["barnacle_goose"], A::BarnacleGoose),
+    (&["gaur", "dairy_cows", "beef_cattle", "oxen"], A::Gaur),
+    (&["two_humped_camel", "camels"], A::BactrianCamel),
+    (&["dromedary"], A::Dromedary),
+    (&["bison"], A::Bison),
+    (&["musk_ox"], A::MuskOx),
+    (&["guanaco"], A::Guanaco),
+    (&["wolf"], A::Wolf),
+    (&["brown_bear", "polar_bear"], A::BrownBear),
+    (&["black_bear"], A::BlackBear),
+    (&["puma", "cheetah"], A::Puma),
+    (&["arctic_hare"], A::MountainHare),
+    (&["lemming"], A::Lemming),
+    (&["crane", "heron", "flamingo"], A::Crane),
+    (&["stork"], A::WhiteStork),
+    (&["great_bustard"], A::GreatBustard),
+    (&["rhea"], A::Rhea),
+    (&["emu"], A::Emu),
+    (&["wild_turkey"], A::Turkey),
+    (&["pheasant"], A::Pheasant),
+    (&["peafowl"], A::Peafowl),
+    (&["beaver"], A::Beaver),
+    (&["grouse"], A::BlackGrouse),
+    (&["grey_partridge"], A::HazelGrouse),
+    (&["mallard"], A::CanadaGoose),
+    (&["swan"], A::SwanGoose),
+    (&["wild_ass"], A::Khulan),
+    (&["hens"], A::Junglefowl),
+];
+
+/// The coats of what people keep. Nobody drew cattle, pigs, goats or horses before, so each wears
+/// the shape of the wild kind it comes from, or of one as near, in the coat that breeders gave it.
+fn coats() -> &'static BTreeMap<Key, Box<Palette>> {
+    static COATS: OnceLock<BTreeMap<Key, Box<Palette>>> = OnceLock::new();
+    COATS.get_or_init(|| KEPT.iter().map(|name| (key_of(name), coat_of(name))).collect())
+}
+
+const KEPT: [&str; 10] = ["dairy_cows", "beef_cattle", "oxen", "pigs", "goats", "ibex", "chamois", "horses", "polar_bear", "camels"];
+
+/// A palette is large, so it is never carried about by value.
+#[inline(never)]
+fn coat_of(name: &str) -> Box<Palette> {
+    let hex = |s: &str| crate::old::Colour::from_hex(s).expect("a colour written here");
+    let mut p = Box::new(palette().clone());
+    let f = &mut p.fauna;
+    let mut cattle = |back: &str, low: &str| {
+        let (back, low) = (hex(back), hex(low));
+        (f.gaur, f.gaur_cow, f.gaur_calf, f.gaur_socks, f.gaur_pale, f.gaur_horn) = (back, back, back, low, low, hex("#d8cba6"));
+    };
+    match name {
+        "dairy_cows" => cattle("#e9dfcc", "#8a5a3c"),
+        "beef_cattle" => cattle("#9c5434", "#e6d8c0"),
+        "oxen" => cattle("#b98a58", "#d9c7a2"),
+        "pigs" => (f.boar, f.boar_dark, f.boar_snout, f.boar_piglet, f.boar_stripes) = (hex("#e6b4a0"), hex("#d8a08c"), hex("#d08f80"), hex("#ecc2b0"), hex("#ecc2b0")),
+        "goats" => (f.goitered_gazelle, f.goitered_gazelle_winter, f.goitered_gazelle_white, f.goitered_gazelle_tail) = (hex("#d9cbb2"), hex("#e6dcc8"), hex("#f1e9da"), hex("#8b7a64")),
+        "ibex" => (f.goitered_gazelle, f.goitered_gazelle_winter) = (hex("#8c7257"), hex("#6f5c49")),
+        "chamois" => (f.goitered_gazelle, f.goitered_gazelle_winter) = (hex("#96683f"), hex("#4e3b2e")),
+        "horses" => (f.takhi, f.takhi_winter, f.takhi_dark, f.takhi_pale) = (hex("#7d4b2c"), hex("#7d4b2c"), hex("#2f221b"), hex("#8d5936")),
+        "polar_bear" => (f.brown_bear, f.brown_bear_pale, f.brown_bear_dark) = (hex("#efe8d6"), hex("#f6f1e4"), hex("#d9cfb8")),
+        _ => {}
+    }
+    p
+}
+
+pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: Detail) -> Option<Mesh> {
+    static KNOWN: OnceLock<BTreeMap<Key, A>> = OnceLock::new();
+    let known = KNOWN.get_or_init(|| ANIMALS.iter().flat_map(|(names, form)| names.iter().map(|n| (key_of(n), *form))).collect());
+    let sheep = key == key_of("sheep") || key == key_of("wild_sheep");
+    let form = match known.get(&key) { Some(form) => *form, None if sheep => A::GoiteredGazelle, None => return None };
+    let pal: &Palette = coats().get(&key).map_or_else(|| palette(), |p| &**p);
+    let site = Site::level(Vec3::ZERO, 0.0);
+    // How tall its head stands, by the stand-in's table: a female without horns, watching.
+    let plain = high(&Plain.make(&Piece { what: PieceWhat::Animal { key, male: false, state: AnimalState::Standing }, turn: 1 }, Detail::Far));
+    let build = |a: &Animal| { let mut b = MeshBuf::default(); if sheep { fleece(&mut b, a, key == key_of("sheep")); } else { animal(&mut b, &site, a, pal); } b };
+    let usual = build(&Animal::standing(form));
+    let high = usual.bounds()?.1.y;
+    let a = Animal {
+        head: if state == AnimalState::Grazing { 1.0 } else { 0.0 },
+        coat: if state == AnimalState::WinterCoat { 1.0 } else { 0.0 },
+        male,
+        tint: f32::from(turn) / 7.0,
+        stride: match state { AnimalState::Walking => if turn % 2 == 0 { 0.8 } else { -0.8 }, AnimalState::Flying => f32::from(turn) / 3.5 - 1.0, _ => 0.0 },
+        flying: state == AnimalState::Flying && form.flies(),
+        ..Animal::standing(form)
+    };
+    let taking = Taking::nose().scaled(plain / high / crate::taken::METRE);
+    let mut out = Mesh::default();
+    taking.plain(&build(&a), &mut out);
+    if state == AnimalState::WithYoung {
+        // It stands at its mother's side, a little behind.
+        let mut young = build(&Animal { size: 0.6, male: false, tint: 0.9, ..Animal::standing(form) });
+        for p in &mut young.pos { p[0] -= high * 0.35; p[2] += high * 0.55; }
+        taking.plain(&young, &mut out);
+    }
+    Some(thinned(out, detail))
+}
+
+/// A sheep, which nobody had drawn: a round fleece on thin dark legs, built with the hand that
+/// built the others.
+fn fleece(b: &mut MeshBuf, a: &Animal, kept: bool) {
+    let s = a.size * fauna::LARGER;
+    let of = |s: &str| *crate::old::Colour::from_hex(s).expect("a colour written here");
+    let wool = shade(if kept { of("#efe7d6") } else { of("#a98e6c") }, 0.94 + 0.1 * a.tint);
+    let dark = if kept { of("#4a4038") } else { of("#7b6450") };
+    let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z) * s;
+    let swing = 0.0016 * a.stride;
+    for (x, z, k) in [(0.0046, 0.0019, 1.0), (0.0046, -0.0019, -1.0), (-0.0046, 0.0019, -1.0), (-0.0046, -0.0019, 1.0)] { b.beam(v(x, 0.0055, z), v(x + swing * k, -0.0004, z), 0.0013 * s, dark); }
+    b.ball(v(0.0, 0.0086, 0.0), 0.0046 * s, 0.0040 * s, 7, 4, wool, 0.4);
+    b.ball(v(-0.0036, 0.0084, 0.0), 0.0042 * s, 0.0037 * s, 7, 4, wool, 1.1);
+    b.ball(v(0.0034, 0.0089, 0.0), 0.0040 * s, 0.0037 * s, 7, 4, wool, 2.0);
+    let down = a.head;
+    let poll = v(0.0068, 0.0118 - 0.0068 * down, 0.0);
+    let nose = v(0.0098, 0.0104 - 0.0088 * down, 0.0);
+    b.beam(v(0.0046, 0.0098, 0.0), poll, 0.0031 * s, wool);
+    b.beam(poll, nose, 0.0021 * s, dark);
+    for side in [-1.0f32, 1.0] {
+        b.beam(poll + v(0.0, 0.0006, 0.0008 * side), poll + v(-0.0004, 0.0004, 0.0027 * side), 0.0008 * s, dark);
+        if a.male {
+            // Horns that curl back round the ears.
+            let horn = of("#cdbb92");
+            let (p, q) = (poll + v(-0.0016, 0.0013, 0.0021 * side), poll + v(-0.0014, -0.0010, 0.0029 * side));
+            b.beam(poll + v(0.0, 0.0010, 0.0006 * side), p, 0.0011 * s, horn);
+            b.beam(p, q, 0.0010 * s, horn);
+            b.beam(q, q + v(0.0018, 0.0002, 0.0004 * side), 0.0008 * s, horn);
+        }
+    }
+}

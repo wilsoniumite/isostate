@@ -148,9 +148,9 @@ fn fields() -> Vec<Piece> {
 
 fn trees() -> Vec<Piece> {
     use PlantShape::*;
-    let tree = |shape, hard, state, turn| piece(PieceWhat::Tree { shape, tall: 0, hard, state }, turn);
+    let tree = |shape, hard, state, turn| piece(PieceWhat::Tree { key: base::Key(0), shape, tall: 0, hard, state }, turn);
     let mut all: Vec<Piece> = [Conifer, Broadleaf, Palm, Umbrella, Shrub, Grass, Reed, Cactus, Fern, Flower, Heath, Mangrove].into_iter().map(|shape| tree(shape, false, TreeState::Leaf, 1)).collect();
-    for state in [TreeState::Autumn, TreeState::Bare, TreeState::Young, TreeState::Stump, TreeState::Stack] {
+    for state in [TreeState::Autumn, TreeState::Bare, TreeState::InFlower, TreeState::Young, TreeState::Stump, TreeState::Stack] {
         all.push(tree(Broadleaf, true, state, 0));
     }
     all.extend((0..4).map(|turn| tree(Broadleaf, true, TreeState::Leaf, turn * 2)));
@@ -158,7 +158,7 @@ fn trees() -> Vec<Piece> {
 }
 
 fn animals() -> Vec<Piece> {
-    let one = |name: &str, state| piece(PieceWhat::Animal { key: key_of(name), state }, 0);
+    let one = |name: &str, state| piece(PieceWhat::Animal { key: key_of(name), male: false, state }, 0);
     let mut all: Vec<Piece> = [
         "dairy_cows", "oxen", "horses", "sheep", "goats", "pigs", "hens", "camels", "reindeer", "water_buffalo", "bees", "red_deer", "roe_deer", "wild_boar", "wolf",
         "brown_bear", "fox", "hare", "beaver", "bison", "dromedary", "elephant", "giraffe", "zebra", "lion", "ostrich", "crocodile", "tiger", "red_kangaroo", "crane", "gull", "seal",
