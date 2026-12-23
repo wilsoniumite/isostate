@@ -81,9 +81,11 @@ pub(crate) fn reap(closing: &mut Closing) {
         sum += hands(closing, FarmWork::Beasts, herd.hours_a_year);
         let better = effects.times(Some(town.id), "herd.gives", Some(&herd.name));
         let mut gives: Vec<(GoodId, f64)> = herd.gives.iter().map(|(g, n)| (*g, n * better)).collect();
-        gives.push((herd.good, herd.young_a_year * herd.reared));
+        // A heavier beast counts for more than one of 1750.
+        let meat = effects.times(Some(town.id), "herd.meat", Some(&herd.name));
+        gives.push((herd.good, herd.young_a_year * herd.reared * meat));
         for (good, n) in &herd.calf {
-            let n = n * herd.young_a_year * (1.0 - herd.reared);
+            let n = n * herd.young_a_year * (1.0 - herd.reared) * meat;
             match gives.iter_mut().find(|g| g.0 == *good) {
                 Some(g) => g.1 += n,
                 None => gives.push((*good, n)),

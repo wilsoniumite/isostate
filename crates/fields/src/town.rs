@@ -101,6 +101,9 @@ pub struct TownFarm {
     pub herds: Vec<bool>,
     pub yields: Vec<f32>,
     pub gives: Vec<f32>,
+    /// By herd: how many of the beasts of 1750 one that is sold now counts for. Milk and meat were
+    /// bettered apart, by different people and in different beasts.
+    pub meat: Vec<f32>,
     pub rest: f32,
     pub back: f32,
     pub grows: f32,
@@ -228,6 +231,7 @@ impl TownFarm {
             herds: vec![false; lay.herds.len()],
             yields: vec![1.0; lay.crops.len()],
             gives: vec![1.0; lay.herds.len()],
+            meat: vec![1.0; lay.herds.len()],
             heads: vec![0.0; lay.herds.len()],
             pens: vec![0.0; lay.herds.len()],
             short: vec![0.0; lay.herds.len()],
@@ -456,7 +460,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             if d.calves[h] > 0.0 {
                 let tonnes: f32 = herd.calf.iter().map(|(k, n)| n * look.facts.goods[lay.goods[*k as usize]].weight_t as f32).sum();
                 work(tf, BEASTS, d.calves[h] * tonnes * DEAD_WEIGHT as f32 * look.given(&KILL_HOURS) as f32, 0.0);
-                for (k, n) in &herd.calf { comes[*k as usize] += d.calves[h] * n; }
+                for (k, n) in &herd.calf { comes[*k as usize] += d.calves[h] * n * tf.meat[h]; }
             }
         }
         tf.pens[h] = (tf.pens[h] + d.off[h] - d.placed[h]).max(0.0);
@@ -480,6 +484,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.restock[h] = if d.short[h] > 0.0 { (tf.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
         let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
         tf.pens[h] -= sold;
+        let sold = sold * tf.meat[h];
         if tf.kill[h] {
             work(tf, BEASTS, sold * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
             for (k, n) in &herd.killed { comes[*k as usize] += sold * n; }

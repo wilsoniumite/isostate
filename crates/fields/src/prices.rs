@@ -154,6 +154,8 @@ pub fn learn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         let facts = &all.herds[herd.id];
         tf.herds[h] = knows(look, town, &facts.knows);
         tf.gives[h] = effects.times(here, "herd.gives", Some(&facts.name)) as f32;
+        // Of an ox or a horse nobody buys the weight.
+        tf.meat[h] = if lay.draws[h] { 1.0 } else { effects.times(here, "herd.meat", Some(&facts.name)) as f32 };
     }
     tf.rest = effects.times(here, "soil.rest", None) as f32;
     tf.back = effects.times(here, "soil.back", None) as f32;

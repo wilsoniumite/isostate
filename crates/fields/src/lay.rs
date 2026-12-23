@@ -33,6 +33,8 @@ pub struct Lay {
     pub cart_way: Option<WayKindId>,
     pub crops: Vec<CropLay>,
     pub herds: Vec<HerdLay>,
+    /// By herd: is it bred for the plough and the cart?
+    pub draws: Vec<bool>,
     /// Timber on a hectare grown up, and years to get there, by plant.
     pub kinds: Vec<Option<(f32, f32)>>,
     pub helpers: Vec<HelperLay>,
@@ -385,6 +387,7 @@ impl Lay {
         self.helpers = helpers;
         self.tools_for = tools_for;
         self.tool_goods = tool_goods;
+        self.draws = self.herds.iter().map(|h| self.helpers.iter().any(|t| t.burns.iter().any(|b| b.0 == self.goods[h.good as usize]))).collect();
         self.strew_skies(look);
     }
 

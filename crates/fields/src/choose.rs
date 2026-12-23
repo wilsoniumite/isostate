@@ -573,7 +573,7 @@ impl Eye<'_> {
         // Of the young that live some are brought up, to take the place of the old ones or to be
         // sold, and the others go to the butcher in their first weeks.
         let rears = gate.tf.rears.get(h).copied().unwrap_or(herd.reared);
-        let born = herd.born as f64 * self.look.given(&YOUNG_LIVE) * fit;
+        let born = herd.born as f64 * self.look.given(&YOUNG_LIVE) * fit * gate.tf.meat[h] as f64;
         let sold = gate.sells[herd.good as usize].max(killed);
         one.gross += born * rears as f64 * sold;
         one.road += born * rears as f64 * gate.way[herd.good as usize];

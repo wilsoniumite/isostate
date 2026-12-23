@@ -30,10 +30,14 @@ branch = "fields"
 year = 1760
 in_use = [["cattle", "sheep", "pigs"]]
 craft = "breeding"
-effects = [{ what = "herd.gives", times = 1.25 }]
+effects = [
+  { what = "herd.meat", times = 1.25 },
+  { what = "herd.gives", times = 1.25, of = "dairy_cows" },
+  { what = "herd.gives", times = 1.1, of = "sheep" },
+]
 wikipedia = "Selective breeding"
 mark = "chosen"
-source = "From memory: Bakewell at Dishley, about 1760. Effect a guess: beasts at market grew by about a quarter in two generations."
+source = "From memory: Bakewell at Dishley, about 1760. Effect a guess: beasts at market grew by about a quarter in two generations. Milk, wool and meat were bred apart, in different beasts: a cow gave 1,590 litres in England about 1865 where she had given 1,250 about 1690, and a fleece grew little, for the new sheep were made for mutton (comparison/reading/herds.md)."
 
 [[idea]]
 key = "threshing_machine"
@@ -117,7 +121,7 @@ year = 1864
 after = ["soil_chemistry"]
 in_use = [["hay"], ["milk", "meat"]]
 craft = "breeding"
-effects = [{ what = "herd.gives", times = 1.15 }]
+effects = [{ what = "herd.gives", times = 1.15 }, { what = "herd.meat", times = 1.1 }]
 wikipedia = "Animal nutrition"
 mark = "chosen"
 source = "From memory: Henneberg and Wolff's feeding tables, about 1864. Effect a guess."
@@ -187,7 +191,7 @@ year = 1938
 after = ["selective_breeding"]
 in_use = [["milk"]]
 craft = "breeding"
-effects = [{ what = "herd.gives", times = 1.45 }]
+effects = [{ what = "herd.gives", times = 1.45, of = "dairy_cows" }]
 wikipedia = "Artificial insemination"
 mark = "chosen"
 source = "From memory: Dairy societies in Denmark 1936 and New Jersey 1938. Effect a guess: a cow gave about three times as much milk in 2000 as in 1938, a good part of it by breeding."

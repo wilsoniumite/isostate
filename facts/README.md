@@ -125,7 +125,8 @@ this list does nothing: add it here together with the rule that reads it.
 | `home.hours` (hours the house takes) | | people |
 | `crop.yield` | crop | fields |
 | `soil.rest` (share left fallow), `soil.back` (goodness put back a year) | | fields |
-| `herd.gives` | herd | fields |
+| `herd.gives`: milk, wool, eggs | herd | fields |
+| `herd.meat`: weight at market | herd | fields |
 | `wood.grows` | | fields |
 | `find.depth_m`, `find.chance` | | knowing |
 | `idea.pace`, `idea.spread` | branch | knowing |
