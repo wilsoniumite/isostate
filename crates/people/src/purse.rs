@@ -160,8 +160,15 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // What was put by is for these years: spread over those still to come.
         coming + kept / (ctx.given(&LIVES_TILL) - age).max(4.0)
     } else {
-        let wish = coming * (ctx.given(&PURSE_YEARS) + ease * ctx.given(&SAVES_YEARS) * maths::ease(18.0, 60.0, age));
-        coming + (kept - wish) / ctx.given(&CATCH_UP_YEARS)
+        // A purse that is some weeks too thin is filled in a year or two. What somebody would
+        // like to have put by for old age is another matter: it is the work of a life, and who
+        // has nothing at fifty does not go hungry to have it at fifty-two.
+        const GROWN: f64 = 18.0;
+        let put_by = kept - coming * ctx.given(&PURSE_YEARS);
+        let wish = coming * ease * ctx.given(&SAVES_YEARS) * maths::ease(GROWN, 60.0, age);
+        let soon = ctx.given(&CATCH_UP_YEARS);
+        let a_life = (ctx.given(&RESTS_FROM) - GROWN).max(soon);
+        coming + put_by.min(0.0) / soon + if put_by > wish { (put_by - wish) / soon } else { (put_by.max(0.0) - wish) / a_life }
     };
     // The hungry do not save: they eat what they have put by.
     let spend = spend.max(bare.min(coming + 2.0 * kept)).max(0.0);
