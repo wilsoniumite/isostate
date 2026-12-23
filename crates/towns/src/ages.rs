@@ -441,7 +441,7 @@ impl Town<'_> {
             }) else { break };
             let of_parent = self.a.luck.why("an estate").nth(parent as i64 * 1000 + year as i64);
             let edge = self.laid[parent].line.at(self.laid[parent].line.length_m() / 2.0).map_or(middle, |m| m.0);
-            let Some(home) = likely(&homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, g) else { break };
+            let Some(home) = likely(&homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, self.a.luck.why("the way of the town"), g) else { break };
             let count = (left / home.rooms as f64).clamp(2.0, (at_once * 1.5).max(2.0)) as u32;
             let wheels = (past.pace)(year) < 1.0 / g.get(&WHEELED);
             let plan = if village { StreetPlan::Lane } else { plan_for(g, wheels, &home, count, self.slope(edge), self.a.surveyed, of_parent) };
@@ -483,6 +483,7 @@ impl Town<'_> {
         let all = self.a.all;
         let years = (year - before).max(1) as f64;
         let latest = self.a.day.year();
+        let habit = self.a.luck.why("the way of the town");
         for (i, r) in self.rows.iter_mut().enumerate() {
             let luck = luck.why("what goes").nth(i as i64);
             let room = (curve.edge_room as f64 + r.saves) * let_out;
@@ -505,7 +506,7 @@ impl Town<'_> {
             r.houses.retain(|h| h.count > 0);
             if ground <= 0.0 { continue; }
             let luck = luck.why("a whole piece of the street");
-            let Some(new) = likely(homes, curve, r.saves, r.slope, rate, luck, g) else { continue };
+            let Some(new) = likely(homes, curve, r.saves, r.slope, rate, luck, habit, g) else { continue };
             let (is, was) = ((room - new.a_year(rate)) * new.rooms as f64 / new.plot_m2 as f64, (brings / ground).max(1e-6));
             if is <= was { continue; }
             let pieces = ANEW * years * (is / was).min(4.0) * r.front_m / new.front_m();
@@ -539,12 +540,13 @@ impl Town<'_> {
         let holds = self.rows[i].holds(far, self.laid[i].deep_m);
         let (saves, slope, deep) = (self.rows[i].saves, self.rows[i].slope, self.laid[i].deep_m);
         let luck = luck.why("the houses of a street").nth(i as i64);
+        let habit = self.a.luck.why("the way of the town");
         let mut put = 0.0;
         for k in 0..200i64 {
             let free = holds - self.rows[i].used_m;
             if put >= left { break; }
             let luck = luck.nth(k);
-            let Some(home) = alike.or_else(|| likely(homes, curve, saves, slope, rate, luck, g)) else { break };
+            let Some(home) = alike.or_else(|| likely(homes, curve, saves, slope, rate, luck, habit, g)) else { break };
             // A street laid out for cottages has no room behind them for a block of flats.
             let home = if home.plot_m2 as f64 / home.front_m() > deep * 1.6 { homes.iter().filter(|h| h.plot_m2 as f64 / h.front_m() <= deep * 1.6).min_by(|a, b| (a.a_year(rate)).total_cmp(&b.a_year(rate))).copied().unwrap_or(home) } else { home };
             let fits = (free / home.front_m()).floor();
@@ -734,7 +736,8 @@ impl Town<'_> {
 }
 
 /// The house that somebody would most likely have built there.
-fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, g: &Givens) -> Option<Home> {
+#[allow(clippy::too_many_arguments)]
+fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, habit: Chance, g: &Givens) -> Option<Home> {
     let let_out = 1.0 - g.get(&EMPTY_USUAL);
     let room = (curve.edge_room as f64 + saves) * let_out;
     let worth = |h: &Home, times: f64| {
@@ -743,13 +746,16 @@ fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck
         // Where nothing is left over anywhere, what costs least is built.
         if gain > 0.0 { gain * h.rooms as f64 / h.plot_m2 as f64 } else { gain * 1.0e-3 }
     };
-    // Whoever built it reckoned a little differently from the next, about the kind of house. How
-    // many storeys it got was the ground's to say: chance alone would set a house of four storeys
-    // among the cottages at the last field.
+    // A town has a way of building: its masons have their hand in with brick, or its carpenters with
+    // frames, and to have anything else put up costs more than the sum says. So whoever built it
+    // reckoned mostly like his neighbours, about the kind of house, and one of planks does not
+    // stand by itself among a thousand of brick. How many storeys it got was the ground's to say:
+    // chance alone would set a house of four storeys among the cottages at the last field.
+    let differ = |of: Chance, kind: BuildId, share: f64| of.why("how they reckoned").nth(kind.index() as i64).around(1.0, g.get(&DIFFER) * share);
     let mut best: Option<(f64, Home)> = None;
     for of_a_kind in homes.chunk_by(|a, b| a.build == b.build) {
         let Some(h) = of_a_kind.iter().max_by(|a, b| worth(a, 1.0).total_cmp(&worth(b, 1.0))) else { continue };
-        let worth = worth(h, luck.why("how they reckoned").nth(h.build.index() as i64).around(1.0, g.get(&DIFFER)));
+        let worth = worth(h, differ(habit, h.build, 0.9) * differ(luck, h.build, 0.4));
         if best.is_none_or(|b| worth > b.0) { best = Some((worth, *h)); }
     }
     best.map(|b| b.1)

@@ -105,10 +105,6 @@ pub(super) struct Seen {
     pub yards: BTreeMap<SiteId, Option<Moved>>,
 }
 
-impl Seen {
-    pub fn holds(&self, at: Spot) -> bool { self.ground.iter().any(|r| r.bounds().holds(at) && r.holds(at)) }
-}
-
 /// What nothing may be drawn on, however large it is seen.
 struct Shut { near: Near, stretches: Vec<([f64; 2], [f64; 2], f64)>, taken: Vec<(Frame, Oblong)>, near_taken: Near }
 

@@ -154,7 +154,7 @@ pub(super) fn may_have_shop(all: &Catalogue, build: BuildId) -> bool {
 }
 
 /// What a street tells of its houses today.
-pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, shops: u32 }
+pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, shops: u32, left: f64 }
 
 impl Today {
     pub fn of(here: &Here, id: StreetId, face: Option<&Face>) -> Today {
@@ -168,7 +168,8 @@ impl Today {
             }
         }
         let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
-        Today { empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
+        let left = { let (e, n) = empty.iter().fold((0, 0), |s, (_, (e, n))| (s.0 + e, s.1 + n)); seen::share(e as f32 / n.max(1) as f32) as f64 };
+        Today { left, empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
     }
     pub fn is_empty(&self, p: &Plot) -> bool {
         let share = self.empty.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
@@ -220,7 +221,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
     let own = luck(p.key, "a house");
     let [wall, roof] = stuff_of(here, face, p);
     let empty = today.is_empty(p);
-    let state = state_of(here.year, p, empty, own);
+    let state = state_of(here.year, p, empty, today.left, own);
     // In the kit the side of x comes first towards the right as one looks at the front; that
     // is towards the beginning of the street for houses on its left.
     let joined = if p.side > 0.0 { [p.joined[1], p.joined[0]] } else { p.joined };
@@ -254,8 +255,11 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
 
 /// A street empties before its houses go, and a house that nobody has lived in for long
 /// loses its windows and then its roof. How long is not kept, so its age stands in for it.
-fn state_of(year: i32, p: &Plot, empty: bool, own: Chance) -> State {
+/// But only in a street that people leave: where all others are lived in somebody mends an empty
+/// house, and a shell without a roof would look like one that is going up.
+fn state_of(year: i32, p: &Plot, empty: bool, left: f64, own: Chance) -> State {
     if !empty { return State::InUse; }
+    if left < 0.3 { return State::Empty; }
     let old = year - p.built;
     let falls = own.why("how it is falling in").unit();
     if old > 90 && falls < 0.08 { State::Roofless } else if old > 60 && falls < 0.3 { State::Broken } else { State::Empty }
