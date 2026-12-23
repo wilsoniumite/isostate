@@ -87,6 +87,14 @@ fn count(world: &World, all: bool) {
     println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
     if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }
     if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
+    let board = world.board();
+    let out: Vec<_> = board.works.iter().filter(|(_, w)| w.state != board::WorksState::Gone && w.site.and_then(|s| world.land().sites.get(s)).is_some_and(|s| board.towns.get(w.town).is_some_and(|t| t.is_out(s.gate)))).collect();
+    let digs = out.iter().filter(|w| w.1.lode.is_some()).count();
+    let churches = world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && matches!(s.what, land::SiteUse::Public(_)) && board.villages_alive().any(|(_, v)| v.at.far(s.gate) < 900.0)).count();
+    let far = |town: TownId, site: Option<SiteId>| site.and_then(|s| world.land().sites.get(s)).is_some_and(|s| board.towns.get(town).is_some_and(|t| t.is_out(s.gate)));
+    let plants: Vec<_> = board.projects.iter().filter(|(_, p)| matches!(p.what, board::ProjectWhat::Plant { .. }) && matches!(p.state, board::ProjectState::Waiting | board::ProjectState::Rising | board::ProjectState::Stopped) && p.site.is_some()).collect();
+    let rising = plants.iter().filter(|(_, p)| far(p.town, p.site)).count();
+    println!("  among the villages stand {} works that dig nothing, {digs} pits and {churches} churches; of {} plants with a gate that rise {rising} are out there", out.len() - digs, plants.len());
     println!("  a village has {:.0} people", country / tally.towns.iter().map(|t| t.villages).sum::<u32>().max(1) as f64);
     if !all { return; }
     println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh", "GBP/t", "t round", "");
