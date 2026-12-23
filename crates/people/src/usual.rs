@@ -189,6 +189,7 @@ impl Households for Folk {
         const EATS: f64 = 0.8;
         opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, look.given(&FIRST_FOOD_WEEKS)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
     }
+    fn laid_in(&self, look: &Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, uses) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {
         // Landlords everywhere, masters where there is a town to sell in.

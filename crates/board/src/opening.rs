@@ -115,6 +115,8 @@ pub trait Households: Sync {
     fn at_a_bench(&self, recipe: RecipeId) -> bool;
     /// What lies in a larder on the first day, a head.
     fn larder(&self, look: &crate::Look, town: TownId) -> Vec<(GoodId, f64)>;
+    /// And what else a household that uses so much of each thing in a year has laid in by then.
+    fn laid_in(&self, look: &crate::Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
     /// Landlords, and masters, as a share of the people of a town of which so large a part lives
@@ -156,8 +158,8 @@ pub struct TownYear {
     /// Measures that all who live and work here use in a year, and what comes about here.
     pub uses: Vec<(GoodId, f64)>,
     pub makes: Vec<(GoodId, f64)>,
-    /// Measures for each head that lie in the larders on the first day. The rest of the harvest is in
-    /// the barns.
+    /// Measures for each head that lie in the larders and on the woodpiles on the first day. The rest
+    /// of the harvest and of the winter's wood is in the barns and yards.
     pub larder: Vec<(GoodId, f64)>,
     /// What is brought from other towns.
     pub comes: Vec<(GoodId, TownId, f64)>,

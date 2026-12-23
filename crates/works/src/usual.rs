@@ -689,6 +689,8 @@ impl<'a> Plan<'a> {
                 for w in &self.y.folk[t] {
                     if let Some(k) = w.trade { had[k.index()] += w.share * w.hours.own * self.people[t]; }
                 }
+                let mut larder = self.asks.folk.larder(self.look, id);
+                for f in &folk { for (g, n) in self.asks.folk.laid_in(self.look, &f.uses) { put(&mut larder, g, n * f.share); } }
                 TownYear {
                     folk,
                     work,
@@ -698,7 +700,7 @@ impl<'a> Plan<'a> {
                     land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
-                    larder: self.asks.folk.larder(self.look, id),
+                    larder,
                     comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), f.3)).collect(),
                     hauls: hauls[t],
                 }
