@@ -30,6 +30,8 @@ pub(crate) struct Work {
     /// What rivers find at the surface, and how readily it wears (`Rock::wears`).
     pub rock: Vec<RockId>,
     pub wears: Vec<f64>,
+    /// Share of the water that sinks into it and runs on underground.
+    pub sinks: Vec<f32>,
     /// Metres of loose stuff that rivers and ice have laid down.
     pub loose_m: Vec<f64>,
     pub ice_m: Vec<f64>,

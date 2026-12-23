@@ -107,6 +107,7 @@ impl Stands {
             .with_min_len(LOT)
             .map(|p| column::at_depth(&columns[self.column[p] as usize], self.depth(work, p)).map_or(RockId(0), |l| l.rock))
             .collect();
+        work.sinks = open.par_iter().with_min_len(LOT).map(|r| rocks.sinks(*r)).collect();
         work.wears = open.par_iter().with_min_len(LOT).map(|r| rocks.wears(*r)).collect();
         work.rock = open;
     }

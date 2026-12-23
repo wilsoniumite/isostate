@@ -1,9 +1,9 @@
 //! Fires from far below that stand still while plates pass over them, and rifts that
 //! began to tear a land and stopped.
 
-use super::{Crust, STEPS};
+use super::{AGE_MY, Crust, DOME, STEPS};
 use super::edges::Deed;
-use crate::Net;
+use crate::{Net, Settings};
 use crate::net::LOT;
 use crate::net::arrow::*;
 use crate::net::grain::Grain;
@@ -20,23 +20,21 @@ pub(super) struct Spot {
     high_m: f64,
 }
 
+/// Where a fire stands. It stays there while the plates pass.
+fn place_of(fire: Chance) -> Arrow {
+    let z = fire.why("z").between(-1.0, 1.0);
+    let lon = fire.why("lon").between(0.0, maths::TAU);
+    let c = (1.0 - z * z).sqrt();
+    [c * maths::cos(lon), c * maths::sin(lon), z]
+}
+
 impl Crust {
     /// Volcanoes over fires that stand still, with a life of some ages each. A new fire
     /// that breaks out under land drowns the country in lava first.
     pub(super) fn fires(&self, work: &Work, owner: &[u8], step: usize, spots: &mut Vec<Spot>, said: &mut Vec<Said>) {
         let s = &work.settings;
-        let luck = self.chance.why("fires");
-        let count = (5.0 * s.hotspots + luck.why("how many").between(0.0, 0.999)) as i64;
-        for i in 0..count {
-            let slot = luck.nth(i);
-            // Each place in the list holds one fire after another, four ages long.
-            let turn = work.age as i64 + slot.why("begins").below(4) as i64;
-            let (life, since) = (turn / 4, turn % 4);
-            let fire = slot.nth(life);
-            let z = fire.why("z").between(-1.0, 1.0);
-            let lon = fire.why("lon").between(0.0, maths::TAU);
-            let c = (1.0 - z * z).sqrt();
-            let place = [c * maths::cos(lon), c * maths::sin(lon), z];
+        for (fire, since) in self.burning(s, work.age as i64) {
+            let place = place_of(fire);
             let x = work.net.nearest_to(place);
             let plate = owner[x];
             let home = self.plates[plate as usize].turned.off(place);
@@ -58,6 +56,37 @@ impl Crust {
                 });
             }
         }
+    }
+
+    /// The fires of an age, and how many ages each has burned. Each place in the list holds
+    /// one fire after another, four ages long.
+    fn burning(&self, s: &Settings, age: i64) -> Vec<(Chance, i64)> {
+        let luck = self.chance.why("fires");
+        let count = (5.0 * s.hotspots + luck.why("how many").between(0.0, 0.999)) as i64;
+        (0..count)
+            .map(|i| {
+                let slot = luck.nth(i);
+                let turn = age + slot.why("begins").below(4) as i64;
+                (slot.nth(turn / 4), turn % 4)
+            })
+            .collect()
+    }
+
+    /// The domes that the fires hold up at a time: where, and how many metres. The hot rock
+    /// comes up within a quarter of an age, and the dome sinks again through the last one.
+    pub(super) fn domes(&self, s: &Settings, million_years: f64) -> Vec<(Arrow, f64)> {
+        let ages = million_years / AGE_MY.value;
+        // The end of an age belongs to it.
+        let age = (ages - 1e-6).max(0.0).floor();
+        self.burning(s, age as i64)
+            .into_iter()
+            .map(|(fire, since)| {
+                let burns = since as f64 + ages - age;
+                let stands = maths::ease(0.0, 0.25, burns) * (1.0 - maths::ease(3.0, 4.0, burns));
+                (place_of(fire), DOME.value * fire.why("strong").between(0.7, 1.3) * stands)
+            })
+            .filter(|(_, high)| *high > 1.0)
+            .collect()
     }
 
     /// Now and then a land begins to tear and stops again. A long valley is left, filled
