@@ -173,7 +173,7 @@ impl Waiting {
             if g.weight_t < 0.0 || !roads::takes(medium, g.travels) { continue; }
             let ware = look.facts.ware(Ware::Good(id));
             let (Some(la), Some(lb)) = (prices::line(look, a, ware), prices::line(look, b, ware)) else { continue };
-            let by_line = matches!(g.travels, Travels::Pipe | Travels::Wire);
+            let by_line = matches!(g.travels, Travels::Pipe | Travels::Wire | Travels::Signal);
             // A megawatt hour weighs nothing and is counted as a tonne on its wire.
             let weighs = if g.weight_t > 0.0 { g.weight_t } else { 1.0 };
             // What nobody has bought yet may be on sale all the same: a power station that stands

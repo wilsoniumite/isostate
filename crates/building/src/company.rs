@@ -130,10 +130,13 @@ pub struct Stop {
 /// Shares that a company begins with.
 const WHOLE: u32 = 1000;
 
+/// Of what a line is worth, what a lender puts up, who counts on a court.
+fn lent_at_most(look: &Look) -> f64 { look.given(&given::LENT_AT_MOST) * cost::by_court(look) }
+
 /// Of a bill, the least that the owners of any line have to have: what no lender gives, and
 /// somewhat more, because bricks turn out dearer and interest is added while it rises. By this
 /// promoters judge what the purses along a line could bear at most.
-pub fn least_ever(look: &Look) -> f64 { (1.0 + look.given(&given::DEARER) - look.given(&given::LENT_AT_MOST)).clamp(0.0, 1.0) }
+pub fn least_ever(look: &Look) -> f64 { (1.0 + look.given(&given::DEARER) - lent_at_most(look)).clamp(0.0, 1.0) }
 
 /// The same for one line, by what it should bring. A lender lends on what the line is worth to
 /// lenders. They count on no growth, on no more years than the rails last, and ask the usual
@@ -153,7 +156,7 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
         patience: look.given(&cost::WAITING),
     };
     let held_back = 1.0 - (lender.worth() / leg.cost.max(1.0)).clamp(0.0, 1.0);
-    (least_ever(look) + look.given(&given::LENT_AT_MOST) * held_back).clamp(0.0, 1.0)
+    (least_ever(look) + lent_at_most(look) * held_back).clamp(0.0, 1.0)
 }
 
 /// Coin that lies in the banks of a town, for everybody to see. No venture there is lent more than

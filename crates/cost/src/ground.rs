@@ -38,6 +38,9 @@ fn digging(town: &Town, rock: RockId) -> (f64, f64) {
     if hours * hour + much * powder < by_wedge * hour { (hours, much) } else { (by_wedge, 0.0) }
 }
 
+/// Metres to the nearest place that gives or takes earth.
+const NEAR_M: f64 = 100.0;
+
 const EXPLOSIVES: &str = "explosives";
 
 /// To dig a cubic metre, cart it off and lay it down somewhere near.
@@ -45,14 +48,14 @@ pub(crate) fn dig_m3(town: &Town, rock: RockId) -> f64 {
     let (hours, powder) = digging(town, rock);
     let look = &town.look;
     let blast = if powder > 0.0 { powder * town.facts().good(EXPLOSIVES).map_or(0.0, |g| town.had(g).each) } else { 0.0 };
-    earth_hour(town) * (hours + look.given(&CARRY_HOURS) + look.given(&FILL_HOURS)) + blast
+    earth_hour(town) * (hours + land::carry_hours(look.givens, NEAR_M) + look.given(&land::FILL_HOURS)) + blast
 }
 
 /// To bring a cubic metre of filling from a pit beside the line, and ram it.
 pub(crate) fn fill_m3(town: &Town) -> f64 {
     let loosest = town.facts().rocks.rows().iter().map(|r| r.dig_hours_m3.max(0.1)).fold(f64::INFINITY, f64::min);
     let dig = if loosest.is_finite() { loosest } else { 0.0 };
-    earth_hour(town) * (dig + town.look.given(&CARRY_HOURS) + town.look.given(&FILL_HOURS))
+    earth_hour(town) * (dig + land::carry_hours(town.look.givens, NEAR_M) + town.look.given(&land::FILL_HOURS))
 }
 
 fn earth_hour(town: &Town) -> f64 {
@@ -72,8 +75,8 @@ pub(crate) fn ready(town: &Town, work: &GroundWork) -> Bill {
         powder += blast * m3;
         cut += m3;
     }
-    earth += work.fill_m3 * look.given(&FILL_HOURS);
-    earth += cut.min(work.fill_m3) * work.carried_m / 100.0 * look.given(&CARRY_HOURS);
+    earth += work.fill_m3 * look.given(&land::FILL_HOURS);
+    earth += cut.min(work.fill_m3) * land::carry_hours(look.givens, work.carried_m);
     earth += work.over_t * look.given(&OVER_HOURS);
     earth += work.drained_m2 * look.given(&DRAIN_HOURS);
     if powder > 0.0
@@ -89,7 +92,7 @@ pub(crate) fn ready(town: &Town, work: &GroundWork) -> Bill {
                 heap.hours(town, town.packed.usual[Task::Hauling as usize], Task::Hauling, work.piles_m * look.given(&PILE_HOURS));
             }
             // Where no tree grows one digs down to firm ground and fills the hole with it.
-            None => earth += work.piles_m * (look.given(&CARRY_HOURS) + look.given(&FILL_HOURS)),
+            None => earth += work.piles_m * (land::carry_hours(look.givens, NEAR_M) + look.given(&land::FILL_HOURS)),
         }
     }
 
@@ -105,7 +108,7 @@ pub(crate) fn ready(town: &Town, work: &GroundWork) -> Bill {
             // three metres out for two up.
             None => {
                 let bank: f64 = work.walls_m.iter().map(|(high, long)| 0.75 * high * high * long).sum();
-                earth += bank * (look.given(&CARRY_HOURS) + look.given(&FILL_HOURS));
+                earth += bank * (land::carry_hours(look.givens, NEAR_M) + look.given(&land::FILL_HOURS));
             }
         }
     }

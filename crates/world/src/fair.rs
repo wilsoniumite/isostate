@@ -132,7 +132,7 @@ impl Fair {
                     // Hands come from outside as well, at what they were first paid and what their
                     // learning is worth.
                     let t = &look.facts.trades[*trade];
-                    let wage = look.given(&cost::FIRST_WAGE) * (1.0 + look.given(&cost::LEARNING) * (t.school_years + t.work_years));
+                    let wage = look.given(&cost::FIRST_WAGE) * maths::pow(1.0 + look.given(&cost::LEARNING), t.school_years + t.work_years);
                     tray.ask(town, ware, Ask { who, purse, store: None, amount: Amount::from_f64(HANDS), least: Price::from_f64(wage), what: None });
                 }
                 let Ware::Good(good) = what else { continue };

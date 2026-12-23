@@ -28,7 +28,7 @@ base::givens! { pub GIVENS:
     /// A lane is drawn between two landings when going by the others is longer by this.
     LANE_ROUND = 1.15, "ratio", Chosen, "fewer lanes to look through, and none much too long";
     /// Work of loading on a bare beach or bank beside a quay. The files give the quay's.
-    BEACH = 2.5, "times", Chosen, "over the side into a small boat, and from that through the surf";
+    BEACH = 2.5, "times", Chosen, "over the side into a small boat, and from that through the surf. It stands for all that a harbour saves, tides waited for and larger ships among it. The handling alone was hardly dearer: in 1830 a ton of coal went by boat to a ship lying off for 24.1 pence, and to one in a harbour for 22.9";
     /// How far a quay may lie from the lane or river it opens on to.
     QUAY_NEAR_KM = 12.0, "km", Chosen, "a harbour in a bay, with the lane outside";
     /// Water a boat takes down with it through a lock of the usual size.
@@ -48,7 +48,7 @@ base::givens! { pub GIVENS:
     /// How much longer a track over open ground is than the straight line.
     WINDS = 1.2, "ratio", Chosen, "between tract and tract; what lies across is reckoned apart";
     /// Metres along that a metre up is worth on open ground, for finding tracks.
-    OPEN_CLIMB = 8.0, "m/m", Read, "the pack horse in facts/ways.toml";
+    OPEN_CLIMB = 8.0, "m/m", WorkedOut, "the pack horse in facts/ways.toml";
     /// Waiting for a ferry and getting on and off, as kilometres of road.
     FERRY_KM = 3.0, "km", Chosen, "most of an hour at a cart's pace";
     /// Wading a ford, as kilometres of road, the days of high water spread over all.
@@ -87,7 +87,7 @@ base::givens! { pub GIVENS:
     LOOKS_DEARER = 1.5, "times", Chosen, "a guess, on the side of looking a little too long";
     /// Hours to dig, cart and place a cubic metre of earth by hand, to turn hours of draining
     /// into digging.
-    DIG_HOURS = 4.0, "h/m3", Read, "design page 8";
+    DIG_HOURS = 4.0, "h/m3", ReadBefore, "3.85, dug, carted and placed by hand (W. M. Gillespie, Roads and Railroads, 1847; G. L. Vose 1857). Design page 8 rounds it to four";
     /// Metres a cutting in rock goes sideways for each metre up.
     ROCK_LEANS = 0.25, "ratio", Unchecked, "one in four was usual in sound rock";
     /// Water that one boat on its rope, with its two landings, serves. Where it is wider there

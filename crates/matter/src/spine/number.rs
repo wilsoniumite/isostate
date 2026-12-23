@@ -175,6 +175,10 @@ impl Keys {
         ids.into_iter().collect()
     }
 
+    fn trade_list(&self, list: &[String]) -> Vec<TradeId> {
+        list.iter().filter_map(|key| self.trades.get(key).copied()).collect()
+    }
+
     fn crew(&self, crew: &Crew) -> Vec<Hours> {
         crew.iter()
             .filter(|(_, hours)| **hours > 0.0)
@@ -302,6 +306,8 @@ fn recipe(
         knows: keys.idea_list(&d.knows),
         at_home: d.at_home,
         joins: d.joins,
+        spares: keys.trade_list(&d.spares),
+        sky: d.sky,
         digs: d.digs.as_ref().and_then(|o| keys.ores.get(o).copied()),
         lies: d.lies,
         mark: d.mark,
@@ -563,6 +569,7 @@ fn carrier(c: &raw::Carrier, medium: Medium, keys: &Keys, hands: &Hands, here: &
         km_an_hour: c.km_an_hour,
         hours_a_day: c.hours_a_day,
         crew: crew.filter(|_| c.crew > 0.0).map(|t| (t, c.crew)).into_iter().collect(),
+        spares: keys.trade_list(&c.spares),
         burns: keys.goods(&c.burns),
         climb: c.climb,
         load_hours_t: c.load_hours_t * gravity,
@@ -679,6 +686,7 @@ fn ore(o: &raw::Ore, keys: &Keys) -> Ore {
         density: o.density,
         shows: o.shows,
         key_ground: o.key_ground,
+        royalty: Some(o.royalty).filter(|share| *share > 0.0),
     }
 }
 

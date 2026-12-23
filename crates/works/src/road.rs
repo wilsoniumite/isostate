@@ -22,7 +22,7 @@ pub fn look_up(look: &Look, at: Spot, town: TownId, good: GoodId) -> Road {
     let Some(middle) = look.board.towns.get(town).map(|t| t.middle) else { return Road::default() };
     let travels = match look.facts.goods[good].travels {
         // What goes out by a wire needs a cart all the same for what comes in.
-        Travels::Never | Travels::Pipe | Travels::Wire => Travels::Loose,
+        Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal => Travels::Loose,
         by_road => by_road,
     };
     let mut road = match look.ways.route(look.land, at, middle, &look.board.rates, travels, look.facts) {

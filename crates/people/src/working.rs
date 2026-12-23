@@ -45,7 +45,7 @@ pub(crate) fn common_hour(ctx: &Ctx, town: &Town) -> f64 {
 /// the second and leaves the washing as it was. So the house takes a part of everybody's day,
 /// and what is left is the same part of the day that is paid.
 pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
-    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&LONG_DAY).max(1.0));
+    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
     let works = |born: i16| Ages::at(&ctx.ages.works, ctx.age(born));
     // The starving cannot work a full day.
     let fit = (g.body as f64).min(1.0);
@@ -342,7 +342,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         } else {
             places / there
         };
-        n.speed = ctx.look.board.effects.times(Some(town.id), "learn.speed", Some(&ctx.look.facts.trades[TradeId::new(t)].name));
+        n.speed = ctx.look.board.effects.times(Some(town.id), "learn.speed", Some(&ctx.look.facts.trades[TradeId::new(t)].name)) * (1.0 + ctx.given(&LIBRARY_HELPS) * town.library);
         // All who know it cannot live by one thing of which little is wanted.
         let hands = n.hands * books::WORKING_DAYS as f64;
         n.bench = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);

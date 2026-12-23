@@ -49,7 +49,7 @@ Where the study went another way than you asked, and why, is all on [page 12](12
 - **Everything rests on the sandbox:** that towns want different things, and that promises get dear about one time in three.
 - **It takes long.** Two to three hours for one life on a screen, as a guess.
 - **After about 1900 the sums are no longer good,** which is another reason to finish five lives first.
-- **Nobody but Claude has played it,** and a Claude is polite company. In both evenings nobody ever truly turned on the player, and no promise was broken.
+- **Nobody but Claude has played it,** and a Claude is polite company. In three evenings no promise was ever broken, so nobody knows what that is like.
 
 ## What I would do next
 
@@ -58,7 +58,7 @@ Play an evening with you. Then play the same table on a true region, before anyb
 ## In what order to read
 
 1. [The loop](01-the-loop.md). If it leaves you cold, stop there and say so.
-2. **Then play,** before you know the rules: [ten years at the table](table/0-before-you-sit-down.md). Afterwards, if you like, read how [a warm player](table/evenings/1-the-warm-judith.md) did it.
+2. **Then play,** before you know the rules: [ten years at the table](table/0-before-you-sit-down.md). Afterwards, if you like, read what others did: [a warm one](table/evenings/1-the-warm-judith.md), [a cold one](table/evenings/2-the-cold-judith.md), and [one who began in your own January](table/evenings/3-edmund.md).
 3. What you asked for: [the house](02-the-house.md), [the company](03-the-company.md), [the region](04-the-region.md).
 4. What makes it ours: [the promises](05-the-promises.md), [the others](06-the-others.md), [when it goes wrong](07-when-it-goes-wrong.md).
 5. How it looks, how long it lasts, how it would be built: [9](09-the-room-and-the-window.md), [8](08-three-hundred-years.md), [10](10-the-seam.md).

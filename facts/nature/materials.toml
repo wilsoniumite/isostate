@@ -658,8 +658,9 @@ serves_to_c = 425
 lasts = 35
 work_hours = [60, 9]
 can = ["forged", "rolled", "riveted", "welded", "holds_water"]
+knows = ["cheap_steel"]
 mark = "worked_out"
-source = "design page 6: a straight pier of it stands 72 m (brick in lime), 210 m (dressed stone), 430 m (concrete), 2,200 m (steel) before its foot gives; crushing strength follows from that and its weight. The rest: Marks' Standard Handbook for Mechanical Engineers, from memory"
+source = "design page 6: a straight pier of it stands 72 m (brick in lime), 210 m (dressed stone), 430 m (concrete), 2,200 m (steel) before its foot gives; crushing strength follows from that and its weight. The rest: Marks' Standard Handbook for Mechanical Engineers, from memory. Before the converter steel came from the crucible and the cementing chest in bars of some kilograms: enough for a spring or an edge, and not for a plate or a girder"
 
 [[material]]
 key = "steel_sections"
@@ -676,8 +677,9 @@ serves_to_c = 100
 lasts = 35
 work_hours = [22, 6]
 can = ["rolled", "riveted", "welded", "sawn"]
+knows = ["cheap_steel"]
 mark = "unchecked"
-source = "Marks' Standard Handbook for Mechanical Engineers; Kent, Mechanical Engineers' Pocket-Book for the older irons"
+source = "Marks' Standard Handbook for Mechanical Engineers; Kent, Mechanical Engineers' Pocket-Book for the older irons. Before the converter steel came from the crucible and the cementing chest in bars of some kilograms: enough for a spring or an edge, and not for a plate or a girder"
 
 [[material]]
 key = "strong_steel"
