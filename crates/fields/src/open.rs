@@ -407,7 +407,13 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         let all: f64 = same.iter().map(|c| part(*c)).sum();
         for (c, n) in same.iter().map(|c| (*c, to_sow[*c] * part(*c) / all)).collect::<Vec<_>>() { to_sow[c] = n; }
     }
-    let fields: f64 = to_sow.iter().sum();
+    // So much on the best of the land. But where nearly all of it is sown the poor land is too, so each
+    // crop takes as many fields as it needs at what those bear on the whole.
+    let whole = |c: usize| {
+        let (tonnes, ground) = minds.iter().zip(&yields).filter(|(_, y)| y[c] > 0.0).fold((0.0, 0.0), |s, (v, y)| (s.0 + y[c] * ha(v), s.1 + ha(v)));
+        if ground > 0.0 && tonnes > 0.0 { usual[c] * ground / tonnes } else { 1.0 }
+    };
+    let fields: f64 = (0..crops).filter(|c| to_sow[*c] > 0.0).map(|c| to_sow[c] * whole(c)).sum();
     let less = (may / fields.max(1e-9)).min(1.0);
     to_sow.iter_mut().for_each(|n| *n *= less);
     let full = (fields / may.max(1e-9)).min(1.0) * MOST_SOWN as f64;
@@ -425,7 +431,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         for (slot, (part, c)) in v.plan.iter_mut().zip(best) {
             let share = part / all * full;
             *slot = (c as u16, share as f32);
-            to_sow[c] = (to_sow[c] - share * field).max(0.0);
+            to_sow[c] = (to_sow[c] - share * field * y[c] / usual[c]).max(0.0);
         }
     }
     // Herds that nobody thought of, on the farms with grass for them.
@@ -489,6 +495,10 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
                 let eats: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|h| h.1 as f64 * of_herd[h.0 as usize] * grazes(v, &lay.herds[h.0 as usize])).sum();
                 (s.0 + field(v), s.1 + field(v) * eats / grass(v).max(1e-9))
             });
+            // The fields by those that are sown, each so many times as more is wanted of what it bears. What
+            // the best land would take for it would say too little where the poor land is sown as well.
+            let sown = |v: &choose::Verdict| -> f64 { v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64 * of_crop[p.0 as usize]).sum::<f64>() * ha(v) };
+            let fields: f64 = minds.iter().map(sown).sum();
             crowded = (fields / may.max(1e-9)).max((fields + eaten) / (may + there).max(1e-9)).clamp(0.05, 20.0);
             break;
         }

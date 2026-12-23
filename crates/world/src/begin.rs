@@ -42,19 +42,23 @@ const LIVING: f32 = 0.22;
 const LET_FOR: f64 = 20.0;
 const A_STEP: f64 = 2.2;
 const STEPS: usize = 9;
-/// How often households, makers and farmers are asked what they would use and grow before what
-/// ground is let for has settled; how far it goes at once to where there is as much ground as is
-/// wanted, and how far what is wanted goes to the last answer.
-const TRIED: usize = 12;
+/// How often households, makers and farmers are asked at the most what they would use and grow. It ends
+/// when three times running there was as much ground as is wanted, but for so small a part of it. And
+/// how far what ground is let for goes at once to where that is so, and how far what is wanted goes to
+/// the last answer.
+const TRIED: usize = 40;
+const CLOSE: f64 = 0.05;
 const TOWARDS: f64 = 0.3;
 /// And how far the plough goes, which is the other half of it.
-const CLEARED: f64 = 0.7;
+const CLEARED: f64 = 0.5;
 const LAST: f64 = 0.6;
 /// How far the price of something of which there is only so much goes at once to where as much of
 /// it is wanted as there is.
 const SCARCE: f64 = 0.5;
 /// And each time so much less far.
 const CALMS: f64 = 0.92;
+/// Rounds before the steps with the ground begin to grow shorter.
+const BOLD: f64 = 8.0;
 /// Rounds in which the plan of the year follows the prices each time, and those in which it
 /// closes when they stand.
 const FOLLOWS: usize = 3;
@@ -216,6 +220,7 @@ impl World {
         }
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let mut wanted = vec![0.0f64; goods];
+        let mut closed = 0;
         for tried in 0..TRIED {
             let corn = self.put_worth(&here, &lets, &never, &fetch);
             let at_the_pit = self.put_dug(&year, opening, &fetch);
@@ -232,14 +237,22 @@ impl World {
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
             if tried == 0 { continue; }
+            closed = if maths::ln(country.crowded()).abs() < CLOSE { closed + 1 } else { 0 };
+            if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
-            let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS;
-            country.clear(CLEARED);
-            for (at, hours) in lets.iter_mut().zip(country.next_worth(&worth, &grown, &eaten, 0.3)) { *at = (back(&corn, hours) + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
+            // Far at first and less far each time, or the plough and the rent would chase each other.
+            let calm = maths::pow(CALMS, (tried as f64 - BOLD).max(0.0));
+            let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS * calm;
+            country.clear(CLEARED * calm);
+            let next: Vec<f64> = country.next_worth(&worth, &grown, &eaten, 0.3).into_iter().map(|hours| back(&corn, hours)).collect();
+            // How the towns stand to one another is one thing, and what all of them lack another: whoever
+            // is cheaper because his neighbour is does not make the whole country cheaper.
+            let drift = (next.iter().sum::<f64>() - lets.iter().sum::<f64>()) / lets.len() as f64;
+            for (at, there) in lets.iter_mut().zip(next) { *at = (there - drift + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
         }
         self.put_worth(&here, &lets, &never, &fetch);
         self.put_dug(&year, opening, &fetch);
