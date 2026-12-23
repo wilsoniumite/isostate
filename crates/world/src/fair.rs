@@ -29,6 +29,9 @@ pub struct Fair {
     /// Sells what was known by this year, if that is later than today.
     ahead: i32,
     carts: Vec<Carts>,
+    /// Somebody in this town who would use so many measures a week, at up to three times what they
+    /// cost, and has to have them from others.
+    users: Vec<(TownId, GoodId, f64)>,
 }
 
 /// Tonnes and travellers a day that go from one town to another, and as many back.
@@ -47,7 +50,14 @@ const HANDS: f64 = 1_000_000.0;
 const GIVES: f64 = 0.95;
 
 impl Fair {
-    pub fn new(turns: Vec<(GoodId, Vec<(i32, f64)>)>) -> Fair { Fair { prices: Table::default(), year: i32::MIN, turns, places: Vec::new(), ahead: i32::MIN, carts: Vec::new() } }
+    pub fn new(turns: Vec<(GoodId, Vec<(i32, f64)>)>) -> Fair { Fair { prices: Table::default(), year: i32::MIN, turns, places: Vec::new(), ahead: i32::MIN, carts: Vec::new(), users: Vec::new() } }
+
+    /// From now on somebody in this town wants so many measures a week and pays up to three times
+    /// what they cost, whoever brings them.
+    pub fn wants(&mut self, town: TownId, good: GoodId, a_week: f64) {
+        self.users.retain(|u| (u.0, u.1) != (town, good));
+        if a_week > 0.0 { self.users.push((town, good, a_week)); }
+    }
 
     /// So many times its cost in one town, from now on. At nought nobody has it there.
     pub fn in_town(&mut self, town: TownId, good: GoodId, times: f64) {
@@ -127,6 +137,14 @@ impl Fair {
                 }
                 let Ware::Good(good) = what else { continue };
                 if !look.meets(town, ware) { continue; }
+                if let (Some(user), Some(price)) = (self.users.iter().find(|u| (u.0, u.1) == (town, *good)), self.price(*good, look.day.year())) {
+                    let had = look.books.has(store, *good);
+                    if had.is_some() { tray.book(who, 0, BookAct::Run { store, takes: vec![(*good, had)], gives: Vec::new(), why: Why::UsedUp }); }
+                    let none = (Price(0), Amount::NONE);
+                    let most = Price::from_f64(price * 3.0);
+                    tray.bid(town, ware, Bid { who, purse, store: Some(store), steps: [(most, Amount::from_f64(user.2)), none, none, none], spend: Coin::from_f64(COIN * 0.01), days: 0, pledge: None });
+                    continue;
+                }
                 let Some(price) = self.price_in(town, *good, look.day.year()) else { continue };
                 let there = look.books.has(store, *good).to_f64();
                 if there < STOCK { gives.push((*good, Amount::from_f64(STOCK - there))); }

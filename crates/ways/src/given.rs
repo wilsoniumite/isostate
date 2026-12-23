@@ -93,6 +93,9 @@ base::givens! { pub GIVENS:
     /// Water that one boat on its rope, with its two landings, serves. Where it is wider there
     /// are more boats, and so many times the crew.
     FERRY_SERVES_M = 400.0, "m", Chosen, "a guess: over with a cart, off, on and back within half an hour";
+    /// Earth is wheeled no further along a line than this. Beyond, a cutting is tipped beside it
+    /// and a bank dug from the fields at its foot.
+    HAUL_M = 540.0, "m", WorkedOut, "a cubic metre tipped and another brought are twice 1.8 t at 1.5 h/t; wheeling one takes an hour for each 100 m (land/src/given.rs)";
     /// Metres between water and the way over it.
     CLEAR_M = 4.0, "m", Chosen, "room for a flood; a boat with its mast down";
     /// How far a bridge goes on over each bank.

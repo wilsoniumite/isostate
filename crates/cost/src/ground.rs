@@ -199,7 +199,10 @@ pub(crate) fn field(town: &Town, tract: TractId, what: Use, forced: bool) -> Opt
         return None;
     }
     let earns = look.board.tracts.get(tract).map_or(0.0, |t| t.rent as f64) / HECTARE_M2;
-    let ground = town.rent(GroundKind::Farm);
+    // What fields let for where this one lies. A line goes through the country of many towns, and
+    // what is asked at the gate of the one that builds it is nothing to those sixty kilometres off.
+    let market = look.board.tracts.get(tract).and_then(|t| t.market).unwrap_or(town.id);
+    let ground = town.rent_in(market, GroundKind::Farm);
     // Standing timber is not reckoned: whoever sells a wood fells it first.
     Some(takes(town, earns.max(ground).max(0.0) * for_ever(town), forced))
 }

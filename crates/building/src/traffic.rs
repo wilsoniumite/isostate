@@ -152,8 +152,9 @@ pub fn takings(look: &Look, case: &Case, new: [f64; 2], km: f64, more: &dyn Fn(f
 /// so much: goods that are cheap in one and dear in the other. And what can go by pipe or
 /// wire alone, by what people use of it where they have it.
 pub struct Waiting {
-    /// Pounds a tonne between the two prices, the price where it is dear, tonnes a year used there.
-    goods: Vec<(f64, f64, f64)>,
+    /// Pounds a tonne between the two prices, the price where it is dear, tonnes a year used there,
+    /// and those that are asked for there in vain today.
+    goods: Vec<(f64, f64, f64, f64)>,
     now: f64,
     share: f64,
 }
@@ -170,19 +171,24 @@ impl Waiting {
             let by_line = matches!(g.travels, Travels::Pipe | Travels::Wire);
             // A megawatt hour weighs nothing and is counted as a tonne on its wire.
             let weighs = if g.weight_t > 0.0 { g.weight_t } else { 1.0 };
-            let (cheap, dear, uses) = match (la.price, lb.price) {
+            // What nobody has bought yet may be on sale all the same: a power station that stands
+            // idle for want of a wire.
+            let (pa, pb) = if by_line { (la.price.or(la.next), lb.price.or(lb.next)) } else { (la.price, lb.price) };
+            let (cheap, dear, uses) = match (pa, pb) {
                 (Some(x), Some(y)) if x <= y => (x.to_f64(), y.to_f64(), lb.used.to_f64()),
                 (Some(x), Some(y)) => (y.to_f64(), x.to_f64(), la.used.to_f64()),
                 // Nobody has it there. Half of what they use here, head for head, at half
-                // as much again, is what one may hope for.
+                // as much again, is what one may hope for; or as much as they ask for in vain.
                 (Some(x), None) if by_line => (x.to_f64(), x.to_f64() * 1.5, la.used.to_f64() / heads(a) * heads(b) * 0.5),
                 (None, Some(y)) if by_line => (y.to_f64(), y.to_f64() * 1.5, lb.used.to_f64() / heads(b) * heads(a) * 0.5),
                 _ => continue,
             };
             let gap = (dear - cheap) / weighs;
+            // Whoever stands at the stall and gets none is no guess.
+            let vain = match (pa, pb) { (Some(_), None) => lb.lacking(), (None, Some(_)) => la.lacking(), _ => Amount::NONE }.to_f64();
             // What would already pay to carry is in last year's loads.
-            if gap <= 0.0 || (gap > now && !by_line) || uses <= 0.0 { continue; }
-            goods.push((gap, dear / weighs, uses * weighs * 12.0));
+            if gap <= 0.0 || (gap > now && !by_line) || uses + vain <= 0.0 { continue; }
+            goods.push((gap, dear / weighs, uses * weighs * 12.0, vain * weighs * 12.0));
         }
         Waiting { goods, now, share: look.given(&given::WOULD_COME) }
     }
@@ -192,7 +198,7 @@ impl Waiting {
         self.goods
             .iter()
             .filter(|g| g.0 > pays)
-            .map(|(gap, dear, uses)| uses * self.share * (2.0 * (gap - pays) / dear.max(1e-9)).min(1.0))
+            .map(|(gap, dear, uses, vain)| vain + uses * self.share * (2.0 * (gap - pays) / dear.max(1e-9)).min(1.0))
             .sum()
     }
     /// Nothing waits: only what goes already would go.

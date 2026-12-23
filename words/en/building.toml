@@ -13,6 +13,7 @@
 "building.line.wider" = "The {0} is full. Another beside it would save {1} a year"
 "building.quay.saves" = "{0} a year come over the open bank. A quay would save {1} a year in loading"
 "building.why.by_hand" = "Put there by the player"
+"building.why.proposed" = "{0} proposed by the player"
 
 # ------------------------------------------------------------------ why something is not
 

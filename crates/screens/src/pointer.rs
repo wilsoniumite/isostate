@@ -167,10 +167,16 @@ impl State {
                 if dragged { return; }
                 if b == Button::Right {
                     // The other button lets go: of what is being placed, and of the panel.
-                    if let Some(run) = &mut self.run
-                        && run.placing.take().is_none()
-                    {
-                        run.show(None);
+                    // Of a way only its last bend, as long as there is another.
+                    if let Some(run) = &mut self.run {
+                        match &mut run.placing {
+                            Some(Placing::Way { points, .. }) if points.len() > 1 => { points.pop(); }
+                            Some(_) => {
+                                run.placing = None;
+                                run.preview = None;
+                            }
+                            None => run.show(None),
+                        }
                     }
                     return;
                 }
@@ -211,7 +217,7 @@ impl State {
         let Some(sight) = run.sight.clone() else { return };
         let hit = run.stage.pick(&sight, &run.camera.now, at);
         let Some((thing, spot)) = hit else { return };
-        if run.placing.is_some() { self.place_at(spot); return; }
+        if run.placing.is_some() { self.place_at(spot, twice); return; }
         // Choosing the other end of a way, or whatever a tool asks for.
         if let (Thing::Town(t), Some(tool)) = (thing, &run.tool)
             && tool.what == "way"
@@ -229,18 +235,20 @@ impl State {
     }
 
     /// Puts down what is in the hand.
-    fn place_at(&mut self, spot: Spot) {
+    fn place_at(&mut self, spot: Spot, twice: bool) {
         let Some(run) = &mut self.run else { return };
         let edit = match &mut run.placing {
             Some(Placing::Town { people }) => EditWhat::FoundTown { at: spot, people: *people },
             Some(Placing::Works { recipe, size }) => EditWhat::FoundWorks { at: spot, recipe: *recipe, size: *size },
             Some(Placing::Public { build, size }) => EditWhat::Public { at: spot, build: *build, size: *size },
-            Some(Placing::Way { kind, from }) => {
-                let Some(first) = *from else { *from = Some(spot); return };
-                let kind = *kind;
-                run.placing = None;
-                // The line and its cost are shown first; the panel has the button.
-                run.preview = run.sight.as_ref().map(|s| Preview::start(s, kind, [first, spot]));
+            Some(Placing::Way { points, .. }) => {
+                // A town is an end. On open land it is a bend, and a second click there ends it.
+                let last = points.last().copied();
+                let again = twice && points.len() > 1;
+                let in_town = run.sight.as_ref().and_then(|s| town_at(s, spot));
+                let spot = in_town.unwrap_or(spot);
+                if !again && last.is_none_or(|l| l.far(spot) > 50.0) { points.push(spot); }
+                if points.len() > 1 && (again || in_town.is_some()) { self.end_way(); }
                 return;
             }
             Some(Placing::Brush { .. }) | None => return,
@@ -248,6 +256,45 @@ impl State {
         run.placing = None;
         run.spot = Some(spot);
         self.act(Act::Edit(edit));
+    }
+
+    /// The way ends where it was clicked last. Its line and its cost stand on the panel, which has
+    /// the buttons.
+    pub(crate) fn end_way(&mut self) {
+        let Some(run) = &mut self.run else { return };
+        let Some(Placing::Way { kind, points }) = run.placing.take() else { return };
+        let Some(sight) = run.sight.clone().filter(|_| points.len() > 1) else { return };
+        let game = run.player.game();
+        match &mut run.preview {
+            Some(p) if p.kind == kind => {
+                p.done = true;
+                if p.points != points { p.ask(game, &sight, points); }
+            }
+            other => *other = Some(Preview::start(game, &sight, kind, points, true)),
+        }
+    }
+
+    /// While a way is drawn, the line to where the pointer rests is looked for again and again: one
+    /// question at a time, and the next when the pointer has gone some way on.
+    pub(crate) fn draw_on(&mut self) {
+        let here = self.run.as_ref().and_then(|run| crate::camera::ground(&run.camera.now, self.share(self.mouse.at))).map(|g| Spot::from_m(g[0], g[1]));
+        let (over, rests) = (self.over || !self.mouse.there, self.clock - self.mouse.still > 0.12);
+        let Some(run) = &mut self.run else { return };
+        let Some(Placing::Way { kind, points }) = &run.placing else { return };
+        let (Some(sight), Some(here)) = (run.sight.clone(), here) else { return };
+        if points.is_empty() || over || !rests || run.preview.as_ref().is_some_and(|p| p.coming.is_some()) { return; }
+        let here = town_at(&sight, here).unwrap_or(here);
+        let mut to = points.clone();
+        if to.last().is_none_or(|l| l.far(here) > 50.0) { to.push(here); }
+        if to.len() < 2 { return; }
+        let (kind, game) = (*kind, run.player.game());
+        match &mut run.preview {
+            Some(p) if p.kind == kind => {
+                let near = p.points.len() == to.len() && p.points.iter().zip(&to).all(|(a, b)| a.far(*b) < 0.004 * run.camera.now.far.max(1.0));
+                if !near { p.ask(game, &sight, to); }
+            }
+            other => *other = Some(Preview::start(game, &sight, kind, to, false)),
+        }
     }
 
     fn painted(&mut self) {
@@ -409,13 +456,31 @@ impl State {
         }
         // A way before it is built.
         if let Some(p) = &run.preview {
-            match &p.plan {
-                Some(Some((plan, _))) => {
-                    for l in line(&plan.line.0, false) { marks.push(Shape::Line { points: l, wide: 5.0, colour: inks::ORANGE, dash: 0.0 }); }
+            match p.sketch() {
+                Some(s) => {
+                    for l in line(&s.line.line.0, false) { marks.push(Shape::Line { points: l, wide: 5.0, colour: inks::ORANGE, dash: 0.0 }); }
+                    let mut along = vec![0.0f64];
+                    for w in s.line.line.0.windows(2) { along.push(along.last().copied().unwrap_or(0.0) + w[0].far(w[1])); }
+                    for piece in &s.line.pieces {
+                        // Where it leaves the ground: over it in white, under it dashed.
+                        let (colour, dash) = match piece.what {
+                            ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct | ways::PieceWhat::Ferry => (inks::LIGHT, 0.0),
+                            ways::PieceWhat::Tunnel => (inks::BROWN, 5.0),
+                            _ => continue,
+                        };
+                        let (from, to) = (f64::from(piece.from_m), f64::from(piece.to_m));
+                        let mut part: Vec<Spot> = s.line.line.at(from).map(|x| x.0).into_iter().collect();
+                        part.extend(s.line.line.0.iter().zip(&along).filter(|(_, a)| **a > from && **a < to).map(|x| *x.0));
+                        part.extend(s.line.line.at(to).map(|x| x.0));
+                        for l in line(&part, false) { marks.push(Shape::Line { points: l, wide: 3.0, colour, dash }); }
+                    }
                 }
-                _ => {
-                    for l in line(&p.ends, false) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::ORANGE, dash: 6.0 }); }
+                None => {
+                    for l in line(&p.points, false) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::ORANGE, dash: 6.0 }); }
                 }
+            }
+            for at in &p.points {
+                if let Some(at) = self.seen(run, *at, 0.0) { marks.push(Shape::Disc { at, across: 9.0, fill: inks::ORANGE, edge: Some((1.5, inks::BROWN)), from: 0.0, to: 1.0 }); }
             }
         }
         match &run.placing {
@@ -426,8 +491,9 @@ impl State {
                     for l in line(&ring.0, true) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::ORANGE, dash: 0.0 }); }
                 }
             }
-            Some(Placing::Way { from: Some(from), .. }) => {
-                if let Some(p) = self.seen(run, *from, 0.0) { marks.push(Shape::Line { points: vec![p, self.mouse.at], wide: 2.0, colour: inks::ORANGE, dash: 6.0 }); }
+            Some(Placing::Way { points, .. }) if !points.is_empty() => {
+                for l in line(points, false) { marks.push(Shape::Line { points: l, wide: 1.5, colour: inks::ORANGE, dash: 6.0 }); }
+                if let Some(p) = points.last().and_then(|p| self.seen(run, *p, 0.0)).filter(|_| !self.over) { marks.push(Shape::Line { points: vec![p, self.mouse.at], wide: 1.5, colour: inks::ORANGE, dash: 6.0 }); }
             }
             Some(_) if !self.over => {
                 marks.push(Shape::Disc { at: self.mouse.at, across: 22.0, fill: inks::NONE, edge: Some((2.0, inks::ORANGE)), from: 0.0, to: 1.0 });
@@ -442,6 +508,12 @@ impl State {
             }
         }
     }
+}
+
+/// The middle of the town that a spot lies in, for whatever leads there.
+fn town_at(sight: &record::Sight, spot: Spot) -> Option<Spot> {
+    let within = |t: &board::TownLine| maths::sqrt(t.built_m2.max(30_000) as f64 / maths::PI).max(400.0);
+    sight.board.towns_alive().map(|(_, t)| (t.middle.far(spot), t)).filter(|(far, t)| *far < within(t)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, t)| t.middle)
 }
 
 /// The train, cart or herd that a click fell on, if one passed there just then.

@@ -56,7 +56,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         out.push(place(at, panel(pages::notes::line(&c))));
     }
     if let Some(hand) = in_the_hand(&c) {
-        let at = middle(66.0 * k, up);
+        let at = middle(if run.preview.as_ref().is_some_and(|p| p.sketch().is_some()) { 238.0 } else { 66.0 } * k, up);
         up = at.y;
         out.push(place(at, panel(hand)));
     }
@@ -367,30 +367,12 @@ pub(crate) fn kind_word(thing: Thing) -> &'static str {
 fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
     let run = c.run;
     let close = || button(c.w("place.let_go"), Act::CloseTool);
-    if let Some(p) = &run.preview {
-        let kind = Arg::WayKind(p.kind);
-        return Some(match &p.plan {
-            None => row(8.0, vec![fill(small(c.say(&Said::new("way.looking").with(kind)))), close()]),
-            Some(None) => row(8.0, vec![fill(El::Text { text: c.say(&Said::new("way.none").with(kind)), look: TextLook::Bad }), close()]),
-            Some(Some((plan, cost))) => {
-                let said = Said::new("way.plan").with(kind).with(Arg::Number(plan.length_m / 1000.0, Unit::Kilometres)).with(Arg::Number(*cost, Unit::Pounds));
-                let bridges = plan.pieces.iter().filter(|x| matches!(x.what, ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct)).count();
-                let tunnels = plan.pieces.iter().filter(|x| x.what == ways::PieceWhat::Tunnel).count();
-                let about = tip("way.plan")
-                    .part("way.length", plan.length_m / 1000.0, Unit::Kilometres)
-                    .part("way.climb", f64::from(plan.climb_m[0]), Unit::Metres)
-                    .part("way.bridges", bridges as f64, Unit::Count)
-                    .part("way.tunnels", tunnels as f64, Unit::Count);
-                let build = Act::Edit(board::EditWhat::Way { kind: p.kind, from: p.ends[0], to: p.ends[1] });
-                row(8.0, vec![fill(term(c.say(&said), TextLook::Body, about)), button(c.w("way.build"), build), close()])
-            }
-        });
-    }
+    if let Some(p) = &run.preview { return Some(a_way(c, p)); }
     let said = match run.placing.as_ref()? {
         Placing::Town { people } => Said::new("place.town").with(Arg::Number(f64::from(*people), Unit::Count)),
         Placing::Works { recipe, .. } => Said::new("place.works").with(Arg::Recipe(*recipe)),
         Placing::Public { build, .. } => Said::new("place.public").with(Arg::Build(*build)),
-        Placing::Way { kind, from: None } => Said::new("place.way.first").with(Arg::WayKind(*kind)),
+        Placing::Way { kind, points } if points.is_empty() => Said::new("place.way.first").with(Arg::WayKind(*kind)),
         Placing::Way { kind, .. } => Said::new("place.way.second").with(Arg::WayKind(*kind)),
         Placing::Brush { wide_m, .. } => {
             let sizes = crate::tool::BRUSHES.iter().enumerate().map(|(n, m)| (c.num(*m, Unit::Metres), Act::Brush(Some(format!("wide.{n}"))), (m - wide_m).abs() < 1.0)).collect();
@@ -398,6 +380,64 @@ fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
         }
     };
     Some(row(8.0, vec![fill(body(c.say(&said))), close()]))
+}
+
+/// A way that is being drawn, or that waits to be built: its line, its cost, what it would be good
+/// for and who would pay for it. What is under it stays while the next line is looked for.
+fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
+    let kind = Arg::WayKind(p.kind);
+    let mut hand = vec![spring()];
+    if !p.done && c.run.placing.as_ref().is_some_and(|x| matches!(x, Placing::Way { points, .. } if points.len() > 1)) {
+        hand.push(tipped(c.w("way.end_here"), Act::Brush(Some("way.end".to_string())), tip("way.end_here")));
+    }
+    hand.push(button(c.w("place.let_go"), Act::CloseTool));
+    let Some(s) = p.sketch() else {
+        let said = if p.plan.is_some() && p.coming.is_none() { El::Text { text: c.say(&Said::new("way.none").with(kind)), look: TextLook::Bad } } else { small(c.say(&Said::new("way.looking").with(kind))) };
+        return row(8.0, vec![fill(said), row(6.0, hand)]);
+    };
+    let of = |what: &[ways::PieceWhat]| s.line.pieces.iter().filter(|x| what.contains(&x.what)).count() as f64;
+    let whole = s.cost + s.ground;
+    let said = Said::new("way.plan").with(kind).with(Arg::Number(s.line.length_m / 1000.0, Unit::Kilometres)).with(Arg::Number(whole, Unit::Pounds));
+    let line = tip("way.plan")
+        .part("way.climb", f64::from(s.line.climb_m[0]), Unit::Metres)
+        .part("way.bridges", of(&[ways::PieceWhat::Bridge, ways::PieceWhat::Viaduct]), Unit::Count)
+        .part("way.tunnels", of(&[ways::PieceWhat::Tunnel]), Unit::Count)
+        .part("way.locks", of(&[ways::PieceWhat::Lock]), Unit::Count)
+        .part("way.takes", s.weeks / 52.0, Unit::Years);
+    let cost = tip("way.costs")
+        .part("way.costs.earth", s.parts[0], Unit::Pounds)
+        .part("way.costs.over", s.parts[1], Unit::Pounds)
+        .part("way.costs.surface", s.parts[2], Unit::Pounds)
+        .part("way.costs.ground", s.ground, Unit::Pounds)
+        .part("way.costs.upkeep", s.upkeep, Unit::Pounds);
+    let goes = |n: [f64; 2]| c.say(&Said::new("way.goes").with(Arg::Number(n[0], Unit::Tonnes)).with(Arg::Number(n[1], Unit::Count)));
+    let a_line = |word: &str, value: String, about: ui::Tip| pair(term(c.w(word), TextLook::Small, about), body(value));
+    let mut kids = vec![
+        term(c.say(&said), TextLook::Heading, line),
+        a_line("way.costs", c.num(whole, Unit::Pounds), cost),
+    ];
+    if s.towns[0] == s.towns[1] {
+        kids.push(faint(c.w("way.goes.nobody_knows")));
+    } else {
+        kids.push(a_line("way.goes.now", goes(s.now), tip("way.goes.now").part("way.pays.tonne", s.pays[0], Unit::Pounds).part("way.pays.person", s.pays[1], Unit::Pounds)));
+        kids.push(a_line("way.goes.then", goes(s.then), tip("way.goes.then").part("way.pays.tonne", s.would[0], Unit::Pounds).part("way.pays.person", s.would[1], Unit::Pounds)));
+        kids.push(a_line("way.tolls", c.num(s.tolls, Unit::Pounds), tip("way.tolls")));
+        kids.push(a_line("way.spares", c.num(s.saves, Unit::Pounds), tip("way.spares")));
+    }
+    let who = match s.layer { game::Layer::Company => "way.who.company", game::Layer::County => "way.who.county", game::Layer::Nobody => "way.who.nobody" };
+    kids.push(a_line("way.who", c.w(who), tip("way.who").part("way.who.worth", s.worth, Unit::Pounds).part("way.costs", whole, Unit::Pounds)));
+    // One word for what speaks against it, the weightiest first.
+    let verdict = if s.ahead { "way.speaks.ahead" } else if s.layer == game::Layer::Nobody { "way.speaks.law" } else if !s.pays_off() { "way.speaks.too_little" } else if s.court { "way.speaks.court" } else { "way.speaks.nothing" };
+    kids.push(term(c.w(verdict), if s.pays_off() { TextLook::Good } else { TextLook::Faint }, tip(verdict)));
+    if p.done {
+        let [first, .., last] = p.points[..] else { return column(4.0, kids) };
+        let edit = |offered: bool| Act::Edit(board::EditWhat::Way { kind: p.kind, from: first, via: p.points[1..p.points.len() - 1].to_vec(), to: last, offered });
+        let offer = if s.layer == game::Layer::Nobody || s.ahead { off(c.w("way.offer"), tip("way.offer")) } else { tipped(c.w("way.offer"), edit(true), tip("way.offer")) };
+        hand.insert(1, offer);
+        hand.insert(1, tipped(c.w("way.build"), edit(false), tip("way.build")));
+    }
+    kids.push(row(6.0, hand));
+    column(4.0, kids)
 }
 
 /// A question with yes and no, in the middle of the window.

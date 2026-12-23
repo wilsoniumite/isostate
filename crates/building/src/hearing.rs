@@ -13,7 +13,7 @@ use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWh
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Medium;
 use land::{GroundAct, Plot, SiteUse, Use};
-use ways::{LineAsk, NodeWhat, WayAct};
+use ways::{NodeWhat, WayAct};
 
 impl Building {
     pub(crate) fn hear_call(&mut self, look: &Look, call: &Call, tray: &mut Tray) {
@@ -362,12 +362,19 @@ impl Building {
 
     pub(crate) fn by_hand(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
         match edit {
-            EditWhat::Way { kind, from, to } => {
+            EditWhat::Way { kind, from, via, to, offered } => {
                 // Where no line can go, nobody could make it, and the player is told so.
-                let Some(town) = links::town_near(look, *from) else { return false };
-                let ask = LineAsk { kind: *kind, from: *from, to: *to, use_km: 0.0, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: all_crossings(look) };
-                let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &cost::Prices::new(*look, town)) else { return false };
-                self.open_again(look, &line);
+                let points: Vec<Spot> = [*from].iter().chain(via).chain([to]).copied().collect();
+                let Some(drawn) = crate::hand::sketch(look, *kind, &points, false) else { return false };
+                let town = drawn.towns[0];
+                self.open_again(look, &drawn.line);
+                if *offered {
+                    // Whoever would lay it looks at the sum as he always does, and may well leave it.
+                    let Some((venture, payer)) = self.propose(look, drawn, [*from, *to]) else { return false };
+                    let cost = venture.leg.cost;
+                    return self.take_up(look, venture, payer, cost, tray);
+                }
+                let line = *drawn.line;
                 let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);
                 // Rails want somebody to mend them, so they are the region's. Nobody keeps a lane.
                 let owner = if own_line { Party::State } else { Party::Nobody };
@@ -434,5 +441,3 @@ impl Building {
         self.live.push(p);
     }
 }
-
-fn all_crossings(look: &Look) -> Vec<BuildId> { look.facts.builds.iter().filter(|(_, b)| b.kind == facts::BuildKind::WayPiece).map(|b| b.0).collect() }

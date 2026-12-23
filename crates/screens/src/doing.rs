@@ -387,7 +387,8 @@ impl State {
                 self.typed.remove("find");
                 let Some(run) = &mut self.run else { return };
                 if run.camera.follow.take().is_some() { return; }
-                if run.placing.take().is_some() || run.preview.take().is_some() { return; }
+                let had = [run.placing.take().is_some(), run.preview.take().is_some()];
+                if had.contains(&true) { return; }
                 if run.writing.take().is_some() { return; }
                 if run.tool.take().is_some() { return; }
                 if run.hidden { run.hidden = false; return; }
@@ -502,12 +503,13 @@ impl State {
             && let (Thing::Town(a), Some(b), Some(kind), Some(sight)) = (t.thing, t.town, t.kind, &run.sight)
         {
             let ends = [a, b].map(|x| sight.board.towns.get(x).map_or(Spot::default(), |x| x.middle));
-            run.preview = Some(Preview::start(sight, kind, ends));
+            run.preview = Some(Preview::start(run.player.game(), sight, kind, ends.to_vec(), true));
         }
     }
 
     /// Takes the brush, or whatever else is laid on the map, into the hand. `what` names it.
     fn brush(&mut self, what: Option<String>) {
+        if what.as_deref() == Some("way.end") { self.end_way(); return; }
         let Some(run) = &mut self.run else { return };
         let Some(what) = what else { run.placing = None; return };
         let Some(sight) = run.sight.clone() else { return };
@@ -521,7 +523,7 @@ impl State {
             "town" => Some(Placing::Town { people: amount.of(500.0).unwrap_or(500.0).clamp(1.0, 1.0e6) as u32 }),
             "works" => t.and_then(|t| t.recipe).map(|recipe| Placing::Works { recipe, size }),
             "public" => t.and_then(|t| t.build).map(|build| Placing::Public { build, size }),
-            "way" => t.and_then(|t| t.kind).map(|kind| Placing::Way { kind, from: None }),
+            "way" => t.and_then(|t| t.kind).map(|kind| Placing::Way { kind, points: Vec::new() }),
             "ore" => t.and_then(|t| t.ore).and_then(|ore| {
                 let f = sight.facts.ores.get(ore)?.formed.first()?;
                 let middle = |[a, b]: [f64; 2]| (a * 0.75 + b * 0.25) as f32;

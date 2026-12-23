@@ -30,6 +30,48 @@ pub(super) const NOW: Day = Day(i32::MAX);
 #[derive(Clone, Copy)]
 struct Run { what: PieceWhat, from: f64, to: f64, high: f64 }
 
+/// Earth on its way from the cuttings to the banks: whatever is dug before it is wanted is carried
+/// on, and what a bank lacks comes from the next cutting. But nobody wheels it for miles. Where
+/// the next bank is too far off it is thrown out beside the cutting, and that bank is dug out of
+/// the fields along its foot; for so many metres both together cost less.
+#[derive(Default)]
+struct Haul {
+    /// Heaps that wait for a bank, or banks that wait for a heap (below nought), the last one last.
+    waits: std::collections::VecDeque<(f64, f64)>,
+    /// Cubic metres times metres.
+    carried: f64,
+    tipped: f64,
+    brought: f64,
+}
+
+impl Haul {
+    /// Comes to a place where so many cubic metres are over, or lacking.
+    fn at(&mut self, along: f64, over: f64) {
+        while let Some((_, m3)) = self.waits.front().copied().filter(|w| along - w.0 > HAUL_M.value) {
+            self.leave(m3);
+            self.waits.pop_front();
+        }
+        let mut left = over;
+        while let Some(last) = self.waits.back_mut().filter(|w| w.1 * left < 0.0) {
+            let moved = last.1.abs().min(left.abs());
+            self.carried += moved * (along - last.0);
+            left -= moved * left.signum();
+            last.1 -= moved * last.1.signum();
+            if last.1.abs() < 1e-6 { self.waits.pop_back(); }
+            if left.abs() < 1e-6 { return; }
+        }
+        if left != 0.0 { self.waits.push_back((along, left)); }
+    }
+
+    fn leave(&mut self, m3: f64) { if m3 > 0.0 { self.tipped += m3 } else { self.brought -= m3 } }
+
+    /// Cubic metres left beside the line, and brought from there.
+    fn end(&mut self) -> (f64, f64) {
+        while let Some((_, m3)) = self.waits.pop_front() { self.leave(m3); }
+        (self.tipped, self.brought)
+    }
+}
+
 pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) -> LinePlan {
     let bill = &c.bill;
     let long = course.long();
@@ -41,7 +83,8 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     // Earth, and what it is laid for
     let mut work = GroundWork::default();
     let mut cut: BTreeMap<RockId, f64> = BTreeMap::new();
-    let (mut dug, mut carried, mut heap) = (0.0f64, 0.0f64, 0.0f64);
+    let mut dug = 0.0f64;
+    let mut haul = Haul::default();
     let mut pounds = 0.0;
     let mut takes: Vec<f64> = vec![0.0; n];
     for (i, s) in st.iter().enumerate() {
@@ -61,9 +104,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         }
         dug += (e.soft + e.hard) * part;
         work.fill_m3 += e.bank * part;
-        // Whatever is dug before it is wanted is carried on, and the other way about.
-        heap += (e.soft + e.hard - e.bank) * part;
-        carried += heap.abs() * part;
+        haul.at(s.along, (e.soft + e.hard - e.bank) * part);
         if e.wall > 0.0 {
             let high = e.wall.round().max(1.0);
             match work.walls_m.iter_mut().find(|w| w.0 == high) {
@@ -78,11 +119,12 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     work.walls_m.sort_by(|a, b| a.0.total_cmp(&b.0));
     work.cut_m3 = cut.into_iter().collect();
     let laid = dug.min(work.fill_m3);
-    work.carried_m = if laid > 0.0 { carried / laid } else { 0.0 };
-    work.over_t = (dug - work.fill_m3).abs() * land::FILL_T_M3.value;
+    let (tipped, brought) = haul.end();
+    work.carried_m = if laid > 0.0 { haul.carried / laid } else { 0.0 };
+    work.over_t = (tipped + brought) * land::FILL_T_M3.value;
     work.level_m = (levels.iter().sum::<f64>() / n as f64) as f32;
     // A bank that no cutting feeds is brought.
-    if bill.fill.is_finite() { pounds += (work.fill_m3 - dug).max(0.0) * bill.fill; }
+    if bill.fill.is_finite() { pounds += brought * bill.fill; }
     work.clears = clears(c, st, &held, &takes);
 
     // The pieces: first what holds it up all along, then what crosses its path

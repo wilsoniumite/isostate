@@ -359,7 +359,7 @@ impl Building {
 
     /// Who would lay a kind of way, as the law stands: a company for its tolls, or the
     /// county for the time everybody saves.
-    fn payer(&self, look: &Look, town: TownId, kind: &WayKind) -> Option<Payer> {
+    pub(crate) fn payer(&self, look: &Look, town: TownId, kind: &WayKind) -> Option<Payer> {
         match kind.medium {
             Medium::Road => match roads::law(look, town) { 1 => Some(Payer::Company), 2 => Some(Payer::State), _ => None },
             Medium::Air => Some(Payer::State),
@@ -370,7 +370,7 @@ impl Building {
 
     /// What founders in a town make of a year's income. They differ from one to the next
     /// and from year to year, and the hopeful ones begin.
-    fn hope(&self, look: &Look, town: TownId, a_year: f64, weeks: f64) -> cost::Hope {
+    pub(crate) fn hope(&self, look: &Look, town: TownId, a_year: f64, weeks: f64) -> cost::Hope {
         let key = look.board.towns.get(town).map_or(key_of("nowhere"), |t| t.key);
         let luck = look.luck(key, "what founders think");
         let own = luck.around(look.given(&cost::WAITING), look.given(&given::PATIENCE_SPREAD));

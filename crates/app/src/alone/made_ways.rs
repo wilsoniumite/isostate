@@ -50,6 +50,8 @@ that somebody there would think of, with the sum and what speaks against it.
                       \"--at way\" looks at the longest way that somebody laid
   --out FOLDER        where the pictures go (default: here)
   --stall GOOD,TOWN   what this good did at its stall there every week it met
+  --draw KIND,A,B     on the last day: the line that the player would be shown between two towns, with
+                      its cost and what it would be good for. Can be given several times
   --stops YEAR        from then on nothing goes there any more
 ",
         setup_help!()
@@ -73,6 +75,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let stops: Option<i32> = args.text("stops")?.map(|y| y.parse::<i32>().map_err(|e| format!("--stops {y}: {e}"))).transpose()?;
     let stall = args.text("stall")?;
     let cameras = args.texts("camera")?;
+    let drawn = args.texts("draw")?;
     let out = std::path::PathBuf::from(args.text("out")?.unwrap_or_else(|| ".".to_string()));
     let yearly = args.flag("yearly");
     args.done()?;
@@ -113,7 +116,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut stopped = None;
     while world.today() + 1 < Day::of(to, Month(0), 1) {
         let day = world.today() + 1;
-        if stops == Some(day.year()) && day.of_year() == 0 { if let Some(t) = &mut trial { t.stop(); } }
+        if stops == Some(day.year()) && day.of_year() == 0 { if let Some(t) = &mut trial { t.stop(&setup.facts); } }
         let mut today = edits.on(day, &world);
         if let Some(t) = &mut trial { today.extend(t.morning(&mut world)); }
         match world.day(&today) {
@@ -134,8 +137,31 @@ fn run(args: &mut Args) -> Result<(), String> {
     standing(&world, &setup);
     if !yearly { pictures(&world, &cameras, &out)?; }
     if net { lie(&world, &setup); }
+    for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
     stopped.map_or(Ok(()), Err)
+}
+
+/// What the screens would show of a way between two towns.
+fn draw(world: &World, setup: &Setup, text: &str) -> Result<(), String> {
+    let [kind, a, b] = text.split(',').map(str::trim).collect::<Vec<_>>()[..] else { return Err("--draw wants a kind of way and two towns with commas between them".to_string()) };
+    let id = *setup.facts.find.way_kind.get(kind).ok_or_else(|| unknown("kind of way", kind, setup.facts.find.way_kind.keys().cloned()))?;
+    let find = |n: &str| figures::town(world.board(), n).ok_or_else(|| unknown("town", n, world.board().towns_alive().map(|t| t.1.name.clone())));
+    let points = [find(a)?, find(b)?].map(|t| world.board().towns[t].middle);
+    let begun = now();
+    let seen = world::Seen { day: world.today(), facts: world.facts(), givens: world.givens(), board: world.board(), land: world.land(), ways: world.ways(), seed: world.seed() };
+    let sketch = world::sketch(&seen, id, &points);
+    println!("\nA {kind} from {a} to {b}, drawn by hand in {:.2} s", begun.elapsed().as_secs_f64());
+    let Some(s) = sketch else {
+        println!("  no such way can go there");
+        return Ok(());
+    };
+    let of = |w: ways::PieceWhat| s.line.pieces.iter().filter(|p| p.what == w).map(|p| (p.to_m - p.from_m) as f64).sum::<f64>();
+    println!("  {:.1} km, up {:.0} m and {:.0} m; {:.0} m of bridges and viaducts, {:.0} m of tunnel", s.line.length_m / 1000.0, s.line.climb_m[0], s.line.climb_m[1], of(ways::PieceWhat::Bridge) + of(ways::PieceWhat::Viaduct), of(ways::PieceWhat::Tunnel));
+    println!("  costs {:.0} pounds (earth {:.0}, over and under {:.0}, surface {:.0}) and {:.0} for the ground{}, {:.0} a year to keep, {:.0} weeks", s.cost, s.parts[0], s.parts[1], s.parts[2], s.ground, if s.court { ", by a court" } else { "" }, s.upkeep, s.weeks);
+    println!("  {:.0} t and {:.0} travellers a year go now at {:.3} and {:.3}; by it {:.0} and {:.0} at {:.3} and {:.3} and the toll", s.now[0], s.now[1], s.pays[0], s.pays[1], s.then[0], s.then[1], s.would[0], s.would[1]);
+    println!("  tolls {:.0} a year, everybody together saves {:.0}; worth {:.0} to {:?}{}", s.tolls, s.saves, s.worth, s.layer, if s.ahead { "; nobody here knows yet how to lay it" } else { "" });
+    Ok(())
 }
 
 /// Pictures of the region as it stands, by cameras as `view` writes them.
@@ -168,7 +194,8 @@ impl Asked {
         if k.metre.is_empty() { return Err(format!("nobody lays a {name}; it is there or it is not")); }
         let first = |of: &dyn Fn(&facts::Carrier) -> bool| k.carriers.iter().filter(|c| of(c)).map(|c| c.fills_t_day).fold(f64::INFINITY, f64::min);
         let tonnes = match k.medium {
-            Medium::Wire => 0.0,
+            // A wire is dear by its length and carries for next to nothing, so it is laid for much.
+            Medium::Wire => first(&|c| c.carries_t > 0.0) * 2.0 / 3.0,
             Medium::Road => first(&|c| c.carries_t > 0.0) / 20.0,
             _ => first(&|c| c.carries_t > 0.0).min(2000.0) / 10.0,
         };
@@ -189,16 +216,22 @@ impl Trial {
         years.push(calendar::FIRST_YEAR);
         // What it is made of is sold as in the years when it was first laid, and somewhat later.
         fair.knows_by(years.into_iter().max().unwrap_or(calendar::FIRST_YEAR) + 20);
-        fair.send(vec![Carts { from: ends[0], to: ends[1], tonnes: asked.tonnes, people: asked.people }]);
         // What goes by wire or pipe alone is made in the one town and wanted in the other.
         let by = match facts.way_kinds[asked.kind].medium { Medium::Wire => Some(facts::Travels::Wire), Medium::Pipe => Some(facts::Travels::Pipe), _ => None };
-        for (good, _) in facts.goods.iter().filter(|(_, g)| Some(g.travels) == by) {
-            for (town, _) in world.board().towns_alive() { fair.in_town(town, good, if town == ends[0] { 1.0 } else { 0.0 }); }
+        if by.is_none() { fair.send(vec![Carts { from: ends[0], to: ends[1], tonnes: asked.tonnes, people: asked.people }]); }
+        let alone: Vec<GoodId> = facts.goods.iter().filter(|(_, g)| Some(g.travels) == by).map(|g| g.0).collect();
+        for good in &alone {
+            for (town, _) in world.board().towns_alive() { fair.in_town(town, *good, if town == ends[0] { 1.0 } else { 0.0 }); }
+            let weighs = if facts.goods[*good].weight_t > 0.0 { facts.goods[*good].weight_t } else { 1.0 };
+            fair.wants(ends[1], *good, asked.tonnes * 7.0 / alone.len() as f64 / weighs);
         }
         Ok(Trial { asked, ends, fair, begun: false })
     }
 
-    pub fn stop(&mut self) { self.fair.send(Vec::new()); }
+    pub fn stop(&mut self, facts: &Catalogue) {
+        self.fair.send(Vec::new());
+        for good in facts.goods.ids() { self.fair.wants(self.ends[1], good, 0.0); }
+    }
 
     /// What is given before the first day is lived: the ideas, the law and coin.
     pub fn morning(&mut self, world: &mut World) -> Vec<Edit> {

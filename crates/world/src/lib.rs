@@ -73,6 +73,7 @@ mod cards;
 mod check;
 mod day;
 mod differ;
+mod drawn;
 mod ear;
 mod edits;
 mod fair;
@@ -86,7 +87,8 @@ mod paid;
 mod parts;
 mod wares;
 
-pub use building::{EndOfIt, Thought};
+pub use building::{EndOfIt, Layer, Sketch, Thought};
+pub use drawn::{Seen, sketch};
 pub use differ::Apart;
 pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
@@ -208,6 +210,8 @@ impl World {
     pub fn books(&self) -> &Books { &self.books }
     pub fn facts(&self) -> &Arc<Catalogue> { &self.facts }
     pub fn givens(&self) -> &Givens { &self.givens }
+    /// The number that all its luck comes from.
+    pub fn seed(&self) -> u64 { self.seed }
     /// How its markets lie, for whoever tries the world without a picture.
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
     /// Asks the part it belongs to. Where several have something to say of a thing, what

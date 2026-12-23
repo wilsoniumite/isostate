@@ -251,6 +251,13 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8, had: Option<Wa
     stages.retain(|s| !s.is_empty());
     // The bill of a way has its land in it. Whoever stands there is asked and paid apart.
     let coin = (whole.coin - whole.parts.ground as f64 - there.coin).max(0.0) + more.coin;
+    if std::env::var("DBG").is_ok() && plan.length_m > 5000.0 && kind.medium != facts::Medium::Road {
+        let mut parts: Vec<(f64, String)> = whole.goods.iter().map(|(g, n)| { let p = prices::good(look, town, *g).unwrap_or(-1.0); (p * n, format!("{} {n:.0} at {p:.4}", look.facts.goods[*g].name)) }).chain(whole.hours.iter().map(|(t, n)| { let p = prices::wage(look, town, *t); (p * n, format!("{} {n:.0} at {p:.4}", look.facts.trades[*t].name)) })).collect();
+        parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+        parts.truncate(7);
+        let n = |w: PieceWhat| plan.pieces.iter().filter(|p| p.what == w).map(|p| (p.to_m - p.from_m) as f64).sum::<f64>();
+        eprintln!("DBG {} bill of {} {:.1} km in {}: whole {:.0} guess {:.0} ground {:.0} earth {:.0} top {:.0} there {:.0} over {:.0}; cut {:.0} fill {:.0} bridge {:.0} viaduct {:.0} tunnel {:.0} ferry {:.0}; {parts:?}", look.day.0, kind.name, plan.length_m / 1000.0, look.board.towns[town].name, whole.coin, plan.guess, whole.parts.ground, earth.coin, top.coin, there.coin, over.coin, plan.work.cut_m3.iter().map(|c| c.1).sum::<f64>(), plan.work.fill_m3, n(PieceWhat::Bridge), n(PieceWhat::Viaduct), n(PieceWhat::Tunnel), n(PieceWhat::Ferry));
+    }
     Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of })
 }
 

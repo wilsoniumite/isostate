@@ -186,13 +186,18 @@ pub fn saved_in(savings: &BTreeMap<TownId, f64>, towns: &[TownId]) -> f64 {
     once.iter().filter_map(|t| savings.get(t)).sum()
 }
 
+/// What lenders ask for a pound a year in a town, of somebody who begins something: by the last
+/// loan that was agreed, else by what they offer.
+fn lenders_ask(look: &Look, town: TownId) -> Option<f64> {
+    prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.next).or(w.slow)).map(|p| p.to_f64())
+}
+
 /// What a pound put in by an owner earns, if the whole earns so much and the rest of it is
 /// lent at the price of such loans here. Whoever lends takes less than the line brings, and
 /// what is over falls to those who own it. `own` is the part that the owners put up.
 fn stake_earns(look: &Look, town: TownId, whole: f64, own: f64) -> f64 {
     let own = own.clamp(0.01, 1.0);
-    let lent = prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.slow)).map(|p| p.to_f64());
-    match lent {
+    match lenders_ask(look, town) {
         Some(asks) if whole > asks => (whole - (1.0 - own) * asks) / own,
         _ => whole,
     }
@@ -317,6 +322,19 @@ impl Building {
         let could = lent_here(look, v.home) / v.leg.cost.max(1.0);
         let least = least.max(1.0 + look.given(&given::DEARER) - could).min(1.0);
         let own = (look.given(&given::OWNERS_PUT) + least - least_ever(look)).max(least).min(1.0);
+        // Where a lender asks more for a pound than the line will earn on it, each pound that is lent
+        // is paid for out of the owners' part. Then they put up all of it, or leave it.
+        let hope = cost::Hope {
+            a_year: v.leg.a_year,
+            grows: v.leg.reckons.grows,
+            years: look.given(&given::RECKONS),
+            wait: 1.0,
+            scrap: 0.0,
+            patience: v.leg.reckons.patience,
+        };
+        let earns = hope.earns_on(v.leg.cost);
+        let too_dear = lenders_ask(look, v.home).is_some_and(|asks| asks >= earns);
+        let (least, own) = if too_dear { (1.0, 1.0 + look.given(&given::DEARER)) } else { (least, own) };
         let (put, need) = (v.leg.cost * own, v.leg.cost * least);
         let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
         let near = |c: &Company| c.town == v.home || v.leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| v.leg.towns.contains(t)));
@@ -329,15 +347,6 @@ impl Building {
             None => self.companies.iter().position(|c| is_free(c) && c.medium == v.medium && near(c)),
         };
         let mut towns: Vec<TownId> = v.leg.towns.iter().chain(v.later.iter().flatten()).chain([&v.home]).copied().collect();
-        let earns = cost::Hope {
-            a_year: v.leg.a_year,
-            grows: v.leg.reckons.grows,
-            years: look.given(&given::RECKONS),
-            wait: 1.0,
-            scrap: 0.0,
-            patience: v.leg.reckons.patience,
-        }
-        .earns_on(v.leg.cost);
         let saved = savings(look);
         let earns = stake_earns(look, v.home, earns, own);
         let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (need - has).max(0.0), earns, towns);

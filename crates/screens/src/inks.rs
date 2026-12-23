@@ -17,6 +17,8 @@ pub(crate) const GOLD: Ink = Look::GOLD;
 pub(crate) const FAINT: Ink = Look::FAINT;
 /// A little darker than the panel, for what is empty in a bar.
 pub(crate) const PALE: Ink = Look::TAN;
+/// What stands above the ground on a line over the map.
+pub(crate) const LIGHT: Ink = [1.0, 1.0, 1.0, 1.0];
 pub(crate) const NONE: Ink = [0.0, 0.0, 0.0, 0.0];
 
 /// Parts of a whole, one after another.

@@ -272,7 +272,10 @@ impl Project {
                 return;
             }
             Ok(_) => return,
-            Err(Refused::Stands(_)) => "building.why.taken",
+            Err(Refused::Stands(id)) => {
+                if std::env::var("DBG").is_ok() { eprintln!("DBG P{} stake {i} of {} refused by {id:?}, gate {:?}", self.id.0, self.stakes.len(), self.stakes.get(i).map(|s| s.gate.m())); }
+                "building.why.taken"
+            }
             Err(Refused::UnderWater) => "building.why.under_water",
             Err(_) => "building.why.no_ground",
         };
@@ -312,6 +315,7 @@ impl Project {
     /// Somebody stands there. For a works or a hall the next best plot near by; for a line
     /// another line between the same ends.
     fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
+        if std::env::var("DBG").is_ok() && self.plan.cost.to_f64() > 3000.0 { eprintln!("DBG {} P{} looks elsewhere {why:?} tries {}", look.day.0, self.id.0, self.ground.tries); }
         self.give_back(look, tray);
         self.ground.tries += 1;
         self.ground.cleared = false;
@@ -326,6 +330,13 @@ impl Project {
             self.upkeep = drawn.upkeep;
             self.stages = drawn.stages;
             self.made_of = drawn.made_of;
+        }
+        // Another line is another sum. Whoever pays for it asks again whether it is worth it, and
+        // not only once a year.
+        let rest = self.still_to_pay(look);
+        if self.plan.a_year.is_some() && self.worth(look) < rest {
+            self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
+            return;
         }
         self.phase = Phase::Gathering;
         self.asked = look.day - 2;
