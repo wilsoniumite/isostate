@@ -56,6 +56,8 @@ base::givens! { pub GIVENS:
     DRY_SEASON = 100.0, "days", Unchecked, "from memory: May to August; the same as building::DRY_DAYS";
     /// How much higher the water stands below a stretch that is walled in from end to end.
     PUSHED_ON = 0.5, "share", Chosen, "design page 4: the river runs higher past the next town; how much is a guess";
+    /// What is left of that one stretch further down.
+    PUSHED_LEFT = 0.7, "share", Chosen, "a guess: it spreads over the next open meadows";
 
     // ------------------------------------------------ ground
     /// Up to this slope machines do all they can do.

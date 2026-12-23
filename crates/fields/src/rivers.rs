@@ -161,11 +161,14 @@ pub fn day(f: &mut Fields, look: &Look, sky: &Sky, tray: &mut Tray) {
     let mut keeps_out = vec![0.0f32; many];
     for w in look.board.walls.iter().filter(|w| w.town.is_none() && w.reach.index() < many) { keeps_out[w.reach.index()] = keeps_out[w.reach.index()].max(w.high_m); }
     if !look.board.walls.is_empty() {
+        // Of its two banks, the part that is walled: a town's wall shuts off a few hundred metres.
+        let mut part = vec![0.0f32; many];
+        for w in look.board.walls.iter().filter(|w| w.reach.index() < many) { part[w.reach.index()] += w.metres / (look.land.reaches[w.reach].line.length_m().max(1.0) as f32 * 2.0); }
+        let left = look.given(&PUSHED_LEFT) as f32;
         for r in &lay.drains.order {
             let i = *r as usize;
             let Some(d) = look.land.reaches[ReachId(*r)].down else { continue };
-            let here = if look.board.walls.iter().any(|w| w.reach.0 == *r) { 1.0 } else { walled[i] * 0.7 };
-            walled[d.index()] = walled[d.index()].max(here);
+            walled[d.index()] = walled[d.index()].max(part[i].min(1.0).max(walled[i] * left));
         }
     }
 
