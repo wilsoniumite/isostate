@@ -102,6 +102,8 @@ struct Plan<'a> {
     pits: Vec<Vec<Pit>>,
     /// Hours that a measure takes which grows by itself and is only felled.
     felled: Vec<f64>,
+    /// By good: is it sent from town to town?
+    sent: Vec<bool>,
     /// What a plant of size 1 wears away in a year, by town and build.
     kept: Vec<Vec<Option<Takes>>>,
     wages: Vec<f64>,
@@ -159,14 +161,32 @@ impl OldYear {
     }
 
     /// Goods that nobody here can have, by any way: not grown, not felled, not dug, not made of
-    /// what there is, and not left over from anything.
-    pub fn not_to_be_had(&self, look: &Look, opening: &Opening, asks: &YearAsks) -> Vec<GoodId> {
+    /// what there is, and not left over from anything. `bears` says of every good whether the land
+    /// here can.
+    pub fn not_to_be_had(&self, look: &Look, opening: &Opening, asks: &YearAsks, bears: &[bool]) -> Vec<GoodId> {
         let facts = look.facts;
-        let grown = |g: GoodId| asks.land.iter().any(|l| of(&l.gives, g) > 0.0 || l.felled.iter().any(|f| f.0 == g));
+        let grown = |g: GoodId| bears[g.index()] || asks.land.iter().any(|l| l.felled.iter().any(|f| f.0 == g));
         let dug = |g: GoodId| !pits_of(look, g, &self.shows).is_empty();
-        let left = |g: GoodId| self.beside.iter().any(|b| b[g.index()] > 0.0);
-        let _ = opening;
+        // Left over from something else: rags of worn cloth, tar of a charcoal heap.
+        let usual = |r: &facts::Recipe| !r.forbidden && known(look, TownId(0), &r.knows);
+        let left = |g: GoodId| facts.recipes.rows().iter().any(|r| usual(r) && r.makes.iter().skip(1).any(|m| m.0 == g) && r.takes.iter().all(|t| priced(look, t.0)));
         facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g).is_empty())).collect()
+    }
+
+    /// What a measure of everything that is dug costs in each town: at the pit from which it comes
+    /// there for least, and the cart. So a town far from the coal burns wood, and nobody begins with
+    /// a price for it that holds at the pit's mouth only.
+    pub fn dug_for(&self, look: &Look, opening: &Opening, carts: &Takes) -> Vec<Vec<(GoodId, f64)>> {
+        let facts = look.facts;
+        let cart: f64 = carts.goods.iter().map(|(g, n)| n * cost::to_have(look, TownId(0), *g).unwrap_or(0.0)).sum::<f64>() + carts.hours.iter().map(|(k, h)| h * cost::wage(look, TownId(0), *k)).sum::<f64>();
+        let pits: Vec<(GoodId, f64, Vec<(Spot, f64)>)> = facts
+            .goods
+            .ids()
+            .map(|g| (g, facts.goods[g].weight_t, pits_of(look, g, &self.shows).into_iter().map(|p| (p.at.at, p.each)).collect::<Vec<_>>()))
+            .filter(|p| !p.2.is_empty())
+            .collect();
+        let one = |t: &board::FirstTown| pits.iter().map(|(g, weighs, list)| (*g, list.iter().map(|(at, each)| each + at.far(t.at) / 1000.0 * WINDS * weighs * cart).fold(f64::INFINITY, f64::min))).collect();
+        opening.towns.iter().map(one).collect()
     }
 
     pub fn write(&mut self, look: &Look, opening: &Opening, asks: &YearAsks) -> Vec<TownYear> { Plan::draw(look, opening, asks, self).write() }
@@ -188,11 +208,26 @@ impl<'a> Plan<'a> {
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
         let kept = (0..towns).into_par_iter().map(|t| facts.builds.ids().map(|b| wears(look, TownId::new(t), b)).collect()).collect();
+        let at: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
+        // To the next town, on the middle.
+        let mut next: Vec<f64> = (0..towns).map(|a| (0..towns).filter(|b| *b != a).map(|b| at[a].far(at[b])).fold(f64::INFINITY, f64::min)).collect();
+        next.sort_by(f64::total_cmp);
+        let next_km = next.get(towns / 2).copied().unwrap_or(f64::INFINITY) / 1000.0 * WINDS;
+        let cart = tonne_km(look, asks);
+        let sent = facts
+            .goods
+            .iter()
+            .map(|(id, good)| {
+                let price = crate::sums::good_line(look, TownId(0), id).price.map_or(0.0, Price::to_f64);
+                !matches!(good.travels, Travels::Never | Travels::Pipe | Travels::Wire) && !fleeting(good) && good.weight_t * next_km * cart <= look.given(&SENT_FOR) * price
+            })
+            .collect();
         Plan {
             look,
             asks,
+            sent,
             people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).collect(),
-            at: opening.towns.iter().map(|t| t.at).collect(),
+            at,
             ways,
             pits,
             felled,
@@ -316,10 +351,9 @@ impl<'a> Plan<'a> {
     /// What comes off the land of a town, and what falls off beside other things made there.
     fn comes(&self, t: usize, g: usize) -> f64 { of(&self.asks.land[t].gives, GoodId::new(g)) + self.y.beside[t][g] }
 
-    fn travels(&self, g: usize) -> bool {
-        let good = &self.look.facts.goods[GoodId::new(g)];
-        !matches!(good.travels, Travels::Never | Travels::Pipe | Travels::Wire) && !fleeting(good)
-    }
+    /// Is it worth while to send it to the next town? Of what is cheap for its weight the cart eats
+    /// up the price, and every town has its own.
+    fn travels(&self, g: usize) -> bool { self.sent[g] }
 
     /// How much of a good has to be made in each town, and at each of its pits.
     fn made_of(&self, good: GoodId) -> (Vec<f64>, Vec<f64>) {
@@ -333,7 +367,7 @@ impl<'a> Plan<'a> {
             for t in 0..towns { out[t] = lacks[t].max(0.0); }
             return (out, digs);
         }
-        if !self.travels(g) {
+        if !self.travels(g) && digs.is_empty() {
             for t in 0..towns { if !self.ways[t][g].is_empty() { out[t] = lacks[t].max(0.0); } }
             return (out, digs);
         }
@@ -395,7 +429,7 @@ impl<'a> Plan<'a> {
     fn dig(&self, good: GoodId, lacks: &[f64], digs: &mut [f64]) {
         let pits = &self.pits[good.index()];
         let tonne = mine::tonnes(self.look, good);
-        let cart = self.look.given(&FIRST_CART) * self.look.given(&FIRST_WAGE) * tonne / 1000.0;
+        let cart = tonne_km(self.look, self.asks) * WINDS * tonne / 1000.0;
         let mut left: Vec<f64> = pits.iter().map(|p| p.could).collect();
         // The spots of one bed draw on the same ore.
         let mut beds: Vec<(BedId, f64)> = Vec::new();
@@ -600,6 +634,7 @@ impl<'a> Plan<'a> {
                     wanted,
                     had,
                     at_home,
+                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
                     comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), f.3)).collect(),
@@ -612,6 +647,12 @@ impl<'a> Plan<'a> {
 
 /// How much more an owner's household lives on than another owner's: landlords beside masters.
 fn rich(lives: LivesOn) -> f64 { if lives == LivesOn::Property { 1.0 } else { 0.5 } }
+
+/// Pounds for a tonne and a kilometre from town to town.
+fn tonne_km(look: &Look, asks: &YearAsks) -> f64 {
+    let goods: f64 = asks.carts.goods.iter().map(|(g, n)| n * cost::to_have(look, TownId(0), *g).unwrap_or(0.0)).sum();
+    goods + asks.carts.hours.iter().map(|(k, h)| h * cost::wage(look, TownId(0), *k)).sum::<f64>()
+}
 
 /// How much longer a road is than the flight of a crow.
 const WINDS: f64 = 1.25;

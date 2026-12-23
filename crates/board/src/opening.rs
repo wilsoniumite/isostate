@@ -132,6 +132,8 @@ pub struct TownYear {
     pub wanted: Vec<f64>,
     pub had: Vec<f64>,
     pub at_home: Vec<f64>,
+    /// Measures that are asked of the land in a year, for this town.
+    pub land: Vec<(GoodId, f64)>,
     /// Measures that all who live and work here use in a year, and what comes about here.
     pub uses: Vec<(GoodId, f64)>,
     pub makes: Vec<(GoodId, f64)>,

@@ -197,6 +197,9 @@ base::givens! { pub GIVENS:
     FIRST_BUDGET = 1000.0, "hours a year", Unchecked, "facts/people/wants.toml: 1,100 for a grown person's share";
     /// Hours of a carter and his horse for a tonne and a kilometre, before there is a rate.
     FIRST_CART = 1.0, "hours a tonne and kilometre", WorkedOut, "TOY.md: a tonne costs a carter some 22 hours over 22 kilometres";
+    /// A good goes to the next town of the old country where the cart costs no more than so much of
+    /// its price.
+    SENT_FOR = 0.5, "share", Chosen, "a guess: for a gap of half the price somebody loads a cart, and nobody has twice the price of his neighbour for long";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.

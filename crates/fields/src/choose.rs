@@ -808,6 +808,11 @@ impl Eye<'_> {
     }
 }
 
+/// Does a herd thrive here, in this weather and on this ground?
+pub fn suits(p: &Place, herd: &HerdLay) -> bool {
+    climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64) > 0.4
+}
+
 /// Shares out a piece of ground among claims so that the last hectare of each leaves the
 /// same. Each claim is what a hectare brings and costs; it brings less the more there is
 /// of it (`bend`). Nobody gets ground on which he would lose.
