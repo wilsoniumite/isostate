@@ -78,7 +78,8 @@ impl Year {
             *most = most.max(f.peak_m);
             if all {
                 let r = &world.land().reaches[f.reach];
-                println!("    {}  a river {:.0} m wide stood {:.2} m over its banks for {} days: {:.0} ha, {:.0} pounds of crops{}", written(day), r.wide_m, f.peak_m, day - f.began, f.ha, f.lost, if f.held { ", behind its wall" } else { "" });
+                let (x, y) = r.line.at(r.line.length_m() / 2.0).map_or((0.0, 0.0), |m| m.0.m());
+                println!("    {}  at {:.1},{:.1} a river {:.0} m wide stood {:.2} m over its banks for {} days: {:.0} ha, {:.0} pounds of crops{}", written(f.began), x / 1000.0, y / 1000.0, r.wide_m, f.peak_m, day - f.began, f.ha, f.lost, if f.held { ", behind its wall" } else { "" });
             }
         }
         for n in &board.nets {
@@ -93,7 +94,13 @@ impl Year {
             kept.walls = board.walls.len();
         }
         let dams = world.land().lakes.iter().filter(|(_, l)| l.dam.is_some()).count();
-        if dams != kept.dams { println!("    {}  {dams} lakes behind dams", written(day)); kept.dams = dams; }
+        if dams != kept.dams {
+            if let Some((_, l)) = world.land().lakes.iter().filter(|(_, l)| l.dam.is_some()).last() {
+                let (x, y) = l.edge.middle().m();
+                println!("    {}  {dams} lakes behind dams, the last of {:.0} ha at {:.1},{:.1}", written(day), l.edge.area_m2() / 10_000.0, x / 1000.0, y / 1000.0);
+            }
+            kept.dams = dams;
+        }
     }
 
     fn say(&self, world: &World, rivers: usize) {

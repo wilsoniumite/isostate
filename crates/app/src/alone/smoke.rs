@@ -41,6 +41,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
+    Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
@@ -317,10 +318,10 @@ fn a_net() -> Result<String, String> {
 }
 
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
-/// What it did is on the board, and those who look back on one year only soon want a wall.
+/// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
-    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.5), ("building::given::FLOOD_YEARS", 1.0)] { setup.givens.set(key, value); }
+    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
     let mut world = begun(&setup)?;
     let (mut floods, mut ha, mut most) = (0, 0.0, 0.0f32);
     for _ in 0..20 {
@@ -337,6 +338,38 @@ fn a_flood() -> Result<String, String> {
         if floods > 0 && ha > 0.0 && !walls.is_empty() { return Ok(format!("{floods} floods, up to {most:.1} m over the banks, {ha:.0} ha under water; {} walls by {}", walls.len(), written(world.today()))); }
     }
     Err(format!("{floods} floods, {ha:.0} ha, {} walls", world.board().walls.len()))
+}
+
+/// Somebody points at a town and wants a lake, and then at a power dam. Where there is a valley within
+/// reach there is a wall across it on the next day, and water behind it.
+fn a_dam() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 3, &setup)?;
+    let facts = setup.facts.clone();
+    let build = facts.build("reservoir_dam").ok_or("nobody can build a dam")?;
+    let falls = facts.recipes.iter().find(|(_, r)| r.name.starts_with("electricity.falling_water")).map(|r| r.0).ok_or("nothing is said of falling water")?;
+    let towns: Vec<Spot> = world.board().towns_alive().map(|(_, t)| t.middle).chain(world.board().villages_alive().step_by(7).map(|(_, v)| v.at)).collect();
+    let lakes = |w: &World| w.land().lakes.iter().filter(|(_, l)| l.dam.is_some()).map(|(_, l)| l.edge.area_m2() / 10_000.0).collect::<Vec<f64>>();
+    let mut stand = [0usize; 2];
+    for at in towns {
+        for (n, what) in [EditWhat::Public { at, build, size: 0.2 }, EditWhat::FoundWorks { at, recipe: falls, size: 0.1 }].into_iter().enumerate() {
+            if stand[n] > 0 { continue; }
+            let was = lakes(&world).len();
+            let day = world.today() + 1;
+            world.day(&[Edit { day, what, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+            live(&mut world, 4, &setup)?;
+            stand[n] = lakes(&world).len() - was;
+        }
+        if stand[0] > 0 && stand[1] > 0 {
+            let kw = world.board().works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.recipe == falls) && w.site.is_some()).count();
+            if kw == 0 { return Err("the power dam has a lake and no works".to_string()); }
+            // A month's end, so that the ledgers of the ground are looked through.
+            live(&mut world, 35, &setup)?;
+            return Ok(format!("lakes of {} ha", lakes(&world).iter().map(|ha| format!("{ha:.1}")).collect::<Vec<_>>().join(" and ")));
+        }
+    }
+    Err(format!("{} lakes for water and {} for power, whichever town was asked", stand[0], stand[1]))
 }
 
 fn threads() -> Result<String, String> {

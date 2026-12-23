@@ -392,6 +392,13 @@ impl Building {
             EditWhat::Public { at, build, size } => {
                 let (Some(town), Some(b), Some(tract)) = (links::town_near(look, *at), look.facts.builds.get(*build), look.land.tract_at(*at)) else { return false };
                 if Named::of(look.facts).is_harbour(*build) { self.shut_quays.retain(|t| *t != town); }
+                if Named::of(look.facts).reservoir == Some(*build) {
+                    // A lake wants a valley: the best one near the spot that was pointed at.
+                    let near = look.given(&given::WATER_NEAR_M) * 2.0;
+                    let Some(d) = cost::best_dam(look, town, *at, near, None, cost::DamFor::Water { m3: *size as f64 * 1.0e6 }, Party::Council(town)) else { return false };
+                    self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Dam { build: *build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 }, None);
+                    return true;
+                }
                 let side = maths::sqrt((b.floor_m2 + b.yard_m2).max(20.0) * (*size as f64).max(0.01));
                 let edge = Ring::rectangle(*at, side, side, 0.0);
                 let gate = edge.0[0].toward(edge.0[1], 0.5);

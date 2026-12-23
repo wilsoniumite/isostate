@@ -62,6 +62,12 @@ pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64) -> Option<cost::D
     cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw: f64::INFINITY }, Party::Nobody)
 }
 
+/// The valley near a spot that gives most power, whatever that would cost anybody.
+pub fn valley_by_hand(look: &Look, town: TownId, at: Spot) -> Option<cost::DamSite> {
+    const DEAR: f64 = 1.0e6;
+    cost::best_dam(look, town, at, look.given(&PLOT_WITHIN) * 2.0, None, cost::DamFor::Power { a_kw: DEAR, most_kw: f64::INFINITY }, Party::Nobody)
+}
+
 /// The river behind a works that is a dam, and what falls there: its lake evens out the year.
 fn behind(look: &Look, w: &Workplace) -> Option<(ReachId, f64)> {
     let site = w.site?;

@@ -89,6 +89,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         if let (tag::GROUND, Ok(GroundDone::Site(site))) = (kind, what) {
             w.site = Some(*site);
             w.touched = look.day;
+            if let Some((edge, level_m)) = w.fills.take() { tray.ground(*who, tag::of(tag::GROUND, 1), land::GroundAct::Flood { dam: *site, edge, level_m }); }
         }
         if kind != tag::DIG { continue; }
         let Some(line) = w.lines.get(n) else { continue };

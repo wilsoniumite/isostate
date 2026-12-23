@@ -112,14 +112,21 @@ pub fn own_streets(look: &Look, town: TownId) -> Vec<(Spot, f64)> {
     fronts(look, town).into_iter().filter(|f| !f.lane).filter_map(|f| Some((f.line.at(f.metres / 2.0)?.0, f.homes))).collect()
 }
 
-/// Metres from one street to another: nought where they meet.
+/// Metres from one street to another: nought where they meet or cross.
 fn apart(a: &Line, b: &Line) -> f64 {
-    let from = |a: &Line, b: &Line| [a.0.first(), a.0.get(a.0.len() / 2), a.0.last()].into_iter().flatten().filter_map(|s| b.nearest(*s)).map(|n| n.2).fold(f64::INFINITY, f64::min);
-    let far = from(a, b).min(from(b, a));
     /// Half of a wide street: beyond it lies something that is not the crossing.
     const MEETS_M: f64 = 12.0;
+    let (here, there) = (a.bounds(), b.bounds());
+    if !here.grown(FAR_M).meets(&there) { return here.lo.toward(here.hi, 0.5).far(there.lo.toward(there.hi, 0.5)); }
+    if a.0.windows(2).any(|p| b.0.windows(2).any(|q| base::geo::cross(p[0], p[1], q[0], q[1]))) { return 0.0; }
+    let from = |a: &Line, b: &Line| a.0.iter().filter_map(|s| b.nearest(*s)).map(|n| n.2).fold(f64::INFINITY, f64::min);
+    let far = from(a, b).min(from(b, a));
     if far < MEETS_M { 0.0 } else { far }
 }
+
+/// Two streets further from one another than this are not measured to the metre: it is a trunk through
+/// the fields in any case.
+const FAR_M: f64 = 400.0;
 
 /// The next streets for a net that lies in some already, or begins at a spot. None where no
 /// street pays for its own.
@@ -150,6 +157,11 @@ fn next(fronts: &[Front], lies: &[StreetId], from: Spot, most_m: f64, worth: Wor
         wave.metres += fronts[i].metres + gap[i];
         wave.homes += fronts[i].homes;
         for (k, g) in gap.iter_mut().enumerate() { if !taken[k] { *g = g.min(apart(fronts[k].line, fronts[i].line)); } }
+    }
+    if std::env::var("NETS").is_ok() {
+        let mut by: Vec<(f64, f64, f64, bool)> = fronts.iter().zip(&gap).map(|(f, g)| (f.homes, f.metres, *g, f.lane)).collect();
+        by.sort_by(|a, b| (b.0 / b.1).total_cmp(&(a.0 / a.1)));
+        eprintln!("NETS wave {} streets {:.0} m {:.0} homes; most {most_m:.0}, a home {:.4}, a metre {:.4}; {by:.0?}", wave.streets.len(), wave.metres, wave.homes, worth.home, worth.metre, by = &by[..by.len().min(14)]);
     }
     let bears = wave.homes * worth.home > wave.metres * worth.metre;
     (bears && !wave.streets.is_empty()).then(|| { wave.streets.sort_unstable(); wave })

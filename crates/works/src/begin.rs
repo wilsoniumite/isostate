@@ -513,6 +513,7 @@ impl Works {
             pledged: Coin::NONE,
             lode: None,
             river: None,
+            fills: None,
             road: Road::default(),
             passed: [0.0; 2],
             sent: SentBy::Cart,

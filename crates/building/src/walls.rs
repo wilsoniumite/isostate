@@ -233,6 +233,7 @@ impl Building {
         let years = look.given(&given::RECKONS);
         let lasts = bill::life(look, build, &[], years).unwrap_or(years);
         let a_year = bill.coin / maths::annuity(patience, lasts).max(1e-6) + bill.upkeep;
+        if std::env::var("NETS").is_ok() { eprintln!("WALL {town:?} lost {:.2} a year, {} floods, most {:.2}; metres {metres:.0} high {high:.1} coin {:.1} a year {a_year:.2} purse {:.1}", r.a_year, r.floods, r.most_m, bill.coin, look.books.coin(purse).to_f64()); }
         if r.a_year <= a_year { return; }
         let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
         if own < bill.coin * look.given(&given::WALL_LEAST) { return; }
