@@ -108,6 +108,7 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
         };
         let known = here
             && !r.forbidden
+            && crate::may_spare(&town.look, town.id, &r.spares)
             && !r.makes.is_empty()
             && town.knows(flat.knows.of(&packed.ideas))
             && r.plant.is_none_or(|b| town.knows(packed.builds[b.index()].knows.of(&packed.ideas)));
@@ -170,7 +171,7 @@ impl<'c> Closing<'c> {
             return known;
         }
         let by = self.town.reckon(self.town.waiting);
-        let cost = mix(&by, &self.town.packed.kinds[kind as usize], SCALES[scale as usize], self.wheels, |_, _, _| {}).cost;
+        let cost = mix(&by, kind, SCALES[scale as usize], self.wheels, |_, _, _| {}).cost;
         cell.set(Some(cost));
         cost
     }
@@ -261,12 +262,13 @@ impl<'c> Closing<'c> {
         let mut plant = Sum::default();
         if let Some(build) = r.plant {
             let year = self.year(build)?;
-            plant = year.sum.times(1.0 / flat.runs);
-            let hands = (hours * flat.runs + year.hands) / town.look.given(&YEAR_HOURS).max(1.0);
-            let [judging, clerking] = office(town, hands, flat.moves_t * flat.runs, year.office);
+            let runs = flat.runs * crate::run::by_sky(town, id);
+            plant = year.sum.times(1.0 / runs);
+            let hands = (hours * runs + year.hands) / town.look.given(&YEAR_HOURS).max(1.0);
+            let [judging, clerking] = office(town, hands, flat.moves_t * runs, year.office);
             for (task, much) in [(Task::Judging, judging), (Task::Clerking, clerking)] {
                 if let Some(who) = packed.usual[task as usize] {
-                    sum += self.hour(packed.general(who, task), 0).times(much / flat.runs * office_hour(task));
+                    sum += self.hour(packed.general(who, task), 0).times(much / runs * office_hour(task));
                 }
             }
             lies += town.look.given(&LIES);

@@ -6,15 +6,15 @@
 //!
 //! | `does` | `size` | What amount 1 is |
 //! |---|---|---|
-//! | `wall` | `load_t_m` tonnes on each metre of its length, `high_m`, `warmth` | one square metre |
+//! | `wall` | `load_t_m` tonnes on each metre of its length, `high_m`, `warmth` \| `held_m` between the floors that hold it upright | one square metre |
 //! | `beam` | `span_m`, `load_t_m` tonnes on each metre \| `high_m` it is lifted | one beam |
 //! | `arch` | `span_m`, `load_t_m`, `wide_m` from face to face \| `high_m` | one arch, without piers |
 //! | `pier` | `high_m`, `load_t` on its top | one pier |
 //! | `roof` | `span_m`, `load_kg_m2` of covering, snow and people \| `high_m` | one square metre of floor covered, the frame alone |
-//! | `vessel` | `holds_m3`, `high_m` \| `bar`, `celsius`, `acid` = 1 | room for one cubic metre in a vessel of that size |
+//! | `vessel` | `holds_m3`, `high_m` \| `bar`, `celsius`, `acid` = 1, `dug` = 1 for a basin in the ground | room for one cubic metre in a vessel of that size |
 //! | `boiler` | `across_m`, `long_m`, `bar` over the air outside, `celsius` | one boiler with its flues |
 //! | `wire` | `amps`, `long_m`, `loss` as a share of `volts` \| `volts`, 230 unless said | one wire of that length, one way |
-//! | `rope` | `pull_t` lifted, `long_m` hanging | one rope |
+//! | `rope` | `pull_t` lifted, `long_m` hanging \| `still` = 1 for one that never runs | one rope |
 //! | `shaft` | `kw`, `turns` a minute \| `long_m`, 2 unless said | one shaft |
 //! | `spring` | `joules` stored | one spring |
 //! | `cutting_edge` | `hardness` in Mohs of what is cut, `celsius` at the edge | one edge, ground until it is gone |
@@ -100,6 +100,7 @@ pub(crate) fn trial(all: &facts::Catalogue, what: &crate::Trial) -> Vec<crate::T
         answers.push(crate::TrialAnswer {
             material: id,
             tonnes: need.as_ref().map(|n| n.tonnes),
+            thick_m: need.as_ref().map_or(0.0, |n| n.thick_m),
             hours: need.map_or(0.0, |n| n.tonnes * n.shaping * material.work_hours[0]),
         });
     }
@@ -144,6 +145,9 @@ struct Need {
     shaping: f64,
     /// Metres it is lifted on the way to its place.
     up_m: f64,
+    /// How thick it is where it is thickest, in metres, for a wall or a plate. Nought for
+    /// whatever has no one thickness.
+    thick_m: f64,
 }
 
 /// A material as the sums read it: kilograms, metres, pascals. The same from the files and

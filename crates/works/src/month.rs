@@ -70,7 +70,10 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
                     of: vec![Thing::Works(id), Thing::Town(w.town)],
                     at: Some(w.at),
                     said: Said::new("works.slack").with(Arg::Works(id)).with(Arg::Number(busy, Unit::Share)),
-                    because: w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                    because: match w.lines.iter().find(|l| l.cold.is_none() && !may_run(look, w.town, l.recipe)) {
+                        Some(l) => Some(Said::new("works.why.barred").with(Arg::Good(l.main(look.facts)))),
+                        None => w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                    },
                     weight: 0.5,
                 });
             }
@@ -155,9 +158,9 @@ pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
 
 /// Whoever holds the ground above a mine has a share of what it sells.
 fn landlord(id: WorksId, w: &mut Workplace, purse: PurseId, look: &Look, tray: &mut Tray) {
-    if w.lode.is_none() || w.accounts.year.sales <= 0.0 { return; }
+    let Some(bed) = w.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)).filter(|_| w.accounts.year.sales > 0.0) else { return };
     let who = Party::Works(id);
-    let share = w.accounts.year.sales / 12.0 * look.given(&ROYALTY);
+    let share = w.accounts.year.sales / 12.0 * cost::royalty(look, bed.bed.ore);
     let Some(tract) = look.land.tract_at(w.at).and_then(|t| look.land.tracts.get(t)) else { return };
     let Some(holder) = tract.held.iter().filter(|h| h.holder != Party::Nobody && h.holder != who).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map(|h| h.holder) else { return };
     let Some(to) = look.books.purse_at(holder, w.town).or_else(|| look.books.purses_of(holder).first().copied()) else { return };
@@ -183,7 +186,7 @@ fn held_to(w: &Workplace, look: &Look) -> Option<Price> {
 /// How its goods leave, for whoever draws the yard.
 fn sent_by(w: &Workplace, look: &Look) -> SentBy {
     let good = &look.facts.goods[w.good];
-    if matches!(good.travels, Travels::Pipe | Travels::Wire) { return SentBy::Pipe; }
+    if matches!(good.travels, Travels::Pipe | Travels::Wire | Travels::Signal) { return SentBy::Pipe; }
     let near = look.ways.nearest(w.at);
     let town = look.board.towns.get(w.town).map(|t| t.node);
     let rail = near.into_iter().chain(town).filter_map(|n| look.ways.nodes.get(n)).filter(|n| n.at.far(w.at) < 1500.0).flat_map(|n| n.links.iter()).any(|l| {

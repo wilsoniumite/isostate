@@ -60,7 +60,7 @@ pub(crate) fn marks(file: &raw::File) -> BTreeMap<Mark, usize> {
             // Some fields are surer than the entry they stand in, and say so.
             for (field, surer) in value.get("marks").and_then(|m| m.as_table()).into_iter().flatten() {
                 let Ok(surer) = surer.clone().try_into::<Mark>() else { continue };
-                let there = value.get(field).map_or(0, numbers_in);
+                let there = load::at_path(&value, field).map_or(0, numbers_in);
                 *all.entry(load::honest(surer, source)).or_default() += there;
                 rest -= there;
             }

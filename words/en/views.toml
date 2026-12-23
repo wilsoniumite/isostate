@@ -202,6 +202,12 @@
 "view.river_power" = "Water power"
 "view.river_power.asks" = "Can a mill use it?"
 "tip.view.river_power" = "Rivers as wide as the power in their fall, dark where mills use it already."
+"view.sun_power" = "Sun for power"
+"view.sun_power.asks" = "Where would panels pay?"
+"tip.view.sun_power" = "Hours of full sun in a year on panels there. Some 950 in a cool and rainy land, 1,900 in a desert."
+"view.wind_power" = "Wind for power"
+"view.wind_power.asks" = "Where would a turbine pay?"
+"tip.view.wind_power" = "Hours in a year for which the wind would drive a tall turbine at full strength. Most by the sea and on heights, and in the belt of the west winds."
 
 # ---------------------------------------------------------------- ground
 

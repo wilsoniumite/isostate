@@ -3,9 +3,13 @@
 //! Some of it everybody else asks for here, so that one question has one answer: how patient
 //! people are ([`WAITING`], [`PUBLIC_WAITS`]), how long they work in a year
 //! ([`YEAR_HOURS`]) and on a day that is worked ([`WORKED_DAY`]), what an hour of it was first
-//! paid ([`FIRST_WAGE`]) and what whoever holds the ground gets of its ore ([`ROYALTY`]).
+//! paid ([`FIRST_WAGE`]), what a year of learning adds to that ([`LEARNING`]) and what whoever
+//! holds the ground gets of its ore ([`crate::royalty`]). What `matter` has to know as well
+//! stands in `facts`, and is only handed on here.
 //!
 //! What an engine gives and eats is no given: it stands with the engine, among the goods.
+
+pub use facts::{LEARNING, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// What waiting is reckoned at in a cost that nobody in particular is asking about.
@@ -41,16 +45,11 @@ base::givens! { pub GIVENS:
     EATS = 1.5, "million kcal", Unchecked, "three quarters of a million is a body's least, facts/people/wants.toml; the rest is beer, horses and loss";
     /// Years that a beast works for which its good names none (`lasts_years`).
     BEAST_WORKS = 6.0, "years", Unchecked, "facts/living/herds.toml: an ox draws for six years and is then sold fat";
-    /// What a year of learning adds to an hour's pay, as a share. Only for a trade that
-    /// nobody in the region has been hired for yet: there is no wage to be seen.
-    LEARNING = 0.06, "a year", Unchecked, "what later studies of schooling find, six to ten in a hundred, from memory";
     /// An hour of common work where nobody in the whole region was ever hired. It says how
     /// much a pound is worth on the first day, and nothing after that.
-    FIRST_WAGE = 0.0054, "pounds an hour", Read, "a building labourer in England in 1750, 12.89 pence for a day of ten hours: Clark, English prices and wages, Lindert's sheet of 2006 (comparison/numbers/world.csv)";
-    /// Hours that one pair of hands works in a year, and a machine in one shift. How long a
-    /// day is follows from it ([`crate::day_hours`]), unless a law says otherwise.
-    YEAR_HOURS = 2576.0, "hours a year", Read, "men in England in 1760: Voth 2001, table 5 (comparison/numbers/world.csv)";
-    /// Hours of a day that is really worked, where no law says anything. A law on the length of
+    FIRST_WAGE = 0.0054, "pounds an hour", ReadBefore, "a building labourer in England in 1750, 12.89 pence a day (G. Clark, English prices and wages 1209-1914, Lindert's sheet of 2006); the day of ten hours is assumed. A farm labourer had 11 pence (R. C. Allen 2005, table 11)";
+    /// Hours of a day that is really worked, where no law says anything, and what somebody can
+    /// keep at in a day, the house and the children counted. A law on the length of
     /// the day is held against this one ([`crate::day_by_law`]). The mean day of the year is
     /// shorter, since there are days on which nobody is hired.
     WORKED_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
@@ -71,8 +70,9 @@ base::givens! { pub GIVENS:
     /// Hours to pick up a tonne and lay it down. Nothing costs less than that.
     PICK_UP = 0.1, "hours a tonne", WorkedOut, "a tonne lifted by a little over a metre, by the winch and ladder of matter";
 
-    /// What the holder of the ground gets of the price at the pit.
-    ROYALTY = 0.06, "share", Unchecked, "Royal Commission on Mining Royalties, 1893, from memory: some fivepence halfpenny on eight shillings for coal";
+    /// What the holder of the ground gets of the price at the pit, for an ore that has no custom
+    /// of its own (`royalty` in facts/nature/ores.toml). Ask [`crate::royalty`].
+    ROYALTY = 0.06, "share", ReadBefore, "ironstone of Cleveland in the 1920s, 0.059 of the sale (Hansard, 30 June 1925 and 31 May 1938): the middle of what was read, from 0.02 for coal, copper and limestone to 0.17 for American iron ore";
 
     // Work and size
     /// Of the heat a furnace of size 1 takes, the part that leaves through its walls. A
@@ -111,11 +111,8 @@ base::givens! { pub GIVENS:
     /// What it costs to walk a beast along a road, beside carrying its weight.
     ON_FOOT = 0.1, "share", Unchecked, "a drover takes some fifty head fifteen miles a day, from memory";
 
-    // Earthwork. `land` uses the same hours to find the easiest level (land/src/given.rs).
-    /// Hours by hand to spread and ram a cubic metre of filling.
-    FILL_HOURS = 1.0, "h/m3", Unchecked, "design page 8 has four hours for digging, carting and placing together";
-    /// Hours to cart a cubic metre a hundred metres by barrow.
-    CARRY_HOURS = 1.0, "h/m3 for 100 m", Unchecked, "the rest of the same four hours";
+    // Earthwork. Carrying, spreading and ramming are the numbers of `land`, which finds the
+    // easiest level with them.
     /// Hours to bring in or take away a tonne that is over.
     OVER_HOURS = 1.5, "h/t", Unchecked, "a cart, a mile and back";
     /// Explosives for a cubic metre of hard rock.
@@ -135,11 +132,11 @@ base::givens! { pub GIVENS:
 
     // Pieces of ways, where their entries do not say it themselves
     /// How far a lock lifts a boat.
-    LOCK_M = 2.5, "m", Read, "facts/builds/ways.toml: size_is of the lock";
+    LOCK_M = 2.5, "m", ReadBefore, "29 locks for 237 feet at Caen Hill are 2.49 m each (Wikipedia); the lock of facts/builds/ways.toml is written for as much";
     /// How high something stands that carries a way.
     BRIDGE_M = 8.0, "m", Chosen, "over a river with room for boats";
     /// The power of its height by which a pier grows.
-    PIERS_GROW = 1.9, "power", WorkedOut, "design page 8: 17 tonnes a metre at ten metres, 3,000 at a hundred and fifty";
+    PIERS_GROW = 1.9, "power", ReadBefore, "fitted to the masonry of seven viaducts of 29 to 78 metres, Ouse Valley to Goltzsch, 10.7 cubic metres a metre taken off for the deck (their pages in Wikipedia). Design page 8 has the same: 17 tonnes a metre at ten metres, 3,000 at a hundred and fifty";
 
     // What stands there already
     /// What an owner asks above what a thing is worth to them, when nobody forces them.
@@ -158,4 +155,7 @@ base::givens! { pub GIVENS:
     PLOT_DEEP = 40.0, "m", Unchecked, "a plot of a terrace is some 25 to 40 m deep; as in land";
     /// Metres of new course for a road or railway that has to make room.
     NEW_COURSE = 300.0, "m", Chosen, "round a plot of a hectare or two, with the bends";
+    /// Of what a pledge fetches in a hurry, the part that a lender never sees where no court makes
+    /// anybody hand it over.
+    NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
 }

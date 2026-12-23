@@ -4,7 +4,7 @@ base::givens! { pub GIVENS:
     // An idea comes
     /// How often in a year an idea comes for which nothing is missing any more, to a
     /// region of a million people without a scholar among them.
-    COMES = 0.2, "a year", Chosen, "design page 13: usually within a few years, sometimes after more than ten; a fifth a year makes it five in the mean";
+    COMES = 0.18, "a year", ReadBefore, "half of all ideas within 3.9 years once nothing is lacking, nine in ten within 12.8 (C. Fink, C. Menendez and J. Raffo, WIPO working paper 91, table 1: 31 inventions in 139 countries). Design page 13 has a fifth";
     /// So many people try things out as the rate above is meant for. A quarter as many
     /// people find things half as often.
     TINKERERS = 1_000_000.0, "people", Chosen, "about the people of the usual region in 1750";
@@ -93,7 +93,7 @@ base::givens! { pub GIVENS:
     /// How often in years the owner of a piece of land thinks of what may lie under it.
     THINKS_OF_IT = 3.0, "years", Chosen, "a guess";
     /// Metres a hand borer goes before anybody knows better.
-    HAND_BORER_M = 70.0, "m", Unchecked, "from memory: holes for coal of 1750 were usually twenty to a hundred metres";
+    HAND_BORER_M = 70.0, "m", Unchecked, "from memory: holes for coal of 1750 were usually twenty to a hundred metres. The deepest in the north of England in 1765 had 183 (Jars, in R. Galloway, Annals of Coal Mining, 1898, p. 283)";
     /// Depth at which each further metre costs twice the first, for the rods to be drawn.
     TWICE_AT_M = 400.0, "m", Chosen, "a guess, from half an hour to draw and set a hundred metres of rods";
     /// How much likelier ore is beside a known bed of it, and over how many kilometres

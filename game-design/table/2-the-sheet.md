@@ -29,18 +29,20 @@ If one of them dies, the next one is: Oldmouth, Mrs Shaw's brother Amos Legge (*
 |---|---|---|---|
 | Oldmouth | Uncle Simon, there 12 years | Marlow | a person, 7 |
 | Stratmoor | Aunt Dorothy, there 22 years | Marlow | a person, 7 |
-| Skell | Josiah's promise: a bridge at the ford, before the winter of 1751 | Marlow | 8, and 9 next year |
+| Carr | Josiah's promise: a corn hall, before the harvest of 1751 | Marlow | 4 |
 | Garing | Miles is a Thorne | Thorne | a person, 7 |
 | Wick | A tenant | Thorne | a person, 7 |
 | Fenwick | A sluice by 1753 | Thorne, a promise | 7 (counts double: 14) |
 | Cragness | A light on the point by 1752 | Vance, a promise | 9 |
 | Blackford | Joseph is an Ashby | Ashby | a person, 7 |
 | Lodegate | Mrs Rudd was an Ashby, there 11 years | Ashby | a person, 7 |
-| Carr, Estham, Clayford | Nobody | | |
+| Skell, Estham, Clayford | Nobody | | |
 
 **The dinner.** The evening before the council sits, it dines with the house that holds most chairs. Marlows and Thornes have three each, and a draw leaves it where it was: at the Thornes', under six dead Thornes, with mutton. Whoever sits beside the host comes in the morning for whatever they would shrug at. A promise beats that, coin does not. And that house may lay a bill halfway between its own springs (the Thornes in 1751 and 1755, the Marlows in 1752 and 1756). When it moves to her table for the first time, take your time over it.
 
-**A person** brings a chair for what it would gain by or shrug at. They bring it against its own people only when the head has spent the winter beside them, and then not again for seven years.
+A hold must be worth more than the bill costs, so Carr's 4 days do not cover the canal's 4. And while the strongest hold has no view, a weaker one does not act.
+
+**A person** brings a chair for what it would gain by or shrug at. They bring it against its own people only when the head has spent the winter beside them, for one bill, both springs, and then not again for seven years.
 
 ## The family table
 
@@ -56,7 +58,7 @@ If one of them dies, the next one is: Oldmouth, Mrs Shaw's brother Amos Legge (*
 
 One of the first three is the player. The other two keep their gifts asleep and their opinions awake, live at home, and may each carry a promise to a chief.
 
-**What the three gifts do this year.** *Tobias:* for each season he stands at Garing, £140 more in next year's plan. Elsewhere, nothing. *Judith:* where she stands, the hands of any one works, ship or farm come out, or go back in, the day she asks. A rival loses about £100 a season by it. What they came out for is then her promise, at once. A threat that is obeyed is quits. *Edmund:* each chair will vote for him once against its own people, whatever it costs them. Then that town turns away for seven years.
+**What the three gifts do this year.** *Tobias:* for each season he stands at Garing, £140 more in next year's plan. Elsewhere, nothing. *Judith:* where she stands, the hands of any one works, ship or farm come out, or go back in, the day she asks. A rival loses about £100 a season by it. What they came out for is then her promise, at once. A threat that is obeyed is quits. *Edmund:* each chair will vote for him once against its own people, whatever it costs them. He writes the names on his paper before the papers are opened, one or several, and they come for that one bill, that one spring. Tell him early that he can turn more than one. Then that town turns away for seven years.
 
 **Once in a life, everywhere, for one season.** The host does not mention it before the player has used the gift three times. Then somebody old remembers what Josiah's mother did in 1716. *Tobias:* every furnace in the region burns coal like charcoal, £600 in next January's plan, and iron on every quay. *Judith:* every hand in the region is still on the same morning, until what she names is done. *Edmund:* one bill passes, whoever is against it. Afterwards the gift rests for seven years, and nobody ever speaks of anything else.
 
@@ -66,7 +68,7 @@ One of the first three is the player. The other two keep their gifts asleep and 
 
 ## The company
 
-It earns £1,860. Half goes to the owners: £930, of which the house's part feeds the house. The house has **75 parts of a hundred,** two partners the rest (the widow Lunn of Carr and old Dr Pell). One part is worth £150. Parts leave the family only to settle the treasurer's page, or for a loan that was not paid. Below 50 she may not strike a line without three chiefs.
+It earns £1,860. Half goes to the owners: £930, of which the house's part feeds the house. The house has **75 parts of a hundred,** two partners the rest (the widow Lunn of Carr and old Dr Pell). One part is worth £150. Parts leave the family only to settle the treasurer's page, or for a loan that was not paid. At 50 or below she may not strike a line without three chiefs.
 
 | Chief | Age | Sits at | Line in 1750 | £ | Then he wants |
 |---|---|---|---|---|---|
@@ -90,7 +92,7 @@ It earns £1,860. Half goes to the owners: £930, of which the house's part feed
 |---|---|
 | **In the chest** | £90 |
 | **The name** | Good for 25 men, which is £400 in the dearest year, and five times that in all. Twice as much where one of the family lives |
-| **Promises** | One of the head's three places is taken by the bridge. The paper says £400. The builder asks £366 if it is ordered this January. Later he asks what the sealed page says |
+| **Promises** | One of the head's three places is taken by the corn hall. The paper says £400. The builder asks £390 if it is ordered this January. Later he asks what the sealed page says. (Backs can be found in place of coin: if she stands there and the town helps, a third less.) |
 | **The drawer** | Bills 21 to 30, or anything the player thinks of |
 
 ## What a town would take
@@ -110,7 +112,7 @@ Point at anything, and it has a worth. These are ready made. *Days* is what it i
 | B1 | Blackford | A fulling dam | 5 | 450 built | Timber |
 | B2 | | Flour at last year's price | 6 | 60 a year | Bread |
 | B3 | | A carrier to Oldmouth twice a week | 2 | 45 a year | Oats |
-| C1 | Carr | A corn hall | 5 | 450 built | Timber |
+| C1 | Carr | A bridge below the market | 5 | 450 built | Timber |
 | C2 | | Its carters keep our ore | 5 | 120 a year | Oats |
 | C3 | | A paved yard before the market | 3 | 140 built | Carting |
 | R1 | Stratmoor | A bridge at the fold | 3 | 180 built | Timber |
@@ -119,7 +121,8 @@ Point at anything, and it has a worth. These are ready made. *Days* is what it i
 | E1 | Estham | A paved way to the minster | 4 | 700 built | Carting |
 | E2 | | A desk for the Dean's nephew | 2 | 50 a year | The nephew |
 | E3 | | A new roof for the almshouse | 2 | 300 built | Timber |
-| F2 | Fenwick | The banks mended every winter | 4 | 80 a year | Rain |
+| F1 | Fenwick | The sluice, before the Thornes build theirs | 7 | 450 built | Timber |
+| F2 | | The banks mended every winter | 4 | 80 a year | Rain |
 | F3 | | Our oats are bought at Fenwick | 3 | 40 a year | Oats |
 | X2 | Cragness | Anchors at cost | 7 | 30 a year | Iron |
 | X3 | | A salt store | 5 | 110 built | Timber |

@@ -63,12 +63,19 @@ pub fn town_skill(look: &Look, town: TownId, recipe: RecipeId) -> f64 {
     knows.iter().map(|i| look.board.known[(town, *i)].skill as f64).fold(1.0, f64::min)
 }
 
+/// May this way of making be used here at all? Not where the player has forbidden it, nor where a law
+/// keeps for people the work that it does without them. A mill that stands already stops then.
+pub fn may_run(look: &Look, town: TownId, recipe: RecipeId) -> bool {
+    let r = &look.facts.recipes[recipe];
+    !r.forbidden && cost::may_spare(look, town, &r.spares)
+}
+
 /// The plant a works here would need for a recipe. None where it is no work for a works:
 /// not known, forbidden, done at a kitchen table, a farmer's, or the council's.
 pub fn plant_for(look: &Look, town: TownId, recipe: RecipeId) -> Option<BuildId> {
     let r = &look.facts.recipes[recipe];
     let plant = plant_of(look, recipe)?;
-    (known(look, town, &r.knows) && known(look, town, &look.facts.builds[plant].knows)).then_some(plant)
+    (may_run(look, town, recipe) && known(look, town, &r.knows) && known(look, town, &look.facts.builds[plant].knows)).then_some(plant)
 }
 
 /// The same, whether or not anybody has heard of it.
@@ -112,7 +119,7 @@ pub fn run_of(look: &Look, town: TownId, recipe: RecipeId, size: f64, runs_a_yea
 /// pipe or a wire does not.
 pub fn load_t(look: &Look, list: &[(GoodId, f64)]) -> f64 {
     let goods = &look.facts.goods;
-    list.iter().filter(|x| !matches!(goods[x.0].travels, Travels::Never | Travels::Pipe | Travels::Wire)).map(|(g, a)| a * goods[*g].weight_t).sum()
+    list.iter().filter(|x| !matches!(goods[x.0].travels, Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal)).map(|(g, a)| a * goods[*g].weight_t).sum()
 }
 
 /// Tonnes that come and go for one measure of the main product, before anybody knows with
@@ -141,7 +148,7 @@ pub fn load_by_town(look: &Look, town: TownId, at: Spot, goes: &[(GoodId, f64)],
 pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option<GoodId>)> {
     let facts = look.facts;
     let out = line.out(facts);
-    let could = facts.recipes[line.recipe].runs_a_year * line.size;
+    let could = line.full(facts);
     // A plant that does little has its overseers to pay all the same, but nobody would
     // reckon its bread dear on the one week it stood still.
     let pace = (line.wished.max(line.runs) * WEEKS_IN_YEAR).clamp(could * 0.25, could.max(1e-6));
@@ -214,6 +221,7 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
 /// used under this roof? Then it reckons with nothing, whatever the good should fetch.
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
     line.cold.is_none()
+        && !w.is_half_done()
         && w.shelf(line.main(look.facts)).is_some_and(|s| {
             let shelf = &w.shelves[s];
             shelf.need <= 0.0 && look.day - shelf.last > SILENT_DAYS

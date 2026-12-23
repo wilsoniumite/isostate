@@ -384,7 +384,7 @@ impl Lay {
     fn first_hours(&mut self, look: &Look) {
         let all = look.facts;
         self.hours_in = vec![f32::INFINITY; self.goods.len()];
-        let (land, team) = (look.given(&GROUND_HOURS) as f32, look.given(&TEAM_LEAVES) as f32);
+        let (land, team) = (look.given(&facts::GROUND_HOURS) as f32, look.given(&TEAM_LEAVES) as f32);
         let least = |list: &mut Vec<f32>, k: u16, h: f32| list[k as usize] = list[k as usize].min(h);
         for c in &self.crops {
             let work: f32 = c.hours.iter().sum::<f32>() - c.hours[PLOUGHING] * (1.0 - team);

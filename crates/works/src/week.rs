@@ -192,7 +192,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why: Why::Made });
         fresh += ripe * out;
     }
-    let could = recipe.runs_a_year * w.lines[n].size / WEEKS_IN_YEAR;
+    let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;
     if w.lines[n].cold.is_some() || could <= 0.0 {
         w.lines[n].asked = 0.0;
         w.lines[n].wear(0.0, look.given(&IDLE_WEAR));
@@ -215,7 +215,11 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     let brings = brings_now(line, w, look);
     let either = look.given(&EITHER_WAY);
     let pays = if gross > 0.0 { maths::ease(1.0 - either, 1.0 + either, brings / gross) } else { 1.0 };
-    let wish = desired.min(most) * pays;
+    // Where nobody sold any at the last market, what was offered there says little: the crowd that
+    // will not pay the cost hides the few who would. So a little is made and shown at what it
+    // costs, or the few would never meet it.
+    let shown = if good_line(look, w.town, main).price.is_none() { desired.min(most * look.given(&SPARE)) } else { 0.0 };
+    let wish = if may_run(look, w.town, line.recipe) { (desired.min(most) * pays).max(shown) } else { 0.0 };
     let line = &mut w.lines[n];
     line.wished += (wish - line.wished) * look.given(&TURN);
     count(w, look);
@@ -265,12 +269,13 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // takes it up.
     let dry = wish > 0.0 && runs * out * (ONE as f64) < 1.0 && w.free(look) < wish * gross;
     let notice = look.given(&NOTICE);
+    let waits = w.is_half_done();
     let line = &mut w.lines[n];
     if wish > 1e-9 {
         line.fed += (fed - line.fed) * notice;
         line.able += ((runs / wish).min(1.0) - line.able) * notice;
     }
-    line.poor = if brings < gross || dry { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
+    line.poor = if (brings < gross || dry) && !waits { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
 
     if recipe.digs.is_some() {
         // First the ground, then the cart: what is sold tomorrow is what was found today.
@@ -340,7 +345,7 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     let facts = look.facts;
     let Some(line) = w.lines.get_mut(n) else { return };
     let recipe = &facts.recipes[line.recipe];
-    let could = (recipe.runs_a_year * line.size / WEEKS_IN_YEAR).max(1e-9);
+    let could = (line.full(facts) / WEEKS_IN_YEAR).max(1e-9);
     let busy = (runs / could).min(1.0);
     line.asked = 0.0;
     line.runs += (runs - line.runs) * look.given(&NOTICE);

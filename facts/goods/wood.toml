@@ -5,8 +5,8 @@
 # a chainsaw is a helper there. It is counted in cubic metres of round stem, 700 kg each half
 # dry. Sawn timber is counted in cubic metres too, 550 kg each, dry.
 #
-# FIREWOOD is a tonne of air-dry wood, a fifth water, 15 GJ. An open hearth keeps a fifth of
-# that in the room. It comes split from stems, bound from coppice (living/crops.toml), and as
+# FIREWOOD is a tonne of air-dry wood, a fifth water, 15 GJ. An open hearth keeps an eighth
+# of that in the room. It comes split from stems, bound from coppice (living/crops.toml), and as
 # slabs and shavings from every saw and bench.
 #
 # SAWING, hours for a cubic metre of one-inch boards, which is 38 square metres of cut:
@@ -37,11 +37,12 @@ weight_kg = 1000
 bulk_m3 = 2.6
 half_spoiled_days = 2500
 travels = "loose"
-serves = { warmth = 3.0 }
+serves = { warmth = 1.8 }
 wikipedia = "Firewood"
 burns = { mj = 15000, reaches_c = 1300, smoke = 0.3, carbon = 0.15, ash = 0.01, sulphur = 0.0002, blown_c = 1150 }
 mark = "unchecked"
-source = "15 GJ a tonne, of which an open hearth keeps a fifth; stacked, 380 kg a cubic metre. As a fuel, from memory: air-dry, a fifth water; stoneware and glass were fired with split dry wood at 1,250 to 1,300 degrees"
+marks = { serves = "worked_out" }
+source = "15 GJ a tonne; stacked, 380 kg a cubic metre. As a fuel, from memory: air-dry, a fifth water; stoneware and glass were fired with split dry wood at 1,250 to 1,300 degrees. Warmth: an open fire kept 0.117 of the heat in the room, between a sixth at the most (B. Franklin, An Account of the New-Invented Pennsylvanian Fire-Places, 1744) and a fifteenth (Count Rumford, Essays, 1796, pp. 308-321); a fifth to a quarter came only with Rumford's own narrow fireplace"
 
 [[good]]
 key = "sawn_timber"
@@ -821,6 +822,7 @@ takes = { paper = 1.06 }
 hours = { tending = 130, judging = 45 }
 moves = [{ tonnes = 2.2, along_m = 80, up_m = 4 }]
 craft = "machine_hand"
+spares = ["printer"]
 power_kwh = 160
 plant = "press_hall"
 runs_a_year = 3000
@@ -837,6 +839,7 @@ takes = { paper = 1.06 }
 hours = { tending = 24, judging = 26 }
 moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["printer"]
 power_kwh = 330
 plant = "press_hall"
 runs_a_year = 9000
