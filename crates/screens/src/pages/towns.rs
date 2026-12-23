@@ -137,12 +137,13 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
 /// How many came, left, were born and died in the last month, by the year.
 fn moved(c: &Ctx) -> El<Act> {
-    let mut n = [0.0f64; 5];
+    let mut n = [0.0f64; 6];
     for l in c.board().living.rows() {
-        for (n, v) in n.iter_mut().zip([l.born, l.died, l.came, l.left, l.from_sea]) { *n += f64::from(v) * MONTHS; }
+        for (n, v) in n.iter_mut().zip([l.born, l.died, l.came, l.left, l.from_sea, l.to_sea]) { *n += f64::from(v) * MONTHS; }
     }
     let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v, Unit::Count)), TextLook::Small, tip(word));
     let mut kids = vec![one("all_towns.born", n[0]), one("all_towns.died", n[1]), one("all_towns.moved", n[2])];
     if n[4] > 0.5 { kids.push(one("all_towns.from_sea", n[4])); }
+    if n[5] > 0.5 { kids.push(one("all_towns.to_sea", n[5])); }
     row(12.0, kids)
 }

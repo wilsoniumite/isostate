@@ -155,6 +155,8 @@
 "tip.measure.arrivals" = "People who came from other towns in a year."
 "measure.departures" = "Moved away"
 "tip.measure.departures" = "People who left for other towns in a year."
+"measure.emigrants" = "Left by ship"
+"tip.measure.emigrants" = "People who left the region by ship in a year, because they found nothing to live on. They are among those who moved away."
 "measure.settlers" = "Settlers"
 "tip.measure.settlers" = "People who came by sea in a year."
 "measure.children" = "Children"

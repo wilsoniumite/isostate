@@ -786,6 +786,8 @@
 "tip.all_towns.died" = "Deaths in a year."
 "all_towns.moved" = "Moved"
 "tip.all_towns.moved" = "People who came to another town in a year. They go where a living is better."
+"all_towns.to_sea" = "Left by ship"
+"tip.all_towns.to_sea" = "People who left the region in a year because they found nothing to live on."
 "all_towns.from_sea" = "By sea"
 "tip.all_towns.from_sea" = "Settlers in a year."
 "town.trade" = "Main trade"
