@@ -43,7 +43,7 @@ fn cart(l: Chance) -> Tape {
 
 /// Until iron tyres are many: voices, a horse, a handcart, a dog, a hen.
 pub(super) fn voices_and_hooves(luck: Chance) -> Made {
-    laid(luck, vec![people(luck, 13, 1.0)], vec![
+    laid(luck, vec![people(luck, 13, 0.6)], vec![
         strewn(luck, "horse", comes(3, 1, 13.0, [0.35, 0.5]), |l| horse(LOW, l, 3.0).from_afar(70.0).echoing(0.5, 18.0, 1500.0, 0.3)),
         strewn(luck, "cart", comes(2, 1, 17.0, [0.3, 0.42]), cart),
         strewn(luck, "smith", comes(2, 1, 19.0, [0.12, 0.2]), |l| nail(LOW, l).from_afar(150.0).echoing(0.5, 22.0, 1500.0, 0.4)),
@@ -54,7 +54,7 @@ pub(super) fn voices_and_hooves(luck: Chance) -> Made {
 
 /// A paved town full of carts and cabs.
 pub(super) fn wheels_on_stone(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 2, 0.7, 0.9, |l| {
+    let streets = ground(luck, "streets", 2, 0.32, 0.9, |l| {
         let long = 5.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("rumble")).high(70.0).low(420.0).to_strength(0.05);
         // Many wheels, too far off to be told apart.
@@ -65,7 +65,7 @@ pub(super) fn wheels_on_stone(luck: Chance) -> Made {
         }
         out.from_afar(110.0)
     }).swaying(0.3, 0.5, 1.0);
-    laid(luck, vec![streets, people(luck, 16, 0.8)], vec![
+    laid(luck, vec![streets, people(luck, 16, 0.42)], vec![
         strewn(luck, "cart", comes(3, 2, 10.0, [0.35, 0.65]), cart),
         strewn(luck, "cab", comes(3, 2, 12.0, [0.3, 0.5]), |l| horse(LOW, l, 3.4).from_afar(50.0).echoing(0.5, 18.0, 1700.0, 0.3)),
         strewn(luck, "call", comes(3, 1, 18.0, [0.2, 0.32]), creatures::call),
@@ -83,7 +83,7 @@ fn motor(rate: f32, long: f32, hz: impl FnMut(f32) -> f32, rough: f32, l: Chance
 
 /// Trams that growl and ring, motors that cough, a bulb horn.
 pub(super) fn trams_and_motors(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 2, 0.75, 0.9, |l| {
+    let streets = ground(luck, "streets", 2, 0.36, 0.9, |l| {
         let long = 6.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("rumble")).high(55.0).low(500.0).to_strength(0.8);
         for n in 0..5i64 {
@@ -93,7 +93,7 @@ pub(super) fn trams_and_motors(luck: Chance) -> Made {
         }
         out.from_afar(100.0)
     }).swaying(0.3, 0.6, 1.0);
-    laid(luck, vec![streets, people(luck, 14, 0.7)], vec![
+    laid(luck, vec![streets, people(luck, 14, 0.36)], vec![
         strewn(luck, "tram", comes(3, 1, 15.0, [0.55, 0.75]), |l| {
             let long = between(l.why("long"), 4.6, 5.6);
             let near = drives_by(long, 1.8);
@@ -103,7 +103,7 @@ pub(super) fn trams_and_motors(luck: Chance) -> Made {
             let gears = mouth(&throat(LOW, long, |t| glide(from, to, step(0.0, long * 0.8, t)), 0.06, l.why("gears")), &[(420.0, 300.0, 1.0), (1000.0, 500.0, 0.35)]).to_strength(0.34);
             let mut out = wheels.with(&gears, 1.0).shaped(near);
             let gong = struck(LOW, &[(880.0, 0.7, 1.0), (884.0, 0.7, 0.5), (1408.0, 0.35, 0.4), (2350.0, 0.25, 0.35), (3520.0, 0.15, 0.15)], 0.0006);
-            for n in 0..2 { out.lay(&gong, long * 0.28 + n as f32 * 0.24, 0.8); }
+            for n in 0..2 { out.lay(&gong, long * 0.28 + n as f32 * 0.24, 1.6); }
             out.from_afar(40.0)
         }),
         strewn(luck, "car", comes(3, 2, 11.0, [0.3, 0.55]), |l| {
@@ -135,14 +135,14 @@ fn tyres(rate: f32, long: f32, sharp: f32, l: Chance) -> Tape {
 
 /// Streets full of cars. They run into one long breath, and now and then one comes nearer.
 pub(super) fn traffic(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 2, 1.0, 0.9, |l| {
+    let streets = ground(luck, "streets", 2, 0.5, 0.9, |l| {
         let long = 6.0 + GROWS;
         let (a, b) = (wander(l, "a", 0.8), wander(l, "b", 0.6));
         let low = Tape::pink(LOW, long, l.why("low")).high(45.0).low(170.0).to_strength(1.0).shaped(|t| 0.6 + 0.5 * a.at(t));
         let road = Tape::pink(LOW, long, l.why("road")).band(760.0, 0.7).to_strength(0.42).shaped(|t| 0.5 + 0.8 * b.at(t));
         low.with(&road, 1.0).from_afar(120.0)
     }).swaying(0.25, 0.5, 1.0);
-    laid(luck, vec![streets, people(luck, 9, 0.22)], vec![
+    laid(luck, vec![streets, people(luck, 9, 0.12)], vec![
         strewn(luck, "car", comes(4, 3, 9.0, [0.3, 0.65]), |l| {
             let long = between(l.why("long"), 3.4, 4.8);
             let hz = between(l.why("hz"), 62.0, 88.0);
@@ -166,8 +166,8 @@ pub(super) fn traffic(luck: Chance) -> Made {
 
 /// Motors that hum, and people that can be heard again.
 pub(super) fn quiet_traffic(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 2, 0.8, 0.9, |l| Tape::pink(LOW, 5.0 + GROWS, l.why("road")).high(110.0).band(620.0, 0.55).from_afar(120.0)).swaying(0.3, 0.4, 1.0);
-    laid(luck, vec![streets, people(luck, 12, 0.6)], vec![
+    let streets = ground(luck, "streets", 2, 0.4, 0.9, |l| Tape::pink(LOW, 5.0 + GROWS, l.why("road")).high(110.0).band(620.0, 0.55).from_afar(120.0)).swaying(0.3, 0.4, 1.0);
+    laid(luck, vec![streets, people(luck, 12, 0.4)], vec![
         strewn(luck, "car", comes(4, 2, 10.0, [0.3, 0.6]), |l| {
             let long = between(l.why("long"), 3.4, 4.6);
             let near = drives_by(long, 2.4);
@@ -189,7 +189,7 @@ pub(super) fn quiet_traffic(luck: Chance) -> Made {
 
 /// Water under a quay, wood that rubs on wood, tackle that taps a mast, a call.
 pub(super) fn harbour(luck: Chance) -> Made {
-    let water = ground(luck, "water", 2, 0.45, 0.9, |l| {
+    let water = ground(luck, "water", 2, 0.3, 0.9, |l| {
         let long = 5.0 + GROWS;
         let slow = wander(l, "slow", 0.8);
         let mut out = Tape::pink(MID, long, l.why("low")).high(120.0).low(700.0).to_strength(0.08).shaped(|t| 0.4 + slow.at(t));

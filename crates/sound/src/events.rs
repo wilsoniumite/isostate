@@ -32,8 +32,8 @@ impl std::ops::Deref for View<'_> {
 const MANY: usize = 13;
 static KINDS: [Kind; MANY] = [
     // Hammers come in strokes, so one take holds a few of them.
-    Kind { name: "hammer", often: 5.0, seldom: 20.0, loud: 0.42, up_to: 0.45, much: |h| h.building },
-    Kind { name: "saw", often: 14.0, seldom: 45.0, loud: 0.30, up_to: 0.35, much: |h| h.building },
+    Kind { name: "hammer", often: 9.0, seldom: 35.0, loud: 0.38, up_to: 0.45, much: |h| h.building },
+    Kind { name: "saw", often: 22.0, seldom: 60.0, loud: 0.30, up_to: 0.35, much: |h| h.building },
     Kind { name: "whistle", often: 26.0, seldom: 90.0, loud: 0.38, up_to: 0.8, much: |h| h.trains * steam(h) },
     Kind { name: "train_starting", often: 32.0, seldom: 90.0, loud: 0.40, up_to: 0.45, much: |h| h.trains * steam(h) },
     Kind { name: "train_horn", often: 34.0, seldom: 110.0, loud: 0.32, up_to: 0.7, much: |h| h.trains * between(h.year, 1945, 1975) },

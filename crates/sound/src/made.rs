@@ -54,7 +54,7 @@ pub struct Recipe {
 const fn bed(name: &'static str, lies: [f32; 2], make: fn(Chance) -> Made, why: &'static str) -> Recipe { Recipe { name, lies, why, make } }
 use self::bed as short;
 
-pub static ALL: [Recipe; 55] = [
+pub static ALL: [Recipe; 56] = [
     // Nature
     bed("nature/wind", [40.0, 1000.0], weather::wind, "what blows past an edge is mostly below 1,000 Hz and moves up with each gust"),
     bed("nature/wind_in_trees", [150.0, 7000.0], weather::leaves, "leaves that touch give 2 to 5 kHz, the crowns a sough below 1,000 Hz"),
@@ -90,7 +90,8 @@ pub static ALL: [Recipe; 55] = [
     bed("works/fuel", [50.0, 3000.0], works::fuel, "a row of ovens roars below 500 Hz, coal rattles at 500 to 2,500"),
     bed("works/machine", [80.0, 4500.0], works::machine, "motors hum at 100 Hz and its overtones, files and drills at 1 to 4 kHz"),
     bed("works/vehicle", [80.0, 5000.0], works::vehicle, "plates that are riveted ring at 300 to 3,500 Hz"),
-    bed("works/message", [90.0, 4500.0], works::message, "a press thuds below 300 Hz, and type and grippers click at 1 to 4 kHz"),
+    bed("works/message", [120.0, 5000.0], works::message, "clean air at 200 to 900 Hz, tweezers and small screws at 1.7 to 4.3 kHz"),
+    bed("works/press", [90.0, 4500.0], works::press, "a press thuds below 300 Hz, and type and grippers click at 1 to 4 kHz"),
     bed("works/mine", [50.0, 3000.0], works::mine, "pumps and tubs below 400 Hz, picks at 500 to 2,500, all of it in a long echo"),
     bed("works/motors", [80.0, 1500.0], works::motors, "coils hum at twice the current's 50 beats: 100, 200, 300 Hz; fans above"),
     // Single sounds

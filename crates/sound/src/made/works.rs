@@ -347,9 +347,31 @@ pub(super) fn vehicle(luck: Chance) -> Made {
     ])
 }
 
-/// Presses: paper in, a thud, paper out, a little faster than once a second. Whoever puts
-/// small things together sits beside them.
+/// Where telegraphs, radios and computers are put together it is nearly quiet: air that is
+/// kept clean, tweezers and small screws, a driver that whirrs, and a thing that is tried and
+/// answers with two notes.
 pub(super) fn message(luck: Chance) -> Made {
+    let air = ground(luck, "air", 2, 0.45, 0.8, |l| Tape::pink(LOW, 5.0 + GROWS, l.why("air")).band(480.0, 0.5)).swaying(0.2, 0.7, 1.0);
+    laid(luck, vec![air], vec![
+        strewn(luck, "tweezers", comes(5, 2, 5.0, [0.16, 0.34]), |l| in_hall(taps(MID, l, [3.0, 9.0], [0.12, 0.36], |l| struck(MID, &[(between(l.nth(1), 1700.0, 2600.0), 0.03, 1.0), (between(l.nth(2), 3000.0, 4300.0), 0.02, 0.6), (620.0, 0.02, 0.4)], 0.0004)))),
+        strewn(luck, "driver", comes(4, 1, 8.0, [0.22, 0.36]), |l| {
+            let long = between(l.why("long"), 0.5, 0.9);
+            // It takes hold at the end, and slows.
+            let bites = long * 0.72;
+            let motor = throat(MID, long, |t| 410.0 * step(-0.05, 0.12, t).max(0.2) * (1.0 - 0.35 * step(bites, long, t)), 0.10, l.why("motor"));
+            in_hall(mouth(&motor, &[(820.0, 300.0, 1.0), (1900.0, 600.0, 0.6), (3300.0, 900.0, 0.3)]).faded(0.02, 0.05))
+        }),
+        strewn(luck, "tried", comes(3, 1, 19.0, [0.10, 0.17]), |l| {
+            let hz = between(l.why("hz"), 0.97, 1.03);
+            in_hall(sung(MID, &[note(0.0, 0.09, 1046.5 * hz, 1046.5 * hz, 0.9), note(0.13, 0.16, 1396.9 * hz, 1396.9 * hz, 1.0)], 0.012, 0.12))
+        }),
+        strewn(luck, "drawer", comes(2, 1, 14.0, [0.25, 0.4]), |l| in_hall(plank(MID, between(l.nth(1), 220.0, 320.0), l))),
+    ])
+}
+
+/// A printing works: paper in, a thud, paper out, a little faster than once a second, and
+/// type that is set by hand.
+pub(super) fn press(luck: Chance) -> Made {
     let press = ground(luck, "press", 2, 0.9, 0.0, |l| {
         const TURN: f32 = 0.8;
         let long = 6.0 * TURN + GROWS;
@@ -365,7 +387,7 @@ pub(super) fn message(luck: Chance) -> Made {
         out.under_a_roof(0.4, 16.0, 1800.0, 0.15)
     });
     laid(luck, vec![press], vec![
-        strewn(luck, "clicks", comes(4, 2, 6.0, [0.12, 0.26]), |l| in_hall(taps(MID, l, [6.0, 16.0], [0.09, 0.26], |l| struck(MID, &[(between(l.nth(1), 1900.0, 3000.0), 0.02, 1.0), (between(l.nth(2), 3300.0, 4600.0), 0.014, 0.6)], 0.0004)))),
+        strewn(luck, "type", comes(4, 2, 6.0, [0.12, 0.26]), |l| in_hall(taps(MID, l, [6.0, 16.0], [0.09, 0.26], |l| struck(MID, &[(between(l.nth(1), 1900.0, 3000.0), 0.02, 1.0), (between(l.nth(2), 3300.0, 4600.0), 0.014, 0.6)], 0.0004)))),
         strewn(luck, "drawer", comes(2, 1, 14.0, [0.25, 0.4]), |l| in_hall(plank(MID, between(l.nth(1), 220.0, 320.0), l))),
     ])
 }

@@ -88,9 +88,10 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
     for (_, w) in board.works.iter() {
         // One that is closed is silent.
         if !matches!(w.state, WorksState::Running | WorksState::Slack) { continue; }
-        let Some(site) = w.site.and_then(|s| land.sites.get(s)) else { continue };
+        // A workshop without a yard of its own is somewhere in the streets of its town.
+        let Some(at) = w.site.and_then(|s| land.sites.get(s)).map(|s| s.gate).or_else(|| board.towns.get(w.town).map(|t| t.middle)) else { continue };
         let Some(good) = w.makes.first().and_then(|m| sight.facts.recipes.get(m.recipe)).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
-        let much = loud(site.gate, 900.0) * (w.hands / 60.0).sqrt().min(2.0) * (0.3 + 0.7 * w.busy.clamp(0.0, 1.0));
+        let much = loud(at, 900.0) * (w.hands / 60.0).sqrt().min(2.0) * (0.3 + 0.7 * w.busy.clamp(0.0, 1.0));
         if much > 0.01 { *trades.entry(good).or_default() += much; }
     }
     out.works = trades.into_iter().map(|(g, m)| (g, m.min(1.0))).collect();

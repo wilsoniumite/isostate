@@ -77,9 +77,9 @@ const TOWN: [f32; 2] = [0.75, 0.15];
 const WORKS: [f32; 2] = [0.75, 0.06];
 /// Works whose goods nobody has given a sound.
 const ANY_WORKS: &str = "works/any";
-/// Each trade that has a sound of its own. The names are those of the goods' families, and
-/// "mine" for whatever is dug.
-const TRADES: [&str; 12] = ["food", "metal", "cloth", "wood", "stone", "chemical", "fuel", "machine", "vehicle", "message", "mine", "any"];
+/// Each trade that has a sound of its own. The names are those of the goods' families, "mine"
+/// for whatever is dug and "press" for whatever is printed.
+const TRADES: [&str; 13] = ["food", "metal", "cloth", "wood", "stone", "chemical", "fuel", "machine", "vehicle", "message", "press", "mine", "any"];
 /// Shops, offices and surgeries make no noise that comes out of the door: the murmur of the
 /// town is theirs.
 const SILENT: &str = "service";
