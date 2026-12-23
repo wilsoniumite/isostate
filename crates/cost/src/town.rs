@@ -127,6 +127,7 @@ pub(crate) fn paid_t(look: &Look, good: GoodId) -> Option<f64> {
     let t = g.weight_t.max(g.bulk_m3 / look.given(&CART_M3).max(0.1));
     match g.travels {
         Travels::Never | Travels::Pipe | Travels::Wire => None,
+        Travels::Signal => Some(0.0),
         Travels::OnFoot => Some(g.weight_t * look.given(&ON_FOOT)),
         Travels::Loose | Travels::Sacks | Travels::Boxed | Travels::Tank => Some(t),
     }
@@ -293,7 +294,12 @@ impl<'t> Town<'t> {
     /// and whether anybody pays that price. A load that comes by pipe or wire is sold in the town where the wire ends,
     /// and where there is none nobody can fetch it with a cart.
     fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64, bool)) {
-        let (Some(routes), Some(t)) = (self.routes, paid_t(&self.look, good)) else { return };
+        let Some(t) = paid_t(&self.look, good) else { return };
+        if self.facts().goods[good].travels == Travels::Signal {
+            // It comes to whoever listens, by no road.
+            return self.page.sellers(&self.look, good).iter().filter(|s| s.0 != self.id).for_each(|(_, price, sold)| each(*price, 0.0, *sold));
+        }
+        let Some(routes) = self.routes else { return };
         for (town, price, sold) in self.page.sellers(&self.look, good) {
             if *town != self.id
                 && let Some(Some(route)) = routes.loads.get(*town)

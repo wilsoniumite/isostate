@@ -92,6 +92,9 @@ pub(crate) struct Slot {
     pub fed: f32,
     /// Bought and used on the spot since the last week was added up.
     pub got: f32,
+    /// Pounds that a measure of it is worth for what the things that run on it give. Without end
+    /// where nothing shows what that is.
+    pub bears: f32,
 }
 
 /// Hours hired out under one promise.

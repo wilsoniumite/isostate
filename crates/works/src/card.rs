@@ -3,6 +3,7 @@
 
 use crate::Works;
 use crate::page::hands;
+use crate::prospect::Not;
 use crate::sums::*;
 use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value, WorksState};
@@ -11,6 +12,7 @@ pub fn card(all: &Works, look: &Look, thing: Thing) -> Option<Card> {
     match thing {
         Thing::Works(id) => Some(Card { of: thing, blocks: works(all, look, id)? }),
         Thing::Firm(id) => Some(Card { of: thing, blocks: firm(all, look, id)? }),
+        Thing::Good(id) => Some(Card { of: thing, blocks: good(all, look, id)? }),
         _ => None,
     }
 }
@@ -148,6 +150,51 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
     out.push(Block::Story);
     Some(out)
+}
+
+/// Towns of which the card of a good tells what would come of making it there.
+const TOWNS_TOLD: usize = 3;
+
+/// What would come of being the first to make a good where nobody sells it, in the largest towns:
+/// how many homes would have it, for the sake of what, what it would fetch and cost, and what has
+/// to be made along with it. It answers why there is no telephone in a town.
+fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
+    let mut towns: Vec<(u32, TownId)> = look.board.towns_alive().filter(|(_, t)| t.is_town()).map(|(id, t)| (t.everybody(), id)).collect();
+    towns.sort_unstable_by_key(|t| (std::cmp::Reverse(t.0), t.1));
+    let mut out = Vec::new();
+    for (_, town) in towns.into_iter().take(TOWNS_TOLD).filter(|t| !crate::demand::to_be_had(look, &[t.1], good)) {
+        let tried = crate::found::first(all, look, town, good);
+        // The best plan there is; where none pays, the way that comes nearest to it.
+        let nearest = |t: &crate::found::First| t.each.iter().flatten().fold(f64::INFINITY, |a, b| a.min(*b)) / t.buyers.best().max(1e-12);
+        let best = tried.iter().filter(|t| t.plan.is_ok()).max_by(|a, b| a.plan.as_ref().map_or(0.0, |p| p.worth).total_cmp(&b.plan.as_ref().map_or(0.0, |p| p.worth)));
+        let Some(t) = best.or_else(|| tried.iter().min_by(|a, b| nearest(a).total_cmp(&nearest(b)))) else { continue };
+        if out.is_empty() { out.push(Block::Heading(Word::new("works.first"))); }
+        let mut parts = Vec::new();
+        let value = match &t.plan {
+            Ok(p) => {
+                parts.extend([(Word::new("works.sum.price"), p.price_left), (Word::new("works.first.cost"), p.each)]);
+                p.why("works.why.founded")
+            }
+            Err(why) => {
+                let least = t.each.iter().flatten().fold(f64::INFINITY, |a, b| a.min(*b));
+                parts.push((Word::new("works.first.most"), t.buyers.best()));
+                if least.is_finite() { parts.push((Word::new("works.first.cost"), least)); }
+                match why {
+                    Not::Lacks => Said::new("works.first.lacks").with(Arg::Town(town)),
+                    Not::River => Said::new("works.first.river").with(Arg::Town(town)),
+                    Not::Dear => Said::new("works.first.too_dear").with(Arg::Town(town)),
+                    Not::Few => Said::new("works.first.too_few").with(Arg::Town(town)),
+                    Not::Coin(needs, has) => Said::new("works.first.coin").with(Arg::Town(town)).with(Arg::Number(*needs, Unit::Pounds)).with(Arg::Number(*has, Unit::Pounds)),
+                    Not::Step => Said::new("works.first.step").with(Arg::Town(town)),
+                    Not::Makers => Said::new("works.first.makers").with(Arg::Town(town)),
+                }
+            }
+        };
+        out.push(Block::Fact(Fact { term: Word::new("works.first.town"), value: Value::Thing(Thing::Town(town)), parts: Vec::new(), measure: None }));
+        out.push(Block::Fact(Fact { term: Word::new("works.first.would"), value: Value::Said(value), parts, measure: None }));
+        if let Some((with, _)) = t.buyers.with { out.push(fact("works.first.along", Value::Thing(Thing::Good(with)))); }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {

@@ -28,6 +28,9 @@ pub struct Board {
     /// By `people`.
     pub groups: Table<GroupId, GroupLine>,
     pub living: Table<TownId, LivingLine>,
+    /// What the homes of each town would give for things that they cannot have yet, or that
+    /// would be of no use to them: a lamp where there is no current. In the order of the goods.
+    pub wishes: Table<TownId, Vec<WishLine>>,
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,
@@ -87,6 +90,8 @@ impl Board {
         }
         out
     }
+    /// What homes in a town would have, if they could.
+    pub fn wishes(&self, town: TownId) -> &[WishLine] { self.wishes.get(town).map_or(&[], |w| w) }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
     }
@@ -267,6 +272,35 @@ pub struct LivingLine {
     pub schooled: f32,
     /// Where people went, most first.
     pub moved_to: Vec<(TownId, f32)>,
+}
+
+/// How many steps a wish has: from four times what the same comes to here now down to a
+/// thirty-second part of it, each half of the one before.
+pub const WISH_STEPS: usize = 8;
+
+/// What the homes of a town would give for something that serves them and that they do not have,
+/// because nobody sells it or because what it runs on is not to be had. A thing and everything it
+/// needs is one whole to them: a telephone without a line is worth nothing, and so is the line.
+/// So this says what the whole is worth, and whoever would make one part of it takes off what the
+/// other parts cost (`works::demand`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WishLine {
+    pub good: GoodId,
+    /// What it would mostly be had for. Of several things for one want homes have one or the
+    /// other, so what they would give for them cannot be added up.
+    pub want: WantId,
+    pub steps: [WishStep; WISH_STEPS],
+}
+
+/// At so many pounds a year for having one, with its wear, the waiting for what was paid and
+/// everything it uses, so many would stand in the homes. Of what is used up: at so many pounds for
+/// a measure with all it needs, so many measures a year.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WishStep {
+    pub pounds: f32,
+    pub many: f32,
+    /// In how many homes.
+    pub homes: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

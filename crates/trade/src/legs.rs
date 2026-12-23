@@ -55,7 +55,7 @@ impl Common {
         let pipe = || self.leg(from, to, true);
         let ways = || self.leg(from, to, false);
         match look.facts.goods[good].travels {
-            Travels::Never | Travels::Wire => None,
+            Travels::Never | Travels::Wire | Travels::Signal => None,
             Travels::Pipe => pipe(),
             Travels::Tank => match (pipe(), ways()) {
                 (Some(p), Some(w)) => Some(if p.tonne <= w.tonne { p } else { w }),

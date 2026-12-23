@@ -14,7 +14,7 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::{buying, life, making, purse, rooms, sickness, stakes, using, working};
 use base::*;
-use board::{LivingLine, Look, Tray};
+use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
 
 /// Everything a group may look at on a day.
@@ -256,6 +256,8 @@ pub(crate) struct Town {
     pub living: Living,
     pub hungry_since: Option<Day>,
     pub line: LivingLine,
+    /// What its homes would give for what they cannot have yet.
+    pub wishes: Vec<WishLine>,
     pub face: Face,
     pub touched: Day,
 }
@@ -311,6 +313,7 @@ impl Town {
             living: Living::default(),
             hungry_since: None,
             line: LivingLine::default(),
+            wishes: Vec::new(),
             face: Face::default(),
             touched: ctx.day,
         }
@@ -420,12 +423,27 @@ impl Town {
         let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
+        self.wishes = self.wish_for(ctx, groups);
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
         sickness::week(ctx, self, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
         self.add_up(ctx, groups, out);
         self.touched = ctx.day;
+    }
+
+    /// What the homes here would give for everything that somebody could make, or bring, and that
+    /// they cannot have or cannot use (`Shelf::wish`). Nobody dreams of what nobody knows how to
+    /// make: that has no cost here.
+    fn wish_for(&self, ctx: &Ctx, groups: &[Group]) -> Vec<WishLine> {
+        let goods = 0..ctx.kit.goods.len();
+        let mut out: Vec<WishLine> = goods
+            .filter(|h| self.shelf.offers[*h].sure <= 0.0 && !ctx.kit.goods[*h].serves.is_empty())
+            .filter(|h| cost::to_have(&ctx.look, self.id, ctx.kit.goods[*h].good).is_some())
+            .filter_map(|h| self.shelf.wish(ctx, groups, h))
+            .collect();
+        out.sort_by_key(|w| w.good);
+        out
     }
 
     /// Which share of what is spent here goes to which want, and what a living costs by it.

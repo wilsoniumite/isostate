@@ -209,6 +209,8 @@ impl World {
     pub fn givens(&self) -> &Givens { &self.givens }
     /// How its markets lie, for whoever tries the world without a picture.
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
+    /// What somebody in a town would come to who thought of being the first to make a good there.
+    pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// Asks the part it belongs to. Where several have something to say of a thing, what
     /// they say is joined, its owner's first.
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }

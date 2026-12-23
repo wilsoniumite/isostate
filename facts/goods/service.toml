@@ -3,7 +3,9 @@
 #
 # A service is made of hours, rooms and goods. It weighs nothing, cannot be carried, and what
 # is not used on the day is gone: `half_spoiled_days = 0.05` says that in the terms every good
-# has. Its hours are here by task, and one craft does what it is best at: a teacher is there
+# has. What is sent out to everybody is the exception to the first half of that: a broadcast, an
+# hour of a computer or of a model is made in one place and to be had in the whole region, with
+# nothing to pay for the way (`travels = "signal"`). Its hours are here by task, and one craft does what it is best at: a teacher is there
 # for the pupils, a doctor both judges and is there, and clerking falls to clerks.
 #
 # Nothing here gets cheaper by itself. A haircut takes as long in 2050 as in 1750, an office
@@ -872,7 +874,7 @@ key = "broadcasting"
 family = "service"
 measure = "month"
 half_spoiled_days = 0.05
-travels = "never"
+travels = "signal"
 common = 1930
 wikipedia = "Broadcasting"
 mark = "unchecked"
@@ -1094,7 +1096,7 @@ key = "rented_computing"
 family = "service"
 measure = "hour"
 half_spoiled_days = 0.05
-travels = "never"
+travels = "signal"
 common = 2010
 wikipedia = "Cloud computing"
 mark = "unchecked"
@@ -1118,7 +1120,7 @@ key = "ai_work"
 family = "service"
 measure = "hour"
 half_spoiled_days = 0.05
-travels = "never"
+travels = "signal"
 common = 2025
 wikipedia = "Generative artificial intelligence"
 mark = "chosen"

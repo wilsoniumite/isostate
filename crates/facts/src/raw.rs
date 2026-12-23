@@ -424,6 +424,10 @@ pub enum Travels {
     Tank,
     Pipe,
     Wire,
+    /// Heard or answered from afar, by waves or by lines that whoever takes it has already: a
+    /// broadcast, an hour of somebody's computer. The whole region is one market for it, and
+    /// the way there costs nothing.
+    Signal,
     OnFoot,
     /// A service, molten iron: used where it is made.
     Never,
