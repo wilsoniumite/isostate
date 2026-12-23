@@ -280,7 +280,12 @@ fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
     // would bring is no reason to hold out: whoever wants some goes and clears it
     // ([`crate::own`]), and then his hours stand here at what they bear there.
     let holds = maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS));
-    let gives_way = ctx.given(&GIVES_WAY) * (1.0 - holds);
+    // Of what the trade is said to pay they let go by degrees, and only of a part while others are
+    // still hired at it. Where next to nobody is, it is a memory and no wage: the mean of three
+    // years stands still when nothing is sold, and a village would wait for it beside unreaped corn.
+    let line = &ctx.look.board.wares[(town.id, ctx.kit.trade(trade).ware)];
+    let hired = if line.offered.is_some() { (line.sold.to_f64() / line.offered.to_f64()).min(1.0) } else { 1.0 };
+    let gives_way = maths::lerp(1.0, ctx.given(&GIVES_WAY), maths::sqrt(hired)) * (1.0 - holds);
     // Members of a union hold out together: they give way more slowly, and while there is
     // work for all of them they ask for a little more each time.
     let union = if own { town.times.union } else { 0.0 };

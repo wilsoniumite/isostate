@@ -318,8 +318,10 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         // agreed or what the trade pays.
                         let hours = t.amount.to_f64();
                         let wage = if t.coin.is_some() && hours > 0.0 { t.coin.to_f64() / hours } else { work[trade.index()].hour };
+                        // A place for one in a hundred is no comfort to the other ninety-nine.
+                        let part = (hours / g.idle().max(hours).max(1e-9)) as f32;
                         g.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
-                        g.idle_weeks *= 0.8;
+                        g.idle_weeks *= 1.0 - part;
                     }
                 }
                 Ware::Good(good) => {
