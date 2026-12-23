@@ -40,6 +40,10 @@ pub(crate) const UP_TO: f64 = 1.19;
 pub(crate) struct Offer {
     /// Pounds a measure when it was last for sale. Nought: never.
     pub price: f64,
+    /// What a measure of it costs beside that to have it brought to a village, as often as it
+    /// has to come from town; and the same over everybody who buys here.
+    pub far: f64,
+    pub haul: f64,
     /// Pounds for a unit of its main want, with what it uses up and what it wears.
     pub unit: f64,
     pub pull: f64,
@@ -137,6 +141,9 @@ pub(crate) struct Shelf {
     /// What a pound is worth to somebody who has only just enough to eat: a unit of food at the
     /// least a body can live on, by its price. Nought where there is no food for sale.
     pub edge: f64,
+    /// What villagers bought of each good in about a quarter, and how much of it came out from
+    /// the town. The rest was grown or made among them.
+    fetched: Vec<[f32; 2]>,
 }
 
 /// What a household would take of one good at each of four prices. Worked out once for the
@@ -201,6 +208,7 @@ impl Shelf {
         let (kit, wares) = (ctx.kit, ctx.look.facts.wares.len());
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
         let part = 1.0 / kit.wants.len().max(1) as f64;
+        self.fetched = vec![[0.0; 2]; kit.goods.len()];
         self.aisles = vec![Aisle { cold: 1.0, season: 1.0, part, ..Aisle::default() }; kit.wants.len()];
         // The market day of a ware in a town never changes, so it is looked up once.
         self.weekday = vec![0; wares];
@@ -227,7 +235,21 @@ impl Shelf {
         self.weekday.get(ware.index()).is_some_and(|d| *d as i32 == ctx.day.of_week())
     }
 
+    /// So much was bought by villagers, and so much of that has to be brought from town.
+    pub fn bought(&mut self, h: usize, all: f64, from_town: f64) {
+        if let Some(f) = self.fetched.get_mut(h) { *f = [f[0] + all as f32, f[1] + from_town as f32]; }
+    }
+
     fn read(&mut self, ctx: &Ctx, town: TownId, h: usize) {
+        // Whatever comes out from the town costs the carriage there, and what grows round the
+        // village does not.
+        let board = ctx.look.board;
+        let [all, from_town] = self.fetched[h];
+        let share = if all > 0.0 { (from_town / all).min(1.0) as f64 } else { 0.0 };
+        let villagers = board.towns.get(town).map_or(0.0, |t| t.country as f64 / t.everybody().max(1) as f64);
+        self.offers[h].far = ctx.kit.goods[h].tonnes * share * board.carters.get(town).map_or(0.0, |c| c.tonne as f64);
+        self.offers[h].haul = self.offers[h].far * villagers;
+        self.fetched[h] = self.fetched[h].map(|x| x * (1.0 - 7.0 / 91.0));
         let line = &ctx.look.board.wares[(town, ctx.kit.goods[h].ware)];
         // A source that nobody needed last week is as good as a price: somebody can buy there.
         let seen = line.price.or(line.next).filter(|p| p.0 > 0);
@@ -251,7 +273,7 @@ impl Shelf {
         if o.price > 0.0
             && let Some((w, _)) = self.main(ctx.kit, h)
         {
-            match self.unit(ctx, h, o.price) {
+            match self.unit(ctx, h, o.price + o.haul) {
                 Some(unit) => {
                     o.unit = unit;
                     o.pull = self.pull(ctx, w, unit) * self.liking(ctx, &o, ctx.kit.goods[h].novelty);
@@ -294,7 +316,7 @@ impl Shelf {
             if o.sure <= 0.0 {
                 return None;
             }
-            sum += o.price * much;
+            sum += (o.price + o.haul) * much;
         }
         Some(sum)
     }
@@ -482,7 +504,7 @@ impl Shelf {
             beside.map(|b| (self.offers[b].pull, self.offers[b].sure, self.offers[b].unit)).collect()
         });
         for n in 0..4 {
-            let price = o.price * RUNGS[n];
+            let price = (o.price + o.haul) * RUNGS[n];
             s.price[n] = price;
             let Some((w, _)) = main else { continue };
             let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };

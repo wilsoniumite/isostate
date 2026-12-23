@@ -134,6 +134,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 out.push((format!("{}.km_a_day", kinds[k].name), w.km as f64));
                 out.push((format!("{}.sound", kinds[k].name), w.sound as f64));
                 out.push((format!("{}.wait_days", kinds[k].name), w.wait_days as f64));
+                out.push((format!("{}.fed", kinds[k].name), c.fed_on[k] as f64));
                 out.push((format!("{}.tonne_km", kinds[k].name), c.fares[k].rate.tonne_km));
                 out.push((format!("{}.tonne_load", kinds[k].name), c.fares[k].rate.tonne_load));
                 // A kilometre of the vehicle it sends, taken apart.

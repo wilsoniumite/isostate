@@ -177,13 +177,13 @@ fn date(c: &Ctx) -> El<Act> {
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
-    let people: u32 = c.board().towns_alive().map(|(_, t)| t.people).sum();
+    let (people, towns) = c.board().towns_alive().fold((0u32, 0u32), |s, (_, t)| (s.0 + t.everybody(), s.1 + t.people));
     let mut kids = vec![
         row(8.0, vec![
             fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date"), act: None }),
             row(4.0, vec![
                 El::Icon { icon: c.icon("people"), size: 13.0, tip: None, act: None },
-                term(c.st.words.short(f64::from(people), Unit::Count), TextLook::Small, tip("term.people_in_towns").figure(c.figure(crate::figures::PEOPLE, record::At::Region))),
+                term(c.st.words.short(f64::from(people), Unit::Count), TextLook::Small, tip("term.all_people").figure(c.figure(crate::figures::ALL_PEOPLE, record::At::Region)).part("towns.card.people.town", f64::from(towns), Unit::Count).part("towns.card.people.land", f64::from(people - towns), Unit::Count)),
             ]),
         ]),
         row(6.0, vec![
@@ -350,6 +350,7 @@ pub(crate) fn kind_word(thing: Thing) -> &'static str {
     match thing {
         Thing::Region => "kind.region",
         Thing::Town(_) => "kind.town",
+        Thing::Village(_) => "kind.village",
         Thing::Tract(_) => "kind.tract",
         Thing::Site(_) => "kind.site",
         Thing::Street(_) => "kind.street",

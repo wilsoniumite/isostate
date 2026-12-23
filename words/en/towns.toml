@@ -141,7 +141,43 @@
 "tip.towns.card.landlords" = "Whoever owns a house takes its rent, and has to buy tiles, timber and a mason's hours to keep it up."
 "towns.card.so_many_rooms" = "{0} rooms"
 
+# ------------------------------------------------------------------ the card of a village
+
+"towns.card.village" = "The village"
+"towns.card.village.people" = "People"
+"tip.towns.card.village.people" = "Those who rent rooms in its lanes: farm people, and the smiths and weavers who work for them."
+"towns.card.village.began" = "Began"
+"towns.card.village.gone" = "Nobody lives there since"
+"towns.card.village.market" = "Holds a market"
+"tip.towns.card.village.market" = "A town only ever comes about by giving a village a market. It kept its name."
+"towns.card.village.sells" = "Buys and sells in"
+"tip.towns.card.village.sells" = "A village has no prices of its own. What its people buy there costs the town's price and the carriage, and what they send there brings so much less. What they grow and eat among themselves never sees the town."
+"towns.card.village.way" = "To market"
+"tip.towns.card.village.way" = "By road, or over the fields where that is shorter. A farm family goes there some nine times a year."
+"towns.card.village.tonne" = "To bring a tonne"
+"tip.towns.card.village.tonne" = "What the town's carrier asks on his weekly round, by how far this village is."
+"towns.card.village.why" = "A market here?"
+"towns.card.village.no_market" = "Why there is none yet"
+"tip.towns.card.village.no_market" = "Every village asks this once a year. A market is worth having when the walking and carting it saves is more than the work of those who keep it. A full one takes some six hundred workers, because every good needs two who compete for its sale. Where nobody can reach another market, two dozen are enough for a post."
+"towns.card.village.market.not_yet" = "A market here would save people {0} hours a year and take {1} to keep. Not yet."
+"towns.card.village.market.no_post" = "No market is within reach. A small one here would save {0} hours a year and take {1} to keep. Not yet."
+"towns.card.village.market.soon" = "A market here would save people {0} hours a year and take {1} to keep. It will be founded when somebody next asks."
+"towns.card.village.market.nobody" = "A market here would save {0} hours a year and take {1} to keep, but nobody lives here who could keep it."
+"towns.card.village.market.shut" = "You ended a market here. It would save people {0} hours a year and take {1} to keep."
+"towns.card.village.would_come" = "Would come here"
+"tip.towns.card.village.would_come" = "Everybody who has it nearer to this village than to the market they go to now."
+"towns.card.village.at_the_door" = "within an hour's walk"
+"towns.card.village.land" = "On so much land"
+"tip.towns.card.village.land" = "This land would sell here if you gave the village a market."
+"towns.card.village.houses" = "Houses"
+"towns.card.village.lanes" = "Lanes"
+"towns.card.village.stands" = "Here too"
+"tip.towns.card.village.stands" = "A church, a mill or a pit beside the houses."
+"towns.card.village.hands" = "{0} workers"
+
 # ------------------------------------------------------------------ the card of a street
+
+"towns.card.of_village" = "Village"
 
 "towns.card.street" = "Street"
 "towns.card.town" = "Town"

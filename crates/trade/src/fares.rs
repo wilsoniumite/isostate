@@ -219,9 +219,14 @@ pub(crate) fn first(look: &Look) -> Rates {
     rates(look, fares.iter().map(|f| f.rate).collect())
 }
 
-/// What the carriers of an old country wear out and burn in a year for so many people, on the
-/// roads that carts have worn, at the first prices.
-pub(crate) fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> {
+/// Tonne-kilometres a year that carriers of an old country are used to: between one town and the
+/// next, for everybody, and out to the villages, for those who live there. By this the first
+/// yards are filled, and by this the beasts are bred for them.
+pub(crate) fn first_hauls(look: &Look, people: f64, villagers: f64) -> [f64; 2] { [people * look.given(&FIRST_HAULS), villagers * look.given(&FIRST_ROUNDS)] }
+
+/// What the carriers of an old country wear out and burn in a year for so many people, of whom
+/// some live in the villages, on the roads that carts have worn, at the first prices.
+pub(crate) fn old_hauls(look: &Look, people: f64, villagers: f64) -> Vec<(GoodId, f64)> {
     let hour = look.given(&cost::given::FIRST_WAGE);
     let sees = Sees {
         price: &|g| cost::to_have(look, TownId(0), g).filter(|p| *p > 0.0),
@@ -242,7 +247,7 @@ pub(crate) fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> {
     let fares = fares(&sees, look.facts);
     let Some(k) = worn_road(look, &fares) else { return Vec::new() };
     let Some(c) = kinds[k].carriers.get(fares[k].rate.carrier as usize) else { return Vec::new() };
-    let km = people * look.given(&FIRST_HAULS) / c.carries_t.max(1e-6);
+    let km = first_hauls(look, people, villagers).iter().sum::<f64>() / c.carries_t.max(1e-6);
     let mut out: Vec<(GoodId, f64)> = c.burns.iter().map(|(g, n)| (*g, n * km)).collect();
     if let Some(v) = c.vehicle { out.push((v, km / c.life_km.max(1.0))); }
     out
@@ -329,7 +334,11 @@ pub(crate) fn from_elsewhere(look: &Look, rate: Rate, kind: WayKindId) -> Fare {
 
 /// Adds what it costs where there is no way at all: as on the narrowest way that feet have
 /// worn, and harder.
-fn rates(look: &Look, kinds: Vec<Rate>) -> Rates {
+///
+/// Whoever goes on a path, with a pack horse or a basket, goes on a road as well. Where oats
+/// are so dear that no cart pays, loads go on somebody's back: along the road, and not through
+/// the hedges beside it.
+fn rates(look: &Look, mut kinds: Vec<Rate>) -> Rates {
     let path = look
         .facts
         .way_kinds
@@ -338,6 +347,12 @@ fn rates(look: &Look, kinds: Vec<Rate>) -> Rates {
         .min_by(|a, b| a.1.wide_m.total_cmp(&b.1.wide_m).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id);
     let mut open = path.and_then(|p| kinds.get(p.index()).copied()).unwrap_or(Rate { tonne_km: 1.0, person_km: 0.0, hours_km: 0.25, ..Rate::default() });
+    if let Some(on_path) = path.and_then(|p| kinds.get(p.index()).copied()) {
+        for (r, k) in kinds.iter_mut().zip(look.facts.way_kinds.rows()) {
+            let walked = k.medium == Medium::Road && k.carriers.iter().any(|c| c.vehicle.is_none() && c.carries_t <= 0.0);
+            if walked && on_path.tonne_km < r.tonne_km { (r.tonne_km, r.tonne_m_up) = (on_path.tonne_km, on_path.tonne_m_up); }
+        }
+    }
     let harder = look.given(&OPEN_HARDER);
     open.tonne_km *= harder;
     open.tonne_m_up *= harder;

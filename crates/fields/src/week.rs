@@ -114,7 +114,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     let mut out = Tray::new();
     let mut changes = Vec::new();
     prices::look_round(look, rows.lay, town, tf, monthly);
-    whole(rows, tf, list);
+    whole(look, rows, tf, list);
     crowds(look, rows, town, tf, list);
     let work = count_work(look, rows, tf, list);
     for job in 0..JOBS {
@@ -142,17 +142,25 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
 }
 
 /// Sums over the town's tracts.
-fn whole(rows: &Rows, tf: &mut TownFarm, list: &[u32]) {
-    let (mut ha, mut road, mut rent) = (0.0f64, 0.0f64, 0.0f64);
+fn whole(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32]) {
+    let (mut ha, mut road, mut rent, mut hours) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let lay = rows.lay;
+    let cart = lay.cart_way.and_then(|k| look.board.rates.by_kind.get(k)).map_or(0.0, |r| r.tonne_km);
     for i in list {
         let i = *i as usize;
         let here = farmed(&rows.ground[i]) as f64;
         ha += here;
-        road += here * rows.farms[i].road.tonne as f64;
+        let r = rows.farms[i].road;
+        road += here * r.tonne as f64;
+        // With a cart all the way; or less, where a better way makes it so much cheaper than a
+        // cart on a worn track.
+        let by_cart = r.km as f64 * lay.cart_crew + lay.cart_load;
+        hours += here * if cart > 0.0 { by_cart.min(r.tonne as f64 / cart * lay.cart_crew) } else { by_cart };
         rent += here * rows.farms[i].rent.max(0.0) as f64;
     }
     tf.farmed_ha = ha as f32;
     tf.road = (road / ha.max(1e-6)) as f32;
+    tf.road_h = (hours / ha.max(1e-6)) as f32;
     tf.rent = (rent / ha.max(1e-6)) as f32;
     let earns = |i: u32| farmed(&rows.ground[i as usize]) * rows.farms[i as usize].rent.max(0.0);
     tf.best_ground = list.iter().copied().filter(|i| earns(*i) > 0.0).max_by(|a, b| earns(*a).total_cmp(&earns(*b)).then(b.cmp(a))).map(TractId);
@@ -167,10 +175,11 @@ fn by_hand(lay: &Lay, tf: &TownFarm, job: usize, level: f32) -> f32 {
     }
 }
 
-/// What a measure leaves a farmer after the road, at the town's own view of the price.
+/// What a measure leaves a farmer after the road, at the town's own view of the price. The
+/// road is paid for as much of it as goes there.
 fn net(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 {
     let g = &look.facts.goods[lay.goods[k as usize]];
-    let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { road as f64 * g.weight_t };
+    let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { road as f64 * g.weight_t * (1.0 - tf.stays(k as usize)) };
     (tf.price(k) - way).max(0.0)
 }
 
@@ -275,7 +284,7 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
     let mut worth = vec![0.0f64; lay.goods.len()];
     for (k, w) in worth.iter_mut().enumerate() {
         let g = &look.facts.goods[lay.goods[k]];
-        let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t };
+        let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t * (1.0 - tf.stays(k)) };
         *w = (prices::now(look, lay, town, tf, k as u16) - way).max(0.0);
     }
     let each = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| worth[*k as usize] / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);

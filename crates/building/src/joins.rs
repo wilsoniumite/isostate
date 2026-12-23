@@ -157,12 +157,32 @@ pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     const GOES_KM: f64 = 1000.0;
     let ask = LineAsk { kind, from, to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
-    look.ways.find_line(look.land, look.facts, &ask, &ByFoot { land: look.land, day: look.day })
+    look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))
 }
 
 /// What a carter who breaks a track minds: length, work with the spade, and other people's
 /// walls. He goes round a yard and round a row of houses, and down a street if there is one.
-struct ByFoot<'a> { land: &'a Land, day: Day }
+struct ByFoot<'a> {
+    land: &'a Land,
+    day: Day,
+    /// Whatever has walls round about, looked up once: what lies within these bounds need not
+    /// be asked of the whole country for every square a short track might cross.
+    known: Option<(Bounds, Vec<(Bounds, SiteId)>, Vec<(Bounds, StreetId)>)>,
+}
+
+impl ByFoot<'_> {
+    fn between<'a>(look: &Look<'a>, from: Spot, to: Spot) -> ByFoot<'a> {
+        const SHORT_M: f64 = 10_000.0;
+        let far = from.far(to);
+        let known = (far < SHORT_M).then(|| {
+            let around = Bounds::of(&[from, to]).grown(far + 1000.0);
+            let sites = look.land.sites_in(&around, look.day).into_iter().filter(|s| !matches!(look.land.sites[*s].what, SiteUse::Way(_))).map(|s| (look.land.sites[s].edge.bounds(), s)).collect();
+            let streets = look.land.streets_in(&around, look.day).into_iter().filter(|s| !look.land.streets[*s].houses.is_empty()).map(|s| (Bounds::of(&look.land.streets[s].line.0).grown(PLOTS_M), s)).collect();
+            (around, sites, streets)
+        });
+        ByFoot { land: look.land, day: look.day, known }
+    }
+}
 
 /// How far from the middle of a street its houses and gardens begin and end.
 const STREET_M: f64 = 5.0;
@@ -181,11 +201,20 @@ impl ways::LinePrices for ByFoot<'_> {
         const GARDENS: f64 = 10.0;
         let here = Bounds { lo: at, hi: at };
         let in_a_yard = |id: &SiteId| { let s = &self.land.sites[*id]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) };
-        if self.land.sites_in(&here, self.day).iter().any(in_a_yard) { return None; }
+        let known = self.known.as_ref().filter(|k| k.0.holds(at));
+        let yard = match known {
+            Some((_, sites, _)) => sites.iter().any(|(b, s)| b.holds(at) && in_a_yard(s)),
+            None => self.land.sites_in(&here, self.day).iter().any(in_a_yard),
+        };
+        if yard { return None; }
         let built_on = |id: &StreetId| {
             let s = &self.land.streets[*id];
             !s.houses.is_empty() && s.line.nearest(at).is_some_and(|n| n.2 > STREET_M && n.2 < PLOTS_M)
         };
-        Some(if self.land.streets_in(&here.grown(PLOTS_M), self.day).iter().any(built_on) { GARDENS } else { FIELD })
+        let gardens = match known {
+            Some((_, _, streets)) => streets.iter().any(|(b, s)| b.holds(at) && built_on(s)),
+            None => self.land.streets_in(&here.grown(PLOTS_M), self.day).iter().any(built_on),
+        };
+        Some(if gardens { GARDENS } else { FIELD })
     }
 }

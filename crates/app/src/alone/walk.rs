@@ -423,6 +423,11 @@ pub(crate) fn eye_at(sight: &Sight, at: Option<&str>, far: Option<f64>, turn: f3
         Some("largest") => (sight.board.towns[largest(&sight.board)?].middle, 2500.0),
         Some(place) => match numbers(place).as_deref() {
             Some([east, north]) => (Spot::from_m(east * 1000.0, north * 1000.0), 2500.0),
+            // A village by its name, or the largest: "village:Foxham".
+            _ if place.starts_with("village:") => match thing(place, sight)? {
+                Thing::Village(v) => (sight.board.villages[v].at, 1500.0),
+                _ => (sight.board.towns[largest(&sight.board)?].middle, 2500.0),
+            },
             _ => (sight.board.towns[town_of(sight, place)?].middle, 2500.0),
         },
     };
@@ -468,6 +473,15 @@ fn thing(text: &str, sight: &Sight) -> Result<Thing, String> {
     Ok(match kind {
         "region" => Thing::Region,
         "town" => Thing::Town(match number { Some(n) => TownId(n), None => town_of(sight, name)? }),
+        // By its name, or the largest there is, in a town's country or anywhere.
+        "village" => {
+            let named = b.villages_alive().find(|(_, v)| v.name.eq_ignore_ascii_case(name)).map(|v| v.0);
+            Thing::Village(match (number, named) {
+                (Some(n), _) => VillageId(n),
+                (_, Some(v)) => v,
+                _ => best(b.villages_alive().map(|(i, v)| (i, v.town, f64::from(v.people))), &within)?.ok_or_else(|| none("village"))?,
+            })
+        }
         "good" => Thing::Good(GoodId(fact!(f.goods, "good"))),
         "recipe" => Thing::Recipe(RecipeId(fact!(f.recipes, "recipe"))),
         "idea" => Thing::Idea(IdeaId(fact!(f.ideas, "idea"))),
@@ -509,7 +523,7 @@ fn thing(text: &str, sight: &Sight) -> Result<Thing, String> {
         "reach" => Thing::Reach(ReachId(number.unwrap_or(0))),
         "lake" => Thing::Lake(LakeId(number.unwrap_or(0))),
         other => {
-            const KINDS: [&str; 22] = ["region", "town", "tract", "site", "street", "link", "bed", "reach", "lake", "works", "firm", "group", "bank", "project", "good", "recipe", "idea", "law", "trade", "want", "way_kind", "plant"];
+            const KINDS: [&str; 23] = ["region", "town", "village", "tract", "site", "street", "link", "bed", "reach", "lake", "works", "firm", "group", "bank", "project", "good", "recipe", "idea", "law", "trade", "want", "way_kind", "plant"];
             return Err(unknown("kind of thing", other, KINDS.iter().map(|k| k.to_string())));
         }
     })

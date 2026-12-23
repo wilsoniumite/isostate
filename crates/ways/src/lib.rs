@@ -61,7 +61,9 @@ mod trip;
 mod water;
 mod words;
 
-pub use given::GIVENS;
+pub use given::{FERRY_KM, GIVENS};
+pub use ground::wade_km;
+pub use reach::Sends;
 
 use base::geo::Bounds;
 use base::*;
@@ -103,7 +105,7 @@ pub struct Node {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum NodeWhat { Town(TownId), Gate(SiteId), Junction, Ford, Landing, Quay(SiteId), Station(SiteId), Farmland(TractId), Edge }
+pub enum NodeWhat { Town(TownId), Village(VillageId), Gate(SiteId), Junction, Ford, Landing, Quay(SiteId), Station(SiteId), Farmland(TractId), Edge }
 
 /// One way between two nodes, on the ground it really takes.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -219,6 +221,10 @@ pub struct Reaching {
     pub next_km: f32,
 }
 
+/// What farmers, villagers and their carriers bring over a link in a day, one way.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Carted { pub link: LinkId, pub forth: bool, pub tonnes: f32, pub people: f32 }
+
 impl Ways {
     pub fn new() -> Ways { Ways::default() }
     /// The rivers, lakes and sea lanes that are there without anybody building.
@@ -232,8 +238,11 @@ impl Ways {
     }
     /// The two markets nearest to every tract in use, all found in one sweep outward from
     /// every town at once, over open ground and along the ways.
-    pub fn reaching(&self, land: &Land, towns: &[(TownId, NodeId)], rates: &Rates, all: &Catalogue) -> Table<TractId, Reaching> {
-        reach::reaching(self, land, towns, rates, all)
+    ///
+    /// Everything that `sends` says of a tract is let run to its market by the same way, and
+    /// what that comes to on each link is given beside it: these are the carts on the lanes.
+    pub fn reaching(&self, land: &Land, towns: &[(TownId, NodeId)], rates: &Rates, all: &Catalogue, sends: Sends) -> (Table<TractId, Reaching>, Vec<Carted>) {
+        reach::reaching(self, land, towns, rates, all, sends)
     }
     /// One route, for a question with one answer. Off the ways it goes over open ground.
     pub fn route(&self, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Route> {
