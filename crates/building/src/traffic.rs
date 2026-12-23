@@ -100,7 +100,8 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
     let now_t = loads.map_or(open.tonne_km * km + 2.0 * open.tonne_load, |r| r.tonne);
     let now_p = people.map_or((open.person_km + open.hours_km * hour) * km, |r| r.tonne);
     // What passes all along the present way, wherever it comes from, is what the quietest
-    // stretch of it sees.
+    // stretch of it sees, but for the carts that go to market there. Those are on every stretch,
+    // and nowhere the same ones.
     let least = |links: &[(LinkId, bool)], of: fn(&ways::Link) -> f32| {
         links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).map(of).fold(f32::INFINITY, f32::min)
     };
@@ -109,8 +110,8 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
         Some(r) if !r.links.is_empty() => least(&r.links, of) as f64 * turns,
         _ => 0.0,
     };
-    let tonnes = passes(loads, |l| l.tonnes[0] + l.tonnes[1]).max(pair.tonnes as f64);
-    let people = passes(people, |l| l.people[0] + l.people[1]);
+    let tonnes = passes(loads, |l| (l.tonnes[0] + l.tonnes[1] - l.near[0]).max(0.0)).max(pair.tonnes as f64);
+    let people = passes(people, |l| (l.people[0] + l.people[1] - l.near[1]).max(0.0));
     let worth_t = if pair.tonnes > 0.0 { (pair.coin / pair.tonnes) as f64 } else { now_t };
     (now_t > 0.0 || now_p > 0.0).then_some(Case { tonnes, people, worth_t, now: [now_t, now_p], hour })
 }

@@ -525,9 +525,11 @@ impl Part for Trade {
         // Farmers and villagers were on the lanes too. A seventh of the links each day, with a
         // week's carts on each.
         let weekday = look.day.of_week() as u32;
-        for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { passing.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
+        let mut near = Passing::default();
+        near.near = true;
+        for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { near.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
         self.on_foot(look, weekday, &mut passing);
-        passing.tell(look, |act| tray.way(Party::Nobody, 0, act));
+        for all in [passing, near] { all.tell(look, |act| tray.way(Party::Nobody, 0, act)); }
     }
 
     fn post(&self, night: &Night, board: &mut Board) {

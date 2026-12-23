@@ -171,7 +171,7 @@ impl Fair {
 #[allow(clippy::too_many_arguments)]
 fn go(look: &Look, tray: &mut Tray, who: Party, from: TownId, link: LinkId, forth: bool, tonnes: f64, people: f64) {
     let Some(l) = look.ways.links.get(link).filter(|l| l.closed.is_none()) else { return };
-    tray.way(who, 0, WayAct::Pass { link, forth, tonnes: tonnes as f32, people: people as f32 });
+    tray.way(who, 0, WayAct::Pass { link, forth, tonnes: tonnes as f32, people: people as f32, near: false });
     let due = Coin::from_f64((l.toll[0].to_f64() * tonnes + l.toll[1].to_f64() * people) * l.length_m / 1000.0);
     if due.is_none() || l.owner == Party::Nobody { return; }
     if let (Some(purse), Some(to)) = (look.books.purse_at(who, from), look.books.purses_of(l.owner).first().copied()) {

@@ -83,12 +83,13 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             }
             Ok(WayDone::Done)
         }
-        WayAct::Pass { link, forth, tonnes, people } => {
+        WayAct::Pass { link, forth, tonnes, people, near } => {
             let id = standing(w, link)?;
             let l = &mut w.links[id];
             let i = if forth { 0 } else { 1 };
             if tonnes.is_finite() { l.passed[i] += tonnes.max(0.0); }
             if people.is_finite() { l.passed[2 + i] += people.max(0.0); }
+            for (sum, n) in l.passed_near.iter_mut().zip([tonnes, people]) { if near && n.is_finite() { *sum += n.max(0.0); } }
             Ok(WayDone::Done)
         }
         WayAct::Mend { link, by } => {
@@ -154,6 +155,7 @@ impl Ways {
             let l = &mut self.links[id];
             if l.closed.is_some() { continue; }
             let [a, b, c, d] = std::mem::take(&mut l.passed);
+            let near = std::mem::take(&mut l.passed_near);
             let glide = |mean: &mut f32, passed: f32| {
                 *mean = *mean * keeps + passed / days as f32 * (1.0 - keeps);
                 // Less than a gram a day is nothing.
@@ -163,6 +165,7 @@ impl Ways {
             glide(&mut l.tonnes[1], b);
             glide(&mut l.people[0], c);
             glide(&mut l.people[1], d);
+            for (mean, n) in l.near.iter_mut().zip(near) { glide(mean, n); }
             self.note_feeling(id);
         }
     }
@@ -393,7 +396,7 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
             let o = &w.links[old];
             let same = o.ends[0] == m[0].node;
             let turn = |x: [f32; 2]| if same { x } else { [x[1], x[0]] };
-            (link.tonnes, link.people) = (turn(o.tonnes), turn(o.people));
+            (link.tonnes, link.people, link.near) = (turn(o.tonnes), turn(o.people), o.near);
         }
         let id = w.add_link(link);
         if let Some(old) = old { w.shut(old, Some(id), day); }

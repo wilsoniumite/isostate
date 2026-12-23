@@ -246,12 +246,14 @@ impl Ways {
             sound: 1.0,
             tonnes: [0.0; 2],
             people: [0.0; 2],
+            near: [0.0; 2],
             boats,
             top_water,
             felt: 1.0,
             became: None,
             was: Vec::new(),
             passed: [0.0; 4],
+            passed_near: [0.0; 2],
         };
         link.lay(strip, climb);
         link
@@ -303,7 +305,7 @@ impl Ways {
         let l = &mut self.links[id];
         l.closed = Some(day);
         l.became = became;
-        l.passed = [0.0; 4];
+        (l.passed, l.passed_near) = ([0.0; 4], [0.0; 2]);
         let ends = l.ends;
         for e in ends {
             let alone = !self.nodes[e].links.iter().any(|l| self.links[*l].closed.is_none());

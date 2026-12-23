@@ -134,6 +134,10 @@ pub struct Link {
     /// What passed in the last thirty days, each way: tonnes and travellers a day.
     pub tonnes: [f32; 2],
     pub people: [f32; 2],
+    /// Of these, both ways together, what goes no further than its own market: the carts of farms
+    /// and works, the carriers' rounds, and whoever walks in from a village. A road carries some all
+    /// along, and none of it would go by a new line between two towns.
+    pub near: [f32; 2],
     /// Which part of a full load a boat carries on it in each month, in 255ths: low water
     /// takes some of it and ice all. 255 all year on land.
     pub boats: [u8; 12],
@@ -149,6 +153,7 @@ pub struct Link {
     pub was: Vec<(Day, WayKindId)>,
     /// What passed since it was last smoothed: tonnes each way, people each way.
     pub(crate) passed: [f32; 4],
+    pub(crate) passed_near: [f32; 2],
 }
 
 /// A stretch of a link by what carries it.
@@ -408,8 +413,9 @@ pub enum WayAct {
     Hand { link: LinkId, to: Party },
     /// Everything somebody owned passes to somebody else.
     PassOn { from: Party, to: Party },
-    /// What passed today, to be smoothed into `tonnes` and `people`.
-    Pass { link: LinkId, forth: bool, tonnes: f32, people: f32 },
+    /// What passed today, to be smoothed into `tonnes` and `people`; and into `near` if it only
+    /// went to its own market or came from there.
+    Pass { link: LinkId, forth: bool, tonnes: f32, people: f32, near: bool },
     Mend { link: LinkId, by: f32 },
     /// A day's wear on everything; what nobody uses or mends grows over.
     Weather { days: i32 },
