@@ -14,7 +14,7 @@ at_once = int(sys.argv[3]) if len(sys.argv) > 3 else 4
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEPS, WIDE, HIGH = 5, 96, 80
 # What a setting does shows best on one of these.
-LAYER = {"coal": "black_coal", "ore": "hematite", "oil": "crude_oil", "ice_ages": "ice", "ice_cycles": "ice", "deep_time": "rock", "plates": "plates", "plate_speed": "crust"}
+LAYER = {"coal": "brown_coal", "ore": "hematite", "oil": "crude_oil", "ice_ages": "ice", "ice_cycles": "ice", "deep_time": "rock", "plates": "plates", "plate_speed": "crust"}
 
 listed = subprocess.run([program, "look", "--settings"], capture_output=True, text=True, encoding="utf-8").stdout
 knobs = []

@@ -60,7 +60,7 @@ fn kept(st: &State) -> El<Act> {
         lines_of(4.0, 5, crate::globe::READY.iter().enumerate().map(|(n, p)| {
             let word = format!("planet.ready.{}", p.key);
             let here = g.planet.as_ref().is_some_and(|x| x.name == st.w(&word) && x.settings.seed == p.seed);
-            El::Picture { picture: st.gallery.carried(p.key, p.picture), wide: 38.0, high: 31.0, on: here, tip: Some(tip(word)), act: ready.then_some(Act::Ready(n)) }
+            El::Picture { picture: st.gallery.carried(p.key, p.picture), wide: 35.0, high: 28.0, on: here, tip: Some(tip(word)), act: ready.then_some(Act::Ready(n)) }
         }).collect()),
         faint(st.w("planet.ready_made")),
         lines_of(5.0, 2, PRESETS.iter().enumerate().map(|(n, p)| tipped(st.w(p.0), Act::Preset(n), tip(p.0))).collect()),

@@ -48,8 +48,8 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         told.push(faint(st.say(&ago(g.kept))));
         let mut kids = vec![picture, fill(column(2.0, told))];
         match (&g.fits, open) {
-            (Fits::Whole, Some(act)) => kids.push(button(st.w("games.go_on"), act)),
-            (_, Some(act)) => kids.push(tipped(st.w("games.live_again"), act, tip("games.live_again"))),
+            (Fits::Whole, Some(act)) => kids.push(high(30.0 * k, button(st.w("games.go_on"), act))),
+            (_, Some(act)) => kids.push(high(30.0 * k, tipped(st.w("games.live_again"), act, tip("games.live_again")))),
             _ => {}
         }
         if !matches!(g.fits, Fits::No { .. }) {

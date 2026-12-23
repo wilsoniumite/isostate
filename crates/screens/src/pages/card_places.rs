@@ -477,7 +477,14 @@ fn reach(c: &Ctx, id: ReachId, out: &mut Vec<El<Act>>) {
     // Falling water: a cubic metre a second that drops a metre is ten kilowatts.
     out.push(pair(term(c.w("river.fall"), TextLook::Body, tip("river.fall")), row(6.0, vec![small(c.num(f64::from(r.fall_m), Unit::Metres)), small(c.num(f64::from(mean * r.fall_m) * 9.81, Unit::Kilowatts))])));
     if r.tidal { out.push(small(c.w("river.tidal"))); }
-    if let Some(d) = r.down { out.push(pair(small(c.w("river.down")), thing_link(c, Thing::Reach(d)))); }
+    // Past all of its own stretches, to the river it ends in.
+    let (names, reaches) = (c.sight.land.names(), &c.sight.land.reaches);
+    let own = names.river(id).map(|l| &l.name);
+    let mut down = r.down;
+    for _ in 0..reaches.len() {
+        match down { Some(d) if own.is_some() && names.river(d).map(|l| &l.name) == own => down = reaches.get(d).and_then(|r| r.down), _ => break }
+    }
+    if let Some(d) = down { out.push(pair(small(c.w("river.down")), thing_link(c, Thing::Reach(d)))); }
 }
 
 fn lake(c: &Ctx, id: LakeId, out: &mut Vec<El<Act>>) {
