@@ -46,6 +46,9 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
         let step = 1000.0 / years.max(1.0);
         let by = whole(step, "how much") as i32;
         tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: sid, row: h.row(), by: [by, by] });
+        // Where there is no town any more nobody lets rooms, and so nobody has counted those that the
+        // last to go have left.
+        if !t.stands() && h.empty < h.count { tray.ground(h.owner, NO_ANSWER, GroundAct::Empty { street: sid, row: h.row(), empty: h.count }); }
 
         // What is down after this winter. The worst go first, and only where nobody lives.
         let after = Houses { worn: h.worn.map(|w| (w as i32 + by).min(u16::MAX as i32) as u16), ..*h };
