@@ -175,7 +175,8 @@ pub struct Meeting {
     pub left: Amount,
     /// The cheapest source not needed: how far the price is from its next step.
     pub next: Option<Price>,
-    /// The most anybody would have given who went without.
+    /// What those would have given who went without: a tenth of all they wanted was wanted at
+    /// this price or more.
     pub turned_away: Option<Price>,
     /// How much another maker could have sold. When everything was sold, that is what more
     /// would have been bought at the ask of the last source, before the price climbed:

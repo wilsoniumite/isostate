@@ -43,7 +43,7 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting 
         // all of it is what somebody could sell who made it.
         out.unmet = Amount(bids.iter().fold(0i64, |sum, b| sum.saturating_add(wish(b))));
         out.short = out.unmet;
-        out.turned_away = keenest(bids, i64::MAX);
+        out.turned_away = in_earnest(bids, i64::MAX);
         return out;
     };
 
@@ -63,7 +63,7 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting 
         // Even the cheapest asks more than anybody gives.
         _ if from == 0 => {
             out.next = Some(Price(first.0));
-            out.turned_away = keenest(bids, i64::MAX);
+            out.turned_away = in_earnest(bids, i64::MAX);
             return out;
         }
         // All that are needed are used up. The price climbs, at most to the next source.
@@ -84,7 +84,7 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting 
     out.sold = Amount(sold);
     out.left = Amount(offered - sold);
     out.next = next.map(Price);
-    out.turned_away = if out.unmet.is_some() { Some(Price(price)) } else { keenest(bids, price) };
+    out.turned_away = if out.unmet.is_some() { Some(Price(price)) } else { in_earnest(bids, price) };
     out
 }
 
@@ -166,6 +166,31 @@ fn wish(bid: &Bid) -> i64 {
         coin -= costs(some, most.0);
     }
     amount
+}
+
+/// How much of all that was wanted in vain has to be wanted at a price before it is told as what
+/// people would give.
+const IN_EARNEST: f64 = 0.1;
+
+/// What people offered who went without: the price at which a tenth of all that they wanted would
+/// still have been bought. The very highest offer says nothing. A builder whose house waits for
+/// one nail would give a thousand pounds for it, and whoever took that for the price of nails
+/// would found a works on it, reckon its walls by it, and offer more for the next nail.
+fn in_earnest(bids: &[Bid], below: i64) -> Option<Price> {
+    let mut offers: Vec<(i64, i64)> = Vec::with_capacity(bids.len() * 2);
+    for bid in bids {
+        let mut coin = bid.spend.0;
+        for (most, more) in bid.steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
+            if coin <= 0 { break; }
+            let some = within(more.0, coin, most.0);
+            coin -= costs(some, most.0);
+            if some > 0 && most.0 < below { offers.push((most.0, some)); }
+        }
+    }
+    offers.sort_unstable_by(|a, b| b.cmp(a));
+    let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
+    let mut so_far = 0.0;
+    offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
 }
 
 /// The highest price named below a price, by anybody who has coin.

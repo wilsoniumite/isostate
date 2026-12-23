@@ -158,7 +158,7 @@ pub struct WareLine {
     pub used: Amount,
     pub came: Amount,
     pub went: Amount,
-    /// The cheapest source not needed, and the most offered by who went without. The first
+    /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
     pub next: Option<Price>,
