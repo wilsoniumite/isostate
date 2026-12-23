@@ -119,3 +119,21 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   makes.
 * The crowd in the sounds comes from people() in sound/src/made/towns.rs, one number for a town.
   Nobody has listened yet.
+
+## What the player has now, and where it is thin (23 December 2026)
+
+* A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
+  two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
+  cannot be shown early. A packed copy can bring them made, at 260 MB each.
+* The strips beside a planet's settings show one planet, number 26, on a coarse net. For settings that
+  move the continents (plates, stiff crust, wear) the five pictures differ by chance as much as by the
+  setting; five numbers side by side would tell more.
+* `FORM` was not raised when villages came into what a year keeps, so a game from before says "Whole"
+  on the page of kept games. It is lived again when opened, and says so, but only then.
+* Countries on the map are kinds of ground (moor, woods, vale). Woods are guessed from rain and soil and
+  not from the trees that `fields` puts there, so a wood can have a name and few trees.
+* Hills, bays and rivers cannot be renamed by the player yet. Only the first page of a game's own words is
+  in the language of the reader: names are English in every language.
+* The scripts for macOS and Linux and the workflow have never been run, only read and checked for slips.
+* Deaths beyond the usual are told against 35 in a thousand a year at most (`marks.rs`), by memory of
+  Wrigley and Schofield.

@@ -206,7 +206,7 @@ fn ready_made(st: &State, wide_: f32) -> El<Act> {
     let card = |n: usize| {
         let Some(p) = crate::globe::READY.get(n) else { return wide(each, El::Nothing) };
         let word = format!("planet.ready.{}", p.key);
-        let act = known.then_some(Act::Ready(n));
+        let act = Some(Act::Ready(n));
         let picture = st.gallery.carried(p.key, p.picture);
         let about = tip(word.clone());
         wide(each, column(3.0, vec![

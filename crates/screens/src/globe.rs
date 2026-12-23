@@ -133,6 +133,8 @@ pub(crate) struct Globe {
     pub trouble: Option<String>,
     /// Under this name it goes on the shelf by itself when it is made: one that came with the game.
     pub keep_as: Option<String>,
+    /// One of those was asked for before the physics were there.
+    pub wanted: Option<usize>,
     /// It has just been kept, and has no picture yet beside its file.
     pub wants_picture: bool,
 
@@ -179,6 +181,7 @@ impl Globe {
             keeping: None,
             trouble: None,
             keep_as: None,
+            wanted: None,
             wants_picture: false,
             age: None,
             layer: BallLayer::Ground,

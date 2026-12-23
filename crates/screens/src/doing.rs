@@ -137,6 +137,9 @@ impl State {
                 for t in ["planet.name", "planet.number"] { self.typed.remove(t); }
                 let name = self.w(&format!("planet.ready.{}", which.key));
                 if self.at != Where::Planets { self.globe.kept = self.shelf.planets(); self.go(Where::Planets); }
+                // In its first seconds the game still works out what can be made of what. A click
+                // is not lost for that: it is carried out as soon as that is known.
+                if self.facts().is_none() { self.globe.wanted = Some(n); return; }
                 if self.globe.ready(which, name, &self.shelf) { self.make_planet(false); }
             },
             Act::MakePlanet => self.make_planet(false),

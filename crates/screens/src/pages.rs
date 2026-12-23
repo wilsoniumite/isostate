@@ -355,6 +355,7 @@ impl State {
             }
         }
         let facts = self.facts().cloned();
+        if facts.is_some() && let Some(n) = self.globe.wanted.take() { self.act(Act::Ready(n)); new = true; }
         new |= self.globe.take_in(facts.as_ref(), self.clock);
         if self.globe.making.is_none() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
         // One that comes with the game goes on the shelf as soon as it is there, whole and as it
