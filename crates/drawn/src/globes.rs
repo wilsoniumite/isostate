@@ -22,6 +22,8 @@ pub(crate) fn find(rest: &str) -> Option<u32> {
     (step < STEPS).then_some(n * STEPS + step)
 }
 pub(crate) const MANY: u32 = SETTINGS.len() as u32 * STEPS;
+/// `radius_km.0`, `radius_km.1` and so on, for the sheet on which they are judged.
+pub(crate) fn names() -> impl Iterator<Item = String> { SETTINGS.iter().flat_map(|s| (0..STEPS).map(move |n| format!("{s}.{n}"))) }
 
 fn chance(x: i32, y: i32, z: i32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x8da6_b343) ^ (y as u32).wrapping_mul(0xd816_3841) ^ (z as u32).wrapping_mul(0xcb1a_b31f);
@@ -53,7 +55,8 @@ pub(crate) fn paint(number: u32, dots: u32) -> Vec<u8> {
     let name = SETTINGS.get((number / STEPS) as usize).copied().unwrap_or_default();
     let v = (number % STEPS) as f32 / (STEPS - 1) as f32;
     let when = |of: &str, usual: f32, from: f32, to: f32| if name == of { from + (to - from) * v } else { usual };
-    let size = when("radius_km", 0.92, 0.42, 0.95);
+    // With room for the line round it.
+    let size = when("radius_km", 0.86, 0.4, 0.88);
     let land = when("land", 0.40, 0.10, 0.90) + when("sea_fall_m", 0.0, -0.03, 0.16);
     let shelf = when("continents", 0.05, 0.0, 0.2);
     let tilt = when("axial_tilt", 0.41, 0.0, 1.57);
@@ -90,9 +93,10 @@ pub(crate) fn paint(number: u32, dots: u32) -> Vec<u8> {
                     let near = if v < 0.7 { dot(p, [0.1, 0.1, 0.99]) } else { dot(p, [-0.72, 0.2, 0.66]).max(dot(p, [0.74, -0.12, 0.66])) };
                     high = high * 0.45 + (near - if v < 0.7 { 0.55 } else { 0.62 }) * 0.9 + 0.3;
                 }
-                high += (hills(p.map(|v| v * 9.0)) - 0.72).max(0.0) * small * 6.0;
+                high += (hills(p.map(|v| v * 9.0)) - 0.58).max(0.0) * small * 9.0;
                 let shore = 0.66 - land * 0.32;
-                let ranged = (1.0 - (hills(p.map(|v| v * 3.4 + 31.0)) - 0.5).abs() * 7.0).max(0.0) * peaks;
+                // Ranges run along where one thing meets another, and are the broader the higher they are.
+                let ranged = ((1.0 - (hills(p.map(|v| v * 2.6 + 31.0)) - 0.5).abs() * 4.6 / peaks.max(0.2)).max(0.0) * peaks * 1.9).min(1.25);
                 let mut c = if high > shore {
                     let dry = (1.0 - ((away - 0.36) * 4.4).abs()).max(0.0) * (1.3 - wet) + (0.45 - wet).max(0.0) * 1.6;
                     let green = mix([92.0, 142.0, 74.0], [62.0, 116.0, 66.0], hills(p.map(|v| v * 5.0)));
@@ -112,9 +116,12 @@ pub(crate) fn paint(number: u32, dots: u32) -> Vec<u8> {
                 }
                 if name == "plates" {
                     let many = 2 + (v * 20.0) as i32;
-                    let (mut first, mut second) = (-2.0f32, -2.0f32);
-                    for s in 0..many { let (a, h) = (chance(s, 5, 1) * TAU, chance(s, 9, 2) * 2.0 - 1.0); let k = (1.0 - h * h).sqrt(); let d = dot(p, [a.cos() * k, h, a.sin() * k]); if d > first { second = first; first = d; } else if d > second { second = d; } }
-                    if first - second < 0.055 / (many as f32).sqrt() { c = [206.0, 78.0, 44.0]; }
+                    let middle = |s: i32| { let (a, h) = (chance(s, 5, 1) * TAU, chance(s, 9, 2) * 2.0 - 1.0); let k = (1.0 - h * h).sqrt(); [a.cos() * k, h, a.sin() * k] };
+                    let (mut first, mut second) = ((-2.0f32, [0.0; 3]), (-2.0f32, [0.0; 3]));
+                    for s in 0..many { let m = middle(s); let d = dot(p, m); if d > first.0 { second = first; first = (d, m); } else if d > second.0 { second = (d, m); } }
+                    // How far it is to the line between the two nearest, however near they are to each other.
+                    let apart = { let v: [f32; 3] = std::array::from_fn(|k| first.1[k] - second.1[k]); dot(v, v).sqrt().max(1e-3) };
+                    if (first.0 - second.0) / apart < 0.045 { c = [206.0, 78.0, 44.0]; }
                 }
                 if name == "coal" || name == "ore" {
                     let there = hills(p.map(|v| v * 8.0 + if name == "coal" { 3.0 } else { 61.0 }));

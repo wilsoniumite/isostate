@@ -32,7 +32,7 @@ const PLANETS: u32 = 500_000;
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen { round: f32, above: f32, fills: f32 }
 
-struct Known { keys: Vec<String>, by_key: BTreeMap<String, u32>, lines: Vec<String>, colours: BTreeMap<String, String> }
+struct Known { keys: Vec<String>, planets: Vec<String>, by_key: BTreeMap<String, u32>, lines: Vec<String>, colours: BTreeMap<String, String> }
 
 fn known() -> &'static Known {
     static KNOWN: OnceLock<Known> = OnceLock::new();
@@ -40,7 +40,7 @@ fn known() -> &'static Known {
         let table: Table = TABLE.parse().unwrap_or_default();
         let part = |name: &str| table.get(name).and_then(Value::as_table).cloned().unwrap_or_default();
         let colours = part("colour").into_iter().filter_map(|(k, v)| Some((k, v.as_str()?.to_string()))).collect();
-        let mut all = Known { keys: Vec::new(), by_key: BTreeMap::new(), lines: Vec::new(), colours };
+        let mut all = Known { keys: Vec::new(), planets: globes::names().map(|n| format!("planet.strip.{n}")).collect(), by_key: BTreeMap::new(), lines: Vec::new(), colours };
         for (keys, line) in part("picture") {
             let Some(line) = line.as_str() else { continue };
             let n = all.lines.len() as u32;
@@ -64,7 +64,7 @@ pub fn find(key: &str) -> Option<u32> {
     all.by_key.get(key).copied().filter(|n| !all.lines[*n as usize].starts_with('='))
 }
 /// Every key there is a picture for, for the sheet on which they are judged.
-pub fn keys() -> Vec<&'static str> { known().by_key.keys().map(String::as_str).collect() }
+pub fn keys() -> Vec<&'static str> { let all = known(); all.by_key.keys().chain(&all.planets).map(String::as_str).collect() }
 /// The key of a number, for whoever has to say which picture came out empty.
 pub fn key_of(number: u32) -> &'static str { known().keys.get(number as usize).map_or("", String::as_str) }
 
@@ -130,6 +130,7 @@ fn read(line: &str) -> Option<(Mesh, Seen)> {
 
 /// Can this picture be painted at all? A line with a slip in it cannot.
 pub fn is_whole(number: u32) -> bool {
+    if number >= PLANETS { return number < PLANETS + globes::MANY; }
     known().lines.get(number as usize).and_then(|l| read(l)).is_some_and(|(m, _)| m.corners.len() >= 3)
 }
 
