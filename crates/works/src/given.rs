@@ -94,8 +94,6 @@ base::givens! { pub GIVENS:
     IDLE_WEAR = 0.3, "share", Unchecked, "rust and rain, from memory";
     /// Weeks a mending takes once everything for it is there.
     MEND_WEEKS = 6.0, "weeks", Chosen, "a guess";
-    /// Of the metal in a worn part, so much is sold again.
-    SCRAP_SAVED = 0.8, "share", Unchecked, "from memory; the rest is rust and what nobody picks up";
 
     /// Under this share of what it could make, a works is said to run slack; and over the
     /// other it is busy enough to think of more.

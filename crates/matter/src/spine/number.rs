@@ -227,8 +227,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
             minding: t.minding,
             upkeep_share: t.upkeep_share,
         }),
-        // Asked of the recipes, when there are any (`leavings`).
-        leaves: Vec::new(),
+        left_of: g.left_of.as_ref().map(|l| (keys.good_list(&l.of), l.saved.clamp(0.0, 1.0))),
         common: g.common,
         wikipedia: g.wikipedia.clone(),
         mark: load::honest(g.mark, &g.source),

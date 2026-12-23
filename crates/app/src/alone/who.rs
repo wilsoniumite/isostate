@@ -65,6 +65,8 @@ pub(super) fn count(all: &Catalogue) -> Count {
     let mut c = Count { recipes: Default::default(), ways: Default::default(), ownerless: Vec::new(), unbuilt: Vec::new() };
     let mut given: BTreeSet<GoodId> = all.crops.rows().iter().flat_map(|c| c.gives.iter().map(|g| g.0)).collect();
     given.extend(all.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed).map(|g| g.0).chain([h.good])));
+    // Scrap and rags are left when something is worn out, whoever wears it.
+    given.extend(all.goods.iter().filter(|(_, g)| g.left_of.is_some()).map(|(id, _)| id));
     // What woods give besides timber is named in `fields`.
     given.extend(["timber", "firewood", "bark", "manure"].iter().filter_map(|k| all.good(k)));
     for id in all.recipes.ids() {

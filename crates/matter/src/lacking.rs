@@ -107,10 +107,10 @@ impl Ground<'_> {
                 }
             }
             // Whatever can be had wears out one day, and somebody picks up what is left of it.
-            for id in all.goods.ids().filter(|g| can[*g]).collect::<Vec<_>>() {
-                for (left, _) in &all.goods[id].leaves {
-                    more |= !can[*left];
-                    can[*left] = true;
+            for (id, g) in all.goods.iter() {
+                if !can[id] && g.left_of.as_ref().is_some_and(|(of, _)| of.iter().any(|s| can[*s])) {
+                    can[id] = true;
+                    more = true;
                 }
             }
             if !more {
@@ -440,7 +440,7 @@ pub(crate) fn one_way(all: &Catalogue) -> Vec<String> {
                 .filter(|h| h.good == id || h.gives.iter().chain(&h.killed).any(|(g, _)| *g == id))
                 .map(|h| h.name.as_str()),
         );
-        if all.goods.rows().iter().any(|g| g.leaves.iter().any(|(l, _)| *l == id)) { ways.insert("what is worn out"); }
+        if good.left_of.is_some() { ways.insert("what is worn out"); }
         if good.name == load::TIMBER {
             ways.extend(all.plants.rows().iter().filter(|p| p.timber_m3_ha > 0.0).map(|p| p.name.as_str()));
         }

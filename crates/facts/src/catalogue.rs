@@ -126,9 +126,9 @@ pub struct Good {
     pub burns: Option<Burns>,
     /// What it gives at the shaft and asks for that, if it turns a wheel.
     pub turns: Option<Turns>,
-    /// What one measure of it leaves behind when it is worn out: scrap of its metals, rags, old
-    /// paper. Follows from what it is made of ([`crate::raw::LeftOf`]).
-    pub leaves: Vec<(GoodId, f64)>,
+    /// For scrap, rags and old paper: of which stuffs it is what is left, and what share by
+    /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
+    pub left_of: Option<(Vec<GoodId>, f64)>,
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
@@ -514,19 +514,6 @@ impl Catalogue {
                 WareId(at.expect("every ware is listed") as u32)
             }
         }
-    }
-    /// What is left of so much of some goods when it is worn out.
-    pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
-        let mut out: Vec<(GoodId, f64)> = Vec::new();
-        for (good, much) in worn {
-            for (left, each) in self.goods.get(good).map_or(&[][..], |g| &g.leaves) {
-                match out.iter_mut().find(|o| o.0 == *left) {
-                    Some(o) => o.1 += much * each,
-                    None => out.push((*left, much * each)),
-                }
-            }
-        }
-        out
     }
     /// A key for a ware that holds when goods are added or taken away.
     pub fn ware_key(&self, ware: WareId) -> Key {

@@ -12,7 +12,7 @@ use crate::tag;
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Why};
-use facts::{BuildPart, Catalogue};
+use facts::BuildPart;
 
 /// What a part takes, by the way known here that is cheapest to own.
 pub struct PartBill {
@@ -129,7 +129,7 @@ pub fn finished(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
 /// Puts what can be melted again out of a list of goods into the store.
 pub fn sell_old(id: WorksId, w: &mut Workplace, goods: &[(GoodId, f64)], look: &Look, tray: &mut Tray) {
     let Some(store) = w.store else { return };
-    let found: Vec<(GoodId, Amount)> = scrap_in(look, goods).into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
+    let found: Vec<(GoodId, Amount)> = look.board.leavings(goods.iter().copied()).into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
     if found.is_empty() { return; }
     tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: found, why: Why::Scrapped });
 }
@@ -151,52 +151,4 @@ pub fn sell_worn(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if w.store.is_none() || w.old.is_empty() { return; }
     let old = std::mem::take(&mut w.old);
     sell_old(id, w, &old, look, tray);
-}
-
-/// The scrap in a heap of old things, by kind.
-pub fn scrap_in(look: &Look, goods: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
-    let facts = look.facts;
-    let saved = look.given(&SCRAP_SAVED);
-    let mut out = Vec::new();
-    for (scrap, metals) in scraps(facts) {
-        let tonnes: f64 = goods.iter().map(|(g, a)| a * metal_in(facts, *g, &metals, 3)).sum();
-        let one = facts.goods[scrap].weight_t.max(1e-9);
-        if tonnes > 0.0 { out.push((scrap, tonnes * saved / one)); }
-    }
-    out
-}
-
-/// The kinds of scrap there are (design pages 6 and 7 name them), and what is melted from
-/// each: whatever a furnace makes mostly of it.
-fn scraps(facts: &Catalogue) -> Vec<(GoodId, Vec<GoodId>)> {
-    facts
-        .find
-        .good
-        .iter()
-        .filter(|(name, _)| name.starts_with("scrap_"))
-        .map(|(_, id)| {
-            let weigh = |list: &[(GoodId, f64)]| list.iter().map(|(g, a)| a * facts.goods[*g].weight_t).sum::<f64>();
-            let mut metals: Vec<GoodId> = facts.find.used_by[*id]
-                .iter()
-                .map(|r| &facts.recipes[*r])
-                .filter(|r| !r.makes.is_empty() && of(&r.takes, *id) * facts.goods[*id].weight_t > 0.5 * weigh(&r.takes))
-                .map(|r| r.main())
-                .collect();
-            metals.sort_unstable();
-            metals.dedup();
-            (*id, metals)
-        })
-        .collect()
-}
-
-/// Tonnes of a metal in one measure of a good, followed back through what it is made of.
-fn metal_in(facts: &Catalogue, good: GoodId, metals: &[GoodId], deep: u8) -> f64 {
-    let own = facts.goods[good].weight_t;
-    if metals.contains(&good) { return own; }
-    if deep == 0 { return 0.0; }
-    let Some(recipe) = facts.find.made_by[good].iter().map(|r| &facts.recipes[*r]).find(|r| r.main() == good) else { return 0.0 };
-    let out = recipe.makes[0].1.max(1e-9);
-    let within: f64 = recipe.takes.iter().map(|(g, a)| a / out * metal_in(facts, *g, metals, deep - 1)).sum();
-    // The chips stayed behind when it was made.
-    within.min(own)
 }

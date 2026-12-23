@@ -79,6 +79,9 @@ const STILL: f64 = 1e-9;
 /// its chain, and no chain is this long.
 const ROUNDS: usize = 5000;
 
+/// The same number for others.
+pub(crate) const PICKS_UP: f64 = PICKS.value;
+
 const NEVER: f64 = f64::INFINITY;
 
 impl Default for Terms {
@@ -857,7 +860,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
     // Old paper lies about wherever things wear out, and costs the walk from door to door. What
     // works cut off as well, like scrap iron, is left to them: there is never enough of it, and
     // a price as if there were would close every mine.
-    let picked: std::collections::BTreeSet<GoodId> = all.goods.rows().iter().flat_map(|g| g.leaves.iter().map(|l| l.0)).filter(|g| all.find.made_by[*g].is_empty()).collect();
+    let picked: Vec<GoodId> = all.goods.iter().filter(|(id, g)| g.left_of.is_some() && all.find.made_by[*id].is_empty()).map(|(id, _)| id).collect();
     if let Some(hauler) = usual(Task::Hauling) {
         for scrap in picked {
             let work = kinds.on_farm(hauler, FarmWork::Other, PICKS.value * all.goods[scrap].weight_t);

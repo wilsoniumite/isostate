@@ -6,37 +6,31 @@
 //! nobody has to write it down for each thing, and a new machine leaves scrap without a word.
 
 use base::*;
-use facts::{Catalogue, raw};
+use facts::Catalogue;
 
 /// Steps back from a thing to the stuff in it. The longest chain, from a steelworks to a car,
 /// has fewer.
 const STEPS: usize = 10;
 
-pub(crate) fn work_out(file: &raw::File, all: &mut Catalogue) {
-    let kinds: Vec<(GoodId, Vec<GoodId>, f64)> = file
-        .good
-        .iter()
-        .filter_map(|g| {
-            let left = g.left_of.as_ref()?;
-            // Whatever names a stuff that nobody has written goes without that stuff.
-            Some((all.good(&g.key)?, left.of.iter().filter_map(|k| all.good(k)).collect(), left.saved.clamp(0.0, 1.0)))
-        })
-        .collect();
-    for (scrap, stuffs, saved) in &kinds {
-        let within = tonnes_in(all, *scrap, stuffs);
-        let one = all.goods[*scrap].weight_t;
-        if one <= 0.0 { continue; }
-        for (good, tonnes) in within.iter() {
+pub(crate) fn work_out(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Table<GoodId, Vec<(GoodId, f64)>> {
+    let mut leaves: Table<GoodId, Vec<(GoodId, f64)>> = Table::filled(all.goods.len(), Vec::new());
+    for (scrap, g) in all.goods.iter() {
+        let Some((stuffs, saved)) = &g.left_of else { continue };
+        if g.weight_t <= 0.0 { continue; }
+        for (good, tonnes) in tonnes_in(all, scrap, stuffs, known).iter() {
             // Too little to stoop for.
-            if good == *scrap || *tonnes <= all.goods[good].weight_t * 1.0e-3 { continue; }
-            all.goods[good].leaves.push((*scrap, tonnes * saved / one));
+            if good == scrap || *tonnes <= all.goods[good].weight_t * 1.0e-3 { continue; }
+            leaves[good].push((scrap, tonnes * saved / g.weight_t));
         }
     }
+    leaves
 }
 
 /// Tonnes of some stuffs in one measure of every good: the mean over the ways in which it is
-/// made, less what each of them cuts off and sells.
-fn tonnes_in(all: &Catalogue, scrap: GoodId, stuffs: &[GoodId]) -> Table<GoodId, f64> {
+/// made by now, less what each of them cuts off and sells.
+fn tonnes_in(all: &Catalogue, scrap: GoodId, stuffs: &[GoodId], known: &dyn Fn(IdeaId) -> bool) -> Table<GoodId, f64> {
+    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| known(*i));
+    let open: Vec<bool> = all.recipes.rows().iter().map(|r| r.digs.is_none() && !r.forbidden && knows(&r.knows) && r.plant.is_none_or(|b| knows(&all.builds[b].knows))).collect();
     let weight = |g: GoodId| all.goods[g].weight_t;
     let mut within: Table<GoodId, f64> = Table::filled(all.goods.len(), 0.0);
     for s in stuffs { within[*s] = weight(*s); }
@@ -45,7 +39,7 @@ fn tonnes_in(all: &Catalogue, scrap: GoodId, stuffs: &[GoodId]) -> Table<GoodId,
         for good in all.goods.ids() {
             if stuffs.contains(&good) || good == scrap { continue; }
             let (mut sum, mut ways) = (0.0, 0.0);
-            for r in all.find.made_by[good].iter().map(|r| &all.recipes[*r]).filter(|r| r.main() == good && r.digs.is_none()) {
+            for r in all.find.made_by[good].iter().filter(|r| open[r.index()]).map(|r| &all.recipes[*r]).filter(|r| r.main() == good) {
                 let goes_in: f64 = r.takes.iter().map(|(g, a)| a * within[*g]).sum();
                 let cut_off: f64 = r.makes.iter().filter(|m| m.0 == scrap).map(|m| m.1 * weight(scrap)).sum();
                 let made: f64 = r.makes.iter().filter(|m| m.0 != scrap).map(|m| m.1 * weight(m.0)).sum();

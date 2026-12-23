@@ -56,6 +56,10 @@ pub struct Board {
     pub effects: Effects,
     /// Sums of coin by who paid whom and why, by the world, from the books.
     pub paid: Vec<PaidLine>,
+    /// What one measure of each good leaves behind when it is worn out, as things are made with
+    /// what anybody here knows; and how many ideas that was reckoned with. By the world.
+    pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
+    pub leaves_by: u32,
 }
 
 impl Board {
@@ -65,6 +69,19 @@ impl Board {
     }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
+    pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
+        let mut out: Vec<(GoodId, f64)> = Vec::new();
+        for (good, much) in worn {
+            for (left, each) in self.leaves.get(good).map_or(&[][..], |l| l) {
+                match out.iter_mut().find(|o| o.0 == *left) {
+                    Some(o) => o.1 += much * each,
+                    None => out.push((*left, much * each)),
+                }
+            }
+        }
+        out
+    }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
     }
