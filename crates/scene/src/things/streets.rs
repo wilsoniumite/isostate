@@ -158,6 +158,10 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here) {
         (GroundInk::Dirt | GroundInk::Gravel, StreetPlan::Market | StreetPlan::Quay) => GroundInk::Paving,
         (ink, _) => ink,
     };
+    // Nobody has gone along it for some years: grass between two rows of fallen walls.
+    const GROWS_OVER: f64 = 8.0;
+    let left = s.houses.is_empty() && !here.ix.rising_in.contains_key(&id) && !s.fallen.is_empty() && s.fallen.iter().all(|f| here.sight.day.years_since(f.fell) > GROWS_OVER);
+    let ink = if left { GroundInk::DryGrass } else { ink };
     let half = s.half_m as f64;
     let ring = s.line.strip(half * 2.0);
     if ring.0.len() < 3 || !ring.bounds().grown(half).meets(&b.bounds) { return; }

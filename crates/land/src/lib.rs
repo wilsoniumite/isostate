@@ -282,6 +282,9 @@ pub struct Street {
     pub fallen: Vec<Fallen>,
 }
 
+/// Years for which one can see where a fallen house stood.
+pub fn walls_stand() -> f64 { given::WALLS_STAND.value }
+
 /// Houses of which the walls still stand to a man's height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fallen { pub build: BuildId, pub material: Option<MaterialId>, pub built: i32, pub storeys: u8, pub count: u32, pub fell: Day }

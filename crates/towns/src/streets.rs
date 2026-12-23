@@ -101,7 +101,9 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
 
     if a.clearing.is_some() { return deed; }
     let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
-    if s.houses.is_empty() && look.day.years_since(since) > look.given(&GROWN_OVER) && !today.on_street.contains_key(&sid) {
+    // While the walls stand in the grass one still sees that there was a street between them.
+    let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
+    if s.houses.is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
         deed.tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
         return deed;
     }
