@@ -83,8 +83,13 @@ impl Plot {
     }
 }
 
+/// Ground between the streets of a town that no plot, street or yard has. In a town nothing lies
+/// about with no use: what its people made of it is told where it is drawn (`streets`).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Open { pub key: Key, pub street: StreetId, pub frame: Frame, pub ground: Oblong }
+
 /// Streets that lie together, and the houses along them.
-pub(super) struct Place { pub plots: Vec<Plot>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, Arc<Seen>>> }
+pub(super) struct Place { pub plots: Vec<Plot>, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, Arc<Seen>>> }
 
 /// Places as they were last worked out, by the name of their first street, with the number of all
 /// that decided them. Most of them stay the same from one sight to the next.
@@ -143,8 +148,10 @@ pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<P
     let mark = mark(here, streets, around, &groups);
     let own = streets.first().and_then(|s| here.sight.board.towns.get(land.streets[*s].town).map(|t| (land.streets[*s].town, t))).filter(|(_, t)| around.grown(60.0).holds(t.middle)).map(|(id, t)| (id, t.middle));
     let work_out = || {
-        let plots = Filling::of(here, streets, around).fill(&groups);
-        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, around: *around, afar: Mutex::default() })
+        let mut filling = Filling::of(here, streets, around);
+        let plots = filling.fill(&groups);
+        let open = if own.is_some() { filling.left_open(&plots) } else { Vec::new() };
+        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, open, around: *around, afar: Mutex::default() })
     };
     let Ok(mut kept) = KEPT.lock() else { return work_out() };
     let slot = match kept.get(&name) {
@@ -304,7 +311,7 @@ impl<'a, 'b> Filling<'a, 'b> {
         f
     }
 
-    fn fill(mut self, groups: &[Group]) -> Vec<Plot> {
+    fn fill(&mut self, groups: &[Group]) -> Vec<Plot> {
         let mut plots: Vec<Plot> = Vec::new();
         for g in groups { self.put(g, &mut plots); }
         // Neighbours whose walls touch, though they were built a hundred years apart.
@@ -326,6 +333,62 @@ impl<'a, 'b> Filling<'a, 'b> {
             for (n, (_, i)) in list.into_iter().enumerate() { plots[i].from_market = n as u32; }
         }
         plots
+    }
+
+    /// What is left between the streets once every house has its plot: the largest pieces first, each
+    /// lying as the street in front of it does.
+    fn left_open(&mut self, plots: &[Plot]) -> Vec<Open> {
+        const SIZES: [[f64; 2]; 4] = [[62.0, 40.0], [40.0, 28.0], [26.0, 19.0], [16.0, 13.0]];
+        // The gardens are somebody's.
+        for p in plots.iter().filter(|p| p.behind == 0.0) {
+            let (half, deep) = (p.body.front / 2.0, p.deep.max(p.body.reach) + 0.5);
+            let (frame, ground) = (p.frame(), Oblong { u0: -half, u1: half, v0: (p.side * 0.5).min(p.side * deep), v1: (p.side * 0.5).max(p.side * deep) });
+            self.near.put(box4(&frame.ring(ground).bounds()), self.shut.len() as u32);
+            self.shut.push(Shut::House(frame, ground));
+        }
+        let mut out: Vec<Open> = Vec::new();
+        for (n, [wide, deep]) in SIZES.into_iter().enumerate() {
+            // Whoever is free of all that stands there is looked for side by side, and then they are
+            // taken one after the other, for two of them may want the same ground.
+            let look = |i: usize| {
+                let l = &self.lanes[i];
+                let mut found = Vec::new();
+                if l.long < 30.0 { return found; }
+                let mut m = wide.min(l.long) / 2.0;
+                while m <= l.long - wide.min(l.long) / 2.0 + 0.1 {
+                    let Some((at, angle)) = l.line.at(m) else { break };
+                    for turn in l.sides.iter().copied() {
+                        let frame = Frame::new(at.step(angle + turn * QUARTER, l.half), angle);
+                        for back in [1.0, l.deep * 0.55, l.deep + 1.0, l.deep + 1.0 + deep, l.deep + 2.0 + 2.0 * deep] {
+                            let (a, b) = (turn * back, turn * (back + deep));
+                            let ground = Oblong { u0: -wide / 2.0, u1: wide / 2.0, v0: a.min(b), v1: a.max(b) };
+                            // Its middle says at once of most that they are taken.
+                            let heart = Oblong::about(0.0, ground.middle()[1], 5.0, 5.0);
+                            if self.is_free(&frame, &heart, l, 1) && self.is_free(&frame, &ground, l, 1) { found.push((i, frame, ground)); }
+                        }
+                    }
+                    m += (wide * 0.5).max(10.0);
+                }
+                found
+            };
+            // Threads of its own: one of the pool that waited here for another might be handed a patch
+            // that waits for this very place.
+            let each = self.lanes.len().div_ceil(8).max(200);
+            let all: Vec<usize> = (0..self.lanes.len()).collect();
+            let look = &look;
+            let found: Vec<(usize, Frame, Oblong)> = std::thread::scope(|s| {
+                let parts: Vec<_> = all.chunks(each).map(|part| s.spawn(move || part.iter().flat_map(|i| look(*i)).collect::<Vec<_>>())).collect();
+                parts.into_iter().flat_map(|p| p.join().unwrap_or_default()).collect()
+            });
+            for (k, (i, frame, ground)) in found.into_iter().enumerate() {
+                if !self.is_free(&frame, &ground, &self.lanes[i], 1) { continue; }
+                self.near.put(box4(&frame.ring(ground).bounds()), self.shut.len() as u32);
+                self.shut.push(Shut::House(frame, ground));
+                let street = self.lanes[i].id;
+                out.push(Open { key: self.here.sight.land.streets[street].key.and(0x09e4).and((n * 100_000 + k) as u64), street, frame, ground });
+            }
+        }
+        out
     }
 
     /// Finds room for the houses of one go.

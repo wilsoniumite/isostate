@@ -114,12 +114,16 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     let spire = matches!(what, PieceWhat::Public(Public::Church { .. }));
     // One building for each step in size, side by side, and never so many that it is a town.
     let [w, d] = takes(b, &what);
-    let many = if spire { 1 } else { (size.sqrt().round() as usize).clamp(1, 4) };
+    // A school or a hospital grows by another wing. A market hall or a town hall is one house, and a
+    // greater one in a greater town: three of the same side by side are three towns' halls.
+    let one = spire || matches!(name, "market_hall" | "town_hall" | "court" | "library" | "bank_house");
+    let many = if one { 1 } else { (size.sqrt().round() as usize).clamp(1, 4) };
+    let grown = if one && !spire { size.sqrt().clamp(1.0, 1.75) } else { 1.0 };
     let (along, each) = if long >= deep { (long, true) } else { (deep, false) };
     let across = if each { deep } else { long };
     // A church lies with its long side along its yard, all others look at the gate.
     let (w, d, turned) = if spire && w < d { (d, w, true) } else { (w, d, false) };
-    let fit = (along * 0.88 / many as f64 / w).min(across * 0.8 / d).min(1.0);
+    let fit = (along * 0.88 / many as f64 / w).min(across * 0.8 / d).min(grown);
     let ground = site.level_m;
     for i in 0..many {
         let u = along * ((i as f64 + 0.5) / many as f64 - 0.5);
@@ -199,7 +203,8 @@ fn parked(b: &mut Bench, here: &Here, id: SiteId, site: &Site, shape: &(Frame, f
 
 /// Cars side by side in a piece of ground, so full.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, full: f64, level: f32, key: Key, of: Thing, most: usize) {
+pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, full: f64, level: impl Into<Option<f32>>, key: Key, of: Thing, most: usize) {
+    let level = level.into();
     // A bay as drawn, and a lane between two rows of them.
     const BAY: [f64; 2] = [6.0, 12.5];
     const LANE_M: f64 = 9.0;
@@ -215,7 +220,8 @@ pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, 
             let at = frame.spot(ground.u0 + BAY[0] * (i as f64 + 0.5), ground.v0 + BAY[1] / 2.0 + (BAY[1] + LANE_M) * r as f64);
             let made = year - own.why("how old").below(12) as i32;
             let car = PieceWhat::Vehicle(kit::Vehicle { what: kit::VehicleWhat::Car, decade: decade(made), load: kit::Load::Empty });
-            Item::new(car, at, frame.angle + if own.why("backs in").happens(0.5) { QUARTER } else { -QUARTER }, of).turn(turn_of(own)).level(level).put(b);
+            let car = Item::new(car, at, frame.angle + if own.why("backs in").happens(0.5) { QUARTER } else { -QUARTER }, of).turn(turn_of(own));
+            match level { Some(l) => car.level(l), None => car }.put(b);
         }
     }
 }

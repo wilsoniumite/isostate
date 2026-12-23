@@ -185,8 +185,12 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let level = course.level(s.from).min(course.level(s.to)) - 0.4;
     let steps = (long / 25.0).ceil().max(2.0) as usize;
     let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, course.at(s.from + 5.0 + (long - 10.0) * k as f64 / steps as f64).0, level)).collect();
-    let piece = b.pieces.row(Piece { what: PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty }), turn: 0 });
-    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: 1.0, of });
+    let boat = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty });
+    // One for a narrow water is a small one, or she would lie from bank to bank.
+    let whole = takes(b, &boat).into_iter().fold(1.0, f64::max);
+    let larger = if what == VehicleWhat::Ferry { (long / 5.0 / whole).clamp(0.3, 1.0) as f32 } else { 1.0 };
+    let piece = b.pieces.row(Piece { what: boat, turn: 0 });
+    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger, of });
 }
 
 // ---------------------------------------------------------------- beside

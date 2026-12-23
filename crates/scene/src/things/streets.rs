@@ -9,13 +9,13 @@ use super::index::{Face, Here};
 use super::places::{self, Place};
 use super::afar::{self, Seen};
 use super::put::*;
-use super::{houses, people, quays};
+use super::{houses, people, public, quays};
 use crate::GroundInk;
 use crate::inner::{Bench, Tree};
 use base::geo::Bounds;
 use base::*;
 use board::Thing;
-use kit::{Detail, PieceWhat, Style, WayPart};
+use kit::{Detail, PieceWhat, Public, Style, WayPart};
 use land::{Street, StreetPlan};
 use std::collections::BTreeMap;
 
@@ -29,6 +29,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     let all: Vec<_> = found.iter().map(|(ids, around)| places::place(here, ids, around)).collect();
     for id in &streets { ground(b, here, *id); }
     for p in &all { yards(b, here, p); }
+    for p in &all { left_open(b, here, p); }
     for p in &all { stand(b, here, p, &reach); }
     // What is put down last lies on top: the paving of one street over the yards of another.
     let mut doors: BTreeMap<StreetId, [f64; 2]> = BTreeMap::new();
@@ -171,6 +172,72 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
             let own = own.why("a tree").nth(k);
             let at = f.spot(own.why("along").between(-half * 0.7, half * 0.7), p.side * own.why("back").between(p.body.reach + 5.0, (p.deep - 1.0).max(p.body.reach + 5.5)));
             b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 }), larger: 1.0 });
+        }
+    }
+}
+
+/// Ground in the middle of a block, or beside a street where nobody has built. Near the market it is
+/// a court with a tree in it, and once people drive the cars stand there, on decks where there is
+/// most to come for. Further out it is a green, or people from the rows without gardens dig it.
+fn left_open(b: &mut Bench, here: &Here, place: &Place) {
+    if place.open.is_empty() { return; }
+    let near = b.bounds.grown(40.0);
+    for o in &place.open {
+        let middle = { let [u, v] = o.ground.middle(); o.frame.spot(u, v) };
+        if !near.holds(middle) { continue; }
+        let Some(face) = here.face(here.sight.land.streets[o.street].town) else { continue };
+        let own = luck(o.key, "what is made of open ground");
+        let out = middle.far(place.reach.middle) / place.reach.round_m.max(1.0);
+        let (wide, deep) = (o.ground.wide(), o.ground.deep());
+        let of = Thing::Street(o.street);
+        // How many come here by car, and do not live here.
+        let drive = (face.cars as f64 * 2.2).min(1.0) * (1.0 - maths::ease(0.15, 0.6, out)).max(0.18);
+        let inner = |by: f64| Oblong { u0: o.ground.u0 + by, u1: o.ground.u1 - by, v0: o.ground.v0 + by, v1: o.ground.v1 - by };
+        let mut lay = |ground: Oblong, ink: GroundInk| b.taken.push((o.frame.ring(ground), ink));
+        if own.why("do they park here").happens(drive * 0.85) {
+            lay(o.ground, GroundInk::Tar);
+            let decks = PieceWhat::Public(Public::CarPark);
+            if wide > 45.0 && deep > 30.0 && out < 0.3 && here.year >= 1960 && own.why("on decks").happens(0.55) {
+                Item::new(decks, middle, o.frame.angle - QUARTER, of).turn(turn_of(own)).put(b);
+            } else {
+                public::cars_in(b, here, o.frame, inner(1.0), (face.cars as f64 * 1.4).clamp(0.12, 0.85), None, o.key, of, usize::MAX);
+            }
+            continue;
+        }
+        let ripe = |k: i64| own.why("a tree").nth(k);
+        let mut plant = |b: &mut Bench, u: f64, v: f64, k: i64, tall: [f64; 2]| b.trees.push(Tree { at: o.frame.spot(u, v), key: o.key.and(0x7ee).and(k as u64), tall_m: ripe(k).why("how tall").between(tall[0], tall[1]), larger: 1.0 });
+        let digs = if here.year < 1800 { 0.35 } else if here.year < 1955 { 0.55 } else { 0.3 };
+        if out < 0.22 && own.why("a court").happens(0.55) {
+            // A paved court with a tree or two.
+            lay(o.ground, GroundInk::Yard);
+            if wide > 20.0 { lay(inner(wide.min(deep) * 0.32), GroundInk::Grass); }
+            for k in 0..1 + (wide > 30.0) as i64 { plant(b, o.ground.middle()[0] + (k as f64 - 0.5 * (wide > 30.0) as i64 as f64) * wide * 0.3, o.ground.middle()[1], k, [6.0, 11.0]); }
+        } else if wide > 22.0 && own.why("do they dig").happens(digs) {
+            // Beds side by side, each somebody's, with a path along them.
+            lay(o.ground, GroundInk::Meadow);
+            const BED_M: f64 = 7.5;
+            let beds = ((wide - 2.0) / BED_M).floor() as i64;
+            for k in 0..beds {
+                let u = o.ground.u0 + 1.0 + k as f64 * BED_M;
+                for (v0, v1) in [(o.ground.v0 + 1.0, o.ground.middle()[1] - 1.0), (o.ground.middle()[1] + 1.0, o.ground.v1 - 1.0)] {
+                    let own = own.why("a bed").nth(k * 2 + (v0 > o.ground.v0 + 2.0) as i64);
+                    if own.why("lies fallow").happens(0.18) { continue; }
+                    lay(Oblong { u0: u + 0.5, u1: u + BED_M - 0.5, v0, v1 }, if own.why("what grows there").happens(0.7) { GroundInk::Garden } else { GroundInk::Dirt });
+                }
+            }
+            for k in 0..2 { plant(b, o.ground.u0 + 1.5 + own.why("along").nth(k).unit() * (wide - 3.0), if k == 0 { o.ground.v0 + 1.0 } else { o.ground.v1 - 1.0 }, k, [3.5, 6.0]); }
+        } else {
+            // A green with trees round it.
+            lay(o.ground, GroundInk::Grass);
+            let round = 2.0 * (wide + deep);
+            let many = (round / 17.0) as i64;
+            for k in 0..many {
+                let own = ripe(k);
+                if own.why("was one planted").happens(0.3) { continue; }
+                let m = round * (k as f64 + own.why("along").between(0.1, 0.9)) / many as f64;
+                let (u, v) = if m < wide { (m, 2.0) } else if m < wide + deep { (wide - 2.0, m - wide) } else if m < 2.0 * wide + deep { (m - wide - deep, deep - 2.0) } else { (2.0, m - 2.0 * wide - deep) };
+                plant(b, o.ground.u0 + u, o.ground.v0 + v, k, [6.0, 13.0]);
+            }
         }
     }
 }

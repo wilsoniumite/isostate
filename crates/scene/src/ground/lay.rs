@@ -642,7 +642,7 @@ impl Cutting<'_, '_> {
             Use::Wood => self.open(p, self.spread.kept_woods(plan.stock.held as f64), tract, out),
             // Yards, gardens and streets have ground of their own (`things::streets`). What is left
             // of a town's ground is its crofts and greens, drained long ago however wet it was.
-            Use::Town => self.put(&p, Cloth::Plain(if lot.outer < 0.3 { GroundInk::Yard } else { GroundInk::Grass }), tract, out),
+            Use::Town => self.put(&p, Cloth::Plain(if lot.outer < 0.12 { GroundInk::Yard } else { GroundInk::Grass }), tract, out),
             Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water => self.open(p, self.spread.wild_woods(), tract, out),
         }
         out.tone = [0; 2];
