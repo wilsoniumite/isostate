@@ -134,7 +134,6 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
         }
     }
 
-    let mut seats = Benches::of(ctx, year);
     for (kind, way, grown, kids) in groups {
         let way = &ways[way];
         let id = places.add(Place { town: town.id, into: None });
@@ -164,61 +163,83 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
         tray.book(Party::Group(id), TAG_OPEN, BookAct::Open { owner: Party::Group(id), town: town.id });
         town.groups.push(g);
     }
-    // Those of a trade sit down at its own benches first. What anybody can do between meals is done
-    // by whoever has the hours.
-    let mut order: Vec<usize> = (0..town.groups.len()).collect();
-    order.sort_by_key(|n| (!seats.is_craft(town.groups[*n].kind.trade), ctx.look.chance.who(town.groups[*n].key).why("who sits down first").draw(), *n));
+    // What of its hours for hire the plan has no hirer for, by group: those of the slack months.
+    let left: Vec<f64> = town.groups.iter().map(|g| year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.left / (f.hours.left + f.hours.land + f.hours.hire).max(1e-9))).collect();
+    seat(ctx, year, town, &left);
+}
+
+/// Work that the plan leaves to be done at home.
+struct AtHome {
+    recipe: RecipeId,
+    /// Whose work it is, and hours a week of practised hands that nobody has yet.
+    trade: Option<TradeId>,
+    hours: f64,
+    practised: f64,
+}
+
+/// Gives every group the bench at which it has always sat, with the stuff for some weeks and with
+/// what it has made and not sold yet.
+///
+/// A group keeps to one bench. So first there is somebody for each thing that is made at home, or a
+/// country would have a street of clog makers and nobody who can make a plough: those whose trade
+/// it is before others, and of them those who have about the hours it takes. Then everybody who is
+/// left goes where most is still to be done.
+fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town, left: &[f64]) {
+    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let mut open: Vec<AtHome> = year
+        .work
+        .iter()
+        .filter(|w| w.place == WorkPlace::Home)
+        .map(|w| {
+            let r = &ctx.look.facts.recipes[w.recipe];
+            let practised: f64 = w.hours.iter().map(|h| h.1).sum();
+            AtHome { recipe: w.recipe, trade: making::whose(r), hours: w.runs * practised / weeks, practised: r.hours.iter().map(|h| h.hours).sum::<f64>().max(1e-9) }
+        })
+        .collect();
+    open.sort_by(|a, b| b.hours.total_cmp(&a.hours).then(a.recipe.cmp(&b.recipe)));
     let mut groups = std::mem::take(&mut town.groups);
-    for n in order { seats.seat(ctx, town, &mut groups[n]); }
-    town.groups = groups;
-}
-
-/// The work that the plan leaves to be done at home in a town, and what of it nobody does yet.
-struct Benches {
-    /// Recipe, whose work it is, and hours a week of practised hands.
-    open: Vec<(RecipeId, Option<TradeId>, f64)>,
-    /// Of the hours of those who live by each trade, the part that they work at a bench of their own.
-    own: Vec<f64>,
-}
-
-impl Benches {
-    fn of(ctx: &Ctx, year: &TownYear) -> Benches {
-        let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
-        let open = year
-            .work
-            .iter()
-            .filter(|w| w.place == WorkPlace::Home)
-            .map(|w| (w.recipe, making::whose(&ctx.look.facts.recipes[w.recipe]), w.runs * w.hours.iter().map(|h| h.1).sum::<f64>() / weeks))
-            .collect();
-        let own = year.wanted.iter().zip(&year.at_home).map(|(hire, bench)| if *bench > 0.0 { bench / (bench + hire) } else { 0.0 }).collect();
-        Benches { open, own }
-    }
-
-    fn is_craft(&self, trade: Option<TradeId>) -> bool { trade.is_some_and(|t| self.own.get(t.index()).is_some_and(|x| *x > 0.0)) }
-
-    /// Gives a group the bench at which most is left to be done of what it can do, with the stuff
-    /// for some weeks and with what it has made and not sold yet.
-    fn seat(&mut self, ctx: &Ctx, town: &Town, g: &mut Group) {
-        let own = g.kind.trade.map_or(0.0, |t| self.own.get(t.index()).copied().unwrap_or(0.0));
-        let spare = (g.able.kitchen as f64 + g.able.own as f64 * own) * books::WORKING_DAYS as f64;
-        if spare < 1.0 { return; }
-        let ours = |t: Option<TradeId>| t.is_some() && t == g.kind.trade;
-        // Its own trade before any other, as long as there is work in it.
-        let best = [true, false].into_iter().find_map(|mine| {
-            let can = |o: &&(RecipeId, Option<TradeId>, f64)| o.2 > 0.05 * spare && ours(o.1) == mine && making::hours_of(ctx, g, o.0).is_some();
-            self.open.iter().filter(can).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0))).map(|o| o.0)
-        });
-        let Some(recipe) = best else { return };
-        let Some(open) = self.open.iter_mut().find(|o| o.0 == recipe) else { return };
-        let practised: f64 = ctx.look.facts.recipes[recipe].hours.iter().map(|h| h.hours).sum();
-        let slow = making::hours_of(ctx, g, recipe).unwrap_or(practised) / practised.max(1e-9);
-        let does = spare.min(open.2 * slow);
-        open.2 -= does / slow;
-        if let Some((bench, stuff)) = making::as_ever(ctx, town, g, recipe, does) {
-            g.bench = Some(bench);
-            g.given.extend(stuff);
+    // Hours a week that each has for it: between meals, of its own trade as far as that is done at a
+    // bench, and those that nobody hires.
+    let spare: Vec<f64> = groups
+        .iter()
+        .zip(left)
+        .map(|(g, left)| {
+            let at_bench = g.kind.trade.map_or(0.0, |t| {
+                let [hire, bench] = [&year.wanted, &year.at_home].map(|l| l.get(t.index()).copied().unwrap_or(0.0));
+                if bench > 0.0 { bench / (bench + hire) } else { 0.0 }
+            });
+            (g.able.kitchen as f64 + (g.able.own as f64 * at_bench.max(*left)) + g.able.other as f64 * left) * books::WORKING_DAYS as f64
+        })
+        .collect();
+    let mut stands: Vec<usize> = (0..groups.len()).filter(|n| spare[*n] >= 1.0).collect();
+    let mut sit = |n: usize, w: &mut AtHome, groups: &mut Vec<Group>| {
+        let slow = making::hours_of(ctx, &groups[n], w.recipe).unwrap_or(w.practised) / w.practised;
+        let does = spare[n].min(w.hours * slow);
+        w.hours -= does / slow;
+        if let Some((bench, stuff)) = making::as_ever(ctx, town, &groups[n], w.recipe, does) {
+            groups[n].bench = Some(bench);
+            groups[n].given.extend(stuff);
         }
+    };
+    for w in &mut open {
+        let best = stands.iter().enumerate().filter_map(|(at, n)| {
+            let g = &groups[*n];
+            let needs = making::hours_of(ctx, g, w.recipe)? / w.practised * w.hours;
+            let ours = w.trade.is_some() && g.kind.trade == w.trade;
+            // The nearest to what it takes, and rather too many hours than too few.
+            let fits = if spare[*n] >= needs { needs / spare[*n] } else { 0.5 * spare[*n] / needs };
+            Some((at, ours, fits))
+        });
+        let best = best.max_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)).then(b.0.cmp(&a.0)));
+        if let Some((at, ..)) = best { sit(stands.remove(at), w, &mut groups); }
     }
+    stands.sort_by_key(|n| (ctx.look.chance.who(groups[*n].key).why("who sits down first").draw(), *n));
+    for n in stands {
+        let ours = |w: &AtHome| w.trade.is_some() && groups[n].kind.trade == w.trade;
+        let best = (0..open.len()).filter(|w| open[*w].hours > 0.05 * spare[n] && making::hours_of(ctx, &groups[n], open[*w].recipe).is_some()).max_by(|a, b| ours(&open[*a]).cmp(&ours(&open[*b])).then(open[*a].hours.total_cmp(&open[*b].hours)).then(b.cmp(a)));
+        if let Some(w) = best { sit(n, &mut open[w], &mut groups); }
+    }
+    town.groups = groups;
 }
 
 /// How many are left alive at each age where dangers are those of 1750 and there are a few
