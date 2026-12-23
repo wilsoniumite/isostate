@@ -464,11 +464,33 @@ wikipedia = "Technological unemployment"
   mark = "worked_out"
   source = "A no."
 
+  # `of` names a trade or a task. Whatever a machine would take of it stays with hands, and what
+  # does without that trade altogether (`spares` in a recipe or a carrier: a mill, a driverless
+  # lorry) may not be used.
+  [[law.answers]]
+  key = "the_crafts"
+  effects = [
+    { what = "law.kept_work", of = "spinner", to = 1.0 },
+    { what = "law.kept_work", of = "weaver", to = 1.0 },
+    { what = "law.kept_work", of = "tailor", to = 1.0 },
+    { what = "law.kept_work", of = "smith", to = 1.0 },
+    { what = "law.kept_work", of = "printer", to = 1.0 },
+  ]
+  mark = "chosen"
+  source = "What spinners, weavers and croppers asked of Parliament from the 1770s to 1812, from memory. A law of 1552 had done it for one machine, the gig mill, and was struck out in 1809. Smiths and printers are put with them; it was never the law for whole trades, so the player has to choose it."
+
   [[law.answers]]
   key = "named_tasks"
-  effects = [{ what = "law.kept_work", to = 1.0 }]
-  mark = "worked_out"
-  source = "Never yet the law anywhere for more than single trades, so the player has to choose it."
+  effects = [
+    { what = "law.kept_work", of = "clerking", to = 1.0 },
+    { what = "law.kept_work", of = "judging", to = 1.0 },
+    { what = "law.kept_work", of = "driver", to = 1.0 },
+    { what = "law.kept_work", of = "teacher", to = 1.0 },
+    { what = "law.kept_work", of = "nurse", to = 1.0 },
+    { what = "law.kept_work", of = "doctor", to = 1.0 },
+  ]
+  mark = "chosen"
+  source = "Never yet the law anywhere, so the player has to choose it. The list is Claude's: what people ask today to be left to people. Clerking goes with it because it is the work that machines of 1890 to 2050 take most of."
 
 # ---------------------------------------------------------------- power
 

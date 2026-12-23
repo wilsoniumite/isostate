@@ -102,7 +102,7 @@ pub(super) fn roof(all: &Catalogue, build: BuildId, year: i32, slates: bool, own
 /// The heap a good lies in, if it is a thing that is heaped in a yard.
 pub(super) fn heap(good: &Good) -> Option<Ink> {
     match (good.travels, good.family.as_str()) {
-        (Travels::Never | Travels::Pipe | Travels::Wire | Travels::Tank | Travels::OnFoot, _) => None,
+        (Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal | Travels::Tank | Travels::OnFoot, _) => None,
         (Travels::Loose, "wood") => Some(Ink::Timber),
         (Travels::Loose, _) if good.burns.is_some() => Some(if good.name.contains("peat") || good.name.contains("brown") { Ink::Mud } else { Ink::Coal }),
         (Travels::Loose, "ore") => Some(Ink::Ore),

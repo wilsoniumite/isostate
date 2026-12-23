@@ -307,7 +307,8 @@ fn machines_for(c: &Ctx, town: TownId, only: Option<TradeId>) -> Vec<Machine> {
         for (t, trade) in f.trades.iter().filter(|(t, _)| only.is_none_or(|o| o == *t)) {
             let named = h.trades.contains(&t);
             let any = h.trades.is_empty() && h.recipes.is_empty() && trade.usual_for.contains(&h.task);
-            if !named && !any { continue; }
+            // What the law keeps for people no machine is near to taking.
+            if (!named && !any) || c.board().effects.keeps(town, &trade.name, Some(h.task)) { continue; }
             let Some(wage) = tool::hour(c.sight, town, t) else { continue };
             let better = best.get(&t).is_none_or(|b| costs / wage < b.costs / b.wage);
             if better { best.insert(t, Machine { helper: n, trade: t, costs, wage, known, does }); }

@@ -70,7 +70,10 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
                     of: vec![Thing::Works(id), Thing::Town(w.town)],
                     at: Some(w.at),
                     said: Said::new("works.slack").with(Arg::Works(id)).with(Arg::Number(busy, Unit::Share)),
-                    because: w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                    because: match w.lines.iter().find(|l| l.cold.is_none() && !may_run(look, w.town, l.recipe)) {
+                        Some(l) => Some(Said::new("works.why.barred").with(Arg::Good(l.main(look.facts)))),
+                        None => w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                    },
                     weight: 0.5,
                 });
             }
@@ -183,7 +186,7 @@ fn held_to(w: &Workplace, look: &Look) -> Option<Price> {
 /// How its goods leave, for whoever draws the yard.
 fn sent_by(w: &Workplace, look: &Look) -> SentBy {
     let good = &look.facts.goods[w.good];
-    if matches!(good.travels, Travels::Pipe | Travels::Wire) { return SentBy::Pipe; }
+    if matches!(good.travels, Travels::Pipe | Travels::Wire | Travels::Signal) { return SentBy::Pipe; }
     let near = look.ways.nearest(w.at);
     let town = look.board.towns.get(w.town).map(|t| t.node);
     let rail = near.into_iter().chain(town).filter_map(|n| look.ways.nodes.get(n)).filter(|n| n.at.far(w.at) < 1500.0).flat_map(|n| n.links.iter()).any(|l| {
