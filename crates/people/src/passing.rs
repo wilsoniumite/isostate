@@ -460,6 +460,7 @@ impl People {
             ] {
                 blend(mean, new, part);
             }
+            crate::cures::blend(&mut g.healed, &old.healed, part);
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
         }
@@ -482,6 +483,7 @@ impl People {
         g.week.add(&old.week);
         g.last_coin += old.last_coin;
         g.carried_t += old.carried_t;
+        g.places += old.places;
         g.owns |= old.owns;
         g.recount = true;
         g.touched = look.day;

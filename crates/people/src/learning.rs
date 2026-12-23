@@ -23,7 +23,7 @@ use crate::group::{Cell, Group, Kid, Kind, MEN, RENTS, SALES, SHARES, WAGES, WOM
 use crate::kit::{FIRST, HIGH_SCHOOL, LEVELS, STUDY, TradeKit};
 use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
 use crate::purse::mouths;
-use crate::studies::{Going, University, nearest};
+use crate::studies::{Going, University, months_wanted, nearest};
 use crate::town::{Ages, Ctx, Out, Town, TradeNow};
 use crate::working::effect;
 use base::*;
@@ -51,7 +51,7 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
     let (from, months) = (ctx.given(&SCHOOL_FROM), ctx.given(&SCHOOL_MONTHS));
     let mut need = [0.0; LEVELS];
     // Those at a university are grown, and there for nothing else.
-    if g.kind.lives == LivesOn::Study { need[STUDY] = g.grown_ups() as f64 * months; }
+    if g.kind.lives == LivesOn::Study { need[STUDY] = months_wanted(&ctx.look, g); }
     for k in &mut g.kids {
         let age = ctx.age(k.born);
         if (from..g.school_to as f64).contains(&age) {

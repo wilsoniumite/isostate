@@ -16,9 +16,15 @@
 //! birth in a town, whatever they study. Who of them came from which family, for what and since
 //! when is kept beside it ([`Study`]), because it is the family that pays, week by week. If it
 //! falls into want its student comes home without his trade.
+//!
+//! **Where there are fewer places than students, whoever came first has one.** If a few teachers
+//! were shared out among everybody, all of them would learn a little and nobody would ever finish.
+//! So the others wait, and while anybody waits nobody else sets out for that town. The council sees
+//! in the market how many asked in vain, and looks for more teachers. Somebody who has waited for
+//! a year goes home.
 
 use crate::given::*;
-use crate::group::{Cell, Kind, MEN, WAGES, WOMEN, decade};
+use crate::group::{Cell, Group, Kind, MEN, WAGES, WOMEN, decade};
 use crate::kit::{Kit, STUDY};
 use crate::passing::{Pass, PassWhy};
 use crate::town::{Ctx, Face};
@@ -37,6 +43,8 @@ pub(crate) struct University {
     pub living: f64,
     /// The part of the living that the law pays.
     pub grant: f64,
+    /// How many there have no place yet.
+    pub waiting: f64,
 }
 
 /// Some of one family who study one thing.
@@ -55,6 +63,8 @@ pub(crate) struct Study {
     pub needs: f32,
     pub had: f32,
     pub since: Day,
+    /// Which part of them had a place last week.
+    pub place: f32,
     /// Pounds a year that their family sends for each.
     pub each: f32,
 }
@@ -100,21 +110,28 @@ impl Studies {
                 let line = &look.board.wares[(TownId::new(n), ware)];
                 let Some(p) = line.price.or(line.next).filter(|p| p.0 > 0) else { continue };
                 let living = (f.bare + f.room * look.given(&STUDENTS_ROOM)) * look.given(&PLAIN_LIVING);
-                self.universities.push(University { town: TownId::new(n), fees: p.to_f64() * look.given(&SCHOOL_MONTHS), living, grant });
+                self.universities.push(University { town: TownId::new(n), fees: p.to_f64() * look.given(&SCHOOL_MONTHS), living, grant, waiting: 0.0 });
             }
         }
         self.people = faces.iter().filter(|f| f.alive).map(|f| f.people).sum();
         self.learners = vec![0.0; kit.trades.len()];
-        for s in &self.under_way { self.learners[s.trade.index()] += s.heads() as f64; }
+        for s in &self.under_way {
+            self.learners[s.trade.index()] += s.heads() as f64;
+            if let Some(u) = self.universities.iter_mut().find(|u| u.town == s.at) { u.waiting += s.heads() as f64 * (1.0 - s.place as f64); }
+        }
     }
 }
 
+/// Months of study that a group of students would buy in a year.
+pub(crate) fn months_wanted(look: &Look, g: &Group) -> f64 { g.grown_ups() as f64 * look.given(&SCHOOL_MONTHS) }
+
 /// The best university for somebody of this town, and what a year there costs the family: the
-/// place, a living, and two journeys. None where none can be reached.
+/// place, a living, and two journeys. None where none can be reached, or where others wait for a
+/// place already.
 pub(crate) fn nearest(ctx: &Ctx, from: TownId) -> Option<(University, f64)> {
     let routes = ctx.look.board.routes.get(from);
     let journey = |to: TownId| if to == from { Some(0.0) } else { routes?.people.get(to)?.as_ref().map(|r| r.tonne) };
-    let all = ctx.studies.universities.iter().filter_map(|u| Some((*u, u.fees + u.living * (1.0 - u.grant) + 2.0 * journey(u.town)?)));
+    let all = ctx.studies.universities.iter().filter(|u| u.waiting < 1.0).filter_map(|u| Some((*u, u.fees + u.living * (1.0 - u.grant) + 2.0 * journey(u.town)?)));
     all.min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.town.cmp(&b.0.town)))
 }
 
@@ -132,7 +149,9 @@ impl People {
         p.income[crate::group::RELIEF] = (each * n) as f32;
         if let Some(home) = self.group_mut(g.home) { home.last_coin -= coin; }
         self.pass(look, kit, p, tray);
-        let Some(group) = self.towns[to.town.index()].groups.iter().find(|x| x.kind == to).map(|x| x.id) else { return };
+        let Some(house) = self.towns[to.town.index()].groups.iter_mut().find(|x| x.kind == to) else { return };
+        house.school_need[STUDY] = months_wanted(look, house) as f32;
+        let group = house.id;
         self.studies.under_way.push(Study {
             home: g.home,
             from: g.from,
@@ -145,6 +164,7 @@ impl People {
             needs: g.needs,
             had: 0.0,
             since: look.day,
+            place: 0.0,
             each: each as f32,
         });
     }
@@ -153,9 +173,11 @@ impl People {
     /// finished or comes home without.
     pub(crate) fn study(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
         const WEEK: f64 = 7.0 / 365.0;
-        let today = look.day.0.rem_euclid(7) as u32;
         let mut all = std::mem::take(&mut self.studies.under_way);
         let mut done = Vec::new();
+        // Months that each group has paid for, and what is left of them once those who came before
+        // have had theirs.
+        let mut paid_for: Vec<(GroupId, f64)> = Vec::new();
         for (i, s) in all.iter_mut().enumerate() {
             (s.home, s.group) = (self.now(s.home), self.now(s.group));
             // Of those who live together some may have died, and nobody noted whose they were.
@@ -164,8 +186,15 @@ impl People {
                 continue;
             };
             s.at = there.kind.town;
-            if (s.home.0 + s.trade.0) % 7 != today { continue; }
-            s.had += (WEEK * there.school_got[STUDY] as f64) as f32;
+            if (s.at.index() as i32 + look.day.0).rem_euclid(7) != 0 { continue; }
+            let n = paid_for.iter().position(|p| p.0 == s.group).unwrap_or(paid_for.len());
+            if n == paid_for.len() { paid_for.push((s.group, there.places as f64)); }
+            let left = &mut paid_for[n].1;
+            let wants = s.heads() as f64 * look.given(&SCHOOL_MONTHS) * WEEK;
+            let has = left.min(wants);
+            *left -= has;
+            s.place = (has / wants) as f32;
+            s.had += (WEEK * has / wants) as f32;
             let years = look.day.years_since(s.since);
             let home = self.group(s.home);
             let want = home.is_none_or(|h| h.poor || h.body < 1.0);
@@ -173,7 +202,7 @@ impl People {
             if s.had >= s.needs {
                 done.push((*s, true));
                 s.n = [0; 2];
-            } else if years > 2.0 * s.needs as f64 + 1.0 || (want && luck.happens(1.0 / 26.0)) {
+            } else if years > 2.0 * s.needs as f64 + 1.0 || (years > 1.0 && s.had <= 0.0) || (want && luck.happens(1.0 / 26.0)) {
                 done.push((*s, false));
                 s.n = [0; 2];
             } else if let (Some(from), Some(to)) = (home.and_then(|h| h.purse), there.purse) {
@@ -183,6 +212,11 @@ impl People {
         }
         all.retain(|s| s.n != [0; 2]);
         self.studies.under_way = all;
+        for (id, left) in paid_for {
+            // A place that nobody comes for is over. What they paid for a day or two early is not.
+            let Some(g) = self.group_mut(id) else { continue };
+            g.places = left.min(months_wanted(look, g) * WEEK) as f32;
+        }
         for (s, learnt) in done { self.leaves_university(look, kit, s, learnt, tray); }
     }
 

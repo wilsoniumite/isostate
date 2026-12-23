@@ -364,6 +364,7 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
     }
     if let Some(level) = kit.level(h) {
         g.school_had[level] += much as f32;
+        if level == kit::STUDY { g.places += much as f32; }
     }
     if let Some(n) = k.heal {
         if g.healed.len() <= n as usize { g.healed.resize(kit.heals.len(), cures::Healed::default()); }

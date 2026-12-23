@@ -68,7 +68,10 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let plan = take[2] * price;
             let stair = UP_TO * haggles(g.phase, k.phase, ctx.day);
             let dearest = (0..3).map(|n| take[n] * steps.price[n] * stair).fold(plan, f64::max);
-            let spend = Coin::from_f64(can.min(dearest));
+            // A place that the law pays for costs its student less than the smallest coin there is.
+            // Whoever has one can have it.
+            const SMALLEST: Coin = Coin(1);
+            let spend = if can >= SMALLEST.to_f64() && dearest > 0.0 { Coin::from_f64(can.min(dearest)).max(SMALLEST) } else { Coin::NONE };
             if !spend.is_some() {
                 continue;
             }

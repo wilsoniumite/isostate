@@ -441,6 +441,11 @@ impl Shelf {
             if g.slot.is_some() || kit.level(h).is_some() {
                 every = every.min(4.0);
             }
+            // The students of a town are one group or two. If they came once a month, the lectures
+            // of the other weeks would be read to empty benches.
+            if kit.level(h) == Some(crate::kit::STUDY) {
+                every = 1.0;
+            }
             if g.cure.is_some() {
                 every = every.min(QUARTER);
             }

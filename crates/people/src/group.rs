@@ -175,6 +175,9 @@ pub(crate) struct Group {
     pub school_got: [f32; LEVELS],
     /// Months bought since its people were last counted.
     pub school_had: [f32; LEVELS],
+    /// Of students: months at a university that are paid for and not yet shared out among them
+    /// ([`crate::studies`]).
+    pub places: f32,
 
     pub purse: Option<PurseId>,
     pub store: Option<StoreId>,
@@ -278,6 +281,7 @@ impl Group {
             school_need: [0.0; LEVELS],
             school_got: [0.0; LEVELS],
             school_had: [0.0; LEVELS],
+            places: 0.0,
             purse: None,
             store: None,
             savings: Vec::new(),
