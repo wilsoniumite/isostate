@@ -57,9 +57,10 @@
 //! lift and cut are then reckoned together, so it saws its gorge or is beaten, and nobody
 //! decides which.
 //!
-//! **What was tried.** These formulas, written down again in a few lines of another
-//! language, without sky and without plates and with a cruder sea, on a flat patch of 300 by 240 km with points
-//! 3 km apart: rough low land of shale, and in it a strip of granite 60 km wide that is
+//! **What was tried.** The first of these formulas (points 1 to 6, with rock cut twice as
+//! fast as now), written down again in a few lines of another language, without sky and
+//! without plates and with a cruder sea, on a flat patch of 300 by 240 km with points 3 km
+//! apart: rough low land of shale, and in it a strip of granite 60 km wide that is
 //! lifted by 150 m a million years for one age. Three throws of the points agreed within
 //! two in a hundred. *Level* is land that leans less than 1 in 100 to every neighbour,
 //! *steep* more than 1 in 10 to one of them.
@@ -85,7 +86,7 @@
 //! | | middle height | over 300 m and level | level | steep | canyons |
 //! |---|---|---|---|---|---|
 //! | Before the last three things above | 92 m | 0.4 | 25 | 15 | 1 km |
-//! | With them | @@MID | @@HI | @@LEV | @@STEEP | @@CAN |
+//! | With them | 217 m | 6.8 | 15 | 22 | 31 km |
 //!
 //! *Level* leans less than 1 in 100 to every neighbour, *steep* more than 1 in 10 to one;
 //! parts in 100 of the land. The middle height stays below the Earth's for a reason that a
