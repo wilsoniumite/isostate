@@ -163,12 +163,25 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
     let mut towns: Vec<(u32, TownId)> = look.board.towns_alive().filter(|(_, t)| t.is_town()).map(|(id, t)| (t.everybody(), id)).collect();
     towns.sort_unstable_by_key(|t| (std::cmp::Reverse(t.0), t.1));
     let mut out = Vec::new();
-    for (_, town) in towns.into_iter().take(TOWNS_TOLD).filter(|t| !crate::demand::to_be_had(look, &[t.1], good)) {
+    let mut told = 0;
+    for (_, town) in towns.into_iter().filter(|t| !crate::demand::to_be_had(look, &[t.1], good)) {
+        if told == TOWNS_TOLD { break; }
+        // Nothing, and at no cost, where nobody knows how it is made or nobody would have it.
         let tried = crate::found::first(all, look, town, good);
+        let known = || look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].main() == good && crate::sums::plant_for(look, town, *r).is_some());
+        if tried.is_empty() && known() {
+            // They know how, and what anybody would give does not even pay for what goes with it.
+            told += 1;
+            if out.is_empty() { out.push(Block::Heading(Word::new("works.first"))); }
+            out.push(fact("works.first.town", Value::Thing(Thing::Town(town))));
+            out.push(fact("works.first.would", Value::Said(Said::new("works.first.too_dear").with(Arg::Town(town)))));
+            continue;
+        }
         // The best plan there is; where none pays, the way that comes nearest to it.
         let nearest = |t: &crate::found::First| t.each.iter().flatten().fold(f64::INFINITY, |a, b| a.min(*b)) / t.buyers.best().max(1e-12);
         let best = tried.iter().filter(|t| t.plan.is_ok()).max_by(|a, b| a.plan.as_ref().map_or(0.0, |p| p.worth).total_cmp(&b.plan.as_ref().map_or(0.0, |p| p.worth)));
         let Some(t) = best.or_else(|| tried.iter().min_by(|a, b| nearest(a).total_cmp(&nearest(b)))) else { continue };
+        told += 1;
         if out.is_empty() { out.push(Block::Heading(Word::new("works.first"))); }
         let mut parts = Vec::new();
         let value = match &t.plan {
