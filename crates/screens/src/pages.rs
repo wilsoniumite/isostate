@@ -29,6 +29,7 @@ pub(crate) mod money;
 pub(crate) mod news;
 pub(crate) mod notes;
 pub(crate) mod people;
+pub(crate) mod pictured;
 pub(crate) mod planet;
 pub(crate) mod planet_card;
 pub(crate) mod rules;

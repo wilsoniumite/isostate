@@ -122,7 +122,7 @@ fn read(line: &str) -> Option<(Mesh, Seen)> {
     }
     let inks: Vec<_> = words.iter().map(|w| wares::ink(colours.get(*w).map_or(*w, String::as_str))).collect();
     let mesh = wares::make(name, &inks, 1)?;
-    Some((mesh, Seen { round: told(-24.0), above: told(26.0), fills: told(0.98) }))
+    Some((mesh, Seen { round: told(24.0), above: told(26.0), fills: told(0.98) }))
 }
 
 /// Can this picture be painted at all? A line with a slip in it cannot.
@@ -142,6 +142,8 @@ pub fn paint(number: u32, dots: u32) -> Vec<u8> {
 const FINE: usize = 5;
 /// The line round a thing: the brown of the letters.
 const LINE: [f32; 3] = [58.0, 42.0, 32.0];
+/// The cream of the pages.
+const RIM: [f32; 3] = [246.0, 239.0, 223.0];
 
 fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
     let (s, c) = seen.round.to_radians().sin_cos();
@@ -156,10 +158,10 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
     for p in &points { for k in 0..2 { lo[k] = lo[k].min(p[k]); hi[k] = hi[k].max(p[k]); } }
     let across = (hi[0] - lo[0]).max(hi[1] - lo[1]);
     if !across.is_finite() || across <= 0.0 { return None; }
-    // Room for the line round it, and one clear dot at the edge.
+    // Room for the line round it, and for its rim.
     let line = (dots as f32 / 26.0).max(0.8);
     let n = dots * FINE;
-    let room = (dots as f32 - 2.0 * (line + 0.6)) * FINE as f32 * seen.fills;
+    let room = (dots as f32 - 2.0 * (line * 1.5 + 0.3)) * FINE as f32 * seen.fills;
     let by = room / across;
     let mid = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5];
     let on = |p: &[f32; 3]| [n as f32 * 0.5 + (p[0] - mid[0]) * by, n as f32 * 0.5 - (p[1] - mid[1]) * by, p[2]];
@@ -214,12 +216,19 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
     let reach = (line * FINE as f32).round() as i32;
     let round: Vec<(i32, i32)> = (-reach..=reach).flat_map(|y| (-reach..=reach).map(move |x| (x, y))).filter(|(x, y)| x * x + y * y <= reach * reach).collect();
     let solid = |x: i32, y: i32| x >= 0 && y >= 0 && (x as usize) < n && (y as usize) < n && deep[y as usize * n + x as usize] != f32::MIN;
+    // Beyond the line lies a breath of the paper's own colour. Nobody sees it on paper; on a dark
+    // ground it is what the line round the thing stands out against.
+    let beyond = reach + (line * FINE as f32 * 0.5).round() as i32;
+    let rim: Vec<(i32, i32)> = (-beyond..=beyond).flat_map(|y| (-beyond..=beyond).map(move |x| (x, y))).filter(|(x, y)| x * x + y * y <= beyond * beyond).collect();
+    let mut pale = vec![false; n * n];
     let mut near = vec![false; n * n];
     for y in 0..n as i32 {
         for x in 0..n as i32 {
             // Only from its edge does a thing reach further than itself.
             if !solid(x, y) || (solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1)) { continue; }
-            for (a, b) in &round { let (u, v) = (x + a, y + b); if u >= 0 && v >= 0 && (u as usize) < n && (v as usize) < n { near[v as usize * n + u as usize] = true; } }
+            for (reached, marked) in [(&round, &mut near), (&rim, &mut pale)] {
+                for (a, b) in reached { let (u, v) = (x + a, y + b); if u >= 0 && v >= 0 && (u as usize) < n && (v as usize) < n { marked[v as usize * n + u as usize] = true; } }
+            }
         }
     }
 
@@ -238,6 +247,9 @@ fn painted(mesh: &Mesh, seen: Seen, dots: usize) -> Option<Vec<u8>> {
                     } else if near[at] {
                         for k in 0..3 { sum[k] += LINE[k] * 0.88; }
                         cover += 0.88;
+                    } else if pale[at] {
+                        for k in 0..3 { sum[k] += RIM[k] * 0.42; }
+                        cover += 0.42;
                     }
                 }
             }
