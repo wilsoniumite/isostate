@@ -53,6 +53,7 @@ mod works;
 mod yard;
 
 pub use given::GIVENS;
+pub(crate) use places::larger;
 
 use crate::Lit;
 use crate::inner::Bench;
@@ -77,6 +78,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
     public::markets(b, &here);
     for id in sight.land.sites_in(&b.bounds, sight.day) {
         let site = &sight.land.sites[id];
+        let (first, smoke) = (b.placed.len(), b.smoke.len());
         match site.what {
             SiteUse::Works => works::put(b, &here, id, site),
             SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => mines::put(b, &here, id, site),
@@ -89,6 +91,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
             // Its rails or its tar are drawn from the way itself.
             SiteUse::Way(_) => {}
         }
+        works::from_afar(b, first, smoke, site.edge.middle());
     }
     ways::put(b, &here);
     ways::being_built(b, &here);

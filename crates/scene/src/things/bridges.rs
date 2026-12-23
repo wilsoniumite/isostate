@@ -184,7 +184,7 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let steps = (long / 25.0).ceil().max(2.0) as usize;
     let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, course.at(s.from + 5.0 + (long - 10.0) * k as f64 / steps as f64).0, level)).collect();
     let piece = b.pieces.row(Piece { what: PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty }), turn: 0 });
-    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, of });
+    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: 1.0, of });
 }
 
 // ---------------------------------------------------------------- beside

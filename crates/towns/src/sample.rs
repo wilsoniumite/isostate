@@ -54,7 +54,8 @@ pub fn people_in(s: &Sample, year: i32) -> f64 { (s.people * grown(year) / grown
 /// Its streets with their houses, and its yards by their place on the list that was given.
 pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) -> (Vec<FirstStreet>, Vec<(usize, OldYard)>, f64) {
     const FROM: i32 = 1250;
-    let known = Known::of(all, steps(FROM, s.year).into_iter());
+    const BEHIND: i32 = 15;
+    let known = Known::of(all, steps(FROM, s.year).into_iter().map(|y| y - BEHIND));
     let a_head = g.get(&ROOMS_A_HEAD);
     let past = Past {
         from: FROM,
@@ -82,7 +83,7 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         .iter()
         .map(|y| Yard { year: y.year, what: y.what, m2: y.m2, where_: match y.stands { Stands::Middle => Where::Middle, Stands::Quarter => Where::Quarter, Stands::Edge => Where::Edge, Stands::Water => Where::Water } })
         .collect();
-    let ages = Ages { all, g, land, day, known: &known, luck: s.chance.why("its past"), surveyed: false };
+    let ages = Ages { all, g, land, day, known: &known, luck: s.chance.why("its past"), surveyed: false, behind: BEHIND };
     let grown = ages.grow(&heart, &past, &yards);
     (grown.streets, grown.kept, grown.reach_m)
 }

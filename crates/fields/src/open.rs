@@ -109,8 +109,10 @@ fn settle_country(f: &mut Fields, look: &Look, town: usize, at: Spot, tracts: &[
         let p = f.lay.place[i];
         let plough = share(hi, *w);
         let rest = 1.0 - plough;
-        // Settled close by the plough, thinly far out.
-        let near = (plough / most).clamp(0.05, 1.0);
+        // Settled close by the plough, thinly far out. Within an hour's walk of a town nothing is
+        // left wild, however poor the ground: people fetch their firewood there and graze a cow.
+        let walk = 1.0 - maths::ease(2.0, 6.0, p.at.far(at) / 1000.0);
+        let near = (plough / most).max(walk).clamp(0.05, 1.0);
         let grass = (p.grass as f64 / 3.0).min(1.0);
         let meadow = rest * near * grass * maths::ease(0.15, 0.6, p.wet as f64) * 0.45;
         let common = rest * near * 0.30;

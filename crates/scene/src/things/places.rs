@@ -30,7 +30,7 @@ use base::*;
 use board::ProjectWhat;
 use land::{SiteUse, StreetPlan, Wet};
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Metres from one try along the frontage to the next.
 const TRY_M: f64 = 2.5;
@@ -85,7 +85,10 @@ pub(super) struct Place { pub plots: Vec<Plot>, pub around: Bounds, afar: Mutex<
 
 /// Places as they were last worked out, by the name of their first street, with the number of all
 /// that decided them. Most of them stay the same from one sight to the next.
-static KEPT: Mutex<BTreeMap<Key, (u64, Arc<Place>)>> = Mutex::new(BTreeMap::new());
+///
+/// Whoever is first to ask for one works it out, and everybody else who wants it waits: a city is
+/// looked at by many patches at once.
+static KEPT: Mutex<BTreeMap<Key, (u64, Arc<OnceLock<Arc<Place>>>)>> = Mutex::new(BTreeMap::new());
 /// More than this and they are begun afresh: another game has been opened.
 const MOST_KEPT: usize = 6000;
 
@@ -135,15 +138,19 @@ pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<P
     let name = streets.first().map_or(Key(0), |s| land.streets[*s].key);
     let groups = groups(here, streets);
     let mark = mark(here, streets, around, &groups);
-    if let Ok(kept) = KEPT.lock() {
-        if let Some((m, p)) = kept.get(&name) { if *m == mark { return p.clone(); } }
-    }
-    let new = Arc::new(Place { plots: Filling::of(here, streets, around).fill(&groups), around: *around, afar: Mutex::default() });
-    if let Ok(mut kept) = KEPT.lock() {
-        if kept.len() > MOST_KEPT { kept.clear(); }
-        kept.insert(name, (mark, new.clone()));
-    }
-    new
+    let work_out = || Arc::new(Place { plots: Filling::of(here, streets, around).fill(&groups), around: *around, afar: Mutex::default() });
+    let Ok(mut kept) = KEPT.lock() else { return work_out() };
+    let slot = match kept.get(&name) {
+        Some((m, slot)) if *m == mark => slot.clone(),
+        _ => {
+            if kept.len() > MOST_KEPT { kept.clear(); }
+            let slot = Arc::new(OnceLock::new());
+            kept.insert(name, (mark, slot.clone()));
+            slot
+        }
+    };
+    drop(kept);
+    slot.get_or_init(work_out).clone()
 }
 
 /// One number for all that decides where the houses of a place stand.
@@ -215,6 +222,8 @@ struct Lane<'a> {
     /// Real houses met so far, and roofs drawn for them.
     real: f64,
     drawn: u32,
+    /// Fronts and depths for which there was no room left. There will be none again.
+    full: Vec<(f64, f64)>,
 }
 
 struct Filling<'a, 'b> {
@@ -279,7 +288,7 @@ impl<'a, 'b> Filling<'a, 'b> {
         for id in streets {
             let s = &land.streets[*id];
             let sides = if s.plan == StreetPlan::Quay { vec![dry_side(here, &s.line)] } else { vec![1.0, -1.0] };
-            f.lanes.push(Lane { id: *id, line: &s.line, long: s.line.length_m(), half: s.half_m as f64, deep: s.deep_m as f64, sides, along: along(here, &links, &s.line, s.half_m as f64), used: Default::default(), real: 0.0, drawn: 0 });
+            f.lanes.push(Lane { id: *id, line: &s.line, long: s.line.length_m(), half: s.half_m as f64, deep: s.deep_m as f64, sides, along: along(here, &links, &s.line, s.half_m as f64), used: Default::default(), real: 0.0, drawn: 0, full: Vec::new() });
         }
         f.market = streets.iter().map(|s| &land.streets[*s]).find(|s| s.plan == StreetPlan::Market).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|a| a.0).or_else(|| here.face(land.streets[*streets.first()?].town).map(|f| f.middle));
         f
@@ -314,6 +323,7 @@ impl<'a, 'b> Filling<'a, 'b> {
         let all = &*self.here.sight.facts;
         let shape = body(all, g.build);
         let lane = &mut self.lanes[g.street];
+        if lane.full.iter().any(|f| shape.front >= f.0 && shape.reach >= f.1) { return; }
         // How many roofs that makes, reckoned for the street and not for the go.
         lane.real += g.count as f64 * shape.homes;
         let upto = (lane.real / LARGE).round().max(1.0) as u32;
@@ -334,7 +344,10 @@ impl<'a, 'b> Filling<'a, 'b> {
                 n = n.div_ceil(2).min(n - 1);
             };
             // Not even one more of them has room anywhere along the street.
-            let Some((side, row, from)) = found else { break };
+            let Some((side, row, from)) = found else {
+                self.lanes[g.street].full.push((shape.front, shape.reach));
+                break;
+            };
             left -= n;
             run += 1;
             let row_key = g.key.and(0x40e).and(run as u64);
@@ -547,7 +560,7 @@ pub(super) fn dry_side(here: &Here, line: &Line) -> f64 {
 /// How many times as large as from near by things that people have built are drawn in a patch of
 /// a size, and with that how many of them one stands for: as many as would fill its ground. Up
 /// to the third size every house is there. From there one could not tell one from the next.
-pub(super) fn larger(size: u8) -> f64 {
+pub(crate) fn larger(size: u8) -> f64 {
     match size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.3, 5 => 3.4, _ => 5.0 }
 }
 

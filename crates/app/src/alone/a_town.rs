@@ -39,7 +39,7 @@ impl Asked {
 /// What towns had in common: the build, since when, to how many people one of the usual size, how
 /// many people a town had to have before it built one, and where it was put.
 const IN_COMMON: [(&str, i32, f64, f64, Stands); 13] = [
-    ("church", 1300, 900.0, 0.0, Stands::Quarter),
+    ("church", 1300, 2200.0, 0.0, Stands::Quarter),
     ("market_hall", 1560, 9000.0, 1500.0, Stands::Middle),
     ("town_hall", 1690, 30_000.0, 3500.0, Stands::Middle),
     ("bank_house", 1790, 12_000.0, 6000.0, Stands::Middle),
@@ -80,6 +80,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     mend_roads(all, &mut ways, &board, id, a.year, sight.day);
     let roads = roads_from(&ways, &board, id, at, day);
     let rail = if a.year >= 1845 { railway(all, &land, &mut ways, at, a, chance, sight.day) } else { None };
+    if a.year >= 1845 && rail.is_none() { eprintln!("no railway found its way past the town"); }
     let barriers: Vec<(Line, f64)> = rail.iter().flat_map(|r| r.lines.iter().map(|l| (l.clone(), 12.0))).collect();
 
     // Its yards: first what it has in common, then its works.
@@ -111,7 +112,10 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     }
 
     let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, yards: &yards };
+    let begun = crate::pace::now();
     let (streets, kept, _) = world::sample(&land, all, &givens, sight.day, &asked);
+
+    let took = begun.elapsed().as_secs_f64();
 
     // All of it into the books, as if it had been done in its year.
     let (mut built_m2, mut metres, mut rooms, mut houses) = (0.0, 0.0, 0.0, 0u32);
@@ -155,7 +159,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     let t = &mut board.towns[id];
     (t.people, t.built_m2, t.streets_m, t.rooms) = (a.people as u32, built_m2 as i64, metres as f32, rooms as u32);
     board.day = day;
-    eprintln!("a town of {:.0} in {}, in the place of {}: {houses} houses in {:.1} km of streets on {:.2} km2, {stood} yards", a.people, a.year, t.name, metres / 1000.0, built_m2 / 1.0e6);
+    eprintln!("a town of {:.0} in {}, in the place of {}: {houses} houses in {:.1} km of streets on {:.2} km2, {stood} yards; laid out in {:.1} s", a.people, a.year, t.name, metres / 1000.0, built_m2 / 1.0e6, took);
     Ok((Arc::new(Sight { day, facts: sight.facts.clone(), land: Arc::new(land), ways: Arc::new(ways), board: Arc::new(board) }), at))
 }
 

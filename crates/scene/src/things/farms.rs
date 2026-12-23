@@ -11,7 +11,7 @@ use super::around::{Around, STEEP, all_of};
 use super::index::Here;
 use super::put::*;
 use super::yard::Yard;
-use super::{given, inks, people, seen};
+use super::{given, inks, people, places, seen};
 use crate::GroundInk;
 use crate::fields::plan::field_ha;
 use crate::inner::Bench;
@@ -113,6 +113,9 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     let of = Thing::Tract(id);
     let year = here.year;
     let own = luck(key, "a farm");
+    // From afar one farmstead stands for its neighbours too, and all of it is larger.
+    let larger = places::larger(b.size);
+    if larger > 1.0 && !own.why("seen from afar").happens(maths::pow(larger, -1.4)) { return; }
     let [tilled, grazed] = worked_ha(t);
     let farm_ha = (tilled + grazed) / many as f64;
     let range = grazed > tilled * 4.0 && farm_ha > 120.0;
@@ -128,8 +131,9 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     let fall = land.under(at).map_or(0.0, |u| if u.slope > 0.02 { u.falls_to as f64 } else { own.why("which way it looks").between(0.0, maths::TAU) });
     let f = Frame::new(at, fall + QUARTER);
     let yard = Oblong::about(0.0, 0.0, if cabin { 34.0 } else { 62.0 }, if cabin { 30.0 } else { 50.0 });
-    b.taken.push((f.ring(yard), if cabin { GroundInk::Dirt } else { GroundInk::Yard }));
-    if !cabin { b.taken.push((f.ring(Oblong { u0: yard.u0, v0: yard.v0 - 12.0, u1: yard.u1 * 0.2, v1: yard.v0 }), GroundInk::Garden)); }
+    let wide = |o: Oblong| Oblong { u0: o.u0 * larger, v0: o.v0 * larger, u1: o.u1 * larger, v1: o.v1 * larger };
+    b.taken.push((f.ring(wide(yard)), if cabin { GroundInk::Dirt } else { GroundInk::Yard }));
+    if !cabin { b.taken.push((f.ring(wide(Oblong { u0: yard.u0, v0: yard.v0 - 12.0, u1: yard.u1 * 0.2, v1: yard.v0 })), GroundInk::Garden)); }
 
     let (style, material) = match sky {
         _ if cabin => (Style::Cabin, "timber"),
@@ -159,9 +163,9 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     let storeys = if matches!(style, Style::Farmhouse) { 2 } else { 1 };
     let house = House { style, decade: decade(built), wide: 0, deep: 0, storeys, wall, roof, joined: [false; 2], shop: false, state: if empty { State::Empty } else { State::InUse } };
     let stands = |b: &mut Bench, what: PieceWhat, u: f64, v: f64, faces: f64, n: i64| {
-        let spot = f.spot(u, v);
+        let spot = f.spot(u * larger, v * larger);
         let [wide, deep] = takes(b, &what);
-        let item = Item::new(what, spot, faces, of).turn(turn_of(own.nth(n)));
+        let item = Item::new(what, spot, faces, of).turn(turn_of(own.nth(n))).scaled(larger);
         // A barn is level though its yard is not; a rick or a cart stands as the ground does.
         if wide.max(deep) < 12.0 || b.detail == Detail::Far { return item.put(b); }
         let level = founded(b, &Frame::new(spot, faces - QUARTER).ring(Oblong::about(0.0, 0.0, wide, deep)));

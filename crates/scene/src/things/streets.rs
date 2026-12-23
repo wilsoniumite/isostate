@@ -88,7 +88,9 @@ fn ground(b: &mut Bench, here: &Here, id: StreetId) {
     let close = is_close(here, s);
     let ink = if close { GroundInk::Yard } else { GroundInk::Meadow };
     // From afar a town is one patch of ground, and its gardens are no more than its green.
-    let deep = if b.size >= 5 { s.deep_m as f64 * 1.15 } else { s.deep_m as f64 };
+    // Its roofs are larger and reach further out, and trees keep off all of it, or a village
+    // would be lost in its woods.
+    let deep = s.deep_m as f64 + 9.0 * (places::larger(b.size) - 1.0);
     let sides: &[f64] = if s.plan == StreetPlan::Quay { &[places::dry_side(here, &s.line)] } else { &[1.0, -1.0] };
     for side in sides {
         let ring = strip(&s.line, *side, s.half_m as f64 - 0.5, s.half_m as f64 + deep);

@@ -44,7 +44,28 @@ impl Laid {
 /// that nobody has staked out yet and that are to be kept open all the same, and railways and
 /// canals, which only a road crosses.
 #[derive(Clone, Copy)]
-pub(crate) struct Room<'a> { pub land: &'a Land, pub day: Day, pub laid: &'a [Laid], pub kept: &'a [Ring], pub barriers: &'a [Laid] }
+pub(crate) struct Room<'a> { pub land: &'a Land, pub day: Day, pub laid: &'a [Laid], pub kept: &'a [Ring], pub barriers: &'a [Laid], pub near: Option<&'a Drawer> }
+
+/// For finding the streets near a place among the thousands of a city.
+#[derive(Default)]
+pub(crate) struct Drawer { squares: std::collections::BTreeMap<(i32, i32), Vec<u32>> }
+
+impl Drawer {
+    /// Centimetres a side.
+    const SIDE: i32 = 25_000;
+    fn squares(b: &Bounds) -> impl Iterator<Item = (i32, i32)> {
+        let at = |v: i32| v.div_euclid(Self::SIDE);
+        let (x, y) = (at(b.lo.x)..=at(b.hi.x), at(b.lo.y)..=at(b.hi.y));
+        x.flat_map(move |i| y.clone().map(move |j| (i, j)))
+    }
+    pub fn put(&mut self, l: &Laid, n: usize) { for s in Self::squares(&l.around.grown(l.reach())) { self.squares.entry(s).or_default().push(n as u32); } }
+    fn meeting(&self, around: &Bounds) -> Vec<usize> {
+        let mut out: Vec<usize> = Self::squares(around).filter_map(|s| self.squares.get(&s)).flatten().map(|n| *n as usize).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
 
 /// The railways and canals about a place, as something that a street does not cross.
 pub(crate) fn barriers(look: &board::Look, around: &Bounds) -> Vec<Laid> {
@@ -268,7 +289,13 @@ fn shape(land: &Land, plan: StreetPlan, from: Spot, heading: f64, long_m: f64, l
     Some(Line(line))
 }
 
-impl Room<'_> {
+impl<'a> Room<'a> {
+    /// The streets whose lines or plots may come into a box.
+    fn laid_in(&self, around: &Bounds) -> Vec<(usize, &'a Laid)> {
+        let laid = self.laid;
+        let list = self.near.map_or_else(|| (0..laid.len()).collect(), |d| d.meeting(around));
+        list.into_iter().map(|i| (i, &laid[i])).filter(|(_, l)| l.around.grown(l.reach()).meets(around)).collect()
+    }
     fn sites(&self, reach: &Bounds) -> Vec<&Ring> {
         let staked = self.land.sites_in(reach, self.day).into_iter().map(|s| &self.land.sites[s]).filter(|s| !matches!(s.what, SiteUse::Way(_) | SiteUse::Park)).map(|s| &s.edge);
         staked.chain(self.kept.iter().filter(|r| r.bounds().meets(reach))).collect()
@@ -282,7 +309,7 @@ impl Room<'_> {
         let whole = from.line.length_m();
         let reach = wanted.half_m + wanted.deep_m;
         let around = from.around.grown(wanted.long_m + reach + 160.0);
-        let near: Vec<(usize, &Laid)> = self.laid.iter().enumerate().filter(|(_, l)| l.around.meets(&around)).collect();
+        let near = self.laid_in(&around);
         // Where others leave it already, by which side. The next one leaves just as far on as
         // two rows of plots need, so that blocks are full and rows lie evenly.
         let mut starts: Vec<(f64, f64)> = Vec::new();
@@ -340,7 +367,7 @@ impl Room<'_> {
     /// goes on from, if it goes on from one.
     pub fn may_lie(&self, leaves: Option<usize>, line: Line, wanted: &Wanted) -> Option<Fitted> {
         let around = line.bounds().grown(wanted.half_m + wanted.deep_m + 100.0);
-        let near: Vec<(usize, &Laid)> = self.laid.iter().enumerate().filter(|(_, l)| l.around.meets(&around)).collect();
+        let near = self.laid_in(&around);
         self.fit(&near, leaves.unwrap_or(usize::MAX), line, wanted)
     }
 
@@ -490,8 +517,8 @@ impl Room<'_> {
         let high = looks.iter().map(|s| self.land.height(*s) as f64).fold((f64::MAX, f64::MIN), |a, h| (a.0.min(h), a.1.max(h)));
         let wide = maths::sqrt(ring.area_m2()).max(1.0);
         if high.1 - high.0 > 0.16 * wide + 1.0 { return false; }
-        let taken = |l: &Laid| l.around.grown(l.reach()).meets(&around) && looks.iter().any(|s| l.line.nearest_within(*s, l.half_m + 0.5).is_some());
-        if self.laid.iter().chain(self.barriers).any(taken) { return false; }
+        let taken = |l: &Laid| looks.iter().any(|s| l.line.nearest_within(*s, l.half_m + 0.5).is_some());
+        if self.laid_in(&around).into_iter().map(|l| l.1).chain(self.barriers).any(taken) { return false; }
         self.sites(&around).iter().all(|r| looks.iter().all(|s| !r.holds(*s)) && r.0.iter().all(|s| !ring.holds(*s)))
     }
 
@@ -499,8 +526,7 @@ impl Room<'_> {
     pub fn takes_front(&self, ring: &Ring) -> Vec<(usize, f64)> {
         let around = ring.bounds();
         let mut out = Vec::new();
-        for (i, l) in self.laid.iter().enumerate() {
-            if !l.around.grown(l.reach()).meets(&around) { continue; }
+        for (i, l) in self.laid_in(&around) {
             let long = l.line.length_m();
             let looks = (long / LOOK_M).round().max(1.0) as i32;
             let each = long / looks as f64;

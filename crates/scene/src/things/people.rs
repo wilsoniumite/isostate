@@ -51,6 +51,7 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
             metres_a_second: WALKS * own.why("how fast").between(0.8, 1.2) as f32,
             begins: begins as f32,
             back: true,
+            larger: 1.0,
             of: Thing::Street(id),
         });
     }

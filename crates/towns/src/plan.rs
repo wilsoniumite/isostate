@@ -91,7 +91,7 @@ fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, new_land: b
                 pace: &|_| 1.0,
                 at_once: &|_| 2.6,
             };
-            let ages = Ages { all, g, land, day, known: &known, luck, surveyed: new_land };
+            let ages = Ages { all, g, land, day, known: &known, luck, surveyed: new_land, behind: 0 };
             let heart = Heart::new(t.at, roads_out(t.at, &spots, luck), true, place::has_landing(land, t.at));
             ages.grow(&heart, &past, &if new_land { Vec::new() } else { in_common(all, people, from, to, luck) })
         })

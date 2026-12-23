@@ -91,6 +91,21 @@ impl Sky {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Comfort { pub gj: f64, pub hot: f64, pub hour: f64 }
 
+/// What people give for a house that has what others have not: daylight, a dry wall, current. What a
+/// house of two storeys waits for is wanted by those who live in it, and what only tall ones
+/// wait for by those who build them; so an idea counts if some low house waits for it.
+fn better(all: &Catalogue, b: &Build, comfort: Comfort, g: &Givens) -> f64 {
+    let low = |i: &IdeaId| all.builds.iter().any(|(_, o)| is_home(o) && o.storeys[1] <= 2 && o.knows.contains(i));
+    b.knows.iter().filter(|i| low(i)).count() as f64 * g.get(&BETTER_HOURS) * comfort.hour
+}
+
+/// What it costs a year that a roof can burn, where houses stand close: the fire in one is the
+/// fire in all of them.
+fn fire(all: &Catalogue, b: &Build, cost: f64, g: &Givens) -> f64 {
+    let burns = b.parts.iter().filter(|p| p.name.contains("cover")).filter_map(|p| p.ways.first()).flat_map(|w| &w.goods).any(|(good, _)| all.goods[*good].burns.is_some());
+    if burns { cost * g.get(&BURNT) } else { 0.0 }
+}
+
 /// What the garden of a house is worth to those who live in it, a year: cabbages, a pig, and
 /// a place to sit. It is why a cottage in the fields has one and a terrace in town, where the
 /// ground would cost more than the cabbages, has none. The higher one lives above it the less
@@ -124,9 +139,11 @@ pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sky: &Sky, comfort: Comfort, g: &Givens) {
+fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sky: &Sky, comfort: Comfort, close: bool, g: &Givens) {
     let (gj, hot) = sky.asks(b.leaks_warmth, b.weighs_t_m2, g);
     let front_m = land::plot_of(b).front_m as f32;
+    let better = better(all, b, comfort, g);
+    let fire = if close { fire(all, b, cost, g) / b.rooms.max(0.5) } else { 0.0 };
     for storeys in heights(b) {
         let n = times(b, storeys);
         let dearer = 1.0 + g.get(&STOREY_DEARER) * (storeys - b.storeys[0].max(1)) as f64;
@@ -138,7 +155,7 @@ fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost
             floor_m2: b.floor_m2 as f32,
             cost: (cost * n * dearer) as f32,
             keep: (keep * n * dearer) as f32,
-            warm: (gj * comfort.gj + hot * comfort.hot - garden(b, storeys, comfort, g) / (b.rooms * n).max(1.0)) as f32,
+            warm: (gj * comfort.gj + hot * comfort.hot - garden(b, storeys, comfort, g) / (b.rooms * n).max(1.0) - better + fire) as f32,
             years: walls_last(all, b, wall) as f32,
             months: b.months as f32,
             steepest: b.steepest as f32,
@@ -165,7 +182,7 @@ pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> V
         let Some(bill) = cost::build(look, town, id, 1.0) else { continue };
         if bill.coin <= 0.0 { continue; }
         let wall = bill.made_of.iter().find_map(|m| m.1);
-        at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep, wall, sky, comfort, look.givens);
+        at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep, wall, sky, comfort, true, look.givens);
     }
     out
 }
@@ -176,8 +193,9 @@ pub(crate) fn knows(look: &Look, town: TownId, idea: IdeaId) -> bool {
 }
 
 /// Homes of a year before there was any price, reckoned in hours of work by what was known
-/// then. Whatever the rock under the tract gives needs no cart.
-pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: &Sky, g: &Givens) -> Vec<Home> {
+/// then. Whatever the rock under the tract gives needs no cart. `close` says that they stand side
+/// by side, as in a town.
+pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: &Sky, close: bool, g: &Givens) -> Vec<Home> {
     let known = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
     let near = all.rocks.get(t.rock).and_then(|r| r.good);
     // Beside its making a tonne has to be brought from some miles away.
@@ -207,7 +225,7 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: 
             keep += h / years;
             if wall.is_none() { wall = material; }
         }
-        if whole { at_heights(&mut out, all, id, b, cost, keep, wall, sky, comfort, g); }
+        if whole { at_heights(&mut out, all, id, b, cost, keep, wall, sky, comfort, close, g); }
     }
     out
 }
