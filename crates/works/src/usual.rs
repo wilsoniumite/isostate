@@ -281,8 +281,9 @@ impl<'a> Plan<'a> {
         let sums = self.share_out(&hours);
         let earn: f64 = self.y.folk.iter().zip(&self.people).map(|(f, n)| f.iter().map(|w| w.share * (w.income[0] + w.income[1])).sum::<f64>() * n).sum();
         let over = (sold + kept) / wages.max(1e-9) - 1.0;
-        // Halls and houses are kept up out of it.
-        let owners = (earn * over.clamp(0.05, 1.5) - kept).max(0.02 * earn);
+        // Halls and houses are kept up out of it. Those who find no work this year pay no rent for it.
+        let at_work = (wages / earn.max(1e-9)).min(1.0);
+        let owners = (earn * at_work * over.clamp(0.05, 1.5) - kept).max(0.02 * earn);
         self.y.owners += (owners - self.y.owners) * TOWARDS;
         // Hands that are left over in the whole country, beside all there are.
         let all: f64 = self.people.iter().sum();
@@ -711,7 +712,8 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
     for id in &facts.find.made_by[good] {
         let r = &facts.recipes[*id];
         // Beasts are killed in the yards of the farms, which send meat, hides and tallow.
-        if r.takes.iter().any(|t| facts.goods[t.0].travels == Travels::OnFoot) { continue; }
+        let killed = |g: GoodId| facts.goods[g].travels == Travels::OnFoot || facts.herds.rows().iter().any(|h| h.good == g && !h.killed.is_empty());
+        if r.takes.iter().any(|t| killed(t.0)) { continue; }
         if r.forbidden || r.digs.is_some() || r.makes.is_empty() || r.main() != good || r.makes[0].1 <= 0.0 || !known(look, town, &r.knows) { continue; }
         let place = if asks.folk.at_a_bench(*id) {
             Place::Home
