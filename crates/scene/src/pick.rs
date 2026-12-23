@@ -204,9 +204,6 @@ pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
     town(0.0).or_else(|| land.tract_at(at).map(Thing::Tract))
 }
 
-/// The way back: from a thing that has no piece of its own to the ground that belongs to it. A
-/// road and a river are as wide as they are drawn. Empty for what lies nowhere, and for a piece
-/// of land as well, because nobody is to see how the country is divided.
 /// The tightest line without a dent round the plots of a town's streets, some steps outside them.
 fn round_streets(sight: &Sight, id: TownId) -> Option<Ring> {
     const STEPS_M: f64 = 25.0;
@@ -238,6 +235,9 @@ fn round_streets(sight: &Sight, id: TownId) -> Option<Ring> {
     Some(Ring(out.collect())).filter(|r| r.0.len() >= 3)
 }
 
+/// The way back: from a thing that has no piece of its own to the ground that belongs to it. A
+/// road and a river are as wide as they are drawn. Empty for what lies nowhere, and for a piece
+/// of land as well, because nobody is to see how the country is divided.
 pub(crate) fn outline(sight: &Sight, of: Thing) -> Vec<Ring> {
     let (land, board) = (&sight.land, &sight.board);
     let site = |s: SiteId| land.sites.get(s).map(|s| s.edge.clone());

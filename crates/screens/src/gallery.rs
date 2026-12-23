@@ -9,7 +9,7 @@ use std::path::Path;
 use ui::{PictureId, Ui};
 
 /// Pictures that the game carries inside itself. The planets were taken with `iso-run look
-/// --bare`; the strips are made anew by `tools/strips.sh` when the making of planets changes.
+/// --bare`; the strips are made anew by `tools/strips.py` when the making of planets changes.
 pub(crate) const STRIPS: &[u8] = include_bytes!("../../../assets/strips/strips.png");
 /// The settings on the sheet of strips, from its top row to its last.
 pub(crate) const STRIP_ROWS: &str = include_str!("../../../assets/strips/rows.txt");

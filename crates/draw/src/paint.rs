@@ -124,7 +124,7 @@ impl Inside {
         let begun = Instant::now();
         for _ in 0..TIMES {
             self.letters.begin();
-        self.pictures.begin();
+            self.pictures.begin();
             let (view, _) = self.bring(frame, dots, true);
             let (marks, _) = self.lay_sheet(frame, view.as_ref(), dots, true);
             self.compose(frame, view, &marks, &targets, &onto, PICTURE, true);
