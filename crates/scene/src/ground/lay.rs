@@ -335,6 +335,7 @@ impl Cutting<'_, '_> {
             for p in inside { self.put(&p, Cloth::Plain(ring.ink), self.tract, out); }
             ground = outside;
         }
+        ground = self.banks(ground, out);
         ground = self.shore(ground, out);
         if ground.is_empty() { return; }
 
@@ -419,8 +420,6 @@ impl Cutting<'_, '_> {
         // A corner that knows of no river takes the level of the one that does.
         let level = self.flat.lean(knots.map(|k| self.scope.courses.bank(k.at).filter(|b| b.course == nearest.course || b.off < 30.0).map_or(nearest.level, |b| b.level)));
         let water = out.cloth(Cloth::River { reach: course.reach, tract: self.tract });
-        let rim = (1.2 + course.half * 0.12).min(9.0);
-        let rim_cloth = Cloth::Plain(if course.half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow });
         let mut dry = Vec::new();
         for p in pieces {
             let (land, bed) = p.cut(&bank, Side::Shore);
@@ -437,10 +436,24 @@ impl Cutting<'_, '_> {
                 let own = |c: [f64; 2]| mouth.map_or(1.0, |m| ((maths::hypot(c[0] - m[0], c[1] - m[1]) - course.half) / (course.half * 5.0).max(60.0)).clamp(0.0, 1.0));
                 self.put_water(&bed, &level, &|c| -bank.at(c) * 0.12 * own(c), water, self.tract, out);
             }
-            let Some(land) = land else { continue };
-            // A strip of bare gravel or lush grass at the water's edge.
-            let (land, strip) = land.cut(&bank.plus(-rim), Side::Zone);
-            if let Some(s) = strip { self.put(&s, rim_cloth, self.tract, out); }
+            dry.extend(land);
+        }
+        dry
+    }
+
+    /// A strip of bare gravel or lush grass at the water's edge, where nobody has paved it.
+    fn banks(&self, pieces: Vec<Poly>, out: &mut Laid) -> Vec<Poly> {
+        let bank = self.spread.lean(BANK);
+        if !pieces.iter().any(|p| p.corners().iter().any(|c| bank.at(*c) < 12.0)) { return pieces; }
+        let knots = self.facet.knots.map(|k| &self.net.knots[k as usize]);
+        let nearest = knots.iter().filter_map(|k| self.scope.courses.bank(k.at)).min_by(|a, b| a.off.total_cmp(&b.off));
+        let Some(half) = nearest.map(|n| self.scope.courses.list[n.course].half) else { return pieces };
+        let rim = (1.2 + half * 0.12).min(9.0);
+        let cloth = Cloth::Plain(if half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow });
+        let mut dry = Vec::new();
+        for p in pieces {
+            let (land, strip) = p.cut(&bank.plus(-rim), Side::Zone);
+            if let Some(s) = strip { self.put(&s, cloth, self.tract, out); }
             dry.extend(land);
         }
         dry

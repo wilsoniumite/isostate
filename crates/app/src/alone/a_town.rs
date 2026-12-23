@@ -238,29 +238,37 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
     let dry = |s: Spot| land.under(s).is_some_and(|u| u.wet == Wet::Dry && u.slope < 0.06);
     let known: Vec<BuildId> = [k.bridge, k.viaduct, k.tunnel].into_iter().flatten().collect();
     let turn = chance.why("on which side of the town").between(0.0, maths::TAU);
-    for i in 0..24 {
+    // Past the town if there is a way, further out if need be; and at the end of a neck of land the
+    // line ends there.
+    let tries = [(true, 1.0), (true, 1.4), (false, 1.0), (false, 1.4)].into_iter().flat_map(|(on, times)| (0..24).map(move |i| (on, times, i)));
+    for (on, times, i) in tries {
         let side = turn + maths::TAU * 0.382 * i as f64;
-        let s = at.step(side, off);
-        if ![0.0, 120.0, -120.0].iter().all(|m| dry(s.step(side + maths::PI / 2.0, *m)) && dry(s.step(side + maths::PI / 2.0, *m).step(side, 60.0))) { continue; }
-        let end = |way: f64| (0..9).map(|n| s.step(side + way * (maths::PI / 2.0 + 0.12 * ((n % 5) as f64 - 1.0)), 16_000.0 - 1100.0 * n as f64)).find(|e| dry(*e));
-        let (Some(from), Some(to)) = (end(1.0), end(-1.0)) else { continue };
+        // The way the platforms lie, their middle, and on which side of the line the station stands.
+        let (along, s, beside) = if on { (side + maths::PI / 2.0, at.step(side, off * times), side + maths::PI) } else { (side, at.step(side, off * times + 170.0), side + maths::PI / 2.0) };
+        if ![0.0, 120.0, -120.0].iter().all(|m| dry(s.step(along, *m)) && dry(s.step(along, *m).step(beside, -60.0)) && dry(s.step(along, *m).step(beside, 60.0))) { continue; }
+        let end = |way: f64| (0..15).map(|n| s.step(along + way * 0.12 * ((n % 5) as f64 - 1.0), way * (16_000.0 - 900.0 * n as f64))).find(|e| dry(*e));
+        let Some(from) = end(1.0) else { continue };
+        let to = if on { end(-1.0) } else { None };
+        if on && to.is_none() { continue; }
         let ask = |from: Spot, to: Spot| LineAsk { kind, from, to, use_km: 60_000.0, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: known.clone() };
         // Straight past the platforms, and only then wherever the ground is kind.
-        let (p, q) = (s.step(side + maths::PI / 2.0, 170.0), s.step(side - maths::PI / 2.0, 170.0));
+        let (p, q) = (s.step(along, 170.0), s.step(along, -170.0));
         let prices = Made { facts: all, land };
-        let (Some(one), Some(mid), Some(two)) = (ways.find_line(land, all, &ask(from, p), &prices), ways.find_line(land, all, &ask(p, q), &prices), ways.find_line(land, all, &ask(q, to), &prices)) else { continue };
+        let mut stops = vec![from, p, q];
+        stops.extend(to);
+        let Some(plans) = stops.windows(2).map(|w| ways.find_line(land, all, &ask(w[0], w[1]), &prices)).collect::<Option<Vec<_>>>() else { continue };
         let node = |ways: &mut Ways, at: Spot| match ways.act(WayAct::Node { at, what: NodeWhat::Junction }, day) { Ok(WayDone::Node(n)) => Some(n), _ => None };
-        let nodes = [node(ways, from)?, node(ways, p)?, node(ways, q)?, node(ways, to)?];
+        let Some(nodes) = stops.iter().map(|s| node(ways, *s)).collect::<Option<Vec<_>>>() else { continue };
         let mut lines = Vec::new();
-        for (n, plan) in [one, mid, two].into_iter().enumerate() {
+        for (n, plan) in plans.into_iter().enumerate() {
             lines.push(plan.line.clone());
             let _ = ways.act(WayAct::Open { plan: Box::new(plan), ends: [nodes[n], nodes[n + 1]], owner: Party::State, lanes: 2 }, day);
         }
         let deep = (24.0 + a.people.sqrt() * 0.09).min(90.0);
         let long = (170.0 + a.people.sqrt() * 0.3).min(330.0);
-        let middle = s.step(side + maths::PI, deep / 2.0 + 11.0);
-        let station = Ring::rectangle(middle, long, deep, side + maths::PI / 2.0);
-        return Some(Rail { lines, station, gate: s.step(side + maths::PI, deep + 11.0) });
+        let middle = s.step(beside, deep / 2.0 + 11.0);
+        let station = Ring::rectangle(middle, long, deep, along);
+        return Some(Rail { lines, station, gate: s.step(beside, deep + 11.0) });
     }
     None
 }

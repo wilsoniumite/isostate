@@ -417,6 +417,9 @@ fn steepest(plan: &LinePlan) -> f64 {
 /// only their order matters.
 pub(super) struct Made<'a> { pub facts: &'a Catalogue, pub land: &'a Land }
 
+/// The land as it is by now, whenever that is.
+const NOW: Day = Day(i32::MAX);
+
 impl LinePrices for Made<'_> {
     fn dig(&self, rock: RockId) -> f64 { 0.01 * (self.facts.rocks[rock].dig_hours_m3 + 0.5) }
     fn fill(&self) -> f64 { 0.012 }
@@ -438,8 +441,8 @@ impl LinePrices for Made<'_> {
     }
     fn ground(&self, at: Spot) -> Option<f64> {
         let here = base::geo::Bounds::of(&[at]);
-        let walled = self.land.sites_in(&here, Day(0)).iter().any(|s| self.land.sites[*s].edge.holds(at));
-        let lived_in = self.land.streets_in(&here.grown(30.0), Day(0)).iter().any(|s| self.land.streets[*s].line.nearest(at).is_some_and(|n| n.2 <= 30.0));
+        let walled = self.land.sites_in(&here, NOW).iter().any(|s| self.land.sites[*s].edge.holds(at));
+        let lived_in = self.land.streets_in(&here.grown(30.0), NOW).iter().any(|s| self.land.streets[*s].line.nearest(at).is_some_and(|n| n.2 <= 30.0));
         (!walled && !lived_in).then_some(0.003)
     }
 }

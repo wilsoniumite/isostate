@@ -8,7 +8,7 @@
 use super::index::{Face, Here};
 use super::places::{self, Place};
 use super::put::*;
-use super::{houses, people};
+use super::{houses, people, quays};
 use crate::GroundInk;
 use crate::inner::{Bench, Tree};
 use base::geo::Bounds;
@@ -32,6 +32,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     for p in &all { stand(b, here, p, &reach, larger); }
     // What is put down last lies on top: the paving of one street over the yards of another.
     for id in &streets { pave(b, *id, here); }
+    for id in &streets { if land.streets[*id].plan == StreetPlan::Quay { quays::put(b, here, *id); } }
 }
 
 /// The houses of a place that a patch has to put up.

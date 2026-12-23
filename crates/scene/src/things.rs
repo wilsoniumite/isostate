@@ -40,6 +40,7 @@ mod mines;
 mod people;
 mod places;
 mod public;
+mod quays;
 mod put;
 mod ruins;
 mod scaffolds;

@@ -1,0 +1,122 @@
+//! The water side of a street that runs along a quay: a wall down into the water, paving from the
+//! street to its edge, a crane or two, and the boats that belong to the town.
+//!
+//! A harbour with a yard of its own is drawn in `stations`. This is what a town had before it
+//! built one: carts drew up between the houses and the boats.
+
+use super::index::Here;
+use super::places;
+use super::put::*;
+use crate::GroundInk;
+use crate::inner::Bench;
+use base::*;
+use board::Thing;
+use kit::{Load, PieceWhat, Vehicle, VehicleWhat, WayPart};
+use land::Wet;
+
+/// Metres between the places at which the edge of the water is looked for.
+const EACH_M: f64 = 10.0;
+/// The water may be so far from the paving for there to be a quay.
+const FAR_M: f64 = 34.0;
+/// A boat that lies there for so many people, and never more than so many boats.
+const PEOPLE_A_BOAT: f64 = 1800.0;
+const BOATS: usize = 7;
+const PEOPLE_A_CRANE: f64 = 6000.0;
+
+/// A place along it: on the edge of the paving, on the edge of the water, how high the quay is
+/// and how high the water.
+#[derive(Clone, Copy)]
+struct At { inner: Spot, outer: Spot, along: f64, level: f32, water: f32 }
+
+pub(super) fn put(b: &mut Bench, here: &Here, id: StreetId) {
+    let land = &here.sight.land;
+    let s = &land.streets[id];
+    if b.size > 3 || !s.line.bounds().grown(FAR_M + 60.0).meets(&b.bounds) { return; }
+    let side = -places::dry_side(here, &s.line);
+    let half = s.half_m as f64 - 0.5;
+    let wet = |at: Spot| land.under(at).is_some_and(|u| u.wet != Wet::Dry);
+    let many = (s.line.length_m() / EACH_M) as usize;
+    let at = |i: usize| -> Option<At> {
+        let (on, along) = s.line.at(i as f64 * EACH_M)?;
+        let out = along + side * QUARTER;
+        let inner = on.step(out, half);
+        let mut far = half + 1.0;
+        while !wet(on.step(out, far)) { far += 1.0; if far > half + FAR_M { return None; } }
+        // The wall stands a little way out, where a boat still floats at low water.
+        let outer = on.step(out, far + 2.0);
+        let water = afloat(b, on.step(out, far + 6.0)).or_else(|| afloat(b, outer))?;
+        Some(At { inner, outer, along, level: (0..=4).map(|k| b.ground(on.step(out, maths::lerp(half, far, k as f64 / 4.0)))).fold(water + 1.6, f32::max) + 0.12, water })
+    };
+    let found: Vec<Option<At>> = (0..=many).map(at).collect();
+    let tract = tract_of(b, s.line.at(s.line.length_m() / 2.0).map_or(s.line.0[0], |x| x.0));
+    let up = glam::Vec3::Y;
+    let toward_water = |a: f64| { let out = a + side * QUARTER; glam::Vec3::new(maths::cos(out) as f32, 0.0, -maths::sin(out) as f32) };
+    let rows: Vec<&[Option<At>]> = found.split(|a| a.is_none()).filter(|r| r.len() > 2).collect();
+    for row in &rows {
+        let row: Vec<At> = row.iter().flatten().copied().collect();
+        for w in row.windows(2) {
+            let (p, q) = (w[0], w[1]);
+            if !touches(b, &[p.inner, q.inner, p.outer, q.outer]) { continue; }
+            b.taken.push((Ring(if side > 0.0 { vec![p.inner, q.inner, q.outer, p.outer] } else { vec![p.outer, q.outer, q.inner, p.inner] }), GroundInk::Paving));
+            let corner = |s: Spot, z: f32| at_level(b, s, z);
+            let top = [corner(p.inner, p.level), corner(q.inner, q.level), corner(q.outer, q.level), corner(p.outer, p.level)];
+            let wall = [corner(p.outer, p.water - 5.0), corner(q.outer, q.water - 5.0), corner(q.outer, q.level), corner(p.outer, p.level)];
+            face(&mut b.shaped, &top, GroundInk::Paving, tract, up);
+            face(&mut b.shaped, &wall, GroundInk::Masonry, tract, toward_water(p.along));
+        }
+        // Closed at both ends.
+        for (end, way) in [(row[0], maths::PI), (row[row.len() - 1], 0.0)] {
+            if !touches(b, &[end.inner, end.outer]) { continue; }
+            let corners = [at_level(b, end.inner, end.water - 5.0), at_level(b, end.outer, end.water - 5.0), at_level(b, end.outer, end.level), at_level(b, end.inner, end.level)];
+            let a = end.along + way;
+            face(&mut b.shaped, &corners, GroundInk::Masonry, tract, glam::Vec3::new(maths::cos(a) as f32, 0.0, -maths::sin(a) as f32));
+        }
+    }
+    let people = here.sight.board.towns.get(s.town).map_or(0.0, |t| t.people as f64);
+    furnish(b, here, id, &rows, side, people);
+}
+
+fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], side: f64, people: f64) {
+    let Some(row) = rows.iter().max_by_key(|r| r.len()) else { return };
+    let row: Vec<At> = row.iter().flatten().copied().collect();
+    let (land, year) = (&here.sight.land, here.year);
+    let of = Thing::Town(land.streets[id].town);
+    let own = luck(land.streets[id].key, "a quay");
+    let long = (row.len() - 1) as f64 * EACH_M;
+    let place = |m: f64| row[((m / EACH_M).round() as usize).min(row.len() - 1)];
+    // Cranes at the edge, well apart.
+    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 15) });
+    let cranes = ((people / PEOPLE_A_CRANE) as usize).min(4).min((long / 80.0) as usize);
+    for i in 0..cranes {
+        let p = place(long * (i as f64 + 0.5) / cranes as f64);
+        let out = p.along + side * QUARTER;
+        Item::new(crane.clone(), p.outer.step(out, -5.0), out, of).turn(turn_of(own.nth(i as i64))).scaled(0.7).level(p.level).put(b);
+    }
+    let at_sea = land.boats_within(row[row.len() / 2].outer, 60.0).is_some_and(|w| matches!(w.0, Wet::Sea)) || near_sea(land, row[row.len() / 2].outer);
+    let kind = |i: usize| match (at_sea, year, i % 3) {
+        (false, ..1940, _) => VehicleWhat::Barge,
+        (false, ..) => VehicleWhat::Rowboat,
+        (true, ..1905, 1) if people > 15_000.0 => VehicleWhat::Sailer,
+        (true, ..1960, _) => VehicleWhat::Smack,
+        (true, ..) => if i == 0 { VehicleWhat::MotorShip } else { VehicleWhat::Smack },
+    };
+    let many = ((people / PEOPLE_A_BOAT).ceil() as usize).clamp(1, BOATS);
+    let mut from = own.why("the first").between(4.0, 30.0);
+    for i in 0..many {
+        let boat = PieceWhat::Vehicle(Vehicle { what: kind(i), decade: decade(year - 10), load: if i % 2 == 0 { Load::Crates } else { Load::Barrels } });
+        let [wide, whole] = takes(b, &boat);
+        if from + whole > long { break; }
+        let p = place(from + whole / 2.0);
+        from += whole + own.why("a gap").nth(i as i64).between(8.0, 45.0);
+        let at = p.outer.step(p.along + side * QUARTER, wide / 2.0 + 1.5);
+        let floats = [-0.45, 0.0, 0.45].iter().all(|t| land.under(at.step(p.along, whole * t)).is_some_and(|u| u.wet != Wet::Dry));
+        if !floats { continue; }
+        let turned = own.why("which way she lies").nth(i as i64).happens(0.5);
+        Item::new(boat, at, p.along + if turned { maths::PI } else { 0.0 }, of).turn(i as u8 % 8).level(p.water).put(b);
+    }
+}
+
+/// Ships come up a river mouth as well.
+fn near_sea(land: &land::Land, at: Spot) -> bool {
+    (0..12).any(|k| [250.0, 600.0].iter().any(|far| land.under(at.step(maths::TAU * k as f64 / 12.0, *far)).is_some_and(|u| u.wet == Wet::Sea)))
+}

@@ -256,10 +256,18 @@ impl Town<'_> {
         }
         if self.heart.quay {
             let half = StreetPlan::Quay.half_m() as f64;
-            let long = (90.0 + 2.2 * maths::sqrt(most)).min(700.0);
+            let long = (200.0 + 3.2 * maths::sqrt(most)).min(1000.0);
             let wanted = Wanted { plan: StreetPlan::Quay, long_m: long, half_m: half, deep_m: 30.0, front_m: 0.0 };
-            if let Some(f) = layout::quay(land, at, long, half).and_then(|l| self.room().may_lie(None, l, &wanted)) {
-                self.enter(f.line, StreetPlan::Quay, half, 30.0, f.front_m, past.from);
+            if let Some(line) = layout::quay(land, at, long, half) {
+                // Both ways along the water from where the market comes nearest to it, and each from
+                // the first spot where there is room beside what is there.
+                let (whole, near) = (line.length_m(), line.nearest(at).map_or(0.0, |n| n.1));
+                let back = Line(layout::part(&line, 0.0, near).0.into_iter().rev().collect());
+                for way in [layout::part(&line, near, whole), back] {
+                    let long = way.length_m();
+                    let lies = (0..12).map(|k| k as f64 * 15.0).take_while(|m| long - m > STREET_LEAST_M.value).find_map(|m| self.room().may_lie(None, layout::part(&way, m, long), &wanted));
+                    if let Some(f) = lies { self.enter(f.line, StreetPlan::Quay, half, 30.0, f.front_m, past.from); }
+                }
             }
         }
         for i in 0..self.roads.len() { self.along_the_road(i, 1.0, past.from); }
