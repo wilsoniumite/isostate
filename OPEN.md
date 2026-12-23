@@ -92,13 +92,33 @@ What each mender said of their own work, before anything had been run. Check in 
   (`building`, `towns`; the brief on water and mains has it).
 * A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
   kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
+* An evening that a park, a church or a library gives shows in how far people have what they want
+  (`people.want.met`), and nobody buys less of other pleasure for it. A labourer of 1750 plans a
+  fifth of an evening a year and the church gives him ten, so to count them as the same thing would
+  end what is sold for pleasure. The want has to say first what of it is bought.
+* A telephone exchange takes current, a kilowatt hour a month for each line, and makes nothing where
+  none is sold. A founder builds a generator with it; one that the player sets down by hand does
+  not have it and stands idle, whatever coin it has. The first ones ran on jars of zinc.
+* A works that is set down by hand within a week of the town hearing of the idea gets one pound: what
+  its parts cost is not worked out until the town's costs are (`works/edit.rs`, `stand_up`).
+* The one station of the trials that could be traced from its founder to its last day, a picture
+  house's own, made current on 7 September 1750 and failed on 21 October owing 1,708 pounds.
+* `the_crafts` stops the mills where the same good is also made by hand. A lorry without a driver in
+  an open pit, and a tractor without one, are helpers of miners and farmhands, and the law on
+  driving does not reach them.
 * What is stolen goes from merchants only. Works, homes and barns lose nothing.
-* `law_accounts` is bought by firms with ground of their own. Whoever writes the sale of land
-  should have the notary paid there as well, and the court should buy its advocates.
+* `law_accounts` is asked for by firms with ground of their own, a few hours a week in a town, and
+  in fifteen months of the small region not one hour was sold: chambers are kept by a `manager`, and
+  in 1750 there is none for hire anywhere. For the same reason **the old country's court never
+  sits** (`state` asks for six hours a day of a `manager` in vain), so trust in it runs out within
+  some years and lenders count on a quarter less of every pledge. Whoever gives the first people
+  their trades has to give a few of them this one. Whoever writes the sale of land should have the
+  notary paid there as well, and the court should buy its advocates.
 * Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
   each kind of way; `building` should choose by the span), `river_wall_metre` and `gas_main_metre`
   (the brief on water and mains), `well_shaft` (a village, or a council before it has a waterworks)
   and `car_park` (a council, once there are cars).
+* A court makes pledges surer and nothing else: sales on trust are not made in the game yet.
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
 

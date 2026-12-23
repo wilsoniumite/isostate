@@ -193,6 +193,21 @@ pub enum Not {
     Makers,
 }
 
+impl Not {
+    /// How far a thought was from a works: whoever lacks the coin alone had everything else.
+    pub fn falls_short(&self) -> u8 {
+        match self {
+            Not::Coin(..) => 1,
+            Not::Few => 2,
+            Not::Makers => 3,
+            Not::Step => 4,
+            Not::Dear => 5,
+            Not::River => 6,
+            Not::Lacks => 7,
+        }
+    }
+}
+
 /// Weighs one way of making one good in one place, at a few sizes, and gives the best that
 /// this founder can pay for. None when none of them pays.
 pub fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId) -> Option<Prospect> { weighed(eye, place, buyers, recipe, build).ok() }

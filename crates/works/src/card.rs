@@ -177,10 +177,12 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
             out.push(fact("works.first.would", Value::Said(Said::new("works.first.too_dear").with(Arg::Town(town)))));
             continue;
         }
-        // The best plan there is; where none pays, the way that comes nearest to it.
+        // The best plan there is; where none pays, the thought that got furthest, and of those the
+        // way that comes nearest.
         let nearest = |t: &crate::found::First| t.each.iter().flatten().fold(f64::INFINITY, |a, b| a.min(*b)) / t.buyers.best().max(1e-12);
+        let short = |t: &crate::found::First| t.plan.as_ref().err().map_or(0, Not::falls_short);
         let best = tried.iter().filter(|t| t.plan.is_ok()).max_by(|a, b| a.plan.as_ref().map_or(0.0, |p| p.worth).total_cmp(&b.plan.as_ref().map_or(0.0, |p| p.worth)));
-        let Some(t) = best.or_else(|| tried.iter().min_by(|a, b| nearest(a).total_cmp(&nearest(b)))) else { continue };
+        let Some(t) = best.or_else(|| tried.iter().min_by(|a, b| short(a).cmp(&short(b)).then(nearest(a).total_cmp(&nearest(b))))) else { continue };
         told += 1;
         if out.is_empty() { out.push(Block::Heading(Word::new("works.first"))); }
         let mut parts = Vec::new();
