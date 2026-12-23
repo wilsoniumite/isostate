@@ -114,7 +114,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     let mut out = Tray::new();
     let mut changes = Vec::new();
     prices::look_round(look, rows.lay, town, tf, monthly);
-    whole(rows, tf, list);
+    whole(look, rows, tf, list);
     let work = count_work(look, rows, tf, list);
     tf.comes = when_it_comes(rows, list);
     tf.wants.clear();
@@ -137,17 +137,25 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
 }
 
 /// Sums over the town's tracts.
-fn whole(rows: &Rows, tf: &mut TownFarm, list: &[u32]) {
-    let (mut ha, mut road, mut rent) = (0.0f64, 0.0f64, 0.0f64);
+fn whole(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32]) {
+    let (mut ha, mut road, mut rent, mut hours) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let lay = rows.lay;
+    let cart = lay.cart_way.and_then(|k| look.board.rates.by_kind.get(k)).map_or(0.0, |r| r.tonne_km);
     for i in list {
         let i = *i as usize;
         let here = farmed(&rows.ground[i]) as f64;
         ha += here;
-        road += here * rows.farms[i].road.tonne as f64;
+        let r = rows.farms[i].road;
+        road += here * r.tonne as f64;
+        // With a cart all the way; or less, where a better way makes it so much cheaper than a
+        // cart on a worn track.
+        let by_cart = r.km as f64 * lay.cart_hours + lay.cart_load;
+        hours += here * if cart > 0.0 { by_cart.min(r.tonne as f64 / cart * lay.cart_hours) } else { by_cart };
         rent += here * rows.farms[i].rent.max(0.0) as f64;
     }
     tf.farmed_ha = ha as f32;
     tf.road = (road / ha.max(1e-6)) as f32;
+    tf.road_h = (hours / ha.max(1e-6)) as f32;
     tf.rent = (rent / ha.max(1e-6)) as f32;
     let earns = |i: u32| farmed(&rows.ground[i as usize]) * rows.farms[i as usize].rent.max(0.0);
     tf.best_ground = list.iter().copied().filter(|i| earns(*i) > 0.0).max_by(|a, b| earns(*a).total_cmp(&earns(*b)).then(b.cmp(a))).map(TractId);

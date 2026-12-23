@@ -63,8 +63,10 @@ pub struct TownFarm {
     /// How many there are of each of the farms' machines.
     pub fleet: Vec<f32>,
     pub turns: Option<(GoodId, f32, f32)>,
-    /// Pounds to bring a tonne in, over all its tracts, and the hectares they farm.
+    /// Pounds to bring a tonne in, over all its tracts, and hours of a carter with his horse;
+    /// and the hectares they farm.
     pub road: f32,
+    pub road_h: f32,
     pub farmed_ha: f32,
     /// Pounds a hectare that land leaves after everything, over all its tracts.
     pub rent: f32,
@@ -431,8 +433,8 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     for l in &mut tf.left { *l = l.map(|x| x * (1.0 - 1.0 / year)); }
     for (g, n) in &eaten.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
 
-    // To market. What a carrier would ask for the way is turned back into hours, so that
-    // what a farmer takes off the price for the road is really paid to somebody. What the
+    // To market, by the farms' own hands and teams. It takes the hours that the way takes, and
+    // not more of them because an hour is paid worse this month. What the
     // country itself eats and burns is not carted to town and back: it lies in the barns of
     // the villages, and only the rest has to wait for a cart.
     let mut brought = Load::default();
@@ -451,8 +453,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.gate[k] -= goes;
         brought.add(lay.goods[k], goes);
     }
-    let wage = tf.wage.max(1e-4);
-    work(tf, CARTING, tonnes * tf.road / wage, 0.9);
+    work(tf, CARTING, tonnes * tf.road_h, 0.9);
 
     let takes = eaten.whole();
     if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
