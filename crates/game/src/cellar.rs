@@ -185,7 +185,13 @@ impl Cellar {
         // There are years and not one of them can be read: an older version of the game wrote
         // them in another form. The history is lived again from what the player did, which is
         // told, and the old years are put aside so that the new ones find room under their names.
-        if found.is_none() && !labels.is_empty() && self.heap.set_aside().is_ok() { self.older.store(true, Ordering::Relaxed); }
+        // Where a later year can be read it is only this one that the disc has spoilt, and the
+        // others stay where they are.
+        if found.is_none() && !labels.is_empty() {
+            let last = self.heap.labels().into_iter().filter(|l| l.what != What::Record).max_by_key(|l| (l.lived, l.what));
+            let other_form = last.is_none_or(|l| self.world(&l).is_err());
+            if other_form && self.heap.set_aside().is_ok() { self.older.store(true, Ordering::Relaxed); }
+        }
         found
     }
 
