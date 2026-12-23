@@ -14,6 +14,7 @@
 //! |---|---|
 //! | `plan` with `feeds`, `halves`, `markets` | the old country of the first day |
 //! | `ages` | the past of an old town, street by street and house by house |
+//! | `sample` | a town of any size and year, for looking at |
 //! | `place`, `name` | what a place has to offer, and what it is called |
 //! | `homes`, `worth` | what each home costs to build, keep and warm; what being near is worth |
 //! | `round` | a town looked at afresh, four times a year |
@@ -65,6 +66,7 @@ mod name;
 mod place;
 mod plan;
 mod rooms;
+mod sample;
 mod round;
 mod streets;
 mod tally;
@@ -73,6 +75,7 @@ mod villages;
 mod worth;
 
 pub use given::GIVENS;
+pub use sample::{Sample, SampleYard, Stands, people_in, sample};
 pub use tally::{Tally, TownTally};
 
 use base::keep::Unreadable;

@@ -72,14 +72,16 @@ pub fn plant_for(look: &Look, town: TownId, recipe: RecipeId) -> Option<BuildId>
 }
 
 /// The same, whether or not anybody has heard of it.
-pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> {
-    let r = &look.facts.recipes[recipe];
+pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> { plant_in(look.facts, recipe) }
+/// The same from the facts alone.
+pub fn plant_in(all: &facts::Catalogue, recipe: RecipeId) -> Option<BuildId> {
+    let r = &all.recipes[recipe];
     if r.forbidden || r.at_home || r.makes.is_empty() || r.runs_a_year <= 0.0 || r.makes[0].1 <= 0.0 { return None; }
     let plant = r.plant?;
     // Farms are the land's, homes the towns', and schools, hospitals and waterworks the
     // councils'.
     let ours = matches!(
-        look.facts.builds[plant].kind,
+        all.builds[plant].kind,
         BuildKind::Plant | BuildKind::Mine | BuildKind::Shop | BuildKind::Office | BuildKind::Water | BuildKind::Net
     );
     ours.then_some(plant)

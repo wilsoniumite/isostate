@@ -1,0 +1,367 @@
+//! A town of so many people in a year, put into a region for a picture (`iso-run view --town`).
+//!
+//! The region is the one that was begun; its villages, fields and other towns stay as they are.
+//! One of its towns is taken away and laid out anew by the code that lays towns in a game, age by
+//! age up to the year, with what was known in each. Beside its streets it has what such a town
+//! would have had: churches, schools, a station with its line, and works that make what so many
+//! people buy.
+//!
+//! Nothing of it is lived in, and nobody reckons with it. What a game would have found out for
+//! itself is said here in a few tables; only pictures are made from them.
+
+use super::figures::town;
+use super::landscapes::Made;
+use super::names::unknown;
+use base::geo::Bounds;
+use base::*;
+use board::{Board, CouncilLine, Output, Power, SentBy, WorksLine, WorksState};
+use facts::{BuildKind, Catalogue, Medium, Travels, Ware};
+use land::{GroundAct, GroundDone, Land, SiteUse, Use, Wet};
+use record::Sight;
+use std::sync::Arc;
+use ways::{LineAsk, NodeWhat, WayAct, WayDone, Ways};
+use world::{Sample, SampleYard, Stands, Usual};
+
+/// "20000,1900", and which town of the region gives its place.
+#[derive(Clone, Debug)]
+pub(crate) struct Asked { pub people: f64, pub year: i32, pub site: Option<String>, pub luck: u64 }
+
+impl Asked {
+    pub fn from(text: &str, site: Option<String>, luck: u64) -> Result<Asked, String> {
+        let wrong = || format!("--town wants PEOPLE,YEAR and not \"{text}\"");
+        let (people, year) = text.split_once(',').ok_or_else(wrong)?;
+        let (people, year) = (people.trim().parse::<f64>().map_err(|_| wrong())?, year.trim().parse::<i32>().map_err(|_| wrong())?);
+        if !(100.0..=2.0e6).contains(&people) || !(1700..=2050).contains(&year) { return Err("--town takes 100 to 2,000,000 people and a year from 1700 to 2050".to_string()); }
+        Ok(Asked { people, year, site, luck })
+    }
+}
+
+/// What towns had in common: the build, since when, to how many people one of the usual size, how
+/// many people a town had to have before it built one, and where it was put.
+const IN_COMMON: [(&str, i32, f64, f64, Stands); 13] = [
+    ("church", 1300, 900.0, 0.0, Stands::Quarter),
+    ("market_hall", 1560, 9000.0, 1500.0, Stands::Middle),
+    ("town_hall", 1690, 30_000.0, 3500.0, Stands::Middle),
+    ("bank_house", 1790, 12_000.0, 6000.0, Stands::Middle),
+    ("workhouse", 1836, 18_000.0, 8000.0, Stands::Edge),
+    ("school", 1848, 2800.0, 1000.0, Stands::Quarter),
+    ("park", 1852, 4000.0, 9000.0, Stands::Edge),
+    ("water_works", 1858, 10_000.0, 9000.0, Stands::Water),
+    ("hospital", 1864, 40_000.0, 12_000.0, Stands::Edge),
+    ("library", 1885, 40_000.0, 15_000.0, Stands::Middle),
+    ("sewage_works", 1892, 10_000.0, 15_000.0, Stands::Water),
+    ("university", 1905, 120_000.0, 120_000.0, Stands::Edge),
+    ("care_home", 1960, 15_000.0, 10_000.0, Stands::Quarter),
+];
+
+/// Metres from the middle within which everything old is taken away.
+fn reach_m(a: &Asked) -> f64 {
+    let each_m2 = match a.year { ..1850 => 45.0, 1850..1920 => 55.0, 1920..1980 => 95.0, _ => 150.0 };
+    350.0 + (a.people * each_m2 / std::f64::consts::PI).sqrt()
+}
+
+pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String> {
+    let all = &*sight.facts;
+    let givens = Givens::default();
+    let id = match &a.site {
+        Some(name) => town(&sight.board, name).ok_or_else(|| unknown("town", name, sight.board.towns_alive().map(|(_, t)| t.name.clone())))?,
+        None => sight.board.towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0).ok_or("no town stands here")?,
+    };
+    let day = Day::of(a.year, Month(5), 15);
+    let mut land = (*sight.land).clone();
+    let mut ways = (*sight.ways).clone();
+    let mut board = (*sight.board).clone();
+    let at = board.towns[id].middle;
+    let chance = Chance::new(a.luck).who(board.towns[id].key).why("a town to look at");
+    let reach = reach_m(a);
+
+    clear(&mut land, &mut board, id, at, reach, sight.day);
+    learn(all, &mut board, a.year);
+    mend_roads(all, &mut ways, &board, id, a.year, sight.day);
+    let roads = roads_from(&ways, &board, id, at, day);
+    let rail = if a.year >= 1845 { railway(all, &land, &mut ways, at, a, chance, sight.day) } else { None };
+    let barriers: Vec<(Line, f64)> = rail.iter().flat_map(|r| r.lines.iter().map(|l| (l.clone(), 12.0))).collect();
+
+    // Its yards: first what it has in common, then its works.
+    let mut yards: Vec<SampleYard> = Vec::new();
+    let shape = Sample { at, people: a.people, year: a.year, chance, roads: roads.clone(), barriers: Vec::new(), yards: &[] };
+    let grew_to = |people: f64| (1300..=a.year).find(|y| world::people_in(&shape, *y) >= people);
+    for (key, since, each, from, stands) in IN_COMMON {
+        let Some(what) = all.build(key) else { continue };
+        let b = &all.builds[what];
+        let whole = a.people / each;
+        // Of churches and schools there is one to a quarter; the rest are larger instead.
+        let many = if matches!(stands, Stands::Quarter) { (whole / 1.6).round().max(1.0) } else { (whole / 4.0).ceil().max(1.0) };
+        for n in 0..many as usize {
+            let Some(year) = grew_to((from + each * 1.6 * n as f64).max(1.0)).map(|y| y.max(since + chance.why(key).nth(n as i64).below(18) as i32)).filter(|y| *y <= a.year) else { continue };
+            let size = (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0));
+            let stands = if key == "church" && n == 0 { Stands::Middle } else { stands };
+            yards.push(SampleYard { year: if key == "church" && n == 0 { 1300 } else { year }, what, m2: (b.floor_m2 + b.yard_m2) * size, stands });
+        }
+    }
+    let common = yards.len();
+    // The country round it buys here as well.
+    let (works, shops) = world::of_an_age(all, &givens, a.people * 1.8, a.year);
+    let works: Vec<(Usual, i32)> = works.into_iter().take(((a.people / 700.0) as usize).clamp(2, 140)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
+    let by_water = land.boats_within(at, 900.0).is_some() || land.river_from(at).is_some_and(|r| r.1 < 700.0);
+    for (w, year) in &works {
+        let b = &all.builds[w.build];
+        let wet = by_water && (*year < 1830 || b.kind == BuildKind::Water || chance.why("a wharf").nth(w.recipe.index() as i64).happens(0.3));
+        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if wet { Stands::Water } else { Stands::Edge } });
+    }
+
+    let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, yards: &yards };
+    let (streets, kept, _) = world::sample(&land, all, &givens, sight.day, &asked);
+
+    // All of it into the books, as if it had been done in its year.
+    let (mut built_m2, mut metres, mut rooms, mut houses) = (0.0, 0.0, 0.0, 0u32);
+    for s in streets {
+        let laid = Day::of(s.laid, Month(3), 1);
+        let long = s.line.length_m();
+        let Ok(GroundDone::Street(street)) = land.act(GroundAct::LayStreet { town: id, line: s.line, plan: s.plan, half_m: s.half_m, deep_m: s.deep_m }, laid) else { continue };
+        metres += long;
+        for mut h in s.houses {
+            let b = &all.builds[h.build];
+            h.owner = Party::Council(id);
+            built_m2 += (b.floor_m2 + b.yard_m2) * h.count as f64;
+            rooms += b.rooms * h.count as f64;
+            houses += h.count;
+            let _ = land.act(GroundAct::House { street, houses: h }, laid);
+        }
+    }
+    board.councils.rows_mut()[id.index()] = CouncilLine { stands: true, public: Vec::new(), lamps: lamp(all, a.year), water: ramp(a.year, 1858, 1900) as f32, drains: ramp(a.year, 1892, 1930) as f32, ..board.councils[id].clone() };
+    let mut stood = 0;
+    for (n, k) in kept {
+        let public = n < common;
+        let b = &all.builds[k.what];
+        let level_m = land.ground_work(&k.edge, b.weighs_t_m2, all).level_m;
+        let works_id = board.works.next_id();
+        let (holder, what) = if public { (Party::Council(id), if b.floor_m2 <= 0.0 { SiteUse::Park } else { SiteUse::Public(k.what) }) } else { (Party::Works(works_id), SiteUse::Works) };
+        let Ok(GroundDone::Site(site)) = land.act(GroundAct::Take { holder, what, edge: k.edge, gate: k.gate, level_m, town: Some(id) }, Day::of(k.built.max(1000), Month(4), 1)) else { continue };
+        stood += 1;
+        if public { board.councils.rows_mut()[id.index()].public.push((k.what, site, k.built as i16)); } else {
+            let (w, year) = &works[n - common];
+            board.works.add(line_of(all, id, w, *year, a.year, Some(site), board.firms.next_id(), chance));
+        }
+    }
+    if let Some(r) = &rail {
+        let _ = land.act(GroundAct::Take { holder: Party::State, what: SiteUse::Station, edge: r.station.clone(), gate: r.gate, level_m: land.height(r.gate), town: Some(id) }, Day::of(1846, Month(4), 1));
+    }
+    keep_shop(all, &mut board, id, shops);
+    drive(all, &mut board, id, a);
+    travel(all, &mut ways, &board, id, a, day);
+    plough_on(&mut board, a.year);
+    town_ground(&mut land, id, at, reach, day);
+    let t = &mut board.towns[id];
+    (t.people, t.built_m2, t.streets_m, t.rooms) = (a.people as u32, built_m2 as i64, metres as f32, rooms as u32);
+    board.day = day;
+    eprintln!("a town of {:.0} in {}, in the place of {}: {houses} houses in {:.1} km of streets on {:.2} km2, {stood} yards", a.people, a.year, t.name, metres / 1000.0, built_m2 / 1.0e6);
+    Ok((Arc::new(Sight { day, facts: sight.facts.clone(), land: Arc::new(land), ways: Arc::new(ways), board: Arc::new(board) }), at))
+}
+
+fn ramp(year: i32, from: i32, to: i32) -> f64 { ((year - from) as f64 / (to - from) as f64).clamp(0.0, 1.0) }
+
+/// Takes away the old town, and the villages, yards and farms that will be under the new one.
+fn clear(land: &mut Land, board: &mut Board, id: TownId, at: Spot, reach: f64, day: Day) {
+    let round = Bounds::of(&[at]).grown(reach);
+    let streets: Vec<StreetId> = land.streets.iter().filter(|(_, s)| s.gone.is_none() && s.line.0.iter().any(|p| p.far(at) < reach)).map(|s| s.0).collect();
+    for street in streets { let _ = land.act(GroundAct::EndStreet { street }, day - 1); }
+    for site in land.sites_in(&round, day) {
+        if matches!(land.sites[site].what, SiteUse::Way(_)) || land.sites[site].edge.middle().far(at) > reach { continue; }
+        let _ = land.act(GroundAct::Leave { site, to: (Use::Idle, Party::Nobody) }, day - 100 * 365);
+        for (_, w) in board.works.iter_mut() { if w.site == Some(site) { (w.site, w.state) = (None, WorksState::Gone); } }
+    }
+    for (_, w) in board.works.iter_mut() { if w.town == id { (w.site, w.state, w.how_many) = (None, WorksState::Gone, 0); } }
+}
+
+/// Everybody knows by now what was found out by then.
+fn learn(all: &Catalogue, board: &mut Board, year: i32) {
+    for town in (0..board.known.rows()).map(TownId::new) {
+        for (idea, i) in all.ideas.iter() {
+            if i.year <= year && idea.index() < board.known.columns() { board.known[(town, idea)].skill = 1.0; }
+        }
+    }
+    // On each kind of way goes the best that is known.
+    for (kind, k) in all.way_kinds.iter() {
+        let best = (0..k.carriers.len()).filter(|c| k.carriers[*c].knows.iter().all(|i| all.ideas[*i].year <= year) && k.carriers[*c].carries_t > 0.0).last();
+        if let (Some(r), Some(c)) = (board.rates.by_kind.get_mut(kind), best) { r.carrier = c as u8; }
+    }
+}
+
+fn mend_roads(all: &Catalogue, ways: &mut Ways, board: &Board, id: TownId, year: i32, day: Day) {
+    let key = match year { ..1790 => return, 1790..1912 => "gravel_road", _ => "paved_road" };
+    let Some(kind) = all.find.way_kind.get(key).copied() else { return };
+    let links: Vec<LinkId> = ways.links_in(&Bounds::of(&[board.towns[id].middle]).grown(30_000.0), day).into_iter().filter(|l| all.way_kinds.get(ways.links[*l].kind).is_some_and(|k| k.medium == Medium::Road)).collect();
+    for link in links { let _ = ways.act(WayAct::Better { link, kind }, day); }
+}
+
+/// The roads that end in the town, each from there outward.
+fn roads_from(ways: &Ways, board: &Board, id: TownId, at: Spot, day: Day) -> Vec<Line> {
+    let mut out: Vec<Line> = Vec::new();
+    let node = board.towns[id].node;
+    for l in ways.nodes.get(node).map_or(Vec::new(), |n| n.links.clone()) {
+        let l = &ways.links[l];
+        if l.closed.is_some_and(|c| c <= day) || l.line.0.len() < 2 { continue; }
+        let mut line = l.line.clone();
+        if line.0[line.0.len() - 1].far(at) < line.0[0].far(at) { line.0.reverse(); }
+        // Two that leave it side by side are one road there.
+        let Some((s, _)) = line.at(500.0) else { continue };
+        if out.iter().any(|o| o.nearest(s).is_some_and(|n| n.2 < 130.0)) { continue; }
+        out.push(line);
+    }
+    out
+}
+
+struct Rail { lines: Vec<Line>, station: Ring, gate: Spot }
+
+/// A main line past the edge of the town as it was when railways came, with a station there.
+fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, chance: Chance, day: Day) -> Option<Rail> {
+    let kind = *all.find.way_kind.get(if a.year >= 1935 { "electric_railway" } else { "railway" })?;
+    let k = &all.way_kinds[kind];
+    let shape = Sample { at, people: a.people, year: a.year, chance, roads: Vec::new(), barriers: Vec::new(), yards: &[] };
+    let then = world::people_in(&shape, 1845);
+    let off = 90.0 + (then * 62.0 / std::f64::consts::PI).sqrt();
+    let dry = |s: Spot| land.under(s).is_some_and(|u| u.wet == Wet::Dry && u.slope < 0.06);
+    let known: Vec<BuildId> = [k.bridge, k.viaduct, k.tunnel].into_iter().flatten().collect();
+    let turn = chance.why("on which side of the town").between(0.0, maths::TAU);
+    for i in 0..24 {
+        let side = turn + maths::TAU * 0.382 * i as f64;
+        let s = at.step(side, off);
+        if ![0.0, 120.0, -120.0].iter().all(|m| dry(s.step(side + maths::PI / 2.0, *m)) && dry(s.step(side + maths::PI / 2.0, *m).step(side, 60.0))) { continue; }
+        let end = |way: f64| (0..9).map(|n| s.step(side + way * (maths::PI / 2.0 + 0.12 * ((n % 5) as f64 - 1.0)), 16_000.0 - 1100.0 * n as f64)).find(|e| dry(*e));
+        let (Some(from), Some(to)) = (end(1.0), end(-1.0)) else { continue };
+        let ask = |from: Spot, to: Spot| LineAsk { kind, from, to, use_km: 60_000.0, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: known.clone() };
+        // Straight past the platforms, and only then wherever the ground is kind.
+        let (p, q) = (s.step(side + maths::PI / 2.0, 170.0), s.step(side - maths::PI / 2.0, 170.0));
+        let prices = Made { facts: all, land };
+        let (Some(one), Some(mid), Some(two)) = (ways.find_line(land, all, &ask(from, p), &prices), ways.find_line(land, all, &ask(p, q), &prices), ways.find_line(land, all, &ask(q, to), &prices)) else { continue };
+        let node = |ways: &mut Ways, at: Spot| match ways.act(WayAct::Node { at, what: NodeWhat::Junction }, day) { Ok(WayDone::Node(n)) => Some(n), _ => None };
+        let nodes = [node(ways, from)?, node(ways, p)?, node(ways, q)?, node(ways, to)?];
+        let mut lines = Vec::new();
+        for (n, plan) in [one, mid, two].into_iter().enumerate() {
+            lines.push(plan.line.clone());
+            let _ = ways.act(WayAct::Open { plan: Box::new(plan), ends: [nodes[n], nodes[n + 1]], owner: Party::State, lanes: 2 }, day);
+        }
+        let deep = (24.0 + a.people.sqrt() * 0.09).min(90.0);
+        let long = (170.0 + a.people.sqrt() * 0.3).min(330.0);
+        let middle = s.step(side + maths::PI, deep / 2.0 + 11.0);
+        let station = Ring::rectangle(middle, long, deep, side + maths::PI / 2.0);
+        return Some(Rail { lines, station, gate: s.step(side + maths::PI, deep + 11.0) });
+    }
+    None
+}
+
+/// The year in which a works was built: sometime since anybody knew how, and more of them late.
+fn began(all: &Catalogue, w: &Usual, year: i32, luck: Chance) -> i32 {
+    let knows = all.recipes[w.recipe].knows.iter().chain(&all.builds[w.build].knows);
+    let since = knows.map(|i| all.ideas[*i].year).max().unwrap_or(1700).max(year - 130);
+    year - 1 - ((year - since - 1).max(0) as f64 * luck.unit().powf(1.6)) as i32
+}
+
+#[allow(clippy::too_many_arguments)]
+fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site: Option<SiteId>, firm: FirmId, chance: Chance) -> WorksLine {
+    let r = &all.recipes[w.recipe];
+    let own = chance.why("what stands in a yard").nth(site.map_or(0, |s| s.0 as i64));
+    let power = if r.power_kwh + r.electric_kwh <= 0.0 { Power::Hands } else { match year { ..1800 => Power::Water, 1800..1915 => Power::Steam, _ => Power::Wire } };
+    // Some weeks of what goes in and of what comes out.
+    let heap: Vec<(GoodId, f32)> = r.takes.iter().map(|t| (t.0, t.1 * 0.6)).chain(r.makes.iter().map(|m| (m.0, m.1 * 0.4))).filter(|g| g.1 > 0.0).map(|(g, n)| (g, (n * w.runs_a_month) as f32)).collect();
+    // A works that has done well has added to itself.
+    let grown = built < year - 35 && own.why("built on to").happens(0.55);
+    let parts = if grown { vec![(w.build, built as i16, w.size as f32 * 0.55), (w.build, (built + 20 + own.why("when").below((year - built - 20).max(1) as u64) as i32) as i16, w.size as f32 * 0.45)] } else { vec![(w.build, built as i16, w.size as f32)] };
+    WorksLine {
+        key: key_of("a works to look at").and(site.map_or(0, |s| s.0 as u64)).and(w.recipe.0 as u64),
+        name: String::new(),
+        firm,
+        town,
+        site,
+        how_many: 1,
+        makes: vec![Output { recipe: w.recipe, a_month: (w.runs_a_month * r.makes[0].1) as f32, sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry } }],
+        plant: Some(w.build),
+        size: w.size as f32,
+        state: WorksState::Running,
+        since: Day::of(built, Month(0), 1),
+        parts,
+        hands: w.hands as f32,
+        busy: 0.85,
+        heap,
+        power,
+        lode: None,
+        depth_m: 0.0,
+        earns: 0.0,
+    }
+}
+
+fn keep_shop(all: &Catalogue, board: &mut Board, id: TownId, shops: f64) {
+    let Some((build, _)) = all.builds.iter().find(|(_, b)| b.kind == BuildKind::Shop) else { return };
+    // A shop to some eighty people, if nobody can say.
+    let many = if shops.is_finite() && shops > 1.0 { shops } else { board.towns[id].people as f64 / 80.0 };
+    let (Some(recipe), firm) = (all.recipes.iter().find(|(_, r)| r.plant == Some(build)).map(|r| r.0), board.firms.next_id()) else { return };
+    let w = Usual { recipe, build, size: 1.0, hands: 2.0, runs_a_month: 1.0 };
+    let mut line = line_of(all, id, &w, 1800, 1800, None, firm, Chance::new(1));
+    line.how_many = many as u32;
+    board.works.add(line);
+}
+
+/// What burns in the lamps of a year.
+fn lamp(all: &Catalogue, year: i32) -> Option<GoodId> {
+    let by = match year { ..1760 => return None, 1760..1822 => None, 1822..1908 => Some(Travels::Pipe), _ => Some(Travels::Wire) };
+    let light = all.want("light")?;
+    all.goods.iter().filter(|(_, g)| g.serves.iter().any(|s| s.0 == light)).find(|(_, g)| match by { Some(t) => g.uses.iter().any(|u| all.goods[u.0].travels == t), None => g.uses.is_empty() }).map(|g| g.0)
+}
+
+/// As many cars as people had: they are counted by how many were sold.
+fn drive(all: &Catalogue, board: &mut Board, id: TownId, a: &Asked) {
+    let a_head = match a.year { ..1920 => 0.0, 1920..1950 => 0.04, 1950..1965 => 0.08, 1965..1990 => 0.27, _ => 0.45 };
+    if a_head <= 0.0 { return; }
+    let cars: Vec<WareId> = all.goods.iter().filter(|(_, g)| g.family == "vehicle" && !g.serves.is_empty() && !g.uses.is_empty() && g.lasts_years > 0.0).filter_map(|(g, _)| all.find.good_ware.get(g).copied()).collect();
+    let Some(ware) = cars.last().copied() else { return };
+    let Ware::Good(g) = all.wares[ware] else { return };
+    let people = a.people + board.towns[id].country as f64;
+    board.wares[(id, ware)].sold = Amount::from_f64(a_head * people / 12.0 / all.goods[g].lasts_years);
+}
+
+/// Traffic as such a town would draw it.
+fn travel(all: &Catalogue, ways: &mut Ways, board: &Board, id: TownId, a: &Asked, day: Day) {
+    let at = board.towns[id].middle;
+    let rail = |l: &ways::Link| all.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Rail);
+    for link in ways.links_in(&Bounds::of(&[at]).grown(20_000.0), day) {
+        if ways.is_natural(link) { continue; }
+        let l = &mut ways.links[link];
+        let (tonnes, people) = if rail(l) { (a.people * 0.02, a.people * 0.05) } else { (a.people * 0.004, a.people * 0.03) };
+        (l.tonnes, l.people, l.sound) = ([tonnes as f32; 2], [people as f32; 2], 1.0);
+    }
+}
+
+/// Fewer hands, larger fields and more machines on the land.
+fn plough_on(board: &mut Board, year: i32) {
+    let (fields, hands, machines) = (1.0 + 5.0 * ramp(year, 1935, 2000), 1.0 - 0.9 * ramp(year, 1880, 1990), ramp(year, 1915, 1965));
+    for (_, t) in board.tracts.iter_mut() {
+        t.field_ha *= fields as f32;
+        t.hands *= hands as f32;
+        t.machines = t.machines.max(machines as f32);
+    }
+}
+
+/// Fields under the new streets are fields no longer.
+fn town_ground(land: &mut Land, id: TownId, at: Spot, reach: f64, day: Day) {
+    const EACH_M: f64 = 35.0;
+    let n = (reach / EACH_M) as i32;
+    let mut taken: std::collections::BTreeMap<TractId, f64> = std::collections::BTreeMap::new();
+    let (x, y) = at.m();
+    for j in -n..=n {
+        for i in -n..=n {
+            let s = Spot::from_m(x + i as f64 * EACH_M, y + j as f64 * EACH_M);
+            let near = Bounds::of(&[s]).grown(80.0);
+            let on = land.streets_in(&near, day).into_iter().any(|t| { let t = &land.streets[t]; t.line.nearest_within(s, (t.half_m + t.deep_m) as f64).is_some() });
+            if let (true, Some(t)) = (on, land.tract_at(s)) { *taken.entry(t).or_default() += EACH_M * EACH_M; }
+        }
+    }
+    for (tract, m2) in taken {
+        let held = land.tracts[tract].held.clone();
+        let open: i64 = held.iter().filter(|h| !matches!(h.what, Use::Site | Use::Way | Use::Water)).map(|h| h.m2).sum();
+        for h in held.iter().filter(|h| !matches!(h.what, Use::Site | Use::Way | Use::Water | Use::Town)) {
+            let part = (h.m2 as f64 * (m2 / open.max(1) as f64).min(1.0)) as i64;
+            let _ = land.act(GroundAct::Turn { tract, from: (h.what, h.holder), to: (Use::Town, Party::Council(id)), m2: part }, day);
+        }
+    }
+}

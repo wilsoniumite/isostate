@@ -7,6 +7,7 @@
 //! one of the same game a few seconds.
 
 use super::Command;
+use super::a_town;
 use super::args::Args;
 use super::edits::{Edits, Trouble};
 use super::figures::town;
@@ -41,6 +42,12 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --game FOLDER     a kept game; nothing further down is needed then
   --date DAY        1860, 1860-06 or 1860-06-15 (default: a kept game's present, or 1755)
   --edits FILE      changes made on the way, for a new game
+  --town PEOPLE,YEAR
+                    lays a town of so many people in the place of one of the region's, with the
+                    code that lays towns in a game and with what would be known and built by that
+                    year, and photographs it. Without --at the camera looks at it
+  --site NAME       which town gives it its place (default: the largest)
+  --town-luck N     another town of the same kind (default 1)
   --at PLACE        a town's name, \"largest\", or EAST,NORTH in kilometres from the middle
                     (default: the middle, from far enough to see it all)
   --far METRES      from the eye to the place (default 2500 over a town)
@@ -123,11 +130,13 @@ fn run(args: &mut Args) -> Result<(), String> {
     let size = args.numbers("size")?.unwrap_or(vec![1600.0, 900.0]);
     let [wide, high] = size[..] else { return Err("--size wants WIDE,HIGH".to_string()) };
     let out = args.text("out")?;
-    let cameras = match args.text("cameras")? {
+    let mut cameras = match args.text("cameras")? {
         None => vec![Camera::from(String::new(), args)?],
         Some(file) => cameras(Path::new(&file))?,
     };
     let edits = Edits::from(args)?;
+    let (asked, site, luck) = (args.text("town")?, args.text("site")?, args.number("town-luck", 1)?);
+    let a_town = asked.map(|t| a_town::Asked::from(&t, site, luck)).transpose()?;
     let size = [wide as u32, high as u32];
     let many = cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\')) || cameras.iter().any(|c| c.script.is_some());
     let file_of = |name: &str| match (&out, many) {
@@ -159,7 +168,14 @@ fn run(args: &mut Args) -> Result<(), String> {
             Player::begin_in(setup.game("Trial"), &folder)
         }
     };
-    let sight = bring_to(&player, date, &edits)?;
+    let date = date.or(a_town.is_some().then(|| Day::of(calendar::FIRST_YEAR, Month(2), 1)));
+    let mut sight = bring_to(&player, date, &edits)?;
+    if let Some(a) = &a_town {
+        let (with, at) = a_town::put(&sight, a)?;
+        sight = with;
+        let (x, y) = at.km();
+        for c in &mut cameras { if c.at.is_none() { c.at = Some(format!("{x},{y}")); } }
+    }
 
     let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
     // The screens take the game over for good, so theirs come last.

@@ -128,8 +128,8 @@ base::givens! { pub GIVENS:
     /// What a square metre of garden is worth to those who dig it, in hours a year, their own
     /// work taken off.
     GARDEN_HOURS = 0.12, "h/m2", Unchecked, "allotment societies count some 2 kg of vegetables to a square metre, worth about a quarter of an hour in 1750, for some minutes of digging";
-    /// More garden than this nobody digs beside his work.
-    GARDEN_M2 = 300.0, "m2", Unchecked, "an allotment of ten rods is 253 m2";
+    /// More garden than this for each room nobody digs beside his work.
+    GARDEN_M2 = 70.0, "m2", Unchecked, "an allotment of ten rods is 253 m2, for a family in three or four rooms";
     /// Share of rooms that stand empty between two tenants when nothing is amiss.
     EMPTY_USUAL = 0.05, "share", Unchecked, "three weeks in a year";
     /// Weeks a landlord thinks it usual to wait for a tenant.

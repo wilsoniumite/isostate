@@ -415,7 +415,7 @@ fn steepest(plan: &LinePlan) -> f64 {
 
 /// What things cost here, in pounds of about 1800 at two pence and a half for an hour. Made up:
 /// only their order matters.
-struct Made<'a> { facts: &'a Catalogue, land: &'a Land }
+pub(super) struct Made<'a> { pub facts: &'a Catalogue, pub land: &'a Land }
 
 impl LinePrices for Made<'_> {
     fn dig(&self, rock: RockId) -> f64 { 0.01 * (self.facts.rocks[rock].dig_hours_m3 + 0.5) }

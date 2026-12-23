@@ -23,12 +23,18 @@ use facts::{BuildKind, Catalogue, Travels};
 /// Rounds in which the hours in one thing find their way into the others. The longest chain
 /// of 1750, from ore to a clock, has fewer links.
 const ROUNDS: usize = 16;
+/// For a town that is only looked at: from when an engine turns the wheels, and from when a wire.
+const STEAM_FROM: i32 = 1800;
+const WIRES_FROM: i32 = 1905;
 /// Years over which the plants of the old country were paid for, for what they are worth on
 /// the first day.
 const PAID_OVER: f64 = 25.0;
 
 struct Guess<'a> {
     facts: &'a Catalogue,
+    givens: &'a Givens,
+    /// What was known by then is known.
+    year: i32,
     /// Hours in one measure of a good, all told, and the way it is made with the fewest.
     hours: Table<GoodId, f64>,
     way: Table<GoodId, Option<RecipeId>>,
@@ -36,22 +42,64 @@ struct Guess<'a> {
     plant: Table<BuildId, f64>,
     /// Where ore that shows lies, and whether anybody could dig it.
     shows: Vec<(BedId, Working, Spot)>,
+    /// Which ore each of them is.
+    ores: Vec<OreId>,
+    /// Ore comes from somewhere else, and only its digging is counted.
+    from_afar: bool,
+}
+
+/// A works as a town would have it, for one that is looked at and not lived in.
+#[derive(Clone, Copy, Debug)]
+pub struct Usual { pub recipe: RecipeId, pub build: BuildId, pub size: f64, pub hands: f64, pub runs_a_month: f64 }
+
+/// The works that so many people would keep busy in a year, by the guess of the first day: what
+/// they want, made by the ways that took the fewest hours with what was known then. Only those
+/// large enough to have a yard of their own, the largest first; and how many shops there are.
+pub fn of_an_age(facts: &Catalogue, givens: &Givens, people: f64, year: i32) -> (Vec<Usual>, f64) {
+    let mut guess = Guess::new(facts, givens, year);
+    guess.from_afar = true;
+    guess.from_the_land();
+    for _ in 0..ROUNDS { guess.round(); }
+    let a_head = guess.needs();
+    let mut out = Vec::new();
+    let mut shops = 0.0;
+    for (good, need) in a_head.iter() {
+        let Some(recipe) = guess.way[good].filter(|_| *need > 0.0) else { continue };
+        let r = &facts.recipes[recipe];
+        if r.digs.is_some() { continue; }
+        let Some(build) = crate::sums::plant_in(facts, recipe) else { continue };
+        let b = &facts.builds[build];
+        let size = people * need * givens.get(&FIRST_FULL) / (r.runs_a_year * r.makes[0].1);
+        if b.kind == BuildKind::Shop { shops += size; }
+        let (least, most) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
+        if size < least * 0.3 { continue; }
+        // As many as one owner can oversee would do; a few, so that there is a rival.
+        let hands = |size: f64| hands_of(facts, givens, recipe, build, size);
+        let many = (size / most).ceil().max((hands(size) / 700.0).ceil()).clamp(1.0, 12.0);
+        let one = (size / many).clamp(least, most);
+        if hands(one) < givens.get(&SEEN_FROM) || b.kind == BuildKind::Shop || b.kind == BuildKind::Office { continue; }
+        for _ in 0..many as usize { out.push(Usual { recipe, build, size: one, hands: hands(one), runs_a_month: one * r.runs_a_year / 12.0 }); }
+    }
+    out.sort_by(|a, b| b.hands.total_cmp(&a.hands).then(a.recipe.cmp(&b.recipe)));
+    (out, shops)
+}
+
+/// Hands that a plant of a size keeps busy, those of its crew among them.
+fn hands_of(facts: &Catalogue, givens: &Givens, recipe: RecipeId, build: BuildId, size: f64) -> f64 {
+    let (r, b) = (&facts.recipes[recipe], &facts.builds[build]);
+    (r.hours.iter().map(|h| h.hours).sum::<f64>() * r.runs_a_year * size + b.crew.iter().map(|h| h.hours).sum::<f64>() * facts::Grows::Skin.at(size)) / givens.get(&YEAR_HOURS)
 }
 
 pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     let mut all = Works::default();
     if opening.towns.is_empty() { return all; }
     let facts = look.facts;
-    let mut guess = Guess {
-        facts,
-        hours: Table::filled(facts.goods.len(), f64::INFINITY),
-        way: Table::filled(facts.goods.len(), None),
-        plant: Table::filled(facts.builds.len(), 0.0),
-        shows: ore_that_shows(look, opening),
-    };
+    let mut guess = Guess::new(facts, look.givens, FIRST_YEAR);
+    guess.shows = ore_that_shows(look, opening);
+    guess.ores = guess.shows.iter().map(|s| look.land.beds[s.0].bed.ore).collect();
     guess.from_the_land();
-    for _ in 0..ROUNDS { guess.round(look); }
-    let a_head = guess.needs(look);
+    for _ in 0..ROUNDS { guess.round(); }
+    let a_head = guess.needs();
 
     // What is too little for a town of its own is made for it in a larger one.
     let mut left_over: Table<GoodId, f64> = Table::filled(facts.goods.len(), 0.0);
@@ -96,7 +144,7 @@ fn place(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, n: usiz
     let r = &facts.recipes[recipe];
     let good = r.main();
     let (least, most) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-    let hands = |size: f64| (r.hours.iter().map(|h| h.hours).sum::<f64>() * r.runs_a_year * size + b.crew.iter().map(|h| h.hours).sum::<f64>() * facts::Grows::Skin.at(size)) / look.given(&YEAR_HOURS);
+    let hands = |size: f64| hands_of(facts, look.givens, recipe, build, size);
     let seen = look.given(&SEEN_FROM);
     // As large as they usually are, and no larger than the few hands of a small place.
     let mut one = 1.0f64.clamp(least, most);
@@ -196,17 +244,31 @@ fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<(BedId, Working, Spot)>
         .collect()
 }
 
-impl Guess<'_> {
-    fn known(&self, ideas: &[IdeaId]) -> bool { ideas.iter().all(|i| self.facts.ideas[*i].year <= FIRST_YEAR) }
+impl<'a> Guess<'a> {
+    fn new(facts: &'a Catalogue, givens: &'a Givens, year: i32) -> Guess<'a> {
+        Guess {
+            facts,
+            givens,
+            year,
+            hours: Table::filled(facts.goods.len(), f64::INFINITY),
+            way: Table::filled(facts.goods.len(), None),
+            plant: Table::filled(facts.builds.len(), 0.0),
+            shows: Vec::new(),
+            ores: Vec::new(),
+            from_afar: false,
+        }
+    }
+    fn known(&self, ideas: &[IdeaId]) -> bool { ideas.iter().all(|i| self.facts.ideas[*i].year <= self.year) }
 
     /// What fields, herds and woods give, by the hours of hands in it.
     fn from_the_land(&mut self) {
         let facts = self.facts;
+        let year = self.year;
         let mut least = |good: GoodId, hours: f64| {
             if hours < self.hours[good] { self.hours[good] = hours; }
         };
         for (_, c) in facts.crops.iter() {
-            if c.yields_t_ha <= 0.0 || !c.knows.iter().all(|i| facts.ideas[*i].year <= FIRST_YEAR) { continue; }
+            if c.yields_t_ha <= 0.0 || !c.knows.iter().all(|i| facts.ideas[*i].year <= year) { continue; }
             let hectare: f64 = c.hours.iter().map(|h| h.1).sum();
             for (n, (good, amount)) in c.gives.iter().enumerate() {
                 // What comes along with the main thing costs only the carrying.
@@ -215,7 +277,7 @@ impl Guess<'_> {
             }
         }
         for (_, h) in facts.herds.iter() {
-            if !h.knows.iter().all(|i| facts.ideas[*i].year <= FIRST_YEAR) { continue; }
+            if !h.knows.iter().all(|i| facts.ideas[*i].year <= year) { continue; }
             for (good, amount) in &h.gives { least(*good, h.hours_a_year / amount.max(1e-6)); }
             let raised = h.hours_a_year * h.grown_years.max(1.0) * 0.5;
             least(h.good, raised);
@@ -229,8 +291,11 @@ impl Guess<'_> {
     fn hours_of(&self, recipe: RecipeId) -> f64 {
         let f = self.facts;
         let r = &f.recipes[recipe];
-        // Current from a wire nobody had, and turning is horses' and water's work.
-        if r.electric_kwh > 0.0 { return f64::INFINITY; }
+        // On the first day current comes from a wire nobody has, and turning is horses' and
+        // water's work. Later an hour of a stoker's makes some hundred units.
+        if r.electric_kwh > 0.0 && self.year < WIRES_FROM { return f64::INFINITY; }
+        let turning = if self.year >= WIRES_FROM { r.power_kwh * 0.02 } else if self.year >= STEAM_FROM { r.power_kwh * 0.2 } else { r.power_kwh };
+        let current = r.electric_kwh * 0.01;
         let goods = |list: &[(GoodId, f64)]| list.iter().filter(|x| x.1 > 0.0).map(|(g, a)| a * self.hours[*g]).sum::<f64>();
         let heat = if r.heat_mj > 0.0 {
             r.fuels.iter().filter_map(|g| f.goods[*g].burns.filter(|b| b.mj > 0.0).map(|b| self.hours[*g] / b.mj)).fold(f64::INFINITY, f64::min) * r.heat_mj
@@ -239,11 +304,11 @@ impl Guess<'_> {
         };
         let hands: f64 = r.hours.iter().map(|h| h.hours).sum();
         let plant = r.plant.map_or(0.0, |b| if r.runs_a_year > 0.0 { self.plant[b] / r.runs_a_year } else { 0.0 });
-        goods(&r.takes) + goods(&r.wears) + heat + hands + r.power_kwh + plant
+        goods(&r.takes) + goods(&r.wears) + heat + hands + turning + current + plant
     }
 
     /// Goes over every way once, with what the round before found.
-    fn round(&mut self, look: &Look) {
+    fn round(&mut self) {
         let f = self.facts;
         for (id, b) in f.builds.iter() {
             let a_year: f64 = b
@@ -262,7 +327,7 @@ impl Guess<'_> {
             {
                 continue;
             }
-            if r.digs.is_some() && !self.shows.iter().any(|s| Some(look.land.beds[s.0].bed.ore) == r.digs && suits(r, s.1.depth_m as f64, s.1.grade as f64)) { continue; }
+            if r.digs.is_some() && !self.from_afar && !self.shows.iter().zip(&self.ores).any(|(s, ore)| Some(*ore) == r.digs && suits(r, s.1.depth_m as f64, s.1.grade as f64)) { continue; }
             let hours = self.hours_of(id);
             if !hours.is_finite() { continue; }
             let weigh = |g: GoodId, a: f64| a * f.goods[g].weight_t.max(1e-6);
@@ -296,9 +361,9 @@ impl Guess<'_> {
     /// Measures of every good for one person in a year: first what people want for
     /// themselves, bought where an hour of work does most good, and then everything that
     /// goes into it.
-    fn needs(&self, look: &Look) -> Table<GoodId, f64> {
+    fn needs(&self) -> Table<GoodId, f64> {
         let f = self.facts;
-        let budget = look.given(&FIRST_BUDGET);
+        let budget = self.givens.get(&FIRST_BUDGET);
         // For each want the goods that serve it and the hours for one unit of it.
         let wants: Vec<(WantId, f64, Vec<(GoodId, f64)>)> = f
             .wants

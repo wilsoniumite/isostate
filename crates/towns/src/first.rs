@@ -112,7 +112,7 @@ impl Old<'_> {
             at_once: &|_| 1.2,
         };
         let ages = Ages { all: look.facts, g: look.givens, land: look.land, day: look.day, known: self.known, luck, surveyed: false };
-        ages.grow(&Heart { at: middle, roads, market: false, quay: false }, &past, Vec::new()).streets
+        ages.grow(&Heart::new(middle, roads, false, false), &past, &[]).streets
     }
 
     /// Farm people live where their fields are: a village to every few square kilometres,

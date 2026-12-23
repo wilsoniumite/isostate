@@ -51,8 +51,13 @@ pub(crate) enum Where {
     Water,
 }
 
-/// The market place and the roads that meet there.
-pub(crate) struct Heart { pub at: Spot, pub roads: Vec<f64>, pub market: bool, pub quay: bool }
+/// The market place and the roads that meet there: which way each of them goes, and the road
+/// itself if it is there already.
+pub(crate) struct Heart { pub at: Spot, pub roads: Vec<(f64, Option<Line>)>, pub market: bool, pub quay: bool, pub barriers: Vec<Laid> }
+
+impl Heart {
+    pub fn new(at: Spot, roads: Vec<f64>, market: bool, quay: bool) -> Heart { Heart { at, roads: roads.into_iter().map(|h| (h, None)).collect(), market, quay, barriers: Vec::new() } }
+}
 
 pub(crate) struct Ages<'a> {
     pub all: &'a Catalogue,
@@ -103,7 +108,8 @@ impl Row {
 }
 
 /// What became of a place.
-pub(crate) struct Grown { pub streets: Vec<FirstStreet>, pub kept: Vec<OldYard>, pub reach_m: f64 }
+/// Its yards stand with their place on the list that was asked for.
+pub(crate) struct Grown { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub reach_m: f64 }
 
 struct Town<'a> {
     a: &'a Ages<'a>,
@@ -111,7 +117,7 @@ struct Town<'a> {
     laid: Vec<Laid>,
     rows: Vec<Row>,
     shut: Vec<Ring>,
-    kept: Vec<OldYard>,
+    kept: Vec<(usize, OldYard)>,
     /// The roads out of it, and how far along each of them houses stand.
     roads: Vec<(Line, f64)>,
     tract: TractId,
@@ -119,17 +125,18 @@ struct Town<'a> {
 }
 
 impl Ages<'_> {
-    pub fn grow(&self, heart: &Heart, past: &Past, mut yards: Vec<Yard>) -> Grown {
+    pub fn grow(&self, heart: &Heart, past: &Past, yards: &[Yard]) -> Grown {
         let empty = Grown { streets: Vec::new(), kept: Vec::new(), reach_m: 0.0 };
         let Some(tract) = self.land.tract_at(heart.at) else { return empty };
         let mut t = Town { a: self, heart, laid: Vec::new(), rows: Vec::new(), shut: Vec::new(), kept: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
-        yards.sort_by_key(|y| y.year);
+        let mut yards: Vec<(usize, Yard)> = yards.iter().copied().enumerate().collect();
+        yards.sort_by_key(|y| (y.1.year, y.0));
         let mut yards = yards.into_iter().peekable();
         let mut before = past.from;
         t.begin(past);
         for year in steps(past.from, past.to) {
             t.age(past, before, year);
-            while let Some(y) = yards.next_if(|y| y.year <= year) { t.stake(&y); }
+            while let Some((n, y)) = yards.next_if(|y| y.1.year <= year) { t.stake(n, &y); }
             before = year;
         }
         // A street on which nobody ever built is no street.
@@ -153,7 +160,7 @@ impl Ages<'_> {
 fn apart(a: f64, b: f64) -> f64 { let d = (a - b).rem_euclid(maths::TAU); d.min(maths::TAU - d) }
 
 impl Town<'_> {
-    fn room(&self) -> Room<'_> { Room { land: self.a.land, day: self.a.day, laid: &self.laid, kept: &self.shut } }
+    fn room(&self) -> Room<'_> { Room { land: self.a.land, day: self.a.day, laid: &self.laid, kept: &self.shut, barriers: &self.heart.barriers } }
     fn rooms(&self) -> f64 { self.rows.iter().flat_map(|r| &r.houses).map(|h| homes::rooms_in(self.a.all, h.build, h.storeys) * h.count as f64).sum() }
     fn slope(&self, at: Spot) -> f64 { self.a.land.under(at).map_or(0.0, |u| u.slope as f64) }
 
@@ -189,10 +196,11 @@ impl Town<'_> {
         let g = self.a.g;
         // Far enough for all the houses there will ever be, though they straggle.
         let far_m = 500.0 + 3.0 * maths::sqrt(most / 60.0 / maths::PI * 10_000.0);
-        let mut ends: Vec<(Spot, f64)> = self.heart.roads.iter().map(|h| (at, *h)).collect();
+        let headings: Vec<f64> = self.heart.roads.iter().map(|r| r.0).collect();
+        let mut ends: Vec<Spot> = vec![at; headings.len()];
         if self.heart.market {
             // The market place lies along the road that goes most nearly straight through.
-            let through = self.heart.roads.iter().flat_map(|a| self.heart.roads.iter().map(move |b| (*a, *b))).max_by(|x, y| apart(x.0, x.1).total_cmp(&apart(y.0, y.1))).map_or(0.0, |x| x.0);
+            let through = headings.iter().flat_map(|a| headings.iter().map(move |b| (*a, *b))).max_by(|x, y| apart(x.0, x.1).total_cmp(&apart(y.0, y.1))).map_or(0.0, |x| x.0);
             let long = (60.0 + 0.85 * maths::sqrt(most)).min(150.0);
             let half = (10.0 + 0.075 * maths::sqrt(most)).min(StreetPlan::Market.half_m() as f64);
             let mut best: Option<(f64, Line)> = None;
@@ -213,21 +221,29 @@ impl Town<'_> {
             if let Some((_, line)) = best {
                 let (a, b) = (line.0[0], line.0[2]);
                 let angle = layout::angle_to(a, b);
-                ends = self
-                    .heart
-                    .roads
+                ends = headings
                     .iter()
                     .map(|h| {
                         let on = apart(*h, angle);
-                        if on < 1.0 { (b, *h) } else if on > maths::PI - 1.0 { (a, *h) } else { (line.0[1], *h) }
+                        if on < 1.0 { b } else if on > maths::PI - 1.0 { a } else { line.0[1] }
                     })
                     .collect();
                 let front = 2.0 * line.length_m();
                 self.enter(line, StreetPlan::Market, half, g.get(&BURGAGE_M), front, past.from);
             }
         }
-        for (i, (from, h)) in ends.into_iter().enumerate() {
-            if let Some(l) = layout::road(land, from, h, far_m, STREET_LEAST_M.value, luck.why("an old road").nth(i as i64)) { self.roads.push((l, 0.0)); }
+        for (i, (from, (h, there))) in ends.into_iter().zip(&self.heart.roads).enumerate() {
+            let road = match there {
+                // The road that is there comes up to the market place, and into it at its end.
+                Some(l) => {
+                    let clear = from.far(at) + 45.0;
+                    let first = l.0.iter().scan((0.0, l.0[0]), |s, p| { s.0 += s.1.far(*p); s.1 = *p; Some((s.0, *p)) }).find(|(_, p)| p.far(at) > clear).map_or(0.0, |x| x.0);
+                    let rest = layout::part(l, first, l.length_m().min(first + far_m));
+                    Some(Line(std::iter::once(from).chain(rest.0).collect()))
+                }
+                None => layout::road(land, from, *h, far_m, STREET_LEAST_M.value, luck.why("an old road").nth(i as i64)),
+            };
+            if let Some(l) = road { self.roads.push((l, 0.0)); }
         }
         if self.heart.quay {
             let half = StreetPlan::Quay.half_m() as f64;
@@ -418,12 +434,12 @@ impl Town<'_> {
     // ------------------------------------------------------------ yards
 
     /// Finds ground for a church, a school or a works as the town stands.
-    fn stake(&mut self, y: &Yard) {
+    fn stake(&mut self, n: usize, y: &Yard) {
         let middle = self.heart.at;
         let luck = self.a.luck.why("a yard of its own").nth(self.kept.len() as i64);
         let reach = self.reach_m(0.9).max(120.0);
         // Where the same thing stands already: a second church is not put beside the first.
-        let same: Vec<Spot> = self.kept.iter().filter(|k| k.what == y.what).map(|k| k.edge.middle()).collect();
+        let same: Vec<Spot> = self.kept.iter().filter(|k| k.1.what == y.what).map(|k| k.1.edge.middle()).collect();
         let by_water = |s: Spot| self.a.land.boats_within(s, 400.0).map_or(400.0, |b| b.1);
         let mut best: Option<(f64, Ring, Spot)> = None;
         for shape in [1.7, 1.0] {
@@ -472,7 +488,7 @@ impl Town<'_> {
             }
         }
         self.shut.push(edge.clone());
-        self.kept.push(OldYard { what: y.what, built: y.year, edge, gate });
+        self.kept.push((n, OldYard { what: y.what, built: y.year, edge, gate }));
     }
 }
 

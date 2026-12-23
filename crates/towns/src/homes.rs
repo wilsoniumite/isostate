@@ -96,10 +96,10 @@ pub(crate) struct Comfort { pub gj: f64, pub hot: f64, pub hour: f64 }
 /// ground would cost more than the cabbages, has none. The higher one lives above it the less
 /// it is worth.
 fn garden(b: &Build, storeys: u32, comfort: Comfort, g: &Givens) -> f64 {
-    let homes = land::plot_of(b).homes.max(b.rooms / 12.0).max(1.0);
-    let each = (b.yard_m2 / homes).min(g.get(&GARDEN_M2));
+    // As much as those who live there can dig.
+    let dug = b.yard_m2.min(b.rooms * g.get(&GARDEN_M2));
     let near = if storeys <= 3 { 1.0 } else { 0.2 };
-    each * homes * near * g.get(&GARDEN_HOURS) * comfort.hour
+    dug * near * g.get(&GARDEN_HOURS) * comfort.hour
 }
 
 /// Heights to choose among: the fewest storeys a house is built with, the most, and between.

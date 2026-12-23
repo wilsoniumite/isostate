@@ -27,12 +27,40 @@ impl Laid {
     pub fn of(s: &Street) -> Laid { Laid::new(s.line.clone(), s.half_m as f64, s.deep_m as f64) }
     /// From the middle of its paving to the end of its plots.
     fn reach(&self) -> f64 { self.half_m + self.deep_m }
+    /// The spot of its line nearest to one that lies on its paving or its plots. None for one
+    /// that does not: beyond its two ends it has no plots.
+    fn under(&self, s: Spot) -> Option<Spot> {
+        let reach = self.reach();
+        if !self.around.grown(reach).holds(s) { return None; }
+        let (on, _, far) = self.line.nearest_within(s, reach)?;
+        let p = &self.line.0;
+        let n = p.len();
+        let end = if on.far(p[0]) < 0.5 { Some((p[1], p[0])) } else if on.far(p[n - 1]) < 0.5 { Some((p[n - 2], p[n - 1])) } else { None };
+        end.is_none_or(|(before, end)| far < 0.5 || far * maths::cos(angle_to(before, end) - angle_to(end, s)) < 1.0).then_some(on)
+    }
 }
 
-/// The ground a new street has to fit into: the land, the streets that are there, and outlines
-/// that nobody has staked out yet and that are to be kept open all the same.
+/// The ground a new street has to fit into: the land, the streets that are there, outlines
+/// that nobody has staked out yet and that are to be kept open all the same, and railways and
+/// canals, which only a road crosses.
 #[derive(Clone, Copy)]
-pub(crate) struct Room<'a> { pub land: &'a Land, pub day: Day, pub laid: &'a [Laid], pub kept: &'a [Ring] }
+pub(crate) struct Room<'a> { pub land: &'a Land, pub day: Day, pub laid: &'a [Laid], pub kept: &'a [Ring], pub barriers: &'a [Laid] }
+
+/// The railways and canals about a place, as something that a street does not cross.
+pub(crate) fn barriers(look: &board::Look, around: &Bounds) -> Vec<Laid> {
+    /// A strip on either side that nobody sells.
+    const BESIDE_M: f64 = 3.0;
+    look.ways
+        .links_in(around, look.day)
+        .into_iter()
+        .filter_map(|id| {
+            let l = &look.ways.links[id];
+            let k = look.facts.way_kinds.get(l.kind)?;
+            let bars = matches!(k.medium, facts::Medium::Rail | facts::Medium::Canal) && k.wide_m > 5.0 || k.wide_m > 20.0 && k.medium == facts::Medium::Road;
+            bars.then(|| Laid::new(l.line.clone(), k.wide_m / 2.0 + BESIDE_M, 0.0))
+        })
+        .collect()
+}
 
 /// What is wanted of a new street.
 #[derive(Clone, Copy, Debug)]
@@ -291,7 +319,7 @@ impl Room<'_> {
             // Most have no room at all, and that is seen a few steps from the corner.
             let stub = s.step(heading, from.reach().max(40.0));
             if !passable(self.land, stub) { continue; }
-            let shut = |(k, l): &(usize, &Laid)| *k != parent && l.around.grown(reach).holds(stub) && l.line.nearest(stub).is_some_and(|n| n.2 < (reach + l.reach()) * 0.8 && angle_between(angle_to(stub, n.0), heading).abs() > 0.8);
+            let shut = |(k, l): &(usize, &Laid)| *k != parent && l.under(stub).is_some_and(|on| angle_between(angle_to(stub, on), heading).abs() > 0.9);
             if near.iter().any(shut) { continue; }
             let luck = luck.why("one way to lay it").nth(i as i64);
             let bend = if matches!(wanted.plan, StreetPlan::Lane) { luck.why("at an angle").between(-0.22, 0.22) } else { 0.0 };
@@ -343,15 +371,38 @@ impl Room<'_> {
             // Where it goes along a quay or a shore one of its sides is water.
             let good = if w.plan == StreetPlan::Quay { dry(land, s) && !yard(s, heading) } else { clear(s, heading) };
             if !good { break; }
+            // A road goes over a railway or under it, where it meets it squarely. A lane stops.
+            let last = out[out.len() - 1];
+            let bars = |b: &Laid| {
+                let near = b.around.grown(w.half_m + b.half_m);
+                if !near.holds(s) && !near.holds(last) { return false; }
+                let Some((_, along, far)) = b.line.nearest(s) else { return false };
+                let across = b.line.at(along).map_or(0.0, |x| maths::sin(x.1 - heading).abs());
+                let crossed = b.line.0.windows(2).any(|x| base::geo::cross(last, s, x[0], x[1]));
+                (far < w.half_m + b.half_m || crossed) && !(w.plan == StreetPlan::OldRoad && across > 0.6)
+            };
+            if self.barriers.iter().any(bars) { break; }
             let mut shut = false;
             for ((_, l), corner) in near.iter().zip(&corners) {
-                let keeps = own + l.reach();
-                let keeps = if *corner { keeps.min(at_m * 0.6) } else { keeps * 0.96 };
-                if !l.around.grown(keeps).holds(s) { continue; }
-                let Some((on, _, far)) = l.line.nearest_within(s, keeps) else { continue };
-                if far >= keeps { continue; }
+                let (on, far) = if *corner {
+                    // At its own corner it may be close, and it goes away from there.
+                    let keeps = (own + l.reach()).min(at_m * 0.6);
+                    let Some((on, _, far)) = l.line.nearest_within(s, keeps) else { continue };
+                    (on, far)
+                } else {
+                    match l.under(s) {
+                        Some(on) => (on, s.far(on)),
+                        None => {
+                            // Not on another's plots itself, but its own would be.
+                            let beside = |d: f64| l.under(s.step(heading + QUARTER, d)).is_some();
+                            if ![0.45, 0.96, -0.45, -0.96].iter().any(|k| beside(k * own)) { continue; }
+                            shut = true;
+                            continue;
+                        }
+                    }
+                };
                 // Straight at another street: go on to it and end there. Beside it: stop.
-                if !*corner && (far < 1.0 || angle_between(angle_to(s, on), heading).abs() < 0.7) {
+                if !*corner && (far < 1.0 || angle_between(angle_to(s, on), heading).abs() < 0.9) {
                     let steps = (far / 8.0).ceil().max(1.0) as i32;
                     if (1..steps).all(|k| clear(s.toward(on, k as f64 / steps as f64), angle_to(s, on))) { met = Some(on); }
                 }
@@ -399,6 +450,7 @@ impl Room<'_> {
                 let q = s.step(angle + side, deep);
                 if !dry(self.land, q) || ((self.land.height(q) - self.land.height(s)).abs() as f64) > STEEP * deep { continue; }
                 if sites.iter().any(|r| r.holds(q)) { continue; }
+                if self.barriers.iter().any(|b| b.around.grown(b.half_m).holds(q) && b.line.nearest_within(q, b.half_m + 2.0).is_some()) { continue; }
                 let taken = |(_, l): &(usize, &Laid)| l.around.grown(l.reach()).holds(q) && l.line.nearest_within(q, l.half_m + l.deep_m * 0.45).is_some();
                 if near.iter().any(taken) { continue; }
                 front += each;
@@ -439,7 +491,7 @@ impl Room<'_> {
         let wide = maths::sqrt(ring.area_m2()).max(1.0);
         if high.1 - high.0 > 0.16 * wide + 1.0 { return false; }
         let taken = |l: &Laid| l.around.grown(l.reach()).meets(&around) && looks.iter().any(|s| l.line.nearest_within(*s, l.half_m + 0.5).is_some());
-        if self.laid.iter().any(taken) { return false; }
+        if self.laid.iter().chain(self.barriers).any(taken) { return false; }
         self.sites(&around).iter().all(|r| looks.iter().all(|s| !r.holds(*s)) && r.0.iter().all(|s| !ring.holds(*s)))
     }
 
