@@ -19,7 +19,8 @@
 //! tenth, the big birds of the open ground; and the eleventh, the beaver, the ring-tailed lemur
 //! and the brown lemur, the huemul and the pudú), for the showcase's real
 //! places: the viewer's catalogue of living things
-//! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
+//! (`assets/living.toml`) says where each lives and when, and the showcase walks them about. And
+//! the farm's two (23 December: "Start sheep and cattle"), for a game's pastures.
 //! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
 //! houses (`LARGER`), to be seen among the trees, which are drawn far larger than life. Their
@@ -42,6 +43,11 @@ use crate::site::Site;
 /// How much larger the animals are drawn than the numbers below, which are at the size of the
 /// game's horses.
 pub const LARGER: f32 = 1.5;
+
+/// How large the farm's animals, the sheep and the cattle, are drawn beside the wild ones: they
+/// stand in the fields among the farmsteads, where one as large as those among the trees would be
+/// as tall as the eaves.
+pub const FARM: f32 = 0.8;
 
 /// How far the back of an animal of the trees is behind its feet, at size 1 (`Form::seat`), as
 /// each is drawn: its back is over its feet.
@@ -576,10 +582,20 @@ pub enum Form {
     /// the khulan's shape a little larger, chestnut red over white, the white sharply bounded and
     /// higher up its flanks and its neck; darker brown and thicker-coated in winter
     Kiang,
+    /// the sheep (Ovis aries) of the game's pastures: a deep fleece on short thin legs, its small
+    /// head low on a short neck and its ears out to the sides, a stub of a tail; its fleece short
+    /// and white in summer, once it is shorn, and long, round and cream in winter; two in three
+    /// white-faced and the rest dark in the face and the legs. The lambs white and long-legged
+    Sheep,
+    /// the cattle (Bos taurus) of the game's pastures: a cow, long and flat-backed on short legs,
+    /// her udder between the hind ones, her horns short and turned up; one in three red all over,
+    /// one red and white (white-faced, and white along her back and under her belly) and one black
+    /// and white in patches. The calves as their mothers, without horns or udder
+    Cattle,
 }
 
 impl Form {
-    pub const ALL: [Form; 111] = [
+    pub const ALL: [Form; 113] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -691,6 +707,8 @@ impl Form {
         Form::BlueCrane,
         Form::Khulan,
         Form::Kiang,
+        Form::Sheep,
+        Form::Cattle,
     ];
 
     pub fn name(self) -> &'static str {
@@ -806,6 +824,8 @@ impl Form {
             Form::BlueCrane => "blue crane",
             Form::Khulan => "khulan",
             Form::Kiang => "kiang",
+            Form::Sheep => "sheep",
+            Form::Cattle => "cattle",
         }
     }
 
@@ -1041,6 +1061,8 @@ impl Form {
                 Form::BlueCrane => 0.017 * BLUE_CRANE,
                 Form::Khulan => 0.033 * KHULAN,
                 Form::Kiang => 0.033 * KIANG,
+                Form::Sheep => 0.0185 * FARM,
+                Form::Cattle => 0.0315 * FARM,
             }
     }
 }
@@ -2858,6 +2880,106 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             if !young {
                 b.limb(v(-0.011, 0.0176, 0.0), v(-0.0124, 0.0134, 0.0), 0.0016, 0.0016, coat);
                 b.taper(v(-0.0124, 0.0138, 0.0), v(-0.013, 0.0064, 0.0), [0.0022, 0.0022], [0.0016, 0.0016], dark);
+            }
+        }
+        Form::Sheep => {
+            let young = a.size < YOUNG;
+            b.s *= FARM;
+            // its coat's kind by its own number: two in three white-faced, the third dark in the
+            // face and the legs
+            let face = if a.tint > 2.0 / 3.0 { *f.sheep_dark } else { *f.sheep_face };
+            // a lamb's short white coat; a ewe's fleece, short once she is shorn and long by winter
+            let full = if young { 0.0 } else { a.coat };
+            let fleece = shade(if young { *f.sheep_shorn } else { mix(*f.sheep_shorn, *f.sheep_fleece, a.coat) }, 0.96 + 0.08 * (a.tint * 7.0).fract());
+            let (hip, leg) = if young { (0.0068, 0.0018) } else { (0.0062, 0.0014) };
+            b.legs([0.0044, -0.0048], 0.0016, hip, -0.0012, leg, 0.0016 * step, face);
+            // the body in its fleece, square and deep, and a ewe's rounded over the back
+            let slim = if young { 0.8 } else { 1.0 };
+            let wide = |x: f32| slim * (x + 0.0016 * full);
+            b.taper(v(-0.0068 - 0.0004 * full, 0.0078, 0.0), v(0.0054, 0.008, 0.0), [wide(0.0058), wide(0.0058)], [wide(0.0052), wide(0.0056)], fleece);
+            // the stub of a tail; a lamb's long still, hanging
+            if young {
+                b.lump(v(-0.0074, 0.0092, 0.0), v(-0.0088, 0.0056, 0.0), 0.0026, 0.0026, fleece);
+            } else {
+                b.taper(v(-0.0056, 0.0082 + 0.5 * wide(0.0058), 0.0), v(0.0042, 0.0084 + 0.5 * wide(0.0056), 0.0), [0.62 * wide(0.0058), 0.0018], [0.62 * wide(0.0052), 0.0018], shade(fleece, 1.03));
+                b.lump(v(-0.0084 - 0.0004 * full, 0.0078, 0.0), v(-0.0064, 0.0088, 0.0), 0.0021, 0.0026, fleece);
+            }
+            // the head on its short neck, up to look or down to graze, the wool to behind its ears
+            let head = Head::between([v(0.0078, 0.0124, 0.0), v(0.0086, 0.0046, 0.0)], [-0.5, -1.25], 0.0046, h);
+            b.limb(v(0.0036, 0.0088, 0.0), head.at(0.2, -0.0002, 0.0), 0.003 + 0.0008 * full, 0.0034 + 0.0008 * full, fleece);
+            b.taper(head.at(-0.1, 0.0002, 0.0), head.at(0.3, 0.0002, 0.0), [0.003, 0.0032], [0.0028, 0.003], fleece);
+            b.taper(head.at(0.24, 0.0, 0.0), head.at(1.0, -0.0004, 0.0), [0.0026, 0.0028], if young { [0.0026, 0.0026] } else { [0.002, 0.0021] }, face);
+            // its ears out to the sides, a little down
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.22, 0.0004, 0.0009 * side);
+                let toward = (out * 0.95 - head.up * 0.15 - head.dir * 0.1).normalize();
+                b.ear(root, (head.dir * 0.7 + head.up * 0.5).normalize(), toward, [0.0021, 0.0017, 0.0027], shade(face, 1.1), face);
+            }
+        }
+        Form::Cattle => {
+            let young = a.size < YOUNG;
+            b.s *= FARM;
+            // its coat by its own number: red, red and white, or black and white
+            let (red, black, white) = (shade(*f.cattle_red, 0.92 + 0.16 * (a.tint * 7.0).fract()), *f.cattle_black, *f.cattle_white);
+            let kind = ((a.tint * 3.0) as usize).min(2);
+            let coat = [red, red, black][kind];
+            let (face, legs) = ([red, white, black][kind], [shade(red, 0.9), white, white][kind]);
+            b.legs_banded([0.0082, -0.0098], 0.0027, 0.0116, -0.0012, 0.0022, 0.0026 * step, &[coat, legs, legs]);
+            // the long body, level along the back, deep in the belly
+            let trunk = Trunk { from: v(-0.0128, 0.0143, 0.0), to: v(0.0106, 0.0143, 0.0), a: [0.0086, 0.0092], b: [0.008, 0.009] };
+            b.trunk(&trunk, coat);
+            match kind {
+                // white along the back and along the belly
+                1 => {
+                    b.mark(trunk.back(patch([0.0, 1.0], [-0.34, 0.34])), white);
+                    for side in [1.0, -1.0] {
+                        b.mark(trunk.side(side, patch([0.06, 0.94], [-1.0, -0.52])), white);
+                    }
+                }
+                // broad white patches over the shoulders and before the hips, running over the
+                // back and down either side, not to the same depth
+                2 => {
+                    for (t, low) in [([0.6, 0.84], [-0.55, -1.0]), ([0.1, 0.34], [-1.0, -0.35])] {
+                        b.mark(trunk.back(patch(t, [-1.0, 1.0])), white);
+                        for (side, low) in [1.0, -1.0].into_iter().zip(low) {
+                            b.mark(trunk.side(side, patch(t, [low, 1.0])), white);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            // the cow's udder, before her hind legs
+            if !young {
+                b.taper(v(-0.0092, 0.0095, 0.0), v(-0.0054, 0.0097, 0.0), [0.0036, 0.0028], [0.003, 0.0016], *f.cattle_muzzle);
+            }
+            // the head on its thick neck, level with her back or down to graze; her broad muzzle pink
+            let head = Head::between([v(0.0152, 0.0186, 0.0), v(0.0162, 0.0084, 0.0)], [-0.65, -1.35], 0.0076, h);
+            b.limb(v(0.0092, 0.0156, 0.0), head.at(0.3, -0.0004, 0.0), 0.0044, 0.0062, coat);
+            b.taper(head.at(-0.06, 0.0, 0.0), head.at(0.76, -0.0004, 0.0), [0.0046, 0.0048], [0.0034, 0.0036], face);
+            b.taper(head.at(0.72, -0.0004, 0.0), head.at(1.0, -0.0006, 0.0), [0.0036, 0.0036], [0.0032, 0.003], *f.cattle_muzzle);
+            if kind == 2 {
+                // a white blaze down her face
+                b.lump(head.at(0.1, 0.0022, 0.0), head.at(0.66, 0.0018, 0.0), 0.0026, 0.0022, white);
+            }
+            // her ears, out to the sides under her horns
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.14, 0.0004, 0.002 * side);
+                let toward = (out * 0.95 - head.up * 0.1 - head.dir * 0.2).normalize();
+                b.ear(root, (head.dir * 0.6 + head.up * 0.4).normalize(), toward, [0.0027, 0.0019, 0.0034], shade(coat, 1.25), coat);
+                if !young {
+                    // the short horns, out from the poll and up, dark at their points
+                    let foot = head.at(0.0, 0.0016, 0.0014 * side);
+                    let bend = foot + out * 0.0024 + head.up * 0.0006;
+                    b.taper(foot, bend, [0.0018, 0.0018], [0.0018, 0.0018], *f.cattle_horn);
+                    b.spike(bend, bend + Vec3::Y * 0.0026 + out * 0.0004, [0.0018, 0.0018], *f.horn);
+                }
+            }
+            // the tail hanging to her hocks, and its tuft
+            if !young {
+                b.limb(v(-0.0126, 0.0178, 0.0), v(-0.0138, 0.0092, 0.0), 0.0012, 0.0012, coat);
+                b.taper(v(-0.0138, 0.0096, 0.0), v(-0.0139, 0.0062, 0.0), [0.002, 0.002], [0.0018, 0.0018], if kind == 0 { shade(red, 0.7) } else { white });
             }
         }
         Form::Khulan | Form::Kiang => {
@@ -5506,6 +5628,9 @@ mod tests {
                 Form::BlueCrane => (0.022..0.029, 0.022..0.029),
                 Form::Khulan => (0.037..0.048, 0.041..0.054),
                 Form::Kiang => (0.041..0.054, 0.046..0.06),
+                // the farm's: a ewe a little over half as long as a cow, and half as tall
+                Form::Sheep => (0.015..0.02, 0.02..0.027),
+                Form::Cattle => (0.025..0.032, 0.036..0.045),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -5562,7 +5687,7 @@ mod tests {
         // Tarim's Yarkand deer, Tadoba's sambar and gaur, the camels and the bison, the grey
         // wolf and the puma, their tails long, and the wild asses)
         let serengeti = [Form::Wildebeest, Form::Zebra, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Giraffe, Form::Elephant, Form::Warthog, Form::Hippo, Form::Lion, Form::Hyena, Form::Ostrich];
-        let big = [Form::Moose, Form::Tiger, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent, Form::Wolf, Form::Puma, Form::Khulan, Form::Kiang];
+        let big = [Form::Moose, Form::Tiger, Form::Cattle, Form::RedDeer, Form::Takhi, Form::Maral, Form::YarkandDeer, Form::Sambar, Form::Gaur, Form::BactrianCamel, Form::Dromedary, Form::Bison, Form::Wisent, Form::Wolf, Form::Puma, Form::Khulan, Form::Kiang];
         assert!(Form::ALL.into_iter().filter(|&f| !big.contains(&f) && !serengeti.contains(&f)).all(|f| length(Form::Tiger) > 1.2 * length(f)));
         assert!(length(Form::Tiger) > 1.1 * length(Form::RedDeer));
         assert!(length(Form::WaterMonitor) > 1.3 * length(Form::Fox) && length(Form::WaterMonitor) > 1.5 * length(Form::FishingCat));
@@ -5961,11 +6086,12 @@ mod tests {
                 // down into it
                 let tip = |m: &MeshBuf| m.pos.iter().copied().max_by(|p, q| p[0].total_cmp(&q[0])).unwrap()[1];
                 assert!(tip(&up) > 0.0 && tip(&down) < 0.0, "{form:?}: its snout at {} and {}", tip(&up), tip(&down));
-            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear | Form::Bison | Form::Wisent | Form::MuskOx | Form::BrownBear | Form::BlackBear) {
+            } else if matches!(form, Form::Wildebeest | Form::Buffalo | Form::Elephant | Form::Hippo | Form::Gaur | Form::SlothBear | Form::Bison | Form::Wisent | Form::MuskOx | Form::BrownBear | Form::BlackBear | Form::Sheep | Form::Cattle) {
                 // one that carries its head no higher than its back (the wildebeest's shoulders,
                 // the buffalo's hump, the elephant's and the hippo's backs, the gaur's ridge, the
                 // sloth bear's mane, the bison's, the wisent's and the musk ox's humps, the brown
-                // bear's hump and the black bear's back): the lowest of it ahead
+                // bear's hump, the black bear's back, the sheep's fleece and the cow's level back):
+                // the lowest of it ahead
                 // of the shoulders comes down to the grass, the elephant's trunk to the ground
                 let low = |m: &MeshBuf| m.pos.iter().filter(|p| p[0] > 0.55 * span(m, 0).1).map(|p| p[1]).fold(f32::MAX, f32::min);
                 assert!(low(&down) < 0.004 && low(&down) < 0.4 * low(&up), "{form:?}: {} grazing, {} watching", low(&down), low(&up));

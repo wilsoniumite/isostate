@@ -2032,6 +2032,8 @@ pub struct YearMeshes {
     /// for a game's animals on a planet's land (`build_year_wild`), where its trees stand and its
     /// wild land (wildlife.rs)
     pub wild: Option<(Thicket, WildLand)>,
+    /// and its sheep and cattle, on its pastures (flocks.rs)
+    pub flocks: Option<crate::flocks::Flocks>,
     /// and there, how far each spot of the year's wild land is the woods' floor and how far the
     /// open ground, over their means, on the kinds of ground's grid (sites.rs `SiteGrid::floors`,
     /// `lay_floors`): the woods' floor and its flowers under the trees, the open ground and its
@@ -2502,6 +2504,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         in_year(&mut trees, year_at(g, s.x, s.z, s.v), |t| farmstead(&mut houses, &mut smoke, t, &site, &Farmstead { arable: main == world::FARM, upland, detail: lod.at(s.x, s.z), seed: Seed::new(s.u, s.v) }, lk));
         let q = bevy::math::Quat::from_rotation_y(s.yaw);
         let gate = Vec3::new(s.x, 0.0, s.z) + q * Vec3::new(0.0, 0.0, -0.05);
+        // (its yard kept clear of the flocks, as the trees are)
+        if let Some(stands) = stands.as_mut() {
+            stands.push((Vec2::new(s.x, s.z), crate::flocks::FARMSTEAD));
+        }
         farms.0 += 1;
         if let Some(to) = drawn.nearest(gate.x, gate.z, 0.55) {
             lane(&mut lanes, lk, g, (gate.x, gate.z), to, s.v);
@@ -2558,6 +2564,12 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             th.add(at, reach);
         }
     }
+    // the year's sheep and cattle, in their folds on its pastures (flocks.rs)
+    let flocks = thicket.as_ref().map(|t| {
+        let road = |p: Vec2, reach: f32| drawn.nearest(p.x, p.y, reach).map(|(x, z)| p.distance(Vec2::new(x, z)));
+        let open = |p: Vec2| !near_plot(p.x, p.y) && !rail_year.near(p.x, p.y, 0.036) && canals.nearest(p.x, p.y, 2.0 * CANAL_CLEAR).is_none();
+        world::timed("year flocks", || crate::flocks::set_down(&crate::flocks::Country { r, g, k, land, thicket: t, road: &road, open: &open }))
+    });
     // the year's wild land, for the animals: its woods and its heaths, off the works' yards, the
     // churchyards and the railway, and away from the rivers (wildlife.rs)
     let wild = thicket.map(|t| {
@@ -2565,7 +2577,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         (t, world::timed("year wild land", || WildLand::of(r.w, r.h, &open)))
     });
     laps.said("year scatter");
-    YearMeshes { trees, houses, works: works_b, smoke, lanes, wild, floors, stood: clickable.map(|c| c.stood) }
+    YearMeshes { trees, houses, works: works_b, smoke, lanes, wild, flocks, floors, stood: clickable.map(|c| c.stood) }
 }
 
 /// How many of the trees' slots a piece of them has, worked out beside the others

@@ -466,6 +466,8 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("greylag gosling", Form::Greylag, 0.75),
         ("canada gosling", Form::CanadaGoose, 0.75),
         ("swan gosling", Form::SwanGoose, 0.75),
+        ("lamb", Form::Sheep, 0.6),
+        ("calf", Form::Cattle, 0.6),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }

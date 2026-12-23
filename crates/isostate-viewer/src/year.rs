@@ -802,7 +802,10 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
         Built::Camera => scatter::build_year_again(r, g, slots, cen, k, lk, &lod, &land),
     };
     // (each set cut into the pieces it is set out by here, off the main thread: `wildlife::pieces`)
-    let animals = ym.wild.take().map(|(thicket, wild)| world::timed("year animals", || crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket).in_pieces()));
+    let flocks = ym.flocks.take().unwrap_or_default();
+    let animals = ym.wild.take().map(|(thicket, wild)| {
+        world::timed("year animals", || crate::wildlife::YearAnimals { flocks, ..crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket) }.in_pieces())
+    });
     laps.at("the floors");
     let grid = ym.floors.take();
     let floors = grid.as_ref().map_or(Vec::new(), |f| crate::sites::half_bytes(f.iter().flatten().copied()));

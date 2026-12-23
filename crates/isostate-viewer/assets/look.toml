@@ -1854,6 +1854,18 @@ kiang = "#9e5c35"
 kiang_winter = "#7a5940"
 kiang_dark = "#3e2a1e"
 wild_ass_white = "#efebe3"
+# the farm's: the sheep white once they are shorn and cream in their winter
+# fleeces, their faces and legs pale, or dark in one of three; the cattle red,
+# red and white, or black and white, their muzzles and udders pink
+sheep_shorn = "#f1ece0"
+sheep_fleece = "#ddd2b8"
+sheep_face = "#cfc3ad"
+sheep_dark = "#3a322c"
+cattle_red = "#8e4527"
+cattle_black = "#2b2724"
+cattle_white = "#ece5d8"
+cattle_muzzle = "#d3a08c"
+cattle_horn = "#cdc09c"
 
 [water]
 river = "#5d9fc4"

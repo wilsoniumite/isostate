@@ -16,12 +16,14 @@
 //! `living::Place::lean_steps`). They are set down afresh with each whole year the game puts on
 //! screen (year.rs `rebuild_year`), each at the same spot as long as its land is as it was.
 //!
-//! None of the trees' animals: the game's trees have no forks drawn for them to sit in.
+//! None of the trees' animals: the game's trees have no forks drawn for them to sit in. The sheep and
+//! the cattle of the year's pastures go on screen with them (flocks.rs).
 
 use bevy::prelude::*;
 use isostate_gen::hash2;
 
 use crate::conditions::Field;
+use crate::flocks::Flocks;
 use crate::living::{Animal, Catalogue, Site};
 use crate::showcase::roam::{self, AnimalSet, Bounds, Roaming, Shown, STEPS};
 use crate::showcase::wilds::{self, Beast, Keeps, Range, Spot, Thicket, SPOT};
@@ -77,6 +79,8 @@ pub struct YearAnimals {
     pub sets: Vec<(Shown, Vec<Beast>)>,
     pub land: WildLand,
     pub thicket: Thicket,
+    /// and its sheep and cattle on its pastures, in folds of their own (flocks.rs)
+    pub flocks: Flocks,
 }
 
 impl YearAnimals {
@@ -88,7 +92,7 @@ impl YearAnimals {
     /// How many there are of each kind, the most first (for `ISOSTATE_TIMING`).
     /// The same animals, each set cut into the pieces they are set out by (`pieces`).
     pub fn in_pieces(self) -> YearAnimals {
-        YearAnimals { sets: pieces(self.sets), ..self }
+        YearAnimals { sets: pieces(self.sets), flocks: Flocks { sets: pieces(self.flocks.sets), ..self.flocks }, ..self }
     }
 
     pub fn kinds(&self) -> String {
@@ -205,12 +209,12 @@ pub fn set_down_on(field: &Field, cat: &Catalogue, land: WildLand, thicket: Thic
             sets[set].1.push(b);
         }
     }
-    YearAnimals { sets, land, thicket }
+    YearAnimals { sets, land, thicket, flocks: Flocks::default() }
 }
 
 /// The steps of the year a thing is in (`Place::lean_steps`, `Place::coldest_steps`), each a bit,
 /// the first the lowest.
-fn steps_bits(steps: &[bool]) -> u128 {
+pub fn steps_bits(steps: &[bool]) -> u128 {
     steps.iter().enumerate().fold(0u128, |bits, (k, &on)| bits | (on as u128) << k)
 }
 
@@ -219,9 +223,10 @@ fn steps_bits(steps: &[bool]) -> u128 {
 #[derive(Resource)]
 pub struct Arriving(pub YearAnimals);
 
-/// The land the game's animals are on now, by its number among the roaming's (`Roaming::land`).
+/// The lands the game's animals are on now, its wild land and its flocks' folds, by their numbers
+/// among the roaming's (`Roaming::land`).
 #[derive(Resource, Default)]
-pub(crate) struct OnLand(Option<usize>);
+pub(crate) struct OnLand(Vec<usize>);
 
 /// How many of a year's animals a frame sets out (`arrive`) near the spot the camera looks at
 /// (`NEAR`), the nearest first; the rest wait for the next. All of a year's at once, tens of
@@ -254,12 +259,11 @@ pub const PIECE: usize = 64;
 pub const PUT_AWAY: usize = 8;
 
 /// A year's animals still to be set out (`arrive`): each set cut into pieces, each with the middle
-/// of where its animals stand, those not yet set out; and for `ISOSTATE_TIMING`, what it says of
+/// of where its animals stand and the land they are on (`Roaming::land`), those not yet set out; and for `ISOSTATE_TIMING`, what it says of
 /// them and how it went.
 #[derive(Resource, Default)]
 pub(crate) struct Coming {
-    pieces: Vec<(Shown, Vec<Beast>, Vec2)>,
-    range: usize,
+    pieces: Vec<(Shown, Vec<Beast>, Vec2, usize)>,
     began: Option<std::time::Instant>,
     frames: usize,
     longest_ms: f64,
@@ -334,21 +338,22 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming
     if let Some(mut arriving) = arriving {
         let year = std::mem::take(&mut arriving.0);
         commands.remove_resource::<Arriving>();
-        if let Some(was) = on.0.take() {
+        for was in on.0.drain(..) {
             roaming.take_off(&mut commands, was);
         }
-        let said = std::env::var_os("ISOSTATE_TIMING").is_some().then(|| format!("{} animals in {} sets on {:.0} cells of wild land; {}", year.beasts(), year.sets.len(), year.land.cells(), year.kinds()));
-        let range = roaming.land(Bounds::Land(year.land), year.thicket);
-        on.0 = Some(range);
-        let pieces = year
-            .sets
-            .into_iter()
-            .map(|(shown, herd)| {
+        let said = std::env::var_os("ISOSTATE_TIMING").is_some().then(|| format!("{} animals in {} sets on {:.0} cells of wild land; {}; and {}", year.beasts(), year.sets.len(), year.land.cells(), year.kinds(), year.flocks.said()));
+        let thicket = std::sync::Arc::new(year.thicket);
+        let wild = roaming.land(Bounds::Land(year.land), thicket.clone());
+        let folds = roaming.land(Bounds::Folds(year.flocks.folds), thicket);
+        on.0 = vec![wild, folds];
+        let on_land = |sets: Vec<(Shown, Vec<Beast>)>, range: usize| {
+            sets.into_iter().map(move |(shown, herd)| {
                 let mid = herd.iter().map(|b| b.at).sum::<Vec2>() / herd.len().max(1) as f32;
-                (shown, herd, mid)
+                (shown, herd, mid, range)
             })
-            .collect();
-        *coming = Coming { pieces, range, began: Some(began), frames: 0, longest_ms: 0.0, said };
+        };
+        let pieces = on_land(year.sets, wild).chain(on_land(year.flocks.sets, folds)).collect();
+        *coming = Coming { pieces, began: Some(began), frames: 0, longest_ms: 0.0, said };
     }
     roaming.put_away(&mut commands, PUT_AWAY);
     if coming.pieces.is_empty() {
@@ -357,7 +362,6 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming
     let coat = coat.get_or_insert_with(|| crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage)).clone();
     let g = &data.g;
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
-    let range = coming.range;
     // (the spot the camera looks at, for the nearest first, and how far round it they are near)
     let seen = orbit.map(|o| (Vec2::new(o.target.x, o.target.z), NEAR * o.dist));
     let mut sent = 0;
@@ -367,7 +371,7 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming
         if sent >= if near { SETTING_OUT } else { SETTING_OUT_FAR } {
             break;
         }
-        let (shown, herd, _) = coming.pieces.swap_remove(k);
+        let (shown, herd, _, range) = coming.pieces.swap_remove(k);
         let parent = commands.spawn((Transform::default(), Visibility::Hidden, AnimalSet(shown))).id();
         roaming.add(&mut commands, parent, range, shown, None, &herd, &ground, &coat, &mut meshes, &look.0.palette);
         sent += herd.len();
