@@ -106,6 +106,17 @@ base::givens! { pub GIVENS:
     /// How thick a retaining wall is, over its whole height, beside that height.
     WALL_THICK = 0.33, "ratio", Unchecked, "the old rule of thumb: a third";
 
+    // Wild ground. `people` reckons with it when they think of going, `fields` when it is done.
+    /// Hours to fell the trees of a hectare, burn them where they lie and fence it. Corn is sown
+    /// among the stumps.
+    CLEAR_FOREST = 420.0, "h/ha", Read, "some 17 days an acre: Strickland's and Danhof's prices, Upper Canada and the United States, 1820 to 1860 (comparison/reading/holdings.md)";
+    /// Hours to grub the stumps out when they have rotted.
+    CLEAR_STUMPS = 450.0, "h/ha", Read, "what Primack's 32 days an acre leave over (the same page)";
+    /// Years until then.
+    STUMPS_ROT = 9.0, "years", Read, "seven to twelve (the same page)";
+    /// Hours to break and fence a hectare of open grass, the team hired.
+    CLEAR_GRASS = 130.0, "h/ha", Read, "Primack: 12 to 40 for the first turning of the sod, 60 to 120 for the fence (the same page)";
+
     /// How many hands find work at once on so much ground: this times the hours of the
     /// whole job to the two thirds.
     GANG = 0.1, "hands", Chosen, "a hundred hours are two hands for a week, a million a thousand hands for four months";
