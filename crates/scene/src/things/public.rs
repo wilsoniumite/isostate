@@ -53,7 +53,10 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
             let (u, v) = (EACH_M * step * if i % 4 < 2 { 1.0 } else { -1.0 }, across * if i % 2 == 0 { 1.0 } else { -1.0 });
             let spot = f.spot(u + own.why("a little to the side").between(-1.2, 1.2), v);
             if !free(spot) { continue; }
-            Item::new(PieceWhat::Way(WayPart::MarketStall), spot, angle + QUARTER * if v > 0.0 { -1.0 } else { 1.0 }, of).turn(turn_of(own)).put(b);
+            let looks = angle + QUARTER * if v > 0.0 { -1.0 } else { 1.0 };
+            Item::new(PieceWhat::Way(WayPart::MarketStall), spot, looks, of).turn(turn_of(own)).put(b);
+            // Whoever sells stands behind the table, and looks out over it.
+            if b.detail == Detail::Near { Item::new(PieceWhat::Person { dress: people::dress(here.year), state: PersonState::Selling }, spot.step(looks, -0.9 * LARGE), looks, of).turn(turn_of(own.why("who sells there"))).put(b); }
         }
         if b.detail == Detail::Near { people::about(b, at, 5.0, half * 0.9, stalls * 2, PersonState::Carrying, t.key, None, of); }
     }
@@ -145,7 +148,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         }
     }
     if spire && b.detail != Detail::Far { graves(b, site, &shape, [w * fit, d * fit], here.year - built, of); }
-    if name == "school" && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(2.0, 10.0) as usize, PersonState::Walking, site.key, Some(ground), of); }
+    if name == "school" && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(3.0, 12.0) as usize, PersonState::Playing, site.key, Some(ground), of); }
 }
 
 /// The year a thing on a site was built: what the council's list says, or its builders, or
@@ -202,6 +205,19 @@ fn graves(b: &mut Bench, site: &Site, shape: &(Frame, f64, f64), church: [f64; 2
 fn parked(b: &mut Bench, here: &Here, id: SiteId, site: &Site, shape: &(Frame, f64, f64)) {
     let (frame, long, deep) = shape;
     let cars = site.town.and_then(|t| here.face(t)).map_or(0.3, |f| f.cars as f64);
+    // Where the ground is dear the cars go up: one deck over the other, in the middle of a city.
+    let town = site.town.and_then(|t| here.sight.board.towns.get(t));
+    let middle = town.is_some_and(|t| t.people > 40_000 && t.middle.far(site.edge.middle()) < 900.0);
+    if year_of(here, id, site) >= 1955 && middle {
+        let what = PieceWhat::Public(Public::CarPark);
+        let [w, d] = takes(b, &what);
+        let turned = deep > long;
+        let fit = (long.max(*deep) * 0.92 / w).min(long.min(*deep) * 0.9 / d).min(1.0);
+        if fit > 0.4 {
+            Item::new(what, site.edge.middle(), frame.angle + if turned { 0.0 } else { -QUARTER }, Thing::Site(id)).turn(turn_of(luck(site.key, "a car park"))).scaled(fit).level(site.level_m).put(b);
+            return;
+        }
+    }
     if b.detail == Detail::Far { return; }
     cars_in(b, here, *frame, Oblong::about(0.0, 0.0, long * 0.92, deep * 0.9), (cars * 1.4).min(0.9), site.level_m, site.key, Thing::Site(id), usize::MAX);
 }

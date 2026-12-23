@@ -138,7 +138,12 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
         Way::Oil => parts.push((if m.year < 1925 || m.rising.is_some() { MinePart::Derrick { decade: decade(m.year) } } else { MinePart::NoddingPump }, count(1.5, 60.0))),
         Way::Gas => parts.push((if m.rising.is_some() { MinePart::Derrick { decade: decade(m.year) } } else { MinePart::Wellhead { decade: decade(m.year) } }, count(1.5, 40.0))),
         Way::Brine => { parts.push((MinePart::Derrick { decade: decade(m.year) }, count(3.0, 4.0))); parts.push((MinePart::SaltPans, count(1.0, 6.0))); }
-        Way::Sluice => parts.push((MinePart::Sluice, count(0.4, 24.0))),
+        Way::Sluice => {
+            // Once there are engines the gravel goes through a tall house, and at last a ship digs its
+            // own pond.
+            if m.year >= 1895 && m.size >= 4.0 { parts.push((MinePart::Dredge, count(12.0, 3.0))); } else if m.year >= 1850 && m.size >= 1.5 { parts.push((MinePart::WashHouse, count(4.0, 3.0))); }
+            parts.push((MinePart::Sluice, count(0.4, if m.year >= 1895 { 5.0 } else { 24.0 })));
+        }
         Way::SaltPans => parts.push((MinePart::SaltPans, count(0.3, 60.0))),
         Way::Diggings | Way::Quarry | Way::OpenPit => {}
     }
@@ -161,6 +166,7 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
                 Item::new(PieceWhat::Ruin { wide: dm(wide * fit / LARGE * 0.7, 1.0), deep: dm(long * fit / LARGE * 0.7, 1.0), tall: 70 }, frame.spot(u, v), faces, m.of).turn(turn_of(luck)).level(level).put(b);
                 continue;
             }
+            if matches!(what, PieceWhat::Mine(MinePart::Dredge)) { b.taken.push((Ring((0..12).map(|k| { let a = maths::TAU * k as f64 / 12.0; frame.spot(u + maths::cos(a) * o.wide() * 0.7, v + maths::sin(a) * o.deep() * 0.62) }).collect()), GroundInk::Lake)); }
             Item::new(what.clone(), frame.spot(u, v), faces, m.of).turn(turn_of(luck)).scaled(fit).level(level).risen(m.rising.unwrap_or(1.0)).put(b);
             if m.runs && matches!(what, PieceWhat::Mine(MinePart::EngineHouse)) { smoke(b, frame.spot(u, v), level, 15.0 * fit, Ink::Smoke, 0.5); }
             if let Some(done) = m.rising { scaffolds::round(b, frame.spot(u, v), faces, [wide * fit / LARGE, long * fit / LARGE, 14.0], level, done, year, m.of); }
@@ -196,9 +202,37 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
         }
         _ => { place(&mut yard, b, PlantWhat::Workshop, [6.0, 4.5, 3.5], [whole.u1 * 0.4, whole.v0 + 12.0], brick); }
     }
-    if m.way == Way::Shaft { tips(b, here, &mut yard, site, m); }
+    if m.way == Way::Shaft { tubs(b, &mut yard, m, year, last, level); tips(b, here, &mut yard, site, m); }
     out_of_the_gate(b, here, id, site, &mut yard, m);
     if m.runs && b.detail == Detail::Near { people::about(b, frame.spot(0.0, 6.0), 1.5, 4.5, 4, PersonState::Carrying, site.key, Some(level), Thing::Site(id)); }
+}
+
+/// Tubs on a narrow track from the shaft to the heap, pushed by hand and later pulled by a small
+/// engine.
+fn tubs(b: &mut Bench, yard: &mut Yard, m: &Mine, year: i32, shaft: [f64; 2], level: f32) {
+    if b.detail == Detail::Far || m.rising.is_some() { return; }
+    let whole = yard.span();
+    let frame = yard.frame;
+    let vehicle = |what, load| PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load });
+    let coal = if m.good.is_some() { Load::Ore } else { Load::Empty };
+    let [wide, long] = takes(b, &vehicle(VehicleWhat::PitTub, coal));
+    let mut run = (whole.wide().max(whole.deep()) * 0.4).min(70.0);
+    let found = loop {
+        if run < long * 3.0 { break None; }
+        if let Some(f) = yard.take_either(run, wide + 1.2, [shaft[0] - run * 0.4, shaft[1] + 8.0], 0.2) { break Some(f); }
+        run *= 0.75;
+    };
+    let Some((o, turned)) = found else { return };
+    b.taken.push((frame.ring(o), GroundInk::Ballast));
+    let [u, v] = o.middle();
+    let run = if turned { o.deep() } else { o.wide() };
+    let angle = frame.angle + if turned { QUARTER } else { 0.0 };
+    let at = |x: f64| if turned { frame.spot(u, v + x) } else { frame.spot(u + x, v) };
+    let many = if m.runs { ((run - 6.0) / (long + 0.5)).floor().clamp(1.0, 7.0) as usize } else { 1 };
+    for i in 0..many {
+        let what = if i == 0 && year >= 1850 && m.runs { vehicle(VehicleWhat::PitEngine, Load::Empty) } else { vehicle(VehicleWhat::PitTub, if m.runs && i % 3 != 2 { coal } else { Load::Empty }) };
+        Item::new(what, at(run / 2.0 - 2.0 - (long + 0.5) * (i as f64 + 0.5)), angle, m.of).turn(i as u8 % 8).level(level).put(b);
+    }
 }
 
 /// What came up with the ore and is no use to anybody, and what of the ore waits to be sent.
@@ -331,7 +365,11 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
             let [u, v] = h.middle();
             Item::new(PieceWhat::Heap { ink: Ink::Gravel, wide: 24 }, yard.frame.spot(u, v), 0.0, m.of).turn(turn_of(own)).level(level).put(b);
         }
-        if m.runs && i < worked && b.detail == Detail::Near { Item::new(PieceWhat::Person { dress: people::dress(here.year), state: PersonState::Working }, at, own.between(0.0, maths::TAU), m.of).level(level - 3.0).put(b); }
+        if m.runs && i < worked && b.detail == Detail::Near { 
+            let hand = |state| PieceWhat::Person { dress: people::dress(here.year), state };
+            Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - 3.0).put(b);
+            Item::new(hand(PersonState::Barrow), at.step(own.why("where the barrow goes").between(0.0, maths::TAU), wide * 0.62), own.why("which way it goes").between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level).put(b);
+        }
     }
     if let Some(id) = m.works.and_then(|w| w.site) { out_of_the_gate(b, here, id, site, &mut yard, m); }
 }
@@ -406,11 +444,14 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
                 Item::new(digger.clone(), mouth_middle.step(angle, (round - long * fit * 0.55).max(0.0)), angle, m.of).turn(turn_of(own)).scaled(fit).level(floor_level).put(b);
             }
             if round > 26.0 && year >= 1935 && b.detail != Detail::Far {
-                let lorry = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Lorry, decade: 196, load: Load::Ore });
+                // In a great pit a truck as high as a house that never sees a road.
+                let what = if year >= 1962 && m.way == Way::OpenPit && m.size >= 4.0 { VehicleWhat::Hauler } else { VehicleWhat::Lorry };
+                let lorry = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 8), load: Load::Ore });
                 for i in 0..many { Item::new(lorry.clone(), mouth_middle.step(maths::TAU * (i as f64 + 0.5 + own.unit()) / many as f64, round * 0.35), own.nth(i as i64).between(0.0, maths::TAU), m.of).level(floor_level).put(b); }
             }
         } else if b.detail != Detail::Far {
-            people::about(b, mouth_middle, round * 0.4, round * 0.85, (m.size * 4.0).clamp(3.0, 12.0) as usize, PersonState::Working, site.key, Some(floor_level), m.of);
+            people::about(b, mouth_middle, round * 0.4, round * 0.85, (m.size * 4.0).clamp(3.0, 12.0) as usize, PersonState::Digging, site.key, Some(floor_level), m.of);
+            people::about(b, mouth_middle, round * 0.15, round * 0.4, 2, PersonState::Barrow, site.key.and(1), Some(floor_level), m.of);
         }
     }
 

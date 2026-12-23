@@ -302,7 +302,19 @@ fn pieces(b: &mut Bench, here: &Here, s: &Stream, way: usize, own: Chance) -> Ve
         What::Alone(what, since) => {
             // Many go home empty.
             let load = if own.why("full or empty").happens(0.7) { load(own) } else { Load::Empty };
-            vec![row(PieceWhat::Vehicle(Vehicle { what, decade: made(since), load }), turn)]
+            let ten = made(since);
+            let small = own.why("a small one").unit();
+            let (what, ten) = match what {
+                // Small loads go by the van, and who can pay for it has a carriage to himself.
+                VehicleWhat::Lorry if small < 0.3 && matches!(load, Load::Crates | Load::Sacks | Load::Empty) => (VehicleWhat::Van, ten.max(190)),
+                VehicleWhat::Coach if small < 0.35 => (VehicleWhat::Cab, ten),
+                VehicleWhat::Smack if ten >= 189 => (VehicleWhat::Trawler, ten),
+                VehicleWhat::Steamer | VehicleWhat::MotorShip if load == Load::Liquid => (VehicleWhat::Tanker, ten.max(188)),
+                what => (what, ten),
+            };
+            // Under way her sails are set.
+            let turn = if matches!(what, VehicleWhat::Sailer | VehicleWhat::Smack | VehicleWhat::Barge) { turn % 4 } else { turn };
+            vec![row(PieceWhat::Vehicle(Vehicle { what, decade: ten, load }), turn)]
         }
         What::Train { people, since, engine } => {
             let ten = made(since.max(1825));

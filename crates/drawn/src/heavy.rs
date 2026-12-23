@@ -161,6 +161,13 @@ fn wheel(h: &mut Hand, [x, y, z]: P, r: f32, wide: f32, iron: bool) {
     h.tube([x - wide * 0.5 - 0.5, y, z], [x + wide * 0.5 + 0.5, y, z], (r * 0.09).max(0.14), (r * 0.09).max(0.14), h.by(8, 6, 4), *p.iron.plate, Some(*p.iron.plate));
 }
 
+/// The water that goes down with the boards on the side toward the front.
+fn falls(h: &mut Hand, [x, y, z]: P, r: f32, wide: f32) {
+    let c = shade(*h.pal.smoke.steam, 0.96);
+    let at = |a: f32| [y + a.sin() * r * 1.05, z + a.cos() * r * 1.05];
+    for i in 0..4 { let (a, b) = (at(1.3 - 0.36 * i as f32), at(1.3 - 0.36 * (i as f32 + 0.9))); h.face(&[[x - wide * 0.5, a[0], a[1]], [x + wide * 0.5, a[0], a[1]], [x + wide * 0.44, b[0], b[1]], [x - wide * 0.44, b[0], b[1]]], shade(c, 1.0 - 0.05 * i as f32), [0.0, 0.6, 1.0]); }
+}
+
 fn wheel_alone(h: &mut Hand, o: &Told) {
     let p = h.pal;
     let r = (o.d * 0.5).min(o.t * 0.5);
@@ -175,7 +182,7 @@ fn wheel_alone(h: &mut Hand, o: &Told) {
     for s in [-1.0f32, 1.0] { h.block([s * o.w * 0.35, y + 0.1, z - r * 0.9], [0.09, r * 1.9, 0.42], wood); h.bar([s * o.w * 0.33, 0.0, z - r * 1.7], [s * o.w * 0.33, y, z - r * 1.7], h.by(0.18, 0.24, 0.3), *p.timber.headframe); }
     let c = water(h);
     h.face(&[[-o.w * 0.33, y + 0.36, z], [o.w * 0.33, y + 0.36, z], [o.w * 0.33, y + 0.36, z - r * 1.85], [-o.w * 0.33, y + 0.36, z - r * 1.85]], c, [0.0, 1.0, 0.0]);
-    if o.works { h.face(&[[-o.w * 0.3, y + 0.34, z], [o.w * 0.3, y + 0.34, z], [o.w * 0.3, r * 1.1, z + r * 0.86], [-o.w * 0.3, r * 1.1, z + r * 0.86]], shade(*p.smoke.steam, 0.94), [0.0, 0.4, 1.0]); }
+    if o.works { falls(h, [0.0, r, 0.0], r, o.w * 0.6); }
 }
 
 /// A house of three floors with the wheel at its side and a hoist under its own small roof.
@@ -211,7 +218,7 @@ fn watermill(h: &mut Hand, o: &Told) {
         for s in [-1.0f32, 1.0] { h.block([wx + s * (wide * 0.5 + 0.06), top + 0.1, (z0 + z1) * 0.5], [0.1, z1 - z0, 0.42], *p.timber.planks); }
         h.face(&[[wx - wide * 0.5, top + 0.38, z1], [wx + wide * 0.5, top + 0.38, z1], [wx + wide * 0.5, top + 0.38, z0], [wx - wide * 0.5, top + 0.38, z0]], c, [0.0, 1.0, 0.0]);
         for z in [z0 + 0.3, -r * 1.15] { for s in [-1.0f32, 1.0] { h.bar([wx + s * wide * 0.5, 0.0, z], [wx + s * wide * 0.5, top, z], h.by(0.18, 0.24, 0.3), *p.timber.headframe); } }
-        if o.works { h.face(&[[wx - wide * 0.45, top + 0.36, z1], [wx + wide * 0.45, top + 0.36, z1], [wx + wide * 0.45, r * 0.9, z1 + r * 0.85], [wx - wide * 0.45, r * 0.9, z1 + r * 0.85]], shade(*p.smoke.steam, 0.94), [0.0, 0.4, 1.0]); }
+        if o.works { falls(h, [wx, r * 0.9, 0.0], r, wide * 0.86); }
     }
 }
 
@@ -520,7 +527,7 @@ fn converter(h: &mut Hand, o: &Told) {
     let belt = |v: f32| -> Vec<P> { (0..n).map(|i| axis(v, spin(TAU * i as f32 / n as f32, r * 1.05))).collect() };
     h.skin(&[belt(-r * 0.16), belt(r * 0.16)], true, |_, _| shade(steel, 0.8));
     if o.works {
-        for (k, a, c) in [(1.0f32, 0.0f32, 1.4f32), (0.66, 0.22, 1.7), (0.6, -0.2, 1.2)] { let from = axis(r * 1.6, [a * r, 0.0]); let to = axis(r * (1.6 + 2.0 * k), [a * r * 2.4, 0.0]); h.tube(from, [to[0], to[1] + r * 0.4, to[2]], r * 0.3 * k, 0.02, h.by(7, 5, 4), shade(*p.iron.glow, c), None); }
+        for (k, a, c) in [(1.0f32, 0.0f32, 1.4f32), (0.66, 0.22, 1.7), (0.6, -0.2, 1.2)] { let from = axis(r * 1.6, [a * r, 0.0]); let to = axis(r * (1.6 + 1.1 * k), [a * r * 1.6, 0.0]); h.tube(from, [to[0], to[1] + r * 0.2, to[2]], r * 0.34 * k, 0.02, h.by(7, 5, 4), shade(*p.iron.glow, c), None); }
     }
     // The hood that catches it, on a frame behind.
     let top = o.t;
@@ -912,6 +919,23 @@ fn stacks(h: &mut Hand, o: &Told) {
                 let c = shade(c, 0.92 + 0.14 * h.luck(n + 80));
                 h.block([x, 0.0, z], [w * 0.8, d * 0.78, high], c);
                 if h.near() { let l = (high / 0.3) as usize; for i in 1..l { h.block([x, high * i as f32 / l as f32 - 0.02, z], [w * 0.8 + 0.04, d * 0.78 + 0.04, 0.04], shade(c, 0.72)); } }
+            } }
+        }
+        // Crates of boards on edge, now one and now two on each other.
+        Ink::Paint2 => {
+            let (nx, w) = fits(o.w, 1.25);
+            let (nz, d) = fits(o.d, 1.15);
+            for a in 0..nx.min(h.by(20, 10, 4)) { for b in 0..nz.min(h.by(12, 6, 3)) {
+                let n = (a * 20 + b) as i32;
+                if h.luck(n) < 0.1 { continue; }
+                let (x, z) = (-o.w * 0.5 + w * (a as f32 + 0.5), -o.d * 0.5 + d * (b as f32 + 0.5));
+                let up = if h.luck(n + 9) < 0.35 { 1 } else { (o.t / 0.9).round().clamp(1.0, 3.0) as usize };
+                for i in 0..up {
+                    let c = shade(if h.luck(n * 3 + i as i32) < 0.8 { *p.timber.planks } else { *p.vehicles.liveries_late[1] }, 0.9 + 0.16 * h.luck(n + 77 + i as i32));
+                    let (at, s) = ([x + 0.08 * (h.luck(n + 5) - 0.5), 0.9 * i as f32, z], [w * 0.84, d * 0.84, 0.86]);
+                    h.block(at, s, c);
+                    if h.near() { for e in [-1.0f32, 1.0] { h.block([at[0] + e * s[0] * 0.42, at[1] - 0.004, at[2]], [s[0] * 0.13, s[1] + 0.05, s[2] + 0.02], shade(c, 0.8)); } h.block([at[0], at[1] + 0.36, at[2]], [s[0] + 0.05, s[1] + 0.05, 0.13], shade(c, 0.8)); }
+                }
             } }
         }
         // Bales and sacks under a cloth, and barrels for the rest.

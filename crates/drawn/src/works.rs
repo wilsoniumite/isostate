@@ -147,7 +147,6 @@ fn usual_height(what: PlantWhat) -> f32 {
         PlantWhat::PanelRow => 2.2,
         PlantWhat::WaterTower => 22.0,
         PlantWhat::Stacks => 1.6,
-        _ => 8.0,
     }
 }
 

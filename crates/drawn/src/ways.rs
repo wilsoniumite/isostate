@@ -1,20 +1,17 @@
-//! What a way needs along it. Of the bridges the earlier version had those of stone. The rest are
-//! the stand-ins still.
+//! What a way needs along it, as far as the earlier version had drawn it: tunnel mouths, buffer
+//! stops, the light at the harbour, the houses that help trains up a hill. Bridges are in `spans`,
+//! stations and what stands beside a road in `stops`.
 
 use crate::houses::level;
-use crate::old::bridge::{WaterBridge, water_bridge};
 use crate::old::colour::shade;
 use crate::old::portal::{Hill, TunnelMouth, Way, tunnel_mouth};
-use crate::old::town::{lighthouse, station};
+use crate::old::town::lighthouse;
 use crate::old::{MeshBuf, Palette, Seed, Site, rail};
 use crate::stuff::palette;
-use crate::taken::{METRE, Taking, centred, marks, units};
-use glam::{Vec2, Vec3};
+use crate::taken::{Taking, centred, marks, units};
+use glam::Vec3;
 use kit::{Detail, Ink, Mesh, WayPart};
 use std::sync::OnceLock;
-
-/// A way over a bridge is as wide as this in the kit. The scene widens it to its road.
-const DECK: f32 = 6.0;
 
 /// The palette of a mouth without its cutting, which the scene digs.
 fn without_its_earth() -> &'static Palette {
@@ -32,25 +29,6 @@ pub(crate) fn make(w: &WayPart, turn: u8, detail: Detail) -> Option<Mesh> {
     let site = Site::level(Vec3::ZERO, 0.0);
     let mut out = Mesh::default();
     match w {
-        WayPart::StoneArch { long, high, ink } => {
-            let (long, high) = (f32::from((*long).max(20)) / 10.0, f32::from((*high).max(5)) / 10.0);
-            // A high one has wider arches, or it would stand on a comb.
-            let larger = (high / 6.5).clamp(1.0, 2.6);
-            let half = units(long) / larger * 0.5;
-            let mut p = pal.clone();
-            let told = match ink { Ink::RedBrick | Ink::DarkBrick => p.rail.viaduct_brick, Ink::PaleStone => p.stone.limestone, Ink::Concrete => p.modern.concrete, _ => p.bridges.causeway };
-            p.bridges.causeway = told;
-            let mut b = MeshBuf::default();
-            let bridge = WaterBridge { path: vec![Vec2::new(-half, 0.0), Vec2::new(half, 0.0)], top: units(high) / larger, level: 0.0, main: true, detail: lod };
-            water_bridge(&mut b, &bridge, &p);
-            let wide = bridge.width() * METRE;
-            Taking::front().scaled(larger).plain(&b, &mut out);
-            for q in &mut out.points {
-                q[2] *= DECK / (wide * larger);
-                // The parapet is as high as a man's chest, however wide the arches.
-                if q[1] > high { q[1] = high + (q[1] - high) / larger; }
-            }
-        }
         WayPart::TunnelMouth { rail, decade, ink } => {
             let hill = Hill { depth: 0.062, along: 0.12, across: 0.0, foot: 0.004 };
             let course = hill.course();
@@ -63,13 +41,6 @@ pub(crate) fn make(w: &WayPart, turn: u8, detail: Detail) -> Option<Mesh> {
             // Its face and the first of its wings. Further out the walls of the cutting take over.
             let near = units(5.5);
             Taking::front().add(&b, &mut out, |c| c, |t| t.iter().all(|q| q[2] < near));
-        }
-        WayPart::Station { size, decade } if *size <= 1 && *decade < 195 => {
-            let mut b = MeshBuf::default();
-            station::station(&mut b, &site, lod, pal);
-            let mut to = centred(&b, Taking::front())?;
-            if *size == 0 { to = to.scaled(0.72); }
-            to.plain(&b, &mut out);
         }
         WayPart::BufferStop => {
             let mut b = MeshBuf::default();
@@ -99,8 +70,8 @@ pub(crate) fn make(w: &WayPart, turn: u8, detail: Detail) -> Option<Mesh> {
     if out.corners.is_empty() { None } else { Some(out) }
 }
 
-/// The scene lays its quays as ground and asks for no such piece. It is here with a wall of dressed
-/// stone, bollards along the edge and steps down to the water.
+/// A landing stage: a wall of dressed stone with a coping and bollards along its edge. The long quays
+/// of a harbour are laid by the scene as ground; this is what a ferry or a fishing boat comes to.
 fn quay(w: &WayPart, _turn: u8, detail: Detail) -> Option<Mesh> {
     let WayPart::Quay { long } = w else { return None };
     let pal = palette();

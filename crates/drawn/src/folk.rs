@@ -94,7 +94,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
         if long > 0.1 { for (m, z) in [(-1.0f32, stride), (1.0, -stride)] { limb(h, &[[m * 0.08 * k, 0.05, z], [m * 0.07 * k, hip, 0.0]], 0.055 * k, l.skin); h.block([m * 0.08 * k, 0.0, z + 0.05], [0.09, 0.22, 0.07], l.shoe); } }
         h.turned([0.0, long * k, 0.0], &[[wide * k, 0.0], [wide * 0.8 * k, (hip - long * k) * 0.55], [0.15 * k, hip - long * k + 0.03]], n, l.below);
         // An apron, white or as it was.
-        if l.dress < 2 && turn % 4 == 1 { h.face(&[[-0.16 * k, 0.14, wide * k * 0.94], [0.16 * k, 0.14, wide * k * 0.94], [0.1 * k, hip, 0.17 * k], [-0.1 * k, hip, 0.17 * k]], l.white, [0.0, 0.1, 1.0]); }
+        if l.dress < 2 && turn % 4 == 1 { let mid = long * k + (hip - long * k) * 0.55; for (y0, y1, z0, z1, w0, w1) in [(0.14, mid, wide * k * 1.0, wide * k * 0.84, 0.17, 0.15), (mid, hip, wide * k * 0.84, 0.18 * k, 0.15, 0.1)] { h.face(&[[-w0 * k, y0, z0], [w0 * k, y0, z0], [w1 * k, y1, z1], [-w1 * k, y1, z1]], l.white, [0.0, 0.1, 1.0]); } }
     } else {
         for (m, z) in [(-1.0f32, stride), (1.0, -stride)] {
             let knee = [m * 0.095 * k, hip * 0.52, z * 0.55 + 0.05 * k];

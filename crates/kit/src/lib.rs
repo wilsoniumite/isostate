@@ -99,7 +99,8 @@ pub enum Detail { Near, Usual, Far }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Piece {
     pub what: PieceWhat,
-    /// Small differences between one and the next: 0 to 7.
+    /// Small differences between one and the next: 0 to 7. For people an odd one is a woman. For
+    /// what sails (`Sailer`, `Smack`, `Barge`) one from 4 up lies at anchor with her sails furled.
     pub turn: u8,
 }
 
@@ -170,7 +171,9 @@ pub enum PlantWhat {
     Tank, Gasholder, Silo, Column, Vat, CoolingTower, Pond, Conveyor, PipeBridge, YardCrane, Gantry, Transformers, Wall, Gate, Slipway, Turbine, PanelRow, Reactor, Dam,
     /// A house of glass for what wants a warmer sky, and a stack of the steel boxes that ships carry.
     Glasshouse, Boxes,
-    /// Water held up high for a town or a works, and goods stacked in the open.
+    /// Water held up high for a town or a works, and goods stacked in the open. `wall` says what is
+    /// stacked: trunks for `DarkTimber`, boards for `Timber`, metal for `Iron` and its like, bricks and
+    /// blocks by their own ink, bales and sacks for `Limewash`, crates for `Paint2`, else barrels.
     WaterTower, Stacks,
     /// A mill with the wheel at its own side: where nothing else is driven by the water.
     Watermill,
@@ -236,9 +239,11 @@ pub enum WayPart {
     StoneArch { long: u16, high: u16, ink: Ink }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
     /// Hung on cables: from one tower to the next in a bow, or `stayed` by straight ones.
     Cable { long: u16, high: u16, stayed: bool },
+    /// The pier of a bridge that has no deck yet.
     Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool, decade: u8, ink: Ink }, Lock { high: u16 }, LockCottage,
     /// From a halt, 0, by way of a village, a town and a city to a terminus of many tracks, 4.
     Station { size: u8, decade: u8 }, SignalBox, Signal { decade: u8 }, BufferStop, Crossing { decade: u8 },
+    /// A landing stage of stone. The scene lays the long quays of a harbour as ground.
     Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon { decade: u8 }, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation { decade: u8 }, MarketStall,
     /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
     WindingHouse, EngineShed,

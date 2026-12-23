@@ -116,7 +116,6 @@ pub(crate) fn share(long: f32, every: f32) -> (usize, f32) {
     (n as usize, long / n)
 }
 
-pub(crate) fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba { crate::old::colour::lerp(a, b, t) }
 
 impl Hand {
     pub fn new(turn: u8, detail: Detail) -> Hand {
@@ -132,7 +131,6 @@ impl Hand {
 
     /// From here on everything is measured from another place, and turned by so much to the left.
     pub fn set(&mut self, at: P, yaw: f32) { self.site = Site::level(Vec3::new(u(at[0]), u(at[1]), u(at[2])), yaw); }
-    pub fn home(&mut self) { self.set([0.0; 3], 0.0); }
 
     pub fn at(&self, p: P) -> Vec3 { self.site.origin + self.site.turn() * Vec3::new(u(p[0]), u(p[1]), u(p[2])) }
     fn way(&self, d: P) -> Vec3 { self.site.turn() * Vec3::from_array(d) }

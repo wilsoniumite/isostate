@@ -382,7 +382,7 @@ fn toll_house(h: &mut Hand) {
     for (k, i) in [1usize, 2, 3].into_iter().enumerate() {
         let a = TAU * (i as f32) / 8.0;
         let (c, q) = (a.cos(), a.sin());
-        let mut pane = |half: f32, y0: f32, y1: f32, out: f32, col: Rgba, h: &mut Hand| { let f = flat + out; h.face(&[[c * f - q * half, y0, 0.6 + q * f + c * half], [c * f + q * half, y0, 0.6 + q * f - c * half], [c * f + q * half, y1, 0.6 + q * f - c * half], [c * f - q * half, y1, 0.6 + q * f + c * half]], col, [c, 0.0, q]); };
+        let pane = |half: f32, y0: f32, y1: f32, out: f32, col: Rgba, h: &mut Hand| { let f = flat + out; h.face(&[[c * f - q * half, y0, 0.6 + q * f + c * half], [c * f + q * half, y0, 0.6 + q * f - c * half], [c * f + q * half, y1, 0.6 + q * f - c * half], [c * f - q * half, y1, 0.6 + q * f + c * half]], col, [c, 0.0, q]); };
         if k == 1 { pane(0.52, 0.0, 2.1, 0.04, h.paint(), h); if h.near() { pane(0.72, 2.25, 2.95, 0.05, white, h); pane(0.6, 2.35, 2.45, 0.08, *p.smoke.soot, h); pane(0.6, 2.6, 2.7, 0.08, *p.smoke.soot, h); } } else { pane(0.52, 0.9, 2.2, 0.04, white, h); pane(0.42, 1.0, 2.1, 0.07, *p.glass.window, h); }
     }
     // The bar itself, half up.

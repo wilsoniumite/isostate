@@ -383,7 +383,7 @@ fn lock(h: &mut Hand, rise: f32) {
         if h.near() { for y in [0.9f32, 1.8, 2.7, 3.6] { if y < top - 0.3 { h.face(&[[-w * 0.5, y, z * (inner - 0.02)], [w * 0.5, y, z * (inner - 0.02)], [w * 0.5, y + 0.07, z * (inner - 0.02)], [-w * 0.5, y + 0.07, z * (inner - 0.02)]], shade(stone, 0.8), [0.0, 0.0, -z]); } } }
         for x in [-11.0f32, -3.5, 4.0, 11.5] { if !h.far() { h.drum([x, top + 0.08, z * (inner + 1.05)], 0.16, 0.2, 0.5, h.by(8, 5, 4), *p.iron.plate, Some(shade(*p.iron.plate, 1.2))); } }
     }
-    let mut level = |x0: f32, x1: f32, y: f32, h: &mut Hand| h.face(&[[x0, y, inner], [x1, y, inner], [x1, y, -inner], [x0, y, -inner]], water, [0.0, 1.0, 0.0]);
+    let level = |x0: f32, x1: f32, y: f32, h: &mut Hand| h.face(&[[x0, y, inner], [x1, y, inner], [x1, y, -inner], [x0, y, -inner]], water, [0.0, 1.0, 0.0]);
     let (upper, lower) = (-w * 0.31, w * 0.37);
     level(-w * 0.5, upper, rise, h);
     level(upper, lower, rise * 0.55, h);

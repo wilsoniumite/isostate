@@ -69,7 +69,7 @@ pub(crate) fn make(b: &mut Blocks, p: &PlantPart, turn: u8) {
     match p.what {
         PlantWhat::Workshop | PlantWhat::Mill | PlantWhat::SawRoof | PlantWhat::Hall | PlantWhat::PaleFactory | PlantWhat::Shed
         | PlantWhat::CleanHall | PlantWhat::Office | PlantWhat::Gatehouse | PlantWhat::BoilerHouse | PlantWhat::EngineHouse | PlantWhat::Watermill => {
-            if p.state == State::Roofless { shell(b, w, d, t, p.wall, turn) } else { building(b, p, w, d, t, turn) }
+            if p.state == State::Roofless { shell(b, w, d, t, p.wall, turn) } else { building(b, p, w, d, t) }
         }
         _ => vessel::make(b, p, [w, d, t], turn),
     }
@@ -87,7 +87,7 @@ struct Build {
     sill: f32,
 }
 
-fn building(b: &mut Blocks, p: &PlantPart, w: f32, d: f32, t: f32, turn: u8) {
+fn building(b: &mut Blocks, p: &PlantPart, w: f32, d: f32, t: f32) {
     use RoofForm::*;
     let old = p.decade < 190;
     let slate = if old { Ink::Slate } else { Ink::Tin };

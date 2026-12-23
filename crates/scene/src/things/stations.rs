@@ -60,7 +60,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     // Do the tracks run along the gate side, or into the yard?
     let along = off(angle, frame.angle);
     let runs_along = along.abs() < QUARTER / 2.0 || along.abs() > QUARTER * 1.5;
-    let size = if travellers > 9000.0 { 3 } else if travellers > 1500.0 { 2 } else if travellers > 200.0 { 1 } else { 0 };
+    let size = if travellers > 40_000.0 { 4 } else if travellers > 9000.0 { 3 } else if travellers > 1500.0 { 2 } else if travellers > 200.0 { 1 } else { 0 };
     // The outline decides in the end: a yard has no station house, and a small one no hall.
     let passengers = travellers >= 1.0 || tonnes <= 0.0;
     let goods = tonnes > 0.0 && (site.edge.area_m2() > 9_000.0 || !passengers);
@@ -80,12 +80,28 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
                 // The rails lie before its front.
                 let rails = rail_side(here, site, at, frame.angle + if turned { QUARTER } else { 0.0 });
                 Item::new(what, at, rails, of).turn(turn_of(own)).level(level).risen(rising.unwrap_or(1.0)).put(b);
-                if b.detail == Detail::Near { people::about(b, at.step(rails, deep * 0.35), 1.0, wide * 0.3, 2 + size as usize * 3, PersonState::Walking, site.key, Some(level), of); }
+                if b.detail == Detail::Near { people::about(b, at.step(rails, deep * 0.35), 1.0, wide * 0.3, 2 + size as usize * 3, PersonState::Waiting, site.key, Some(level), of); }
+                // On the side of the town stand those who bring people there and take them away.
+                if b.detail != Detail::Far && rising.is_none() && size > 0 { forecourt(b, &mut yard, year, at, rails + maths::PI, deep, size, own, level, of); }
                 break;
             }
             if size == 0 { break; }
             size -= 1;
         }
+    }
+    // Engines drink, and stand under a roof at night.
+    if rising.is_none() && (1840..1966).contains(&year) && tonnes + travellers > 300.0 {
+        if let Some(o) = yard.take(16.0, 16.0, [whole.u1 - 12.0, whole.v1 - 12.0], 0.8) {
+            let [u, v] = o.middle();
+            let part = PlantPart { what: PlantWhat::WaterTower, decade: decade(built.max(1840)), wide: 45, deep: 45, tall: 90, wall: Ink::Iron, state: State::InUse };
+            Item::new(PieceWhat::Plant(part), frame.spot(u, v), frame.angle, of).turn(turn_of(own)).level(level).put(b);
+        }
+        let shed = PieceWhat::Way(WayPart::EngineShed);
+        let [w, d] = takes(b, &shed);
+        if goods { if let Some((o, turned)) = yard.take_either(w, d, [whole.u1 - w, whole.v1 - 30.0], 1.0) {
+            let [u, v] = o.middle();
+            Item::new(shed, frame.spot(u, v), frame.angle - QUARTER + if turned { QUARTER } else { 0.0 }, of).turn(turn_of(own)).level(level).put(b);
+        } }
     }
     if !goods { return; }
     // Sidings side by side, a shed beside them, wagons on some.
@@ -128,6 +144,24 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             Item::new(wagon(if full { load } else { Load::Empty }), place(x), angle, of).level(level).put(b);
         }
         Item::new(PieceWhat::Way(WayPart::BufferStop), place(run / 2.0 - 1.2), angle + maths::PI, of).level(level).put(b);
+    }
+}
+
+/// Carriages, then motor cars, that wait in a row before a station.
+#[allow(clippy::too_many_arguments)]
+fn forecourt(b: &mut Bench, yard: &mut Yard, year: i32, station: Spot, out: f64, deep: f64, size: u8, own: Chance, level: f32, of: Thing) {
+    for i in 0..(1 + size as usize * 2) {
+        let (what, since) = match (year, i) { (1905.., 3) => (VehicleWhat::Bus, 1905), (..1912, _) => (VehicleWhat::Cab, 1750), _ => (VehicleWhat::Car, 1905) };
+        let vehicle = PieceWhat::Vehicle(Vehicle { what, decade: decade((year - own.why("a cab").nth(i as i64).below(10) as i32).max(since)), load: Load::Empty });
+        let [w, l] = takes(b, &vehicle);
+        let at = station.step(out, deep / 2.0 + 5.0).step(out + QUARTER, (l + 2.0) * (i as f64 - size as f64));
+        let [u, v] = yard.frame.uv(at);
+        // Beside each other or not at all: a yard that is full has no room for them.
+        let along = off(out, yard.frame.angle).abs();
+        let turned = along < QUARTER / 2.0 || along > QUARTER * 1.5;
+        let Some(o) = yard.take(if turned { w } else { l }, if turned { l } else { w }, [u, v], 0.3) else { return };
+        let [u, v] = o.middle();
+        Item::new(vehicle, yard.frame.spot(u, v), out + QUARTER, of).turn(turn_of(own.nth(i as i64))).level(level).put(b);
     }
 }
 
@@ -293,10 +327,12 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
 fn ships(b: &mut Bench, here: &Here, site: &Site, quay: [Spot; 2], out: f64, water: f32, year: i32, tonnes: f64, load: Load, at_sea: bool, boxes: bool, of: Thing) {
     let land = &here.sight.land;
     let long = quay[0].far(quay[1]);
+    let narrow = here.sight.ways.links_in(&site.edge.bounds().grown(60.0), here.sight.day).into_iter().any(|l| here.sight.facts.way_kinds.get(here.sight.ways.links[l].kind).is_some_and(|k| k.medium == Medium::Canal && k.wide_m < 16.0));
     let kind = |i: usize| -> VehicleWhat {
-        if !at_sea { return VehicleWhat::Barge; }
+        if !at_sea { return if narrow { VehicleWhat::NarrowBoat } else { VehicleWhat::Barge }; }
         if boxes { return VehicleWhat::ContainerShip; }
-        match (year, i % 3) { (..1900, 2) => VehicleWhat::Smack, (..1870, _) => VehicleWhat::Sailer, (..1935, _) => VehicleWhat::Steamer, _ => VehicleWhat::MotorShip }
+        if load == Load::Liquid && year >= 1890 && i % 2 == 0 { return VehicleWhat::Tanker; }
+        match (year, i % 3) { (..1900, 2) => VehicleWhat::Smack, (1900.., 2) if tonnes < 900.0 => VehicleWhat::Trawler, (..1870, _) => VehicleWhat::Sailer, (..1935, _) => VehicleWhat::Steamer, _ => VehicleWhat::MotorShip }
     };
     let many = (tonnes / 250.0).ceil().clamp(if tonnes > 0.0 { 1.0 } else { 0.0 }, 5.0) as usize;
     let mut from = 6.0;
@@ -311,6 +347,14 @@ fn ships(b: &mut Bench, here: &Here, site: &Site, quay: [Spot; 2], out: f64, wat
         let floats = [-0.45, 0.0, 0.45].iter().all(|t| { let s = at.step(along, whole * t); land.under(s).is_some_and(|u| u.wet != Wet::Dry) });
         if !floats { continue; }
         let turned = luck(site.key, "which way she lies").nth(i as i64).happens(0.5);
-        Item::new(ship, at, along + if turned { maths::PI } else { 0.0 }, of).turn(i as u8 % 8).level(water).put(b);
+        Item::new(ship, at, along + if turned { maths::PI } else { 0.0 }, of).turn(4 + i as u8 % 4).level(water).put(b);
+    }
+    // Large ships are pulled to their berths.
+    if at_sea && year >= 1855 && tonnes > 700.0 {
+        let tug = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Tug, decade: decade(year - 12), load: Load::Empty });
+        let [_, l] = takes(b, &tug);
+        let along = toward(quay[0], quay[1]);
+        let at = quay[0].toward(quay[1], luck(site.key, "where the tug lies").between(0.2, 0.8)).step(out, 75.0);
+        if [-0.5, 0.0, 0.5].iter().all(|t| land.under(at.step(along, l * t)).is_some_and(|u| u.wet != Wet::Dry)) { Item::new(tug, at, along, of).turn(1).level(water).put(b); }
     }
 }

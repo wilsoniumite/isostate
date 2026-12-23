@@ -89,7 +89,7 @@ fn houses() -> Vec<Piece> {
 
 fn plants() -> Vec<Piece> {
     use PlantWhat::*;
-    let rows: [(PlantWhat, u8, Ink); 57] = [
+    let rows: [(PlantWhat, u8, Ink); 58] = [
         (Workshop, 178, Ink::RedBrick), (Mill, 183, Ink::RedBrick), (SawRoof, 187, Ink::RedBrick), (Hall, 188, Ink::RedBrick), (PaleFactory, 193, Ink::Limewash),
         (Shed, 200, Ink::Tin), (CleanHall, 201, Ink::Limewash), (Office, 192, Ink::YellowBrick), (Gatehouse, 188, Ink::RedBrick), (BoilerHouse, 186, Ink::RedBrick),
         (EngineHouse, 183, Ink::RedBrick), (WaterWheel, 178, Ink::Timber), (Windmill, 178, Ink::GreyStone), (Furnace, 176, Ink::GreyStone), (BlastFurnace, 190, Ink::GreyStone),
@@ -99,7 +99,7 @@ fn plants() -> Vec<Piece> {
         (Conveyor, 192, Ink::Iron), (PipeBridge, 194, Ink::Iron), (YardCrane, 188, Ink::Iron), (Gantry, 195, Ink::Iron), (Transformers, 193, Ink::Steel),
         (Wall, 185, Ink::RedBrick), (Gate, 185, Ink::RedBrick), (Slipway, 188, Ink::Iron), (Turbine, 201, Ink::Limewash), (PanelRow, 202, Ink::Panel),
         (Reactor, 197, Ink::Concrete), (Glasshouse, 193, Ink::Glass), (Boxes, 198, Ink::Paint1),
-        (Watermill, 178, Ink::GreyStone), (Windmill, 182, Ink::Limewash), (Gasholder, 184, Ink::Iron), (Gasholder, 193, Ink::Iron), (Stacks, 188, Ink::RedBrick), (Stacks, 188, Ink::DarkTimber), (Stacks, 188, Ink::Limewash), (Stacks, 188, Ink::Paint1), (Vat, 193, Ink::Steel), (Pond, 180, Ink::GreyStone), (Slipway, 180, Ink::Timber),
+        (Watermill, 178, Ink::GreyStone), (Windmill, 182, Ink::Limewash), (Gasholder, 184, Ink::Iron), (Gasholder, 193, Ink::Iron), (Stacks, 188, Ink::RedBrick), (Stacks, 188, Ink::DarkTimber), (Stacks, 188, Ink::Limewash), (Stacks, 188, Ink::Paint1), (Stacks, 188, Ink::Paint2), (Vat, 193, Ink::Steel), (Pond, 180, Ink::GreyStone), (Slipway, 180, Ink::Timber),
     ];
     let part = |(what, decade, wall): (PlantWhat, u8, Ink), state| piece(PieceWhat::Plant(PlantPart { what, decade, wide: 0, deep: 0, tall: 0, wall, state }), 1);
     let mut all: Vec<Piece> = rows.into_iter().map(|row| part(row, State::InUse)).collect();

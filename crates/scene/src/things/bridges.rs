@@ -62,7 +62,7 @@ fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, siz
 
 /// How a bridge of a way is built, from the builds the way's kind names and from its year.
 #[derive(Clone, Copy, PartialEq)]
-enum Built { Timber, Stone, Iron, Truss, Concrete }
+enum Built { Timber, Stone, Iron, Truss, Concrete, Hung }
 
 fn built(here: &Here, link: &Link, high: bool) -> Built {
     let all = &here.sight.facts;
@@ -85,8 +85,12 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
     let land = &here.sight.land;
     let long = s.to - s.from;
     let how = built(here, link, s.what == Holds::Viaduct || long > 90.0);
+    // Over wide water, where no pier can stand, a road hangs on cables.
+    let deep = |m: f64| land.under(course.at(m).0).is_some_and(|u| u.wet != land::Wet::Dry);
+    let wet = (0..12).filter(|k| deep(s.from + long * (*k as f64 + 0.5) / 12.0)).count() as f64 / 12.0 * long;
+    let how = if matches!(how, Built::Truss | Built::Concrete) && course.medium == Medium::Road && wet > 190.0 && link.opened.year() >= 1880 { Built::Hung } else { how };
     // One piece reaches about so far; a line that bends takes shorter ones.
-    let each: f64 = match how { Built::Timber => 24.0, Built::Stone => 48.0, Built::Iron => 32.0, Built::Truss => 44.0, Built::Concrete => 44.0 };
+    let each: f64 = match how { Built::Timber => 24.0, Built::Stone => 48.0, Built::Iron => 32.0, Built::Truss => 44.0, Built::Concrete => 44.0, Built::Hung => long.min(420.0) };
     let n = (long / each).ceil().max(1.0) as usize;
     let step = long / n as f64;
     let wide = (half * 2.0 / DECK_M) as f32;
@@ -106,6 +110,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
             Built::Iron => WayPart::IronBridge { long: l, high: h },
             Built::Truss => WayPart::Truss { long: l, high: h },
             Built::Concrete => WayPart::ConcreteBridge { long: l, high: h },
+            Built::Hung => WayPart::Cable { long: l, high: h, stayed: link.opened.year() >= 1970 },
         };
         // Its deck lies just where the way does.
         let along = toward(p, q);
@@ -117,6 +122,20 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
             let piece = b.pieces.row(Piece { what: PieceWhat::Plant(trough), turn: 0 });
             b.placed.push(Placed { piece, at, turn: along as f32, size: [1.0; 3], of, risen: 1.0, lit: Lit::default() });
         }
+    }
+}
+
+/// The piers of a bridge that is being built, each as high as its deck will be.
+pub(super) fn piers(b: &mut Bench, here: &Here, course: &Course, s: &Span, half: f64, of: Thing) {
+    let land = &here.sight.land;
+    let long = s.to - s.from;
+    let n = (long / 40.0).ceil().max(2.0) as usize;
+    for i in 1..n {
+        let m = s.from + long * i as f64 / n as f64;
+        let (at, angle) = course.at(m);
+        let foot = land.height(at) - 1.0;
+        let high = ((course.level(m) - foot).max(2.0) * 2.0).floor() / 2.0;
+        stand_true(b, WayPart::Pier { high: dm(high as f64, 0.5), ink: inks::arches(here, at, here.year) }, at, foot, angle, [1.0, 1.0, (half * 2.0 / DECK_M) as f32], of);
     }
 }
 
@@ -185,6 +204,14 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let level = course.level(s.from).min(course.level(s.to)) - 0.4;
     let steps = (long / 25.0).ceil().max(2.0) as usize;
     let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, course.at(s.from + 5.0 + (long - 10.0) * k as f64 / steps as f64).0, level)).collect();
+    // A landing stage on either bank.
+    if b.detail != Detail::Far {
+        for (m, back) in [(s.from + 3.0, maths::PI), (s.to - 3.0, 0.0)] {
+            let (at, angle) = course.at(m);
+            let long = if what == VehicleWhat::Ferry { 90 } else { 40 };
+            Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).level(level - 1.4 * LARGE as f32).put(b);
+        }
+    }
     let piece = b.pieces.row(Piece { what: PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty }), turn: 0 });
     b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: 1.0, of });
 }
@@ -215,6 +242,33 @@ fn signals(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, 
         Item::new(PieceWhat::Way(WayPart::SignalBox), at.step(angle + QUARTER, half + 8.0), angle - QUARTER, of).level(course.level(m)).put(b);
     }
     crossings(b, here, link, course, of);
+    helpers(b, here, link, course, half, of);
+}
+
+/// Where a line climbs more than an engine can pull: a house with an engine that winds the trains
+/// up on a rope, and in later years the shed of the one that pushes from behind.
+fn helpers(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, of: Thing) {
+    const OVER_M: f64 = 700.0;
+    let year = here.year;
+    if !(1825..1970).contains(&year) || course.long < OVER_M * 1.5 { return; }
+    let n = ((course.long - OVER_M) / 200.0).ceil() as usize;
+    let steepest = (0..=n).map(|i| (course.long - OVER_M) * i as f64 / n.max(1) as f64).map(|m| (m, (course.level(m + OVER_M) - course.level(m)) as f64 / OVER_M)).max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));
+    let Some((m, grade)) = steepest else { return };
+    let old = link.opened.year() < 1860 && year < 1890;
+    // One in thirty for a rope, one in fifty for a helper.
+    if grade.abs() < if old { 0.033 } else { 0.02 } { return; }
+    let up = grade > 0.0;
+    // The rope is wound at the head of the slope, and the helper waits at its foot.
+    let at_m = if old == up { m + OVER_M } else { m };
+    if course.span(at_m).is_some() { return; }
+    let (at, angle) = course.at(at_m);
+    let what = if old { WayPart::WindingHouse } else { WayPart::EngineShed };
+    let [_, deep] = takes(b, &PieceWhat::Way(what.clone()));
+    let spot = at.step(angle + QUARTER, half + deep / 2.0 + 3.0);
+    let around = Around::of(here, &Bounds::of(&[spot]).grown(60.0));
+    if !around.is_free(here.sight, at.step(angle + QUARTER, half + 1.5), at.step(angle + QUARTER, half + deep + 4.0), &|s| if s.of == super::around::Runs::Link(link_of(of)) { 0.0 } else { all_of(s) }) { return; }
+    Item::new(PieceWhat::Way(what), spot, angle - QUARTER, of).turn(turn_of(luck(link.key, "a helper on the slope"))).level(course.level(at_m)).put(b);
+    if old { smoke(b, spot, course.level(at_m), 9.0, Ink::Smoke, 0.4); }
 }
 
 /// Gates where a road goes over the rails on the level.
