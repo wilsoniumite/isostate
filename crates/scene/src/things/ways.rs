@@ -60,6 +60,9 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     }
 }
 
+/// Half the width that a railway has at least in a patch of a size.
+pub(super) fn least_half_m(size: u8) -> f64 { if size < 3 { 0.0 } else { crate::ground::side_m(size) / 700.0 } }
+
 fn how(b: &Bench, here: &Here, id: LinkId) -> Laid {
     let sight = here.sight;
     let l = &sight.ways.links[id];
@@ -70,7 +73,7 @@ fn how(b: &Bench, here: &Here, id: LinkId) -> Laid {
     let mut half = half_way(sight, id);
     // From afar a line has to be told from a hedge.
     let side = (b.bounds.hi.x as f64 - b.bounds.lo.x as f64) / geo::CM_IN_M;
-    if b.detail == Detail::Far { half = half.max(side / if k.medium == Medium::Road { 900.0 } else { 700.0 }); }
+    if b.detail == Detail::Far { half = half.max(if k.medium == Medium::Road { side / 900.0 } else { least_half_m(b.size) }); }
     let near = b.detail == Detail::Near;
     Laid {
         ink,

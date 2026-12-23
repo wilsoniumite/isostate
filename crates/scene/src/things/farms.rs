@@ -11,7 +11,7 @@ use super::around::{Around, STEEP, all_of};
 use super::index::Here;
 use super::put::*;
 use super::yard::Yard;
-use super::{given, inks, people, places, seen};
+use super::{given, inks, people, seen};
 use crate::GroundInk;
 use crate::fields::plan::field_ha;
 use crate::inner::Bench;
@@ -114,8 +114,14 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     let year = here.year;
     let own = luck(key, "a farm");
     // From afar one farmstead stands for its neighbours too, and all of it is larger.
-    let larger = places::larger(b.size);
-    if larger > 1.0 && !own.why("seen from afar").happens(maths::pow(larger, -1.4)) { return; }
+    let larger = super::afar::larger(b.size);
+    if larger > 1.0 {
+        // Towns are found first: from where a whole country is in view a farm by itself is not seen,
+        // and none stands where a town is drawn.
+        if b.size > 5 || !own.why("seen from afar").happens(maths::pow(larger, -2.0)) { return; }
+        let near = 45.0 * larger;
+        if b.towns.iter().any(|r| r.bounds().grown(near).holds(at) && (r.holds(at) || (0..r.0.len()).any(|i| super::around::off_stretch(r.0[i], r.0[(i + 1) % r.0.len()], at) < near))) { return; }
+    }
     let [tilled, grazed] = worked_ha(t);
     let farm_ha = (tilled + grazed) / many as f64;
     let range = grazed > tilled * 4.0 && farm_ha > 120.0;
@@ -157,6 +163,8 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
         Style::RaisedDeepEaves => if year < 1930 { Ink::Thatch } else { Ink::Tin },
         _ => if town.as_ref().is_some_and(|f| f.slates) { Ink::Slate } else if built < 1800 && own.why("thatched").happens(0.4) { Ink::Thatch } else { Ink::RedTile },
     };
+    // Red belongs to the towns where one farm stands for several.
+    let roof = if b.size > 3 && roof == Ink::RedTile { Ink::DarkTimber } else { roof };
     let hands = seen::steps(line.hands as f64);
     let machines = seen::share(line.machines);
     let empty = hands < 0.3;

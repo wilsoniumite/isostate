@@ -73,6 +73,9 @@ pub(crate) struct Scope<'a> {
     /// How each tract is laid out in fields. None for the largest patches.
     pub plans: BTreeMap<TractId, Plan>,
     pub taken: Taken,
+    /// Towns that are seen from afar, in the patch's own metres. No tree stands so near to one that
+    /// it would hide its roofs.
+    pub towns: Vec<TakenRing>,
     pub rocks: Vec<GroundInk>,
 }
 
@@ -102,6 +105,7 @@ impl<'a> Scope<'a> {
             courses,
             plans: BTreeMap::new(),
             taken: Taken::new(&[], [w, n], side_m(key.size)),
+            towns: Vec::new(),
             rocks: sky::rock_inks(&sight.facts),
         };
         if key.size <= net::LAST_FINE {
@@ -160,6 +164,11 @@ impl<'a> Scope<'a> {
         if self.taken.near(self.local(at), room_m) { return false; }
         if self.courses.bank(at).is_some_and(|b| b.off < room_m + 1.0) { return false; }
         !self.is_wet(at)
+    }
+    /// Does the outline of a town come so near?
+    pub fn near_town(&self, at: [f64; 2], room_m: f64) -> bool {
+        let p = self.local(at);
+        self.towns.iter().any(|t| near::meet(t.around, [p[0] - room_m, p[1] - room_m, p[0] + room_m, p[1] + room_m]) && (holds(&t.corners, p) || t.sides().any(|(a, b)| off_stretch(a, b, p).0 < room_m)))
     }
     /// Under a lake or the sea.
     pub fn is_wet(&self, at: [f64; 2]) -> bool {

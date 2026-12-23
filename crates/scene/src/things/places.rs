@@ -19,8 +19,9 @@
 //! * **One drawn house stands for two and a half,** and that is reckoned for the whole street:
 //!   sixteen houses built in four goes are six roofs and not four.
 //!
-//! From far off the same houses are there, fewer and larger ([`Place::from_afar`]).
+//! From far off the same houses are there, fewer and larger (`afar`).
 
+use super::afar::{Reach, Seen};
 use super::around::Runs;
 use super::houses::{Body, body, joins};
 use super::index::Here;
@@ -83,7 +84,7 @@ impl Plot {
 }
 
 /// Streets that lie together, and the houses along them.
-pub(super) struct Place { pub plots: Vec<Plot>, pub around: Bounds, afar: Mutex<BTreeMap<u8, Arc<Vec<u32>>>> }
+pub(super) struct Place { pub plots: Vec<Plot>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, Arc<Seen>>> }
 
 /// Places as they were last worked out, by the name of their first street, with the number of all
 /// that decided them. Most of them stay the same from one sight to the next.
@@ -140,7 +141,11 @@ pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<P
     let name = streets.first().map_or(Key(0), |s| land.streets[*s].key);
     let groups = groups(here, streets);
     let mark = mark(here, streets, around, &groups);
-    let work_out = || Arc::new(Place { plots: Filling::of(here, streets, around).fill(&groups), around: *around, afar: Mutex::default() });
+    let own = streets.first().and_then(|s| here.sight.board.towns.get(land.streets[*s].town).map(|t| (land.streets[*s].town, t))).filter(|(_, t)| around.grown(60.0).holds(t.middle)).map(|(id, t)| (id, t.middle));
+    let work_out = || {
+        let plots = Filling::of(here, streets, around).fill(&groups);
+        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, around: *around, afar: Mutex::default() })
+    };
     let Ok(mut kept) = KEPT.lock() else { return work_out() };
     let slot = match kept.get(&name) {
         Some((m, slot)) if *m == mark => slot.clone(),
@@ -164,6 +169,7 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
     for id in sight.land.sites_in(around, sight.day) {
         let s = &sight.land.sites[id];
         if !matches!(s.what, SiteUse::Way(_)) { k = k.and(s.key.0).and(s.edge.twice_area() as u64); }
+        k = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).fold(k, |k, p| k.and(p.2.to_bits() as u64));
     }
     for id in sight.ways.links_in(around, sight.day) {
         if sight.ways.is_natural(id) { continue; }
@@ -522,7 +528,7 @@ fn meets_stretch(f: &Frame, o: &Oblong, a: [f64; 2], b: [f64; 2], keep: f64) -> 
 }
 
 /// Do two houses share ground? A hand's breadth is no matter: they lean on each other.
-fn meets_house(f: &Frame, o: &Oblong, g: &Frame, p: &Oblong) -> bool {
+pub(super) fn meets_house(f: &Frame, o: &Oblong, g: &Frame, p: &Oblong) -> bool {
     const LEANS_M: f64 = 0.25;
     let apart = |f: &Frame, o: &Oblong, g: &Frame, p: &Oblong| {
         let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
@@ -557,72 +563,6 @@ pub(super) fn dry_side(here: &Here, line: &Line) -> f64 {
     let Some((at, angle)) = line.at(line.length_m() / 2.0) else { return 1.0 };
     let wet = |side: f64| (1..=4).filter(|k| here.sight.land.under(at.step(angle + side * QUARTER, 9.0 * *k as f64)).is_none_or(|u| u.wet != Wet::Dry)).count();
     if wet(1.0) <= wet(-1.0) { 1.0 } else { -1.0 }
-}
-
-// ---------------------------------------------------------------- from afar
-
-/// How many times as large as from near by things that people have built are drawn in a patch of
-/// a size, and with that how many of them one stands for: as many as would fill its ground. Up
-/// to the third size every house is there. From there one could not tell one from the next.
-pub(crate) fn larger(size: u8) -> f64 {
-    match size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.3, 5 => 3.4, _ => 5.0 }
-}
-
-impl Place {
-    /// Those of its houses that are drawn in a patch of a size. Whatever is drawn from afar is
-    /// drawn from near by as well, so a town keeps its shape as one comes closer: the few that
-    /// are seen from highest up choose first, then those that join them further down.
-    pub fn from_afar(&self, size: u8) -> Arc<Vec<u32>> {
-        if let Ok(known) = self.afar.lock() { if let Some(l) = known.get(&size) { return l.clone(); } }
-        let list = Arc::new(self.chosen(size));
-        if let Ok(mut known) = self.afar.lock() { known.insert(size, list.clone()); }
-        list
-    }
-
-    fn chosen(&self, size: u8) -> Vec<u32> {
-        if larger(size) <= 1.0 { return (0..self.plots.len() as u32).collect(); }
-        // The tallest first, for they are what one sees; among equals whoever has the luck.
-        let mut order: Vec<(u64, u32)> = self
-            .plots
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                let own = luck(p.key, "seen from afar").unit();
-                let tall = p.storeys as f64 * p.body.wide * p.body.deep;
-                (((own / (1.0 + tall / 250.0)) * 1.0e9) as u64, i as u32)
-            })
-            .collect();
-        order.sort_unstable();
-        // Metres from one house to the next where they stand close. A block of flats and a villa in
-        // its garden keep as much more ground about them as their plots have, or a town would be
-        // redder the further off it is. Spots strewn so far apart that no other fits between them
-        // have rather more than a square of that length each.
-        const APART_M: f64 = 15.0;
-        const MOST_M: f64 = 60.0;
-        const STREWN: f64 = 0.76;
-        let room = |p: &Plot| (STREWN * maths::sqrt(p.body.front * (p.deep + 6.0))).clamp(APART_M, MOST_M);
-        let mut near = Near::over(box4(&self.around), APART_M * larger(size));
-        let mut taken: Vec<([f64; 2], f64)> = Vec::new();
-        let mut out: Vec<u32> = Vec::new();
-        let mut has = vec![false; self.plots.len()];
-        for s in (size..=6).rev() {
-            if s < 6 && (larger(s) - larger(s + 1)).abs() < 1e-9 { continue; }
-            for (_, i) in &order {
-                if has[*i as usize] { continue; }
-                let p = m2(self.plots[*i as usize].stands());
-                let own = room(&self.plots[*i as usize]);
-                let far = (own + MOST_M) / 2.0 * larger(s);
-                let around = [p[0] - far, p[1] - far, p[0] + far, p[1] + far];
-                if near.meeting(around).iter().any(|k| { let (q, its) = taken[*k as usize]; let apart = (own + its) / 2.0 * larger(s); (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) < apart * apart }) { continue; }
-                near.put([p[0], p[1], p[0], p[1]], taken.len() as u32);
-                taken.push((p, own));
-                has[*i as usize] = true;
-                out.push(*i);
-            }
-        }
-        out.sort_unstable();
-        out
-    }
 }
 
 /// Share of the front of a street that is built on, for how far its lamps go.

@@ -70,16 +70,19 @@ impl Item {
     /// So many times as large as usual: for what has one size only and must still go into
     /// its yard.
     pub fn scaled(mut self, times: f64) -> Item { self.size = self.size.map(|s| s * times as f32); self }
+    /// Metres to each of its own, along it, up and across: for what stands for several of its kind.
+    pub fn sized(mut self, size: [f64; 3]) -> Item { self.size = size.map(|s| s as f32); self }
     pub fn risen(mut self, share: f32) -> Item { self.risen = share.clamp(0.0, 1.0); self }
     pub fn put(self, b: &mut Bench) {
         if !b.mine(self.at) { return; }
+        let (spot, larger) = b.moved.map_or((self.at, 1.0), |m| (m.of(self.at), m.larger as f32));
         let at = match self.level {
-            Some(z) => at_level(b, self.at, z + self.up),
-            None => b.place(self.at, self.up),
+            Some(z) if b.moved.is_none() => at_level(b, spot, z + self.up),
+            _ => b.place(spot, self.up * larger),
         };
         let piece = b.pieces.row(Piece { what: self.what, turn: self.turn });
         // A piece that is not turned looks north.
-        b.placed.push(Placed { piece, at, turn: (self.faces - QUARTER) as f32, size: self.size, of: self.of, risen: self.risen, lit: Lit::default() });
+        b.placed.push(Placed { piece, at, turn: (self.faces - QUARTER) as f32, size: self.size.map(|s| s * larger), of: self.of, risen: self.risen, lit: Lit::default() });
     }
 }
 
@@ -94,14 +97,18 @@ pub(super) fn at_level(b: &Bench, at: Spot, level: f32) -> [f32; 3] {
 
 pub(super) fn smoke(b: &mut Bench, at: Spot, ground: f32, top_m: f64, ink: Ink, much: f32) {
     if much <= 0.02 || !b.mine(at) { return; }
-    let at = at_level(b, at, ground + (top_m * LARGE) as f32);
-    b.smoke.push(Smoke { at, ink, much: much.clamp(0.0, 1.0), larger: 1.0 });
+    let (at, larger) = match b.moved {
+        Some(m) => (b.place(m.of(at), (top_m * LARGE * m.larger) as f32), m.larger as f32),
+        None => (at_level(b, at, ground + (top_m * LARGE) as f32), 1.0),
+    };
+    b.smoke.push(Smoke { at, ink, much: much.clamp(0.0, 1.0), larger });
 }
 
 /// Does something come into this patch? Ground of one's own is laid by every patch that it
 /// touches and not by one alone, for each of them has to take away the land beneath it.
 /// Where two lay the same piece it lies twice in one place, which nobody sees.
-pub(super) fn touches(b: &Bench, spots: &[Spot]) -> bool { base::geo::Bounds::of(spots).meets(&b.bounds) }
+/// From afar none is laid: what is drawn elsewhere than it lies stands on the ground it finds there.
+pub(super) fn touches(b: &Bench, spots: &[Spot]) -> bool { b.moved.is_none() && base::geo::Bounds::of(spots).meets(&b.bounds) }
 
 /// How high the water stands at a spot as it is drawn. None on dry land.
 pub(super) fn afloat(b: &Bench, at: Spot) -> Option<f32> {
@@ -179,6 +186,7 @@ pub(super) fn block(b: &mut Bench, ring: &Ring, from: f32, to: f32, side: Ground
 /// How high something stands that has to be level while its ground is not: as high as the
 /// highest of its corners, on footings that go down to the others.
 pub(super) fn founded(b: &mut Bench, ring: &Ring) -> f32 {
+    if b.moved.is_some() { return b.ground(ring.middle()); }
     let (mut low, mut high) = (f32::MAX, f32::MIN);
     for s in &ring.0 {
         let h = b.ground(*s);

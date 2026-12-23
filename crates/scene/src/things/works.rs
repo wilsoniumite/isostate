@@ -77,36 +77,29 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) { lay_out
 /// Below this share of floor a yard is mostly open ground.
 const OPEN: f64 = 0.03;
 
-/// From afar the pieces of a yard are fewer and larger like all that is built: its tallest and
-/// widest, and at least one chimney. `first` is the first of them on the bench.
-pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, middle: Spot) {
-    let larger = super::places::larger(b.size);
+/// From afar the pieces of a yard are fewer, as all that is built: its tallest and widest, and at
+/// least one chimney. `first` is the first of them on the bench, and `larger` how much larger they
+/// are.
+pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64) {
     if larger <= 1.0 || b.placed.len() <= first { return; }
-    let at = at_level(b, middle, 0.0);
-    let mut own: Vec<(f64, Placed)> = b
+    let mut own: Vec<(f64, bool, Placed)> = b
         .placed
         .drain(first..)
         .map(|p| {
             let what = &b.pieces.rows[p.piece as usize].what;
             let [w, d] = b.kit.stands_on(&Piece { what: what.clone(), turn: 0 }).map(|m| (m * p.size[0]) as f64);
             // A chimney says more of a works than its longest shed.
-            let says = if matches!(what, PieceWhat::Plant(PlantPart { what: PlantWhat::Chimney | PlantWhat::CoolingTower | PlantWhat::Gasholder | PlantWhat::BlastFurnace, .. })) { 1.0e4 } else { 0.0 };
-            (w * d + says, p)
+            let tall = matches!(what, PieceWhat::Plant(PlantPart { what: PlantWhat::Chimney | PlantWhat::CoolingTower | PlantWhat::Gasholder | PlantWhat::BlastFurnace, .. }));
+            (w * d, tall, p)
         })
         .collect();
-    own.sort_by(|a, b| b.0.total_cmp(&a.0));
+    own.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.total_cmp(&a.0)));
     let many = (own.len() as f64 / (larger * larger)).ceil().clamp(1.0, 14.0) as usize;
-    // One of the tall ones and then the broad ones.
-    let tall = own.iter().filter(|p| p.0 >= 1.0e4).count();
-    let kept = own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1)));
-    let kept: Vec<Placed> = kept.map(|p| p.1).collect();
-    for mut p in kept {
-        p.size = p.size.map(|s| s * larger as f32);
-        // Nearer to the middle, or half of them would stand among the houses beside it.
-        let pull = (0.45 + 0.55 / larger) as f32;
-        p.at = [at[0] + (p.at[0] - at[0]) * pull, p.at[1], at[2] + (p.at[2] - at[2]) * pull];
-        b.placed.push(p);
-    }
+    // Some of the tall ones and then the broad ones.
+    let tall = own.iter().filter(|p| p.1).count();
+    b.placed.extend(own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1))).map(|p| p.2));
+    let from = smoke.min(b.smoke.len());
+    b.smoke[from..].sort_by(|a, b| b.much.total_cmp(&a.much));
     b.smoke.truncate(smoke + 1);
 }
 
@@ -472,7 +465,7 @@ impl Making<'_, '_, '_> {
             let (u, v) = (own.why("along").between(o.u0, o.u1), own.why("across").between(o.v0, o.v1));
             let at = self.yard.frame.spot(u, v);
             if !self.site.edge.holds(at) || self.stood.iter().any(|s| u > s.block.u0 - 6.0 && u < s.block.u1 + 6.0 && v > s.block.v0 - 6.0 && v < s.block.v1 + 6.0) { continue; }
-            self.b.trees.push(Tree { at, key: self.site.key.and(0x9a7).and(i as u64), tall_m: own.why("how tall").between(5.0, 11.0) });
+            self.b.trees.push(Tree { at, key: self.site.key.and(0x9a7).and(i as u64), tall_m: own.why("how tall").between(5.0, 11.0), larger: 1.0 });
         }
     }
 

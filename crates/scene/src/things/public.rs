@@ -3,7 +3,7 @@
 
 use super::index::Here;
 use super::put::*;
-use super::{people, places, seen};
+use super::{people, seen};
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
@@ -35,8 +35,7 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
         let free = |at: Spot| land.under(at).is_some_and(|u| u.wet == land::Wet::Dry) && !land.sites_in(&base::geo::Bounds::of(&[at]), sight.day).into_iter().any(|s| { let s = &land.sites[s]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) });
         if !free(at) { continue; }
         let of = Thing::Town(id);
-        let larger = places::larger(b.size);
-        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), at, angle, of).scaled(larger).put(b);
+        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), at, angle, of).put(b);
         if b.detail == Detail::Far { continue; }
         // One stall for every few hundred people who have no shop to go to.
         let shops: u32 = face.shops.values().sum();
@@ -230,17 +229,20 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let middle = site.edge.middle();
     let n = site.edge.0.len();
     b.taken.push((site.edge.clone(), GroundInk::Grass));
-    // Planted in clumps and along its edge, with lawns between.
-    if b.size <= 2 {
+    // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
+    // and the last thing of a park that is seen.
+    let larger = match b.size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.4, 5 => 4.0, _ => 6.5 };
+    {
         let around = site.edge.bounds();
-        let many = ((site.edge.area_m2() / 260.0) as i64).min(700);
+        let many = ((site.edge.area_m2() * b.moved.map_or(1.0, |m| m.apart * m.apart) / (260.0 * larger * larger)) as i64).clamp(3, 700);
         for i in 0..many {
             let own = luck(site.key, "a tree in a park").nth(i);
             let at = Spot::new(around.lo.x + ((around.hi.x - around.lo.x) as f64 * own.why("east").unit()) as i32, around.lo.y + ((around.hi.y - around.lo.y) as f64 * own.why("north").unit()) as i32);
             let edge = (0..n).map(|k| super::around::off_stretch(site.edge.0[k], site.edge.0[(k + 1) % n], at)).fold(f64::INFINITY, f64::min);
             let clump = crate::ground::grain::slow({ let (x, y) = at.m(); [x, y] }, 60.0, key_of("clumps in a park"));
-            if !site.edge.holds(at) || edge < 4.0 || at.far(middle) < 16.0 || (edge > 14.0 && clump < 0.62) { continue; }
-            b.trees.push(crate::inner::Tree { at, key: site.key.and(0x9a4).and(i as u64), tall_m: own.why("how tall").between(8.0, 16.0) });
+            if !site.edge.holds(at) || edge < 4.0 || at.far(middle) < 16.0 || (edge > 14.0 * larger && clump < 0.62) { continue; }
+            let at = b.moved.map_or(at, |m| m.of(at));
+            b.trees.push(crate::inner::Tree { at, key: site.key.and(0x9a4).and(i as u64), tall_m: own.why("how tall").between(8.0, 16.0), larger });
         }
     }
     let paths = 4.min(n);

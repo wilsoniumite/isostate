@@ -499,7 +499,10 @@ impl Cutting<'_, '_> {
 
     fn open(&self, piece: Poly, woods: Option<Lean>, tract: TractId, out: &mut Laid) {
         let own = out.tone;
+        let from_afar = self.scope.size > net::LAST_FINE;
         self.spread.open(piece, woods, &mut |p, ink| {
+            // From so high no ground shows between the trees of a wood.
+            let ink = if from_afar && ink == GroundInk::ForestFloor { GroundInk::Woods } else { ink };
             // Open country is not of one shade from hill to hill. Somebody's pasture is.
             let varies = own == [0; 2] && matches!(ink, GroundInk::Grass | GroundInk::DryGrass | GroundInk::Heath | GroundInk::Tundra | GroundInk::Sand | GroundInk::RedEarth);
             if !varies { return self.put(&p, Cloth::Plain(ink), tract, out); }

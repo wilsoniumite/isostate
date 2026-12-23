@@ -58,8 +58,9 @@ use std::sync::{Arc, OnceLock};
 /// exaggerated"). One number, so that among themselves they are true.
 ///
 /// From so high that one house can no longer be told from the next, what people have built is
-/// drawn fewer and larger still, in steps up to five times this, as the woods are. Only the
-/// picture knows of it: what is drawn stands where it stands, and answers a click as itself.
+/// drawn fewer and larger still, as the woods are, and a small town is spread out over more than
+/// its own ground (`things::afar`). Only the picture knows of it: what is drawn answers a click as
+/// the thing it stands for.
 pub const LARGER: f32 = 2.5;
 
 /// How many times as wide as life roads and rivers are drawn. A bridge spans the river as
@@ -189,6 +190,9 @@ pub enum GroundInk {
     HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
     /// A town from so high up that no house can be told from the next.
     Roofs,
+    /// Streets, yards and all else between the roofs of a town, seen from afar; and a wood seen from
+    /// so high that no ground shows between its trees.
+    Town, Woods,
 }
 
 /// One piece standing somewhere.

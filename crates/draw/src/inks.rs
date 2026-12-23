@@ -13,7 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use kit::{Dye, Ink};
 use scene::GroundInk;
 
-pub(crate) const GROUND_INKS: usize = 48;
+pub(crate) const GROUND_INKS: usize = 56;
 pub(crate) const PIECE_INKS: usize = 56;
 
 /// Winter, spring, summer, autumn; in a drought; how well snow lies on it; and for pieces
@@ -83,6 +83,8 @@ fn ground(ink: GroundInk) -> Shades {
         OreGrey => bare(0x5C7089, 0.0),
         // Ground too wet to farm: rushes and lush grass, with the water between them.
         Roofs => bare(0xC67A60, 0.8),
+        Town => bare(0xBDB2A2, 0.55),
+        Woods => alive(0x5C6B4C, 0x5F7C4E, 0x5C774B, 0x77754C, 0x75754F),
         Marsh => alive(0x93976F, 0x8CA66E, 0x87A169, 0x9B9A68, 0xA99F6E),
     }
 }
@@ -145,12 +147,13 @@ fn piece(ink: Ink) -> Shades {
     }
 }
 
-const GROUND: [GroundInk; 48] = {
+const GROUND: [GroundInk; 50] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
         Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh, Roofs,
+        Town, Woods,
     ]
 };
 const PIECES: [Ink; 52] = {

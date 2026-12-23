@@ -11,7 +11,7 @@ use super::course::Course;
 use super::given::*;
 use super::index::Here;
 use super::put::*;
-use super::{around, inks, people, places, seen, ways as laid};
+use super::{around, inks, people, seen, ways as laid};
 use crate::Mover;
 use crate::inner::Bench;
 use base::*;
@@ -164,7 +164,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let key = link.key.and(n as u64);
     let half = around::half_way(here.sight, id).max(3.0);
     // From afar fewer go there, and larger.
-    let larger = places::larger(b.size);
+    let larger = super::afar::larger(b.size);
     let seen_from_afar = |own: Chance| larger <= 1.0 || own.why("seen from afar").happens(1.0 / larger);
     let tracks = link.lanes.max(1) as usize;
     let one_track = course.medium == Medium::Rail && tracks < 2;

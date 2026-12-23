@@ -192,8 +192,8 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
 
 /// Everything that grows in a patch and is not a crop.
 pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
-    if scope.size > LAST_FINE { return far_trees(scope, out); }
     gardens(scope, planted, out);
+    if scope.size > LAST_FINE { return far_trees(scope, out); }
     let mut stands = Stands { scope, trees: BTreeMap::new(), plants: BTreeMap::new() };
     trees(scope, &mut stands, out);
     if scope.size <= 3 { rows(scope, &mut stands, out); }
@@ -205,12 +205,13 @@ pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
 fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
     for t in planted {
         let (x, y) = t.at.m();
-        if !scope.is_mine([x, y]) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0) { continue; }
+        if !scope.is_mine([x, y]) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0 * t.larger) { continue; }
         let Some(tract) = scope.sight.land.tract_at(t.at) else { continue };
         let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(t.tall_m), hard: true, sheds: true, blooms: Some(3), tract, turn: (unit(t.key, 2) * 4.0) as u8 };
         let piece = out.piece(costume);
-        let size = (LARGER as f64 * (0.8 + 0.25 * unit(t.key, 3))) as f32;
-        out.patch.placed.push(Placed { piece, at: scope.stand([x, y], -0.1), turn: (unit(t.key, 4) * maths::TAU) as f32, size: [size; 3], of: Thing::Tract(tract), risen: 1.0, lit: Lit::default() });
+        let size = LARGER as f64 * (0.8 + 0.25 * unit(t.key, 3));
+        let (wide, high) = ((size * t.larger) as f32, (size * maths::pow(t.larger, 0.7)) as f32);
+        out.patch.placed.push(Placed { piece, at: scope.stand([x, y], -0.1), turn: (unit(t.key, 4) * maths::TAU) as f32, size: [wide, high, wide], of: Thing::Tract(tract), risen: 1.0, lit: Lit::default() });
     }
 }
 
@@ -318,6 +319,7 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let spread = (TREE_M / room.max(1.0)).min(1.0);
         if unit(key, 6) >= (spread * spread * 1.25).max(0.12) { return; }
         // Its crown may hang over a stream but not over a road, or the road is gone from sight.
+        if scope.near_town(at, room * larger * 0.5 + 12.0 * larger) { return; }
         if scope.taken.near(scope.local(at), 1.0 + room * larger.min(2.0) * 0.4) || !scope.is_free(at, 2.0 + room * 0.22) { return; }
         let (tall, state) = match what {
             Grown::Tree(age) => (plant.tall_m * age, None),
@@ -354,7 +356,7 @@ fn far_trees(scope: &Scope, out: &mut Laid) {
         let plant = &all.plants[id];
         let room = crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64;
         let spread = (TREE_M / room.max(1.0)).min(1.0);
-        if unit(key, 6) >= (spread * spread * 1.25).max(0.12) { return; }
+        if unit(key, 6) >= (spread * spread * 1.25).max(0.12) || scope.near_town(at, room * larger * 0.5 + 60.0) { return; }
         let tract = land.tract_at(Spot::from_m(at[0], at[1])).unwrap_or(crate::ground::lay::NO_TRACT);
         put(scope, Growing { id, plant, at, key, tall_m: plant.tall_m * USUAL * (0.8 + 0.4 * unit(key, 10)), state: None, tract, larger }, out);
     });

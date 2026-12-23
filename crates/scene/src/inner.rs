@@ -37,10 +37,27 @@ pub(crate) struct Bench<'a> {
     /// Trees in gardens and along streets. `woods` plants them, for they have leaves only while
     /// the others have.
     pub trees: Vec<Tree>,
+    /// Outlines of towns as they are drawn, for whatever keeps its distance from them.
+    pub towns: Vec<Ring>,
+    /// What is being put down stands somewhere else in this patch, and larger, because it is seen
+    /// from afar as a part of its town (`things::afar`).
+    pub moved: Option<Moved>,
 }
 
-/// A tree that somebody planted by his house.
-pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64 }
+/// A tree that somebody planted by his house, so many times as large as from near by.
+pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64, pub larger: f64 }
+
+/// A yard drawn somewhere else than it lies: what stands in it is so many times as far apart, and
+/// each piece of it so many times as large.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moved { pub from: Spot, pub to: Spot, pub apart: f64, pub larger: f64 }
+
+impl Moved {
+    pub fn of(&self, at: Spot) -> Spot {
+        let ((fx, fy), (tx, ty), (x, y)) = (self.from.m(), self.to.m(), at.m());
+        Spot::from_m(tx + (x - fx) * self.apart, ty + (y - fy) * self.apart)
+    }
+}
 
 /// Pieces asked for in this patch, each once. The stage gives them their final numbers.
 #[derive(Default)]
@@ -70,6 +87,7 @@ impl Bench<'_> {
     }
     /// Does this patch have to put up a thing that stands at this spot?
     pub fn mine(&self, at: Spot) -> bool {
+        let at = self.moved.map_or(at, |m| m.of(at));
         at.x >= self.bounds.lo.x && at.x < self.bounds.hi.x && at.y >= self.bounds.lo.y && at.y < self.bounds.hi.y
     }
 }
