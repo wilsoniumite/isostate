@@ -33,6 +33,10 @@ pub(crate) struct House {
     /// In the order of the goods, then of the desks.
     pub shelves: Vec<Shelf>,
     pub trips: Vec<Trip>,
+    /// What was given to a daughter house this evening. The books move it tomorrow morning, and
+    /// until then it seems to lie on the shelf still: whoever sent or sold it once more would
+    /// send and sell what is under seal beside it.
+    pub handed: Vec<(StoreId, GoodId, Amount)>,
     pub next_trip: u32,
     /// Promises by which it owes a bank.
     pub loans: Vec<DealId>,
@@ -188,6 +192,7 @@ impl House {
             desks: vec![Desk::new(look, common, home)],
             shelves: Vec::new(),
             trips: Vec::new(),
+            handed: Vec::new(),
             next_trip: 1,
             loans: Vec::new(),
             reckons: (key.0 % 7) as u8,
@@ -240,8 +245,11 @@ impl House {
     pub fn lies(&self, look: &Look, at: usize) -> f64 {
         let s = &self.shelves[at];
         let Some(store) = self.desks[s.desk as usize].store else { return 0.0 };
-        (look.books.has(store, s.good).to_f64() - s.under).max(0.0)
+        (look.books.has(store, s.good).to_f64() - s.under - self.handed_on(store, s.good).to_f64()).max(0.0)
     }
+
+    /// What a daughter house gets of a good in a store tomorrow morning.
+    pub fn handed_on(&self, store: StoreId, good: GoodId) -> Amount { self.handed.iter().filter(|h| h.0 == store && h.1 == good).map(|h| h.2).sum() }
 
     /// What was on the road and is due today comes in.
     pub fn arrivals(&mut self, look: &Look, out: &mut Out) {

@@ -467,6 +467,8 @@ impl Part for Trade {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         let mut passing = Passing::default();
+        // What was handed on last evening is with the daughter houses since this morning.
+        self.houses.iter_mut().for_each(|h| h.handed.clear());
         // The loads first: the books have moved them already. Who hears of a new store before
         // that takes what is under seal in it for goods that lie there, and hands them down.
         self.hear_books(look, done, &mut passing, tray);

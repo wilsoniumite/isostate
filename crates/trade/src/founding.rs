@@ -135,13 +135,14 @@ impl Trade {
         let p = &self.houses[parent];
         let Some(from) = p.desk_in(town) else { return };
         let Some((purse, store)) = p.desks[from].open() else { return };
-        // All that is on its way to this desk, also what the books moved in today and have not told
-        // the house of yet: it hears of the new purse first.
+        // All that is on its way to this desk, whether the books have moved it in yet or not.
         let under = |good: GoodId| p.trips.iter().filter(|t| t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
+        let mut handed = Vec::new();
         for s in self.houses[child].shelves.iter().filter(|s| s.desk as usize == d) {
-            let most = look.books.has(store, s.good) - under(s.good);
+            let most = look.books.has(store, s.good) - under(s.good) - p.handed_on(store, s.good);
             if most.is_some() {
                 tray.book(p.party(), 0, BookAct::Move { from: store, to: to_store, good: s.good, most, why: Why::Moved });
+                handed.push((store, s.good, most));
             }
         }
         if d == 0 {
@@ -151,6 +152,7 @@ impl Trade {
             let most = look.books.coin(purse).share(new / (new + old).max(1e-9));
             tray.book(p.party(), 0, BookAct::Pay { from: purse, to: to_purse, most, why: Why::Founded });
         }
+        self.houses[parent].handed.extend(handed);
     }
 
     /// Somebody sets up for themselves.
