@@ -406,10 +406,9 @@ source = "one pupil for a month; ten make a year"
 key = "schooling.dame"
 makes = { schooling = 1 }
 hours = { being_there = 9 }
-craft = "teacher"
 at_home = true
 mark = "unchecked"
-source = "from memory: a widow's kitchen with a dozen children, five hours a day"
+source = "from memory: a widow's kitchen with a dozen children, five hours a day. She could read and often no more, so it is no teacher's craft: that is how a country without a single school had readers"
 
 [[recipe]]
 key = "schooling.class"

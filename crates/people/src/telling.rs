@@ -134,6 +134,7 @@ pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<
     let blocks = match thing {
         Thing::Group(id) => group_card(me, &ctx, me.group(me.now(id))?),
         Thing::Trade(id) => trade_card(me, &ctx, id),
+        Thing::Town(id) => town_card(me, &ctx, id)?,
         Thing::Want(id) => want_card(me, &ctx, id),
         _ => return None,
     };
@@ -245,6 +246,36 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     }
     blocks.push(Block::Story);
     blocks
+}
+
+/// What keeps the people of a town alive, what goes about there, and who studies.
+fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
+    let town = me.towns.get(id.index()).filter(|t| !t.gone && !t.groups.is_empty())?;
+    let mut blocks = vec![Block::Heading(Word::new("people.card.alive"))];
+    let share = |term: &'static str, value: f64| number(term, value, Unit::Share);
+    if town.water > 0.0 { blocks.push(share("people.card.water", town.water)); }
+    if town.drains > 0.0 { blocks.push(share("people.card.drains", town.drains)); }
+    // What people here have had of everything that heals, and how much it does.
+    let had = crate::cures::reach_in(ctx, &town.groups);
+    let heals: Vec<(Said, f64)> = ctx.kit.heals.iter().zip(&had).filter(|(_, r)| **r > 0.005).map(|(h, r)| (Said::new("people.good").with(Arg::Good(ctx.kit.goods[*h as usize].good)), *r)).collect();
+    if !heals.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.heals"), parts: heals }); }
+    for (s, f) in ctx.look.facts.sicknesses.iter().zip(&town.fevers).filter(|(_, f)| f.now > 0.0) {
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.goes_about"),
+            value: Value::Said(Said::new("people.sickness.now").with(Arg::Phrase(crate::sickness::word(s)))),
+            parts: vec![(Word::new("people.card.bad"), f.now), (Word::new("people.card.safe"), 1.0 - (1.0 - f.immune) * (1.0 - f.held))],
+            measure: None,
+        }));
+    }
+    let studies: Vec<(Said, f64)> = ctx.studies.under_way.iter().filter(|s| s.at == id).fold(Vec::new(), |mut all: Vec<(TradeId, f64)>, s| {
+        let n = (s.n[0] + s.n[1]) as f64;
+        match all.iter_mut().find(|a| a.0 == s.trade) { Some(a) => a.1 += n, None => all.push((s.trade, n)) }
+        all
+    }).into_iter().map(|(t, n)| (Said::new("people.learns").with(Arg::Trade(t)), n)).collect();
+    if !studies.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.students"), parts: studies }); }
+    let [_, away] = crate::studies::counted(ctx, id);
+    if away > 0 { blocks.push(number("people.card.away", away as f64, Unit::Count)); }
+    (blocks.len() > 1).then_some(blocks)
 }
 
 /// A trade in the region: who has it, who learns it, and where it pays.

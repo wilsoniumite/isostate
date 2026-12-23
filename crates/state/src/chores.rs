@@ -138,10 +138,9 @@ fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &In
         let could = r.runs_a_year * size / 12.0;
         could_make = could * makes;
         let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize));
-        for (t, h) in &run.hands {
-            add(&mut hands, *t, h * runs * 12.0 / days);
-            if *h > 0.0 && !needs.contains(t) { needs.push(*t); }
-        }
+        for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
+        // Whoever does most of what the recipe is about. The rest can be left to others.
+        needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
         for (g, a) in &run.takes { add(&mut goods, *g, a * runs); }
         if sells && runs > 0.0 {
             gives = Some((good, makes * runs, run.each));
