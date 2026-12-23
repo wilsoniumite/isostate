@@ -196,7 +196,7 @@ fn lit_at(lights: &[(Spot, f64, Lit)], at: Spot) -> Lit {
 pub(crate) fn changed(sight: &Sight, bounds: &Bounds, _day: Day) -> u64 {
     let here = Here::of(sight, bounds);
     // From afar a town reaches into patches that it does not touch.
-    let wide = if bounds.hi.x as i64 - bounds.lo.x as i64 > 300_000 { bounds.grown(afar::SHIFTS_M) } else { *bounds };
+    let wide = if bounds.hi.x as i64 - bounds.lo.x as i64 > 300_000 { bounds.grown(afar::REACHES_M) } else { *bounds };
     let mut n = Number(0x9e37_79b9_7f4a_7c15);
     n.add(here.year);
     towns(&here, &wide, &mut n);

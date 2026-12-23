@@ -192,10 +192,8 @@ fn stuff_of(here: &Here, face: Option<&Face>, p: &Plot) -> [kit::Ink; 2] {
 }
 
 /// One roof of a town that is seen from afar: a great house as it is, and any others as a row.
-pub(super) fn from_afar(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, block: &Block, larger: f64, village: bool) {
+pub(super) fn from_afar(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, block: &Block, larger: f64) {
     let [wall, roof] = stuff_of(here, face, p);
-    // Red belongs to the towns where a whole country is in view.
-    let roof = if village && b.size > 4 && roof == kit::Ink::RedTile { kit::Ink::DarkTimber } else { roof };
     let of = Thing::Street(p.street);
     let tall = LARGE * larger;
     let own = turn_of(luck(p.key, "a house"));

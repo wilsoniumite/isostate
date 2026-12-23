@@ -201,13 +201,13 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
             // From afar it is a little green, with fewer trees and larger ones, or it is lost in the grey.
             let (least_m, a_tree_m2, larger) = match b.size { 3 => (0.0, 420.0, 1.3), 4 => (24.0, 900.0, 1.9), _ => (38.0, 4500.0, 3.1) };
             if wide < least_m || (parks && b.size > afar::FROM_SIZE) { continue; }
-            b.taken.push((Ring(o.frame.ring(o.ground).0.iter().map(|s| place.reach.moved(*s, b.size)).collect()), if parks { GroundInk::Tar } else { GroundInk::TownGreen }));
+            b.taken.push((o.frame.ring(o.ground), if parks { GroundInk::Tar } else { GroundInk::TownGreen }));
             let trees = wide * deep / a_tree_m2;
             let many = if parks { 0 } else { trees as i64 + own.why("one more").happens(trees.fract()) as i64 };
             for k in 0..many {
                 let own = own.why("a tree from afar").nth(k);
                 let at = o.frame.spot(maths::lerp(o.ground.u0, o.ground.u1, own.why("along").between(0.1, 0.9)), maths::lerp(o.ground.v0, o.ground.v1, own.why("across").between(0.1, 0.9)));
-                b.trees.push(Tree { at: place.reach.moved(at, b.size), key: o.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(6.0, 12.0), larger });
+                b.trees.push(Tree { at, key: o.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(6.0, 12.0), larger });
             }
             continue;
         }
@@ -339,7 +339,7 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
 
 /// The places that a patch has to do with where towns are seen from afar, and what is seen of each.
 pub(super) fn seen_from_afar(b: &Bench, here: &Here) -> Vec<(std::sync::Arc<Place>, std::sync::Arc<Seen>)> {
-    let found = here.places_in(&b.bounds.grown(afar::SHIFTS_M + 200.0));
+    let found = here.places_in(&b.bounds.grown(afar::REACHES_M + 200.0));
     let all = found.iter().map(|(ids, around)| places::place(here, ids, around));
     // From where a region is a hand wide no village is seen.
     all.filter(|p| b.size < 7 || p.reach.town.is_some()).map(|p| { let s = afar::of(here, &p, b.size); (p, s) }).collect()
@@ -371,8 +371,7 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<Place
                 let s = &land.streets[id];
                 // From higher up only the roads through a town are told from its lanes.
                 if size > 3 && !matches!(s.plan, StreetPlan::OldRoad | StreetPlan::Market | StreetPlan::Quay) { continue; }
-                let line = Line(s.line.0.iter().map(|p| place.reach.moved(*p, size)).collect());
-                let ring = line.strip(2.0 * (s.half_m as f64).max(if size > 3 { 7.0 } else { 0.0 }));
+                let ring = s.line.strip(2.0 * (s.half_m as f64).max(if size > 3 { 7.0 } else { 0.0 }));
                 if ring.0.len() >= 3 && ring.bounds().meets(&b.bounds) { b.taken.push((ring, paving(here, s))); }
             }
         }
@@ -382,7 +381,7 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<Place
             let p = &place.plots[block.plot as usize];
             let of = land.streets[p.street].town;
             let face = faces.entry(of).or_insert_with(|| here.face(of)).clone();
-            houses::from_afar(b, here, face.as_deref(), p, block, afar::larger(size), place.reach.town.is_none());
+            houses::from_afar(b, here, face.as_deref(), p, block, afar::larger(size));
         }
     }
 }
@@ -391,13 +390,11 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<Place
 fn gardens(b: &mut Bench, here: &Here, place: &Place, id: StreetId) {
     let s = &here.sight.land.streets[id];
     if s.deep_m < 17.0 || is_close(here, s) { return; }
-    let line = Line(s.line.0.iter().map(|p| place.reach.moved(*p, b.size)).collect());
-    if !line.bounds().grown((s.half_m + s.deep_m) as f64 * 2.0).meets(&b.bounds) { return; }
-    let grows = place.reach.grows(b.size);
-    let (from, to) = ((s.half_m as f64 + s.deep_m as f64 * 0.5) * grows, (s.half_m as f64 + s.deep_m as f64) * grows);
+    if !s.line.bounds().grown((s.half_m + s.deep_m) as f64 * 2.0).meets(&b.bounds) { return; }
+    let (from, to) = (s.half_m as f64 + s.deep_m as f64 * 0.5, (s.half_m + s.deep_m) as f64);
     let sides: &[f64] = if s.plan == StreetPlan::Quay { &[places::dry_side(here, &s.line)] } else { &[1.0, -1.0] };
     for side in sides {
-        let ring = strip(&line, *side, from, to);
+        let ring = strip(&s.line, *side, from, to);
         if ring.0.len() >= 3 && ring.bounds().meets(&b.bounds) { b.taken.push((ring, if place.reach.town.is_some() { GroundInk::TownGreen } else { GroundInk::Meadow })); }
     }
 }
@@ -409,7 +406,7 @@ fn trees_from_afar(b: &mut Bench, place: &Place) {
     for p in &place.plots {
         let own = luck(p.key, "what is behind the house");
         if p.behind > 0.0 || p.deep - p.body.reach < 3.0 || !own.why("a tree from afar").happens(share) { continue; }
-        let at = place.reach.moved(p.frame().spot(own.why("along").between(-0.4, 0.4) * p.body.front, p.side * (p.deep - 1.0)), b.size);
+        let at = p.frame().spot(own.why("along").between(-0.4, 0.4) * p.body.front, p.side * (p.deep - 1.0));
         if !b.mine(at) { continue; }
         b.trees.push(Tree { at, key: p.key.and(0x7ee), tall_m: own.why("how tall").between(4.0, 8.0), larger });
     }

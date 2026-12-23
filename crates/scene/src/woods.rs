@@ -319,7 +319,6 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let spread = (TREE_M / room.max(1.0)).min(1.0);
         if unit(key, 6) >= (spread * spread * 1.25).max(0.12) { return; }
         // Its crown may hang over a stream but not over a road, or the road is gone from sight.
-        if scope.near_town(at, room * larger * 0.5 + 12.0 * larger) { return; }
         if scope.taken.near(scope.local(at), 1.0 + room * larger.min(2.0) * 0.4) || !scope.is_free(at, 2.0 + room * 0.22) { return; }
         let (tall, state) = match what {
             Grown::Tree(age) => (plant.tall_m * age, None),
@@ -356,7 +355,7 @@ fn far_trees(scope: &Scope, out: &mut Laid) {
         let plant = &all.plants[id];
         let room = crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64;
         let spread = (TREE_M / room.max(1.0)).min(1.0);
-        if unit(key, 6) >= (spread * spread * 1.25).max(0.12) || scope.near_town(at, room * larger * 0.5 + 60.0) { return; }
+        if unit(key, 6) >= (spread * spread * 1.25).max(0.12) || scope.near_town(at, 6.0) { return; }
         let tract = land.tract_at(Spot::from_m(at[0], at[1])).unwrap_or(crate::ground::lay::NO_TRACT);
         put(scope, Growing { id, plant, at, key, tall_m: plant.tall_m * USUAL * (0.8 + 0.4 * unit(key, 10)), state: None, tract, larger }, out);
     });

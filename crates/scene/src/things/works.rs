@@ -97,10 +97,17 @@ pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64) 
     let many = (own.len() as f64 / (larger * larger)).ceil().clamp(1.0, 14.0) as usize;
     // Some of the tall ones and then the broad ones.
     let tall = own.iter().filter(|p| p.1).count();
+    // A chimney stands out: by it one knows a town that works from one that trades.
+    let stands_out = (super::afar::marks_larger(b.size) / larger.clamp(1.0, 1.15)) as f32;
+    for p in own.iter_mut().take(tall) { p.2.size = p.2.size.map(|s| s * stands_out); }
     b.placed.extend(own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1))).map(|p| p.2));
     let from = smoke.min(b.smoke.len());
     b.smoke[from..].sort_by(|a, b| b.much.total_cmp(&a.much));
     b.smoke.truncate(smoke + 1);
+    // And its smoke comes out at the top of it as it stands now.
+    if let Some(foot) = own.first().filter(|p| p.1).map(|p| p.2.at[1]) {
+        for s in &mut b.smoke[from..] { (s.at[1], s.larger) = (foot + (s.at[1] - foot) * stands_out, s.larger * stands_out); }
+    }
 }
 
 /// Waterworks and the like, which belong to a council and stand on no works' list.

@@ -238,6 +238,8 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
     // and the last thing of a park that is seen.
     let larger = match b.size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.4, 5 => 4.0, _ => 6.5 };
+    // But no crown is wider than half the park.
+    let larger = f64::min(larger, 1.0 + site.edge.area_m2().sqrt() / 45.0);
     {
         let around = site.edge.bounds();
         let many = ((site.edge.area_m2() * b.moved.map_or(1.0, |m| m.apart * m.apart) / (260.0 * larger * larger)) as i64).clamp(3, 700);
