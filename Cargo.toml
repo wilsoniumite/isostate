@@ -32,6 +32,7 @@ world = { path = "crates/world" }
 record = { path = "crates/record" }
 game = { path = "crates/game" }
 kit = { path = "crates/kit" }
+drawn = { path = "crates/drawn" }
 scene = { path = "crates/scene" }
 draw = { path = "crates/draw" }
 ui = { path = "crates/ui" }

@@ -661,6 +661,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "drawn"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "facts",
+ "glam",
+ "kit",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

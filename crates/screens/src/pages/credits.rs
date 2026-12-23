@@ -7,7 +7,7 @@ use crate::parts::*;
 use ui::{El, Place};
 
 /// Each has a heading `credits.<key>` and lines `credits.<key>.1` and so on.
-const PARTS: [&str; 8] = ["design", "ai", "paper", "thunen", "sources", "libraries", "letters", "sounds"];
+const PARTS: [&str; 10] = ["design", "living", "drawn", "ai", "paper", "thunen", "sources", "libraries", "letters", "sounds"];
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let mut out = Vec::new();

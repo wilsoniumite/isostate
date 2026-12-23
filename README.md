@@ -5,7 +5,8 @@ diorama. The player makes a planet, picks a piece of it, and watches farms, town
 works and railways come out of the ground. Nothing on the map is placed by a script: each
 thing is there because somebody in the region chose it, for a reason the player can find.
 
-Designed by Stella. The program is written in Rust, without a game engine.
+Designed by Stella. The plants, the animals and the living land are by Lexi. The program is
+written in Rust, without a game engine.
 
 ## How it stands
 
@@ -17,8 +18,6 @@ larger ones. No number has been fitted yet; that comes last, over many histories
 
 Not here yet:
 
-- **The drawn houses, works, trees and trains.** `crates/kit` puts up bare blocks of the
-  right size until they are brought over from the earlier version.
 - **The recorded sounds.** The mixing is written. A sound that is missing is silent.
 - **The physics screen,** which is meant to come last of all.
 
@@ -96,7 +95,8 @@ land  ways  books      three ledgers: ground, ways, coin and goods and promises
 market  board  cost    how a price comes about / what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
 world  record  game    a day / what has happened / histories, undo, saving
-kit  scene  draw       pieces / what stands where / the graphics card
+kit  drawn             the list of pieces / how they are drawn
+scene  draw            what stands where / the graphics card
 ui  views  screens  sound  app
 ```
 
@@ -124,5 +124,12 @@ Whoever is going to write something also reads `BUILDERS.md`, and for the facts
 | The order of a day | `crates/world` |
 | A map view or a graph | `crates/views` |
 | A page on the screen | `crates/screens/src/pages/` |
-| How a thing looks | `crates/kit` for its shape, `crates/draw` for colour and light |
+| How a thing looks | `crates/drawn` for its shape and colour, `crates/draw` for light, snow and the season. A new kind of thing begins in the list of `crates/kit` |
 | A command of `iso-run` | `crates/app/src/alone/`, one file for each |
+
+## Whose it is
+
+`crates/drawn` holds the drawn houses, works, trains, plants and animals of the earlier version,
+by the Isolated State authors. They may be used under the [MIT licence](crates/drawn/LICENSE-MIT)
+or the [Apache Licence 2.0](crates/drawn/LICENSE-APACHE), whichever one prefers. The plants, the
+animals and the living land are by Lexi. The font is Fredoka, under its own licence in `fonts/`.
