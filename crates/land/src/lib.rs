@@ -66,11 +66,12 @@ pub use fit::{Sky, climate_fit, rain_fit, steep_fit, warm_fit, wet_fit};
 pub use given::GIVENS;
 /// Numbers of the ground that others have to reckon with too, so that each is settled once.
 pub use given::{
-    BATTER, BOATS_DEEP_M, BOATS_WIDE_M, CARRY_HOURS, DRAIN_FROM, DRAIN_HOURS, FILL_HOURS, FILL_T_M3, OVER_HOURS_T, PILE_HOURS_M, PILE_T, PILE_T_M,
+    BATTER, BOATS_DEEP_M, BOATS_WIDE_M, DRAIN_FROM, DRAIN_HOURS, FILL_HOURS, FILL_T_M3, OVER_HOURS_T, PILE_HOURS_M, PILE_T, PILE_T_M,
     SINK_HOURS_M, STREET_DEEP_M, WALL_FROM_M, WALL_HOURS_M2,
 };
 pub use given::{bed_of, plot_of, PlotOf};
 pub use split::{SplitWhy, SplitWish};
+pub use work::carry_hours;
 
 use base::geo::Bounds;
 use base::*;

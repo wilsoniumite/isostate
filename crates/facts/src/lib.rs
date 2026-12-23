@@ -20,7 +20,7 @@ pub mod raw;
 mod standing;
 
 pub use catalogue::*;
-pub use given::{GIVENS, HAND_KW};
+pub use given::{GIVENS, GROUND_HOURS, HAND_KW, LEARNING, YEAR_HOURS};
 pub use load::{Trouble, load, load_from};
 pub use standing::{Standing, standing};
 

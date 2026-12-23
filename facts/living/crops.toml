@@ -31,7 +31,7 @@
 [[crop]]
 key = "wheat"
 gives = { wheat = 1.0, straw = 1.6 }
-limits = { coldest_month_c = [-20.0, 16.0], warmest_month_c = [14.0, 32.0], warm_months = 4.0, rain_mm = [300.0, 1300.0], driest_months = 6.0, wetness = [0.1, 0.65], steepest = 0.25 }
+limits = { coldest_month_c = [-20.0, 16.0], warmest_month_c = [14.0, 32.0], warm_months = 4.0, rain_mm = [300.0, 1600.0], driest_months = 6.0, wetness = [0.1, 0.65], steepest = 0.25 }
 yields_t_ha = 1.4
 seed = 0.12
 hours = { plough = 340.0, sow = 30.0, weed = 45.0, reap = 115.0, thresh = 75.0 }
@@ -39,12 +39,13 @@ sown = 10
 reaped = 8
 takes_npk = [25.0, 4.4, 16.0]
 mark = "unchecked"
-source = "English wheat about 1750, 20 bushels an acre, long straw. Sickle a third of an acre a day and binding, 90 hours; carting 25; flail and winnowing 55 hours a tonne. Spring kinds are counted with it, so a hard winter does not stop it. From memory of farm accounts"
+marks = { "limits.rain_mm" = "read_before", yields_t_ha = "read_before" }
+source = "English wheat about 1750, 20 bushels an acre, long straw. Sickle a third of an acre a day and binding, 90 hours; carting 25; flail and winnowing 55 hours a tonne. Spring kinds are counted with it, so a hard winter does not stop it. From memory of farm accounts. Rain: 300 to 1600 mm a year, best 750 to 900, with a mean of 5 to 27 degrees over its season, best 15 to 23 (FAO EcoCrop, code 2114, in the copy of OpenCLIM). Yield: 20.8 bushels an acre in 1768 to 1771 and 19 in 1700 (G. Clark 2002, table 9, after Turner and others; R. C. Allen 2005, table 5), at 27.2 kg a bushel. Digging it with a spade took 16.5 days an acre by one count, 408 hours, and 10.7 to 20 by others (R. Jirlow and I. Whitaker 1957, pp. 71-72; A. Young 1780); 340 lies within that and stays, because every team and tractor is counted by it"
 
 [[crop]]
 key = "barley"
 gives = { barley = 1.0, straw = 1.1 }
-limits = { coldest_month_c = [-26.0, 16.0], warmest_month_c = [11.0, 31.0], warm_months = 3.0, rain_mm = [230.0, 1100.0], driest_months = 7.0, wetness = [0.08, 0.6], steepest = 0.3 }
+limits = { coldest_month_c = [-26.0, 16.0], warmest_month_c = [11.0, 31.0], warm_months = 3.0, rain_mm = [200.0, 2000.0], driest_months = 7.0, wetness = [0.08, 0.6], steepest = 0.3 }
 yields_t_ha = 1.6
 seed = 0.1
 hours = { plough = 330.0, sow = 30.0, weed = 30.0, reap = 80.0, thresh = 70.0 }
@@ -52,12 +53,13 @@ sown = 3
 reaped = 8
 takes_npk = [22.0, 4.0, 17.0]
 mark = "unchecked"
-source = "30 bushels an acre of 48 lb; mown with a scythe rather than reaped, so quicker than wheat. From memory"
+marks = { "limits.rain_mm" = "read_before", yields_t_ha = "read_before" }
+source = "30 bushels an acre of 48 lb; mown with a scythe rather than reaped, so quicker than wheat. From memory. Rain: 200 to 2000 mm a year, best 500 to 1000, with a mean of 2 to 40 degrees over its season, best 15 to 20 (FAO EcoCrop, code 1232, in the copy of OpenCLIM). Yield: 29 bushels an acre of 21.8 kg are 1.56 t (R. C. Allen 2005, table 5)"
 
 [[crop]]
 key = "oats"
 gives = { oats = 1.0, straw = 1.4 }
-limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [10.0, 25.5], warm_months = 3.0, rain_mm = [380.0, 1900.0], driest_months = 3.0, wetness = [0.15, 0.8], steepest = 0.35 }
+limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [10.0, 25.5], warm_months = 3.0, rain_mm = [250.0, 1500.0], driest_months = 3.0, wetness = [0.15, 0.8], steepest = 0.35 }
 yields_t_ha = 1.4
 seed = 0.13
 hours = { plough = 300.0, sow = 30.0, weed = 15.0, reap = 75.0, thresh = 65.0 }
@@ -65,12 +67,13 @@ sown = 3
 reaped = 9
 takes_npk = [24.0, 4.2, 21.0]
 mark = "unchecked"
-source = "35 bushels an acre of 38 lb, on land that was often ploughed only once. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "35 bushels an acre of 38 lb, on land that was often ploughed only once. From memory. Rain: 250 to 1500 mm a year, best 600 to 1000, with a mean of 5 to 30 degrees over its season, best 16 to 20 (FAO EcoCrop, code 481, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "rye"
 gives = { rye = 1.0, straw = 2.0 }
-limits = { coldest_month_c = [-26.0, 10.0], warmest_month_c = [12.0, 26.0], warm_months = 3.0, rain_mm = [300.0, 1200.0], driest_months = 4.0, wetness = [0.05, 0.6], steepest = 0.3 }
+limits = { coldest_month_c = [-26.0, 10.0], warmest_month_c = [12.0, 26.0], warm_months = 3.0, rain_mm = [400.0, 2000.0], driest_months = 4.0, wetness = [0.05, 0.6], steepest = 0.3 }
 yields_t_ha = 1.1
 seed = 0.15
 hours = { plough = 280.0, sow = 30.0, weed = 20.0, reap = 105.0, thresh = 65.0 }
@@ -78,12 +81,13 @@ sown = 9
 reaped = 8
 takes_npk = [23.0, 4.4, 20.0]
 mark = "unchecked"
-source = "Sandy land in north Germany and Poland, five to seven grains for one. Nearest kin: wheat. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "Sandy land in north Germany and Poland, five to seven grains for one. Nearest kin: wheat. From memory. Rain: 400 to 2000 mm a year, best 600 to 1000, with a mean of 3 to 31 degrees over its season, best 15 to 20 (FAO EcoCrop, code 1929, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "maize"
 gives = { maize = 1.0, straw = 1.4 }
-limits = { coldest_month_c = [-14.0, 28.0], warmest_month_c = [18.0, 33.0], warm_months = 5.0, rain_mm = [450.0, 2500.0], driest_months = 7.0, wetness = [0.15, 0.7], steepest = 0.35 }
+limits = { coldest_month_c = [-14.0, 28.0], warmest_month_c = [18.0, 33.0], warm_months = 5.0, rain_mm = [400.0, 1800.0], driest_months = 7.0, wetness = [0.15, 0.7], steepest = 0.35 }
 yields_t_ha = 1.7
 seed = 0.02
 hours = { plough = 240.0, sow = 40.0, weed = 140.0, reap = 90.0, thresh = 85.0 }
@@ -91,12 +95,13 @@ sown = 5
 reaped = 10
 takes_npk = [23.0, 4.0, 19.0]
 mark = "unchecked"
-source = "American farms about 1800, 25 to 30 bushels an acre, planted in hills with a hoe; husking and shelling by hand 50 hours a tonne. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "American farms about 1800, 25 to 30 bushels an acre, planted in hills with a hoe; husking and shelling by hand 50 hours a tonne. From memory. Rain: 400 to 1800 mm a year, best 600 to 1200, with a mean of 10 to 47 degrees over its season, best 18 to 33 (FAO EcoCrop, code 2175, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "rice"
 gives = { rice = 1.0, straw = 1.6, cattle_feed = 0.12 }
-limits = { coldest_month_c = [-6.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 5.0, rain_mm = [850.0, 6000.0], driest_months = 8.0, wetness = [0.55, 1.0], steepest = 0.05 }
+limits = { coldest_month_c = [-6.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 5.0, rain_mm = [1000.0, 4000.0], driest_months = 8.0, wetness = [0.55, 1.0], steepest = 0.05 }
 yields_t_ha = 1.7
 seed = 0.04
 hours = { plough = 450.0, sow = 380.0, weed = 280.0, reap = 240.0, thresh = 260.0, water = 280.0 }
@@ -104,12 +109,13 @@ sown = 5
 reaped = 10
 takes_npk = [26.0, 5.0, 30.0]
 mark = "unchecked"
-source = "Counted as husked rice: 2.6 t of paddy, the bran as feed, the husks burnt. Buck's Chinese farms about 1930 took some 1,600 to 2,000 hours a hectare with little help from beasts. From memory. Hillsides ask for terraces first"
+marks = { "limits.rain_mm" = "read_before" }
+source = "Counted as husked rice: 2.6 t of paddy, the bran as feed, the husks burnt. Buck's Chinese farms about 1930 took some 1,600 to 2,000 hours a hectare with little help from beasts. From memory. Hillsides ask for terraces first. Rain: 1000 to 4000 mm a year, best 1500 to 2000, with a mean of 10 to 36 degrees over its season, best 20 to 30 (FAO EcoCrop, code 1574, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "millet"
 gives = { millet = 1.0, straw = 2.2 }
-limits = { coldest_month_c = [-20.0, 30.0], warmest_month_c = [21.0, 38.0], warm_months = 4.0, rain_mm = [230.0, 1100.0], driest_months = 10.0, wetness = [0.05, 0.55], steepest = 0.35 }
+limits = { coldest_month_c = [-20.0, 30.0], warmest_month_c = [21.0, 38.0], warm_months = 4.0, rain_mm = [200.0, 1700.0], driest_months = 10.0, wetness = [0.05, 0.55], steepest = 0.35 }
 yields_t_ha = 0.8
 seed = 0.02
 hours = { plough = 160.0, sow = 35.0, weed = 170.0, reap = 85.0, thresh = 75.0 }
@@ -117,7 +123,8 @@ sown = 6
 reaped = 10
 takes_npk = [24.0, 4.0, 24.0]
 mark = "unchecked"
-source = "Millets and sorghum together, hoe farming in the Sahel and the Deccan. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "Millets and sorghum together, hoe farming in the Sahel and the Deccan. From memory. Rain: 200 to 1700 mm a year, best 400 to 900, with a mean of 12 to 40 degrees over its season, best 25 to 35 (FAO EcoCrop, code 8418, in the copy of OpenCLIM)"
 
 # ---------------------------------------------------------------- roots, gardens, orchards
 
@@ -344,7 +351,7 @@ source = "German farms about 1850; the beet was known as fodder long before it w
 [[crop]]
 key = "flax"
 gives = { flax = 1.0, oilseed = 0.9 }
-limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [13.0, 25.0], warm_months = 3.0, rain_mm = [430.0, 1500.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.25 }
+limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [13.0, 25.0], warm_months = 3.0, rain_mm = [250.0, 1300.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.25 }
 yields_t_ha = 0.4
 seed = 0.3
 hours = { plough = 340.0, sow = 30.0, weed = 200.0, reap = 330.0, thresh = 550.0 }
@@ -352,12 +359,13 @@ sown = 4
 reaped = 8
 takes_npk = [90.0, 16.0, 90.0]
 mark = "unchecked"
-source = "Counted as scutched fibre. Pulled by hand, rippled, retted in a pond (`reap`), then broken and scutched, some 1,400 hours a tonne (`thresh`). Seed of the seed kept back and not of the fibre. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "Counted as scutched fibre. Pulled by hand, rippled, retted in a pond (`reap`), then broken and scutched, some 1,400 hours a tonne (`thresh`). Seed of the seed kept back and not of the fibre. From memory. Rain: 250 to 1300 mm a year, best 500 to 800, with a mean of 5 to 30 degrees over its season, best 16 to 24 (FAO EcoCrop, code 7336, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "hemp"
 gives = { hemp = 1.0, oilseed = 0.5 }
-limits = { coldest_month_c = [-26.0, 18.0], warmest_month_c = [14.0, 29.0], warm_months = 4.0, rain_mm = [500.0, 1600.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.25 }
+limits = { coldest_month_c = [-26.0, 18.0], warmest_month_c = [14.0, 29.0], warm_months = 4.0, rain_mm = [350.0, 4000.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.25 }
 yields_t_ha = 0.6
 seed = 0.2
 hours = { plough = 340.0, sow = 25.0, weed = 10.0, reap = 280.0, thresh = 500.0 }
@@ -365,12 +373,13 @@ sown = 4
 reaped = 8
 takes_npk = [70.0, 14.0, 75.0]
 mark = "unchecked"
-source = "Counted as cleaned fibre. Shades out its weeds. Nearest kin: flax. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "Counted as cleaned fibre. Shades out its weeds. Nearest kin: flax. From memory. Rain: 350 to 4000 mm a year, best 600 to 1200, with a mean of 6 to 32 degrees over its season, best 15 to 28 (FAO EcoCrop, code 4127, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "cotton"
 gives = { seed_cotton = 1.0 }
-limits = { coldest_month_c = [2.0, 28.0], warmest_month_c = [23.0, 37.0], warm_months = 7.0, rain_mm = [450.0, 1600.0], driest_months = 9.0, wetness = [0.1, 0.55], steepest = 0.25 }
+limits = { coldest_month_c = [2.0, 28.0], warmest_month_c = [23.0, 37.0], warm_months = 7.0, rain_mm = [450.0, 1500.0], driest_months = 9.0, wetness = [0.1, 0.55], steepest = 0.25 }
 yields_t_ha = 0.55
 seed = 0.05
 hours = { plough = 220.0, sow = 40.0, weed = 330.0, reap = 260.0 }
@@ -378,7 +387,8 @@ sown = 4
 reaped = 10
 takes_npk = [45.0, 8.0, 40.0]
 mark = "unchecked"
-source = "Counted with its seed: about 160 lb of lint an acre. A picker gathered some 50 lb of seed cotton a day about 1800. From memory"
+marks = { "limits.rain_mm" = "read_before" }
+source = "Counted with its seed: about 160 lb of lint an acre. A picker gathered some 50 lb of seed cotton a day about 1800. From memory. Rain: 450 to 1500 mm a year, best 750 to 1200, with a mean of 15 to 42 degrees over its season, best 22 to 36 (FAO EcoCrop, code 1160, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "mulberry_silk"
@@ -484,15 +494,16 @@ source = "Trees of unchosen seed, tapped every other day by one man to some 350 
 key = "clover"
 gives = { clover_roots = 1.0 }
 limits = { coldest_month_c = [-20.0, 14.0], warmest_month_c = [12.0, 27.0], warm_months = 3.0, rain_mm = [450.0, 2000.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.35 }
-yields_t_ha = 4.0
-seed = 0.004
+yields_t_ha = 4.5
+seed = 0.0025
 hours = { sow = 8.0, hay = 85.0 }
 sown = 4
 reaped = 7
 takes_npk = [-12.0, 2.2, 16.0]
 knows = ["clover_turnips"]
 mark = "unchecked"
-source = "Counted as hay, two cuts; sown under barley, so the ground needs no digging. Leaves about 50 kg of nitrogen a hectare. From memory"
+marks = { yields_t_ha = "read_before", seed = "read_before" }
+source = "Counted as hay, two cuts; sown under barley, so the ground needs no digging. Leaves about 50 kg of nitrogen a hectare. From memory. Two loads of hay an acre (R. C. Allen 2004, p. 17), a load being 36 trusses of 56 lb, from memory; 10 lb of seed an acre (A. Young, The Farmer's Tour through the East of England, 1771, vol. 2, p. 4)"
 
 [[crop]]
 key = "turnips"
