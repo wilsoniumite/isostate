@@ -199,9 +199,11 @@ impl State {
                 if self.shelf.copy(&path).is_err() { self.typed.insert("games.trouble".to_string(), "games.trouble.copy".to_string()); }
                 self.games = self.shelf.games();
             }
-            Act::LiveAgain(path) => match self.shelf.again(&path) {
-                Ok(new) => { self.leave(false); self.games = self.shelf.games(); self.load(new); }
-                Err(_) => { self.typed.insert("games.trouble".to_string(), "games.trouble".to_string()); }
+            Act::LiveAgain(path) => match self.facts().cloned().map(|f| self.shelf.again(&path, &f)) {
+                // In its first seconds the game does not know yet what can be made of what.
+                None => { self.typed.insert("games.trouble".to_string(), "start.physics".to_string()); }
+                Some(Ok(new)) => { self.leave(false); self.games = self.shelf.games(); self.load(new); }
+                Some(Err(_)) => { self.typed.insert("games.trouble".to_string(), "games.trouble".to_string()); }
             },
             Act::RenameGame(path, name) => {
                 let name = name.trim();

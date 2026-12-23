@@ -21,7 +21,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         let drop = Act::Sure(Box::new(Act::DeleteGame(g.path.clone())), Said::new("games.delete.sure").with(Arg::Name(g.name.clone())));
         let open = match &g.fits {
             Fits::Whole => Some(Act::LoadGame(g.path.clone())),
-            Fits::Again => Some(Act::LiveAgain(g.path.clone())),
+            Fits::Again | Fits::Anew => Some(Act::LiveAgain(g.path.clone())),
             Fits::No { .. } => None,
         };
         // It is drawn anew while the game is played, so the time of keeping names the state of it.
@@ -43,13 +43,15 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
             let began = match g.start { board::Start::HalfSettled => "begin.half_settled", board::Start::Settled => "begin.settled", board::Start::NewLand => "begin.new_land" };
             let differs: Vec<String> = [Some(st.w(began)), count("games.edits", g.edits), count("games.histories", if g.histories > 1 { g.histories } else { 0 }), count("games.notes", g.notes)].into_iter().flatten().collect();
             told.push(small(differs.join(" · ")));
-            if g.fits == Fits::Again { told.push(El::Text { text: st.w("games.older.again"), look: TextLook::Small }); }
+            let older = match g.fits { Fits::Again => Some("games.older.again"), Fits::Anew => Some("games.older.anew"), _ => None };
+            if let Some(word) = older { told.push(El::Text { text: st.w(word), look: TextLook::Small }); }
         }
         told.push(faint(st.say(&ago(g.kept))));
         // In a column of its own, or it would be drawn out to the height of the words.
         let mut kids = vec![column(0.0, vec![picture, spring()]), fill(column(2.0, told))];
         match (&g.fits, open) {
             (Fits::Whole, Some(act)) => kids.push(column(0.0, vec![spring(), button(st.w("games.go_on"), act), spring()])),
+            (Fits::Anew, Some(act)) => kids.push(column(0.0, vec![spring(), tipped(st.w("games.begin_anew"), act, tip("games.begin_anew")), spring()])),
             (_, Some(act)) => kids.push(column(0.0, vec![spring(), tipped(st.w("games.live_again"), act, tip("games.live_again")), spring()])),
             _ => {}
         }

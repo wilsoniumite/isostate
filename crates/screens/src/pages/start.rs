@@ -45,7 +45,10 @@ impl Behind {
 
 impl State {
     pub(crate) fn take_in_behind(&mut self) -> bool {
-        if let Some(Ok(player)) = take(&mut self.behind.coming)
+        let come = take(&mut self.behind.coming);
+        // One that cannot be opened leaves its place to the planet.
+        if let Some(Err(_)) = &come { self.behind.path = None; }
+        if let Some(Ok(player)) = come
             && self.run.is_none()
             && self.coming.is_none()
         {
@@ -110,9 +113,13 @@ impl State {
             self.at = Where::Game;
             return;
         }
-        if let Some(path) = self.behind.path.clone() { self.load(path); }
+        let last = || last_whole(&self.games).map(|g| g.path.clone());
+        if let Some(path) = self.behind.path.clone().or_else(last) { self.load(path); }
     }
 }
+
+/// The game that Continue goes on with. One of an older form is not lived again without being asked.
+fn last_whole(games: &[KeptGame]) -> Option<&KeptGame> { games.iter().filter(|g| g.fits == game::Fits::Whole).max_by_key(|g| g.kept) }
 
 /// Something worth looking at: a town, a railway from close by, a herd, the coast.
 fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
@@ -142,7 +149,7 @@ fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
 }
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
-    let last = st.games.iter().filter(|g| g.fits == game::Fits::Whole).max_by_key(|g| g.kept);
+    let last = last_whole(&st.games);
     let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), El::Space(10.0)];
     let picture = last.and_then(|g| Some(st.gallery.file(g.picture.as_ref()?, g.kept)));
     if let Some(g) = last {

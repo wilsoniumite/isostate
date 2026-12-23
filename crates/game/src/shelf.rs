@@ -50,6 +50,10 @@ pub enum Fits {
     /// Its years were written in an older form. What the player made of it can be read, so its
     /// history can be lived again from the first year, in a game of its own ([`Shelf::again`]).
     Again,
+    /// What was known of goods and recipes then is written in an older form. The same region can
+    /// be begun again with what is known now, and without the player's edits: they name goods
+    /// and recipes by a number that may be another one's today.
+    Anew,
     /// Nothing of it can be read but which version wrote it, if that. It is left as it is.
     No { version: Option<String> },
 }
@@ -97,12 +101,13 @@ impl Shelf {
                 let sheet = paper::read::<Front>(&path.join(SHEET), Kind::Game).and_then(|(front, body)| Ok((front, from_bytes::<crate::cellar::Sheet>(&body)?)));
                 let Ok((front, sheet)) = sheet else {
                     // Named by its folder, and as old as its file: that much can always be told.
-                    let version = paper::written_by(&path.join(SHEET));
+                    let version = paper::written_by(&path.join(SHEET)).filter(|v| v != paper::version());
                     let name = path.file_name()?.to_string_lossy().to_string();
                     let kept = fs::metadata(path.join(SHEET)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
                     return Some(KeptGame { path, name, planet: String::new(), day: Day::FIRST, people: 0, picture, kept, fits: Fits::No { version }, start: Default::default(), edits: 0, histories: 0, notes: 0 });
                 };
                 let fits = match crate::pieces::Heap::form(&path.join("years")) {
+                    _ if !reads_facts(&path) => Fits::Anew,
                     Some(form) if form != world::FORM.to_le_bytes() => Fits::Again,
                     _ => Fits::Whole,
                 };
@@ -161,14 +166,28 @@ impl Shelf {
 
     /// A new game that begins as another did, with the same edits on the same days, and has
     /// none of its years: they are lived again when it is opened. The old one is not touched.
-    pub fn again(&self, path: &Path) -> Result<PathBuf, Unreadable> {
-        let (mut front, body) = paper::read::<Front>(&path.join(SHEET), Kind::Game)?;
+    /// Where its facts cannot be read it gets the ones given here, has no edits, and stands at
+    /// its first day ([`Fits::Anew`]).
+    pub fn again(&self, path: &Path, facts: &Catalogue) -> Result<PathBuf, Unreadable> {
+        let (mut front, mut body) = paper::read::<Front>(&path.join(SHEET), Kind::Game)?;
+        let anew = !reads_facts(path);
+        if anew {
+            let mut sheet: crate::cellar::Sheet = from_bytes(&body)?;
+            sheet.histories.retain(|h| h.from.is_none());
+            for h in &mut sheet.histories { h.edits.clear(); }
+            sheet.played = sheet.histories.first().map(|h| h.id).ok_or_else(|| Unreadable("it has no first history".to_string()))?;
+            sheet.left.clear();
+            sheet.compared_since = None;
+            (front.day, front.people) = (Day::FIRST, 0);
+            body = to_bytes(&sheet);
+        }
         let to = self.room_for(&front.name);
         if let Some(name) = to.file_name().and_then(|n| n.to_str()) { front.name = name.to_string(); }
         front.kept = seconds_now();
         let made = (|| {
             fs::create_dir_all(&to)?;
-            for name in ["planet", "facts"] { pieces::share(&path.join(name), &to.join(name))?; }
+            pieces::share(&path.join("planet"), &to.join("planet"))?;
+            if anew { paper::write(&to.join("facts"), Kind::Facts, &(), &to_bytes(facts))?; } else { pieces::share(&path.join("facts"), &to.join("facts"))?; }
             if path.join(PICTURE).is_file() { fs::copy(path.join(PICTURE), to.join(PICTURE))?; }
             paper::write(&to.join(SHEET), Kind::Game, &front, &body)
         })();
@@ -213,6 +232,12 @@ impl Shelf {
     /// Does it lie on this shelf, where the player may throw it away?
     pub fn is_own(&self, path: &Path) -> bool { path.starts_with(&self.folder) }
     fn game_folders(&self) -> Vec<PathBuf> { listed(&self.folder.join("games"), |p| p.join(SHEET).is_file()) }
+}
+
+/// Can the facts that a game was begun with still be read? They are tried, because a number that
+/// somebody has to raise whenever a good or a recipe learns something new would be forgotten.
+fn reads_facts(game: &Path) -> bool {
+    paper::read::<()>(&game.join("facts"), Kind::Facts).is_ok_and(|(_, body)| from_bytes::<Catalogue>(&body).is_ok_and(|all| to_bytes(&all).len() == body.len()))
 }
 
 /// Where a packed copy of the game has its ready planets: beside the program, or on a Mac among
