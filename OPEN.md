@@ -111,8 +111,13 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   it has 6, coal under 2.4 parts in 100 where page 3 says 4. The builder's guess at the next cause:
   the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
   it sinks and arcs add little new land. That would move the continents.
-* **The first day** (fields, trade): FIRST_HAULS (6 t km a head a year), BEAST_WORKS (6 years for an
-  ox) and GROUND_HOURS (200) are from memory.
+* **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
+  (200) are from memory. The plan of the first day (treaty 63) needs only about half of the hours the
+  people have. Three causes are known. Clogs serve the want for clothes at a seventh of what a coat
+  costs, so the plan clothes people in clogs and leaves the wheel and the loom, the largest industry
+  of 1750, almost idle: shoes should come with an outfit and not stand in for one. Owners have more
+  than they can spend on what is to be had in 1750. And the hours on a hectare in the facts are few
+  beside what farm people of the time are said to have put into it.
 * **Purses and prices of the first day**: the first price of scrap iron (0.2 hours a tonne) is far
   too low; within four months it stands at 48,000 times that.
 
