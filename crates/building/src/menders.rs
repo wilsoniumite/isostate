@@ -27,6 +27,8 @@ pub enum Minded { Link(LinkId), Site(SiteId), Net(u32), Houses(StreetId, Party) 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Order {
     pub tag: u32,
+    /// The day it was put to the owner.
+    pub asked: Day,
     pub what: Minded,
     pub goods: Vec<(GoodId, f64)>,
     pub hours: Vec<(TradeId, f64)>,
@@ -98,7 +100,7 @@ impl Menders {
         let most = Coin::from_f64(price);
         if most.is_none() { return; }
         self.serial = (self.serial + 1) % 50_000;
-        let order = Order { tag: FIRST_ORDER + self.serial, what, goods, hours, price, years, sounder, rows };
+        let order = Order { tag: FIRST_ORDER + self.serial, asked: look.day, what, goods, hours, price, years, sounder, rows };
         tray.book(self.party(), order.tag, BookAct::Pay { from, to: purse, most, why: mending(look) });
         self.offers.push(order);
     }
@@ -128,8 +130,9 @@ impl Menders {
     pub fn act(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
         let mut done = Vec::new();
         if !prices::stands(look, self.town) { return done; }
-        // Every offer had its answer on the evening it was made.
-        self.offers.clear();
+        // Every offer had its answer on the evening of the day it was made, or of the next if it
+        // was made in the evening, when somebody had called for the menders.
+        self.offers.retain(|o| look.day - o.asked < 2);
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else {
             if look.day - self.asked > 4 {
                 tray.book(self.party(), tag::OPEN, BookAct::Open { owner: self.party(), town: self.town });
