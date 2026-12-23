@@ -659,6 +659,7 @@ fn rock(r: &raw::Rock, keys: &Keys, here: &Here) -> Rock {
         leaks: r.leaks,
         soil: r.soil,
         good: r.good.as_ref().and_then(|g| keys.goods.get(g).copied()),
+        also: r.also.iter().filter_map(|g| keys.goods.get(g).copied()).collect(),
         ink: r.ink.clone(),
     }
 }

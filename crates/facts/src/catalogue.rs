@@ -476,6 +476,7 @@ pub struct Rock {
     pub leaks: f64,
     pub soil: f64,
     pub good: Option<GoodId>,
+    pub also: Vec<GoodId>,
     pub ink: String,
 }
 

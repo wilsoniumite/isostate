@@ -188,6 +188,8 @@ pub struct Rock {
     pub soil: f64,
     /// The good a quarry in it sells, if any.
     pub good: Option<String>,
+    /// What else is dug in it, where it lies near enough to the surface.
+    pub also: Vec<String>,
     /// Its colour in cliffs and in the cut, as "#a89f91".
     pub ink: String,
     pub mark: Mark,
