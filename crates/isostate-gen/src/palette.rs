@@ -854,6 +854,15 @@ pub struct Fauna {
     pub kiang_winter: Colour,
     pub kiang_dark: Colour,
     pub wild_ass_white: Colour,
+    pub sheep_shorn: Colour,
+    pub sheep_fleece: Colour,
+    pub sheep_face: Colour,
+    pub sheep_dark: Colour,
+    pub cattle_red: Colour,
+    pub cattle_black: Colour,
+    pub cattle_white: Colour,
+    pub cattle_muzzle: Colour,
+    pub cattle_horn: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]
