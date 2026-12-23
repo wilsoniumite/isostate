@@ -21,6 +21,16 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     paid(all, look, done, tray);
     received(all, look, done, tray);
     markets(all, look);
+    // Many tracts change their market on one day, and few of them have a works on them.
+    if done.calls.iter().any(|c| matches!(c, Call::District { .. })) {
+        let mut on: Vec<(TractId, WorksId)> = all.works.iter().filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone).filter_map(|(id, w)| Some((look.land.tract_at(w.at)?, id))).collect();
+        on.sort_unstable();
+        for call in &done.calls {
+            let Call::District { tract, to, .. } = call else { continue };
+            let from = on.partition_point(|o| o.0 < *tract);
+            for (_, id) in on[from..].iter().take_while(|o| o.0 == *tract) { all.district(*id, *to, look, tray); }
+        }
+    }
     for call in &done.calls { heard(all, look, call, tray); }
 }
 
@@ -296,7 +306,6 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         }
         Call::Dug { town, bed, tonnes, barren_t } => all.dug_by_hand(*town, *bed, *tonnes, *barren_t, look),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
-        Call::District { tract, to, .. } => all.district(*tract, *to, look, tray),
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),
         _ => {}
     }

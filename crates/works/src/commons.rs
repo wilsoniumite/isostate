@@ -139,9 +139,9 @@ impl Works {
     /// year a hole that has become large is fenced, or its fence moved.
     pub(crate) fn fence_commons(&mut self, look: &Look, tray: &mut Tray) {
         let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 91, "where the villages dig")).map(|t| t.0).collect();
-        if !due.is_empty() {
-            let beds = found_beds(look);
-            for town in due { self.places_of(town, &beds, look); }
+        for town in due {
+            let beds = found_beds(look, town);
+            self.places_of(town, &beds, look);
         }
         for (n, c) in self.commons.iter().enumerate() {
             let key = look.land.beds[c.bed].bed.key.and(c.at.x as i64 as u64).and(c.at.y as i64 as u64);
@@ -177,9 +177,17 @@ impl Works {
     }
 }
 
-/// Every bed that somebody has found and that still holds something, with the spots at which it
-/// might be got at.
-pub fn found_beds(look: &Look) -> Vec<(BedId, Vec<Spot>)> {
+/// Every bed near a town that somebody has found and that still holds something, with the spots
+/// at which it might be got at.
+fn found_beds(look: &Look, town: TownId) -> Vec<(BedId, Vec<Spot>)> {
+    let Some(here) = look.board.towns.get(town) else { return Vec::new() };
+    // As if its land were round, and twice as wide: nothing beyond that sells here.
+    let far_m = 2.0 * maths::sqrt(here.area_km2.max(1.0) as f64 / maths::PI) * 1000.0;
     let known = |id: BedId| look.board.lodes.get(id).is_some_and(|x| x.found.is_some());
-    look.land.beds.iter().filter(|(id, l)| known(*id) && l.bed.shows && l.left.iter().any(|a| a.to_f64() > 1.0)).map(|(id, _)| (id, spots(look, id))).collect()
+    let near = |l: &land::Lode| {
+        let middle = l.edge.middle();
+        let round = l.edge.0.iter().map(|c| c.far(middle)).fold(0.0, f64::max);
+        middle.far(here.middle) - round <= far_m
+    };
+    look.land.beds.iter().filter(|(id, l)| known(*id) && l.bed.shows && l.left.iter().any(|a| a.to_f64() > 1.0) && near(l)).map(|(id, _)| (id, spots(look, id))).collect()
 }

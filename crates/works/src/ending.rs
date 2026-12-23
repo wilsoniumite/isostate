@@ -191,16 +191,9 @@ impl Works {
         });
     }
 
-    /// A tract sells in another town now, and a works that stands on it goes along.
-    pub(crate) fn district(&mut self, tract: TractId, to: TownId, look: &Look, tray: &mut Tray) {
-        let moved: Vec<WorksId> = self
-            .works
-            .iter()
-            .filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone && w.town != to)
-            .filter(|(_, w)| look.land.tract_at(w.at) == Some(tract))
-            .map(|(id, _)| id)
-            .collect();
-        for id in moved { self.goes_to(id, to, look, tray); }
+    /// The tract that a works stands on sells in another town now, and it goes along.
+    pub(crate) fn district(&mut self, id: WorksId, to: TownId, look: &Look, tray: &mut Tray) {
+        if self.works[id].town != to { self.goes_to(id, to, look, tray); }
     }
 
     /// A town is no more. Its works trade in the next one, and small ones with them, or
