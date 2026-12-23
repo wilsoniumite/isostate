@@ -13,7 +13,7 @@ use crate::given::*;
 use crate::memory::*;
 use crate::prospect::*;
 use crate::found::{self, Found, Whose};
-use crate::{Works, names, road, tag};
+use crate::{Works, names, prospect, road, tag};
 use base::*;
 use board::{Call, Happening, Look, Plan, Power, ProjectWhat, SentBy, Thing, Tray, What, WorksState};
 use books::{BookAct, Deal, Terms, Why};
@@ -86,7 +86,7 @@ impl Works {
     /// Somebody has decided. Whoever had the same thought in the same place today is told
     /// so at the notary's, and goes home.
     pub(crate) fn begin(&mut self, found: Found, look: &Look, tray: &mut Tray) {
-        let Found { founder, mind, best, next } = found;
+        let Found { founder, mind, mut best, next } = found;
         if self.begun.iter().any(|b| b.since == look.day && b.prospect.good == best.good && b.prospect.town == best.town) { return; }
         let needs = best.own(look).max(if best.buys.is_some() { best.outlay() } else { 0.0 });
         // Two plans of one firm on one day would count the same coin. What people would put in
@@ -94,8 +94,16 @@ impl Works {
         if matches!(founder.whose, Whose::Firm(_)) && needs > found::could_raise(look, &founder, self) * 1.05 { return; }
 
         // An old works that is bought, small ones joined by one more, or something new.
-        let bed = best.lode.map(|l| l.bed);
-        let there = best.buys.or_else(|| (best.hands < look.given(&SEEN_FROM)).then(|| self.small_in(best.town, best.good, bed)).flatten());
+        // Pits a walk away on the same bed are another row.
+        let lies = best.lode.map(|l| (l.bed, best.at, look.given(&MINE_REACH)));
+        let there = best.buys.or_else(|| (best.hands < look.given(&SEEN_FROM)).then(|| self.small_in(best.town, best.good, lies)).flatten());
+        // Whoever joins a row of pits digs beside it, and not where he had looked for a place.
+        if best.buys.is_none()
+            && let Some(site) = there.and_then(|id| self.works[id].site)
+            && !prospect::wider(look, &mut best, site)
+        {
+            return;
+        }
         let firm = match (founder.whose, there, best.buys) {
             // Whoever buys does it for a firm of their own.
             (Whose::Firm(id), _, _) if there.is_none() || best.buys.is_some() => id,
@@ -123,12 +131,12 @@ impl Works {
         if new_works {
             w.lode = p.lode;
             w.told = Some(Box::new(told(&p, next.as_ref(), look)));
-            if !w.small { w.road = road::look_up(look, p.at, p.town, p.good); }
+            if w.has_ground() { w.road = road::look_up(look, p.at, p.town, p.good); }
         }
         // The founder counted on the river, so the works has it: one of the many small mills of
         // a town as much as a mill with a leat of its own.
         if p.power == Power::Water && w.river.is_none() {
-            w.river = crate::sums::river(look, p.at, look.given(if w.small { &PLOT_WITHIN } else { &LEAT }));
+            w.river = crate::water::river(look, p.at, look.given(if w.small { &PLOT_WITHIN } else { &LEAT }));
         }
         w.touched = look.day;
         if p.buys.is_none() {
@@ -151,7 +159,7 @@ impl Works {
                 let id = self.new_works(firm, town, step.good, step.at, small, key, mind, look, tray);
                 let m = &mut self.works[id];
                 m.lode = step.lode;
-                if !small { m.road = road::look_up(look, step.at, town, step.good); }
+                if m.has_ground() { m.road = road::look_up(look, step.at, town, step.good); }
                 m.coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
                 (id, step)
             })
@@ -317,7 +325,7 @@ impl Works {
             rest -= own;
             m.pledged += own;
             tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: own, why: Why::Moved });
-            let onto = m.small.then_some(*id);
+            let onto = (!m.has_ground()).then_some(*id);
             let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), onto };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
             let plan = Plan { for_whom: Party::Works(*id), purse: theirs, town: p.town, what, plot: None, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
@@ -326,8 +334,8 @@ impl Works {
         tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: purse, most: rest, why: Why::Moved });
 
         let w = &mut self.works[b.works];
-        // Small works have no ground of their own, and a works that stands has its already.
-        let onto = (w.small || w.site.is_some()).then_some(b.works);
+        // Small shops have no ground of their own, and a works that stands has its already.
+        let onto = (!w.has_ground() || w.site.is_some()).then_some(b.works);
         // All of it is spoken for until the builders have drawn their part and the plant is
         // there to need the rest.
         w.pledged += rest;
@@ -347,7 +355,7 @@ impl Works {
     pub(crate) fn begin_later(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
         let w = &mut self.works[id];
         let Some(purse) = w.purse else { return };
-        if w.later.is_empty() || (w.site.is_none() && !w.small) { return; }
+        if w.later.is_empty() || (w.site.is_none() && w.has_ground()) { return; }
         let plot = w.site.and_then(|s| look.land.sites.get(s)).map(|s| land::Plot {
             edge: s.edge.clone(),
             gate: s.gate,
@@ -530,10 +538,10 @@ impl Works {
 
     /// The small works of a town that make a good, if there are any or were once. Not those
     /// that the player has closed: whoever begins there begins anew.
-    pub(crate) fn small_in(&self, town: TownId, good: GoodId, bed: Option<BedId>) -> Option<WorksId> {
+    pub(crate) fn small_in(&self, town: TownId, good: GoodId, lies: Option<(BedId, Spot, f64)>) -> Option<WorksId> {
         self.works_in(town).iter().copied().find(|id| {
             let w = &self.works[*id];
-            w.small && !w.shut && w.good == good && w.state != WorksState::Gone && w.lode.map(|l| l.bed) == bed
+            w.small && !w.shut && w.good == good && w.state != WorksState::Gone && w.lode.map(|l| l.bed) == lies.map(|l| l.0) && lies.is_none_or(|l| w.at.far(l.1) <= l.2)
         })
     }
 }

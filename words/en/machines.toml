@@ -692,8 +692,6 @@
 "tip.build.data_hall" = "The usual size: two thousand servers that draw a megawatt, and as much cooling as a small ice works."
 "build.silicon_works" = "Silicon works"
 "tip.build.silicon_works" = "The usual size: 300 t of chip silicon a year. It stands where electricity is cheap."
-"build.home_yard" = "Yard behind a house"
-"tip.build.home_yard" = "A lean-to, a bench and a tub."
 "build.store_shed" = "Shed"
 "tip.build.store_shed" = "The usual size: a hundred square metres under a roof."
 "build.warehouse" = "Warehouse"

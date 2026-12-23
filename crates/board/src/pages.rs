@@ -31,11 +31,18 @@ pub struct Board {
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,
+    /// The power in each stretch of river that mills stand on, and how much of it is taken.
+    pub mills: Table<ReachId, MillLine>,
+    /// Where the villages of each town dig for themselves, by town, then by bed.
+    pub commons: Vec<CommonLine>,
     /// By `building`: what is rising, and what is only planned. Founders read it, so
     /// that five of them do not answer one shortage.
     pub projects: Table<ProjectId, ProjectLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
+    /// Cubic metres a second that ditches take out of each stretch of river, there and above.
+    /// By [`ReachId`].
+    pub ditches: Vec<f32>,
     /// By `trade`.
     pub rates: Rates,
     pub routes: Table<TownId, Arc<RoutesFrom>>,
@@ -54,6 +61,10 @@ pub struct Board {
     pub effects: Effects,
     /// Sums of coin by who paid whom and why, by the world, from the books.
     pub paid: Vec<PaidLine>,
+    /// What one measure of each good leaves behind when it is worn out, as things are made with
+    /// what anybody here knows; and how many ideas that was reckoned with. By the world.
+    pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
+    pub leaves_by: u32,
 }
 
 impl Board {
@@ -63,6 +74,19 @@ impl Board {
     }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
+    pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
+        let mut out: Vec<(GoodId, f64)> = Vec::new();
+        for (good, much) in worn {
+            for (left, each) in self.leaves.get(good).map_or(&[][..], |l| l) {
+                match out.iter_mut().find(|o| o.0 == *left) {
+                    Some(o) => o.1 += much * each,
+                    None => out.push((*left, much * each)),
+                }
+            }
+        }
+        out
+    }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
     }
@@ -134,7 +158,7 @@ pub struct WareLine {
     pub used: Amount,
     pub came: Amount,
     pub went: Amount,
-    /// The cheapest source not needed, and the most offered by who went without. The first
+    /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
     pub next: Option<Price>,
@@ -248,13 +272,38 @@ pub struct LivingLine {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WorksState { #[default] Rising, Running, Slack, Cold, Derelict, Gone }
 
+/// A stretch of river, in kilowatts of a dry month at the shaft: all that falls there, and what
+/// the wheels on it use when they turn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MillLine { pub kw: f32, pub taken_kw: f32 }
+
+/// Pits that belong to nobody's works: here whoever lives round about digs clay for a wall or
+/// coal for the hearth, and pays whoever holds the ground.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CommonLine {
+    pub town: TownId,
+    pub bed: BedId,
+    pub at: Spot,
+    /// Which part of the bed is dug now, how deep it lies there and how rich it is.
+    pub class: u8,
+    pub depth_m: f32,
+    pub grade: f32,
+    /// Pounds to bring a tonne from there to the market.
+    pub cart: f32,
+    pub owner: Party,
+    /// Once the hole is large enough to be fenced.
+    pub site: Option<SiteId>,
+    pub hole_m3: f32,
+    pub tip_m3: f32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorksLine {
     pub key: Key,
     pub name: String,
     pub firm: FirmId,
     pub town: TownId,
-    /// Small ones are counted together by kind and town and have no site.
+    /// Small ones are counted together by kind and town and have no site, unless they dig.
     pub site: Option<SiteId>,
     pub how_many: u32,
     pub makes: Vec<Output>,
@@ -271,6 +320,12 @@ pub struct WorksLine {
     pub power: Power,
     pub lode: Option<BedId>,
     pub depth_m: f32,
+    /// For a mine: how rich the ore is that it is at now, tonnes of it brought up since it was
+    /// begun, and cubic metres of the hole and of the tip.
+    pub grade: f32,
+    pub dug_t: f64,
+    pub hole_m3: f32,
+    pub tip_m3: f32,
     /// Pounds a year: sales, less everything it took.
     pub earns: f32,
 }

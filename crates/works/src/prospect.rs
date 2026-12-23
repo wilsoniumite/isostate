@@ -12,6 +12,7 @@ use crate::found::joins;
 use crate::given::*;
 use crate::memory::*;
 use crate::sums::*;
+use crate::water::river;
 use crate::{machine, mine};
 use base::*;
 use board::{CostParts, Look, Power};
@@ -62,8 +63,8 @@ impl Place {
         let river_kw = river(look, line.middle, look.given(&PLOT_WITHIN)).map_or(0.0, |r| r.1 as f64);
         Some(Place { town, towns: reach(look, town), at: line.middle, lode: None, cart: 0.0, river_kw })
     }
-    pub fn over(look: &Look, town: TownId, bed: BedId, at: Spot) -> Option<Place> {
-        let lode = mine::next_ore(look, bed, at, 0.0)?;
+    pub fn over(all: &Works, look: &Look, town: TownId, bed: BedId, at: Spot) -> Option<Place> {
+        let lode = mine::next_ore(look, bed, at, all.dug.near(look, bed, at))?;
         Some(Place { at, lode: Some(lode), cart: mine::cart(look, at, town), river_kw: 0.0, ..Place::town(look, town)? })
     }
 }
@@ -268,7 +269,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
 }
 
 /// Tonnes of ore that one mine here could reach.
-fn ore_near(look: &Look, lode: &Working) -> f64 {
+pub fn ore_near(look: &Look, lode: &Working) -> f64 {
     let Some(l) = look.land.beds.get(lode.bed) else { return 0.0 };
     let reach = look.given(&MINE_REACH);
     let near = (maths::PI * reach * reach / l.edge.area_m2().max(1.0)).min(1.0);
@@ -285,7 +286,7 @@ fn steps_before(eye: &Eye, place: &Place, p: &mut Prospect) -> Option<()> {
     while let Some((recipe, size, runs, deep)) = open.pop() {
         let run = run_of(look, place.town, recipe, size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
         for (good, amount) in &run.takes {
-            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || to_be_had(look, &place.towns, *good) { continue; }
+            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || to_be_had(look, &place.towns, *good) { continue; }
             // Kitchens make it, or could: it will come when somebody asks for it.
             if look.facts.find.made_by[*good].iter().any(|r| look.facts.recipes[*r].at_home && look.facts.recipes[*r].digs.is_none() && known(look, place.town, &look.facts.recipes[*r].knows)) { continue; }
             if p.before.iter().any(|b| b.good == *good) { continue; }
@@ -340,7 +341,7 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
         .collect();
     for (bed, town, at) in mine::lodes_of(look, good, &place.towns[..1]).into_iter().take(3) {
         if town != place.town { continue; }
-        if let Some(lode) = mine::next_ore(look, bed, at, 0.0) {
+        if let Some(lode) = mine::next_ore(look, bed, at, eye.all.dug.near(look, bed, at)) {
             for (r, b) in mine::ways_to_dig(look, town, &lode) {
                 ways.push((r, b, Some(Working { open: mine::from_above(look, b), ..lode }), at));
             }
@@ -368,6 +369,10 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     let n = (0..w.lines.len()).filter(|n| w.lines[*n].main(look.facts) == w.good).min_by(|a, b| w.lines[*a].sum.each.total_cmp(&w.lines[*b].sum.each))?;
     let line = &w.lines[n];
     plant_for(look, w.town, line.recipe)?;
+    // Nobody buys pits for ore that they do not reach. What it takes to get at that is for
+    // whoever has the mine to find out (`year`).
+    let r = &look.facts.recipes[line.recipe];
+    if r.digs.is_some() && !w.lode.is_some_and(|l| facts::load::suits(r, l.depth_m as f64, l.grade as f64)) { return None; }
     let out = line.out(look.facts);
     let could = look.facts.recipes[line.recipe].runs_a_year * line.size * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;
@@ -428,24 +433,27 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let inside: Vec<&Before> = p.before.iter().filter(|x| x.lode.is_none()).collect();
     let floor: f64 = b.floor_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].floor_m2 * x.size).sum::<f64>();
     let yard: f64 = b.yard_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].yard_m2 * x.size).sum::<f64>();
-    let want = PlotWant {
+    let want = |within_m: f64| PlotWant {
         floor_m2: floor,
         yard_m2: yard,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
         on_water: p.power == Power::Water || b.kind == BuildKind::Water,
         over: p.lode.map(|l| l.bed),
-        within_m: if p.lode.is_some() { 2.0 * look.given(&MINE_REACH) } else { look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt(floor + yard)) },
+        within_m,
         mine: mine_,
     };
     // Every tonne that comes in or goes out has to be carted from the gate to the market
     // or from it, year after year.
     let load = load_each(look, p.recipe);
     let years = maths::annuity(p.patience.max(0.01), p.years.max(1.0));
-    let best = look
-        .land
-        .plots(near, &want, facts, eye.luck.why("which plot"))
+    // A pit goes where the ore comes up, and only if there is no room there a little way off.
+    let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt(floor + yard)); 2] };
+    let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
+    if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
+    let best = plots
         .into_iter()
+        .filter(|plot| mine::is_there(look, p.lode.map(|l| l.bed), p.recipe, plot.gate, eye.all.dug.near_of(look, p.lode, plot.gate)))
         .filter_map(|plot| {
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;
             let cart = mine::cart(look, plot.gate, p.town);
@@ -465,8 +473,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
 }
 
 /// A works that grows takes the ground beside it: the same outline, wider.
-pub fn wider(eye: &Eye, p: &mut Prospect, site: SiteId) -> bool {
-    let look = eye.look;
+pub fn wider(look: &Look, p: &mut Prospect, site: SiteId) -> bool {
     let Some(s) = look.land.sites.get(site).filter(|s| s.gone.is_none()) else { return false };
     let b = &look.facts.builds[p.build];
     let has = s.edge.area_m2().max(1.0);

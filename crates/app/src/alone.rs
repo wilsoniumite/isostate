@@ -14,6 +14,7 @@ mod follow;
 mod landscapes;
 mod market;
 mod matter;
+mod mine;
 mod names;
 mod planet;
 mod run;
@@ -25,6 +26,7 @@ mod stopwatch;
 mod towns;
 mod view;
 mod walk;
+mod who;
 
 use args::Args;
 use std::process::ExitCode;
@@ -37,7 +39,7 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 15] = [
+static COMMANDS: [Command; 16] = [
     planet::MAKE,
     planet::LOOK,
     run::RUN,
@@ -45,6 +47,7 @@ static COMMANDS: [Command; 15] = [
     follow::FOLLOW,
     same::SAME,
     towns::TOWNS,
+    mine::MINE,
     compare::COMPARE,
     view::VIEW,
     figures::FIGURES,

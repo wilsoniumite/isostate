@@ -10,7 +10,7 @@ use base::*;
 use board::{Board, Look, WareLine};
 pub use cost::day_hours;
 use cost::{RunAsk, RunCost};
-use facts::{BuildKind, Task, Travels};
+use facts::{BuildKind, Catalogue, Task, Travels, TurnsBy};
 use market::{Habit, Seen};
 
 // ---------------------------------------------------------------- the board
@@ -72,14 +72,17 @@ pub fn plant_for(look: &Look, town: TownId, recipe: RecipeId) -> Option<BuildId>
 }
 
 /// The same, whether or not anybody has heard of it.
-pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> {
-    let r = &look.facts.recipes[recipe];
+pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> { plant_in(look.facts, recipe) }
+
+/// The rule itself: what is work for a works at all, by the facts alone.
+pub fn plant_in(facts: &Catalogue, recipe: RecipeId) -> Option<BuildId> {
+    let r = facts.recipes.get(recipe)?;
     if r.forbidden || r.at_home || r.makes.is_empty() || r.runs_a_year <= 0.0 || r.makes[0].1 <= 0.0 { return None; }
     let plant = r.plant?;
     // Farms are the land's, homes the towns', and schools, hospitals and waterworks the
     // councils'.
     let ours = matches!(
-        look.facts.builds[plant].kind,
+        facts.builds[plant].kind,
         BuildKind::Plant | BuildKind::Mine | BuildKind::Shop | BuildKind::Office | BuildKind::Water | BuildKind::Net
     );
     ours.then_some(plant)
@@ -149,9 +152,9 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         let comes: Vec<(GoodId, f64)> = sum.takes.iter().filter(|t| !made(t.0)).copied().collect();
         let goes: Vec<(GoodId, f64)> = facts.recipes[line.recipe].makes.iter().filter(|m| !used(m.0)).copied().collect();
         let load = load_t(look, &comes) + load_t(look, &goes);
-        // The toll is paid by the load to whoever owns the way.
-        put(&mut hands, carter, load * (w.road.tonne - w.road.toll).max(0.0) / cost::wage(look, w.town, carter).max(1e-9));
-        let cart = load * w.road.tonne;
+        // The toll is paid by the load to whoever owns the way, and the horse to the farmer.
+        put(&mut hands, carter, load * w.road.hours);
+        let cart = load * (w.road.hours * cost::wage(look, w.town, carter) + w.road.hire + w.road.toll);
         gross += cart;
         each += cart / out;
         parts.carriage += (cart / out) as f32;
@@ -211,6 +214,24 @@ pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
     g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good)
 }
 
+/// Is this only fodder for whatever beast turns the windlass here? A day without hay does not
+/// stop a pit: hands go to the crank (design page 10: "When only the current fails, its machines
+/// stop and its hands go on with what hands can do").
+pub fn is_feed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
+    let r = &look.facts.recipes[recipe];
+    r.power_kwh > 0.0
+        && !r.fuels.contains(&good)
+        && !r.takes.iter().any(|t| t.0 == good)
+        && look.facts.goods.rows().iter().any(|g| g.turns.as_ref().is_some_and(|t| t.by == TurnsBy::Beast) && g.uses.iter().any(|u| u.0 == good))
+}
+
+/// How much of the pace is left where hands have to turn a share of what beasts should have.
+pub fn by_the_crank(look: &Look, line: &Line, share: f64) -> f64 {
+    let hours: f64 = line.sum.hands.iter().map(|h| h.1).sum();
+    let crank = look.facts.recipes[line.recipe].power_kwh / look.given(&facts::HAND_KW) * share.clamp(0.0, 1.0);
+    if hours + crank > 0.0 { hours / (hours + crank) } else { 1.0 }
+}
+
 /// How far somebody goes over the usual price who could bear more: all the way for what is
 /// needed before the next market, and by no more than a haggle for what is to lie on the
 /// shelf. In between by degrees, as more or less of it is pressing.
@@ -232,25 +253,4 @@ pub fn list(look: &Look, most: f64, usual: f64, amount: f64) -> [(Price, Amount)
     let first = market::steps(Price(ONE), Amount(ONE), 1.0)[0].0.to_f64().max(1.01);
     let bends = maths::ln(first) / maths::ln(most / worth);
     market::steps(Price::from_f64(worth), Amount::from_f64(amount), bends)
-}
-
-// ---------------------------------------------------------------- water
-
-/// The nearest river, and the kilowatts that one works beside it could lead to its wheels
-/// in the dry months.
-pub fn river(look: &Look, at: Spot, within_m: f64) -> Option<(ReachId, f32)> {
-    let (reach, far) = look.land.river_from(at)?;
-    if far > within_m { return None; }
-    let r = look.land.reaches.get(reach)?;
-    let kw = kilowatts(look, r);
-    (kw > 0.5).then_some((reach, kw as f32))
-}
-
-pub fn kilowatts(look: &Look, r: &land::Reach) -> f64 {
-    let long = r.line.length_m().max(1.0);
-    let head = r.fall_m.max(0.0) as f64 * (look.given(&LEAT) / long).min(1.0);
-    let mut flow = r.flow;
-    flow.sort_by(f32::total_cmp);
-    // Mills stood still in the driest months; they were built for the fourth driest.
-    9.81 * look.facts.gravity * flow[3] as f64 * head * look.given(&WHEEL)
 }

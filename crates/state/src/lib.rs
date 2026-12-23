@@ -51,6 +51,13 @@ mod would;
 
 pub use given::GIVENS;
 
+/// Does this belong into a building that a council or the government keeps? By the list of
+/// what they keep (`services`).
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool {
+    let Some(r) = facts.recipes.get(recipe) else { return false };
+    !r.forbidden && !r.makes.is_empty() && r.runs_a_year > 0.0 && r.plant.is_some_and(|b| services::Service::of_build(facts, b).is_some())
+}
+
 use base::keep::Unreadable;
 use base::*;
 use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Start, Thing, Tray, TreasuryLine, WareLine};
@@ -60,6 +67,11 @@ use hall::Hall;
 use land::{GroundAct, GroundDone};
 use serde::{Deserialize, Serialize};
 use slips::{Asked, NO_ANSWER};
+
+/// Is this something that a council or the government keeps, or the pipes that lead to it?
+pub fn could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
+    services::Service::of_build(facts, build).is_some() || services::SERVICES.iter().any(|s| s.net.is_some_and(|n| facts.build(n) == Some(build)))
+}
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

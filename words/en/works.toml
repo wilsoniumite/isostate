@@ -45,6 +45,7 @@
 "works.closed.worn_out" = "Worn out, and not worth renewing"
 "works.closed.bought_cheaper" = "{0} can be bought for less than it costs to make"
 "works.closed.spent" = "All the ore in reach is gone"
+"works.closed.too_deep" = "What is left of its {0} lies {1} down, too deep or too poor for the way it digs"
 "works.closed.ground" = "The rent of its ground in {0} is more than it earns"
 "works.closed.by_hand" = "Closed by the player"
 
@@ -106,6 +107,13 @@
 "works.grade" = "Ore in the rock"
 "tip.works.grade" = "The share of clean ore in what is dug. The rest goes on the tip."
 "works.dug" = "Brought up so far"
+"works.hole" = "The hole"
+"works.tip" = "The tip"
+"tip.works.tip" = "Barren rock that came up with the ore. It greens over when the mine has closed."
+"works.water" = "Power from the river"
+"tip.works.water" = "What the water that is left for this mill can turn in a dry month. Mills on one stretch share its fall, the oldest first, and ditches above take some of its water."
+"works.water_all" = "in the whole stretch"
+"works.water_taken" = "taken by mills"
 
 # ------------------------------------------------------------------ the founder's sum
 

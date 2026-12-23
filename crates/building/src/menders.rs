@@ -176,7 +176,9 @@ impl Menders {
             .collect();
         self.doing = Some((goods, hours));
         if takes.is_empty() { return self.did(look, tray, 1.0); }
-        tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built });
+        // The old gutter comes down when the new one goes up.
+        let gives = look.board.leavings(takes.iter().map(|(g, a)| (*g, a.to_f64()))).into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
+        tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives, why: Why::Built });
         Vec::new()
     }
 

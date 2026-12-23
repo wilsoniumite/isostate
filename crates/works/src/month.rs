@@ -14,7 +14,7 @@ use books::{BookAct, Terms, Why};
 use facts::{Medium, Travels};
 
 /// Everything a works can see to by itself.
-pub fn look_again(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
+pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) {
     let who = Party::Works(id);
     w.touched = look.day;
     w.accounts.turn();
@@ -43,8 +43,9 @@ pub fn look_again(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) 
     talk_over_wages(id, w, look, tray);
     w.loans = look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. })).collect();
 
-    if w.lode.is_some() { mine::follow(w, look); }
+    if w.lode.is_some() { mine::follow(w, dug, look); }
     road::see_to(w, look);
+    w.road.hire = road::hire(&w.road, w.town, look);
     mend::sell_worn(id, w, look, tray);
     for n in 0..w.lines.len() {
         if let Some((sum, fuel)) = reckon(&w.lines[n], w, look) {
@@ -192,7 +193,8 @@ fn sent_by(w: &Workplace, look: &Look) -> SentBy {
     if look.land.boats_within(w.at, 300.0).is_some_and(|b| b.1 < 300.0) { return SentBy::Boat; }
     let lorry = look.board.rates.by_kind.iter().any(|(kind, rate)| {
         let k = &look.facts.way_kinds[kind];
-        k.medium == Medium::Road && k.carriers.get(rate.carrier as usize).is_some_and(|c| rate.tonne_km > 0.0 && c.burns.iter().any(|b| look.facts.goods[b.0].burns.is_some()))
+        // Hay would burn too, and a horse is no lorry for it. Nor is one that nobody has heard of.
+        k.medium == Medium::Road && k.carriers.get(rate.carrier as usize).is_some_and(|c| rate.tonne_km > 0.0 && known(look, w.town, &c.knows) && known(look, w.town, &k.knows) && c.burns.iter().any(|b| look.facts.goods[b.0].family == "fuel"))
     });
     if lorry { SentBy::Lorry } else { SentBy::Cart }
 }

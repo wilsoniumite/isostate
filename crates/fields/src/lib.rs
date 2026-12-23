@@ -78,6 +78,14 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use town::*;
 
+/// Could the farms of a town ever do this, in a yard of their own? By the rule they go by.
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool { facts.recipes.get(recipe).is_some_and(|r| lay::yard_of(facts, r).is_some()) }
+
+/// Is this something that a farmer has done to the ground, or a yard of a farm?
+pub fn could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
+    lay::ON_THE_GROUND.iter().any(|name| facts.build(name) == Some(build)) || facts.recipes.rows().iter().any(|r| lay::yard_of(facts, r) == Some(build))
+}
+
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Fields {

@@ -23,7 +23,7 @@ pub struct Workplace {
     pub name: String,
     pub firm: FirmId,
     pub town: TownId,
-    /// Its gate; for small ones the middle of their town.
+    /// Its gate; for small shops the middle of their town.
     pub at: Spot,
     pub site: Option<SiteId>,
     pub small: bool,
@@ -166,6 +166,10 @@ pub struct Road {
     /// Pounds for a tonne, and how much of that is toll.
     pub tonne: f64,
     pub toll: f64,
+    /// Hours of the works' own hands for a tonne, on the box and at both ends, and pounds for
+    /// the horse and the cart, which are hired.
+    pub hours: f64,
+    pub hire: f64,
     /// The links used on the way out, and whether from first end to second.
     pub links: Vec<(LinkId, bool)>,
 }
@@ -286,9 +290,11 @@ pub struct Working {
     pub class: u8,
     pub grade: f32,
     pub depth_m: f32,
-    /// Tonnes of clean ore it has brought up, and cubic metres of hole it has left.
+    /// Tonnes of clean ore it has brought up, cubic metres of hole it has left, and of barren
+    /// rock on its tip.
     pub dug_t: f64,
     pub hole_m3: f64,
+    pub tip_m3: f64,
     /// From above, or down a shaft or a bore.
     pub open: bool,
 }
@@ -437,6 +443,10 @@ impl Line {
 impl Workplace {
     pub fn shelf(&self, good: GoodId) -> Option<usize> { self.shelves.binary_search_by_key(&good, |s| s.good).ok() }
     pub fn post(&self, trade: TradeId) -> Option<usize> { self.posts.binary_search_by_key(&trade, |p| p.trade).ok() }
+
+    /// Has it ground of its own, with a gate? The small shops of a town are houses among houses.
+    /// But a row of small pits lies where the ore is, however few dig there.
+    pub fn has_ground(&self) -> bool { !self.small || self.lode.is_some() }
 
     pub fn stands(&self) -> bool { !matches!(self.state, WorksState::Rising | WorksState::Gone) }
     /// No fire is lit anywhere in it.

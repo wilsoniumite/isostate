@@ -167,7 +167,8 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
 
     let mut sums = sums.into_iter();
     while let Some(mut best) = sums.next() {
-        let seen = best.buys.is_some() || best.hands < look.given(&SEEN_FROM) || {
+        // A shop is a house among houses. A pit is where the ore is, and takes ground.
+        let seen = best.buys.is_some() || (best.hands < look.given(&SEEN_FROM) && best.lode.is_none()) || {
             let near = best.at;
             stake(&eye, &mut best, near, None)
         };
@@ -232,7 +233,7 @@ fn places(eye: &Eye, home: &Place, good: GoodId) -> Vec<Place> {
     if look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_some()) {
         let mut lodes = mine::lodes_of(look, good, &home.towns);
         luck.shuffle(&mut lodes, |l| look.land.beds[l.0].bed.key);
-        out.extend(lodes.into_iter().take(few + 1).filter_map(|(bed, town, at)| Place::over(look, town, bed, at)));
+        out.extend(lodes.into_iter().take(few + 1).filter_map(|(bed, town, at)| Place::over(eye.all, look, town, bed, at)));
     }
     if look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_none() && plant_of(look, *r).is_some()) {
         out.push(home.clone());

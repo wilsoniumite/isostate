@@ -17,6 +17,13 @@ pub struct Named {
     pub borehole: Option<BuildId>,
 }
 
+/// Is this something of which ways are made, or with which they end? Whatever a kind of way
+/// names, that at every height it is written for, and the few things above.
+pub fn of_ways(all: &Catalogue, build: BuildId) -> bool {
+    let named = all.way_kinds.rows().iter().flat_map(|k| k.metre.iter().map(|m| m.0).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten()));
+    Named::of(all).all().contains(&Some(build)) || named.into_iter().any(|b| b == build || cost::heights(all, b).contains(&build))
+}
+
 impl Named {
     pub fn of(all: &Catalogue) -> Named {
         Named {
@@ -30,6 +37,10 @@ impl Named {
             reservoir: all.build("reservoir_dam"),
             borehole: all.build("borehole_metre"),
         }
+    }
+
+    fn all(&self) -> [Option<BuildId>; 9] {
+        [self.station, self.goods_yard, self.quay, self.dock, self.container_port, self.cliff_crane, self.airfield, self.reservoir, self.borehole]
     }
 
     /// Anything where loads go over a quay.

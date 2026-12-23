@@ -15,6 +15,7 @@ use rayon::prelude::*;
 /// Snow, the season and what is growing are new every night. The rest of a line is written
 /// afresh once a week, a seventh of the tracts each night.
 pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
+    board.ditches.clone_from(&f.drawn);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     board.tracts.grow_to(ready, TractLine::default());

@@ -556,8 +556,10 @@ fn share_held(land: &Land, id: TractId, parent: &Tract, halves: &[Ring; 2], area
     let around = parent.edge.bounds();
 
     let mut parts: Vec<Part> = Vec::new();
-    for s in land.near.sites.meeting(&around) {
-        let site = &land.sites[s];
+    // By what each site is counted for and not by where it lies: a few metres that were wanting in
+    // one tract are found in the next, so a site can stand on a tract that its outline does not
+    // touch, and it must not be forgotten there.
+    for (s, site) in land.sites.iter() {
         if site.gone.is_some() { continue; }
         let m2: i64 = site.on.iter().filter(|o| o.0 == id).map(|o| o.1).sum();
         if m2 == 0 { continue; }

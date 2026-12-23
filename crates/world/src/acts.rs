@@ -73,6 +73,9 @@ impl World {
             crowd: &self.bench.crowd,
             received: &mut self.bench.received,
             calls: Vec::new(),
+            facts: &self.facts,
+            board: &self.board,
+            heaps: &mut self.heaps,
             list: Vec::new(),
             day,
             ear: self.bench.ear.as_ref(),
@@ -173,6 +176,9 @@ struct Clerk<'w> {
     crowd: &'w Crowd,
     received: &'w mut Vec<Received>,
     calls: Vec<Call>,
+    facts: &'w facts::Catalogue,
+    board: &'w board::Board,
+    heaps: &'w mut crate::leavings::Heaps,
     /// What a run takes, below nought, and gives.
     list: Vec<(GoodId, i64)>,
     day: Day,
@@ -203,9 +209,13 @@ enum Watch {
 }
 
 impl Clerk<'_> {
-    fn enter(&mut self, who: Party, act: BookAct) -> BookDone {
+    fn enter(&mut self, who: Party, mut act: BookAct) -> BookDone {
+        crate::leavings::left(self.board, self.books, &mut act, self.heaps);
+        crate::leavings::thrown_down(self.books, &act, self.heaps);
         let watch = self.watch(who, &act);
+        let heir = if let BookAct::PassOn { from, to, .. } = &act { (from != to).then_some(*to) } else { None };
         let done = self.books.act(act, self.day);
+        if let Some(to) = heir { crate::leavings::passed_on(self.facts, self.books, to, self.heaps); }
         self.saw(watch, &done);
         done
     }

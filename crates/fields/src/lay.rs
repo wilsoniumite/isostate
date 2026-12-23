@@ -10,7 +10,7 @@ use crate::plot::*;
 use crate::tools::*;
 use base::*;
 use board::Look;
-use facts::{BuildKind, Catalogue, FieldWork, Limits, Medium, Task, Travels};
+use facts::{BuildKind, Catalogue, FieldWork, Limits, Medium, Recipe, Task, Travels};
 use land::Tract;
 use rayon::prelude::*;
 
@@ -172,6 +172,19 @@ pub struct Place {
 /// crop how well it suits and when it is sown and reaped.
 type Row = (Place, [f32; 12], [f32; 12], Vec<[u8; 2]>, Vec<[u16; 2]>);
 
+/// What a farmer has done to a field, and the yard itself: named by design pages 5 and 14.
+const DRAINS: &str = "field_drains";
+const DITCH: &str = "irrigation_ditch";
+const TERRACE: &str = "terrace_wall";
+const FARMYARD: &str = "farmyard";
+pub(crate) const ON_THE_GROUND: [&str; 4] = [DRAINS, DITCH, TERRACE, FARMYARD];
+
+/// The yard in which the farms of a town would do this, if it is theirs to do at all.
+pub(crate) fn yard_of(all: &Catalogue, r: &Recipe) -> Option<BuildId> {
+    if r.runs_a_year <= 0.0 || r.makes.is_empty() { return None; }
+    r.plant.filter(|b| all.builds[*b].kind == BuildKind::Farm)
+}
+
 impl Lay {
     /// Brings it up to date: everything the first time, new tracts later. `water` says which of
     /// the tracts that have a row already are open water.
@@ -298,8 +311,7 @@ impl Lay {
         let (timber, firewood, bark, dung) = (named("timber"), named("firewood"), named("bark"), named("manure"));
         let (meat, hides, hay) = (named("meat"), named("hides"), named("hay"));
         for (id, r) in all.recipes.iter() {
-            let Some(build) = r.plant.filter(|b| all.builds[*b].kind == BuildKind::Farm) else { continue };
-            if r.runs_a_year <= 0.0 || r.makes.is_empty() { continue; }
+            let Some(build) = yard_of(all, r) else { continue };
             let lends = match all.builds[build].name.as_str() {
                 "fish_landing" => Lends::Fish,
                 "ice_house" => Lends::Frost,
@@ -326,10 +338,10 @@ impl Lay {
             lime: all.good("lime"),
             fertiliser: all.good("fertiliser"),
             electricity: all.good("electricity"),
-            drains: all.build("field_drains"),
-            ditch: all.build("irrigation_ditch"),
-            terrace: all.build("terrace_wall"),
-            farmyard: all.build("farmyard"),
+            drains: all.build(DRAINS),
+            ditch: all.build(DITCH),
+            terrace: all.build(TERRACE),
+            farmyard: all.build(FARMYARD),
         };
         self.fodder(look);
         self.first_hours(look);

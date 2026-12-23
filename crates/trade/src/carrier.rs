@@ -352,9 +352,11 @@ impl Carrier {
                 continue;
             }
             let l = line(look, self.town, ware);
-            // Its price, or what somebody asks for it, or what it costs to make or to send for. Not
-            // what was bid last week in vain: that was he himself.
-            let Some(usual) = l.price.or(l.next).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, *good)) else { continue };
+            // Its price, or what somebody asks for it, or where nobody sells it what it used to
+            // cost, or what it costs to make or to send for. Not what was offered last week in
+            // vain: that is mostly their own offer, and whoever took that for the price would
+            // double it every market day.
+            let Some(usual) = l.price.or(l.next).or(l.slow).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, *good)) else { continue };
             // An empty manger is worth more than a half full one. But nothing is worth more than
             // it saves: at some price another carrier does the same without it, a pack horse
             // without the cart and a man without the horse. Without that end a price at which

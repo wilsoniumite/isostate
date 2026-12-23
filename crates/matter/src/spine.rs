@@ -84,6 +84,12 @@ pub(crate) fn join(file: &raw::File, here: &Here, hands: &Hands, nature: Grown, 
         draft.digs = Some(digging.ore);
         draft.lies = Some(digging.lies);
         draft.waste_t += digging.spoil_t;
+        if let Some(year) = digging.hand_hours {
+            // As often as its hands get round to it, with somebody at the windlass.
+            let mut all = draft.hours.clone();
+            hands.crank(&mut all, draft.power_kwh);
+            draft.runs_a_year = year / all.values().sum::<f64>().max(1e-9);
+        }
         drafts.push(draft);
     }
     drafts.extend(file.recipe.iter().filter(|r| !stood_for.contains(&r.key)).map(|r| Draft::of(r, HAND, hands)));

@@ -70,6 +70,7 @@ mod traffic;
 mod water;
 
 pub use given::GIVENS;
+pub use names::of_ways;
 
 use account::Account;
 use base::keep::Unreadable;

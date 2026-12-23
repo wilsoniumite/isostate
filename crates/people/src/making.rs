@@ -10,6 +10,10 @@
 //! here sells at all. That is how a new good gets its first price. Whoever has learnt a trade
 //! and finds no place in it tries first what that trade makes: weavers weave.
 //!
+//! What lies in the ground is dug in the same way, where the villages of the town have their
+//! pits (`board::CommonLine`). A tonne of clay costs the spade work, the cart to the market and
+//! what whoever holds the ground asks for it.
+//!
 //! Against everybody spinning at once: a group keeps to one bench, looks at what else it
 //! might make a few times a year, sees how much of a good is wanted beside what is offered
 //! already, starts small, and makes more only as it sells.
@@ -35,6 +39,18 @@ pub(crate) struct HandWay {
     /// Pounds. Nought: cannot be made by hand here.
     pub cost: f64,
     pub recipe: Option<RecipeId>,
+}
+
+/// A way of digging, and the place for it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Dig {
+    pub recipe: RecipeId,
+    pub bed: BedId,
+    /// Which part of the bed is dug there now.
+    pub class: u8,
+    /// Pounds to bring one run of it to the market, for whoever has to hire a cart.
+    pub cart: f64,
+    pub owner: Party,
 }
 
 /// Something that somebody could make at home here and sell.
@@ -103,8 +119,12 @@ pub(crate) struct Step {
     pub hours: f64,
     pub takes: Vec<(GoodId, f64)>,
     pub gives: Vec<(GoodId, f64)>,
+    /// Tonnes of what it is there to make, in one run.
+    pub tonnes: f64,
     /// Runs asked for and not yet heard of.
     pub pending: f64,
+    /// Where it is dug, if it is.
+    pub digs: Option<Dig>,
 }
 
 /// Something made to be sold.
@@ -160,16 +180,14 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
     let prices: Vec<Option<f64>> = all.goods.ids().map(|g| price_of(ctx, town.id, g)).collect();
     let an_hour = common_hour(ctx, town) * ctx.given(&HOME_HOUR);
     let row = town.id.index() < board.known.rows();
-    let known: Vec<RecipeId> = ctx
-        .kit
-        .crafts
-        .iter()
-        .copied()
-        .filter(|r| {
-            let r = &all.recipes[*r];
-            !r.forbidden && r.knows.iter().all(|i| row && board.knows(town.id, *i))
-        })
-        .collect();
+    let can = |r: &RecipeId| {
+        let r = &all.recipes[*r];
+        !r.forbidden && r.knows.iter().all(|i| row && board.knows(town.id, *i))
+    };
+    let mut known: Vec<RecipeId> = ctx.kit.crafts.iter().copied().filter(can).collect();
+    town.digs = places(ctx, town.id).filter(|d| can(&d.recipe)).collect();
+    known.extend(town.digs.iter().map(|d| d.recipe));
+    let digs = std::mem::take(&mut town.digs);
 
     // By hand, from what is for sale or from what hands can make in turn. A few rounds
     // carry it from the ore to the knife.
@@ -177,7 +195,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
     for _ in 0..5 {
         for &id in &known {
             let r = &all.recipes[id];
-            let Some((stuff, hours)) = one_run(ctx, id, &|g| cheapest(&prices, &hand, g)) else { continue };
+            let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&prices, &hand, g)) else { continue };
             let beside: f64 = r.makes[1..].iter().map(|&(g, n)| n * prices[g.index()].unwrap_or(0.0)).sum();
             let cost = ((stuff + hours * an_hour - beside) / r.makes[0].1).max(0.0);
             let h = &mut hand[r.main().index()];
@@ -193,7 +211,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
         let r = &all.recipes[id];
         let good = r.main();
         let trade = whose(r);
-        let Some((stuff, hours)) = one_run(ctx, id, &|g| cheapest(&prices, &hand, g)) else { continue };
+        let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&prices, &hand, g)) else { continue };
         if prices[good.index()].is_none() {
             // Nobody sells it. Is there anybody who could want it? What is asked for in vain
             // comes to mind first, and then what a home cannot do without.
@@ -218,7 +236,24 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
         town.crafts.push(Craft { recipe: id, trade, an_hour, wanted, offered });
     }
     town.hand = hand;
+    town.digs = digs;
 }
+
+/// Where the people of a town dig, with the way that suits what lies there.
+fn places<'a>(ctx: &'a Ctx, town: TownId) -> impl Iterator<Item = Dig> + 'a {
+    let all = ctx.look.facts;
+    let commons = &ctx.look.board.commons;
+    let from = commons.partition_point(|c| c.town < town);
+    commons[from..].iter().take_while(move |c| c.town == town).filter_map(move |c| {
+        let ore = ctx.look.land.beds.get(c.bed)?.bed.ore;
+        let recipe = ctx.kit.digs.iter().copied().find(|r| all.recipes[*r].digs == Some(ore) && facts::load::suits(&all.recipes[*r], c.depth_m as f64, c.grade as f64))?;
+        let r = &all.recipes[recipe];
+        Some(Dig { recipe, bed: c.bed, class: c.class, cart: c.cart as f64 * r.makes[0].1 * all.goods[r.main()].weight_t, owner: c.owner })
+    })
+}
+
+/// Hours for bringing what is dug to the market: the family goes with it.
+fn carting(dig: &Dig, an_hour: f64) -> f64 { dig.cart / an_hour.max(1e-9) }
 
 /// The trade that has most of the hours in it.
 fn whose(r: &facts::Recipe) -> Option<TradeId> {
@@ -234,7 +269,7 @@ fn cheapest(prices: &[Option<f64>], hand: &[HandWay], good: GoodId) -> Option<f6
 }
 
 /// Pounds of stuff and hours in one run, at these prices. None if something cannot be had.
-fn one_run(ctx: &Ctx, recipe: RecipeId, cost: &dyn Fn(GoodId) -> Option<f64>) -> Option<(f64, f64)> {
+fn one_run(ctx: &Ctx, recipe: RecipeId, digs: &[Dig], an_hour: f64, cost: &dyn Fn(GoodId) -> Option<f64>) -> Option<(f64, f64)> {
     let r = &ctx.look.facts.recipes[recipe];
     let mut stuff = 0.0;
     for &(good, much) in &r.takes {
@@ -247,7 +282,18 @@ fn one_run(ctx: &Ctx, recipe: RecipeId, cost: &dyn Fn(GoodId) -> Option<f64>) ->
     if r.heat_mj > 0.0 {
         stuff += fuel_for(ctx, recipe, cost)?.1;
     }
-    Some((stuff, r.hours.iter().map(|h| h.hours).sum()))
+    let mut hours: f64 = r.hours.iter().map(|h| h.hours).sum();
+    if let Some(dig) = digs.iter().find(|d| d.recipe == recipe) {
+        hours += carting(dig, an_hour);
+        stuff += dues(ctx, dig, r.makes[0].1, cost(r.main()));
+    }
+    Some((stuff, hours))
+}
+
+/// Pounds that whoever holds the ground has for so much of what is dug from under it. Nothing
+/// where nobody holds it, or nobody knows yet what the stuff is worth.
+fn dues(ctx: &Ctx, dig: &Dig, much: f64, price: Option<f64>) -> f64 {
+    if dig.owner == Party::Nobody { 0.0 } else { much * price.unwrap_or(0.0) * ctx.given(&cost::given::ROYALTY) }
 }
 
 /// The cheapest fuel that is hot enough, and pounds for a run. The amount follows from what
@@ -290,6 +336,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let books = ctx.look.books;
     let rest_hour = f64::max(rest(ctx, g), 1e-9);
     if let Some(b) = &mut g.bench {
+        // The village may have begun a new pit since last week, or have none any more.
+        for s in b.steps.iter_mut().filter(|s| s.digs.is_some()) { s.digs = town.digs.iter().find(|d| d.recipe == s.recipe).copied(); }
+        if b.steps.iter().any(|s| s.digs.is_none() && ctx.look.facts.recipes[s.recipe].digs.is_some()) { b.steps.clear(); }
         // What the stuff for one run costs this week.
         let stuff = b.stuff(ctx, town);
         if let Some(first) = b.steps.first() {
@@ -363,7 +412,16 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         if can > 0.0 && can.is_finite() {
             left -= can * s.hours;
             used += can * s.hours;
+            let price = price_of(ctx, town.id, s.gives[0].0);
             run(g.id, store, s, can, TAG_MAKE + n as u32, tray);
+            if let (Some(dig), Some(purse)) = (&s.digs, g.purse) {
+                let due = Coin::from_f64(dues(ctx, dig, s.gives[0].1 * can, price));
+                if due.is_some() && dig.owner != Party::Group(g.id)
+                    && let Some(to) = books.purse_at(dig.owner, town.id).or_else(|| books.purses_of(dig.owner).first().copied())
+                {
+                    tray.book(Party::Group(g.id), 0, BookAct::Pay { from: purse, to, most: due, why: Why::Rent });
+                }
+            }
             if n == 0 {
                 b.used += can * stuff;
             }
@@ -379,6 +437,13 @@ const WEEKS_WANTED: f64 = 3.0;
 fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &mut Tray) {
     let times = |list: &[(GoodId, f64)]| list.iter().map(|&(g, n)| (g, Amount::from_f64(n * runs))).filter(|x| x.1.is_some()).collect::<Vec<_>>();
     s.pending = runs;
+    if let Some(dig) = &s.digs {
+        // First the ground has to give it. What is found is brought home tomorrow.
+        let mut tonnes = [Amount::NONE; 3];
+        tonnes[dig.class.min(2) as usize] = Amount::from_f64(s.tonnes * runs);
+        tray.ground(Party::Group(who), tag, land::GroundAct::Dig { bed: dig.bed, tonnes });
+        return;
+    }
     tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made });
 }
 
@@ -517,7 +582,13 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
                 open.push((way, much * per / all.recipes[way].makes[0].1));
             }
         }
-        steps.push(Step { recipe: id, per, hours: hours_of(ctx, g, id)?.max(1e-9), takes, gives: r.makes.clone(), pending: 0.0 });
+        let digs = town.digs.iter().find(|d| d.recipe == id).copied();
+        // Without a place for it nobody digs.
+        if r.digs.is_some() && digs.is_none() { return None; }
+        let an_hour = common_hour(ctx, town) * ctx.given(&HOME_HOUR);
+        let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, an_hour));
+        stuff += per * digs.map_or(0.0, |d| dues(ctx, &d, r.makes[0].1, price(r.main())));
+        steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
     }
     let run_hours: f64 = steps.iter().map(|s| s.per * s.hours).sum();
     let first = &all.recipes[recipe];

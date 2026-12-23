@@ -233,6 +233,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // What the scarcest input allows. Worn tools hold back nothing until they have been put
     // off for too long.
     w.lacks = None;
+    let mut crank = 0.0f64;
     let mut fed = 1.0f64;
     let line = &w.lines[n];
     for (good, amount) in &line.sum.takes {
@@ -240,7 +241,10 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         if *amount <= 0.0 || amount * wish * (ONE as f64) < 1.0 { continue; }
         let Some(k) = w.shelf(*good) else { continue };
         let shelf = &w.shelves[k];
-        if needed(look, line.recipe, *good) {
+        if is_feed(look, line.recipe, *good) {
+            let there = look.books.has(store, *good).to_f64();
+            if there < amount * runs { crank = crank.max(1.0 - there / (amount * runs).max(1e-12)); }
+        } else if needed(look, line.recipe, *good) {
             let at_hand = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
             fed = fed.min((at_hand / (amount * wish)).max(0.0));
             if at_hand < amount * runs {
@@ -252,6 +256,8 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
             w.lacks = Some(*good);
         }
     }
+
+    if crank > 0.0 { runs *= by_the_crank(look, line, crank); }
 
     // How it has gone of late, for its own plans and for whoever counts it as a rival. A week
     // in which it could not have paid for what it wished to do is a poor one too, however
@@ -308,8 +314,11 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let from_vat = wants.min(shelf.drawn);
         shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
         let rest = wants - from_vat;
-        let take = if hard {
+        let take = if hard && !is_feed(look, w.lines[n].recipe, good) {
             rest
+        } else if hard {
+            // What the horse has not had today it does not want tomorrow as well.
+            rest.min(has)
         } else {
             // Wear that was put off is made good as soon as the new tools are there.
             let all = rest + shelf.owed;

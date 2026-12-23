@@ -126,6 +126,9 @@ pub struct Good {
     pub burns: Option<Burns>,
     /// What it gives at the shaft and asks for that, if it turns a wheel.
     pub turns: Option<Turns>,
+    /// For scrap, rags and old paper: of which stuffs it is what is left, and what share by
+    /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
+    pub left_of: Option<(Vec<GoodId>, f64)>,
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,

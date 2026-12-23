@@ -167,7 +167,8 @@ impl House {
                 let l = line(look, town, ware);
                 // Where nobody offers it yet, an hour is worth what common work costs. The
                 // merchant does by himself what he cannot get, and the wish is on the board.
-                let each = l.price.or(l.next).unwrap_or_else(|| Price::from_f64(wage(look, common, town, common.labourer)));
+                // His own offer of last week, made in vain, is no price; what somebody asks is.
+                let each = l.price.or(l.next).or(l.slow).unwrap_or_else(|| Price::from_f64(wage(look, common, town, common.labourer)));
                 let steps = market::steps(each, Amount::from_f64(due), look.given(&PUTS_OFF));
                 out.tray.bid(town, ware, Bid { who: me, purse, store: Some(store), steps, spend: coin.share(look.given(&FOR_SERVICES)), days: 0, pledge: None });
                 // Work not done this week is not put off for ever: half of it lapses.

@@ -40,6 +40,8 @@ base::givens! { pub(crate) GIVENS:
     /// What a year of learning adds to an hour's pay, as a share, before any region has
     /// wages of its own.
     LEARNING = 0.06, "a year", Unchecked, "what later studies of schooling find, six to ten in a hundred, from memory";
+    /// Hours to bring in a tonne of what is worn out, scrap or rags or old paper.
+    PICKS = 40.0, "hours a tonne", Chosen, "a guess: a man and a barrow from door to door, two or three hundredweight a day and more from a works";
     /// What people ask for waiting.
     PATIENCE = 0.10, "a year", Chosen, "Stella, 19 Dec 2026";
     /// Hours of common work that a hectare of ploughland is let for by the year.
@@ -80,6 +82,9 @@ const STILL: f64 = 1e-9;
 /// its chain, and no chain is this long.
 const ROUNDS: usize = 5000;
 
+/// The same number for others.
+pub(crate) const PICKS_UP: f64 = PICKS.value;
+
 const NEVER: f64 = f64::INFINITY;
 
 impl Default for Terms {
@@ -110,6 +115,7 @@ pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Ter
             .flat_map(|run| run.gives.iter().enumerate().filter(|(n, (good, _))| *n == 0 || !book.for_itself[*good]).map(|(_, (good, _))| *good))
             .collect();
         steady.into_iter().for_each(|good| book.steady[good] = true);
+        book.let_begin(&state);
         for _ in 0..ASKED_AGAIN {
             state = book.settle();
             book.share_again(&state);
@@ -568,6 +574,28 @@ impl<'a> Book<'a> {
         }
     }
 
+    /// A good that can be had on firm ground is not taken from anywhere else. But the firm way
+    /// may come late and want a whole industry before it: when leather could be made of
+    /// plastics, hides were forgotten, and without leather there was no belt to turn the works
+    /// that make plastics. Whatever nobody could begin any more is let go again, and only that.
+    fn let_begin(&mut self, before: &State) {
+        loop {
+            let now = self.settle();
+            let lost = |g: GoodId| before.cost[g].is_finite() && !now.cost[g].is_finite();
+            let mut freed: Vec<GoodId> = self
+                .runs
+                .iter()
+                .filter(|run| !self.is_firm(run, &self.firm) && now.of_run(run).is_finite())
+                .flat_map(|run| run.gives.iter().map(|g| g.0))
+                .filter(|g| self.steady[*g] && lost(*g))
+                .collect();
+            // Where that opens nothing, everything that is lost has to be let go.
+            if freed.is_empty() { freed = self.all.goods.ids().filter(|g| self.steady[*g] && lost(*g)).collect(); }
+            if freed.is_empty() { return; }
+            freed.into_iter().for_each(|g| self.steady[g] = false);
+        }
+    }
+
     /// Whether a run takes in nothing but firm goods. Then the first that it gives is firm.
     fn is_firm(&self, run: &Run, firm: &Table<GoodId, bool>) -> bool {
         run.takes[..run.goes_in].iter().all(|(g, _)| firm[*g])
@@ -861,6 +889,17 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
         let mut killed = herd.killed.clone();
         heaviest_first(&mut killed);
         push(killed, run);
+    }
+
+    // Old paper lies about wherever things wear out, and costs the walk from door to door. What
+    // works cut off as well, like scrap iron, is left to them: there is never enough of it, and
+    // a price as if there were would close every mine.
+    let picked: Vec<GoodId> = all.goods.iter().filter(|(id, g)| g.left_of.is_some() && all.find.made_by[*id].is_empty()).map(|(id, _)| id).collect();
+    if let Some(hauler) = usual(Task::Hauling) {
+        for scrap in picked {
+            let work = kinds.on_farm(hauler, FarmWork::Other, PICKS.value * all.goods[scrap].weight_t);
+            push(vec![(scrap, 1.0)], Run { work: vec![work], ..Default::default() });
+        }
     }
 
     // Of all trees one in the middle: the quickest grow in few places. A wood of every age is

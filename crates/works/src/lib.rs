@@ -16,9 +16,11 @@
 //!   a price will be once everything that is rising stands. `prospect`: the founder's sum.
 //! * `week`: what to make. `market_day`: selling, buying, hiring. `mend`: wear and scrap.
 //!   `machine`: what takes work from hands. `road`: from the gate to the town and back.
+//!   `water`: mills that share a river.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
-//!   `ending`: closing, failing, changing hands. `mine`: ore. `firm`: owners and shares.
+//!   `ending`: closing, failing, changing hands. `mine`: ore. `commons`: where villages dig.
+//!   `firm`: owners and shares.
 //! * `hear`: answers and calls. `open`: the first day. `page`, `card`, `edit`: for others.
 //!
 //! # What could make this part swing or seize up, and what prevents it
@@ -44,6 +46,7 @@
 
 mod begin;
 mod card;
+mod commons;
 mod demand;
 mod edit;
 mod ending;
@@ -63,6 +66,7 @@ mod page;
 mod prospect;
 mod road;
 mod sums;
+mod water;
 mod week;
 mod year;
 
@@ -86,6 +90,8 @@ pub(crate) mod tag {
     pub const OPEN: u32 = 6;
     pub const FIT: u32 = 7;
     pub const GROUND: u32 = 8;
+    /// The pits of a village, which nobody owns.
+    pub const COMMON: u32 = 9;
     /// The largest number that can stand beside a kind.
     pub const MOST: u32 = (1 << 24) - 1;
     pub fn of(kind: u32, n: usize) -> u32 { (kind << 24) | (n as u32 & MOST) }
@@ -113,10 +119,22 @@ pub struct Works {
     pub(crate) read_to: u32,
     pub(crate) others_open: Vec<ProjectId>,
     pub(crate) others_rising: Vec<(TownId, RecipeId, f64)>,
-    /// Works by town. Made again from the works themselves every morning.
+    /// Pits where the villages of a town dig for themselves.
+    pub(crate) commons: Vec<commons::Common>,
+    /// Works by town, and what was ever dug where. Made again every morning.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
+    #[serde(skip)]
+    pub(crate) dug: mine::Workings,
+    /// Stretches of river with a mill on them, and how much of their power is taken.
+    #[serde(skip)]
+    pub(crate) mills: Vec<(ReachId, board::MillLine)>,
 }
+
+/// Could a works ever do this, if everything in it were known and to be had? For whoever counts
+/// by whom each way of making can be run (`iso-run matter --who`). It is the rule that founders
+/// go by, and not a second one beside it.
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool { sums::plant_in(facts, recipe).is_some() }
 
 impl Works {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
@@ -219,7 +237,7 @@ impl Works {
 
     /// A day in the life of one works. Tells whether it sits down with its books today, and
     /// whether it makes its large decisions.
-    fn pass(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) -> (bool, bool) {
+    fn pass(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) -> (bool, bool) {
         if w.state == WorksState::Gone { return (false, false); }
         let today = look.day.of_week() as u8;
         if w.purse.is_some() && w.store.is_some() {
@@ -253,7 +271,7 @@ impl Works {
         // A plant whose run has never been reckoned, as on the first day, does it at once.
         let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
         let month = new || look.turn(w.key, 30, "sits down with the books");
-        if month { month::look_again(id, w, look, tray); }
+        if month { month::look_again(id, w, dug, look, tray); }
         (month, w.stands() && look.turn(w.key, 365, "large decisions"))
     }
 }
@@ -265,6 +283,9 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
+        self.share_rivers(look);
+        self.dug = mine::Workings::of(self);
+        let dug = std::mem::take(&mut self.dug);
 
         // Every works by itself: all at once, since none looks at another.
         let batches: Vec<(Tray, Vec<WorksId>, Vec<WorksId>)> = self
@@ -276,7 +297,7 @@ impl Part for Works {
                 let (mut tray, mut months, mut years) = (Tray::new(), Vec::new(), Vec::new());
                 for (n, w) in batch.iter_mut().enumerate() {
                     let id = WorksId((k * BATCH + n) as u32);
-                    let (month, year) = Works::pass(id, w, look, &mut tray);
+                    let (month, year) = Works::pass(id, w, &dug, look, &mut tray);
                     if month { months.push(id); }
                     if year { years.push(id); }
                 }
@@ -289,6 +310,7 @@ impl Part for Works {
             months.extend(m);
             years.extend(y);
         }
+        self.dug = dug;
         for id in months { self.hand_up(id, look, tray); }
 
         // The few whose day it is look at everybody else, and only then does any of them do
@@ -303,6 +325,7 @@ impl Part for Works {
 
         self.go_on(look, tray);
         self.settle_owners(look, tray);
+        self.fence_commons(look, tray);
         self.see_off(look, tray);
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
         for id in due { self.share_out(id, look, tray); }
@@ -326,6 +349,12 @@ impl Part for Works {
             }
             if w.shelves.iter().any(|s| !s.flow.is_finite() || !s.drawn.is_finite()) { wrong.push(format!("works {} has lost count of its sales", id.0)); }
             if w.pledged.0 < 0 { wrong.push(format!("works {} has promised less than nothing", id.0)); }
+        }
+        for (reach, m) in &self.mills {
+            if m.taken_kw > m.kw * 1.001 + 0.01 { wrong.push(format!("mills on reach {} turn with {} kW of {}", reach.0, m.taken_kw, m.kw)); }
+        }
+        for c in &self.commons {
+            if !c.lode.hole_m3.is_finite() || c.lode.hole_m3 < 0.0 { wrong.push(format!("a pit of town {} has a hole of {} cubic metres", c.town.0, c.lode.hole_m3)); }
         }
         for (id, f) in self.firms.iter() {
             if f.pledged.0 < 0 { wrong.push(format!("firm {} has promised less than nothing", id.0)); }

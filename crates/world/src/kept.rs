@@ -28,7 +28,7 @@ use ways::{WayAct, Ways};
 
 /// Goes up by one when what is written below changes its form. A game of another form is
 /// not opened, instead of being misread.
-const FORM: u32 = 2;
+const FORM: u32 = 3;
 
 // ---------------------------------------------------------------- short ways to write
 
@@ -129,6 +129,7 @@ struct Writing<'a> {
     parts: Vec<Bytes>,
     calls: &'a [Call],
     carried: Vec<Laying<'a>>,
+    heaps: &'a crate::leavings::Heaps,
     before: &'a [Happening],
 }
 
@@ -147,6 +148,7 @@ struct Written {
     parts: Vec<Bytes>,
     calls: Vec<Call>,
     carried: Vec<Laid>,
+    heaps: crate::leavings::Heaps,
     before: Vec<Happening>,
 }
 
@@ -197,6 +199,7 @@ pub(crate) fn keep_year(w: &World) -> Vec<u8> {
         parts: parts.into_iter().map(Bytes).collect(),
         calls: &w.calls,
         carried: laying(w),
+        heaps: &w.heaps,
         before: &w.before,
     };
     let mut out = FORM.to_le_bytes().to_vec();
@@ -251,6 +254,7 @@ pub(crate) fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, Un
         changed: year.changed,
         figures: figures?,
         coin: from_bytes::<Passed>(&year.coin.0)?,
+        heaps: year.heaps,
         before: year.before,
         bench: Default::default(),
     };

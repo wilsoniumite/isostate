@@ -455,7 +455,7 @@ const METRE: &str = "_metre";
 
 /// A viaduct is written at several heights under names that differ by a number
 /// (`viaduct_metre`, `viaduct_40_metre`). Whoever asks for the plain one gets all of them.
-fn rungs(all: &Catalogue, givens: &Givens, id: BuildId) -> Vec<(f64, BuildId)> {
+pub(crate) fn rungs(all: &Catalogue, givens: &Givens, id: BuildId) -> Vec<(f64, BuildId)> {
     let build = &all.builds[id];
     let mut rungs = vec![(stands_m(build, givens), id)];
     let Some(stem) = build.name.strip_suffix(METRE) else { return rungs };

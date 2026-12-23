@@ -69,7 +69,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let key = key_of("by hand").and(look.day.0 as i64 as u64).and(at.x as u32 as u64).and(at.y as u32 as u64);
     let mind = crate::found::mind(look, key);
     let lode = r.digs.and_then(|ore| {
-        look.land.beds.iter().filter(|(_, l)| l.bed.ore == ore && l.edge.holds(at)).find_map(|(id, _)| mine::next_ore(look, id, at, 0.0)).map(|l| Working { open: mine::from_above(look, build), ..l })
+        look.land.beds.iter().filter(|(_, l)| l.bed.ore == ore && l.edge.holds(at)).find_map(|(id, _)| mine::next_ore(look, id, at, all.dug.near(look, id, at))).map(|l| Working { open: mine::from_above(look, build), ..l })
     });
     // A mine without ore under it is a hole in the ground.
     if r.digs.is_some() && lode.is_none() { return None; }
@@ -77,10 +77,10 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let id = all.new_works(firm, town, r.main(), at, false, key, mind, look, tray);
     let cost = cost::build(look, town, build, size).map_or(0.0, |x| x.coin);
     let w = &mut all.works[id];
-    w.river = river(look, at, look.given(&LEAT));
+    w.river = crate::water::river(look, at, look.given(&LEAT));
     w.road = crate::road::look_up(look, at, town, r.main());
     stand_up(all, id, recipe, build, size, 1, cost, lode, look);
-    take_ground(all, id, at, size, build, look, tray);
+    take_ground(all, id, at, size, recipe, build, look, tray);
     tray.tell(Happening {
         day: look.day,
         what: What::ByHand,
@@ -130,20 +130,29 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
 
 /// Stakes out ground for a works that is put there and not built. The answer is not
 /// waited for: where it is refused the works stands without a place of its own.
-pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, build: BuildId, look: &Look, tray: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, recipe: RecipeId, build: BuildId, look: &Look, tray: &mut Tray) {
     let b = &look.facts.builds[build];
     let w = &mut all.works[id];
-    let want = PlotWant {
+    // An old mine has its hole and its tip there already.
+    let ground = (b.yard_m2 * size).max(w.lode.map_or(0.0, |l| mine::takes_m2(&l, look)));
+    // A pit is where the ore comes up, and a mile off it lies deep.
+    let far = look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size));
+    let at_the_ore = 4.0 * maths::sqrt(b.floor_m2 * size + ground);
+    let want = |within_m: f64| PlotWant {
         floor_m2: b.floor_m2 * size,
-        yard_m2: b.yard_m2 * size,
+        yard_m2: ground,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
         on_water: false,
         over: w.lode.map(|l| l.bed),
-        within_m: look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size)),
+        within_m,
         mine: None,
     };
-    let Some(plot) = look.land.plots(near, &want, look.facts, look.luck(w.key, "ground by hand")).into_iter().next() else { return };
+    let luck = look.luck(w.key, "ground by hand");
+    let plots = |within_m: f64| look.land.plots(near, &want(within_m), look.facts, luck);
+    let near_first = if w.lode.is_some() { plots(at_the_ore) } else { Vec::new() };
+    let Some(plot) = near_first.into_iter().chain(plots(far)).find(|p| mine::is_there(look, w.lode.map(|l| l.bed), recipe, p.gate, all.dug.near_of(look, w.lode, p.gate))) else { return };
     let what = match w.lode {
         Some(l) if l.open => SiteUse::Pit,
         Some(_) => SiteUse::Mine,

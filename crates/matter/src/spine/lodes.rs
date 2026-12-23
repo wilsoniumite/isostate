@@ -17,6 +17,13 @@
 //! Where neither says it, it is the ordinary richness of the commonest way the ore is
 //! formed, and the depth that such a mine usually has.
 //!
+//! **Who digs by hand.** What a family wins at the outcrop with its own hands, hired hands
+//! win there too, in a row of small pits. So every way that is done at home is written out
+//! twice: as it is, for homes, and once more in the build of a mine that is hands and little
+//! else (`mine.hand_hours` in the facts), for whoever hires. In such a row somebody turns a
+//! windlass, and so it follows a seam some way down: a narrow shaft, widened at its foot as
+//! far as the roof will hold, and then the next one beside it. That is a bell pit.
+//!
 //! **Powder.** Rock was broken long before there was any, with fire, water and wedges. So a
 //! way that wears powder is open without it too, in more hours the harder the rock is.
 
@@ -43,6 +50,12 @@ base::givens! { pub(crate) GIVENS:
     BORE_BY_RIG = 2.87, "hours a metre", ReadBefore, "Pennsylvania in 1880: two hands day and night, 16.7 m a day (Peckham, Report on Petroleum, Tenth Census of the United States, vol. 10, 1884, pp. 143-144)";
     /// Years over which a shaft or a well gives, and pays for its own depth.
     GIVES = 25.0, "years", Chosen, "that of an ordinary pit";
+    /// Hours to sink one more metre of a bell pit, a hole as wide as a man with a basket.
+    BELL_SINK = 4.5, "hours a metre", WorkedOut, "1.2 square metres at the 3.7 hours a cubic metre that HEW and HARDER give for shale";
+    /// Square metres of a seam that one of them wins before the roof comes down, and the
+    /// highest that anybody hollows it out.
+    BELL_FLOOR = 30.0, "square metres", Unchecked, "from memory: bells of five to seven metres across are found under old coalfields";
+    BELL_HIGH = 2.5, "metres", Chosen, "as high as a man reaches with a pick";
     /// Metres of shaft at which winding takes twice as long as filling and emptying.
     WIND = 800.0, "metres", Chosen, "a minute and a half at the ends, and ten metres a second between";
     /// Metres of road for each metre that a pit gets deeper.
@@ -84,7 +97,10 @@ const BOTTOMLESS: f64 = 99_999.0;
 /// for: from, to, and the depth reckoned with where no recipe was written for one within.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Way {
+    /// By a family, with what stands in the shed.
     Gathered,
+    /// The same by hired hands, in a row of small pits; and deeper down in bell pits.
+    Row,
     Open,
     Shaft,
     Well,
@@ -94,6 +110,7 @@ impl Way {
     fn depths(self) -> &'static [(f64, f64, f64)] {
         match self {
             Way::Gathered => &[(0.0, 10.0, 5.0)],
+            Way::Row => &[(0.0, 10.0, 5.0), (10.0, 30.0, 18.0)],
             Way::Open => &[(0.0, 30.0, 15.0), (30.0, 100.0, 60.0), (100.0, 500.0, 220.0)],
             Way::Shaft => &[(0.0, 150.0, 100.0), (150.0, 400.0, 250.0), (400.0, 1000.0, 650.0), (1000.0, BOTTOMLESS, 1800.0)],
             Way::Well => &[(0.0, 200.0, 100.0), (200.0, 900.0, 500.0), (900.0, 2500.0, 1600.0), (2500.0, BOTTOMLESS, 4000.0)],
@@ -102,7 +119,7 @@ impl Way {
     /// The depth that a recipe means where neither it nor its plant says any.
     fn usual_m(self) -> f64 {
         match self {
-            Way::Gathered => 5.0,
+            Way::Gathered | Way::Row => 5.0,
             Way::Open => 15.0,
             Way::Shaft => 100.0,
             Way::Well => 300.0,
@@ -130,6 +147,9 @@ pub(crate) struct Digging {
     pub lies: Lies,
     /// Tonnes of barren rock for one run.
     pub spoil_t: f64,
+    /// Hours of hands that a place of size 1 has in a year, where that is what says how much
+    /// comes out of it.
+    pub hand_hours: Option<f64>,
 }
 
 /// The idea without which nobody bores far.
@@ -211,12 +231,14 @@ pub(crate) fn spread(file: &raw::File, here: &Here) -> (Vec<Digging>, BTreeSet<S
         for recipe in written {
             let meant = ground.meant(recipe, file);
             stood_for.insert(recipe.key.clone());
-            ground.write_out(recipe, meant, HAND, &which, &mut all);
+            ground.write_out(recipe, meant, HAND, &which, &mut all, None);
+            ground.by_hired_hands(recipe, meant, HAND, &which, file, &mut all);
         }
         for way in ground.tried().into_iter().filter(|_| nobody_wrote) {
             let meant = Meant { way, deep_m: way.usual_m(), grade: ground.commonest.grade[1], washed: washed(ground.commonest), rig: true };
             for recipe in ground.unwritten(way, file) {
-                ground.write_out(&recipe, meant, NATURE, &which, &mut all);
+                ground.write_out(&recipe, meant, NATURE, &which, &mut all, None);
+                ground.by_hired_hands(&recipe, meant, NATURE, &which, file, &mut all);
             }
         }
     }
@@ -287,7 +309,7 @@ impl<'a> Ground<'a> {
         let deep_m = recipe.dug.and_then(|d| said(d.deep_m)).or_else(|| mine.and_then(|m| said(m.deep_m))).unwrap_or(match way {
             // A pit is at least as deep as the road that climbs out of it.
             Way::Open => way.usual_m().max(climbs),
-            Way::Gathered | Way::Shaft | Way::Well => way.usual_m(),
+            Way::Gathered | Way::Row | Way::Shaft | Way::Well => way.usual_m(),
         });
         // Which way of being formed is meant: the one with a grade nearest to that said.
         let far = |f: &raw::Formed, grade: f64| {
@@ -323,10 +345,24 @@ impl<'a> Ground<'a> {
         ways
     }
 
-    fn write_out(&self, recipe: &raw::Recipe, meant: Meant, level: usize, which: &str, all: &mut Vec<Digging>) {
+    /// What homes dig, dug in a row of small pits by whoever hires hands.
+    fn by_hired_hands(&self, recipe: &raw::Recipe, meant: Meant, level: usize, which: &str, file: &raw::File, all: &mut Vec<Digging>) {
+        if meant.way != Way::Gathered || !recipe.at_home { return; }
+        let Some((build, hours)) = file.build.iter().filter_map(|b| Some((b, b.mine?.hand_hours))).find(|x| x.1 > 0.0) else { return };
+        let mut row = recipe.clone();
+        row.key.push_str(&format!("+{}", build.key));
+        row.at_home = false;
+        row.plant = Some(build.key.clone());
+        // How often in a year is reckoned when all its hours are known.
+        self.write_out(&row, Meant { way: Way::Row, ..meant }, level, which, all, Some(hours));
+    }
+
+    fn write_out(&self, recipe: &raw::Recipe, meant: Meant, level: usize, which: &str, all: &mut Vec<Digging>, hand_hours: Option<f64>) {
         let way = meant.way;
         let mut depths: Vec<(f64, f64, f64)> =
             way.depths().iter().copied().filter(|(from, to, _)| *from < self.deepest_m && *to > self.top_m).collect();
+        // Sand has no roof that would stand over a bell.
+        if way == Way::Row && self.loose { depths.truncate(1); }
         if depths.is_empty() {
             depths.extend(way.depths().first());
         }
@@ -361,7 +397,7 @@ impl<'a> Ground<'a> {
                 let buried = if way == Way::Open { at_m / self.thick_m() } else { 0.0 };
                 // From a well comes what was wanted, and the rock stays below.
                 let spoil_t = if self.flows || way == Way::Well { 0.0 } else { (1.0 + buried) / grade - 1.0 };
-                all.push(Digging { recipe: one, level, ore: self.ore.key.clone(), lies, spoil_t: spoil_t.max(0.0) });
+                all.push(Digging { recipe: one, level, ore: self.ore.key.clone(), lies, spoil_t: spoil_t.max(0.0), hand_hours });
             }
         }
     }
@@ -387,6 +423,7 @@ impl<'a> Ground<'a> {
                     m.along_m += (at_m - from_m).max(0.0) * RAMP.value;
                     m.up_m *= deeper;
                 }
+                Way::Row => m.up_m += (at_m - from_m).max(0.0),
                 // Only the lift up the shaft grows, and not every step on the bank.
                 Way::Shaft if m.up_m >= 0.5 * from_m => m.up_m *= deeper,
                 _ => {}
@@ -404,10 +441,14 @@ impl<'a> Ground<'a> {
         // The files were written for Earth. There the pumping of a pit is part of its power, and
         // of a well it is all of it.
         r.power_kwh = match way {
-            Way::Gathered => r.power_kwh * leaner,
+            Way::Gathered | Way::Row => r.power_kwh * leaner,
             Way::Open | Way::Shaft => (r.power_kwh + pumped(at_m) * self.gravity - pumped(from_m)).max(0.0) * leaner,
             Way::Well => r.power_kwh * leaner * deeper * self.gravity,
         };
+        if way == Way::Row && at_m > from_m {
+            let bell_t = BELL_FLOOR.value * thick_m.min(BELL_HIGH.value) * self.ore.density.max(0.5) * grade;
+            r.hours.hauling += BELL_SINK.value * at_m / bell_t;
+        }
         if r.runs_a_year > 0.0 {
             r.runs_a_year /= rock;
             let further = (at_m - from_m).max(0.0);
@@ -468,7 +509,7 @@ impl<'a> Ground<'a> {
         }
         let named = |name: &str| format!("{}.{own}{name}", ore.good);
         match way {
-            Way::Gathered => {
+            Way::Gathered | Way::Row => {
                 r.key = named("gathered");
                 r.hours = raw::Work { hauling: hew * BARE.value, tending: washing * BARE.value, ..Default::default() };
                 r.moves = shift(60.0, 3.0);

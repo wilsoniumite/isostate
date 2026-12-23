@@ -57,6 +57,10 @@ pub enum Call {
     /// So many people came to a town, bringing a trade and what they knew.
     Came { from: Option<TownId>, to: TownId, trade: Option<TradeId>, people: u32 },
 
+    /// A family has dug for itself where the villages of this town dig ([`crate::CommonLine`]):
+    /// so many tonnes of clean ore, and the barren rock that lay in the way.
+    Dug { town: TownId, bed: BedId, tonnes: f64, barren_t: f64 },
+
     // From `state`
     LawChanged { law: LawId, answer: u8 },
     /// A court lets somebody buy ground against its owner's will.

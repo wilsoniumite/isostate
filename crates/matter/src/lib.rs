@@ -14,6 +14,7 @@ mod carried;
 mod closing;
 mod inner;
 mod lacking;
+mod leavings;
 mod nature;
 mod property;
 mod spine;
@@ -227,6 +228,14 @@ pub fn givens() -> Vec<&'static Given> {
     all.extend(closing::GIVENS);
     all
 }
+
+/// What one measure of each good leaves behind when it is worn out, as things are made with
+/// what is known: scrap of a plough, rags of a shirt. The pan of 1750 is iron and leaves no
+/// aluminium.
+pub fn leavings(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Table<GoodId, Vec<(GoodId, f64)>> { leavings::work_out(all, known) }
+
+/// Hours to bring in a tonne of what is worn out, for whoever trades in it.
+pub const PICKS_UP: f64 = closing::PICKS_UP;
 
 /// What each good costs in hours of common work, by the cheapest way that `known`
 /// allows, when nobody is near or far from anything. The chain is followed round

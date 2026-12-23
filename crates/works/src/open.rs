@@ -34,8 +34,8 @@ struct Guess<'a> {
     way: Table<GoodId, Option<RecipeId>>,
     /// Hours of building that a plant of size 1 uses up in a year.
     plant: Table<BuildId, f64>,
-    /// Where ore that shows lies, and whether anybody could dig it.
-    shows: Vec<(BedId, Working, Spot)>,
+    /// Where ore that shows lies.
+    shows: Vec<Outcrop>,
 }
 
 pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
@@ -64,8 +64,8 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
         let Some(build) = crate::sums::plant_of(look, recipe) else { continue };
         let one = r.runs_a_year * r.makes[0].1;
         if r.digs.is_some() {
-            let total: f64 = (0..opening.towns.len()).map(|n| people(n) * need).sum::<f64>() * look.given(&FIRST_FULL);
-            pits(&mut all, &guess, look, opening, good, total, tray);
+            let wanted: Vec<f64> = (0..opening.towns.len()).map(|n| people(n) * need * look.given(&FIRST_FULL)).collect();
+            pits(&mut all, &guess, look, opening, good, &wanted, tray);
             continue;
         }
         let least = facts.builds[build].sizes[0].max(1e-6);
@@ -84,6 +84,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
             for n in by_size.iter().take(towns) { place(&mut all, &guess, look, opening, *n, recipe, build, (size / towns as f64).max(least), None, tray); }
         }
     }
+    commons(&mut all, look, opening);
     all
 }
 
@@ -115,7 +116,7 @@ fn place(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, n: usiz
         let size = if small { one * many as f64 } else { one };
         let paid = guess.plant[build] * PAID_OVER * size * look.given(&FIRST_WAGE);
         // The small mills of a town stand wherever the river is near enough to walk to.
-        all.works[id].river = crate::sums::river(look, at, look.given(if small { &PLOT_WITHIN } else { &LEAT }));
+        all.works[id].river = crate::water::river(look, at, look.given(if small { &PLOT_WITHIN } else { &LEAT }));
         stand_up(all, id, recipe, build, size, if small { many } else { 1 }, paid, lode.map(|l| l.0), look);
         let luck = look.chance.who(key).why("how old it is on the first day");
         let w = &mut all.works[id];
@@ -134,57 +135,165 @@ fn place(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, n: usiz
             goods: r.takes.iter().filter(|t| !quick(&facts.goods[t.0])).map(|(g, a)| (*g, a * runs * weeks * 0.5)).chain(std::iter::once((good, r.makes[0].1 * runs * if quick(&facts.goods[good]) { 0.0 } else { 2.0 }))).collect(),
         };
         w.gift = Some(gift);
-        if !small { take_ground(all, id, at, size, build, look, tray); }
+        if all.works[id].lode.is_some() {
+            dug_before(all, id, recipe, size, luck, look, tray);
+            all.dug = mine::Workings::of(all);
+        }
+        if all.works[id].has_ground() { take_ground(all, id, at, size, recipe, build, look, tray); }
     }
 }
 
-/// Pits and shafts for so much of an ore in a year, on the bodies that show nearest to a
-/// town.
-fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: GoodId, a_year: f64, tray: &mut Tray) {
+/// People have dug there before: on the first day there is a hole, as large as the years make it
+/// that the place has stood, and the ore out of it is gone.
+#[allow(clippy::too_many_arguments)]
+fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, size: f64, luck: Chance, look: &Look, tray: &mut Tray) {
+    let r = &look.facts.recipes[recipe];
+    let Some(new) = all.works[id].lode else { return };
+    let dug = mine::Workings::of(all);
+    // Whoever dug beside it before has taken his part, and must not be left on dry ground.
+    let beside: Vec<(Spot, RecipeId, f64)> = all.works.iter().filter(|(k, w)| *k != id && w.lode.is_some_and(|l| l.bed == new.bed)).map(|(_, w)| (w.at, w.lines[0].recipe, dug.near(look, new.bed, w.at))).collect();
+    let reach = 2.0 * look.given(&MINE_REACH);
+    let w = &mut all.works[id];
+    let others = dug.near(look, new.bed, w.at);
+    let runs = r.runs_a_year * size;
+    let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN);
+    let mut years = (look.day.year() - w.lines[0].year as i32).max(1) as f64 * luck.nth(-2).between(0.3, 0.8);
+    loop {
+        let ore = (runs * years * r.makes[0].1 * mine::tonnes(look, r.main())).min(most);
+        // Where so much would have led them deeper than they can dig, they came later.
+        let Some(now) = mine::next_ore(look, new.bed, w.at, others + ore).filter(|l| {
+            let there = |(at, recipe, gone): &(Spot, RecipeId, f64)| mine::is_there(look, Some(new.bed), *recipe, *at, gone + ore * (1.0 - at.far(w.at) / reach).max(0.0));
+            suits(r, l.depth_m as f64, l.grade as f64) && beside.iter().all(there)
+        }) else {
+            years *= 0.5;
+            if years < 0.1 { return; }
+            continue;
+        };
+        let mut lode = Working { open: new.open, ..now };
+        // What was dug longer ago has been filled with what came out of the next pit, and is
+        // under the plough again.
+        let seen = (look.given(&OLD_HOLES) / years).min(1.0);
+        mine::brought_up(&mut lode, ore * seen, runs * years * seen * r.waste_t, look);
+        lode.dug_t = ore;
+        w.lode = Some(lode);
+        // The rich ore went first.
+        let (mut from, mut rest) = ([Amount::NONE; 3], Amount::from_f64(ore));
+        for (part, left) in from.iter_mut().zip(&look.land.beds[lode.bed].left) {
+            *part = rest.min(*left);
+            rest -= *part;
+        }
+        tray.ground(Party::Works(id), 0, land::GroundAct::Dig { bed: lode.bed, tonnes: from });
+        return;
+    }
+}
+
+/// Pits, quarries and shafts for a good that is dug: for every town the outcrop from which it
+/// comes there with the fewest hours, dug and carted. So clay and stone are dug all over the
+/// country, and tin where the tin is. No outcrop has more asked of it than it can give for as
+/// long as anybody reckons ahead; whoever finds it taken goes on to the next.
+fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: GoodId, wanted: &[f64], tray: &mut Tray) {
     let facts = look.facts;
-    let mut near: Vec<(f64, usize, &(BedId, Working, Spot), RecipeId, BuildId)> = guess
+    let tonne = mine::tonnes(look, good);
+    // What a tonne costs at each outcrop, by which way, and how much a year it can give.
+    let mut there: Vec<(&Outcrop, RecipeId, BuildId, f64, f64)> = guess
         .shows
         .iter()
-        .filter(|s| facts.ores[look.land.beds[s.0].bed.ore].good == good)
+        .filter(|s| facts.ores[look.land.beds[s.bed].bed.ore].good == good)
         .filter_map(|s| {
-            let (recipe, _) = guess.dug_by(good, &s.1)?;
-            let build = crate::sums::plant_of(look, recipe)?;
-            let n = (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s.2).total_cmp(&opening.towns[*b].at.far(s.2)))?;
-            Some((opening.towns[n].at.far(s.2), n, s, recipe, build))
+            let (recipe, hours) = guess.dug_by(good, &s.lode)?;
+            let could = crate::prospect::ore_near(look, &s.lode) / look.given(&HORIZON) / tonne;
+            Some((s, recipe, crate::sums::plant_of(look, recipe)?, hours / tonne, could))
         })
         .collect();
-    near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.0.cmp(&b.2.0)));
-    // Carts go no further than they must, but every part of the country has its own. A town's
-    // country is fifty kilometres wide, so there may well be a pit on either side of it.
-    near.truncate(opening.towns.len().max(1) * 2);
-    let many = near.len().max(1) as f64;
-    for (_, n, s, recipe, build) in near {
+    // The spots of one bed draw on the same ore.
+    let mut of_bed: Vec<(BedId, f64)> = Vec::new();
+    for t in &there {
+        if !of_bed.iter().any(|b| b.0 == t.0.bed) { of_bed.push((t.0.bed, look.land.beds[t.0.bed].bed.tonnes.iter().sum::<f64>() / look.given(&HORIZON) / tonne)); }
+    }
+    // Coal hardly leaves its valley before there is a boat or a rail for it. The dearer a cart
+    // makes it beside what the woods near by give for the same warmth, the fewer burn it.
+    let burns = |g: GoodId| facts.goods[g].burns.map(|b| b.mj).filter(|mj| *mj > 0.0);
+    let wood = facts
+        .goods
+        .ids()
+        .filter(|g| !facts.find.made_by[*g].iter().any(|r| facts.recipes[*r].digs.is_some()))
+        .filter_map(|g| Some((guess.hours[g] + facts.goods[g].weight_t * look.given(&WOODS_KM) * look.given(&FIRST_CART)) / burns(g)?))
+        .fold(f64::INFINITY, f64::min);
+    let as_wood = burns(good).map(|mj| wood * mj / tonne).filter(|h| h.is_finite());
+    let swaps = facts.want("warmth").map_or(1.0, |w| facts.wants[w].swaps.max(1.0));
+    let burnt = |hours: f64| as_wood.map_or(1.0, |w| 1.0 / (1.0 + maths::pow(hours / w.max(1e-9), swaps)));
+    let mut asked: Vec<f64> = vec![0.0; there.len()];
+    for (n, much) in wanted.iter().enumerate() {
+        let far = |s: &Outcrop| s.at.far(opening.towns[n].at) / 1000.0 * look.given(&FIRST_CART);
+        let mut order: Vec<usize> = (0..there.len()).collect();
+        order.sort_by(|a, b| (there[*a].3 + far(there[*a].0)).total_cmp(&(there[*b].3 + far(there[*b].0))).then(a.cmp(b)));
+        let mut left = *much * order.first().map_or(1.0, |k| burnt(there[*k].3 + far(there[*k].0)));
+        for k in order {
+            if left <= 0.0 { break; }
+            let Some(bed) = of_bed.iter_mut().find(|b| b.0 == there[k].0.bed) else { continue };
+            let takes = left.min(there[k].4).min(bed.1);
+            asked[k] += takes;
+            there[k].4 -= takes;
+            bed.1 -= takes;
+            left -= takes;
+        }
+    }
+    for ((s, recipe, build, ..), much) in there.into_iter().zip(asked).filter(|x| x.1 > 0.0) {
         let r = &facts.recipes[recipe];
-        let least = facts.builds[build].sizes[0].max(1e-6);
-        let size = (a_year / many / (r.runs_a_year * r.makes[0].1)).max(least);
-        let lode = Working { open: mine::from_above(look, build), ..s.1 };
-        place(all, guess, look, opening, n, recipe, build, size, Some((lode, s.2)), tray);
+        let size = (much / (r.runs_a_year * r.makes[0].1)).max(facts.builds[build].sizes[0].max(1e-6));
+        let lode = Working { open: mine::from_above(look, build), ..s.lode };
+        place(all, guess, look, opening, s.town, recipe, build, size, Some((lode, s.at)), tray);
     }
 }
 
-/// Ore that anybody can see who walks about in the old country.
-fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<(BedId, Working, Spot)> {
-    // The way to market from the farthest villages (TOY.md).
-    const FAR_M: f64 = 35_000.0;
-    look.land
-        .beds
-        .iter()
-        .filter(|(_, l)| l.bed.shows)
-        .filter_map(|(id, l)| {
-            let middle = l.edge.middle();
-            let town = opening.towns.iter().map(|t| t.at).min_by(|a, b| a.far(middle).total_cmp(&b.far(middle)))?;
-            // Where the body comes nearest to the town, a little inside its edge.
-            let corner = l.edge.0.iter().copied().min_by(|a, b| a.far(town).total_cmp(&b.far(town)))?;
-            let at = if l.edge.holds(town) { town } else { [corner.toward(middle, 0.15), middle].into_iter().find(|s| l.edge.holds(*s)).unwrap_or(middle) };
-            if at.far(town) > FAR_M { return None; }
-            mine::next_ore(look, id, at, 0.0).map(|w| (id, w, at))
-        })
-        .collect()
+/// A place in the old country where ore comes to the surface, and the town it is nearest to.
+struct Outcrop { bed: BedId, at: Spot, town: usize, lode: Working }
+
+/// Ore that anybody can see who walks about in the old country: of every bed the spot nearest
+/// to each town at which a spade gets at it, or else the one where it lies least deep.
+fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
+    let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
+    let mut out = Vec::new();
+    for (bed, _) in look.land.beds.iter().filter(|(_, l)| l.bed.shows) {
+        let mut best: Vec<(usize, f64, f64, Spot)> = Vec::new();
+        for at in crate::commons::spots(look, bed) {
+            let Some(town) = nearest(at) else { continue };
+            let far = opening.towns[town].at.far(at);
+            let Some(deep) = look.land.lode_top_m(bed, at) else { continue };
+            if far > FAR_M { continue; }
+            // Every five metres of rock on top are worth a kilometre's walk.
+            let this = (town, far + deep.max(0.0) * 200.0, deep, at);
+            match best.iter_mut().find(|b| b.0 == town) {
+                Some(b) if this.1 < b.1 => *b = this,
+                Some(_) => {}
+                None => best.push(this),
+            }
+        }
+        out.extend(best.into_iter().filter_map(|(town, _, _, at)| Some(Outcrop { bed, at, town, lode: mine::next_ore(look, bed, at, 0.0)? })));
+    }
+    out
+}
+
+/// The way to market from the farthest villages (TOY.md).
+const FAR_M: f64 = 35_000.0;
+
+/// Where the villages dig for themselves on the first day.
+fn commons(all: &mut Works, look: &Look, opening: &Opening) {
+    // Nothing has been found yet, by the board. What shows is known all the same.
+    let beds: Vec<(BedId, Vec<Spot>)> = look.land.beds.iter().filter(|(_, l)| l.bed.shows).map(|(id, _)| (id, crate::commons::spots(look, id))).collect();
+    let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).collect();
+    goods.sort_unstable();
+    goods.dedup();
+    let dug = mine::Workings::of(all);
+    for n in 0..opening.towns.len() {
+        let here = opening.towns[n].at;
+        let cart = |at: Spot| {
+            let far = here.far(at);
+            let ours = far <= FAR_M && opening.towns.iter().enumerate().all(|(m, t)| m == n || t.at.far(at) >= far);
+            ours.then(|| far / 1000.0 * look.given(&FIRST_CART) * look.given(&FIRST_WAGE))
+        };
+        for good in &goods { all.commons.extend(Works::best_common(look, &dug, *good, TownId(n as u32), &beds, &cart)); }
+    }
 }
 
 impl Guess<'_> {
@@ -253,7 +362,7 @@ impl Guess<'_> {
             {
                 continue;
             }
-            if r.digs.is_some() && !self.shows.iter().any(|s| Some(look.land.beds[s.0].bed.ore) == r.digs && suits(r, s.1.depth_m as f64, s.1.grade as f64)) { continue; }
+            if r.digs.is_some() && !self.shows.iter().any(|s| Some(look.land.beds[s.bed].bed.ore) == r.digs && suits(r, s.lode.depth_m as f64, s.lode.grade as f64)) { continue; }
             let hours = self.hours_of(id);
             if !hours.is_finite() { continue; }
             let weigh = |g: GoodId, a: f64| a * f.goods[g].weight_t.max(1e-6);

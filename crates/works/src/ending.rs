@@ -3,7 +3,8 @@
 use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
-use crate::sums::{day_hours, river};
+use crate::sums::day_hours;
+use crate::water::river;
 use crate::{road, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What, WorksState};
@@ -190,16 +191,9 @@ impl Works {
         });
     }
 
-    /// A tract sells in another town now, and a works that stands on it goes along.
-    pub(crate) fn district(&mut self, tract: TractId, to: TownId, look: &Look, tray: &mut Tray) {
-        let moved: Vec<WorksId> = self
-            .works
-            .iter()
-            .filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone && w.town != to)
-            .filter(|(_, w)| look.land.tract_at(w.at) == Some(tract))
-            .map(|(id, _)| id)
-            .collect();
-        for id in moved { self.goes_to(id, to, look, tray); }
+    /// The tract that a works stands on sells in another town now, and it goes along.
+    pub(crate) fn district(&mut self, id: WorksId, to: TownId, look: &Look, tray: &mut Tray) {
+        if self.works[id].town != to { self.goes_to(id, to, look, tray); }
     }
 
     /// A town is no more. Its works trade in the next one, and small ones with them, or
@@ -226,13 +220,12 @@ impl Works {
         let from = w.town;
         w.town = to;
         tray.book(Party::Works(id), 0, BookAct::Rehome { owner: Party::Works(id), home: to });
-        if w.small
-            && let Some(t) = look.board.towns.get(to)
-        {
-            w.at = t.middle;
+        if w.has_ground() {
+            w.road = road::look_up(look, w.at, to, w.good);
+        } else {
+            if let Some(t) = look.board.towns.get(to) { w.at = t.middle; }
+            if w.river.is_some() { w.river = river(look, w.at, look.given(&PLOT_WITHIN)); }
         }
-        if w.small && w.river.is_some() { w.river = river(look, w.at, look.given(&PLOT_WITHIN)); }
-        if !w.small { w.road = road::look_up(look, w.at, to, w.good); }
         week::other_days(w, look);
         w.touched = look.day;
         if let Some(list) = self.by_town.get_mut(from.index()) { list.retain(|x| *x != id); }

@@ -33,6 +33,10 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
                 power: Default::default(),
                 lode: None,
                 depth_m: 0.0,
+                grade: 0.0,
+                dug_t: 0.0,
+                hole_m3: 0.0,
+                tip_m3: 0.0,
                 earns: 0.0,
             });
         }
@@ -59,11 +63,23 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.hands = (w.hours() / full) as f32;
         line.busy = w.busy(facts) as f32;
         line.heap.clear();
-        if !w.small && let Some(store) = w.store { line.heap.extend(night.books.store(store).goods.iter().map(|(g, a)| (*g, a.to_f64() as f32))); }
+        if w.has_ground() && let Some(store) = w.store { line.heap.extend(night.books.store(store).goods.iter().map(|(g, a)| (*g, a.to_f64() as f32))); }
         line.lode = w.lode.map(|l| l.bed);
         line.depth_m = w.lode.map_or(0.0, |l| l.depth_m);
+        line.grade = w.lode.map_or(0.0, |l| l.grade);
+        line.dug_t = w.lode.map_or(0.0, |l| l.dug_t);
+        line.hole_m3 = w.lode.map_or(0.0, |l| if l.open { l.hole_m3 as f32 } else { 0.0 });
+        line.tip_m3 = w.lode.map_or(0.0, |l| l.tip_m3 as f32);
         line.earns = w.accounts.earns() as f32;
     }
+    for m in board.mills.rows_mut() { *m = board::MillLine::default(); }
+    for (reach, line) in &all.mills {
+        board.mills.grow_to(reach.index() + 1, board::MillLine::default());
+        board.mills[*reach] = *line;
+    }
+    board.commons.clear();
+    board.commons.extend(all.commons.iter().filter_map(|c| c.line()));
+    board.commons.sort_by_key(|c| (c.town, c.bed));
     for (id, f) in all.firms.iter() {
         let new = id.index() >= board.firms.len();
         if !new && f.touched != night.day { continue; }

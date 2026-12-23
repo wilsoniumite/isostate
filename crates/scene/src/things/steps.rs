@@ -169,7 +169,7 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         // Stores and offices
         "warehouse" => vec![store(y, 1.0)],
         "store_shed" => vec![floor(Shed, 1.0, 5.0)],
-        "office_house" | "exchange" | "studio" => vec![floor(Office, 1.0, 9.6)],
+        "office_house" | "bank_house" | "exchange" | "studio" => vec![floor(Office, 1.0, 9.6)],
         // Its height is that of its ground: the taller the dearer.
         "office_block" => vec![floor(Office, 1.0, (build.storeys[0].max(5) as f64 * 3.3) * if y < 1950 { 1.3 } else { 2.4 })],
         "inn" | "theatre" => vec![floor(Workshop, 1.0, 8.0)],

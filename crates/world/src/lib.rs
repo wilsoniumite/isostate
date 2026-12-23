@@ -29,6 +29,8 @@
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
 //! | `ear` | listening to a few, for `iso-run follow` |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
+//! | `leavings` | scrap and rags: what is left of whatever wears out |
+//! | `fair` | a market without end beside the parts, for trials of one of them |
 //! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
 //!
 //! # What comes when
@@ -73,10 +75,12 @@ mod day;
 mod differ;
 mod ear;
 mod edits;
+mod fair;
 mod given;
 mod hands;
 mod joined;
 mod kept;
+mod leavings;
 mod market_day;
 mod paid;
 mod parts;
@@ -85,6 +89,7 @@ mod wares;
 pub use differ::Apart;
 pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
+pub use fair::Fair;
 pub use hands::Hands;
 pub use kept::Ground;
 pub use towns::{Tally, TownTally};
@@ -122,6 +127,8 @@ pub struct World {
     pub(crate) figures: wares::Figures,
     /// Who paid whom and why, in the last thirty days.
     pub(crate) coin: paid::Passed,
+    /// Where scrap and rags lie that nobody deals in.
+    pub(crate) heaps: leavings::Heaps,
     /// What happened before the first day, until somebody takes it down.
     pub(crate) before: Vec<Happening>,
     pub(crate) bench: day::Bench,
@@ -180,6 +187,17 @@ impl World {
     /// One day, the one after [`World::today`]. `edits` are those that take effect on it.
     pub fn day(&mut self, edits: &[Edit]) -> Result<DayPaper, Stopped> { self.live(edits) }
 
+    /// Puts something on tomorrow's trays that belongs to none of the parts, looking at the
+    /// world as it stands tonight. For trials: whoever wants to see one part at work while
+    /// others are not well yet can stand in for what they lack. A game never does this.
+    pub(crate) fn beside(&mut self, what: &mut dyn FnMut(&board::Look, &mut board::Tray)) {
+        let mut tray = board::Tray::new();
+        let mut look = look!(self);
+        look.day = self.day + 1;
+        what(&look, &mut tray);
+        self.carried.push(tray);
+    }
+
     /// The day that was lived last. The board, the land and the books are as it left them.
     pub fn today(&self) -> Day { self.day }
     pub fn board(&self) -> &Board { &self.board }
@@ -214,6 +232,24 @@ impl World {
     /// Which parts of two worlds are not the same, and the first so many figures in each that
     /// are not. Slow: for finding out why two fingerprints differ.
     pub fn differs(&self, other: &World, most: usize) -> Vec<Apart> { differ::differ(self, other, most) }
+}
+
+/// Which parts could ever run a way of making, if everything in it were known and to be had.
+/// Each part is asked for its own rule. Empty for a way that belongs to nobody: such a one
+/// stands in the facts and nothing can come of it.
+pub fn who_could_run(facts: &facts::Catalogue, recipe: RecipeId) -> Vec<&'static str> {
+    type Rule = fn(&facts::Catalogue, RecipeId) -> bool;
+    const RULES: [(&str, Rule); 4] = [("people", people::could_run), ("works", works::could_run), ("fields", fields::could_run), ("state", state::could_run)];
+    RULES.iter().filter(|(_, could)| could(facts, recipe)).map(|(name, _)| *name).collect()
+}
+
+/// Would anybody ever raise a build of this kind?
+pub fn who_could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
+    facts.builds.get(build).is_some_and(|b| b.kind == facts::BuildKind::Home)
+        || facts.recipes.iter().any(|(id, r)| r.plant == Some(build) && works::could_run(facts, id))
+        || fields::could_build(facts, build)
+        || state::could_build(facts, build)
+        || building::of_ways(facts, build)
 }
 
 /// Every given that a region is lived by, for the page of rules.
