@@ -126,6 +126,27 @@ impl Taking {
     }
 }
 
+/// The middle of what was built comes to stand on nought.
+pub(crate) fn centred(b: &MeshBuf, t: Taking) -> Option<Taking> {
+    let (lo, hi) = b.bounds()?;
+    Some(Taking { shift: [-(lo.x + hi.x) * 0.5, 0.0, -(lo.z + hi.z) * 0.5], ..t })
+}
+
+/// As large as there is room for: wide, deep and tall in metres. A height of nought means as tall as
+/// it comes when it is made so wide.
+pub(crate) fn into(b: &MeshBuf, t: Taking, [wide, deep, tall]: [f32; 3]) -> Option<Taking> {
+    let (lo, hi) = b.bounds()?;
+    let across = (wide / (hi.x - lo.x)).min(deep / (hi.z - lo.z));
+    Some(Taking { scale: [across, if tall > 0.0 { tall / hi.y } else { across }], ..t })
+}
+
+/// The same for what is taken over already.
+pub(crate) fn to_the_middle(m: &mut Mesh) {
+    let span = |k: usize| { let (lo, hi) = m.points.iter().fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[k]), h.max(p[k]))); (lo + hi) * 0.5 };
+    let (x, z) = (span(0), span(2));
+    for p in &mut m.points { p[0] -= x; p[2] -= z; }
+}
+
 /// Has a triangle no face at all, as where eaves were folded back into a wall?
 fn is_flat(p: &[[f32; 3]; 3]) -> bool {
     let [a, b, c] = p.map(glam::Vec3::from_array);

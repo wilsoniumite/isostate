@@ -22,27 +22,27 @@ pub(crate) fn level(detail: Detail) -> Level {
 }
 
 /// What a house is drawn from, once its ground is known.
-struct Asked<'a> {
-    house: &'a House,
+pub(crate) struct Asked<'a> {
+    pub(crate) house: &'a House,
     /// How wide it is and how much ground it has from front to back, in the old measure.
-    w: f32,
-    d: f32,
-    storeys: u8,
-    year: i32,
-    seed: Seed,
-    turn: u8,
-    level: Level,
-    dress: Dress,
+    pub(crate) w: f32,
+    pub(crate) d: f32,
+    pub(crate) storeys: u8,
+    pub(crate) year: i32,
+    pub(crate) seed: Seed,
+    pub(crate) turn: u8,
+    pub(crate) level: Level,
+    pub(crate) dress: Dress,
 }
 
 /// A house as it was drawn, and where the front of its walls is in the old measure.
-struct Built { model: Model, front: f32, scale: f32, mirrored: bool, court: bool }
+pub(crate) struct Built { model: Model, front: f32, scale: f32, mirrored: bool, court: bool }
 
 impl Built {
-    fn new(model: Model, front: f32) -> Built { Built { model, front, scale: 1.0, mirrored: false, court: false } }
+    pub(crate) fn new(model: Model, front: f32) -> Built { Built { model, front, scale: 1.0, mirrored: false, court: false } }
 }
 
-fn site() -> Site<'static> { Site::level(Vec3::ZERO, 0.0) }
+pub(crate) fn site() -> Site<'static> { Site::level(Vec3::ZERO, 0.0) }
 
 pub(crate) fn make(h: &House, turn: u8, detail: Detail) -> Option<Mesh> {
     if h.state == State::Roofless { return None; }
@@ -112,7 +112,7 @@ fn draw(a: &Asked) -> Option<Built> {
         Style::TimberFrame | Style::PlainFront => Some(a.townhouse(a.house.shop)),
         Style::OverShops if a.year < 1895 && a.storeys <= 4 => Some(a.townhouse(true)),
         Style::OverShops => Some(a.block(false)),
-        Style::WeaverCottage => None,
+        Style::WeaverCottage => Some(a.weavers()),
         Style::Terrace if a.year >= 1995 => Some(a.housing(Kind::GableRow)),
         Style::Terrace if a.year >= 1960 => Some(a.housing(Kind::GarageRow)),
         Style::Terrace | Style::BayTerrace => Some(a.terrace()),
@@ -132,18 +132,20 @@ fn draw(a: &Asked) -> Option<Built> {
         Style::BalconyFlats => Some(a.housing(Kind::BalconyFlats)),
         Style::SteppedFlats => Some(a.housing(Kind::SteppedFlats)),
         Style::MillFlats => Some(a.mill()),
-        // The old game knew one climate. What stands for the others is still a bare block.
-        Style::SteepNorth | Style::WhiteLowTile | Style::CourtFlatRoof | Style::RaisedDeepEaves => None,
+        Style::SteepNorth => Some(a.steep_north()),
+        Style::WhiteLowTile => Some(a.white_low_tile()),
+        Style::CourtFlatRoof => Some(a.court_flat_roof()),
+        Style::RaisedDeepEaves => Some(a.raised_deep_eaves()),
     }
 }
 
 impl Asked<'_> {
-    fn joined(&self) -> bool { self.house.joined[0] || self.house.joined[1] }
+    pub(crate) fn joined(&self) -> bool { self.house.joined[0] || self.house.joined[1] }
     /// Who stands close on its left and its right as one looks at it. The kit's x runs the other way.
     fn neighbours(&self) -> (bool, bool) { (self.house.joined[1], self.house.joined[0]) }
-    fn r(&self, n: i32) -> f32 { self.seed.pick(n) }
+    pub(crate) fn r(&self, n: i32) -> f32 { self.seed.pick(n) }
     /// How deep a house is that is so wide: what the old one was, but never more than its ground.
-    fn depth(&self, times: f32, least: f32) -> f32 { (self.w * times).max(units(least)).min(self.d) }
+    pub(crate) fn depth(&self, times: f32, least: f32) -> f32 { (self.w * times).max(units(least)).min(self.d) }
     fn era(&self) -> Era {
         // Thatch hangs too low for the hood that a later door has.
         if self.house.roof == Ink::Thatch && self.year < 1800 { return Era::Old; }
@@ -201,6 +203,28 @@ impl Asked<'_> {
         let mut m = Model::default();
         townhouse(&mut m.solid, &mut m.smoke, &site(), &t, &self.dress.palette);
         Built::new(m, pd * 0.5 - 0.001)
+    }
+
+    /// The loom stood on the top floor behind one long window under the eaves. It came with the
+    /// works, whose weavers lived so.
+    fn weavers(&self) -> Built {
+        use crate::old::works::kit::Ctx;
+        use crate::old::works::{State as Doing, Works, trades};
+        let p = &self.dress.palette;
+        let wall = match self.house.wall {
+            Ink::GreyStone | Ink::PaleStone => p.stone.upland_farm[0],
+            Ink::RedBrick | Ink::YellowBrick | Ink::DarkBrick => p.brick.red,
+            _ => p.walls.limewash,
+        };
+        let roof = match self.house.roof { Ink::RedTile => p.roofs.tile_red, _ if self.year < 1800 => p.roofs.stone_slate, _ => p.slate.works };
+        let d = self.depth(0.95, 5.0);
+        let mut m = Model::default();
+        let here = site();
+        let w = Works { size: 1.0, founded: self.year, state: Doing::Working, water: false, rail: false, detail: self.level, seed: self.seed };
+        let mut c = Ctx::part(&mut m.solid, &mut m.smoke, &mut m.flat, &here, &w, p, self.w * 0.5, d * 0.5, 0.0);
+        trades::cottages(&mut c, 0.0, 0.0, 1, self.w, d, usize::from(self.storeys.clamp(2, 3)), false, false, *wall, *roof);
+        c.finish();
+        Built::new(m, d * 0.5)
     }
 
     /// One house of a row, or a stretch of the row where the piece is long. Its neighbours were

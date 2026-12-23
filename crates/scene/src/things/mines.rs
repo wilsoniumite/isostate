@@ -119,9 +119,9 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
             parts.push((first, count(6.0, 5.0)));
             if coal && m.year >= 1880 && m.size >= 2.0 { parts.push((MinePart::Washery, count(30.0, 3.0))); }
         }
-        Way::Oil => parts.push((if m.year < 1925 || m.rising.is_some() { MinePart::Derrick } else { MinePart::NoddingPump }, count(1.5, 60.0))),
-        Way::Gas => parts.push((if m.rising.is_some() { MinePart::Derrick } else { MinePart::Wellhead }, count(1.5, 40.0))),
-        Way::Brine => { parts.push((MinePart::Derrick, count(3.0, 4.0))); parts.push((MinePart::SaltPans, count(1.0, 6.0))); }
+        Way::Oil => parts.push((if m.year < 1925 || m.rising.is_some() { MinePart::Derrick { decade: decade(m.year) } } else { MinePart::NoddingPump }, count(1.5, 60.0))),
+        Way::Gas => parts.push((if m.rising.is_some() { MinePart::Derrick { decade: decade(m.year) } } else { MinePart::Wellhead { decade: decade(m.year) } }, count(1.5, 40.0))),
+        Way::Brine => { parts.push((MinePart::Derrick { decade: decade(m.year) }, count(3.0, 4.0))); parts.push((MinePart::SaltPans, count(1.0, 6.0))); }
         Way::Sluice => parts.push((MinePart::Sluice, count(0.4, 24.0))),
         Way::SaltPans => parts.push((MinePart::SaltPans, count(0.3, 60.0))),
         Way::Diggings | Way::Quarry | Way::OpenPit => {}

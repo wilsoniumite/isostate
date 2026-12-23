@@ -20,18 +20,10 @@ use kit::{AnimalState, Detail, Dye, Ink, Kit, Load, Mesh, Piece, PieceWhat, Plai
 
 fn seed(turn: u8) -> Seed { Seed::of(71 + u32::from(turn) * 3) }
 
-/// How wide and how long a vehicle is that is drawn here. A train is its pieces one behind the
-/// other, so whoever puts one together has to know.
-pub(crate) fn size(v: &Vehicle) -> Option<[f32; 2]> {
-    let m = make(v, 0, Detail::Usual)?;
-    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
-    for p in &m.points { for (k, c) in [p[0], p[2]].into_iter().enumerate() { lo[k] = lo[k].min(c); hi[k] = hi[k].max(c); } }
-    // From coupling to coupling, with the gap between two of them.
-    let gap = if is_rail(v.what) { 0.35 } else { 0.0 };
-    Some([hi[0] - lo[0], (hi[1].max(-lo[1])) * 2.0 + gap])
-}
+/// The gap between two vehicles of a train, from coupling to coupling.
+pub(crate) const COUPLED: f32 = 0.35;
 
-fn is_rail(what: VehicleWhat) -> bool {
+pub(crate) fn is_rail(what: VehicleWhat) -> bool {
     use VehicleWhat::*;
     matches!(what, Engine | SteamEngine | DieselEngine | ElectricEngine | BatteryEngine | Truck | BrakeVan | Carriage | PitEngine | PitTub)
 }

@@ -16,7 +16,7 @@ pub(crate) fn size(p: &Public) -> [f32; 3] {
             [w * 1.25, w * 2.8, w * 0.85]
         }
         Public::School { decade } => if *decade < 192 { [22.0, 9.0, 5.0] } else { [44.0, 14.0, 7.0] },
-        Public::University => [48.0, 36.0, 11.0],
+        Public::University { .. } => [48.0, 36.0, 11.0],
         Public::TownHall => [26.0, 14.0, 11.0],
         Public::Hospital { decade } => if *decade < 193 { [50.0, 12.0, 9.5] } else { [60.0, 22.0, 20.0] },
         Public::CareHome => [34.0, 14.0, 6.0],
@@ -69,7 +69,7 @@ pub(crate) fn make(b: &mut Blocks, p: &Public, turn: u8) {
                 b.stand(vec3(w * 0.3, 0.0, -d * 0.35), 9.0, 8.0, t + 2.4, Ink::YellowBrick);
             }
         }
-        Public::University => {
+        Public::University { .. } => {
             // Four ranges round a lawn, a tower over the gate.
             let wing = 8.0;
             for (at, long, deep) in [(vec3(0.0, 0.0, -d / 2.0 + wing / 2.0), w, wing), (vec3(0.0, 0.0, d / 2.0 - wing / 2.0), w, wing), (vec3(-w / 2.0 + wing / 2.0, 0.0, 0.0), wing, d - 2.0 * wing), (vec3(w / 2.0 - wing / 2.0, 0.0, 0.0), wing, d - 2.0 * wing)] {

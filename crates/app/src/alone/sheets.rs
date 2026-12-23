@@ -157,7 +157,7 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
             .filter(|(_, p)| !p.name.is_empty())
             .map(|(k, p)| Label {
                 at: [f64::from(p.at[0] * LARGER), -f64::from((p.at[1] + p.front + page.wide * 0.03) * LARGER), 0.0],
-                text: p.name.replace('_', " "),
+                text: p.name.replace('_', " ").replace([ '{', '}' ], ""),
                 of: Thing::Tract(TractId(k as u32)),
                 weight: 1.0,
                 under: None,

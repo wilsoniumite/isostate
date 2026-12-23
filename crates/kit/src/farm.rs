@@ -15,7 +15,11 @@ pub(crate) fn size(f: &FarmPart) -> [f32; 3] {
         FarmPart::Barn { decade, wide } => [dm(*wide, 14.0), 7.5, if *decade < 190 { 4.0 } else { 5.0 }],
         FarmPart::Rick => [6.0, 4.0, 4.5],
         FarmPart::DutchBarn => [18.0, 8.0, 7.0],
-        FarmPart::Silo => [5.0, 5.0, 15.0],
+        FarmPart::Silo { .. } => [5.0, 5.0, 15.0],
+        FarmPart::Byre { .. } => [11.0, 5.5, 2.8],
+        FarmPart::Granary => [4.0, 3.2, 3.6],
+        FarmPart::SlurryStore => [8.0, 8.0, 2.2],
+        FarmPart::Mast => [0.5, 0.5, 8.0],
         FarmPart::SteelShed { wide } => [dm(*wide, 30.0), 16.0, 6.0],
         FarmPart::Parlour => [24.0, 12.0, 4.0],
         FarmPart::Corral => [24.0, 18.0, 1.5],
@@ -55,6 +59,19 @@ pub(crate) fn make(b: &mut Blocks, f: &FarmPart, turn: u8) {
                 }
             }
         }
+        FarmPart::Byre { .. } => {
+            b.walls(lo, hi, Ink::GreyStone);
+            b.roof(at_eaves(lo), at_eaves(hi), Roof { form: RoofForm::Gable, rise: d * 0.35, over: 0.3, ends: 0.2, along_x: true, ink: Ink::Slate, gable: Ink::GreyStone });
+            for i in [0.2, 0.5, 0.8] { b.door(walls(lo, hi)[0], w * i, [1.6, t * 0.75], Ink::Coal); }
+        }
+        FarmPart::Granary => {
+            for x in [-0.36, 0.36] { for z in [-0.36, 0.36] { b.stand(vec3(x * w, 0.0, z * d), 0.4, 0.4, 0.8, Ink::PaleStone); } }
+            let (lo, hi) = (vec3(lo.x, 0.8, lo.z), vec3(hi.x, t * 0.7, hi.z));
+            b.cube(lo, hi, Ink::Timber);
+            b.roof(vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), Roof { form: RoofForm::Gable, rise: t * 0.3, over: 0.2, ends: 0.2, along_x: true, ink: Ink::RedTile, gable: Ink::Timber });
+        }
+        FarmPart::SlurryStore => b.drum(o, w, w, t, b.sides(10), Ink::Concrete, Some(Ink::Mud)),
+        FarmPart::Mast => b.bar(o, Vec3::Y * t, 0.15, Ink::Steel),
         FarmPart::Rick => {
             b.block(
                 [vec3(lo.x * 0.85, 0.0, hi.z * 0.85), vec3(hi.x * 0.85, 0.0, hi.z * 0.85), vec3(hi.x * 0.85, 0.0, lo.z * 0.85), vec3(lo.x * 0.85, 0.0, lo.z * 0.85)],
@@ -73,7 +90,7 @@ pub(crate) fn make(b: &mut Blocks, f: &FarmPart, turn: u8) {
             b.stand(vec3(-w * 0.1, 0.0, 0.0), w * 0.7, d * 0.8, t * (0.35 + 0.08 * turn as f32), Ink::Straw);
             b.roof(at_eaves(lo), at_eaves(hi), Roof { form: RoofForm::Barrel, rise: 1.8, over: 0.0, ends: 0.0, along_x: true, ink: Ink::Rust, gable: Ink::Rust });
         }
-        FarmPart::Silo => {
+        FarmPart::Silo { .. } => {
             let sides = b.sides(10);
             b.drum(o, w, w, t * 0.85, sides, Ink::Concrete, None);
             b.dome(Vec3::Y * t * 0.85, w, t * 0.15, sides, Ink::Tin);

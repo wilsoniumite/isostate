@@ -123,6 +123,8 @@ fn usual_height(what: PlantWhat) -> f32 {
         PlantWhat::Wall => 2.4,
         PlantWhat::Gate => 3.0,
         PlantWhat::PanelRow => 2.2,
+        PlantWhat::WaterTower => 22.0,
+        PlantWhat::Stacks => 1.6,
         _ => 8.0,
     }
 }
@@ -174,7 +176,7 @@ impl Part<'_> {
             RoundKiln if self.p.wall == Ink::Mud => into(self.clamp()),
             RoundKiln => into(self.rigged(1.0, |r| { diggers::kiln(r, &self.pal); })),
             LongKiln if self.d >= units(7.5) => told(self.brick_kiln()),
-            CokeOvens => into(self.with(|c| furnaces::coke_ovens(c, -self.w * 0.5, self.w, 0.0))),
+            CokeOvens => into(self.with(|c| { c.g = self.d / 0.018; furnaces::coke_ovens(c, -self.w * 0.5, self.w, 0.0); })),
             Converter => into(self.converter()),
             Chimney => told(self.chimney()),
             Tank => told(self.with(|c| { c.tank(0.0, 0.0, self.w.min(self.d) * 0.49, self.h * 0.92, self.iron()); })),
@@ -190,8 +192,17 @@ impl Part<'_> {
             Wall => told(self.with(|c| c.wall_run((-self.w * 0.5, 0.0), (self.w * 0.5, 0.0), self.h, self.d.max(0.0016), if self.year >= 1925 { *self.pal.modern.mullion } else { c.yard_wall() }, self.year < 1925))),
             Gate => told(self.with(|c| { let side = self.d.max(0.004); for x in [-1.0f32, 1.0] { c.pier(x * (self.w * 0.5 - side * 0.5), 0.0, side, self.h, if self.year >= 1925 { *self.pal.modern.concrete } else { c.yard_wall() }); } })),
             PanelRow => into(self.rigged(1.0, |r| diggers::solar(r, ((self.w / 0.0165).round() as usize).max(1), &self.pal))),
+            WaterTower => told(self.with(|c| { let r = self.w.min(self.d) * 0.48; c.water_tower(0.0, 0.0, self.h - r * 2.1, r); })),
+            // Barrels in rows, or whatever is stacked square, of the stuff the scene says.
+            Stacks if self.turn % 3 == 1 => told(self.with(|c| c.drums(0.0, 0.0, self.w, self.d, self.goods()))),
+            Stacks => told(self.with(|c| c.stacks(0.0, 0.0, self.w, self.d, ((self.w / 0.014).round() as usize).max(1), ((self.d / 0.014).round() as usize).max(1), self.h, self.goods()))),
             _ => None,
         }
+    }
+
+    fn goods(&self) -> Rgba {
+        let p = palette();
+        match self.p.wall { Ink::Timber | Ink::DarkTimber => *p.timber.planks, Ink::Iron | Ink::Steel => *p.iron.plate, Ink::RedBrick => *p.brick.red, Ink::Limewash | Ink::Plaster => *p.goods.cloth, _ => self.wall }
     }
 
     fn iron(&self) -> Rgba { if self.year < 1940 { *self.pal.iron.plate } else { shade(*self.pal.modern.shed_roof, 1.02) } }

@@ -34,8 +34,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
         match s.what {
             Holds::Bridge | Holds::Viaduct => over(b, here, link, course, s, half, of),
             Holds::Tunnel => {
-                mouth(b, course, s.from, half, of);
-                mouth(b, course, s.to, half, of);
+                mouth(b, here, Some(link), course, s.from, half, of);
+                mouth(b, here, Some(link), course, s.to, half, of);
             }
             Holds::Ferry => ferry(b, here, link, course, s, of),
             _ => {}
@@ -102,7 +102,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
         let (l, h) = (dm(p.far(q) + 0.4, 0.1), dm(high as f64, 0.5));
         let what = match how {
             Built::Timber => WayPart::TimberBridge { long: l, high: h },
-            Built::Stone => WayPart::StoneArch { long: l, high: h },
+            Built::Stone => WayPart::StoneArch { long: l, high: h, ink: inks::arches(here, middle, link.opened.year().min(1929)) },
             Built::Iron => WayPart::IronBridge { long: l, high: h },
             Built::Truss => WayPart::Truss { long: l, high: h },
             Built::Concrete => WayPart::ConcreteBridge { long: l, high: h },
@@ -124,14 +124,16 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
 
 /// The mouth of a tunnel that begins or ends so many metres along, looking out along the
 /// cutting that leads to it.
-pub(super) fn mouth(b: &mut Bench, course: &Course, m: f64, half: f64, of: Thing) {
+pub(super) fn mouth(b: &mut Bench, here: &Here, link: Option<&Link>, course: &Course, m: f64, half: f64, of: Thing) {
     // A tunnel that begins at a station or a street has its mouth hidden there.
     if m < 1.0 || m > course.long - 1.0 { return; }
     let times = (half * 2.0 / ARCH_M).clamp(1.0, 5.0);
     let (at, angle) = course.at(m);
+    // One that is being dug has no year of its own yet.
+    let year = link.map_or(here.year, |l| l.opened.year());
     // Where the way goes on into the hill, out is back the way one came.
     let out = if course.span(m + 0.5) == Some(Holds::Tunnel) { angle + maths::PI } else { angle };
-    Item::new(PieceWhat::Way(WayPart::TunnelMouth { rail: course.medium == Medium::Rail }), at, out, of).scaled(times / LARGE).level(course.level(m)).put(b);
+    Item::new(PieceWhat::Way(WayPart::TunnelMouth { rail: course.medium == Medium::Rail, decade: decade(year), ink: inks::arches(here, at, year) }), at, out, of).scaled(times / LARGE).level(course.level(m)).put(b);
 }
 
 // ---------------------------------------------------------------- water

@@ -17,15 +17,22 @@
 
 #![allow(clippy::disallowed_methods)]
 
+mod climates;
+mod diggings;
+mod farms;
 mod houses;
 mod living;
+mod public;
 mod old;
 mod stuff;
 mod taken;
 mod vehicles;
+mod ways;
 mod works;
 
-use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain};
+use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain, WayPart};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 /// Everything the earlier version drew, and bare blocks for the rest.
 pub struct Drawn;
@@ -39,17 +46,40 @@ impl Kit for Drawn {
             PieceWhat::Tree { key, shape, tall, state, .. } => living::tree(*key, *shape, *tall, *state, turn, detail),
             PieceWhat::Animal { key, male, state } => living::beast(*key, *male, *state, turn, detail),
             PieceWhat::Vehicle(v) => vehicles::make(v, turn, detail),
+            PieceWhat::Mine(m) => diggings::make(m, turn, detail),
+            PieceWhat::Farm(f) => farms::make(f, turn, detail),
+            PieceWhat::Public(p) => public::make(p, turn, detail),
+            PieceWhat::Way(w) => ways::make(w, turn, detail),
+            PieceWhat::Heap { ink, wide } => diggings::heaped(*ink, *wide, turn, detail),
+            PieceWhat::Crane { tall, kind } => diggings::crane(*tall, *kind, turn, detail),
+            PieceWhat::Ruin { wide, deep, tall } => diggings::ruin(*wide, *deep, *tall, turn, detail),
             _ => None,
         };
         drawn.unwrap_or_else(|| Plain.make(piece, detail))
     }
 
     fn stands_on(&self, piece: &Piece) -> [f32; 2] {
-        // What is told its measure keeps it, and so stands on the same ground as its stand-in.
-        let drawn = match &piece.what {
-            PieceWhat::Vehicle(v) => vehicles::size(v),
-            _ => None,
+        // What is told its measure keeps it, and so stands on the same ground as its stand-in. The rest
+        // is as large as it was drawn.
+        let own = match &piece.what {
+            PieceWhat::Vehicle(_) | PieceWhat::Mine(_) | PieceWhat::Farm(_) | PieceWhat::Public(_) => true,
+            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed),
+            _ => false,
         };
-        drawn.unwrap_or_else(|| Plain.stands_on(piece))
+        if own { measured(piece) } else { Plain.stands_on(piece) }
     }
+}
+
+/// How wide and how deep a piece came out. A scene asks for thousands of them, so each kind is
+/// measured once, whatever its turn.
+fn measured(piece: &Piece) -> [f32; 2] {
+    static SEEN: Mutex<BTreeMap<PieceWhat, [f32; 2]>> = Mutex::new(BTreeMap::new());
+    if let Some(size) = SEEN.lock().ok().and_then(|s| s.get(&piece.what).copied()) { return size; }
+    let mesh = Drawn.make(&Piece { what: piece.what.clone(), turn: 0 }, Detail::Usual);
+    // About its middle, because that is where it is put.
+    let reach = |k: usize| mesh.points.iter().map(|p| p[k].abs()).fold(0.0f32, f32::max) * 2.0;
+    let rail = matches!(&piece.what, PieceWhat::Vehicle(v) if vehicles::is_rail(v.what));
+    let size = [reach(0), reach(2) + if rail { vehicles::COUPLED } else { 0.0 }];
+    if let Ok(mut seen) = SEEN.lock() { seen.insert(piece.what.clone(), size); }
+    size
 }

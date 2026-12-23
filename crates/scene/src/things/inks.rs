@@ -68,6 +68,16 @@ pub(super) fn wall(all: &Catalogue, material: Option<MaterialId>, under: RockId,
     }
 }
 
+/// What the arches of a bridge and the mouth of a tunnel are built of: the stone of the place where
+/// the land is steep enough to show it, and brick in the lowlands once railways carried it.
+pub(super) fn arches(here: &super::index::Here, at: Spot, year: i32) -> Ink {
+    let land = &here.sight.land;
+    let Some(t) = land.tract_at(at).map(|t| &land.tracts[t]) else { return Ink::GreyStone };
+    if year >= 1930 { return Ink::Concrete; }
+    if year >= 1825 && t.slope < 0.06 { return Ink::RedBrick; }
+    if light(&here.sight.facts, t.rock) > 0.68 { Ink::PaleStone } else { Ink::GreyStone }
+}
+
 /// The roof of a house, from the goods that its cover is made of. `slates` says that the
 /// town splits its tiles from slate.
 pub(super) fn roof(all: &Catalogue, build: BuildId, year: i32, slates: bool) -> Ink {

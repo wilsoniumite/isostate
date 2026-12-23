@@ -57,6 +57,8 @@ pub(crate) fn size(p: &PlantPart) -> [f32; 3] {
         PlantWhat::Dam => [120.0, 14.0, 30.0],
         PlantWhat::Glasshouse => [14.0, 5.0, 2.5],
         PlantWhat::Boxes => [24.4, 7.3, 7.8],
+        PlantWhat::WaterTower => [7.0, 7.0, 22.0],
+        PlantWhat::Stacks => [9.0, 5.0, 1.6],
     };
     [dm(p.wide, usual[0]), dm(p.deep, usual[1]), dm(p.tall, usual[2])]
 }

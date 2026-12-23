@@ -18,12 +18,14 @@ pub(crate) fn size(m: &MinePart) -> [f32; 3] {
         MinePart::WindingTower => [14.0, 14.0, 48.0],
         MinePart::Washery => [30.0, 16.0, 20.0],
         MinePart::Adit => [6.0, 5.0, 4.5],
-        MinePart::Derrick => [7.0, 7.0, 24.0],
+        MinePart::Derrick { .. } => [7.0, 7.0, 24.0],
         MinePart::NoddingPump => [3.0, 8.0, 6.0],
-        MinePart::Wellhead => [4.0, 4.0, 3.0],
+        MinePart::Wellhead { .. } => [4.0, 4.0, 3.0],
         MinePart::Sluice => [2.4, 18.0, 2.5],
         MinePart::SaltPans => [40.0, 24.0, 6.0],
         MinePart::Tip { wide, tall, .. } => [dm(*wide, 40.0), dm(*wide, 40.0), dm(*tall, 14.0)],
+        MinePart::Dredge => [14.0, 32.0, 9.0],
+        MinePart::WashHouse => [16.0, 9.0, 11.0],
         MinePart::Digger { decade } => match decade {
             0..187 => [4.0, 9.0, 7.0],
             187..193 => [4.5, 10.0, 8.0],
@@ -108,7 +110,7 @@ pub(crate) fn make(b: &mut Blocks, m: &MinePart, turn: u8) {
                 }
             }
         }
-        MinePart::Derrick => {
+        MinePart::Derrick { .. } => {
             b.lattice(o, w, w * 0.2, t, if turn % 2 == 0 { Ink::Timber } else { Ink::Iron });
             b.stand(vec3(0.0, 0.0, d * 0.3), w * 0.7, d * 0.35, 2.6, Ink::Timber);
         }
@@ -126,7 +128,7 @@ pub(crate) fn make(b: &mut Blocks, m: &MinePart, turn: u8) {
             b.bar(head, vec3(0.0, 0.4, -d * 0.45), BAR, Ink::Iron);
             b.stand(vec3(0.0, 0.4, d * 0.34), 1.2, 1.4, 1.6, Ink::Iron);
         }
-        MinePart::Wellhead => {
+        MinePart::Wellhead { .. } => {
             b.drum(o, 0.9, 0.7, t, 6, Ink::Paint1, Some(Ink::Iron));
             b.bar(vec3(-w * 0.35, t * 0.55, 0.0), vec3(w * 0.35, t * 0.55, 0.0), 0.35, Ink::Steel);
             if !b.far() {
@@ -171,6 +173,20 @@ pub(crate) fn make(b: &mut Blocks, m: &MinePart, turn: u8) {
                     b.dome(vec3(a.cos() * w * 0.34, t * 0.25, a.sin() * w * 0.34), 2.4, 2.4, 5, Ink::Leaf);
                 }
             }
+        }
+        MinePart::Dredge => {
+            // A house on a hull, the ladder of buckets down at the front, the long arm behind.
+            b.stand(o, w * 0.5, d * 0.42, 1.1, Ink::Iron);
+            b.stand(Vec3::Y * 1.1, w * 0.38, d * 0.3, t * 0.4, Ink::Limewash);
+            b.bar(vec3(0.0, t * 0.45, -d * 0.1), vec3(0.0, 0.4, -d * 0.48), 1.0, Ink::Steel);
+            b.bar(vec3(0.0, t * 0.4, d * 0.12), vec3(0.0, t * 0.6, d * 0.5), 0.8, Ink::Steel);
+        }
+        MinePart::WashHouse => {
+            let (lo, hi) = (vec3(-w * 0.2, 0.0, -d * 0.4), vec3(w * 0.2, t * 0.75, d * 0.4));
+            b.walls(lo, hi, Ink::DarkTimber);
+            b.roof(vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), Roof { form: RoofForm::Gable, rise: t * 0.25, over: 0.3, ends: 0.2, along_x: true, ink: Ink::DarkTimber, gable: Ink::DarkTimber });
+            b.bar(vec3(-w * 0.5, 0.4, 0.0), vec3(-w * 0.18, t * 0.7, 0.0), 0.8, Ink::Timber);
+            b.bar(vec3(w * 0.5, t * 0.3, 0.0), vec3(w * 0.18, t * 0.5, 0.0), 0.6, Ink::Timber);
         }
         MinePart::Digger { decade } => digger(b, *decade, w, d, t),
     }

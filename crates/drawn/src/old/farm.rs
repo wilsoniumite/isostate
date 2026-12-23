@@ -28,11 +28,11 @@ pub struct Farmstead {
 /// What a farm building is built of.
 #[derive(Clone, Copy)]
 pub(crate) struct Fabric {
-    wall: Wall,
+    pub(crate) wall: Wall,
     /// boarded on a frame, not walled: no slits, the posts of the frame instead
-    boarded: bool,
-    roof: Rgba,
-    cover: Cover,
+    pub(crate) boarded: bool,
+    pub(crate) roof: Rgba,
+    pub(crate) cover: Cover,
 }
 
 /// A farmstead: the house with its back to the hedge and its door to the

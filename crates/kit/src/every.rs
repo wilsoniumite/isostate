@@ -86,13 +86,13 @@ fn houses() -> Vec<Piece> {
 
 fn plants() -> Vec<Piece> {
     use PlantWhat::*;
-    let rows: [(PlantWhat, u8, Ink); 43] = [
+    let rows: [(PlantWhat, u8, Ink); 46] = [
         (Workshop, 178, Ink::RedBrick), (Mill, 183, Ink::RedBrick), (SawRoof, 187, Ink::RedBrick), (Hall, 188, Ink::RedBrick), (PaleFactory, 193, Ink::Limewash),
         (Shed, 200, Ink::Tin), (CleanHall, 201, Ink::Limewash), (Office, 192, Ink::YellowBrick), (Gatehouse, 188, Ink::RedBrick), (BoilerHouse, 186, Ink::RedBrick),
         (EngineHouse, 183, Ink::RedBrick), (WaterWheel, 178, Ink::Timber), (Windmill, 178, Ink::GreyStone), (Furnace, 176, Ink::GreyStone), (BlastFurnace, 190, Ink::GreyStone),
         (BottleKiln, 182, Ink::RedBrick), (RoundKiln, 185, Ink::RedBrick), (LongKiln, 192, Ink::Steel), (CokeOvens, 189, Ink::DarkBrick), (Converter, 187, Ink::Iron),
         (ArcFurnace, 195, Ink::Iron), (Chimney, 186, Ink::RedBrick), (Flare, 196, Ink::Steel), (Tank, 192, Ink::Tin), (Gasholder, 187, Ink::Iron),
-        (Silo, 197, Ink::Concrete), (Column, 196, Ink::Steel), (Vat, 183, Ink::Timber), (CoolingTower, 196, Ink::Concrete), (Pond, 190, Ink::Mud),
+        (WaterTower, 188, Ink::Iron), (Stacks, 188, Ink::Timber), (Stacks, 188, Ink::Iron), (Silo, 197, Ink::Concrete), (Column, 196, Ink::Steel), (Vat, 183, Ink::Timber), (CoolingTower, 196, Ink::Concrete), (Pond, 190, Ink::Mud),
         (Conveyor, 192, Ink::Iron), (PipeBridge, 194, Ink::Iron), (YardCrane, 188, Ink::Iron), (Gantry, 195, Ink::Iron), (Transformers, 193, Ink::Steel),
         (Wall, 185, Ink::RedBrick), (Gate, 185, Ink::RedBrick), (Slipway, 188, Ink::Iron), (Turbine, 201, Ink::Limewash), (PanelRow, 202, Ink::Panel),
         (Reactor, 197, Ink::Concrete), (Glasshouse, 193, Ink::Glass), (Boxes, 198, Ink::Paint1),
@@ -109,7 +109,7 @@ fn plants() -> Vec<Piece> {
 
 fn mines() -> Vec<Piece> {
     let mut all: Vec<MinePart> = vec![MinePart::HorseGin, MinePart::EngineHouse, MinePart::Headframe { steel: false, tall: 0 }, MinePart::Headframe { steel: true, tall: 0 }];
-    all.extend([MinePart::WindingTower, MinePart::Washery, MinePart::Adit, MinePart::Derrick, MinePart::NoddingPump, MinePart::Wellhead, MinePart::Sluice, MinePart::SaltPans]);
+    all.extend([MinePart::WindingTower, MinePart::Washery, MinePart::Adit, MinePart::Derrick { decade: 180 }, MinePart::Derrick { decade: 187 }, MinePart::Derrick { decade: 192 }, MinePart::NoddingPump, MinePart::Wellhead { decade: 194 }, MinePart::Wellhead { decade: 201 }, MinePart::Dredge, MinePart::WashHouse, MinePart::Sluice, MinePart::SaltPans]);
     all.extend([false, true].map(|green| MinePart::Tip { wide: 0, tall: 0, green }));
     all.extend([185, 190, 196, 203].map(|decade| MinePart::Digger { decade }));
     all.into_iter().map(|part| piece(PieceWhat::Mine(part), 2)).collect()
@@ -118,7 +118,7 @@ fn mines() -> Vec<Piece> {
 fn publics() -> Vec<Piece> {
     [
         Public::Cross, Public::MarketHall, Public::Church { wide: 70, spire: false }, Public::Church { wide: 110, spire: true }, Public::School { decade: 187 },
-        Public::School { decade: 196 }, Public::University, Public::TownHall, Public::Hospital { decade: 188 }, Public::Hospital { decade: 197 }, Public::CareHome,
+        Public::School { decade: 196 }, Public::University { decade: 181 }, Public::University { decade: 190 }, Public::University { decade: 197 }, Public::TownHall, Public::Hospital { decade: 188 }, Public::Hospital { decade: 197 }, Public::CareHome,
         Public::Bank, Public::DepartmentStore, Public::ShoppingCentre, Public::CarPark, Public::Bandstand, Public::Grave, Public::Fountain,
     ]
     .into_iter()
@@ -128,7 +128,7 @@ fn publics() -> Vec<Piece> {
 
 fn farms() -> Vec<Piece> {
     [
-        FarmPart::Barn { decade: 178, wide: 0 }, FarmPart::Barn { decade: 194, wide: 0 }, FarmPart::Rick, FarmPart::DutchBarn, FarmPart::Silo, FarmPart::SteelShed { wide: 0 },
+        FarmPart::Barn { decade: 178, wide: 0 }, FarmPart::Barn { decade: 194, wide: 0 }, FarmPart::Rick, FarmPart::DutchBarn, FarmPart::Silo { decade: 194 }, FarmPart::Silo { decade: 199 }, FarmPart::Byre { decade: 180 }, FarmPart::Granary, FarmPart::SlurryStore, FarmPart::Mast, FarmPart::SteelShed { wide: 0 },
         FarmPart::Parlour, FarmPart::Corral, FarmPart::GrainStore, FarmPart::Woodpile, FarmPart::Privy,
     ]
     .into_iter()
@@ -197,15 +197,15 @@ fn vehicles() -> Vec<Piece> {
 fn ways() -> Vec<Piece> {
     let (long, high) = (400, 80);
     let mut all = vec![
-        WayPart::StoneArch { long, high }, WayPart::TimberBridge { long: 200, high: 30 }, WayPart::IronBridge { long: 300, high }, WayPart::Truss { long: 600, high }, WayPart::ConcreteBridge { long, high },
-        WayPart::Pier { high: 200, ink: Ink::GreyStone }, WayPart::TunnelMouth { rail: true }, WayPart::TunnelMouth { rail: false }, WayPart::Lock { high: 40 }, WayPart::LockCottage,
+        WayPart::StoneArch { long, high, ink: Ink::GreyStone }, WayPart::StoneArch { long, high: 180, ink: Ink::RedBrick }, WayPart::TimberBridge { long: 200, high: 30 }, WayPart::IronBridge { long: 300, high }, WayPart::Truss { long: 600, high }, WayPart::ConcreteBridge { long, high },
+        WayPart::Pier { high: 200, ink: Ink::GreyStone }, WayPart::TunnelMouth { rail: true, decade: 185, ink: Ink::RedBrick }, WayPart::TunnelMouth { rail: true, decade: 186, ink: Ink::GreyStone }, WayPart::TunnelMouth { rail: true, decade: 195, ink: Ink::Concrete }, WayPart::TunnelMouth { rail: true, decade: 200, ink: Ink::Concrete }, WayPart::TunnelMouth { rail: false, decade: 180, ink: Ink::GreyStone }, WayPart::Lock { high: 40 }, WayPart::LockCottage,
     ];
     all.extend([(0, 185), (1, 186), (2, 188), (3, 189), (2, 197)].map(|(size, decade)| WayPart::Station { size, decade }));
     all.extend([WayPart::SignalBox, WayPart::Signal, WayPart::BufferStop, WayPart::Crossing, WayPart::Quay { long: 300 }, WayPart::Lighthouse]);
     all.extend([180, 190, 200].map(|decade| WayPart::HarbourCrane { decade }));
     all.extend([WayPart::Pylon, WayPart::Substation]);
     all.extend([0, 1, 2].map(|kind| WayPart::Lamp { kind }));
-    all.extend([WayPart::TollHouse, WayPart::PetrolStation, WayPart::MarketStall]);
+    all.extend([WayPart::WindingHouse, WayPart::EngineShed, WayPart::TollHouse, WayPart::PetrolStation, WayPart::MarketStall]);
     all.into_iter().map(|part| piece(PieceWhat::Way(part), 1)).collect()
 }
 

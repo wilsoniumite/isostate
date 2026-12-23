@@ -328,6 +328,22 @@ pub(crate) fn make(b: &mut Blocks, p: &PlantPart, [w, d, t]: [f32; 3], turn: u8)
                 b.stand(vec3(0.0, t, z - d * 0.12), w, 0.4, 1.0, Ink::PaleStone);
             }
         }
+        PlantWhat::WaterTower => {
+            let (head, r) = (t * 0.72, w * 0.36);
+            for i in 0..b.sides(6) {
+                let a = i as f32 / b.sides(6) as f32 * std::f32::consts::TAU;
+                b.bar(vec3(a.cos() * r, 0.0, a.sin() * r), vec3(a.cos() * r, head, a.sin() * r), 0.5, p.wall);
+            }
+            b.drum(Vec3::Y * head, w, w, t * 0.22, round, p.wall, None);
+            b.drum(Vec3::Y * (head + t * 0.22), w, w * 0.1, t * 0.06, round, p.wall, Some(p.wall));
+        }
+        PlantWhat::Stacks => {
+            for x in 0..4 {
+                for z in 0..2 {
+                    b.stand(vec3(w * (-0.375 + 0.25 * x as f32), 0.0, d * (-0.25 + 0.5 * z as f32)), w * 0.2, d * 0.4, t * if (x + z + turn as usize) % 3 == 0 { 0.6 } else { 1.0 }, p.wall);
+                }
+            }
+        }
         PlantWhat::Glasshouse => {
             let (lo, hi) = (vec3(-w / 2.0, 0.0, -d / 2.0), vec3(w / 2.0, t, d / 2.0));
             let rise = d * 0.3;

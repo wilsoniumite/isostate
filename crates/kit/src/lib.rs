@@ -165,16 +165,24 @@ pub enum PlantWhat {
     Tank, Gasholder, Silo, Column, Vat, CoolingTower, Pond, Conveyor, PipeBridge, YardCrane, Gantry, Transformers, Wall, Gate, Slipway, Turbine, PanelRow, Reactor, Dam,
     /// A house of glass for what wants a warmer sky, and a stack of the steel boxes that ships carry.
     Glasshouse, Boxes,
+    /// Water held up high for a town or a works, and goods stacked in the open.
+    WaterTower, Stacks,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum MinePart { HorseGin, EngineHouse, Headframe { steel: bool, tall: u16 }, WindingTower, Washery, Adit, Derrick, NoddingPump, Wellhead, Sluice, SaltPans, Tip { wide: u16, tall: u16, green: bool }, Digger { decade: u8 } }
+pub enum MinePart { HorseGin, EngineHouse, Headframe { steel: bool, tall: u16 }, WindingTower, Washery, Adit, Derrick { decade: u8 }, NoddingPump, Wellhead { decade: u8 }, Sluice, SaltPans, Tip { wide: u16, tall: u16, green: bool }, Digger { decade: u8 },
+    /// Afloat on the pond it digs before it and fills behind it, and the tall timber house where
+    /// gravel is washed on its way down.
+    Dredge, WashHouse }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum Public { Cross, MarketHall, Church { wide: u16, spire: bool }, School { decade: u8 }, University, TownHall, Hospital { decade: u8 }, CareHome, Bank, DepartmentStore, ShoppingCentre, CarPark, Bandstand, Grave, Fountain }
+pub enum Public { Cross, MarketHall, Church { wide: u16, spire: bool }, School { decade: u8 }, University { decade: u8 }, TownHall, Hospital { decade: u8 }, CareHome, Bank, DepartmentStore, ShoppingCentre, CarPark, Bandstand, Grave, Fountain }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy }
+pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo { decade: u8 }, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy,
+    /// A low range for cattle or carts, a store of corn on stones that rats cannot climb, a wide open
+    /// tank, and the mast that steers a tractor with nobody on it.
+    Byre { decade: u8 }, Granary, SlurryStore, Mast }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, Row { ink: Ink, tall: u8 } }
@@ -203,9 +211,11 @@ pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Anim
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WayPart {
     /// So long a piece, so high, of an ink.
-    StoneArch { long: u16, high: u16 }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
-    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool }, Lock { high: u16 }, LockCottage, Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
+    StoneArch { long: u16, high: u16, ink: Ink }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
+    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool, decade: u8, ink: Ink }, Lock { high: u16 }, LockCottage, Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
     Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation, MarketStall,
+    /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
+    WindingHouse, EngineShed,
 }
 
 pub trait Kit: Send + Sync {

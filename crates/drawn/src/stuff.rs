@@ -6,7 +6,7 @@
 
 use crate::old::houses::roof::{Cover, Roof};
 use crate::old::houses::{Street, Told};
-use crate::old::{Colour, Palette, Seed};
+use crate::old::{Colour, Palette, Rgba, Seed};
 use crate::taken::marks;
 use kit::Ink;
 use std::sync::OnceLock;
@@ -40,7 +40,9 @@ fn of_a_house() -> &'static Palette {
 }
 
 /// What a house is told of its walls and its roof.
-pub(crate) struct Dress { pub palette: Palette, pub street: Street, pub roof: Roof, pub upland: bool }
+/// `wall` and `tile` are its wall and its roof as plain colours, for what is built without the old
+/// houses' own choosing.
+pub(crate) struct Dress { pub palette: Palette, pub street: Street, pub roof: Roof, pub upland: bool, pub wall: Rgba, pub tile: Rgba }
 
 /// Luck in choosing one of a few tints.
 fn of<T: Copy>(list: &[T], n: u32) -> T { list[n as usize % list.len()] }
@@ -134,5 +136,10 @@ pub(crate) fn dress(wall: Ink, roof: Ink, year: i32, framed: bool, own: u32, row
     let weathering = of(&[0, 1, 2, 1, 0, 2, 3, 1], if matches!(told, Told::Brick) { row } else { own });
     // What was built in one go has no manners of its own: a hipped end belongs to the end of a row.
     let family = if alike { None } else { Some(Seed::of(400 + row)) };
-    Dress { palette: p, street: Street { family, told: Some(told) }, roof: Roof { cover, weathering: if alike { of(&[0, 1, 1, 2], row) } else { weathering } }, upland: stone }
+    let tile = match (tiles, cover) {
+        (Some(t), _) => t[own as usize % 2],
+        (None, Cover::Thatch) => p.thatch.farmhouse,
+        _ => of(&[p.roofs.tile_red, p.roofs.tile_orange, p.roofs.tile_red, p.roofs.tile_dark], own),
+    };
+    Dress { wall: *col, tile: *tile, palette: p, street: Street { family, told: Some(told) }, roof: Roof { cover, weathering: if alike { of(&[0, 1, 1, 2], row) } else { weathering } }, upland: stone }
 }
