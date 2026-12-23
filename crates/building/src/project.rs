@@ -715,23 +715,30 @@ impl Project {
     }
 
     /// Draws up again what is still to do, at the prices of today: what was begun in brick
-    /// may go on in stone. But not in what is no more to be had than the brick: where a roof
-    /// waits for timber and nobody within reach has any, the only stuff left with a price may be
-    /// gold.
+    /// may go on in stone. But not in what is no more to be had than the brick, and not in what
+    /// would cost more than the whole is worth: where a roof waits for timber and nobody within
+    /// reach has any, the only stuff that somebody sells may be gold. Then it waits.
     pub fn draw_again(&mut self, look: &Look) {
         let Some(drawn) = self.draw(look) else { return };
         if drawn.stages.len() != self.stages.len() { return; }
-        let mut made_of = drawn.made_of;
-        for (old, new) in self.stages.iter_mut().zip(drawn.stages) {
+        let (was, was_of) = (self.stages.clone(), self.made_of.clone());
+        self.made_of = drawn.made_of;
+        let mut others: Vec<usize> = Vec::new();
+        for (i, new) in drawn.stages.into_iter().enumerate() {
+            let old = &mut self.stages[i];
             if old.is_done() || old.name != new.name { continue; }
-            let other = new.goods.iter().any(|(g, _)| !old.goods.iter().any(|o| o.0 == *g));
-            if other && new.goods.iter().any(|(g, _)| !cost::is_to_be_had(look, self.town, *g)) {
-                if let (Some(m), Some(was)) = (made_of.iter_mut().find(|m| m.0 == old.name), self.made_of.iter().find(|m| m.0 == old.name)) { m.1 = was.1; }
-                continue;
-            }
+            if new.goods.iter().any(|(g, _)| !old.goods.iter().any(|o| o.0 == *g)) { others.push(i); }
             *old = Stage { done: old.done, lacks: old.lacks, ..new };
         }
-        self.made_of = made_of;
+        let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth(look);
+        for i in others {
+            let had = |g: &GoodId| cost::is_to_be_had(look, self.town, *g);
+            if !too_dear && self.stages[i].goods.iter().all(|(g, _)| had(g)) { continue; }
+            let of = |list: &[(String, Option<MaterialId>)], name: &str| list.iter().find(|m| m.0 == name).map(|m| m.1);
+            if let Some(material) = of(&was_of, &was[i].name)
+                && let Some(m) = self.made_of.iter_mut().find(|m| m.0 == was[i].name) { m.1 = material; }
+            self.stages[i] = was[i].clone();
+        }
         self.rather = drawn.rather;
         self.fresh = true;
     }
