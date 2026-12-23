@@ -60,7 +60,11 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
             let now = &town.trades[t.index()];
             // Learnt by doing it, so only where there is work of the kind.
             let place = if now.jobs > 0.0 || now.short > 0.0 { 1.0 } else { ctx.given(&WITHOUT_WORK) };
-            k.learnt += (years * now.speed * place) as f32;
+            // Whoever came with too little school for it learns to write and to reckon at the same
+            // desk: a clerk's boy, a surgeon's apprentice, one who helps the curate with the small ones.
+            let letters = if ctx.kit.trade(t).school > k.school as f64 + 1.0 { ctx.given(&LETTERS_BESIDE) } else { 0.0 };
+            k.school += (years * letters) as f32;
+            k.learnt += (years * now.speed * place * (1.0 - letters)) as f32;
         }
     }
     g.school_need = need as f32;
@@ -137,8 +141,10 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<f64> {
         .map(|t| {
             let kit = &ctx.kit.trades[t];
             let ours = g.kind.trade == Some(TradeId::new(t));
-            // The school has to be behind them, but for what is learnt by the way.
-            if kit.school > school + 1.0 {
+            // The school has to be behind them, but for what is learnt by the way; or there has to be
+            // somebody here who lives by it and takes them on. So a country without a school has
+            // clerks and teachers all the same, and when it wants schools there is who can teach.
+            if kit.school > school + 1.0 && town.trades[t].hands <= 0.0 {
                 return 0.0;
             }
             let mut w = worth(ctx, town, t, age, school, patience);

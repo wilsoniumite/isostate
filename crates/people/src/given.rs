@@ -168,6 +168,9 @@ base::givens! { pub GIVENS:
     TOO_OLD = 32.0, "years", Chosen, "a guess: a family cannot live on a learner's pay";
     /// How much of a trade a child has seen at home before it takes it up.
     WATCHED = 0.4, "share", Chosen, "a guess";
+    /// Of the time that somebody with too little school spends beside a clerk, a surgeon or a teacher
+    /// to learn the trade, so much goes into letters and sums, and counts as school.
+    LETTERS_BESIDE = 0.5, "share", Unchecked, "from memory: articled clerks and surgeons' apprentices of the 18th century served five to seven years and came with little more than reading";
     /// How quickly a trade is learnt where there is no work of the kind.
     WITHOUT_WORK = 0.2, "share", Chosen, "a guess: from a father who used to do it";
     /// The part of a year for pay that a wife works, over a life with children in it.

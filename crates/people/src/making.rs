@@ -85,6 +85,8 @@ pub(crate) struct Untried {
     pub trade: Option<TradeId>,
     /// How readily it comes to mind, beside the others.
     pub likely: f64,
+    /// Somebody here asks for it, in vain.
+    pub asked: bool,
 }
 
 /// What a group makes at home.
@@ -225,7 +227,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
             if asked || !serves.is_empty() || all.find.used_by.get(good).is_some_and(|u| !u.is_empty()) {
                 let needed = serves.iter().any(|(w, _)| all.wants[*w].least > 0.0);
                 let likely = if asked { 10.0 } else if needed { 4.0 } else if !serves.is_empty() { 2.0 } else { 1.0 };
-                town.untried.push(Untried { recipe: id, trade, likely });
+                town.untried.push(Untried { recipe: id, trade, likely, asked });
             }
             continue;
         }
@@ -507,10 +509,19 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
                 }
             }
             let best = good.iter().map(|x| x.1 * x.2).fold(0.0, f64::max);
+            // Whoever sits idle, and could not live by anything that is made here already, hears what
+            // people ask for in vain and makes that. So a chain begins at its far end, with somebody who
+            // wants a spade, and is followed back to the iron and the ore.
+            let feeds = g.bench.as_ref().is_some_and(|b| !b.steps.is_empty() && b.brought / spare > floor);
+            if best <= floor && !begun && !feeds {
+                let in_vain: Vec<f64> = town.untried.iter().map(|u| if u.asked && hours_of(ctx, g, u.recipe).is_some() { 1.0 } else { 0.0 }).collect();
+                found = luck.nth(5).pick(&in_vain).map(|n| town.untried[n].recipe);
+                trial = found.is_some();
+            }
             // Staying at what one does is worth something: the wheel stands there already.
             // It is weighed by all the hours there are to spare, like the others: a bench that
             // sells a little very dearly leaves most hands idle.
-            let now = g.bench.as_ref().filter(|b| !b.steps.is_empty()).map(|b| (b.brought / spare, b.an_hour()));
+            let now = g.bench.as_ref().filter(|b| found.is_none() && !b.steps.is_empty()).map(|b| (b.brought / spare, b.an_hour()));
             let bears = 1.0 + ctx.given(&BEARS);
             if best > floor && now.is_none_or(|(brings, _)| best > brings * bears) {
                 let weights: Vec<f64> = good.iter().map(|x| crate::shelf::cube(x.1 * x.2 / best)).collect();

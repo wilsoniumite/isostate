@@ -84,6 +84,9 @@ struct Fresh {
 /// board: feed, the wear of horses and carts, and the hours of whoever goes with them.
 pub fn usual_carts(look: &Look) -> board::Takes { fares::usual_carts(look) }
 
+/// Tonnes and kilometres a year on the round out to so many villagers, and back with what they sell.
+pub fn usual_rounds(look: &Look, villagers: f64) -> f64 { fares::first_rounds(look, villagers) }
+
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
 

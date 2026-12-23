@@ -7,7 +7,7 @@ use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
-use crate::opening::ages;
+use crate::opening::{self, ages};
 use crate::purse::{heads, set_worth, units};
 use crate::shelf::cube;
 use crate::town::{Ages, Ctx, Town, year_of};
@@ -170,7 +170,7 @@ impl Households for Folk {
         let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages, false);
         let g = self.crowd(&ctx, &self.towns[town.index()], lives, trade, school);
         let each = cost::WORK_DAYS / g.heads().max(1) as f64;
-        HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each }
+        HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each, house: g.able.house as f64 * each }
     }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
     fn lives(&self, trade: TradeId) -> (LivesOn, f64) {
@@ -184,6 +184,11 @@ impl Households for Folk {
         (t.quick || t.at_home).then(|| 1.0 + t.work * 0.5)
     }
     fn at_a_bench(&self, recipe: RecipeId) -> bool { self.kit.crafts.binary_search(&recipe).is_ok() }
+    fn larder(&self, look: &Look, town: TownId) -> Vec<(GoodId, f64)> {
+        // A head eats somewhat less than a grown one: there are many children.
+        const EATS: f64 = 0.8;
+        opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, look.given(&FIRST_FOOD_WEEKS)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
+    }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {
         // Landlords everywhere, masters where there is a town to sell in.

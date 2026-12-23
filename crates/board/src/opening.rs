@@ -39,7 +39,17 @@ pub struct Opening {
     /// What a usual year of the old country takes and gives, in the order of the towns. Worked
     /// out once, before anybody opens.
     pub year: Vec<TownYear>,
+    /// How the ground lies for that.
+    pub laid_out: LaidOut,
 }
+
+/// How far the plough has gone in the old country, and how much of its grass is mown, beside what one
+/// farmer by himself would do at the first prices: as much as there were buyers for. Found with the
+/// plan, and `fields` lays the ground out by it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LaidOut { pub ploughed: f64, pub mown: f64 }
+
+impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0 } } }
 
 /// So much of each good and so many hours of each trade, in a year.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -66,7 +76,14 @@ pub struct HandHours {
     pub own: f64,
     pub other: f64,
     pub kitchen: f64,
+    /// And what the house itself takes: cooking, washing, small children.
+    pub house: f64,
 }
+
+/// Where the hours of a head go in a usual year: on the land, own or another's; for hire elsewhere;
+/// at a bench at home; in the house. What is left nobody has work for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SpentHours { pub land: f64, pub hire: f64, pub bench: f64, pub house: f64, pub left: f64 }
 
 /// What a head of people who live in one way buys in a year, and has.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -96,6 +113,8 @@ pub trait Households: Sync {
     fn slowness(&self, trade: TradeId) -> Option<f64>;
     /// Can this be made with what stands in every house?
     fn at_a_bench(&self, recipe: RecipeId) -> bool;
+    /// What lies in a larder on the first day, a head.
+    fn larder(&self, look: &crate::Look, town: TownId) -> Vec<(GoodId, f64)>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
     /// Landlords, and masters, as a share of the people of a town of which so large a part lives
@@ -137,6 +156,9 @@ pub struct TownYear {
     /// Measures that all who live and work here use in a year, and what comes about here.
     pub uses: Vec<(GoodId, f64)>,
     pub makes: Vec<(GoodId, f64)>,
+    /// Measures for each head that lie in the larders on the first day. The rest of the harvest is in
+    /// the barns.
+    pub larder: Vec<(GoodId, f64)>,
     /// What is brought from other towns.
     pub comes: Vec<(GoodId, TownId, f64)>,
     /// Tonnes and kilometres that the carriers of this town go for others.
@@ -152,6 +174,8 @@ pub struct FolkYear {
     pub share: f64,
     /// Years at school of the grown.
     pub school: f64,
+    /// Where a head's hours go. Whoever parts the land between families and great farms parts `land`.
+    pub hours: SpentHours,
     /// Pounds a head and year: from wages, from what they make at home, from what they own.
     pub income: [f64; 3],
     /// Measures a head that they use up in a year, and things that stand in their houses.

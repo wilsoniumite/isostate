@@ -40,17 +40,21 @@ const LIVING: f32 = 0.22;
 /// a stair from next to nothing to more than anybody would give. The prices of everything are
 /// followed back once for each step.
 const LET_FOR: f64 = 20.0;
-const A_STEP: f64 = 1.6;
-const STEPS: usize = 14;
+const A_STEP: f64 = 2.2;
+const STEPS: usize = 9;
 /// How often households, makers and farmers are asked what they would use and grow before what
 /// ground is let for has settled; how far it goes at once to where there is as much ground as is
 /// wanted, and how far what is wanted goes to the last answer.
-const TRIED: usize = 14;
-const TOWARDS: f64 = 0.6;
+const TRIED: usize = 12;
+const TOWARDS: f64 = 0.3;
+/// And how far the plough goes, which is the other half of it.
+const CLEARED: f64 = 0.7;
 const LAST: f64 = 0.6;
 /// How far the price of something of which there is only so much goes at once to where as much of
 /// it is wanted as there is.
 const SCARCE: f64 = 0.5;
+/// And each time so much less far.
+const CALMS: f64 = 0.92;
 /// Rounds in which the plan of the year follows the prices each time, and those in which it
 /// closes when they stand.
 const FOLLOWS: usize = 3;
@@ -117,7 +121,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     // known in them, so that everybody's sums are those of later days.
     world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
     world.what_is_known(&opening);
-    opening.year = world.think_out(&opening);
+    (opening.year, opening.laid_out) = world.think_out(&opening);
 
     told.next(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
@@ -177,7 +181,7 @@ impl World {
     ///
     /// What nobody can have in this country, because it does not grow in its climate or lies in no
     /// hill of it, has no price, and nobody asks for it (design page 10).
-    fn think_out(&mut self, opening: &Opening) -> Vec<board::TownYear> {
+    fn think_out(&mut self, opening: &Opening) -> (Vec<board::TownYear>, board::LaidOut) {
         let goods = self.facts.goods.len();
         // Every sum of a day goes by one sheet of prices (`cost`). Here they are tried one after
         // another on the same day, so each trial is a night of its own, and the last of them is the
@@ -187,7 +191,8 @@ impl World {
         let on_table = cost::food_in(&self.facts);
         // For how much a hectare is let in each town, by the steps of the stair, and what is not to
         // be had here.
-        let mut lets = vec![STEPS as f64 / 2.0; opening.towns.len()];
+        let usual = matter::Terms::default().hectare_hours;
+        let mut lets = vec![maths::ln(usual / LET_FOR) / maths::ln(A_STEP); opening.towns.len()];
         let mut never = vec![false; goods];
         // The facts as they hold on this ground.
         let mut here = (*self.facts).clone();
@@ -222,7 +227,7 @@ impl World {
             for (g, over) in year.wanted_over(&asks.with(), &country.beside()) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug by whoever will pay for the digging is worth no less than that.
-                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE)).filter(|x| *x > at_the_pit[g.index()]); }
+                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > at_the_pit[g.index()]); }
             }
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
@@ -233,6 +238,7 @@ impl World {
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
             let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS;
+            country.clear(CLEARED);
             for (at, hours) in lets.iter_mut().zip(country.next_worth(&worth, &grown, &eaten, 0.3)) { *at = (back(&corn, hours) + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
             if std::env::var("DBG").is_ok() { eprintln!("TRY let {:.2} corn {:.0} owners {:.0} crowded {:.2} grown {:.0} eaten {:.0}", lets.iter().sum::<f64>() / lets.len() as f64, between(&corn, lets[0]), year.owners_have(), country.crowded(), grown.iter().sum::<f64>(), eaten.iter().sum::<f64>()); }
         }
@@ -247,7 +253,7 @@ impl World {
         let asks = self.asks(opening, &mut country, &wanted);
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
-        year.write(&look, opening, &asks.with())
+        (year.write(&look, opening, &asks.with()), country.laid_out())
     }
 
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The
@@ -260,7 +266,13 @@ impl World {
             all.goods.extend(more.goods);
             all.hours.extend(more.hours);
         }
-        Asks { folk: people::Folk::of(&look, opening), land: country.year(&look, wanted), upkeep, carts: trade::usual_carts(&look) }
+        let carts = trade::usual_carts(&look);
+        for (all, town) in upkeep.iter_mut().zip(&opening.towns) {
+            let km = trade::usual_rounds(&look, town.country_people as f64);
+            all.goods.extend(carts.goods.iter().map(|(g, n)| (*g, n * km)));
+            all.hours.extend(carts.hours.iter().map(|(t, n)| (*t, n * km)));
+        }
+        Asks { folk: people::Folk::of(&look, opening), land: country.year(&look, wanted), upkeep, carts }
     }
 
     /// What is dug costs in each town what it costs to bring it there.
@@ -350,7 +362,7 @@ impl World {
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
         let terms = matter::Terms { learning, patience, year_hours, hectare_hours: rent };
         let known = |idea: IdeaId| facts.ideas[idea].year <= FIRST_YEAR;
-        let set: Vec<(GoodId, f64)> = facts.goods.ids().filter_map(|g| Some((g, fetch[g.index()]?))).collect();
+        let set: Vec<(GoodId, f64)> = facts.goods.ids().filter_map(|g| if never[g.index()] { Some((g, f64::INFINITY)) } else { Some((g, fetch[g.index()]?)) }).collect();
         let hours = matter::costs_beside(facts, &known, &terms, &set);
         let years = |t: &facts::Trade| t.school_years + t.work_years;
         let least = facts.trades.rows().iter().map(years).fold(f64::INFINITY, f64::min);

@@ -183,6 +183,8 @@ fn plan(world: &World, setup: &Setup, all: bool) {
     }
     let sum = |f: &dyn Fn(&board::TownYear) -> f64| years.iter().map(f).sum::<f64>();
     println!("  hours a head: wanted for hire {:.0}, at home {:.0}; those who live by a trade have {:.0} in it", sum(&|y| y.wanted.iter().sum()) / whole, sum(&|y| y.at_home.iter().sum()) / whole, sum(&|y| y.had.iter().sum()) / whole);
+    let of = |f: &dyn Fn(&board::SpentHours) -> f64| years.iter().zip(&heads).map(|(y, n)| y.folk.iter().map(|w| w.share * f(&w.hours)).sum::<f64>() * n).sum::<f64>() / whole;
+    println!("  hours of a head: on the land {:.0}, for hire {:.0}, at the bench {:.0}, in the house {:.0}, left over {:.0}", of(&|h| h.land), of(&|h| h.hire), of(&|h| h.bench), of(&|h| h.house), of(&|h| h.left));
     println!("  tonnes and kilometres between towns, a head: {:.1}", sum(&|y| y.hauls) / whole);
     // Where the purse goes, for those who earn and for those who own: by the want that a good is
     // first of all bought for, in hundredths; and the dearest goods in it.

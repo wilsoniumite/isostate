@@ -219,10 +219,9 @@ pub(crate) fn first(look: &Look) -> Rates {
     rates(look, fares.iter().map(|f| f.rate).collect())
 }
 
-/// Tonne-kilometres a year that carriers of an old country are used to: between one town and the
-/// next, for everybody, and out to the villages, for those who live there. By this the first
-/// yards are filled.
-pub(crate) fn first_hauls(look: &Look, people: f64, villagers: f64) -> [f64; 2] { [people * look.given(&FIRST_HAULS), villagers * look.given(&FIRST_ROUNDS)] }
+/// Tonne-kilometres a year that carriers of an old country are used to on the round out to the
+/// villages, for so many who live there. What goes from town to town is in the plan.
+pub(crate) fn first_rounds(look: &Look, villagers: f64) -> f64 { villagers * look.given(&FIRST_ROUNDS) }
 
 /// What one tonne takes for each kilometre on the roads that carts have worn, at the first prices:
 /// what is worn out and burnt, and the hours of the hands. They are paid for the days on which

@@ -24,7 +24,7 @@ use crate::mine;
 use crate::open::Outcrop;
 use crate::sums::{known, plant_of};
 use base::*;
-use board::{FolkYear, HandHours, Households, LivesOn, Look, Opening, Takes, TownYear, WorkPlace, WorkYear, YearAsks};
+use board::{FolkYear, HandHours, Households, LivesOn, Look, Opening, SpentHours, Takes, TownYear, WorkPlace, WorkYear, YearAsks};
 use facts::load::suits;
 use facts::{BuildKind, Task, Travels};
 use rayon::prelude::*;
@@ -71,6 +71,7 @@ struct Living {
     school: f64,
     share: f64,
     hours: HandHours,
+    spent: SpentHours,
     income: [f64; 3],
 }
 
@@ -132,7 +133,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), income: [0.0; 3] }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), spent: SpentHours::default(), income: [0.0; 3] }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -614,6 +615,20 @@ impl<'a> Plan<'a> {
             for (trade, part) in [(self.field, country), (self.common, 1.0 - country)] {
                 if let Some(w) = folk.iter_mut().find(|w| w.trade.is_some() && w.trade == trade) { w.share += over * part; }
             }
+            for w in folk.iter_mut() {
+                let h = w.hours;
+                let mut out = SpentHours { house: h.house, bench: h.kitchen * busy, hire: h.other * called, ..SpentHours::default() };
+                if let Some(k) = w.trade {
+                    let there = (w.share * h.own * n).max(1e-9);
+                    let wants = [hire[k.index()], own_bench[k.index()]].map(|x| x * if asks.folk.quick(k) { 1.0 - by_others } else { 1.0 });
+                    let less = (there / wants.iter().sum::<f64>().max(1e-9)).min(1.0);
+                    let [away, home] = wants.map(|x| x * less / there * h.own);
+                    if self.field == Some(k) { out.land += away } else { out.hire += away }
+                    out.bench += home;
+                }
+                out.left = (h.own + h.other + h.kitchen + h.house - out.house - out.bench - out.hire - out.land).max(0.0);
+                w.spent = out;
+            }
             sums.push(sum);
         }
         sums
@@ -633,7 +648,7 @@ impl<'a> Plan<'a> {
                     .filter(|w| w.share > 0.0)
                     .map(|w| {
                         let basket = self.asks.folk.basket(self.look, id, w.lives, w.trade, w.school, w.income.iter().sum());
-                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, income: w.income, uses: basket.uses, stands: basket.stands }
+                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: basket.uses, stands: basket.stands }
                     })
                     .collect();
                 let mut work = Vec::new();
@@ -677,6 +692,7 @@ impl<'a> Plan<'a> {
                     land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
+                    larder: self.asks.folk.larder(self.look, id),
                     comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), f.3)).collect(),
                     hauls: hauls[t],
                 }
