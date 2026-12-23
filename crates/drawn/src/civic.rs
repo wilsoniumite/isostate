@@ -10,6 +10,7 @@ use crate::hand::*;
 use crate::old::Rgba;
 use crate::old::colour::shade;
 use crate::old::kit::End;
+use crate::taken::marks;
 use kit::{Detail, Mesh, Public};
 
 pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
@@ -28,6 +29,7 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
         Public::Bandstand => bandstand(&mut h),
         Public::Fountain => fountain(&mut h),
         Public::Grave => grave(&mut h),
+        Public::Cross => cross(&mut h),
         _ => return None,
     }
     h.done()
@@ -1074,12 +1076,12 @@ fn liner(h: &mut Hand) {
 }
 
 /// Nobody needs a window to buy a coat by lamplight: a wall of cast panels over the doors, and later
-/// a skin of pierced metal that glows.
+/// a skin of pierced metal, which has the colour of bronzed glass and is none: no lamp shines through.
 fn sealed_box(h: &mut Hand, decade: u8) {
     let p = h.pal;
     let late = decade >= 200;
     let (w, d, t) = (38.0, 28.0, 17.0);
-    let base = if late { *p.modern.bronze_glass } else { *p.modern.concrete };
+    let base = if late { let c = *p.modern.bronze_glass; [c[0], c[1], c[2], marks::METAL] } else { *p.modern.concrete };
     let at = [0.0; 3];
     h.body(&Body { foot: false, ..Body::new([0.0, 4.4, 0.0], [w, d, t - 4.4], base, base, *p.modern.mullion).top(Top::Flat(0.8), *p.modern.felt) });
     h.body(&Body::new(at, [w - 1.6, d - 1.6, 4.4], *p.modern.mullion, base, *p.modern.mullion));
@@ -1143,6 +1145,19 @@ fn decks(h: &mut Hand) {
 }
 
 // ---------------------------------------------------------------- in squares and yards
+
+/// Where the market was first held: a cross on steps.
+fn cross(h: &mut Hand) {
+    let stone = *h.pal.stone.market_cross;
+    if h.far() { return h.block([0.0; 3], [0.5, 0.5, 4.1], stone); }
+    h.block([0.0; 3], [2.2, 2.2, 0.3], shade(stone, 0.94));
+    h.block([0.0, 0.3, 0.0], [1.6, 1.6, 0.27], stone);
+    h.block([0.0, 0.57, 0.0], [1.0, 1.0, 0.3], shade(stone, 0.94));
+    h.drum([0.0, 0.87, 0.0], 0.24, 0.18, 1.75, 8, stone, None);
+    h.block([0.0, 2.56, 0.0], [0.6, 0.6, 0.22], shade(stone, 0.9));
+    h.block([0.0, 2.78, 0.0], [0.32, 0.32, 1.32], stone);
+    h.block([0.0, 3.2, 0.0], [1.5, 0.3, 0.34], stone);
+}
 
 fn bandstand(h: &mut Hand) {
     let p = h.pal;

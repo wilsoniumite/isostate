@@ -966,7 +966,8 @@ fn stacks(h: &mut Hand, o: &Told) {
                 let (x, z) = (-o.w * 0.5 + w * (a as f32 + 0.5), -o.d * 0.5 + d * (b as f32 + 0.5));
                 let up = if h.luck(n + 9) < 0.35 { 1 } else { (o.t / 0.9).round().clamp(1.0, 3.0) as usize };
                 for i in 0..up {
-                    let c = shade(if h.luck(n * 3 + i as i32) < 0.8 { *p.timber.planks } else { *p.vehicles.liveries_late[1] }, 0.9 + 0.16 * h.luck(n + 77 + i as i32));
+                    // Of wood, until crates are pressed out of something with a colour.
+                    let c = shade(if o.year < 1960 || h.luck(n * 3 + i as i32) < 0.8 { *p.timber.planks } else { *p.vehicles.liveries_late[1] }, 0.9 + 0.16 * h.luck(n + 77 + i as i32));
                     let (at, s) = ([x + 0.08 * (h.luck(n + 5) - 0.5), 0.9 * i as f32, z], [w * 0.84, d * 0.84, 0.86]);
                     h.block(at, s, c);
                     if h.near() { for e in [-1.0f32, 1.0] { h.block([at[0] + e * s[0] * 0.42, at[1] - 0.004, at[2]], [s[0] * 0.13, s[1] + 0.05, s[2] + 0.02], shade(c, 0.8)); } h.block([at[0], at[1] + 0.36, at[2]], [s[0] + 0.05, s[1] + 0.05, 0.13], shade(c, 0.8)); }
@@ -985,7 +986,8 @@ fn stacks(h: &mut Hand, o: &Told) {
             let (nx, w) = fits(o.w, 0.86);
             let (nz, d) = fits(o.d, 0.86);
             let up = if o.t > 1.5 { 2 } else { 1 };
-            let c = h.one(&[*p.timber.boards, *p.vehicles.liveries_late[1], *p.timber.boards, *p.vehicles.liveries_late[0]], 1);
+            // A cooper's barrel is of wood. The painted drum of steel came with the oil.
+            let c = if o.year < 1910 { h.one(&[*p.timber.boards, shade(*p.timber.boards, 0.88), shade(*p.timber.boards, 1.1)], 1) } else { h.one(&[*p.vehicles.liveries_late[1], *p.vehicles.liveries_late[0], *p.vehicles.engine], 1) };
             for a in 0..nx.min(h.by(24, 12, 5)) { for b in 0..nz.min(h.by(12, 8, 3)) { let n = (a * 20 + b) as i32; if h.luck(n) < 0.08 { continue; } let (x, z) = (-o.w * 0.5 + w * (a as f32 + 0.5), -o.d * 0.5 + d * (b as f32 + 0.5)); let high = if h.luck(n + 9) < 0.4 { 1 } else { up }; for i in 0..high { let y = 0.94 * i as f32; let s = h.by(9, 6, 4); h.turned([x, y, z], &[[r * 0.84, 0.0], [r * 1.04, 0.44], [r * 0.84, 0.9]], s, shade(c, 0.92 + 0.14 * h.luck(n + 77))); h.disc([x, y + 0.905, z], r * 0.84, s, [0.0, 1.0, 0.0], shade(c, 1.2)); if h.near() { for q in [0.2f32, 0.68] { h.turned([x, y, z], &[[r * 0.99, q], [r * 0.99, q + 0.06]], s, *p.iron.plate); } } } } }
         }
     }

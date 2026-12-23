@@ -34,7 +34,6 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
     let mut b = MeshBuf::default();
     let mut to = Taking::front();
     match p {
-        Public::Cross => { market::market_cross(&mut b, &site, lod, pal); }
         Public::MarketHall => { market::market_hall(&mut b, &site, lod, pal); to = to.scaled(1.45); }
         Public::Church { wide, spire } => {
             let told = if *wide > 0 { f32::from(*wide) / 10.0 } else { 9.0 };
