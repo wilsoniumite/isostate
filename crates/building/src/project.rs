@@ -259,7 +259,7 @@ impl Project {
     /// Everything still to be paid, whatever has been spent already.
     pub fn still_to_pay(&self, look: &Look) -> f64 {
         let ground = if self.ground.is_had { 0.0 } else { self.ground.pays };
-        ground + self.takes(look, f64::MAX)
+        ground + self.takes(look, f64::MAX) + self.arrears(look)
     }
 
     /// The yearly return on what is still to be paid. The nearer the end, the more of it:
@@ -415,6 +415,11 @@ impl Project {
         look.books.owes(self.party()).into_iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum()
     }
 
+    /// What it owes its lenders since the last days on which they were to be paid. The books take
+    /// that out of its purse before it can buy a nail, so whoever gives coin to go on has to give
+    /// this too.
+    fn arrears(&self, look: &Look) -> f64 { look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d).behind.to_f64()).sum() }
+
     /// Interest and repayment, by the promises that stand.
     fn debts_a_week(&self, look: &Look) -> f64 {
         look.books
@@ -529,7 +534,7 @@ impl Project {
 
         let borrows = self.is_loan_day(look);
         if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
-            let short = self.takes(look, look.given(&given::RUNS_LOW)) - has;
+            let short = self.takes(look, look.given(&given::RUNS_LOW)) + self.arrears(look) - has;
             if short <= 0.0 { self.low_since = None; }
             if short > 0.0 && borrows { self.borrow(look, tray, short); }
             if short > 0.0 && self.is_weekday(look.day) { self.ask_the_owner(look, tray, purse, has); }

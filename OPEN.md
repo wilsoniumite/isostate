@@ -59,7 +59,7 @@ What each mender said of their own work, before anything had been run. Check in 
 
 * **Ways that get built (23 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
   country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`).
-  A canal takes four years there and more, because one town has to sell all its clay and lime.
+  There a pipeline takes nine months from the first spade at the longest, a canal a year or two, a railway two to three.
 * A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
 * Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
 * A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose
