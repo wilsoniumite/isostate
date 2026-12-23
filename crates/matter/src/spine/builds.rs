@@ -7,12 +7,13 @@ use super::draft::{Draft, add, asked, sooner};
 use super::fold::{Folder, UNSAID_YEARS};
 use super::hands::{Crew, Hands, add_crew};
 use super::told_out;
-use facts::{BuildKind, Grows, load, raw};
+use facts::{BuildKind, Does, Grows, load, raw};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct DraftPart {
     pub name: String,
     pub ways: Vec<Draft>,
+    pub shell: bool,
     pub grows: Grows,
     pub years: f64,
 }
@@ -41,6 +42,7 @@ pub(crate) struct DraftBuild<'a> {
 /// first reckoning of costs.
 pub(crate) fn all<'a>(file: &'a raw::File, hands: &Hands, mut folder: Option<&mut Folder<'_>>) -> Vec<DraftBuild<'a>> {
     let by_key: BTreeMap<&str, &raw::Build> = file.build.iter().map(|b| (b.key.as_str(), b)).collect();
+    let does: BTreeMap<&str, Does> = file.ask.iter().map(|a| (a.key.as_str(), a.does)).collect();
     file.build
         .iter()
         .map(|build| {
@@ -51,7 +53,7 @@ pub(crate) fn all<'a>(file: &'a raw::File, hands: &Hands, mut folder: Option<&mu
                 crew: hands.hours(&build.crew, &[], build.craft.as_deref()),
                 knows: build.knows.iter().cloned().collect(),
             };
-            let inside = Inside { by_key: &by_key, hands };
+            let inside = Inside { by_key: &by_key, does: &does, hands };
             inside.put(&mut whole, build, None, 1.0, "", &mut folder);
             whole
         })
@@ -60,10 +62,16 @@ pub(crate) fn all<'a>(file: &'a raw::File, hands: &Hands, mut folder: Option<&mu
 
 struct Inside<'a> {
     by_key: &'a BTreeMap<&'a str, &'a raw::Build>,
+    does: &'a BTreeMap<&'a str, Does>,
     hands: &'a Hands,
 }
 
 impl Inside<'_> {
+    /// Is a part nothing but walls, floors or a roof, by what is asked of its stuffs?
+    fn is_shell(&self, part: &raw::Part) -> bool {
+        let holds = |key: &String| matches!(self.does.get(key.as_str()), Some(Does::Wall | Does::Beam | Does::Arch | Does::Pier | Does::Roof));
+        !part.asks.is_empty() && part.asks.keys().all(holds)
+    }
     /// So many of one part, as one recipe.
     fn draft(&self, whole: &raw::Build, build: &raw::Build, part: &raw::Part, name: &str, times: f64) -> Draft {
         let mut draft = Draft {
@@ -110,7 +118,7 @@ impl Inside<'_> {
                     }
                 }
                 let years = if part.years > 0.0 { part.years } else { UNSAID_YEARS.value };
-                whole.parts.push(DraftPart { name: name.clone(), ways, grows, years });
+                whole.parts.push(DraftPart { name: name.clone(), ways, shell: self.is_shell(part), grows, years });
             }
             for (key, amount) in &part.builds {
                 // No build stands inside itself, or it would have been set aside.

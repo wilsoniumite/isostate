@@ -38,7 +38,7 @@ pub struct Eye<'a> {
 
 impl Eye<'_> {
     /// Coin there would be for a plan that earns so much a year on what is laid out.
-    fn could_pay(&self, back: f64) -> f64 { if self.asks { self.coin * joins(self.look, back) } else { self.coin } }
+    pub(crate) fn could_pay(&self, back: f64) -> f64 { if self.asks { self.coin * joins(self.look, back) } else { self.coin } }
     /// The part of what a plan needs with which it is begun: all of one's own, and of what
     /// others are asked for the part with which a list is full enough.
     fn begins_with(&self) -> f64 { if self.asks { self.look.given(&PROMISED) } else { 1.0 } }
@@ -100,6 +100,8 @@ pub struct Prospect {
     pub lode: Option<Working>,
     /// An old works that is bought instead of building one.
     pub buys: Option<WorksId>,
+    /// Only its walls are, and something else is put into them ([`crate::refit`]).
+    pub refits: bool,
     pub before: Vec<Before>,
     pub plot: Option<Plot>,
     pub power: Power,
@@ -132,7 +134,7 @@ impl Prospect {
     /// What the founder has to put up: a share of what stands, and the first stock whole.
     pub fn own(&self, look: &Look) -> f64 { (self.bill + self.ground) * (1.0 - look.given(&LENT)) + self.stock }
 
-    fn weigh_again(&mut self) {
+    pub(crate) fn weigh_again(&mut self) {
         let hope = Hope { a_year: self.earns, grows: 0.0, years: self.years, wait: self.months / 12.0, scrap: 0.0, patience: self.patience };
         self.worth = hope.worth() - self.outlay();
         self.back = hope.earns_on(self.outlay().max(1e-9));
@@ -213,7 +215,7 @@ pub fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build:
     Some(p)
 }
 
-fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId, size: f64, cartage: f64) -> Option<Prospect> {
+pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId, size: f64, cartage: f64) -> Option<Prospect> {
     let look = eye.look;
     let r = &look.facts.recipes[recipe];
     let b = &look.facts.builds[build];
@@ -248,6 +250,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
         size,
         lode: place.lode.map(|l| Working { open: mine::from_above(look, build), ..l }),
         buys: None,
+        refits: false,
         before: Vec::new(),
         plot: None,
         power: run.power.unwrap_or_default(),
@@ -404,6 +407,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         size: line.size,
         lode: w.lode,
         buys: Some(id),
+        refits: false,
         before: Vec::new(),
         plot: None,
         power: sum.power,

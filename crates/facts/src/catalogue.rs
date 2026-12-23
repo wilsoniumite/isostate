@@ -252,6 +252,9 @@ pub struct Build {
 pub struct BuildPart {
     pub name: String,
     pub ways: Vec<PartWay>,
+    /// Walls, floors or a roof: what is left standing when everything that worked in it has been
+    /// carried out, and serves for something else.
+    pub shell: bool,
     pub grows: Grows,
     /// Years it lasts as it is usually made. What one way of making it lasts stands there.
     pub years: f64,

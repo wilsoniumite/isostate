@@ -166,7 +166,11 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     // The whole sum takes a long evening. It is done for the few that look best.
     rough.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)).then(a.1.town.cmp(&b.1.town)));
     rough.truncate(look.given(&WAYS_SEEN) as usize);
-    for (_, place, buyers, recipe, build) in &rough { sums.extend(weigh(&eye, place, buyers, *recipe, *build)); }
+    for (_, place, buyers, recipe, build) in &rough {
+        sums.extend(weigh(&eye, place, buyers, *recipe, *build));
+        // Walls that stand empty may do as well as new ones.
+        sums.extend(crate::refit::weigh(&eye, place, buyers, *recipe, *build));
+    }
     sums.sort_by(|a, b| b.worth.total_cmp(&a.worth).then(a.recipe.cmp(&b.recipe)).then(a.town.cmp(&b.town)));
 
     let mut sums = sums.into_iter();

@@ -394,6 +394,9 @@ pub struct WorksLine {
     pub since: Day,
     /// The year each part of the plant was built, oldest first.
     pub parts: Vec<(BuildId, i16, f32)>,
+    /// Older walls in which all of that stands, where it was put into a works that had died: what
+    /// they were, the year they were built and how large they are.
+    pub walls: Vec<(BuildId, i16, f32)>,
     pub hands: f32,
     /// Share of what it could make.
     pub busy: f32,
@@ -410,6 +413,17 @@ pub struct WorksLine {
     /// Pounds a year: sales, less everything it took.
     pub earns: f32,
 }
+
+impl WorksLine {
+    /// Square metres of floor in its old walls in which nothing stands yet.
+    pub fn free_m2(&self, facts: &facts::Catalogue) -> f64 {
+        let of = |list: &[(BuildId, i16, f32)]| list.iter().map(|p| indoors_m2(&facts.builds[p.0], p.2 as f64)).sum::<f64>();
+        (of(&self.walls) - of(&self.parts)).max(0.0)
+    }
+}
+
+/// Square metres of floor under the roof of something so large, all storeys together.
+pub fn indoors_m2(b: &facts::Build, size: f64) -> f64 { b.floor_m2 * size * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0 }
 
 /// One recipe of a works and what it makes of it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

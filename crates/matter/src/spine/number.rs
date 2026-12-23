@@ -330,7 +330,7 @@ fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {
                     knows: keys.idea_list(&way.knows),
                 }
             });
-            BuildPart { name: part.name.clone(), ways: ways.collect(), grows: part.grows, years: part.years }
+            BuildPart { name: part.name.clone(), ways: ways.collect(), shell: part.shell, grows: part.grows, years: part.years }
         })
         .collect();
     Build {
