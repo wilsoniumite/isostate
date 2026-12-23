@@ -36,6 +36,8 @@ pub(crate) struct Kit {
     pub care: Option<usize>,
     pub home_things: Option<usize>,
     pub schooling: Option<u16>,
+    /// Places in `goods` of everything that heals: hours of whoever does, and cures.
+    pub heals: Vec<u16>,
     /// Whoever is hired to carry and dig: the work anybody can do.
     pub common: Option<TradeId>,
     /// Work on the land.
@@ -112,9 +114,20 @@ pub(crate) struct HomeGood {
     pub burns: bool,
     pub novelty: bool,
     pub phase: u32,
+    /// For a cure: how much of it is of any use, and who has to give it. It serves no want on the
+    /// shelf ([`crate::cures`]).
+    pub cure: Option<CureKit>,
+    /// Hours of a nurse that one measure of what heals counts for, and its place in [`Kit::heals`].
+    pub heals_by: f64,
+    pub heal: Option<u16>,
     /// Tonnes of one measure on a cart. Nought for what walks, or comes by wire or pipe.
     pub tonnes: f64,
 }
+
+/// Measures a year for each person of which anybody has a use, hours of whoever gives it a year
+/// for each, and years for which it holds.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CureKit { pub a_head: f64, pub by: Option<f64>, pub keeps: f64 }
 
 /// What one measure of a good weighs for whoever has to fetch it from town.
 pub(crate) fn on_a_cart(g: &facts::Good) -> f64 {
@@ -181,6 +194,7 @@ impl Kit {
         // Whatever serves a want, whatever such a thing uses up or needs first, and schooling.
         let school = all.good("schooling");
         let home_things = all.want("home_things");
+        let care = all.want("care");
         let mut wanted = vec![false; all.goods.len()];
         for (id, g) in all.goods.iter() {
             if g.serves.is_empty() && Some(id) != school {
@@ -196,10 +210,15 @@ impl Kit {
         }
         let mut at = vec![NONE; all.goods.len()];
         let mut goods: Vec<HomeGood> = Vec::new();
+        let mut heals: Vec<u16> = Vec::new();
         let keeps_from = 1.0 - maths::exp(maths::ln(0.5) / givens.get(&FRESH_DAYS).max(0.1));
         for (id, g) in all.goods.iter().filter(|(id, _)| wanted[id.index()]) {
             at[id.index()] = goods.len() as u16;
-            let serves: Vec<(usize, f64)> = g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect();
+            let mut serves: Vec<(usize, f64)> = g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect();
+            let heals_by = g.serves.iter().find(|s| Some(s.0) == care).map_or(0.0, |s| s.1);
+            if g.cure.is_some() { serves.clear(); }
+            let heal = (heals_by > 0.0).then_some(heals.len() as u16);
+            if heal.is_some() { heals.push(goods.len() as u16); }
             // Which of several wants it is bought for shows in what each costs in a town. A
             // first guess: where one measure counts for most beside all that is enough.
             let counts = |&(w, much): &(usize, f64)| much * all.wants[WantId::new(w)].weight / all.wants[WantId::new(w)].enough.max(1e-9);
@@ -226,6 +245,9 @@ impl Kit {
                 burns: g.burns.is_some(),
                 novelty: g.novelty,
                 phase: (g.key.0 >> 17) as u32,
+                cure: g.cure.map(|c| CureKit { a_head: c.a_head, by: c.by.map(|b| b.1), keeps: c.keeps_years.max(0.02) }),
+                heals_by,
+                heal,
                 tonnes: on_a_cart(g),
             });
         }
@@ -314,6 +336,7 @@ impl Kit {
             care: want("care"),
             home_things: want("home_things"),
             schooling: school.map(|g| at[g.index()]),
+            heals,
             wants,
             goods,
             at,

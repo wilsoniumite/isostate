@@ -10,7 +10,7 @@
 # {0} how well one lives here, beside the country they leave
 "people.settlers.because" = "A living here is worth {0} of one at home"
 # {0} the town
-"people.sickness" = "Fever in {0}"
+"people.sickness" = "{1} in {0}"
 # {0} people to a square kilometre of built ground
 "people.sickness.water" = "Foul water, and {0} people crowded together"
 "people.sickness.crowded" = "It came along the road, and {0} people live crowded together"
@@ -132,3 +132,12 @@
 "people.want.served" = "What serves it"
 "tip.people.want.served" = "Any good that serves will do, each at so much for its price. When one grows dear, people turn to the next."
 "people.want.short" = "Have less than the least"
+
+"sickness.smallpox" = "Smallpox"
+"tip.sickness.smallpox" = "It goes from mouth to mouth and takes mostly children. Whoever has had it is safe for life, and so is whoever has been vaccinated."
+"sickness.bowel_fever" = "Bowel fever"
+"tip.sickness.bowel_fever" = "Cholera, typhoid and the flux. It comes with foul water, and ends where water is clean and drains are laid."
+"sickness.throat_fever" = "Throat fever"
+"tip.sickness.throat_fever" = "Diphtheria, scarlet fever, whooping cough and measles. It goes through the schools. Vaccines keep it off."
+"sickness.influenza" = "Influenza"
+"tip.sickness.influenza" = "It goes from mouth to mouth, changes from year to year, and takes mostly the old."

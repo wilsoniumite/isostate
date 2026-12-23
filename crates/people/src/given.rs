@@ -241,12 +241,22 @@ base::givens! { pub GIVENS:
     GROWN_FEEL = 0.45, "share", Chosen, "a guess: they bear both better";
     /// How much of the danger of crowding the old feel, most of whose sicknesses are their own.
     OLD_FEEL = 0.3, "share", Chosen, "a guess";
-    /// The part of it that good water and drains take away.
-    CLEAN_SAVES = 0.8, "share", Chosen, "a guess";
+    /// The part of it that clean water in every house takes away.
+    WATER_SAVES = 0.5, "share", Chosen, "a guess: what goes by the pump is the larger half of it";
+    /// The part that drains under every street take away.
+    DRAINS_SAVES = 0.3, "share", Chosen, "a guess";
+    /// How much of that good comes of water that nobody filters.
+    UNFILTERED = 0.4, "share", Chosen, "a guess: a main from up the river brings less than the pump beside the privy, and London had cholera from it all the same";
     /// The part of all deaths that a nurse and a doctor at hand prevent, beside what ideas do.
     CARE_SAVES = 0.25, "share", Chosen, "a guess; what medicine knows stands with the ideas";
     /// Hours of care a year for each person at which half of that is reached.
     CARE_HOURS = 12.0, "hours", Chosen, "a guess";
+    /// Hours of a doctor or a nurse a year for each person, at home or on a ward, at which nobody is turned away who could be saved by what they know.
+    HEALED_BY_HOURS = 6.0, "hours", Chosen, "from memory: about 2000 each person spent on the mean one day of the year in a hospital bed, with some six hours of nursing, and saw a doctor five times";
+    /// Years over which care that was had still counts.
+    CARE_LASTS = 0.5, "years", Chosen, "a guess: a leg that was set stays set, and next winter's cough is another";
+    /// How many of those who would die of a fever are saved by what cures it.
+    CURED = 0.8, "share", Unchecked, "from memory: one in three died of pneumonia before penicillin, one in twenty after";
     /// Boys among the newborn.
     BOYS = 0.512, "share", Unchecked, "from memory: 105 boys to 100 girls";
     /// Children a couple would like to see grow up, if they cost nothing and life were as it was.

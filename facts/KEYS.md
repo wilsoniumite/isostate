@@ -51,7 +51,7 @@ says what becomes of the entry that names it.
 `office_computer` `home_computer` `server` `laptop` `mobile_phone` `smartphone` `satellite` `optical_fibre`(tonne) `network_gear`
 
 **service** (used where made) `building_work`(hour) `repair`(hour) `shopkeeping`(hour) `office_work`(hour) `household_service`(hour) `lodging_meals`(journey: one guest a day)
-`laundry_hairdressing`(hour) `schooling`(month: one pupil) `treatment`(hour) `care`(month: one person) `passenger_travel`(journey x km: count of km) `carriage`(tonne_km)
+`laundry_hairdressing`(hour) `schooling`(month: one pupil) `treatment`(hour) `ward_care`(hour, in a hospital) `care`(month: one person) `passenger_travel`(journey x km: count of km) `carriage`(tonne_km)
 `post_telegrams`(piece x 1000) `theatre_cinema`(piece: a seat) `broadcasting`(month: one home) `banking_insurance`(hour) `law_accounts`(hour) `piped_water`(m3 x 1000) `drainage_refuse`(month: one home)
 `telephone_net`(month: one line) `rented_computing`(hour x 1000) `ai_work`(hour)
 

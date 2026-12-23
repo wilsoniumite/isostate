@@ -21,7 +21,8 @@
 //! | `using` | eating, burning, wearing out |
 //! | `working`, `making` | hours for hire, and hours at one's own bench |
 //! | `stakes` | coin for somebody who means to begin something |
-//! | `life`, `learning`, `moving`, `sickness` | what becomes of people |
+//! | `life`, `learning`, `moving` | what becomes of people |
+//! | `cures`, `sickness` | what keeps them alive, and what goes about from town to town |
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
 //! | `passing` | who joins which group, and what they bring |
@@ -35,6 +36,7 @@
 //! drawn afresh. To market it goes when a good meets there and its turn has come for it.
 
 mod buying;
+mod cures;
 mod frontier;
 mod given;
 mod group;
@@ -359,6 +361,10 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
     }
     if kit.schooling == Some(h as u16) {
         g.school_had += much as f32;
+    }
+    if let Some(n) = k.heal {
+        if g.healed.len() <= n as usize { g.healed.resize(kit.heals.len(), cures::Healed::default()); }
+        g.healed[n as usize].since += much as f32;
     }
 }
 

@@ -136,7 +136,7 @@ macro_rules! kinds {
 kinds! {
     element Element, mineral Mineral, ore Ore, rock Rock, material Material, process Process,
     good Good, recipe Recipe, ask PropertyRecipe, build Build, helper Helper, trade Trade,
-    want Want, idea Idea, law Law, way WayKind, crop Crop, herd Herd, plant Plant, animal Animal,
+    want Want, sickness Sickness, idea Idea, law Law, way WayKind, crop Crop, herd Herd, plant Plant, animal Animal,
 }
 
 impl Reading {

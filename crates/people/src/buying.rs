@@ -92,6 +92,7 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64)
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let (k, offer) = (&kit.goods[h], &shelf.offers[h]);
     let every = offer.every as f64 * WEEK;
+    if k.cure.is_some() { return crate::cures::wanted(ctx, g, h, steps, every, have); }
     let mut take = [0.0; 4];
 
     // For its want.

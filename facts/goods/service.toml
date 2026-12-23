@@ -471,9 +471,36 @@ at_home = true
 mark = "unchecked"
 source = "from memory: a midwife, or a neighbour who knows herbs"
 
+[[good]]
+key = "ward_care"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { care = 1 }
+common = 1890
+wikipedia = "Hospital"
+mark = "unchecked"
+source = "an hour of a nurse or a doctor in a hospital, where there is a table to cut on, clean linen and somebody awake at night. What can be done only there stands with the ideas"
+
 [[recipe]]
-key = "treatment.ward"
-makes = { treatment = 1.25 }
+key = "ward_care.infirmary"
+makes = { ward_care = 1 }
+takes = { medicines = 0.00002, linen = 0.00001 }
+hours = { being_there = 0.62, tending = 0.3, judging = 0.05, hauling = 0.12 }
+craft = "nurse"
+heat_mj = 25
+heat_c = 60
+plant = "hospital"
+runs_a_year = 160000
+water_m3 = 0.02
+wears = { surgical_tools = 0.000001 }
+mark = "chosen"
+source = "from memory: the infirmaries of English towns from about 1730, with nurses whom nobody had taught, two in a bed and clean straw on Saturdays. No better than a neighbour at home; that is a guess"
+
+[[recipe]]
+key = "ward_care.ward"
+makes = { ward_care = 1.25 }
 takes = { medicines = 0.00002, linen = 0.00001 }
 hours = { being_there = 0.6, tending = 0.25, judging = 0.05, clerking = 0.05, hauling = 0.05 }
 craft = "nurse"
@@ -488,8 +515,8 @@ mark = "unchecked"
 source = "from memory: one nurse to several beds, so an hour of hers reaches more of the sick"
 
 [[recipe]]
-key = "treatment.surgery"
-makes = { treatment = 2.4 }
+key = "ward_care.surgery"
+makes = { ward_care = 2.4 }
 takes = { medicines = 0.00004, linen = 0.00001 }
 hours = { being_there = 0.55, judging = 0.35, clerking = 0.15 }
 craft = "doctor"
@@ -504,8 +531,8 @@ mark = "chosen"
 source = "an hour of a doctor who can cut and not kill, at 2.4 of a nurse's: a guess"
 
 [[recipe]]
-key = "treatment.modern_ward"
-makes = { treatment = 1.35 }
+key = "ward_care.modern_ward"
+makes = { ward_care = 1.35 }
 takes = { medicines = 0.00004, antibiotics = 0.000002, polyethylene = 0.0001, cotton_cloth = 0.00001 }
 hours = { being_there = 0.62, tending = 0.18, judging = 0.1, clerking = 0.1 }
 craft = "nurse"
@@ -522,8 +549,8 @@ mark = "unchecked"
 source = "from memory; that people live longer by it stands with the ideas"
 
 [[recipe]]
-key = "treatment.modern_doctor"
-makes = { treatment = 3 }
+key = "ward_care.modern_doctor"
+makes = { ward_care = 3 }
 takes = { medicines = 0.0001, antibiotics = 0.000004, polyethylene = 0.0001 }
 hours = { being_there = 0.5, judging = 0.45, clerking = 0.25 }
 craft = "doctor"

@@ -441,6 +441,9 @@ impl Shelf {
             if g.slot.is_some() || kit.schooling == Some(h as u16) {
                 every = every.min(4.0);
             }
+            if g.cure.is_some() {
+                every = every.min(QUARTER);
+            }
             self.offers[h].every = every as u8;
             self.offers[h].gain = 0.0;
         }
@@ -538,6 +541,8 @@ const MONTHS: f64 = 12.0;
 /// Half a year between two trips for what is bought least often: a round for the reckoning,
 /// longer than any season of a want.
 const SELDOM: f64 = 26.0;
+/// And between two at the apothecary's.
+const QUARTER: f64 = 13.0;
 
 /// The price of any good in a town, whether a home has a use for it or not. None while
 /// nobody sells it.

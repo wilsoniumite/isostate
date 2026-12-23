@@ -11,6 +11,7 @@
 #
 # `school_years` counts all years at school from the first letter on; `work_years` are the
 # years beside somebody who knows it. The two together are what a wage has to pay back.
+# `study_years` are the last of the years at school, for those who learn them at a university.
 # The times are those of the table on page 9, spread over its neighbours; nobody has
 # looked them up. `strength` decides how far the work was closed to women and the old, and
 # falls to nothing where a machine lifts.
@@ -240,6 +241,7 @@ key = "engineer"
 does = { judging = 1.0, clerking = 0.8, tending = 0.4 }
 usual_for = []
 school_years = 10.0
+study_years = 3.0
 work_years = 5.0
 strength = 0.0
 at_home = false
@@ -251,6 +253,7 @@ key = "chemist"
 does = { judging = 1.0, tending = 0.7, clerking = 0.7 }
 usual_for = []
 school_years = 11.0
+study_years = 4.0
 work_years = 3.0
 strength = 0.0
 at_home = false
@@ -284,6 +287,7 @@ key = "doctor"
 does = { judging = 1.0, being_there = 1.0, clerking = 0.6, tending = 0.6 }
 usual_for = []
 school_years = 11.0
+study_years = 4.0
 work_years = 4.0
 strength = 0.0
 at_home = false
@@ -317,6 +321,7 @@ key = "programmer"
 does = { judging = 1.0, clerking = 1.0 }
 usual_for = []
 school_years = 9.0
+study_years = 3.0
 work_years = 2.0
 strength = 0.0
 at_home = false

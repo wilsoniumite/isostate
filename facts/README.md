@@ -51,6 +51,8 @@ a key that stands twice.
 |---|---|---|
 | a good | `burns` | megajoules in one measure, how hot a furnace gets with it, its soot; for a coal also what is in it. One more fuel is one more good with this line |
 | a good | `turns` | what an engine, a wheel or a beast gives at its shaft, and what it asks for that. One more engine is one more good with this line |
+| a good | `cure` | for what heals and is no hour of anybody's: measures a year for each person of which there is any use, by whose hours it is given, and for how long it holds. What it does to deaths is said by the ideas |
+| a trade | `study_years` | how many of its years at school are at a university |
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
@@ -76,7 +78,7 @@ head of `people/wants.toml`.
 | `goods/<family>.toml` | goods of one family, their hand recipes, helpers and plants |
 | `ask/*.toml` | recipes by property |
 | `builds/*.toml` | houses, public buildings, pieces of ways, farm and water works |
-| `people/*.toml` | trades, wants |
+| `people/*.toml` | trades, wants, sicknesses |
 | `ideas/*.toml`, `laws.toml` | |
 | `ways.toml` | kinds of way and their carriers |
 | `living/*.toml` | crops, herds, plants, animals |
@@ -120,7 +122,8 @@ this list does nothing: add it here together with the rule that reads it.
 
 | Name | `of` | Read by |
 |---|---|---|
-| `deaths.young`, `deaths.grown`, `deaths.old`, `deaths.crowding`, `births` | | people |
+| `deaths.young`, `deaths.grown`, `deaths.old`, `births` | the good by which it reaches people: a cure, an hour of `treatment` or `ward_care`. Left out: what people do for themselves once they know | people |
+| `deaths.crowding`, `water.clean` (how much of the good of clean water a main brings) | | people |
 | `learn.speed` | trade | people |
 | `home.hours` (hours the house takes) | | people |
 | `crop.yield` | crop | fields |

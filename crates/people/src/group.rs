@@ -2,6 +2,7 @@
 //! the same time, with one purse between them. People are counted inside it by sex and by
 //! the year they were born in, so nobody has to be made a year older on any day.
 
+use crate::cures::Healed;
 use crate::kit::Kit;
 use crate::making::Bench;
 use base::*;
@@ -205,6 +206,8 @@ pub(crate) struct Group {
     pub mouths: f32,
     pub wants: Vec<WantNow>,
     pub slots: Vec<Slot>,
+    /// What it has had of everything that heals, by place in `Kit::heals`.
+    pub healed: Vec<Healed>,
     /// Share of its homes in which each gate is open, by place in `Kit::gates`.
     pub gates: Vec<f32>,
 
@@ -294,6 +297,7 @@ impl Group {
             mouths: 0.0,
             wants: vec![WantNow::default(); kit.wants.len()],
             slots: vec![Slot::default(); kit.slots.len()],
+            healed: vec![Healed::default(); kit.heals.len()],
             gates: vec![0.0; kit.gates.len()],
             able: Able::default(),
             jobs: Vec::new(),

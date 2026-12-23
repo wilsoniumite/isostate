@@ -1,5 +1,12 @@
 # Not falling ill, and getting well.
 # How these entries are meant is written at the top of `power.toml`.
+#
+# **By what it reaches people.** A cure in a book heals nobody. Where an effect names a good
+# (`of`), it holds for those who have that good, and as far as somebody is there to give it
+# (`cure` with the good): vaccines, antibiotics, medicines; an hour of a nurse or a doctor
+# (`treatment`); an hour in a hospital (`ward_care`). Without `of` it is what people do for
+# themselves once they know: boil the water and the milk, wash their hands, eat greens, give a
+# sick child sugar and salt. Water and drains are no ideas: they count where they are built.
 
 [[idea]]
 key = "smallpox_vaccine"
@@ -8,8 +15,8 @@ year = 1796
 in_use = [["cattle", "milk"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", times = 0.9 },
-  { what = "deaths.grown", times = 0.98 },
+  { what = "deaths.young", of = "vaccines", times = 0.9 },
+  { what = "deaths.grown", of = "vaccines", times = 0.98 },
 ]
 wikipedia = "Smallpox vaccine"
 mark = "chosen"
@@ -21,7 +28,7 @@ branch = "health"
 year = 1846
 in_use = [["spirits"]]
 craft = "medicine"
-effects = [{ what = "deaths.grown", times = 0.99 }]
+effects = [{ what = "deaths.grown", of = "treatment", times = 0.99 }]
 wikipedia = "Anesthesia"
 mark = "chosen"
 source = "From memory: Morton with ether, 1846. Effect a guess."
@@ -35,6 +42,7 @@ craft = "hygiene"
 effects = [
   { what = "deaths.crowding", times = 0.75 },
   { what = "deaths.young", times = 0.96 },
+  { what = "water.clean", to = 1.0 },
 ]
 wikipedia = "Water purification"
 mark = "chosen"
@@ -46,7 +54,7 @@ branch = "health"
 year = 1860
 craft = "medicine"
 effects = [
-  { what = "deaths.grown", times = 0.98 },
+  { what = "deaths.grown", of = "treatment", times = 0.98 },
   { what = "learn.speed", of = "nurse", times = 1.2 },
 ]
 wikipedia = "Nursing"
@@ -61,7 +69,7 @@ in_use = [["glass"]]
 craft = "medicine"
 effects = [
   { what = "deaths.young", times = 0.88 },
-  { what = "deaths.grown", times = 0.94 },
+  { what = "deaths.grown", of = "treatment", times = 0.94 },
   { what = "deaths.crowding", times = 0.9 },
 ]
 wikipedia = "Germ theory of disease"
@@ -76,8 +84,8 @@ after = ["germ_theory"]
 in_use = [["surgical_tools", "coal_tar"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.grown", times = 0.96 },
-  { what = "deaths.young", times = 0.98 },
+  { what = "deaths.grown", of = "ward_care", times = 0.96 },
+  { what = "deaths.young", of = "ward_care", times = 0.98 },
 ]
 wikipedia = "Antiseptic"
 mark = "chosen"
@@ -102,7 +110,7 @@ year = 1896
 after = ["dynamo"]
 in_use = [["electricity"], ["glass"]]
 craft = "medicine"
-effects = [{ what = "deaths.grown", times = 0.98 }]
+effects = [{ what = "deaths.grown", of = "ward_care", times = 0.98 }]
 wikipedia = "X-ray"
 mark = "chosen"
 source = "From memory: Röntgen in 1895, in hospitals within a year. Effect a guess, shared out so that by 2000 all of them together leave about one death in six of the young of 1750, four in ten of the grown and half of the old. The rest of the fall is food, warmth, water and care."
@@ -130,8 +138,8 @@ after = ["germ_theory"]
 in_use = [["meat"], ["medicines"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.grown", times = 0.99 },
-  { what = "deaths.old", times = 0.98 },
+  { what = "deaths.grown", of = "medicines", times = 0.99 },
+  { what = "deaths.old", of = "medicines", times = 0.98 },
 ]
 wikipedia = "Insulin"
 mark = "chosen"
@@ -144,7 +152,7 @@ year = 1923
 after = ["germ_theory", "smallpox_vaccine"]
 in_use = [["medicines", "vaccines"]]
 craft = "medicines"
-effects = [{ what = "deaths.young", times = 0.8 }]
+effects = [{ what = "deaths.young", of = "vaccines", times = 0.8 }]
 wikipedia = "Vaccination"
 mark = "chosen"
 source = "From memory: Diphtheria 1923, whooping cough 1926, polio 1955, measles 1963, taken together. Effect a guess, shared out so that by 2000 all of them together leave about one death in six of the young of 1750, four in ten of the grown and half of the old. The rest of the fall is food, warmth, water and care."
@@ -157,8 +165,8 @@ after = ["germ_theory", "coal_tar_dyes"]
 in_use = [["coal_tar_dyes"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", times = 0.92 },
-  { what = "deaths.grown", times = 0.93 },
+  { what = "deaths.young", of = "medicines", times = 0.92 },
+  { what = "deaths.grown", of = "medicines", times = 0.93 },
 ]
 wikipedia = "Sulfonamide (medicine)"
 mark = "chosen"
@@ -172,9 +180,9 @@ after = ["germ_theory"]
 in_use = [["electric_motor"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", times = 0.65 },
-  { what = "deaths.grown", times = 0.78 },
-  { what = "deaths.old", times = 0.9 },
+  { what = "deaths.young", of = "antibiotics", times = 0.65 },
+  { what = "deaths.grown", of = "antibiotics", times = 0.78 },
+  { what = "deaths.old", of = "antibiotics", times = 0.9 },
 ]
 wikipedia = "Antibiotic"
 mark = "chosen"
@@ -202,9 +210,9 @@ after = ["antibiotics"]
 in_use = [["vacuum_tube", "transistor"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.young", times = 0.55 },
-  { what = "deaths.grown", times = 0.8 },
-  { what = "deaths.old", times = 0.85 },
+  { what = "deaths.young", of = "ward_care", times = 0.55 },
+  { what = "deaths.grown", of = "ward_care", times = 0.8 },
+  { what = "deaths.old", of = "ward_care", times = 0.85 },
 ]
 wikipedia = "Intensive care medicine"
 mark = "chosen"
@@ -217,7 +225,7 @@ year = 1960
 after = ["modern_medicine"]
 in_use = [["medicines"]]
 craft = "medicines"
-effects = [{ what = "births", times = 0.88 }]
+effects = [{ what = "births", of = "medicines", times = 0.88 }]
 wikipedia = "Combined oral contraceptive pill"
 mark = "chosen"
 source = "From memory: On sale in the United States from 1960. Effect a guess: most of the fall in births has other causes, which `people` reckons."
@@ -230,8 +238,8 @@ after = ["modern_medicine"]
 in_use = [["medicines"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.grown", times = 0.92 },
-  { what = "deaths.old", times = 0.8 },
+  { what = "deaths.grown", of = "medicines", times = 0.92 },
+  { what = "deaths.old", of = "medicines", times = 0.8 },
 ]
 wikipedia = "Beta blocker"
 mark = "chosen"
@@ -257,8 +265,8 @@ after = ["xrays", "integrated_circuit"]
 in_use = [["integrated_circuit", "office_computer"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.grown", times = 0.96 },
-  { what = "deaths.old", times = 0.95 },
+  { what = "deaths.grown", of = "ward_care", times = 0.96 },
+  { what = "deaths.old", of = "ward_care", times = 0.95 },
 ]
 wikipedia = "CT scan"
 mark = "chosen"
@@ -272,8 +280,8 @@ after = ["modern_medicine", "microprocessor"]
 in_use = [["medicines"], ["microprocessor", "processor", "server"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.grown", times = 0.94 },
-  { what = "deaths.old", times = 0.92 },
+  { what = "deaths.grown", of = "medicines", times = 0.94 },
+  { what = "deaths.old", of = "medicines", times = 0.92 },
 ]
 wikipedia = "Targeted therapy"
 mark = "chosen"
@@ -286,7 +294,7 @@ year = 2038
 after = ["aimed_medicines", "ai_models"]
 in_use = [["medicines"]]
 craft = "medicines"
-effects = [{ what = "deaths.old", times = 0.85 }]
+effects = [{ what = "deaths.old", of = "medicines", times = 0.85 }]
 wikipedia = "Life extension"
 mark = "chosen"
 source = "A guess, year and effect alike. Nothing of the kind was in use in 2026."

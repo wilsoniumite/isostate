@@ -176,6 +176,7 @@ struct Like {
     other: Option<TradeId>,
     wants: Vec<WantNow>,
     heads: f32,
+    healed: Vec<crate::cures::Healed>,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -243,11 +244,13 @@ impl People {
             other: f.other,
             wants: f.wants.clone(),
             heads: f.heads() as f32,
+            healed: f.healed.clone(),
         });
         let Some(g) = self.group_mut(id) else { return id };
         let (old, new) = (g.heads() as f32, p.heads() as f32);
         let part = if old + new > 0.0 { new / (old + new) } else { 1.0 };
         if let Some(like) = like {
+            crate::cures::blend(&mut g.healed, &like.healed, part);
             if old <= 0.0 {
                 (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
                 (g.school_to, g.school_got, g.gates, g.other) = (like.school_to, like.school_got, like.gates, like.other);
@@ -309,11 +312,9 @@ impl People {
             for id in out.folds {
                 self.fold(look, id, tray);
             }
-            for (town, strength) in out.fevers {
+            for (town, which, strength) in out.fevers {
                 let t = &mut self.towns[town.index()];
-                if t.fever <= 0.0 && !t.gone {
-                    t.fever = strength;
-                }
+                if let Some(f) = t.fevers.get_mut(which).filter(|f| f.now <= 0.0 && !t.gone) { f.now = strength; }
             }
         }
     }

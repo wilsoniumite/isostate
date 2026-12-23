@@ -22,6 +22,7 @@ pub struct Catalogue {
     pub materials: Table<MaterialId, Material>,
     pub trades: Table<TradeId, Trade>,
     pub wants: Table<WantId, Want>,
+    pub sicknesses: Vec<Sickness>,
     pub ideas: Table<IdeaId, Idea>,
     pub laws: Table<LawId, Law>,
     pub way_kinds: Table<WayKindId, WayKind>,
@@ -129,9 +130,30 @@ pub struct Good {
     /// For scrap, rags and old paper: of which stuffs it is what is left, and what share by
     /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
     pub left_of: Option<(Vec<GoodId>, f64)>,
+    pub cure: Option<Cure>,
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
+}
+
+/// What heals and is no hour of anybody's. The fields mean what they do at [`crate::raw::Cure`].
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Cure { pub a_head: f64, pub by: Option<(GoodId, f64)>, pub keeps_years: f64 }
+
+/// A fever that goes about, as [`crate::raw::Sickness`] has it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sickness {
+    pub key: Key,
+    pub name: String,
+    pub often: f64,
+    pub by_water: f64,
+    /// The young, the grown, the old.
+    pub hits: [f64; 3],
+    pub safe_years: f64,
+    pub held_by: Option<GoodId>,
+    pub held_from: Option<IdeaId>,
+    pub cured_by: Option<GoodId>,
+    pub wikipedia: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -312,6 +334,8 @@ pub struct Trade {
     pub usual_for: Vec<Task>,
     pub school_years: f64,
     pub work_years: f64,
+    /// Of the years at school, those at a university.
+    pub study_years: f64,
     pub strength: f64,
     pub at_home: bool,
 }

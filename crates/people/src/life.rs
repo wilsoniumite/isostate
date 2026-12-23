@@ -12,7 +12,7 @@ use crate::group::{Group, Kid, Kind, MEN, WAGES, WOMEN, decade, whole};
 use crate::passing::{Pass, PassWhy};
 use crate::purse::{heads, mouths};
 use crate::town::{Ages, Ctx, Out, Town};
-use crate::{learning, working};
+use crate::{cures, learning, sickness, working};
 use base::*;
 use board::LivesOn;
 
@@ -63,22 +63,20 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 4] {
     let street = among * town.crowd / (town.crowd + ctx.given(&CROWDED));
     let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / 8.0).max(1e-6);
     let room = (to_a_room - 1.0).max(0.0) / (to_a_room + 2.0);
-    let dirt = 1.0 - ctx.given(&CLEAN_SAVES) * town.clean;
+    let dirt = sickness::dirt(ctx, town);
     let crowd = 1.0 + ctx.given(&CROWDING_KILLS) * (street * dirt + ctx.given(&ROOM_CROWDS) * room) * times.crowding;
-    // Hours of a nurse or a doctor, the first of them the most.
-    let care = match kit.care {
-        Some(w) => {
-            let hours = g.wants[w].had as f64 / (g.wants[w].heads as f64).max(1e-6);
-            1.0 - ctx.given(&CARE_SAVES) * hours / (hours + ctx.given(&CARE_HOURS))
-        }
-        None => 1.0,
-    };
-    let sick = 1.0 + ctx.given(&FEVER_KILLS) * town.fever;
+    // Hours of a nurse or a doctor, the first of them the most: somebody who feeds the sick and
+    // turns them over. What they know how to do, and everything that is swallowed, stands with
+    // the cures.
+    let hours = cures::hours_of_care(ctx, g);
+    let care = 1.0 - ctx.given(&CARE_SAVES) * hours / (hours + ctx.given(&CARE_HOURS));
+    let healed = cures::leaves(ctx, town, g);
+    let sick = sickness::kills(ctx, town, g);
     let (grown, old) = (ctx.given(&GROWN_FEEL), ctx.given(&OLD_FEEL));
     [
-        times.young * food * cold * crowd * care * sick,
-        times.grown * (1.0 + grown * (food - 1.0)) * (1.0 + grown * (crowd - 1.0)) * care * sick,
-        times.old * food * cold * (1.0 + old * (crowd - 1.0)) * care * sick,
+        times.young * healed[0] * food * cold * crowd * care * sick[0],
+        times.grown * healed[1] * (1.0 + grown * (food - 1.0)) * (1.0 + grown * (crowd - 1.0)) * care * sick[1],
+        times.old * healed[2] * food * cold * (1.0 + old * (crowd - 1.0)) * care * sick[2],
         starving,
     ]
 }
@@ -186,7 +184,7 @@ fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     // So many must be born for so many to live; and no more than a body can bear.
     let wish = living / town.expected_to_live.max(1e-3);
     let most = ctx.given(&CHILDREN_AT_MOST);
-    let each = wish / maths::sqrt(1.0 + (wish / most) * (wish / most)) * town.times.births;
+    let each = wish / maths::sqrt(1.0 + (wish / most) * (wish / most)) * town.times.births * cures::leaves(ctx, town, g)[3];
     // A hungry year has few births.
     let fit = maths::ease(ctx.given(&BARREN), ctx.given(&FERTILE), g.body as f64);
     let luck = ctx.luck(g.key, "birth");
