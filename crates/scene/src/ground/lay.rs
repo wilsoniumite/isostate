@@ -149,7 +149,75 @@ struct Cutting<'a, 's> {
     flat: Flat,
     /// The tract under its middle, for whatever lies in none.
     tract: TractId,
+    coast: &'a Coast,
 }
+
+/// Where the sea and the lakes of a patch end, as it is drawn: what is told how far off it lies has to
+/// be told the same by every triangle, or the rim of foam has teeth.
+struct Coast { parts: Vec<([f64; 2], [f64; 2])>, near: Near }
+
+impl Coast {
+    fn of(scope: &Scope, net: &Net, traits: &[Traits], lines: &Lines) -> Coast {
+        let side = side_m(scope.size);
+        let mut coast = Coast { parts: Vec::new(), near: Near::over([0.0, -side, side, 0.0], (side / 48.0).max(16.0)) };
+        // From higher up no foam is seen.
+        if scope.size > net::LAST_FINE { return coast; }
+        for f in &net.facets {
+            let k = f.knots.map(|k| &net.knots[k as usize]);
+            let at = k.map(|k| scope.local(k.at));
+            let bank = f.knots.map(|k| traits[k as usize].score[BANK]);
+            let around = super::around(&at);
+            if let Some(w) = f.water {
+                // Where a river comes down into it there is no shore, but its mouth.
+                coast.level(&at, k.map(|k| k.up), w.level, |t| of_three(bank, t) < 0.0 && of_three(k.map(|k| k.natural), t) > w.level);
+            }
+            for (level, ring) in &lines.ponds {
+                if near::meet(around, ring.around) { coast.level(&at, k.map(|k| k.up), *level, |_| false); }
+            }
+        }
+        coast
+    }
+
+    /// The line on which a triangle of the land comes out of water so high.
+    fn level(&mut self, at: &[[f64; 2]; 3], up: [f64; 3], level: f64, is_mouth: impl Fn([f64; 3]) -> bool) {
+        let mut ends: Vec<[f64; 3]> = Vec::with_capacity(2);
+        for (i, j) in [(0, 1), (1, 2), (2, 0)] {
+            if (up[i] >= level) == (up[j] >= level) { continue; }
+            let t = (level - up[i]) / (up[j] - up[i]);
+            let mut share = [0.0; 3];
+            (share[i], share[j]) = (1.0 - t, t);
+            ends.push(share);
+        }
+        let [a, b] = ends[..] else { return };
+        let along = |t: f64| [0, 1, 2].map(|i| maths::lerp(a[i], b[i], t));
+        let spot = |s: [f64; 3]| [of_three(at.map(|p| p[0]), s), of_three(at.map(|p| p[1]), s)];
+        const PARTS: usize = 4;
+        for n in 0..PARTS {
+            let (from, to) = (n as f64 / PARTS as f64, (n + 1) as f64 / PARTS as f64);
+            if is_mouth(along((from + to) / 2.0)) { continue; }
+            let (p, q) = (spot(along(from)), spot(along(to)));
+            self.near.put(round(p, q, 0.1), self.parts.len() as u32);
+            self.parts.push((p, q));
+        }
+    }
+
+    /// Metres from a spot in the water to the shore, and as far as the tone can say if there is none.
+    fn off(&self, at: [f64; 2]) -> f64 {
+        const FURTHEST_M: f64 = 255.0;
+        let mut best = FURTHEST_M;
+        for reach in [24.0, FURTHEST_M] {
+            for i in self.near.meeting(round(at, at, reach)) {
+                let (a, b) = self.parts[i as usize];
+                best = best.min(near::off_stretch(a, b, at).0);
+            }
+            if best <= reach { break; }
+        }
+        best
+    }
+}
+
+/// Between the three corners of a triangle, by the share of each.
+fn of_three(v: [f64; 3], share: [f64; 3]) -> f64 { v[0] * share[0] + v[1] * share[1] + v[2] * share[2] }
 
 /// Everything one cuts along, in the patch's own metres.
 struct Lines {
@@ -169,6 +237,7 @@ pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
     let net = net::net(scope);
     let traits = traits(scope, &net);
     let lines = Lines::of(scope, bench);
+    let coast = Coast::of(scope, &net, &traits, &lines);
     let mut runs = Vec::new();
     for k in &net.knots {
         let t = &mut out.patch.tall_m;
@@ -195,6 +264,7 @@ pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
             spread: Spread::over(facet, flat, &traits),
             flat,
             tract,
+            coast: &coast,
         };
         cutting.take_apart(Poly::of(&corners), &lines, out, &mut runs);
     }
@@ -389,7 +459,8 @@ impl Cutting<'_, '_> {
         // Where a river has cut down through dry land to this level the water is still the river's.
         let natural = self.flat.lean(self.facet.knots.map(|k| self.net.knots[k as usize].natural));
         let bank = self.spread.lean(BANK);
-        let off = self.spread.lean(SHORE);
+        // Toward the mouth of a river its water carries the foam away.
+        let off = |c: [f64; 2]| self.coast.off(c) + 14.0 * (1.0 - maths::ease(3.0, 26.0, bank.at(c)));
         let mut sea = Vec::with_capacity(pieces.len());
         for p in pieces {
             if !p.corners().iter().any(|c| bank.at(*c) < 0.0) { sea.push(p); continue; }
@@ -410,7 +481,7 @@ impl Cutting<'_, '_> {
             let level = Lean::even(water.level);
             if water.lake.is_some() {
                 let cloth = out.cloth(Cloth::Lake { tract });
-                self.put_water(&wet, &level, &|c| GroundMesh::off_shore(deep.at(c), -off.at(c)), cloth, tract, out);
+                self.put_water(&wet, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
                 continue;
             }
             // Where the sea may freeze, what lies along the shore does so first.
@@ -419,7 +490,7 @@ impl Cutting<'_, '_> {
             for (p, open) in [(near, false), (open, true)] {
                 let Some(p) = p else { continue };
                 let cloth = out.cloth(Cloth::Sea { tract, open });
-                self.put_water(&p, &level, &|c| GroundMesh::off_shore(deep.at(c), -off.at(c)), cloth, tract, out);
+                self.put_water(&p, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
             }
         }
         dry
@@ -451,7 +522,7 @@ impl Cutting<'_, '_> {
                 let mouth = course.into.and(course.line.last()).map(|m| self.scope.local(*m));
                 // Where the land was hardly above the sea before the river cut it, it is the sea's already.
                 let low = |c: [f64; 2]| course.into.map_or(0.0, |l| 1.0 - maths::ease(0.0, SHELVES_M, natural.at(c) - l));
-                let joins = |c: [f64; 2]| mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1]))).max(low(c));
+                let joins = |c: [f64; 2]| if course.out_there { 1.0 } else { mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1]))).max(low(c)) };
                 self.put_water(&bed, &level, &|c| {
                     let share = joins(c);
                     let river = -bank.at(c) * 0.12;

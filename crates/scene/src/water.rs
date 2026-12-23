@@ -38,6 +38,8 @@ pub(crate) struct Course {
     /// The level of the lake or sea it runs into, and whether that is a lake.
     pub into: Option<f64>,
     pub into_lake: bool,
+    /// It lies out in that water from its first turn on, and none of it is a river's any more.
+    pub out_there: bool,
 }
 
 /// What a spot is to the nearest river.
@@ -140,13 +142,11 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         basin(land, t as u32).filter(|b| high < b.level).map_or(high - FREEBOARD_M, |b| b.level)
     };
     let mut level: Vec<f64> = line.iter().map(|p| stands(*p)).collect();
-    let into = match r.ends {
-        ReachEnd::Sea => Some(0.0),
-        ReachEnd::Lake(l) => land.lakes.get(l).map(|l| l.level_m as f64),
-        _ => None,
-    };
-    let first = level.first().copied().unwrap_or(0.0);
-    let last = into.unwrap_or_else(|| level.last().copied().unwrap_or(0.0));
+    let into = into(land, r);
+    let last = into.map_or_else(|| level.last().copied().unwrap_or(0.0), |i| i.0);
+    // Out there it is as high as what it lies in from the start, or one would look under its edge.
+    let out_there = into.is_some_and(|i| lies_under(land, r, i.0));
+    let first = if out_there { last } else { level.first().copied().unwrap_or(0.0) };
     // It never climbs, and begins and ends as high as the stretches above and below it.
     let (lo, hi) = (last.min(first), first.max(last));
     let mut lowest = hi;
@@ -155,8 +155,27 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         *l = lowest;
     }
     if let Some(l) = level.last_mut() { *l = last; }
-    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into, into_lake: matches!(r.ends, ReachEnd::Lake(_)) }
+    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
 }
+
+/// The level of the sea or the lake that a stretch runs into, and whether it is a lake. One that is
+/// followed by a stretch which lies under the water from its first turn on has come to its mouth, though the
+/// books say that it ends in a river.
+fn into(land: &Land, r: &Reach) -> Option<(f64, bool)> {
+    match r.ends {
+        ReachEnd::Sea => Some((0.0, false)),
+        ReachEnd::Lake(l) => land.lakes.get(l).map(|l| (l.level_m as f64, true)),
+        ReachEnd::River => {
+            let next = land.reaches.get(r.down?)?;
+            let (level, lake) = into(land, next)?;
+            lies_under(land, next, level).then_some((level, lake))
+        }
+        _ => None,
+    }
+}
+
+/// Whether a stretch lies under the water of a sea or a lake from its first turn on.
+fn lies_under(land: &Land, r: &Reach, level: f64) -> bool { r.line.0.iter().skip(1).all(|s| land.terrain.height_at(*s).is_some_and(|h| h < level)) }
 
 /// Every corner taken off once.
 fn rounder(line: &[[f64; 2]]) -> Vec<[f64; 2]> {

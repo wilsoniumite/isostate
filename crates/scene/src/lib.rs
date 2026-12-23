@@ -58,9 +58,9 @@ use std::sync::{Arc, OnceLock};
 /// exaggerated"). One number, so that among themselves they are true.
 ///
 /// From so high that one house can no longer be told from the next, what people have built is
-/// drawn fewer and larger still, as the woods are, and a small town is spread out over more than
-/// its own ground (`things::afar`). Only the picture knows of it: what is drawn answers a click as
-/// the thing it stands for.
+/// drawn fewer and larger still, as the woods are, and always inside the outline that the town has
+/// (`things::afar`). Only the picture knows of it: what is drawn answers a click as the thing it
+/// stands for.
 pub const LARGER: f32 = 2.5;
 
 /// How many times as wide as life roads and rivers are drawn. A bridge spans the river as
@@ -158,8 +158,9 @@ pub struct GroundMesh {
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
     /// shade among its neighbours, 1 to 255 (nought is no field). Of water: how deep it is, by
-    /// [`GroundMesh::deep`], and of a river how far it has become the sea or the lake that it runs
-    /// into, by [`GroundMesh::joins`].
+    /// [`GroundMesh::deep`]; of the sea or a lake how far off its shore is as well, by
+    /// [`GroundMesh::off_shore`]; and of a river how far it has become the sea or the lake that it
+    /// runs into, by [`GroundMesh::joins`].
     pub tone: Vec<[u8; 2]>,
     pub corners: Vec<u32>,
 }

@@ -233,7 +233,6 @@ fn paint_hollow(in: GroundOut) -> Painted {
 fn paint_water(in: GroundOut) -> Painted {
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
     let deep = in.weather.z * in.weather.z * 40.0;
-    let falls = fwidth(deep) / dot_m;
     if (behind_cut(in.rel) < 0.0) { discard; }
     let pale = palette.ground[32].now.rgb;
     let ice = f32(in.inks.x == 36u);
@@ -257,10 +256,9 @@ fn paint_water(in: GroundOut) -> Painted {
         col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.24 * (1.0 - ice));
         // The rim breathes. It is as many metres wide whether the shore is steep or flat.
         let breath = sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
-        // The sea and a lake are told how far off their shore is; at the mouth of a river it follows from
-        // how the bed falls.
-        let off = select(in.weather.w * 255.0, deep / max(falls, 0.004), river);
-        let foam = (1.0 - smoothstep(5.5, 9.0, off - breath * 2.0)) * calm * (1.0 - runs);
+        // The sea and a lake are told how far off their shore is. A river runs by its banks and has none.
+        let off = in.weather.w * 255.0;
+        let foam = (1.0 - smoothstep(5.5, 9.0, off - breath * 2.0)) * calm * f32(!river);
         col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.6 * (1.0 - ice));
     }
     // Seen along the water, it gives back the sky.
