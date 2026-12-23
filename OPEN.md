@@ -188,8 +188,8 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   setting; five numbers side by side would tell more.
 * **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
   before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
-  23 December, eight threads, 15 minutes) and 6 in 120 by 160 km of its middle (after the sourced
-  numbers came in). With one or two years before the first day 74,000 to 198,000 are there, and three
+  23 December, eight threads, 15 minutes) and nobody in 120 by 160 km of its middle either, with all
+  that had been merged by one o'clock on the 24th. With one or two years before the first day 74,000 to 198,000 are there, and three
   in four of them are dead within a year or two. Until families have ground of their own and the first
   day has one plan, a newcomer finds an empty country.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
