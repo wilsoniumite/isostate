@@ -100,7 +100,8 @@ fn run(args: &mut Args) -> Result<(), String> {
             };
             let trial = Trial::new(a, &world, ends)?;
             let [a, b] = trial.ends.map(|t| &world.board().towns[t]);
-            println!("{:.0} t and {:.0} people a day go from {} to {}, {:.0} km as the crow flies, and as many back", trial.asked.tonnes, trial.asked.people, a.name, b.name, a.middle.far(b.middle) / 1000.0);
+            let at = |t: &board::TownLine| { let (east, north) = t.middle.km(); format!("{} ({east:.1}, {north:.1})", t.name) };
+            println!("{:.0} t and {:.0} people a day go from {} to {}, {:.0} km as the crow flies, and as many back", trial.asked.tonnes, trial.asked.people, at(a), at(b), a.middle.far(b.middle) / 1000.0);
             Some(trial)
         }
     };
@@ -319,8 +320,18 @@ fn pair(board: &Board) -> Option<[TownId; 2]> {
 
 // ---------------------------------------------------------------- one of each
 
-/// Every kind of way that hands can lay, put down by the player's hand from town to town, looked at,
-/// and taken up again. Says how many kilometres of each there were, or what was wrong with one.
+/// By how much a line turns at the sharpest of its bends.
+fn sharpest(line: &Line) -> f64 {
+    let turn = |w: &[Spot]| {
+        let ([ax, ay], [bx, by]) = ([(w[1].x - w[0].x) as f64, (w[1].y - w[0].y) as f64], [(w[2].x - w[1].x) as f64, (w[2].y - w[1].y) as f64]);
+        maths::atan2(ax * by - ay * bx, ax * bx + ay * by).abs()
+    };
+    line.0.windows(3).filter(|w| w[0].far(w[1]) > 1.0 && w[1].far(w[2]) > 1.0).map(turn).fold(0.0, f64::max)
+}
+
+/// Every kind of way that hands can lay, put down by the player's hand from town to town with a bend
+/// on the way, looked at, and taken up again. Says how many kilometres of each there were, or what
+/// was wrong with one.
 pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String, String> {
     let mut pairs: Vec<(f64, [TownId; 2])> = Vec::new();
     let towns: Vec<(TownId, Spot)> = world.board().towns_alive().map(|(t, l)| (t, l.middle)).collect();
@@ -334,8 +345,12 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
         let name = &facts.way_kinds[kind].name;
         let before = world.ways().links.len();
         let mut laid = None;
-        for (_, [a, b]) in pairs.iter().take(6) {
-            let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from: middle(*a), via: Vec::new(), to: middle(*b), offered: false }, off: false };
+        for (far, [a, b]) in pairs.iter().take(6) {
+            // Drawn round to one side, where there is land; else straight on.
+            let straight = maths::atan2((middle(*b).y - middle(*a).y) as f64, (middle(*b).x - middle(*a).x) as f64);
+            let aside = [0.12, -0.12].map(|s| middle(*a).toward(middle(*b), 0.5).step(straight + maths::PI / 2.0, far * s));
+            let via: Vec<Spot> = aside.into_iter().find(|s| world.land().tract_at(*s).is_some()).into_iter().collect();
+            let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from: middle(*a), via, to: middle(*b), offered: false }, off: false };
             world.day(&[edit]).map_err(|why| format!("{why:?}"))?;
             for _ in 0..8 { world.day(&[]).map_err(|why| format!("{why:?}"))?; }
             let new: Vec<LinkId> = world.ways().links.iter().skip(before).filter(|(_, l)| l.kind == kind && l.closed.is_none()).map(|l| l.0).collect();
@@ -353,6 +368,10 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
                 return Err(format!("{name} L{}: {} bends, {} heights, the longest straight {leap:.0} m of {long:.0}, pieces in order: {ordered}", id.0, l.line.0.len(), l.level_m.len()));
             }
         }
+        // Nothing on rails turns on the spot, and no barge does. Such a line goes round in short
+        // straight pieces, at its bend in the middle as well.
+        let sharp = new.iter().map(|l| sharpest(&world.ways().links[*l].line)).fold(0.0, f64::max);
+        if facts.way_kinds[kind].tightest_m >= 50.0 && sharp > 0.25 { return Err(format!("{name}: turns by {:.0} degrees on one spot", sharp.to_degrees())); }
         told.push(format!("{name} {:.0} km", new.iter().map(|l| world.ways().links[*l].length_m).sum::<f64>() / 1000.0));
         // And up again.
         let edits: Vec<Edit> = new.iter().map(|l| Edit { day: world.today() + 1, what: EditWhat::Close { thing: Thing::Link(*l) }, off: false }).collect();
@@ -449,7 +468,12 @@ fn standing(world: &World, setup: &Setup) {
         let kind = &setup.facts.way_kinds[l.kind].name;
         let end = |n: NodeId| match world.ways().nodes[n].what {
             ways::NodeWhat::Town(t) => world.board().towns[t].name.clone(),
-            other => format!("{other:?}").to_lowercase(),
+            other => {
+                let by_road = |l: &LinkId| { let l = &world.ways().links[*l]; l.closed.is_none() && world.facts().way_kinds[l.kind].medium == Medium::Road };
+                let stops = matches!(other, ways::NodeWhat::Station(_) | ways::NodeWhat::Quay(_));
+                let alone = if stops && !world.ways().nodes[n].links.iter().any(by_road) { ", to which no road leads" } else { "" };
+                format!("{other:?}{alone}").to_lowercase()
+            }
         };
         let per_day = |x: [f32; 2]| x[0] + x[1];
         let closed = l.closed.map(|d| format!(", closed {}{}", written(d), l.became.map_or(String::new(), |b| format!(" and became L{}", b.0)))).unwrap_or_default();

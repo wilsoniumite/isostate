@@ -20,6 +20,13 @@ const LANE_M: f64 = 15_000.0;
 /// Neighbours further apart than this, in metres, had no road of their own.
 const FAR_M: f64 = 90_000.0;
 
+/// Is a road on the water for longer than on land? Between two such towns go ships, and nobody has
+/// ever called that a road.
+fn is_afloat(plan: &LinePlan) -> bool {
+    let ferried: f64 = plan.pieces.iter().filter(|p| p.what == ways::PieceWhat::Ferry).map(|p| (p.to_m - p.from_m) as f64).sum();
+    ferried > plan.length_m / 2.0
+}
+
 impl Building {
     /// Lays them from the first day on which every town of the plan stands on the board, some of
     /// them each day for about a week. A region whose towns are tied to the net already has its
@@ -45,7 +52,7 @@ impl Building {
         let lines: Vec<Option<ways::LinePlan>> = today.par_iter().map(|(a, b)| track(look, at(*a)?.0, at(*b)?.0)).collect();
         for ((a, b), line) in today.iter().zip(lines) {
             let (Some(plan), Some(a), Some(b)) = (line, at(*a), at(*b)) else { continue };
-            if a.1 == b.1 { continue; }
+            if a.1 == b.1 || is_afloat(&plan) { continue; }
             tray.way(SELF, tag::OTHER, WayAct::Open { plan: Box::new(plan), ends: [a.1, b.1], owner: Party::Nobody, lanes: 1 });
         }
         if self.old_pairs.is_empty() { self.down_to_the_water(look); }
