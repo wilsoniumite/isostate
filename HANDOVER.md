@@ -32,3 +32,28 @@ to it. Then the copy is removed (each is some 2 GB) and its branch kept.
 The entries for saltpetre and explosives in `facts/` were filled in by Stella herself after a
 safety filter stopped a builder. Claude does not write, rework or explain them; they are used like
 any other good.
+
+## Under way since 23 December 2026, nine in the evening
+
+Usage ran out at six that morning and cut seven builders off; they were taken up again in the same
+copies, with a digest of what they had done (`resume` in the workflow's arguments). Each piece runs
+as a workflow of its own: a builder, then a second pair of eyes that tries to refute the report.
+
+| Piece | Copy in `.claude/worktrees/` |
+|---|---|
+| the first day | `wf_3f8cbf24-391-1` |
+| how towns look | `wf_3f8cbf24-391-2` |
+| drawn pieces and icons | `wf_3f8cbf24-391-3` |
+| ways that get built | `wf_3f8cbf24-391-4` |
+| what only works together | `wf_02689fa0-14e-1` |
+| losses and houses | `wf_02689fa0-14e-2` |
+| what the player lacks | `wf_02689fa0-14e-3` |
+| ground of their own | `wf_e4126011-a40-1` |
+| water, gas and current | `wf_8456b590-efa-1` |
+| sourced numbers | `wf_b4061e66-cfb-1` |
+| what the later centuries bring | `wf_0f7d393b-c64-1` |
+| land and herds | the newest `wf_2084868e-41c-1` |
+
+Twelve readers look for real sources for the numbers nobody has looked up; their pages go to
+`comparison/reading/`. After these: `start_later`, `field_work`, the small faults in `OPEN.md`, speed.
+A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
