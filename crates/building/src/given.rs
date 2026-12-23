@@ -176,6 +176,8 @@ base::givens! { pub GIVENS:
     NET_JOIN = 0.3, "share", Unchecked, "from memory: gas was in a quarter to a third of the houses along its mains for decades, and in most only when meters with a slot came";
     /// Years before he goes by how many have really come.
     NET_SEEN = 3.0, "years", Chosen, "a guess";
+    /// What the owner of a net asks in a year on the coin that lies in it.
+    NET_GAINS = 0.1, "a year", Unchecked, "from memory: the English law on gasworks of 1847 let them pay ten in a hundred and no more";
     /// Of what a works sells through its pipes, the lack at which it lays no more of them.
     NET_SHORT = 0.1, "share", Chosen, "a guess: it needs another retort first";
     /// Of a purse, what goes into one stretch of pipes; and of its cost, the least that the owner
@@ -183,6 +185,36 @@ base::givens! { pub GIVENS:
     NET_PUTS = 0.3, "share", Chosen, "a guess: the works has to run meanwhile";
     /// The least part of a stretch that its owner has himself.
     NET_LEAST = 0.4, "share", Chosen, "a guess: what a lender leaves to whoever digs in other people's streets";
+
+    // Trams
+    /// How far people walk to a tram.
+    TRAM_NEAR_M = 450.0, "m", Unchecked, "five or six minutes, as planners reckon";
+    /// Journeys a day within the town for each head, one way.
+    TRAM_JOURNEYS = 1.6, "a day", WorkedOut, "towns::TOWN_TRIPS, 300 days a year there and back";
+    /// The most of those who live near a line and far out who take it.
+    TRAM_MOST = 0.6, "share", Chosen, "a guess: the rest walk to save the penny, or work round the corner";
+    /// Of what a ride saves in time, what is asked for it.
+    TRAM_FARE = 0.5, "share", Chosen, "a guess: half for the council, half for the rider";
+    /// The shortest line that is worth laying.
+    TRAM_LEAST_M = 1200.0, "m", Chosen, "a quarter of an hour on foot";
+    /// How fast people walk in a street.
+    WALKS_KMH = 4.3, "km/h", Unchecked, "as in towns";
+
+    // Walls along rivers
+    /// Years over which people spread what a flood has cost, and after which they begin to forget it.
+    FLOOD_YEARS = 15.0, "years", Chosen, "design page 4: people build there all the same, because the last flood was long ago; how long is a guess";
+    /// How much higher than the highest water that anybody remembers a wall is made.
+    WALL_OVER = 0.25, "share", Chosen, "a guess: a foot on a yard";
+    /// The lowest bank that is worth carting clay for.
+    WALL_LEAST_M = 1.0, "m", Chosen, "a guess: anything less is a hedge bank";
+    /// Metres beyond the last house at which a bank turns back to high ground, at each end.
+    WALL_TURNS_M = 150.0, "m", Chosen, "a guess";
+    /// Of a purse, what goes into a river wall.
+    WALL_PUTS = 0.4, "share", Chosen, "a guess, as for a quay";
+    /// The least part of it that the builders have themselves.
+    WALL_LEAST = 0.3, "share", Chosen, "a guess, as for a quay: the rest is lent";
+    /// Years without repair after which a bank is no bank any more.
+    WALL_ROTS = 12.0, "years", Chosen, "a guess: moles, cattle and willows";
 
     // Keeping up
     /// Years without repair after which houses and halls fall down.

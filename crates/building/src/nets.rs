@@ -14,8 +14,8 @@
 //! come to want it, and a village two kilometres out may never see it.
 //!
 //! **What a home pays.** So much a year for being joined, beside what it uses. It is what the pipe
-//! in the first streets costs in a year, shared among those who were expected to be joined there,
-//! and it follows the price of pipes and hands. The first gas companies had their gain bounded by
+//! in the first streets and the way there from the works cost in a year, with a fair gain on it,
+//! shared among those who were expected to be joined there; and it follows the price of pipes and hands. The first gas companies had their gain bounded by
 //! law in much this way. Nobody is made to join: `people` decide home by home, and how many have
 //! done so decides how far it pays to go on.
 //!
@@ -107,6 +107,11 @@ fn fronts<'a>(look: &Look<'a>, town: TownId) -> Vec<Front<'a>> {
     out
 }
 
+/// The middle of each street of the town itself, and the homes along it.
+pub fn own_streets(look: &Look, town: TownId) -> Vec<(Spot, f64)> {
+    fronts(look, town).into_iter().filter(|f| !f.lane).filter_map(|f| Some((f.line.at(f.metres / 2.0)?.0, f.homes))).collect()
+}
+
 /// Metres from one street to another: nought where they meet.
 fn apart(a: &Line, b: &Line) -> f64 {
     let from = |a: &Line, b: &Line| [a.0.first(), a.0.get(a.0.len() / 2), a.0.last()].into_iter().flatten().filter_map(|s| b.nearest(*s)).map(|n| n.2).fold(f64::INFINITY, f64::min);
@@ -150,19 +155,20 @@ fn next(fronts: &[Front], lies: &[StreetId], from: Spot, most_m: f64, worth: Wor
     (bears && !wave.streets.is_empty()).then(|| { wave.streets.sort_unstable(); wave })
 }
 
-/// Homes along the streets where most stand to a metre, and those metres: half of the homes of
-/// the town itself.
-fn close_half(fronts: &[Front]) -> (f64, f64) {
+/// Homes along the streets where most stand to a metre, and those metres with the way there from
+/// the works: half of the homes of the town itself.
+fn close_half(fronts: &[Front], from: Spot) -> (f64, f64) {
     let mut by: Vec<&Front> = fronts.iter().filter(|f| !f.lane && f.metres > 0.0).collect();
     by.sort_by(|a, b| (b.homes / b.metres).total_cmp(&(a.homes / a.metres)).then(a.id.cmp(&b.id)));
     let half = by.iter().map(|f| f.homes).sum::<f64>() / 2.0;
-    let (mut homes, mut metres) = (0.0, 0.0);
+    let (mut homes, mut metres, mut way) = (0.0, 0.0, f64::INFINITY);
     for f in by {
         if homes >= half { break; }
         homes += f.homes;
         metres += f.metres;
+        way = way.min(f.line.nearest(from).map_or(f64::INFINITY, |n| n.2));
     }
-    (homes, metres)
+    (homes, metres + if way.is_finite() { way } else { 0.0 })
 }
 
 impl Building {
@@ -189,7 +195,7 @@ impl Building {
             for f in fronts.iter().filter(|f| n.streets.binary_search(&f.id).is_ok()) { homes[f.lane as usize] += f.homes; }
             n.reach = [0, 1].map(|i| if all[i] > 0.0 { (homes[i] / all[i]).min(1.0) as f32 } else { 0.0 });
             n.homes = (homes[0] + homes[1]) as f32;
-            if n.a_home_m > 0.0 && let Some(metre) = metre_a_year(look, town, n.build, n.owner) { n.charge = (metre.0 * n.a_home_m as f64) as f32; }
+            if n.a_home_m > 0.0 && let Some(metre) = metre_a_year(look, town, n.build, n.owner) { n.charge = (metre.asks * n.a_home_m as f64) as f32; }
         }
     }
 
@@ -234,7 +240,7 @@ impl Building {
         let ware = |g: &GoodId| prices::line(look, town, look.facts.find.good_ware[*g]);
         let (sold, short) = goods.iter().filter_map(ware).fold((0.0, 0.0), |s, w| (s.0 + w.sold.to_f64(), s.1 + w.short.to_f64()));
         if sold > 0.0 && short > sold * look.given(&given::NET_SHORT) { return; }
-        let Some((a_year, coin)) = metre_a_year(look, town, build, owner) else { return };
+        let Some(metre) = metre_a_year(look, town, build, owner) else { return };
         // How many of those before whose door it lies have it led in: as many as did so far, once
         // there has been time to see it.
         let joined = look.board.living.get(town).map_or(0.0, |l| l.joined.iter().filter(|j| goods.contains(&j.0)).map(|j| j.1 as f64).fold(0.0, f64::max));
@@ -244,18 +250,17 @@ impl Building {
             .map(|i| &self.nets[i])
             .filter(|n| look.day.years_since(n.since) > look.given(&given::NET_SEEN) && n.homes > 0.0)
             .map_or(guess, |n| (joined * everybody / n.homes as f64).min(1.0));
-        let (homes, metres) = close_half(fronts);
+        let (homes, metres) = close_half(fronts, gate);
         if homes <= 0.0 { return; }
-        let charge = there.map(|i| self.nets[i].charge as f64).filter(|c| *c > 0.0).unwrap_or(a_year * metres / (homes * guess));
-        let worth = Worth { metre: a_year, home: joins * charge };
+        let charge = there.map(|i| self.nets[i].charge as f64).filter(|c| *c > 0.0).unwrap_or(metre.asks * metres / (homes * guess));
+        let worth = Worth { metre: metre.costs, home: joins * charge };
         // As far as the owner's purse and a lender go.
         let own = look.books.coin(purse).to_f64() * look.given(&given::NET_PUTS);
-        let most_m = own / look.given(&given::NET_LEAST).max(0.05) / coin.max(1e-9);
+        let most_m = own / look.given(&given::NET_LEAST).max(0.05) / metre.coin.max(1e-9);
         let lies: &[StreetId] = there.map_or(&[], |i| &self.nets[i].streets);
         let Some(wave) = next(fronts, lies, gate, most_m, worth) else { return };
-        let cost = coin * wave.metres;
-        let keeps = (a_year - by_waiting(look, build, owner) * coin).max(0.0) * wave.metres;
-        let brings = (wave.homes * worth.home - keeps).max(0.0);
+        let cost = metre.coin * wave.metres;
+        let brings = (wave.homes * worth.home - metre.keeps * wave.metres).max(0.0);
         let why = Said::new("building.net.pays").with(Arg::Build(build)).with(Arg::Number(wave.homes, Unit::Count)).with(Arg::Coin(Coin::from_f64(brings)));
         let plan = Plan {
             for_whom: owner,
@@ -391,11 +396,15 @@ fn by_waiting(look: &Look, build: BuildId, owner: Party) -> f64 {
     1.0 / maths::annuity(cost::patience_of(look, owner), lasts).max(1e-6)
 }
 
-/// Pounds a year for a metre, waiting and mending counted, and pounds to lay it.
-fn metre_a_year(look: &Look, town: TownId, build: BuildId, owner: Party) -> Option<(f64, f64)> {
+/// A metre of a net in pounds: to lay it, to keep it for a year, what it costs its owner in a year
+/// with his waiting, and what he asks for it.
+struct Metre { coin: f64, keeps: f64, costs: f64, asks: f64 }
+
+fn metre_a_year(look: &Look, town: TownId, build: BuildId, owner: Party) -> Option<Metre> {
     // A gang digs a hundred metres and not one.
     const STRETCH_M: f64 = 100.0;
     let bill = cost::build_by(look, town, build, STRETCH_M, cost::patience_of(look, owner))?;
     let (coin, keeps) = (bill.coin / STRETCH_M, bill.upkeep / STRETCH_M);
-    (coin > 0.0).then(|| (coin * by_waiting(look, build, owner) + keeps, coin))
+    let waits = by_waiting(look, build, owner);
+    (coin > 0.0).then(|| Metre { coin, keeps, costs: coin * waits + keeps, asks: coin * waits.max(look.given(&given::NET_GAINS)) + keeps })
 }

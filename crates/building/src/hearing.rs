@@ -165,7 +165,7 @@ impl Building {
     }
 
     /// A blow that the owner's usual upkeep does not cover: a flood, a fire, a burst boiler.
-    fn mend_at_once(&mut self, look: &Look, tray: &mut Tray, site: SiteId, bill: Coin) {
+    pub(crate) fn mend_at_once(&mut self, look: &Look, tray: &mut Tray, site: SiteId, bill: Coin) {
         let Some(s) = look.land.sites.get(site).filter(|s| s.gone.is_none()) else { return };
         let Some(town) = s.town.filter(|t| prices::stands(look, *t)).or_else(|| links::town_near(look, s.gate)) else { return };
         let of = self.of_site.get(&site).and_then(|p| self.past.get(p)).and_then(|a| begin::main_part(look, &a.what)).map(|m| m.0);
@@ -262,6 +262,7 @@ impl Building {
             if look.ways.links.get(*link).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road) { self.join(look.day, Place::Node(*a), Place::Node(*b), 1.0); }
         }
         self.laid(look, &p, tray);
+        self.wall_built(look, &p, true, tray);
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {
@@ -307,6 +308,11 @@ impl Building {
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
+        // Nobody comes to a tram by train: it has no station, and begins in the market place.
+        if crate::trams::is_tram(kind) && matches!(p.plan.for_whom, Party::Council(_)) {
+            let links = if p.links.is_empty() { vec![link] } else { p.links.clone() };
+            return self.tram_opened(look, p.town, links);
+        }
         if kind.medium == Medium::Road || begin::betters(look, line).is_some() { return; }
         for (i, spot) in ends.iter().enumerate() {
             if self.stops.iter().any(|s| s.medium == kind.medium && s.spot.far(*spot) < 50.0) { continue; }
@@ -335,6 +341,7 @@ impl Building {
 
     pub(crate) fn gave_up(&mut self, look: &Look, mut p: Project, why: Said, tray: &mut Tray) {
         self.leave_standing(look, &mut p, why.clone(), tray);
+        self.wall_built(look, &p, false, tray);
         self.closing.push(p.id);
         self.fresh.push(p.id);
         self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));

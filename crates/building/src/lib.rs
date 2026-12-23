@@ -20,6 +20,8 @@
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
 //! | `water` | dams and lakes |
+//! | `trams` | rails in the streets, and who rides |
+//! | `walls` | what floods have cost, and the banks put up against them |
 //! | `nets` | gas, current, telephone lines, water and drains, street by street |
 //!
 //! # Its parties
@@ -69,6 +71,8 @@ mod review;
 mod roads;
 mod ruins;
 mod traffic;
+mod trams;
+mod walls;
 mod water;
 
 pub use given::GIVENS;
@@ -113,6 +117,11 @@ pub struct Building {
 
     stops: Vec<Stop>,
     nets: Vec<Net>,
+    trams: Vec<trams::Tram>,
+    /// Banks along rivers, those that are being raised, and what places remember of floods.
+    walls: Vec<walls::Wall>,
+    walling: Vec<(ProjectId, walls::Wall)>,
+    rivers: BTreeMap<walls::Place, walls::Remembered>,
     joins: Vec<Join>,
     joined: u32,
     /// How many towns the old country has, until its roads are laid.
@@ -263,6 +272,9 @@ impl Part for Building {
         self.mind_links(look, tray);
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
+        self.run_trams(look, tray);
+        self.see_floods(look, tray);
+        self.mind_rivers(look, tray);
         {
             let _step = watch!("act/building/what lies in the streets");
             self.grow_nets(look, tray);

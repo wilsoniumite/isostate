@@ -280,6 +280,40 @@ impl Towns {
         }
     }
 
+    /// On the morning after a river has gone back, some of the houses that stood in it are not
+    /// there any more. What can be mended is `building`'s to mend, and what families had in the
+    /// house is for `people` to count.
+    fn after_floods(&self, look: &Look, tray: &mut Tray) {
+        for f in look.board.floods.iter().filter(|f| f.is_just_over(look.day) && !f.held) {
+            let mut fell: BTreeMap<TownId, (u32, Spot)> = BTreeMap::new();
+            for low in cost::low_streets(look, f.reach, f.peak_m as f64) {
+                if look.board.walled(f.reach, low.town) >= f.peak_m { continue; }
+                let (falls, _) = cost::wet_house(look, low.deep_m);
+                let s = &look.land.streets[low.what];
+                for h in &s.houses {
+                    let many = h.count as f64 * falls;
+                    let luck = look.luck(s.key, "which houses the river took").who(look.facts.builds[h.build].key).nth(h.built as i64);
+                    let count = many.floor() as u32 + u32::from(luck.happens(many - many.floor()));
+                    if count == 0 { continue; }
+                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, build: h.build, built: h.built, count: count.min(h.count) });
+                    let at = s.line.at(s.line.length_m() / 2.0).map_or(Spot::default(), |m| m.0);
+                    fell.entry(s.town).or_insert((0, at)).0 += count.min(h.count);
+                }
+            }
+            for (town, (count, at)) in fell {
+                tray.tell(Happening {
+                    day: look.day,
+                    what: What::Flood,
+                    of: vec![Thing::Reach(f.reach), Thing::Town(town)],
+                    at: Some(at),
+                    said: Said::new("towns.told.river_took").with(Arg::Number(count as f64, Unit::Count)).with(Arg::Town(town)),
+                    because: None,
+                    weight: maths::sqrt(count as f64 / look.given(&given::ROW_FROM).max(1.0)) as f32,
+                });
+            }
+        }
+    }
+
     /// A street has its number: enter it, take its ground, and send for the builders.
     fn street_laid(&mut self, look: &Look, id: StreetId, new: NewStreet, tray: &mut Tray) {
         let line = &look.land.streets[id].line;
@@ -343,6 +377,7 @@ impl Part for Towns {
         self.note_fares(look, &today);
         first::hand_out(self, look, &today, tray);
         rooms::enter(self, look);
+        self.after_floods(look, tray);
         self.towns_day(look, &today, tray);
         self.streets_day(look, &today, tray);
         self.villages_day(look, &today, tray);

@@ -18,6 +18,8 @@ impl Building {
         for id in new.chain(changed) {
             if let Some(line) = self.line_of(night, id) { board.projects[id] = line; }
         }
+        board.walls.clear();
+        board.walls.extend(self.wall_lines());
         board.nets.clear();
         board.nets.extend(self.nets.iter().filter(|n| n.metres > 0.0).map(|n| n.line()));
     }

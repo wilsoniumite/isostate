@@ -165,6 +165,29 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
 }
 
+/// What stood in the larders of the low streets when the river came in is spoiled, and of all homes
+/// of the town each group has its share of those: whoever has little has it on the ground floor.
+pub(crate) fn wet_larders(ctx: &Ctx, town: TownId, groups: &[Group], tray: &mut Tray) {
+    let look = &ctx.look;
+    let rooms = |s: StreetId| look.land.streets[s].houses.iter().map(|h| look.facts.builds[h.build].rooms * h.count as f64).sum::<f64>();
+    for f in look.board.floods.iter().filter(|f| f.is_just_over(ctx.day) && !f.held) {
+        let low: f64 = cost::low_streets(look, f.reach, f.peak_m as f64)
+            .into_iter()
+            .filter(|l| l.town == Some(town) && look.board.walled(f.reach, l.town) < f.peak_m)
+            .map(|l| rooms(l.what) * l.deep_m.min(1.0))
+            .sum();
+        let all = look.board.towns.get(town).map_or(0.0, |t| t.rooms as f64);
+        if low <= 0.0 || all <= 0.0 { continue; }
+        for g in groups {
+            let Some(store) = g.store else { continue };
+            let share = (low / all).min(1.0) * ctx.given(&LARDER_WET);
+            let eaten = |good: GoodId| ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].lasts <= 0.0 && ctx.kit.goods[h].serves.iter().any(|(w, _)| Some(*w) == ctx.kit.food));
+            let takes: Vec<(GoodId, Amount)> = look.books.store(store).goods.iter().filter(|(good, _)| eaten(*good)).map(|(good, a)| (*good, a.share(share))).filter(|x| x.1.is_some()).collect();
+            if !takes.is_empty() { tray.book(g.party(), TAG_USE, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled }); }
+        }
+    }
+}
+
 /// Of the homes of a group, the share before whose door the pipe or the wire for a good lies, and
 /// the share of those that would give so much a year for being joined. None for what nobody has
 /// to lay in a street.

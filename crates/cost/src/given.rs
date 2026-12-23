@@ -138,4 +138,18 @@ base::givens! { pub GIVENS:
     PLOT_DEEP = 40.0, "m", Unchecked, "a plot of a terrace is some 25 to 40 m deep; as in land";
     /// Metres of new course for a road or railway that has to make room.
     NEW_COURSE = 300.0, "m", Chosen, "round a plot of a hectare or two, with the bends";
+
+    // Rivers over their banks
+    /// Of what a house costs to build, what has to be made good after a metre of water: floors,
+    /// plaster, doors, the oven.
+    HOUSE_WET = 0.16, "a metre", Unchecked, "from memory of tables that insurers use: a tenth to a quarter of the building at one metre";
+    /// The most of a house that is left to be mended before it is pulled down.
+    HOUSE_WET_MOST = 0.5, "share", Chosen, "what is half gone is built anew";
+    /// Metres of water in which half of the houses fall.
+    HOUSE_FALLS_M = 3.5, "m", Chosen, "a guess for walls of clay, thin brick and timber; stone stands more";
+    /// How far from a river its water comes at all.
+    FLOOD_PLAIN_M = 1200.0, "m", Chosen, "beyond it lies another valley, or the water has thinned out";
+    /// What a bridge loses to each metre of water over the bank: ice, trees and whole haystacks
+    /// come down against its piers.
+    BRIDGE_HURT = 0.2, "a metre", Unchecked, "from memory: the flood of 1771 took all but one bridge on the Tyne with some four metres";
 }

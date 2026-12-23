@@ -393,6 +393,8 @@ pub enum WayAct {
     /// What passed today, to be smoothed into `tonnes` and `people`.
     Pass { link: LinkId, forth: bool, tonnes: f32, people: f32 },
     Mend { link: LinkId, by: f32 },
+    /// A flood, or whatever else breaks a part of it on one day.
+    Hurt { link: LinkId, by: f32 },
     /// A day's wear on everything; what nobody uses or mends grows over.
     Weather { days: i32 },
     Close { link: LinkId },

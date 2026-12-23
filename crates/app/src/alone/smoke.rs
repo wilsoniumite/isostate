@@ -17,7 +17,7 @@ use super::planet::fine;
 use crate::carried;
 use crate::pace::now;
 use base::*;
-use board::{Beginning, Start};
+use board::{Beginning, Edit, EditWhat, Start};
 use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings};
@@ -39,6 +39,8 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
+    Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
+    Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
@@ -272,6 +274,69 @@ fn saved() -> Result<String, String> {
     if one == other { return Ok(format!("left on {}, the same on {}", written(left), written(end))); }
     let apart = leaves::differences(&*sight.board, world.board(), 6);
     Err(format!("on {} it is not what it would have been (land, ways, board: {:?})\n{}", written(end), [0, 1, 2].map(|n| one[n] == other[n]), apart.first.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")))
+}
+
+/// The largest town learns to make gas and is given a gasworks, with the pipes and the coin for the
+/// first mile. What lies in its streets is then its own doing.
+fn a_net() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let facts = setup.facts.clone();
+    let (town, at) = world.board().towns_alive().max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|(id, t)| (id, t.middle)).ok_or("no town stands")?;
+    let main = facts.good("town_gas").and_then(|g| facts.goods[g].laid_as).ok_or("nothing says what gas is led through")?;
+    let recipe = facts.recipes.iter().find(|(_, r)| r.name.starts_with("town_gas.retort")).map(|r| r.0).ok_or("nobody can make gas")?;
+    let idea = facts.idea("gasworks").ok_or("nobody can know of gas")?;
+    let give = |good: &str, many: f64| facts.good(good).map(|good| EditWhat::GiveGoods { town, good, amount: Amount::from_f64(many) });
+    let edits: Vec<EditWhat> = [Some(EditWhat::Teach { town, idea }), Some(EditWhat::FoundWorks { at, recipe, size: 1.0 })]
+        .into_iter()
+        .chain([give("pipes", 400.0), give("lead", 20.0), give("coal", 3000.0), give("coking_coal", 3000.0), give("oil_gas_lamp", 3000.0)])
+        .flatten()
+        .collect();
+    let day = world.today() + 1;
+    let edits: Vec<Edit> = edits.into_iter().map(|what| Edit { day, what, off: false }).collect();
+    world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 3, &setup)?;
+    let works = world.board().works.iter().find(|(_, w)| w.town == town && w.makes.iter().any(|m| m.recipe == recipe)).map(|w| w.0).ok_or("the gasworks does not stand")?;
+    let day = world.today() + 1;
+    world.day(&[Edit { day, what: EditWhat::GiveCoin { to: Party::Works(works), coin: Coin::from_f64(20_000.0) }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    let lies = |w: &World| w.board().nets.iter().filter(|n| n.town == town && n.build == main).map(|n| (n.streets.len(), n.metres, n.owner)).next();
+    let mut first = None;
+    for _ in 0..24 {
+        live(&mut world, 30, &setup)?;
+        let Some(now) = lies(&world) else { continue };
+        let joined = world.board().living[town].joined.iter().find(|j| facts.goods[j.0].laid_as == Some(main)).map_or(0.0, |j| j.1);
+        let was = *first.get_or_insert(now);
+        if now.0 > was.0 && joined > 0.0 {
+            if was.2 != Party::Works(works) { return Err(format!("the mains belong to {:?}", was.2)); }
+            let all = world.land().streets.iter().filter(|(_, s)| s.town == town && s.gone.is_none()).count();
+            return Ok(format!("{} streets first, {} of {all} by {}, {:.1} km, {:.1}% of the homes joined", was.0, now.0, written(world.today()), now.1 / 1000.0, joined * 100.0));
+        }
+    }
+    Err(format!("after two years it lies in {:?} streets first and {:?} now", first.map(|f| f.0), lies(&world).map(|l| l.0)))
+}
+
+/// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
+/// What it did is on the board, and those who look back on one year only soon want a wall.
+fn a_flood() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    for (key, value) in [("fields::STORMS", 1.4), ("fields::BANKS_HOLD", 0.6), ("building::FLOOD_YEARS", 1.0)] { setup.givens.set(key, value); }
+    let mut world = begun(&setup)?;
+    let (mut floods, mut ha, mut most) = (0, 0.0, 0.0f32);
+    for _ in 0..20 {
+        for _ in 0..30 {
+            live(&mut world, 1, &setup)?;
+            let today = world.today();
+            for f in world.board().floods.iter().filter(|f| f.over == Some(today)) {
+                floods += 1;
+                ha += f.ha;
+                most = most.max(f.peak_m);
+            }
+        }
+        let walls = &world.board().walls;
+        if floods > 0 && ha > 0.0 && !walls.is_empty() { return Ok(format!("{floods} floods, up to {most:.1} m over the banks, {ha:.0} ha under water; {} walls by {}", walls.len(), written(world.today()))); }
+    }
+    Err(format!("{floods} floods, {ha:.0} ha, {} walls", world.board().walls.len()))
 }
 
 fn threads() -> Result<String, String> {

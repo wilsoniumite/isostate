@@ -56,7 +56,7 @@ pub(crate) fn foot(c: &Ctx, at: Rect) -> Place<Act> {
 
 fn tick_ink(what: What) -> Ink {
     match what {
-        What::Hunger | What::Sickness | What::HarvestPoor | What::FirmFailed | What::BankFailed | What::TownGone => inks::FALLS,
+        What::Hunger | What::Sickness | What::HarvestPoor | What::Flood | What::FirmFailed | What::BankFailed | What::TownGone => inks::FALLS,
         What::ByHand => inks::ORANGE,
         _ => inks::RISES,
     }

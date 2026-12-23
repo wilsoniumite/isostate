@@ -79,6 +79,9 @@ base::givens! { pub GIVENS:
     /// Years in which homes give up a pipe or a wire that brings nothing.
     UNJOINS_YEARS = 3.0, "years", Chosen, "a guess";
 
+    /// Of the food in a house that the river came into, what is spoiled.
+    LARDER_WET = 0.6, "share", Chosen, "a guess: the flour on the floor, and not the ham in the chimney";
+
     // Rooms
     /// Hours of common work that a room for a year costs where nobody has ever let one.
     FIRST_ROOM_HOURS = 200.0, "hours", Unchecked, "the reckoning at the head of facts/people/wants.toml: a room in 1750";
