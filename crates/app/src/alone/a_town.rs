@@ -192,6 +192,8 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     plough_on(&mut board, a.year);
     town_ground(&mut land, id, at, reach, day);
     let t = &mut board.towns[id];
+    // Whatever small market stood there: a sea wall, a council and a grey ground are a town's.
+    t.what = board::Market::Town;
     (t.people, t.built_m2, t.streets_m, t.rooms) = (a.people as u32, built_m2 as i64, metres as f32, rooms as u32);
     board.day = day;
     eprintln!("a town of {:.0} in {}, in the place of {}: {houses} houses in {:.1} km of streets on {:.2} km2, {stood} yards; laid out in {:.1} s", a.people, a.year, t.name, metres / 1000.0, built_m2 / 1.0e6, took);
