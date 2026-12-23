@@ -392,6 +392,14 @@ impl Building {
             EditWhat::Public { at, build, size } => {
                 let (Some(town), Some(b), Some(tract)) = (links::town_near(look, *at), look.facts.builds.get(*build), look.land.tract_at(*at)) else { return false };
                 if Named::of(look.facts).is_harbour(*build) { self.shut_quays.retain(|t| *t != town); }
+                if b.kind == facts::BuildKind::WayPiece && !crate::names::of_ways(look.facts, *build) {
+                    // Pipes and wires by the metre, along the streets next to where they lie already.
+                    let plan = Plan { for_whom: self.whose_net(look, town, *build), purse: PurseId(0), town, what: ProjectWhat::Net { build: *build, km: *size / 1000.0, streets: Vec::new() }, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
+                    let plan = self.find_streets(look, plan);
+                    if matches!(&plan.what, ProjectWhat::Net { streets, .. } if streets.is_empty()) { return false; }
+                    self.put_there(look, tray, town, plan.for_whom, plan.what, None);
+                    return true;
+                }
                 if Named::of(look.facts).reservoir == Some(*build) {
                     // A lake wants a valley: the best one near the spot that was pointed at.
                     let near = look.given(&given::WATER_NEAR_M) * 2.0;

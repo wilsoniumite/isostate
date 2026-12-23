@@ -262,6 +262,14 @@ impl Building {
             .min_by(|a, b| a.1.far(node.at).total_cmp(&b.1.far(node.at)).then(a.0.cmp(&b.0)))
     }
 
+    /// Who would have to do with such a pipe here: whoever has one in the ground, whoever sells what
+    /// comes through it, else the council.
+    pub(crate) fn whose_net(&self, look: &Look, town: TownId, build: BuildId) -> Party {
+        let goods = led(look.facts).remove(&build).unwrap_or_default();
+        let lies = self.nets.iter().find(|n| n.town == town && n.build == build && n.metres > 0.0).map(|n| n.owner);
+        lies.or_else(|| self.source(look, town, &goods).map(|s| s.0)).unwrap_or(Party::Council(town))
+    }
+
     /// Would more of the town pay for it? One stretch of streets at a time.
     fn go_on_laying(&mut self, look: &Look, tray: &mut Tray, town: TownId, build: BuildId, goods: &[GoodId], fronts: &[Front]) {
         let Some((seller, gate)) = self.source(look, town, goods) else { return };
