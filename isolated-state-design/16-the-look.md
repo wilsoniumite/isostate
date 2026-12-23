@@ -21,7 +21,7 @@ The economy is true, and the picture exaggerates by stated amounts ([2](02-princ
 - **The height of the land.** "just draw the hills taller" (Stella, 10 Dec). Every height is drawn the same number of times too tall.
 - **Buildings, trees and vehicles** are larger than life beside the land, so that a town can be read from above. Among themselves they are true: a door is as high on a mill as on a cottage.
 - **Roads and rivers** are wider than life, and trains shorter.
-- **How large a house is.** Near by, things people build are 2.5 times life against the land. As the eye goes out they are drawn fewer and larger, so that a town can still be read from above. The earlier version drew them 15 times life, and "it's a bit more cramped than otherwise it would be" (Stella, 23 Dec).
+- **How large a house is.** Near by, things people build are 2.5 times life against the land. As the eye goes out they are drawn fewer and larger, but always inside the town's own outline: a small town is a small thing from afar. "Especially in 1750, the fact that the towns are pretty small, I don't think is unsurprising or bad. And I mean, you can still see their little labels, so I think that's okay" (Stella, 23 Dec). By 2000 the cities flood the map by themselves, and that growth is what the view from afar has to tell. The earlier version drew them 15 times life, and "it's a bit more cramped than otherwise it would be" (Stella, 23 Dec).
 - **Fewer and larger.** Most slopes of a canal are climbed by about three large locks, which stand for many.
 
 ## What each thing is drawn from
