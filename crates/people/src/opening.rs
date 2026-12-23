@@ -84,6 +84,9 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
     };
     // Grown people first, then the children, who go to parents of a likely age.
     let mut at_home: Vec<(i16, i64)> = Vec::new();
+    // What each way of living has had too few or too many of so far. Of a year's people there may be
+    // half a teacher, and if each year were rounded by itself there would never be one.
+    let mut owed = vec![0.0f64; ways.len()];
     for (age, n) in by_age.into_iter().enumerate() {
         let born = this_year - 1 - age as i16;
         let stay = n - grown(age, n);
@@ -93,7 +96,11 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
             at_home.push((born, stay));
         }
         for (sex, n) in [(WOMEN, (n - stay) / 2), (MEN, (n - stay) - (n - stay) / 2)] {
-            for (way, n) in share_out(n, &shares).into_iter().enumerate().filter(|(_, n)| *n > 0) {
+            let all: f64 = shares.iter().sum::<f64>().max(1e-9);
+            let due: Vec<f64> = shares.iter().zip(&owed).map(|(s, o)| if *s > 0.0 { (n as f64 * s / all + o).max(0.0) } else { 0.0 }).collect();
+            let out = share_out(n, &due);
+            for (o, (s, m)) in owed.iter_mut().zip(shares.iter().zip(&out)) { if *s > 0.0 { *o += n as f64 * s / all - *m as f64; } }
+            for (way, n) in out.into_iter().enumerate().filter(|(_, n)| *n > 0) {
                 let at = find(&mut groups, way, decade(born));
                 let cells = &mut groups[at].2;
                 match cells.iter_mut().find(|c| c.born == born) {
@@ -267,19 +274,25 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     let working: Vec<(i16, i64)> = decades.iter().copied().filter(|d| d.1 as f64 > least && d.1 as f64 > 0.05 * all).collect();
     let mut out = Vec::new();
     for (n, folk) in year.folk.iter().enumerate() {
-        let heads = folk.share * all;
-        // One man who mends clocks lives by something else as well.
-        if heads < 0.4 * least || working.is_empty() { continue; }
+        let mut heads = folk.share * all;
+        if working.is_empty() { continue; }
+        // One man who mends clocks lives by something else as well, or there are a dozen here and none
+        // in the next towns: in so many towns there is a household group of them as makes the number of
+        // the plan right for the whole country.
+        if heads < least {
+            if !ctx.look.chance.who(town.key).why("whether there are any").nth(n as i64).happens(heads / least) { continue; }
+            heads = least;
+        }
         let many = (heads / least).floor().max(1.0) as usize;
         let (born, share) = if many >= working.len() {
-            ((i16::MIN, i16::MAX), folk.share)
+            ((i16::MIN, i16::MAX), heads / all)
         } else {
             let luck = ctx.look.chance.who(town.key).why("of what age they are").nth(n as i64);
             let from = (luck.unit() * (working.len() - many + 1) as f64) as usize;
             let some = &working[from.min(working.len() - many)..][..many];
             let there: f64 = some.iter().map(|d| d.1 as f64).sum();
             let ends = some.iter().map(|d| d.0);
-            ((ends.clone().min().unwrap_or(i16::MIN), ends.max().unwrap_or(i16::MAX)), folk.share * all / there.max(1.0))
+            ((ends.clone().min().unwrap_or(i16::MIN), ends.max().unwrap_or(i16::MAX)), heads / there.max(1.0))
         };
         out.push(Way { folk, born, share, rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) });
     }
