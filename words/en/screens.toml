@@ -60,7 +60,7 @@
 "questions" = "What one might ask"
 "tip.questions" = "A few things to begin with. Everything on the map and every number answers in the same way: click it, or rest the pointer on it."
 "questions.why_here" = "Why is {0} there?"
-"questions.price" = "What does {0} cost from place to place?"
+"questions.price" = "What is the price of {0} from place to place?"
 "questions.go_without" = "What do people go without?"
 "questions.below" = "What lies in the ground?"
 "questions.smallest" = "How did {0} come to this?"
