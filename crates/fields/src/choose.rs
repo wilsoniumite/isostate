@@ -226,6 +226,11 @@ pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
     Road { tonne: (km * rate + open.tonne_load * 2.0) as f32, km: km as f32 }
 }
 
+/// How often crops and the worth of plant food are weighed against each other, and how much of
+/// the way the worth goes each time.
+const ROUNDS: usize = 12;
+const TOWARDS: f64 = 0.3;
+
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
         let all = self.look.facts;
@@ -329,12 +334,14 @@ impl Eye<'_> {
         if list.is_empty() { return (Vec::new(), Claim::default(), [0.0; 3]); }
         let pool = self.soil.food.map(|x| (x as f64).max(1.0));
         let mut food = [0.0; 3];
-        let mut shares = vec![1.0 / list.len() as f64; list.len()];
+        let mut shares = vec![0.0; list.len()];
         let mut picked: Vec<usize> = (0..list.len()).collect();
         // Crops decide what the soil's food is worth, and the worth of the food decides the
-        // crops. Three rounds are enough for the two to agree.
-        for round in 0..3 {
-            if round > 0 { food = self.worth_of_food(gate, &list, &shares, pool); }
+        // crops. On poor ground nearly all of a crop is owed to the food in it: with food for
+        // nothing every crop pays, and at what they would all give for it none does. So the two
+        // come towards each other in small steps, or they would swing for ever, and a field would
+        // lie bare on which oats bring twenty times their cost.
+        for round in 0..ROUNDS {
             let rests: f64 = picked.iter().filter(|n| lay.crops[list[**n].0 as usize].rests).map(|n| shares[*n]).sum();
             let sown: f64 = shares.iter().sum::<f64>().max(1e-9);
             // Corn after corn fills with weeds. A third of it has to rest, unless something
@@ -344,11 +351,12 @@ impl Eye<'_> {
             let got = fill(&claims, again, 1.0 - rest);
             shares = vec![0.0; list.len()];
             for (n, s) in picked.iter().zip(got) { shares[*n] = s; }
-            if round == 1 {
+            if round + 1 == ROUNDS { break; }
+            let worth = self.worth_of_food(gate, &list, &shares, pool);
+            for j in 0..3 { food[j] += (worth[j] - food[j]) * TOWARDS; }
+            if round == ROUNDS / 2 {
                 picked.sort_by(|a, b| shares[*b].total_cmp(&shares[*a]).then(a.cmp(b)));
                 picked.truncate(FIELDS_KEPT);
-                picked.retain(|n| shares[*n] > 0.02);
-                for n in 0..shares.len() { if !picked.contains(&n) { shares[n] = 0.0; } }
             }
         }
         let mut whole = Claim::default();

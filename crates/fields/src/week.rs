@@ -321,8 +321,10 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         }
         for b in rows.lives[i].herds.iter().filter(|b| b.kind != NONE) {
             let herd = &lay.herds[b.kind as usize];
-            let born = (b.heads * herd.young) as f64 * live;
-            for (k, n) in &herd.gives { bears[*k as usize] += (b.heads * n) as f64; }
+            // As many as there are to be, not only those that graze there yet.
+            let heads = b.heads.max(b.want);
+            let born = (heads * herd.young) as f64 * live;
+            for (k, n) in &herd.gives { bears[*k as usize] += (heads * n) as f64; }
             for (k, n) in &herd.killed { bears[*k as usize] += born * *n as f64; }
             bears[herd.good as usize] += born;
         }
