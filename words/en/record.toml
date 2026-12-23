@@ -94,6 +94,8 @@
 "tip.measure.harvest" = "What stands on the fields beside a usual year, which is 1."
 "measure.field_land" = "Tilled land"
 "tip.measure.field_land" = "Hectares that bear a crop this year. What lies fallow is not in it."
+"measure.own_ground" = "Worked by families"
+"tip.measure.own_ground" = "The part of the fields and grass that families hold and work for themselves. The rest belongs to a farm that hires."
 "measure.field_size" = "Size of a field"
 "tip.measure.field_size" = "Hectares in one field. A team turns at every hedge, so machines want large fields, and hedges go when they come."
 "measure.timber" = "Standing timber"

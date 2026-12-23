@@ -138,10 +138,39 @@ pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<
     let blocks = match thing {
         Thing::Group(id) => group_card(me, &ctx, me.group(me.now(id))?),
         Thing::Trade(id) => trade_card(me, &ctx, id),
+        Thing::Town(id) => town_card(me, &ctx, id)?,
         Thing::Want(id) => want_card(me, &ctx, id),
         _ => return None,
     };
     Some(Card { of: thing, blocks })
+}
+
+/// From what the people of a town live: whose hours go where, and which part of all that comes in
+/// is wages, their own ground, a bench, or rents and shares.
+fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
+    let town = me.towns.get(id.index()).filter(|t| !t.gone && !t.groups.is_empty())?;
+    let day = town.times.day_hours.max(1.0);
+    let (mut hired, mut ground, mut bench, mut idle) = (0.0, 0.0, 0.0, 0.0);
+    let (mut wages, mut fields, mut made, mut rents) = (0.0, 0.0, 0.0, 0.0);
+    for g in &town.groups {
+        let [own, other] = g.at_work();
+        hired += (own + other) as f64;
+        ground += g.on_ground().iter().sum::<f64>();
+        bench += g.bench.as_ref().map_or(0.0, |b| b.hours) / books::WORKING_DAYS as f64;
+        idle += g.idle();
+        // What their ground has brought stands among what they sold.
+        let brings = ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings as f64).min(g.income[SALES] as f64);
+        wages += g.income[WAGES] as f64;
+        fields += brings;
+        made += g.income[SALES] as f64 - brings;
+        rents += (g.income[RENTS] + g.income[SHARES]) as f64;
+    }
+    let shares = |parts: [(&'static str, f64); 4]| parts.into_iter().filter(|p| p.1 > 0.0).map(|(w, n)| (Said::new(w), n)).collect::<Vec<_>>();
+    Some(vec![
+        Block::Heading(Word::new("people.card.live_from")),
+        Block::Shares { term: Word::new("people.card.hours_go"), parts: shares([("people.from.hire", hired / day), ("people.from.ground", ground / day), ("people.from.bench", bench / day), ("people.from.none", idle / day)]) },
+        Block::Shares { term: Word::new("people.card.comes_in"), parts: shares([("people.from.hire", wages), ("people.from.ground", fields), ("people.from.bench", made), ("people.from.rents", rents)]) },
+    ])
 }
 
 /// What a group earns, eats, owns and lacks, and what it is thinking of.
@@ -204,6 +233,19 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             parts: vec![(Word::new("people.bench.an_hour"), b.an_hour())],
             measure: None,
         }));
+    }
+    if let Some(h) = ctx.look.board.holds(g.id).filter(|h| h.ha > 0.01 || h.beasts > 0.0) {
+        let homes = g.homes().max(1.0);
+        blocks.push(Block::Heading(Word::new("people.card.ground")));
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.holds"),
+            value: Value::Number(h.ha as f64 / homes, Unit::Hectares),
+            parts: vec![(Word::new("people.ground.own"), h.owned as f64 / homes), (Word::new("people.ground.let"), (h.ha - h.owned).max(0.0) as f64 / homes)],
+            measure: None,
+        }));
+        blocks.push(number("people.card.ground_brings", h.brings as f64 / heads, Unit::PoundsAYear));
+        blocks.push(number("people.card.ground_feeds", g.own.food as f64, Unit::Share));
+        blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
     if let Some(t) = g.kind.trade {
         let (effect, open) = pay_gap(ctx, town, t);

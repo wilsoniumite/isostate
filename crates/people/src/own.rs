@@ -122,8 +122,7 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: &HoldLine) -> (f32, f32) {
         let benched = g.bench.as_ref().map_or(0.0, |b| b.holds(good, amount.to_f64()));
         there += (amount.to_f64() - benched).max(0.0) * much;
     }
-    let least = ctx.kit.wants[food].least * crate::purse::mouths(g);
-    let a_day = (g.wants[food].plan as f64).max(least) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
+    let a_day = (g.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
     let wait = ctx.given(&NEW_CORN_DAYS);
     let since = if h.reaps == u16::MAX { 200.0 } else { (ctx.day.of_year() - h.reaps as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 };
     let days = if since < wait { wait - since } else { calendar::DAYS_IN_YEAR as f64 - since + wait };
@@ -134,13 +133,18 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: &HoldLine) -> (f32, f32) {
     (lasts.clamp(0.0, 1.0) as f32, over.max(0.0) as f32)
 }
 
+/// Million kilocalories a year with which a family is well fed. Whoever has it in the barn eats so
+/// much before a sack of it is sold, however little coin there is in the house.
+pub(crate) fn fill(ctx: &Ctx, g: &Group) -> f64 {
+    ctx.kit.food.map_or(0.0, |food| ctx.kit.wants[food].least * crate::purse::mouths(g) * ctx.given(&EATS_ITS_FILL))
+}
+
 /// Milk is drunk on the day it comes from the cow.
 pub(crate) fn fresh(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return };
     let who = g.party();
-    for h in 0..ctx.kit.goods.len() {
+    for &h in &ctx.kit.milk {
         let k = &ctx.kit.goods[h];
-        if !k.fresh || !k.grown { continue; }
         let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
         let there = ctx.look.books.has(store, k.good).to_f64();
         if there <= 0.0 { continue; }
@@ -170,6 +174,8 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         if ctx.look.board.holds(g.id).is_none() { continue; }
         // Whoever has less in his purse than a quarter's rent sells quicker.
         let weeks = if g.last_coin.to_f64() < g.rent as f64 / 4.0 { 2.0 } else { ctx.given(&SELLS_WEEKS) };
+        // Each kind of corn in the measure in which it lies there.
+        let part = if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, store).max(1e-9)).min(1.0) / weeks } else { 0.0 };
         for &(good, amount) in &ctx.look.books.store(store).goods {
             if !ctx.kit.grown.get(good.index()).copied().unwrap_or(false) { continue; }
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
@@ -181,9 +187,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
                 there
             } else if of_food > 0.0 {
-                // Each kind of corn in the measure in which it lies there.
-                let all = in_all(ctx, g, store);
-                if all > 0.0 { there * (g.own.over as f64 / all).min(1.0) / weeks } else { 0.0 }
+                there * part
             } else {
                 // Hay for a horse stays; wool and hides are for sale.
                 let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });

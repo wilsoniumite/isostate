@@ -122,6 +122,9 @@ pub struct Fields {
     /// Million kilocalories in a tonne of each crop for whoever eats what he grows.
     #[serde(skip)]
     pub(crate) feeds: Vec<f32>,
+    /// And what an hour on the best of them brings, by tract. Made when somebody first asks.
+    #[serde(skip)]
+    pub(crate) food_hours: Vec<f32>,
 }
 
 impl Fields {

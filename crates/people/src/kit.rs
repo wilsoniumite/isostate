@@ -28,6 +28,8 @@ pub(crate) struct Kit {
     pub trades: Vec<TradeKit>,
     /// By [`GoodId`]: does it come off fields or beasts?
     pub grown: Vec<bool>,
+    /// Food off the land that has to be eaten within days, by place in `goods`.
+    pub milk: Vec<usize>,
     /// Recipes that need no plant, no lode and no engine; and those that need a lode, for which
     /// one goes where the villages dig (`board::CommonLine`).
     pub crafts: Vec<RecipeId>,
@@ -335,7 +337,10 @@ impl Kit {
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect();
         let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
+        let eaten = |k: &HomeGood| k.serves.iter().any(|s| Some(s.0) == want("food"));
+        let milk = goods.iter().enumerate().filter(|(_, k)| k.fresh && k.grown && eaten(k)).map(|(h, _)| h).collect();
         Kit {
+            milk,
             food: want("food"),
             warmth: want("warmth"),
             room: want("room"),

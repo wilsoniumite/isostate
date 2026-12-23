@@ -32,6 +32,7 @@ use crate::town::*;
 use base::*;
 use board::{HoldLine, LivesOn, Look, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// The families' side of the farming of one town.
@@ -43,6 +44,9 @@ pub struct Small {
     pub shared: bool,
     /// Hectares of theirs that nobody holds just now, and how many of them come free of rent.
     pub open: [f32; 2],
+    /// Hectares of a fenced common that are still to be hedged and are theirs then, for the cows
+    /// they had on it.
+    pub awards: f32,
     /// Hectares of fields and grass in their hands, over all tracts, and that part of the grass
     /// of theirs which is common.
     pub ha: f32,
@@ -358,7 +362,10 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     }
     if hours > 0.0 { steps[4] = ((worth / hours) as f32, s.asks[1].max((hours / DAYS as f64) as f32 * 0.5) / WORKING); }
     s.work = steps;
-    if monthly { rents(look, town, tf, &mut s, out); }
+    if monthly {
+        rents(look, town, tf, &mut s, out);
+        sales(look, lay, town, tf, &mut s, out);
+    }
     tf.small = s;
 }
 
@@ -403,6 +410,8 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
     let there = s.holds() + s.open[0];
     if s.ha >= there {
         s.open[0] += s.ha - there;
+        let own = s.awards.min(s.ha - there);
+        (s.awards, s.open[1]) = (s.awards - own, s.open[1] + own);
         // Laid out for the first time: what no landlord has is their own.
         if !s.shared { s.open[1] = s.open[0] * (1.0 - tf.let_share); }
     } else if there > 0.0 {
@@ -561,12 +570,70 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
         let short = d.missed > 0 || look.books.can_pay(from_purse) < a_month.times(3.0);
         let next = if turn || (short && each > fair) { fair } else { each };
         if next != each || (had - m2).abs() * 20 > had { out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: terms(next), until: None }); }
-        // Two quarters behind, and nothing in the purse: he sells what is his own, and goes on as
-        // a tenant (`owners::buy_out`). With nothing left to sell the farm has the ground back.
+        // Behind with it, and with nothing left to sell: the farm has the ground back.
         if d.missed > 2 && h.owned <= 0.01 && h.ha > 0.0 {
             let gone = h.ha * 0.25;
             h.ha -= gone;
             s.open[0] += gone;
+        }
+    }
+}
+
+/// Families who go hungry sell ground of their own, a part at a time, to whoever in the town lives
+/// from rents or a business and has coin to put into it. They stay on it and pay rent from then on.
+/// Once a month.
+fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, out: &mut Tray) {
+    let who = Party::Farms(town);
+    let (Some(farm), Some(tract)) = (tf.purse, crate::owners::home_tract(look, town)) else { return };
+    // Years of rent: what a year's waiting is asked, as for everything that lasts.
+    let fair = crate::owners::leaves_m2(tf);
+    let price = fair * 10_000.0 / look.given(&cost::WAITING).max(0.01);
+    if price <= 0.0 { return; }
+    let ware = look.facts.ware(facts::Ware::Ground(facts::GroundKind::Farm));
+    let mut rich: Vec<(f64, GroupId, PurseId)> = look
+        .board
+        .groups
+        .iter()
+        .filter(|(_, g)| g.town == town && g.gone.is_none() && matches!(g.lives_on, LivesOn::Property | LivesOn::Business) && g.hungry_months <= 0.0)
+        .filter_map(|(id, _)| look.books.purse_at(Party::Group(id), town).map(|p| (look.books.can_pay(p).to_f64() * look.given(&INTO_GROUND), id, p)))
+        .collect();
+    rich.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut next = 0;
+    // Pounds for a million kilocalories of the cheapest corn.
+    let bread = lay.corn.iter().filter(|c| c.1 > 0.0).map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min) / 3.0;
+    if !bread.is_finite() { return; }
+    for h in s.held.iter_mut().filter(|h| h.owned > 0.1) {
+        let Some(g) = look.board.groups.get(h.group).filter(|g| g.hungry_months > 1.0) else { continue };
+        let Some(purse) = look.books.purse_at(Party::Group(h.group), town) else { continue };
+        // As much as would feed them for some months.
+        let wants = look.given(&cost::EATS) * (g.women + g.men + g.children) as f64 * 0.25 * bread / price;
+        let Some((spare, lord, from)) = rich.get_mut(next) else { break };
+        let ha = wants.min(h.owned as f64 * 0.25).min(*spare / price);
+        if ha < 0.05 {
+            next += 1;
+            continue;
+        }
+        *spare -= ha * price;
+        out.book(Party::Group(*lord), TAG_PAY, BookAct::Pay { from: *from, to: purse, most: Coin::from_f64(ha * price), why: Why::Bought(ware) });
+        h.owned -= ha as f32;
+        tf.let_share += ha as f32 / tf.farmed_ha.max(1.0);
+        // The new landlord has a lease from the farms like the others, for so much more.
+        let m2 = (ha * 10_000.0) as i64;
+        let old = look.books.is_owed(Party::Group(*lord)).into_iter().find_map(|id| match look.books.deal(id) {
+            Deal { from, terms: Terms::Lease { what: Leased::Farm { tract, m2 }, a_month }, until, .. } if *from == who => Some((id, *tract, *m2, *a_month, *until)),
+            _ => None,
+        });
+        match old {
+            Some((id, tract, had, a_month, until)) => {
+                let terms = Terms::Lease { what: Leased::Farm { tract, m2: had + m2 }, a_month: a_month + Coin::from_f64(fair * m2 as f64 / 12.0) };
+                out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms, until });
+            }
+            None => {
+                let key = tf.key.and(key_of("sold").0).and(lord.0 as u64).and(look.day.0 as i64 as u64);
+                let terms = Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(fair * m2 as f64 / 12.0) };
+                let until = Some(look.day + (look.given(&LEASE_YEARS) * 365.0) as i32);
+                out.book(who, TAG_DEAL, BookAct::Agree(Deal { key, from: who, from_purse: farm, to: Party::Group(*lord), to_purse: *from, terms, since: look.day, until, every: 91, behind: Coin::NONE, missed: 0, ended: None }));
+            }
         }
     }
 }
@@ -633,13 +700,15 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     let near = look.given(&HEARD_OF_KM) as f32;
     let least = look.given(&A_CLAIM_HA) as f32;
     if wants < least { return; }
+    if f.food_hours.len() != f.farms.len() { f.food_hours = food_hours(f); }
+    let Some(tf) = f.towns.get(town.index()) else { return };
     let mut found: Vec<(f32, u32)> = Vec::new();
     for i in 0..f.farms.len() {
         let (farm, p) = (&f.farms[i], &f.lay.place[i]);
         if farm.gone || p.water || f.ground[i][WILD] < least || !(f.town_of[i] == town.0 || f.town_of[i] == NOWHERE) { continue; }
         let reach = crate::choose::reach(look, TractId(i as u32));
         let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
-        let feeds = feeds_an_hour(f, i);
+        let feeds = f.food_hours[i];
         // A day's walk to the next house is worth much corn.
         let alone = if farmed(&f.ground[i]) > 1.0 { 1.0 } else { 0.8 };
         let worth = feeds * alone * maths::exp(-(km / near) as f64) as f32;
@@ -663,10 +732,9 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     }
 }
 
-/// Million kilocalories that an hour on the best food crops of a tract brings in.
-fn feeds_an_hour(f: &Fields, i: usize) -> f32 {
-    best_food(f, i).first().map_or(0.0, |c| c.0)
-}
+/// Million kilocalories that an hour on the best food crop of each tract brings in. It follows from
+/// how the land lies, so it is worked out once.
+pub(crate) fn food_hours(f: &Fields) -> Vec<f32> { (0..f.farms.len()).into_par_iter().map(|i| best_food(f, i).first().map_or(0.0, |c| c.0)).collect() }
 
 /// Food crops that do well on a tract, the best for an hour's work first.
 fn best_food(f: &Fields, i: usize) -> Vec<(f32, u16)> {

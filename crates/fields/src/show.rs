@@ -4,7 +4,7 @@
 use crate::Fields;
 use crate::given::*;
 use crate::grow;
-use crate::held;
+use crate::held::{self, fields_of as fields_of_tract};
 use crate::lay::*;
 use crate::plot::*;
 use crate::soil::SoilRules;
@@ -132,6 +132,7 @@ fn timber(f: &Fields, lay: &Lay, i: usize) -> f64 {
 pub(crate) fn card(f: &Fields, look: &Look, thing: Thing) -> Option<Card> {
     let blocks = match thing {
         Thing::Tract(t) => tract(f, f.lie(look), look, t.index())?,
+        Thing::Town(t) => town(f, t)?,
         Thing::Plant(p) => plant(f, look, p)?,
         Thing::Animal(a) => animal(f, f.lie(look), look, a)?,
         _ => return None,
@@ -144,6 +145,28 @@ fn with_parts(term: &'static str, value: f64, unit: Unit, parts: Vec<(Word, f64)
     Block::Fact(Fact { term: term.into(), value: Value::Number(value, unit), parts, measure: None })
 }
 fn named(kind: &str, name: &str) -> Said { Said::new(format!("{kind}.{name}")) }
+
+/// Who holds the fields of a town: its families, on ground of their own or let to them, and the
+/// farm that hires.
+fn town(f: &Fields, id: TownId) -> Option<Vec<Block>> {
+    let tf = f.towns.get(id.index()).filter(|t| t.alive && t.farmed_ha > 0.05)?;
+    let s = &tf.small;
+    let common: f64 = (0..f.farms.len()).filter(|i| f.town_of[*i] == id.0).map(|i| f.ground[i][COMMON] as f64).sum();
+    let owned = s.owned().min(s.ha) as f64;
+    let parts = [("fields.holds.own", owned), ("fields.holds.let", s.ha as f64 - owned), ("fields.holds.great", tf.farmed_ha as f64 - s.ha as f64 - common), ("fields.holds.common", common)];
+    let holders = s.held.iter().filter(|h| h.ha > 0.0).count();
+    let mut out = vec![
+        Block::Heading("fields.holds".into()),
+        Block::Shares { term: "fields.holds.ground".into(), parts: parts.into_iter().filter(|p| p.1 > 0.5).map(|(w, ha)| (Said::new(w), ha)).collect() },
+    ];
+    if holders > 0 {
+        let brings: f64 = s.held.iter().map(|h| h.brings as f64).sum();
+        let clears: f64 = s.held.iter().map(|h| h.clears as f64).sum();
+        out.push(number("fields.holds.brings", brings, Unit::PoundsAYear));
+        if clears > 100.0 { out.push(number("fields.holds.clears", clears, Unit::Hours)); }
+    }
+    Some(out)
+}
 
 fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     let rules = SoilRules::of(look.givens);
@@ -172,6 +195,10 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     let herds: Vec<(Said, f64)> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| (named("herd", &all.herds[lay.herds[h.kind as usize].id].name), h.heads as f64)).collect();
     if !herds.is_empty() { out.push(Block::Shares { term: "fields.herds".into(), parts: herds }); }
 
+    if fields_of_tract(g) > 0.05 {
+        let own = farm.own as f64 * fields_of_tract(g) as f64;
+        out.push(Block::Shares { term: "fields.holds.ground".into(), parts: [("fields.holds.families", own), ("fields.holds.great", fields_of_tract(g) as f64 - own)].into_iter().filter(|p| p.1 > 0.05).map(|(w, ha)| (Said::new(w), ha)).collect() });
+    }
     if f.town_of[i] != NOWHERE {
         out.push(Block::Fact(Fact { term: "fields.market".into(), value: Value::Thing(Thing::Town(TownId(f.town_of[i]))), parts: Vec::new(), measure: None }));
         out.push(number("fields.reach", farm.road.tonne as f64, Unit::PoundsEach));

@@ -301,6 +301,9 @@ base::givens! { pub GIVENS:
     LETS_GO = 0.02, "a week", Chosen, "a guess: half of it within a year";
     /// The part of threshed corn that families keep back for their beasts until they have enough.
     TAIL_CORN = 0.3, "share", Chosen, "a guess: the small grain and a little more";
+    /// The part of its coin that a household of means puts into ground in a month when some is for
+    /// sale.
+    INTO_GROUND = 0.2, "share", Chosen, "a guess: ground was what everybody with coin wanted";
     /// What spoils quicker than this is carried home on the day, the rest once a week.
     CARRIED_SOON = 0.05, "a day", Chosen, "milk, and nothing that keeps for a fortnight";
     /// The chance of a place for hire that farm people of the old country reckon with on the first

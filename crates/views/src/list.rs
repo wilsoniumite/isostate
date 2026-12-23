@@ -104,6 +104,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("markets", F::Land, D::Borders).whole(drawn!(country::markets)).says(country::says_market).empty("view.empty.no_markets"),
     view("reach", F::Land, D::Ground).of("reach").ink(5).empty("view.empty.no_markets"),
     view("owners", F::Land, D::Borders).whole(drawn!(country::owners)).says(country::says_owner).empty("view.empty.no_owners"),
+    view("holders", F::Land, D::Ground).of("own_ground").ink(4).even().empty("view.empty.no_fields"),
     view("pale", F::Land, D::Land).whole(drawn!(country::pale)),
     view("relief", F::Land, D::Land).whole(drawn!(country::relief)),
     // People.

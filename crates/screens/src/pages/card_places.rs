@@ -393,6 +393,7 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
             if b.harvest > 0.0 { out.push(line(c, "tract.harvest", c.num(f64::from(b.harvest), Unit::Share), figures::HARVEST, At::Tract(id))); }
             if b.field_ha > 0.0 { out.push(line(c, "tract.field", c.num(f64::from(b.field_ha), Unit::Hectares), figures::FIELD_SIZE, At::Tract(id))); }
         }
+        if b.own > 0.0 { out.push(line(c, "tract.own", c.num(f64::from(b.own), Unit::Share), figures::OWN_GROUND, At::Tract(id))); }
         if let Some(m) = b.market { out.push(pair(term(c.w("tract.market"), TextLook::Body, tip("tract.market")), row(6.0, vec![thing_link(c, Thing::Town(m)), small(c.num(f64::from(b.reach), Unit::Pounds))]))); }
     }
     // Warmth and rain, month by month.

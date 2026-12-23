@@ -78,6 +78,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         taken[h] += stock[h] * (WEEK / k.lasts).min(1.0);
     }
 
+    let fill = crate::own::fill(ctx, g);
     // What is left of each want is eaten, burnt or worn, as far as it is there.
     let mut had = vec![0.0f64; kit.wants.len()];
     for (w, want) in kit.wants.iter().enumerate() {
@@ -87,6 +88,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // and where there is no shop to plan by, people live on what they have.
         let open = town.shelf.aisles.get(w).is_some_and(|a| a.open());
         let least = want.least * now.heads as f64 * if open { 1.0 } else { ctx.given(&PLAIN_LIVING) };
+        let least = if Some(w) == kit.food && g.own.food > 0.0 { least.max(fill * g.own.food as f64) } else { least };
         let plan = f64::max(now.plan as f64, least) * season * WEEK;
         let given = from_things[w] * WEEK;
         let fresh = (now.fresh as f64).min((plan - given).max(0.0));
