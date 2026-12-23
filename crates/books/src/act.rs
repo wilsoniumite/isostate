@@ -42,6 +42,7 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
             BookDone::Paid(coin)
         }
         BookAct::WriteOff { deal, coin } => write_off(b, deal, coin, day),
+        BookAct::TakeOver { deal, by, purse } => if take_over(b, deal, by, purse) { BookDone::Done } else { BookDone::Refused },
     }
 }
 
@@ -175,6 +176,19 @@ pub(crate) fn pass_on(b: &mut Books, from: Party, to: Party, home: TownId, day: 
         link(b, id);
         join(b, id, day);
     }
+}
+
+/// The same promise under another name: whoever hears of it by its number finds it where it was.
+fn take_over(b: &mut Books, id: DealId, by: Party, purse: PurseId) -> bool {
+    if !deal_stands(b, id) || !stands(b, purse) || b.purses[purse].owner != by { return false; }
+    if !matches!(b.deals[id].terms, Terms::Lease { .. } | Terms::Job { .. } | Terms::Dues { .. } | Terms::Supply { .. }) { return false; }
+    // Nobody promises themselves anything: the landlord moves into a house of his own.
+    if b.deals[id].to == by { return false; }
+    unlink(b, id);
+    let deal = &mut b.deals[id];
+    (deal.from, deal.from_purse) = (by, purse);
+    link(b, id);
+    true
 }
 
 // ---------------------------------------------------------------- coin and goods

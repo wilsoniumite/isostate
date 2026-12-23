@@ -205,6 +205,11 @@ fn rock(r: &mut raw::Rock, names: &Names, lost: &mut Vec<String>) -> Stands {
     if let Some(key) = r.good.take_if(|key| !names.has("good", key)) {
         lost.push(format!("what a quarry in it sells: there is no good \"{key}\""));
     }
+    r.also.retain(|key| {
+        let there = names.has("good", key);
+        if !there { lost.push(format!("what else is dug in it: there is no good \"{key}\"")); }
+        there
+    });
     none_below(&[("wears", r.wears), ("density", r.density), ("dig_hours_m3", r.dig_hours_m3), ("bears_t_m2", r.bears_t_m2)])
 }
 

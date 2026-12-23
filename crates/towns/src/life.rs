@@ -33,8 +33,9 @@ pub(crate) struct Worth {
     /// What the hands of a full market cost there, and those of a post.
     pub full: f64,
     pub post: f64,
-    /// Kilometres by road to the next market; `FAR_KM` if none is within reach.
-    pub next_km: f64,
+    /// Kilometres to a better market to which its people could go instead: a full one, or a
+    /// post to which more belong. None if there is none within `FAR_KM`, as everybody measures it.
+    pub better_km: Option<f64>,
 }
 impl Worth {
     pub fn keep(&self, what: Market) -> f64 { if what == Market::Town { self.full } else { self.post } }
@@ -174,18 +175,20 @@ impl Towns {
         let mut saves = 0.0;
         let mut door = t.own() as f64;
         for tract in &t.tracts {
+            // The same people who are asked whether a market would pay them.
             let heads = today.live.get(*tract).map_or([0.0; 2], |h| h.map(|x| x as f64));
-            // Who lives from a works in the town is counted with the town.
-            let heads = if t.is_out(look.land.tracts[*tract].middle) { heads } else { [heads[0], 0.0] };
             if heads[0] + heads[1] <= 0.0 { continue; }
             if look.land.tracts[*tract].middle.far(t.at) <= g.get(&AT_THE_DOOR_KM) * 1000.0 { door += heads[0]; }
             saves += more(*tract, heads);
         }
         // Those who live in the town are at its market already.
-        let (next_km, a_tonne) = look.land.tract_at(t.at).map_or((far, None), next);
+        let own = look.land.tract_at(t.at);
+        let (next_km, a_tonne) = own.map_or((far, None), next);
+        let better = |o: TownId| o != id && self.towns.get(o).is_some_and(|x| x.what == Market::Town || (x.people, std::cmp::Reverse(o)) > (t.people, std::cmp::Reverse(id)));
+        let better_km = own.and_then(|tract| ground::way_to(self, look, today, &c, tract, better)).map(|w| w.0);
         saves += c.of([0.0, t.own() as f64], next_km, a_tonne);
         let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, g);
-        Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), next_km })
+        Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), better_km })
     }
 
     /// Once a year: what kind of market do the people here keep busy, if any?
@@ -199,8 +202,10 @@ impl Towns {
             // Where there is no saying it stays as it is.
             !nobody && worth.is_none_or(|w| w.saves >= w.keep(what) || people >= feeds)
         };
-        // A post is enough only where nobody can go anywhere else.
-        let may_be_post = worth.is_none_or(|w| markets::least(w.next_km, look.givens) == Market::Post);
+        // A post is enough where nobody can go to a better market. It never gives way to a
+        // smaller one: that one ends, and its people come here.
+        let gives_way = look.given(&FAR_KM) * look.given(&GIVES_WAY);
+        let may_be_post = worth.is_none_or(|w| w.better_km.is_none_or(|km| km > gives_way));
         let what = self.towns[id].what;
         let t = &mut self.towns[id];
         if what == Market::Post && worth.is_some() && holds(Market::Town) {

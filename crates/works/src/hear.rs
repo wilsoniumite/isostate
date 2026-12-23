@@ -151,7 +151,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         {
             let amount = t.amount.to_f64();
             w.accounts.month.sales += t.coin.to_f64();
-            road::passes(w, good, amount, true, look);
+            road::passes(w, good, amount, true, t.buyer, look);
             if let Some(s) = w.shelf(good)
                 && amount > 0.0
             {
@@ -165,7 +165,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             Ware::Good(good) => {
                 let amount = t.amount.to_f64();
                 w.accounts.month.goods += t.coin.to_f64();
-                road::passes(w, good, amount, false, look);
+                road::passes(w, good, amount, false, t.seller, look);
                 let Some(s) = w.shelf(good) else { continue };
                 let shelf = &mut w.shelves[s];
                 shelf.bidding = false;

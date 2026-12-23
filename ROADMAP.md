@@ -9,7 +9,7 @@ at any time.
 |---|---|---|
 | 1. First draft | the whole program written from the design pages | done, 22 December 2026 |
 | 2. It runs | it compiles, lives, draws; plain faults mended; smoke tests | under way |
-| 3. It is all there | every piece of the first release is a full implementation, few towns and toy-sized houses among them; the drawn assets and sourced numbers brought over | under way |
+| 3. It is all there | every piece of the first release is a full implementation; the drawn assets and sourced numbers brought over | under way |
 | 4. It is quick | the slowest year in under three seconds on eight cores | begun with a stopwatch |
 | 5. Long looks | runs to 2050 read by eye; another review of the architecture; big changes if any | |
 | 6. Tuning | numbers fitted over many histories, real tests, golden copies | |
@@ -20,31 +20,48 @@ below, newest first.
 
 ## Zoom-outs
 
+### 2. 23 December 2026, five in the morning
+
+**Tuning? No.** 199 pieces were looked at: 123 are full implementations (of 158 last time it was
+90), 33 thin, 14 broken, 15 missing, 9 stand-ins, 5 belong after the first release. One part is
+ready to be fitted, matter and the planet. The other five are not: numbers fitted to a country of
+idle hands would be thrown away as soon as families have ground of their own.
+
+Since the last one: few towns with posts and villages, rock and hills, digging by hand, the drawn
+houses, sounds, towns at true size, joint products. What is still missing, and who is at it:
+
+| | Gap | Where | State |
+|---|---|---|---|
+| 1 | One plan for the first day: trades, benches, learned people | works, people, world | being built |
+| 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | brief written, starts when the villages are joined |
+| 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | being built |
+| 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | being built |
+| 5 | What only works together never begins: telephone and line, lamp and station; laws and councils that change nothing | works, people, state, facts | being built |
+| 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | being built |
+| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | brief written |
+| 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | brief written |
+| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | brief written |
+| 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | being built |
+| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | |
+| 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | |
+| 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | after the pieces |
+
+Left out on purpose: work given out to homes by a merchant. The market between benches and
+merchants does most of it already.
+
+**The way of working.** Finished branches go in and copies go away; builders keep out of each
+other's files better than last time. Changed: whoever runs longer than an hour merges `main` every
+hour (the villages branch did not, for three and a half hours, and clashes in 17 files); the smoke
+tests run side by side; pages that say what is no longer true were cut. Next time the common runs
+are made once before the readers start, because seven of them filled all 48 threads for forty
+minutes.
+
 ### 1. 22 December 2026, late evening
 
 **Tuning? No.** 158 pieces of the first release were looked at: 90 are full implementations, 26
 thin, 16 broken, 14 missing, 8 stand-ins, 4 belong after the first release. No part is ready to
 be fitted. Works, firms, markets, merchants, banks, pops, laws, ideas, the planet's history, the
 screens, the maps, editing and histories are real and stay as they are built.
-
-What changes the economy and is not there yet, in the order to do it:
-
-| | Gap | Where | State |
-|---|---|---|---|
-| 1 | A rising project's debt grows without end and stops the world within two years | banks, books, building | mended, 23 December |
-| 2 | Few towns, villages, posts; towns that are read from afar (sizes stay true, decided 23 December) | TOY.md | step 1 in main (14 to 17 towns); steps 2 to 4 and 6 being built |
-| 3 | Almost no soft rock: limestone under 1 to 2 parts in 100 of the land, coal under 1 | planet | being built |
-| 4 | Nothing can be dug by hand (48 ways belong to nobody); no pits on the first day | works, people | being built |
-| 5 | School cannot begin, no clerk, teacher, nurse or doctor in the country; trades of the first day | people, state | |
-| 6 | No cattle or sheep, only bees | fields | |
-| 7 | Joint products: one of the two can fall to nothing in the first prices | matter | |
-| 8 | Made roads, railways and wires are never laid in a run; ways by the player's hand | building, cost, ways | |
-| 9 | Gas and current street by street, trams, dams for fields and towns, river walls, floods, mills that share a stream | building, towns, fields, ways | |
-| 10 | Land bought, sold and mortgaged; hunters, herders and cabins beyond the market; woods whose owner can wait | fields, towns, banks | |
-| 11 | University that draws students, cures that need their good, empty works made into flats, services by wire | state, people, works | |
-
-What the player lacks: the drawn assets (454 in `comparison/assets.csv`, being brought over), sounds, icons, planets
-ready made, names of rivers and hills, night as a switch, packing for three systems.
 
 **The way of working.** Builders in copies of their own do not get in each other's way (nine files
 in common, five of which merge by themselves). To change: merge each builder as soon as they are

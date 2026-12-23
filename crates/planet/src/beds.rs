@@ -10,6 +10,9 @@
 //! The facts say how much of the land has an ore in reach on a usual planet. That is what
 //! is hoped for, and the planet has the last word: a ground that is rarely suited holds
 //! few beds whatever the facts hope, and one that is nowhere suited holds none.
+//!
+//! Stone, sand and clay are another matter. A quarry sells the rock it stands on, so there
+//! is one wherever that rock lies near enough to the surface ([`QUARRY_FOUND`]).
 
 pub(crate) mod places;
 pub(crate) mod shape;
@@ -28,6 +31,8 @@ base::givens! { pub(crate) GIVENS:
     LUCK = 0.7, "spread", Chosen, "one planet can have ten times as much of an ore as the next (design page 3)";
     /// The most of a suited ground that holds a body worth digging.
     SUITED_HOLDS = 0.6, "share", Chosen, "the richest coalfields are workable under some two thirds of their area";
+    /// The same for the ordinary rock that quarries sell: here and there it is too broken, too wet or too mixed.
+    QUARRY_FOUND = 0.9, "share", Chosen, "ordinary rock is nearly everywhere (design page 3)";
     /// How the wealth of a planet in an element divides: so much goes into more beds, so much into richer ones and so much into thicker ones. The three powers add up to one.
     MORE_BEDS = 0.5, "power", Chosen, "how common an element is has to show in how rich and how many its beds are (design page 6)";
     RICHER_BEDS = 0.3, "power", Chosen, "the same";
@@ -60,8 +65,12 @@ pub(crate) struct Now {
     pub year: Year,
     pub rock: RockId,
     pub wet: f32,
-    pub flow: f32,
     pub slope: f32,
+    /// Metres of loose ground on the rock.
+    pub cover_m: f32,
+    /// The largest river that passes within the ground this point stands for: where on the
+    /// finished net, and its cubic metres a second.
+    pub river: (u32, f32),
 }
 
 impl<'a> Ground<'a> {
@@ -75,6 +84,14 @@ impl<'a> Ground<'a> {
             .map(|p| {
                 let f = if same { p } else { planet.net.nearest(old.points[p]) };
                 let down = skin.down[f] as usize;
+                let mut river = (f as u32, skin.flow[f]);
+                if !same {
+                    // Some two neighbours of neighbours reach as far as half way to the next point.
+                    for q in planet.net.around(f).iter().flat_map(|q| planet.net.around(*q as usize)) {
+                        let flow = skin.flow[*q as usize];
+                        if skin.water[*q as usize] == Water::Dry && (flow, *q) > (river.1, river.0) { river = (*q, flow); }
+                    }
+                }
                 let run_m = crate::net::arrow::far(planet.net.arrow(f), planet.net.arrow(down)) * radius * 1000.0;
                 Now {
                     fine: f as u32,
@@ -83,7 +100,8 @@ impl<'a> Ground<'a> {
                     year: Year::of(&skin.warmth[f].map(|c| c as f32), &skin.rain[f].map(|r| r as f32 * 4.0)),
                     rock: skin.rock[f],
                     wet: skin.wet[f],
-                    flow: skin.flow[f],
+                    cover_m: skin.cover_m[f],
+                    river,
                     slope: if run_m > 1.0 { ((skin.height[f] - skin.height[down]) as f64 / run_m).max(0.0) as f32 } else { 0.0 },
                 }
             })
@@ -177,27 +195,50 @@ fn choose(g: &Ground, id: OreId, ore: &Ore, f: &Formed, spots: &[Spot], luck: Ch
     let sea = f.origin == Origin::SeaWater;
     let (lo, hi) = (f.across_km2[0].max(0.005), f.across_km2[1].max(f.across_km2[0]).max(0.006));
     let mean = if hi > lo * 1.001 { (hi - lo) / maths::ln(hi / lo) } else { lo };
-    let hoped = f.share * g.land_km2 * set * maths::pow(common, MORE_BEDS.value) * luck.why("how rich a planet").around(1.0, LUCK.value);
-    let holds = suited * SUITED_HOLDS.value;
-    let gets = if hoped > 0.0 { hoped * holds / (hoped + holds) } else { 0.0 };
+    let ordinary = quarried(g.all, ore) && matches!(f.origin, Origin::OrdinaryRock | Origin::RiverGravel);
+    let gets = if ordinary {
+        // As much as there is. The facts' share is what that comes to on a usual planet.
+        suited * QUARRY_FOUND.value
+    } else {
+        let hoped = f.share * g.land_km2 * set * maths::pow(common, MORE_BEDS.value) * luck.why("how rich a planet").around(1.0, LUCK.value);
+        hoped.min(suited * SUITED_HOLDS.value)
+    };
     // Salt water is on every coast. A place to take it stands for some ten kilometres.
-    let count = if sea { places.len() as f64 * g.spacing_km / 10.0 } else { gets / mean };
+    // Beds that cover much of the land lie over one another by about a third.
+    let count = if sea { places.len() as f64 * g.spacing_km / 10.0 } else { gets / mean * if ordinary { 1.4 } else { 1.0 } };
     // Where a common stone would make tens of thousands of quarries' worth of outlines,
     // one outline stands for several beside each other.
     let held = limit::hold("planet.beds_of_a_kind", count, 0.0, 5000.0);
     let larger = if held > 0.0 { count / held } else { 1.0 };
 
-    for s in spots {
+    // Every spot draws its turn, the better suited ones mostly an early one, and beds are
+    // laid in that order until the land that has one within reach is as much as was asked.
+    // Where a bed lies already no other of its kind begins, and ground under two counts once.
+    let of = |s: &Spot| luck.nth(s.age as i64).nth(s.p as i64);
+    let mut turns: Vec<(f64, u32)> = spots.par_iter().enumerate().with_min_len(1024).map(|(i, s)| (-maths::ln(of(s).why("is there").unit().max(1e-300)) / weight(s), i as u32)).collect();
+    turns.par_sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut left = if sea { held } else { gets };
+    for (_, i) in turns {
+        let s = &spots[i as usize];
         if taken[s.p as usize] { continue; }
-        let one = luck.nth(s.age as i64).nth(s.p as i64);
-        if !one.why("is there").happens(held * weight(s) / sum) { continue; }
+        let one = of(s);
         let across = lo * maths::pow(hi / lo, one.why("across").unit()) * if sea { 1.0 } else { larger };
-        let bed = shape::bed(g, id, ore, f, s, across, common, one);
+        // The last one is as likely as what is left lets it be.
+        let asks = if sea { 1.0 } else { across };
+        if left < asks && !one.why("the last").happens(left / asks) { break; }
         let reach = maths::sqrt(across / maths::PI);
         taken[s.p as usize] = true;
+        let (mut new, mut all) = (1.0, 1.0);
         if reach > g.spacing_km * 0.6 {
-            for (q, _) in round_about(net, g.planet.settings.radius_km, s.p, reach) { taken[q] = true; }
+            for (q, _) in round_about(net, g.planet.settings.radius_km, s.p, reach) {
+                if q == s.p as usize { continue; }
+                all += 1.0;
+                if !taken[q] && g.now[q].land { new += 1.0; }
+                taken[q] = true;
+            }
         }
-        beds.push(bed);
+        beds.push(shape::bed(g, id, ore, f, s, across, common, one));
+        left -= asks * new / all;
+        if left <= 0.0 { break; }
     }
 }
