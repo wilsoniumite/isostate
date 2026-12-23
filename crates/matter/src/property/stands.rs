@@ -62,13 +62,17 @@ fn wall_reach(stuff: &Stuff, thick: f64) -> f64 {
     if stuff.can(&["rolled"]) { (20.0 * thick).min(0.05) } else { thick / sqrt(12.0) }
 }
 
+/// How much of a house wall is wall. The rest is windows and doors, and what would stand on them
+/// and the wind on them come on the piers between. London's acts let no more than half be open.
+const BETWEEN_WINDOWS: f64 = 0.6;
+
 /// The same with a floor every `held` metres. Each floor and the roof bring their even part of
 /// the load. Storey by storey from the top.
 fn held_wall(stuff: &Stuff, place: &Place, load: f64, high: f64, held: f64, warmth: f64) -> Option<Need> {
     let storeys = (high / held).round().max(1.0) as usize;
     let tall = high / storeys as f64;
-    let each = load / storeys as f64;
-    let wind = place.wind(high);
+    let each = load / storeys as f64 / BETWEEN_WINDOWS;
+    let wind = place.wind(high) / BETWEEN_WINDOWS;
     let mut thick = stuff.thinnest(0.0)?.max((warmth - super::SKINS) * stuff.heat);
     let (mut above, mut volume) = (0.0, 0.0);
     for _ in 0..storeys {
