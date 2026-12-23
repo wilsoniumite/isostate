@@ -292,6 +292,9 @@ impl<'a> Plan<'a> {
         for (drawn, sum) in self.y.drawn.iter_mut().zip(&sums) { *drawn = (*drawn * maths::pow(full / sum.max(0.05), TOWARDS)).clamp(1e-4, 1e4); }
     }
 
+    /// Of what is asked for of each good in the whole country, the part that there is.
+    fn comes_true(&self) -> Vec<f64> { self.y.there(self.asks).into_iter().enumerate().map(|(g, n)| (n / self.y.need.iter().map(|t| t[g]).sum::<f64>().max(1e-9)).min(1.0)).collect() }
+
     /// What everybody buys for themselves, by town and good; with what the farms use up, and what
     /// halls, houses and roads do. And pounds that households pay for all they buy, rent and all.
     ///
@@ -299,7 +302,7 @@ impl<'a> Plan<'a> {
     /// he paid himself for it, owners would grow rich by living in larger ones.
     fn bought(&mut self) -> (Vec<Vec<f64>>, f64) {
         let (look, asks, people, owners) = (self.look, self.asks, &self.people, self.y.owners);
-        let comes: Vec<f64> = self.y.there(asks).into_iter().enumerate().map(|(g, n)| (n / self.y.need.iter().map(|t| t[g]).sum::<f64>().max(1e-9)).min(1.0)).collect();
+        let comes = self.comes_true();
         let first = self.y.need.iter().all(|t| t.iter().all(|n| *n <= 0.0));
         let heads: f64 = self.y.folk.iter().zip(people).map(|(f, n)| f.iter().map(|w| if w.trade.is_none() { w.share * n * rich(w.lives) } else { 0.0 }).sum::<f64>()).sum();
         let each = owners / heads.max(1e-9);
@@ -640,6 +643,9 @@ impl<'a> Plan<'a> {
         let hours = self.hours();
         let flows = self.flows();
         let hauls = self.hauls();
+        let comes = self.comes_true();
+        // What nobody has nobody has in his house either.
+        let there = |list: Vec<(GoodId, f64)>| list.into_iter().map(|(g, n)| (g, n * comes[g.index()])).filter(|x| x.1 > 0.0).collect::<Vec<_>>();
         (0..self.towns())
             .map(|t| {
                 let id = TownId::new(t);
@@ -648,7 +654,7 @@ impl<'a> Plan<'a> {
                     .filter(|w| w.share > 0.0)
                     .map(|w| {
                         let basket = self.asks.folk.basket(self.look, id, w.lives, w.trade, w.school, w.income.iter().sum());
-                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: basket.uses, stands: basket.stands }
+                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands) }
                     })
                     .collect();
                 let mut work = Vec::new();
