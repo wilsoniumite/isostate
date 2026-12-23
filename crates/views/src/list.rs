@@ -133,6 +133,8 @@ pub(crate) static VIEWS: &[View] = &[
     view("snow", F::Water, D::Ground).of("snow").ink(1).even().empty("view.empty.no_snow"),
     view("rivers", F::Water, D::Flows).whole(drawn!(below::rivers)).says(below::says_river).empty("view.empty.no_rivers"),
     view("river_power", F::Water, D::Flows).ink(2).whole(drawn!(below::river_power)).says(below::says_river_power).empty("view.empty.no_rivers"),
+    view("sun_power", F::Water, D::Ground).own(below::sun_power).ink(2).even(),
+    view("wind_power", F::Water, D::Ground).own(below::wind_power).ink(1).even(),
     // The ground.
     view("height", F::Ground, D::Contours).whole(drawn!(below::height)).says(below::says_height),
     view("slope", F::Ground, D::Ground).own(below::slope).ink(5).even(),
