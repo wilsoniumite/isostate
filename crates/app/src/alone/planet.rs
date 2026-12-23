@@ -49,6 +49,7 @@ iso-run look: what a planet is like: its land, its ages, its ores, and the regio
 
   --at LAT,LON         what one place is like, with the rock below it
   --picture FILE       a picture of the globe, with the region drawn on it
+  --bare               without the region, and near enough to fill the picture
   --layer NAME         ground (the default), height, climate, rock, plates, ice, swamps,
                        crust, rivers, or an ore by its name
   --flat               as a flat map
@@ -80,6 +81,7 @@ fn look(args: &mut Args) -> Result<(), String> {
     let picture = args.text("picture")?;
     let layer = layer(&args.text("layer")?.unwrap_or("ground".to_string()), &facts)?;
     let flat = args.flag("flat");
+    let bare = args.flag("bare");
     let counts = args.flag("counts");
     let age = args.text("age")?.map(|a| a.parse::<usize>().map_err(|e| format!("--age {a}: {e}"))).transpose()?;
     let size = args.numbers("size")?.unwrap_or(vec![1280.0, 800.0]);
@@ -98,8 +100,8 @@ fn look(args: &mut Args) -> Result<(), String> {
     let Some(file) = picture else { return Ok(()) };
     let [wide, high] = size[..] else { return Err("--size wants WIDE,HIGH".to_string()) };
     let middle = at.as_deref().map_or(region.middle, |a| LatLon { lat: a[0], lon: a[1] });
-    let ball = Arc::new(scene::ball::ball(&planet, age, layer, 1.0, flat, 6.0, Some(&region)));
-    let eye = BallEye { at: middle, far_km: planet.settings.radius_km * if flat { 6.0 } else { 2.6 }, flat, month: 6.0 };
+    let ball = Arc::new(scene::ball::ball(&planet, age, layer, if bare { 4.0 } else { 1.0 }, flat, 6.0, if bare { None } else { Some(&region) }));
+    let eye = BallEye { at: middle, far_km: planet.settings.radius_km * if flat { 6.0 } else if bare { 2.35 } else { 2.6 }, flat, month: 6.0 };
     let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
     let png = painter.picture(&Frame { what: Shown::Planet { ball: &ball, eye }, seconds: 0.0, sheet: &Sheet { scale: 1.0, ..Default::default() } }, wide as u32, high as u32);
     save(Path::new(&file), &png)

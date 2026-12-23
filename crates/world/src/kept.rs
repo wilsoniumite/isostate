@@ -28,7 +28,7 @@ use ways::{WayAct, Ways};
 
 /// Goes up by one when what is written below changes its form. A game of another form is
 /// not opened, instead of being misread.
-const FORM: u32 = 4;
+pub const FORM: u32 = 4;
 
 // ---------------------------------------------------------------- short ways to write
 

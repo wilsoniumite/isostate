@@ -161,6 +161,7 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
                 of: Thing::Tract(TractId(k as u32)),
                 weight: 1.0,
                 under: None,
+                lie: None,
             })
             .collect();
         let frame = Frame {

@@ -40,6 +40,7 @@ mod held;
 mod inks;
 mod kept;
 mod keys;
+mod gallery;
 mod later;
 mod naming;
 pub mod pages;

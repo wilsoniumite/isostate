@@ -105,7 +105,11 @@ pub enum El<Act> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum TextLook { Title, Heading, #[default] Body, Small, Faint, Number, Good, Bad }
+pub enum TextLook {
+    Title, Heading, #[default] Body, Small, Faint, Number, Good, Bad,
+    /// Names written straight on the land and on the water, without paper under them.
+    OnLand, OnWater,
+}
 
 /// A term of the game, a thing in the region, a page of Wikipedia.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

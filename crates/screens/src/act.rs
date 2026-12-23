@@ -18,7 +18,7 @@ pub enum Act {
     NewPlanet, MakePlanet, StopMaking, KeepPlanet(String), OpenPlanet(PathBuf), DeletePlanet(PathBuf), PlanetSetting { knob: usize, to: f64 }, PlanetAge(Option<usize>), PlanetLayer(usize), PlanetFlat(bool), Heights(f32), RemakeFrom(usize),
     PickRegion(planet::LatLon), StretchRegion([f64; 4]), OfferRegion, Start,
     BeginSetting(String, f64), Name(String),
-    Surprise, SurpriseNumber(String), LoadGame(PathBuf), CopyGame(PathBuf), DeleteGame(PathBuf),
+    Surprise, SurpriseNumber(String), LoadGame(PathBuf), CopyGame(PathBuf), LiveAgain(PathBuf), RenameGame(PathBuf, String), DeleteGame(PathBuf),
     // Time
     Order(Order), Season(Option<f32>),
     /// The light of an hour of the day; None is that of an afternoon, whatever the clock says.
@@ -40,7 +40,7 @@ pub enum Act {
     /// The planet's own number, typed.
     PlanetNumber(String),
     /// One of the settings that come with the game: lakes, mountains.
-    Preset(usize),
+    Preset(usize), Ready(usize),
     /// The same settings on a coarse net, made in seconds, to see what they do.
     TryPlanet,
     ClearRegion,

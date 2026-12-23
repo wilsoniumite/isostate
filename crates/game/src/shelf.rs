@@ -32,7 +32,27 @@ pub struct KeptPlanet { pub path: PathBuf, pub name: String, pub seed: u64, pub 
 /// `path` is the folder of the game: hand it to [`Player::load`], [`Shelf::copy`] and
 /// [`Shelf::delete`]. `kept` is in seconds since 1970.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct KeptGame { pub path: PathBuf, pub name: String, pub planet: String, pub day: Day, pub people: u32, pub picture: Option<PathBuf>, pub kept: u64 }
+pub struct KeptGame {
+    pub path: PathBuf, pub name: String, pub planet: String, pub day: Day, pub people: u32, pub picture: Option<PathBuf>, pub kept: u64,
+    pub fits: Fits,
+    /// What tells it from another of the same region: how it began, and what the player did.
+    pub start: board::Start,
+    pub edits: usize,
+    pub histories: usize,
+    pub notes: usize,
+}
+
+/// Can this version of the game go on with what another has kept?
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fits {
+    /// It opens in the month it was left.
+    Whole,
+    /// Its years were written in an older form. What the player made of it can be read, so its
+    /// history can be lived again from the first year, in a game of its own ([`Shelf::again`]).
+    Again,
+    /// Nothing of it can be read but which version wrote it, if that. It is left as it is.
+    No { version: Option<String> },
+}
 
 /// The head of a planet's file.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -73,9 +93,21 @@ impl Shelf {
             .game_folders()
             .into_iter()
             .filter_map(|path| {
-                let (front, _) = paper::head::<Front>(&path.join(SHEET), Kind::Game).ok()?;
                 let picture = Some(self.picture_of(&path)).filter(|p| p.is_file());
-                Some(KeptGame { path, name: front.name, planet: front.planet, day: front.day, people: front.people, picture, kept: front.kept })
+                let sheet = paper::read::<Front>(&path.join(SHEET), Kind::Game).and_then(|(front, body)| Ok((front, from_bytes::<crate::cellar::Sheet>(&body)?)));
+                let Ok((front, sheet)) = sheet else {
+                    // Named by its folder, and as old as its file: that much can always be told.
+                    let version = paper::written_by(&path.join(SHEET));
+                    let name = path.file_name()?.to_string_lossy().to_string();
+                    let kept = fs::metadata(path.join(SHEET)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+                    return Some(KeptGame { path, name, planet: String::new(), day: Day::FIRST, people: 0, picture, kept, fits: Fits::No { version }, start: Default::default(), edits: 0, histories: 0, notes: 0 });
+                };
+                let fits = match crate::pieces::Heap::form(&path.join("years")) {
+                    Some(form) if form != world::FORM.to_le_bytes() => Fits::Again,
+                    _ => Fits::Whole,
+                };
+                let edits = sheet.histories.iter().find(|h| h.id == sheet.played).map_or(0, |h| h.edits.len());
+                Some(KeptGame { path, name: front.name, planet: front.planet, day: front.day, people: front.people, picture, kept: front.kept, fits, start: sheet.beginning.start, edits, histories: sheet.histories.len(), notes: sheet.notes.len() })
             })
             .collect();
         out.sort_by(|a, b| b.kept.cmp(&a.kept).then_with(|| a.path.cmp(&b.path)));
@@ -125,6 +157,30 @@ impl Shelf {
             paper::write(&to.join(SHEET), Kind::Game, &front, &sheet)
         })();
         copied.map(|_| to.clone()).map_err(|e| cannot(&to, e))
+    }
+
+    /// A new game that begins as another did, with the same edits on the same days, and has
+    /// none of its years: they are lived again when it is opened. The old one is not touched.
+    pub fn again(&self, path: &Path) -> Result<PathBuf, Unreadable> {
+        let (mut front, body) = paper::read::<Front>(&path.join(SHEET), Kind::Game)?;
+        let to = self.room_for(&front.name);
+        if let Some(name) = to.file_name().and_then(|n| n.to_str()) { front.name = name.to_string(); }
+        front.kept = seconds_now();
+        let made = (|| {
+            fs::create_dir_all(&to)?;
+            for name in ["planet", "facts"] { pieces::share(&path.join(name), &to.join(name))?; }
+            if path.join(PICTURE).is_file() { fs::copy(path.join(PICTURE), to.join(PICTURE))?; }
+            paper::write(&to.join(SHEET), Kind::Game, &front, &body)
+        })();
+        made.map(|_| to.clone()).map_err(|e| cannot(&to, e))
+    }
+
+    /// Another name for a kept game. Its folder keeps the old one, which nobody sees.
+    pub fn rename(&self, path: &Path, name: &str) -> Result<(), Unreadable> {
+        let sheet = path.join(SHEET);
+        let (mut front, body) = paper::read::<Front>(&sheet, Kind::Game)?;
+        front.name = name.to_string();
+        paper::write(&sheet, Kind::Game, &front, &body).map(|_| ()).map_err(|e| cannot(&sheet, e))
     }
 
     /// Where the picture of a kept planet or game belongs, for whoever draws it.

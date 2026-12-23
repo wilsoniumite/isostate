@@ -1,7 +1,7 @@
 //! Carries out what was clicked. Every [`Act`] is done here and nowhere else.
 
 use crate::act::{Act, Pick, Side};
-use crate::globe::{LAYERS, PRESETS};
+use crate::globe::{LAYERS, PRESETS, READY};
 use crate::pages::{self, State, Sure, Where, last_day};
 use crate::running::{Beside, Running};
 use crate::tool::{Amounted, BRUSHES, Placing, Preview, Stroke, Tool};
@@ -121,6 +121,7 @@ impl State {
                 self.make_planet(false);
             }
             Act::PlanetNumber(text) => {
+                self.globe.keep_as = None;
                 if let Some(n) = pages::surprise::number_of(&text) { self.globe.new_number(n); }
                 self.typed.insert("planet.number".to_string(), text);
             }
@@ -130,6 +131,13 @@ impl State {
                 for (name, value) in *turned {
                     if let Some(k) = planet::knobs().iter().find(|k| k.name == *name) { (k.set)(&mut self.globe.settings, *value); }
                 }
+            },
+            Act::Ready(n) => if let Some(which) = READY.get(n) {
+                // Asked for on the first page it opens the page of planets, where it can be watched.
+                for t in ["planet.name", "planet.number"] { self.typed.remove(t); }
+                let name = self.w(&format!("planet.ready.{}", which.key));
+                if self.at != Where::Planets { self.globe.kept = self.shelf.planets(); self.go(Where::Planets); }
+                if self.globe.ready(which, name, &self.shelf) { self.make_planet(false); }
             },
             Act::MakePlanet => self.make_planet(false),
             Act::TryPlanet => self.make_planet(true),
@@ -149,7 +157,7 @@ impl State {
                 if self.globe.path.as_ref() == Some(&path) { self.globe.path = None; }
                 self.globe.kept = self.shelf.planets();
             }
-            Act::PlanetSetting { knob, to } => if let Some(k) = planet::knobs().get(knob) { (k.set)(&mut self.globe.settings, to); },
+            Act::PlanetSetting { knob, to } => if let Some(k) = planet::knobs().get(knob) { (k.set)(&mut self.globe.settings, to); self.globe.keep_as = None; },
             Act::PlanetAge(age) => {
                 let n = self.globe.planet.as_ref().map_or(0, |p| p.ages.len());
                 self.globe.age = age.filter(|a| *a < n);
@@ -186,6 +194,17 @@ impl State {
             }
             Act::CopyGame(path) => {
                 if self.shelf.copy(&path).is_err() { self.typed.insert("games.trouble".to_string(), "games.trouble.copy".to_string()); }
+                self.games = self.shelf.games();
+            }
+            Act::LiveAgain(path) => match self.shelf.again(&path) {
+                Ok(new) => { self.leave(false); self.load(new); }
+                Err(_) => { self.typed.insert("games.trouble".to_string(), "games.trouble".to_string()); }
+            },
+            Act::RenameGame(path, name) => {
+                let name = name.trim();
+                if !name.is_empty() && self.shelf.rename(&path, name).is_err() { self.typed.insert("games.trouble".to_string(), "games.trouble.rename".to_string()); }
+                self.typed.remove("games.name");
+                self.puts.remove("games.rename");
                 self.games = self.shelf.games();
             }
             Act::DeleteGame(path) => {

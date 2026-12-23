@@ -95,6 +95,8 @@ pub(crate) struct Running {
     read_at: f64,
     pub lines: Lines,
     pub worked: Worked,
+    /// When its picture for the list of kept games was last taken.
+    pub pictured: Option<f64>,
 
     pub stage: Stage,
     pub camera: Camera,
@@ -219,6 +221,7 @@ impl Running {
             note_picture: true,
             surprise: None,
             ended: false,
+            pictured: None,
         }
     }
 

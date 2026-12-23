@@ -230,7 +230,15 @@ pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32 }
 /// A name on the map. `at` is metres east and north on the region's sheet, and up, as tall
 /// as life. The heaviest come first.
 #[derive(Clone, Debug)]
-pub struct Label { pub at: [f64; 3], pub text: String, pub of: Thing, pub weight: f32, pub under: Option<String> }
+pub struct Label {
+    pub at: [f64; 3],
+    pub text: String,
+    pub of: Thing,
+    pub weight: f32,
+    pub under: Option<String>,
+    /// A river, a range, a bay: written on the land itself, and not on paper over it.
+    pub lie: Option<land::name::LieKind>,
+}
 
 /// Keeps the patches round the eye and makes new ones as things change.
 pub struct Stage {

@@ -370,6 +370,9 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
         land::Use::Way => "use.way",
         land::Use::Water => "use.water",
     };
+    // The country it lies in, and the island if it is one.
+    let names = land.names();
+    for lie in [names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(term(lie.name.clone(), TextLook::Small, lie_tip(c, lie))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));
@@ -448,9 +451,23 @@ fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
     out.push(pair(small(c.w("term.hands")), small(c.num(f64::from(p.hands), Unit::Count))));
 }
 
+/// What a name on the land stands for, and how large or how high it is.
+pub(crate) fn lie_tip(c: &Ctx, lie: &land::name::Lie) -> ui::Tip {
+    use land::name::LieKind::*;
+    let about = tip(lie.kind.word()).title(Arg::Name(lie.name.clone()));
+    match lie.kind {
+        River => about.number(lie.km, Unit::Kilometres),
+        Summit => about.number(f64::from(lie.high_m), Unit::Metres),
+        Head => about,
+        _ => about.number(lie.km * lie.km, Unit::SquareKm),
+    }
+    .says(Said::new(if lie.kind == River { "land.named.river" } else { "land.named" }).with(Arg::Name(c.sight.land.names().region.clone())))
+}
+
 fn reach(c: &Ctx, id: ReachId, out: &mut Vec<El<Act>>) {
     let Some(r) = c.sight.land.reaches.get(id) else { return };
     out.push(head(c, Thing::Reach(id), Vec::new()));
+    if let Some(river) = c.sight.land.names().river(id) { out.push(pair(small(c.w("river.long")), small(c.num(river.km, Unit::Kilometres)))); }
     let mean: f32 = r.flow.iter().sum::<f32>() / 12.0;
     out.push(pair(term(c.w("river.flow"), TextLook::Body, tip("river.flow")), body(c.num(f64::from(mean), Unit::CubicMetresASecond))));
     let most = r.flow.iter().copied().fold(1e-6, f32::max);

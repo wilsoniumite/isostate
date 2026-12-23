@@ -159,6 +159,7 @@ impl TextLook {
             TextLook::Heading => 15.5,
             TextLook::Body | TextLook::Number | TextLook::Good | TextLook::Bad => 13.5,
             TextLook::Small | TextLook::Faint => 11.5,
+            TextLook::OnLand | TextLook::OnWater => 13.0,
         }
     }
     pub(crate) const fn line(self) -> f32 {
@@ -167,11 +168,12 @@ impl TextLook {
             TextLook::Heading => 21.0,
             TextLook::Body | TextLook::Number | TextLook::Good | TextLook::Bad => 19.0,
             TextLook::Small | TextLook::Faint => 16.0,
+            TextLook::OnLand | TextLook::OnWater => 18.0,
         }
     }
     pub(crate) const fn weigh(self) -> Weigh {
         match self {
-            TextLook::Title | TextLook::Heading => Weigh::Head,
+            TextLook::Title | TextLook::Heading | TextLook::OnLand | TextLook::OnWater => Weigh::Head,
             _ => Weigh::Text,
         }
     }
@@ -180,7 +182,18 @@ impl TextLook {
             TextLook::Faint => Look::faint(),
             TextLook::Good => Look::rises(),
             TextLook::Bad => Look::falls(),
+            TextLook::OnLand => [1.0, 0.97, 0.86, 1.0],
+            TextLook::OnWater => [0.86, 0.95, 1.0, 1.0],
             _ => Look::brown(),
+        }
+    }
+    /// What lies round letters that have no paper, so that they can be read over snow and over
+    /// woods alike. The same in both themes: the land is no darker for a dark page.
+    pub(crate) fn halo(self) -> Option<Rgba> {
+        match self {
+            TextLook::OnLand => Some([0.18, 0.13, 0.07, 0.42]),
+            TextLook::OnWater => Some([0.05, 0.14, 0.26, 0.46]),
+            _ => None,
         }
     }
 }

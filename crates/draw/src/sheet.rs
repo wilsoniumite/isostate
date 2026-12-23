@@ -54,5 +54,18 @@ pub enum Shape {
 #[derive(Clone, Debug)]
 pub struct Picture { pub id: u32, pub wide: u32, pub high: u32, /** Red, green and blue of each dot. */ pub dots: Arc<Vec<u8>> }
 
+impl Picture {
+    /// A piece of it as a picture of its own.
+    pub fn part(&self, id: u32, from: [u32; 2], size: [u32; 2]) -> Picture {
+        let mut dots = Vec::with_capacity((size[0] * size[1] * 3) as usize);
+        for y in from[1]..(from[1] + size[1]).min(self.high) {
+            let at = |x: u32| ((y * self.wide + x.min(self.wide)) * 3) as usize;
+            dots.extend_from_slice(&self.dots[at(from[0])..at(from[0] + size[0])]);
+        }
+        dots.resize((size[0] * size[1] * 3) as usize, 0);
+        Picture { id, wide: size[0], high: size[1], dots: Arc::new(dots) }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Letter { pub id: u32, pub wide: u32, pub high: u32, /** One byte a dot: how much ink. */ pub dots: Vec<u8> }

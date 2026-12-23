@@ -127,6 +127,8 @@ pub(crate) struct State {
     pub typed: BTreeMap<String, String>,
 
     pub globe: Globe,
+    /// The small pictures of planets, settings and games.
+    pub gallery: crate::gallery::Gallery,
     pub begin: beginning::Choices,
     pub behind: start::Behind,
     pub run: Option<Running>,
@@ -189,6 +191,7 @@ impl Inside {
             puts: BTreeMap::new(),
             typed: BTreeMap::new(),
             globe,
+            gallery: Default::default(),
             begin: beginning::Choices::default(),
             behind,
             run: None,
@@ -245,6 +248,7 @@ impl Inside {
         st.clock += f64::from(seconds);
         if st.lives() { st.moves += seconds; }
         let mut again = st.take_in();
+        again |= st.gallery.take_in(ui);
         again |= st.move_on(seconds);
 
         let places = st.places();
@@ -315,6 +319,7 @@ impl State {
     fn waits(&self) -> bool {
         matches!(self.physics, Physics::Coming(_))
             || self.globe.waits()
+            || self.gallery.waits()
             || self.behind.waits()
             || self.coming.is_some()
             || self.shots.sheet.is_some()
@@ -344,6 +349,12 @@ impl State {
         let facts = self.facts().cloned();
         new |= self.globe.take_in(facts.as_ref(), self.clock);
         if self.globe.making.is_none() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
+        // One that comes with the game goes on the shelf as soon as it is there, whole and as it
+        // was asked for: next time it opens in a moment.
+        if !self.globe.busy() && let Some(name) = self.globe.keep_as.clone() {
+            let whole = self.globe.planet.as_ref().is_some_and(|p| p.settings == self.globe.settings && p.ages.len() >= p.settings.ages as usize);
+            if whole { self.globe.keep_as = None; self.globe.keep(name, &self.shelf); }
+        }
         if self.globe.kept.is_empty() && self.globe.path.is_some() { self.globe.kept = self.shelf.planets(); }
         self.surprise_goes_on();
         new |= self.take_in_behind();
@@ -433,10 +444,33 @@ impl State {
     }
 
     fn take_pictures(&mut self, painter: &mut Painter, pages: &draw::Sheet) -> bool {
+        // A planet that has just been kept, as the page shows it.
+        if let Some(path) = self.globe.path.clone().filter(|_| self.globe.wants_picture && !self.globe.busy()) {
+            let picture = self.shelf.picture_of(&path);
+            if let Some((ball, eye)) = self.globe.shown() {
+                let empty = draw::Sheet { scale: 1.0, ..Default::default() };
+                let eye = scene::ball::BallEye { far_km: self.globe.radius_km() * 2.35, flat: false, ..eye };
+                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye }, seconds: 0.0, sheet: &empty }, 480, 400);
+                write(&picture, &png);
+                self.globe.wants_picture = false;
+                self.globe.kept = self.shelf.planets();
+            }
+        }
         let Some(run) = &mut self.run else { self.shots = Shots::default(); return false };
         if !run.ready() { return false; }
         let empty = draw::Sheet { scale: 1.0, ..Default::default() };
         let (hills, seconds) = (self.settings.hills, self.moves);
+        // How it looks now, for the list of kept games: soon after it was opened, and then every
+        // two minutes while somebody is at it.
+        const AGAIN_S: f64 = 120.0;
+        if self.at == Where::Game {
+            let last = *run.pictured.get_or_insert(self.clock - AGAIN_S + 6.0);
+            if self.clock - last > AGAIN_S {
+                run.pictured = Some(self.clock);
+                let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, 480, 300);
+                write(&run.player.picture_path(), &png);
+            }
+        }
         for path in std::mem::take(&mut self.shots.of_view) {
             let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, 1280, 720);
             write(&path, &png);

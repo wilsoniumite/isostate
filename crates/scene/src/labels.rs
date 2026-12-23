@@ -11,6 +11,7 @@ use crate::{Eye, Label, Stage};
 use base::*;
 use board::{Thing, WorksState};
 use glam::dvec3;
+use land::name::LieKind;
 use record::Sight;
 
 /// How wide a letter and how high a line is, beside the height of the window. The drawing
@@ -25,7 +26,41 @@ const WORKS_FROM_M: f64 = 9000.0;
 const VILLAGES_FROM_M: f64 = 40_000.0;
 const VILLAGE_A_KM: f64 = 14.0;
 
-struct Name { at: [f64; 2], text: String, of: Thing, weight: f64, key: Key, up_m: f64 }
+struct Name { at: [f64; 2], text: String, of: Thing, weight: f64, key: Key, up_m: f64, lie: Option<LieKind> }
+
+/// Of the land's own names no more than so many are on the window at once.
+const MOST_OF_LAND: usize = 26;
+
+/// The names of the land that suit the distance: a range from afar, a beck from near by. What is
+/// wider than the window is left out as well, for one stands in the middle of it.
+fn of_the_land(land: &land::Land, eye: &Eye, names: &mut Vec<Name>) {
+    let far = eye.far as f64 / 1000.0;
+    let middle = Spot::from_m(eye.at[0], eye.at[1]);
+    for (n, lie) in land.names().all.iter().enumerate() {
+        // How large it is beside what is in view. A river is long and thin, and a summit is a
+        // point, so each counts by a measure of its own.
+        let large = match lie.kind {
+            LieKind::River => lie.km * 0.4,
+            LieKind::Summit | LieKind::Head => lie.km * 1.3,
+            LieKind::Island | LieKind::Lake | LieKind::Bay => lie.km * 1.3,
+            _ => lie.km,
+        } / far;
+        if large < 0.12 || (large > 2.6 && !matches!(lie.kind, LieKind::River | LieKind::Lake)) { continue; }
+        // A river has its name in several places: the one nearest to the eye is taken.
+        let Some(at) = lie.at.iter().min_by(|a, b| a.far(middle).total_cmp(&b.far(middle))) else { continue };
+        let Some(tract) = land.tract_at(*at) else { continue };
+        let of = match land.wet(*at) {
+            Some(land::Wet::River(r)) if lie.kind == LieKind::River => Thing::Reach(r),
+            Some(land::Wet::Lake(l)) if lie.kind == LieKind::Lake => Thing::Lake(l),
+            _ if lie.kind == LieKind::River => land.river_from(*at).map_or(Thing::Tract(tract), |r| Thing::Reach(r.0)),
+            _ => Thing::Tract(tract),
+        };
+        let (x, y) = at.m();
+        // After all towns and before the villages, the larger first.
+        let weight = 0.991 + 0.008 * (large / 3.0).min(1.0);
+        names.push(Name { at: [x, y], text: lie.name.clone(), of, weight, key: Key(n as u64), up_m: 0.0, lie: Some(lie.kind) });
+    }
+}
 
 /// How much higher the name of a town stands when the town is small on the window, so that it
 /// hides what lies behind the town and not its roofs. From near by there is room between them.
@@ -43,14 +78,14 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     for (id, t) in sight.board.towns_alive() {
         let (x, y) = t.middle.m();
         // A little above the roofs.
-        names.push(Name { at: [x, y], text: t.name.clone(), of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64) });
+        names.push(Name { at: [x, y], text: t.name.clone(), of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64), lie: None });
     }
     if eye.far < VILLAGES_FROM_M {
         for (id, v) in sight.board.villages_alive() {
             if (v.people as f64) < eye.far as f64 / 1000.0 * VILLAGE_A_KM || v.people == 0 { continue; }
             let (x, y) = v.at.m();
             // After all towns, and before the works.
-            names.push(Name { at: [x, y], text: v.name.clone(), of: Thing::Village(id), weight: 0.9 + (v.people as f64 / 100_000.0).min(0.09), key: v.key, up_m: 30.0 });
+            names.push(Name { at: [x, y], text: v.name.clone(), of: Thing::Village(id), weight: 0.9 + (v.people as f64 / 100_000.0).min(0.09), key: v.key, up_m: 30.0, lie: None });
         }
     }
     if eye.far < WORKS_FROM_M {
@@ -59,18 +94,21 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
             if w.state == WorksState::Gone || site.gone.is_some() || w.name.is_empty() { continue; }
             let (x, y) = site.edge.middle().m();
             // Always after the towns.
-            names.push(Name { at: [x, y], text: w.name.clone(), of: Thing::Works(id), weight: (w.hands as f64 / 10_000.0).min(0.85), key: w.key, up_m: 45.0 });
+            names.push(Name { at: [x, y], text: w.name.clone(), of: Thing::Works(id), weight: (w.hands as f64 / 10_000.0).min(0.85), key: w.key, up_m: 45.0, lie: None });
         }
     }
+    of_the_land(land, eye, &mut names);
     // In steps of a tenth, so that two towns of one size do not change places every month.
-    let step = |w: f64| (maths::ln(w.max(1.0e-6)) * 10.0).round() as i64;
-    names.sort_by_key(|n| (std::cmp::Reverse(step(n.weight)), n.key));
+    let step = |n: &Name| if n.lie.is_some() { (n.weight * 10_000.0) as i64 - 10_000 } else { (maths::ln(n.weight.max(1.0e-6)) * 10.0).round() as i64 * 100 };
+    names.sort_by_key(|n| (std::cmp::Reverse(step(n)), n.key));
     let largest = names.first().map_or(1.0, |n| n.weight).max(1.0);
 
     let mut boxes: Vec<[f64; 4]> = Vec::new();
     let mut out = Vec::new();
+    let mut of_land = 0;
     for n in names {
         if out.len() >= MOST { break; }
+        if n.lie.is_some() && of_land >= MOST_OF_LAND { continue; }
         let ground = ground_m(land, n.at) + n.up_m / hills;
         let Some((w, deep)) = aim.on_window(dvec3(n.at[0], ground * hills, n.at[1])) else { continue };
         if !(-0.02..=1.02).contains(&w[0]) || !(-0.02..=1.02).contains(&w[1]) { continue; }
@@ -84,7 +122,8 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
         let own = [x - half, y - LINE * size, x + half, y + LINE * size * 0.4];
         if boxes.iter().any(|b| own[0] < b[2] && b[0] < own[2] && own[1] < b[3] && b[1] < own[3]) { continue; }
         boxes.push(own);
-        out.push(Label { at: [n.at[0], n.at[1], ground], text: n.text, of: n.of, weight: (n.weight / largest).clamp(0.0, 1.0) as f32, under: None });
+        if n.lie.is_some() { of_land += 1; }
+        out.push(Label { at: [n.at[0], n.at[1], ground], text: n.text, of: n.of, weight: (n.weight / largest).clamp(0.0, 1.0) as f32, under: None, lie: n.lie });
     }
     out
 }

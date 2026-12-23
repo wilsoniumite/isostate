@@ -15,7 +15,7 @@ use board::Thing;
 use facts::Medium;
 use game::{KeptGame, Order, Player};
 use std::path::PathBuf;
-use ui::{El, Place};
+use ui::{El, Place, TextLook};
 
 #[derive(Default)]
 pub(crate) struct Behind {
@@ -153,6 +153,8 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         list.push(faint(under));
     }
     list.push(tipped(st.w("start.new"), Act::ToPlanets, tip("start.new")));
+    let ready_out = ready_shown(st);
+    list.push(toggle(st.w("start.ready"), ready_out, Act::Put("start.ready".to_string(), if ready_out { "no" } else { "open" }.to_string()), Some(tip("start.ready"))));
     list.push(tipped(st.w("start.surprise"), Act::Show(Side::Surprise), tip("start.surprise")));
     if last.is_some() { list.push(tipped(st.w("start.load"), Act::ToKeptGames, tip("start.load"))); }
     list.push(El::Space(8.0));
@@ -171,6 +173,11 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         card.x = (at.x + at.w + 24.0).min(st.size[0] - card.w - 12.0);
         places.push(place(card, panel(super::surprise::before(st))));
     }
+    else if ready_out {
+        let x = at.x + at.w + 24.0;
+        let (w, h) = ((st.size[0] - x - 24.0).min(900.0 * st.settings.text.max(1.0)), (st.size[1] - 96.0).min(560.0 * st.settings.text.max(1.0)));
+        places.push(place(draw::Rect { x, y: ((st.size[1] - h) / 2.0 - 10.0).max(12.0), w, h }, panel(ready_made(st, w))));
+    }
     // What is seen behind the page, said small in the corner.
     if let Some(run) = &st.behind.run
         && let Some(s) = &run.sight
@@ -182,6 +189,35 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         places.push(corner(st, st.w(key)));
     }
     places
+}
+
+/// Whoever has never played finds a world to begin with at once; later it is one click away.
+fn ready_shown(st: &State) -> bool {
+    match st.put("start.ready") { "open" => true, "no" => false, _ => st.games.is_empty() }
+}
+
+/// The planets that come with the game: what each looks like, its name, and what it is good for.
+fn ready_made(st: &State, wide_: f32) -> El<Act> {
+    let k = st.settings.text.max(1.0);
+    let across = ((wide_ / (168.0 * k)) as usize).clamp(1, 5);
+    let each = (wide_ - 28.0) / across as f32 - 10.0;
+    let known = st.facts().is_some();
+    let card = |n: usize| {
+        let Some(p) = crate::globe::READY.get(n) else { return wide(each, El::Nothing) };
+        let word = format!("planet.ready.{}", p.key);
+        let act = known.then_some(Act::Ready(n));
+        let picture = st.gallery.carried(p.key, p.picture);
+        let about = tip(word.clone());
+        wide(each, column(3.0, vec![
+            El::Picture { picture, wide: each, high: each * 0.72, on: false, tip: Some(about.clone()), act: act.clone() },
+            El::Term { text: st.w(&word), look: TextLook::Heading, tip: about, act },
+            small(st.w(&format!("tip.{word}"))),
+        ]))
+    };
+    let rows = crate::globe::READY.len().div_ceil(across);
+    let mut all = vec![row(8.0, vec![term(st.w("start.ready"), TextLook::Heading, tip("start.ready")), fill(small(st.w(if known { "start.ready.said" } else { "start.physics" })))])];
+    all.extend((0..rows).map(|r| row(10.0, (0..across).map(|c| card(r * across + c)).collect())));
+    scroll("start.ready", column(12.0, all))
 }
 
 /// A few small words in the corner, on paper no larger than they are.

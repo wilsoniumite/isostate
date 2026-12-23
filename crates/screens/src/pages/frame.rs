@@ -286,7 +286,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         let Some(p) = c.st.seen(run, at, up) else { continue };
         let text = if on_face { c.w(&l.text) } else { l.text.clone() };
         let is_chosen = Some(l.of) == chosen;
-        let look = if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
+        let look = if let Some(lie) = l.lie.filter(|_| !is_chosen) { if lie.is_water() { TextLook::OnWater } else { TextLook::OnLand } } else if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
         let under = l.under.as_ref().or(match l.of {
             Thing::Town(t) => match &beyond {
                 Some((line, there)) if p[0] > *line => there.get(&t).copied(),
@@ -314,6 +314,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             _ => Act::Choose(l.of),
         };
         let about = match l.of {
+            _ if let Some(lie) = l.lie.and_then(|_| sight.land.names().all.iter().find(|n| n.name == l.text)) => super::card_places::lie_tip(c, lie),
             Thing::Town(t) => pages::tips::town(c, t),
             Thing::Bed(b) if on_face => bed_tip(c, b, &l.text),
             of => match arg_of(of) { Some(a) => tip(kind_word(of)).title(a), None => tip(kind_word(of)) },
@@ -324,7 +325,8 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             Some(u) => column(0.0, vec![name, middle(faint(u.clone()))]),
             None => name,
         };
-        out.push(place(rect, El::Panel { pad: 1.0, kid: Box::new(el) }));
+        // The land's own names stand on the land, and all others on a slip of paper.
+        out.push(place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }));
     }
     out
 }

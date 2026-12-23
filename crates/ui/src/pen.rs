@@ -141,6 +141,7 @@ impl<'a> Pen<'a> {
         let key = self.letters.set(text, look, fit);
         let size = { let s = self.letters.of(key); [s.wide, s.high] };
         if self.sees(rect(at[0], at[1], size[0], size[1])) {
+            self.halo(key, look, at);
             let ink = self.paler(ink);
             self.letters.draw(key, at, ink, self.sheet);
             self.note(text, look, rect(at[0], at[1], size[0], size[1]), fit);
@@ -159,11 +160,17 @@ impl<'a> Pen<'a> {
         };
         let on = rect(x, at.y + (at.h - high) / 2.0, wide, high);
         if self.sees(on) {
+            self.halo(key, look, [on.x, on.y]);
             let ink = self.paler(ink);
             self.letters.draw(key, [on.x, on.y], ink, self.sheet);
             self.note(text, look, on, Fit::Cut(at.w));
         }
         on
+    }
+    /// The same letters a point off on every side, in the dark ink that goes round them.
+    fn halo(&mut self, key: crate::letters::SetKey, look: TextLook, at: [f32; 2]) {
+        let Some(ink) = look.halo() else { return };
+        for [x, y] in [[-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]] { self.letters.draw(key, [at[0] + x, at[1] + y], ink, self.sheet); }
     }
     pub(crate) fn wide(&mut self, text: &str, look: TextLook) -> f32 { self.letters.wide(text, look) }
 
