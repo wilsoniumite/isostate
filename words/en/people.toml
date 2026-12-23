@@ -17,7 +17,7 @@
 # {0} the town, {1} people
 "people.hunger" = "Hunger in {0}: {1} people have less than a body needs"
 # {0} the food most bought, {1} its price beside the usual
-"people.hunger.dear" = "{0} costs {1} times its usual price"
+"people.hunger.dear" = "The price of {0} is {1} times the usual"
 # {0} share of the hours for hire that nobody hires
 "people.hunger.no_work" = "{0} of the workers have no work to buy it with"
 "people.hunger.no_food" = "There is no food for sale"

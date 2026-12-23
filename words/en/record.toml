@@ -387,8 +387,8 @@
 
 # ------------------------------------------------------------------ what the record noticed itself
 
-"record.price_up" = "{0} costs {1} times what is usual: {3} in place of {2}"
-"record.price_down" = "{0} costs {1} of what is usual: {3} in place of {2}"
+"record.price_up" = "The price of {0} is {1} times the usual: {3} in place of {2}"
+"record.price_down" = "The price of {0} is {1} of the usual: {3} in place of {2}"
 "record.gone" = "Nobody has made any {0} for a year"
 "record.main_fuel" = "{0} gives the region more heat than {1} now"
 "record.once.town_passes" = "{0} has {1} people"
@@ -397,10 +397,10 @@
 "record.once.town_half" = "{0} has lost half its people: {1} in {2}, {3} now"
 "record.once.town_fourth" = "{0} has lost three in four of its people: {1} in {2}, {3} now"
 "record.once.region_falls" = "Fewer than {0} people live in the region"
-"record.died.hunger" = "Hunger took {1} lives in and round {0}"
-"record.died.fever" = "Fever took {1} lives in and round {0}"
-"record.died.region.hunger" = "Hunger took {0} lives in the region"
-"record.died.region.fever" = "Fever took {0} lives in the region"
+"record.died.hunger" = "In twelve months hunger took {1} lives in and round {0}, {2} of all"
+"record.died.fever" = "In twelve months fever took {1} lives in and round {0}, {2} of all"
+"record.died.region.hunger" = "In twelve months hunger took {0} lives in the region, {1} of all"
+"record.died.region.fever" = "In twelve months fever took {0} lives in the region, {1} of all"
 "record.once.more_in_towns" = "More people live in towns than in the country"
 "record.once.more_off_the_land" = "Fewer than half of all people live off the land"
 "record.once.wage_times" = "A day's work buys {0} times what it did in {1}"

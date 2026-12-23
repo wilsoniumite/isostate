@@ -91,14 +91,23 @@ fn town(r: &Record, s: &Sight, t: TownId, figure: Option<Figure>) -> Vec<Turn> {
 /// A town that has lost a fifth of its people or more since its best year.
 fn emptied(r: &Record, s: &Sight, t: TownId, f: Figure) -> Option<Turn> {
     const LOST: f32 = 0.2;
-    let line: Vec<(i32, f32)> = r.yearly(f).into_iter().filter_map(|(y, v)| Some((y, v?))).collect();
+    // Every page there is and not only the ends of years: the best month may have been the first.
+    let line: Vec<(i32, f32)> = r.line(f).into_iter().filter_map(|(d, v)| Some((d.year(), v?))).collect();
     let (best, most) = line.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))?;
     let now = r.months.last().map(|p| crate::ask::on_page(r, f, p)).filter(|v| !v.is_nan()).or(line.last().map(|l| l.1))?;
     let until = r.months.last().map_or(best, |p| p.day.year());
     if most < 50.0 || now > most * (1.0 - LOST) || until <= best { return None; }
     let bend = Bend { year: best, value: most, way: crate::turns::Way::Falls, up: false, since: line.first()?.0.min(best - 1), until };
     let said = Said::new("story.turn.emptied").with(Arg::Town(t)).with(Arg::Number(most as f64, Unit::Count)).with(Arg::Year(best)).with(Arg::Number(now as f64, Unit::Count)).with(Arg::Year(until));
-    Some(Turn { day: year_end(best), said, because: causes::town(r, s, t, &bend) })
+    let mut because = causes::town(r, s, t, &bend);
+    // The figures of a few months may show nothing, and still everybody knew what it was.
+    if because.is_empty() {
+        let worst = |what: What| r.about(Thing::Town(t)).into_iter().filter(|h| h.what == what && h.day.year() >= best - 1).max_by(|a, b| a.weight.total_cmp(&b.weight));
+        for (what, word) in [(What::Hunger, "story.word.hunger"), (What::Sickness, "story.word.fever")] {
+            if let Some(h) = worst(what) { because.push(Said::new("story.why.told_then").with(Arg::Year(h.day.year())).with(Arg::Phrase(Word::new(word)))); }
+        }
+    }
+    Some(Turn { day: year_end(best), said, because })
 }
 
 /// The hungers and fevers a town went through, the worst few, each once: its deaths if they were

@@ -75,7 +75,9 @@ fn kept(st: &State) -> El<Act> {
             let here = g.path.as_ref() == Some(&p.path);
             let about = Said::new("planet.kept.about").with(Arg::Name(p.seed.to_string())).with(Arg::Number(p.games as f64, Unit::Count));
             let drop = Act::Sure(Box::new(Act::DeletePlanet(p.path.clone())), Said::new("planet.delete.sure").with(Arg::Name(p.name.clone())));
-            let picture = p.picture.as_ref().map(|f| El::Picture { picture: st.gallery.file(f, p.seed), wide: 58.0, high: 48.0, on: here, tip: None, act: Some(Act::OpenPlanet(p.path.clone())) });
+            // One that came with the game is known by the picture it had on the first page.
+            let own = crate::globe::READY.iter().find(|r| r.seed == p.seed && st.w(&format!("planet.ready.{}", r.key)) == p.name).map(|r| st.gallery.carried(r.key, r.picture));
+            let picture = own.or_else(|| p.picture.as_ref().map(|f| st.gallery.file(f, p.seed))).map(|picture| El::Picture { picture, wide: 58.0, high: 48.0, on: here, tip: None, act: Some(Act::OpenPlanet(p.path.clone())) });
             let told = column(2.0, vec![
                 row(6.0, vec![fill(toggle(p.name.clone(), here, Act::OpenPlanet(p.path.clone()), None)), if st.shelf.is_own(&p.path) { mark(st.icons.find("delete"), 16.0, drop, tip("planet.delete")) } else { El::Nothing }]),
                 faint(st.say(&about)),
