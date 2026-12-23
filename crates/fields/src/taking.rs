@@ -157,8 +157,10 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
                 for s in 0..SIZES {
                     let farms = tf.farmed_ha as f64 * sizes[s] / USUAL_HA[s];
                     let share = t.share[s] as f64;
-                    let why = if share > 0.0 && there <= 0.0 { WhyNot::Waits } else { t.why[s] };
-                    line.enter(s, farms.max(1.01), hours * sizes[s] / year, share * there, why);
+                    let hands = hours * sizes[s] / year;
+                    // Those who have it in mind, and the rest.
+                    line.enter(s, (farms * share).max(1.01), hands * share, there, WhyNot::Waits);
+                    line.enter(s, (farms * (1.0 - share)).max(1.01), hands * (1.0 - share), 0.0, t.why[s]);
                 }
                 out.push(line);
             }
