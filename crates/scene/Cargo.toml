@@ -13,6 +13,7 @@ ways = { workspace = true }
 board = { workspace = true }
 record = { workspace = true }
 kit = { workspace = true }
+drawn = { workspace = true }
 serde = { workspace = true }
 rayon = { workspace = true }
 glam = { workspace = true }

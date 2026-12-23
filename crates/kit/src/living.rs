@@ -68,6 +68,7 @@ pub(crate) fn tree(b: &mut Blocks, shape: PlantShape, tall: u16, hard: bool, sta
     let t = t * (0.9 + 0.03 * turn as f32);
     let leaf = match state {
         TreeState::Autumn => [Ink::Russet, Ink::Straw, Ink::Amber, Ink::Rust][turn as usize % 4],
+        TreeState::InFlower => Ink::Blossom,
         _ if hard => if turn % 3 == 0 { Ink::Leaf } else { Ink::DarkLeaf },
         _ => if turn % 3 == 0 { Ink::PaleLeaf } else { Ink::Leaf },
     };

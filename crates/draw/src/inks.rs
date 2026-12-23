@@ -10,7 +10,7 @@
 //! the same inks, which is how a picture of either is seen to belong to the same game.
 
 use bytemuck::{Pod, Zeroable};
-use kit::Ink;
+use kit::{Dye, Ink};
 use scene::GroundInk;
 
 pub(crate) const GROUND_INKS: usize = 48;
@@ -180,10 +180,24 @@ impl Palette {
         let mut rows = vec![InkRow::default(); GROUND_INKS + PIECE_INKS];
         for ink in GROUND { rows[ink as usize] = row(&ground(ink), season, strong); }
         for ink in PIECES { rows[GROUND_INKS + ink as usize] = row(&piece(ink), season, strong); }
+        rows[GROUND_INKS + TURN_OF_LEAVES] = turn_of_leaves(season, strong);
         Palette { rows }
     }
     pub fn bytes(&self) -> &[u8] { bytemuck::cast_slice(&self.rows) }
     pub const BYTES: u64 = ((GROUND_INKS + PIECE_INKS) * 32) as u64;
+}
+
+/// Behind the inks of the pieces: toward which green a leaf leans that has a colour of its own, now
+/// and in a drought, and how far. It goes with the leaves of the small set, but by its hue only. A
+/// pale leaf that was made as many times redder as a dark one would be pink.
+const TURN_OF_LEAVES: usize = 52;
+fn turn_of_leaves(season: f32, strong: f32) -> InkRow {
+    let leaf = piece(Ink::Leaf);
+    let (now, summer) = (row(&leaf, season, strong), linear(leaf.year[2]));
+    let off: f32 = (0..3).map(|i| (now.now[i] - summer[i]).abs()).sum::<f32>() / summer.iter().sum::<f32>();
+    let [r, g, b, _] = now.now;
+    let [x, y, z, _] = now.dry;
+    InkRow { now: [r, g, b, (off * 1.4).min(0.55)], dry: [x, y, z, 0.6] }
 }
 
 fn row(s: &Shades, season: f32, strong: f32) -> InkRow {
@@ -215,4 +229,9 @@ pub(crate) fn linear_colour(c: [f32; 4]) -> [f32; 4] {
 pub(crate) fn of_piece(ink: Ink) -> [f32; 3] { linear(piece(ink).year[2]) }
 
 /// The same as it is written on a page.
-pub(crate) fn on_a_page(ink: Ink) -> [f32; 3] { [16, 8, 0].map(|by| ((piece(ink).year[2] >> by) & 0xFF) as f32 / 255.0) }
+pub(crate) fn on_a_page(dye: Dye) -> [f32; 3] {
+    match dye {
+        Dye::Ink(ink) => [16, 8, 0].map(|by| ((piece(ink).year[2] >> by) & 0xFF) as f32 / 255.0),
+        Dye::Own(colour, _) => colour.map(|c| c as f32 / 255.0),
+    }
+}

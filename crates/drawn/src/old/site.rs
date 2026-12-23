@@ -1,0 +1,145 @@
+//! Where a generator stands, and what it builds into.
+
+use glam::{Quat, Vec3};
+
+use crate::old::mesh::MeshBuf;
+use crate::old::trees::Greenery;
+
+/// Where a thing stands on the map: the point on the ground its middle is
+/// at, the way it faces, and the ground round it.
+///
+/// Everything is in map units: one unit is one cell of the simulation, 2 km,
+/// and up is +y (with the relief exaggerated about three times, as on a
+/// model). A thing's own +x runs along its front (a house's ridge, a
+/// street), +z is its front, where the door is, and `yaw` turns it about
+/// the upright: at a yaw of nothing the front faces south, toward the camera
+/// as a game opens.
+///
+/// A generator writes its corners where they stand on the map, not round
+/// nought to be moved afterwards, so that the same slot gives the same
+/// numbers every time. `at` gives the point at an offset in the thing's own
+/// frame, on the ground there, for the parts of a thing that stand apart (a
+/// barn across the yard, a chimney beside a mill).
+#[derive(Clone, Copy)]
+pub struct Site<'a> {
+    pub origin: Vec3,
+    pub yaw: f32,
+    ground: Option<&'a dyn Fn(f32, f32) -> f32>,
+}
+
+impl<'a> Site<'a> {
+    /// A site on level ground at the height of `origin`: the lab's, and a test's.
+    pub fn level(origin: Vec3, yaw: f32) -> Site<'static> {
+        Site { origin, yaw, ground: None }
+    }
+
+    /// A site on the island: `ground` gives the height of the land at a map point (x, z).
+    pub fn on(origin: Vec3, yaw: f32, ground: &'a dyn Fn(f32, f32) -> f32) -> Site<'a> {
+        Site { origin, yaw, ground: Some(ground) }
+    }
+
+    /// The turn from the thing's own frame to the map's.
+    pub fn turn(&self) -> Quat {
+        Quat::from_rotation_y(self.yaw)
+    }
+
+    /// The point `dx` along the front and `dz` out from it, on the ground there.
+    pub fn at(&self, dx: f32, dz: f32) -> Vec3 {
+        let o = self.turn() * Vec3::new(dx, 0.0, dz);
+        let (x, z) = (self.origin.x + o.x, self.origin.z + o.z);
+        let y = match self.ground {
+            Some(ground) => ground(x, z),
+            None => self.origin.y,
+        };
+        Vec3::new(x, y, z)
+    }
+
+    /// The height of the land at a point of the map.
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        match self.ground {
+            Some(ground) => ground(x, z),
+            None => self.origin.y,
+        }
+    }
+
+    /// The ground is level here (the lab's, a test's), so nothing need follow it.
+    pub fn is_level(&self) -> bool {
+        self.ground.is_none()
+    }
+
+    /// The same ground, standing somewhere else on it.
+    pub fn moved(&self, origin: Vec3, yaw: f32) -> Site<'a> {
+        Site { origin, yaw, ground: self.ground }
+    }
+}
+
+/// What a generator builds into, kept apart because the viewer draws each
+/// with a material of its own: `solid` for walls, roofs and everything
+/// built; `smoke`, which lets light through and casts no shadow; `green`
+/// for trees and bushes (itself four buffers: what is green all year, the
+/// leaves that turn with the seasons, the bare limbs that show when they
+/// are down, and the flowers of a tree in flower); `flat` for what lies on
+/// the ground (roads, lanes,
+/// paving, water), which is matt and casts no shadow.
+///
+/// A generator takes the buffers it writes as arguments and appends to them
+/// (the game hands it the one buffer all the island's houses share, so that
+/// nothing is copied). In the lab and in tests a `Model` holds one of each.
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct Model {
+    pub solid: MeshBuf,
+    pub smoke: MeshBuf,
+    pub green: Greenery,
+    pub flat: MeshBuf,
+}
+
+impl Model {
+    pub(crate) fn parts(&self) -> [&MeshBuf; 7] {
+        [&self.solid, &self.smoke, &self.green.evergreen, &self.green.leaves, &self.green.bare, &self.green.blossom, &self.flat]
+    }
+
+    pub(crate) fn pairs<'a>(&'a mut self, other: &'a Model) -> [(&'a mut MeshBuf, &'a MeshBuf); 7] {
+        let [e, l, b, f] = self.green.parts_mut();
+        [(&mut self.solid, &other.solid), (&mut self.smoke, &other.smoke), (e, &other.green.evergreen), (l, &other.green.leaves), (b, &other.green.bare), (f, &other.green.blossom), (&mut self.flat, &other.flat)]
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.parts().into_iter().all(|b| b.is_empty())
+    }
+
+    /// Append a copy of another model's triangles, moved by `by`.
+    pub fn merge_at(&mut self, other: &Model, by: Vec3) {
+        for (mine, theirs) in self.pairs(other) {
+            let from = mine.pos.len();
+            mine.merge(theirs);
+            for p in &mut mine.pos[from..] {
+                *p = (Vec3::from_array(*p) + by).to_array();
+            }
+        }
+    }
+
+    /// Turn everything about the upright through the origin, the way a
+    /// site's `yaw` turns what is built on it. (For the lab, which shows a
+    /// sheet's things from another side; the game hands a generator its
+    /// facing in the site.)
+    pub fn turn(&mut self, yaw: f32) {
+        let t = glam::Affine3A::from_rotation_y(yaw);
+        let [e, l, bare, blossom] = self.green.parts_mut();
+        for b in [&mut self.solid, &mut self.smoke, e, l, bare, blossom, &mut self.flat] {
+            b.transform(t);
+        }
+    }
+
+    /// The box round everything in the model, if there is anything.
+    pub fn bounds(&self) -> Option<(Vec3, Vec3)> {
+        self.parts().into_iter().filter_map(|b| b.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+    }
+
+    pub fn is_sound(&self) -> bool {
+        self.parts().into_iter().all(|b| b.is_sound())
+    }
+
+    pub fn triangles(&self) -> usize {
+        self.parts().into_iter().map(|b| b.triangles()).sum()
+    }
+}

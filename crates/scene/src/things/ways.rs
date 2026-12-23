@@ -276,7 +276,7 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
             let laid = Laid { ink: GroundInk::Dirt, half, medium: Medium::Road, rails: 0, line: false, parted: false };
             lay(b, here, &course, &laid, &reach, come);
             for s in course.spans.iter().filter(|s| s.what == PieceWhat::Tunnel) {
-                for m in [s.from, s.to] { if come >= m { bridges::mouth(b, &course, m, half.min(25.0), of); } }
+                for m in [s.from, s.to] { if come >= m { bridges::mouth(b, here, None, &course, m, half.min(25.0), of); } }
             }
         }
         if !matches!(p.state, ProjectState::Rising) { continue; }

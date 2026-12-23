@@ -157,10 +157,22 @@ fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     return ink * (scene.sunlight.rgb * sun + above);
 }
 
-// Snow lies on what faces up, and on some things better than on others.
+// Snow lies on what faces up, and on some things better than on others. What holds more than all of
+// it is a fir, whose branches keep it on a slope that would shed it.
+fn snow_on(holds: f32, n: vec3<f32>, snow: f32) -> f32 {
+    let steep = saturate(holds - 1.0);
+    return smoothstep(mix(0.35, 0.05, steep), mix(0.75, 0.5, steep), n.y) * smoothstep(0.04, 0.7, snow) * mix(min(holds, 1.0), 0.5, steep);
+}
 fn snowed(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32) -> vec3<f32> {
-    let lies = smoothstep(0.35, 0.75, n.y) * smoothstep(0.04, 0.7, snow) * holds;
-    return mix(ink, SNOW, lies);
+    return mix(ink, SNOW, snow_on(holds, n, snow));
+}
+
+// Snow on a slope, lit as if it lay level. A slope turned from the sun is in no shadow but its
+// own, and that one does not count here.
+fn lit_snow(n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
+    var open = 1.0;
+    if (dot(n, scene.sun.xyz) > 0.02) { open = mix(1.0, in_sun(rel, n), scene.sun.w); }
+    return SNOW * (scene.sunlight.rgb * scene.sun.y * open * under_clouds(rel) + scene.skylight.rgb);
 }
 
 fn hazy(col: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {

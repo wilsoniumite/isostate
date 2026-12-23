@@ -21,9 +21,20 @@ struct Thing {
 
 struct PieceIn {
     @location(0) at: vec3<f32>,
-    @location(1) face: u32,   // which way it faces, three bytes, and its ink
+    @location(1) face: u32,   // which way it faces, three bytes, and its ink or how it behaves
     @location(2) which: u32,
+    @location(3) own: vec4<f32>,   // its own colour, if it has one
 }
+
+// From here on the ink of a corner is no ink but says how its own colour behaves.
+const OWN: u32 = 128u;
+const LEAF: u32 = 129u;
+const GLASS: u32 = 130u;
+const METAL: u32 = 131u;
+const GLOWING: u32 = 132u;
+const BARE: u32 = 133u;
+const FREEZES: u32 = 134u;
+const NEEDLES: u32 = 135u;
 
 struct PieceOut {
     @builtin(position) spot: vec4<f32>,
@@ -33,6 +44,48 @@ struct PieceOut {
     @location(3) weather: vec3<f32>,
     @location(4) @interpolate(flat) ink: u32,
     @location(5) @interpolate(flat) more: u32,
+    @location(6) dye: vec3<f32>,
+    // How well snow lies on it, and how it takes the light: below nought it glows, above it gleams.
+    @location(7) @interpolate(flat) how: vec2<f32>,
+}
+
+struct Dyed { colour: vec3<f32>, how: vec2<f32> }
+
+// From a colour as it is written on a page to amounts of light.
+fn to_light(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+// What a corner looks like in this month, and how it behaves.
+fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
+    var out: Dyed;
+    if (ink < OWN) {
+        let row = palette.pieces[ink];
+        out.colour = mix(row.now.rgb, row.dry.rgb, dry);
+        out.how = vec2<f32>(row.now.w, row.dry.w);
+        return out;
+    }
+    out.colour = to_light(own);
+    out.how = vec2<f32>(1.0, 0.0);
+    if (ink == LEAF) {
+        // As light as it is of its own, and nearer to the green of the month.
+        let turn = palette.pieces[52];
+        let weigh = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let light = dot(out.colour, weigh);
+        out.colour = mix(out.colour, turn.now.rgb * (light / dot(turn.now.rgb, weigh)), turn.now.w);
+        out.colour = mix(out.colour, turn.dry.rgb * (light * 1.12 / dot(turn.dry.rgb, weigh)), turn.dry.w * dry);
+        out.how.x = 0.6;
+    }
+    if (ink == GLASS) { out.how = vec2<f32>(0.3, 0.5); }
+    if (ink == METAL) { out.how = vec2<f32>(0.8, 0.22); }
+    if (ink == GLOWING) { out.how = vec2<f32>(0.0, -1.0); }
+    if (ink == BARE) { out.how = vec2<f32>(0.0, 0.0); }
+    if (ink == NEEDLES) { out.how = vec2<f32>(2.0, 0.0); }
+    if (ink == FREEZES) {
+        out.colour = mix(out.colour, vec3<f32>(0.78, 0.86, 0.89), smoothstep(0.1, 0.5, snow));
+        out.how = vec2<f32>(0.5, 0.45);
+    }
+    return out;
 }
 
 struct Stood { rel: vec3<f32>, up: vec3<f32>, own: vec3<f32> }
@@ -83,6 +136,9 @@ fn stand(in: PieceIn) -> PieceOut {
     out.weather = vec3<f32>(f32(t.more & 0xFFu), f32((t.more >> 8u) & 0xFFu), f32((t.more >> 16u) & 0xFFu)) / 255.0;
     out.ink = in.face >> 24u;
     out.more = t.more;
+    let d = dyed(out.ink, in.own.rgb, out.weather.x, out.weather.y);
+    out.dye = d.colour;
+    out.how = d.how;
     // A thing before the line of a cut is taken away whole. No house is sliced in two, and a
     // winding tower stays over its own shaft.
     if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0) { out.spot = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
@@ -103,36 +159,47 @@ fn stand_in_sun(in: PieceIn) -> @builtin(position) vec4<f32> {
 
 @fragment
 fn paint(in: PieceOut) -> @location(0) vec4<f32> {
-    let row = palette.pieces[in.ink];
     let n = normalize(in.up);
     let night = scene.sunlight.w;
-    var col = mix(row.now.rgb, row.dry.rgb, in.weather.y);
-    var light = row.dry.w;
-    let glass = in.ink == 16u || in.ink == 17u;
-    if (glass) { col = palette.pieces[16].now.rgb; light = palette.pieces[16].dry.w; }
+    // Which way the wall looks in the piece's own measure.
+    let wall = abs(cross(dpdx(in.own), dpdy(in.own)));
+    var col = in.dye;
+    var light = in.how.y;
+    let glass = in.ink == 16u || in.ink == 17u || in.ink == GLASS;
+    if (in.ink == 17u) { col = palette.pieces[16].now.rgb; light = palette.pieces[16].dry.w; }
     // No two neighbours are quite the same shade.
     col = col * (0.965 + 0.07 * in.weather.z);
-    // Where a thing meets the ground less light comes in.
-    col = col * mix(0.80, 1.0, smoothstep(0.0, 2.6, in.own.y));
+    // Where a thing meets the ground less light comes in. A colour of its own has that in it.
+    if (in.ink < OWN) { col = col * mix(0.80, 1.0, smoothstep(0.0, 2.6, in.own.y)); }
     col = col * (1.0 - 0.10 * scene.air.x);
-    col = snowed(col, row.now.w, n, in.weather.x);
 
-    var out = lit(col, n, in.rel);
+    let lies = snow_on(in.how.x, n, in.weather.x);
+    var out = lit(mix(col, SNOW, lies), n, in.rel);
+    if (lies > 0.0) {
+        // Snow throws the light on from grain to grain, so that a slope turned from a low sun is
+        // nearly as bright as level ground. Without this such a roof stays dark and does not
+        // look white.
+        out = mix(out, lit_snow(n, in.rel), lies * 0.75);
+    }
     if (light > 0.0) {
         let eye = normalize(in.rel);
         let mirror = reflect(eye, n);
         let sky = pow(1.0 - clamp(-dot(eye, n), 0.0, 1.0), 3.0) * 0.6 + 0.12;
-        out = mix(out, scene.haze.rgb, light * sky * (1.0 - in.weather.x * 0.5));
-        out = out + scene.sunlight.rgb * pow(max(dot(mirror, scene.sun.xyz), 0.0), 40.0) * light * 0.5;
+        out = mix(out, scene.haze.rgb, light * sky * (1.0 - lies));
+        out = out + scene.sunlight.rgb * pow(max(dot(mirror, scene.sun.xyz), 0.0), 40.0) * light * 0.5 * (1.0 - lies);
     }
     if (light < 0.0) {
         // Fire and lamps shine by themselves, by day as well.
-        out = mix(out, row.now.rgb * 1.5, mix(0.75, 1.0, night));
+        out = mix(out, in.dye * 1.5, mix(0.75, 1.0, night));
     }
     if (glass && night > 0.0) {
         // Behind some windows somebody is up. Which ones is the window's own chance.
-        let pane = floor(in.own / vec3<f32>(5.5, 6.5, 5.5));
-        let awake = hash(vec2<f32>(pane.x * 7.0 + pane.z * 3.0 + 400.0, pane.y * 5.0 + floor(in.weather.z * 255.0) + 40.0));
+        // It is told from the next along the wall and up it, and by the side of the house. Counting
+        // through the wall as well made a pane flicker wherever a wall lay just on a line.
+        let along = wall.z > wall.x;
+        let out_of = select(in.own.x, in.own.z, along);
+        let pane = floor(vec3<f32>(select(in.own.z, in.own.x, along) / 5.5, in.own.y / 6.5, select(1.0, 3.0, along) + step(0.0, out_of)));
+        let awake = hash(vec2<f32>(pane.x * 7.0 + pane.z * 3.0 + 400.0, pane.y * 5.0 + floor(in.weather.z * 255.0 + 0.5) + 40.0));
         let home = (in.more & 0x2000000u) != 0u;
         // Where light is dear few sit up by it, and what they have is small and red.
         let by = (in.more >> 26u) & 3u;

@@ -43,7 +43,7 @@ struct Beast { key: Key, of: Thing, at: [f64; 2], own: Key, tract: TractId, wand
 fn put(scope: &Scope, b: Beast, out: &mut Laid) {
     let turn = (unit(b.own, 1) * 8.0) as u8;
     let state = match unit(b.own, 2) { u if b.wanders || u < 0.12 => AnimalState::Walking, u if u < 0.68 => AnimalState::Grazing, _ => AnimalState::Standing };
-    let piece = out.piece(Costume::Beast { key: b.key, state, tract: b.tract, turn });
+    let piece = out.piece(Costume::Beast { key: b.key, male: unit(b.own, 7) < if b.kept { 0.04 } else { 0.3 }, state, tract: b.tract, turn });
     let stand = |p: [f64; 2]| match b.up_m {
         Some(up) => { let l = scope.local(p); [l[0] as f32, up as f32, -l[1] as f32] }
         None => scope.stand(p, 0.0),

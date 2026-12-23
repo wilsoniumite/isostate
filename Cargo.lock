@@ -101,6 +101,7 @@ dependencies = [
  "base",
  "board",
  "draw",
+ "drawn",
  "facts",
  "game",
  "glam",
@@ -658,6 +659,18 @@ dependencies = [
  "scene",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "drawn"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "facts",
+ "glam",
+ "kit",
+ "serde",
+ "toml",
 ]
 
 [[package]]
@@ -2267,6 +2280,7 @@ version = "0.1.0"
 dependencies = [
  "base",
  "board",
+ "drawn",
  "facts",
  "glam",
  "kit",

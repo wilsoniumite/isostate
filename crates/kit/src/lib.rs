@@ -4,9 +4,13 @@
 //! Does not know: the economy, places, or the graphics card.
 //! Promises: the same [`Piece`] is the same mesh, always.
 //!
-//! **The drawn assets come later, from the earlier version** (Stella, 22 Dec 2026). Until
-//! then [`Plain`] stands in with bare blocks of the right size and ink. What replaces it
-//! implements [`Kit`] and nothing else changes.
+//! The list of pieces is here, and [`Kit`], which whoever draws them implements. The drawn assets
+//! of the earlier version are in the crate `drawn`. [`Plain`] puts up bare blocks of the right
+//! size and ink, and stands in for whatever nobody has drawn yet.
+//!
+//! **Who says what colour a thing is.** Whoever puts a thing down says it by an [`Ink`]: red
+//! brick, slate. Whoever draws it gives each corner a [`Dye`]: that same ink, or a colour of its
+//! own, darker under the eaves and at the foot of a wall, and one word for how it [`Behaves`].
 
 mod blocks;
 mod every;
@@ -25,10 +29,10 @@ use base::*;
 use facts::PlantShape;
 use serde::{Deserialize, Serialize};
 
-/// Flat faces in plain inks. Metres; y is up; the piece stands on nought, its front to -z.
+/// Flat faces in plain colours. Metres; y is up; the piece stands on nought, its front to -z.
 ///
-/// `points`, `faces` and `inks` go together, one entry of each for every point: where it
-/// is, which way the flat face it belongs to looks, and in what ink. Three `corners`
+/// `points`, `faces` and `dyes` go together, one entry of each for every point: where it
+/// is, which way the flat face it belongs to looks, and in what colour. Three `corners`
 /// make a triangle, and turn left as one looks at it from outside.
 ///
 /// Whatever has a length lies along x: hedges, walls, bridges, quays, conveyors, terraces.
@@ -37,8 +41,41 @@ use serde::{Deserialize, Serialize};
 pub struct Mesh {
     pub points: Vec<[f32; 3]>,
     pub faces: Vec<[f32; 3]>,
-    pub inks: Vec<Ink>,
+    pub dyes: Vec<Dye>,
     pub corners: Vec<u32>,
+}
+
+/// What one corner of a face is coloured with. Between the corners of a face one colour runs
+/// over into the next, which is how a wall gets darker toward its foot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dye {
+    /// One of the small set, by name.
+    Ink(Ink),
+    /// A colour of its own as it is written on a page (sRGB: red, green, blue), with the shade it
+    /// stands in already in it.
+    Own([u8; 3], Behaves),
+}
+impl Default for Dye { fn default() -> Dye { Dye::Ink(Ink::default()) } }
+
+/// How a surface answers to light, to snow and to the time of year.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u8)]
+pub enum Behaves {
+    /// Dull, and snow lies on it where it faces the sky.
+    #[default] Plain,
+    /// Its green goes with the year, and bleaches in a drought.
+    Leaf,
+    /// Shows the sky by day, and at night the lamp behind it.
+    Glass,
+    Metal,
+    /// A fire or a lamp: shines by itself.
+    Glowing,
+    /// No snow stays on it: a coat, a wheel, the mouth of a flue, a road that is driven on.
+    Bare,
+    /// Standing water, which is ice when the land is white.
+    Freezes,
+    /// Green all year, and snow stays on it where any other slope as steep would shed it.
+    Needles,
 }
 
 /// A colour by name. What it looks like depends on the season, snow and light, and is
@@ -75,8 +112,9 @@ pub enum PieceWhat {
     Mine(MinePart),
     Public(Public),
     Farm(FarmPart),
-    Tree { shape: PlantShape, tall: u16, hard: bool, state: TreeState },
-    Animal { key: Key, state: AnimalState },
+    /// `key` says which plant of the facts it is; nought for one that nobody has named.
+    Tree { key: Key, shape: PlantShape, tall: u16, hard: bool, state: TreeState },
+    Animal { key: Key, male: bool, state: AnimalState },
     Vehicle(Vehicle),
     Way(WayPart),
     Person { dress: u8, state: PersonState },
@@ -108,6 +146,9 @@ pub struct House {
 pub enum Style {
     Cabin, Sod, Cottage, Farmhouse, TimberFrame, PlainFront, WeaverCottage, Terrace, BayTerrace, Villa, CourtBlock, OverShops,
     Pair, Detached, Estate, Bungalow, LowFlats, Slab, Tower, BalconyFlats, SteppedFlats, MillFlats, SteepNorth, WhiteLowTile, CourtFlatRoof, RaisedDeepEaves,
+    /// Rows of a crowded town: behind one front as if they were a palace, back to back round a court
+    /// with one pump, and flats on a common stair. The facts have no builds for them yet.
+    FrontedTerrace, BackToBacks, Tenement,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -129,40 +170,57 @@ pub enum PlantWhat {
     Tank, Gasholder, Silo, Column, Vat, CoolingTower, Pond, Conveyor, PipeBridge, YardCrane, Gantry, Transformers, Wall, Gate, Slipway, Turbine, PanelRow, Reactor, Dam,
     /// A house of glass for what wants a warmer sky, and a stack of the steel boxes that ships carry.
     Glasshouse, Boxes,
+    /// Water held up high for a town or a works, and goods stacked in the open.
+    WaterTower, Stacks,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum MinePart { HorseGin, EngineHouse, Headframe { steel: bool, tall: u16 }, WindingTower, Washery, Adit, Derrick, NoddingPump, Wellhead, Sluice, SaltPans, Tip { wide: u16, tall: u16, green: bool }, Digger { decade: u8 } }
+pub enum MinePart { HorseGin, EngineHouse, Headframe { steel: bool, tall: u16 }, WindingTower, Washery, Adit, Derrick { decade: u8 }, NoddingPump, Wellhead { decade: u8 }, Sluice, SaltPans, Tip { wide: u16, tall: u16, green: bool }, Digger { decade: u8 },
+    /// Afloat on the pond it digs before it and fills behind it, and the tall timber house where
+    /// gravel is washed on its way down.
+    Dredge, WashHouse }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum Public { Cross, MarketHall, Church { wide: u16, spire: bool }, School { decade: u8 }, University, TownHall, Hospital { decade: u8 }, CareHome, Bank, DepartmentStore, ShoppingCentre, CarPark, Bandstand, Grave, Fountain }
+pub enum Public { Cross, MarketHall, Church { wide: u16, spire: bool }, School { decade: u8 }, University { decade: u8 }, TownHall, Hospital { decade: u8 }, CareHome, Bank, DepartmentStore, ShoppingCentre, CarPark, Bandstand, Grave, Fountain }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy }
+pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo { decade: u8 }, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy,
+    /// A low range for cattle or carts, a store of corn on stones that rats cannot climb, a wide open
+    /// tank, and the mast that steers a tractor with nobody on it.
+    Byre { decade: u8 }, Granary, SlurryStore, Mast }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, Row { ink: Ink, tall: u8 } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack }
+pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack, InFlower }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat }
+pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat, Flying }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum PersonState { Walking, Carrying, Working }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Vehicle { pub what: VehicleWhat, pub decade: u8, pub load: Load }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, Tram, Engine, Truck, Carriage, Rowboat, Barge, Smack, Sailer, Steamer, MotorShip, ContainerShip, Ferry, Plough, Reaper, Tractor, Combine, Aeroplane }
+pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, Tram, Engine, Truck, Carriage, Rowboat, Barge, Smack, Sailer, Steamer, MotorShip, ContainerShip, Ferry, Plough, Reaper, Tractor, Combine, Aeroplane,
+    /// An engine by what drives it, where that is known; `Engine` is whatever its years had. A steam
+    /// engine has its tender behind it.
+    SteamEngine, DieselEngine, ElectricEngine, BatteryEngine, BrakeVan,
+    /// On the narrow track of a pit or a works, and the great truck that does without one.
+    PitEngine, PitTub, Hauler,
+    /// The engine that is drawn from farm to farm to drive a threshing machine.
+    PortableEngine }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Animals, Liquid, Crates, Cars, Containers }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WayPart {
     /// So long a piece, so high, of an ink.
-    StoneArch { long: u16, high: u16 }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
-    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool }, Lock { high: u16 }, LockCottage, Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
+    StoneArch { long: u16, high: u16, ink: Ink }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
+    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool, decade: u8, ink: Ink }, Lock { high: u16 }, LockCottage, Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
     Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation, MarketStall,
+    /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
+    WindingHouse, EngineShed,
 }
 
 pub trait Kit: Send + Sync {
@@ -171,7 +229,7 @@ pub trait Kit: Send + Sync {
     fn stands_on(&self, piece: &Piece) -> [f32; 2];
 }
 
-/// Bare blocks of the right size, until the drawn assets are brought over.
+/// Bare blocks of the right size, for whatever nobody has drawn.
 ///
 /// A size of nought in a piece means the usual one for its kind.
 pub struct Plain;
@@ -186,8 +244,8 @@ impl Kit for Plain {
             PieceWhat::Mine(m) => mine::make(&mut b, m, turn),
             PieceWhat::Public(p) => public::make(&mut b, p, turn),
             PieceWhat::Farm(f) => farm::make(&mut b, f, turn),
-            PieceWhat::Tree { shape, tall, hard, state } => living::tree(&mut b, *shape, *tall, *hard, *state, turn),
-            PieceWhat::Animal { key, state } => living::animal(&mut b, *key, *state, turn),
+            PieceWhat::Tree { shape, tall, hard, state, .. } => living::tree(&mut b, *shape, *tall, *hard, *state, turn),
+            PieceWhat::Animal { key, state, .. } => living::animal(&mut b, *key, *state, turn),
             PieceWhat::Vehicle(v) => vehicle::make(&mut b, v, turn),
             PieceWhat::Way(w) => way::make(&mut b, w, turn),
             PieceWhat::Person { dress, state } => living::person(&mut b, *dress, *state, turn),

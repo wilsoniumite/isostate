@@ -208,7 +208,7 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
             stands(b, PieceWhat::Farm(part), u, v, faces, 20 + n as i64);
         }
     }
-    if year >= 1955 && beasts > 30.0 { stands(b, PieceWhat::Farm(FarmPart::Silo), yard.u0 + 8.0, yard.v1 - 8.0, front, 12); }
+    if year >= 1955 && beasts > 30.0 { stands(b, PieceWhat::Farm(FarmPart::Silo { decade: decade(year - 8) }), yard.u0 + 8.0, yard.v1 - 8.0, front, 12); }
     if empty { return; }
     // What stands in the yard: a cart, a plough, a tractor.
     let machine = if machines > 0.45 && year >= 1915 { VehicleWhat::Tractor } else { VehicleWhat::Cart };

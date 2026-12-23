@@ -29,7 +29,7 @@ use world::{Hands, World};
 /// One check: what it says of itself when it passes, and what it does.
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
-pub static ALL: [Smoke; 10] = [
+pub static ALL: [Smoke; 11] = [
     Smoke { name: "every way of making has somebody who could run it", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
@@ -40,7 +40,49 @@ pub static ALL: [Smoke; 10] = [
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
+    Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
 ];
+
+/// The drawings came from another game and were asked for other sizes there. One that stops
+/// halfway takes the picture with it, so all of them are made: what is on the showroom's sheets,
+/// and thousands more in sizes, ages and states that a scene might ask for.
+fn pieces() -> Result<String, String> {
+    use kit::Kit;
+    let all = super::showroom::many();
+    let mut wrong = Vec::new();
+    let mut worst: std::collections::BTreeMap<String, (f32, String)> = Default::default();
+    let (mut made, mut bytes) = (0usize, 0usize);
+    for piece in &all {
+        for detail in [kit::Detail::Near, kit::Detail::Usual, kit::Detail::Far] {
+            let mesh = drawn::Drawn.make(piece, detail);
+            made += 1;
+            bytes += mesh.points.len() * 20 + mesh.corners.len() * 4;
+            let n = mesh.points.len();
+            let whole = mesh.faces.len() == n && mesh.dyes.len() == n && mesh.corners.len() % 3 == 0 && mesh.corners.iter().all(|c| (*c as usize) < n);
+            let finite = mesh.points.iter().chain(&mesh.faces).flatten().all(|v| v.is_finite() && v.abs() < 1000.0);
+            // A house or a works keeps to the ground it was told, but for its eaves and its steps.
+            if let (kit::PieceWhat::House(_) | kit::PieceWhat::Plant(_), true) = (&piece.what, finite) {
+                let on = drawn::Drawn.stands_on(piece);
+                let over = [0, 2].map(|k| mesh.points.iter().map(|p| p[k].abs()).fold(0.0f32, f32::max) - on[k / 2] / 2.0);
+                // What the stand-in already took of its neighbour's ground, the scene leaves free.
+                let plain = kit::Plain.make(piece, kit::Detail::Near);
+                let taken = [0, 2].map(|k| plain.points.iter().map(|p| p[k].abs()).fold(0.0f32, f32::max) - on[k / 2] / 2.0);
+                let far = (over[0] - taken[0].max(0.0)).max(over[1] - taken[1].max(0.0));
+                // Of each kind the one that is furthest out says enough.
+                let kind = match &piece.what { kit::PieceWhat::House(h) => format!("{:?}", h.style), kit::PieceWhat::Plant(p) => format!("{:?}", p.what), _ => String::new() };
+                let known = worst.entry(kind).or_default();
+                if far > known.0 { *known = (far, format!("{piece:?} at {detail:?}")); }
+            }
+            if !whole || !finite { wrong.push(format!("{piece:?} at {detail:?}: {}", if whole { "a corner is nowhere" } else { "its lists do not fit together" })); }
+        }
+        let on = drawn::Drawn.stands_on(piece);
+        if !on.iter().all(|m| m.is_finite() && *m > 0.0) { wrong.push(format!("{piece:?} stands on {on:?}")); }
+    }
+    wrong.extend(worst.iter().filter(|(_, (far, _))| *far > 3.0).map(|(kind, (far, which))| format!("{kind} reaches {far:.1} m past its ground: {which}")));
+    let many = wrong.len();
+    wrong.truncate(12);
+    if wrong.is_empty() { Ok(format!("{made} shapes of {} pieces, {} MB", all.len(), bytes / 1_000_000)) } else { Err(format!("{many} are wrong, of {made}:\n{}", wrong.join("\n"))) }
+}
 
 /// Runs all of them with a word in their name, with a line for each. True if every one passed.
 pub fn all(word: &str) -> bool {

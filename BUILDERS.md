@@ -17,7 +17,7 @@ land  ways  books      three ledgers: ground, ways, coin and goods and promises
 market  board  cost    how a price comes about / what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
 world  record  game    a day / what has happened / histories, undo, saving
-kit  scene  draw       pieces / what stands where / the graphics card
+kit  drawn  scene  draw   pieces / how they look / what stands where / the graphics card
 ui  views  screens  sound  app
 ```
 

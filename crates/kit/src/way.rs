@@ -13,11 +13,13 @@ const DECK: f32 = 6.0;
 
 pub(crate) fn size(p: &WayPart) -> [f32; 3] {
     match p {
-        WayPart::StoneArch { long, high } | WayPart::TimberBridge { long, high } | WayPart::IronBridge { long, high } | WayPart::Truss { long, high } | WayPart::ConcreteBridge { long, high } => [dm(*long, 20.0), DECK, dm(*high, 5.0)],
+        WayPart::StoneArch { long, high, .. } | WayPart::TimberBridge { long, high } | WayPart::IronBridge { long, high } | WayPart::Truss { long, high } | WayPart::ConcreteBridge { long, high } => [dm(*long, 20.0), DECK, dm(*high, 5.0)],
         WayPart::Pier { high, .. } => [3.0, DECK, dm(*high, 8.0)],
-        WayPart::TunnelMouth { rail } => if *rail { [11.0, 5.0, 8.5] } else { [12.0, 5.0, 7.0] },
+        WayPart::TunnelMouth { rail, .. } => if *rail { [11.0, 5.0, 8.5] } else { [12.0, 5.0, 7.0] },
         WayPart::Lock { high } => [30.0, 9.0, dm(*high, 3.0)],
         WayPart::LockCottage => [7.0, 5.5, 2.8],
+        WayPart::WindingHouse => [12.0, 8.0, 7.0],
+        WayPart::EngineShed => [11.0, 5.0, 4.5],
         WayPart::Station { size, decade } => {
             let long = [12.0, 24.0, 48.0, 90.0][usize::from(*size).min(3)];
             [long, if *size >= 3 { 26.0 } else { 9.0 }, if *decade < 195 { 4.0 } else { 5.0 }]
@@ -46,7 +48,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
     let [w, d, t] = size(p);
     let o = Vec3::ZERO;
     match p {
-        WayPart::StoneArch { .. } => arches(b, w, d, t, Ink::GreyStone),
+        WayPart::StoneArch { ink, .. } => arches(b, w, d, t, *ink),
         WayPart::ConcreteBridge { .. } => {
             deck(b, w, d, t, 0.9, Ink::Concrete, Ink::Concrete);
             legs(b, w, d, t - 0.9, 22.0, 1.2, Ink::Concrete);
@@ -110,10 +112,10 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
                 false,
             );
         }
-        WayPart::TunnelMouth { .. } => {
+        WayPart::TunnelMouth { ink, .. } => {
             // A face of stone with a dark arch, and wings that hold the earth on both sides.
             let (lo, hi) = (vec3(-w / 2.0, 0.0, -0.6), vec3(w / 2.0, t, d - 0.6));
-            b.cube(lo, hi, Ink::DarkBrick);
+            b.cube(lo, hi, *ink);
             b.stand(vec3(0.0, t, -0.4), w + 0.4, 1.0, 0.5, Ink::PaleStone);
             let r = w * 0.32;
             let spring = t * 0.72 - r * 0.7;
@@ -169,6 +171,12 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
                 b.pane(wall, wall.wide * 0.06, 0.6, [wall.wide * 0.88, t * 0.35 - 0.8], Ink::Glass);
             }
             b.roof(vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), Roof { form: RoofForm::Hip, rise: t * 0.2, over: 0.4, ends: 0.4, along_x: true, ink: Ink::Slate, gable: Ink::Limewash });
+        }
+        WayPart::WindingHouse | WayPart::EngineShed => {
+            let (lo, hi) = (vec3(-w / 2.0, 0.0, -d / 2.0), vec3(w / 2.0, t * 0.7, d / 2.0));
+            b.walls(lo, hi, Ink::DarkBrick);
+            b.roof(vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), Roof { form: RoofForm::Gable, rise: t * 0.3, over: 0.2, ends: 0.2, along_x: true, ink: Ink::Slate, gable: Ink::DarkBrick });
+            b.door(walls(lo, hi)[1], d * 0.5, [d * 0.5, t * 0.6], Ink::Coal);
         }
         WayPart::Signal => {
             b.drum(o, 0.35, 0.25, t, 6, Ink::Limewash, Some(Ink::Iron));

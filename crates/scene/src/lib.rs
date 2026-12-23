@@ -239,8 +239,10 @@ impl Stage {
     /// them share one, so that a shape that lies on the card for one serves the next.
     pub fn usual() -> Stage {
         static KIT: OnceLock<Arc<dyn Kit>> = OnceLock::new();
-        Stage::new(KIT.get_or_init(|| Arc::new(kit::Plain)).clone())
+        Stage::new(KIT.get_or_init(|| Arc::new(drawn::Drawn)).clone())
     }
+    /// A stage on which just these patches stand, for sheets that show pieces and no land.
+    pub fn showing(kit: Arc<dyn Kit>, pieces: Vec<Piece>, patches: Vec<Arc<Patch>>) -> Stage { Stage { pieces, patches, ..Stage::new(kit) } }
     /// How many times too tall the land is drawn. What is under the pointer and which names
     /// hide each other depend on it, so tell it whenever the player changes it.
     pub fn hills(&mut self, times: f32) { self.inside.hills = times.clamp(0.1, 20.0); }

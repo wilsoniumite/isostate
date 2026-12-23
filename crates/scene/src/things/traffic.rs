@@ -25,7 +25,7 @@ use std::sync::Arc;
 struct Stream { what: What, a_day: [f64; 2], stands_for: f64, pace: f64, load: [Option<Vec<(Load, f32)>>; 2] }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum What { Alone(VehicleWhat, i32), Train { people: bool, since: i32 }, Walker }
+enum What { Alone(VehicleWhat, i32), Train { people: bool, since: i32, engine: VehicleWhat }, Walker }
 
 pub(super) fn put(b: &mut Bench, here: &Here) {
     let sight = here.sight;
@@ -79,7 +79,7 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
         let since = since(here, c);
         if let Some(v) = inks::vehicle(all, kind.medium, narrow, c) {
             let (what, stands_for) = match kind.medium {
-                Medium::Rail => (What::Train { people: false, since }, TRAINS.value),
+                Medium::Rail => (What::Train { people: false, since, engine: v }, TRAINS.value),
                 Medium::Sea => (What::Alone(v, since), SHIPS.value),
                 Medium::Canal | Medium::River => (What::Alone(v, since), BARGES.value),
                 _ => (What::Alone(v, since), if v == VehicleWhat::Lorry { LORRIES.value } else { CARTS.value }),
@@ -96,7 +96,7 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
     let nothing = || [None, None];
     match kind.medium {
         Medium::Rail => if let Some(c) = riders.iter().max_by(|a, b| a.seats.total_cmp(&b.seats)) {
-            let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c) }, 1.0) };
+            let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c), engine: inks::vehicle(all, kind.medium, narrow, c).unwrap_or(VehicleWhat::Engine) }, 1.0) };
             // A train is seldom more than half full.
             out.push(Stream { what, a_day: people.map(|p| p / (c.seats * a)), stands_for: if narrow { TRAINS.value * 1.5 } else { TRAINS.value }, pace: if narrow { 8.0 } else { pace(VehicleWhat::Carriage) }, load: nothing() });
         },
@@ -142,13 +142,14 @@ fn pace(v: VehicleWhat) -> f64 {
         VehicleWhat::Bus | VehicleWhat::Lorry => 13.0,
         VehicleWhat::Car => 16.0,
         VehicleWhat::Tram => 8.0,
-        VehicleWhat::Engine | VehicleWhat::Truck => 14.0,
+        VehicleWhat::Engine | VehicleWhat::SteamEngine | VehicleWhat::DieselEngine | VehicleWhat::ElectricEngine | VehicleWhat::BatteryEngine | VehicleWhat::Truck | VehicleWhat::BrakeVan => 14.0,
+        VehicleWhat::PitEngine | VehicleWhat::PitTub | VehicleWhat::Hauler => 7.0,
         VehicleWhat::Carriage => 21.0,
         VehicleWhat::Barge | VehicleWhat::Rowboat | VehicleWhat::Smack => 3.0,
         VehicleWhat::Sailer => 5.0,
         VehicleWhat::Steamer | VehicleWhat::Ferry => 7.0,
         VehicleWhat::MotorShip | VehicleWhat::ContainerShip => 9.0,
-        VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine => 4.0,
+        VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine => 4.0,
         // They are seen on the ground only.
         VehicleWhat::Aeroplane => 5.0,
     }
@@ -299,9 +300,9 @@ fn pieces(b: &mut Bench, here: &Here, s: &Stream, way: usize, own: Chance) -> Ve
             let load = if own.why("full or empty").happens(0.7) { load(own) } else { Load::Empty };
             vec![row(PieceWhat::Vehicle(Vehicle { what, decade: made(since), load }), turn)]
         }
-        What::Train { people, since } => {
+        What::Train { people, since, engine } => {
             let ten = made(since.max(1825));
-            let mut out = vec![row(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Engine, decade: ten, load: Load::Empty }), turn)];
+            let mut out = vec![row(PieceWhat::Vehicle(Vehicle { what: engine, decade: ten, load: Load::Empty }), turn)];
             let wagons = (WAGONS.value * own.why("how long the train is").between(0.6, 1.3)).round() as usize;
             // Coal goes by the trainload; other goods are a mixture.
             let bulk = load(own);
@@ -314,6 +315,8 @@ fn pieces(b: &mut Bench, here: &Here, s: &Stream, way: usize, own: Chance) -> Ve
                 };
                 out.push(row(PieceWhat::Vehicle(what), turn));
             }
+            // The guard rode behind until the brakes of a whole train were the driver's.
+            if !people && ten <= 198 { out.push(row(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::BrakeVan, decade: ten, load: Load::Empty }), turn)); }
             out
         }
     }

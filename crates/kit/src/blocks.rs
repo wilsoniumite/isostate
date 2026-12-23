@@ -3,7 +3,7 @@
 //! x runs to the right, y up and z away from whoever stands at the back looking at the
 //! front, which faces -z. The corners of a face turn left as one looks at it from outside.
 
-use crate::{Detail, Ink, Mesh};
+use crate::{Detail, Dye, Ink, Mesh};
 use glam::{Vec3, vec3};
 use std::f32::consts::{PI, TAU};
 
@@ -117,7 +117,7 @@ impl Blocks {
         for corner in corners {
             self.mesh.points.push(corner.to_array());
             self.mesh.faces.push(facing.to_array());
-            self.mesh.inks.push(ink);
+            self.mesh.dyes.push(Dye::Ink(ink));
         }
         for i in 1..n as u32 - 1 {
             self.mesh.corners.extend([first, first + i, first + i + 1]);

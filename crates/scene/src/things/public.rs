@@ -87,7 +87,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         }
         "market_hall" => PieceWhat::Public(Public::MarketHall),
         "school" => PieceWhat::Public(Public::School { decade: ten }),
-        "university" => PieceWhat::Public(Public::University),
+        "university" => PieceWhat::Public(Public::University { decade: ten }),
         "town_hall" | "court" | "library" => PieceWhat::Public(Public::TownHall),
         "hospital" => PieceWhat::Public(Public::Hospital { decade: ten }),
         "care_home" | "workhouse" => PieceWhat::Public(Public::CareHome),

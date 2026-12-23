@@ -84,7 +84,7 @@ impl Layouts {
 
 /// Bytes in a corner of the ground, of a piece, of a ball, and in the four instance lists.
 pub(crate) const GROUND_BYTES: u64 = 28;
-pub(crate) const PIECE_BYTES: u64 = 16;
+pub(crate) const PIECE_BYTES: u64 = 20;
 pub(crate) const LUMP_BYTES: u64 = 24;
 pub(crate) const HATCH_BYTES: u64 = 24;
 pub(crate) const BALL_BYTES: u64 = 20;
@@ -96,7 +96,7 @@ const fn part(format: V, offset: u64, shader_location: u32) -> wgpu::VertexAttri
 const GROUND: [wgpu::VertexAttribute; 5] =
     [part(V::Float32x3, 0, 0), part(V::Snorm8x4, 12, 1), part(V::Uint8x4, 16, 2), part(V::Unorm8x4, 20, 3), part(V::Uint32, 24, 4)];
 const SLOT: [wgpu::VertexAttribute; 1] = [part(V::Uint32, 0, 5)];
-const PIECE: [wgpu::VertexAttribute; 2] = [part(V::Float32x3, 0, 0), part(V::Uint32, 12, 1)];
+const PIECE: [wgpu::VertexAttribute; 3] = [part(V::Float32x3, 0, 0), part(V::Uint32, 12, 1), part(V::Unorm8x4, 16, 3)];
 const WHICH: [wgpu::VertexAttribute; 1] = [part(V::Uint32, 0, 2)];
 const LUMP: [wgpu::VertexAttribute; 2] = [part(V::Float32x3, 0, 0), part(V::Float32x3, 12, 1)];
 const HATCH: [wgpu::VertexAttribute; 2] = [part(V::Float32x2, 0, 0), part(V::Float32x4, 8, 1)];
