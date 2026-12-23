@@ -33,18 +33,20 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | | Gap | Where | State |
 |---|---|---|---|
 | 1 | One plan for the first day: trades, benches, learned people | works, people, world | being built |
-| 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | brief written, starts when the villages are joined |
+| 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | being built |
 | 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | being built |
 | 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | being built |
 | 5 | What only works together never begins: telephone and line, lamp and station; laws and councils that change nothing | works, people, state, facts | being built |
 | 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | being built |
-| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | brief written |
-| 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | brief written |
-| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | brief written |
+| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | being built |
+| 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | being built |
+| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | being built |
 | 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | being built |
-| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | |
-| 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | |
+| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | brief written |
+| 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | being built |
 | 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | after the pieces |
+| 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | brief written, after the first day |
+| 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | after the first day |
 
 Left out on purpose: work given out to homes by a merchant. The market between benches and
 merchants does most of it already.
