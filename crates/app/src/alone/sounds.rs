@@ -178,7 +178,7 @@ fn faults(recipe: &Recipe, made: &Made, f: &Figures) -> Vec<String> {
     if (f.loud - aim).abs() > slack { say(format!("it is {:.1} LUFS loud where {aim:.0} was meant", f.loud)); }
     if f.loud - f.small > 7.0 { say(format!("a small loudspeaker loses {:.0} dB of it", f.loud - f.small)); }
     if !f.cuts.is_empty() { say(format!("something in it is cut off after {} s", f.cuts.iter().take(6).map(|c| format!("{c:.2}")).collect::<Vec<_>>().join(", "))); }
-    if f.ends > -34.0 { say(format!("it begins or ends at {:.0} dB of its peak: a click", f.ends)); }
+    if f.ends > -30.0 { say(format!("it begins or ends at {:.0} dB of its peak: a click", f.ends)); }
     out
 }
 

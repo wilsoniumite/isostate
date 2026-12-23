@@ -18,7 +18,7 @@ fn in_hall(sound: Tape) -> Tape { sound.from_afar(40.0).echoing(0.7, 24.0, 2200.
 /// Shafts, belts and pulleys under a roof: a low hum that flutters.
 fn shafts(luck: Chance, loud: f32) -> Ground {
     ground(luck, "shafts", 2, loud, 0.7, |l| {
-        let long = 6.0 + GROWS;
+        let long = 5.0 + GROWS;
         let flutter = wander(l, "flutter", 7.0);
         let low = Tape::pink(LOW, long, l.why("low")).high(90.0).low(300.0).to_strength(1.0);
         let belts = Tape::noise(LOW, long, l.why("belts")).band(520.0, 1.0).to_strength(0.45).shaped(|t| 0.4 + flutter.at(t));
@@ -70,10 +70,10 @@ fn file(l: Chance) -> Tape {
 /// clicks, a flywheel, and steam that escapes where it can.
 pub(super) fn engine(luck: Chance) -> Made {
     let beat = ground(luck, "beat", 2, 1.0, 0.0, |l| {
-        let long = 8.0 + GROWS;
+        let long = 4.0 + GROWS;
         let wheel = Tape::pink(LOW, long, l.why("wheel")).high(45.0).low(190.0).to_strength(0.32).shaped(|t| 0.75 + 0.35 * (TAU * t).sin());
         let mut out = wheel;
-        for n in 0..18i64 {
+        for n in 0..10i64 {
             let one = l.why("stroke").nth(n);
             let at = n as f32 * 0.5;
             // The far end of the cylinder has the longer pipe.
@@ -82,7 +82,7 @@ pub(super) fn engine(luck: Chance) -> Made {
         }
         out
     });
-    let steam = ground(luck, "steam", 2, 0.22, 0.9, |l| { let slow = wander(l, "slow", 0.9); Tape::noise(LOW, 5.0 + GROWS, l.why("steam")).high(1400.0).dull(3000.0).shaped(|t| 0.3 + slow.at(t)) });
+    let steam = ground(luck, "steam", 2, 0.22, 0.9, |l| Tape::noise(LOW, 4.0 + GROWS, l.why("steam")).high(1400.0).dull(3000.0)).swaying(0.6, 0.2, 1.0);
     laid(luck, vec![beat, steam], vec![
         strewn(luck, "valve", comes(3, 1, 17.0, [0.2, 0.32]), |l| { let long = between(l.why("long"), 0.9, 2.0); Tape::noise(LOW, long, l.why("blow")).high(1100.0).dull(2600.0).shaped(|t| step(0.0, 0.06, t) * (1.0 - step(long * 0.6, long, t))) }),
         strewn(luck, "shovel", comes(3, 1, 13.0, [0.2, 0.35]), |l| in_hall(shovel(LOW, l))),
@@ -121,7 +121,7 @@ pub(super) fn any(luck: Chance) -> Made {
 pub(super) fn food(luck: Chance) -> Made {
     let stones = ground(luck, "stones", 2, 1.0, 0.0, |l| {
         const TURN: f32 = 0.5;
-        let long = 8.0 + GROWS;
+        let long = 5.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("stones")).high(55.0).low(480.0).to_strength(1.0).shaped(|t| 0.8 + 0.22 * (TAU * t / TURN).sin());
         for n in 0..(long / TURN * 4.0) as i64 {
             let one = l.why("tap").nth(n);
@@ -130,7 +130,7 @@ pub(super) fn food(luck: Chance) -> Made {
         }
         out
     });
-    let bran = ground(luck, "bran", 2, 0.25, 0.9, |l| { let slow = wander(l, "slow", 1.2); Tape::noise(LOW, 5.0 + GROWS, l.why("bran")).high(900.0).dull(1800.0).shaped(|t| 0.4 + slow.at(t)) });
+    let bran = ground(luck, "bran", 2, 0.25, 0.9, |l| Tape::noise(LOW, 4.0 + GROWS, l.why("bran")).high(900.0).dull(1800.0)).swaying(0.8, 0.3, 1.0);
     laid(luck, vec![stones, bran], vec![
         strewn(luck, "sack", comes(3, 1, 11.0, [0.4, 0.6]), |l| { let long = 0.5; Tape::noise(LOW, long, l.why("cloth")).low(500.0).shaped(|t| step(0.0, 0.01, t) * (-t * 13.0).exp()).with(&struck(LOW, &[(95.0, 0.14, 1.0)], 0.008), 0.6).echoing(0.4, 14.0, 1200.0, 0.2) }),
         strewn(luck, "grain", comes(3, 1, 13.0, [0.2, 0.34]), |l| { let long = between(l.why("long"), 1.6, 2.6); Tape::noise(MID, long, l.why("grain")).high(1500.0).dull(3200.0).shaped(|t| (PI * t / long).sin().powf(0.6)) }),
@@ -139,7 +139,7 @@ pub(super) fn food(luck: Chance) -> Made {
 
 /// Two at the anvil, a heavier hammer behind them, a hearth, and iron put into water.
 pub(super) fn metal(luck: Chance) -> Made {
-    let hearth = ground(luck, "hearth", 2, 0.42, 0.8, |l| fire(LOW, 6.0 + GROWS, l));
+    let hearth = ground(luck, "hearth", 2, 0.42, 0.8, |l| fire(LOW, 5.0 + GROWS, l)).swaying(0.4, 0.6, 1.0);
     laid(luck, vec![hearth], vec![
         strewn(luck, "anvil", comes(4, 2, 7.5, [0.22, 0.5]), |l| {
             // One anvil has its own notes; hot iron on it takes the edge off each blow.
@@ -191,7 +191,7 @@ fn loom(rate: f32, long: f32, beat: f32, l: Chance) -> Tape {
 }
 
 pub(super) fn cloth(luck: Chance) -> Made {
-    let shed = ground(luck, "shed", 3, 1.0, 0.8, |l| {
+    let shed = ground(luck, "shed", 2, 1.0, 0.8, |l| {
         let long = 6.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("belts")).high(70.0).low(500.0).to_strength(0.045);
         for n in 0..9i64 { let one = l.why("loom").nth(n); out.lay(&loom(LOW, long, between(one.why("beat"), 0.30, 0.40), one), 0.0, between(one.why("near"), 0.3, 0.9)); }
@@ -208,7 +208,7 @@ pub(super) fn cloth(luck: Chance) -> Made {
 pub(super) fn wood(luck: Chance) -> Made {
     let frame = ground(luck, "frame", 2, 0.75, 0.0, |l| {
         const STROKE: f32 = 0.5;
-        let long = 8.0 + GROWS;
+        let long = 5.0 + GROWS;
         let mut turned = 0.0f32;
         let speed = |t: f32| (TAU * t / STROKE).sin();
         let cut = Tape::noise(MID, long, l.why("cut")).high(500.0).swept(|t| 800.0 + 1300.0 * speed(t).max(0.0), 0.8).to_strength(1.0).shaped(|t| {
@@ -239,7 +239,7 @@ pub(super) fn wood(luck: Chance) -> Made {
 /// Quarry and yard: chisels that ring, a crusher that growls, stones that slide.
 pub(super) fn stone(luck: Chance) -> Made {
     let crusher = ground(luck, "crusher", 2, 0.32, 0.8, |l| {
-        let long = 6.0 + GROWS;
+        let long = 5.0 + GROWS;
         let jaw = wander(l, "jaw", 6.0);
         let mut out = Tape::pink(LOW, long, l.why("low")).high(90.0).low(380.0).to_strength(0.10).shaped(|t| 0.5 + jaw.at(t));
         for (n, at) in crate::tape::strewn(l.why("crack"), long, 28.0).into_iter().enumerate() {
@@ -264,7 +264,7 @@ pub(super) fn stone(luck: Chance) -> Made {
 
 /// Vats that seethe, a pump, a valve that lets go.
 pub(super) fn chemical(luck: Chance) -> Made {
-    let vats = ground(luck, "vats", 3, 0.9, 0.8, |l| {
+    let vats = ground(luck, "vats", 2, 0.9, 0.8, |l| {
         let long = 6.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("low")).high(70.0).low(330.0).to_strength(0.045);
         for (n, at) in crate::tape::strewn(l.why("bubbles"), long, 38.0).into_iter().enumerate() {
@@ -274,8 +274,8 @@ pub(super) fn chemical(luck: Chance) -> Made {
         out
     });
     let pump = ground(luck, "pump", 2, 0.4, 0.0, |l| {
-        let mut out = Tape::silent(LOW, 7.2 + GROWS);
-        for n in 0..10i64 {
+        let mut out = Tape::silent(LOW, 4.5 + GROWS);
+        for n in 0..7i64 {
             let one = l.why("stroke").nth(n);
             let at = n as f32 * 0.9;
             out.lay(&Tape::noise(LOW, 0.42, one.why("draw")).band(520.0, 1.6).shaped(|t| (PI * t / 0.42).sin().max(0.0)), at, 0.5);
@@ -291,7 +291,7 @@ pub(super) fn chemical(luck: Chance) -> Made {
 
 /// Coke, gas, oil and current: ovens in a row, coal down a chute.
 pub(super) fn fuel(luck: Chance) -> Made {
-    let ovens = ground(luck, "ovens", 3, 1.0, 0.8, |l| fire(LOW, 7.0 + GROWS, l).bump(130.0, 1.0, 4.0));
+    let ovens = ground(luck, "ovens", 2, 1.0, 0.8, |l| fire(LOW, 6.0 + GROWS, l).bump(150.0, 1.0, 3.0)).swaying(0.3, 0.6, 1.0);
     laid(luck, vec![ovens], vec![
         strewn(luck, "chute", comes(3, 1, 10.0, [0.35, 0.55]), |l| { let mut out = Tape::silent(MID, 0.05); rubble(&mut out, 0.0, between(l.why("long"), 1.2, 2.2), 110.0, l); in_hall(out.dull(2600.0)) }),
         strewn(luck, "shovel", comes(4, 1, 7.0, [0.25, 0.45]), |l| in_hall(shovel(MID, l))),
@@ -314,7 +314,7 @@ fn hum(rate: f32, long: f32, l: Chance) -> Tape {
 pub(super) fn machine(luck: Chance) -> Made {
     // Whole tenths of a second of hum: one take grows out of the other in step.
     let lathes = ground(luck, "lathes", 2, 0.6, 0.0, |l| {
-        let long = 6.0 + GROWS;
+        let long = 4.0 + GROWS;
         let gears = mouth(&throat(LOW, long, |_| 220.0, 0.08, l.why("gears")), &[(440.0, 200.0, 0.8), (1100.0, 400.0, 0.4)]).to_strength(0.16);
         hum(LOW, long, l).to_strength(0.3).with(&gears, 1.0).with(&Tape::pink(LOW, long, l.why("low")).high(70.0).low(700.0).to_strength(0.55), 1.0)
     }).alike();
@@ -351,9 +351,9 @@ pub(super) fn vehicle(luck: Chance) -> Made {
 pub(super) fn message(luck: Chance) -> Made {
     let press = ground(luck, "press", 2, 0.9, 0.0, |l| {
         const TURN: f32 = 0.8;
-        let long = 8.0 * TURN + GROWS;
+        let long = 6.0 * TURN + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("drive")).high(100.0).low(420.0).to_strength(0.035);
-        for n in 0..10i64 {
+        for n in 0..8i64 {
             let one = l.why("turn").nth(n);
             let at = n as f32 * TURN;
             out.lay(&struck(LOW, &[(115.0, 0.10, 1.0), (260.0, 0.07, 0.7), (640.0, 0.04, 0.35)], 0.0025), at, 0.8 * between(one, 0.9, 1.0));
@@ -397,9 +397,9 @@ pub(super) fn mine(luck: Chance) -> Made {
 /// After the shafts: a motor at every machine, fans in the roof, a compressor that comes on
 /// and goes off.
 pub(super) fn motors(luck: Chance) -> Made {
-    let coils = ground(luck, "coils", 2, 0.55, 0.0, |l| hum(LOW, 6.0 + GROWS, l)).alike();
+    let coils = ground(luck, "coils", 2, 0.55, 0.0, |l| hum(LOW, 3.0 + GROWS, l)).alike();
     let fans = ground(luck, "fans", 2, 0.8, 0.8, |l| {
-        let long = 7.0 + GROWS;
+        let long = 5.0 + GROWS;
         // Five blades, twenty-four turns a second, a little of it in the noise.
         Tape::pink(LOW, long, l.why("air")).high(90.0).band(420.0, 0.5).shaped(|t| 0.9 + 0.12 * (TAU * 120.0 * t).sin())
     });

@@ -13,7 +13,7 @@ use std::f32::consts::TAU;
 
 fn comes(takes: i64, many: usize, every: f32, loud: [f32; 2]) -> Comes { Comes { takes, many, every, loud, differ: 0.05 } }
 
-fn people(luck: Chance, many: i64, loud: f32) -> Ground { ground(luck, "people", 3, loud, 0.7, |l| creatures::crowd(7.0 + GROWS, many, 90.0, l)) }
+fn people(luck: Chance, many: i64, loud: f32) -> Ground { ground(luck, "people", 2, loud, 0.7, |l| creatures::crowd(6.0 + GROWS, many, 90.0, l)).swaying(0.25, 0.6, 1.0) }
 
 /// How near something is that drives by: 1 in the middle. `sharp` is how many times its
 /// distance it covers on either side.
@@ -54,8 +54,8 @@ pub(super) fn voices_and_hooves(luck: Chance) -> Made {
 
 /// A paved town full of carts and cabs.
 pub(super) fn wheels_on_stone(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 3, 0.7, 0.9, |l| {
-        let long = 7.0 + GROWS;
+    let streets = ground(luck, "streets", 2, 0.7, 0.9, |l| {
+        let long = 5.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("rumble")).high(70.0).low(420.0).to_strength(0.05);
         // Many wheels, too far off to be told apart.
         for (n, at) in crate::tape::strewn(l.why("wheels"), long, 75.0).into_iter().enumerate() {
@@ -64,7 +64,7 @@ pub(super) fn wheels_on_stone(luck: Chance) -> Made {
             out.lay(&hit, at, 0.30 * (one.nth(4).unit() as f32).powi(3) + 0.03);
         }
         out.from_afar(110.0)
-    });
+    }).swaying(0.3, 0.5, 1.0);
     laid(luck, vec![streets, people(luck, 16, 0.8)], vec![
         strewn(luck, "cart", comes(3, 2, 10.0, [0.35, 0.65]), cart),
         strewn(luck, "cab", comes(3, 2, 12.0, [0.3, 0.5]), |l| horse(LOW, l, 3.4).from_afar(50.0).echoing(0.5, 18.0, 1700.0, 0.3)),
@@ -83,8 +83,8 @@ fn motor(rate: f32, long: f32, hz: impl FnMut(f32) -> f32, rough: f32, l: Chance
 
 /// Trams that growl and ring, motors that cough, a bulb horn.
 pub(super) fn trams_and_motors(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 3, 0.75, 0.9, |l| {
-        let long = 7.0 + GROWS;
+    let streets = ground(luck, "streets", 2, 0.75, 0.9, |l| {
+        let long = 6.0 + GROWS;
         let mut out = Tape::pink(LOW, long, l.why("rumble")).high(55.0).low(500.0).to_strength(0.8);
         for n in 0..5i64 {
             let one = l.why("motor").nth(n);
@@ -92,7 +92,7 @@ pub(super) fn trams_and_motors(luck: Chance) -> Made {
             out.lay(&motor(LOW, long, |t| hz * (0.85 + 0.3 * slow.at(t)), 0.35, one).to_strength(0.35).shaped(|t| slow.at(t + 40.0)), 0.0, 1.0);
         }
         out.from_afar(100.0)
-    });
+    }).swaying(0.3, 0.6, 1.0);
     laid(luck, vec![streets, people(luck, 14, 0.7)], vec![
         strewn(luck, "tram", comes(3, 1, 15.0, [0.55, 0.75]), |l| {
             let long = between(l.why("long"), 4.6, 5.6);
@@ -135,13 +135,13 @@ fn tyres(rate: f32, long: f32, sharp: f32, l: Chance) -> Tape {
 
 /// Streets full of cars. They run into one long breath, and now and then one comes nearer.
 pub(super) fn traffic(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 3, 1.0, 0.9, |l| {
-        let long = 8.0 + GROWS;
-        let (a, b) = (wander(l, "a", 0.5), wander(l, "b", 0.3));
+    let streets = ground(luck, "streets", 2, 1.0, 0.9, |l| {
+        let long = 6.0 + GROWS;
+        let (a, b) = (wander(l, "a", 0.8), wander(l, "b", 0.6));
         let low = Tape::pink(LOW, long, l.why("low")).high(45.0).low(170.0).to_strength(1.0).shaped(|t| 0.6 + 0.5 * a.at(t));
         let road = Tape::pink(LOW, long, l.why("road")).band(760.0, 0.7).to_strength(0.42).shaped(|t| 0.5 + 0.8 * b.at(t));
         low.with(&road, 1.0).from_afar(120.0)
-    });
+    }).swaying(0.25, 0.5, 1.0);
     laid(luck, vec![streets, people(luck, 9, 0.22)], vec![
         strewn(luck, "car", comes(4, 3, 9.0, [0.3, 0.65]), |l| {
             let long = between(l.why("long"), 3.4, 4.8);
@@ -166,11 +166,7 @@ pub(super) fn traffic(luck: Chance) -> Made {
 
 /// Motors that hum, and people that can be heard again.
 pub(super) fn quiet_traffic(luck: Chance) -> Made {
-    let streets = ground(luck, "streets", 3, 0.8, 0.9, |l| {
-        let long = 7.0 + GROWS;
-        let slow = wander(l, "slow", 0.4);
-        Tape::pink(LOW, long, l.why("road")).high(110.0).band(620.0, 0.55).shaped(|t| 0.5 + 0.7 * slow.at(t)).from_afar(120.0)
-    });
+    let streets = ground(luck, "streets", 2, 0.8, 0.9, |l| Tape::pink(LOW, 5.0 + GROWS, l.why("road")).high(110.0).band(620.0, 0.55).from_afar(120.0)).swaying(0.3, 0.4, 1.0);
     laid(luck, vec![streets, people(luck, 12, 0.6)], vec![
         strewn(luck, "car", comes(4, 2, 10.0, [0.3, 0.6]), |l| {
             let long = between(l.why("long"), 3.4, 4.6);
@@ -194,8 +190,8 @@ pub(super) fn quiet_traffic(luck: Chance) -> Made {
 /// Water under a quay, wood that rubs on wood, tackle that taps a mast, a call.
 pub(super) fn harbour(luck: Chance) -> Made {
     let water = ground(luck, "water", 2, 0.45, 0.9, |l| {
-        let long = 6.0 + GROWS;
-        let slow = wander(l, "slow", 0.7);
+        let long = 5.0 + GROWS;
+        let slow = wander(l, "slow", 0.8);
         let mut out = Tape::pink(MID, long, l.why("low")).high(120.0).low(700.0).to_strength(0.08).shaped(|t| 0.4 + slow.at(t));
         for (n, at) in crate::tape::strewn(l.why("lap"), long, 45.0).into_iter().enumerate() {
             let one = l.why("bubble").nth(n as i64);
@@ -244,10 +240,9 @@ pub(super) fn harbour(luck: Chance) -> Made {
 /// the next.
 fn yard(luck: Chance) -> (Ground, Vec<Strewn>) {
     let roll = ground(luck, "yard", 2, 0.5, 0.8, |l| {
-        let long = 7.0 + GROWS;
-        let slow = wander(l, "slow", 0.4);
-        Tape::pink(LOW, long, l.why("roll")).high(90.0).low(480.0).to_strength(1.0).shaped(|t| 0.35 + slow.at(t))
-    });
+        let rattle = wander(l, "rattle", 5.0);
+        Tape::pink(LOW, 5.0 + GROWS, l.why("roll")).high(90.0).low(480.0).shaped(|t| 0.7 + 0.5 * rattle.at(t))
+    }).swaying(0.3, 0.25, 1.0);
     let buffers = strewn(luck, "buffers", comes(4, 1, 11.0, [0.4, 0.65]), |l| {
         let mut out = Tape::silent(MID, 0.05);
         let mut at = 0.0;

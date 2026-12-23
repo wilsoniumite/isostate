@@ -5,7 +5,7 @@
 //! decides which of them wake: steel leaves timber after half a thousandth of a second and
 //! wakes them up to 2,000 hertz and more, a hoof stays for two.
 
-use super::{EVENT_LOUD, HIGH, LOW, MID, Made, short_of};
+use super::{EVENT_LOUD, LOW, MID, Made, short_of};
 use crate::tape::*;
 use base::Chance;
 use std::f32::consts::{PI, TAU};
@@ -45,7 +45,7 @@ pub(super) fn nail(rate: f32, l: Chance) -> Tape {
     out
 }
 
-pub(super) fn hammer(luck: Chance) -> Made { short_of(luck, 6, EVENT_LOUD, |l| nail(HIGH, l).from_afar(35.0).echoing(0.35, 13.0, 2500.0, 0.2)) }
+pub(super) fn hammer(luck: Chance) -> Made { short_of(luck, 6, EVENT_LOUD, |l| nail(MID, l).from_afar(35.0).echoing(0.35, 13.0, 2500.0, 0.2)) }
 
 /// Teeth in timber: noise that is torn as often as a tooth comes by, higher and louder where
 /// the arm is fastest, in the middle of the stroke. The way back is lighter.
@@ -72,7 +72,7 @@ pub(super) fn sawing(rate: f32, l: Chance) -> Tape {
     out
 }
 
-pub(super) fn saw(luck: Chance) -> Made { short_of(luck, 4, EVENT_LOUD, |l| sawing(HIGH, l).from_afar(30.0).echoing(0.3, 12.0, 2500.0, 0.15)) }
+pub(super) fn saw(luck: Chance) -> Made { short_of(luck, 3, EVENT_LOUD, |l| sawing(MID, l).from_afar(30.0).echoing(0.3, 12.0, 2500.0, 0.15)) }
 
 /// The scaffold comes down, and that is good news: poles of several lengths are laid on
 /// each other. They are free bars of pine, and a hand that likes such things has cut them so
@@ -126,7 +126,7 @@ pub(super) fn horse(rate: f32, l: Chance, seconds: f32) -> Tape {
     out
 }
 
-pub(super) fn hooves(luck: Chance) -> Made { short_of(luck, 5, EVENT_LOUD, |l| horse(MID, l, between(l.why("long"), 2.6, 3.8)).faded(0.15, 0.4).from_afar(30.0).echoing(0.4, 16.0, 2200.0, 0.2)) }
+pub(super) fn hooves(luck: Chance) -> Made { short_of(luck, 4, EVENT_LOUD, |l| horse(LOW, l, between(l.why("long"), 2.6, 3.4)).faded(0.15, 0.4).from_afar(30.0).echoing(0.4, 16.0, 2200.0, 0.2)) }
 
 /// A train goes over the joints of its rails. Every axle strikes each joint, two close
 /// together under each end of a wagon, so it goes "da-dum, da-dum". One joint lies before
@@ -155,7 +155,7 @@ pub(super) fn rolling(rate: f32, l: Chance, speed: f32, wagons: i64) -> Tape {
     out.with(&roll, 1.0).faded(0.25, 0.5)
 }
 
-pub(super) fn rails(luck: Chance) -> Made { short_of(luck, 4, EVENT_LOUD, |l| rolling(LOW, l, between(l.why("speed"), 13.0, 17.0), between(l.why("wagons"), 4.0, 7.0) as i64).from_afar(45.0).echoing(0.5, 20.0, 1500.0, 0.15)) }
+pub(super) fn rails(luck: Chance) -> Made { short_of(luck, 3, EVENT_LOUD, |l| rolling(LOW, l, between(l.why("speed"), 15.0, 19.0), between(l.why("wagons"), 3.0, 6.0) as i64).from_afar(45.0).echoing(0.5, 20.0, 1500.0, 0.15)) }
 
 /// Powder or dynamite behind a rock face, half a mile off. The ground carries the deep end,
 /// the hills send it back twice, duller each time, and stones come down.

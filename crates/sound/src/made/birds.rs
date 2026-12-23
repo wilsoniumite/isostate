@@ -345,7 +345,7 @@ pub(super) fn spring(luck: Chance) -> Made {
 
 /// Fewer sing in July, and later in the day: pigeons, swallows, and bees between them.
 pub(super) fn summer(luck: Chance) -> Made {
-    let air = ground(luck, "air", 2, 0.05, 0.9, |l| { let slow = wander(l, "slow", 0.5); Tape::noise(LOW, 4.0 + GROWS, l.why("air")).high(900.0).dull(2500.0).shaped(|t| 0.5 + slow.at(t)) });
+    let air = ground(luck, "air", 2, 0.05, 0.9, |l| Tape::noise(LOW, 3.0 + GROWS, l.why("air")).high(900.0).dull(2500.0)).swaying(0.4, 0.4, 1.0);
     laid(luck, vec![air], vec![
         strewn(luck, "pigeon", comes(3, 2, 24.0, [0.3, 0.55]), pigeon),
         strewn(luck, "swallow", comes(4, 2, 9.0, [0.3, 0.75]), swallow),
@@ -377,8 +377,8 @@ pub(super) fn winter(luck: Chance) -> Made {
 /// second, and a tree full of them is a band of noise that swells and sinks.
 pub(super) fn warm(luck: Chance) -> Made {
     let cicadas = ground(luck, "cicadas", 2, 0.32, 0.8, |l| {
-        let long = 7.0 + GROWS;
-        let swell = wander(l, "swell", 0.35);
+        let long = 5.0 + GROWS;
+        let swell = wander(l, "swell", 0.6);
         let hz = between(l.why("hz"), 4300.0, 5200.0);
         let one = Tape::noise(MID, long, l.why("one")).band(hz, 9.0).band(hz * 1.02, 6.0).shaped(|t| (0.55 + 0.45 * (TAU * 148.0 * t).sin()) * (0.15 + swell.at(t).powi(2)));
         let rest = Tape::noise(MID, long, l.why("rest")).band(hz * 1.2, 5.0);

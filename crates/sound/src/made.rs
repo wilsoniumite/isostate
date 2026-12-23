@@ -13,7 +13,7 @@ mod towns;
 mod weather;
 mod works;
 
-use crate::bed::{BED_LOUD, Bed, Ground, Strewn, Wave};
+use crate::bed::{BED_LOUD, Bed, Ground, Strewn, Thin, Wave};
 use crate::judge;
 use crate::tape::Tape;
 use base::{Chance, key_of};
@@ -146,17 +146,18 @@ pub(crate) fn settled(tape: Tape, loud: f32, floor: f32) -> Tape {
 
 const FLOOR: f32 = 75.0;
 
-fn kept(tape: Tape, loud: f32, floor: f32) -> Wave { Wave::of(&settled(tape, loud, floor).faded(0.0004, 0.006)) }
+/// One that begins and ends by itself.
+fn single(tape: Tape, loud: f32, floor: f32) -> Tape { settled(tape, loud, floor).faded(0.0004, 0.006) }
 
 pub(crate) fn short_of(luck: Chance, takes: i64, loud: f32, make: impl Fn(Chance) -> Tape) -> Made {
-    Made::Short(Arc::new((0..takes).map(|n| kept(make(luck.why("take").nth(n)), loud, FLOOR * 0.6)).collect()))
+    Made::Short(Arc::new((0..takes).map(|n| Wave::of(&single(make(luck.why("take").nth(n)), loud, FLOOR * 0.6))).collect()))
 }
 
 /// What a bed lies on. The takes must be long enough to grow into each other, and what
 /// keeps time has to hold a whole number of beats beside that ([`GROWS`]).
 pub(crate) fn ground(luck: Chance, name: &str, takes: i64, loud: f32, wide: f32, make: impl Fn(Chance) -> Tape) -> Ground {
-    let takes = (0..takes).map(|n| Wave::of(&settled(make(luck.why(name).nth(n)), BED_LOUD, FLOOR))).collect();
-    Ground { takes, loud, wide, alike: false }
+    let takes = (0..takes).map(|n| Thin::of(&settled(make(luck.why(name).nth(n)), BED_LOUD, FLOOR))).collect();
+    Ground { takes, loud, wide, alike: false, sways: None }
 }
 
 /// How often and how loud the single sounds of a bed come.
@@ -164,7 +165,7 @@ pub(crate) fn ground(luck: Chance, name: &str, takes: i64, loud: f32, wide: f32,
 pub(crate) struct Comes { pub takes: i64, pub many: usize, pub every: f32, pub loud: [f32; 2], pub differ: f32 }
 
 pub(crate) fn strewn(luck: Chance, name: &str, c: Comes, make: impl Fn(Chance) -> Tape) -> Strewn {
-    let takes = (0..c.takes).map(|n| kept(make(luck.why(name).nth(n)), BED_LOUD, FLOOR)).collect();
+    let takes = (0..c.takes).map(|n| Thin::of(&single(make(luck.why(name).nth(n)), BED_LOUD, FLOOR))).collect();
     Strewn { takes, many: c.many, every: c.every, loud: c.loud, differ: c.differ }
 }
 

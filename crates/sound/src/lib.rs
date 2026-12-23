@@ -56,8 +56,8 @@ const MIXED_EVERY: f32 = 0.1;
 const GLIDE: Duration = Duration::from_millis(900);
 /// A bed nobody has heard for so many seconds is put away.
 const PUT_AWAY: f32 = 12.0;
-/// Quieter than this is nothing.
-const NOTHING: f32 = 0.004;
+/// Quieter than this, against the loudest, is nothing: it is not worth a thread or a byte.
+const NOTHING: f32 = 0.02;
 
 pub struct Sound { inside: Option<Box<Inside<DefaultBackend>>>, log: Vec<String> }
 

@@ -6,10 +6,12 @@
 //! it is kept for one ear only. Over it single sounds are **strewn**: a bird sings from its
 //! own tree, waits, and sings another take, and nobody keeps time with anybody.
 //!
-//! All of it is small whole numbers in memory, and is laid together while it plays.
+//! What swells and sinks slowly, a gust, a street, does so while it plays and not in the
+//! takes, so they can be short and still nobody hears them come round. All of it is one byte a
+//! sample in memory, and is laid together while it plays.
 
 use crate::judge;
-use crate::tape::Tape;
+use crate::tape::{Tape, wander};
 use base::Chance;
 use kira::Frame;
 use kira::info::Info;
@@ -17,7 +19,7 @@ use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-/// A made sound as it is kept: sixteen bits a sample, for one ear.
+/// A single sound as it is kept: sixteen bits a sample, for one ear.
 pub struct Wave { pub rate: u32, pub s: Vec<i16> }
 
 impl Wave {
@@ -25,18 +27,40 @@ impl Wave {
     pub fn seconds(&self) -> f32 { self.s.len() as f32 / self.rate as f32 }
     pub fn bytes(&self) -> usize { self.s.len() * 2 }
     pub fn samples(&self) -> Vec<f32> { self.s.iter().map(|s| *s as f32 / 32767.0).collect() }
+}
+
+/// A part of a bed as it is kept: one byte a sample, in steps that grow with the swing, as
+/// telephones have it. What is lost by that lies 38 decibels under the sound, always, and
+/// under a bed nobody finds it.
+pub(crate) struct Thin { rate: u32, s: Vec<i8>, full: f32 }
+
+/// How much finer the small steps are than the large ones.
+const FINER: f32 = 255.0;
+
+/// What each byte stands for, from -128 on.
+static STEPS: std::sync::LazyLock<[f32; 256]> = std::sync::LazyLock::new(|| {
+    std::array::from_fn(|i| { let x = (i as f32 - 128.0) / 127.0; x.signum() * ((1.0 + FINER).powf(x.abs()) - 1.0) / FINER })
+});
+
+impl Thin {
+    pub fn of(tape: &Tape) -> Thin {
+        let full = tape.peak().max(1e-6);
+        let byte = |s: &f32| { let x = s / full; (x.signum() * (1.0 + FINER * x.abs()).ln() / (1.0 + FINER).ln() * 127.0).round() as i8 };
+        Thin { rate: tape.rate as u32, s: tape.s.iter().map(byte).collect(), full }
+    }
+    fn bytes(&self) -> usize { self.s.len() }
 
     /// The air between two samples, along the curve through four of them.
     #[inline]
-    fn at(&self, at: f64) -> f32 {
+    fn at(&self, at: f64, steps: &[f32; 256]) -> f32 {
         let i = at as usize;
         let f = (at - i as f64) as f32;
-        let p = |i: usize| self.s.get(i).map_or(0.0, |s| *s as f32);
+        let p = |i: usize| self.s.get(i).map_or(0.0, |s| steps[(i32::from(*s) + 128) as usize]);
         let (a, b, c, d) = (if i == 0 { 0.0 } else { p(i - 1) }, p(i), p(i + 1), p(i + 2));
         let c1 = 0.5 * (c - a);
         let c2 = a - 2.5 * b + 2.0 * c - 0.5 * d;
         let c3 = 0.5 * (d - a) + 1.5 * (b - c);
-        (((c3 * f + c2) * f + c1) * f + b) / 32767.0
+        (((c3 * f + c2) * f + c1) * f + b) * self.full
     }
 }
 
@@ -47,7 +71,7 @@ pub(crate) const GROWS: f32 = 1.0;
 pub const BED_LOUD: f32 = -21.0;
 
 pub(crate) struct Ground {
-    pub takes: Vec<Wave>,
+    pub takes: Vec<Thin>,
     pub loud: f32,
     /// How much of it is told to the two ears with opposite sign. Nought for what keeps
     /// time, because a second hearing would beat out of step.
@@ -56,14 +80,27 @@ pub(crate) struct Ground {
     /// together and two noises only one and a half times, so they grow into each other by
     /// another rule.
     pub alike: bool,
+    pub sways: Option<Sway>,
+}
+
+/// How a ground swells and sinks. All grounds of one bed do it together, so that a gust that
+/// is louder can also be higher: the higher part of it is only steeper.
+#[derive(Clone, Copy)]
+pub(crate) struct Sway {
+    /// So many turns a second.
+    pub quick: f32,
+    /// As loud at its lowest, against 1 at its highest.
+    pub least: f32,
+    pub steep: f32,
 }
 
 impl Ground {
     pub fn alike(mut self) -> Ground { self.alike = true; self }
+    pub fn swaying(mut self, quick: f32, least: f32, steep: f32) -> Ground { self.sways = Some(Sway { quick, least, steep }); self }
 }
 
 pub(crate) struct Strewn {
-    pub takes: Vec<Wave>,
+    pub takes: Vec<Thin>,
     /// How many there are of it in the view, each at a place of its own.
     pub many: usize,
     /// Seconds from one beginning to the next, for each of them.
@@ -89,7 +126,7 @@ impl Bed {
         bed
     }
 
-    pub fn bytes(&self) -> usize { self.grounds.iter().flat_map(|g| &g.takes).chain(self.strewn.iter().flat_map(|s| &s.takes)).map(Wave::bytes).sum() }
+    pub fn bytes(&self) -> usize { self.grounds.iter().flat_map(|g| &g.takes).chain(self.strewn.iter().flat_map(|s| &s.takes)).map(Thin::bytes).sum() }
     pub fn takes(&self) -> usize { self.grounds.iter().map(|g| g.takes.len()).chain(self.strewn.iter().map(|s| s.takes.len())).sum() }
 }
 
@@ -142,19 +179,23 @@ pub(crate) struct Playing {
     drawn: i64,
     hearings: Vec<[Hearing; 2]>,
     singers: Vec<Singer>,
+    /// Seconds since it began, and how loud each ground was when the last block ended.
+    played: f64,
+    swayed: Vec<f32>,
     /// Counts the joins, for whoever looks for clicks.
     joins: u32,
 }
 
 impl Playing {
     pub fn of(bed: Arc<Bed>, luck: Chance) -> Playing {
-        let mut p = Playing { luck, drawn: 0, hearings: Vec::new(), singers: Vec::new(), joins: 0, bed: bed.clone() };
+        let mut p = Playing { luck, drawn: 0, hearings: Vec::new(), singers: Vec::new(), played: 0.0, swayed: Vec::new(), joins: 0, bed: bed.clone() };
         for g in &bed.grounds {
             // Each begins somewhere else, so that a town does not sound the same each time
             // one comes to it. What keeps time begins on the beat.
             let first = p.begins(g, g.wide == 0.0);
             let second = p.begins(g, false);
             p.hearings.push([first, second]);
+            p.swayed.push(p.sway(g));
         }
         for (of, s) in bed.strewn.iter().enumerate() {
             for n in 0..s.many {
@@ -177,6 +218,14 @@ impl Playing {
         Hearing { take, at: if keeps_time { 0.0 } else { self.unit() * free }, next: None }
     }
 
+    /// How loud a ground is now.
+    fn sway(&self, g: &Ground) -> f32 {
+        let Some(s) = &g.sways else { return 1.0 };
+        let (slow, fast) = (wander(self.luck, "slow", s.quick), wander(self.luck, "fast", s.quick * 4.3));
+        let x = 0.72 * slow.at(self.played as f32) + 0.28 * fast.at(self.played as f32);
+        s.least + (1.0 - s.least) * x.powf(s.steep)
+    }
+
     fn unit(&mut self) -> f64 { self.drawn += 1; self.luck.nth(self.drawn).unit() }
     fn lot(&mut self, of: usize) -> usize { ((self.unit() * of as f64) as usize).min(of.saturating_sub(1)) }
     /// Another than the last, where there is another.
@@ -188,12 +237,17 @@ impl Playing {
     pub fn fill(&mut self, out: &mut [Frame], dt: f64) {
         out.fill(Frame::ZERO);
         let bed = self.bed.clone();
+        let steps = &*STEPS;
+        self.played += dt * out.len() as f64;
         for (g, ground) in bed.grounds.iter().enumerate() {
+            let was = self.swayed[g];
+            self.swayed[g] = self.sway(ground);
+            let more = (self.swayed[g] - was) / out.len() as f32;
             let even = ground.loud / (1.0 + ground.wide * ground.wide).sqrt();
             for ear in 0..if ground.wide > 0.0 { 2 } else { 1 } {
                 let mut h = self.hearings[g][ear];
                 let share = if ear == 0 { [even, even] } else { [even * ground.wide, -even * ground.wide] };
-                for frame in out.iter_mut() {
+                for (i, frame) in out.iter_mut().enumerate() {
                     let w = &ground.takes[h.take];
                     let step = dt * f64::from(w.rate);
                     let grows = f64::from(GROWS) * f64::from(w.rate);
@@ -203,11 +257,11 @@ impl Playing {
                         // What was left of the moment is taken over, so that a beat stays a beat.
                         h.next = Some((self.other(ground.takes.len(), h.take), grows - left));
                     }
-                    let mut s = w.at(h.at);
+                    let mut s = w.at(h.at, steps);
                     if let Some((take, at)) = &mut h.next {
                         let t = (*at / grows).min(1.0) as f32;
                         let (go, come) = if ground.alike { (1.0 - t, t) } else { ((t * FRAC_PI_2).cos(), (t * FRAC_PI_2).sin()) };
-                        s = s * go + ground.takes[*take].at(*at) * come;
+                        s = s * go + ground.takes[*take].at(*at, steps) * come;
                         *at += step;
                     }
                     h.at += step;
@@ -216,6 +270,7 @@ impl Playing {
                         let (take, at) = h.next.unwrap_or((h.take, 0.0));
                         h = Hearing { take, at, next: None };
                     }
+                    s *= was + more * i as f32;
                     frame.left += s * share[0];
                     frame.right += s * share[1];
                 }
@@ -242,7 +297,7 @@ impl Playing {
                 let Some(sounding) = now else { continue };
                 let w = &s.takes[sounding.take];
                 for frame in out.iter_mut() {
-                    let x = w.at(sounding.at);
+                    let x = w.at(sounding.at, steps);
                     sounding.at += sounding.step;
                     frame.left += x * sounding.left;
                     frame.right += x * sounding.right;
