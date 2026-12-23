@@ -462,7 +462,7 @@ share = 0.75
 does_hours = 15.0
 minding = { tending = 1.8 }
 life_hours = 4000.0
-burns = { hay = 0.0058, oats = 0.0017, horses = 0.00016 }
+burns = { hay = 0.0058, oats = 0.0024, horses = 0.00016 }
 upkeep_share = 0.6
 knows = ["reaper"]
 mark = "unchecked"

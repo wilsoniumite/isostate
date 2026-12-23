@@ -5,8 +5,8 @@
 # a chainsaw is a helper there. It is counted in cubic metres of round stem, 700 kg each half
 # dry. Sawn timber is counted in cubic metres too, 550 kg each, dry.
 #
-# FIREWOOD is a tonne of air-dry wood, a fifth water, 15 GJ. An open hearth keeps a fifth of
-# that in the room. It comes split from stems, bound from coppice (living/crops.toml), and as
+# FIREWOOD is a tonne of air-dry wood, a fifth water, 15 GJ. An open hearth keeps an eighth
+# of that in the room. It comes split from stems, bound from coppice (living/crops.toml), and as
 # slabs and shavings from every saw and bench.
 #
 # SAWING, hours for a cubic metre of one-inch boards, which is 38 square metres of cut:

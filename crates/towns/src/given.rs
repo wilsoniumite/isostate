@@ -124,7 +124,7 @@ base::givens! { pub GIVENS:
     HOT_HOURS = 6.0, "h", Chosen, "a guess: a quarter of an hour a day";
     /// Hours to fetch a gigajoule that stays in the room from the woods, where nobody sells
     /// fuel.
-    FETCHED_HOURS = 12.0, "h/GJ", Unchecked, "half a tonne of green wood on an open fire: felled, split and carried";
+    FETCHED_HOURS = 20.0, "h/GJ", Unchecked, "an open fire keeps 1.8 gigajoules of a tonne of dry wood (firewood in facts/goods/wood.toml), so it takes 0.56 t, some 0.8 t green: felled, split and carried home at 24 hours a green tonne, which is from memory";
     /// What a square metre of garden is worth to those who dig it, in hours a year, their own
     /// work taken off.
     GARDEN_HOURS = 0.12, "h/m2", Unchecked, "allotment societies count some 2 kg of vegetables to a square metre, worth about a quarter of an hour in 1750, for some minutes of digging";
