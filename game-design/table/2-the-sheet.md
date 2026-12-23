@@ -40,6 +40,8 @@ If one of them dies, the next one is: Oldmouth, Mrs Shaw's brother Amos Legge (*
 
 **The dinner.** The evening before the council sits, it dines with the house that holds most chairs. Marlows and Thornes have three each, and a draw leaves it where it was: at the Thornes', under six dead Thornes, with mutton. Whoever sits beside the host comes in the morning for whatever they would shrug at. A promise beats that, coin does not. And that house may lay a bill halfway between its own springs (the Thornes in 1751 and 1755, the Marlows in 1752 and 1756). When it moves to her table for the first time, take your time over it.
 
+A hold must be worth more than the bill costs, so Carr's 4 days do not cover the canal's 4. And while the strongest hold has no view, a weaker one does not act.
+
 **A person** brings a chair for what it would gain by or shrug at. They bring it against its own people only when the head has spent the winter beside them, for one bill, both springs, and then not again for seven years.
 
 ## The family table
@@ -56,7 +58,7 @@ If one of them dies, the next one is: Oldmouth, Mrs Shaw's brother Amos Legge (*
 
 One of the first three is the player. The other two keep their gifts asleep and their opinions awake, live at home, and may each carry a promise to a chief.
 
-**What the three gifts do this year.** *Tobias:* for each season he stands at Garing, £140 more in next year's plan. Elsewhere, nothing. *Judith:* where she stands, the hands of any one works, ship or farm come out, or go back in, the day she asks. A rival loses about £100 a season by it. What they came out for is then her promise, at once. A threat that is obeyed is quits. *Edmund:* each chair will vote for him once against its own people, whatever it costs them. Then that town turns away for seven years.
+**What the three gifts do this year.** *Tobias:* for each season he stands at Garing, £140 more in next year's plan. Elsewhere, nothing. *Judith:* where she stands, the hands of any one works, ship or farm come out, or go back in, the day she asks. A rival loses about £100 a season by it. What they came out for is then her promise, at once. A threat that is obeyed is quits. *Edmund:* each chair will vote for him once against its own people, whatever it costs them. He writes the names on his paper before the papers are opened, one or several, and they come for that one bill, that one spring. Tell him early that he can turn more than one. Then that town turns away for seven years.
 
 **Once in a life, everywhere, for one season.** The host does not mention it before the player has used the gift three times. Then somebody old remembers what Josiah's mother did in 1716. *Tobias:* every furnace in the region burns coal like charcoal, £600 in next January's plan, and iron on every quay. *Judith:* every hand in the region is still on the same morning, until what she names is done. *Edmund:* one bill passes, whoever is against it. Afterwards the gift rests for seven years, and nobody ever speaks of anything else.
 
@@ -119,7 +121,8 @@ Point at anything, and it has a worth. These are ready made. *Days* is what it i
 | E1 | Estham | A paved way to the minster | 4 | 700 built | Carting |
 | E2 | | A desk for the Dean's nephew | 2 | 50 a year | The nephew |
 | E3 | | A new roof for the almshouse | 2 | 300 built | Timber |
-| F2 | Fenwick | The banks mended every winter | 4 | 80 a year | Rain |
+| F1 | Fenwick | The sluice, before the Thornes build theirs | 7 | 450 built | Timber |
+| F2 | | The banks mended every winter | 4 | 80 a year | Rain |
 | F3 | | Our oats are bought at Fenwick | 3 | 40 a year | Oats |
 | X2 | Cragness | Anchors at cost | 7 | 30 a year | Iron |
 | X3 | | A salt store | 5 | 110 built | Timber |

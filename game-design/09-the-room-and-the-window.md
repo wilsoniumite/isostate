@@ -20,7 +20,7 @@ Everything goes the same way: somebody or something, what about it, and the seal
 |---|---|---|
 | Offer a promise | A chair, a chief, a rival, or anything on the land | A slip: what, by when, at what cost in a year, in whose hand |
 | Lay a bill | The drawer | A page of lines |
-| Lay coin, in April only | A chair that would stay at home and that nothing else holds | How much |
+| Lay coin, in April only | A chair that would stay at home, and that nobody holds who minds about the bill | How much |
 | Seat the dinner | A name card | The place beside you |
 | Strike a line | The plan | A line, and how far the pen goes |
 | Do a small kindness | Somebody with a name, where the head stands | A doctor, a supper, a visit |
