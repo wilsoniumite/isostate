@@ -22,6 +22,8 @@ impl Building {
         board.dams.extend(self.dams.iter().filter(|d| d.stands).filter_map(|d| Some(board::DamLine { reach: d.reach, site: d.site?, m3: d.m3 as f32 })));
         board.walls.clear();
         board.walls.extend(self.wall_lines());
+        board.trams.clear();
+        board.trams.extend(self.tram_lines(night.ways));
         board.nets.clear();
         board.nets.extend(self.nets.iter().filter(|n| n.metres > 0.0).map(|n| n.line()));
     }

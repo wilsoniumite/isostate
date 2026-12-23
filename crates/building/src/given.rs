@@ -195,8 +195,11 @@ base::givens! { pub GIVENS:
     TRAM_JOURNEYS = 1.6, "a day", WorkedOut, "towns::TOWN_TRIPS, 300 days a year there and back";
     /// The most of those who live near a line and far out who take it.
     TRAM_MOST = 0.6, "share", Chosen, "a guess: the rest walk to save the penny, or work round the corner";
+    /// Nearer to the middle than this everybody walks, and further out than that as many ride as ever will.
+    TRAM_FROM_KM = 0.4, "km", Chosen, "a guess: five minutes on foot, which is what one waits for a car";
+    TRAM_ALL_KM = 2.5, "km", Chosen, "a guess: more than half an hour on foot";
     /// Of what a ride saves in time, what is asked for it.
-    TRAM_FARE = 0.5, "share", Chosen, "a guess: half for the council, half for the rider";
+    TRAM_FARE = 0.5, "share", Chosen, "a guess: half for the council, half for the rider, when the carriers have been paid for the car";
     /// The shortest line that is worth laying.
     TRAM_LEAST_M = 1200.0, "m", Chosen, "a quarter of an hour on foot";
     /// How fast people walk in a street.

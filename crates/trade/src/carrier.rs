@@ -258,6 +258,7 @@ impl Carrier {
         self.hire(look, common, &needs, purse, store, out);
         self.buy(look, common, &needs, purse, store, out);
         self.coaches(look, common, purse, store, out);
+        self.trams(look, store, out);
         if look.day.of_week() as u8 == self.reckons {
             self.reckon(look, common, &needs, purse, store, out);
         }
@@ -395,6 +396,8 @@ impl Carrier {
             // does not empty the wheelwright's shop in one day.
             let has = look.books.has(store, *good).to_f64();
             let used = a_day * 7.0;
+            // Nobody can lay in current.
+            let weeks = if keeps(look, *good) { weeks } else { 1.0 };
             let target = if *stands > 0.0 { has.min(*stands) + (stands - has).max(0.0) * look.given(&YARD_GROWS) + used } else { used * weeks };
             let lacks = target - has;
             if lacks <= 0.0 {
@@ -475,11 +478,12 @@ impl Carrier {
         }
         let Some(town) = look.board.towns.get(self.town) else { return };
         let Some(node) = look.ways.nodes.get(town.node) else { return };
-        // The best of the ways that leave the town.
+        // The best of the ways that leave the town. A tram begins here too, and ends in its streets.
         let hour = wage(look, common, self.town, common.labourer) * look.given(&TIME);
         let mut best: Option<(f64, usize)> = None;
         for id in &node.links {
             let Some(link) = look.ways.links.get(*id).filter(|l| l.closed.is_none()) else { continue };
+            if look.board.trams.iter().any(|t| t.link == *id) { continue; }
             let k = link.kind.index();
             let Some(f) = self.fares.get(k).filter(|f| f.rider != NOBODY) else { continue };
             let costs = f.rate.person_km + f.rate.hours_km * hour;
@@ -505,16 +509,25 @@ impl Carrier {
         let km = self.journeys as f64 * look.given(&SPARE_SEATS);
         let drives = km / c.seats.max(1e-6);
         self.today[k].people += km as f32;
-        let mut takes: Vec<(GoodId, Amount)> = c.burns.iter().map(|(g, n)| (*g, Amount::from_f64(n * drives))).collect();
-        if let Some(v) = c.vehicle {
-            add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0)));
-        }
-        takes.retain(|t| t.1.is_some());
+        let takes = used_up(look, c, drives);
         let seats = Amount::from_f64(km);
         out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives: vec![(good, seats)], why: Why::Made });
         // Whoever rides pays the tolls of the ways he is likely to take, as a load does.
         let least = Price::from_f64(self.fares[k].rate.person_km + person_toll(look, common, self.town));
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, what: None });
+    }
+
+    /// The cars that run along the streets of the town. Who rides is counted by `building`
+    /// (`Board::trams`), and the riders pay by the week what a kilometre in a car costs. The crews are
+    /// hired and the cars bought with everything else that this yard needs.
+    fn trams(&mut self, look: &Look, store: StoreId, out: &mut Out) {
+        for t in look.board.trams.iter().filter(|t| t.town == self.town && t.km > 0.0) {
+            let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
+            let Some(c) = self.sends(look, k, true) else { continue };
+            self.today[k].people += t.km;
+            let takes = used_up(look, c, t.km as f64 / c.seats.max(1e-6));
+            if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
+        }
     }
 
     /// Once a week: what the week's work used up, tolls, and what is left over.
@@ -526,15 +539,7 @@ impl Carrier {
             let Some(c) = self.sends(look, k, false).filter(|_| w.km > 0.0) else { continue };
             // That went with the boats of another town.
             if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
-            let mut takes: Vec<(GoodId, Amount)> = Vec::new();
-            let drives = w.km as f64 / c.carries_t.max(1e-6);
-            for (g, n) in &c.burns {
-                add(&mut takes, *g, Amount::from_f64(n * drives));
-            }
-            if let Some(v) = c.vehicle {
-                add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0)));
-            }
-            takes.retain(|t| t.1.is_some());
+            let takes = used_up(look, c, w.km as f64 / c.carries_t.max(1e-6));
             if !takes.is_empty() {
                 out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
             }
@@ -639,6 +644,19 @@ impl Needs {
             None => self.goods.push((good, a_day, stands)),
         }
     }
+}
+
+/// Does it lie in a yard longer than a night?
+fn keeps(look: &Look, good: GoodId) -> bool { look.facts.goods[good].spoils_a_day <= 0.5 }
+
+/// What so many kilometres of a vehicle take out of the yard. Current is not in it: it was bought for
+/// the week and has gone through the wire by the next morning, so nothing waits for it here.
+fn used_up(look: &Look, c: &Kind, drives: f64) -> Vec<(GoodId, Amount)> {
+    let mut takes: Vec<(GoodId, Amount)> = Vec::new();
+    for (g, n) in c.burns.iter().filter(|b| keeps(look, b.0)) { add(&mut takes, *g, Amount::from_f64(n * drives)); }
+    if let Some(v) = c.vehicle { add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0))); }
+    takes.retain(|t| t.1.is_some());
+    takes
 }
 
 fn add(list: &mut Vec<(GoodId, Amount)>, good: GoodId, amount: Amount) {

@@ -46,6 +46,8 @@ pub struct Board {
     pub projects: Table<ProjectId, ProjectLine>,
     /// What lies in the streets: gas, current, telephone lines, water, drains.
     pub nets: Vec<NetLine>,
+    /// Rails in the streets, with people on them.
+    pub trams: Vec<TramLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
@@ -531,6 +533,16 @@ pub struct NetLine {
     pub charge: f32,
 }
 
+/// Rails along the streets of a town, and how much is ridden on them. `building` has laid them for
+/// the council and counts who rides; the town's carriers run the cars (`trade`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TramLine {
+    pub town: TownId,
+    pub link: LinkId,
+    /// Kilometres that all who ride on it in a day go together.
+    pub km: f32,
+}
+
 /// All nets of one kind in one town, as a home there sees them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Led { pub reach: [f32; 2], pub charge: f32, pub owner: Party }
@@ -639,6 +651,8 @@ pub struct CarterLine {
     pub tonne: f32,
     /// Tonnes that villagers had brought out to them or taken to town in the last thirty days.
     pub a_month: f32,
+    /// Where those pay who ride on the trams of the town. None where nobody drives.
+    pub rides: Option<PurseId>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
