@@ -38,6 +38,8 @@ pub(crate) struct Way {
     /// Pounds for one measure.
     pub pounds: f64,
     pub weeks: f64,
+    /// Days of those that it waits for a cart or a boat.
+    pub waits: f64,
 }
 
 impl Common {
@@ -81,7 +83,7 @@ impl Common {
         } else {
             leg.days as f64
         };
-        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait) / 7.0 })
+        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait) / 7.0, waits: wait })
     }
 }
 

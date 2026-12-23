@@ -29,6 +29,9 @@ impl House {
             let to = self.desks[p.desk as usize].town;
             let Some(there) = self.desks[p.desk as usize].store else { continue };
             let Some(way) = common.way(look, from, to, here.good) else { continue };
+            // A carrier takes no load for which he has neither cart nor boat for weeks. It stays
+            // where it is and can still be sold; under seal it would be neither here nor there.
+            if way.waits > look.given(&crate::given::CLEARS_DAYS) { continue; }
             let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
             // One consignment, or all that is missing if that is less.
             let mut amount = p.lacks.min(have - kept);
