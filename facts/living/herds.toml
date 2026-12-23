@@ -24,7 +24,7 @@ good = "cattle"
 gives = { milk = 1.3, manure = 5.0 }
 killed = { meat = 0.19, hides = 0.028, tallow = 0.022 }
 calf = { meat = 0.03, hides = 0.004 }
-reared = 0.35
+reared = 0.5
 eats_t = 3.4
 grass = 0.9
 young_a_year = 0.8
@@ -33,7 +33,7 @@ hours_a_year = 170.0
 limits = { coldest_month_c = [-22.0, 22.0], warmest_month_c = [9.0, 31.0], warm_months = 2.0, rain_mm = [450.0, 3500.0], driest_months = 5.0, wetness = [0.15, 0.85], steepest = 0.5 }
 walks_km = 14.0
 mark = "unchecked"
-source = "Some 280 gallons a cow a year above what the calf takes; two milkings of ten minutes a day are 120 hours, the byre and the hay the rest. A dairy brought up one calf in three or four and sold the others to the butcher at four to six weeks, some 60 kg alive, or the calf would have drunk the milk. From memory of English dairies"
+source = "Some 280 gallons a cow a year above what the calf takes; two milkings of ten minutes a day are 120 hours, the byre and the hay the rest. From memory of English dairies. Of the calves a dairy brought up half, or one to two cows, or one in ten, and killed the others at a few weeks for 30 kg of veal (A. Young, A Tour in Ireland, 1776, pp. 26, 137, 192; Broadberry 2010, table 6; comparison/reading/herds.md)"
 
 [[herd]]
 key = "beef_cattle"

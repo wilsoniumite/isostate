@@ -427,6 +427,8 @@ impl Part for Fields {
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
             if !sound { out.push(format!("fields: the farms of town {t} hold a number that is none")); }
+            let shares = tf.rears.iter().chain(&tf.churned).chain([&tf.winters.carries, &tf.winters.lent, &tf.winters.finds, &tf.winters.visited, &tf.let_share]);
+            if let Some(x) = shares.clone().find(|x| !(0.0..=1.0001).contains(*x)) { out.push(format!("fields: a share on the farms of town {t} is {x}")); }
             if tf.store.is_some_and(|s| look.books.store(s).town != TownId(t as u32)) { out.push(format!("fields: the barn of town {t} stands in another town")); }
         }
         out.truncate(40);

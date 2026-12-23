@@ -132,7 +132,9 @@ pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], ne
     // Before growth has stopped nobody knows what will still be mown.
     let outside = look.given(&FOGGAGE).max(w.moves()) as f32;
     let need = need * (1.0 - outside);
-    let carries = if w.bare < 1.0 || need <= 0.0 { 1.0 } else { (has / need).clamp(0.05, 1.0) };
+    // On its first day a farm has not looked into its barn yet.
+    let looked = tf.began.is_some_and(|b| look.day - b >= 7);
+    let carries = if w.bare < 1.0 || need <= 0.0 || !looked { 1.0 } else { (has / need).clamp(0.05, 1.0) };
     w.carries += (carries - w.carries) * if carries < w.carries { 0.5 } else { 0.2 };
     if w.carries > 0.97 { w.carries = 1.0; }
     tf.winters = w;
