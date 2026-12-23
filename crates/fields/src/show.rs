@@ -2,6 +2,7 @@
 //! tract, a tree or an animal.
 
 use crate::Fields;
+use crate::forest::Keeper;
 use crate::given::*;
 use crate::grow;
 use crate::lay::*;
@@ -176,8 +177,11 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         out.push(Block::Shares { term: "fields.crops".into(), parts: crops });
         out.push(number("fields.harvest", harvest(f, lay, &rules, i), Unit::Ratio));
     }
-    let herds: Vec<(Said, f64)> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| (named("herd", &all.herds[lay.herds[h.kind as usize].id].name), h.heads as f64)).collect();
-    if !herds.is_empty() { out.push(Block::Shares { term: "fields.herds".into(), parts: herds }); }
+    let herds: Vec<Block> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| Block::Fact(Fact { term: format!("herd.{}", all.herds[lay.herds[h.kind as usize].id].name).into(), value: Value::Number(h.heads.round() as f64, Unit::Count), parts: Vec::new(), measure: None })).collect();
+    if !herds.is_empty() {
+        out.push(Block::Heading("fields.herds".into()));
+        out.extend(herds);
+    }
     if let Some(tf) = f.towns.get(f.town_of[i] as usize).filter(|_| f.lives[i].herds.iter().any(|h| h.kind != NONE && !lay.herds[h.kind as usize].shed)) {
         // Why there are not more of them: what they want from the barn in a winter, and what is
         // mown and led in here.
@@ -361,6 +365,20 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         out.push((format!("heads.{name}"), *heads as f64));
         out.push((format!("rears.{name}"), tf.rears[h] as f64));
     }
+    let sum = |of: &dyn Fn(usize) -> f32| (0..f.town_of.len()).filter(|i| f.town_of[*i] == town.0).map(|i| of(i) as f64).sum::<f64>();
+    out.extend([
+        ("ground.drained", sum(&|i| f.farms[i].drained)),
+        ("ground.watered", sum(&|i| f.farms[i].watered)),
+        ("ground.stepped", sum(&|i| f.farms[i].stepped)),
+        ("ground.digging", sum(&|i| f.farms[i].digging as u8 as f32)),
+        ("ground.wet_tilled", sum(&|i| if lay.place[i].wet > 0.45 { tilled(&f.ground[i]) } else { 0.0 })),
+        ("ground.sweet", sum(&|i| f.soils[i].sweet * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
+        ("ground.nitrogen", sum(&|i| f.soils[i].food[0] * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
+        ("woods.farmers", sum(&|i| if matches!(f.woods[i].keeper, Keeper::Farmers | Keeper::Unasked) { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
+        ("woods.estate", sum(&|i| if f.woods[i].keeper == Keeper::Estate { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
+        ("woods.state", sum(&|i| if f.woods[i].keeper == Keeper::State { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
+        ("woods.stumpage", tf.stumpage as f64),
+    ].map(|(n, x)| (n.to_string(), x)));
     let w = &tf.winters;
     out.extend([("winter.lent", w.lent), ("winter.carries", w.carries), ("winter.bare", w.bare), ("winter.finds", w.finds), ("winter.moves", w.moves() as f32)].map(|(n, x)| (n.to_string(), x as f64)));
     for (n, c) in lay.churns.iter().enumerate() {

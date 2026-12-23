@@ -1,0 +1,163 @@
+//! Farmland that changes hands for coin (design pages 11 and 14).
+//!
+//! Four people sell ground, each for a reason of his own.
+//!
+//! * **Farmers after a bad year.** The barn is empty before the new corn is in, the wages are due,
+//!   and no bank lends. They sell a field to somebody who has coin, and farm it on as his tenants.
+//! * **A landlord who lives beyond his rents.** When his purse is empty a part of the estate goes.
+//! * **A lender who has taken land for a debt.** A bank is no farmer. It has the rent until somebody
+//!   buys.
+//! * **An heir who wants a trade and no field**: among his coin, since what the dead leave goes to
+//!   those who come after them by parts (`people::passing`), and whoever of them is short sells.
+//!
+//! And whoever has more coin than he needs buys, if the rent is enough for him: `people` asks each
+//! group, on a day of its own. So the ground of those who do badly goes to those who do well, and
+//! a merchant's grandson is a squire.
+//!
+//! What a hectare costs is its rent times the years that people pay for in one. Nobody sets those.
+//! A seller asks what the last one had. If nobody has come within a month he asks a little less, and
+//! if all of it went in a week the next one asks a little more ([`TownFarm::land_years`]).
+//!
+//! Coin and ground go from one to the other in the open: the buyer pays the seller's purse and says
+//! so (`Call::GroundSold`), and that evening the rent is written in his name.
+
+use crate::given::*;
+use crate::owners::{self, Lease};
+use crate::town::*;
+use base::*;
+use board::{Call, Happening, Look, Thing, Tray, What};
+use books::{BookAct, Leased, Terms};
+use serde::{Deserialize, Serialize};
+
+/// Ground that is up for sale in a town. One seller at a time: a town has one notary.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Sale {
+    pub by: Party,
+    pub m2: i64,
+    pub left: i64,
+    pub since: Day,
+}
+
+/// Who of the owners of a town's ground needs coin more than ground, with how much of it he would
+/// part with, his purse and the reason.
+fn who_sells(look: &Look, town: TownId, tf: &TownFarm, leases: &[Lease]) -> Option<(Party, PurseId, i64, &'static str)> {
+    // A bank first: it has no use for land.
+    if let Some(l) = leases.iter().filter(|l| matches!(l.to, Party::Bank(_)) && l.m2 > 0).max_by_key(|l| (l.m2, l.id)) { return Some((l.to, l.to_purse, l.m2, "fields.sells.taken")); }
+    // The farmers themselves, when neither the purse nor a loan brings them to the next harvest.
+    let purse = tf.purse?;
+    let coin = look.books.coin(purse).to_f64();
+    let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS);
+    let theirs = tf.farmed_ha as f64 * 10_000.0 - leases.iter().map(|l| l.m2 as f64).sum::<f64>();
+    let price = tf.land_m2();
+    if coin < reserve * 0.3 && price > 0.0 && theirs > 0.0 && tf.rent > 0.0 {
+        let m2 = ((reserve * 0.6 - coin) / price).min(theirs * look.given(&SELLS_AT_ONCE));
+        if m2 >= SMALLEST_M2 { return Some((Party::Farms(town), purse, m2 as i64, "fields.sells.bad_year")); }
+    }
+    // Then a landlord whose purse is nearly empty, the one with least in it for what he spends.
+    let poor = |l: &Lease| -> Option<f64> {
+        let Party::Group(g) = l.to else { return None };
+        let g = look.board.groups.get(g).filter(|g| g.gone.is_none())?;
+        let a_year = (g.income.iter().sum::<f32>() * (g.women + g.men + g.children) as f32) as f64;
+        let months = g.coin.to_f64() / a_year.max(1e-6) * 12.0;
+        (a_year > 0.0 && months < look.given(&SELLS_BELOW_MONTHS)).then_some(months)
+    };
+    let (l, _) = leases.iter().filter_map(|l| Some((l, poor(l)?))).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.id.cmp(&b.0.id)))?;
+    let m2 = (l.m2 as f64 * look.given(&SELLS_AT_ONCE)).max(SMALLEST_M2.min(l.m2 as f64));
+    (m2 >= SMALLEST_M2).then_some((l.to, l.to_purse, m2 as i64, "fields.sells.spends"))
+}
+/// A field of an acre or so. Nobody rides to the notary for less.
+const SMALLEST_M2: f64 = 4000.0;
+
+/// Once a month: the last sale is looked at, and whoever needs coin puts ground up.
+pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
+    if tf.land_years <= 0.0 { tf.land_years = look.given(&LAND_YEARS) as f32; }
+    if let Some(s) = tf.sale.take() {
+        // Half of it gone is what a seller hopes for in a month. More, and he was too cheap.
+        let gone = 1.0 - s.left as f64 / s.m2.max(1) as f64;
+        let by = 1.0 + (gone - 0.5) * 2.0 * look.given(&LAND_MOVES);
+        // Land that feeds nobody else is worth the wait of a whole life at the most.
+        tf.land_years = limit::hold("fields: years of rent for a field", tf.land_years as f64 * by, 2.0, 60.0) as f32;
+    }
+    let leases = owners::leases(look, Party::Farms(town));
+    let Some((by, purse, m2, why)) = who_sells(look, town, tf, &leases) else { return };
+    let price = tf.land_m2();
+    let coin = Coin::from_f64(price * m2 as f64);
+    if coin.is_none() { return; }
+    tf.sale = Some(Sale { by, m2, left: m2, since: look.day });
+    let a_year = Coin::from_f64(owners::leaves_m2(tf) * m2 as f64);
+    out.call(Call::GroundForSale { by, purse, town, m2, coin, a_year, until: look.day + 21, why: Said::new(why).with(Arg::Town(town)) });
+}
+
+/// Somebody has paid for some of it. The rent is his from tonight.
+pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: Party, to_purse: PurseId, m2: i64, coin: Coin, out: &mut Tray) {
+    let who = Party::Farms(town);
+    let Some(purse) = tf.purse else { return };
+    if let Some(s) = &mut tf.sale { s.left = (s.left - m2).max(0); }
+    let leases = owners::leases(look, who);
+    // What was his before is so much less.
+    if by != who {
+        let mut takes = m2;
+        for l in leases.iter().filter(|l| l.to == by) {
+            let n = takes.min(l.m2);
+            takes -= n;
+            owners::less(look, who, l, n, out);
+        }
+    }
+    owners::more(look, town, tf, purse, &leases, to, to_purse, m2, out);
+    if by == who { tf.let_share = (tf.let_share + m2 as f32 / 10_000.0 / tf.farmed_ha.max(1.0)).min(1.0); }
+    let ha = m2 as f64 / 10_000.0;
+    let name = |p: Party| match p {
+        Party::Group(g) => Arg::Group(g),
+        Party::Bank(_) => Arg::Phrase(Word::new("fields.who.bank")),
+        _ => Arg::Phrase(Word::new("fields.who.farmers")),
+    };
+    let why = match by {
+        Party::Bank(_) => "fields.sells.taken",
+        Party::Farms(_) => "fields.sells.bad_year",
+        _ => "fields.sells.spends",
+    };
+    out.tell(Happening {
+        day: look.day,
+        what: What::LandSold,
+        of: vec![Thing::Town(town)],
+        at: look.board.towns.get(town).map(|t| t.middle),
+        said: Said::new("fields.land.sold").with(name(to)).with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)).with(name(by)),
+        because: Some(Said::new(why).with(Arg::Town(town))),
+        weight: (ha / tf.farmed_ha.max(1.0) as f64 * 100.0).min(2.0) as f32,
+    });
+}
+
+/// A lender takes ground for a debt that was not paid. It is his at what it would have fetched, and
+/// the farmers work it on and pay him rent until he has sold it.
+pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_purse: PurseId, coin: Coin, out: &mut Tray) {
+    let (Some(purse), price) = (tf.purse, tf.land_m2()) else { return };
+    if price <= 0.0 { return; }
+    let who = Party::Farms(town);
+    let leases = owners::leases(look, who);
+    let theirs = tf.farmed_ha as f64 * 10_000.0 - leases.iter().map(|l| l.m2 as f64).sum::<f64>();
+    let m2 = (coin.to_f64() / price).min(theirs.max(0.0)) as i64;
+    if m2 <= 0 { return; }
+    owners::more(look, town, tf, purse, &leases, by, to_purse, m2, out);
+    let ha = m2 as f64 / 10_000.0;
+    tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
+    out.tell(Happening {
+        day: look.day,
+        what: What::LandTaken,
+        of: vec![Thing::Town(town)],
+        at: look.board.towns.get(town).map(|t| t.middle),
+        said: Said::new("fields.land.taken").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)),
+        because: Some(Said::new("fields.because.debt")),
+        weight: (ha / tf.farmed_ha.max(1.0) as f64 * 50.0).min(3.0) as f32,
+    });
+}
+
+impl TownFarm {
+    /// Pounds for a square metre of farmland round here, let as it is.
+    pub fn land_m2(&self) -> f64 { owners::leaves_m2(self) * self.land_years as f64 }
+}
+
+/// What a lease comes to for so many square metres at the rent of today.
+pub(crate) fn terms(tract: TractId, m2: i64, a_m2: f64) -> Terms { Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(a_m2 * m2 as f64 / 12.0) } }
+
+/// Ends a deal of the farms.
+pub(crate) fn ends(who: Party, deal: DealId, out: &mut Tray) { out.book(who, TAG_DEAL, BookAct::End { deal }); }

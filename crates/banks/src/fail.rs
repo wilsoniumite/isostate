@@ -13,6 +13,10 @@
 //! the lenders, and what the new owner can run it on and borrow against: with a debt as large
 //! as everything it has, it would fail again in the next slack month.
 //!
+//! Farmland is the other way about: the farmers stay who they are, and the ground goes. Whoever
+//! lent on it has as much of it as the debt was short by, is paid its rent, and sells it to
+//! somebody in the town who has the coin (`fields::estates`).
+//!
 //! That is said once, as a call. Whichever part runs the thing (a works, a merchant house, a
 //! railway company) ends the shares of those who owned it and writes down the new owner's,
 //! since only it knows what hangs on them. So the shop opens the next day, and a works that
@@ -34,7 +38,7 @@ use crate::till::promise;
 use crate::worth;
 use base::*;
 use board::{Call, Happening, LivesOn, Look, Thing, Tray, What};
-use books::{BookAct, BookDone, Terms};
+use books::{BookAct, BookDone, Pledge, Terms};
 
 /// Tag of a debt that is written off: this, and the number of the promise. The answer says how
 /// much it really was.
@@ -126,6 +130,12 @@ impl Bank {
             let lost = *owed - owed.share(bears);
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
             if deal.to == me_party { lost_here += lost.to_f64(); }
+            // A lender on farmland has the land for what it does not get back, and sells it.
+            if let (Party::Farms(town), Terms::Loan { against: Pledge::Ground(_), .. }) = (who, &deal.terms)
+                && lost.is_some()
+            {
+                tray.call(Call::GroundTaken { by: deal.to, purse: deal.to_purse, from: who, town, coin: lost });
+            }
             if bears > 0.0
                 && let Terms::Loan { days, .. } = deal.terms
             {

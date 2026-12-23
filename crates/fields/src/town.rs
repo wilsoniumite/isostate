@@ -140,8 +140,10 @@ pub struct TownFarm {
     pub felling: f32,
     pub cords: f32,
     pub game: f32,
-    /// Pounds that this week's felling leaves in the state's forests.
+    /// Pounds that this week's felling leaves in the state's forests, and hectares that the state has
+    /// taken into keeping round here since it was last told of.
     pub stumpage: f32,
+    pub kept_ha: f32,
     /// Hours of clearing, hedging and spreading that wait for hands, and the wage at which
     /// they were found worth doing.
     pub backlog: f32,
@@ -163,6 +165,9 @@ pub struct TownFarm {
     pub best_ground: Option<TractId>,
     /// Share of the farmed land that belongs to landlords.
     pub let_share: f32,
+    /// How many years of its rent a field sells for, and what is up for sale now.
+    pub land_years: f32,
+    pub sale: Option<crate::estates::Sale>,
     /// Hectares won from the wild since the owners last shared out.
     pub won: f32,
     /// This year's harvest and a usual one, in pounds, and when it was last told of.

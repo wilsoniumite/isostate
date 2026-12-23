@@ -279,6 +279,14 @@ base::givens! { pub GIVENS:
     LET_AHEAD_DAYS = 120.0, "days", Chosen, "a winter: whoever is to plough in spring has to know";
     /// Share of the old country's farmland that belongs to landlords.
     LET_SHARE = 0.65, "share", Unchecked, "England about 1750: two thirds to three quarters was let";
+    /// Years of rent that the first field was sold for.
+    LAND_YEARS = 22.0, "years", Unchecked, "English land sold for twenty to thirty years' purchase; from the first sale on the market says it";
+    /// How much more or less a seller asks after a month in which all of it went, or none.
+    LAND_MOVES = 0.12, "share", Chosen, "a guess: land prices move slowly";
+    /// Share of what somebody has that he puts up for sale at once.
+    SELLS_AT_ONCE = 0.06, "share", Chosen, "a field and not the farm";
+    /// A landlord with less than so many months of his income in his purse sells.
+    SELLS_BELOW_MONTHS = 1.5, "months", Chosen, "he has to come to the next quarter day";
     /// Share of a fenced common that goes to them.
     FENCED_TO_LORDS = 0.7, "share", Unchecked, "awards went by the land one had already";
     /// Hectares that a full farmyard serves.

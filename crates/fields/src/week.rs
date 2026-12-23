@@ -422,7 +422,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let now = look.day.month().0 as usize;
         (0..months.ceil() as usize).filter(|m| {
             let m = (now + m) % 12;
-            grass_grows(lay.warmth[i][m], lay.rain[i][m], lay.place[i].wet) < 0.25
+            (grass_grows(lay.warmth[i][m], lay.rain[i][m], lay.place[i].wet) as f64) < look.given(&GRASS_STOPS)
         }).count() as f32
     });
     let bears = what_beasts_bear(look, lay, town, tf, typical.map_or(0.0, |i| lay.place[i].winter * 12.0));

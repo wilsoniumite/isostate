@@ -23,6 +23,7 @@
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
 //! | `forest` | who holds a wood, and for how long he can wait |
 //! | `dairy` | what is made up at the farm because it would not keep |
+//! | `estates` | farmland that is sold and mortgaged |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
 //!
@@ -51,6 +52,7 @@
 
 mod choose;
 mod dairy;
+mod estates;
 mod forest;
 mod gather;
 mod given;
@@ -297,6 +299,7 @@ impl Part for Fields {
         ground::turns(self, look, tray);
         ground::fields_round(self, look);
         week::rounds(self, look, tray);
+        for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, t)| t.alive) { forest::tell(look, TownId(t as u32), &mut tf.kept_ha, tray); }
         sell::markets(self, look, tray);
     }
 
@@ -346,6 +349,12 @@ impl Part for Fields {
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
+                Call::GroundSold { by, to, to_purse, town, m2, coin } => {
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, tray); }
+                }
+                Call::GroundTaken { by, purse, town, coin, .. } => {
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, *by, *purse, *coin, tray); }
+                }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),

@@ -23,6 +23,7 @@
 use crate::given::*;
 use crate::plot::*;
 use base::*;
+use board::{Happening, Look, Thing, Tray, What};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +101,22 @@ pub fn asks(given: &Givens, keeper: Keeper, own: f64) -> f64 {
         Keeper::Estate => given.get(&ESTATE_WAITS) * own / given.get(&cost::given::WAITING),
         Keeper::State => 0.0,
     }
+}
+
+/// What the state's foresters have taken into keeping round a town is told of when it has come to
+/// something, and not wood by wood.
+pub fn tell(look: &Look, town: TownId, kept_ha: &mut f32, tray: &mut Tray) {
+    if *kept_ha < 300.0 || !look.turn(key_of("woods").and(town.0 as u64), 365, "tells of the forests") { return; }
+    let ha = std::mem::take(kept_ha) as f64;
+    tray.tell(Happening {
+        day: look.day,
+        what: What::WoodKept,
+        of: vec![Thing::Town(town)],
+        at: look.board.towns.get(town).map(|t| t.middle),
+        said: Said::new("fields.forest.kept").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)),
+        because: Some(Said::new("fields.because.timber_dear")),
+        weight: (ha / 3000.0).min(2.0) as f32,
+    });
 }
 
 /// Of the trees on a tract that came by themselves, the share that somebody holds: they stand on

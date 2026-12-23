@@ -8,12 +8,13 @@
 //!
 //! A lease runs for some years. Before it is over the ground is let afresh on the town's
 //! market for farmland, where everybody can see what a field pays. A landlord is no actor of
-//! his own in the program, so he is spoken for here. What nobody has written yet is land that
-//! is sold outright: it passes on by leases, by fencing and by inheritance.
+//! his own in the program, so he is spoken for here. Land is also sold outright ([`estates`]), and
+//! passes on by fencing and by inheritance.
 //!
 //! Coin is kept for the weeks of wages until the next harvest is sold. What is over goes to
 //! the owners a part at a time, so that the harvest is not spent in the week it is sold.
 
+use crate::estates;
 use crate::given::*;
 use crate::lay::Lay;
 use crate::prices;
@@ -25,15 +26,15 @@ use facts::{GroundKind, Ware};
 use market::{Ask, Bid};
 
 /// Ground that the farms of a town hold for a landlord.
-struct Lease {
-    id: DealId,
-    key: Key,
-    to: Party,
-    to_purse: PurseId,
-    tract: TractId,
-    m2: i64,
-    a_month: Coin,
-    until: Option<Day>,
+pub(crate) struct Lease {
+    pub id: DealId,
+    pub key: Key,
+    pub to: Party,
+    pub to_purse: PurseId,
+    pub tract: TractId,
+    pub m2: i64,
+    pub a_month: Coin,
+    pub until: Option<Day>,
 }
 
 impl Lease {
@@ -45,7 +46,33 @@ impl Lease {
     fn over(&self, m2: i64) -> Terms { Terms::Lease { what: Leased::Farm { tract: self.tract, m2 }, a_month: self.a_month.times(m2 as f64 / self.m2.max(1) as f64) } }
 }
 
-fn leases(look: &Look, who: Party) -> Vec<Lease> { look.books.owes(who).into_iter().filter_map(|id| Lease::of(id, look.books.deal(id))).collect() }
+pub(crate) fn leases(look: &Look, who: Party) -> Vec<Lease> { look.books.owes(who).into_iter().filter_map(|id| Lease::of(id, look.books.deal(id))).collect() }
+
+/// A landlord has so much less.
+pub(crate) fn less(look: &Look, who: Party, l: &Lease, m2: i64, out: &mut Tray) {
+    let left = l.m2 - m2;
+    // A corner of a hundredth is not worth a lease of its own.
+    if left * 100 <= l.m2 { estates::ends(who, l.id, out) } else { out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms: l.over(left), until: l.until.or(Some(look.day + 365)) }) }
+}
+
+/// Somebody has so much more, let at what it leaves today. Beside what he has already it is one
+/// lease with that.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn more(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, leases: &[Lease], to: Party, to_purse: PurseId, m2: i64, out: &mut Tray) {
+    let who = Party::Farms(town);
+    let fair = leaves_m2(tf);
+    if let Some(l) = leases.iter().find(|l| l.to == to) {
+        let had = l.a_month.to_f64() * 12.0 / l.m2.max(1) as f64;
+        let mean = (had * l.m2 as f64 + fair * m2 as f64) / (l.m2 + m2).max(1) as f64;
+        out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms: estates::terms(l.tract, l.m2 + m2, mean), until: l.until });
+        return;
+    }
+    let Some(tract) = home_tract(look, town) else { return };
+    let key = tf.key.and(key_of("bought").0).and(books::key_of_party(to).0).and(look.day.0 as i64 as u64);
+    let years = look.given(&LEASE_YEARS) * look.chance.who(key).why("let for").between(0.7, 1.3);
+    let lease = deal(key, who, purse, to, to_purse, estates::terms(tract, m2, fair), 91, look.day);
+    out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: Some(look.day + (years * 365.0) as i32), ..lease }));
+}
 
 pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
     let Some(purse) = tf.purse else { return };
@@ -136,11 +163,12 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
     tf.borrow = if coin < reserve * 0.35 { (reserve * 0.6 - coin).min(store * 0.6 + tf.rent as f64 * tf.farmed_ha as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
 
     barns(look, lay, town, tf, purse, coin, out);
+    estates::month(look, town, tf, out);
 }
 
 /// What a square metre leaves in a year when everything but its owner is paid: what the farmers
 /// hope for, and no more than what it has left of late.
-fn leaves_m2(tf: &TownFarm) -> f64 {
+pub fn leaves_m2(tf: &TownFarm) -> f64 {
     let hoped = tf.rent as f64;
     let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / tf.farmed_ha) as f64 } else { hoped };
     hoped.min(left).max(0.0) / 10_000.0

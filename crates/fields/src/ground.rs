@@ -149,15 +149,7 @@ fn keep_wood(f: &mut Fields, look: &Look, i: usize, ha: f32, tray: &mut Tray) {
     let ha = (m2 as f64 / M2) as f32;
     f.ground[i][WILD] -= ha;
     f.ground[i][WOOD] += ha;
-    tray.tell(board::Happening {
-        day: look.day,
-        what: board::What::WoodKept,
-        of: vec![board::Thing::Tract(tract)],
-        at: Some(t.middle),
-        said: Said::new("fields.forest.kept").with(Arg::Number(ha as f64, Unit::Hectares)).with(Arg::Tract(tract)),
-        because: Some(Said::new("fields.because.timber_dear")),
-        weight: (ha / 200.0).min(1.5),
-    });
+    if let Some(t) = f.towns.get_mut(f.town_of[i] as usize) { t.kept_ha += ha; }
 }
 
 /// Fells hectares of natural wood for fields. The timber goes to the town's barn: it is the
