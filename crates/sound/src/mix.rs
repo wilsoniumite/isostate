@@ -24,7 +24,8 @@ const ALWAYS: fn(&Heard) -> f32 = |_| 1.0;
 
 const MANY: usize = 18;
 static BEDS: [Bed; MANY] = [
-    Bed { name: "nature/wind", near: 0.30, far: 0.8, much: |h| 0.25 + 0.75 * h.wind, when: ALWAYS },
+    // Between houses it is still.
+    Bed { name: "nature/wind", near: 0.26, far: 0.8, much: |h| (0.2 + 0.8 * h.wind) * (1.0 - 0.6 * h.town), when: ALWAYS },
     Bed { name: "nature/wind_in_trees", near: 0.7, far: 0.1, much: |h| h.woods * (0.3 + 0.7 * h.wind), when: ALWAYS },
     // Woods and hedges have their birds, open fields theirs, and lands without a winter
     // theirs all the year.
@@ -33,7 +34,7 @@ static BEDS: [Bed; MANY] = [
     Bed { name: "nature/birds_over_fields", near: 0.5, far: 0.0, much: |h| h.fields * cool(h), when: |h| dry(h) * around(h.season, 0.42, 0.18) },
     Bed { name: "nature/birds_in_winter", near: 0.4, far: 0.0, much: |h| land(h) * cool(h), when: |h| dry(h) * around(h.season, 0.98, 0.2) },
     Bed { name: "nature/birds_in_the_warm", near: 0.55, far: 0.0, much: |h| land(h) * h.warm, when: |h| dry(h) * (0.6 + 0.4 * around(h.season, 0.4, 0.3)) },
-    Bed { name: "nature/crickets", near: 0.4, far: 0.0, much: |h| h.fields, when: |h| dry(h) * (around(h.season, 0.62, 0.09).max(h.warm * 0.5)) },
+    Bed { name: "nature/crickets", near: 0.3, far: 0.0, much: |h| h.fields, when: |h| dry(h) * (around(h.season, 0.62, 0.09).max(h.warm * 0.5)) },
     Bed { name: "nature/farmyard", near: 0.35, far: 0.0, much: |h| h.fields * h.fields, when: ALWAYS },
     Bed { name: "nature/sea", near: 0.8, far: 0.45, much: |h| h.sea * (0.5 + 0.5 * h.wind), when: ALWAYS },
     Bed { name: "nature/river", near: 0.7, far: 0.0, much: |h| h.river, when: ALWAYS },

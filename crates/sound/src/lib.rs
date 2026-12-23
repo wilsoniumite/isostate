@@ -56,6 +56,9 @@ const MIXED_EVERY: f32 = 0.1;
 const GLIDE: Duration = Duration::from_millis(900);
 /// A bed nobody has heard for so many seconds is put away.
 const PUT_AWAY: f32 = 12.0;
+/// While the years fly by there is news every second. So many seconds lie between two that
+/// are heard; all of them can be read.
+const NEWS_APART: f32 = 7.0;
 /// Quieter than this, against the loudest, is nothing: it is not worth a thread or a byte.
 const NOTHING: f32 = 0.02;
 
@@ -74,6 +77,7 @@ pub(crate) struct Inside<B: Backend> {
     trades: BTreeMap<GoodId, String>,
     behind: bool,
     since_mixed: f32,
+    since_news: f32,
     /// Counts what was drawn by lot, so that no two hammers sound alike.
     drawn: i64,
     /// Said once.
@@ -152,11 +156,12 @@ impl Sound {
         if !inside.behind { inside.hear(heard, seconds.clamp(0.0, 1.0)); }
     }
 
-    /// A click, a card opening, good news.
+    /// A click, a card opening, good news: one of [`PANELS`]. News that follows on other
+    /// news within some seconds is not heard.
     pub fn play(&mut self, name: &str) {
         let Some(inside) = &mut self.inside else { return };
         inside.take_in(&mut self.log);
-        inside.strike("screens", &format!("screens/{name}"), 1.0, 0.0);
+        inside.play(name);
     }
 
     /// What could not be heard and why, each thing said once. Whoever keeps the log asks.
@@ -194,6 +199,7 @@ impl<B: Backend> Inside<B> {
             trades: BTreeMap::new(),
             behind: false,
             since_mixed: MIXED_EVERY,
+            since_news: NEWS_APART,
             drawn: 0,
             strange: Vec::new(),
         })
@@ -252,6 +258,7 @@ impl<B: Backend> Inside<B> {
     }
 
     pub fn hear(&mut self, heard: &Heard, seconds: f32) {
+        self.since_news += seconds;
         if self.behind { return; }
         let quarries = heard.works.iter().filter(|w| self.trades.get(&w.0).is_some_and(|t| t == mix::QUARRY)).map(|w| w.1).sum::<f32>().clamp(0.0, 1.0);
         let view = View { heard, quarries };
@@ -281,6 +288,14 @@ impl<B: Backend> Inside<B> {
         for name in away {
             if let Some(mut bed) = self.beds.remove(&name) { bed.hand.end(); }
         }
+    }
+
+    pub fn play(&mut self, name: &str) {
+        if name.ends_with("_news") {
+            if self.since_news < NEWS_APART { return; }
+            self.since_news = 0.0;
+        }
+        self.strike("screens", &format!("screens/{name}"), 1.0, 0.0);
     }
 
     /// Plays a short sound once, never twice quite alike.

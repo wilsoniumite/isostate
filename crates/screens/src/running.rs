@@ -143,6 +143,8 @@ pub(crate) struct Running {
     pub edit_day: Option<Day>,
 
     pub slides: Vec<Slide>,
+    /// Good news and bad that have slid in, to be heard.
+    pub rings: Vec<&'static str>,
     pub great: Vec<Item>,
     great_of: Option<i32>,
     great_at: f64,
@@ -204,6 +206,7 @@ impl Running {
             preview: None,
             edit_day: None,
             slides: Vec::new(),
+            rings: Vec::new(),
             great: Vec::new(),
             great_of: None,
             great_at: -10.0,
@@ -349,7 +352,10 @@ impl Running {
         let from = self.told_to.replace(to);
         let Some(from) = from.filter(|f| *f < to && self.standing.playing.is_some()) else { return };
         for item in read.record.news(&read.sight, from, to) {
-            if item.slides && settings.news.iter().any(|k| k == pages::news::kind(item.what)) { self.slides.push(Slide { item, since: clock }); }
+            if item.slides && settings.news.iter().any(|k| k == pages::news::kind(item.what)) {
+                self.rings.extend(pages::news::rings(item.what));
+                self.slides.push(Slide { item, since: clock });
+            }
         }
         // Three fit beside the panel; the oldest makes room.
         let much = self.slides.len().saturating_sub(3);

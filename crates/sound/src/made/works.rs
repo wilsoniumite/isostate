@@ -108,7 +108,7 @@ fn rubble(out: &mut Tape, at: f32, long: f32, a_second: f32, l: Chance) {
 }
 
 pub(super) fn any(luck: Chance) -> Made {
-    laid(luck, vec![shafts(luck, 0.36)], vec![
+    laid(luck, vec![shafts(luck, 0.2)], vec![
         strewn(luck, "taps", comes(4, 1, 7.0, [0.35, 0.6]), |l| { let hz = between(l.why("hz"), 420.0, 700.0); in_hall(taps(MID, l, [3.0, 8.0], [0.24, 0.42], |l| struck(MID, &[(hz, 0.06, 1.0), (hz * 2.1, 0.05, 0.6), (hz * 4.6, 0.05, 0.3)], 0.0009).times(between(l.nth(4), 0.8, 1.0)))) }),
         strewn(luck, "file", comes(3, 1, 11.0, [0.22, 0.36]), |l| in_hall(file(l))),
         strewn(luck, "knock", comes(4, 1, 9.0, [0.35, 0.6]), |l| in_hall(plank(MID, between(l.nth(1), 150.0, 240.0), l))),
@@ -139,7 +139,7 @@ pub(super) fn food(luck: Chance) -> Made {
 
 /// Two at the anvil, a heavier hammer behind them, a hearth, and iron put into water.
 pub(super) fn metal(luck: Chance) -> Made {
-    let hearth = ground(luck, "hearth", 2, 0.42, 0.8, |l| fire(LOW, 5.0 + GROWS, l)).swaying(0.4, 0.6, 1.0);
+    let hearth = ground(luck, "hearth", 2, 0.24, 0.8, |l| fire(LOW, 5.0 + GROWS, l)).swaying(0.4, 0.6, 1.0);
     laid(luck, vec![hearth], vec![
         strewn(luck, "anvil", comes(4, 2, 7.5, [0.22, 0.5]), |l| {
             // One anvil has its own notes; hot iron on it takes the edge off each blow.
@@ -238,7 +238,7 @@ pub(super) fn wood(luck: Chance) -> Made {
 
 /// Quarry and yard: chisels that ring, a crusher that growls, stones that slide.
 pub(super) fn stone(luck: Chance) -> Made {
-    let crusher = ground(luck, "crusher", 2, 0.32, 0.8, |l| {
+    let crusher = ground(luck, "crusher", 2, 0.2, 0.8, |l| {
         let long = 5.0 + GROWS;
         let jaw = wander(l, "jaw", 6.0);
         let mut out = Tape::pink(LOW, long, l.why("low")).high(90.0).low(380.0).to_strength(0.10).shaped(|t| 0.5 + jaw.at(t));
@@ -291,7 +291,7 @@ pub(super) fn chemical(luck: Chance) -> Made {
 
 /// Coke, gas, oil and current: ovens in a row, coal down a chute.
 pub(super) fn fuel(luck: Chance) -> Made {
-    let ovens = ground(luck, "ovens", 2, 1.0, 0.8, |l| fire(LOW, 6.0 + GROWS, l).bump(150.0, 1.0, 3.0)).swaying(0.3, 0.6, 1.0);
+    let ovens = ground(luck, "ovens", 2, 0.6, 0.8, |l| fire(LOW, 6.0 + GROWS, l).bump(150.0, 1.0, 3.0)).swaying(0.3, 0.6, 1.0);
     laid(luck, vec![ovens], vec![
         strewn(luck, "chute", comes(3, 1, 10.0, [0.35, 0.55]), |l| { let mut out = Tape::silent(MID, 0.05); rubble(&mut out, 0.0, between(l.why("long"), 1.2, 2.2), 110.0, l); in_hall(out.dull(2600.0)) }),
         strewn(luck, "shovel", comes(4, 1, 7.0, [0.25, 0.45]), |l| in_hall(shovel(MID, l))),
@@ -313,12 +313,12 @@ fn hum(rate: f32, long: f32, l: Chance) -> Tape {
 
 pub(super) fn machine(luck: Chance) -> Made {
     // Whole tenths of a second of hum: one take grows out of the other in step.
-    let lathes = ground(luck, "lathes", 2, 0.6, 0.0, |l| {
+    let lathes = ground(luck, "lathes", 2, 0.4, 0.0, |l| {
         let long = 4.0 + GROWS;
         let gears = mouth(&throat(LOW, long, |_| 220.0, 0.08, l.why("gears")), &[(440.0, 200.0, 0.8), (1100.0, 400.0, 0.4)]).to_strength(0.16);
         hum(LOW, long, l).to_strength(0.3).with(&gears, 1.0).with(&Tape::pink(LOW, long, l.why("low")).high(70.0).low(700.0).to_strength(0.55), 1.0)
     }).alike();
-    laid(luck, vec![lathes, shafts(luck, 0.3)], vec![
+    laid(luck, vec![lathes, shafts(luck, 0.12)], vec![
         strewn(luck, "file", comes(3, 1, 9.0, [0.28, 0.45]), |l| in_hall(file(l))),
         strewn(luck, "drill", comes(3, 1, 13.0, [0.2, 0.34]), |l| {
             let long = between(l.why("long"), 1.3, 2.3);
@@ -334,7 +334,7 @@ pub(super) fn machine(luck: Chance) -> Made {
 /// Plates are riveted: a burst of quick blows, a dozen a second, and the whole hull or
 /// carriage rings with them.
 pub(super) fn vehicle(luck: Chance) -> Made {
-    laid(luck, vec![shafts(luck, 0.32)], vec![
+    laid(luck, vec![shafts(luck, 0.18)], vec![
         strewn(luck, "rivets", comes(4, 2, 9.0, [0.25, 0.5]), |l| {
             let plate = iron(l.why("plate"), 280.0, 3400.0, 11, 0.32);
             let gap = between(l.why("gap"), 0.075, 0.095);

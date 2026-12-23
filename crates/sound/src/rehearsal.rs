@@ -38,7 +38,7 @@ impl Rehearsal {
     pub fn loud(&mut self, by_kind: &BTreeMap<String, f32>) { self.inside.loud(by_kind); }
     pub fn trades(&mut self, of: BTreeMap<GoodId, String>) { self.inside.trades(of); }
     pub fn behind(&mut self, behind: bool) { self.inside.behind(behind); }
-    pub fn play(&mut self, name: &str) { self.inside.strike("screens", &format!("screens/{name}"), 1.0, 0.0); }
+    pub fn play(&mut self, name: &str) { self.inside.play(name); }
     /// The beds that are to be heard now, and how loud, 0 to 1.
     pub fn playing(&self) -> Vec<(String, f32)> { self.inside.playing() }
     /// Bytes of made sound that are held now.

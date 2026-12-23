@@ -30,6 +30,18 @@ pub(crate) fn kind(what: What) -> &'static str {
     }
 }
 
+/// How news is heard as it slides in: as good, as bad, or, where one man's gain is another's
+/// loss, not at all.
+pub(crate) fn rings(what: What) -> Option<&'static str> {
+    match what {
+        What::HarvestGood | What::GoodFirst | What::TownFounded | What::PostFounded | What::Settlers | What::HousesBuilt | What::IdeaFirst => Some("good_news"),
+        What::WorksOpened | What::WorksReopened | What::MineSunk | What::OreFound | What::WayOpened | What::WayBettered | What::PublicOpened => Some("good_news"),
+        What::Hunger | What::Sickness | What::HarvestPoor | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
+        What::FirmFailed | What::BankFailed | What::BankShort | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::ProjectStopped => Some("bad_news"),
+        What::PriceRan | What::FirmFounded | What::TownOvertook | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::ByHand => None,
+    }
+}
+
 /// The items of the last years, by the kinds picked on this page.
 fn items(c: &Ctx) -> Arc<Vec<Item>> {
     let to = c.day();

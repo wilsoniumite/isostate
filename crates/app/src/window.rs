@@ -159,6 +159,7 @@ impl Program {
             self.knows_goods = true;
         }
         self.sound.hear(&heard, seconds);
+        for name in self.screens.rings() { self.sound.play(name); }
         for line in self.sound.told() { self.log.line(&line); }
         self.follow_settings();
     }

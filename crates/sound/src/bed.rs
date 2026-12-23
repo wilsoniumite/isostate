@@ -122,7 +122,10 @@ impl Bed {
         let (left, right) = tried(&bed_now, 40.0, RATE);
         let is = judge::loudness(&left, RATE).max(judge::loudness(&right, RATE));
         bed = match Arc::try_unwrap(bed_now) { Ok(bed) => bed, Err(_) => unreachable!("nobody else plays it") };
-        bed.loud = 10f32.powf((BED_LOUD - is) / 20.0);
+        // A bed of single blows is made a little quieter than the others, so that not every
+        // blow is rounded off at the top.
+        let top = left.iter().chain(&right).fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
+        bed.loud = 10f32.powf((BED_LOUD - is) / 20.0).min(1.1 / top);
         bed
     }
 

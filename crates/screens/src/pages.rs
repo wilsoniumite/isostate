@@ -106,6 +106,12 @@ pub(crate) struct State {
     /// The box that the player is to be put into with the next picture.
     pub focus: Option<ui::ElId>,
     pub quit: bool,
+    /// What is to be heard of the panels since the program last asked, by the names that
+    /// `sound` has for them.
+    pub rings: Vec<&'static str>,
+    /// A button of the mouse went down and has not clicked anything yet. A slider that is
+    /// dragged clicks once.
+    pub pressed: bool,
     pub sure: Option<Sure>,
     pub key_for: Option<String>,
 
@@ -165,6 +171,8 @@ impl Inside {
             entered: false,
             focus: None,
             quit: false,
+            rings: Vec::new(),
+            pressed: false,
             sure: None,
             key_for: None,
             orders: Orders::default(),
@@ -187,6 +195,7 @@ impl Inside {
         let taken = self.st.key_for.is_none() && self.ui.takes(&doing);
         self.ui.hear(&doing);
         match &doing {
+            Doing::Press(_) => self.st.pressed = true,
             Doing::Resized(size) => self.st.size = [size[0].max(1.0), size[1].max(1.0)],
             Doing::Key { key: ui::KeyName::Enter, down: true, .. } if taken => { self.st.entered = true; return; }
             Doing::Key { down: true, .. } | Doing::Typed(_) if taken => return,
@@ -236,8 +245,11 @@ impl Inside {
         };
         st.over = out.over || st.sure.is_some();
         again |= out.again || !out.acts.is_empty();
+        let clicked = !out.acts.is_empty() && std::mem::take(&mut st.pressed);
+        let shown = st.shown();
         for act in out.acts { st.act(act); }
         again |= st.hear_all();
+        st.ring(shown, clicked);
         ui.scale(st.settings.text);
         if let Some(id) = st.focus.take() { ui.focus(id); }
 
@@ -257,6 +269,16 @@ pub(crate) fn facts_for(here: &facts::Here) -> Result<Arc<Catalogue>, String> {
 }
 
 impl State {
+    /// What the panel shows.
+    fn shown(&self) -> Option<crate::act::Side> { self.run.as_ref().and_then(|r| r.side) }
+
+    /// A card that comes or goes is heard, and otherwise the click that did something.
+    fn ring(&mut self, before: Option<crate::act::Side>, clicked: bool) {
+        let now = self.shown();
+        if now != before { self.rings.push(if now.is_some() { "open" } else { "close" }); } else if clicked { self.rings.push("click"); }
+        if let Some(run) = &mut self.run { self.rings.append(&mut run.rings); }
+    }
+
     /// Is anything on the move that has to be drawn again and again?
     fn lives(&self) -> bool {
         match self.at {
