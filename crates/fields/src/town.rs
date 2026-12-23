@@ -36,6 +36,8 @@ pub const WORKING: f32 = 6.0 / 7.0;
 pub struct TownFarm {
     pub key: Key,
     pub alive: bool,
+    /// The day on which they first looked round at a market.
+    pub began: Option<Day>,
     /// What the farms of the old country begin with, until their purse is open.
     pub first: Option<First>,
     /// And for a new town: shares of the coin and corn of the towns its farmers came from.
