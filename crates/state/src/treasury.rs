@@ -36,6 +36,9 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     if look.day.is_turn_of(me, calendar::DAYS_IN_YEAR, "thinks of building") {
         if let Some(t) = s.hall.town { s.hall.places.iter_mut().for_each(|p| build::look_after(p, look, t)); }
         let reach = reach(s, look, force);
+    // Trust in a court comes and goes more slowly than its judges.
+    let sits = if s.stands { chores::met(look, &s.hall, "court", force, &reach) } else { 0.0 };
+    s.court += (sits - s.court) * (30.0 / (look.given(&COURT_YEARS).max(0.1) * calendar::DAYS_IN_YEAR as f64)).min(1.0);
         build::think(&mut s.hall, look, force, &reach);
     }
     s.hall.to_market(look, tray);

@@ -192,7 +192,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why: Why::Made });
         fresh += ripe * out;
     }
-    let could = recipe.runs_a_year * w.lines[n].size / WEEKS_IN_YEAR;
+    let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;
     if w.lines[n].cold.is_some() || could <= 0.0 {
         w.lines[n].asked = 0.0;
         w.lines[n].wear(0.0, look.given(&IDLE_WEAR));
@@ -345,7 +345,7 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     let facts = look.facts;
     let Some(line) = w.lines.get_mut(n) else { return };
     let recipe = &facts.recipes[line.recipe];
-    let could = (recipe.runs_a_year * line.size / WEEKS_IN_YEAR).max(1e-9);
+    let could = (line.full(facts) / WEEKS_IN_YEAR).max(1e-9);
     let busy = (runs / could).min(1.0);
     line.asked = 0.0;
     line.runs += (runs - line.runs) * look.given(&NOTICE);

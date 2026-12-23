@@ -183,6 +183,7 @@ pub struct Recipe {
     pub knows: Vec<IdeaId>,
     pub at_home: bool,
     pub joins: bool,
+    pub sky: Option<crate::raw::BySky>,
     /// Trades whose work it does without. A law may keep that work for them.
     pub spares: Vec<TradeId>,
     /// For a mine: which ore it wants under it.

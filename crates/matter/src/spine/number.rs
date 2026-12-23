@@ -307,6 +307,7 @@ fn recipe(
         at_home: d.at_home,
         joins: d.joins,
         spares: keys.trade_list(&d.spares),
+        sky: d.sky,
         digs: d.digs.as_ref().and_then(|o| keys.ores.get(o).copied()),
         lies: d.lies,
         mark: d.mark,

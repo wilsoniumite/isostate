@@ -59,7 +59,7 @@ pub(crate) struct Wish {
 }
 
 /// The part of its worth that a sack loses in a week on a shelf: by waiting, by spoiling,
-/// and to whoever lets the room.
+/// to whoever lets the room, and to thieves.
 pub(crate) fn keeping(look: &Look, common: &Common, habit: &Habit, town: TownId, good: GoodId, worth: f64) -> f64 {
     let g = &look.facts.goods[good];
     let room = match (g.travels, common.shop_room) {
@@ -67,7 +67,7 @@ pub(crate) fn keeping(look: &Look, common: &Common, habit: &Habit, town: TownId,
         (Travels::Pipe | Travels::OnFoot, _) | (_, None) => 0.0,
         (_, Some(w)) => line(look, town, w).price.map_or(0.0, Price::to_f64) / WEEKS_IN_MONTH * g.bulk_m3 / look.given(&ROOM_M3),
     };
-    habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day + room / worth.max(1e-9)
+    habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day + room / worth.max(1e-9) + crate::thieves::take(look, town) / WEEKS_IN_YEAR
 }
 
 /// Pounds for selling one measure over a counter.

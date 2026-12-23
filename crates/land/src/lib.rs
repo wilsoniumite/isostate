@@ -51,6 +51,7 @@ mod cut;
 mod drain;
 mod finder;
 mod fit;
+mod power;
 mod given;
 mod kept;
 mod mesh;

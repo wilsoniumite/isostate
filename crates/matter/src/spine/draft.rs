@@ -41,6 +41,7 @@ pub(crate) struct Draft {
     pub at_home: bool,
     pub joins: bool,
     pub spares: Vec<String>,
+    pub sky: Option<raw::BySky>,
     /// The ore it wants under it, where that lies, and the tonnes of barren rock it brings up.
     pub digs: Option<String>,
     pub lies: Option<load::Lies>,
@@ -98,6 +99,7 @@ impl Draft {
             at_home: r.at_home,
             joins: r.joins,
             spares: r.spares.clone(),
+            sky: r.sky,
             mark: load::honest(r.mark, &r.source),
             ..Default::default()
         }

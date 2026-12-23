@@ -206,6 +206,8 @@ pub(crate) struct Face {
     pub hungry: f64,
     pub life: f64,
     pub fever: f64,
+    /// What the council keeps for everybody, as a share of a living.
+    pub kept: f64,
 }
 
 /// People who came and went over the last month, gliding.
@@ -241,6 +243,12 @@ pub(crate) struct Town {
     /// People to a square kilometre of built ground, and how clean its water and drains are.
     pub crowd: f64,
     pub clean: f64,
+    /// Evenings a year that the town gives each of its people for nothing, in its park, its church
+    /// and its library; whether there are books enough; and what all of it is worth, as a share
+    /// of a living.
+    pub treats: f64,
+    pub library: f64,
+    pub kept: f64,
     pub schools: f64,
     pub bank: Option<(BankId, PurseId)>,
     pub fever: f64,
@@ -301,6 +309,9 @@ impl Town {
             askers: Vec::new(),
             crowd: 0.0,
             clean: 0.0,
+            treats: 0.0,
+            library: 0.0,
+            kept: 0.0,
             schools: 0.0,
             bank: None,
             fever: 0.0,
@@ -410,6 +421,13 @@ impl Town {
         (self.clean, self.schools) = match board.councils.get(self.id) {
             Some(c) => (((c.water + c.drains) as f64 / 2.0).clamp(0.0, 1.0), (c.schools as f64).clamp(0.0, 1.0)),
             None => (0.0, 0.0),
+        };
+        (self.treats, self.library, self.kept) = match board.councils.get(self.id) {
+            Some(c) => {
+                let evenings = [(&PARK_EVENINGS, c.park), (&CHURCH_EVENINGS, c.church), (&LIBRARY_EVENINGS, c.library)];
+                (evenings.iter().map(|(g, share)| ctx.given(g) * *share as f64).sum(), c.library as f64, c.worth as f64)
+            }
+            None => (0.0, 0.0, 0.0),
         };
         self.bank = board
             .banks
@@ -529,6 +547,7 @@ impl Town {
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,
             fever: self.fever,
+            kept: self.kept,
         };
         sickness::hunger_news(ctx, self, groups, out);
     }

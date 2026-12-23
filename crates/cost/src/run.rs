@@ -39,7 +39,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     let runs = if ask.runs_a_year > 0.0 {
         ask.runs_a_year
     } else if r.plant.is_some() {
-        flat.runs * size.one
+        flat.runs * size.one * by_sky(town, ask.recipe)
     } else {
         flat.runs
     };
@@ -263,4 +263,10 @@ fn turned(by: &Reckon, work: &[(u32, f64)], kwh: f64, runs: f64, river_kw: f64) 
     let again = wheels(by, all * runs, river_kw);
     let crew = Crew::set(by, work, runs, again.as_ref());
     if kwh + crew.kwh > 0.0 { (crew, again) } else { (crew, None) }
+}
+
+/// What the sky over the middle of a town does for a way of making.
+pub(crate) fn by_sky(town: &Town, recipe: RecipeId) -> f64 {
+    if town.facts().recipes[recipe].sky.is_none() { return 1.0; }
+    town.look.board.towns.get(town.id).map_or(1.0, |t| crate::by_sky(&town.look, t.middle, recipe)).max(1e-3)
 }

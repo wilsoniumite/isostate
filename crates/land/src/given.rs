@@ -143,6 +143,18 @@ base::givens! { pub GIVENS:
     /// Metres of bank on either side of a stream that nobody builds on, and never more than
     /// half as much as the stream is wide.
     BANK_M = 6.0, "m", Chosen, "a path and the winter's flood";
+
+    // ---------------------------------------------------------------- sun and wind for power
+    /// Of the wind over open water, what is left of it at the hub of a tall turbine by the shore, in
+    /// the country behind it, and how much of it comes back with every hundred metres of height.
+    WIND_BY_SEA = 0.95, "share", Unchecked, "from memory: 7 to 8 m a second a hundred metres over western coasts";
+    WIND_INLAND = 0.72, "share", Unchecked, "from memory: 5 to 6.5 m a second a hundred metres over the plains behind them";
+    WIND_ON_HEIGHTS = 0.04, "share for 100 m", Chosen, "a guess; ridges have half as much again as the valley";
+    /// How clear the sky is over a desert, and how much of that rain can take away.
+    CLEAR_SKY = 0.73, "share", Unchecked, "from memory: about 0.7 of the sun reaches the ground in the Sahara";
+    CLOUDS_TAKE = 0.42, "share", WorkedOut, "so that England gets 0.43 of it, Madrid 0.52 and a rain forest 0.41, from memory of the maps";
+    /// Full hours that a square metre's kilowatt of panels gives of each kilowatt hour on the level.
+    PANELS_KEEP = 0.88, "share", Unchecked, "from memory: a fifth lost to heat, dust and wires, and a tenth won by tilting them";
 }
 
 /// Metres of street that one house takes.

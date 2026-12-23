@@ -44,6 +44,7 @@ mod purses;
 mod sack;
 mod seasons;
 mod sending;
+mod thieves;
 
 pub use given::GIVENS;
 

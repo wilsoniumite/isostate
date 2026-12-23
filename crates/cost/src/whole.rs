@@ -260,12 +260,13 @@ impl<'c> Closing<'c> {
         let mut plant = Sum::default();
         if let Some(build) = r.plant {
             let year = self.year(build)?;
-            plant = year.sum.times(1.0 / flat.runs);
-            let hands = (hours * flat.runs + year.hands) / town.look.given(&YEAR_HOURS).max(1.0);
-            let [judging, clerking] = office(town, hands, flat.moves_t * flat.runs, year.office);
+            let runs = flat.runs * crate::run::by_sky(town, id);
+            plant = year.sum.times(1.0 / runs);
+            let hands = (hours * runs + year.hands) / town.look.given(&YEAR_HOURS).max(1.0);
+            let [judging, clerking] = office(town, hands, flat.moves_t * runs, year.office);
             for (task, much) in [(Task::Judging, judging), (Task::Clerking, clerking)] {
                 if let Some(who) = packed.usual[task as usize] {
-                    sum += self.hour(packed.general(who, task), 0).times(much / flat.runs * office_hour(task));
+                    sum += self.hour(packed.general(who, task), 0).times(much / runs * office_hour(task));
                 }
             }
             lies += town.look.given(&LIES);

@@ -180,6 +180,8 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
     let (pounds, hands) = by_hand(common.labourer).map_or((hour, 1.0), |h| (h.cost, h.hands));
     let load = |m: Medium| {
         let times = look.board.effects.times(Some(town), "carry.load_hours", Some(medium_name(m)));
+        let hall = look.board.councils.get(town).map_or(0.0, |c| c.market as f64);
+        let times = times * (1.0 - look.given(&STALLS_SAVE) * hall);
         (pounds * times, hands * times)
     };
     with(&Sees {

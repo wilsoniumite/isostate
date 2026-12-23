@@ -370,6 +370,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
         }
         None => {
             let mut l = Line::new(recipe, build, size, 1, look.day.year(), cost.to_f64(), skill, mend::lasts_of(look, w.town, build, w.mind.patience));
+            l.sky = cost::by_sky(look, w.at, recipe);
             l.wished = look.given(&FIRST_SALES) * l.most(facts);
             w.lines.push(l);
             w.lines.len() - 1

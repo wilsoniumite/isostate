@@ -142,7 +142,7 @@ pub fn load_by_town(look: &Look, town: TownId, at: Spot, goes: &[(GoodId, f64)],
 pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option<GoodId>)> {
     let facts = look.facts;
     let out = line.out(facts);
-    let could = facts.recipes[line.recipe].runs_a_year * line.size;
+    let could = line.full(facts);
     // A plant that does little has its overseers to pay all the same, but nobody would
     // reckon its bread dear on the one week it stood still.
     let pace = (line.wished.max(line.runs) * WEEKS_IN_YEAR).clamp(could * 0.25, could.max(1e-6));

@@ -54,6 +54,8 @@ a key that stands twice.
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
+| a recipe | `sky` | that it lives by the sun or the wind, and for how many full hours a year its runs were written. `land` says how many a place has |
+| a recipe | `spares` | trades whose work goes on without them: a car that drives itself. A law can keep that work for people, and then nobody may do it so |
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
 | a build | `high_m` | how high a bridge stands or a lock lifts |

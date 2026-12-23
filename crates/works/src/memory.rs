@@ -103,6 +103,8 @@ pub struct Line {
     pub build: BuildId,
     /// In the sizes of the build, all of them together.
     pub size: f64,
+    /// How much more or less it does here than where its recipe was written (`cost::by_sky`).
+    pub sky: f64,
     pub count: u32,
     pub year: i16,
     /// How much of its life each part of the build has behind it, 1 being worn out; and how
@@ -402,6 +404,7 @@ impl Line {
             recipe,
             build,
             size,
+            sky: 1.0,
             count: count.max(1),
             year: year as i16,
             worn: vec![0.0; lasts.len()],
@@ -427,10 +430,10 @@ impl Line {
     pub fn main(&self, facts: &Catalogue) -> GoodId { facts.recipes[self.recipe].main() }
     /// Measures of the main product in one run.
     pub fn out(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].makes[0].1 }
+    /// Runs in a year of all of it, while it is new and nothing is lacking.
+    pub fn full(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].runs_a_year * self.size * self.sky }
     /// Runs in a week when nothing is lacking.
-    pub fn most(&self, facts: &Catalogue) -> f64 {
-        facts.recipes[self.recipe].runs_a_year * self.size / WEEKS_IN_YEAR * self.fit()
-    }
+    pub fn most(&self, facts: &Catalogue) -> f64 { self.full(facts) / WEEKS_IN_YEAR * self.fit() }
     /// What wear has left of it. A part past its life still serves, worse every month,
     /// and by half a life more it is done for.
     pub fn fit(&self) -> f64 {
@@ -473,7 +476,7 @@ impl Workplace {
         for l in &self.lines {
             let hours: f64 = facts.recipes[l.recipe].hours.iter().map(|h| h.hours).sum::<f64>().max(1e-6);
             done += l.runs * hours;
-            could += facts.recipes[l.recipe].runs_a_year * l.size / WEEKS_IN_YEAR * hours;
+            could += l.full(facts) / WEEKS_IN_YEAR * hours;
         }
         if could > 0.0 { (done / could).min(1.0) } else { 0.0 }
     }

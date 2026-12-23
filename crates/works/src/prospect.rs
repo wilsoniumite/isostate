@@ -203,7 +203,9 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let r = &look.facts.recipes[recipe];
     let b = &look.facts.builds[build];
     let out = r.makes[0].1;
-    let one = r.runs_a_year * out;
+    let sky = cost::by_sky(look, place.at, recipe);
+    if sky <= 0.0 { return Err(Not::Lacks); }
+    let one = r.runs_a_year * out * sky;
     let use_ = look.given(&USE);
     let cartage = place.cart * load_each(look, place.town, place.at, recipe);
     let (lo, mut hi) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
@@ -216,7 +218,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let now = buyers.best();
     if now <= 0.0 { return Err(Not::Few); }
     let usual = 1.0f64.clamp(lo, hi);
-    let rough = run_of(look, place.town, recipe, usual, r.runs_a_year * usual * use_, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?.each + cartage;
+    let rough = run_of(look, place.town, recipe, usual, r.runs_a_year * sky * usual * use_, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?.each + cartage;
     if rough >= now { return Err(Not::Dear); }
     let room = buyers.room((rough + now) / 2.0).max(buyers.room(rough) * 0.7) * 12.0;
     if room <= 0.0 { return Err(Not::Few); }
@@ -274,7 +276,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
     let r = &look.facts.recipes[recipe];
     let b = &look.facts.builds[build];
     let out = r.makes[0].1;
-    let could = r.runs_a_year * out * size * look.given(&USE);
+    let could = r.runs_a_year * cost::by_sky(look, place.at, recipe) * out * size * look.given(&USE);
     let run = run_of(look, place.town, recipe, size, could / out, None, None, eye.mind.patience, place.river_kw, true)?;
     let mut each = run.each + cartage;
     if place.lode.is_some() { each /= 1.0 - look.given(&ROYALTY).clamp(0.0, 0.9); }
@@ -472,7 +474,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     let r = &look.facts.recipes[line.recipe];
     if r.digs.is_some() && !w.lode.is_some_and(|l| facts::load::suits(r, l.depth_m as f64, l.grade as f64)) { return None; }
     let out = line.out(look.facts);
-    let could = look.facts.recipes[line.recipe].runs_a_year * line.size * out * look.given(&USE);
+    let could = line.full(look.facts) * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;
     let mending: f64 = (0..line.worn.len())
         .filter(|part| line.worn[*part] > 0.6)

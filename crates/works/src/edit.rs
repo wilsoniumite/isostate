@@ -118,6 +118,7 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     if lode.is_some() { w.lode = lode; }
     let skill = town_skill(look, w.town, recipe);
     let mut line = Line::new(recipe, build, size, count, look.day.year(), cost, skill, mend::lasts_of(look, w.town, build, w.mind.patience));
+    line.sky = cost::by_sky(look, w.at, recipe);
     line.wished = 0.6 * line.most(facts);
     line.runs = line.wished;
     w.lines.push(line);

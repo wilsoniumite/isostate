@@ -515,6 +515,9 @@ pub struct Recipe {
     pub at_home: bool,
     /// Can stand under the roof of another works that uses or makes the same thing.
     pub joins: bool,
+    /// What the sky gives, and how much of it the runs in a year were written for. Another place has
+    /// more sun or wind, and there the same plant does more runs.
+    pub sky: Option<BySky>,
     /// Trades whose work goes on here without them: a car that drives itself, a model that
     /// teaches. Where a law keeps such work for people, nobody may do it this way.
     pub spares: Vec<String>,
@@ -539,6 +542,19 @@ pub struct Dug {
     /// Share of clean ore in the rock. Nought: the ordinary richness of the ore.
     pub grade: f64,
 }
+
+/// A plant that runs when the sun shines or the wind blows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BySky {
+    pub by: SkyGives,
+    /// Hours in a year at full strength, all of them together, where the recipe was written.
+    pub hours: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkyGives { #[default] Sun, Wind }
 
 impl Recipe {
     /// The same made without one of the things it takes, if it says how.

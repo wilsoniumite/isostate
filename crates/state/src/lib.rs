@@ -86,6 +86,8 @@ pub struct State {
     /// Share of what it promised that it can pay.
     pub(crate) able: f64,
     pub(crate) short: bool,
+    /// How far people count on its court ([`TreasuryLine::court`]).
+    pub(crate) court: f64,
     /// Rent that belongs to everybody and has not been handed out yet. It lies in the chest.
     pub(crate) pot: Coin,
     pub(crate) councils: Table<TownId, council::Council>,
@@ -158,6 +160,8 @@ impl State {
         }
         if let Some(i) = seat.filter(|_| old) {
             s.hall.ask_for_purse(look, tray);
+            // An old country has had its judges for as long as anybody remembers.
+            s.court = 1.0;
             s.of_old.push(build::OfOld::new(Party::State, &opening.towns[i], &services::OF_OLD_AT_SEAT, whole as f64, 0.0));
         }
         s
@@ -337,6 +341,7 @@ impl Part for State {
             took: self.hall.took.a_month(),
             spent: self.hall.spent.a_month(),
             seat: self.hall.town.filter(|_| self.stands),
+            court: self.court as f32,
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());

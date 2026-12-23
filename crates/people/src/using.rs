@@ -127,6 +127,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
         had[w] += given + fresh + there * share;
     }
+    // A walk in the park, a Sunday in church and a borrowed book come on top of what is bought, for
+    // those who live in the town itself.
+    if let Some(p) = kit.pleasure {
+        let in_town = 1.0 - ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+        had[p] += town.treats * in_town * g.wants[p].heads as f64 * WEEK;
+    }
     for (w, now) in g.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }

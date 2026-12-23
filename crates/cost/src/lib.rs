@@ -102,6 +102,24 @@ pub fn hour(look: &Look, town: TownId, trade: TradeId, task: Task, patience: f64
     })
 }
 
+/// How much more or less a plant does in a year at a place than where its recipe was written: one
+/// that lives by the sun or the wind does as many runs as the sky there gives. 1 for all others.
+pub fn by_sky(look: &Look, at: Spot, recipe: RecipeId) -> f64 {
+    let Some(sky) = look.facts.recipes.get(recipe).and_then(|r| r.sky).filter(|s| s.hours > 0.0) else { return 1.0 };
+    let Some(tract) = look.land.tract_at(at) else { return 1.0 };
+    let hours = match sky.by {
+        facts::raw::SkyGives::Sun => look.land.sun_hours(tract, look.givens),
+        facts::raw::SkyGives::Wind => look.land.wind_hours(tract, look.givens),
+    };
+    hours / sky.hours
+}
+
+/// Of what a pledge would fetch, the part that a lender can count on: all of it where a court makes
+/// people pay and hand over, and less where none sits.
+pub fn by_court(look: &Look) -> f64 {
+    1.0 - look.given(&given::NO_COURT) * (1.0 - look.board.treasury.court as f64).clamp(0.0, 1.0)
+}
+
 /// Does the law keep this work for people here? Then no machine takes any of it (design page 12).
 pub fn kept(look: &Look, town: TownId, trade: TradeId, task: Task) -> bool {
     look.board.effects.keeps(town, &look.facts.trades[trade].name, Some(task))

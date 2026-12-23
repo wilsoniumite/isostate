@@ -180,7 +180,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("left", &["ore_dug"]),
     ("known", &["skill", "towns_that_know"]),
     ("taught", &["taught_by"]),
-    ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains"]),
+    ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains", "watch", "public_worth"]),
 ];
 
 pub(crate) fn view_of(measure: MeasureId) -> Option<ViewId> {

@@ -573,6 +573,9 @@ pub struct TreasuryLine {
     pub spent: Vec<(Why, Coin)>,
     pub seat: Option<TownId>,
     pub hands: f32,
+    /// How far people can count on a court to make somebody pay or hand over: 1 where there are
+    /// judges enough, 0 where there have been none for years.
+    pub court: f32,
 }
 
 /// `water`, `drains`, `schools` and `beds` are shares of what the town needs: 0 is none and
@@ -589,6 +592,16 @@ pub struct CouncilLine {
     pub schools: f32,
     pub beds: f32,
     pub parks_m2: i64,
+    /// Shares of what the town would use, as above, of what stands and has its people: constables
+    /// on their round, lit streets, stalls under a roof, seats in church, parks, and books.
+    pub watch: f32,
+    pub lit: f32,
+    pub market: f32,
+    pub church: f32,
+    pub park: f32,
+    pub library: f32,
+    /// What all that it keeps is worth to those who live there, as a share of a living.
+    pub worth: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
 }
 
