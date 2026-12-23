@@ -10,11 +10,11 @@ written in Rust, without a game engine.
 
 ## How it stands
 
-**This is a first draft of the whole program, and nothing in it has been compiled or run.**
-The definitions that join the parts were checked by the compiler before anything was written
-behind them. What stands behind them was written in one go by several builders working at the
-same time. Expect the first compile to find many small faults, and the first run to find
-larger ones. No number has been fitted yet; that comes last, over many histories at once.
+**It compiles, lives and draws, and it is not a game to play yet.** The whole program was written
+in one go from the design pages in December 2026, first compiled on the 22nd, and lived its first
+year the same evening. Towns, land, houses, markets, works, banks and screens are there and can be
+looked at. Some pieces are missing still (`ROADMAP.md` keeps the list), and until they are in, no
+number is fitted: a country of today opens well and starves within a few years.
 
 Not here yet:
 
@@ -22,7 +22,7 @@ Not here yet:
   A recorded file with the same name takes the place of the made one.
 - **The physics screen,** which is meant to come last of all.
 
-## Running it, once it compiles
+## Running it
 
 It needs [Rust](https://rustup.rs) and a graphics card. Run it from this folder. The first
 build fetches other people's libraries and takes several minutes. Play with `--release`:

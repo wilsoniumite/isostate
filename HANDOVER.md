@@ -12,8 +12,19 @@ this is yours just as much as it is mine."
 4. After every compaction, and before calling a stage done, run the workflow `zoom-out`
    (`.claude/workflows/zoom-out.js`) and log the answer in `ROADMAP.md`.
 
-What holds, in short: a toy a person can grasp over a true economy (some ten towns at the start,
-houses as large as in the earlier version). No tuning and no tests of the economy before the
-roadmap says so; smoke tests only. Causes, never caps. Builders run at effort `xhigh`.
+What holds, in short: few towns a person can grasp (some fifteen in a region) at true sizes,
+over a true economy. No tuning and no tests of the economy before the roadmap says so; smoke
+tests only. Causes, never caps. Builders run at effort `xhigh`, some eight at a time.
 The earlier version lies in `../econsimgame`: read it, never change it. What the comparison with
-it found is in `comparison/`.
+it found is in `comparison/`. The folder `game-design/` belongs to Stella and another session (the
+game above the sandbox, after the first release): leave it alone, and add files to a commit by
+name.
+
+How work goes round: a builder gets one missing piece and a copy of the project; when they are
+done their branch is merged into `merge-1` (the worktree `.claude/worktrees/merge`), built there,
+the smoke tests are run (`iso-run check --all`), pictures are looked at, and `main` is moved up
+to it. Then the copy is removed (each is some 2 GB) and its branch kept.
+
+The entries for saltpetre and explosives in `facts/` were filled in by Stella herself after a
+safety filter stopped a builder. Claude does not write, rework or explain them; they are used like
+any other good.
