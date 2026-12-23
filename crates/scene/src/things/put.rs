@@ -67,7 +67,6 @@ impl Item {
     pub fn turn(mut self, turn: u8) -> Item { self.turn = turn % 8; self }
     /// Stands at this height above the sea and not on the ground as it is.
     pub fn level(mut self, metres: f32) -> Item { self.level = Some(metres); self }
-    pub fn up(mut self, metres: f32) -> Item { self.up = metres; self }
     /// So many times as large as usual: for what has one size only and must still go into
     /// its yard.
     pub fn scaled(mut self, times: f64) -> Item { self.size = self.size.map(|s| s * times as f32); self }

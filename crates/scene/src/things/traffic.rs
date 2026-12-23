@@ -60,7 +60,6 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
     let sight = here.sight;
     let all = &sight.facts;
     let l = &sight.ways.links[id];
-    let year = here.year;
     let narrow = kind.wide_m < 5.0;
     let mut out = Vec::new();
 

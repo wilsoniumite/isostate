@@ -54,7 +54,6 @@ impl Yard {
     pub fn span(&self) -> Oblong {
         Oblong { u0: self.from[0], v0: self.from[1], u1: self.from[0] + self.wide as f64 * self.each, v1: self.from[1] + self.deep as f64 * self.each }
     }
-    pub fn free_m2(&self) -> f64 { self.closed.iter().filter(|c| !**c).count() as f64 * self.each * self.each }
 
     /// Nobody may stand here.
     pub fn close(&mut self, o: Oblong) {

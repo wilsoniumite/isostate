@@ -24,7 +24,6 @@ use crate::ground::{Scope, Taken, detail_of, side_m};
 use crate::inner::{Bench, Made, PieceBook};
 use crate::woods::Costume;
 use crate::{Eye, GroundMesh, Patch, PatchKey, Stage, When, fields, things, wild, woods};
-use base::*;
 use kit::{Kit, Piece};
 use land::Terrain;
 use record::Sight;
