@@ -41,7 +41,7 @@ When half of the chairs have real trouble at home, the council sits within the w
 
 A law is for everybody. What takes you across the Thornes' park takes the Vances across yours. A grant has one name on it. People add up what one house has been given, and they know your son-in-law as well.
 
-**No list holds all bills, and the best ones are bargained.** A law may tell trades and fortunes apart, but never towns, and what a grant gives to others, the house on it pays for. This was played. In April 1750 Judith Marlow won a potter over, and Caleb Thorne's toll road fell, six to six. "Is there still supper?" he asked. Over the goose he told her, quite kindly, that in May he would stand on her new bridge and let nothing across, until she was as much out of pocket as he was, £420. She said:
+**No list holds all bills, and the best ones are bargained.** A law cannot name a town. It can say *whoever digs* or *whoever has more than a hundred acres.* A grant can name anybody, but what it gives to others, the house on it pays for. This was played. In April 1750 Judith Marlow won a potter over, and Caleb Thorne's toll road fell, six to six. "Is there still supper?" he asked. Over the goose he told her, quite kindly, that in May he would stand on her new bridge and let nothing across, until she was as much out of pocket as he was, £420. She said:
 
 > "I don't hate your road! I hate the gate. What if it were a road with a cheaper gate, that pays you back what you put in and then stops? And my brother's stretch to Skell on the end of it."
 

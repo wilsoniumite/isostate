@@ -62,7 +62,7 @@ You asked for ways to help the company decide more wisely. One is **sooner:** yo
 
 The other is who sits there. About seven times in a life a place falls empty. Whoever has more of the other four fills it, and if nobody has, the best offer does. In 1836 it was the engineer's. Will Garth had a boiler burst beside him at twenty, and never takes a way that has not run elsewhere for ten years. Hannah Pryce, at twenty, saw her father's mill struck out for Anna's old furnace. She takes anything new for half of what others ask of it. Want a bolder company? Give Hannah the job.
 
-In one of tonight's games a chief died, and a Mr Voss with beautiful gloves wanted his place. The player went to stand beside the dead man's niece, who had once lost a post because she could read upside down. What was that paper in his hand? "It says *flatter her,*" says Betty, without turning her head. "And then a price. It's less than you'd think." She got the place.
+In the [warm evening](table/evenings/1-the-warm-judith.md) at the table a chief died, and a Mr Voss with beautiful gloves wanted his place. The player went to stand beside the dead man's niece, who had once lost a post because she could read upside down. What was that paper in his hand? "It says *flatter her,*" says Betty, without turning her head. "And then a price. It's less than you'd think." She got the place.
 
 **One of the family** counts like any chief. Strike out cousin Thomas's line, and he is against you on Monday at the table and on Sunday over the potatoes. **A program** is nobody's and against nobody. What you strike from its line goes to all owners alike, and it says no to whatever does not pay. With three of them you can never lose the table, and never ask it for anything.
 

@@ -92,12 +92,12 @@ What the sums say of the **fourth draft,** 200 lives of each kind, thirty years,
 
 Twice by hand and twice by talking, all in the night of the 23rd.
 
-- **[Thirteen springs](played-6-thirteen-springs.md), 1800 to 1812.** A bill every fourth spring is worth scheming for, and most of the other springs matter too. But every promise was signed for one winter, so no price ever surprised anybody. "Nothing is hanging over them." *Mended in 14:* what is done every year is promised for four years at least.
+- **[Thirteen springs](played-6-thirteen-springs.md), 1800 to 1812.** A bill every fourth spring is worth scheming for, and most of the other springs matter too. But every promise was signed for one winter, so no price ever surprised anybody. "Nothing is hanging over them," the player reported. *Mended in 14:* what is done every year is promised for four years at least.
 - **[Out of the company](played-5-out-of-the-company.md), 1842 to 1845.** Eighteen months, and a chapter one would tell. But the company did better without her, and it was a relief. *Mended in 39:* whoever takes your table strikes lines, before your eyes.
 - **[The warm Judith](../table/evenings/1-the-warm-judith.md), 1750 to 1757.** Eleven promises, none broken. A law about pumps made coal dear, and so the cheap coal she had promised a potter cost her more than twice as much. That is the whole loop, and nobody had planned it.
 - **[The cold Judith](../table/evenings/2-the-cold-judith.md), 1750 to 1758.** Told to win cheaply, she had three houses sign for a bill they had not read, and the bill said that only the Marlows lay bills. By 1755 she ruled the region. *Mended in 4 and 42.*
 
-What the two evenings said to the five questions:
+What the two players said to the five questions, at the end of the evening or in their reports afterwards:
 
 | | The warm one | The cold one |
 |---|---|---|

@@ -29,18 +29,18 @@ If one of them dies, the next one is: Oldmouth, Mrs Shaw's brother Amos Legge (*
 |---|---|---|---|
 | Oldmouth | Uncle Simon, there 12 years | Marlow | a person, 7 |
 | Stratmoor | Aunt Dorothy, there 22 years | Marlow | a person, 7 |
-| Skell | Josiah's promise: a bridge at the ford, before the winter of 1751 | Marlow | 8, and 9 next year |
+| Carr | Josiah's promise: a corn hall, before the harvest of 1751 | Marlow | 4 |
 | Garing | Miles is a Thorne | Thorne | a person, 7 |
 | Wick | A tenant | Thorne | a person, 7 |
 | Fenwick | A sluice by 1753 | Thorne, a promise | 7 (counts double: 14) |
 | Cragness | A light on the point by 1752 | Vance, a promise | 9 |
 | Blackford | Joseph is an Ashby | Ashby | a person, 7 |
 | Lodegate | Mrs Rudd was an Ashby, there 11 years | Ashby | a person, 7 |
-| Carr, Estham, Clayford | Nobody | | |
+| Skell, Estham, Clayford | Nobody | | |
 
 **The dinner.** The evening before the council sits, it dines with the house that holds most chairs. Marlows and Thornes have three each, and a draw leaves it where it was: at the Thornes', under six dead Thornes, with mutton. Whoever sits beside the host comes in the morning for whatever they would shrug at. A promise beats that, coin does not. And that house may lay a bill halfway between its own springs (the Thornes in 1751 and 1755, the Marlows in 1752 and 1756). When it moves to her table for the first time, take your time over it.
 
-**A person** brings a chair for what it would gain by or shrug at. They bring it against its own people only when the head has spent the winter beside them, and then not again for seven years.
+**A person** brings a chair for what it would gain by or shrug at. They bring it against its own people only when the head has spent the winter beside them, for one bill, both springs, and then not again for seven years.
 
 ## The family table
 
@@ -66,7 +66,7 @@ One of the first three is the player. The other two keep their gifts asleep and 
 
 ## The company
 
-It earns £1,860. Half goes to the owners: £930, of which the house's part feeds the house. The house has **75 parts of a hundred,** two partners the rest (the widow Lunn of Carr and old Dr Pell). One part is worth £150. Parts leave the family only to settle the treasurer's page, or for a loan that was not paid. Below 50 she may not strike a line without three chiefs.
+It earns £1,860. Half goes to the owners: £930, of which the house's part feeds the house. The house has **75 parts of a hundred,** two partners the rest (the widow Lunn of Carr and old Dr Pell). One part is worth £150. Parts leave the family only to settle the treasurer's page, or for a loan that was not paid. At 50 or below she may not strike a line without three chiefs.
 
 | Chief | Age | Sits at | Line in 1750 | £ | Then he wants |
 |---|---|---|---|---|---|
@@ -90,7 +90,7 @@ It earns £1,860. Half goes to the owners: £930, of which the house's part feed
 |---|---|
 | **In the chest** | £90 |
 | **The name** | Good for 25 men, which is £400 in the dearest year, and five times that in all. Twice as much where one of the family lives |
-| **Promises** | One of the head's three places is taken by the bridge. The paper says £400. The builder asks £366 if it is ordered this January. Later he asks what the sealed page says |
+| **Promises** | One of the head's three places is taken by the corn hall. The paper says £400. The builder asks £390 if it is ordered this January. Later he asks what the sealed page says. (Backs can be found in place of coin: if she stands there and the town helps, a third less.) |
 | **The drawer** | Bills 21 to 30, or anything the player thinks of |
 
 ## What a town would take
@@ -110,7 +110,7 @@ Point at anything, and it has a worth. These are ready made. *Days* is what it i
 | B1 | Blackford | A fulling dam | 5 | 450 built | Timber |
 | B2 | | Flour at last year's price | 6 | 60 a year | Bread |
 | B3 | | A carrier to Oldmouth twice a week | 2 | 45 a year | Oats |
-| C1 | Carr | A corn hall | 5 | 450 built | Timber |
+| C1 | Carr | A bridge below the market | 5 | 450 built | Timber |
 | C2 | | Its carters keep our ore | 5 | 120 a year | Oats |
 | C3 | | A paved yard before the market | 3 | 140 built | Carting |
 | R1 | Stratmoor | A bridge at the fold | 3 | 180 built | Timber |

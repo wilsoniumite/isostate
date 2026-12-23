@@ -7,9 +7,9 @@ For the host. In days a year, for those with a voice in each town. A nought is a
 | | Bill | Old | Gar | Ske | Bla | Car | Str | Est | Fen | Cra | Lod | Cla | Wic | Mar | Tho | Van | Ash |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | **The Thornes: 1753, 1757** | | | | | | | | | | | | | | | | |
-| 1 | A toll road Carr to Oldmouth, past Garing (grant). *Won its first spring in 1749* | 0 | +2 | +4 | −2 | +12 | 0 | +3 | +9 | 0 | −3 | 0 | 0 | −150 | +420 | +60 | −20 |
+| 1 | A toll road Carr to Oldmouth, past Garing (grant) | 0 | +2 | +4 | −2 | +12 | 0 | +3 | +9 | 0 | −3 | 0 | 0 | −150 | +420 | +60 | −20 |
 | 2 | Commons are fenced where the owners ask | 0 | +4 | −2 | −2 | +6 | +7 | 0 | +5 | −2 | −2 | −2 | +9 | −40 | +350 | 0 | −60 |
-| 3 | What lies under a field is the landowner's | −1 | +6 | +9 | −1 | 0 | +1 | +1 | 0 | −1 | +8 | −2 | 0 | −220 | +260 | 0 | 0 |
+| 3 | What lies under a field is the landowner's. *Won its first spring in 1749* | −1 | +6 | +9 | −1 | 0 | +1 | +1 | 0 | −1 | +8 | −2 | 0 | −220 | +260 | 0 | 0 |
 | 4 | A bounty on corn that is sent abroad | +3 | +1 | −3 | −3 | +6 | 0 | −1 | +6 | −1 | −2 | −2 | +4 | −60 | +300 | +80 | −90 |
 | 5 | The poor go back where they were born | +2 | −2 | −3 | +1 | +2 | −1 | +3 | −1 | −1 | −2 | 0 | −1 | −30 | +90 | 0 | +40 |
 | 6 | A market at Wick, in place of Carr's (grant) | −1 | +2 | 0 | 0 | −6 | +1 | −2 | +2 | 0 | 0 | 0 | +30 | 0 | +140 | 0 | 0 |
