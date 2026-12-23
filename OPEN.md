@@ -151,8 +151,6 @@ what else is open stands here as well:
   roads a little: at Reedlinn a single arm stands out.
 * **The court and the library look like the town hall**, so that a town of 20,000 has two or three with
   the same bell turret by its market. Their own houses come with the branch of drawn pieces.
-* **A village lane that wades a river inside a town runs out into the water as a spit of earth**
-  (Cloverford, planet 7, 120 by 160 km, from the third day on).
 * **Between the towers and the terraces there is only a thin belt of flats.** Round a court (4 to 6
   storeys) they win over a terrace only where a room saves some 85 hours a year, one street in
   twenty about 1900, and offices take many of those: 60 blocks, two rooms in a hundred, in a city of
