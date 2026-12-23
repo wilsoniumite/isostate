@@ -172,7 +172,7 @@ fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost
 
 /// Years until a house has to be built anew. The walls are written first; when they are
 /// through the house is.
-fn walls_last(all: &Catalogue, b: &Build, wall: Option<MaterialId>) -> f64 {
+pub(crate) fn walls_last(all: &Catalogue, b: &Build, wall: Option<MaterialId>) -> f64 {
     let Some(p) = b.parts.first() else { return 60.0 };
     p.ways.iter().find(|w| w.material == wall).or(p.ways.first()).map_or(p.years, |w| cost::lasts(all, p, w)).max(10.0)
 }

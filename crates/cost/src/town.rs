@@ -60,7 +60,6 @@ pub(crate) struct Sheet {
     fetched: Slots,
     hired: Slots,
     wheels: OnceLock<Option<Wheels>>,
-    soon: OnceLock<Box<[bool]>>,
     choices: Box<[OnceLock<Option<Box<Choices>>>]>,
     raised: Box<[OnceLock<Option<Box<Raised>>>]>,
     pub masonry: OnceLock<Option<MaterialId>>,
@@ -168,7 +167,6 @@ impl Sheet {
             fetched: Slots::new(facts.goods.len()),
             hired: Slots::new(page.packed.kinds.len()),
             wheels: OnceLock::new(),
-            soon: OnceLock::new(),
             choices: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
             raised: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
             masonry: OnceLock::new(),
@@ -313,36 +311,43 @@ impl<'t> Town<'t> {
     ///
     /// Before the first market nothing has ever been sold, and the cost is all there is.
     pub fn soon(&self, good: GoodId) -> bool {
-        self.sheet.soon.get_or_init(|| self.within_a_season())[good.index()]
+        self.is_there(good) || (self.costs.get(good.index()).is_some_and(|c| c.soon) && !self.in_vain(good)) || !self.page.has_traded(&self.look)
     }
 
-    fn within_a_season(&self) -> Box<[bool]> {
+    fn is_there(&self, good: GoodId) -> bool {
+        self.price(good).is_some() || self.offered(good).is_some() || self.lately(good).is_some() || self.brought(good).can()
+    }
+
+    /// Somebody could make it, and for a month people have asked for it and gone home without: then
+    /// nobody does.
+    fn in_vain(&self, good: GoodId) -> bool {
+        self.wares.get(self.facts().find.good_ware[good].index()).is_some_and(|w| w.unmet.is_some() && !w.sold.is_some() && w.price.is_none() && w.next.is_none())
+    }
+
+    /// What could be made here within a season, for the page of costs (`CostLine::soon`). `own` is
+    /// what each good costs to make here, as far as it can be.
+    pub fn within_a_season(&self, own: &dyn Fn(GoodId) -> bool) -> Vec<bool> {
         let (facts, packed) = (self.facts(), self.packed);
-        if !self.page.has_traded(&self.look) { return vec![true; facts.goods.len()].into(); }
-        // Somebody could make it, and for a month people have asked for it and gone home without:
-        // then nobody does.
-        let in_vain = |g: GoodId| self.wares.get(facts.find.good_ware[g].index()).is_some_and(|w| w.unmet.is_some() && !w.sold.is_some() && w.price.is_none() && w.next.is_none());
+        let (made, dug) = self.page.done_in(&self.look, self.id);
         // Timber, straw and hides come from the land here, and from no bench.
-        let grows = |g: GoodId| facts.find.made_by[g].is_empty() && self.own(g).is_finite() && !in_vain(g);
-        let there = |g: GoodId| grows(g) || self.price(g).is_some() || self.offered(g).is_some() || self.lately(g).is_some() || self.brought(g).can();
-        let mut soon: Box<[bool]> = facts.goods.ids().map(there).collect();
+        let grows = |g: GoodId| facts.find.made_by[g].is_empty() && own(g);
+        let can: Vec<RecipeId> = packed.order.iter().copied().filter(|id| {
+            let (r, flat) = (&facts.recipes[*id], &packed.recipes[id.index()]);
+            let here = made.binary_search(id).is_ok() || match r.plant {
+                // Whoever holds the fields can turn to anything that grows there.
+                Some(b) => facts.builds[b].kind == BuildKind::Farm,
+                None => flat.digs.is_none() || r.makes.iter().any(|m| dug.contains(&m.0)),
+            };
+            here && !r.forbidden && !self.in_vain(r.main()) && self.knows(flat.knows.of(&packed.ideas))
+        }).collect();
+        let mut soon: Vec<bool> = facts.goods.ids().map(|g| self.is_there(g) || grows(g)).collect();
         // Goods before what is made of them, as far as that goes. A second round finds the few
         // that go into each other.
         for _ in 0..2 {
-            for id in &packed.order {
-                let r = &facts.recipes[*id];
-                let flat = &packed.recipes[id.index()];
+            for r in can.iter().map(|id| &facts.recipes[*id]) {
+                if !r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]) { continue; }
                 // What falls off beside it comes in crumbs, unless nothing else gives it.
-                let gives = || r.makes.iter().enumerate().filter(|(n, m)| *n == 0 || !packed.sought[m.0.index()]).map(|(_, m)| m.0.index());
-                if r.forbidden || gives().all(|m| soon[m]) { continue; }
-                let stands = self.page.is_done(&self.look, self.id, *id);
-                let at_home = match r.plant {
-                    // Whoever holds the fields can turn to anything that grows there.
-                    Some(b) => facts.builds[b].kind == BuildKind::Farm,
-                    None => flat.digs.is_none() || r.makes.iter().any(|m| self.page.is_dug(&self.look, self.id, m.0)),
-                };
-                let can = (stands || at_home) && !in_vain(r.main()) && self.knows(flat.knows.of(&packed.ideas)) && r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]);
-                if can { gives().for_each(|m| soon[m] = true); }
+                for (n, m) in r.makes.iter().enumerate() { if n == 0 || !packed.sought[m.0.index()] { soon[m.0.index()] = true; } }
             }
         }
         soon

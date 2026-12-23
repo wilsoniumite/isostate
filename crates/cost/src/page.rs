@@ -31,7 +31,6 @@ use facts::{Medium, Travels};
 use land::Terrain;
 use rayon::prelude::*;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
@@ -70,7 +69,7 @@ pub(crate) struct Page {
     works_at: OnceLock<Vec<(SiteId, WorksId)>>,
     /// What is made in which town by a works that stands, whether it is at work today or cold;
     /// and what its villages dig.
-    done: OnceLock<(BTreeSet<(TownId, RecipeId)>, BTreeSet<(TownId, GoodId)>)>,
+    done: OnceLock<(Vec<Vec<RecipeId>>, Vec<Vec<GoodId>>)>,
     /// Whether a pipe stands anywhere, and whether a wire does.
     led: [OnceLock<bool>; 2],
     /// One for every town on the board, and one for places that are no town yet.
@@ -214,23 +213,24 @@ impl Page {
     /// Has anybody ever sold anything? Not on the first morning.
     pub fn has_traded(&self, look: &Look) -> bool { !self.towns_by_ware(look).sellers.towns.is_empty() }
 
-    fn done(&self, look: &Look) -> &(BTreeSet<(TownId, RecipeId)>, BTreeSet<(TownId, GoodId)>) {
-        self.done.get_or_init(|| {
-            let stand = |w: &board::WorksLine| matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Cold);
-            let made = look.board.works.iter().filter(|(_, w)| stand(w)).flat_map(|(_, w)| w.makes.iter().map(|m| (w.town, m.recipe))).collect();
-            let dug = look.board.commons.iter().filter_map(|c| {
-                let ore = look.land.beds.get(c.bed)?.bed.ore;
-                Some((c.town, look.facts.ores.get(ore)?.good))
-            });
-            (made, dug.collect())
-        })
+    /// What the works of a town do, those that are at work and those that stand cold; and what its
+    /// villages dig for themselves.
+    pub fn done_in(&self, look: &Look, town: TownId) -> (&[RecipeId], &[GoodId]) {
+        let (made, dug) = self.done.get_or_init(|| {
+            let towns = look.board.towns.len();
+            let (mut made, mut dug) = (vec![Vec::new(); towns], vec![Vec::new(); towns]);
+            for (_, w) in look.board.works.iter().filter(|(_, w)| matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Cold)) {
+                if let Some(list) = made.get_mut(w.town.index()) { list.extend(w.makes.iter().map(|m| m.recipe)); }
+            }
+            for c in &look.board.commons {
+                let good = look.land.beds.get(c.bed).and_then(|b| look.facts.ores.get(b.bed.ore)).map(|o| o.good);
+                if let (Some(good), Some(list)) = (good, dug.get_mut(c.town.index())) { list.push(good); }
+            }
+            made.iter_mut().for_each(|l: &mut Vec<RecipeId>| { l.sort_unstable(); l.dedup(); });
+            (made, dug)
+        });
+        (made.get(town.index()).map_or(&[], |l| l), dug.get(town.index()).map_or(&[], |l| l))
     }
-
-    /// Does a works that stands in a town do this?
-    pub fn is_done(&self, look: &Look, town: TownId, recipe: RecipeId) -> bool { self.done(look).0.contains(&(town, recipe)) }
-
-    /// Do the villages of a town dig this for themselves?
-    pub fn is_dug(&self, look: &Look, town: TownId, good: GoodId) -> bool { self.done(look).1.contains(&(town, good)) }
 
     pub fn sheet(&self, look: &Look, town: TownId) -> &Sheet {
         let row = town.index().min(self.towns.len() - 1);

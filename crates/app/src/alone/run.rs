@@ -369,6 +369,20 @@ fn debts(world: &World, setup: &Setup) {
         );
     }
 
+    // Houses: how many, and how far they are on the way from sound to fallen, those that are lived in
+    // and those that stand empty.
+    let (mut lived, mut empty, mut worn, mut fallen) = (0u64, 0u64, [0.0f64; 2], 0u64);
+    for (_, s) in world.land().streets.iter().filter(|(_, s)| s.gone.is_none()) {
+        for h in &s.houses {
+            (lived, empty) = (lived + (h.count - h.empty) as u64, empty + h.empty as u64);
+            worn[0] += h.worn[0] as f64 * (h.count - h.empty) as f64;
+            worn[1] += h.worn[1] as f64 * h.empty as f64;
+        }
+        fallen += s.fallen.iter().map(|f| f.count as u64).sum::<u64>();
+    }
+    let share = |i: usize, n: u64| worn[i] / 10.0 / n.max(1) as f64;
+    println!("\n  Houses: {lived} lived in, {:.0}% worn; {empty} empty, {:.0}% worn; walls of {fallen} that fell", share(0, lived), share(1, empty));
+
     let gone = |who: Party| match who {
         Party::Nobody => true,
         Party::Works(id) => board.works.get(id).is_some_and(|w| w.state == board::WorksState::Gone),

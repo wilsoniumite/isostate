@@ -350,8 +350,10 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
         let (keep, warm) = old.map_or((0.0, t.usual_warm as f64), |x| (x.keep as f64, x.warm as f64));
         let better = t.usual_warm as f64 - warm + a.saves as f64 - t.usual_saves as f64;
-        // Its walls have so many years left; then it is worth its ground.
-        let left = (b.parts.first().map_or(60.0, |p| p.years) - age as f64).max(5.0);
+        // Its walls have so many years left, fewer where nobody has mended it; then it is worth its
+        // ground.
+        let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
+        let left = ((homes::walls_last(look.facts, b, h.material) - age as f64) * (1.0 - gone.min(1.0))).max(5.0);
         let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
         let Some(purse) = today::purse_in(look, h.owner, a.town) else { continue };
         let Some(who) = as_builder(look, today, a.town, h.owner, look.books.coin(purse).to_f64() * look.given(&PUTS_AGAIN)) else { continue };

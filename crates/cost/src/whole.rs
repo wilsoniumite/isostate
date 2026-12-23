@@ -379,8 +379,9 @@ impl<'c> Closing<'c> {
             let known = town.hours_in(good);
             if known > 0.0 { known } else { self.had[good.index()].each * a_pound }
         };
-        let line = |made: &Option<Made>| {
-            let Some(m) = made else { return CostLine::default() };
+        let soon = town.within_a_season(&|g| self.made[g.index()].is_some());
+        let line = |(made, soon): (&Option<Made>, bool)| {
+            let Some(m) = made else { return CostLine { soon, ..CostLine::default() } };
             let goods = match m.recipe {
                 Some(id) => facts.recipes[id].takes.iter().map(|(g, n)| n * hours_in(*g)).sum::<f64>() * m.share,
                 None => m.sum.goods * a_pound,
@@ -391,9 +392,10 @@ impl<'c> Closing<'c> {
                 recipe: m.recipe,
                 parts: m.sum.parts(),
                 hours: (goods + bought + m.sum.wages / town.sheet.common) as f32,
+                soon,
             }
         };
-        self.made.iter().map(line).collect()
+        self.made.iter().zip(soon).map(line).collect()
     }
 }
 

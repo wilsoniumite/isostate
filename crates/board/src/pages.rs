@@ -253,6 +253,8 @@ pub struct CostLine {
     pub parts: CostParts,
     /// Hours of common work in it when everything is followed to the ground.
     pub hours: f32,
+    /// Could somebody here make it within a season, with what stands here and of what is to be had?
+    pub soon: bool,
 }
 
 /// Pounds for one measure, taken apart. They add up to the cost.
