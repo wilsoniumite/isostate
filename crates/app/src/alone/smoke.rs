@@ -272,8 +272,8 @@ fn together() -> Result<String, String> {
     Ok(said.join(", "))
 }
 
-/// With all that is ever known a machine or a model does a part of a clerk's hour. Under the law
-/// that keeps it for people hands do all of it, and after the law is gone the machine is back.
+/// With all that is ever known machines do a part of a clerk's hour and of a weaver's. Under the
+/// law that keeps it for people hands do all of it, and after the law is gone the machine is back.
 fn kept_work() -> Result<String, String> {
     use facts::Task;
     let setup = &common()?.setup;
@@ -281,19 +281,25 @@ fn kept_work() -> Result<String, String> {
     live(&mut world, 10, setup)?;
     let town = taught(&mut world, i32::MAX, setup)?;
     live(&mut world, 1, setup)?;
-    let (Some(clerk), Some(law)) = (setup.facts.trade("clerk"), setup.facts.find.law.get("kept_work").copied()) else { return Ok("there is no such law".to_string()) };
+    let Some(law) = setup.facts.find.law.get("kept_work").copied() else { return Ok("there is no such law".to_string()) };
     let answers = setup.facts.laws[law].answers.iter().map(|a| a.name.as_str());
     let at = |name: &str| answers.clone().position(|a| a == name).map(|a| a as u8).ok_or(format!("the law has no answer \"{name}\""));
-    let (free, named) = (at("none")?, at("named_tasks")?);
-    let mut hands = Vec::new();
-    for answer in [free, named, free] {
-        let edit = Edit { day: world.today(), what: EditWhat::Law { law, answer }, off: false };
-        world.day(&[edit]).map_err(|why| why_stopped(&why, setup, world.board()))?;
-        live(&mut world, 1, setup)?;
-        hands.push(world.an_hour(town, clerk, Task::Clerking).1);
+    let free = at("none")?;
+    let mut said = Vec::new();
+    for (kept, trade, task) in [("named_tasks", "clerk", Task::Clerking), ("the_crafts", "weaver", Task::Tending)] {
+        let (Some(who), kept) = (setup.facts.trade(trade), at(kept)?) else { continue };
+        let mut hands = Vec::new();
+        for answer in [free, kept, free] {
+            let edit = Edit { day: world.today(), what: EditWhat::Law { law, answer }, off: false };
+            world.day(&[edit]).map_err(|why| why_stopped(&why, setup, world.board()))?;
+            live(&mut world, 1, setup)?;
+            hands.push(world.an_hour(town, who, task).1);
+        }
+        let line = format!("hands in the hour of a {trade}: {:.2} freely, {:.2} under the law, {:.2} after it", hands[0], hands[1], hands[2]);
+        if !(hands[0] < 0.99 && hands[1] > 0.999 && hands[2] < 0.99) { return Err(line); }
+        said.push(line);
     }
-    let said = format!("hands in a clerk's hour: {:.2} freely, {:.2} under the law, {:.2} after it", hands[0], hands[1], hands[2]);
-    if hands[0] < 0.99 && hands[1] > 0.999 && hands[2] < 0.99 { Ok(said) } else { Err(said) }
+    Ok(said.join("; "))
 }
 
 /// One world lives on, and a copy that was put away and read back lives beside it. The day is
