@@ -221,7 +221,7 @@ impl<'a> Names<'a> {
         const AMONG_M: f64 = 900.0;
         let b = &self.sight?.board;
         let (far, v) = b.villages_alive().map(|(id, v)| (v.at.far(at), id)).filter(|v| v.0 < AMONG_M).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
-        b.towns_alive().all(|(_, t)| t.middle.far(at) > far && t.is_out(at)).then_some(v)
+        b.towns_alive().all(|(_, t)| t.middle.far(at) > far).then_some(v)
     }
 
     /// The town whose middle lies nearest.
