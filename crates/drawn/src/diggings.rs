@@ -13,7 +13,7 @@ use crate::old::{Greenery, MeshBuf, Rgba, Seed, Site};
 use crate::stuff::palette;
 use crate::taken::{METRE, Taking, centred, units};
 use glam::{Quat, Vec3};
-use kit::{Detail, Ink, Mesh, MinePart};
+use kit::{Detail, Ink, Mesh, MinePart, WayPart};
 
 /// Builds with the pen of the old diggings. What lies flat on the ground there is stained earth,
 /// and the ground is the scene's.
@@ -57,8 +57,12 @@ pub(crate) fn make(m: &MinePart, turn: u8, detail: Detail) -> Option<Mesh> {
             let to = centred(&b, front)?;
             plain(b, Taking { scale: [METRE * 1.8, METRE * 1.5], ..to })
         }
-        // Of a level driven into a hillside nobody had drawn the mouth.
-        MinePart::Adit => None,
+        // The mouth of a canal's tunnel, brought down to the height of a man with a barrow.
+        MinePart::Adit => {
+            let mut m = crate::ways::make(&WayPart::TunnelMouth { rail: false, decade: 180, ink: Ink::GreyStone }, turn, detail)?;
+            for p in &mut m.points { *p = p.map(|v| v * 0.72); }
+            Some(m)
+        }
         MinePart::Derrick { decade } => {
             let rig = match decade { ..186 => Fitted::Pole, 186..189 => Fitted::Timber, _ => Fitted::Steel };
             plain(penned(detail, |p| wells::well(p, Well::Oil, rig, phase, *palette().ground.yard_earth)), nose)

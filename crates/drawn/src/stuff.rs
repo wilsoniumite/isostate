@@ -8,7 +8,7 @@ use crate::old::houses::roof::{Cover, Roof};
 use crate::old::houses::{Street, Told};
 use crate::old::{Colour, Palette, Rgba, Seed};
 use crate::taken::marks;
-use kit::Ink;
+use kit::{Dye, Ink, Mesh};
 use std::sync::OnceLock;
 
 /// The old palette with a mark on whatever is glass, metal or fire, and on whatever belongs to the
@@ -142,4 +142,45 @@ pub(crate) fn dress(wall: Ink, roof: Ink, year: i32, framed: bool, own: u32, row
         _ => of(&[p.roofs.tile_red, p.roofs.tile_orange, p.roofs.tile_red, p.roofs.tile_dark], own),
     };
     Dress { wall: *col, tile: *tile, palette: p, street: Street { family, told: Some(told) }, roof: Roof { cover, weathering: if alike { of(&[0, 1, 1, 2], row) } else { weathering } }, upland: stone }
+}
+
+/// A stand-in beside a drawn house: brick is the same brick and slate the same slate, a little
+/// darker toward the ground. What grows, moves or changes with the year keeps its ink.
+pub(crate) fn of_the_same_stuff(mut m: Mesh) -> Mesh {
+    let p = palette();
+    let (b, s, g) = (&p.brick, &p.stone, &p.modern);
+    let own = |ink: Ink| -> Option<(Rgba, bool)> {
+        Some(match ink {
+            Ink::RedBrick => (*b.red, true),
+            Ink::DarkBrick => (*b.dark, true),
+            Ink::GreyStone => (*s.works, true),
+            Ink::PaleStone => (*s.limestone, true),
+            Ink::Plaster => (*p.walls.cream, true),
+            Ink::Limewash => (*p.walls.limewash, true),
+            Ink::Concrete => (*g.concrete, true),
+            Ink::Timber => (*p.timber.planks, true),
+            Ink::DarkTimber => (*p.timber.headframe, true),
+            Ink::Slate => (*p.slate.house, false),
+            Ink::RedTile => (*p.roofs.tile_red, false),
+            Ink::Thatch => (*p.thatch.farmhouse, false),
+            Ink::Tin => (*g.shed_roof, false),
+            Ink::Tar => (*g.felt, false),
+            Ink::Iron => (*p.iron.plate, false),
+            Ink::Steel => (*p.iron.steelwork, false),
+            Ink::Glass => (*p.glass.window, false),
+            Ink::Paint1 => (*g.panels[1], false),
+            Ink::Paint2 => (*g.panels[0], false),
+            Ink::Paint3 => (*g.panels[2], false),
+            _ => return None,
+        })
+    };
+    let high = m.points.iter().map(|q| q[1]).fold(0.0f32, f32::max);
+    for (i, dye) in m.dyes.iter_mut().enumerate() {
+        let Dye::Ink(ink) = *dye else { continue };
+        let Some((c, wall)) = own(ink) else { continue };
+        // Only what is as high as a room has a foot that the rain splashes.
+        let k = if wall && high > 2.5 && m.points[i][1] < 0.3 && m.faces[i][1].abs() < 0.5 { 0.84 } else { 1.0 };
+        *dye = crate::taken::dye([c[0] * k, c[1] * k, c[2] * k, c[3]]);
+    }
+    m
 }

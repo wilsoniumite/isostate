@@ -5,7 +5,7 @@
 //! Knows: how each piece of the kit is put together from the old generators.
 //! Does not know: the economy, places, the graphics card.
 //! Promises: the same [`kit::Piece`] is the same mesh, always. Whatever nobody has drawn yet
-//! comes out as the bare block of [`kit::Plain`].
+//! comes out as the bare block of [`kit::Plain`], in the colours of its drawn neighbours.
 //!
 //! # How a piece comes about
 //!
@@ -55,7 +55,7 @@ impl Kit for Drawn {
             PieceWhat::Ruin { wide, deep, tall } => diggings::ruin(*wide, *deep, *tall, turn, detail),
             _ => None,
         };
-        drawn.unwrap_or_else(|| Plain.make(piece, detail))
+        drawn.unwrap_or_else(|| stuff::of_the_same_stuff(Plain.make(piece, detail)))
     }
 
     fn stands_on(&self, piece: &Piece) -> [f32; 2] {

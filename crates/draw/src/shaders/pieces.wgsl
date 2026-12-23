@@ -159,6 +159,8 @@ fn stand_in_sun(in: PieceIn) -> @builtin(position) vec4<f32> {
 fn paint(in: PieceOut) -> @location(0) vec4<f32> {
     let n = normalize(in.up);
     let night = scene.sunlight.w;
+    // Which way the wall looks in the piece's own measure.
+    let wall = abs(cross(dpdx(in.own), dpdy(in.own)));
     var col = in.dye;
     var light = in.how.y;
     let glass = in.ink == 16u || in.ink == 17u || in.ink == GLASS;
@@ -190,8 +192,12 @@ fn paint(in: PieceOut) -> @location(0) vec4<f32> {
     }
     if (glass && night > 0.0) {
         // Behind some windows somebody is up. Which ones is the window's own chance.
-        let pane = floor(in.own / vec3<f32>(5.5, 6.5, 5.5));
-        let awake = hash(vec2<f32>(pane.x * 7.0 + pane.z * 3.0 + 400.0, pane.y * 5.0 + floor(in.weather.z * 255.0) + 40.0));
+        // It is told from the next along the wall and up it, and by the side of the house. Counting
+        // through the wall as well made a pane flicker wherever a wall lay just on a line.
+        let along = wall.z > wall.x;
+        let out_of = select(in.own.x, in.own.z, along);
+        let pane = floor(vec3<f32>(select(in.own.z, in.own.x, along) / 5.5, in.own.y / 6.5, select(1.0, 3.0, along) + step(0.0, out_of)));
+        let awake = hash(vec2<f32>(pane.x * 7.0 + pane.z * 3.0 + 400.0, pane.y * 5.0 + floor(in.weather.z * 255.0 + 0.5) + 40.0));
         let home = (in.more & 0x2000000u) != 0u;
         // Where light is dear few sit up by it, and what they have is small and red.
         let by = (in.more >> 26u) & 3u;

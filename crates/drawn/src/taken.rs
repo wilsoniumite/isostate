@@ -42,6 +42,9 @@ fn written(light: f32) -> u8 {
     (s * 255.0).round() as u8
 }
 
+/// A colour of the old palette with its mark, as one of the kit.
+pub(crate) fn dye(c: Rgba) -> Dye { Dye::Own([written(c[0]), written(c[1]), written(c[2])], behaves(c[3])) }
+
 /// Which way round a thing was built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Faces {
