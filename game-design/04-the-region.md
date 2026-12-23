@@ -25,7 +25,7 @@ Anything else that moves it is a **hold,** and only the strongest counts. If it 
 | Cragness | 0 | **Coin:** the Thornes' £40 | 5 : 5 |
 | Clayford | 0 | **Coin:** Tobias's £30 | **6 : 5** |
 
-Blackford stays at home. **Coin is quick and weak.** It fetches, for one spring, somebody who would have stayed at home and whom nothing else holds. **The others can be used up.** Lodegate's thanks are worth 2 after today. Aunt Dorothy brings Stratmoor every year for whatever it gains by or shrugs at. Against its own brook she brings it because Tobias sat at her fire all winter and heard about the brook every evening. She sees this one bill through, both springs, and then no other before 1774.
+Blackford stays at home. **Coin is quick and weak.** It fetches, for one spring, somebody who would have stayed at home and whom nobody holds who minds about the bill. **The others can be used up.** Lodegate's thanks are worth 2 after today. Aunt Dorothy brings Stratmoor every year for whatever it gains by or shrugs at. Against its own brook she brings it because Tobias sat at her fire all winter and heard about the brook every evening. She sees this one bill through, both springs, and then no other before 1774.
 
 ## Whose spring it is
 
