@@ -38,7 +38,9 @@ static BEDS: [Bed; MANY] = [
     Bed { name: "nature/farmyard", near: 0.35, far: 0.0, much: |h| h.fields * h.fields, when: ALWAYS },
     Bed { name: "nature/sea", near: 0.8, far: 0.45, much: |h| h.sea * (0.5 + 0.5 * h.wind), when: ALWAYS },
     Bed { name: "nature/river", near: 0.7, far: 0.0, much: |h| h.river, when: ALWAYS },
-    Bed { name: "nature/rain", near: 0.8, far: 0.25, much: ALWAYS, when: |h| h.rain },
+    // As in the picture it falls whenever the month has rain, thinly in most. So a thin rain
+    // has to be soft: here loudness follows the share itself, and not its root.
+    Bed { name: "nature/rain", near: 0.8, far: 0.25, much: ALWAYS, when: |h| h.rain * h.rain },
     Bed { name: "town/harbour", near: 0.6, far: 0.05, much: |h| h.harbour, when: ALWAYS },
     // Steam goes from the yards in the same years as from the lines.
     Bed { name: "town/railway", near: 0.4, far: 0.03, much: |h| h.trains * (1.0 - between(h.year, 1950, 1975)), when: ALWAYS },

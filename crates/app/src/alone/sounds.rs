@@ -396,6 +396,23 @@ fn seasons(folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// What is heard at a view of a real region: its shares, its beds, and a file of it.
+pub(super) fn at_a_view(heard: &Heard, facts: &facts::Catalogue, file: &Path) -> Result<(), String> {
+    let mut mix = Rehearsal::new(&carried::sounds())?;
+    mix.trades(crate::trades::by_good(facts));
+    let shares = [("height", heard.height), ("woods", heard.woods), ("fields", heard.fields), ("town", heard.town), ("sea", heard.sea), ("river", heard.river), ("rain", heard.rain), ("wind", heard.wind), ("warm", heard.warm), ("harbour", heard.harbour), ("trains", heard.trains), ("building", heard.building), ("season", heard.season)];
+    println!("heard: {}", shares.iter().filter(|s| s.1 > 0.0).map(|s| format!("{} {:.2}", s.0, s.1)).collect::<Vec<_>>().join(", "));
+    println!("works: {}", heard.works.iter().map(|w| format!("{} {:.2}", facts.goods.get(w.0).map_or("?", |g| &g.name), w.1)).collect::<Vec<_>>().join(", "));
+    mix.hear(heard, 3.0);
+    let both = mix.hear(heard, 20.0);
+    let mut beds = mix.playing();
+    beds.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let left: Vec<f32> = both.iter().step_by(2).copied().collect();
+    println!("beds:  {}", beds.iter().map(|b| format!("{} {:.2}", b.0, b.1)).collect::<Vec<_>>().join(", "));
+    println!("       {:.1} LUFS, peak {:.1} dB, {} kB of sound held", judge::loudness(&left, Rehearsal::RATE as f32), judge::decibels(peak(&both)), mix.bytes() / 1024);
+    save(file, &wav(&both, Rehearsal::RATE, 2))
+}
+
 /// Whether every sound the game asks for has a recipe, and whether the loudest view there can
 /// be plays, is heard and does not clip.
 pub(super) fn all_at_once() -> Result<String, String> {

@@ -64,7 +64,7 @@ pub(super) fn rain(luck: Chance) -> Made {
             bubble(&mut fall, at, between(one.nth(1), 0.9, 2.6), between(one.nth(2), 0.05, 0.3), 0.06);
         }
         fall
-    }).swaying(0.25, 0.6, 1.0)], vec![])
+    }).swaying(0.09, 0.25, 1.2)], vec![])
 }
 
 /// A short ring at one pitch, laid straight onto a tape. For thousands of them.
