@@ -101,6 +101,9 @@ pub struct TownFarm {
     pub level: [f32; JOBS],
     /// Share of each job that is done.
     pub got: [f32; JOBS],
+    /// Of the work that teams and machines are meant to do, the part for which there were beasts
+    /// and feed lately. The rest falls to hands, and whoever hires has to know it beforehand.
+    pub drawn: [f32; JOBS],
     /// Hours a working day that are hired, and the share of them there was no work for.
     pub hands: f32,
     pub idle: f32,
@@ -215,6 +218,7 @@ impl TownFarm {
             grows: 1.0,
             common_open: true,
             got: [1.0; JOBS],
+            drawn: [1.0; JOBS],
             fed: [1.0; 2],
             small: Small::new(lay),
             ..Self::default()
@@ -328,6 +332,10 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     minds += hours * h.mind;
                     runs.push((h, hours));
                     if done >= level * h.share * 0.999 { break; }
+                }
+                if let Some((h, _)) = mean.filter(|(h, _)| level * h.share > 1e-3) {
+                    let now = (done / (level * h.share)).min(1.0);
+                    tf.drawn[job] += (now - tf.drawn[job]) * 0.1;
                 }
                 let hand = (need - done + minds).max(0.0);
                 let mut got = [1.0f32; 2];

@@ -175,7 +175,7 @@ fn whole(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32]) {
 fn by_hand(lay: &Lay, tf: &TownFarm, job: usize, level: f32) -> f32 {
     let tool = &tf.tools[job];
     match lay.helpers.get(tool.helper as usize) {
-        Some(h) => 1.0 - h.share * level * (1.0 - h.mind / tool.does).max(0.0),
+        Some(h) => 1.0 - h.share * level * (1.0 - h.mind / tool.does).max(0.0) * tf.drawn[job],
         None => 1.0,
     }
 }

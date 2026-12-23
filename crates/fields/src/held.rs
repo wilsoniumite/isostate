@@ -51,8 +51,11 @@ pub struct Small {
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
     pub got: [f32; JOBS],
-    /// Hours that all of them give to it on a working day.
+    /// Hours that all of them give to it on a working day, and hours of hands that the last days
+    /// have asked for, on the fields and with the beasts. A family looks at the field in the
+    /// morning and not at a plan of the month.
     pub hands: f32,
+    pub asks: [f32; 2],
     /// Tonnes that stand ripe, and that lie reaped and not threshed, by crop.
     pub ripe: Vec<f32>,
     pub ricks: Vec<f32>,
@@ -145,6 +148,7 @@ pub fn on_common(look: &Look, tf: &TownFarm) -> f32 { if tf.common_open { look.g
 /// fields and their beasts wanted today.
 pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2]) {
     let ha = s.holds().max(1e-6);
+    for (mean, now) in s.asks.iter_mut().zip(asked) { *mean += (now - *mean) * 0.25; }
     for h in &mut s.held {
         let wants = asked[0] * h.ha / ha + asked[1] * h.beasts;
         if wants < 1.0 { continue; }
@@ -172,6 +176,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     // Until there is corn again the beasts want so much of it.
     let until = if s.reaps == NONE { DAYS } else { (s.reaps as i32 - look.day.of_year()).rem_euclid(DAYS) + 30 };
     let bin = d.corn * until as f32;
+    let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         s.ricks[c] += d.reaped[c];
@@ -179,7 +184,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         let hours_t = crop.hours[THRESHING] / crop.yields.max(1e-6);
         let done = if hours_t > 0.0 {
             let pace = (s.ricks[c] / thresh_days + 0.01f32.min(s.ricks[c])).min(s.ricks[c]);
-            work(&mut s, THRESHING, pace * hours_t, 1.0);
+            work(&mut s, THRESHING, pace * hours_t * more, 1.0);
             pace * s.got[THRESHING]
         } else {
             s.ricks[c]
@@ -324,19 +329,25 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
 
     // From the most pressing work down, in four parts of about the same length.
     for (c, crop) in lay.crops.iter().enumerate() {
-        let hours = crop.hours[THRESHING] / crop.yields.max(1e-6);
+        let hours = crop.hours[THRESHING] / crop.yields.max(1e-6) * (1.0 + look.given(&SMALL_HOURS) as f32);
         if s.ricks[c] <= 0.0 || hours <= 0.0 { continue; }
         coming.push((crate::week::net(look, lay, tf, crop.gives[0].0, tf.road) as f32 / hours, s.ricks[c] * hours / look.given(&THRESH_DAYS) as f32 * 2.0));
     }
+    // Clearing is worth what somebody hired for it would ask.
+    let clears: f32 = s.held.iter().map(|h| h.clears).sum();
+    coming.push((tf.wage, clears / 40.0));
     coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
     coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
     let whole: f32 = coming.iter().map(|c| c.1).sum();
     let mut steps = [(0.0f32, 0.0f32); 5];
     let mut n = 0;
+    // What the month brings says what an hour bears; how many are wanted this week the last days
+    // have shown.
+    let now = if whole > 0.0 { s.asks[0] / whole } else { 0.0 };
     for (pays, hours) in &coming {
         steps[n].0 = if steps[n].1 == 0.0 { *pays } else { steps[n].0.min(*pays) };
-        steps[n].1 += hours / WORKING;
-        if steps[n].1 * WORKING >= whole / 4.0 && n < 3 { n += 1; }
+        steps[n].1 += hours * now / WORKING;
+        if steps[n].1 * WORKING >= whole * now / 4.0 && n < 3 { n += 1; }
     }
     // The beasts want somebody every day. They are worth what all of them give.
     let (mut worth, mut hours) = (0.0f64, 0.0f64);
@@ -345,7 +356,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
         worth += gives * s.heads[h] as f64;
         hours += (s.heads[h] * herd.hours) as f64;
     }
-    if hours > 0.0 { steps[4] = ((worth / hours) as f32, (hours / DAYS as f64) as f32 / WORKING); }
+    if hours > 0.0 { steps[4] = ((worth / hours) as f32, s.asks[1].max((hours / DAYS as f64) as f32 * 0.5) / WORKING); }
     s.work = steps;
     if monthly { rents(look, town, tf, &mut s, out); }
     tf.small = s;
@@ -735,18 +746,12 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);
-        let clears: f32 = s.held.iter().map(|h| h.clears).sum::<f32>();
         let ricks: f32 = s.ricks.iter().zip(&f.feeds).map(|(t, x)| t * x).sum();
         let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>().max(1e-6);
         board.holdings.extend(s.held.iter().map(|h| {
             let mut work = s.work;
             for w in &mut work[..4] { w.1 *= h.ha / ha; }
             work[4].1 *= h.beasts;
-            // Clearing is worth what a hired hand would ask for it, and comes last.
-            if clears > 0.0 && h.clears > 0.0 {
-                let hours = h.clears / 40.0 / WORKING;
-                work[3] = if work[3].1 > 0.0 { ((work[3].0 * work[3].1 + tf.wage * hours) / (work[3].1 + hours), work[3].1 + hours) } else { (tf.wage, hours) };
-            }
             HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care / kept }
         }));
     }

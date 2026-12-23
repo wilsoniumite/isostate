@@ -463,6 +463,10 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
     let lay = &f.lay;
     let mut stores = Load::default();
     let mut heads = vec![0.0f32; lay.herds.len()];
+    // What families have reaped lies in their own houses and stacks.
+    let mut small = crate::held::Small::new(lay);
+    let on_common = crate::held::on_common(look, &f.towns[town]);
+    let (mut theirs, mut mouths) = (0.0f32, 0.0f32);
     let (mut ha, mut plough) = (0.0f32, 0.0f32);
     let mut yearly = [0.0f32; JOBS];
     for i in (0..f.farms.len()).filter(|i| f.town_of[*i] == town as u32) {
@@ -474,13 +478,34 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
             // The share of the last harvest that has not been eaten yet.
             let left = days_between(look.day.of_year() as u16, s.reap) as f32 / DAYS as f32;
             for job in [PLOUGHING, CARTING] { yearly[job] += s.ha * crop.hours[job] * lay.place[i].level; }
-            for (k, n) in &crop.gives { stores.add(lay.goods[*k as usize], s.ha * crop.yields * (1.0 - crop.seed) * n * left * 0.8); }
+            for (k, n) in &crop.gives {
+                let there = s.ha * crop.yields * (1.0 - crop.seed) * n * left * 0.8;
+                let own = there * f.farms[i].own;
+                stores.add(lay.goods[*k as usize], there - own);
+                match lay.rough.iter().find(|r| r.0 == *k) {
+                    Some((_, dry)) => small.rough += own * dry,
+                    None => small.barn[0][*k as usize] += own,
+                }
+            }
         }
-        for h in f.lives[i].herds.iter().filter(|h| h.kind != NONE) { heads[h.kind as usize] += h.heads; }
+        let cows = crate::held::part_of_beasts(f.farms[i].own, g, on_common);
+        for h in f.lives[i].herds.iter().filter(|h| h.kind != NONE) {
+            heads[h.kind as usize] += h.heads * (1.0 - cows);
+            let k = &lay.herds[h.kind as usize];
+            theirs += h.heads * cows * k.eats * k.grass;
+            mouths += h.heads * cows * k.eats * (1.0 - k.grass);
+        }
     }
     // Hay beyond what the meadows gave: aftermath, and what was cut by the roadside.
     let hungry: f32 = lay.herds.iter().enumerate().map(|(h, k)| heads[h] * k.eats * k.grass).sum();
     if let Some(k) = lay.ids.hay { stores.add(lay.goods[k as usize], hungry * 0.12); }
+    small.rough += theirs * 0.12;
+    // And of their corn some is put by for the pig, for as long as there is no new.
+    for (k, dry) in lay.corn.iter().filter(|c| c.1 > 0.0) {
+        let n = (small.barn[0][*k as usize] * look.given(&TAIL_CORN) as f32).min((mouths * 0.6 - small.bin).max(0.0) / dry);
+        small.barn[0][*k as usize] -= n;
+        small.bin += n * dry;
+    }
     if let Some(k) = lay.ids.timber { stores.add(lay.goods[k as usize], people as f32 * 0.1); }
     if let Some(k) = lay.ids.firewood { stores.add(lay.goods[k as usize], people as f32 * 0.3); }
     // The teams of a country that is ploughed every year, by the machine known to all.
@@ -518,6 +543,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
     let tf = &mut f.towns[town];
     tf.yearly = yearly;
     tf.heads = heads;
+    tf.small = small;
     tf.farmed_ha = ha;
     tf.barns = ha / look.given(&BARN_HA) as f32;
     tf.yards = yards;
