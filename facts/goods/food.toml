@@ -206,6 +206,32 @@ mark = "unchecked"
 source = "the wind itself turns it, so no power is asked for: 10 kW for some 2,300 hours a year. The miller grinds when it blows, by night too"
 
 [[recipe]]
+key = "flour.windmill_rye"
+makes = { flour = 1.0, cattle_feed = 0.17 }
+takes = { rye = 1.2 }
+hours = { tending = 6.0, judging = 0.3 }
+moves = [{ tonnes = 1.2, along_m = 20, up_m = 9 }, { tonnes = 1.17, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+plant = "windmill_mill"
+runs_a_year = 440
+wears = { building_stone = 0.001, tools = 0.00002, canvas = 0.00005 }
+mark = "unchecked"
+source = "as flour.windmill with the grain of flour.stones_rye, which asks a twentieth less power: the same stones and the same wind"
+
+[[recipe]]
+key = "flour.windmill_barley"
+makes = { flour = 1.0, cattle_feed = 0.6 }
+takes = { barley = 1.65 }
+hours = { tending = 6.4, judging = 0.3 }
+moves = [{ tonnes = 1.65, along_m = 20, up_m = 9 }, { tonnes = 1.6, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+plant = "windmill_mill"
+runs_a_year = 375
+wears = { building_stone = 0.001, tools = 0.00002, canvas = 0.00005 }
+mark = "unchecked"
+source = "as flour.windmill with the grain of flour.stones_barley, which asks an eighth more power"
+
+[[recipe]]
 key = "flour.roller"
 makes = { flour = 1.0, cattle_feed = 0.31 }
 takes = { wheat = 1.33 }
