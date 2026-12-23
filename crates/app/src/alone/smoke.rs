@@ -246,8 +246,9 @@ fn taught(world: &mut World, year: i32, setup: &Setup) -> Result<TownId, String>
     Ok(town)
 }
 
-/// In a town that has only just heard of them nobody sells a lamp, a telephone or a set, and nobody
-/// the current, the line or the broadcast. Homes have to want the first for all that, and whoever
+/// In a town that has only just heard of them nobody sells a lamp or a telephone, and nobody the
+/// current or the line. (A wireless set waits for the current as well as for a broadcast, and its
+/// turn comes when the station stands.) Homes have to want the first for all that, and whoever
 /// thinks of founding the second has to see them. Whether it pays is not asked.
 fn together() -> Result<String, String> {
     let setup = &common()?.setup;
@@ -257,7 +258,7 @@ fn together() -> Result<String, String> {
     // Once round the week, so that every shop has looked at what is new.
     live(&mut world, 21, setup)?;
     let mut said = Vec::new();
-    for (thing, runs_on) in [("filament_lamp", "electricity"), ("telephone", "telephone_net"), ("radio", "broadcasting")] {
+    for (thing, runs_on) in [("filament_lamp", "electricity"), ("telephone", "telephone_net")] {
         let (Some(thing_id), Some(on)) = (setup.facts.good(thing), setup.facts.good(runs_on)) else { continue };
         let homes = world.board().wishes(town).iter().filter(|w| w.good == thing_id).map(|w| w.steps.iter().map(|s| s.many).fold(0.0, f32::max)).fold(0.0, f32::max);
         if homes <= 0.0 { return Err(format!("no home would have a {thing} at any price, because nobody sells {runs_on}")); }

@@ -350,6 +350,7 @@ impl Part for Works {
 
         self.go_on(look, tray);
         self.settle_owners(look, tray);
+        self.have_papers_written(look, tray);
         self.fence_commons(look, tray);
         self.see_off(look, tray);
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();

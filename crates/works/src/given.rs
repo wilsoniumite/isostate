@@ -209,4 +209,10 @@ base::givens! { pub GIVENS:
     WOODS_KM = 5.0, "kilometres", Chosen, "a guess: from the nearest wood that is not yet cut down";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
+
+    // ---------------------------------------------------------------- papers
+    /// Hours of a lawyer or an accountant that a firm wants in a year for each works with ground of
+    /// its own, and for each partner among its owners.
+    PAPERS_A_WORKS = 12.0, "hours a year", Chosen, "a guess: a lease, the hirings and the yearly account";
+    PAPERS_AN_OWNER = 2.0, "hours a year", Chosen, "a guess: his part has to be written out and proved";
 }
