@@ -235,12 +235,16 @@ fn paint_water(in: GroundOut) -> Painted {
     let deep = in.weather.z * in.weather.z * 40.0;
     let falls = fwidth(deep) / dot_m;
     if (behind_cut(in.rel) < 0.0) { discard; }
-    let own = ground_ink(in.inks.x, 0.0).rgb;
     let pale = palette.ground[32].now.rgb;
     let ice = f32(in.inks.x == 36u);
-    let runs = in.inks.x == 34u;
+    // Toward its mouth a river becomes the sea or the lake that it runs into, by degrees.
+    let river = in.inks.x == 34u;
+    let to_lake = in.weather.w > 0.5;
+    let joins = select(0.0, clamp(select(in.weather.w, in.weather.w - 128.0 / 255.0, to_lake) * 2.0, 0.0, 1.0), river);
+    let own = mix(ground_ink(in.inks.x, 0.0).rgb, palette.ground[select(33u, 35u, to_lake)].now.rgb, joins);
+    let runs = f32(river) * (1.0 - joins);
     // A river is seen to the bed only along its edge, the sea and a lake as far as one can wade.
-    var col = mix(pale, own, select(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
+    var col = mix(pale, own, mix(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
     col = mix(col, own, ice);
     let n = normalize(in.up);
     let p = scene.fine.xy + in.rel.xz;
@@ -254,7 +258,7 @@ fn paint_water(in: GroundOut) -> Painted {
         // The rim breathes. It is as many metres wide whether the shore is steep or flat.
         let breath = sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
         let off = deep / max(falls, 0.004);
-        let foam = (1.0 - smoothstep(4.0, 6.5, off - breath * 1.5)) * calm * select(1.0, 0.0, runs);
+        let foam = (1.0 - smoothstep(4.0, 6.5, off - breath * 1.5)) * calm * (1.0 - runs);
         col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.6 * (1.0 - ice));
     }
     // Seen along the water, it gives back the sky.

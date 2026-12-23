@@ -157,7 +157,8 @@ pub struct GroundMesh {
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
     /// shade among its neighbours, 1 to 255 (nought is no field). Of water: how deep it is, by
-    /// [`GroundMesh::deep`].
+    /// [`GroundMesh::deep`], and of a river how far it has become the sea or the lake that it runs
+    /// into, by [`GroundMesh::joins`].
     pub tone: Vec<[u8; 2]>,
     pub corners: Vec<u32>,
 }
@@ -165,6 +166,11 @@ pub struct GroundMesh {
 impl GroundMesh {
     /// The tone of water so many metres deep: fine steps in the shallows, where one sees them.
     pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 0] }
+    /// The same of a river near its mouth: which share of it, 0 to 1, is sea or lake already.
+    pub fn joins(m: f64, share: f64, lake: bool) -> [u8; 2] {
+        let n = (share.clamp(0.0, 1.0) * 127.0) as u8;
+        [GroundMesh::deep(m)[0], if lake { 128 + n } else { n }]
+    }
 }
 
 /// What ground is made of. What it looks like in a month, under snow or in a drought is
@@ -222,7 +228,8 @@ pub struct Mover {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32 }
+/// `larger` is how many times as large as from near by: seen from afar one chimney stands for several.
+pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32, pub larger: f32 }
 
 /// A name on the map. `at` is metres east and north on the region's sheet, and up, as tall
 /// as life. The heaviest come first.

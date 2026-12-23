@@ -385,7 +385,20 @@ impl Cutting<'_, '_> {
         let mut dry = Vec::new();
         // How deep it is; where people have dug or filled, as they left it.
         let deep = Lean::even(water.level).less(self.up);
+        // Where a river has cut down through dry land to this level the water is still the river's.
+        let natural = self.flat.lean(self.facet.knots.map(|k| self.net.knots[k as usize].natural));
+        let bank = self.spread.lean(BANK);
+        let mut sea = Vec::with_capacity(pieces.len());
         for p in pieces {
+            if !p.corners().iter().any(|c| bank.at(*c) < 0.0) { sea.push(p); continue; }
+            let (above, below) = p.cut(&natural.plus(-water.level), Side::Shore);
+            sea.extend(below);
+            let Some(above) = above else { continue };
+            let (beside, river) = above.cut(&bank, Side::Shore);
+            sea.extend(beside);
+            dry.extend(river);
+        }
+        for p in sea {
             let (over, under) = p.cut(&deep.times(-1.0), Side::Shore);
             dry.extend(over);
             let Some(wet) = under else { continue };
@@ -395,7 +408,7 @@ impl Cutting<'_, '_> {
             let level = Lean::even(water.level);
             if water.lake.is_some() {
                 let cloth = out.cloth(Cloth::Lake { tract });
-                self.put_water(&wet, &level, &|c| deep.at(c), cloth, tract, out);
+                self.put_water(&wet, &level, &|c| GroundMesh::deep(deep.at(c)), cloth, tract, out);
                 continue;
             }
             // Where the sea may freeze, what lies along the shore does so first.
@@ -404,7 +417,7 @@ impl Cutting<'_, '_> {
             for (p, open) in [(near, false), (open, true)] {
                 let Some(p) = p else { continue };
                 let cloth = out.cloth(Cloth::Sea { tract, open });
-                self.put_water(&p, &level, &|c| deep.at(c), cloth, tract, out);
+                self.put_water(&p, &level, &|c| GroundMesh::deep(deep.at(c)), cloth, tract, out);
             }
         }
         dry
@@ -431,10 +444,15 @@ impl Cutting<'_, '_> {
                 let mud = out.cloth(Cloth::Plain(GroundInk::Mud));
                 flat(Sheet::Ground, &bed, &self.up.plus(-out_of_it - 0.2), &|p| self.looks_at(p), mud, &|_| [0; 2], self.tract, out);
                 // A brook is as pale as its bed, and a river only along its edge; and where it runs
-                // into the sea its water becomes the sea's.
+                // into the sea its water becomes the sea's, over some lengths of its own width.
                 let mouth = course.into.and(course.line.last()).map(|m| self.scope.local(*m));
-                let own = |c: [f64; 2]| mouth.map_or(1.0, |m| ((maths::hypot(c[0] - m[0], c[1] - m[1]) - course.half) / (course.half * 5.0).max(60.0)).clamp(0.0, 1.0));
-                self.put_water(&bed, &level, &|c| -bank.at(c) * 0.12 * own(c), water, self.tract, out);
+                let joins = |c: [f64; 2]| mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1])));
+                self.put_water(&bed, &level, &|c| {
+                    let share = joins(c);
+                    let river = -bank.at(c) * 0.12;
+                    // As deep as the sea it meets, and along its banks as even as a river.
+                    GroundMesh::joins(maths::lerp(river, (level.at(c) - self.up.at(c)).clamp(0.0, river.max(0.0)), share), share, course.into_lake)
+                }, water, self.tract, out);
             }
             dry.extend(land);
         }
@@ -656,8 +674,8 @@ impl Cutting<'_, '_> {
         }
     }
 
-    fn put_water(&self, piece: &Poly, level: &Lean, deep: &dyn Fn([f64; 2]) -> f64, cloth: u32, tract: TractId, out: &mut Laid) {
-        flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, &|c| GroundMesh::deep(deep(c)), tract, out);
+    fn put_water(&self, piece: &Poly, level: &Lean, tone: &dyn Fn([f64; 2]) -> [u8; 2], cloth: u32, tract: TractId, out: &mut Laid) {
+        flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, tone, tract, out);
     }
 
     /// The face of the cut round the region, down to below the sea.

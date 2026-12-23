@@ -30,8 +30,9 @@ pub(crate) struct Course {
     /// How high the water stands at each spot of the line.
     pub level: Vec<f64>,
     deep: f64,
-    /// The level of the lake or sea it runs into.
+    /// The level of the lake or sea it runs into, and whether that is a lake.
     pub into: Option<f64>,
+    pub into_lake: bool,
 }
 
 /// What a spot is to the nearest river.
@@ -104,12 +105,13 @@ impl Courses {
         const BANKS_M: f64 = 60.0;
         let Some(b) = self.bank(at).filter(|b| b.off < BANKS_M) else { return natural };
         let c = &self.list[b.course];
-        // Beyond its mouth the bed of the lake is as it was.
-        if c.into.is_some_and(|l| natural < l) { return natural; }
         if b.off <= 0.0 {
             let toward_middle = (-b.off / c.half).min(1.0);
             return natural.min(b.level - 0.1 - c.deep * maths::sqrt(toward_middle));
         }
+        // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
+        // through the old shore, and none of that is left before it.
+        if c.into.is_some_and(|l| natural < l) { return natural; }
         let wide = 0.02 * b.off * b.off;
         natural.clamp(b.level + 0.2 - 0.12 * b.off - wide, b.level + 0.35 + 0.45 * b.off + wide)
     }
@@ -144,7 +146,7 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         *l = lowest;
     }
     if let Some(l) = level.last_mut() { *l = last; }
-    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into }
+    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into, into_lake: matches!(r.ends, ReachEnd::Lake(_)) }
 }
 
 /// Every corner taken off once.

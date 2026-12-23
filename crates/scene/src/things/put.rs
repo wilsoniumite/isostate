@@ -95,7 +95,7 @@ pub(super) fn at_level(b: &Bench, at: Spot, level: f32) -> [f32; 3] {
 pub(super) fn smoke(b: &mut Bench, at: Spot, ground: f32, top_m: f64, ink: Ink, much: f32) {
     if much <= 0.02 || !b.mine(at) { return; }
     let at = at_level(b, at, ground + (top_m * LARGE) as f32);
-    b.smoke.push(Smoke { at, ink, much: much.clamp(0.0, 1.0) });
+    b.smoke.push(Smoke { at, ink, much: much.clamp(0.0, 1.0), larger: 1.0 });
 }
 
 /// Does something come into this patch? Ground of one's own is laid by every patch that it

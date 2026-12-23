@@ -85,7 +85,9 @@ impl Layouts {
 /// Bytes in a corner of the ground, of a piece, of a ball, and in the four instance lists.
 pub(crate) const GROUND_BYTES: u64 = 28;
 pub(crate) const PIECE_BYTES: u64 = 20;
-pub(crate) const LUMP_BYTES: u64 = 24;
+pub(crate) const LUMP_BYTES: u64 = 12;
+/// Puffs in a plume, as `smoke.wgsl` counts them.
+pub(crate) const PUFFS: u32 = 18;
 pub(crate) const HATCH_BYTES: u64 = 24;
 pub(crate) const BALL_BYTES: u64 = 20;
 pub(crate) const THREAD_BYTES: u64 = 48;
@@ -98,7 +100,7 @@ const GROUND: [wgpu::VertexAttribute; 5] =
 const SLOT: [wgpu::VertexAttribute; 1] = [part(V::Uint32, 0, 5)];
 const PIECE: [wgpu::VertexAttribute; 3] = [part(V::Float32x3, 0, 0), part(V::Uint32, 12, 1), part(V::Unorm8x4, 16, 3)];
 const WHICH: [wgpu::VertexAttribute; 1] = [part(V::Uint32, 0, 2)];
-const LUMP: [wgpu::VertexAttribute; 2] = [part(V::Float32x3, 0, 0), part(V::Float32x3, 12, 1)];
+const LUMP: [wgpu::VertexAttribute; 1] = [part(V::Float32x3, 0, 0)];
 const HATCH: [wgpu::VertexAttribute; 2] = [part(V::Float32x2, 0, 0), part(V::Float32x4, 8, 1)];
 const BALL: [wgpu::VertexAttribute; 3] = [part(V::Float32x3, 0, 0), part(V::Snorm8x4, 12, 1), part(V::Unorm8x4, 16, 2)];
 const THREAD: [wgpu::VertexAttribute; 3] = [part(V::Float32x4, 0, 0), part(V::Float32x4, 16, 1), part(V::Float32x4, 32, 2)];
@@ -206,7 +208,6 @@ pub(crate) struct Pipes {
     pub thread: wgpu::RenderPipeline,
     pub shade_ground: wgpu::RenderPipeline,
     pub shade_pieces: wgpu::RenderPipeline,
-    pub shade_smoke: wgpu::RenderPipeline,
     pub mark: wgpu::RenderPipeline,
     pub figures: wgpu::RenderPipeline,
     pub heights: wgpu::RenderPipeline,
@@ -268,7 +269,7 @@ impl Pipes {
             hollow: build(d, "hollow", &ground, "stand", Some("paint_hollow"), &main, &ground_in, &light, in_front(true), many),
             water: build(d, "water", &ground, "stand", Some("paint_water"), &main, &ground_in, &light, in_front(true), many),
             pieces: build(d, "pieces", &pieces, "stand", Some("paint"), &main, &piece_in, &light, in_front(true), many),
-            smoke: build(d, "smoke", &smoke, "stand", Some("paint"), &main, &lump_in, &light, in_front(true), many),
+            smoke: build(d, "smoke", &smoke, "stand", Some("paint"), &main, &lump_in, &glass, in_front(false), many),
             beyond: build(d, "beyond", &beyond, "whole", Some("paint"), &main, &[], &light, in_front(true), many),
             falling: build(d, "falling", &falling, "drop_down", Some("paint"), &raining, &[], &glass, in_front(false), many),
             lamps: build(d, "lamps", &lamps, "spread_out", Some("paint"), &pooling, &[], &glow, in_front(false), many),
@@ -279,7 +280,6 @@ impl Pipes {
             thread: build(d, "thread", &ball, "draw_thread", Some("paint_thread"), &alone, &thread_in, &glass, in_front(false), many),
             shade_ground: build(d, "shade of ground", &ground, "stand_in_sun", Some("shade"), &making, &ground_in, &[], as_the_sun_sees(), 1),
             shade_pieces: build(d, "shade of pieces", &pieces, "stand_in_sun", None, &making, &piece_in, &[], as_the_sun_sees(), 1),
-            shade_smoke: build(d, "shade of smoke", &smoke, "stand_in_sun", None, &making, &lump_in, &[], as_the_sun_sees(), 1),
             mark: build(d, "chosen", &pieces, "stand", Some("mark"), &making, &piece_in, &chosen, None, 1),
             figures: build(d, "figures", &ground, "stand_above", Some("write_figures"), &making, &ground_in, &figures, in_front(true), 1),
             heights: build(d, "heights", &ground, "stand_above", Some("write_height"), &making, &ground_in, &heights, in_front(true), 1),
