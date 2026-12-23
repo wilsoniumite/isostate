@@ -230,7 +230,7 @@ fn ages(st: &State) -> El<Act> {
         let (said, share) = m.said().unwrap_or((Said::new("planet.stage.begins"), 0.0));
         return column(8.0, vec![heading(st.say(&said)), gauge(f64::from(share), inks::navy(), 8.0)]);
     }
-    let Some(p) = &g.planet else { return small(st.w("planet.nothing_yet")) };
+    let Some(p) = &g.planet else { return small(st.w(if g.wanted.is_some() { "start.physics" } else { "planet.nothing_yet" })) };
     let n = p.ages.len();
     if n == 0 { return small(st.w("planet.no_ages")); }
     let (when, what) = match g.age.and_then(|a| p.ages.get(a).map(|age| (a, age))) {

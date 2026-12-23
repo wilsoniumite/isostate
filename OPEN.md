@@ -125,6 +125,11 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
+* **A first game does not start in seconds, as page 18 wants.** A whole region (240 by 336 km, twenty
+  years lived before the first day) stood at 40 in 100 after ten minutes with 16 threads, while four
+  others were building on the same computer. The loading page says what one waits for and how one gets
+  about. What would help most: a packed copy brings each ready planet with a region already begun, kept
+  as a game of 1 January 1750.
 * The strips beside a planet's settings show one planet, number 26, on a coarse net. For settings that
   move the continents (plates, stiff crust, wear) the five pictures differ by chance as much as by the
   setting; five numbers side by side would tell more.

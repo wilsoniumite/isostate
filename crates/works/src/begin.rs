@@ -143,6 +143,7 @@ impl Works {
             // From this evening on everybody who looks about counts it.
             w.coming.push(Coming { recipe: p.recipe, build: p.build, size: p.size, since: look.day, project: None, edge: p.plot.as_ref().map(|x| x.edge.clone()), change, halted: false });
         }
+        if new_works { self.name_mine(works, look); }
         let (mines, inside): (Vec<Before>, Vec<Before>) = std::mem::take(&mut p.before).into_iter().partition(|b| b.lode.is_some());
         for step in &inside {
             self.works[works].coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
@@ -161,6 +162,7 @@ impl Works {
                 m.lode = step.lode;
                 if m.has_ground() { m.road = road::look_up(look, step.at, town, step.good); }
                 m.coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
+                self.name_mine(id, look);
                 (id, step)
             })
             .collect();
@@ -480,6 +482,13 @@ impl Works {
         let id = self.firms.add(firm);
         tray.book(Party::Firm(id), tag::of(tag::OPEN, 0), BookAct::Open { owner: Party::Firm(id), town: home });
         id
+    }
+
+    /// A works that turns out to be a mine gets the name of a mine.
+    pub(crate) fn name_mine(&mut self, id: WorksId, look: &Look) {
+        let w = &self.works[id];
+        if w.small || w.lode.is_none() || w.name.is_empty() { return; }
+        if let Some(name) = names::of_mine(look, w.at, w.key, &|n| self.works.rows().iter().any(|o| o.name == n)) { self.works[id].name = name; }
     }
 
     #[allow(clippy::too_many_arguments)]
