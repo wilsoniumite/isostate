@@ -132,6 +132,8 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
             let kinds = look.facts.way_kinds.rows();
             for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.0 || w.people > 0.0) {
                 out.push((format!("{}.km_a_day", kinds[k].name), w.km as f64));
+                out.push((format!("{}.sound", kinds[k].name), w.sound as f64));
+                out.push((format!("{}.wait_days", kinds[k].name), w.wait_days as f64));
                 out.push((format!("{}.tonne_km", kinds[k].name), c.fares[k].rate.tonne_km));
                 out.push((format!("{}.tonne_load", kinds[k].name), c.fares[k].rate.tonne_load));
                 // A kilometre of the vehicle it sends, taken apart.
@@ -139,7 +141,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 let km = seen_from(look, &trade.common, c.town, c.habit.patience.max(0.0), &|_| true, |sees| kilometre(sees, sends));
                 for (part, x) in [("hands", km.hands), ("burns", km.burns), ("vehicle", km.vehicle), ("waiting", km.waiting), ("keeps", km.keeps)] { out.push((format!("{}.{}.{part}", kinds[k].name, sends.name), x)); }
             }
-            for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("yard", c.yard as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
+            for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
         }
         None => {}
     }

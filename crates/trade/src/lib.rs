@@ -149,9 +149,11 @@ impl Trade {
         for h in self.common.haulers.rows_mut() {
             *h = None;
         }
+        self.common.waits.grow_to(self.common.haulers.len(), Vec::new());
         for (at, c) in self.carriers.iter().enumerate() {
+            if let (true, Some(row)) = (c.stands(), self.common.waits.get_mut(c.town)) { *row = c.work.iter().map(|w| w.wait_days).collect(); }
             if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
-                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, rush: c.rush(look) as f32 });
+                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days });
             }
         }
     }

@@ -66,7 +66,14 @@ impl Common {
     /// To bring one measure of a good from here to there. None where it cannot go.
     pub fn way(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<Way> {
         let leg = self.goes(look, from, to, good)?;
-        let (rush, wait) = self.hauler(from).map_or((0.0, 0.0), |h| (h.rush as f64, h.wait_days as f64));
+        // It waits where most is waiting on its way. Cattle wait for a drover.
+        let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
+        let waits = self.waits.get(from).filter(|_| !on_foot);
+        let wait = match waits {
+            Some(waits) => leg.on.iter().filter_map(|on| waits.get(on.0.index())).fold(0.0, |m: f64, w| m.max(*w as f64)),
+            None => self.hauler(from).map_or(0.0, |h| h.wait_days as f64),
+        };
+        let rush = look.given(&RUSH) * wait / 7.0;
         let pays = self.pays_t[good] as f64;
         let days = if look.facts.goods[good].travels == Travels::OnFoot {
             // Cattle walk. Somebody walks behind them.
