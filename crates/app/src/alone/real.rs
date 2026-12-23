@@ -313,7 +313,7 @@ fn hands(facts: &Catalogue, recipe: RecipeId) -> f64 {
 fn hours_of_goods(b: &Bench) {
     // The figures of comparison/numbers-goods.md, table "Thirty goods", with their year and
     // whether somebody read them. Two names where there are two figures.
-    let list: [(&str, &str, [f64; 2], &str); 30] = [
+    let list: [(&str, &str, [f64; 2], &str); 31] = [
         ("Coal, dug near the surface", "black_coal.outcrop+diggings@0", [6.0, 6.0], "partly guessed"),
         ("Coal, shaft of 100 m", "black_coal.shaft@0", [4.2, 7.75], "read: G. Clark and D. Jacks 2006, for 1745; Hansard 1933, for 1914"),
         ("Charcoal, clamp", "charcoal.clamp", [77.0, 77.0], "read: B. Devereaux 2020, after D. Sim and I. Ridge 2002"),
@@ -343,13 +343,18 @@ fn hours_of_goods(b: &Bench) {
         ("Cotton cloth, hand loom", "cotton_cloth.hand", [16700.0, 16700.0], "read, as a check"),
         ("Crude oil, 1880", "crude_oil.well", [6.12, 6.12], "read: S. F. Peckham 1884"),
         ("Firewood, cut and split", "firewood.split", [5.5, 5.5], "read, felling with it: B. Devereaux 2020"),
-        ("Wheat, all work on the field by team", "", [331.0, 535.0], "read: R. C. Allen 2005, table 4, an average hectare; G. Clark 2001, the whole farm"),
+        ("Wheat, all work on the field by team", "a tonne", [535.0, 535.0], "read, the work of the whole farm in it: G. Clark 2001, ch. 12; R. C. Allen 2005, table 15"),
+        ("The same, by the hectare of arable", "a hectare", [331.0, 331.0], "read: R. C. Allen 2005, table 4, all farm work in 1750"),
     ];
-    println!("\nHours of all hands for a tonne, beside what the earlier version found. Two figures where there are two.\n");
+    println!("\nHours of all hands for a tonne, and for wheat also for a hectare, beside what the earlier version\nfound. Two figures where there are two.\n");
     println!("     {:<38} {:>10} {:>10} {:>10} {:>6}", "", "here", "found", "to", "times");
     let mut apart = 0;
     for (what, name, [low, high], source) in list {
-        let ours = if name.is_empty() { wheat_by_team(b) } else { b.recipe(name).map(|r| hands(b.facts, r)) };
+        let ours = match name {
+            "a tonne" => wheat_by_team(b).map(|w| w.0),
+            "a hectare" => wheat_by_team(b).map(|w| w.1),
+            _ => b.recipe(name).map(|r| hands(b.facts, r)),
+        };
         let times = ours.map(|o| if o < low { o / low } else if o > high { o / high } else { 1.0 });
         let read = source.starts_with("read");
         let good = times.is_some_and(|t| t < ROUGHLY && t > 1.0 / ROUGHLY);
@@ -359,9 +364,10 @@ fn hours_of_goods(b: &Bench) {
     println!("\n{apart} of those that somebody read are off by more than {ROUGHLY} times. A question mark stands beside a guess of the earlier version, which proves nothing.");
 }
 
-/// Hours of hands for a tonne of wheat with a pair of horses at the plough: the crop by hand,
-/// but for what the team takes over, and a third of the land lying fallow at the hours for that.
-fn wheat_by_team(b: &Bench) -> Option<f64> {
+/// Hours of hands for a tonne of wheat with a pair of horses at the plough, and for a hectare of
+/// arable: the crop by hand, but for what the team takes over, and a third of the land lying
+/// fallow at the hours for that.
+fn wheat_by_team(b: &Bench) -> Option<(f64, f64)> {
     use facts::{FarmWork, FieldWork};
     let crop = b.facts.crops.rows().iter().find(|c| c.name == "wheat")?;
     let team = b.facts.helpers.iter().find(|h| b.facts.goods[h.good].name == "plough" && h.does.contains(&FarmWork::Plough) && h.burns.iter().any(|(g, _)| b.facts.goods[*g].name == "horses"))?;
@@ -369,5 +375,6 @@ fn wheat_by_team(b: &Bench) -> Option<f64> {
     let left = 1.0 - team.share + team.share / team.does_hours * minds;
     let hand: f64 = crop.hours.iter().map(|(work, hours)| if *work == FieldWork::Plough { hours * left } else { *hours }).sum();
     let fallow = b.given("fields::given::FALLOW_HOURS") * left * 0.5;
-    Some((hand + fallow) / (crop.yields_t_ha * (1.0 - crop.seed)))
+    // To each hectare of corn belongs half a one of fallow.
+    Some(((hand + fallow) / (crop.yields_t_ha * (1.0 - crop.seed)), (hand + fallow) / 1.5))
 }
