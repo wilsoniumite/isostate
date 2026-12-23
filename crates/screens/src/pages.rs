@@ -361,7 +361,12 @@ impl State {
         // One that comes with the game goes on the shelf as soon as it is there, whole and as it
         // was asked for: next time it opens in a moment.
         if !self.globe.busy() && let Some(name) = self.globe.keep_as.clone() {
-            let whole = self.globe.planet.as_ref().is_some_and(|p| p.settings == self.globe.settings && p.ages.len() >= p.settings.ages as usize);
+            // Somebody may have stopped it and asked for another meanwhile: only the planet that
+            // was chosen for this name gets it.
+            let whole = self.globe.planet.as_ref().is_some_and(|p| {
+                let is_it = |r: &crate::globe::Ready| self.words.get(&format!("planet.ready.{}", r.key)) == name && r.settings() == p.settings;
+                p.ages.len() >= p.settings.ages as usize && crate::globe::READY.iter().any(is_it)
+            });
             if whole { self.globe.keep_as = None; self.globe.keep(name, &self.shelf); }
         }
         if self.globe.kept.is_empty() && self.globe.path.is_some() { self.globe.kept = self.shelf.planets(); }
