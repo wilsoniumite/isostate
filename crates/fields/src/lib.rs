@@ -293,9 +293,13 @@ impl Part for Fields {
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => {
-                    // It may have been founded today, or have ended since somebody chose it.
-                    let ended = look.board.towns.get(*to).is_some_and(|t| t.gone.is_some());
-                    if !ended && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, *to, tray); }
+                    // It may have been founded today, or have ended since somebody chose it. Then its
+                    // farmers go to the next one, as they would have done with those of the town.
+                    let ended = |t: TownId| look.board.towns.get(t).is_some_and(|t| t.gone.is_some());
+                    let at = self.lay.place.get(tract.index()).map(|p| p.at);
+                    let next = at.and_then(|at| look.board.towns_alive().filter(|(t, _)| self.towns.get(t.index()).is_some_and(|t| t.alive)).min_by(|a, b| at.far(a.1.middle).total_cmp(&at.far(b.1.middle)).then(a.0.cmp(&b.0))).map(|(t, _)| t));
+                    let to = &if ended(*to) { next.unwrap_or(*to) } else { *to };
+                    if !ended(*to) && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, *to, tray); }
                     ground::district(self, look, *tract, *to, tray);
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
