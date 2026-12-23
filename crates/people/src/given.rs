@@ -3,7 +3,7 @@
 //!
 //! What others have to know as well stands once, in `cost`: how patient people are
 //! (`cost::WAITING`), how long they work in a year and what the first of them were paid
-//! (`cost::given::{YEAR_HOURS, FIRST_WAGE}`).
+//! (`cost::given::{YEAR_HOURS, WORKED_DAY, FIRST_WAGE}`).
 //!
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
@@ -89,14 +89,12 @@ base::givens! { pub GIVENS:
     RENT_AT_MOST = 0.5, "share", Chosen, "a guess; the worth of a coin nearly always decides sooner";
 
     // Work
-    /// Hours a day for which somebody can keep at work of one kind or another, the house and the children counted. How many are worked for pay follows from the working year, for which `cost` has the number.
-    LONG_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
     /// What an hour of rest is worth, in the units of worth of facts/people/wants.toml.
     REST = 0.012, "worth", Chosen, "a guess: about a third of what a labourer of 1750 could buy with an hour's pay";
     /// What an hour of rest later is worth beside one now, when somebody weighs putting a coin by.
     LATER = 0.7, "share", Chosen, "a guess: some years of waiting";
     /// How much less an hour of a woman does than a man's in work that asks for nothing but strength.
-    WEAKER = 0.55, "share", Unchecked, "from memory: in carrying and lifting women do some half of what men do";
+    WEAKER = 0.5, "share", ReadBefore, "for day work of the 1750s that asked for no skill women had 0.60 of a man's pay (J. Humphries and J. Weisdorf 2015, table A1); the labourer's strength of 0.8 is all that parts them here, so (1 - 0.60) / 0.8. It is what they were paid, which may be less than what they did";
     /// What somebody does who has only begun to learn a trade, beside one who knows it.
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
     /// Years of work over which half of those in a trade and more leave it.
@@ -363,7 +361,7 @@ base::givens! { pub GIVENS:
     /// How much fuller or emptier than that one larder is than another.
     LARDERS_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, everybody would come back to market in the same week";
     /// The part of the country people who live from the land itself.
-    FIRST_ON_LAND = 0.78, "share", Unchecked, "from memory: many villagers of 1750 span, wove or smithed";
+    FIRST_ON_LAND = 0.42, "share", ReadBefore, "36.8 in 100 of all who worked in Britain in 1759 did so in farming (S. Broadberry, B. Campbell, A. Klein, M. Overton and B. van Leeuwen 2013, table 7B), and all of them lived in the country, which holds 88 in 100 here (towns::given::IN_TOWNS): 0.368 / 0.88. The others in the villages span, wove, smithed, dug and served";
     /// Landlords and those who live like them.
     FIRST_OWNERS = 0.025, "share", Unchecked, "from memory of King's and Massie's tables: one family in thirty or forty";
     /// Degrees outside below which a home is heated.

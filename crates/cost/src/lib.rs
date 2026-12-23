@@ -49,7 +49,7 @@ mod whole;
 mod worth;
 
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;
@@ -100,6 +100,12 @@ pub fn hour(look: &Look, town: TownId, trade: TradeId, task: Task, patience: f64
         let mix = hands::mix(&t.reckon(Patience::new(patience)), kind, f64::INFINITY, t.wheels(), |_, _, _| {});
         Hour { cost: mix.cost.total(), hands: mix.hands, helper: mix.helper, gives_way_at: mix.next }
     })
+}
+
+/// What whoever holds the ground gets of the price at the pit, as a share: by the custom of the
+/// ore, or by the usual one.
+pub fn royalty(look: &Look, ore: OreId) -> f64 {
+    look.facts.ores.get(ore).and_then(|o| o.royalty).unwrap_or_else(|| look.given(&given::ROYALTY)).clamp(0.0, 0.9)
 }
 
 /// Pounds for an hour of a trade in a town, and the one answer to that question: the last

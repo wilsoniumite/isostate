@@ -2,90 +2,103 @@
 
 Six to ten people sit at your table, and each lives among somebody who matters. One is the head: that is you. One is the heir: that is who you will be next.
 
-You asked for attributes, and for heads one can train. You do train her, for twenty years, but into a gift, a habit and towns that trust her, because a number that climbs is soon no longer read ([page 12](12-where-we-went-another-way.md)).
+You asked for attributes, and for heads one can train. You do train her, for twenty years. What she gets is one large gift, one habit, and towns that trust her, because points that only go up get dull ([page 12](12-where-we-went-another-way.md)).
 
 ## Raising Ruth
 
-Hester Marlow is head. A drowned pit at Skell pays again because she stands beside it. Ruth, her daughter, was born in 1838.
+Hester Marlow is head. A drowned pit at Skell pays again because she stands beside it. Her daughter Ruth was born in 1838.
 
-**1852: where she goes.** Ruth is fourteen. At home she would ride beside you and belong nowhere. Sent away, she gets one town, and gets it whole. Send her where you were sent, and she may hold up what you hold up. You choose Skell. Her aunt, another Ruth, has lived there for twenty-one years, and has a spare bed and a hen called Tobias.
+**1852: where she goes.** At home she would ride beside you and belong nowhere. Sent away at fourteen, she gets one town, and gets it whole. You choose Skell. Her aunt Lucy has lived there for twenty-one years, and has a spare bed and a hen called Tobias.
 
-**January 1858: what she lives through.** At about twenty something marks everybody. The old pumps stop, and Skell bails for eleven days. It leaves a few words under her face: *In June nobody knows January.* It is a habit, and useful: a promise in her hand can be changed twice.
+**January 1858: what she lives through.** At about twenty something marks everybody. The old pumps stop, and Skell bails for eleven days. It leaves a habit, a line under her face: *In June nobody knows January.* A promise in her hand can be changed twice.
 
-**That spring: her first promise.** New pumps by 1861, for £2,000. The Marlow name is good for sixty men, which just covers it. Under it stands what it will make of her. Kept: *a closed pit opens for her.* Broken: *nothing passes the town she stands in.*
+**That spring: her first promise.** New pumps by 1861, for £2,000. A man is a labourer's pay for a year, £36, and the Marlow name is good for sixty. That just covers it. Under it stands what it will make of her. Kept: *a closed pit opens for her.* Broken: *nothing passes the town she stands in.*
 
-In 1861 the builder asks £2,700. You think for longer than you like, strike half a line from the plan, and pay. At £36 a man, the name grows to seventy-five. Ruth writes: "They run. I am deaf."
+In 1861 the builder asks £2,700. You think for longer than you like, strike half a line, and pay. The name grows to seventy-five men. Ruth writes: "They run. I am deaf."
 
-Had you broken it, she would have come home after nine years, with a frightening gift, and been very polite. After ten she would have stayed, and used it against you. Either way you might have had to be her: **the daughter you wronged.**
+Had you broken it, she would have come home after nine years, with a frightening gift, and been very polite. After ten she would have stayed, and used it against you.
 
 **1864: theirs.** Skell believes her, and at your table she speaks for Skell. In her letters "they" has become "we".
 
-**The winter of 1868.** You are sixty-eight, and Ruth hardly knows Carr. So you both take lodgings there until March. It rains. You teach her whist. Now she will keep your word in Carr, and what you sign there may outlast you.
+**The winter of 1868.** You are sixty-eight, and you both take lodgings in Carr until March. It rains. You teach her whist. Now what you sign in Carr may fall due after you, because she will keep it.
 
-**1870: she answers for you.** Your coal has closed Carr's second pit as well, and the men ask £600 a year. You would have paid, and gone to bed. Ruth finds them forty places at Skell. It is a better answer than yours, which is annoying.
+**1870: she answers for you.** Your coal has closed Carr's second pit, and the men ask £600 a year. You would have paid. Ruth finds them forty places at Skell, which is a better answer than yours, and annoying.
 
-**1871.** Hester dies, and you are Ruth, thirty-three. Your mother's gift kept two dead pits open. Yours is young and opens one. Which ([page 7](07-when-it-goes-wrong.md))? Her open promises are yours, with seven years to put right what is too many. Edmund settles for a part of the company, Cousin Nan for a promise, and there goes one of your three places.
+**1871.** Hester dies, and you are Ruth. Your mother's gift kept two dead pits open, and yours is young and opens one. Which ([page 7](07-when-it-goes-wrong.md))? Arthur settles for a part of the company. Cousin Nan wants a promise, and a head carries only three.
 
 ## A quiet year
 
-You want to fiddle with your family. Here is 1864, with nothing due. Each does one thing, and changing it costs a season.
+You want to fiddle with your family. Here is January 1864. Nothing is due, and everybody could be doing something better. A change costs a season.
 
-| | Now | You might |
+| | Now | You could |
 |---|---|---|
-| **Hester,** 64, you | At Skell, by the pit | Hear what Garing will want next. Or stand beside Ruth in April: this once she comes with you, against Skell |
-| **Ruth,** 26 | Learning beside the company's agent, second year of three | Name her to his place in 1866. But a chief carries no promise elsewhere, and minds what you strike |
-| **Her aunt,** 47 | Carrying your promise of a road to Skell | Leave her be. The hen is well |
-| **Edmund,** 32, in Oldmouth | Listening. The Vances have offered a dock | Offer more, and lose his letters. From his hand no promise can be sold: he was twenty when the bank there shut. The letters all mention a Miss Vance. Proposing the match costs a promise. Waiting costs nothing, if he ever asks her |
-| **Daniel,** 66, your husband | Nothing much | Let him listen in Cragness. He would like the fishing |
-| **Nan,** 14, your niece | At the piano | Stratmoor, which would believe her at twenty-four. Or the works. Or beside you |
+| **Hester,** 64, you | At Skell, by the pit | **Use your once in a life.** Every drowned pit in the region would open, for one season. Then the gift sleeps for seven years, and you are sixty-four |
+| **Ruth,** 26, your daughter | Learning beside the company's agent, second year of three | Give her his place in 1866. One of the five would be a Marlow. She would sign nothing more for Skell, and mind every line you strike |
+| **Lucy,** 47, your sister | In Skell, carrying your promise of a road, £2,400 by 1866 | **A scheme.** The Pikes want a branch line to Skell, and this April is theirs. Promise them your chairs, and change *road* to *rails* in your own paper. They pay, and Skell thanks you. But every ton you dig will leave on their line |
+| **Arthur,** 32, your son | In Oldmouth, listening | **A match.** His letters all mention a Miss Vance, who keeps her father's books and forgets nothing. Propose it, and old Vance wants a promise as large as your name bears. Wait, and it is free, if Arthur ever asks her |
+| **Daniel,** 66, your husband | Losing at chess to the treasurer | Send him fishing at Cragness, which somebody buys every April. He would write home who, and for how much. But he is the one who tells you when you are wrong |
+| **Nan,** 14 in May, your niece | At the piano, under protest | Stratmoor would believe her at twenty-four. A bank might make her somebody no lender refuses. Nan wants the furnaces, and has been fetched back from there twice |
 
-## What the gift can be
+You have one place free for a promise. The scheme needs it, and so does the match.
 
-Where she lived gives the row, how her first promise ended the column. You asked for strengths no other company has, and *kept* gives those. *Broken* works on the region instead, because rivals and wronged children must be able to frighten you ([page 12](12-where-we-went-another-way.md)). The price is in italics, due mostly on her last day, by death or stepping down.
+**Once a season you may also do one small kindness,** where you stand, for somebody with a name. From each of them it comes back once in your life, as something small. You send a doctor to the winding man at Skell, and in March he tells you what the Pikes are really going to lay. You admire a potter's new blue at Clayford for a whole afternoon. In 1866 Clayford would have shrugged at your bill, and says yes.
 
-| She lived with | Kept: her company | Broken: the region |
-|---|---|---|
-| **The works** | **Sour coal.** Good iron from coal that spoils everybody else's. *The furnaces built on it go cold* | **The crowd.** The hands come out, or go back in, at anybody's works. *What they came out for is now her promise* |
-| **Those who dig and carry** | **Raising the dead.** A closed pit opens for her, and pays. *It closes again* | **The knot.** Nothing passes the town she stands in. *A child of the hungry may become her enemy* |
-| **The council's town** | **One spring.** A grant to her company needs one spring, not two. *So does taking it back, even after her* | **The room.** Each chair votes for her once, against its own people. *Then that town turns away for seven years* |
-| **The bank** | **Nobody says no.** Any lender lends to her company. *They want it back* | **The rot.** She can tell who is broke and who was bought. *Her notebook is read. Each chair her own house paid turns away for seven years* |
-| **The land** | **The long wait.** Strangers pay for what earns nothing for sixty years. *What is half built, the house finishes alone* | **The threshold.** Where she stands nobody can take ground. *They all come at once* |
-| **The school, the paper** | **The prophet.** Her chiefs plan by what she says is coming. *If she is wrong, each counts the loss as struck* | **The pen.** Once in each town, whoever she writes against loses the chair. *Her April answer is printed before the others write theirs* |
-| **The sick and the old** | **The bedside.** Nobody who works for her falls ill or leaves. *They all remember that they have homes* | **The last visit.** Whoever dies there childless leaves her everything. *Every nephew has a claim. There are a great many nephews* |
-| **Nobody: kept at home** | **The hearth.** No chief says no to her. *They count all they swallowed, not just five years* | **The match.** Whoever she seats side by side will marry. *Each match costs a promise, as always* |
+In the [cold evening](table/evenings/2-the-cold-judith.md) the player sent her sister, sixteen, to live with Lydia Ashby and listen. Home came one sentence: "Mr Joseph never goes against his own people, not for her either, and she says you haven't noticed." The player spent that winter with Mr Joseph, and left with his chair.
 
-The left column works in 2042 too: good cells from scrap, forty nurses when nobody else can find one.
+## The gift
 
-**A first version of the game needs only the first three rows:** three places, six gifts.
+Where she lived and how her first promise ended make the gift. *Kept* is what you asked for: something her company can do and no other. *Broken* works on the region itself, because rivals and wronged children must be able to frighten you ([page 12](12-where-we-went-another-way.md)). It works where she stands. **Once in a life it works everywhere, for one season,** and then sleeps for seven years.
+
+| She lived with | Where she stands | Once in a life | The price |
+|---|---|---|---|
+| **The works.** Kept: **sour coal** | Coal that spoils everybody else's iron goes into her furnace, and good iron runs out. The others get something like biscuit | Every furnace in the region can do it. Iron lies on every quay, and the black heaps at Skell are gone by autumn | On her last day the furnaces built on it go cold |
+| Broken: **the crowd** | She walks in at anybody's gate, and loom after loom stops. Or starts | One morning every hand in the region is still, until what she names is done. In Garing one hears a dog | What they came out for is now her promise |
+| **Those who dig.** Kept: **raising the dead** | The water sinks in a drowned pit, and on Friday there are wages | Every drowned pit opens | They close again |
+| Broken: **the knot** | No cart, boat or train passes her town. They wait in a line, back to the next one | Nothing moves anywhere unless she nods. The whole region stands at her door, hat in hand | A child of the hungry may become her enemy |
+| **The council's town.** Kept: **one spring** | A grant to her company is won in April and dug in May. Others wait a year | Every grant in her drawer is called on one morning | One spring also takes it back |
+| Broken: **the room** | A chair that came to say no looks at her and says yes. Once each | Every chair comes for one bill, the Thornes' own first, and it is law by noon | A town she turned turns away for seven years |
+
+**A first version of the game needs only these six.** The other ten, kept or broken, have their price too:
+
+- **The bank.** Any lender lends to her company. Or she can tell who is broke, and who was bought.
+- **The land.** Strangers pay for what earns nothing for sixty years. Or nobody can take ground she stands on.
+- **The school, the paper.** Her chiefs plan by what she says is coming. Or whoever she writes against loses the chair, once in each town.
+- **The sick and the old.** Nobody who works for her falls ill or leaves. Or whoever dies childless with her at the bedside leaves her everything.
+- **Kept at home.** No chief says no to her. Or whoever she seats side by side will marry.
+
+In January 1750 you choose which of Josiah's children you are, gift and all: Tobias has sour coal, Judith the crowd, Edmund the room. The other two stay at your table and argue with you.
+
+## The winter Ruth opened everything
+
+*January 1881.* You are Ruth, forty-three. It has snowed for nine days, and the railway is somewhere underneath. Three towns hold your word for coal at last year's price. The coal is at Skell, and they are not. Edgar Vance, Arthur's brother-in-law, has nine thousand tons on the quay at Oldmouth. He paid two pounds a ton, asks four, and is very nice about it.
+
+You nearly spent your once in 1871. You put your boots on.
+
+On Tuesday morning the water goes down in every drowned pit in the region. There are seven, and nobody lives more than a sledge's ride from one. At Clayford it was a pond, and the ducks are furious. Two are at Carr, where your own mother's coal closed them. By noon one can see the ladders. By Wednesday everybody who ever held a pick is there, and the Dean, who has come to help, is given a lamp to hold.
+
+Coal goes home in prams, in a hearse, in the big drum of the Blackford band. Josiah Crane, whose father was sent away from the pit at Carr in 1843, goes down it first, and comes up with a lump for his mother. She says it is damp. Then she sends for you, and you have to eat two dinners.
+
+On Friday there is not one cold chimney in the region, and children are allowed to stay up and look. Your word is kept three times over. Edgar sells in April, at a pound.
+
+At Easter the water comes back, and your gift sleeps until 1888, your own pit with it. The company will feel that. But in 1882 the spring is yours, and there is nobody in the region who does not know your face. A hundred years later people in Carr still call a warm day in January a Ruth.
 
 ## The ten best years
 
-For Hester's first ten years the pit stops when she leaves. From 1844 it runs on for a season, so she can go to Estham in April and come home to smoke. From 1854 it is two towns at once, and she wakes the dead lead mine at Lodegate.
+Most of the time a gift just grows. At first Hester's pit stops when she leaves. From 1844 it runs on for a season, so she can go to Estham in April and come home to smoke. From 1854 it is two towns at once, and she wakes the dead lead mine at Lodegate.
 
-Enjoy them. Two dead towns are paid on Fridays. Skell has a bath house with your name in the stone. The Thornes, of all people, ask *you* for a promise. Lodegate names an inn after you, and the face on the sign is dreadful. Nothing is wrong. Walk about in it.
-
-## The first minute
-
-In January 1750 you choose which of Josiah's three children you are, gift and all: **Tobias** has sour coal, **Judith** the crowd, **Edmund** the room. The other two stay at your table, their gifts asleep and their opinions wide awake.
+Skell has a bath house with your name in the stone. The Thornes, of all people, ask *you* for a promise. Lodegate names an inn after you, and the face on the sign is dreadful. Nothing is wrong. Walk about in it.
 
 ## Daughters and the law
 
-Gifts come to girls and boys alike. Rights do not. Until the laws change, a girl may live at the works but not learn beside a chief, a wife's promise needs her husband's name under it, and a woman may win chairs but sit in none.
+Girls get gifts too, but the law holds them back. Until it changes, a girl may not learn beside a chief, a wife's promise needs her husband's name under it, and a woman may win chairs but sit in none.
 
-Anna Marlow is head in 1780, twenty-six and unmarried. At fourteen she was sent to keep house for the works master at Garing. She kept it very badly, and knew every furnace by name. But at Estham her brother has to speak for her.
-
-Each suitor brings a town, if he will go on living there, and a second name under all she will ever promise. She likes one of them. He brings a fiddle.
-
-She may make wives' pay her life's work. The day that law stands, every wife at her table signs for herself. So does every wife at the Thornes'.
-
-## When somebody dies
-
-Everybody at the table gets their minute. In March 1865 it is Ruth's aunt ([page 9](09-the-room-and-the-window.md)). The clock stops, and you choose who takes little Ellen, and who the road. Skell's chair stays yours, because Ruth has lived there for thirteen years. You did not send her for that. You may say you did.
+Anna Marlow is head in 1780, twenty-six and unmarried. Each suitor brings a town, if he will go on living there, and a second name under all she will ever promise. One brings a fiddle. She likes that one. So she may make wives' pay her life's work. The day that law stands, every wife at her table signs for herself, and so does every wife at the Thornes'.
 
 ## Signs that it works
 
-- Somebody breaks a child's first promise on purpose, and feels bad about it.
+- In a quiet January a player wants three things at once and can have one.
 - Two players name different heirs, and each can say why.
+- Somebody breaks a child's first promise on purpose, and feels bad about it.
 
 ## What I threw out
 
@@ -94,5 +107,6 @@ Everybody at the table gets their minute. In March 1865 it is Ruth's aunt ([page
 
 ## Open
 
-- Whether the three tasks pull hard enough. In play nobody gave them a thought.
-- How strong a gift may be. Most of the table is unplayed.
+- **Players save whatever works only once,** and still have it when the game ends. So somebody old at the table should start to talk about it when the head turns fifty. Nobody has tried it yet.
+- Whether the three tasks (carrying a promise, listening, learning beside a chief) pull hard enough. In the first games nobody gave them a thought. Tonight listening won a chair.
+- How strong a gift may be. Most of the sixteen are unplayed.

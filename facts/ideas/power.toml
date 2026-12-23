@@ -33,7 +33,8 @@ year = 1712
 craft = "steam"
 wikipedia = "Newcomen atmospheric engine"
 mark = "unchecked"
-source = "From memory: Newcomen's engine at Dudley, 1712."
+marks = { year = "read_before" }
+source = "From memory: Newcomen's engine at Dudley, 1712. Year: 1712, Newcomen and Calley's first successful engine, built to pump a mine at the Conygree coalworks, Tipton; engines were then built to order, over a hundred by 1729 (Wikipedia, 'Newcomen atmospheric engine'; Grace's Guide, 'Soho Foundry')"
 
 [[idea]]
 key = "rotary_engine"
@@ -55,7 +56,8 @@ in_use = [["cast_iron", "wrought_iron"]]
 craft = "steam"
 wikipedia = "High-pressure steam engine"
 mark = "unchecked"
-source = "From memory: Trevithick and Evans, about 1800."
+marks = { year = "read_before" }
+source = "From memory: Trevithick and Evans, about 1800. Year: Trevithick's first high-pressure engines at work, 1800; his patent 1802 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "voltaic_battery"
@@ -217,7 +219,8 @@ in_use = [["electricity"], ["steel"], ["cement"]]
 craft = "nuclear"
 wikipedia = "Nuclear power"
 mark = "unchecked"
-source = "From memory: Calder Hall, 1956; Obninsk ran from 1954."
+marks = { year = "read_before" }
+source = "From memory: Calder Hall, 1956; Obninsk ran from 1954. Year: 1956 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "large_wind_turbine"
