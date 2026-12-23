@@ -22,6 +22,11 @@
 # ------------------------------------------------------------------ why
 
 "works.why.founded" = "{0} would fetch {2} in {1} with everything open that is being built, and cost {3}"
+"works.why.wished" = "{4} homes would have {0} in {1}, where nobody sells any: it would fetch {2} and cost {3}"
+"works.why.whole" = "{4} homes would have {5} if there were {0} in {1}: that would fetch {2} and cost {3}"
+"works.why.whole_works" = "Works in {1} would have {5} to turn their wheels if there were {0}: that would fetch {2} and cost {3}"
+"works.why.barred" = "Nobody is allowed to make {0} this way any more"
+"works.why.along" = "Nobody here sells {0}, and nobody would have {1} without it"
 "works.why.grows" = "More {0} would still fetch {2} in {1}, and a run costs {3}"
 "works.why.better_way" = "A new plant makes {0} in {1} for less than a run in the old one: {3} against {2}"
 "works.why.for_itself" = "Nobody here sells {0}, and {1} cannot be made without it"
@@ -117,6 +122,25 @@
 
 # ------------------------------------------------------------------ the founder's sum
 
+"works.first" = "Where nobody sells it"
+"tip.works.first" = "What somebody would come to who thought of being the first to make it there: the same sum as every founder's. A thing and what it runs on are one plan. If both are lacking, both have to be begun."
+"works.first.town" = "The town"
+"tip.works.first.town" = "One of the largest where people know how it is made and nobody sells it."
+"works.first.would" = "The first maker"
+"tip.works.first.would" = "Whether somebody there who thought of making it would find that it pays, and if not, what stands in the way."
+"works.first.cost" = "What one would cost"
+"tip.works.first.cost" = "With the plant and the waiting for its coin, in the size of works that makes it cheapest."
+"works.first.most" = "The most anybody would give"
+"tip.works.first.most" = "What the first few buyers would pay, when what else the thing needs is paid for as well."
+"works.first.too_dear" = "Nobody in {0} would give as much as it costs"
+"works.first.too_few" = "Too few in {0} would have it to carry the works that makes it"
+"works.first.lacks" = "Something that goes into it cannot be had in {0} at any price"
+"works.first.river" = "The river at {0} is too weak"
+"works.first.coin" = "It would pay, and takes {1} of its founders' own; {0} would put in {2}"
+"works.first.step" = "Something that has to be made for it, or along with it, cannot be made in {0}"
+"works.first.makers" = "Nobody near {0} knows how to make the machines for it"
+"works.first.along" = "To be made along with it"
+"tip.works.first.along" = "Nobody would buy the one without the other, and nobody sells the other either. So whoever begins makes both."
 "works.founders_sum" = "The founder's sum"
 "tip.works.founders_sum" = "What was reckoned before the first stone was laid, beside the next best thing that was looked at. It may have turned out otherwise."
 "works.reckoned_on" = "Reckoned"

@@ -1,7 +1,7 @@
 # What real sources say
 
 Twelve subjects, read on 23 December 2026 and each checked by a second reader who opened the sources
-again: some 640 figures, each marked with what was seen and what was not. Nearly all of it is England's
+again: some 620 figures, each marked with what was seen and what was not. Nearly all of it is England's
 or north-west Europe's. Pages written by Claude; figures marked "not checked" are to be opened before
 anybody rests on them.
 

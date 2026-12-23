@@ -8,6 +8,7 @@
 use crate::Works;
 use crate::demand::*;
 use crate::given::*;
+use crate::memory::of;
 use crate::mine;
 use crate::prospect::*;
 use crate::sums::*;
@@ -153,11 +154,10 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
             first_look(&eye, place, buyers, good, &mut rough);
         }
     }
-    if luck.why("curious").happens(look.given(&CURIOUS))
-        && let Some((good, price, month)) = something_new(&eye, &home)
-    {
-        let place = home.clone();
-        first_look(&eye, place, new_buyers(look, founder.town, price, month), good, &mut rough);
+    if luck.why("curious").happens(look.given(&CURIOUS)) {
+        for good in something_new(&eye, &home) {
+            for buyers in who_would(all, look, &mind, &home.towns, good) { first_look(&eye, home.clone(), buyers, good, &mut rough); }
+        }
     }
     // The whole sum takes a long evening. It is done for the few that look best.
     rough.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)).then(a.1.town.cmp(&b.1.town)));
@@ -296,9 +296,10 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
     }
 }
 
-/// Something that could be made here and that nobody within reach sells: picked at random,
-/// as things come into people's heads, and thought through for what it would stand in for.
-fn something_new(eye: &Eye, home: &Place) -> Option<(GoodId, f64, f64)> {
+/// Two things that could be made here and that nobody within reach sells: one that comes into the
+/// head at random, and one of those that people here would give most for. Whether they would is
+/// for the sum to say ([`who_would`]); and it asks what else would have to be there.
+fn something_new(eye: &Eye, home: &Place) -> Vec<GoodId> {
     let look = eye.look;
     let could: Vec<GoodId> = look
         .facts
@@ -309,8 +310,42 @@ fn something_new(eye: &Eye, home: &Place) -> Option<(GoodId, f64, f64)> {
                 && !to_be_had(look, &home.towns, *good)
         })
         .collect();
-    if could.is_empty() { return None; }
-    let good = could[eye.luck.why("something new").below(could.len() as u64) as usize];
-    let (price, month) = instead_of(look, &eye.mind, &home.towns, good, 2)?;
-    Some((good, price, month))
+    if could.is_empty() { return Vec::new(); }
+    let any = could[eye.luck.why("something new").below(could.len() as u64) as usize];
+    let dreams = dreamt_of(eye.all, look, &eye.mind, home.town);
+    let weights: Vec<f64> = could.iter().map(|g| maths::sqrt(of(&dreams, *g))).collect();
+    let wished = eye.luck.why("what people wish for").pick(&weights).map(|n| could[n]);
+    std::iter::once(any).chain(wished.filter(|w| *w != any)).collect()
+}
+
+/// One way of being the first in a town to make something: with what along with it, by which way
+/// of making, what a measure would cost in a plant of the smallest and of an ordinary size, and the
+/// whole sum where it pays.
+pub struct First {
+    pub buyers: Buyers,
+    pub recipe: RecipeId,
+    pub each: [Option<f64>; 2],
+    pub plan: Result<Prospect, Not>,
+}
+
+/// What somebody in a town would come to who thought of being the first to make a good there. The
+/// same sums as a founder's, for whoever wants to know why there is none: the card of a good, and
+/// `iso-run run --first`.
+pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First> {
+    let Some(home) = Place::town(look, town) else { return Vec::new() };
+    let key = look.board.towns[town].key;
+    let mind = mind(look, key);
+    let eye = Eye { all, look, mind, coin: town_puts_in(look, town), asks: true, luck: look.luck(key, "who would be the first"), but: None };
+    let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
+    let mut out = Vec::new();
+    for buyers in who_would(all, look, &mind, &home.towns, good) {
+        for (recipe, build) in &ways {
+            let r = &look.facts.recipes[*recipe];
+            let sizes = look.facts.builds[*build].sizes;
+            let each = |size: f64| run_of(look, town, *recipe, size, r.runs_a_year * size * look.given(&USE), None, None, mind.patience, home.river_kw, false).map(|x| x.each);
+            let ordinary = 1.0f64.clamp(sizes[0].max(1e-6), sizes[1].max(sizes[0]).max(1e-6));
+            out.push(First { recipe: *recipe, each: [each(sizes[0].max(1e-6)), each(ordinary)], plan: weighed(&eye, &home, &buyers, *recipe, *build), buyers: buyers.clone() });
+        }
+    }
+    out
 }

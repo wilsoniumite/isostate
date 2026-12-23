@@ -31,7 +31,8 @@ in_use = [["steel", "steel_beams"]]
 craft = "tall_building"
 wikipedia = "Steel frame"
 mark = "unchecked"
-source = "From memory: Chicago, 1885 to 1890."
+marks = { year = "read_before" }
+source = "From memory: Chicago, 1885 to 1890. Year: the second Rand McNally Building, Chicago, the first all-steel skeleton frame, 1889 or 1890 by the sources read ('High time: Chicago skyscrapers', Architectural Record; Linda Hall Library, 'Scientist of the Day: William Le Baron Jenney')"
 
 [[idea]]
 key = "reinforced_concrete"

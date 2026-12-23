@@ -124,7 +124,7 @@ base::givens! { pub GIVENS:
     HOT_HOURS = 6.0, "h", Chosen, "a guess: a quarter of an hour a day";
     /// Hours to fetch a gigajoule that stays in the room from the woods, where nobody sells
     /// fuel.
-    FETCHED_HOURS = 12.0, "h/GJ", Unchecked, "half a tonne of green wood on an open fire: felled, split and carried";
+    FETCHED_HOURS = 20.0, "h/GJ", Unchecked, "an open fire keeps 1.8 gigajoules of a tonne of dry wood (firewood in facts/goods/wood.toml), so it takes 0.56 t, some 0.8 t green: felled, split and carried home at 24 hours a green tonne, which is from memory";
     /// What a square metre of garden is worth to those who dig it, in hours a year, their own
     /// work taken off.
     GARDEN_HOURS = 0.12, "h/m2", Unchecked, "allotment societies count some 2 kg of vegetables to a square metre, worth about a quarter of an hour in 1750, for some minutes of digging";
@@ -136,7 +136,7 @@ base::givens! { pub GIVENS:
     /// Share of the houses of wood and straw that burn down in a year where they stand close.
     BURNT = 0.02, "share", Unchecked, "from memory: thatched market towns lost a good part of themselves once in two or three generations";
     /// Rent of a square metre at the edge of a town where nobody has named a price, in hours a year.
-    FIELD_HOURS = 0.02, "h/m2", Unchecked, "good land about 1750 was let for a pound an acre, some hundred hours; gardens near a town for several times that";
+    FIELD_HOURS = 0.046, "h/m2", Unchecked, "good land about 1750 was let for a pound an acre, from memory: 185 hours of common work at cost::given::FIRST_WAGE, for 4,047 square metres; gardens near a town for several times that";
     /// What shops give for a room in the middle of a town beyond what a family does, in hours a year,
     /// for the root of its people: so many more go by on each metre of a high street.
     CUSTOM_HOURS = 0.1, "h", Chosen, "a guess, used where nothing has a price: twice a home's rent in a city of 300,000";

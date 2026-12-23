@@ -165,6 +165,17 @@ pub(crate) fn says_height(asked: &Asked, at: Spot) -> Option<Said> {
 
 pub(crate) fn slope(asked: &Asked, _: Day) -> Numbers { of_the_ground(asked, Unit::Share, Scale::Even, |_, t| Some(t.slope)) }
 
+/// Hours a year at full strength that the sun and the wind of a place would give a plant, by the
+/// same rule by which whoever builds one there reckons (`land`), at the numbers a game begins with.
+pub(crate) fn sun_power(asked: &Asked, _: Day) -> Numbers {
+    let givens = Givens::default();
+    of_the_ground(asked, Unit::Hours, Scale::Even, |id, _| Some(asked.sight.land.sun_hours(id, &givens) as f32))
+}
+pub(crate) fn wind_power(asked: &Asked, _: Day) -> Numbers {
+    let givens = Givens::default();
+    of_the_ground(asked, Unit::Hours, Scale::Even, |id, _| Some(asked.sight.land.wind_hours(id, &givens) as f32))
+}
+
 /// The rock at the surface: the five kinds that cover most of this region, and the rest
 /// together. They are counted once over the whole land, so no kind changes its tint.
 pub(crate) fn rock(asked: &Asked) -> Laid {

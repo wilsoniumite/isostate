@@ -12,7 +12,8 @@ in_use = [["rope"]]
 craft = "mining"
 wikipedia = "Winding engine"
 mark = "unchecked"
-source = "From memory: An engine at Hartley raised coal in 1763."
+marks = { year = "read_before" }
+source = "From memory: An engine at Hartley raised coal in 1763. Year: 1763, a rotary engine winding coal at Hartley Colliery (Kanefsky's Early Engine Database, record 408; Galloway, A History of Coal Mining in Great Britain (1882), p. 112)"
 
 [[idea]]
 key = "safety_lamp"
@@ -65,7 +66,8 @@ craft = "finding"
 effects = [{ what = "find.depth_m", to = 300.0 }]
 wikipedia = "Drilling rig"
 mark = "chosen"
-source = "From memory: Fauvelle bored with flowing water; the well at Grenelle reached 548 metres in 1841. The depth set is what was usual and not the deepest."
+marks = { year = "read_before" }
+source = "From memory: Fauvelle bored with flowing water; the well at Grenelle reached 548 metres in 1841. The depth set is what was usual and not the deepest. Year: Mulot's bore at Grenelle, Paris, begun in 1833 with rods and a chisel dropped by percussion, struck water at 548 m on 26 February 1841 (fr.wikipedia, 'Puits de Grenelle'; en.wikipedia, 'Fontaine du Puits de Grenelle'; Science and Technology Daily, 'Percussion drill: a revolution in salt mining', 13 July 2023)"
 
 [[idea]]
 key = "rock_drill"
@@ -101,7 +103,8 @@ in_use = [["coal", "coking_coal"], ["steel"]]
 craft = "mining"
 wikipedia = "Coal cutter"
 mark = "unchecked"
-source = "From memory: Chain and disc cutters sold from about 1887."
+marks = { year = "read_before" }
+source = "From memory: Chain and disc cutters sold from about 1887. Year: 1887, the first machine to cut coal by electricity, a bar cutter with a Goolden motor, tried at the Bowers' collieries (Atkinson and Atkinson, 'Electric mining-machinery', Minutes of Proceedings of the Institution of Civil Engineers (1891))"
 
 [[idea]]
 key = "rotary_drilling"
@@ -123,7 +126,8 @@ in_use = [["coal", "coking_coal"], ["steel"]]
 craft = "mining"
 wikipedia = "Conveyor system"
 mark = "unchecked"
-source = "From memory: Blackett's conveyor, about 1902 to 1905."
+marks = { year = "read_before" }
+source = "From memory: Blackett's conveyor, about 1902 to 1905. Year: 1905, Sutcliffe's belt conveyor tried and installed at Glasshoughton Colliery, West Yorkshire (National Coal Mining Museum, 'Sutcliffe'; Blackett's patent of a chain in a trough was 1902)"
 
 [[idea]]
 key = "seismic_sounding"
@@ -172,7 +176,8 @@ in_use = [["coal", "coking_coal"], ["steel"], ["electric_motor"]]
 craft = "mining"
 wikipedia = "Longwall mining"
 mark = "unchecked"
-source = "From memory: Roofs that walk forward by themselves, used in British pits from about 1958."
+marks = { year = "read_before" }
+source = "From memory: Roofs that walk forward by themselves, used in British pits from about 1958. Year: Dowty's Roof-master powered supports at work, 'recently introduced' (Hansard, HC Deb 7 July 1958)"
 
 [[idea]]
 key = "satellite_survey"

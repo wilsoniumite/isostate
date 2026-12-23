@@ -9,7 +9,8 @@ in_use = [["paper"]]
 craft = "paper"
 wikipedia = "Paper machine"
 mark = "unchecked"
-source = "From memory: The Fourdriniers at Frogmore, 1803."
+marks = { year = "read_before" }
+source = "From memory: The Fourdriniers at Frogmore, 1803. Year: 1803, the Fourdriniers' paper machine set up at Frogmore by Donkin and Gamble, the first at work (Robert's of 1798 made test sheets only) (Grace's Guide, 'Frogmore Mill'; Wikipedia, 'Frogmore Paper Mill', after Hills (1988))"
 
 [[idea]]
 key = "cement"
@@ -19,7 +20,8 @@ in_use = [["lime"], ["clay"]]
 craft = "cement"
 wikipedia = "Portland cement"
 mark = "unchecked"
-source = "From memory: Aspdin's patent, 1824."
+marks = { year = "read_before" }
+source = "From memory: Aspdin's patent, 1824. Year: Aspdin's cement made at Kirkgate, Wakefield, after his patent of 1824, and Frost's at Swanscombe from October 1825, the first cement works in Britain (Wikipedia, 'Joseph Aspdin', 'James Frost (cement maker)' and 'Louis Vicat')"
 
 [[idea]]
 key = "sheet_glass"
@@ -29,7 +31,8 @@ in_use = [["glass"]]
 craft = "glass"
 wikipedia = "Cylinder blown sheet glass"
 mark = "unchecked"
-source = "From memory: Chance Brothers, 1832."
+marks = { year = "read_before" }
+source = "From memory: Chance Brothers, 1832. Year: 1832, Chance Brothers make Britain's first cylinder-blown sheet glass at Smethwick, with French and Belgian blowers (Grace's Guide, 'Chance Brothers and Co'; Musée du verre de Charleroi, visitor's guide)"
 
 [[idea]]
 key = "wood_pulp"
@@ -45,12 +48,13 @@ source = "From memory: Soda pulp by Burgess and Watt, about 1854; ground wood by
 [[idea]]
 key = "ring_kiln"
 branch = "glass_stone"
-year = 1858
+year = 1859
 in_use = [["bricks"], ["coal", "firewood", "peat", "brown_coal"]]
 craft = "kilns"
 wikipedia = "Hoffmann kiln"
 mark = "unchecked"
-source = "From memory: Hoffmann, 1858."
+marks = { year = "read_before" }
+source = "From memory: Hoffmann, 1858. Year: the first kiln on Hoffmann's patent of 1858 starts at Scholwin near Stettin on 22 November 1859 (Jones, Hoffmann Kilns (GATE, 1995))"
 
 [[idea]]
 key = "rotary_kiln"

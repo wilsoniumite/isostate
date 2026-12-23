@@ -184,6 +184,9 @@ impl Reading {
                     self.trouble(file, &entry, format!("stands twice; the other is in {other}"));
                 }
             }
+            let mut stray = Vec::new();
+            stray_marks(&item, "", &mut stray);
+            for fault in stray { self.trouble(file, &entry, fault); }
             let mut odd = Vec::new();
             odd_numbers(&item, "", &mut odd);
             for place in odd {
@@ -312,6 +315,39 @@ pub fn suits(recipe: &Recipe, depth_m: f64, grade: f64) -> bool {
 /// A number that says it was read, and not where, counts as not yet checked.
 pub fn honest(mark: Mark, source: &str) -> Mark {
     if matches!(mark, Mark::Read | Mark::ReadBefore) && source.trim().is_empty() { Mark::Unchecked } else { mark }
+}
+
+/// What stands in an entry at `takes.charcoal` or `formed.0.grade.1`: the way through tables by
+/// name and through lists by number, from nought.
+pub fn at_path<'a>(entry: &'a Value, path: &str) -> Option<&'a Value> {
+    path.split('.').try_fold(entry, |at, step| match at {
+        Value::Table(table) => table.get(step),
+        Value::Array(list) => list.get(step.parse::<usize>().ok()?),
+        _ => None,
+    })
+}
+
+/// Marks that belong to no number of what they stand in: an entry, or a part of one that has
+/// marks of its own, as each answer of a law has.
+fn stray_marks(value: &Value, at: &str, found: &mut Vec<String>) {
+    match value {
+        Value::Array(list) => list.iter().enumerate().for_each(|(n, v)| stray_marks(v, &format!("{at}{n}."), found)),
+        Value::Table(table) => {
+            let marks = table.get("marks").and_then(Value::as_table).into_iter().flatten();
+            found.extend(marks.filter(|(path, _)| !at_path(value, path).is_some_and(has_number)).map(|(path, _)| format!("marks {at}{path}, and has no such number")));
+            for (key, v) in table.iter().filter(|(key, _)| *key != "marks") { stray_marks(v, &format!("{at}{key}."), found); }
+        }
+        _ => {}
+    }
+}
+
+fn has_number(value: &Value) -> bool {
+    match value {
+        Value::Float(_) | Value::Integer(_) => true,
+        Value::Array(list) => list.iter().any(has_number),
+        Value::Table(table) => table.iter().any(|(_, v)| has_number(v)),
+        _ => false,
+    }
 }
 
 // ---------------------------------------------------------------- finding

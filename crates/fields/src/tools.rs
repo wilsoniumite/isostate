@@ -181,6 +181,8 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
         let h = &lay.helpers[*k as usize];
         let facts = &look.facts.helpers[h.helper];
         if !crate::prices::knows(look, town, &facts.knows) { continue; }
+        // A law may keep the work for people.
+        if lay.ids.farmhand.is_some_and(|t| cost::kept(look, town, t, facts.task)) { continue; }
         let Some(price) = cost::to_have(look, town, facts.good).filter(|p| p.is_finite()) else { continue };
         let does = does_here(look, town, h);
         let mut run = h.mind as f64 * wage;

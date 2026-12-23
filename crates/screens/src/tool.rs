@@ -358,5 +358,5 @@ pub(crate) fn public_builds(all: &Catalogue) -> impl Iterator<Item = BuildId> + 
 
 /// Goods that a town can be given or that it can be forbidden to trade: whatever travels.
 pub(crate) fn tradable(all: &Catalogue) -> impl Iterator<Item = GoodId> + '_ {
-    all.wares.rows().iter().filter_map(|w| match w { Ware::Good(g) => Some(*g), _ => None }).filter(|g| all.goods[*g].travels != facts::Travels::Never)
+    all.wares.rows().iter().filter_map(|w| match w { Ware::Good(g) => Some(*g), _ => None }).filter(|g| !matches!(all.goods[*g].travels, facts::Travels::Never | facts::Travels::Signal))
 }

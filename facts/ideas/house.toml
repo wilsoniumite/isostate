@@ -97,7 +97,8 @@ in_use = [["electricity"]]
 craft = "cooling"
 wikipedia = "Air conditioning"
 mark = "unchecked"
-source = "From memory: The first for a single room, 1932; Carrier cooled a printing works in 1902."
+marks = { year = "read_before" }
+source = "From memory: The first for a single room, 1932; Carrier cooled a printing works in 1902. Year: the window room units, developed 1931, on sale 1932 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "heat_pump"

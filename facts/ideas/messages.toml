@@ -39,18 +39,20 @@ in_use = [["copper_wire"], ["sailing_ship", "steamship"]]
 craft = "wires"
 wikipedia = "Submarine communications cable"
 mark = "unchecked"
-source = "From memory: Dover to Calais, 1851."
+marks = { year = "read_before" }
+source = "From memory: Dover to Calais, 1851. Year: Dover to Calais, 1851; the Atlantic, 1866 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "telephone"
 branch = "messages"
-year = 1876
+year = 1877
 after = ["telegraph"]
 in_use = [["copper_wire", "telegraph_gear"]]
 craft = "wires"
 wikipedia = "Telephone"
 mark = "unchecked"
-source = "From memory: Bell, 1876; the first exchange in 1878."
+marks = { year = "read_before" }
+source = "From memory: Bell, 1876; the first exchange in 1878. Year: patent and first speech, 1876; the first line in use, Boston to Somerville, April 1877 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "gramophone"
@@ -105,7 +107,8 @@ craft = "radio"
 effects = [{ what = "idea.spread", times = 1.08 }]
 wikipedia = "Radio broadcasting"
 mark = "chosen"
-source = "From memory: Pittsburgh and Chelmsford, 1920. Effect a guess."
+marks = { year = "read_before" }
+source = "From memory: Pittsburgh and Chelmsford, 1920. Effect a guess. Year: KDKA, 1920; the BBC, 1922 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "television"
@@ -186,7 +189,8 @@ effects = [
 ]
 wikipedia = "World Wide Web"
 mark = "chosen"
-source = "From memory: Open to all from 1993, common from 1995. Effects a guess."
+marks = { year = "read_before" }
+source = "From memory: Open to all from 1993, common from 1995. Effects a guess. Year: the network's commercial limits ended and Amazon and eBay opened in 1995, after web sites for the public from 1993-94 (Wikipedia, 'History of the World Wide Web')"
 
 [[idea]]
 key = "smartphone"

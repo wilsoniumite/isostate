@@ -90,6 +90,9 @@ pub(crate) struct Common {
     pub shop_room: Option<WareId>,
     pub safe_loan: Option<WareId>,
 
+    /// Those in each town who have not enough to eat, and how badly, as of last week.
+    pub hungry: Table<TownId, Vec<(GroupId, f64)>>,
+
     /// Set when somebody has no owner; then the people who might be one are looked up, and
     /// remembered until somebody asks again.
     pub seeks_owners: bool,
@@ -184,6 +187,7 @@ impl Common {
             }
         }
         self.seasons.day(look);
+        crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
             self.owners = owners(look);
             self.seeks_owners = false;
@@ -207,7 +211,7 @@ impl Common {
 /// Goods that somebody can carry and that outlast the night after a market. What goes by wire
 /// or pipe needs no merchant: towns that are joined are one market for it (`TREATIES.md`, 14).
 fn keeps_a_night(good: &facts::Good) -> bool {
-    !matches!(good.travels, Travels::Never | Travels::Wire | Travels::Pipe) && good.spoils_a_day < 0.4999
+    !matches!(good.travels, Travels::Never | Travels::Wire | Travels::Pipe | Travels::Signal) && good.spoils_a_day < 0.4999
 }
 
 /// Can some of it be had without anybody finding anything out?
@@ -231,7 +235,7 @@ fn counter_hours(look: &Look, good: &facts::Good) -> f64 {
         Travels::Sacks | Travels::Tank => look.given(&BUYS_SACKS_KG),
         Travels::Boxed => look.given(&BUYS_BOXED_KG),
         Travels::OnFoot => 0.0,
-        Travels::Pipe | Travels::Wire | Travels::Never => return 0.0,
+        Travels::Pipe | Travels::Wire | Travels::Signal | Travels::Never => return 0.0,
     };
     // A clock is one purchase whatever it weighs.
     let purchases = if good.measure == Measure::Piece || at_once <= 0.0 { 1.0 } else { good.weight_t * 1000.0 / at_once };
