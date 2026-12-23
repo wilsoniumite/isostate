@@ -47,7 +47,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | after the pieces |
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | brief written, after the first day |
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | after the first day |
-| 16 | Things pop in while the eye moves: "a bit extreme, but don't worry about that too much" (Stella, 23 Dec) | scene, draw | brief written, after the look of towns |
+| 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
 
 **Decided on 23 December 2026, in the evening, and binding for whoever works on the picture:** small
 towns keep their true size from afar. `Reach::grows` in `scene/src/things/afar.rs`, which spreads a
