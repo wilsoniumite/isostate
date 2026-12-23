@@ -214,7 +214,23 @@ fn farms(look: &Look, town: TownId) -> f64 {
     let who = Party::Farms(town);
     let bears: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(id, _)| ground_rent(look, id, who)).sum();
     let lets: f64 = look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Lease { .. })).map(|d| d.a_year()).sum();
-    by_rent(look, (bears - lets).max(0.0) * tilled(look, town), FOR_EVER)
+    // Nor more than there are buyers for. At the price of a famine every field looks like a gold
+    // mine, and those who are left could not buy a hundredth of what it would bear.
+    let bears = (bears * tilled(look, town)).min(harvest_sold(look, town) * look.given(&given::RENT_OF_HARVEST));
+    by_rent(look, (bears - lets).max(0.0), FOR_EVER)
+}
+
+/// Pounds a year that a town pays at its market for what fields, herds and woods give, at the pace
+/// of the last month.
+fn harvest_sold(look: &Look, town: TownId) -> f64 {
+    let facts = look.facts;
+    let mut goods: Vec<GoodId> = facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))).map(|g| g.0).collect();
+    goods.extend(facts.herds.rows().iter().map(|h| h.good));
+    goods.extend(facts.good(facts::load::TIMBER));
+    goods.sort_unstable();
+    goods.dedup();
+    let sold = |g: &GoodId| look.facts.find.good_ware.get(*g).and_then(|w| line(look, town, *w)).map_or(0.0, |l| l.sold.to_f64());
+    goods.iter().map(|g| sold(g) * 12.0 * price(look, town, *g)).sum()
 }
 
 /// A way, by its tolls.

@@ -382,6 +382,7 @@ impl Project {
             if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
             return;
         }
+        self.why = None;
         let needs = self.to_begin(look);
         if look.books.can_pay(purse).to_f64() >= needs * 0.99 {
             self.go_to_the_ground(look, tray);
