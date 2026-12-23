@@ -16,13 +16,15 @@
 //!
 //! What a hectare costs is its rent times the years that people pay for in one. Nobody sets those.
 //! A seller asks what the last one had. If nobody has come within a month he asks a little less, and
-//! if all of it went in a week the next one asks a little more ([`TownFarm::land_years`]).
+//! if all of it went in a week the next one asks a little more ([`TownFarm::land_years`]). He does not
+//! come down below what keeping it is worth to him.
 //!
 //! Coin and ground go from one to the other in the open: the buyer pays the seller's purse and says
 //! so (`Call::GroundSold`), and that evening the rent is written in his name.
 
 use crate::given::*;
 use crate::owners::{self, Lease};
+use crate::prices;
 use crate::town::*;
 use base::*;
 use board::{Call, Happening, Look, Thing, Tray, What};
@@ -75,8 +77,9 @@ pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
         // Half of it gone is what a seller hopes for in a month. More, and he was too cheap.
         let gone = 1.0 - s.left as f64 / s.m2.max(1) as f64;
         let by = 1.0 + (gone - 0.5) * 2.0 * look.given(&LAND_MOVES);
-        // Land that feeds nobody else is worth the wait of a whole life at the most.
-        tf.land_years = limit::hold("fields: years of rent for a field", tf.land_years as f64 * by, 2.0, 60.0) as f32;
+        // But nobody sells for less than the ground is worth to him if he keeps it and has its rent
+        // year by year. Then it stays unsold, and he has to find his coin elsewhere.
+        tf.land_years = (tf.land_years as f64 * by).max(1.0 / prices::patience(look, tf.key).max(0.01)) as f32;
     }
     let leases = owners::leases(look, Party::Farms(town));
     let Some((by, purse, m2, why)) = who_sells(look, town, tf, &leases) else { return };
