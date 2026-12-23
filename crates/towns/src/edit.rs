@@ -56,6 +56,17 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
             }
             true
         }
+        EditWhat::Rename { thing: Thing::Village(id), name } => {
+            let Some(v) = me.villages.get(*id) else { return false };
+            if let Some(t) = v.market { return crate::edit::edit(me, look, &EditWhat::Rename { thing: Thing::Town(t), name: name.clone() }, tray); }
+            let new = name.trim().to_string();
+            if new.is_empty() || me.villages.iter().any(|(v, x)| v != *id && x.name == new) {
+                tray.tell(by_hand(look, vec![Thing::Village(*id)], None, Said::new("towns.by_hand.name_taken").with(Arg::Name(name.clone()))));
+            } else {
+                me.villages[*id].name = new;
+            }
+            true
+        }
         EditWhat::Close { thing: Thing::Town(id) } => {
             let Some(at) = me.towns.get(*id).filter(|t| t.stands()).map(|t| t.at) else { return false };
             me.end(look, *id, Said::new("towns.gone.by_hand"), tray);

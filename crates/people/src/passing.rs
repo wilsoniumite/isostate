@@ -53,6 +53,7 @@ pub(crate) struct Pass {
 }
 
 /// Land that comes under another town: hands at work on its fields, and people who live there.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Moved {
     pub from: TownId,
     pub to: TownId,

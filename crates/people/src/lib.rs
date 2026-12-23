@@ -123,6 +123,9 @@ pub struct People {
     gone: Vec<(GroupId, Day)>,
     /// People a player wants in a town that does not stand yet.
     awaited: Vec<(Spot, u32)>,
+    /// Land that came under a town which a player founded this morning, and which nobody has
+    /// on the board before tonight. Its people come along tomorrow.
+    later: Vec<passing::Moved>,
     sea: Sea,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
@@ -408,7 +411,7 @@ impl Part for People {
         }
 
         self.meet_new_towns(look, &kit, &ages);
-        let mut moved: Vec<passing::Moved> = Vec::new();
+        let mut moved: Vec<passing::Moved> = std::mem::take(&mut self.later);
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
@@ -442,6 +445,8 @@ impl Part for People {
             }
         }
         moved.retain(|m| m.hands > 0.0 || m.people > 0.0);
+        let known = self.towns.len();
+        self.later = moved.extract_if(.., |m| m.to.index() >= known).collect();
         if !moved.is_empty() {
             self.districts(look, &kit, &moved, tray);
         }
