@@ -459,6 +459,7 @@ takes = { books_newspapers = 0.0002 }
 hours = { being_there = 11, judging = 4 }
 craft = "teacher"
 at_home = true
+instead = { books_newspapers = { hours = { being_there = 2 } } }
 mark = "unchecked"
 source = "from memory: a parson or a poor scholar with eight or ten boys round his table, Latin and sums"
 
@@ -473,6 +474,7 @@ heat_c = 60
 plant = "high_school"
 runs_a_year = 5000
 wears = { glass = 0.00002, machinery = 0.00001 }
+instead = { books_newspapers = { hours = { being_there = 2 } }, machinery = { hours = { judging = 0.2 } } }
 mark = "unchecked"
 source = "from memory: a teacher to twenty or twenty-five, one for each subject, and a room with taps and glasses"
 
@@ -516,8 +518,9 @@ heat_c = 60
 plant = "university"
 runs_a_year = 5000
 wears = { glass = 0.00005 }
+instead = { books_newspapers = { hours = { being_there = 3 } } }
 mark = "unchecked"
-source = "from memory: one teacher to fifteen students, 1,800 hours a year; the scholars' own work stands with the ideas"
+source = "from memory: one teacher to fifteen students, 1,800 hours a year; the scholars' own work stands with the ideas. Without books the master reads aloud and they write it down, which is what a lecture was; how much longer that takes is a guess"
 
 [[recipe]]
 key = "study.laboratory"

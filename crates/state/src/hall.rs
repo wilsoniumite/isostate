@@ -323,9 +323,10 @@ impl Hall {
             let week = |month: f64| month / WEEKS * hands;
             let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
             let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
-            // What is handed over as a good is never more than what went into it. A school
-            // without paper still teaches, half as well.
-            let share = hands * if c.gives.is_some() { fed } else { 0.5 + 0.5 * fed };
+            // What is handed over as a thing is never more than what went into it. A school without
+            // paper still teaches, half as well, and a nurse without linen still sits by the bed.
+            let is_thing = c.gives.is_some_and(|g| look.facts.goods[g.0].travels != facts::Travels::Never);
+            let share = hands * if is_thing { fed } else { 0.5 + 0.5 * fed };
             if let Some(store) = self.store {
                 let takes: Vec<(GoodId, Amount)> =
                     c.goods.iter().map(|(g, m)| (*g, Amount::from_f64(week(*m).min(lies(*g))))).filter(|t| t.1.is_some()).collect();
