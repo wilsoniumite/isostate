@@ -79,6 +79,9 @@ What each mender said of their own work, before anything had been run. Check in 
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
   current, so it waits until a station stands. Nobody has watched that chain to its end.
+* A station and an exchange were founded for homes in trials where every founder looks at something
+  new (`works::given::CURIOUS=1`; it is one in four otherwise). Both then waited for their builders to
+  the end of the year: the bill had grown twentyfold since the plan, and no bank had the coin.
 * What a founder reckons with is what homes would give *today*. In a town that has just had coin
   given to it by an edit prices run away within weeks, and a plan that paid in February pays no
   more in April. Trials with edits should give little coin and look early.
