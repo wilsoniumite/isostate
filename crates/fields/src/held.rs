@@ -32,7 +32,6 @@ use crate::town::*;
 use base::*;
 use board::{HoldLine, LivesOn, Look, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// The families' side of the farming of one town.
@@ -355,13 +354,13 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     for i in list.iter().map(|i| *i as usize) {
         let own = rows.farms[i].own;
         plough += own * rows.ground[i][PLOUGH];
-        feeds += own * rows.ground[i][PLOUGH] * rows.food_hours.get(i).copied().unwrap_or(0.0);
+        feeds += own * rows.ground[i][PLOUGH] * lay.food_hours[i];
     }
     let as_good = 0.7 * feeds / plough.max(1e-6);
     for i in list.iter().map(|i| *i as usize) {
         let g = &rows.ground[i];
         let own = rows.farms[i].own;
-        if rows.food_hours.get(i).is_some_and(|x| *x > as_good) { free += g[WILD]; }
+        if lay.food_hours[i] > as_good { free += g[WILD]; }
         ha += own * fields_of(g);
         grass += own * (g[PASTURE] + 0.35 * g[PLOUGH] + 0.6 * g[MEADOW]);
         common += on_common * g[COMMON];
@@ -760,15 +759,13 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     let near = look.given(&HEARD_OF_KM) as f32;
     let least = look.given(&A_CLAIM_HA) as f32;
     if wants < least { return; }
-    if f.food_hours.len() != f.farms.len() { f.food_hours = food_hours(f); }
-    let Some(tf) = f.towns.get(town.index()) else { return };
     let mut found: Vec<(f32, u32)> = Vec::new();
     for i in 0..f.farms.len() {
         let (farm, p) = (&f.farms[i], &f.lay.place[i]);
         if farm.gone || p.water || f.ground[i][WILD] < least || !(f.town_of[i] == town.0 || f.town_of[i] == NOWHERE) { continue; }
         let reach = crate::choose::reach(look, TractId(i as u32));
         let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
-        let feeds = f.food_hours[i];
+        let feeds = f.lay.food_hours[i];
         // A day's walk to the next house is worth much corn.
         let alone = if farmed(&f.ground[i]) > 1.0 { 1.0 } else { 0.8 };
         let worth = feeds * alone * maths::exp(-(km / near) as f64) as f32;
@@ -794,19 +791,18 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
 }
 
 /// Million kilocalories that an hour on the best food crop of each tract brings in. It follows from
-/// how the land lies, so it is worked out once.
-pub(crate) fn food_hours(f: &Fields) -> Vec<f32> { (0..f.farms.len()).into_par_iter().map(|i| best_food(f, i).first().map_or(0.0, |c| c.0)).collect() }
+/// how the land lies, so it is worked out once for each ([`Lay::food_hours`]).
+pub(crate) fn food_hour(lay: &Lay, i: usize) -> f32 { best_food(lay, i).first().map_or(0.0, |c| c.0) }
 
 /// Food crops that do well on a tract, the best for an hour's work first.
-fn best_food(f: &Fields, i: usize) -> Vec<(f32, u16)> {
-    let lay = &f.lay;
+fn best_food(lay: &Lay, i: usize) -> Vec<(f32, u16)> {
     let good = 0.35 + 1.1 * lay.place[i].good;
     let mut list: Vec<(f32, u16)> = lay
         .crops
         .iter()
         .enumerate()
-        .filter(|(c, crop)| crop.cover == PLOUGH && f.feeds.get(*c).is_some_and(|x| *x > 0.0))
-        .map(|(c, crop)| (lay.crop_at(i, c).0[0] as f32 / 255.0 * good * f.feeds[c] * crop.yields / crop.hours.iter().sum::<f32>().max(50.0), c as u16))
+        .filter(|(c, crop)| crop.cover == PLOUGH && lay.feeds.get(*c).is_some_and(|x| *x > 0.0))
+        .map(|(c, crop)| (lay.crop_at(i, c).0[0] as f32 / 255.0 * good * lay.feeds[c] * crop.yields / crop.hours.iter().sum::<f32>().max(50.0), c as u16))
         .filter(|x| lay.crop_at(i, x.1 as usize).0[0] > 60)
         .collect();
     list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -875,7 +871,7 @@ fn settle(f: &mut Fields, look: &Look, i: usize, by: GroupId, town: TownId, ha: 
 /// four kinds of it so that no one bad summer takes everything.
 pub(crate) fn eats_first(f: &Fields, i: usize) -> [(u16, f32); FIELDS_KEPT] {
     let mut plan = [(NONE, 0.0); FIELDS_KEPT];
-    for (n, (_, c)) in best_food(f, i).into_iter().take(FIELDS_KEPT).enumerate() { plan[n] = (c, [0.3, 0.2, 0.12, 0.08][n]); }
+    for (n, (_, c)) in best_food(&f.lay, i).into_iter().take(FIELDS_KEPT).enumerate() { plan[n] = (c, [0.3, 0.2, 0.12, 0.08][n]); }
     plan
 }
 
@@ -884,12 +880,12 @@ pub(crate) fn eats_first(f: &Fields, i: usize) -> [(u16, f32); FIELDS_KEPT] {
 /// will have for him in March.
 pub(crate) fn bread_first(f: &Fields, i: usize, own: f32, eats: f32, plan: &mut [(u16, f32); FIELDS_KEPT]) {
     if own <= 0.02 || eats <= 0.0 { return; }
-    let list = best_food(f, i);
+    let list = best_food(&f.lay, i);
     let Some(&(_, best)) = list.first() else { return };
     let crop = &f.lay.crops[best as usize];
-    let bears = f.lay.crop_at(i, best as usize).0[0] as f32 / 255.0 * f.feeds[best as usize] * crop.yields * (0.35 + 1.1 * f.lay.place[i].good) * 0.7;
+    let bears = f.lay.crop_at(i, best as usize).0[0] as f32 / 255.0 * f.lay.feeds[best as usize] * crop.yields * (0.35 + 1.1 * f.lay.place[i].good) * 0.7;
     let wants = own * (eats / bears.max(0.05)).min(FED_FROM);
-    let is_food = |c: u16| c != NONE && f.feeds.get(c as usize).is_some_and(|x| *x > 0.0);
+    let is_food = |c: u16| c != NONE && f.lay.feeds.get(c as usize).is_some_and(|x| *x > 0.0);
     let has: f32 = plan.iter().filter(|p| is_food(p.0)).map(|p| p.1).sum();
     let sown: f32 = plan.iter().filter(|p| p.0 != NONE).map(|p| p.1).sum();
     let mut lacks = wants - has;
@@ -937,7 +933,7 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);
-        let ricks: f32 = s.ricks.iter().zip(&f.feeds).map(|(t, x)| t * x).sum();
+        let ricks: f32 = s.ricks.iter().zip(&f.lay.feeds).map(|(t, x)| t * x).sum();
         let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>().max(1e-6);
         board.holdings.extend(s.held.iter().map(|h| {
             let mut work = s.work;

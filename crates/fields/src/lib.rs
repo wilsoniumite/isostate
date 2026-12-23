@@ -121,12 +121,6 @@ pub struct Fields {
     /// Plant food in a tonne of what is spread.
     #[serde(skip)]
     pub(crate) holds: [[f32; 3]; 3],
-    /// Million kilocalories in a tonne of each crop for whoever eats what he grows.
-    #[serde(skip)]
-    pub(crate) feeds: Vec<f32>,
-    /// And what an hour on the best of them brings, by tract. Made when somebody first asks.
-    #[serde(skip)]
-    pub(crate) food_hours: Vec<f32>,
 }
 
 impl Fields {
@@ -139,7 +133,6 @@ impl Fields {
         self.looked.take();
         self.lay.wake(look, &self.water);
         self.holds = week::read_holds(look);
-        if self.feeds.len() != self.lay.crops.len() { self.feeds = held::feeds(look, &self.lay); }
         if self.farms.len() < look.land.tracts.len() { ground::new_rows(self, look); }
     }
 
