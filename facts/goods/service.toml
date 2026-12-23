@@ -1142,26 +1142,6 @@ source = "a guess: nine seconds of an accelerator for each minute of a clerk, 40
 # These serve every family, and stand here because services fill most of them.
 
 [[build]]
-key = "home_yard"
-kind = "plant"
-size_is = "a lean-to and a yard behind a house, for one pair of hands"
-parts = [
-  { key = "lean-to", goods = { timber = 1.2, straw = 0.25 }, grows = "volume", years = 12 },
-  { key = "bench and tub", goods = { timber = 0.4 }, grows = "volume", years = 10 },
-]
-hours = { hauling = 10, tending = 35 }
-craft = "carpenter"
-floor_m2 = 10
-yard_m2 = 60
-steepest = 0.18
-weighs_t_m2 = 0.4
-months = 0.3
-sizes = [0.5, 3]
-storeys = [1, 1]
-mark = "unchecked"
-source = "from memory; anybody can put one up with an axe"
-
-[[build]]
 key = "store_shed"
 kind = "plant"
 size_is = "a hundred square metres under a roof"

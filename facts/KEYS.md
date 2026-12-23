@@ -59,7 +59,7 @@ says what becomes of the entry that names it.
 
 ## Plants (builds of kind `plant`, `mine`, `shop`, `office`, `farm`), with whoever writes the family that uses them
 
-`home_yard` `workshop` `shop` `office_house` `bank_house` `office_block` `warehouse` `store_shed` · food: `watermill` `windmill_mill` `roller_mill` `bakery` `bread_factory` `brewery`
+`workshop` `shop` `office_house` `bank_house` `office_block` `warehouse` `store_shed` · food: `watermill` `windmill_mill` `roller_mill` `bakery` `bread_factory` `brewery`
 `slaughterhouse` `dairy` `cannery` `freezing_works` `salt_pans` `sugar_house` `oil_mill` `farmyard` `greenhouse` · cloth: `spinning_mill_water` `spinning_mill_steam`
 `weaving_shed` `dye_house` `tannery` `clothing_factory` `shoe_factory` `rope_walk` `fibre_works` · wood: `saw_pit` `sawmill` `joinery` `paper_mill` `pulp_mill` `printing_works` ·
 stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` `cement_kilns` `cement_works` `concrete_yard` · fuel: `charcoal_clamp` `coke_ovens` `gasworks` `oil_still` `refinery`

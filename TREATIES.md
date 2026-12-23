@@ -54,6 +54,14 @@ decides; where code disagrees with it, the code is wrong. New entries go at the 
 | 46 | **Who founds a market** | `towns`, by raising a village: once a year each village asks whether the walking and carting saved is worth the hands. The village keeps its name, and has it still when the market is gone. Nobody else founds one, and a street out in the fields belongs to the nearest village or begins one |
 | 47 | **A post** | `TownLine::what` is `Market::Post` for a small market where no other is within 60 km by road. It is a row of `towns` like any other for everybody who trades, hires, lends or carts. It has no council (`state`), and whoever lists, counts or ranks towns for the player asks `TownLine::is_town` |
 | 48 | **What a market is weighed in** | Hours of common work. What a carter asks is remembered by `towns` as a mean of three years, as the board does with prices, so that a dear year founds no market |
+| 49 | **Digging by hand** | Every way of digging that is written for homes has two hands: families, and hired hands in a row of small pits (`mine.hand_hours` on a build; `matter` writes the second one out). `works` finds for each good and town the outcrop where its villages dig and posts it (`Board::commons`); `people` dig there with `GroundAct::Dig`, pay whoever holds the ground his part, cart it home and say so with `Call::Dug`. The hole and its fence are `works`' to keep, and the ground stays with its holder |
+| 50 | **What was dug is gone** | Ore brought up near a spot, by whomever, is gone for all who dig there later. `works` keeps count. A mine that has closed with ore in it keeps its hole, tip and name, and asks once a year what it would take to go on |
+| 51 | **What wears out** | Whoever uses something up books it with `Why::UsedUp`, and the world adds what it leaves: scrap, old cloth, waste paper, by `left_of` in the facts and by how such things are made at the time (`Board::leaves`). Houses pulled down and ways taken up leave theirs to whoever did it. No part has to know. What lies in houses, barns and halls is offered by the world on the market day of such stuff; works and firms sell their own |
+| 52 | **Water** | The power of a stretch of river is shared by the mills on it, the oldest first (`Board::mills`, by `works`). Ditches take water from all mills below (`Board::ditches`, by `fields`), and no new ditch takes what a ditch or a mill further down lives by |
+| 53 | **A works' own carts** | Hours follow from what a cart holds and how fast it goes, never from pounds divided by a wage. The horse and the cart are hired from the farms of the town |
+| 54 | **Whose recipe** | `works`, `people`, `fields` and `state` each have a `could_run`, which is the rule they go by. A recipe for which all of them say no is a fault in the facts: `iso-run matter --who` |
+| 55 | **The ledgers of a bank** | Its clerks, and hours of `banking_insurance` bought in the town. Whoever keeps a bank house is a firm like any other |
+| 56 | **Offered in vain** | `WareLine::turned_away` is the price at which a tenth of the want would still have bought, not the single highest offer. Nobody takes it for the usual price of what he buys himself |
 
 For menders: `comparison/economy.md`, `people-and-towns.md`, `matter.md`, `ground-and-ways.md` and `walks/*.md` describe most of these at length, with the lines. They also hold numbers to lift and choices for Stella. Leave both alone in this round.
 
@@ -62,5 +70,4 @@ For menders: `comparison/economy.md`, `people-and-towns.md`, `matter.md`, `groun
 * Routes between all towns, with every link, are most of what a kept year weighs. They cannot
   simply be left out, because a game read back has to go on exactly as it was.
 * Farm carts put no traffic on the lanes, so lanes that only farmers use grow over.
-* Two mills on one stretch of river both count its whole fall.
 * A town's traffic all takes the one cheapest route.

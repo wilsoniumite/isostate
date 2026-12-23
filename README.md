@@ -65,7 +65,9 @@ A first round, from the quickest to the slowest:
 
 ```
 iso-run matter
+iso-run matter --who
 iso-run market --shock harvest
+iso-run mine --quick --number 7 --cut 60,80 --before 0 --to 1800 --fair --price chalcopyrite=1750:4
 iso-run showroom --out showroom.svg
 iso-run check
 iso-run towns --quick --number 7 --years 1 --all
