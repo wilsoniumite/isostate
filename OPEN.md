@@ -118,7 +118,8 @@ What each mender said of their own work, before anything had been run. Check in 
   each kind of way; `building` should choose by the span), `river_wall_metre` and `gas_main_metre`
   (the brief on water and mains), `well_shaft` (a village, or a council before it has a waterworks)
   and `car_park` (a council, once there are cars).
-* A court makes pledges surer and nothing else: sales on trust are not made in the game yet.
+* A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
+  whether there is one.
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
 
