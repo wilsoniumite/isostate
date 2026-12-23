@@ -121,6 +121,10 @@ impl Year {
 
 fn nets(world: &World) {
     let (board, facts) = (world.board(), world.facts());
+    let thirst = board.thirst.iter().fold((0.0, 0.0), |s, t| (s.0 + t.ha, s.1 + t.a_year));
+    println!("\nFarmers would water {:.0} ha more along {} stretches of river that have no water for it in summer, and gain {:.0} pounds a year; {} lakes let water down to fields", thirst.0, board.thirst.len(), thirst.1, board.dams.len());
+    let power = board.mills.iter().fold((0.0, 0.0), |s, (_, m)| (s.0 + m.kw, s.1 + m.taken_kw));
+    println!("Mills share {:.0} kW of falling water and use {:.0} of it", power.0, power.1);
     println!("\nWhat lies in the streets");
     if board.nets.is_empty() { println!("  nothing"); }
     for n in &board.nets {

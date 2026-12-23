@@ -90,6 +90,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * The main from a lake in the hills to the water works of its town is on nobody's bill.
 * A tram has been laid by hand and carried a few people. No council has laid one yet: the towns of
   1750 are too small. Buses have no lines of their own; they count where a road leaves the town.
+* What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. On planet 1
+  that came to some pounds in most years and to 2,000 pounds a hectare in 1759: some price had run away,
+  and floods then look dearer than they are.
 * A wall guards the low streets on one side of a river, the side where more houses stand.
 * `building::DRY_DAYS` and `fields::DRY_SEASON` are one number in two crates, and so are the walking pace
   of `towns` and `building`.
