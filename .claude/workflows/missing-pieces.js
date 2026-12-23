@@ -65,7 +65,7 @@ const TAKE_OVER = (r) => `YOU TAKE OVER FROM SOMEBODY. The builder of this piece
 
 `
 const MANNER = `
-How to spend the time: many cores are free. Start slow commands that do not need each other side by side in one message; a script that measures something should be done in about a minute unless the answer needs a longer run; never leave out a check to save time. When you hand in, your branch has main merged into it and everything is committed.`
+How to spend the time: many cores are free. Start slow commands that do not need each other side by side in one message; a script that measures something should be done in about a minute unless the answer needs a longer run; never leave out a check to save time. The disk is small and a dozen of you share it: use one shelf again rather than a new one for each run, and before you hand in delete the trial planets, games and unpacked releases that you yourself made in your scratch folder. Keep the pictures and the printouts, for others look at those. When you hand in, your branch has main merged into it and everything is committed.`
 
 const which = (args && args.which) || Object.keys(TASKS)
 const wanted = which.filter(k => TASKS[k])
