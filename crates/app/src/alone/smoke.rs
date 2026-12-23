@@ -263,11 +263,11 @@ fn together() -> Result<String, String> {
     let mut said = Vec::new();
     for (thing, runs_on) in [("filament_lamp", "electricity"), ("telephone", "telephone_net")] {
         let (Some(thing_id), Some(on)) = (setup.facts.good(thing), setup.facts.good(runs_on)) else { continue };
-        let homes = world.board().wishes(town).iter().filter(|w| w.good == thing_id).map(|w| w.steps.iter().map(|s| s.many).fold(0.0, f32::max)).fold(0.0, f32::max);
+        let homes = world.board().wishes(town).iter().filter(|w| w.good == thing_id).map(|w| w.steps.iter().map(|s| s.homes).fold(0.0, f32::max)).fold(0.0, f32::max);
         if homes <= 0.0 { return Err(format!("no home would have a {thing} at any price, because nobody sells {runs_on}")); }
         let founder = world.first(town, on);
         if !founder.iter().any(|l| l.contains("for the sake of")) { return Err(format!("whoever thinks of being the first with {runs_on} sees nobody who would use it\n{}", founder.join("\n"))); }
-        said.push(format!("{homes:.0} for a {thing}"));
+        said.push(format!("{homes:.0} homes would have a {thing}"));
     }
     Ok(said.join(", "))
 }

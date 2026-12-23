@@ -93,7 +93,6 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
-    /// Is it a picture of the screens, and not of the land alone?
     /// One number cuts the land open in the picture. Two say how much of the region is lived
     /// (`--cut 120,160`), and whoever makes the region wants to see those.
     fn cut_open(args: &mut Args) -> Result<Option<f32>, String> {
@@ -107,6 +106,7 @@ impl Camera {
         }
     }
 
+    /// Is it a picture of the screens, and not of the land alone?
     fn is_of_pages(&self) -> bool { self.page.is_some() || !self.choose.is_empty() || self.script.is_some() }
 }
 
