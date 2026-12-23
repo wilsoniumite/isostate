@@ -83,10 +83,10 @@
 //! **What whole planets said** (`iso-run look --counts`, planets 1, 3 and 7 at full size,
 //! means; the Earth without its ice sheets has its middle height at 376 m).
 //!
-//! | | middle height | over 300 m and level | level | steep | canyons |
-//! |---|---|---|---|---|---|
-//! | Before the last three things above | 92 m | 0.4 | 25 | 15 | 1 km |
-//! | With them | 217 m | 6.8 | 15 | 22 | 31 km |
+//! | | middle height | over 300 m and level | level | steep |
+//! |---|---|---|---|---|
+//! | Before the last three things above | 92 m | 0.4 | 25 | 15 |
+//! | With them | 217 m | 6.8 | 15 | 22 |
 //!
 //! *Level* leans less than 1 in 100 to every neighbour, *steep* more than 1 in 10 to one;
 //! parts in 100 of the land. The middle height stays below the Earth's for a reason that a
