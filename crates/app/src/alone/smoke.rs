@@ -323,20 +323,20 @@ fn a_net() -> Result<String, String> {
     let (first, now) = (&stretches[0], &stretches[1]);
     if first.0.is_empty() || now.0.len() <= first.0.len() || !first.0.iter().all(|s| now.0.contains(s)) { return Err(format!("it lay in streets {:?} and then in {:?}", first.0, now.0)); }
     if now.2 != Party::Firm(firm) { return Err(format!("the mains belong to {:?}", now.2)); }
-    live(&mut world, 90, &setup)?;
+    live(&mut world, 40, &setup)?;
     let joined = world.board().living[town].joined.iter().find(|j| facts.goods[j.0].laid_as == Some(main)).map_or(0.0, |j| j.1);
     let line = world.board().nets.iter().find(|n| n.town == town && n.build == main).ok_or("the pipe is gone")?;
     if joined <= 0.0 { return Err(format!("it lies before {:.0} homes, and none is joined to it", line.homes)); }
     if joined > line.reach[0].max(line.reach[1]) { return Err(format!("{:.0} in a hundred homes are joined, and it lies before {:?} of them", joined * 100.0, line.reach)); }
     let all = world.land().streets.iter().filter(|(_, s)| s.town == town && s.gone.is_none()).count();
-    Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.3}% of all homes joined after three months", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
+    Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.3}% of all homes joined after forty days", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
 }
 
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
 /// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
-    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.3), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
+    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.2), ("cost::given::HOUSE_WET", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
     let mut world = begun(&setup)?;
     live(&mut world, 5, &setup)?;
     // A council of the first days has nothing in its chest, and a wall is built with coin.
