@@ -108,7 +108,8 @@ impl<Act: Clone> Show<'_, Act> {
                     self.press(id, act);
                 }
                 let hot = act.is_some() && self.is_hot(id);
-                let ink = if hot { Look::navy() } else { look.ink() };
+                // On the land the dark of what is pointed at would be lost in the edge of the letters.
+                let ink = if !hot { look.ink() } else if look.halo().is_some() { [1.0, 0.83, 0.45, 1.0] } else { Look::navy() };
                 let on = self.put(text, *look, ink, at, side);
                 // A term looks like any other word until the pointer rests on it. A page of dotted
                 // lines would be harder to read than the words are.
