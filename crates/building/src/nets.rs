@@ -210,7 +210,8 @@ impl Building {
             .iter()
             .filter(|(_, w)| w.town == town && matches!(w.state, WorksState::Rising | WorksState::Running | WorksState::Slack) && w.site.is_some() && makes(w))
             .max_by(|a, b| a.1.size.total_cmp(&b.1.size).then(b.0.cmp(&a.0)))
-            .and_then(|(id, w)| Some((Party::Works(id), look.land.sites.get(w.site?)?.gate)));
+            // The coin of a works lies with its firm, and so does what it owns outside its walls.
+            .and_then(|(_, w)| Some((Party::Firm(w.firm), look.land.sites.get(w.site?)?.gate)));
         if own.is_some() { return own; }
         let by_line = |m: Medium| goods.iter().any(|g| matches!((look.facts.goods[*g].travels, m), (Travels::Pipe, Medium::Pipe) | (Travels::Wire, Medium::Wire)));
         let node = look.ways.nodes.get(look.board.towns.get(town)?.node)?;
@@ -235,7 +236,7 @@ impl Building {
         if self.live.iter().any(rising) { return; }
         let there = self.nets.iter().position(|n| n.town == town && n.build == build);
         // Whoever sells here now takes what an owner who is no more has left in the ground.
-        if let Some(n) = there.map(|i| &mut self.nets[i]) && n.owner != seller && !still_sells(look, n.owner) { n.owner = seller; }
+        if let Some(n) = there.map(|i| &mut self.nets[i]) && n.owner != seller && !still_sells(look, n.owner, town) { n.owner = seller; }
         let owner = there.map_or(seller, |i| self.nets[i].owner);
         let Some(purse) = prices::purse_of(look.books, owner, town) else { return };
         // A works that cannot fill the pipes it has lays no more of them.
@@ -375,10 +376,11 @@ impl Building {
     }
 }
 
-/// Does the works or the company to whom a net belongs still stand?
-fn still_sells(look: &Look, who: Party) -> bool {
+/// Is whoever a net belongs to still in business there?
+fn still_sells(look: &Look, who: Party, town: TownId) -> bool {
+    let at_work = |w: &WorksId| look.board.works.get(*w).is_some_and(|w| w.town == town && !matches!(w.state, WorksState::Cold | WorksState::Derelict | WorksState::Gone));
     match who {
-        Party::Works(w) => look.board.works.get(w).is_some_and(|w| !matches!(w.state, WorksState::Cold | WorksState::Derelict | WorksState::Gone)),
+        Party::Firm(f) => look.board.firms.get(f).is_some_and(|f| f.gone.is_none() && f.works.iter().any(at_work)),
         Party::Nobody => false,
         _ => true,
     }
@@ -409,5 +411,5 @@ fn metre_a_year(look: &Look, town: TownId, build: BuildId, owner: Party) -> Opti
     let bill = cost::build_by(look, town, build, STRETCH_M, cost::patience_of(look, owner))?;
     let (coin, keeps) = (bill.coin / STRETCH_M, bill.upkeep / STRETCH_M);
     let waits = by_waiting(look, build, owner);
-    (coin > 0.0).then(|| Metre { coin, keeps, costs: coin * waits + keeps, asks: coin * waits.max(look.given(&given::NET_GAINS)) + keeps })
+    (coin > 0.0).then(|| Metre { coin, keeps, costs: coin * waits + keeps, asks: (coin * waits + keeps) * (1.0 + look.given(&given::NET_GAINS)) })
 }

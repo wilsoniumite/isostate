@@ -125,6 +125,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("traffic", F::Ways, D::Flows).of("traffic").may(GOOD_OR_WAY).whole(drawn!(roads::traffic)).says(roads::says_way).empty("view.empty.no_traffic"),
     view("trade", F::Ways, D::Arcs).may(GOOD_OR_TOWN).whole(drawn!(roads::trade)).empty("view.empty.no_trade"),
     view("way_kinds", F::Ways, D::Flows).of("way_year").may(&[Needs::WayKind]).whole(drawn!(roads::kinds)).says(roads::says_way).empty("view.empty.no_ways"),
+    view("in_the_streets", F::Ways, D::Flows).whole(drawn!(roads::in_the_streets)).empty("view.empty.no_nets"),
     view("hours", F::Ways, D::Contours).needs(Needs::Town).ink(5).whole(drawn!(roads::hours)).says(roads::says_hours),
     view("full", F::Ways, D::Flows).of("full").may(&[Needs::WayKind]).ink(2).even().whole(drawn!(roads::full)).says(roads::says_way).empty("view.empty.no_ways"),
     // Water and sky.

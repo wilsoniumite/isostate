@@ -176,8 +176,8 @@ base::givens! { pub GIVENS:
     NET_JOIN = 0.3, "share", Unchecked, "from memory: gas was in a quarter to a third of the houses along its mains for decades, and in most only when meters with a slot came";
     /// Years before he goes by how many have really come.
     NET_SEEN = 3.0, "years", Chosen, "a guess";
-    /// What the owner of a net asks in a year on the coin that lies in it.
-    NET_GAINS = 0.1, "a year", Unchecked, "from memory: the English law on gasworks of 1847 let them pay ten in a hundred and no more";
+    /// What the owner of a net asks above what it costs him in a year, his waiting counted.
+    NET_GAINS = 0.3, "share", Chosen, "a guess: nobody else digs in the same street, and the English law on gasworks of 1847 let them pay their owners ten in a hundred and no more";
     /// Of what a works sells through its pipes, the lack at which it lays no more of them.
     NET_SHORT = 0.1, "share", Chosen, "a guess: it needs another retort first";
     /// Of a purse, what goes into one stretch of pipes; and of its cost, the least that the owner

@@ -297,9 +297,9 @@ fn a_net() -> Result<String, String> {
     let edits: Vec<Edit> = edits.into_iter().map(|what| Edit { day, what, off: false }).collect();
     world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     live(&mut world, 3, &setup)?;
-    let works = world.board().works.iter().find(|(_, w)| w.town == town && w.makes.iter().any(|m| m.recipe == recipe)).map(|w| w.0).ok_or("the gasworks does not stand")?;
+    let firm = world.board().works.iter().find(|(_, w)| w.town == town && w.makes.iter().any(|m| m.recipe == recipe)).map(|(_, w)| w.firm).ok_or("the gasworks does not stand")?;
     let day = world.today() + 1;
-    world.day(&[Edit { day, what: EditWhat::GiveCoin { to: Party::Works(works), coin: Coin::from_f64(20_000.0) }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    world.day(&[Edit { day, what: EditWhat::GiveCoin { to: Party::Firm(firm), coin: Coin::from_f64(20_000.0) }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let lies = |w: &World| w.board().nets.iter().filter(|n| n.town == town && n.build == main).map(|n| (n.streets.len(), n.metres, n.owner)).next();
     let mut first = None;
     for _ in 0..24 {
@@ -308,7 +308,7 @@ fn a_net() -> Result<String, String> {
         let joined = world.board().living[town].joined.iter().find(|j| facts.goods[j.0].laid_as == Some(main)).map_or(0.0, |j| j.1);
         let was = *first.get_or_insert(now);
         if now.0 > was.0 && joined > 0.0 {
-            if was.2 != Party::Works(works) { return Err(format!("the mains belong to {:?}", was.2)); }
+            if was.2 != Party::Firm(firm) { return Err(format!("the mains belong to {:?}", was.2)); }
             let all = world.land().streets.iter().filter(|(_, s)| s.town == town && s.gone.is_none()).count();
             return Ok(format!("{} streets first, {} of {all} by {}, {:.1} km, {:.1}% of the homes joined", was.0, now.0, written(world.today()), now.1 / 1000.0, joined * 100.0));
         }
