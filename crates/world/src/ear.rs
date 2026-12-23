@@ -125,6 +125,14 @@ impl World {
         self.books.deals().filter(|(_, d)| which(d)).filter_map(one).collect()
     }
 
+    /// Pounds that a measure of each good would cost at first by the hours in it, at what a million
+    /// kilocalories fetched in the middle of the old country. Something to hold prices against.
+    pub fn first_worth(&self) -> Vec<f64> {
+        let hours = matter::costs_in_hours(&self.facts, &|idea| self.facts.ideas[idea].year <= base::calendar::FIRST_YEAR, &matter::Terms::default());
+        let hour = self.givens.get(&cost::FIRST_WAGE);
+        self.facts.goods.ids().map(|g| hours.get(g).copied().flatten().map_or(0.0, |h| h * hour)).collect()
+    }
+
     /// Million kilocalories that a measure of each good comes to on a table, wheat as flour.
     pub fn food_in(&self) -> Vec<f64> { cost::food_in(&self.facts) }
 

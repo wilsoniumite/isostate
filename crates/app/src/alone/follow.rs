@@ -400,6 +400,33 @@ fn hungry(world: &World, setup: &Setup) {
         let weeks = g.coin.to_f64() / (heads * least * 0.85 * meals[g.town.index()] / 52.0).max(1e-9);
         row[if weeks < 1.0 { 4 } else if weeks < 8.0 { 5 } else { 6 }] += heads;
     }
+    // Works by what they make, and how busy they are.
+    let mut works: BTreeMap<String, (u32, f64, f64)> = BTreeMap::new();
+    for (_, w) in board.works.iter().filter(|(_, w)| !matches!(w.state, board::WorksState::Gone | board::WorksState::Cold)) {
+        for o in &w.makes {
+            let row = works.entry(facts.recipes[o.recipe].name.clone()).or_default();
+            row.0 += 1;
+            row.1 += w.busy as f64;
+            row.2 += o.a_month as f64;
+        }
+    }
+    println!("      works running (busy): {}", joined(works.iter().map(|(name, w)| format!("{name} {} ({:.2})", w.0, w.1 / w.0 as f64))));
+    // What is wanted most in vain beside food, by how much dearer it is than it used to be.
+    let mut dear: BTreeMap<GoodId, (f64, f64, f64)> = BTreeMap::new();
+    for (t, _) in board.towns_alive() {
+        for (g, _) in facts.goods.iter() {
+            let l = &board.wares[(t, facts.ware(Ware::Good(g)))];
+            let Some(p) = l.price.or(l.turned_away) else { continue };
+            let row = dear.entry(g).or_default();
+            row.0 += p.to_f64().max(1e-9).ln();
+            row.1 += 1.0;
+            row.2 += l.lacking().to_f64();
+        }
+    }
+    let first = world.first_worth();
+    let mut dear: Vec<_> = dear.into_iter().filter(|(g, d)| d.1 >= 5.0 && first[g.index()] > 0.0).map(|(g, d)| ((d.0 / d.1).exp() / first[g.index()], g, d)).collect();
+    dear.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("      dearest beside the first price: {}", joined(dear.iter().take(24).map(|(x, g, d)| format!("{} x{} (short {})", facts.goods[*g].name, n(*x), n(d.2)))));
     // Where all coin lies: whoever has too little of it stops paying wages.
     let mut coin: BTreeMap<String, (f64, f64)> = BTreeMap::new();
     for (_, p) in world.books().purses().filter(|(_, p)| !p.closed) {
