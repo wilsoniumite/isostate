@@ -1,10 +1,10 @@
 //! Who owns the farms and the ground, and what each gets (design pages 11 and 14).
 //!
-//! The farms of a town belong to the people who live on the land there, by parts. Some of
-//! the ground belongs to landlords: they have a lease each, over so many of the town's
-//! hectares, and are paid what a hectare leaves. Ground won from the wild belongs to
-//! whoever lives there and works it, so at the frontier nobody pays rent and in the old
-//! country many do. When a common is fenced it goes to the landlords.
+//! The great farm of a town belongs by parts to those there who live from a business or from
+//! rents. Some of the ground belongs to landlords: they have a lease each, over so many of the
+//! town's hectares, and are paid what a hectare leaves. Ground that a family has won from the
+//! wild is its own ([`crate::held`]), so at the frontier hardly anybody pays rent and in the old
+//! country many do. When a common is fenced most of it goes to the landlords.
 //!
 //! A lease runs for some years. Before it is over the ground is let afresh on the town's
 //! market for farmland, where everybody can see what a field pays. A landlord is no actor of
@@ -90,7 +90,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
 
     // What the month has really left, as a year of such months, gliding over a year.
     let a_year = (std::mem::take(&mut tf.took) as f64 - wages * 4.0) * 365.0 / 28.0;
-    let hoped = (tf.rent * tf.farmed_ha) as f64;
+    let hoped = (tf.rent * pays_ha(tf)) as f64;
     tf.left = if tf.left == 0.0 { hoped as f32 } else { tf.left + ((a_year - tf.left as f64) * 28.0 / 365.0) as f32 };
 
     // A tenant who has not in his purse what it takes to come to the next harvest goes to his
@@ -133,16 +133,20 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
     // is ground.
     let store = tf.store.map_or(0.0, |s| books.store(s).goods.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.price(k)) * n.to_f64()).sum::<f64>());
     tf.barn_worth = (store * 0.6) as f32;
-    tf.borrow = if coin < reserve * 0.35 { (reserve * 0.6 - coin).min(store * 0.6 + tf.rent as f64 * tf.farmed_ha as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
+    tf.borrow = if coin < reserve * 0.35 { (reserve * 0.6 - coin).min(store * 0.6 + (tf.rent * pays_ha(tf)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
 
     barns(look, lay, town, tf, purse, coin, out);
 }
 
+/// Hectares from which the farms' purse has anything: what the great farm works and what it lets to
+/// families. What families own brings it nothing, nor does a common on which their cows stand.
+fn pays_ha(tf: &TownFarm) -> f32 { (tf.farmed_ha - tf.small.owned() - tf.small.grazes).max(0.1) }
+
 /// What a square metre leaves in a year when everything but its owner is paid: what the farmers
 /// hope for, and no more than what it has left of late.
-fn leaves_m2(tf: &TownFarm) -> f64 {
+pub fn leaves_m2(tf: &TownFarm) -> f64 {
     let hoped = tf.rent as f64;
-    let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / tf.farmed_ha) as f64 } else { hoped };
+    let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / pays_ha(tf)) as f64 } else { hoped };
     hoped.min(left).max(0.0) / 10_000.0
 }
 
@@ -151,7 +155,8 @@ fn leaves_m2(tf: &TownFarm) -> f64 {
 /// there are landlords and none has a lease yet they are made.
 fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, leases: &[Lease], out: &mut Tray) {
     let who = Party::Farms(town);
-    let ha = (tf.farmed_ha * tf.let_share) as f64;
+    // What families have of their own is nobody's to let.
+    let ha = (tf.farmed_ha * tf.let_share).min(tf.farmed_ha - tf.small.owned()).max(0.0) as f64;
     let m2 = (ha * 10_000.0) as i64;
     if !leases.is_empty() {
         let weights: Vec<f64> = leases.iter().map(|l| l.m2 as f64).collect();
@@ -241,11 +246,15 @@ pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, out: &mut Tray) 
     out.book(who, TAG_DEAL, if left * 100 <= old.m2 { BookAct::End { deal: old.id } } else { BookAct::Alter { deal: old.id, terms: old.over(left), until: old.until } });
 }
 
-/// Gives so many parts of the farms to those who live on the land here, by heads.
+/// Gives so many parts of the great farm to those who live from a business or from rents here, by
+/// heads: the farmer who took the lease and whoever put coin into it. Most who work on it have no
+/// part of it. They have their wage, and what their own ground bears (`crate::held`).
 fn share_farms(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, parts: f64, out: &mut Tray) {
     let who = Party::Farms(town);
-    let mut owners = groups(look, town, LivesOn::Land);
-    if owners.is_empty() { owners = groups(look, town, LivesOn::Property); }
+    let mut owners = groups(look, town, LivesOn::Business);
+    owners.extend(groups(look, town, LivesOn::Property));
+    // On new land there is nobody of the kind, and it belongs to those who began it.
+    if owners.is_empty() { owners = groups(look, town, LivesOn::Land); }
     let weights: Vec<f64> = owners.iter().map(|o| o.2).collect();
     for ((group, to_purse, _), n) in owners.iter().zip(share_out(parts.round() as i64, &weights)) {
         if n <= 0 { continue; }
@@ -271,7 +280,7 @@ fn groups(look: &Look, town: TownId, lives_on: LivesOn) -> Vec<(GroupId, PurseId
         .collect()
 }
 
-fn home_tract(look: &Look, town: TownId) -> Option<TractId> { look.land.tract_at(look.board.towns.get(town)?.middle) }
+pub fn home_tract(look: &Look, town: TownId) -> Option<TractId> { look.land.tract_at(look.board.towns.get(town)?.middle) }
 
 /// Barns, byres and cart sheds: about one yard for forty hectares. They wear out like
 /// everything that is built, and new ground needs new ones.
@@ -309,5 +318,7 @@ pub fn law_of_commons(look: &Look, town: TownId, tf: &mut TownFarm, commons_ha: 
     if open || tf.farmed_ha <= 0.0 || tf.let_share <= 0.0 { return; }
     let share = (commons_ha / tf.farmed_ha).min(1.0);
     tf.let_share += (1.0 - tf.let_share) * share * look.given(&FENCED_TO_LORDS) as f32;
+    // Whoever had the right to graze a cow there has the rest of it, once it is hedged.
+    tf.small.awards += commons_ha * (1.0 - look.given(&FENCED_TO_LORDS)) as f32;
 }
 pub fn common_open(look: &Look, town: TownId) -> bool { look.board.effects.to(Some(town), "law.common", None).unwrap_or(1.0) > 0.5 }
