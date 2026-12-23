@@ -91,7 +91,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         left -= w.1;
     }
     g.own.work = work;
-    (g.own.food, g.own.over) = hold.map_or((0.0, 0.0), |h| in_store(ctx, town, g, &h));
+    // Corn that was a wage feeds them as well as corn they grew.
+    let corn = g.jobs.iter().any(|j| ctx.look.board.in_corn(j.deal) > 0.0);
+    (g.own.food, g.own.over) = if hold.is_some() || corn { in_store(ctx, town, g, hold.as_ref()) } else { (0.0, 0.0) };
 
     // What an hour brings that is not taken up yet: hire if a place is to be had, or the bench;
     // and next to nothing where many of them are idle.
@@ -113,7 +115,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
 /// How long what is in the house and in the ricks will last: the part of all that it eats until
 /// new corn is threshed, and million kilocalories beyond that.
-fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: &HoldLine) -> (f32, f32) {
+fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f32) {
     let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return (0.0, 0.0) };
     let mut there = 0.0;
     for &(good, amount) in &ctx.look.books.store(store).goods {
@@ -124,9 +126,12 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: &HoldLine) -> (f32, f32) {
     }
     let a_day = (g.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
     let wait = ctx.given(&NEW_CORN_DAYS);
-    let since = if h.reaps == u16::MAX { 200.0 } else { (ctx.day.of_year() - h.reaps as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 };
+    let reaps = h.map(|h| h.reaps).filter(|r| *r != u16::MAX);
+    let since = reaps.map_or(200.0, |r| (ctx.day.of_year() - r as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64);
     let days = if since < wait { wait - since } else { calendar::DAYS_IN_YEAR as f64 - since + wait };
-    let due = h.due as f64;
+    // Without fields of their own there is another sack next week.
+    let days = if h.is_none_or(|h| h.ha <= 0.0) { 28.0 } else { days };
+    let due = h.map_or(0.0, |h| h.due as f64);
     // In the first weeks after the harvest it lies in the ricks and not in the bin.
     let lasts = ((there + due) / (a_day * days)).min(there / (a_day * 14.0));
     let over = (there + due - a_day * days * ctx.given(&KEEPS_BY)).min(there - a_day * 28.0);
@@ -171,7 +176,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let food = ctx.kit.food;
     for g in groups {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
-        if ctx.look.board.holds(g.id).is_none() { continue; }
+        if ctx.look.board.holds(g.id).is_none() && g.own.over <= 0.0 { continue; }
         // Whoever has less in his purse than a quarter's rent sells quicker.
         let weeks = if g.last_coin.to_f64() < g.rent as f64 / 4.0 { 2.0 } else { ctx.given(&SELLS_WEEKS) };
         // Each kind of corn in the measure in which it lies there.

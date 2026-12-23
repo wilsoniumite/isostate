@@ -210,7 +210,9 @@ fn at_bench(g: &Group) -> (f64, bool) {
 
 /// The same job, for as many hours as are left of it.
 fn fewer_hours(books: &Books, j: &Held) -> BookAct {
-    let terms = Terms::Job { trade: j.trade, hours_a_day: Amount::from_f64(j.hours as f64), wage: Price::from_f64(j.wage as f64) };
+    // The wage in coin stays what was agreed. What is paid in corn is not in the books.
+    let wage = if let Terms::Job { wage, .. } = books.deal(j.deal).terms { wage } else { Price::from_f64(j.wage as f64) };
+    let terms = Terms::Job { trade: j.trade, hours_a_day: Amount::from_f64(j.hours as f64), wage };
     BookAct::Alter { deal: j.deal, terms, until: books.deal(j.deal).until }
 }
 
@@ -380,4 +382,15 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let would: f64 = [kit.common, kit.field].into_iter().flatten().map(|t| town.trades[t.index()].hands).sum::<f64>() * cost::WORK_DAYS;
     let there = free.hectares * free.hours;
     town.land = OwnLand { hour: free.hour, place: if there > 0.0 { there / (there + would) } else { 0.0 } };
+    // Whoever thinks of living from the land sees how those live who do: a year of theirs brings
+    // what is hired out and what comes home from the field. As far as there is ground for one more.
+    if let Some(t) = kit.field {
+        let (mut brings, mut hands) = (0.0, 0.0);
+        for g in groups.iter().filter(|g| g.kind.lives == board::LivesOn::Land) {
+            hands += g.able.hands as f64;
+            brings += ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings as f64);
+        }
+        let own = if hands > 0.0 { brings / hands * town.land.place } else { 0.0 };
+        for (sex, pay) in town.trades[t.index()].pay.iter_mut().enumerate() { *pay = pay.max(own * effect(ctx, sex, kit.trade(t).strength)); }
+    }
 }

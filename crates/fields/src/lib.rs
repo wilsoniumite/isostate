@@ -19,6 +19,7 @@
 //! | `choose` | the farmer's year: every use of the ground asked what it would leave |
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
+//! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `week` | the town's week: prices, work to come, what to send for |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
@@ -52,6 +53,7 @@ mod gather;
 mod given;
 mod grow;
 mod ground;
+mod hands;
 mod held;
 mod lay;
 mod open;
@@ -336,6 +338,7 @@ impl Part for Fields {
                     _ => continue,
                 };
                 let n = trade.amount.to_f64() as f32;
+                hands::hired(look, town, tf, trade, tray);
                 if let Some(h) = tf.hire.iter_mut().find(|h| h.trade == kind) { h.held += n; }
                 if Some(kind) == self.lay.ids.farmhand {
                     tf.hands += n;

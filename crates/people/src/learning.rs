@@ -307,6 +307,8 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let luck = ctx.luck(g.key, "change trade");
     let Some(t) = luck.nth(0).pick(&gains) else { return };
     let pull = maths::cbrt(gains[t]);
+    // Nor do they linger over it when they have thought of it.
+    let years = if g.hungry_months > 0.5 { years.max(0.5) } else { years };
     let a_year = ctx.given(&CHANGES) * pull * years;
     let (grown, kids) = g.take(ctx.now, |age| a_year / (1.0 + a_year) * (1.25 - maths::ease(22.0, 55.0, age)), true, luck.nth(1));
     if grown.is_empty() {

@@ -158,6 +158,8 @@ pub struct TownFarm {
     pub told: Day,
     /// The families of the town who work ground of their own, beside the farm that hires.
     pub small: Small,
+    /// Hands who have a part of their wage in corn: the promise, and pounds an hour of it.
+    pub board: Vec<(DealId, f32)>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

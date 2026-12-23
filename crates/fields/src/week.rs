@@ -9,6 +9,7 @@ use crate::Fields;
 use crate::gather;
 use crate::given::*;
 use crate::grow;
+use crate::hands;
 use crate::held;
 use crate::lay::*;
 use crate::owners;
@@ -136,6 +137,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     gather::woods(look, rows, town, tf, list, &mut changes);
     gather::game(look, rows, town, tf, list, &mut changes);
     yards::plan(look, rows, town, tf, list, monthly, &mut out, &mut changes);
+    hands::pays(look, rows.lay, town, tf, &mut out);
     held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut out);
     hire(look, rows, town, tf, work);
     for w in &mut tf.wants { w.day = prices::market_day(look, town, look.facts.ware(facts::Ware::Good(w.good))); }

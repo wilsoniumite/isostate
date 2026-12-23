@@ -244,6 +244,10 @@ base::givens! { pub GIVENS:
     SPEND_SHARE = 0.12, "share", Chosen, "";
     /// Working days of wages that must lie in the purse for each hand that is hired.
     PAID_AHEAD_DAYS = 40.0, "days", Chosen, "";
+    /// The part of the corn in the barn, beyond the beasts' own, that a farm would give for wages.
+    CORN_IN_WAGES = 0.5, "share", Chosen, "a guess: the rest is for the rent and the smith";
+    /// The most of a wage that is paid in corn.
+    MOST_IN_CORN = 0.8, "share", Chosen, "a guess: nobody can wear corn";
     /// How readily a yard does without hands when they get dearer. At 1 it would spend the
     /// same on fewer.
     PUTS_OFF = 3.0, "ratio", Chosen, "a guess: a half dearer, and it takes less than a third of them; as merchants do";

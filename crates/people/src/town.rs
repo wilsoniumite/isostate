@@ -382,7 +382,9 @@ impl Town {
         if ctx.due(g.key, g.looked_round, ctx.given(&LOOKS_ROUND_DAYS), "look round") {
             crate::moving::look_round(ctx, self, g, out);
         }
-        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS), "think ahead") {
+        // Whoever goes hungry does not wait a year to think of something else.
+        let soon = if g.hungry_months > 0.5 { 0.2 } else { 1.0 };
+        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS) * soon, "think ahead") {
             crate::learning::think_ahead(ctx, self, g, out);
         }
         g.touched = ctx.day;

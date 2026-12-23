@@ -46,6 +46,9 @@ pub struct Board {
     /// What each group holds of its town's fields, by [`GroupId`]. Whoever is not on it holds
     /// nothing.
     pub holdings: Vec<HoldLine>,
+    /// Hands on the farms who have a part of their wage in corn, by [`DealId`]: pounds an hour that
+    /// come on top of what the promise says.
+    pub board_wages: Vec<(DealId, f32)>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
@@ -86,6 +89,8 @@ impl Board {
         Seen { last: w.price, slow: w.slow, year_ago: w.year_ago }
     }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// Pounds an hour that somebody has in corn beside the coin of a job.
+    pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
     /// The ground of its own that a group lives from, if it has any.
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }

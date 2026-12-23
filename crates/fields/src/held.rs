@@ -879,6 +879,9 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
             HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care / kept }
         }));
     }
+    board.board_wages.clear();
+    board.board_wages.extend(f.towns.iter().filter(|t| t.alive).flat_map(|t| t.board.iter().copied()));
+    board.board_wages.sort_by_key(|b| b.0);
     board.holdings.sort_by_key(|h| h.group);
     board.holdings.dedup_by_key(|h| h.group);
 }
