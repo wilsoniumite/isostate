@@ -5,7 +5,7 @@
 use crate::company::{Leg, Venture};
 use crate::menders::Minded;
 use crate::project::{Reckons, tag};
-use crate::traffic::{self, Case};
+use crate::traffic::{self, Case, Waiting};
 use crate::{Building, SELF, begin, bill, given, prices, roads, stretch};
 use base::*;
 use board::{Happening, Look, Plan, ProjectWhat, Thing, Tray, What};
@@ -203,6 +203,11 @@ impl Building {
         let none = [None, None];
         let Some([a, b]) = self.link_towns.get(&id).copied().filter(|[a, b]| a != b) else { return none };
         let (Some(k), Some(rate), Some(case)) = (look.facts.way_kinds.get(l.kind), roads::rate(look, town, l.kind), traffic::case(look, &self.traffic, a, b)) else { return none };
+        // What goes by wire or pipe is on no cart's way from town to town, and what a cart costs is
+        // nothing to it. It comes as long as something passes, and what it would pay is the gap
+        // between the prices in the two towns.
+        let by_line = matches!(k.medium, Medium::Pipe | Medium::Wire);
+        let (case, waits) = if by_line { Waiting::for_line(look, &self.traffic, a, b, k.medium, &case) } else { (case, Waiting::nothing(case.now[0])) };
         // All pieces of the line, wherever others have joined it.
         let all: Vec<&Link> = self.link_towns.iter().filter(|(x, t)| **t == [a, b] && self.of_link.get(x) == self.of_link.get(&id)).filter_map(|(x, _)| look.ways.links.get(*x)).filter(|l| l.closed.is_none()).collect();
         let km = all.iter().map(|l| l.length_m).sum::<f64>() / 1000.0;
@@ -211,8 +216,8 @@ impl Building {
         let own = traffic::with_ends(look, town, &rate, k.medium, km, climb, case.hour, 1.0);
         let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
         let routes = look.board.routes.get(a);
-        let come = [comes(routes.and_then(|r| r.loads.get(b))), comes(routes.and_then(|r| r.people.get(b)))];
-        let best = traffic::takings(look, &case, own, km, &|_| 0.0).toll;
+        let come = if by_line { [l.tonnes[0] + l.tonnes[1] > 0.0, true] } else { [comes(routes.and_then(|r| r.loads.get(b))), comes(routes.and_then(|r| r.people.get(b)))] };
+        let best = traffic::takings(look, &case, own, km, &|p| waits.at(p)).toll;
         [0, 1].map(|i| {
             if !come[i] {
                 Some(Price::from_f64(best[i]))
