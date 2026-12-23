@@ -225,6 +225,9 @@ base::givens! { pub GIVENS:
     THIN = 0.6, "share", Chosen, "a guess: sickness finds the thin";
     /// How fast people die with nothing at all to eat. It grows by the power one and a half of what they lack.
     HUNGER_KILLS = 3.0, "a year", Chosen, "a guess: at half of the least about two in three die within a year";
+    /// Food beside the least under which people are said to go hungry. One who is a hair under it
+    /// may live to be old, and is nobody's hungry man.
+    HUNGRY_UNDER = 0.93, "share", Unchecked, "from memory: hunger is reported where people have under 1,900 kilocalories a day for long; the least of wants.toml is 2,050";
     /// Weeks over which a body forgets what it ate.
     BODY_WEEKS = 8.0, "weeks", Chosen, "a guess: two months of fat";
     /// How much likelier the young and the old die without any fire.

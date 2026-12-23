@@ -15,20 +15,23 @@ pub(super) const LIST: &[Measure] = &[
         by_town(s, put, &sums);
     })
     .grain(Fine),
-    // Gained or lost in a year, beside all who live there.
-    Measure::new("growth", Unit::ShareAYear, Towns, Scale::Sides, Mean, WeighedBy("all_people"), |s, put| {
+    // Gained or lost in a year, beside all who live there. This and the counts after it are those
+    // of the last 365 days, head by head, and not the pace of one month: a year's page says how
+    // many were born in the year.
+    Measure::new("growth", Unit::ShareAYear, Towns, Scale::Sides, Last, WeighedBy("all_people"), |s, put| {
         let all = sum_groups(s, |g| heads(g));
         living(s, put, |t, l| {
             let people = all[t.index()];
-            (people > 0.0).then(|| (l.born + l.came + l.from_sea - l.died - l.left) as f64 * MONTHS_A_YEAR / people)
+            let [born, died, came, left, from_sea] = l.in_a_year;
+            (people > 0.0).then(|| (born + came + from_sea - died - left) as f64 / people)
         });
     }),
-    Measure::new("births", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.born as f64 * MONTHS_A_YEAR))),
-    Measure::new("deaths", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.died as f64 * MONTHS_A_YEAR))),
+    Measure::new("births", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[0] as f64))),
+    Measure::new("deaths", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[1] as f64))),
     // People who move from town to town, and those who come by sea.
-    Measure::new("arrivals", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.came as f64 * MONTHS_A_YEAR))),
-    Measure::new("departures", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.left as f64 * MONTHS_A_YEAR))),
-    Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.from_sea as f64 * MONTHS_A_YEAR))),
+    Measure::new("arrivals", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[2] as f64))),
+    Measure::new("departures", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[3] as f64))),
+    Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[4] as f64))),
     // Under fifteen, and sixty-five or more.
     Measure::new("children", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 0, 3))),
     Measure::new("old", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 13, 20))),

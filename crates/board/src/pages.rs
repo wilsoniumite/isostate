@@ -243,7 +243,7 @@ pub struct GroupLine {
     pub coin: Coin,
     /// How well each want is met, 1 being enough, in the order of the wants.
     pub met: Vec<f32>,
-    /// Below what a body can live on, for how many months.
+    /// For how many months they have eaten clearly less than a body needs.
     pub hungry_months: f32,
 }
 
@@ -255,6 +255,9 @@ pub struct LivingLine {
     pub came: f32,
     pub left: f32,
     pub from_sea: f32,
+    /// The same five over the last 365 days, counted head by head. Of a town that is younger,
+    /// what it comes to in a year at the pace so far.
+    pub in_a_year: [f32; 5],
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
     pub lives_to: f32,
@@ -262,6 +265,7 @@ pub struct LivingLine {
     pub real_wage: f32,
     /// How well a living here compares with elsewhere, everything counted. People move by it.
     pub good_life: f32,
+    /// Those who for some weeks have eaten clearly less than a body needs.
     pub hungry: u32,
     /// Share of the grown people who can read.
     pub schooled: f32,
