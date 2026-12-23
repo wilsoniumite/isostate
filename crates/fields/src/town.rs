@@ -170,7 +170,9 @@ pub struct TownFarm {
     pub best_ground: Option<TractId>,
     /// Share of the farmed land that belongs to landlords.
     pub let_share: f32,
-    /// How many years of its rent a field sells for, and what is up for sale now.
+    /// What a hectare leaves its owner in a year, as the last years tell it; how many years of that a
+    /// field sells for; and what is up for sale now.
+    pub land_rent: f32,
     pub land_years: f32,
     pub sale: Option<crate::estates::Sale>,
     /// Hectares won from the wild since the owners last shared out.

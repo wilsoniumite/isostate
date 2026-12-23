@@ -78,7 +78,7 @@ impl Evening {
         }
     }
 
-    /// Writes it all down. What has come is let at what it leaves today.
+    /// Writes it all down. What has come is let at the rent for which it was bought.
     pub fn write(self, look: &Look, town: TownId, tf: &TownFarm, out: &mut Tray) {
         let who = Party::Farms(town);
         for (id, m) in self.by_deal {
@@ -90,18 +90,18 @@ impl Evening {
                 continue;
             }
             let had = l.a_month.to_f64() * 12.0 / l.m2.max(1) as f64;
-            let mean = (had * left as f64 + leaves_m2(tf) * m.comes as f64) / (left + m.comes).max(1) as f64;
+            let mean = (had * left as f64 + tf.land_rent as f64 / 10_000.0 * m.comes as f64) / (left + m.comes).max(1) as f64;
             out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: estates::terms(l.tract, left + m.comes, mean), until: l.until.or(Some(look.day + 365)) });
         }
     }
 }
 
-/// Somebody has so much more, let at what it leaves today. Beside what he has already it is one
-/// lease with that.
+/// Somebody has so much more, let at the rent for which it was bought. If the farms cannot pay it he
+/// lets off a part, as every landlord does ([`month`]). Beside what he has already it is one lease with
+/// that.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn more(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, leases: &[Lease], to: Party, to_purse: PurseId, m2: i64, evening: &mut Evening, out: &mut Tray) {
     let who = Party::Farms(town);
-    let fair = leaves_m2(tf);
     if let Some(l) = leases.iter().find(|l| l.to == to) {
         evening.by_deal.entry(l.id).or_default().comes += m2;
         return;
@@ -109,7 +109,7 @@ pub(crate) fn more(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, lea
     let Some(tract) = home_tract(look, town) else { return };
     let key = tf.key.and(key_of("bought").0).and(books::key_of_party(to).0).and(look.day.0 as i64 as u64);
     let years = look.given(&LEASE_YEARS) * look.chance.who(key).why("let for").between(0.7, 1.3);
-    let lease = deal(key, who, purse, to, to_purse, estates::terms(tract, m2, fair), 91, look.day);
+    let lease = deal(key, who, purse, to, to_purse, estates::terms(tract, m2, tf.land_rent as f64 / 10_000.0), 91, look.day);
     out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: Some(look.day + (years * 365.0) as i32), ..lease }));
 }
 

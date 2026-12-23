@@ -14,8 +14,11 @@
 //! group, on a day of its own. So the ground of those who do badly goes to those who do well, and
 //! a merchant's grandson is a squire.
 //!
-//! What a hectare costs is its rent times the years that people pay for in one. Nobody sets those.
-//! A seller asks what the last one had. If nobody has come within a month he asks a little less, and
+//! What a hectare costs is what it leaves its owner in a year, as the last years tell it
+//! ([`TownFarm::land_rent`]), times the years that people pay for in one. In the months before a
+//! harvest a farm has taken in next to nothing for a long time, and that is just when it sells: who
+//! went by the last months alone would let ground go for pennies. Nobody sets the years. A seller
+//! asks what the last one had. If nobody has come within a month he asks a little less, and
 //! if all of it went in a week the next one asks a little more ([`TownFarm::land_years`]). He does not
 //! come down below what keeping it is worth to him.
 //!
@@ -24,6 +27,7 @@
 
 use crate::given::*;
 use crate::owners::{self, Evening, Lease};
+use crate::plot::DAYS;
 use crate::prices;
 use crate::town::*;
 use base::*;
@@ -74,7 +78,9 @@ const SMALLEST_M2: f64 = 4000.0;
 
 /// Once a month: the last sale is looked at, and whoever needs coin puts ground up.
 pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
-    if tf.land_years <= 0.0 { tf.land_years = look.given(&LAND_YEARS) as f32; }
+    let leaves = (owners::leaves_m2(tf) * 10_000.0) as f32;
+    if tf.land_years <= 0.0 { (tf.land_years, tf.land_rent) = (look.given(&LAND_YEARS) as f32, leaves); }
+    tf.land_rent += (leaves - tf.land_rent) * (28.0 / DAYS as f64 / look.given(&LAND_REMEMBERS)) as f32;
     if let Some(s) = tf.sale.take() {
         // Half of it gone is what a seller hopes for in a month. More, and he was too cheap.
         let gone = 1.0 - s.left as f64 / s.m2.max(1) as f64;
@@ -89,7 +95,7 @@ pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
     let coin = Coin::from_f64(price * m2 as f64);
     if coin.is_none() { return; }
     tf.sale = Some(Sale { by, m2, left: m2, since: look.day, last: None });
-    let a_year = Coin::from_f64(owners::leaves_m2(tf) * m2 as f64);
+    let a_year = Coin::from_f64(tf.land_rent as f64 / 10_000.0 * m2 as f64);
     out.call(Call::GroundForSale { by, purse, town, m2, coin, a_year, until: look.day + 21, why: Said::new(why).with(Arg::Town(town)) });
 }
 
@@ -154,8 +160,10 @@ pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_
 }
 
 impl TownFarm {
-    /// Pounds for a square metre of farmland round here, let as it is.
-    pub fn land_m2(&self) -> f64 { owners::leaves_m2(self) * self.land_years as f64 }
+    /// Pounds for a square metre of farmland round here.
+    pub fn land_m2(&self) -> f64 { self.land_rent as f64 / 10_000.0 * self.land_years as f64 }
+    /// Pounds for a hectare of a piece that is let for so much, where most is let at `rent`.
+    pub fn land_ha(&self, let_for: f32) -> f64 { self.land_m2() * 10_000.0 * (let_for.max(0.0) / self.rent.max(1e-3)) as f64 }
 }
 
 /// What a lease comes to for so many square metres at the rent of today.

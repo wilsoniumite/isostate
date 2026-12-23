@@ -281,6 +281,8 @@ base::givens! { pub GIVENS:
     LET_SHARE = 0.65, "share", Unchecked, "England about 1750: two thirds to three quarters was let";
     /// Years of rent that the first field was sold for.
     LAND_YEARS = 22.0, "years", Unchecked, "English land sold for twenty to thirty years' purchase; from the first sale on the market says it";
+    /// Years that people look back on when they say what a field leaves its owner.
+    LAND_REMEMBERS = 3.0, "years", Chosen, "as long as prices are remembered (`market`): one bad harvest makes no field worthless, and three in a row make it cheap";
     /// How much more or less a seller asks after a month in which all of it went, or none.
     LAND_MOVES = 0.12, "share", Chosen, "a guess: land prices move slowly";
     /// Share of what somebody has that he puts up for sale at once.

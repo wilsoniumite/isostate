@@ -93,9 +93,9 @@
 "fields.else" = "All else"
 "tip.fields.else" = "Feed, the goodness that the harvest takes out of the soil, and waiting."
 "fields.land_price" = "Sells for"
-"tip.fields.land_price" = "What a hectare would fetch: its rent, times the years of rent that people here pay for in one."
+"tip.fields.land_price" = "What a hectare would fetch: what it has left its owner in the last years, times the years of that which people here pay for in one."
 "fields.land_years" = "Years of rent in that"
-"tip.fields.land_years" = "How dear land is beside what it earns. It moves with how fast the last fields were sold. Farmers sell after a bad year, landlords when they have spent too much, and banks what they took for a debt."
+"tip.fields.land_years" = "How dear land is beside what it leaves in a year. It moves with how fast the last fields were sold. Farmers sell after a bad year, landlords when they have spent too much, and banks what they took for a debt."
 "fields.beside" = "Next best market"
 "fields.beside.at" = "{0}, leaving {1}"
 

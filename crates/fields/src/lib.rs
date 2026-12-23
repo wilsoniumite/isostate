@@ -189,7 +189,7 @@ impl Fields {
             tf.kill = old.kill.clone();
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());
-            (tf.rears, tf.churned, tf.land_years) = (old.rears.clone(), old.churned.clone(), old.land_years);
+            (tf.rears, tf.churned, tf.land_rent, tf.land_years) = (old.rears.clone(), old.churned.clone(), old.land_rent, old.land_years);
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
             // As large a part of its corn as there will stay in the villages here.
             (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);

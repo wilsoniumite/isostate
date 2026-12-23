@@ -220,9 +220,9 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         let mut lines: Vec<(Word, f64)> = words.iter().zip(farm.parts).map(|(w, n)| (Word::new(*w), n as f64)).collect();
         lines.push(("fields.rent".into(), farm.rent as f64));
         out.push(Block::Sum { term: "fields.rent".into(), lines, beside: None, unit: Unit::PoundsAHectare });
-        // What it would be sold for. Each piece at its own rent, by the years that people pay for here.
+        // What it would be sold for: as much more or less than the ground round here as it is let for.
         if let Some(tf) = f.towns.get(f.town_of[i] as usize).filter(|t| t.land_years > 0.0) {
-            out.push(number("fields.land_price", (farm.rent.max(0.0) * tf.land_years) as f64, Unit::PoundsAHectare));
+            out.push(number("fields.land_price", tf.land_ha(farm.rent), Unit::PoundsAHectare));
             out.push(number("fields.land_years", tf.land_years as f64, Unit::Years));
         }
         if let Some((town, rent)) = farm.beside { out.push(Block::Fact(Fact { term: "fields.beside".into(), value: Value::Said(Said::new("fields.beside.at").with(Arg::Town(town)).with(Arg::Number(rent as f64, Unit::PerHectare))), parts: Vec::new(), measure: None })); }
@@ -332,6 +332,8 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("road", tf.road),
         ("rent", tf.rent),
         ("left_a_year", tf.left),
+        ("land_rent", tf.land_rent),
+        ("land_years", tf.land_years),
         ("borrow", tf.borrow),
         ("barn_worth", tf.barn_worth),
         ("outlay", tf.outlay),
