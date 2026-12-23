@@ -96,7 +96,8 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "gas_power_station" => vec![one(Tank, 10.0, 10.0, 9.0), hall(y, 1.0, 20.0), each(Chimney, 2.0, 5.0, 5.0, 48.0).hot(), one(Transformers, 14.0, 8.0, 6.0)],
         "nuclear_station" => vec![each(Reactor, 1.0, 34.0, 34.0, 46.0), hall(y, 0.6, 26.0), each(CoolingTower, 1.0, 48.0, 48.0, 90.0), floor(CleanHall, 0.2, 9.0), one(Transformers, 22.0, 10.0, 7.0)],
         "wind_farm" => vec![each(Turbine, 0.3, 4.0, 4.0, if y < 2005 { 65.0 } else { 100.0 }), one(Transformers, 8.0, 5.0, 4.0)],
-        "solar_field" => vec![each(PanelRow, 0.02, 24.0, 3.0, 2.2), one(Transformers, 8.0, 5.0, 4.0)],
+        // Ten megawatts are 25,000 panels, which lie over a good third of their eleven hectares.
+        "solar_field" => vec![each(PanelRow, 0.005, 24.0, 3.0, 2.2), one(Transformers, 8.0, 5.0, 4.0)],
         "dam_power" => vec![hall(y, 1.0, 12.0), one(Transformers, 10.0, 6.0, 5.0)],
         "electrolyser" => vec![one(Transformers, 14.0, 8.0, 6.0), floor(Shed, 1.0, 8.0), each(Tank, 2.0, 4.0, 4.0, 14.0)],
         "uranium_works" => vec![floor(CleanHall, 1.0, 12.0), each(Tank, 4.0, 8.0, 8.0, 9.0)],

@@ -202,12 +202,24 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let what = if long < 400.0 || year < 1830 { VehicleWhat::Rowboat } else { VehicleWhat::Ferry };
     // From one bank to the other, on the water and not up the beach.
     let level = course.level(s.from).min(course.level(s.to)) - 0.4;
-    let steps = (long / 25.0).ceil().max(2.0) as usize;
-    let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, course.at(s.from + 5.0 + (long - 10.0) * k as f64 / steps as f64).0, level)).collect();
+    // Rivers are drawn wider than life, so what the way crosses ends before the bank that is seen.
+    // Where the way itself ends in it, she goes straight on.
+    let place = |m: f64| {
+        let (at, angle) = course.at(m.clamp(0.0, course.long));
+        (at.step(angle, m - m.clamp(0.0, course.long)), angle)
+    };
+    let wet = |m: f64| { let (x, y) = place(m).0.m(); b.courses.bank([x, y]).is_some_and(|k| k.off < 0.0) };
+    let ashore = |mut m: f64, by: f64| { for _ in 0..60 { if !wet(m + by) { break; } m += by; } m };
+    let (from, to) = (ashore(s.from, -1.5), ashore(s.to, 1.5));
+    let over = to - from;
+    // She turns round before the stage and not on it.
+    let off = (over * 0.3).min(16.0);
+    let steps = (over / 25.0).ceil().max(2.0) as usize;
+    let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, place(from + off + (over - 2.0 * off) * k as f64 / steps as f64).0, level)).collect();
     // A landing stage on either bank.
     if b.detail != Detail::Far {
-        for (m, back) in [(s.from + 3.0, maths::PI), (s.to - 3.0, 0.0)] {
-            let (at, angle) = course.at(m);
+        for (m, back) in [(from + 3.0, maths::PI), (to - 3.0, 0.0)] {
+            let (at, angle) = place(m);
             let long = if what == VehicleWhat::Ferry { 90 } else { 40 };
             Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).level(level - 1.4 * LARGE as f32).put(b);
         }
@@ -268,7 +280,8 @@ fn helpers(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, 
     let around = Around::of(here, &Bounds::of(&[spot]).grown(60.0));
     if !around.is_free(here.sight, at.step(angle + QUARTER, half + 1.5), at.step(angle + QUARTER, half + deep + 4.0), &|s| if s.of == super::around::Runs::Link(link_of(of)) { 0.0 } else { all_of(s) }) { return; }
     Item::new(PieceWhat::Way(what), spot, angle - QUARTER, of).turn(turn_of(luck(link.key, "a helper on the slope"))).level(course.level(at_m)).put(b);
-    if old { smoke(b, spot, course.level(at_m), 9.0, Ink::Smoke, 0.4); }
+    // Out of its chimney, which stands over the roof.
+    if old { smoke(b, spot, course.level(at_m), 13.9, Ink::Smoke, 0.4); }
 }
 
 /// Gates where a road goes over the rails on the level.

@@ -341,7 +341,20 @@ impl Making<'_, '_, '_> {
         let across = ((count as f64 * 1.8 * cd / cw).sqrt().ceil() as usize).clamp(1, count);
         let rows = count.div_ceil(across);
         let mut spots: Vec<(Oblong, bool)> = Vec::new();
-        if count > 1 {
+        if step.what == PlantWhat::Turbine {
+            // A turbine has a small foot and a great reach. In life there are fields between them; here as
+            // many stand as can turn in this yard without striking one another.
+            let rotor = tall * 0.66 * LARGE;
+            let places = |m: f64| 1 + ((m - cw).max(0.0) / rotor) as usize;
+            let place = |k: usize, n: usize, from: f64, to: f64| if n > 1 { from + cw / 2.0 + (to - from - cw) * k as f64 / (n - 1) as f64 } else { (from + to) / 2.0 };
+            let (along, back) = (places(self.whole.wide()), places(self.whole.deep()));
+            for i in 0..count.min(along * back) {
+                let want = [place(i % along, along, self.whole.u0, self.whole.u1), place(i / along, back, self.whole.v0, self.whole.v1)];
+                let Some(o) = self.yard.take(wide * LARGE, deep * LARGE, want, air) else { break };
+                let clear = |s: &(Oblong, bool)| { let (a, b) = (s.0.middle(), o.middle()); maths::hypot(a[0] - b[0], a[1] - b[1]) > rotor * 0.95 };
+                if spots.iter().all(clear) { spots.push((o, false)); }
+            }
+        } else if count > 1 {
             if let Some((all, turned)) = self.yard.take_either(cw * across as f64, cd * rows as f64, near, 0.5) {
                 let (sw, sd) = if turned { (cd, cw) } else { (cw, cd) };
                 for i in 0..count {
@@ -435,8 +448,10 @@ impl Making<'_, '_, '_> {
     fn green(&mut self, open: bool, runs: bool) {
         let frame = self.yard.frame;
         let own = luck(self.site.key, "open ground in a yard");
+        // Panels lie in the open in grass, and nobody plants a tree that would stand in their light.
+        let panels = self.stood.iter().any(|s| s.what == PlantWhat::PanelRow);
         if open {
-            let blocks: Vec<Oblong> = self.stood.iter().map(|s| s.block).collect();
+            let blocks: Vec<Oblong> = self.stood.iter().filter(|s| s.what != PlantWhat::PanelRow).map(|s| s.block).collect();
             for (i, o) in blocks.iter().enumerate() {
                 let [u, v] = o.middle();
                 let round = Oblong { u0: o.u0 - 6.0, v0: o.v0 - 6.0, u1: o.u1 + 6.0, v1: o.v1 + 6.0 };
@@ -463,7 +478,7 @@ impl Making<'_, '_, '_> {
             return;
         }
         let whole = self.whole;
-        self.plant(whole, own, 260.0);
+        if !panels { self.plant(whole, own, 260.0); }
     }
 
     /// Trees on so much ground, one to so many square metres, where nothing stands.
@@ -675,7 +690,8 @@ impl Making<'_, '_, '_> {
         let edge = self.yard.frame.spot(near[0], near[1]);
         let out = toward(self.site.edge.middle(), edge);
         if let Some(o) = self.yard.take(12.0, 8.0, near, 0.0) {
-            self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 10) }), o, false, of, 0, 1.0);
+            // The great crane for steel boxes belongs to a port and to no works.
+            self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 10).min(1960)) }), o, false, of, 0, 1.0);
         }
         // The boat lies along the bank, in water and nowhere else.
         for m in 1..14 {

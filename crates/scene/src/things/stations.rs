@@ -263,7 +263,7 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             face(&mut b.shaped, &wall, GroundInk::Masonry, tract, outward);
         }
         // Cranes stand along it, one to every ship's length or two.
-        let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(if boxes { built.max(1970) } else { year.min(built + 60) }) });
+        let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(if boxes { built.max(1970) } else { year.min(built + 60).min(1960) }) });
         let [cw, cd] = takes(b, &crane);
         let each = if boxes { 130.0 } else { 70.0 };
         let cranes = ((long / each).ceil() as usize).clamp(1, 9).min(((long - 4.0) / cw).max(1.0) as usize);

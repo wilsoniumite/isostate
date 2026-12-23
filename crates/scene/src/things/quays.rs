@@ -85,7 +85,8 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
     let long = (row.len() - 1) as f64 * EACH_M;
     let place = |m: f64| row[((m / EACH_M).round() as usize).min(row.len() - 1)];
     // Cranes at the edge, well apart.
-    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 15) });
+    // The great crane for steel boxes stands in a port of its own and in no street.
+    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 15).min(1960)) });
     let cranes = ((people / PEOPLE_A_CRANE) as usize).min(4).min((long / 80.0) as usize);
     for i in 0..cranes {
         let p = place(long * (i as f64 + 0.5) / cranes as f64);

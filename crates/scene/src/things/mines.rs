@@ -168,7 +168,7 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
             }
             if matches!(what, PieceWhat::Mine(MinePart::Dredge)) { b.taken.push((Ring((0..12).map(|k| { let a = maths::TAU * k as f64 / 12.0; frame.spot(u + maths::cos(a) * o.wide() * 0.7, v + maths::sin(a) * o.deep() * 0.62) }).collect()), GroundInk::Lake)); }
             Item::new(what.clone(), frame.spot(u, v), faces, m.of).turn(turn_of(luck)).scaled(fit).level(level).risen(m.rising.unwrap_or(1.0)).put(b);
-            if m.runs && matches!(what, PieceWhat::Mine(MinePart::EngineHouse)) { smoke(b, frame.spot(u, v), level, 15.0 * fit, Ink::Smoke, 0.5); }
+            if m.runs && matches!(what, PieceWhat::Mine(MinePart::EngineHouse)) { smoke(b, frame.spot(u, v), level, 10.6 * fit, Ink::Smoke, 0.5); }
             if let Some(done) = m.rising { scaffolds::round(b, frame.spot(u, v), faces, [wide * fit / LARGE, long * fit / LARGE, 14.0], level, done, year, m.of); }
         }
     }
