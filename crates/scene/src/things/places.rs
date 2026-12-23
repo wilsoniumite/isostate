@@ -403,7 +403,7 @@ impl<'a, 'b> Filling<'a, 'b> {
                 let mut free: Vec<(f64, f64, f64)> = without(lane.long, &lane.used[side][row])
                     .into_iter()
                     .filter(|(a, b)| b - a >= need)
-                    .map(|(a, b)| ((best.clamp(a + need / 2.0, b - need / 2.0) - best).abs(), a, b))
+                    .map(|(a, b)| ((best.min(b - need / 2.0).max(a + need / 2.0) - best).abs(), a, b))
                     .collect();
                 free.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
                 for (_, a, b) in free {
@@ -418,7 +418,8 @@ impl<'a, 'b> Filling<'a, 'b> {
     #[allow(clippy::too_many_arguments)]
     fn within(&self, street: usize, side: usize, row: usize, a: f64, b: f64, wish: f64, n: u32, shape: &Body) -> Option<f64> {
         let need = n as f64 * shape.front;
-        let hi = b - need;
+        // What just fits may miss it by a hair when it is taken off again.
+        let hi = (b - need).max(a);
         let mut start = wish.clamp(a, hi);
         // No gap is left in which nobody could build.
         if start - a < shape.front * 0.7 { start = a; } else if hi - start < shape.front * 0.7 { start = hi; }
