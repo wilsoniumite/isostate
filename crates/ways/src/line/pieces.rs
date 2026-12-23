@@ -332,6 +332,8 @@ fn with_stations(course: &Course, st: &[Station], levels: &[f64]) -> Strip {
 /// railway and a motorway pass over whatever is more than a lane, and a road is taken over
 /// a railway. Whoever comes later pays.
 fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) -> f64 {
+    // A wire hangs over all of them and a pipe lies under them.
+    if c.bill.drapes { return 0.0; }
     let w = c.ways;
     let line = Line(strip.line.clone());
     let along = strip.alongs();

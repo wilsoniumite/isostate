@@ -530,13 +530,18 @@ impl Building {
         let Some(p) = c.under_way.and_then(|p| self.project(p)) else { return };
         let Some(mut wants) = short_by(look, p) else { return };
         let (project, on_paper, earns) = (p.id, p.phase == Phase::Gathering, p.return_on_rest(look));
+        let bill = p.bill;
         let free = c.free(look, self.upkeep_of(c));
         // Work that has begun asks its company by itself when it runs low. A plan does not, so
         // what its company has earned meanwhile goes to it here, before anybody is asked.
         if on_paper { self.pay_in(look, tray, i, project); }
         let c = &self.companies[i];
-        if look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
+        // Whoever is asked for the last few planks of a line that is all but there is asked at once.
+        let crumb = !on_paper && wants <= bill * look.given(&given::DEARER);
+        if !crumb && look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
         if on_paper { wants -= free; }
+        // What stood still for want of coin turns out dearer once more.
+        wants *= 1.0 + look.given(&given::DEARER);
         let mut towns: Vec<TownId> = self.leg_towns.get(&project).into_iter().flatten().copied().collect();
         towns.push(c.town);
         let c = &mut self.companies[i];

@@ -160,6 +160,9 @@ pub struct Project {
     pub fresh: bool,
 }
 
+/// A day of a week: for less work than that nobody comes.
+const LEAST_WEEKS: f64 = 0.2;
+
 impl Project {
     pub fn party(&self) -> Party { Party::Project(self.id) }
     pub fn is_weekday(&self, day: Day) -> bool { day.of_week() as u64 == self.key.0 % 7 }
@@ -452,9 +455,11 @@ impl Project {
     }
 
     /// Weeks of work that the goods in the yard allow, up to so many: through the stages in
-    /// their order, as far as the first good that gives out.
-    fn yard_allows(&self, look: &Look, weeks: f64) -> f64 {
-        let Some(yard) = self.yard else { return 0.0 };
+    /// their order, as far as the first good that gives out. Which one that is, and whether the
+    /// stage at hand can be finished before it does.
+    fn yard_allows(&self, look: &Look, weeks: f64) -> (f64, Option<GoodId>, bool) {
+        let Some(yard) = self.yard else { return (0.0, None, false) };
+        let (mut gives_out, mut finishes, mut first) = (None, false, true);
         let mut has: Vec<(GoodId, f64)> = Vec::new();
         let mut allows = 0.0;
         for stage in self.stages.iter().filter(|s| !s.is_done()) {
@@ -464,13 +469,14 @@ impl Project {
                 if !has.iter().any(|h| h.0 == *g) { has.push((*g, look.books.has(yard, *g).to_f64())); }
                 // Less than can be sold is nobody's reason to stand still.
                 let there = has.iter().find(|h| h.0 == *g).map_or(0.0, |h| h.1.max(0.0)) + UNIT;
-                share = share.min(there / (n * rest));
+                if there / (n * rest) < share { (share, gives_out) = (there / (n * rest), Some(*g)); }
             }
             for (g, n) in &stage.goods { put(&mut has, *g, -n * rest * share); }
             allows += stage.weeks * rest * share;
+            if std::mem::take(&mut first) { finishes = share >= 1.0; }
             if share < 1.0 || allows >= weeks { break; }
         }
-        allows.min(weeks)
+        (allows.min(weeks), gives_out, finishes)
     }
 
     /// The kind of loan it can ask for, and against what.
@@ -505,9 +511,10 @@ impl Project {
         if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(), free, lost); }
 
         // Hands for a week, and for no more than the goods will keep busy.
-        let weeks = self.yard_allows(look, 1.5);
-        // Nobody is taken on for less than a day's work, unless it is all there is left to do.
-        if weeks > 0.2_f64.min(self.weeks_left() * 0.99) && free > 0.0 {
+        let (weeks, _, finishes) = self.yard_allows(look, 1.5);
+        // Nobody is taken on for less than a day's work, unless it is all there is left to do of
+        // the stage at hand. Were it left undone, nothing after it could begin.
+        if weeks > 0.0 && (weeks > LEAST_WEEKS || finishes) && free > 0.0 {
             let hours = prices::WEEK_DAYS;
             let mut wants: Vec<(TradeId, f64)> = Vec::new();
             for (t, h) in self.hours_soon(weeks) {
@@ -639,12 +646,12 @@ impl Project {
         let coin = self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
         let why = if coin < self.takes(look, 2.0) {
             Said::new("building.stopped.no_coin")
-        } else if let Some(g) = self.short_of(look) {
+        } else if let Some(g) = self.short_of(look).or_else(|| Some(self.yard_allows(look, 1.5)).filter(|a| a.0 <= LEAST_WEEKS).and_then(|a| a.1)) {
             Said::new("building.stopped.no_good").with(Arg::Good(g))
         } else {
             Said::new("building.stopped.no_hands")
         };
-        if std::env::var("DBG").is_ok() && self.bill > 3000.0 { eprintln!("DBG {} P{} stops {:?}: coin {coin:.0} takes2 {:.0} rest {:.0} debts/wk {:.0} owes {:.0} wages/wk {:.0} allows {:.2} weeks left {:.1} for {:?} theirs {:.0} hours {:?} jobs {}", look.day.0, self.id.0, why.word, self.takes(look, 2.0), self.still_to_pay(look), self.debts, self.debts(look), self.wages_a_week(), self.yard_allows(look, 1.5), self.weeks_left(), self.plan.for_whom, look.books.can_pay(self.plan.purse).to_f64(), self.hours_soon(1.5).iter().map(|(t, h)| (look.facts.trades[*t].name.clone(), *h as i64)).collect::<Vec<_>>(), self.jobs.len()); }
+        if std::env::var("DBG").is_ok() && self.bill > 3000.0 { eprintln!("DBG {} P{} stops {:?}: coin {coin:.0} takes2 {:.0} rest {:.0} debts/wk {:.0} owes {:.0} wages/wk {:.0} allows {:?} weeks left {:.1} for {:?} theirs {:.0} hours {:?} jobs {}", look.day.0, self.id.0, why.word, self.takes(look, 2.0), self.still_to_pay(look), self.debts, self.debts(look), self.wages_a_week(), self.yard_allows(look, 1.5), self.weeks_left(), self.plan.for_whom, look.books.can_pay(self.plan.purse).to_f64(), self.hours_soon(1.5).iter().map(|(t, h)| (look.facts.trades[*t].name.clone(), *h as i64)).collect::<Vec<_>>(), self.jobs.len()); }
         self.stop(look, tray, why);
     }
 
