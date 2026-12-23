@@ -166,6 +166,10 @@ pub struct Road {
     /// Pounds for a tonne, and how much of that is toll.
     pub tonne: f64,
     pub toll: f64,
+    /// Hours of the works' own hands for a tonne, on the box and at both ends, and pounds for
+    /// the horse and the cart, which are hired.
+    pub hours: f64,
+    pub hire: f64,
     /// The links used on the way out, and whether from first end to second.
     pub links: Vec<(LinkId, bool)>,
 }

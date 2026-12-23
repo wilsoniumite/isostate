@@ -45,6 +45,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
 
     if w.lode.is_some() { mine::follow(w, dug, look); }
     road::see_to(w, look);
+    w.road.hire = road::hire(&w.road, w.town, look);
     mend::sell_worn(id, w, look, tray);
     for n in 0..w.lines.len() {
         if let Some((sum, fuel)) = reckon(&w.lines[n], w, look) {

@@ -199,6 +199,8 @@ base::givens! { pub GIVENS:
     FIRST_BUDGET = 1000.0, "hours a year", Unchecked, "facts/people/wants.toml: 1,100 for a grown person's share";
     /// Hours of a carter and his horse for a tonne and a kilometre, before there is a rate.
     FIRST_CART = 1.0, "hours a tonne and kilometre", WorkedOut, "TOY.md: a tonne costs a carter some 22 hours over 22 kilometres";
+    /// Of the ore within reach of an old mine, at most so much was gone on the first day.
+    OLD_TAKEN = 0.3, "share", Chosen, "a guess: what was nearly spent had been given up";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
 }

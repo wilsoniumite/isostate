@@ -152,9 +152,9 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         let comes: Vec<(GoodId, f64)> = sum.takes.iter().filter(|t| !made(t.0)).copied().collect();
         let goes: Vec<(GoodId, f64)> = facts.recipes[line.recipe].makes.iter().filter(|m| !used(m.0)).copied().collect();
         let load = load_t(look, &comes) + load_t(look, &goes);
-        // The toll is paid by the load to whoever owns the way.
-        put(&mut hands, carter, load * (w.road.tonne - w.road.toll).max(0.0) / cost::wage(look, w.town, carter).max(1e-9));
-        let cart = load * w.road.tonne;
+        // The toll is paid by the load to whoever owns the way, and the horse to the farmer.
+        put(&mut hands, carter, load * w.road.hours);
+        let cart = load * (w.road.hours * cost::wage(look, w.town, carter) + w.road.hire + w.road.toll);
         gross += cart;
         each += cart / out;
         parts.carriage += (cart / out) as f32;

@@ -25,13 +25,40 @@ pub fn look_up(look: &Look, at: Spot, town: TownId, good: GoodId) -> Road {
         Travels::Never | Travels::Pipe | Travels::Wire => Travels::Loose,
         by_road => by_road,
     };
-    match look.ways.route(look.land, at, middle, &look.board.rates, travels, look.facts) {
+    let mut road = match look.ways.route(look.land, at, middle, &look.board.rates, travels, look.facts) {
         Some(route) => {
             let toll: f64 = route.links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).map(|l| l.toll[0].to_f64() * l.length_m / 1000.0).sum();
-            Road { on: Some(look.day), tonne: route.tonne, toll: toll.min(route.tonne), links: route.links }
+            let hours = hands(look, &route.links, route.km as f64, route.changes);
+            Road { on: Some(look.day), tonne: route.tonne, toll: toll.min(route.tonne), hours, hire: 0.0, links: route.links }
         }
-        None => Road { on: Some(look.day), tonne: mine::cart(look, at, town), toll: 0.0, links: Vec::new() },
+        None => Road { on: Some(look.day), tonne: mine::cart(look, at, town), hours: hands(look, &[], at.far(middle) / 1000.0, 0), ..Road::default() },
+    };
+    road.hire = hire(&road, town, look);
+    road
+}
+
+/// Hours of hands for a tonne over a way, there and back with an empty cart, and at both ends.
+/// They follow from how much a cart holds and how fast it goes. Were they reckoned back from
+/// pounds, a town with low wages under a dear country's freight would seem to need a hundred
+/// carters for one cart, and would bid for them.
+fn hands(look: &Look, links: &[(LinkId, bool)], km: f64, changes: u8) -> f64 {
+    let kinds = &look.facts.way_kinds;
+    let on = |kind: WayKindId| {
+        let carrier = look.board.rates.by_kind.get(kind).map_or(0, |r| r.carrier as usize);
+        kinds.get(kind)?.carriers.get(carrier).or(kinds.get(kind)?.carriers.first()).filter(|c| c.carries_t > 0.0 && c.km_an_hour > 0.0)
+    };
+    let crew = |c: &facts::Carrier| c.crew.iter().map(|m| m.1).sum::<f64>();
+    let mut hours = 0.0;
+    let mut by_links = 0.0;
+    let mut load = 0.0f64;
+    for l in links.iter().filter_map(|(l, _)| look.ways.links.get(*l)) {
+        let Some(c) = on(l.kind) else { continue };
+        by_links += l.length_m / 1000.0;
+        hours += 2.0 * l.length_m / 1000.0 * crew(c) / (c.km_an_hour * c.carries_t);
+        load = load.max(c.load_hours_t);
     }
+    // The rest goes over open ground.
+    hours + (km - by_links).max(0.0) * look.given(&FIRST_CART) + load * (2.0 + 2.0 * changes as f64)
 }
 
 /// Looks it up again when it is time to, or when something new was built. Small shops stand in
@@ -40,6 +67,13 @@ pub fn see_to(w: &mut Workplace, look: &Look) {
     if !w.has_ground() || w.lines.is_empty() { return; }
     let old = w.road.on.is_none_or(|on| (look.day - on) as f64 >= look.given(&ROAD_DAYS));
     if old { w.road = look_up(look, w.at, w.town, w.good); }
+}
+
+/// Pounds a tonne for the horse and the cart: whatever the freight of the country is more than
+/// what a works' own hands cost here.
+pub fn hire(road: &Road, town: TownId, look: &Look) -> f64 {
+    let wage = crate::sums::hauler(look).map_or(0.0, |t| cost::wage(look, town, t));
+    (road.tonne - road.toll - road.hours * wage).max(0.0)
 }
 
 /// Something went out of the gate or came in.
@@ -71,5 +105,15 @@ pub fn tell(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
             tray.book(who, 0, BookAct::Pay { from: purse, to, most: due, why: Why::Toll });
             w.accounts.month.dues += due.to_f64();
         }
+    }
+    // The horse and its cart are a farmer's, who is paid for lending them.
+    let hire = Coin::from_f64(w.road.hire * (out + back));
+    let farms = Party::Farms(w.town);
+    if hire.is_some()
+        && let Some(purse) = w.purse
+        && let Some(to) = look.books.purse_at(farms, w.town).or_else(|| look.books.purses_of(farms).first().copied())
+    {
+        tray.book(who, 0, BookAct::Pay { from: purse, to, most: hire, why: Why::Freight });
+        w.accounts.month.goods += hire.to_f64();
     }
 }

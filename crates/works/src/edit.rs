@@ -136,18 +136,23 @@ pub fn take_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, recipe: 
     let w = &mut all.works[id];
     // An old mine has its hole and its tip there already.
     let ground = (b.yard_m2 * size).max(w.lode.map_or(0.0, |l| mine::takes_m2(&l, look)));
-    let want = PlotWant {
+    // A pit is where the ore comes up, and a mile off it lies deep.
+    let far = look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size));
+    let at_the_ore = 4.0 * maths::sqrt(b.floor_m2 * size + ground);
+    let want = |within_m: f64| PlotWant {
         floor_m2: b.floor_m2 * size,
         yard_m2: ground,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
         on_water: false,
         over: w.lode.map(|l| l.bed),
-        within_m: look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size)),
+        within_m,
         mine: None,
     };
-    let plots = look.land.plots(near, &want, look.facts, look.luck(w.key, "ground by hand"));
-    let Some(plot) = plots.into_iter().find(|p| mine::is_there(look, w.lode.map(|l| l.bed), recipe, p.gate, all.dug.near_of(look, w.lode, p.gate))) else { return };
+    let luck = look.luck(w.key, "ground by hand");
+    let plots = |within_m: f64| look.land.plots(near, &want(within_m), look.facts, luck);
+    let near_first = if w.lode.is_some() { plots(at_the_ore) } else { Vec::new() };
+    let Some(plot) = near_first.into_iter().chain(plots(far)).find(|p| mine::is_there(look, w.lode.map(|l| l.bed), recipe, p.gate, all.dug.near_of(look, w.lode, p.gate))) else { return };
     let what = match w.lode {
         Some(l) if l.open => SiteUse::Pit,
         Some(_) => SiteUse::Mine,

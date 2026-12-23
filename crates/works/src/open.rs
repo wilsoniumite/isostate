@@ -135,22 +135,36 @@ fn place(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, n: usiz
             goods: r.takes.iter().filter(|t| !quick(&facts.goods[t.0])).map(|(g, a)| (*g, a * runs * weeks * 0.5)).chain(std::iter::once((good, r.makes[0].1 * runs * if quick(&facts.goods[good]) { 0.0 } else { 2.0 }))).collect(),
         };
         w.gift = Some(gift);
-        if all.works[id].lode.is_some() { dug_before(&mut all.works[id], id, recipe, size, luck, look, tray); }
+        if all.works[id].lode.is_some() {
+            dug_before(all, id, recipe, size, luck, look, tray);
+            all.dug = mine::Workings::of(all);
+        }
         if all.works[id].has_ground() { take_ground(all, id, at, size, recipe, build, look, tray); }
     }
 }
 
 /// People have dug there before: on the first day there is a hole, as large as the years make it
 /// that the place has stood, and the ore out of it is gone.
-fn dug_before(w: &mut Workplace, id: WorksId, recipe: RecipeId, size: f64, luck: Chance, look: &Look, tray: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, size: f64, luck: Chance, look: &Look, tray: &mut Tray) {
     let r = &look.facts.recipes[recipe];
-    let Some(new) = w.lode else { return };
+    let Some(new) = all.works[id].lode else { return };
+    let dug = mine::Workings::of(all);
+    // Whoever dug beside it before has taken his part, and must not be left on dry ground.
+    let beside: Vec<(Spot, RecipeId, f64)> = all.works.iter().filter(|(k, w)| *k != id && w.lode.is_some_and(|l| l.bed == new.bed)).map(|(_, w)| (w.at, w.lines[0].recipe, dug.near(look, new.bed, w.at))).collect();
+    let reach = 2.0 * look.given(&MINE_REACH);
+    let w = &mut all.works[id];
+    let others = dug.near(look, new.bed, w.at);
     let runs = r.runs_a_year * size;
+    let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN);
     let mut years = (look.day.year() - w.lines[0].year as i32).max(1) as f64 * luck.nth(-2).between(0.3, 0.8);
     loop {
-        let ore = runs * years * r.makes[0].1 * mine::tonnes(look, r.main());
+        let ore = (runs * years * r.makes[0].1 * mine::tonnes(look, r.main())).min(most);
         // Where so much would have led them deeper than they can dig, they came later.
-        let Some(now) = mine::next_ore(look, new.bed, w.at, ore).filter(|l| suits(r, l.depth_m as f64, l.grade as f64)) else {
+        let Some(now) = mine::next_ore(look, new.bed, w.at, others + ore).filter(|l| {
+            let there = |(at, recipe, gone): &(Spot, RecipeId, f64)| mine::is_there(look, Some(new.bed), *recipe, *at, gone + ore * (1.0 - at.far(w.at) / reach).max(0.0));
+            suits(r, l.depth_m as f64, l.grade as f64) && beside.iter().all(there)
+        }) else {
             years *= 0.5;
             if years < 0.1 { return; }
             continue;
@@ -158,37 +172,57 @@ fn dug_before(w: &mut Workplace, id: WorksId, recipe: RecipeId, size: f64, luck:
         let mut lode = Working { open: new.open, ..now };
         mine::brought_up(&mut lode, ore, runs * years * r.waste_t, look);
         w.lode = Some(lode);
-        let mut from = [Amount::NONE; 3];
-        from[lode.class.min(2) as usize] = Amount::from_f64(ore);
+        // The rich ore went first.
+        let (mut from, mut rest) = ([Amount::NONE; 3], Amount::from_f64(ore));
+        for (part, left) in from.iter_mut().zip(&look.land.beds[lode.bed].left) {
+            *part = rest.min(*left);
+            rest -= *part;
+        }
         tray.ground(Party::Works(id), 0, land::GroundAct::Dig { bed: lode.bed, tonnes: from });
         return;
     }
 }
 
 /// Pits, quarries and shafts for a good that is dug: for every town the outcrop from which it
-/// comes there with the fewest hours, dug and carted, and on each outcrop as much as all who
-/// chose it want in a year. So clay and stone are dug all over the country, and tin where the
-/// tin is.
+/// comes there with the fewest hours, dug and carted. So clay and stone are dug all over the
+/// country, and tin where the tin is. No outcrop has more asked of it than it can give for as
+/// long as anybody reckons ahead; whoever finds it taken goes on to the next.
 fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: GoodId, wanted: &[f64], tray: &mut Tray) {
     let facts = look.facts;
     let tonne = mine::tonnes(look, good);
-    // What a tonne costs at each outcrop, and by which way.
-    let there: Vec<(&Outcrop, RecipeId, BuildId, f64)> = guess
+    // What a tonne costs at each outcrop, by which way, and how much a year it can give.
+    let mut there: Vec<(&Outcrop, RecipeId, BuildId, f64, f64)> = guess
         .shows
         .iter()
         .filter(|s| facts.ores[look.land.beds[s.bed].bed.ore].good == good)
         .filter_map(|s| {
             let (recipe, hours) = guess.dug_by(good, &s.lode)?;
-            Some((s, recipe, crate::sums::plant_of(look, recipe)?, hours / tonne))
+            let could = crate::prospect::ore_near(look, &s.lode) / look.given(&HORIZON) / tonne;
+            Some((s, recipe, crate::sums::plant_of(look, recipe)?, hours / tonne, could))
         })
         .collect();
+    // The spots of one bed draw on the same ore.
+    let mut of_bed: Vec<(BedId, f64)> = Vec::new();
+    for t in &there {
+        if !of_bed.iter().any(|b| b.0 == t.0.bed) { of_bed.push((t.0.bed, look.land.beds[t.0.bed].bed.tonnes.iter().sum::<f64>() / look.given(&HORIZON) / tonne)); }
+    }
     let mut asked: Vec<f64> = vec![0.0; there.len()];
     for (n, much) in wanted.iter().enumerate() {
         let far = |s: &Outcrop| s.at.far(opening.towns[n].at) / 1000.0 * look.given(&FIRST_CART);
-        let best = (0..there.len()).min_by(|a, b| (there[*a].3 + far(there[*a].0)).total_cmp(&(there[*b].3 + far(there[*b].0))).then(a.cmp(b)));
-        if let Some(k) = best { asked[k] += much; }
+        let mut order: Vec<usize> = (0..there.len()).collect();
+        order.sort_by(|a, b| (there[*a].3 + far(there[*a].0)).total_cmp(&(there[*b].3 + far(there[*b].0))).then(a.cmp(b)));
+        let mut left = *much;
+        for k in order {
+            if left <= 0.0 { break; }
+            let Some(bed) = of_bed.iter_mut().find(|b| b.0 == there[k].0.bed) else { continue };
+            let takes = left.min(there[k].4).min(bed.1);
+            asked[k] += takes;
+            there[k].4 -= takes;
+            bed.1 -= takes;
+            left -= takes;
+        }
     }
-    for ((s, recipe, build, _), much) in there.into_iter().zip(asked).filter(|x| x.1 > 0.0) {
+    for ((s, recipe, build, ..), much) in there.into_iter().zip(asked).filter(|x| x.1 > 0.0) {
         let r = &facts.recipes[recipe];
         let size = (much / (r.runs_a_year * r.makes[0].1)).max(facts.builds[build].sizes[0].max(1e-6));
         let lode = Working { open: mine::from_above(look, build), ..s.lode };

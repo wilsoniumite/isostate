@@ -75,7 +75,7 @@ pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Workin
     let reach = look.given(&MINE_REACH);
     let near = (maths::PI * reach * reach / area).min(1.0);
     let all: f64 = b.tonnes.iter().sum::<f64>().max(1.0);
-    let gone = (gone_t / (all * near)).max(1.0 - lode.left.iter().map(|a| a.to_f64()).sum::<f64>() / all);
+    let gone = gone_t / (all * near);
     if gone >= 1.0 { return None; }
     let top = look.land.lode_top_m(bed, at).unwrap_or(b.top_m as f64).max(0.0);
     // Down the bed as far as the workings reach, and through its thickness.

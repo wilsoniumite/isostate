@@ -268,7 +268,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
 }
 
 /// Tonnes of ore that one mine here could reach.
-fn ore_near(look: &Look, lode: &Working) -> f64 {
+pub fn ore_near(look: &Look, lode: &Working) -> f64 {
     let Some(l) = look.land.beds.get(lode.bed) else { return 0.0 };
     let reach = look.given(&MINE_REACH);
     let near = (maths::PI * reach * reach / l.edge.area_m2().max(1.0)).min(1.0);
@@ -428,23 +428,25 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let inside: Vec<&Before> = p.before.iter().filter(|x| x.lode.is_none()).collect();
     let floor: f64 = b.floor_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].floor_m2 * x.size).sum::<f64>();
     let yard: f64 = b.yard_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].yard_m2 * x.size).sum::<f64>();
-    let want = PlotWant {
+    let want = |within_m: f64| PlotWant {
         floor_m2: floor,
         yard_m2: yard,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
         on_water: p.power == Power::Water || b.kind == BuildKind::Water,
         over: p.lode.map(|l| l.bed),
-        within_m: if p.lode.is_some() { 2.0 * look.given(&MINE_REACH) } else { look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt(floor + yard)) },
+        within_m,
         mine: mine_,
     };
     // Every tonne that comes in or goes out has to be carted from the gate to the market
     // or from it, year after year.
     let load = load_each(look, p.recipe);
     let years = maths::annuity(p.patience.max(0.01), p.years.max(1.0));
-    let best = look
-        .land
-        .plots(near, &want, facts, eye.luck.why("which plot"))
+    // A pit goes where the ore comes up, and only if there is no room there a little way off.
+    let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt(floor + yard)); 2] };
+    let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
+    if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
+    let best = plots
         .into_iter()
         .filter(|plot| mine::is_there(look, p.lode.map(|l| l.bed), p.recipe, plot.gate, eye.all.dug.near_of(look, p.lode, plot.gate)))
         .filter_map(|plot| {
