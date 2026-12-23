@@ -362,6 +362,26 @@ fn far_trees(scope: &Scope, out: &mut Laid) {
     });
 }
 
+/// How one owner set his fruit trees. No two orchards side by side are alike: one stands in a square,
+/// one with every second row moved by half, one in close rows with wide lanes for a cart between
+/// them, and an old one that sheep graze has gaps and wide crowns.
+struct Orchard { along: f64, across: f64, by_half: bool, turned: bool, gaps: f64, strays: f64, tall: f64, wide: f64, shade: u8, blooms: u8 }
+
+impl Orchard {
+    fn of(lot: &Lot, bush: bool) -> Orchard {
+        let own = |why: u64| unit(lot.key, 700 + why);
+        let tall = 3.9 + 1.7 * own(1);
+        let one = Orchard { along: 19.0, across: 21.0, by_half: false, turned: own(2) < 0.5, gaps: 0.03, strays: 0.0, tall, wide: 1.0, shade: (own(3) * 4.0) as u8, blooms: if own(4) < 0.55 { 3 } else { 4 } };
+        if bush { return Orchard { along: 6.0 + 2.5 * own(5), across: 10.5 + 4.0 * own(6), tall: 1.2 + 0.5 * own(1), ..one }; }
+        match (own(7) * 10.0) as u32 {
+            0..=2 => Orchard { along: 17.0 + 4.0 * own(5), across: 18.0 + 5.0 * own(6), ..one },
+            3..=5 => Orchard { along: 21.0 + 4.0 * own(5), across: 17.0 + 3.0 * own(6), by_half: true, ..one },
+            6..=7 => Orchard { along: 10.5 + 2.0 * own(5), across: 25.0 + 7.0 * own(6), tall: tall * 0.8, wide: 0.82, ..one },
+            _ => Orchard { along: 25.0 + 6.0 * own(5), across: 26.0 + 6.0 * own(6), gaps: 0.24, strays: 3.2, tall: tall * 1.25, wide: 1.15, ..one },
+        }
+    }
+}
+
 /// Trees in rows: planted to be felled, or to bear fruit.
 fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
     let all = &scope.sight.facts;
@@ -379,23 +399,27 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
             l.crops.iter().filter_map(|c| all.crops.get(c.0)).find(|c| c.waits_years > 0.0 && crate::fields::crops::stands_on(all, c) == Use::Orchard).is_some_and(|c| c.waits_years < 4.0)
         });
         for lot in plan.lots.iter().filter(|l| matches!(l.what, Use::Planted | Use::Orchard)) {
-            let (step, across) = match lot.what {
-                Use::Planted => (13.0 * every, 17.0 * every),
-                _ if bush => (7.0 * every, 12.0 * every),
-                _ => (19.0 * every, 21.0 * every),
-            };
+            let set = Orchard::of(lot, bush);
+            let fruit = lot.what == Use::Orchard;
+            let (step, across) = if fruit { (set.along * every, set.across * every) } else { (13.0 * every, 17.0 * every) };
+            let turned = fruit && set.turned;
             let middle = plan.uv(lot.middle, natural(lot.middle));
+            let middle = if turned { [middle[1], middle[0]] } else { middle };
             let half = maths::sqrt(lot.m2) * 0.95 + step;
             let (n, m) = ((half / step) as i64, (half / across) as i64);
             for j in -m..=m {
                 for i in -n..=n {
                     // Rows of the whole tract, so that they run on from one field to the next.
-                    let uv = [((middle[0] / step).round() + i as f64) * step, ((middle[1] / across).round() + j as f64) * across];
+                    let row = (middle[1] / across).round() + j as f64;
+                    let by_half = if fruit && set.by_half && row as i64 % 2 != 0 { 0.5 } else { 0.0 };
+                    let set_at = [((middle[0] / step).round() + i as f64 + by_half) * step, row * across];
+                    let uv = if turned { [set_at[1], set_at[0]] } else { set_at };
+                    let uv = if fruit && set.strays > 0.0 { let k = lot.key.and(set_at[0] as i64 as u64).and(set_at[1] as i64 as u64); [uv[0] + (unit(k, 7) - 0.5) * 2.0 * set.strays, uv[1] + (unit(k, 8) - 0.5) * 2.0 * set.strays] } else { uv };
                     if plan.lot(uv).is_none_or(|l| l.key != lot.key) { continue; }
                     let at = plan.sheet(uv, natural);
                     if !scope.is_mine(at) || !scope.is_free(at, 3.0) { continue; }
                     let key = lot.key.and(uv[0] as i64 as u64).and(uv[1] as i64 as u64);
-                    if unit(key, 1) < 0.03 { continue; }
+                    if unit(key, 1) < if fruit { set.gaps } else { 0.03 } { continue; }
                     if lot.what == Use::Planted {
                         let Some(kind) = timber else { continue };
                         let plant = &all.plants[kind];
@@ -403,11 +427,12 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let state = (grown < 0.25).then_some(TreeState::Young);
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
                     } else {
-                        let (shape, tall) = if bush { (PlantShape::Shrub, 14) } else { (PlantShape::Broadleaf, 48) };
-                        let costume = Costume::Tree { key: Key(0), shape, tall, hard: true, sheds: true, blooms: Some(3), tract: *id, turn: (unit(key, 2) * 4.0) as u8 };
+                        let shape = if bush { PlantShape::Shrub } else { PlantShape::Broadleaf };
+                        let costume = Costume::Tree { key: Key(0), shape, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
                         let piece = out.piece(costume);
-                        let size = (LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3))) as f32;
-                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: (unit(key, 4) * maths::TAU) as f32, size: [size; 3], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });
+                        let size = LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3));
+                        let (wide, high) = ((size * set.wide) as f32, size as f32);
+                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: (unit(key, 4) * maths::TAU) as f32, size: [wide, high, wide], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });
                     }
                 }
             }

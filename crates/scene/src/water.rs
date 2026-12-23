@@ -15,6 +15,9 @@ use land::{Land, Reach, ReachEnd};
 /// How far below its banks a river stands, in metres.
 const FREEBOARD_M: f64 = 0.5;
 
+/// So high above the sea or a lake the land has to be for a river in it to be all its own.
+pub(crate) const SHELVES_M: f64 = 4.0;
+
 /// By the size of a patch: the least width of a river worth drawing in it; half the width
 /// that every river has there at least, or it would be too thin to see; and how fine the
 /// ground beside it has to be, so that a corner of it lies in the water at every turn.
@@ -107,7 +110,10 @@ impl Courses {
         let c = &self.list[b.course];
         if b.off <= 0.0 {
             let toward_middle = (-b.off / c.half).min(1.0);
-            return natural.min(b.level - 0.1 - c.deep * maths::sqrt(toward_middle));
+            // Inland its banks are steep under the water. Out in the bay it runs in a shallow bowl, or
+            // one would see the line of its bank go on across the sea.
+            let inland = c.into.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
+            return natural.min(b.level - 0.1 - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
         }
         // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
         // through the old shore, and none of that is left before it.

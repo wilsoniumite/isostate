@@ -17,7 +17,7 @@ use crate::fields::{On, Seasonal};
 use crate::fields::fence::Fence;
 use crate::fields::plan::{Lot, Path, Plan, shade};
 use crate::inner::Bench;
-use crate::water::FREEZES_C;
+use crate::water::{FREEZES_C, SHELVES_M};
 use crate::woods::Costume;
 use crate::{GroundInk, GroundMesh, Mover, Patch, PatchKey, Weather};
 use base::*;
@@ -428,6 +428,7 @@ impl Cutting<'_, '_> {
         let knots = self.facet.knots.map(|k| &self.net.knots[k as usize]);
         let bank = self.spread.lean(BANK);
         if !pieces.iter().any(|p| p.corners().iter().any(|c| bank.at(*c) < 12.0)) { return pieces; }
+        let natural = self.flat.lean(knots.map(|k| k.natural));
         let nearest = knots.iter().filter_map(|k| self.scope.courses.bank(k.at)).min_by(|a, b| a.off.total_cmp(&b.off));
         let Some(nearest) = nearest else { return pieces };
         let course = &self.scope.courses.list[nearest.course];
@@ -447,12 +448,15 @@ impl Cutting<'_, '_> {
                 // A brook is as pale as its bed, and a river only along its edge; and where it runs
                 // into the sea its water becomes the sea's, over some lengths of its own width.
                 let mouth = course.into.and(course.line.last()).map(|m| self.scope.local(*m));
-                let joins = |c: [f64; 2]| mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1])));
+                // Where the land was hardly above the sea before the river cut it, it is the sea's already.
+                let low = |c: [f64; 2]| course.into.map_or(0.0, |l| 1.0 - maths::ease(0.0, SHELVES_M, natural.at(c) - l));
+                let joins = |c: [f64; 2]| mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1]))).max(low(c));
                 self.put_water(&bed, &level, &|c| {
                     let share = joins(c);
                     let river = -bank.at(c) * 0.12;
                     // As deep as the sea it meets, and along its banks as even as a river.
-                    GroundMesh::joins(maths::lerp(river, (level.at(c) - self.up.at(c)).clamp(0.0, river.max(0.0)), share), share, course.into_lake)
+                    let real = (level.at(c) - self.up.at(c)).max(0.0);
+                    GroundMesh::joins(maths::lerp(maths::lerp(river, real.min(river.max(0.0)), share), real, low(c)), share, course.into_lake)
                 }, water, self.tract, out);
             }
             dry.extend(land);
@@ -637,8 +641,8 @@ impl Cutting<'_, '_> {
             Use::Pasture => self.open(p, None, tract, out),
             Use::Wood => self.open(p, self.spread.kept_woods(plan.stock.held as f64), tract, out),
             // Yards, gardens and streets have ground of their own (`things::streets`). What is left
-            // of a town's ground is its crofts and greens.
-            Use::Town => if lot.outer < 0.3 { self.put(&p, Cloth::Plain(GroundInk::Yard), tract, out) } else { self.open(p, None, tract, out) },
+            // of a town's ground is its crofts and greens, drained long ago however wet it was.
+            Use::Town => self.put(&p, Cloth::Plain(if lot.outer < 0.3 { GroundInk::Yard } else { GroundInk::Grass }), tract, out),
             Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water => self.open(p, self.spread.wild_woods(), tract, out),
         }
         out.tone = [0; 2];

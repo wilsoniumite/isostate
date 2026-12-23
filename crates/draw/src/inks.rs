@@ -85,7 +85,7 @@ fn ground(ink: GroundInk) -> Shades {
         Roofs => bare(0xC67A60, 0.8),
         Town => bare(0xBDB2A2, 0.55),
         Woods => alive(0x5C6B4C, 0x5F7C4E, 0x5C774B, 0x77754C, 0x75754F),
-        Marsh => alive(0x93976F, 0x8CA66E, 0x87A169, 0x9B9A68, 0xA99F6E),
+        Marsh => alive(0x9AA473, 0x93B26F, 0x8DAE6A, 0xA3A56A, 0xB1A871),
     }
 }
 
