@@ -500,8 +500,10 @@ impl Project {
         if self.is_weekday(look.day) { self.look_at_machines(look); }
         let has = look.books.can_pay(purse).to_f64();
         let wages = self.wages_a_week();
-        // Wages for a fortnight and debts for a month are spoken for.
-        let free = (has - 2.0 * wages - 4.0 * self.debts).max(0.0);
+        // Wages for a fortnight and debts for a month are spoken for. But whoever can finish with what
+        // he has does so before he pays his lender, who gets nothing from a line that is not open.
+        let lender = if has >= self.still_to_pay(look) * 0.99 { 0.0 } else { 4.0 * self.debts };
+        let free = (has - 2.0 * wages - lender).max(0.0);
         // A week of standing still costs so much, and whoever has waited long in vain has to expect
         // to wait as long again. So a price that has risen for good is refused for some weeks and
         // then paid.

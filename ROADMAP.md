@@ -34,7 +34,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 |---|---|---|---|
 | 1 | One plan for the first day: trades, benches, learned people | works, people, world | being built |
 | 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | being built |
-| 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | being built |
+| 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | built: each kind can be watched with `iso-run ways --trial KIND`; what is weak stands in OPEN.md |
 | 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | being built |
 | 5 | What only works together never begins: telephone and line, lamp and station; laws and councils that change nothing | works, people, state, facts | being built |
 | 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | being built |
