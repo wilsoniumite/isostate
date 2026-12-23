@@ -45,6 +45,10 @@ that somebody there would think of, with the sum and what speaks against it.
   --tonnes N          a day each way (default by the kind)
   --people N          a day each way
   --between A,B       the two towns (default: two large ones at a middling distance)
+  --camera \"NAME WORDS\"   a picture of the last day, or with --yearly of the end of every year: a
+                      name and the words of `view` from --at to --pace. Can be given several times.
+                      \"--at way\" looks at the longest way that somebody laid
+  --out FOLDER        where the pictures go (default: here)
   --stall GOOD,TOWN   what this good did at its stall there every week it met
   --stops YEAR        from then on nothing goes there any more
 ",
@@ -68,6 +72,9 @@ fn run(args: &mut Args) -> Result<(), String> {
     let between = args.text("between")?;
     let stops: Option<i32> = args.text("stops")?.map(|y| y.parse::<i32>().map_err(|e| format!("--stops {y}: {e}"))).transpose()?;
     let stall = args.text("stall")?;
+    let cameras = args.texts("camera")?;
+    let out = std::path::PathBuf::from(args.text("out")?.unwrap_or_else(|| ".".to_string()));
+    let yearly = args.flag("yearly");
     args.done()?;
     if let Some(a) = &mut asked {
         a.tonnes = tonnes.unwrap_or(a.tonnes);
@@ -75,6 +82,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
 
     let mut world = begin(&setup)?;
+    let b = world.land().region.outline.bounds();
+    println!("The region is {:.0} by {:.0} km round {:.2},{:.2}", (b.hi.m().0 - b.lo.m().0) / 1000.0, (b.hi.m().1 - b.lo.m().1) / 1000.0, setup.region.middle.lat, setup.region.middle.lon);
     let mut trial = match asked {
         None => None,
         Some(a) => {
@@ -115,6 +124,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             }
         }
         if let Some((town, good)) = stall { super::follow::stall(&world, &setup, town, good); }
+        if yearly && world.today().is_year_end() { pictures(&world, &cameras, &out)?; }
         if world.today().is_year_end() {
             if !quiet { standing(&world, &setup); }
             eprintln!("    {} in {:.0} s", world.today().year(), begun.elapsed().as_secs_f64());
@@ -122,9 +132,27 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
     println!("\nWays that somebody laid and that lie there on {}", written(world.today()));
     standing(&world, &setup);
+    if !yearly { pictures(&world, &cameras, &out)?; }
     if net { lie(&world, &setup); }
     thoughts(&world, &setup, why.as_deref())?;
     stopped.map_or(Ok(()), Err)
+}
+
+/// Pictures of the region as it stands, by cameras as `view` writes them.
+fn pictures(world: &World, cameras: &[String], out: &std::path::Path) -> Result<(), String> {
+    if cameras.is_empty() { return Ok(()); }
+    let sight = std::sync::Arc::new(super::run::sight(world));
+    let mut painter = draw::Painter::without_window(super::planet::fine()).map_err(|e| e.0)?;
+    let mut stage = scene::Stage::usual();
+    // The way that is looked at when none is named: the longest there is.
+    let longest = made(world).filter(|(_, l)| l.closed.is_none()).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).and_then(|(_, l)| l.line.at(l.length_m / 2.0)).map(|s| s.0.km());
+    for line in cameras {
+        let line = match longest { Some((x, y)) => line.replace("--at way", &format!("--at {x},{y}")), None => line.replace("--at way", "") };
+        let camera = super::view::of_line(&line)?;
+        let file = out.join(format!("{}-{}.png", camera.name, world.today().year()));
+        super::planet::save(&file, &super::view::photograph(&mut painter, &mut stage, &record::Record::default(), &sight, &camera, [1600, 900])?)?;
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- the trial

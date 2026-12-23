@@ -173,7 +173,10 @@ impl ways::LinePrices for ByFoot<'_> {
     fn fill(&self) -> f64 { 3.0 }
     // Where nobody has gone before it is as hard again.
     fn metre(&self, _: WayKindId) -> f64 { 1.0 }
-    fn crossing(&self, _: BuildId, high_m: f64) -> f64 { 100.0 + 20.0 * high_m }
+    /// Nobody here builds a bridge, so this is asked of ferries alone: a boat, two landings and
+    /// somebody who lives by it. One goes two kilometres round to a ford before there is one, and
+    /// along a coast as long as there is any land to go on.
+    fn crossing(&self, _: BuildId, _: f64) -> f64 { 2000.0 }
     fn ground(&self, at: Spot) -> Option<f64> {
         // In the measure of the rest: a metre of track is 1, so a yard is as far round as one
         // cares to go.

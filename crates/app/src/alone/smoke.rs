@@ -274,7 +274,7 @@ fn pictures() -> Result<String, String> {
     let camera = |words: &str| Camera::from(String::new(), &mut Args::new(words.split(' ').map(str::to_string).collect()));
 
     let mut stage = Stage::usual();
-    let land = photograph(&mut painter, &mut stage, &player, &sight, &camera("--at largest")?, size)?;
+    let land = photograph(&mut painter, &mut stage, &player.record(), &sight, &camera("--at largest")?, size)?;
     let land = filled(land, "land.png")?;
     // The land comes in patches, the smaller the nearer. From this near the largest ones would
     // be a bare map without a tree on it, and still have colours enough.
