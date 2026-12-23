@@ -6,11 +6,11 @@
 //! hay, his straw and his clover before he counts his beasts, and keeps as many as those will carry
 //! to the next grass, with what a neighbour can spare. Ground on which more hay is made carries more
 //! of them, and that is what a meadow is worth to him, whether or not anybody buys hay
-//! ([`worth_of_hay`]).
+//! (`with_hay` in `choose`).
 //!
 //! Three things follow in the course of a year, and each has a place here.
 //!
-//! * When growth stops, the barn is looked at. If the summer was poor, the beasts that it will not
+//! * As the growth comes to its end, the barn is looked at. If the summer was poor, the beasts that it will not
 //!   carry go to the butcher now, while they are fat, and not in March when they are bones
 //!   ([`Winters::carries`]). Meat is cheap in November for that reason.
 //! * Beasts that find nothing where they stand walk to where something grows: up to the hills in
@@ -48,11 +48,13 @@ pub struct Winters {
     /// them that they found by walking, over about a year.
     pub lacked: f32,
     pub walked: f32,
+    /// The part that the barn would carry by last week's count: `carries` is on its way there.
+    pub aims: f32,
     /// When it was last told of that beasts were killed for want of hay.
     pub told: Day,
 }
 impl Default for Winters {
-    fn default() -> Self { Self { lent: 0.0, carries: 1.0, bare: 0.0, finds: 0.0, visited: 0.0, lacked: 0.0, walked: 0.0, told: Day(i32::MIN / 2) } }
+    fn default() -> Self { Self { lent: 0.0, carries: 1.0, bare: 0.0, finds: 0.0, visited: 0.0, lacked: 0.0, walked: 0.0, aims: 1.0, told: Day(i32::MIN / 2) } }
 }
 
 impl Winters {
@@ -123,20 +125,23 @@ fn spare(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> [f64; 2] {
 const COMMON_CROWD: f64 = 1.5;
 
 /// Once a week. `need` is what the herds would want from the barn until the next hay if they
-/// found nothing outside, and `has` what lies in it and in the ricks, both in dry tonnes.
-pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], need: f32, has: f32) {
+/// found nothing outside, and `has` what lies in it and in the ricks, both in dry tonnes. `ends` says
+/// that the grass will have stopped growing by the time in which a herd can be brought down.
+pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], need: f32, has: f32, ends: bool) {
     let [over, short] = spare(look, rows, tf, list);
     // The plough teams stand in the same barns and eat there all the year round.
     let over = (over - teams_eat(rows.lay, tf)).max(0.0);
     let lent = if short > 0.0 { (over / short).min(1.0) } else { 1.0 } as f32;
     let mut w = tf.winters;
     w.lent = if tf.began == Some(look.day) { lent } else { w.lent + (lent - w.lent) * 0.1 };
-    // Before growth has stopped nobody knows what will still be mown.
     let outside = look.given(&FOGGAGE).max(w.moves()) as f32;
     let need = need * (1.0 - outside);
     // On its first day a farm has not looked into its barn yet.
     let looked = tf.began.is_some_and(|b| look.day - b >= 7);
-    let carries = if w.bare < 1.0 || need <= 0.0 || !looked { 1.0 } else { (has / need).clamp(0.05, 1.0) };
+    // And while there is grass for them outside nobody kills a beast because of next winter: it is
+    // growing fat on what costs nothing.
+    let carries = if w.bare < 1.0 || need <= 0.0 || !looked || !ends { 1.0 } else { (has / need).clamp(0.05, 1.0) };
+    w.aims = carries;
     w.carries += (carries - w.carries) * if carries < w.carries { 0.5 } else { 0.2 };
     if w.carries > 0.97 { w.carries = 1.0; }
     tf.winters = w;
@@ -153,10 +158,11 @@ fn teams_eat(lay: &Lay, tf: &TownFarm) -> f64 {
     tf.tools.iter().enumerate().map(of).sum()
 }
 
-/// So many beasts killed before a winter that a town talks of it, and not twice in one winter.
+/// So many beasts killed before a winter that a town talks of it, when it is clear how many, and not
+/// twice in one winter.
 pub(crate) fn tell(look: &Look, town: TownId, tf: &mut TownFarm, tray: &mut Tray) {
     let w = &mut tf.winters;
-    if w.carries > 0.8 || look.day - w.told < 300 { return; }
+    if w.carries > 0.8 || w.aims < w.carries - 0.03 || look.day - w.told < 300 { return; }
     w.told = look.day;
     tray.tell(Happening {
         day: look.day,

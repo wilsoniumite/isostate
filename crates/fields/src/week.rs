@@ -415,19 +415,19 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let has = |g: GoodId| store.map_or(0.0, |s| look.books.has(s, g).to_f64() as f32);
     tf.hold.iter_mut().chain(&mut tf.held_at).for_each(|h| *h = 0.0);
 
-    // Months without grass between now and the next hay, on the tract that has most beasts.
+    // Months without grass between now and the next hay, on the tract that has most beasts; and will
+    // it have stopped growing before a herd that is too large could be brought down?
     let hay_in = lay.ids.hay.map_or(NONE, |k| tf.comes[k as usize]);
     let until = if hay_in == NONE { 365 } else { (hay_in as i32 - look.day.of_year()).rem_euclid(DAYS).max(14) };
     let heads = |i: usize| rows.lives[i].herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].eats_with(tf.rears[h.kind as usize])).sum::<f32>();
     let typical = list.iter().map(|i| *i as usize).max_by(|a, b| heads(*a).total_cmp(&heads(*b)).then(b.cmp(a)));
     let months = until as f32 / 30.4;
-    let bare: f32 = typical.map_or(0.0, |i| {
-        let now = look.day.month().0 as usize;
-        (0..months.ceil() as usize).filter(|m| {
-            let m = (now + m) % 12;
-            (grass_grows(lay.warmth[i][m], lay.rain[i][m], lay.place[i].wet) as f64) < look.given(&GRASS_STOPS)
-        }).count() as f32
-    });
+    let rests = |i: usize, m: usize| {
+        let m = (look.day.month().0 as usize + m) % 12;
+        (grass_grows(lay.warmth[i][m], lay.rain[i][m], lay.place[i].wet) as f64) < look.given(&GRASS_STOPS)
+    };
+    let bare: f32 = typical.map_or(0.0, |i| (0..months.ceil() as usize).filter(|m| rests(i, *m)).count() as f32);
+    let ends = typical.is_some_and(|i| (0..=(look.given(&KILLED_OFF_DAYS) / 30.4) as usize).any(|m| rests(i, m)));
     let bears = what_beasts_bear(look, lay, town, tf, typical.map_or(0.0, |i| lay.place[i].winter * 12.0));
     let (mut grass, mut paid, mut all) = (0.0f32, 0.0f32, 0.0f32);
     for (h, herd) in lay.herds.iter().enumerate() {
@@ -441,7 +441,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     // Will the barn carry them to the next grass?
     let ready: f32 = lay.rough.iter().map(|(k, dry)| (has(lay.goods[*k as usize]) + tf.to_come(lay, *k)[0] as f32) * dry).sum();
     tf.winters.bare = bare;
-    winter::week(look, rows, tf, list, grass * bare, ready);
+    winter::week(look, rows, tf, list, grass * bare, ready, ends);
     let grass = grass * tf.winters.carries;
     rear(look, lay, tf, typical.map_or(0.0, |i| lay.place[i].winter), bears[0]);
     // Corn for as many of them as are worth it.
