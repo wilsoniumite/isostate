@@ -62,9 +62,9 @@ pub(crate) struct Ready {
     pub tall: Tall,
 }
 
-/// Light on the ground round a lamp.
+/// Light on the ground round a lamp; or, seen from afar, the glow of a house with lights in it.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3] }
+pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], pub from_afar: bool }
 
 /// On a thread of its own: works out everything about a patch that does not need the card.
 pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measures: &Measures) -> Ready {
@@ -78,10 +78,17 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
     let sizes: Vec<pieces::Measure> = used(&patch, rows.len()).into_iter().map(|used| if used.1 { measures.of(kit, &rows[used.0]) } else { Default::default() }).collect();
     let (things, groups, owners) = arrange(&patch, rows, &sizes, wide);
     let movers = patch.movers.iter().filter_map(|m| Going::of(m, rows, &sizes, &patch.weather, wide)).collect();
+    // From so far that no window and no lamp can be told from the next a street with gas or
+    // electric light is a glow, and each of its houses has a share in it.
     let pools = patch
         .placed
         .iter()
-        .filter_map(|p| pieces::lamp(rows.get(p.piece as usize)?).map(|(w, ink)| Pool { at: p.at, wide: w * p.size[0], ink }))
+        .filter_map(|p| {
+            let piece = rows.get(p.piece as usize)?;
+            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink, from_afar: false }); }
+            let [w, ink] = [6.5 * p.size[0], if p.lit == Lit::Gas { 0.35 } else { 0.6 }];
+            (p.lit >= Lit::Gas && p.risen >= 1.0 && pieces::is_lived_in(piece)).then_some(Pool { at: p.at, wide: w, ink: [ink, ink * 0.78, ink * 0.46], from_afar: true })
+        })
         .collect();
     let tall = Tall::of([&patch.ground, &patch.water], wide);
     Ready { points: ground.points, corners: ground.corners, ground: land, things, groups, owners, movers, pools, tall, patch }

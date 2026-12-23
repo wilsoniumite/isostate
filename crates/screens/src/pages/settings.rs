@@ -33,7 +33,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let mut out = vec![
         heading(st.w("settings.reading")),
         row(8.0, vec![label("settings.language"), hanging("settings.language", tongues), tipped(st.w("settings.language.write"), Act::WriteWords, tip("settings.language.write"))]),
-        small(st.put("settings.language.said")),
+        if st.put("settings.language.said").is_empty() { El::Nothing } else { small(st.put("settings.language.said")) },
         row(8.0, vec![label("settings.text"), choices("settings.text", [1.0f32, 1.25, 1.5, 1.75, 2.0].iter().map(|t| (st.words.number(f64::from(*t), Unit::Share), set("text", &t.to_string()), (s.text - t).abs() < 0.01)).collect())]),
         choose("papers", "settings.papers", &s.papers, &["day", "dark"]),
         choose("apart", "settings.apart", yes(s.apart), &["no", "yes"]),

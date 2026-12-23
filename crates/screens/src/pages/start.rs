@@ -55,7 +55,7 @@ impl State {
             return true;
         }
         // Nothing kept yet: a small planet is made, on a coarse net, for something to look at.
-        if self.behind.path.is_none() && !self.behind.planet_begun && self.at == Where::Start && self.globe.planet.is_none()
+        if self.behind.path.is_none() && !self.behind.planet_begun && self.is_before_a_game() && self.globe.planet.is_none()
             && let Some(facts) = self.facts().cloned()
         {
             self.behind.planet_begun = true;

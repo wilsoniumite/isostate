@@ -218,7 +218,9 @@ impl Inside {
             let corner = o.corner(view);
             for p in &o.pools {
                 let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
-                if !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
+                // The glow of a house takes the place of its windows once they are too small to see.
+                let bright = if p.from_afar { bright * ((view.far - 3000.0) / 9000.0).clamp(0.0, 1.0) } else { bright };
+                if bright <= 0.0 || !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
                 rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright), spare: 0.0 });
             }
         }

@@ -308,6 +308,9 @@ impl State {
         }
     }
 
+    /// On one of the pages behind which something is seen, with no game open.
+    fn is_before_a_game(&self) -> bool { self.run.is_none() && matches!(self.at, Where::Start | Where::Games | Where::Settings | Where::Credits | Where::WhatsNew) }
+
     /// Is something being worked out on another thread that will have to be taken in?
     fn waits(&self) -> bool {
         matches!(self.physics, Physics::Coming(_))
