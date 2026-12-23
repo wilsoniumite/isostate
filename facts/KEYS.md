@@ -50,8 +50,8 @@ says what becomes of the entry that names it.
 `colour_television` `flat_screen` `electronic_silicon`(tonne) `solar_silicon`(tonne) `integrated_circuit` `memory_chip` `microprocessor` `processor` `ai_accelerator`
 `office_computer` `home_computer` `server` `laptop` `mobile_phone` `smartphone` `satellite` `optical_fibre`(tonne) `network_gear`
 
-**service** (used where made) `building_work`(hour) `repair`(hour) `shopkeeping`(hour) `office_work`(hour) `household_service`(hour) `lodging_meals`(journey: one guest a day)
-`laundry_hairdressing`(hour) `schooling`(month: one pupil) `treatment`(hour) `care`(month: one person) `passenger_travel`(journey x km: count of km) `carriage`(tonne_km)
+**service** (used where made; `broadcasting`, `rented_computing` and `ai_work` anywhere in the region) `repair`(hour) `shopkeeping`(hour) `office_work`(hour) `household_service`(hour) `lodging_meals`(journey: one guest a day)
+`laundry_hairdressing`(hour) `schooling`(month: one pupil) `treatment`(hour) `care`(month: one person) `passenger_travel`(journey x km: count of km)
 `post_telegrams`(piece x 1000) `theatre_cinema`(piece: a seat) `broadcasting`(month: one home) `banking_insurance`(hour) `law_accounts`(hour) `piped_water`(m3 x 1000) `drainage_refuse`(month: one home)
 `telephone_net`(month: one line) `rented_computing`(hour x 1000) `ai_work`(hour)
 

@@ -11,6 +11,30 @@
 //!
 //! and only then what is left for them. The same sum serves a founder, a works that thinks
 //! of growing, and one that thinks of making for itself what it buys.
+//!
+//! # What only works together
+//!
+//! Nobody buys a telephone where there is no line, and nobody a line without a telephone. If each
+//! half waited to see the other sold, neither would ever begin. So whoever thinks of one half has
+//! the other in the same sum. The rule is one for all of them, and knows none by name:
+//!
+//! 1. **The whole has a worth.** Homes say what they would give for a thing with everything it
+//!    runs on, by the year, and how many of them (`Board::wishes`, written by `people`). What a
+//!    works would give for power by another way is reckoned here from what its power costs it.
+//! 2. **Each part takes of it what it costs;** what is left is what the missing part could fetch.
+//!    A station can ask for current what the light of candles costs less the lamp.
+//! 3. **If two parts are missing, one founder does both,** as the first ones did: whoever lit the
+//!    first streets made lamps as well. The second part goes on the same bill, as a step of the
+//!    same works ([`Buyers::with`]). Three parts at once nobody dares: the wireless waits until
+//!    there is current in the house.
+//! 4. **How many have to join** comes of the sum: the plant has a least size and a crew, the
+//!    dearer it asks the fewer homes come, and where no price brings enough of them nothing is
+//!    founded. A larger or a richer town is first.
+//! 5. **They come round one after another,** over some years ([`FILLS`]), and until then the
+//!    plant earns less. That is waited for like the building of it.
+//! 6. **It spreads by itself.** Once a thing is there its parts are bought and sold like any
+//!    other, so the second founder needs only one half, and whatever else runs on the same wire
+//!    finds the wire there.
 
 use crate::Works;
 use crate::given::*;
@@ -20,7 +44,7 @@ use crate::memory::Line;
 use crate::sums::*;
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
-use board::{Look, ProjectState, WareLine};
+use board::{Look, ProjectState, WISH_STEPS, WareLine};
 use market::Habit;
 
 /// A town where a good could be sold.
@@ -39,12 +63,62 @@ pub struct Outlet {
     pub makers: Vec<(f64, f64)>,
     /// Measures a month from kitchens, fields and far away.
     pub others: f64,
+    /// What would be bought beside that, by whoever cannot have it yet.
+    pub wishes: Vec<Curve>,
+}
+
+impl Outlet {
+    /// Measures a month that would be bought if one cost so much there.
+    fn wanted(&self, there: f64, bends: f64) -> f64 {
+        let now = if self.wants > 0.0 { self.wants * maths::pow(there / self.at.max(1e-9), -bends) } else { 0.0 };
+        now + self.wishes.iter().map(|c| c.at(there)).sum::<f64>()
+    }
+}
+
+/// Prices, each lower than the one before, and how many measures a month would be bought at each.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Curve(pub Vec<(f64, f64)>);
+
+impl Curve {
+    /// Measures a month at a price. Between two steps on a straight line; nothing above the first
+    /// step, and below the last no more than there.
+    pub fn at(&self, price: f64) -> f64 {
+        let Some(n) = self.0.iter().position(|s| s.0 <= price) else { return self.0.last().map_or(0.0, |s| s.1) };
+        if n == 0 { return if self.0[0].0 >= price { self.0[0].1 } else { 0.0 }; }
+        let ((dear, few), (cheap, many)) = (self.0[n - 1], self.0[n]);
+        maths::lerp(few, many, ((dear - price) / (dear - cheap).max(1e-12)).clamp(0.0, 1.0))
+    }
+    /// The step at which most coin comes in.
+    fn best(&self) -> (f64, f64) { self.0.iter().copied().fold((0.0, 0.0), |best, s| if s.0 * s.1 > best.0 * best.1 { s } else { best }) }
+    fn coin(&self) -> f64 { let (price, month) = self.best(); price * month }
+}
+
+/// One of the wholes that a good is a part of, as somebody sees it who thinks of making that good.
+#[derive(Clone, Debug)]
+struct Whole {
+    /// What it is good for: a want of the homes, or none for power in the works.
+    want: Option<WantId>,
+    /// The thing that people would see of it: the lamp, the telephone, the motor.
+    thing: GoodId,
+    curve: Curve,
+    /// Homes that would have it, where most coin comes in.
+    homes: f64,
+    /// A part that is not to be had either, and how many measures of it go with a measure of
+    /// the good.
+    lacks: Option<(GoodId, f64)>,
 }
 
 /// Every outlet that somebody in one town thinks of, their own first.
 #[derive(Clone, Debug, Default)]
 pub struct Buyers {
     pub outlets: Vec<Outlet>,
+    /// Something that has to be made along with it, because nobody would have the one without the
+    /// other, and how many measures of that for a measure of this.
+    pub with: Option<(GoodId, f64)>,
+    /// Months until those have come round who have never had it, on the mean.
+    pub waits: f64,
+    /// What most of them would have it for, and how many homes that is.
+    pub for_the_sake: Option<(GoodId, f64)>,
     bends: f64,
     others_bend: f64,
 }
@@ -52,7 +126,7 @@ pub struct Buyers {
 impl Buyers {
     /// The best that is paid now, less the way there.
     pub fn best(&self) -> f64 {
-        self.outlets.iter().filter(|o| o.wants > 0.0).map(|o| o.price - o.way).fold(0.0, f64::max)
+        self.outlets.iter().filter(|o| o.wants > 0.0 || !o.wishes.is_empty()).map(|o| o.price - o.way).fold(0.0, f64::max)
     }
 
     /// Measures a month that nobody would bring to market if a measure cost so much here.
@@ -63,7 +137,7 @@ impl Buyers {
             let there = (at + o.way).max(1e-9);
             // Nobody sends goods where they cost more than what is there.
             if n > 0 && there >= o.price { continue; }
-            let wants = o.wants * maths::pow(there / o.at.max(1e-9), -self.bends);
+            let wants = o.wanted(there, self.bends);
             let others = o.others * maths::pow(there / o.price, self.others_bend);
             let makers: f64 = o
                 .makers
@@ -110,34 +184,243 @@ pub fn reach(look: &Look, town: TownId) -> Vec<TownId> {
     std::iter::once(town).chain(near.into_iter().map(|n| n.1)).collect()
 }
 
+/// The towns in which a good made here can be bought, this one first. What is sent out to
+/// everybody is heard everywhere, and what is used where it is made only here.
+fn hears(look: &Look, towns: &[TownId], good: GoodId) -> Vec<TownId> {
+    match look.facts.goods[good].travels {
+        facts::Travels::Never => towns[..1].to_vec(),
+        facts::Travels::Signal => std::iter::once(towns[0]).chain(look.board.towns_alive().map(|t| t.0).filter(|t| *t != towns[0])).collect(),
+        _ => towns.to_vec(),
+    }
+}
+
 /// Everybody who would buy a good made in the first of these towns. `but` is a works that
 /// is not to be counted as a rival, since it is the one that asks.
-pub fn buyers(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, but: Option<WorksId>) -> Buyers {
-    let mut out = Buyers { outlets: Vec::with_capacity(towns.len()), bends: look.given(&BENDS), others_bend: look.given(&OTHERS_BEND) };
+///
+/// Where it is not sold at all, those are counted who would have it for something that lacks
+/// nothing else.
+pub fn buyers(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, but: Option<WorksId>) -> Buyers { buyers_with(all, look, mind, towns, good, but, None) }
+
+fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, but: Option<WorksId>, with: Option<GoodId>) -> Buyers {
+    let mut out = Buyers { outlets: Vec::with_capacity(towns.len()), bends: look.given(&BENDS), others_bend: look.given(&OTHERS_BEND), ..Buyers::default() };
     let home = towns[0];
-    let travels = look.facts.goods[good].travels != facts::Travels::Never;
-    for (n, town) in towns.iter().enumerate() {
-        if n > 0 && !travels { break; }
+    // Coin a month from those who have never had it, and from everybody else; what goes with it;
+    // and for the sake of what, in how many homes.
+    let (mut new_coin, mut coin, mut goes_with) = (0.0, 0.0, (0.0, 0.0));
+    let mut sakes: Vec<(GoodId, f64, f64)> = Vec::new();
+    for (n, town) in hears(look, towns, good).iter().enumerate() {
         let line = good_line(look, *town, good);
         let lacking = lacking(look, &line, good);
-        let price = match expects(look, mind, *town, good, None) {
+        let asked = match expects(look, mind, *town, good, None) {
             Some(p) if line.price.is_some() => p,
             // Nobody sells it, but somebody stood there and asked for it.
             _ if lacking > 0.0 => line.turned_away.map_or(0.0, Price::to_f64),
             _ => 0.0,
         };
+        let mut wishes: Vec<Curve> = Vec::new();
+        // Where it is on the shelf nobody has to guess.
+        if line.price.is_none() && line.next.is_none() {
+            for w in wholes(all, look, mind, towns, *town, good, with) {
+                let (at, month) = w.curve.best();
+                let here = at * month;
+                new_coin += here;
+                if let Some((_, each)) = w.lacks { goes_with = (goes_with.0 + each * month, goes_with.1 + month); }
+                match sakes.iter_mut().find(|s| s.0 == w.thing) {
+                    Some(s) => (s.1, s.2) = (s.1 + here, s.2 + w.homes),
+                    None => sakes.push((w.thing, here, w.homes)),
+                }
+                wishes.push(w.curve);
+            }
+        }
+        let price = wishes.iter().filter_map(|c| c.0.first()).map(|s| s.0).fold(asked, f64::max);
         // How much was lacking is known for the price before it climbed. Set beside the high
         // price it would count the same want twice.
-        let at = if line.price.is_some() && lacking > 0.0 { line.slow.map_or(price, |s| s.to_f64().min(price)) } else { price };
+        let at = if line.price.is_some() && lacking > 0.0 { line.slow.map_or(asked, |s| s.to_f64().min(asked)) } else { asked };
         let way = if n == 0 { 0.0 } else { cost::carriage(look, home, *town, good).unwrap_or(f64::INFINITY) };
         let makers = makers(all, look, *town, good, but);
         if n > 0 && (price <= 0.0 || !way.is_finite() || way >= price) { continue; }
         let made: f64 = made_there(all, look, *town, good);
         let from_home = if n == 0 { 0.0 } else { sent(look, good, home, *town) };
         let used = (line.sold - line.went).to_f64().max(0.0);
-        out.outlets.push(Outlet { town: *town, price, way, wants: used + lacking, at, makers, others: (used - made - from_home).max(0.0) });
+        coin += at * (used + lacking);
+        out.outlets.push(Outlet { town: *town, price, way, wants: used + lacking, at, makers, others: (used - made - from_home).max(0.0), wishes });
+    }
+    if new_coin > 0.0 { out.waits = look.given(&FILLS) * 12.0 / 2.0 * new_coin / (new_coin + coin); }
+    out.for_the_sake = sakes.into_iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|s| (s.0, s.2));
+    out.with = with.filter(|_| goes_with.1 > 0.0).map(|good| (good, goes_with.0 / goes_with.1));
+    out
+}
+
+/// Everybody who would buy a good that nobody sells here yet, seen by somebody who thinks of being
+/// the first: as it is, and with each of the things that would have to be made along with it.
+pub fn first_buyers(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId) -> Vec<Buyers> {
+    let mut beside: Vec<GoodId> = Vec::new();
+    for town in hears(look, towns, good) {
+        for w in all_wholes(all, look, mind, towns, town, good) {
+            if let Some((lacks, _)) = w.lacks && !beside.contains(&lacks) { beside.push(lacks); }
+        }
+    }
+    let ways = std::iter::once(None).chain(beside.into_iter().map(Some));
+    ways.map(|with| buyers_with(all, look, mind, towns, good, None, with)).filter(|b| b.best() > 0.0).collect()
+}
+
+/// The wholes a founder counts on: those that lack nothing beside the good, and those that lack
+/// what is to be made along with it. Of several things for one want homes have one or the other,
+/// so only that is counted for which most would be paid.
+fn wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: TownId, good: GoodId, with: Option<GoodId>) -> Vec<Whole> {
+    let mut out: Vec<Whole> = Vec::new();
+    for w in all_wholes(all, look, mind, towns, town, good) {
+        if w.lacks.is_some_and(|l| Some(l.0) != with) { continue; }
+        match out.iter_mut().find(|o| o.want == w.want) {
+            Some(o) => if w.curve.coin() > o.curve.coin() { *o = w },
+            None => out.push(w),
+        }
     }
     out
+}
+
+/// What a part of a whole costs, and whether somebody would have to begin making it first.
+fn part_costs(all: &Works, look: &Look, towns: &[TownId], town: TownId, good: GoodId) -> Option<(f64, bool)> {
+    let line = good_line(look, town, good);
+    if let Some(p) = line.price.or(line.next) { return Some((p.to_f64(), false)); }
+    let each = cost::to_have(look, town, good)?;
+    // Kitchens and yards make it as soon as somebody asks.
+    let by_hand = || look.facts.find.made_by[good].iter().any(|r| { let r = &look.facts.recipes[*r]; r.at_home && r.main() == good && r.digs.is_none() && known(look, town, &r.knows) });
+    // What is sold in this founder's own towns could be brought to that one.
+    let near = [town];
+    let there = to_be_had(look, &near, good) || (look.facts.goods[good].travels != facts::Travels::Never && to_be_had(look, towns, good));
+    Some((each, !(there || is_coming(all, look, &near, good) || by_hand())))
+}
+
+/// Every whole in a town that a good is a part of, and what is left for the good when the other
+/// parts are paid. Those of which more than one other part is missing nobody thinks of.
+fn all_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: TownId, good: GoodId) -> Vec<Whole> {
+    let facts = look.facts;
+    let (waiting, horizon, fills) = (look.given(&WAITING), look.given(&HORIZON), look.given(&FILLS).max(0.1));
+    let mut out = Vec::new();
+    for wish in look.board.wishes(town) {
+        let g = &facts.goods[wish.good];
+        if wish.good != good && !g.uses.iter().any(|u| u.0 == good) && !g.needs_at_home.contains(&good) { continue; }
+        // Each part with what a home pays for it in a year, in times of its price, and how many
+        // measures of it are made and sold for that: what lasts is bought once and wears.
+        let lasting = |g: &facts::Good, n: f64| (n * (1.0 / g.lasts_years + waiting), n * (1.0 / g.lasts_years + 1.0 / horizon));
+        let itself = if g.lasts_years > 0.0 { lasting(g, 1.0) } else { (1.0, 1.0) };
+        let opener = |step: &board::WishStep, o: GoodId| lasting(&facts.goods[o], step.homes as f64 / (step.many as f64).max(1e-12));
+        let mut missing: Option<GoodId> = None;
+        let mut costs: Vec<(GoodId, f64)> = Vec::new();
+        let others = std::iter::once(wish.good).chain(g.uses.iter().map(|u| u.0)).chain(g.needs_at_home.iter().copied()).filter(|p| *p != good);
+        let seen = others.map(|p| {
+            let (each, lacks) = part_costs(all, look, towns, town, p)?;
+            costs.push((p, each));
+            if lacks && missing.replace(p).is_some() { None } else { Some(()) }
+        });
+        if seen.collect::<Option<Vec<()>>>().is_none() { continue; }
+        let price_of = |p: GoodId| costs.iter().find(|c| c.0 == p).map_or(0.0, |c| c.1);
+        let takes = |step: &board::WishStep, p: GoodId| -> (f64, f64) {
+            if p == wish.good { return itself; }
+            match g.uses.iter().find(|u| u.0 == p) { Some(u) => (u.1, u.1), None => opener(step, p) }
+        };
+        let mut curve = Curve::default();
+        let mut best = (0.0, 0.0);
+        for step in wish.steps.iter().filter(|s| s.many > 0.0) {
+            let rest: f64 = costs.iter().map(|(p, _)| takes(step, *p).0 * price_of(*p)).sum();
+            let (share, flow) = takes(step, good);
+            let left = (step.pounds as f64 - rest) / share.max(1e-12);
+            if left <= 0.0 { break; }
+            let month = step.many as f64 * flow / 12.0;
+            // Nobody buys less of it because it is cheaper.
+            let month = curve.0.last().map_or(month, |l| f64::max(l.1, month));
+            if left * month > best.0 { best = (left * month, step.homes as f64); }
+            curve.0.push((left, month));
+        }
+        if curve.0.is_empty() { continue; }
+        // The part that is missing too has to be made for everybody who joins in the first years,
+        // and not only for what wears out.
+        let lacks = missing.map(|p| {
+            let step = &wish.steps[WISH_STEPS / 2];
+            let lasts = |g: &facts::Good, n: f64| n * (1.0 / g.lasts_years + 1.0 / fills);
+            let its = if p == wish.good && g.lasts_years > 0.0 {
+                lasts(g, 1.0)
+            } else if g.needs_at_home.contains(&p) {
+                lasts(&facts.goods[p], step.homes as f64 / (step.many as f64).max(1e-12))
+            } else {
+                takes(step, p).1
+            };
+            (p, its / takes(step, good).1.max(1e-12))
+        });
+        out.push(Whole { want: Some(wish.want), thing: wish.good, curve, homes: best.1, lacks });
+    }
+    out.extend(power_wholes(all, look, mind, towns, town, good));
+    out
+}
+
+/// Kilowatt hours a month at the shaft that the works of a town turn by something else than water
+/// or a wire. Those by the river would not change.
+fn shafts(all: &Works, look: &Look, town: TownId) -> f64 {
+    let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines);
+    let turned = lines.filter(|l| l.cold.is_none() && !matches!(l.sum.power, board::Power::Water | board::Power::Wire));
+    turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>() * WEEKS_IN_MONTH
+}
+
+/// The motor and the current that turns it, as one whole, for the works of a town: what they would
+/// give for either is what their power costs them now, less the other.
+///
+/// Other engines need no such sum. Whoever has coal under the boiler in mind can send for it, so a
+/// works that would have an engine asks for both by itself. Current comes from nowhere by asking.
+fn power_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: TownId, good: GoodId) -> Vec<Whole> {
+    let facts = look.facts;
+    let is_current = |g: GoodId| facts.goods[g].travels == facts::Travels::Wire;
+    let mut out = Vec::new();
+    for (engine, turns) in facts.goods.iter().filter_map(|(id, g)| Some((id, g.turns.as_ref().filter(|t| t.by == facts::TurnsBy::Wire && t.uses > 0.0 && t.kw > 0.0)?))) {
+        let feed = if is_current(good) { good } else if engine == good { match facts.goods.ids().find(|g| is_current(*g)) { Some(g) => g, None => continue } } else { continue };
+        let kwh = shafts(all, look, town);
+        let Some((_, now)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) else { continue };
+        // For a kilowatt hour: the part of an engine that it wears out, and the waiting for it;
+        // and the current, in megawatt hours.
+        let (life, year) = (turns.life_hours.max(1.0) * turns.kw, turns.year_hours.max(1.0) * turns.kw);
+        let (wear, waits, burns) = ((1.0 + turns.upkeep_share) / life, mind.patience / year, 1.0 / turns.uses / 1000.0);
+        let minding = facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Tending)).map_or(0.0, |(t, _)| turns.minding * cost::wage(look, town, t) / turns.kw);
+        let other = if good == engine { feed } else { engine };
+        let Some((each, lacks)) = part_costs(all, look, towns, town, other) else { continue };
+        let fills = look.given(&FILLS).max(0.1);
+        // As many as wear out, and those that have to be there first.
+        let engines = wear + 1.0 / year / fills;
+        let (share, rest, flow, its) = if good == engine { (wear + waits, burns * each, wear + 1.0 / year / look.given(&HORIZON), burns) } else { (burns, (wear + waits) * each, burns, engines) };
+        let worth = (now - minding - rest) / share;
+        if worth <= 0.0 { continue; }
+        // They do not all pay the same for their power, nor all change in one year.
+        let either = look.given(&EITHER_WAY);
+        let month = kwh * flow;
+        let curve = Curve([(1.0 + either, 0.2), (1.0, 0.5), (1.0 - either, 0.8), (1.0 - 2.0 * either, 1.0)].iter().map(|(p, n)| (worth * p, month * n)).collect());
+        out.push(Whole { want: None, thing: engine, curve, homes: 0.0, lacks: lacks.then_some((other, its / flow)) });
+    }
+    out
+}
+
+/// What the people of a town dream of, in pounds a year that they would lay out for it: every thing
+/// they wish for and do not have, and each part of what goes with it; and for the works what
+/// they lay out for power. It only says what comes to mind first; what a part would fetch is
+/// for the sum to say.
+pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(GoodId, f64)> {
+    let facts = look.facts;
+    let mut out: Vec<(GoodId, f64)> = Vec::new();
+    for wish in look.board.wishes(town) {
+        let coin = wish.steps.iter().map(|s| s.pounds as f64 * s.many as f64).fold(0.0, f64::max);
+        let g = &facts.goods[wish.good];
+        for part in std::iter::once(wish.good).chain(g.uses.iter().map(|u| u.0)).chain(g.needs_at_home.iter().copied()) { put(&mut out, part, coin); }
+    }
+    let kwh = shafts(all, look, town) * 12.0;
+    if let Some((_, each)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) {
+        let by_wire = facts.goods.iter().filter(|(_, g)| g.travels == facts::Travels::Wire || g.turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wire));
+        for (id, _) in by_wire { put(&mut out, id, kwh * each); }
+    }
+    out
+}
+
+/// Is somebody building a works in one of these towns that will sell a good within the next years?
+pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bool {
+    let makes = |r: RecipeId| look.facts.recipes[r].main() == good;
+    towns.iter().any(|t| all.works_in(*t).iter().any(|w| all.works[*w].coming.iter().any(|c| makes(c.recipe) && !c.halted && c.project.is_none_or(|p| within_a_year(look, p) > 0.0))) || all.others_rising.iter().any(|o| o.0 == *t && makes(o.1)))
 }
 
 /// Measures a month that another maker could sell because they were lacking.
@@ -213,6 +496,8 @@ fn makers(all: &Works, look: &Look, town: TownId, good: GoodId, but: Option<Work
 /// have gone and the coin with them, and every year it is less likely. One that the player
 /// has closed is none.
 fn lit_again(look: &Look, w: &Workplace, l: &Line) -> f64 {
+    // Nor is one that the law has stopped.
+    if !may_run(look, w.town, l.recipe) { return 0.0; }
     match l.cold {
         None => 1.0,
         Some(_) if w.shut => 0.0,
@@ -254,81 +539,74 @@ fn sent(look: &Look, good: GoodId, from: TownId, to: TownId) -> f64 {
 }
 
 /// Is a good to be had by somebody who works here: for sale in the town, or in one that
-/// merchants would fetch it from?
+/// merchants would fetch it from? Current that is sold in the next town is of no use without a
+/// wire between the two.
 pub fn to_be_had(look: &Look, towns: &[TownId], good: GoodId) -> bool {
-    let travels = look.facts.goods[good].travels != facts::Travels::Never;
-    towns.iter().enumerate().any(|(n, t)| {
-        if n > 0 && !travels { return false; }
+    let led = matches!(look.facts.goods[good].travels, facts::Travels::Wire | facts::Travels::Pipe);
+    hears(look, towns, good).iter().enumerate().any(|(n, t)| {
         let w = good_line(look, *t, good);
-        w.price.is_some() || w.offered.is_some() || (n == 0 && w.stored.is_some())
+        (w.price.is_some() || w.offered.is_some() || (n == 0 && w.stored.is_some())) && (n == 0 || !led || cost::carriage(look, *t, towns[0], good).is_some())
     })
 }
 
-/// What a good that nobody sells yet might fetch, and how much of it in a month, from what
-/// it would stand in for.
+/// What a good that nobody sells yet might fetch as something that goes into other things, and how
+/// much of it in a month: what a run could pay for it that would use it.
 ///
-/// Nobody can ask buyers about something they have never seen. A founder looks at what
-/// people pay now for the same want, or what a works would save that could use it, and
-/// supposes that a small part of them will try it (design page 10, "How a new good
-/// begins").
-pub fn instead_of(look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, f64)> {
+/// Nobody can ask buyers about something they have never seen. A founder looks at what works do now
+/// without it, and supposes that a small part of them will try it (design page 10, "How a new good
+/// begins"). What homes would give for it they say themselves (`Board::wishes`).
+fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, f64)> {
     let facts = look.facts;
-    let g = &facts.goods[good];
     let town = towns[0];
     let share = look.given(&NEW_SHARE);
-    // What it needs beside it has to be there already: no lamp without a wire.
-    if g.needs_at_home.iter().any(|n| !to_be_had(look, towns, *n)) { return None; }
     let mut best: Option<(f64, f64)> = None;
     let mut better = |price: f64, month: f64| {
         if price > 0.0 && month > 0.0 && best.is_none_or(|b| price * month > b.0 * b.1) { best = Some((price, month)); }
     };
-    let years = |g: &facts::Good| g.lasts_years.max(1.0);
-    let running: f64 = g.uses.iter().map(|(x, a)| a * cost::to_have(look, town, *x).unwrap_or(f64::INFINITY)).sum::<f64>() * years(g);
-    let mut worth = 0.0;
-    let mut spent = 0.0;
-    for (want, units) in &g.serves {
-        // The cheapest that serves the same want here, by the unit.
-        let mut cheapest = f64::INFINITY;
-        for other in facts.find.serves[*want].iter().filter(|o| **o != good) {
-            let Some(price) = expects(look, mind, town, *other, None) else { continue };
-            let o = &facts.goods[*other];
-            let gives = of(&o.serves, *want) * years(o);
-            if gives > 0.0 { cheapest = cheapest.min(price / gives); }
-            spent += price * towns.iter().map(|t| good_line(look, *t, *other).sold.to_f64()).sum::<f64>();
-        }
-        if cheapest.is_finite() { worth += cheapest * units * years(g); }
-    }
-    if worth > running { better(worth - running, share * spent / worth); }
-
-    // As something that goes into other things: what a run could pay for it.
-    if deep > 0 {
-        for recipe in facts.find.used_by[good].iter().take(12) {
-            let Some(_) = plant_for(look, town, *recipe) else { continue };
-            let r = &facts.recipes[*recipe];
-            let amount = of(&r.takes, good);
-            if amount <= 0.0 { continue; }
-            let main = r.main();
-            let (price, month) = match expects(look, mind, town, main, None) {
-                Some(p) => (p, towns.iter().map(|t| good_line(look, *t, main).sold.to_f64()).sum::<f64>() * share),
-                None => match instead_of(look, mind, towns, main, deep - 1) {
-                    Some(x) => x,
-                    None => continue,
-                },
-            };
-            let Some(run) = run_of(look, town, *recipe, 1.0, r.runs_a_year, None, None, mind.patience, 0.0, false) else { continue };
-            let own = cost::to_have(look, town, good).unwrap_or(0.0) * amount;
-            let could = (price * r.makes[0].1 - (run.whole - own)) / amount;
-            better(could, month * amount / r.makes[0].1);
-        }
+    for recipe in facts.find.used_by[good].iter().take(12) {
+        let Some(_) = plant_for(look, town, *recipe) else { continue };
+        let r = &facts.recipes[*recipe];
+        let amount = of(&r.takes, good);
+        if amount <= 0.0 { continue; }
+        let main = r.main();
+        let (price, month) = match expects(look, mind, town, main, None) {
+            Some(p) => (p, towns.iter().map(|t| good_line(look, *t, main).sold.to_f64()).sum::<f64>() * share),
+            None => match instead_of(all, look, mind, towns, main, deep) {
+                Some(x) => x,
+                None => continue,
+            },
+        };
+        let Some(run) = run_of(look, town, *recipe, 1.0, r.runs_a_year, None, None, mind.patience, 0.0, false) else { continue };
+        let own = cost::to_have(look, town, good).unwrap_or(0.0) * amount;
+        let could = (price * r.makes[0].1 - (run.whole - own)) / amount;
+        better(could, month * amount / r.makes[0].1);
     }
     best
 }
 
-/// Buyers of a good that nobody sells yet, by such a guess.
+/// What a good that nobody sells yet might fetch, and how much of it in a month: in the homes, or
+/// as something that goes into other things.
+fn instead_of(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, f64)> {
+    let homes = wholes(all, look, mind, towns, towns[0], good, None).into_iter().map(|w| w.curve.best()).fold((0.0, 0.0), |a: (f64, f64), b| if b.0 * b.1 > a.0 * a.1 { b } else { a });
+    let works = if deep > 0 { goes_into(all, look, mind, towns, good, deep - 1) } else { None };
+    std::iter::once(homes).chain(works).filter(|x| x.0 * x.1 > 0.0).max_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))
+}
+
+/// Buyers of a good that nobody here sells yet, for somebody who thinks of being the first: homes
+/// and works that would have it, each with what else they would need; or else the works that could
+/// use it in what they make.
+pub fn who_would(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId) -> Vec<Buyers> {
+    let mut out = first_buyers(all, look, mind, towns, good);
+    if let Some((price, month)) = goes_into(all, look, mind, towns, good, 1) { out.push(new_buyers(look, towns[0], price, month)); }
+    out
+}
+
+/// Buyers by a guess of one's own: so many measures a month at a price.
 pub fn new_buyers(look: &Look, town: TownId, price: f64, month: f64) -> Buyers {
     Buyers {
-        outlets: vec![Outlet { town, price, way: 0.0, wants: month, at: price, makers: Vec::new(), others: 0.0 }],
+        outlets: vec![Outlet { town, price, way: 0.0, wants: month, at: price, makers: Vec::new(), others: 0.0, wishes: Vec::new() }],
         bends: look.given(&BENDS),
         others_bend: look.given(&OTHERS_BEND),
+        ..Buyers::default()
     }
 }

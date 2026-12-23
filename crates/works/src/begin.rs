@@ -77,6 +77,8 @@ pub struct Founding {
 pub struct Later {
     pub step: Before,
     pub own: Coin,
+    /// Its part of what the whole plan earns in a year.
+    pub a_year: Coin,
 }
 
 /// Days after which a plan is dropped whose purses were never opened.
@@ -213,11 +215,7 @@ impl Works {
                 earns: p.back,
                 parts: of_them,
                 until,
-                why: Said::new(if b.new_works { "works.why.founded" } else { "works.why.grows" })
-                    .with(Arg::Good(p.good))
-                    .with(Arg::Town(p.town))
-                    .with(Arg::Price(Price::from_f64(p.price_left)))
-                    .with(Arg::Price(Price::from_f64(p.each))),
+                why: p.why(if b.new_works { "works.why.founded" } else { "works.why.grows" }),
             });
         }
     }
@@ -301,13 +299,13 @@ impl Works {
         if b.new_works && !self.works[b.works].small && self.firms[b.firm].works.len() == 1 {
             let of = vec![Thing::Firm(b.firm), Thing::Works(b.works), Thing::Town(home), Thing::Good(b.prospect.good)];
             let said = Said::new("works.firm_founded").with(Arg::Firm(b.firm)).with(Arg::Town(home)).with(Arg::Good(b.prospect.good));
-            tray.tell(Happening { day: look.day, what: What::FirmFounded, of, at: Some(b.prospect.at), said, because: None, weight: weight(b.prospect.hands) });
+            tray.tell(Happening { day: look.day, what: What::FirmFounded, of, at: Some(b.prospect.at), said, because: Some(b.prospect.why("works.why.founded")), weight: weight(b.prospect.hands) });
         }
         if !b.new_works { self.works[b.works].told = Some(Box::new(told(&b.prospect, b.next.as_deref(), look))); }
-        if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, tray) }
+        if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
     }
 
-    fn call_builders(&mut self, b: Founding, had: Coin, from: PurseId, tray: &mut Tray) {
+    fn call_builders(&mut self, b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
         let p = &b.prospect;
         let Some(purse) = self.works[b.works].purse else { return };
         let bill = p.bill + p.ground;
@@ -339,16 +337,18 @@ impl Works {
         // All of it is spoken for until the builders have drawn their part and the plant is
         // there to need the rest.
         w.pledged += rest;
-        let why = if b.change { "works.why.better_way" } else if b.new_works { "works.why.founded" } else { "works.why.grows" };
-        let why = Said::new(why)
-            .with(Arg::Good(p.good))
-            .with(Arg::Town(p.town))
-            .with(Arg::Price(Price::from_f64(p.price_left)))
-            .with(Arg::Price(Price::from_f64(p.each)));
+        // With what it takes to run full for the first weeks: by what it lays out while it runs a
+        // tenth full it would send nearly all of that up to its owners.
+        let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
+        if p.waits > 0.0 { w.lean = Some(Lean { coin: p.lean + first, years: look.given(&FILLS), since: None }); }
+        let why = p.why(if b.change { "works.why.better_way" } else if b.new_works { "works.why.founded" } else { "works.why.grows" });
         let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), onto };
-        let plan = Plan { for_whom: Party::Works(b.works), purse, town: p.town, what, plot: p.plot.clone(), cost: Coin::from_f64(main), a_year: Coin::from_f64(p.earns), own: part(main), why };
+        // Every part of it is worth its share of what the whole earns. A lender who was told all of
+        // it for each would lend twice on the same coin.
+        let earns = |cost: f64| Coin::from_f64(p.earns * cost / bill.max(1e-9));
+        let plan = Plan { for_whom: Party::Works(b.works), purse, town: p.town, what, plot: p.plot.clone(), cost: Coin::from_f64(main), a_year: earns(main), own: part(main), why };
         tray.call(Call::Build(Box::new(plan)));
-        w.later.extend(p.before.iter().map(|s| Later { step: s.clone(), own: part(s.bill) }));
+        w.later.extend(p.before.iter().map(|s| Later { step: s.clone(), own: part(s.bill), a_year: earns(s.bill) }));
     }
 
     /// Steps that share the ground of a works are begun as soon as that ground is staked.
@@ -366,9 +366,9 @@ impl Works {
         });
         for l in std::mem::take(&mut w.later) {
             let what = ProjectWhat::Plant { build: l.step.build, size: l.step.size as f32, recipes: vec![l.step.recipe], lode: None, onto: Some(id) };
-            let why = Said::new("works.why.for_itself").with(Arg::Good(l.step.good)).with(Arg::Good(w.good));
+            let why = Said::new(if l.step.along { "works.why.along" } else { "works.why.for_itself" }).with(Arg::Good(l.step.good)).with(Arg::Good(w.good));
             let cost = Coin::from_f64(l.step.bill);
-            let plan = Plan { for_whom: Party::Works(id), purse, town: w.town, what, plot: plot.clone(), cost, a_year: Coin::from_f64(l.step.bill * w.mind.patience), own: l.own, why };
+            let plan = Plan { for_whom: Party::Works(id), purse, town: w.town, what, plot: plot.clone(), cost, a_year: l.a_year, own: l.own, why };
             tray.call(Call::Build(Box::new(plan)));
         }
     }
@@ -507,6 +507,7 @@ impl Works {
             loans: Vec::new(),
             mind,
             cover: luck.why("how full a shelf").around(look.given(&COVER), look.given(&HABIT_SPREAD)),
+            lean: None,
             coming: Vec::new(),
             later: Vec::new(),
             mends: Vec::new(),
