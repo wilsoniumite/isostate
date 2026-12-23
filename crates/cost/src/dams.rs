@@ -1,8 +1,8 @@
 //! Where a dam could stand, and what would lie behind it (design page 4: "A narrow valley, and a
 //! stream to fill it").
 //!
-//! A lake is as large as its valley makes it: one walks up the stream from the dam and out to both
-//! sides until the ground is as high as the water will stand. A dam is good where the valley is narrow
+//! A lake is as large as its valley makes it: the water rises behind the wall until it stands
+//! everywhere against ground that is as high as itself. A dam is good where the valley is narrow
 //! at the wall and wide behind it, and nobody has to know that beforehand: whoever wants one looks at the
 //! streams within reach, tries the narrowest places at several heights, and takes the one where all it
 //! costs is least for what it gives. The land that will be drowned is bought first, so it is part of
@@ -15,6 +15,7 @@ use crate::given::*;
 use base::*;
 use board::Look;
 use land::{GroundWork, Land};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 pub struct Lake {
@@ -27,58 +28,95 @@ pub struct Lake {
     pub gate: Spot,
 }
 
-/// Metres between two looks up the valley, and between two looks to the side.
-const UP_M: f64 = 60.0;
+/// Metres between two looks at the ground, when a cut across a valley is measured.
 const ASIDE_M: f64 = 20.0;
 /// A valley wider than this on one side holds no lake behind one dam.
 const WIDE_M: f64 = 1500.0;
+/// The mesh of squares on which the water is let rise, and the most of them: some ten square
+/// kilometres. What is not full by then is no valley.
+const SQUARE_M: f64 = 20.0;
+const SQUARES: usize = 25_000;
 
 /// The lake behind a dam so high on a stretch of river, so many metres along its line as
 /// it is written, or near the lower end. None where the valley is open at the side or falls too little.
+///
+/// The water rises from the foot of the wall over everything that is lower than its level and can
+/// be reached from there without going round the wall.
 pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Option<Lake> {
     let r = land.reaches.get(reach)?;
     let long = r.line.length_m();
     let falls = runs_down(land, &r.line)?;
-    let down = |m: f64| r.line.at(if falls { m } else { long - m });
-    let dam_m = at_m.map_or(long * 0.9, |m| if falls { m } else { long - m }).clamp(0.0, long);
-    let (foot, angle) = down(dam_m)?;
+    let (foot, angle) = r.line.at(at_m.unwrap_or(if falls { long * 0.9 } else { long * 0.1 }).clamp(0.0, long))?;
+    let below = if falls { angle } else { angle + maths::PI };
     let level = land.height(foot) as f64 + high_m;
 
-    let (mut left, mut right) = (Vec::new(), Vec::new());
+    // Squares by how far they lie across the valley and how far up it; the first row lies along the wall.
+    let (up, across) = (below + maths::PI, below + maths::PI / 2.0);
+    let spot = |(u, v): (i32, i32)| foot.step(across, u as f64 * SQUARE_M).step(up, (v as f64 + 0.5) * SQUARE_M);
+    let deep = |c: (i32, i32)| level - land.height(spot(c)) as f64;
+    let mut wet: BTreeSet<(i32, i32)> = BTreeSet::new();
+    let mut open = vec![(0, 0)];
     let mut m3 = 0.0;
-    let mut ends: Option<(Spot, Spot)> = None;
-    let mut up = 0.0;
-    while up <= dam_m {
-        let (bed, angle) = down(dam_m - up)?;
-        if land.height(bed) as f64 >= level { break; }
-        // Square metres of water across, left and right of the bed.
-        let (a, ma) = shore(land, bed, angle + maths::PI / 2.0, level)?;
-        let (b, mb) = shore(land, bed, angle - maths::PI / 2.0, level)?;
-        ends.get_or_insert((a, b));
-        m3 += (ma + mb) * UP_M;
-        left.push(a);
-        right.push(b);
-        up += UP_M;
+    while let Some(c) = open.pop() {
+        if wet.contains(&c) { continue; }
+        let d = deep(c);
+        if d <= 0.0 { continue; }
+        if land.tract_at(spot(c)).is_none() || c.0.unsigned_abs() as f64 * SQUARE_M > WIDE_M { return None; }
+        wet.insert(c);
+        if wet.len() > SQUARES { return None; }
+        m3 += d * SQUARE_M * SQUARE_M;
+        for (u, v) in [(c.0 + 1, c.1), (c.0 - 1, c.1), (c.0, c.1 + 1), (c.0, c.1 - 1)] { if v >= 0 { open.push((u, v)); } }
     }
-    if left.len() < 2 || m3 <= 0.0 { return None; }
-    right.reverse();
-    left.extend(right);
-    let mut edge = Ring(left);
-    if edge.twice_area() < 0 { edge.0.reverse(); }
+    if wet.len() < 3 { return None; }
+    // Along the wall it has to be one piece: a second hollow there would let the water out.
+    let row: Vec<i32> = wet.iter().filter(|c| c.1 == 0).map(|c| c.0).collect();
+    let (first, last) = (*row.first()?, *row.last()?);
+    if (last - first) as usize + 1 != row.len() { return None; }
+
+    let edge = shore_of(&wet, |u, v| foot.step(across, (u as f64 - 0.5) * SQUARE_M).step(up, v as f64 * SQUARE_M + 1.0))?;
     // The bank stands just below its lake, so that neither takes the other's ground.
     let thick = high_m * 4.0 + 8.0;
-    let below = if falls { angle } else { angle + maths::PI };
-    // From one side of the valley to the other, whichever of them the river keeps to.
-    let (a, b) = ends?;
-    let wide_at_dam = a.far(b);
-    let middle = a.toward(b, 0.5).step(below, thick / 2.0 + 2.0);
-    let dam = Ring::rectangle(middle, wide_at_dam + 20.0, thick, below + maths::PI / 2.0);
+    let wide_m = (last - first + 1) as f64 * SQUARE_M;
+    let middle = foot.step(across, (first + last) as f64 / 2.0 * SQUARE_M).step(below, thick / 2.0 + 2.0);
+    let dam = Ring::rectangle(middle, wide_m + 20.0, thick, below + maths::PI / 2.0);
     let gate = middle.step(below, thick / 2.0);
-    Some(Lake { edge, level_m: level as f32, m3, dam, wide_m: wide_at_dam, gate })
+    Some(Lake { edge, level_m: level as f32, m3, dam, wide_m, gate })
 }
 
-/// The line may be written from either end; water says which is down.
-fn runs_down(land: &Land, line: &Line) -> Option<bool> { Some(land.height(*line.0.first()?) >= land.height(*line.0.last()?)) }
+/// The outline of a lake from its squares, with the corners taken off. Islands in it are not told of.
+fn shore_of(wet: &BTreeSet<(i32, i32)>, corner: impl Fn(i32, i32) -> Spot) -> Option<Ring> {
+    // Every side of a square that has no water behind it, from corner to corner with the lake on
+    // the left. From the first corner of the lowest square one comes round the whole of it.
+    let is = |u: i32, v: i32| wet.contains(&(u, v));
+    let mut next: BTreeMap<(i32, i32), Vec<(i32, i32)>> = BTreeMap::new();
+    for &(u, v) in wet {
+        if !is(u, v - 1) { next.entry((u, v)).or_default().push((u + 1, v)); }
+        if !is(u + 1, v) { next.entry((u + 1, v)).or_default().push((u + 1, v + 1)); }
+        if !is(u, v + 1) { next.entry((u + 1, v + 1)).or_default().push((u, v + 1)); }
+        if !is(u - 1, v) { next.entry((u, v + 1)).or_default().push((u, v)); }
+    }
+    let begin = *wet.first()?;
+    let (mut at, mut from) = (begin, (begin.0, begin.1 + 1));
+    let mut round: Vec<(i32, i32)> = Vec::new();
+    for _ in 0..wet.len() * 4 + 4 {
+        round.push(at);
+        let ways = next.get(&at)?;
+        // Where two corners of the lake touch, keep to the left: the outline must not cross itself.
+        let came = (at.0 - from.0, at.1 - from.1);
+        let turns = |to: &(i32, i32)| { let go = (to.0 - at.0, to.1 - at.1); came.0 * go.1 - came.1 * go.0 };
+        let to = *ways.iter().max_by_key(|w| (turns(w), **w))?;
+        (from, at) = (at, to);
+        if at == begin { break; }
+    }
+    if at != begin || round.len() < 4 { return None; }
+    // The middle of every side, and then of every second one: a shore has no steps.
+    let n = round.len();
+    let mut ring: Vec<Spot> = (0..n).map(|i| { let (p, q) = (round[i], round[(i + 1) % n]); corner(p.0, p.1).toward(corner(q.0, q.1), 0.5) }).collect();
+    if ring.len() > 24 { ring = ring.chunks(2).map(|c| c[0].toward(c[c.len() - 1], 0.5)).collect(); }
+    let mut ring = Ring(ring);
+    if ring.twice_area() < 0 { ring.0.reverse(); }
+    Some(ring)
+}
 
 /// From the bed of a stream out to where the ground is as high as the water; and the
 /// square metres of water in a cut across that half of the valley.
@@ -92,6 +130,9 @@ fn shore(land: &Land, bed: Spot, angle: f64, level: f64) -> Option<(Spot, f64)> 
     }
     None
 }
+
+/// The line may be written from either end; water says which is down.
+fn runs_down(land: &Land, line: &Line) -> Option<bool> { Some(land.height(*line.0.first()?) >= land.height(*line.0.last()?)) }
 
 /// What somebody wants of a dam.
 #[derive(Clone, Copy, Debug, PartialEq)]
