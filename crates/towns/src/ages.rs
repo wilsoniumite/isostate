@@ -101,7 +101,8 @@ pub(crate) fn steps(from: i32, to: i32) -> Vec<i32> {
 
 /// `spent_m` is the least depth of plots for which no street could leave it any more: there is less
 /// room from one age to the next, and nobody asks the same twice.
-struct Row { plan: StreetPlan, front_m: f64, used_m: f64, saves: f64, houses: Vec<Houses>, spent_m: f64, laid: i32, slope: f64 }
+/// `way_m` is how far it is from its middle to the market, in metres walked.
+struct Row { plan: StreetPlan, front_m: f64, used_m: f64, saves: f64, houses: Vec<Houses>, spent_m: f64, laid: i32, slope: f64, way_m: f64 }
 
 impl Row {
     /// Metres of front, of the street and of the courts behind it where ground is dear.
@@ -134,6 +135,8 @@ struct Town<'a> {
     roads: Vec<(Line, f64, bool)>,
     tract: TractId,
     sky: Sky,
+    /// What a metre along one of the roads out costs beside one through the lanes.
+    ride: f64,
 }
 
 impl Ages<'_> {
@@ -143,7 +146,7 @@ impl Ages<'_> {
     pub fn grow_with(&self, heart: &Heart, past: &Past, yards: &[Yard], wanted: Option<&premises::Wanted>) -> Grown {
         let empty = Grown { streets: Vec::new(), kept: Vec::new(), premises: Vec::new(), bridges: Vec::new(), reach_m: 0.0 };
         let Some(tract) = self.land.tract_at(heart.at) else { return empty };
-        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), premises: Vec::new(), crossed: Vec::new(), bridges: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
+        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), premises: Vec::new(), crossed: Vec::new(), bridges: Vec::new(), roads: Vec::new(), tract, ride: 1.0, sky: Sky::of(&self.land.tracts[tract]) };
         let mut yards: Vec<(usize, Yard)> = yards.iter().copied().enumerate().collect();
         yards.sort_by_key(|y| (y.1.year, y.0));
         let mut yards = yards.into_iter().peekable();
@@ -172,6 +175,9 @@ impl Ages<'_> {
     }
 }
 
+/// The middle of a street.
+fn heart_of(l: &Laid) -> Spot { l.line.at(l.line.length_m() / 2.0).map_or(l.around.lo, |m| m.0) }
+
 /// Which way two directions lie apart, 0 to PI.
 fn apart(a: f64, b: f64) -> f64 { let d = (a - b).rem_euclid(maths::TAU); d.min(maths::TAU - d) }
 
@@ -180,7 +186,6 @@ impl Town<'_> {
     fn rooms(&self) -> f64 { self.rows.iter().flat_map(|r| &r.houses).map(|h| homes::rooms_in(self.a.all, h.build, h.storeys) * h.count as f64).sum() }
     fn slope(&self, at: Spot) -> f64 { self.a.land.under(at).map_or(0.0, |u| u.slope as f64) }
 
-    /// So far from the middle that this share of its rooms lies nearer.
     /// How far it would reach if its plots, streets and yards lay in a round about its middle, two
     /// parts of every three taken.
     fn round_m(&self) -> f64 {
@@ -189,6 +194,18 @@ impl Town<'_> {
         maths::sqrt(1.5 * (streets + yards) / maths::PI)
     }
 
+    /// How far it is to the market, in metres walked. A town that rides goes along its main roads
+    /// faster than through its lanes: horse buses, trams and later the buses run there. So ground
+    /// near such a road is nearer than it looks on a map, and the town reaches out along it.
+    fn way_m(&self, at: Spot) -> f64 {
+        let middle = self.heart.at;
+        let straight = at.far(middle);
+        if self.ride >= 0.999 { return straight; }
+        let by_road = |l: &Line| l.nearest_within(at, straight).map(|(_, along, off)| off + self.ride * (l.0[0].far(middle) + along));
+        self.roads.iter().filter_map(|r| by_road(&r.0)).fold(straight, f64::min)
+    }
+
+    /// So far from the middle that this share of its rooms lies nearer.
     fn reach_m(&self, share: f64) -> f64 {
         let mut all: Vec<(f64, f64)> = self
             .laid
@@ -209,9 +226,10 @@ impl Town<'_> {
     fn enter(&mut self, line: Line, plan: StreetPlan, half_m: f64, deep_m: f64, front_m: f64, year: i32) {
         let slope = line.at(line.length_m() / 2.0).map_or(0.0, |m| self.slope(m.0));
         let laid = Laid::new(line, half_m, deep_m);
+        let way_m = self.way_m(heart_of(&laid));
         self.near.put(&laid, self.laid.len());
         self.laid.push(laid);
-        self.rows.push(Row { plan, front_m, used_m: 0.0, saves: 0.0, houses: Vec::new(), spent_m: f64::INFINITY, laid: year, slope });
+        self.rows.push(Row { plan, front_m, used_m: 0.0, saves: 0.0, houses: Vec::new(), spent_m: f64::INFINITY, laid: year, slope, way_m });
     }
 
     // ------------------------------------------------------------ the first streets
@@ -386,9 +404,15 @@ impl Town<'_> {
         let curve = Curve::of(&homes, rate, far, g.get(&FIELD_HOURS), g);
         let middle = self.heart.at;
         let custom = if village { 0.0 } else { g.get(&CUSTOM_HOURS) * maths::sqrt((past.people)(year)) };
-        let saves = |at: Spot| (far - a_km * at.far(middle) / 1000.0 * g.get(&WINDS)).max(0.0);
-        for (l, r) in self.laid.iter().zip(&mut self.rows) {
-            r.saves = l.line.at(l.line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
+        /// On the main roads of a town that rides, a metre costs so much of what one through its lanes
+        /// does, at the least.
+        const RIDE_LEAST: f64 = 0.68;
+        self.ride = if village { 1.0 } else { maths::pow((past.pace)(year), 0.6).max(RIDE_LEAST) };
+        let ways: Vec<f64> = self.laid.iter().map(|l| self.way_m(heart_of(l))).collect();
+        let saves = |way_m: f64| (far - a_km * way_m / 1000.0 * g.get(&WINDS)).max(0.0);
+        for (r, way_m) in self.rows.iter_mut().zip(ways) {
+            r.way_m = way_m;
+            r.saves = saves(way_m);
             // Whoever goes by there buys: shops pay for the ground in the middle, along the roads
             // most of all.
             let along = if matches!(r.plan, StreetPlan::Market | StreetPlan::OldRoad | StreetPlan::Quay) { 1.0 } else { 0.55 };
@@ -422,12 +446,12 @@ impl Town<'_> {
             // But no arm of houses reaches out much further than the town would if all its ground lay
             // round its middle, or it would be nothing but arms.
             let reach = if village { 1600.0 * round_km } else { (1100.0 * round_km + 260.0).min(round_now + 10.0) };
-            let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| s.0.far(middle)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| self.way_m(s.0)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((_, i)) = next.filter(|n| n.0 < reach) {
                 if self.along_the_road(i, if village { 0.7 } else { 1.0 }, year) {
                     shut.push(false);
                     let n = self.rows.len() - 1;
-                    self.rows[n].saves = self.laid[n].line.at(40.0).map_or(0.0, |m| saves(m.0));
+                    self.rows[n].saves = self.laid[n].line.at(40.0).map_or(0.0, |m| saves(self.way_m(m.0)));
                     left -= self.build(n, &homes, &curve, far, rate, at_once, before, year, left, luck);
                 }
                 continue;
@@ -435,10 +459,7 @@ impl Town<'_> {
             // Off the street nearest to the middle that has room beside it.
             /// No plot is shallower than this.
             const LEAST_DEEP_M: f64 = 25.0;
-            let Some(parent) = (0..self.rows.len()).filter(|i| self.rows[*i].spent_m > LEAST_DEEP_M + 0.1 && !shut[*i]).min_by(|a, b| {
-                let far = |i: usize| self.laid[i].around.lo.toward(self.laid[i].around.hi, 0.5).far(middle);
-                far(*a).total_cmp(&far(*b)).then(a.cmp(b))
-            }) else { break };
+            let Some(parent) = (0..self.rows.len()).filter(|i| self.rows[*i].spent_m > LEAST_DEEP_M + 0.1 && !shut[*i]).min_by(|a, b| self.rows[*a].way_m.total_cmp(&self.rows[*b].way_m).then(a.cmp(b))) else { break };
             let of_parent = self.a.luck.why("an estate").nth(parent as i64 * 1000 + year as i64);
             let edge = self.laid[parent].line.at(self.laid[parent].line.length_m() / 2.0).map_or(middle, |m| m.0);
             let Some(home) = likely(&homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, self.a.luck.why("the way of the town"), g) else { break };
@@ -456,13 +477,13 @@ impl Town<'_> {
             let deep = home.deep_m().min(75.0);
             if deep >= self.rows[parent].spent_m { shut[parent] = true; continue; }
             let w = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m: deep, front_m: home.front_m() };
-            let near = |at: Spot| -at.far(middle);
+            let near = |at: Spot| -self.way_m(at);
             match self.room().branch(parent, &w, &near, 1500.0, luck) {
                 Some((_, f)) => {
                     self.enter(f.line, plan, w.half_m, deep, f.front_m, year);
                     shut.push(false);
                     let n = self.rows.len() - 1;
-                    self.rows[n].saves = self.laid[n].line.at(self.laid[n].line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
+                    self.rows[n].saves = saves(self.rows[n].way_m);
                     let own = if plan == StreetPlan::Lane { luck } else { of_parent };
                     left -= self.build_of(n, Some(home).filter(|_| plan != StreetPlan::Lane), &homes, &curve, far, rate, at_once, before, year, left, own);
                 }

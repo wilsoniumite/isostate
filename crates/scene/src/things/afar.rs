@@ -40,6 +40,13 @@ pub(crate) fn larger(size: u8) -> f64 { match size { 0..=2 => 1.0, 3 => 1.12, 4 
 /// The same for what a town is known by.
 fn marks_larger(size: u8) -> f64 { match size { 0..=2 => 1.0, 3 => 1.12, 4 => 1.8, 5 => 3.6, 6 => 6.5, _ => 10.0 } }
 
+/// The same for a shop or an office that has a house of its own. They stand side by side as it is,
+/// so each of them hardly gets broader; how much taller they are is in [`taller`].
+fn towers_larger(size: u8) -> f64 { match size { 0..=3 => 1.0, 4 => 1.2, 5 => 1.7, 6 => 2.5, _ => 3.5 } }
+
+/// From so high the middle of a city would be flat: its towers stand up more than they do.
+pub(super) fn taller(size: u8) -> f32 { match size { 0..=3 => 1.0, 4 => 1.5, 5 => 1.7, _ => 1.8 } }
+
 /// A gap in a row that is seen no more, in metres.
 fn closes_m(size: u8) -> f64 { match size { 0..=3 => 5.0, 4 => 12.0, 5 => 30.0, 6 => 60.0, _ => 100.0 } }
 
@@ -182,6 +189,7 @@ pub(super) fn seen(here: &Here, place: &Place, size: u8) -> Seen {
     for b in all {
         if few < 1.0 && !luck(place.plots[b.plot as usize].key, "a roof of a village").happens(few) { continue; }
         // As deep as it may be, and where the next row is in the way less.
+        let times = if b.great || size <= FROM_SIZE { times } else { times * (1.0 + 0.3 * inner(b.at.far(reach.middle), reach)) };
         for part in [1.0, 0.72, 0.5] {
             let (long, deep) = if b.great { (b.long * times * if part < 1.0 { 0.85 } else { 1.0 }, b.deep * times * if part < 1.0 { 0.85 } else { 1.0 }) } else { (b.long, (b.deep * times * part).max(b.deep * 0.9)) };
             // It stands at its own street, and grows away from it.
@@ -237,7 +245,8 @@ fn rows(place: &Place, reach: &Reach, size: u8, grows: f64) -> Vec<Block> {
                 let (q, first) = (&place.plots[*l as usize], &place.plots[run[0] as usize]);
                 let gap = p.along - half_front(p) - q.along - half_front(q);
                 // A villa keeps its garden longer than a cottage in a row its yard.
-                let most = if joins(p.body.style) && joins(q.body.style) { gap_m } else { gap_m * 0.45 };
+                // Toward the market nothing is open but the streets.
+                let most = if joins(p.body.style) && joins(q.body.style) { gap_m } else { gap_m * 0.45 } * (1.0 + 1.6 * inner(p.at.far(reach.middle), reach));
                 gap <= most
                     && (p.along + half_front(p) - first.along + half_front(first)) * grows <= long_m
                     && off(p.angle, first.angle).abs() < 0.3
@@ -252,6 +261,9 @@ fn rows(place: &Place, reach: &Reach, size: u8, grows: f64) -> Vec<Block> {
     out.sort_by_cached_key(|b| ((-b.long * 0.1).round() as i64, b.at.far(reach.middle) as i64, b.plot));
     out
 }
+
+/// 1 about the market of a town, 0 where its last streets are.
+fn inner(far: f64, reach: &Reach) -> f64 { if reach.town.is_none() { 0.0 } else { 1.0 - maths::ease(0.12, 0.7, far / reach.round_m.max(1.0)) } }
 
 fn half_front(p: &Plot) -> f64 { let g = p.ground(); g.wide() / 2.0 }
 
@@ -292,6 +304,16 @@ fn is_mark(here: &Here, site: &Site) -> Option<u8> {
     }
 }
 
+/// A house of business in a street of the middle, and how many storeys its floors make on its ground.
+pub(super) fn storeys_of_business(here: &Here, id: SiteId) -> Option<f64> {
+    let (sight, site) = (here.sight, &here.sight.land.sites[id]);
+    if !matches!(site.what, SiteUse::Works) { return None; }
+    let [w] = here.ix.works_on.get(&id)?.as_slice() else { return None };
+    let floors: f64 = sight.board.works[*w].parts.iter().map(|p| sight.facts.builds.get(p.0).filter(|b| matches!(b.kind, facts::BuildKind::Office | facts::BuildKind::Shop) && b.name != "studio").map_or(f64::MIN, |b| b.floor_m2 * p.2 as f64 * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0)).sum();
+    let storeys = floors / site.edge.area_m2().max(1.0);
+    (storeys > 0.8).then_some(storeys)
+}
+
 /// Which yards are drawn, where, and how much larger: from further off only the church, the great
 /// works and the parks are left.
 fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<SiteId, Option<Moved>> {
@@ -299,16 +321,33 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
     let mut out = BTreeMap::new();
     let near = |s: &Site| if reach.town.is_some() { s.town == reach.town && s.edge.middle().far(reach.middle) < reach.round_m * 1.5 + 350.0 } else { s.edge.middle().far(reach.middle) < reach.round_m + 200.0 };
     let mut list: Vec<(u8, i64, SiteId)> = Vec::new();
+    let mut towers: Vec<(i64, SiteId)> = Vec::new();
     for id in sight.land.sites_in(&place.around.grown(400.0), sight.day) {
         let s = &sight.land.sites[id];
         if matches!(s.what, SiteUse::Way(_) | SiteUse::Reservoir) || !near(s) { continue; }
         let far = s.edge.middle().far(reach.middle);
         let floor: f64 = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).map(|p| sight.facts.builds.get(p.0).map_or(0.0, |b| b.floor_m2 * p.2 as f64)).sum();
-        // The church in the middle before the others, the works with the most floor, the largest park.
+        // The church in the middle before the others, the works with the most floor, the largest park. And
+        // before any works what stands in the middle, the tallest first.
+        if let Some(storeys) = storeys_of_business(here, id) { towers.push(((-storeys * 100.0) as i64, id)); continue; }
         let first = match is_mark(here, s) { Some(2) => (-floor - s.edge.area_m2() * 1.0e-3) as i64, Some(_) => far as i64, None => -(s.edge.area_m2() as i64) };
         list.push((is_mark(here, s).unwrap_or(3), first, id));
     }
     list.sort_unstable();
+    towers.sort_unstable();
+    let many = match size { 0..=4 => usize::MAX, 5 => 70, 6 => 30, _ => 10 };
+    for (n, (_, id)) in towers.into_iter().enumerate() {
+        let s = &sight.land.sites[id];
+        let times = towers_larger(size);
+        let m = Moved { from: s.edge.middle(), to: reach.moved(s.edge.middle(), size), apart: times, larger: times };
+        out.insert(id, (n < many).then_some(m));
+        if n >= many { continue; }
+        let (f, o) = oblong_of(&Ring(s.edge.0.iter().map(|p| m.of(*p)).collect()));
+        shut.take(f, o);
+    }
+    // The marks of a small town are most of what one sees of it. A city is seen without them, and a
+    // works that grew as much would cover a quarter of it.
+    let small = 1.0 - maths::ease(700.0, 3000.0, reach.round_m);
     let village = reach.town.is_none();
     // How many churches, halls and works are left, and how large the least of the other yards is.
     let (most, least_m2): ([usize; 3], f64) = match size {
@@ -329,7 +368,7 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
         } else if s.edge.area_m2() < least_m2 { continue; }
         let to = reach.moved(s.edge.middle(), size);
         let park = matches!(s.what, SiteUse::Park);
-        let times = if mark { marks_larger(size) } else if park { reach.grows(size).max(1.0) } else { larger(size) };
+        let times = if mark { 1.0 + (marks_larger(size) - 1.0) * maths::lerp(if kind == 2 { 0.3 } else { 0.55 }, 1.0, small) } else if park { reach.grows(size).max(1.0) } else { larger(size) };
         // Its own ground is kept clear of roofs. From afar what is left of a works stands closer
         // together than it does, or its pieces would lie about in half the town.
         let apart = if mark { times.min(1.0 + (times - 1.0) * 0.55) } else { times };

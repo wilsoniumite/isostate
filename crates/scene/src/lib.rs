@@ -193,6 +193,8 @@ pub enum GroundInk {
     /// Streets, yards and all else between the roofs of a town, seen from afar; and a wood seen from
     /// so high that no ground shows between its trees.
     Town, Woods,
+    /// The gardens and greens of a town, seen from so high that yards and paths lie in one colour with them.
+    TownGreen,
 }
 
 /// One piece standing somewhere.

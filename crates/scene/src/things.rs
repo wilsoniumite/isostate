@@ -152,6 +152,12 @@ fn a_yard_from_afar(b: &mut Bench, here: &Here, id: SiteId) {
     }
     let (first, smoke, ground) = (b.placed.len(), b.smoke.len(), b.taken.len());
     yard(b, here, id);
+    if afar::storeys_of_business(here, id).is_some() {
+        let taller = afar::taller(b.size);
+        for p in &mut b.placed[first..] { p.size[1] *= taller; }
+        b.taken.truncate(ground);
+        return;
+    }
     // Its ground goes with it. From higher up only what is green is told from the town round it.
     let green = |ink: crate::GroundInk| matches!(ink, crate::GroundInk::Grass | crate::GroundInk::Meadow | crate::GroundInk::Garden);
     let size = b.size;

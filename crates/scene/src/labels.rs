@@ -34,7 +34,7 @@ fn over(people: f64, far_m: f64) -> f64 {
     let reach = maths::sqrt(people / 20_000.0 / maths::PI) * 1000.0 + 60.0;
     // Where a small town is drawn larger than it is (`things::afar`) its name stands higher too.
     let grown = 1.0 + 1.3 * maths::ease(15_000.0, 60_000.0, far_m) * (1.0 - maths::ease(700.0, 3300.0, reach));
-    1.15 * reach * grown * maths::ease(8.0, 24.0, far_m / reach)
+    1.15 * reach * grown * maths::ease(3.0, 8.5, far_m / reach)
 }
 
 pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {

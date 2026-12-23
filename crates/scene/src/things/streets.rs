@@ -197,6 +197,7 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
         if own.why("do they park here").happens(drive * 0.85) {
             lay(o.ground, GroundInk::Tar);
             let decks = PieceWhat::Public(Public::CarPark);
+            if b.detail == Detail::Far { continue; }
             if wide > 45.0 && deep > 30.0 && out < 0.3 && here.year >= 1960 && own.why("on decks").happens(0.55) {
                 Item::new(decks, middle, o.frame.angle - QUARTER, of).turn(turn_of(own)).put(b);
             } else {
@@ -205,7 +206,8 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
             continue;
         }
         let ripe = |k: i64| own.why("a tree").nth(k);
-        let mut plant = |b: &mut Bench, u: f64, v: f64, k: i64, tall: [f64; 2]| b.trees.push(Tree { at: o.frame.spot(u, v), key: o.key.and(0x7ee).and(k as u64), tall_m: ripe(k).why("how tall").between(tall[0], tall[1]), larger: 1.0 });
+        let (seen, larger) = if b.size > 2 { (0.55, 1.3) } else { (1.0, 1.0) };
+        let mut plant = |b: &mut Bench, u: f64, v: f64, k: i64, tall: [f64; 2]| if ripe(k).why("is it seen").happens(seen) { b.trees.push(Tree { at: o.frame.spot(u, v), key: o.key.and(0x7ee).and(k as u64), tall_m: ripe(k).why("how tall").between(tall[0], tall[1]), larger }) };
         let digs = if here.year < 1800 { 0.35 } else if here.year < 1955 { 0.55 } else { 0.3 };
         if out < 0.22 && own.why("a court").happens(0.55) {
             // A paved court with a tree or two.
@@ -337,9 +339,12 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<Place
             b.towns.push(ring.clone());
             // A village lies in its gardens, and from higher up its few roofs are all of it. The grey
             // ground is the towns' alone.
-            let ink = match (town, size) { (true, 3) => GroundInk::Yard, (true, _) => GroundInk::Town, (false, ..=4) => GroundInk::Meadow, _ => continue };
+            let ink = match (town, size) { (true, 3) => GroundInk::TownGreen, (true, _) => GroundInk::Town, (false, ..=4) => GroundInk::Meadow, _ => continue };
             if ring.bounds().meets(&b.bounds) { b.taken.push((ring.clone(), ink)); }
         }
+        if size == 5 && town { let streets: std::collections::BTreeSet<StreetId> = place.plots.iter().map(|p| p.street).collect(); for id in streets { gardens(b, here, place, id); } }
+        if town && size <= 5 { trees_from_afar(b, place); }
+        if size == afar::FROM_SIZE { left_open(b, here, place); }
         if size <= 4 {
             let streets: std::collections::BTreeSet<StreetId> = place.plots.iter().map(|p| p.street).collect();
             // The first size from afar still has the ground as it is from near by, so that no line is
@@ -376,6 +381,19 @@ fn gardens(b: &mut Bench, here: &Here, place: &Place, id: StreetId) {
     let sides: &[f64] = if s.plan == StreetPlan::Quay { &[places::dry_side(here, &s.line)] } else { &[1.0, -1.0] };
     for side in sides {
         let ring = strip(&line, *side, from, to);
-        if ring.0.len() >= 3 && ring.bounds().meets(&b.bounds) { b.taken.push((ring, GroundInk::Meadow)); }
+        if ring.0.len() >= 3 && ring.bounds().meets(&b.bounds) { b.taken.push((ring, if place.reach.town.is_some() { GroundInk::TownGreen } else { GroundInk::Meadow })); }
+    }
+}
+
+/// Trees behind the houses, fewer of them and larger: without them a town would turn from green to
+/// red along the line where it begins to be seen from afar.
+fn trees_from_afar(b: &mut Bench, place: &Place) {
+    let (share, larger) = match b.size { 3 => (0.5, 1.3), 4 => (0.13, 2.1), _ => (0.045, 3.4) };
+    for p in &place.plots {
+        let own = luck(p.key, "what is behind the house");
+        if p.behind > 0.0 || p.deep - p.body.reach < 9.0 || !own.why("a tree from afar").happens(share) { continue; }
+        let at = place.reach.moved(p.frame().spot(own.why("along").between(-0.4, 0.4) * p.body.front, p.side * (p.deep - 2.5)), b.size);
+        if !b.mine(at) { continue; }
+        b.trees.push(Tree { at, key: p.key.and(0x7ee), tall_m: own.why("how tall").between(4.0, 8.0), larger });
     }
 }
