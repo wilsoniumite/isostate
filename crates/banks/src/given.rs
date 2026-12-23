@@ -60,6 +60,8 @@ base::givens! { pub GIVENS:
     KEEP_UP = 0.25, "share", Unchecked, "from memory: repairs took a fifth to a third of house rents and of tolls";
     /// The rate at which land is bought by its rent.
     GROUND_AT = 0.045, "a year", Unchecked, "from memory: English land sold for twenty to thirty years' rent";
+    /// For how many years a lender who has got a barn full of something would go on selling it.
+    TAKES_YEARS = 1.0, "years", Chosen, "a guess: a grain merchant lent until the next harvest";
     /// How long it takes to sell what was pledged from a shelf.
     SELLING_DAYS = 14.0, "days", Chosen, "a guess: two market days";
 

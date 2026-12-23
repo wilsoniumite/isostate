@@ -29,7 +29,7 @@
 //! meant to be possible.
 
 use crate::Banks;
-use crate::memory::Bank;
+use crate::memory::{Bank, at};
 use crate::till::promise;
 use crate::worth;
 use base::*;
@@ -151,11 +151,16 @@ impl Bank {
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
             if deal.to == me_party { lost_here += lost.to_f64(); }
             if bears > 0.0
-                && let Terms::Loan { days, .. } = deal.terms
+                && let Terms::Loan { kind, lent, owed, rate, days, against } = deal.terms.clone()
             {
-                // Whoever takes it on begins without anything behind.
-                tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + days.max(365)) });
-                if let Some(note) = self.loans.get_mut(loan) { note.waits = true; }
+                // Whoever takes it on begins without anything behind, and it is a new agreement: at
+                // what a loan costs today, if that is less. At the old one they would fail again
+                // within the month, if it was made when nobody had coin to lend.
+                let today = self.asks[at(kind)];
+                let rate = if today > 0.0 { rate.min(Price::from_f64(today)) } else { rate };
+                let terms = Terms::Loan { kind, lent, owed, rate, days, against };
+                tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms, until: Some(look.day + days.max(365)) });
+                if let Some(note) = self.loans.get_mut(loan) { (note.waits, note.agreed) = (true, rate); }
             }
         }
 

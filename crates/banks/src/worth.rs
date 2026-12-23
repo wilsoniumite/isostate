@@ -26,15 +26,19 @@ fn price(look: &Look, town: TownId, good: GoodId) -> f64 {
     }
 }
 
-/// Everything in a store, less what will have spoiled by the time it is sold.
+/// Everything in a store, less what will have spoiled by the time it is sold. And no more of
+/// anything than the town will take off a lender's hands: the last bale of yarn that somebody bought
+/// at a fancy price says nothing of what a barn full of it would bring where hardly anybody is left.
 pub(crate) fn goods(look: &Look, store: StoreId) -> f64 {
     let Some(s) = look.books.get_store(store) else { return 0.0 };
     let days = look.given(&given::SELLING_DAYS);
     s.goods
         .iter()
         .map(|(good, amount)| {
+            let line = look.facts.find.good_ware.get(*good).and_then(|w| line(look, s.town, *w));
+            let takes = line.map_or(0.0, |l| l.sold.to_f64()) * 12.0 * look.given(&given::TAKES_YEARS);
             let keeps = maths::pow((1.0 - look.facts.goods[*good].spoils_a_day).clamp(0.0, 1.0), days);
-            amount.to_f64() * price(look, s.town, *good) * keeps
+            amount.to_f64().min(takes) * price(look, s.town, *good) * keeps
         })
         .sum()
 }
