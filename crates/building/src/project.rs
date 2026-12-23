@@ -345,10 +345,7 @@ impl Project {
                 if self.over.is_none() { self.gather(look, tray); }
             }
             Phase::Court { until } => {
-                if look.day >= until || self.ground.may_force {
-                    self.ground.forced = true;
-                    self.go_to_the_ground(look, tray);
-                }
+                if look.day >= until || self.ground.may_force { self.after_the_court(look, tray); }
             }
             Phase::Staking => self.stake_again(look, tray),
             Phase::Rising | Phase::Stopped => {

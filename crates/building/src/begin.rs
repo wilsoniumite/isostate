@@ -387,7 +387,9 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
     let Some((pays, court)) = asks(look, &p.plan, &works) else { return false };
     p.stakes = stakes;
     p.floods = floods;
-    p.ground = Ground { works, pays, needs_court: court, forced: false, tries: p.ground.tries, ..Ground::default() };
+    // A court that has let a line through lets it swerve a little.
+    let forced = p.ground.forced && matches!(p.plan.what, ProjectWhat::Way { .. });
+    p.ground = Ground { works, pays, needs_court: court, forced, costs: p.ground.costs, tries: p.ground.tries, ..Ground::default() };
     true
 }
 

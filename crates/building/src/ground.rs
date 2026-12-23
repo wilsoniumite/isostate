@@ -1,10 +1,12 @@
 //! Having the ground: staking it out, buying out and clearing whoever stands there, being
 //! refused, going to court, and looking for another place.
 //!
-//! The order is: hear what everybody there wants; if somebody will not sell, wait for a
-//! court where the law has one; stake the outline; and only when the ground is staked, pay.
-//! So nobody is paid for ground that somebody else got first. And whoever lost a field to
-//! stakes that are pulled out again before they were paid has it back as it was.
+//! The order is: hear what everybody there wants; stake the outline; if somebody will not
+//! sell, wait for a court where the law has one; and only then pay. So nobody is paid for
+//! ground that somebody else got first, and nobody builds in the way of a railway while its
+//! plans lie before the court. Where walls stand that have to go, the court comes first,
+//! since no stake can be put through them. And whoever lost a field to stakes that are pulled
+//! out again before they were paid has it back as it was.
 //!
 //! Every way that is more than a worn track holds its ground like a works does (treaty 41).
 //! What is built across one pays its owner for a new course.
@@ -93,20 +95,44 @@ impl Project {
         };
         self.ground.pays = pays;
         self.ground.needs_court = court;
-        if court && !self.ground.forced && !self.ground.may_force {
-            self.ground.costs = look.given(&given::COURT_COSTS);
-            let days = look.luck(self.key, "how long the court takes").around(look.given(&given::COURT_DAYS), 0.3);
-            self.phase = Phase::Court { until: look.day + days as i32 };
-            self.why = Some(Said::new("building.waits.court"));
-            self.fresh = true;
-            return;
-        }
+        if self.waits_for_a_court() && self.walls_in_the_way(look) { return self.go_to_court(look); }
         self.phase = Phase::Staking;
         self.asked = look.day;
         self.why = None;
         self.fresh = true;
         if self.clear_sites(look, tray) { return; }
         self.ask_for_ground(look, tray);
+        self.if_all_is_had(look, tray);
+    }
+
+    /// Will somebody not sell, and has no court said yet that they must?
+    fn waits_for_a_court(&self) -> bool { self.ground.needs_court && !self.ground.forced && !self.ground.may_force }
+
+    fn go_to_court(&mut self, look: &Look) {
+        self.ground.costs = look.given(&given::COURT_COSTS);
+        let days = look.luck(self.key, "how long the court takes").around(look.given(&given::COURT_DAYS), 0.3);
+        self.phase = Phase::Court { until: look.day + days as i32 };
+        self.why = Some(Said::new("building.waits.court"));
+        self.fresh = true;
+    }
+
+    /// Yards or houses that have to go before anything can be staked out.
+    fn walls_in_the_way(&self, look: &Look) -> bool {
+        let mut clears = self.ground.works.iter().flat_map(|w| &w.clears);
+        clears.any(|c| match c {
+            Clears::Site(id) => look.land.sites.get(*id).is_some_and(|s| s.gone.is_none() && !matches!(s.what, SiteUse::Way(_)) && s.holder != self.party() && s.holder != self.plan.for_whom),
+            Clears::Houses { count, .. } => *count > 0,
+            Clears::Field { .. } => false,
+        })
+    }
+
+    /// The court has spoken, or nobody waits for it any longer.
+    pub fn after_the_court(&mut self, look: &Look, tray: &mut Tray) {
+        self.ground.forced = true;
+        if self.stakes.is_empty() || self.stakes.iter().any(|s| s.site.is_none()) { return self.go_to_the_ground(look, tray); }
+        // The stakes are in, and what it costs is said by the court.
+        if let Some((pays, _)) = begin::asks(look, &self.plan, &self.ground.works) { self.ground.pays = pays; }
+        self.phase = Phase::Staking;
         self.if_all_is_had(look, tray);
     }
 
@@ -274,6 +300,7 @@ impl Project {
     fn if_all_is_had(&mut self, look: &Look, tray: &mut Tray) {
         if self.phase != Phase::Staking || self.stakes.iter().any(|s| s.site.is_none()) { return; }
         if matches!(self.plan.what, ProjectWhat::Homes { street: None, .. }) { return; }
+        if self.waits_for_a_court() { return self.go_to_court(look); }
         self.pay_for_ground(look, tray);
         self.ground.is_had = true;
         // What the player puts there needs no work.
