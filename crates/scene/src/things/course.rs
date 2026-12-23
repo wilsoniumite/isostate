@@ -3,6 +3,10 @@
 //! The ways keep a line as corners joined by straight stretches. Here each corner is rounded
 //! as far as a way of that kind turns, and a canal gets its steps: the few large locks that
 //! are drawn stand for all there are, and between them the water is level.
+//!
+//! A railway goes on where one of its lines ends and the next begins, and there it bends as well:
+//! both are drawn out of their straight line toward one direction, so that a train runs through a
+//! station and past a junction on one curve.
 
 use super::given;
 use super::put::toward;
@@ -41,7 +45,36 @@ impl Course {
         let kind = sight.facts.way_kinds.get(link.kind)?;
         let mut course = Course::along(&link.line, &link.level_m, &link.pieces, kind)?;
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
+        if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
         Some(course)
+    }
+
+    /// Draws one end out of its direction until it runs the way that is wanted there, outward from
+    /// this line and over its end.
+    fn lean(&mut self, end: usize, way: f64, tightest_m: f64) {
+        let n = self.spots.len();
+        let (tip, before) = if end == 0 { (self.spots[0].0, self.spots[1].0) } else { (self.spots[n - 1].0, self.spots[n - 2].0) };
+        let turn = super::put::off(way, toward(before, tip)).abs();
+        if turn < 0.02 { return; }
+        let long = (tightest_m.clamp(150.0, 420.0) * turn * 1.2).clamp(40.0, self.long * 0.42);
+        // Where the bend begins, and how the line runs there, both as one goes toward the tip.
+        let m = if end == 0 { long } else { self.long - long };
+        let (from, runs) = self.at(m);
+        let runs = if end == 0 { runs + maths::PI } else { runs };
+        let (a, b) = (from.step(runs, long * 0.42), tip.step(way, -long * 0.42));
+        const STEPS: usize = 12;
+        let bend: Vec<(Spot, f64)> = (0..=STEPS).map(|k| {
+            let t = k as f64 / STEPS as f64;
+            let (p, q, r) = (from.toward(a, t), a.toward(b, t), b.toward(tip, t));
+            (p.toward(q, t).toward(q.toward(r, t), t), if end == 0 { long * (1.0 - t) } else { m + long * t })
+        }).collect();
+        if end == 0 {
+            self.spots.retain(|s| s.1 > long + 0.1);
+            self.spots.splice(0..0, bend.into_iter().rev());
+        } else {
+            self.spots.retain(|s| s.1 < m - 0.1);
+            self.spots.extend(bend);
+        }
     }
 
     /// A line that is still being built, from its plan. Its locks come last and are not there
@@ -125,6 +158,44 @@ impl Course {
         }
         out
     }
+}
+
+/// Which way a railway goes on over one of its ends, if another goes on from there: between the two
+/// directions if each is the other's, and along the main line for one that only joins it.
+fn goes_on(sight: &Sight, id: LinkId, end: usize) -> Option<f64> {
+    let ways = &sight.ways;
+    let node = ways.links[id].ends[end];
+    let at = ways.nodes.get(node)?.at;
+    // Out from the node along each line, and how long that is.
+    let lines: Vec<(LinkId, f64, f64)> = ways.nodes[node]
+        .links
+        .iter()
+        .copied()
+        .filter(|l| ways.links[*l].closed.is_none_or(|c| c > sight.day) && sight.facts.way_kinds.get(ways.links[*l].kind).is_some_and(|k| k.medium == Medium::Rail && k.wide_m > 5.0))
+        .filter_map(|l| {
+            let line = &ways.links[l].line;
+            let long = line.length_m();
+            let from_here = line.0.first()?.far(at) <= line.0.last()?.far(at);
+            let look = 30.0f64.min(long * 0.5);
+            Some((l, toward(at, line.at(if from_here { look } else { long - look })?.0), long))
+        })
+        .collect();
+    let own = lines.iter().find(|l| l.0 == id)?;
+    // How far from straight on it is from one to the other.
+    let bent = |a: &(LinkId, f64, f64), b: &(LinkId, f64, f64)| super::put::off(b.1, a.1 + maths::PI).abs();
+    let best = |a: &(LinkId, f64, f64)| lines.iter().filter(|b| b.0 != a.0).min_by(|x, y| bent(a, x).total_cmp(&bent(a, y)).then(x.0.cmp(&y.0))).copied();
+    let on = best(own)?;
+    if bent(own, &on) > 1.4 { return None; }
+    let back = best(&on)?;
+    if back.0 != id {
+        // It joins a line that goes through: along that one, whichever way is nearer.
+        let through = [on.1, on.1 + maths::PI];
+        return through.into_iter().min_by(|a, b| super::put::off(*a, own.1 + maths::PI).abs().total_cmp(&super::put::off(*b, own.1 + maths::PI).abs()));
+    }
+    // A short piece is the platforms of a station, and does not bend for the line that comes to it.
+    let weigh = |l: &(LinkId, f64, f64)| if l.2 < 700.0 { 5.0 } else { 1.0 };
+    let (out, turn) = (own.1 + maths::PI, super::put::off(on.1, own.1 + maths::PI));
+    Some(out + turn * weigh(&on) / (weigh(&on) + weigh(own)))
 }
 
 /// Metres of bank on either side of a water so wide, which the picture fills with water too.

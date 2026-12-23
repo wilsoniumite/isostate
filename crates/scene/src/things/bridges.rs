@@ -242,6 +242,28 @@ fn crossings(b: &mut Bench, here: &Here, link: &Link, course: &Course, of: Thing
             m += whole;
         }
     }
+    // The streets of a town go over it as well, on planks between the rails.
+    let land = &here.sight.land;
+    let half = super::around::half_way(here.sight, link_of(of));
+    for id in land.streets_in(&b.bounds.grown(20.0), here.sight.day) {
+        let s = &land.streets[id];
+        if !s.line.bounds().meets(&link.line.bounds()) { continue; }
+        for w in link.line.0.windows(2) {
+            for v in s.line.0.windows(2) {
+                if !base::geo::cross(w[0], w[1], v[0], v[1]) { continue; }
+                let (d0, d1) = (w[0].side(v[0], v[1]) as f64, w[1].side(v[0], v[1]) as f64);
+                let at = w[0].toward(w[1], if (d0 - d1).abs() > 1.0 { (d0 / (d0 - d1)).clamp(0.0, 1.0) } else { 0.5 });
+                let along = link.line.nearest(at).map_or(0.0, |n| n.1);
+                if course.span(along).is_some() || (course.level(along) - land.height(at)).abs() > 1.2 { continue; }
+                let (on, _) = course.at(along);
+                let runs = toward(v[0], v[1]);
+                b.taken.push((Frame::new(on, runs).ring(Oblong::about(0.0, 0.0, half * 2.0 + 3.0, 2.0 * s.half_m as f64)), crate::GroundInk::Paving));
+                // A road that runs along the street has its gates already.
+                let road = ways.links_in(&Bounds::of(&[at]).grown(12.0), here.sight.day).into_iter().any(|l| here.sight.facts.way_kinds.get(ways.links[l].kind).is_some_and(|k| k.medium == Medium::Road));
+                if !road { Item::new(PieceWhat::Way(WayPart::Crossing), on, runs, of).level(course.level(along)).put(b); }
+            }
+        }
+    }
 }
 
 /// A toll house where a road that asks a toll begins, and a petrol station on a tarred road

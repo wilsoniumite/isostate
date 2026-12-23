@@ -19,7 +19,7 @@ use facts::{BuildKind, Catalogue, Medium, Travels, Ware};
 use land::{GroundAct, GroundDone, Land, SiteUse, Use, Wet};
 use record::Sight;
 use std::sync::Arc;
-use ways::{LineAsk, NodeWhat, WayAct, WayDone, Ways};
+use ways::{LineAsk, NodeWhat, PieceWhat, WayAct, WayDone, Ways};
 use world::{Sample, SampleYard, Stands, Usual};
 
 /// "20000,1900", and which town of the region gives its place.
@@ -182,6 +182,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     if let Some(r) = &rail {
         let _ = land.act(GroundAct::Take { holder: Party::State, what: SiteUse::Station, edge: r.station.clone(), gate: r.gate, level_m: land.height(r.gate), town: Some(id) }, Day::of(1846, Month(4), 1));
     }
+    if let Some(r) = &rail { let (x, y) = r.gate.km(); eprintln!("    its station stands at {x:.2},{y:.2}"); }
     if rail.is_some() { sidings(all, &land, &mut ways, &board, id, day); }
     keep_shop(all, &mut board, id, shops);
     drive(all, &mut board, id, a);
@@ -281,7 +282,11 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         let prices = Made { facts: all, land };
         let mut stops = vec![from, p, q];
         stops.extend(to);
-        let Some(plans) = stops.windows(2).map(|w| ways.find_line(land, all, &ask(w[0], w[1]), &prices)).collect::<Option<Vec<_>>>() else { continue };
+        let Some(mut plans) = stops.windows(2).map(|w| ways.find_line(land, all, &ask(w[0], w[1]), &prices)).collect::<Option<Vec<_>>>() else { continue };
+        // The finder knows where a line has to come, and not which way it has to run there: it is led
+        // into the platforms on a curve. One that would have to turn back finds another place.
+        let run = heading(p, q);
+        if !lead_in(land, &mut plans[0], true, run) || (plans.len() > 2 && !lead_in(land, &mut plans[2], false, run)) { continue; }
         let node = |ways: &mut Ways, at: Spot| match ways.act(WayAct::Node { at, what: NodeWhat::Junction }, day) { Ok(WayDone::Node(n)) => Some(n), _ => None };
         let Some(nodes) = stops.iter().map(|s| node(ways, *s)).collect::<Option<Vec<_>>>() else { continue };
         let mut lines = Vec::new();
@@ -296,6 +301,51 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         return Some(Rail { lines, station, gate: s.step(beside, deep + 11.0) });
     }
     None
+}
+
+fn heading(from: Spot, to: Spot) -> f64 { maths::atan2(to.y as f64 - from.y as f64, to.x as f64 - from.x as f64) }
+
+/// Bends the last stretch of a line, or its first, until it runs a given way at its end. False if that
+/// would be no curve for a train, or would run through water that the line has no bridge for.
+fn lead_in(land: &Land, plan: &mut ways::LinePlan, last: bool, run: f64) -> bool {
+    const ROUND_M: f64 = 420.0;
+    let long = plan.line.length_m();
+    let Some((tip, before)) = (if last { plan.line.0.last().copied().zip(plan.line.at(long - 40.0)) } else { plan.line.0.first().copied().zip(plan.line.at(40.0)) }) else { return false };
+    let own = if last { heading(before.0, tip) } else { heading(tip, before.0) };
+    let turn = { let d = (own - run).rem_euclid(maths::TAU); d.min(maths::TAU - d) };
+    if turn > 1.15 { return false; }
+    if turn < 0.02 { return true; }
+    let bend_m = (ROUND_M * turn * 1.3).clamp(80.0, long * 0.4);
+    let from_m = if last { long - bend_m } else { bend_m };
+    // Nothing but a bed on the land is moved.
+    if plan.pieces.iter().any(|p| !matches!(p.what, PieceWhat::Level | PieceWhat::Bank | PieceWhat::Cutting) && if last { p.to_m as f64 > from_m - 20.0 } else { (p.from_m as f64) < from_m + 20.0 }) { return false; }
+    let (Some((from, dir)), tip_dir) = (plan.line.at(from_m), run) else { return false };
+    let (a, b) = if last { (from.step(dir, bend_m * 0.42), tip.step(tip_dir, -bend_m * 0.42)) } else { (tip.step(tip_dir, bend_m * 0.42), from.step(dir, -bend_m * 0.42)) };
+    let (start, end) = if last { (from, tip) } else { (tip, from) };
+    const STEPS: usize = 14;
+    let curve: Vec<Spot> = (0..=STEPS).map(|k| {
+        let t = k as f64 / STEPS as f64;
+        let (p, q, r) = (start.toward(a, t), a.toward(b, t), b.toward(end, t));
+        p.toward(q, t).toward(q.toward(r, t), t)
+    }).collect();
+    if curve.iter().any(|s| land.under(*s).is_none_or(|u| u.wet != Wet::Dry || u.slope > 0.1)) { return false; }
+    // Heights and pieces keep their share of the way.
+    let mut along = vec![0.0];
+    for w in plan.line.0.windows(2) { along.push(along[along.len() - 1] + w[0].far(w[1])); }
+    let level = |m: f64| {
+        let i = along.partition_point(|a| *a <= m).clamp(1, along.len() - 1);
+        let t = ((m - along[i - 1]) / (along[i] - along[i - 1]).max(1e-6)).clamp(0.0, 1.0);
+        plan.level_m[i - 1] + (plan.level_m[i] - plan.level_m[i - 1]) * t as f32
+    };
+    let bent: Vec<(Spot, f32)> = curve.iter().enumerate().map(|(k, s)| { let t = k as f64 / STEPS as f64 * bend_m; (*s, level(if last { from_m + t } else { t })) }).collect();
+    let kept = plan.line.0.iter().copied().zip(plan.level_m.iter().copied()).zip(&along).filter(|(_, m)| if last { **m < from_m - 1.0 } else { **m > from_m + 1.0 }).map(|x| x.0);
+    let all: Vec<(Spot, f32)> = if last { kept.chain(bent).collect() } else { bent.into_iter().chain(kept).collect() };
+    let now: f64 = curve.windows(2).map(|w| w[0].far(w[1])).sum();
+    let moved = |m: f32| { let m = m as f64; (if last { if m <= from_m { m } else { from_m + (m - from_m) * now / bend_m } } else if m >= from_m { m + now - bend_m } else { m * now / bend_m }) as f32 };
+    for p in &mut plan.pieces { (p.from_m, p.to_m) = (moved(p.from_m), moved(p.to_m)); }
+    (plan.line, plan.level_m) = (Line(all.iter().map(|x| x.0).collect()), all.iter().map(|x| x.1).collect());
+    plan.length_m = plan.line.length_m();
+    true
 }
 
 /// The largest works near the line have a track of their own to the gate, if one can be laid there
