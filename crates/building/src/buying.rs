@@ -7,7 +7,7 @@
 //! cheap one is stocked. Even where nobody sells a thing they stand there and ask, so that
 //! merchants and founders can read on the board that it is wanted.
 
-use crate::bill::UNIT;
+use crate::bill::{CRUMB, UNIT};
 use crate::given;
 use crate::prices;
 use base::*;
@@ -57,7 +57,7 @@ pub fn goods(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64
         let mut wants = [0.0; 4];
         let mut before = 0.0;
         for (want, by_then) in wants.iter_mut().zip(soon) {
-            let short = (by_then - has).max(before);
+            let short = if by_then - has > by_then * CRUMB { (by_then - has).max(before) } else { before };
             *want = short - before;
             before = short;
         }

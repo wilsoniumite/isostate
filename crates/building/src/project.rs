@@ -15,7 +15,7 @@
 //! * Stopping one wall short: what turns out dearer is shared by the lender and by whoever
 //!   it is built for.
 
-use crate::bill::{self, Stage, UNIT, put};
+use crate::bill::{self, CRUMB, Stage, UNIT, put};
 use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
 use crate::ground::{Ground, Stake};
 use crate::{given, prices};
@@ -504,7 +504,7 @@ impl Project {
             for (g, n) in &stage.goods {
                 if !has.iter().any(|h| h.0 == *g) { has.push((*g, look.books.has(yard, *g).to_f64())); }
                 // Less than can be sold is nobody's reason to stand still.
-                let there = has.iter().find(|h| h.0 == *g).map_or(0.0, |h| h.1.max(0.0)) + UNIT;
+                let there = has.iter().find(|h| h.0 == *g).map_or(0.0, |h| h.1.max(0.0)) + UNIT.max(n * CRUMB);
                 share = share.min(there / (n * rest));
             }
             for (g, n) in &stage.goods { put(&mut has, *g, -n * rest * share); }
@@ -610,7 +610,7 @@ impl Project {
             for (g, n) in &stage.goods {
                 if !left.iter().any(|l| l.0 == *g) { left.push((*g, look.books.has(yard, *g).to_f64())); }
                 // The last half gram cannot be bought, and is not missed.
-                let there = left.iter().find(|l| l.0 == *g).map_or(0.0, |l| l.1.max(0.0)) + UNIT;
+                let there = left.iter().find(|l| l.0 == *g).map_or(0.0, |l| l.1.max(0.0)) + UNIT.max(n * CRUMB);
                 share = share.min(there / n);
             }
             let needs = stage.hours_now();

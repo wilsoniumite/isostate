@@ -383,6 +383,19 @@ fn debts(world: &World, setup: &Setup) {
     let share = |i: usize, n: u64| worn[i] / 10.0 / n.max(1) as f64;
     println!("\n  Houses: {lived} lived in, {:.0}% worn; {empty} empty, {:.0}% worn; walls of {fallen} that fell", share(0, lived), share(1, empty));
 
+    let mut rising: Vec<_> = board.projects.iter().filter(|(_, p)| matches!(p.state, board::ProjectState::Waiting | board::ProjectState::Rising | board::ProjectState::Stopped)).collect();
+    rising.sort_by(|a, b| b.1.bill.cmp(&a.1.bill).then(a.0.cmp(&b.0)));
+    println!("\n  The dearest of {} things that are planned, rising or at a stand, in pounds", rising.len());
+    for (id, p) in rising.iter().take(6) {
+        use board::ProjectWhat::*;
+        let build = match &p.what {
+            Plant { build, .. } | Homes { build, .. } | Public { build, .. } | Ground { build, .. } | Dam { build, .. } | Net { build, .. } => setup.facts.builds[*build].name.as_str(),
+            Way { .. } => "a way",
+            Bore { .. } => "a bore",
+        };
+        println!("    {:>14.2}  {:>3.0}% done  {build}, {}", p.bill.to_f64(), p.share_done * 100.0, super::follow::called(world, setup, Party::Project(*id)));
+    }
+
     // Mines by their depth, those that are at work first; and works of more than one step.
     let mut mines: Vec<_> = board.works.iter().filter(|(_, w)| w.lode.is_some() && w.state != board::WorksState::Gone).collect();
     mines.sort_by(|a, b| (b.1.hands > 0.0).cmp(&(a.1.hands > 0.0)).then(b.1.depth_m.total_cmp(&a.1.depth_m)).then(a.0.cmp(&b.0)));

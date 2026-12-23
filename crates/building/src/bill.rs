@@ -69,6 +69,10 @@ impl Stage {
 /// The smallest amount that can be bought or laid. What is wanted below that is not there
 /// for anybody to miss.
 pub const UNIT: f64 = 1.0 / ONE as f64;
+/// Nor is the last ten-thousandth of what a stage takes. Nobody sends to market for four grams of
+/// straw, and whoever did, with forty hands standing by, would name a price that nobody else in
+/// the town could live with.
+pub const CRUMB: f64 = 1.0e-4;
 
 fn keep<I: Copy>(list: &[(I, f64)]) -> Vec<(I, f64)> {
     list.iter().filter(|x| x.1 >= UNIT).copied().collect()
