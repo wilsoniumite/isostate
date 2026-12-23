@@ -545,8 +545,10 @@ fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w:
 fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], out: &mut Tray, changes: &mut Vec<Change>) {
     let ids = &rows.lay.ids;
     let goods = [ids.lime, ids.fertiliser, ids.manure.map(|k| rows.lay.goods[k as usize])];
-    let mut wish = [0.0f32; 3];
-    for i in list { for n in 0..3 { wish[n] += rows.farms[*i as usize].feeds[n]; } }
+    let (mut wish, mut theirs) = ([0.0f32; 3], [0.0f32; 3]);
+    for farm in list.iter().map(|i| &rows.farms[*i as usize]) {
+        for n in 0..3 { (wish[n], theirs[n]) = (wish[n] + farm.feeds[n], theirs[n] + farm.feeds[n] * farm.own); }
+    }
     let mut share = [0.0f32; 3];
     let mut takes = Load::default();
     for n in 0..3 {
@@ -555,12 +557,17 @@ fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         let there = look.books.has(store, good).to_f64() as f32;
         share[n] = (there / wish[n]).min(1.0);
         takes.add(good, there.min(wish[n]));
-        let hours = there.min(wish[n]) * look.given(&SPREAD_HOURS) as f32;
+        // The farms buy it for all of a tract. Families spread it on their own fields and owe for it.
+        let goes = there.min(wish[n]);
+        let own = theirs[n] / wish[n];
+        let price = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).and_then(|l| l.price);
+        tf.small.owes += goes * own * price.map_or(0.0, |p| p.to_f64() as f32);
+        tf.small.falls_to(goes * own * look.given(&SPREAD_HOURS) as f32);
+        let hours = goes * (1.0 - own) * look.given(&SPREAD_HOURS) as f32;
         tf.cleared_at = (tf.cleared_at * tf.backlog + tf.wage * hours) / (tf.backlog + hours).max(1e-6);
         tf.backlog += hours;
         let left = wish[n] - there;
         // They decided at the price they saw, and would give a little more than that.
-        let price = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).and_then(|l| l.price);
         if let Some(price) = price.filter(|_| left > 0.0) {
             tf.wants.push(Want { good, amount: left * 0.25, worth: (price.to_f64() * 1.25) as f32, day: 0 });
         }

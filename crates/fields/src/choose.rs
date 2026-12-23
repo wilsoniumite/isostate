@@ -90,6 +90,8 @@ pub struct Verdict {
     pub feeds: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
+    /// Hours to dig it and spread it.
+    pub marl_hours: f32,
     pub hours: f32,
     /// Hectares of trees cleared for fields.
     pub cleared: f32,
@@ -578,9 +580,10 @@ impl Eye<'_> {
     }
 
     /// Pounds a year that teams and machines cost on the fields of a tract, of all that is paid for
-    /// work there.
+    /// work there. Whoever minds them is paid like other hands and is not in it.
     fn machines(&self, gate: &Gate, v: &Verdict, g: &Ground) -> f64 {
         let lay = &self.f.lay;
+        let wage = gate.tf.wage as f64;
         let of = |c: u16, ha: f64| -> f64 {
             let crop = &lay.crops[c as usize];
             (0..JOBS)
@@ -588,7 +591,7 @@ impl Eye<'_> {
                     let tool = &gate.tf.tools[job];
                     let h = lay.helpers.get(tool.helper as usize)?;
                     let level = if job == THRESHING { 1.0 } else { self.p.level as f64 };
-                    Some(crop.hours[job] as f64 * h.share as f64 * level * tool.cost as f64 * ha)
+                    Some(crop.hours[job] as f64 * h.share as f64 * level * without_hands(h, tool, wage) * ha)
                 })
                 .sum()
         };
@@ -728,7 +731,7 @@ impl Eye<'_> {
                 v.feeds[0] = (g_(&LIME_T) * sour * fields) as f32;
             } else {
                 v.marl = 1.0 / g_(&COURSE_YEARS) as f32;
-                v.hours += (g_(&MARL_HOURS) * sour * fields) as f32 * v.marl;
+                v.marl_hours = (g_(&MARL_HOURS) * sour * fields) as f32 * v.marl;
             }
         }
 

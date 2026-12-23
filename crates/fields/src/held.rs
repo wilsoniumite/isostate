@@ -51,6 +51,8 @@ pub struct Small {
     /// of theirs which is common.
     pub ha: f32,
     pub common: f32,
+    /// Hectares of commons that their beasts graze.
+    pub grazes: f32,
 
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
@@ -101,7 +103,7 @@ pub struct Held {
     /// How much of what its ground asked for it has done, over some months. It gets as much less
     /// of what the ground bears.
     pub care: f32,
-    /// Hours of clearing that it still has before it.
+    /// Hours of clearing, grubbing and marling that it still has before it.
     pub clears: f32,
     /// Pounds that have come of it in about a year.
     pub brings: f32,
@@ -135,6 +137,11 @@ impl Small {
         &mut self.held[at]
     }
     pub fn owned(&self) -> f32 { self.held.iter().map(|h| h.owned).sum::<f32>() + self.open[1] }
+    /// So many hours of work on the ground itself fall to all of them, by what each holds.
+    pub fn falls_to(&mut self, hours: f32) {
+        let ha = self.holds().max(1e-6);
+        for h in &mut self.held { h.clears += hours * h.ha / ha; }
+    }
     fn holds(&self) -> f32 { self.held.iter().map(|h| h.ha).sum() }
 }
 
@@ -359,6 +366,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
         grass += own * (g[PASTURE] + 0.35 * g[PLOUGH] + 0.6 * g[MEADOW]);
         common += on_common * g[COMMON];
     }
+    s.grazes = common;
     (s.ha, s.common) = (ha, if grass + common > 0.0 { common / (grass + common) } else { 0.0 });
     let cows: f32 = lay.herds.iter().enumerate().map(|(h, k)| s.heads[h] * k.hours).sum::<f32>();
     s.a_hectare = if ha > 0.0 { (hours_a_year + cows * (1.0 - s.common)) / ha } else { 0.0 };
@@ -648,7 +656,8 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
     rich.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut next = 0;
     // Pounds for a million kilocalories of the cheapest corn.
-    let bread = lay.corn.iter().filter(|c| c.1 > 0.0).map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min) / 3.0;
+    let food = cost::food_in(look.facts);
+    let bread = lay.corn.iter().map(|(k, _)| tf.price(*k) / food[lay.goods[*k as usize].index()]).filter(|p| *p > 0.0 && p.is_finite()).fold(f64::INFINITY, f64::min);
     if !bread.is_finite() { return; }
     for h in s.held.iter_mut().filter(|h| h.owned > 0.1) {
         let Some(g) = look.board.groups.get(h.group).filter(|g| g.hungry_months > 1.0) else { continue };
@@ -825,8 +834,7 @@ pub(crate) fn stumps(f: &mut Fields, look: &Look, i: usize) {
     let own = due * f.farms[i].own;
     let Some(tf) = f.towns.get_mut(f.town_of[i] as usize) else { return };
     tf.backlog += due - own;
-    let ha = tf.small.holds().max(1e-6);
-    for h in &mut tf.small.held { h.clears += own * h.ha / ha; }
+    tf.small.falls_to(own);
 }
 
 /// Turns so much wild ground of a tract into a holding: most of it under the spade, some grass

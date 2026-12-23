@@ -269,7 +269,7 @@ impl Load {
 /// Puts the hands and the machines of each town to its work, the most pressing first, and
 /// finds out what share of each job is done today. The great farm and the families each have
 /// their own work and their own hands. The teams and machines are the great farm's and go to
-/// both, to each as far as it needs them; what they eat for the families is owed for.
+/// both, to each as far as it needs them; what they cost for the families is owed for.
 pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let Fields { towns, lay, .. } = f;
     let lay = &*lay;
@@ -353,9 +353,15 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 }
                 asked[(job == BEASTS) as usize] += hand * theirs;
                 (tf.got[job], tf.small.got[job]) = (got[0], got[1]);
-                // So much of the work with teams was done, and so much of that for families.
+                // So much of the work with teams was done, for the one and for the other.
                 let [ours, own] = [got[0] * (1.0 - theirs), got[1] * theirs];
-                let (got, theirs) = (ours + own, if ours + own > 0.0 { own / (ours + own) } else { 0.0 });
+                // They owe for it what a team and its plough really cost, and more than the great farm,
+                // because each has it for a few days only. By the same they reckon what ground is
+                // worth to them ([`held::would_hold`]).
+                if let Some((h, _)) = mean {
+                    tf.small.owes += done * own * without_hands(h, &tool, tf.wage as f64) as f32 * (1.0 + look.given(&SMALL_DEARER) as f32);
+                }
+                let got = ours + own;
                 for (h, hours) in runs {
                     // What nobody had the hands for is left to the next.
                     machines[h.good as usize] += hours * (1.0 - got);
@@ -365,10 +371,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                         let mut wants = n * hours;
                         for (g, times) in feed(lay, g) {
                             let takes = (wants * times).min((look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0));
-                            if takes > 0.0 {
-                                used.add(g, takes);
-                                if let Some(k) = lay.good(g) { tf.small.owes += takes * tf.prices[k as usize] * theirs; }
-                            }
+                            if takes > 0.0 { used.add(g, takes); }
                             wants -= takes / times;
                             if wants <= 0.0 { break; }
                         }

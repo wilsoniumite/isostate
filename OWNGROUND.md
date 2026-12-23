@@ -24,7 +24,8 @@ in is divided by `own`.
   (`Board::holdings`). `people` gives as many as bear more than rest, the hours between meals first, and
   offers the others for hire at what they bear at home.
 - **Neighbours** help each other. Who gave less than his ground asked gets as much less of what it bears.
-- **Teams** are the great farm's; what they eat for families is owed, and paid in corn at the threshing.
+- **Teams** are the great farm's. What they cost, wear and all, is owed and paid in corn at the threshing.
+  So is bought dung and lime. Marl they dig themselves.
 - **The harvest** goes into the family's own store. Wheat and rye are ground at home. They eat from
   there first, buy what is lacking, and sell a part each week of what will be left over at the next
   harvest. Whoever lives from a field sows his bread first.

@@ -79,8 +79,11 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     crate::held::stumps(f, look, i);
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
     if let Some(t) = f.towns.get_mut(holds.index()) {
-        let all = t.backlog + v.hours;
-        if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * v.hours) / all; }
+        // Whoever works a field digs the marl for it.
+        t.small.falls_to(v.marl_hours * v.own);
+        let hours = v.hours + v.marl_hours * (1.0 - v.own);
+        let all = t.backlog + hours;
+        if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * hours) / all; }
         t.backlog = all;
         t.won += won;
     }
