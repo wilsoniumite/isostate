@@ -29,7 +29,8 @@
 #
 # What nobody built never fades: `fades_years` of a million says so.
 #
-# HELD AGAINST 1830 (design page 8: a ton cost 7.5 pence a mile by wagon, 2 by river or canal,
+# HELD AGAINST 1830 (E. Alvarez-Palau, D. Bogart, M. Satchell and L. Shaw-Taylor 2024, tables 1
+# and C1, as on design page 8: a ton cost 7.5 pence a mile by wagon, 2 by river or canal,
 # a sixth of a penny by sea; 14 pence on or off at a wharf, 23 in a harbour). With 2.4 pence
 # for an hour's work, oats at nine pounds a tonne, hay at four, a horse at twenty pounds:
 #
@@ -219,7 +220,8 @@ fades_years = 40
 betters = ["path", "dirt_road"]
 knows = ["gravel_roads"]
 mark = "unchecked"
-source = "from memory of the turnpikes and McAdam: one in thirty was wished for, one in ten was found"
+marks = { "carriers.0.km_an_hour" = "read_before" }
+source = "from memory of the turnpikes and McAdam: one in thirty was wished for, one in ten was found. On foot: 0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015)"
 
 [[way.carriers]]
 key = "on_foot"
@@ -441,7 +443,8 @@ fades_years = 90
 betters = ["path", "dirt_road", "gravel_road", "stone_road"]
 knows = ["tarred_road"]
 mark = "unchecked"
-source = "from memory: two lanes; where concrete is not yet known the line finder has to go round or by ferry"
+marks = { "carriers.0.km_an_hour" = "read_before" }
+source = "from memory: two lanes; where concrete is not yet known the line finder has to go round or by ferry. On foot: 0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015)"
 
 [[way.carriers]]
 key = "on_foot"
@@ -1020,7 +1023,7 @@ tightest_m = 500
 metre = {}
 fades_years = 1000000
 mark = "unchecked"
-source = "from memory; what a harbour takes is in the loading, and quays and docks lower it"
+source = "from memory; what a harbour takes is in the loading, and quays and docks lower it. Loading a motor ship: 5.83 dollars a ton in 1956 (M. Levinson, The Box, through summaries), at a docker's 2.50 an hour, which is from memory"
 
 [[way.carriers]]
 key = "sailing_ship"
@@ -1096,7 +1099,7 @@ crew = 15
 craft = "seaman"
 burns = { diesel = 0.038 }
 climb = 900
-load_hours_t = 4.5
+load_hours_t = 2.3
 fills_t_day = 3000000
 knows = ["motor_ship"]
 
@@ -1129,7 +1132,8 @@ deepest_cut_m = 14
 fades_years = 150
 knows = ["steam_railway"]
 mark = "unchecked"
-source = "design page 8: slopes about 1 in 100, 1 in 40 at the steepest; curves from memory, a main line wants three times this"
+marks = { steepest = "read_before", tightest_m = "read_before" }
+source = "design page 8: slopes about 1 in 100, 1 in 40 at the steepest; curves from memory, a main line wants three times this. Read since: 1 in 37.7 at Lickey, 1 in 100 for a main line (Settle to Carlisle); curves of 190 m at Semmering, 264 on the Brenner and 300 on the Gotthard (their pages in Wikipedia)"
 
 [[way.carriers]]
 key = "early_goods_train"

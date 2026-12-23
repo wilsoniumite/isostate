@@ -30,7 +30,8 @@ in_use = [["yarn"]]
 craft = "spinning"
 wikipedia = "Cromford Mill"
 mark = "unchecked"
-source = "From memory: Cromford, 1771."
+marks = { year = "read_before" }
+source = "From memory: Cromford, 1771. Year: 1771, Arkwright's mill at Cromford, the first successful water-frame spinning factory (Poni, 'Die Seidenmühle', Wissenschaftskolleg Jahrbuch 1985/86; Wikipedia, 'Cromford Mill' and 'Edmund Cartwright')"
 
 [[idea]]
 key = "spinning_mule"

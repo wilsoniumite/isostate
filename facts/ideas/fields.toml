@@ -13,7 +13,8 @@ effects = [
 ]
 wikipedia = "Norfolk four-course system"
 mark = "chosen"
-source = "From memory: Weston's book of 1645. Effects a guess: about a fifth of English ploughland lay fallow in 1750 where a third had, as remembered from Overton."
+marks = { year = "read_before" }
+source = "From memory: Weston's book of 1645. Effects a guess: about a fifth of English ploughland lay fallow in 1750 where a third had, as remembered from Overton. Year: by about 1645 at the latest, when Richard Weston described turnips and clover sown in place of fallow in Flanders and Brabant; no work read gives the first year there (Wikipedia, 'Richard Weston (canal builder)'; Mingay, review of Overton, Agricultural Revolution in England 1500-1850 (1996), Reviews in History no. 12)"
 
 [[idea]]
 key = "seed_drill"
@@ -68,7 +69,8 @@ in_use = [["wheat", "barley", "oats", "rye", "maize", "rice", "millet"], ["cast_
 craft = "farm_machines"
 wikipedia = "Reaper"
 mark = "unchecked"
-source = "From memory: Bell, 1828; McCormick, 1831."
+marks = { year = "read_before" }
+source = "From memory: Bell, 1828; McCormick, 1831. Year: Patrick Bell's reaper used with success in the harvest, 1828; McCormick's trials 1831 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "soil_chemistry"
@@ -146,7 +148,8 @@ in_use = [["petrol", "lamp_oil", "fuel_oil"], ["steel"]]
 craft = "farm_machines"
 wikipedia = "Tractor"
 mark = "unchecked"
-source = "From memory: Charter in Chicago, 1889."
+marks = { year = "read_before" }
+source = "From memory: Charter in Chicago, 1889. Year: John Charter's petrol engines on Rumely traction-engine chassis, built at Sterling, Illinois, to drive threshers in South Dakota, about 1889 (Wikipedia, 'Tractor'; 'John Charter: charter member', Farm Collector (2014))"
 
 [[idea]]
 key = "milking_machine"
@@ -171,7 +174,8 @@ effects = [
 ]
 wikipedia = "Hybrid seed"
 mark = "chosen"
-source = "From memory: The first hybrid maize sold, about 1925. Effect a guess, larger for maize, which gained most."
+marks = { year = "read_before" }
+source = "From memory: The first hybrid maize sold, about 1925. Effect a guess, larger for maize, which gained most. Year: 1925, hybrid seed corn first sold, Wallace's Copper Cross, after its trial of 1924 (Iowa's corn was 0.7 per cent hybrid in 1933) (Sutch, 'Henry Agard Wallace, the Iowa corn yield tests, and the adoption of hybrid corn', NBER Working Paper 14141 (2008))"
 
 [[idea]]
 key = "combine"
@@ -245,7 +249,8 @@ in_use = [["tractor"], ["integrated_circuit", "microprocessor"]]
 craft = "farm_machines"
 wikipedia = "Precision agriculture"
 mark = "unchecked"
-source = "From memory: Tractors that steer themselves, sold from about 1999."
+marks = { year = "read_before" }
+source = "From memory: Tractors that steer themselves, sold from about 1999. Year: AutoFarm's RTK AutoSteer sold to farmers from 1999 (NASA Spinoff (2006); John Deere's AutoTrac from 2002 (IEEE Spectrum))"
 
 [[idea]]
 key = "gene_editing"

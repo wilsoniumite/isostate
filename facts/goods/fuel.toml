@@ -15,7 +15,7 @@
 #                                    fuel oil 40.5     uranium fuel 3,900,000
 #
 # What reaches the room is less, and `serves.warmth` holds that: an open grate keeps about
-# a fifth, a stove half, a boiler with radiators four fifths.
+# an eighth (0.117, see coal), a stove half, a boiler with radiators four fifths.
 
 # ================================================================ coal and peat
 
@@ -25,11 +25,12 @@ family = "fuel"
 weight_kg = 1000
 bulk_m3 = 1.2
 travels = "loose"
-serves = { warmth = 6 }
+serves = { warmth = 3.2 }
 wikipedia = "Coal"
 burns = { mj = 27000, reaches_c = 1500, smoke = 1.0, carbon = 0.55, ash = 0.1, sulphur = 0.018, blown_c = 1600 }
 mark = "unchecked"
-source = "any that burns, 27 GJ a tonne; a grate keeps a fifth of it. As a fuel, from memory: English glass cones and puddling furnaces reached 1,400 to 1,500 with it"
+marks = { serves = "worked_out" }
+source = "any that burns, 27 GJ a tonne. As a fuel, from memory: English glass cones and puddling furnaces reached 1,400 to 1,500 with it. Warmth: an open fire kept 0.117 of the heat in the room, between a sixth at the most (B. Franklin, An Account of the New-Invented Pennsylvanian Fire-Places, 1744) and a fifteenth (Count Rumford, Essays, 1796, pp. 308-321); a fifth to a quarter came only with Rumford's own narrow fireplace"
 
 [[good]]
 key = "coking_coal"
@@ -37,11 +38,12 @@ family = "fuel"
 weight_kg = 1000
 bulk_m3 = 1.2
 travels = "loose"
-serves = { warmth = 6 }
+serves = { warmth = 3.4 }
 wikipedia = "Metallurgical coal"
 burns = { mj = 29000, reaches_c = 1500, smoke = 0.9, carbon = 0.62, ash = 0.08, sulphur = 0.012, blown_c = 1600 }
 mark = "unchecked"
-source = "29 GJ a tonne; softens and cakes in the oven, which other coals do not. As a fuel, from memory: a little more heat than other coals"
+marks = { serves = "worked_out" }
+source = "29 GJ a tonne; softens and cakes in the oven, which other coals do not. As a fuel, from memory: a little more heat than other coals. Warmth: an open fire kept 0.117 of the heat in the room, between a sixth at the most (B. Franklin, An Account of the New-Invented Pennsylvanian Fire-Places, 1744) and a fifteenth (Count Rumford, Essays, 1796, pp. 308-321); a fifth to a quarter came only with Rumford's own narrow fireplace"
 
 [[good]]
 key = "brown_coal"
@@ -50,11 +52,12 @@ weight_kg = 1000
 bulk_m3 = 1.35
 half_spoiled_days = 700
 travels = "loose"
-serves = { warmth = 2.5 }
+serves = { warmth = 1.5 }
 wikipedia = "Lignite"
 burns = { mj = 13000, reaches_c = 1100, smoke = 0.9, carbon = 0.25, ash = 0.08, sulphur = 0.012, blown_c = 1200 }
 mark = "unchecked"
-source = "partly dried, 13 GJ a tonne; crumbles and may catch fire when it is stored. As a fuel, from memory: partly dried"
+marks = { serves = "worked_out" }
+source = "partly dried, 13 GJ a tonne; crumbles and may catch fire when it is stored. As a fuel, from memory: partly dried. Warmth: an open fire kept 0.117 of the heat in the room, between a sixth at the most (B. Franklin, An Account of the New-Invented Pennsylvanian Fire-Places, 1744) and a fifteenth (Count Rumford, Essays, 1796, pp. 308-321); a fifth to a quarter came only with Rumford's own narrow fireplace"
 
 [[good]]
 key = "peat"
@@ -62,11 +65,12 @@ family = "fuel"
 weight_kg = 1000
 bulk_m3 = 2.8
 travels = "loose"
-serves = { warmth = 2.8 }
+serves = { warmth = 1.6 }
 wikipedia = "Peat"
 burns = { mj = 14000, reaches_c = 1000, smoke = 0.5, carbon = 0.22, ash = 0.05, sulphur = 0.003, blown_c = 1200 }
 mark = "unchecked"
-source = "air-dried turf, a third water, 14 GJ a tonne. As a fuel, from memory: a third water; bricks and salt were burnt and boiled with it, hardly glass"
+marks = { serves = "worked_out" }
+source = "air-dried turf, a third water, 14 GJ a tonne. As a fuel, from memory: a third water; bricks and salt were burnt and boiled with it, hardly glass. Warmth: an open fire kept 0.117 of the heat in the room, between a sixth at the most (B. Franklin, An Account of the New-Invented Pennsylvanian Fire-Places, 1744) and a fifteenth (Count Rumford, Essays, 1796, pp. 308-321); a fifth to a quarter came only with Rumford's own narrow fireplace"
 
 [[recipe]]
 key = "peat.cut"
@@ -125,13 +129,14 @@ source = "28.5 GJ a tonne, no smoke; will not burn in an open grate. As a fuel, 
 key = "charcoal.clamp"
 makes = { charcoal = 1.0 }
 takes = { firewood = 5.6 }
-hours = { tending = 26.0, hauling = 6.0 }
+hours = { tending = 57.4, hauling = 14.0 }
 moves = [{ tonnes = 6.6, along_m = 60, up_m = 1 }]
 craft = "founder"
 at_home = true
 days = 12
 mark = "unchecked"
-source = "a round stack under turf, watched day and night: 17 to 20 of charcoal from 100 of air-dry wood. Reckoned at two colliers with several stacks, some 100 t a season"
+marks = { hours = "read_before" }
+source = "a round stack under turf, watched day and night: 17 to 20 of charcoal from 100 of air-dry wood. Reckoned at two colliers with several stacks, some 100 t a season. Hours: two and a half days' work for a cord of 1,814 kg, stack built, watched and drawn, are 13.8 hours a tonne of wood and 77 a tonne of charcoal with what is carried here, no felling (B. Devereaux, Iron, How Did They Make It, part II, 2020, after D. Sim and I. Ridge, Iron for the Eagles, 2002): the larger works of dedicated colliers, and a collier alone took three to four times as long. The same essay has 7 tonnes of wood as usual and 4 as the best, so 5.6 stays"
 
 [[recipe]]
 key = "charcoal.kiln"
@@ -178,9 +183,9 @@ source = "burnt in long heaps in the open like charcoal"
 [[recipe]]
 key = "coke.beehive"
 makes = { coke = 1.0 }
-takes = { coking_coal = 1.6 }
+takes = { coking_coal = 1.89 }
 hours = { tending = 2.2, hauling = 1.2, judging = 0.05 }
-moves = [{ tonnes = 2.6, along_m = 50, up_m = 3 }]
+moves = [{ tonnes = 2.9, along_m = 50, up_m = 3 }]
 craft = "founder"
 plant = "coke_ovens"
 runs_a_year = 10000
@@ -190,7 +195,8 @@ days = 3
 knows = ["coke_iron"]
 joins = true
 mark = "unchecked"
-source = "five to six tonnes of coal an oven, drawn after two or three days by hand; gas and tar burn off at the top"
+marks = { takes = "read_before" }
+source = "five to six tonnes of coal an oven, drawn after two or three days by hand; gas and tar burn off at the top. Coal: a hundred pounds gave 53 of coke in an English oven of the 1840s (F. Overman, The Manufacture of Iron, 1851, pp. 125-128)"
 
 [[recipe]]
 key = "coke.by_product"
@@ -257,7 +263,7 @@ common = 1950
 wikipedia = "Natural gas"
 burns = { mj = 36000, reaches_c = 1650, smoke = 0.0 }
 mark = "unchecked"
-source = "one measure is a thousand cubic metres, 36 GJ, of which a boiler gives the rooms four fifths. As a fuel, from memory: a thousand cubic metres"
+source = "one measure is a thousand cubic metres, 36 GJ, of which a boiler gives the rooms four fifths. As a fuel, from memory: a thousand cubic metres. Boilers as they stood in British homes gave 0.49 of it in 1970 and 0.825 in 2011 (UK housing energy fact file 2013, p. 47); one number has to do for all years here"
 
 [[recipe]]
 key = "town_gas.retort"
@@ -460,16 +466,16 @@ source = "dipped by bucket from wells dug by hand where oil shows, as at Baku an
 [[recipe]]
 key = "crude_oil.well"
 makes = { crude_oil = 1.0, natural_gas = 0.06 }
-hours = { tending = 4.6, hauling = 1.0, judging = 0.13 }
+hours = { tending = 3.1, hauling = 0.7, judging = 0.08 }
 craft = "machine_hand"
 power_kwh = 12
 plant = "oil_well"
-runs_a_year = 1500
+runs_a_year = 259
 wears = { pipes = 0.004, timber = 0.002, rope = 0.0004 }
 knows = ["oil_still", "deep_boring"]
 mark = "unchecked"
-marks = { hours = "read_before" }
-source = "pumped from some hundred metres; a middling well gives 4 to 5 t a day. The gas is what is caught, not what comes up. Hours: 6,695 men pumped and gauged 3.3 million tonnes in 1880, 6.1 hours a tonne with the crew of the well (S. F. Peckham, Report on Petroleum, Tenth Census of the United States, vol. 10, 1884, pp. 140-147); the day of ten hours is assumed"
+marks = { hours = "read_before", runs_a_year = "read_before" }
+source = "pumped from some hundred metres; 0.71 t a day from each well in Pennsylvania in 1880, old and new together (Peckham, pp. 140 and 143), and 1.7 t in the whole of the United States in 1954. The gas is what is caught, not what comes up. Hours: 6,695 men pumped and gauged 3.3 million tonnes in 1880, 6.1 hours a tonne, of which 2.2 are the crew of the well as it stands among the builds (S. F. Peckham, Report on Petroleum, Tenth Census of the United States, vol. 10, 1884, pp. 140-147); the day of ten hours is assumed"
 
 [[recipe]]
 key = "crude_oil.flooded"

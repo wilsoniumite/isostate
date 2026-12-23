@@ -34,8 +34,10 @@ density = 1.35
 shows = true
 key_ground = true
 wanted_for = "C"
+royalty = 0.022
 mark = "unchecked"
-source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. Royalty: 5 1/3 pence a ton on 19s 9d at the pit in Britain in 1924 (Hansard, 14 May and 2 July 1925)"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.92, 0.85, 0.72]
@@ -53,8 +55,10 @@ density = 1.35
 shows = true
 key_ground = true
 wanted_for = "C"
+royalty = 0.022
 mark = "unchecked"
-source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. It comes to the surface like its kin: the coal of Coalbrookdale and of west Durham was first dug where it cropped out"
+marks = { royalty = "read_before" }
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. It comes to the surface like its kin: the coal of Coalbrookdale and of west Durham was first dug where it cropped out. Royalty: 5 1/3 pence a ton on 19s 9d at the pit in Britain in 1924 (Hansard, 14 May and 2 July 1925)"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.92, 0.85, 0.74]
@@ -72,8 +76,10 @@ density = 1.25
 shows = true
 key_ground = true
 wanted_for = "C"
+royalty = 0.022
 mark = "unchecked"
-source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. Royalty: 5 1/3 pence a ton on 19s 9d at the pit in Britain in 1924 (Hansard, 14 May and 2 July 1925)"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.95, 0.9, 0.8]
@@ -91,8 +97,10 @@ density = 1.5
 shows = true
 key_ground = true
 wanted_for = "C"
+royalty = 0.022
 mark = "unchecked"
-source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. Royalty: 5 1/3 pence a ton on 19s 9d at the pit in Britain in 1924 (Hansard, 14 May and 2 July 1925)"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.94, 0.87, 0.75]
@@ -132,8 +140,10 @@ density = 3.6
 shows = true
 key_ground = true
 wanted_for = "Fe"
+royalty = 0.17
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: American iron ore in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a mine on its owner's land pays none"
 [[ore.formed]]
 origin = "banded_iron"
 grade = [0.92, 0.55, 0.42]
@@ -160,8 +170,10 @@ density = 3.8
 shows = true
 key_ground = true
 wanted_for = "Fe"
+royalty = 0.17
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: American iron ore in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a mine on its owner's land pays none"
 [[ore.formed]]
 origin = "banded_iron"
 grade = [0.65, 0.45, 0.35]
@@ -196,8 +208,10 @@ density = 3.3
 shows = true
 key_ground = true
 wanted_for = "Fe"
+royalty = 0.059
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: that of the ironstone of Cleveland in the 1920s (Hansard, 30 June 1925 and 31 May 1938)"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.85, 0.65, 0.45]
@@ -224,8 +238,10 @@ density = 2.7
 shows = true
 key_ground = true
 wanted_for = "Fe"
+royalty = 0.059
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: that of the ironstone of Cleveland in the 1920s (Hansard, 30 June 1925 and 31 May 1938)"
 [[ore.formed]]
 origin = "shallow_sea_iron"
 grade = [0.7, 0.55, 0.4]
@@ -262,8 +278,10 @@ density = 2.7
 shows = true
 key_ground = true
 wanted_for = "Cu"
+royalty = 0.02
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: American copper in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a mine on its owner's land pays none"
 [[ore.formed]]
 origin = "porphyry"
 grade = [0.034, 0.019, 0.0086]
@@ -306,8 +324,10 @@ density = 2.7
 shows = true
 key_ground = true
 wanted_for = "Cu"
+royalty = 0.02
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: American copper in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a mine on its owner's land pays none"
 [[ore.formed]]
 origin = "rift_shale"
 grade = [0.05, 0.029, 0.0143]
@@ -336,8 +356,10 @@ density = 2.9
 shows = true
 key_ground = false
 wanted_for = "Pb"
+royalty = 0.1
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Royalty: American lead and zinc in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a mine on its owner's land pays none"
 [[ore.formed]]
 origin = "limestone_lead"
 grade = [0.077, 0.0385, 0.019]
@@ -372,8 +394,10 @@ density = 2.9
 shows = true
 key_ground = false
 wanted_for = "Zn"
+royalty = 0.1
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.1.grade.1" = "read_before", royalty = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary, by vents on the sea floor: 3.17 in 100 zinc, the middle of 456 deposits of the Kuroko kind (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.60 in clean ore; the rich and the lean are moved by as much as it was. The other kind there, with lead, has 5.8 (44 deposits). Royalty: American lead and zinc in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a mine on its owner's land pays none"
 [[ore.formed]]
 origin = "limestone_lead"
 grade = [0.166, 0.083, 0.041]
@@ -384,7 +408,7 @@ across_km2 = [0.5, 40]
 share = 0.004
 [[ore.formed]]
 origin = "sea_floor_vent"
-grade = [0.2, 0.1, 0.05]
+grade = [0.106, 0.053, 0.0265]
 split = [0.2, 0.45, 0.35]
 depth_m = [0, 1500]
 thick_m = [5, 60]
@@ -409,10 +433,11 @@ shows = true
 key_ground = false
 wanted_for = "Ag"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.0.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary vein: 121 grams of silver in a tonne, the middle of 27 deposits of the Creede kind (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.58 in clean ore; the rich and the lean are moved by as much as it was"
 [[ore.formed]]
 origin = "vein"
-grade = [0.0017, 0.0006, 0.0002]
+grade = [0.0006, 0.00021, 0.00007]
 split = [0.1, 0.35, 0.55]
 depth_m = [0, 1000]
 thick_m = [0.3, 5]
@@ -439,10 +464,11 @@ shows = true
 key_ground = false
 wanted_for = "Sn"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.0.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary vein: 1.27 in 100 tin, the middle of 43 deposits (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.73 of tin in clean ore; the rich and the lean are moved by as much as it was"
 [[ore.formed]]
 origin = "collision_granite"
-grade = [0.0165, 0.0083, 0.0035]
+grade = [0.0346, 0.0174, 0.0073]
 split = [0.1, 0.4, 0.5]
 depth_m = [0, 1000]
 thick_m = [3, 60]
@@ -497,7 +523,8 @@ shows = true
 key_ground = false
 wanted_for = "Au"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.1.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary, by hot springs: 7.4 grams in a tonne, the middle of 41 veins of the Comstock kind (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.895 in clean ore; the rich and the lean are moved by as much as it was; large lean bodies are not in that count"
 [[ore.formed]]
 origin = "vein"
 grade = [0.000025, 0.000008, 0.0000025]
@@ -508,7 +535,7 @@ across_km2 = [0.1, 5]
 share = 0.0011
 [[ore.formed]]
 origin = "hot_spring"
-grade = [0.000012, 0.000004, 0.000001]
+grade = [0.000025, 0.0000083, 0.0000021]
 split = [0.08, 0.37, 0.55]
 depth_m = [0, 600]
 thick_m = [5, 100]
@@ -535,10 +562,11 @@ shows = true
 key_ground = false
 wanted_for = "Ni"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.0.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary: 1.0 in 100 nickel, the middle of 85 deposits of three kinds (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.25 in clean ore; the rich and the lean are moved by as much as it was"
 [[ore.formed]]
 origin = "dark_melt_body"
-grade = [0.12, 0.055, 0.022]
+grade = [0.087, 0.04, 0.016]
 split = [0.1, 0.4, 0.5]
 depth_m = [0, 2000]
 thick_m = [5, 100]
@@ -603,10 +631,11 @@ shows = true
 key_ground = false
 wanted_for = "Cr"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.0.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary, in old sea floor: 46 in 100 chromium oxide, the middle of 174 deposits (USGS Bulletin 1693, model 8b), at 0.42 of chromium in clean ore. The rich part is a guess between that and pure"
 [[ore.formed]]
 origin = "sea_floor_on_land"
-grade = [0.85, 0.5, 0.25]
+grade = [0.92, 0.75, 0.375]
 split = [0.3, 0.4, 0.3]
 depth_m = [0, 1000]
 thick_m = [2, 40]
@@ -661,10 +690,11 @@ shows = true
 key_ground = false
 wanted_for = "Al"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.0.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary: 48 in 100 alumina, the middle of 163 deposits (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.517 in clean ore. The rich part is a guess between that and pure"
 [[ore.formed]]
 origin = "tropical_soil"
-grade = [0.92, 0.78, 0.55]
+grade = [0.97, 0.93, 0.66]
 split = [0.3, 0.45, 0.25]
 depth_m = [0, 30]
 thick_m = [2, 12]
@@ -901,10 +931,11 @@ shows = false
 key_ground = false
 wanted_for = "P"
 mark = "unchecked"
-source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+marks = { "formed.0.grade.1" = "read_before" }
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand. Ordinary: 27.4 in 100 phosphoric acid, the middle of 78 deposits (USGS Open-File Report 93-280, 1993, the data of Bulletin 1693), at 0.329 in clean ore. The rich part is a guess between that and pure"
 [[ore.formed]]
 origin = "upwelling_sea"
-grade = [0.9, 0.67, 0.42]
+grade = [0.93, 0.83, 0.52]
 split = [0.2, 0.45, 0.35]
 depth_m = [0, 100]
 thick_m = [1, 12]
@@ -1332,8 +1363,10 @@ hardness = 3
 density = 2.6
 shows = true
 key_ground = true
+royalty = 0.02
 mark = "unchecked"
-source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+marks = { royalty = "read_before" }
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3. Royalty: American limestone in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a quarry on its owner's land pays none"
 [[ore.formed]]
 origin = "ordinary_rock"
 grade = [0.95, 0.85, 0.65]
@@ -1387,8 +1420,10 @@ hardness = 1.8
 density = 1.9
 shows = true
 key_ground = false
+royalty = 0.03
 mark = "unchecked"
-source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+marks = { royalty = "read_before" }
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3. Royalty: American clay in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a pit on its owner's land pays none"
 [[ore.formed]]
 origin = "ordinary_rock"
 grade = [0.95, 0.85, 0.7]
@@ -1406,8 +1441,10 @@ hardness = 2.2
 density = 2.1
 shows = true
 key_ground = true
+royalty = 0.03
 mark = "unchecked"
-source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+marks = { royalty = "read_before" }
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. Royalty: American clay in 1909 (Thirteenth Census of the United States, vol. XI, table 3), a floor, since a pit on its owner's land pays none"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.93, 0.82, 0.65]

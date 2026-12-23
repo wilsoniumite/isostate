@@ -58,6 +58,8 @@ pub struct Element {
     /// Share of the crust by weight.
     pub crust: f64,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -82,6 +84,8 @@ pub struct Mineral {
     /// Other elements it usually carries, as shares by weight.
     pub traces: Bill,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -107,7 +111,12 @@ pub struct Ore {
     pub shows: bool,
     /// Something many other goods need: named first on the card of a region.
     pub key_ground: bool,
+    /// What whoever holds the ground gets of the price at the pit, as a share, where this ore
+    /// has a custom of its own. Nought: the usual (`cost::given::ROYALTY`).
+    pub royalty: f64,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -193,6 +202,8 @@ pub struct Rock {
     /// Its colour in cliffs and in the cut, as "#a89f91".
     pub ink: String,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -234,6 +245,8 @@ pub struct Material {
     /// `knows` there.
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -261,6 +274,8 @@ pub struct Process {
     pub helped_by: Vec<String>,
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -317,7 +332,8 @@ pub struct Good {
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
-    /// Fields that are surer than the rest of the entry, by name, as in a recipe.
+    /// Fields that are surer than the rest of the entry, by name, as in a recipe. One number of
+    /// several goes by the way to it: `"takes.charcoal"`, `"formed.0.grade.1"`.
     pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
@@ -567,6 +583,8 @@ pub struct PropertyRecipe {
     /// Materials that will not do here, whatever their numbers say.
     pub never: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -628,6 +646,8 @@ pub struct Build {
     /// How much warmth a room of it loses, beside a brick cottage at 1.
     pub leaks_warmth: f64,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -751,6 +771,8 @@ pub struct Helper {
     pub upkeep_share: f64,
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -777,6 +799,8 @@ pub struct Trade {
     /// Learnt at home from one's parents.
     pub at_home: bool,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -804,6 +828,8 @@ pub struct Want {
     /// How readily one good stands in for another within it: 1 is little, 8 is freely.
     pub swaps: f64,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -826,6 +852,8 @@ pub struct Idea {
     pub effects: Vec<Effect>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -862,6 +890,8 @@ pub struct Answer {
     pub year: Option<i32>,
     pub effects: Vec<Effect>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -893,6 +923,8 @@ pub struct WayKind {
     pub betters: Vec<String>,
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -948,6 +980,8 @@ pub struct Crop {
     pub waits_years: f64,
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -1023,6 +1057,8 @@ pub struct Herd {
     pub walks_km: f64,
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -1045,6 +1081,8 @@ pub struct Plant {
     /// Which of the old lands it began on, 0 to 7, for lands that drifted apart.
     pub home: Vec<u8>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -1067,5 +1105,7 @@ pub struct Animal {
     pub bears_people: f64,
     pub home: Vec<u8>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }

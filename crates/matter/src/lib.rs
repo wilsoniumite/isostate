@@ -258,6 +258,24 @@ pub fn ways_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Te
     closing::close(all, known, terms, &[]).recipes
 }
 
+/// Hours of common work in putting up a build of size 1, everything in it followed back to land
+/// and hands, by the cheapest known way of each part, or of one stuff wherever that will do. What
+/// it costs to own is another question.
+/// None for one that cannot be built with what is known.
+pub fn builds_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, builds: &[BuildId], of: Option<MaterialId>) -> Vec<Option<Raised>> {
+    closing::raised(all, known, terms, builds, of)
+}
+
+/// What a build takes to put up, in hours of common work.
+#[derive(Clone, Debug, Default)]
+pub struct Raised {
+    pub hours: f64,
+    /// Of them the putting up itself.
+    pub work: f64,
+    /// Each part, what it is built of where a property asked for it, and its hours.
+    pub parts: Vec<(String, Option<MaterialId>, f64)>,
+}
+
 /// What `costs_in_hours` has to be told about people and ground. By default, what holds
 /// where nobody has said anything else (`givens`).
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -297,4 +315,6 @@ pub struct TrialAnswer {
     /// Tonnes of it. None when no amount would do.
     pub tonnes: Option<f64>,
     pub hours: f64,
+    /// How thick, in metres, where it is thickest: for walls and plates.
+    pub thick_m: f64,
 }

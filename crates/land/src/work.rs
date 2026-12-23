@@ -231,11 +231,17 @@ pub(crate) fn street_share(land: &Land, street: StreetId, edge: &Ring) -> f64 {
     if looks == 0 { 0.0 } else { hits as f64 / looks as f64 }
 }
 
+/// Hours to carry a cubic metre of earth so far: a stage by barrow, and what is left by cart.
+pub fn carry_hours(givens: &Givens, metres: f64) -> f64 {
+    let wheeled = metres.clamp(0.0, givens.get(&STAGE_M));
+    (wheeled * givens.get(&WHEEL_HOURS) + (metres - wheeled).max(0.0) * givens.get(&CART_HOURS)) / 100.0
+}
+
 /// Hours of work in all this, to put plots in order.
 pub(crate) fn hours(work: &GroundWork, all: &Catalogue, mine: Option<Party>, land: &Land) -> f64 {
     let cut: f64 = work.cut_m3.iter().map(|(r, m3)| digging(all, *r).hours * m3).sum();
     let cut_m3: f64 = work.cut_m3.iter().map(|c| c.1).sum();
-    let carried = cut_m3.min(work.fill_m3) * work.carried_m / 100.0 * CARRY_HOURS.value;
+    let carried = cut_m3.min(work.fill_m3) * carry_hours(&Givens::default(), work.carried_m);
     // A wall twice as high has to be twice as thick at its foot.
     let walls: f64 = work.walls_m.iter().map(|(high, long)| high * long * WALL_HOURS_M2.value * high.max(1.0)).sum();
     let clears: f64 = work
