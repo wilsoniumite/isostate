@@ -458,8 +458,9 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
             let has = s.held.binary_search_by_key(id, |h| h.group).ok().map_or(0.0, |n| s.held[n].ha);
             if g.lives_on == LivesOn::Land {
                 if !s.shared {
-                    // It came to them when they married and when their parents died.
-                    return if farmers && g.trade.is_some() { some } else { 1.0 } * (g.women + g.men) as f32 * maths::ease(20.0, 40.0, age(g)) as f32 * (1.0 - maths::ease(60.0, 75.0, age(g))) as f32;
+                    // It came to them when they married and when their parents died, and they keep
+                    // it as long as they can hold a plough.
+                    return if farmers && g.trade.is_some() { some } else { 1.0 } * (g.women + g.men) as f32 * maths::ease(20.0, 40.0, age(g)) as f32 * (1.0 - maths::ease(64.0, 86.0, age(g))) as f32;
                 }
                 // As much as its idle hours would keep.
                 return g.spare_hours.max(0.0) * year * 0.8 / s.a_hectare.max(20.0);
