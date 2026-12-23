@@ -110,6 +110,27 @@ const PLANTS: &[(&[&str], P)] = &[
     (&["camphor_tree"], P::Bay),
 ];
 
+/// Blades of grass that lean out of one root, a few of them with their ears.
+fn tuft(tall: u16, state: TreeState, turn: u8, detail: Detail) -> Option<Mesh> {
+    let mut h = Hand::new(turn, detail);
+    let t = if tall > 0 { f32::from(tall) / 10.0 } else { 0.5 };
+    let wide = (t * 0.7).clamp(0.3, 1.1);
+    let dry = matches!(state, TreeState::Autumn | TreeState::Bare);
+    let green = if dry { *h.pal.thatch.rick } else { let c = *h.pal.foliage.vegetables; [c[0] * 1.1, c[1], c[2] * 0.9, marks::LEAF] };
+    let ear = shade(*h.pal.thatch.rick, 1.1);
+    for i in 0..h.by(15, 9, 4) {
+        let (a, far) = (i as f32 * 2.4, wide * (0.25 + 0.75 * h.luck(10 + i)));
+        let (dx, dz) = (a.cos(), a.sin());
+        let (b, high) = (t * 0.045 + 0.02, t * (0.6 + 0.4 * h.luck(30 + i)));
+        let foot = [dx * wide * 0.12, dz * wide * 0.12];
+        let tip = [dx * far, high, dz * far];
+        let c = shade(green, 0.84 + 0.07 * (i % 4) as f32);
+        for s in [1.0f32, -1.0] { h.face(&[[foot[0] - dz * b, 0.0, foot[1] + dx * b], [foot[0] + dz * b, 0.0, foot[1] - dx * b], tip], c, [dx * s, 0.5, dz * s]); }
+        if i % 3 == 0 && !h.far() { h.tube([tip[0] * 0.9, high * 0.9, tip[2] * 0.9], [tip[0] * 1.12, high * 1.14, tip[2] * 1.12], b * 0.9, b * 0.3, 4, ear, None); }
+    }
+    h.done()
+}
+
 /// How the flowers that nobody had drawn carry their blossoms.
 #[derive(Clone, Copy, PartialEq)]
 enum Blossom { Spike, Bells, Cup, Star, OnWater }
@@ -194,6 +215,7 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
         Some(form) => plant(&mut green, &site, &Plant { form, size: 1.0, tint, turn: round }, pal),
         None if shrub_without_name => bush(&mut green, &site, 0.7, round, pal),
         None if shape == PlantShape::Flower => return flowers(key, tall, state, turn, detail),
+        None if shape == PlantShape::Grass => return tuft(tall, state, turn, detail),
         None => return None,
     }
     // As the piece says, or as the kind is where it says nothing. All of a plant grows alike.

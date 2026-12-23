@@ -100,10 +100,10 @@ fn windmill(h: &mut Hand, o: &Told) {
         if h.near() { for k in 1..7 { let yy = y + high * k as f32 / 7.0; for side in 0..4 { h.plate([0.0, yy, 0.0], [w, d], side, [-if side % 2 == 0 { w } else { d } * 0.5, if side % 2 == 0 { w } else { d } * 0.5], [0.0, 0.05], 0.02, shade(boards, 0.78)); } } }
         sails(h, [0.0, y + high * 0.86, d * 0.5 + 0.7], o.t * 0.62, o.works, !o.whole);
         // The ladder, and the pole by which it is turned.
-        let foot = -d * 0.5 - y * 1.15;
+        let foot = -d * 0.5 - y * 0.6;
         for x in [-0.45f32, 0.45] { h.bar([x, 0.0, foot], [x, y, -d * 0.5], h.by(0.12, 0.18, 0.24), *p.timber.headframe); }
         for k in 0..h.by(8, 4, 0) { let u = (k as f32 + 0.5) / h.by(8.0, 4.0, 1.0); h.block([0.0, y * u, foot + (-d * 0.5 - foot) * u], [0.95, 0.3, 0.07], *p.timber.planks); }
-        h.bar([0.0, y + 0.3, -d * 0.5], [0.0, 0.5, foot - 1.4], h.by(0.16, 0.22, 0.3), *p.timber.headframe);
+        h.bar([0.0, y + 0.3, -d * 0.5], [0.0, 0.5, foot - 0.5], h.by(0.16, 0.22, 0.3), *p.timber.headframe);
         return;
     }
     let wall = match o.wall { Ink::RedBrick => h.one(&[*p.brick.red, shade(*p.vehicles.engine_black, 1.8), white], 3), ink => brick(h, ink) };
@@ -121,7 +121,7 @@ fn windmill(h: &mut Hand, o: &Told) {
     }
     if o.t > 14.0 && !h.far() {
         // From the stage one reaches the sails.
-        let (y, k) = (o.t * 0.36, r * 1.24);
+        let (y, k) = (o.t * 0.36, r + (r * 0.24).min(1.6));
         h.turned([0.0, y, 0.0], &[[r * 0.8, -0.16], [k, -0.16], [k, 0.0], [r * 0.8, 0.0]], n, *p.timber.planks);
         let ring: Vec<P> = (0..=n).map(|i| { let q = spin(TAU * (i as f32 + 0.5) / n as f32, k); [q[0], y, q[1]] }).collect();
         h.railing(&ring, 0.95, 1.4, white);
@@ -208,9 +208,10 @@ fn watermill(h: &mut Hand, o: &Told) {
     wheel(h, [wx, r * 0.9, 0.0], r, wide, o.year >= 1840);
     let stone = shade(wall, 0.9);
     // The race it hangs in, and the pond's water that is led to it.
-    h.block([wx - wide * 0.5 - 0.65, 0.0, 0.0], [0.6, o.d * 1.05, r * 0.95], stone);
+    h.block([wx - wide * 0.5 - 0.65, 0.0, 0.0], [0.6, o.d + 1.4, r * 0.95], stone);
     let c = water(h);
-    h.face(&[[wx - wide * 0.5 - 0.35, 0.12, o.d * 0.55], [wx + wide * 0.5 + 0.35, 0.12, o.d * 0.55], [wx + wide * 0.5 + 0.35, 0.12, -o.d * 0.55], [wx - wide * 0.5 - 0.35, 0.12, -o.d * 0.55]], c, [0.0, 1.0, 0.0]);
+    let end = o.d * 0.5 + 0.9;
+    h.face(&[[wx - wide * 0.5 - 0.35, 0.12, end], [wx + wide * 0.5 + 0.35, 0.12, end], [wx + wide * 0.5 + 0.35, 0.12, -end], [wx - wide * 0.5 - 0.35, 0.12, -end]], c, [0.0, 1.0, 0.0]);
     let top = r * 1.9 + 0.2;
     let (z0, z1) = (-o.d * 0.5 - 1.6, r * 0.2);
     h.block([wx, top, (z0 + z1) * 0.5], [wide + 0.2, z1 - z0, 0.12], *p.timber.planks);
@@ -312,8 +313,8 @@ fn reactor(h: &mut Hand, o: &Told) {
 fn turbine(h: &mut Hand, o: &Told) {
     let p = h.pal;
     let white = *p.modern.cladding_white;
-    let hub = o.t * 0.64;
-    let r = o.t * 0.36;
+    let hub = o.t * 0.67;
+    let r = o.t * 0.32;
     let foot = (o.t * 0.022).clamp(0.9, 3.0);
     h.turned([0.0; 3], &[[foot * 1.5, 0.0], [foot * 1.5, 0.4], [foot, 0.4], [foot * 0.55, hub - foot * 0.6]], h.by(14, 9, 6), white);
     // The house at its head: long and round-edged.
@@ -362,7 +363,7 @@ fn dam(h: &mut Hand, o: &Told) {
     for s in [-1.0f32, 1.0] { h.face(&[[s * x, 0.0, -z], [s * x, 0.0, z], [s * x, o.t, -z + crest], [s * x, o.t, -z]], shade(conc, 0.92), [s, 0.0, 0.0]); }
     h.block([0.0, o.t + if bays > 3 { 0.6 } else { 0.0 }, -z + crest * 0.5], [o.w, crest * 0.7, 0.4], shade(conc, 1.08));
     for zz in [-z + crest * 0.18, -z + crest * 0.82] { h.railing(&[[-x, o.t + 0.9, zz], [x, o.t + 0.9, zz]], 1.0, 4.0, *p.modern.mullion); }
-    if !h.far() { h.block([-x + step * 0.8, o.t, -z - 1.6], [4.0, 4.0, 5.0], conc); h.drum([-x + step * 0.8, o.t + 5.0, -z - 1.6], 3.2, 0.0, 2.0, 4, *p.modern.copper, None); }
+    if !h.far() { h.block([-x + step * 0.8, o.t, -z - 0.3], [4.0, 4.0, 5.0], conc); h.drum([-x + step * 0.8, o.t + 5.0, -z - 0.3], 3.2, 0.0, 2.0, 4, *p.modern.copper, None); }
 }
 
 // ---------------------------------------------------------------- glass and boxes
@@ -501,7 +502,7 @@ fn arc_furnace(h: &mut Hand, o: &Told) {
 /// A pear of iron in its trunnions, tipped back while it blows, and the flame that lit whole towns.
 fn converter(h: &mut Hand, o: &Told) {
     let p = h.pal;
-    let r = (o.w * 0.27).min(o.d * 0.36).min(o.t * 0.24);
+    let r = (o.w * 0.27).min(o.d * 0.29).min(o.t * 0.24);
     let (iron, steel) = (*p.iron.converter, *p.iron.steelwork);
     let y = o.t * 0.42;
     let n = h.by(14, 10, 7);
@@ -531,8 +532,8 @@ fn converter(h: &mut Hand, o: &Told) {
     }
     // The hood that catches it, on a frame behind.
     let top = o.t;
-    h.turned([0.0, top - r * 0.9, r * 1.1], &[[r * 1.15, 0.0], [r * 0.6, r * 0.6], [r * 0.5, r * 0.9]], n, shade(iron, 0.85));
-    for s in [-1.0f32, 1.0] { h.bar([s * r * 1.5, 0.0, -r * 1.6], [s * r * 1.0, top - r * 0.7, r * 0.7], h.by(0.24, 0.3, 0.4), steel); }
+    h.turned([0.0, top - r * 0.9, r * 0.66], &[[r * 1.05, 0.0], [r * 0.6, r * 0.6], [r * 0.5, r * 0.9]], n, shade(iron, 0.85));
+    for s in [-1.0f32, 1.0] { h.bar([s * r * 1.5, 0.0, -r * 1.6], [s * r * 0.95, top - r * 0.7, r * 0.4], h.by(0.24, 0.3, 0.4), steel); }
 }
 
 fn flare(h: &mut Hand, o: &Told) {
@@ -618,10 +619,11 @@ fn coke_ovens(h: &mut Hand, o: &Told) {
     let y = o.t * 0.28;
     h.block([0.0, 0.0, z + d * 0.5 + 0.9], [long, 1.4, 0.5], *p.modern.concrete);
     h.block([car, 0.5, z + d * 0.5 + 1.3], [2.0, 1.2, t * 0.96], shade(*p.iron.steelwork, 0.8));
-    h.block([car - 2.8, 0.4, z + d * 0.5 + o.d * 0.2], [5.4, 1.9, y], shade(*p.vehicles.wagon_steel, 0.8));
-    h.block([car - 2.8, 0.4 + y, z + d * 0.5 + o.d * 0.2], [4.8, 1.4, 0.35], if o.works { shade(*p.iron.glow, 0.95) } else { *p.goods.coal });
+    let wagon = (car - 2.8).max(2.7 - o.w * 0.5).min(o.w * 0.5);
+    h.block([wagon, 0.4, z + d * 0.5 + o.d * 0.2], [5.4, 1.9, y], shade(*p.vehicles.wagon_steel, 0.8));
+    h.block([wagon, 0.4 + y, z + d * 0.5 + o.d * 0.2], [4.8, 1.4, 0.35], if o.works { shade(*p.iron.glow, 0.95) } else { *p.goods.coal });
     if h.far() { return; }
-    h.block([long * 0.3, 0.0, z - d * 0.5 - o.d * 0.16], [4.6, o.d * 0.2, t * 0.9], *p.vehicles.engine_jacket);
+    h.block([long * 0.3, 0.0, z - d * 0.5 - o.d * 0.07], [4.6, o.d * 0.12, t * 0.9], *p.vehicles.engine_jacket);
     for zz in [z + d * 0.5 + o.d * 0.13, z + d * 0.5 + o.d * 0.27] { h.block([0.0, 0.0, zz], [o.w * 0.96, 0.14, 0.16], *p.rail.rails); }
 }
 
@@ -846,12 +848,14 @@ fn gantry(h: &mut Hand, o: &Told) {
     let (x, z) = (o.w * 0.5, o.d * 0.42);
     let y = o.t * 0.84;
     let t = h.by(0.4, 0.46, 0.7);
+    // The girder goes on a little past its legs, to reach what stands beside the track.
+    let over = x + (x * 0.16).min(2.4);
     for s in [-1.0f32, 1.0] {
         for q in [-1.0f32, 1.0] { h.bar([s * x * 0.94, 0.5, q * z], [s * x * 0.8, y, q * z * 0.42], t, c); if !h.far() { h.block([s * x * 0.94, 0.0, q * z], [0.7, 1.8, 0.65], *p.iron.plate); } }
         h.bar([s * x * 0.93, 0.7, -z], [s * x * 0.93, 0.7, z], t, c);
-        if !h.far() { h.bar([s * x * 0.87, y * 0.5, -z * 0.7], [s * x * 0.87, y * 0.5, z * 0.7], t * 0.7, c); h.block([s * x * 0.94, 0.0, 0.0], [0.2, o.d * 1.2, 0.14], *p.rail.rails); }
+        if !h.far() { h.bar([s * x * 0.87, y * 0.5, -z * 0.7], [s * x * 0.87, y * 0.5, z * 0.7], t * 0.7, c); h.block([s * x * 0.94, 0.0, 0.0], [0.2, o.d + 2.0, 0.14], *p.rail.rails); }
     }
-    for q in [-1.0f32, 1.0] { h.girder([-x * 1.16, y, q * z * 0.4], [x * 1.16, y, q * z * 0.4], o.t * 0.11, 0.9, ((o.w / 2.4) as usize).max(4), h.by(0.2, 0.28, 0.45), c); }
+    for q in [-1.0f32, 1.0] { h.girder([-over, y, q * z * 0.4], [over, y, q * z * 0.4], o.t * 0.11, 0.9, ((o.w / 2.4) as usize).max(4), h.by(0.2, 0.28, 0.45), c); }
     let tx = x * (0.15 * f32::from(h.turn) - 0.5);
     h.block([tx, y + o.t * 0.06, 0.0], [2.4, z * 1.2, 1.3], shade(c, 0.8));
     h.block([x * 0.62, y - 2.2, z * 0.4], [1.7, 1.6, 1.9], *p.modern.cladding_white);
