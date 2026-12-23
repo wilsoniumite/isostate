@@ -216,6 +216,8 @@ fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
         let n = &w.nodes[n];
         let gives = n.what == what || match n.what {
             NodeWhat::Junction | NodeWhat::Ford => true,
+            // A village that is given a market.
+            NodeWhat::Village(_) => matches!(what, NodeWhat::Town(_)),
             NodeWhat::Landing => matches!(what, NodeWhat::Quay(_)),
             _ => false,
         };
@@ -235,7 +237,7 @@ fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
     // on it: whoever wants to load there has to come down to the bank, or build a quay.
     let passing = way_at(w, at, within, |k| match what {
         NodeWhat::Town(_) => w.kinds.get(k).is_none_or(|k| k.medium == Medium::Road),
-        NodeWhat::Gate(_) | NodeWhat::Station(_) | NodeWhat::Farmland(_) => !w.is_wild(k),
+        NodeWhat::Village(_) | NodeWhat::Gate(_) | NodeWhat::Station(_) | NodeWhat::Farmland(_) => !w.is_wild(k),
         _ => true,
     });
     if let Some((link, along)) = passing {

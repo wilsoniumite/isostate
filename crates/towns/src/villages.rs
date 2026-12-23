@@ -36,34 +36,44 @@ pub(crate) fn key_of_village(tract: Key, at: Spot) -> Key { key_of("village").an
 /// would come to it at once.
 pub(crate) struct Site { pub village: VillageId, pub what: Market, pub cause: Cause, pub comes: Vec<TractId> }
 
-/// What became of a village's year.
-pub(crate) enum VillageWish { Raised, Gone }
+/// What became of a village's year: what a market would save and take, and what follows.
+pub(crate) enum VillageWish { Asked { saves: f64, keep: f64, raised: bool }, Gone }
 
 /// Once a year for every village. Whether it is really raised is asked again when all who
 /// have their turn today are through, one after the other, so that two know of each other.
 pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<VillageWish> {
     let v = &me.villages[id];
     if v.people == 0 && v.streets.is_empty() && look.day.years_since(v.began) > look.given(&GROWN_OVER) { return Some(VillageWish::Gone); }
-    pays(me, look, today, id).is_some().then_some(VillageWish::Raised)
+    let r = reckon(me, look, today, id)?;
+    Some(VillageWish::Asked { saves: r.draws.saved, keep: r.keep, raised: r.pays() })
 }
 
-/// What a market in this village would do, and what kind of one it could be, if any.
-pub(crate) fn pays(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<(ground::Draws, Market)> {
+/// What a market in a village would do, what kind of one could be held there, and what that
+/// would take. Hours of common work in a year.
+pub(crate) struct Reckoned { pub draws: ground::Draws, pub what: Market, pub keep: f64 }
+
+impl Reckoned {
+    pub fn pays(&self) -> bool { self.draws.saved > 0.0 && self.draws.saved >= self.keep }
+}
+
+/// None before anybody has looked over the ways, when every market seems out of reach.
+pub(crate) fn reckon(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<Reckoned> {
     let v = &me.villages[id];
-    // Before anybody has looked over the ways every market seems out of reach.
     ground::reach(look, v.tract)?;
     let town = me.sells.get(v.tract).copied().flatten()?;
-    let d = ground::draws(me, look, today, v.tract);
-    if d.saved <= 0.0 { return None; }
-    let full = ground::full_hands(look, town);
-    let what = [Market::Town, markets::least(d.next_km, look.givens)].into_iter().find(|m| d.saved >= markets::keep_hours(*m, full, d.at_the_door, look.givens))?;
-    Some((d, what))
+    let draws = ground::draws(me, look, today, v.tract);
+    let keep = |m| markets::keep_hours(m, ground::full_hands(look, town), draws.at_the_door, look.givens);
+    // A full one if it would pay, and else whatever is enough here.
+    let least = markets::least(draws.next_km, look.givens);
+    let what = if draws.saved >= keep(Market::Town) { Market::Town } else { least };
+    let keep = keep(what);
+    Some(Reckoned { draws, what, keep })
 }
 
 /// Would a market here be worth its keep to those it saves the way? If so, the best village
 /// for it within an hour's walk.
 pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<Site> {
-    let (d, what) = pays(me, look, today, id)?;
+    let Reckoned { draws: d, what, .. } = reckon(me, look, today, id).filter(Reckoned::pays)?;
     let land = look.land;
     let g = look.givens;
     let at = me.villages[id].at;
@@ -139,6 +149,14 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
 }
 
 impl Towns {
+    /// Carts have a place to stop in every village. Asked for once, when it begins.
+    pub(crate) fn onto_the_ways(&mut self, tray: &mut Tray) {
+        for (id, v) in self.villages.iter_mut().filter(|(_, v)| !v.on_the_ways && v.stands()) {
+            v.on_the_ways = true;
+            tray.way(Party::Nobody, NO_ANSWER, WayAct::Node { at: v.at, what: NodeWhat::Village(id) });
+        }
+    }
+
     /// The villages on a town's land, in the order of their ids.
     pub(crate) fn villages_of(&self, town: TownId) -> impl Iterator<Item = VillageId> + '_ {
         self.villages.iter().filter(move |(_, v)| v.stands() && self.sells.get(v.tract).copied().flatten() == Some(town)).map(|x| x.0)
@@ -154,7 +172,7 @@ impl Towns {
         let tract = look.land.tract_at(at)?;
         let key = key_of_village(look.land.tracts[tract].key, at);
         let name = name::name(look.land, at, &|n| self.villages.iter().any(|(_, v)| v.name == n), look.chance.who(key));
-        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0 }))
+        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: false }))
     }
 
     /// The village that a new street out in the fields belongs to: the nearest, or one that

@@ -10,7 +10,7 @@ use facts::{Medium, Travels};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use ways::{Rate, Reaching, Route, RoutesFrom};
+use ways::{Carted, Rate, Reaching, Route, RoutesFrom};
 
 /// From one town to another, as the carriers of the first would do it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -224,8 +224,29 @@ pub(crate) fn person_toll(look: &Look, common: &Common, town: TownId) -> f64 {
         .sum()
 }
 
-/// Which market lies nearest to every field. One sweep outward from all towns at once.
-pub(crate) fn sweep(look: &Look, common: &Common) -> Arc<Table<TractId, Reaching>> {
+/// Which market lies nearest to every field. One sweep outward from all towns at once. And
+/// what goes over each lane and road between the farms and villages and their towns in a day:
+/// the farms' own carts, the carriers' round, and whoever walks to market.
+pub(crate) fn sweep(look: &Look, common: &Common) -> (Arc<Table<TractId, Reaching>>, Vec<Carted>) {
     let towns: Vec<(TownId, NodeId)> = look.board.towns_alive().map(|(id, t)| (id, t.node)).collect();
-    Arc::new(look.ways.reaching(look.land, &towns, &common.rates, look.facts))
+    let year = base::calendar::DAYS_IN_YEAR as f64;
+    // For each who lives in its villages: tonnes brought out and journeys to market, in a day.
+    let each: Vec<[f64; 2]> = look
+        .board
+        .towns
+        .iter()
+        .map(|(id, t)| {
+            let round = look.board.carters.get(id).map_or(0.0, |c| c.a_month as f64 / 30.0);
+            [round, t.journeys as f64 / year].map(|x| x / t.country.max(1) as f64)
+        })
+        .collect();
+    let sends = |tract: TractId| {
+        let line = look.board.tracts.get(tract)?;
+        let town = line.market.filter(|t| look.board.towns.get(*t).is_some_and(|t| t.gone.is_none()))?;
+        let live = look.board.live.get(tract).map_or(0.0, |l| (l[0] + l[1]) as f64);
+        let [brought, walk] = each[town.index()].map(|x| x * live);
+        Some((town, [line.carts as f64 / year, brought, walk]))
+    };
+    let (reach, carted) = look.ways.reaching(look.land, &towns, &common.rates, look.facts, &sends);
+    (Arc::new(reach), carted)
 }

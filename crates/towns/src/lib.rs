@@ -75,7 +75,7 @@ pub use tally::{Tally, TownTally};
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, ProjectWhat, Thing, TownLine, Tray, What};
+use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, ProjectWhat, Thing, TownLine, Tray, VillageLine, What};
 use land::{GroundAct, GroundDone, Houses};
 use memory::*;
 use rayon::prelude::*;
@@ -226,7 +226,9 @@ impl Towns {
             match wish {
                 villages::VillageWish::Gone => self.villages[id].gone = Some(look.day),
                 // One after the other, so that two founders of one day know of each other.
-                villages::VillageWish::Raised => {
+                villages::VillageWish::Asked { saves, keep, raised } => {
+                    (self.villages[id].saves, self.villages[id].keep) = (saves as f32, keep as f32);
+                    if !raised { continue; }
                     if let Some(site) = villages::weigh(self, look, today, id) { self.raise(look, today, site, tray); }
                 }
             }
@@ -340,6 +342,7 @@ impl Part for Towns {
         self.streets_day(look, &today, tray);
         self.villages_day(look, &today, tray);
         self.tracts_day(look, &today, tray);
+        self.onto_the_ways(tray);
         self.live = today.live;
     }
 
@@ -375,6 +378,19 @@ impl Part for Towns {
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
+        for (id, v) in self.villages.iter() {
+            let town = self.sells.get(v.tract).copied().flatten();
+            match board.villages.get_mut(id) {
+                Some(line) => {
+                    if line.name != v.name { line.name = v.name.clone(); }
+                    (line.tract, line.town, line.market, line.people, line.gone) = (v.tract, town, v.market, v.people, v.gone);
+                    (line.saves, line.keep) = (v.saves, v.keep);
+                }
+                None => {
+                    board.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, began: v.began, gone: v.gone, saves: v.saves, keep: v.keep });
+                }
+            }
+        }
         for (id, t) in self.towns.iter() {
             // One asked for on the very day it is posted may have no point on the roads yet.
             let node = t.node.or_else(|| night.ways.nearest(t.at)).unwrap_or(NodeId(0));

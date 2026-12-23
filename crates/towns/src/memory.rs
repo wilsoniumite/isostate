@@ -124,6 +124,11 @@ pub(crate) struct Village {
     /// Its lanes, in the order of their ids. While it holds a market they are the town's.
     pub streets: Vec<StreetId>,
     pub people: u32,
+    /// What a market here would save and what it would take, in hours a year, as it was found
+    /// when the village last asked itself; and whether carts have a place to stop here yet.
+    pub saves: f32,
+    pub keep: f32,
+    pub on_the_ways: bool,
 }
 
 impl Village {

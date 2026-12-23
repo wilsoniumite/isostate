@@ -70,6 +70,9 @@ pub(crate) struct Common {
     /// Goods that were for sale or asked for anywhere last month.
     pub stirs: Table<GoodId, bool>,
     pub rates: Rates,
+    /// What goes in a day between the towns and their own country, link by link, as it was when
+    /// the ways to market were last looked over.
+    pub carted: Vec<ways::Carted>,
     /// The carriers last named to the ways, by kind of way.
     pub named: Vec<u8>,
     /// By the player.

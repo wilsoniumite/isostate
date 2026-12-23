@@ -33,6 +33,7 @@ impl Named for Names<'_> {
             Arg::WayKind(k) => self.key("way", &f?.way_kinds.get(*k)?.name),
             Arg::Ware(w) => self.ware(*w)?,
             Arg::Town(t) => self.sight?.board.towns.get(*t)?.name.clone(),
+            Arg::Village(v) => self.sight?.board.villages.get(*v)?.name.clone(),
             Arg::Tract(t) => {
                 let t = self.sight?.land.tracts.get(*t)?;
                 let water: i64 = t.held.iter().filter(|h| h.what == land::Use::Water).map(|h| h.m2).sum();
@@ -247,6 +248,7 @@ impl<'a> Names<'a> {
 pub(crate) fn arg_of(thing: Thing) -> Option<Arg> {
     Some(match thing {
         Thing::Town(x) => Arg::Town(x),
+        Thing::Village(x) => Arg::Village(x),
         Thing::Tract(x) => Arg::Tract(x),
         Thing::Site(x) => Arg::Site(x),
         Thing::Link(x) => Arg::Link(x),
@@ -278,6 +280,7 @@ pub(crate) fn thing_of(arg: &Arg) -> Option<Thing> {
         Arg::Law(x) => Thing::Law(*x),
         Arg::WayKind(x) => Thing::WayKind(*x),
         Arg::Town(x) => Thing::Town(*x),
+        Arg::Village(x) => Thing::Village(*x),
         Arg::Tract(x) => Thing::Tract(*x),
         Arg::Site(x) => Thing::Site(*x),
         Arg::Bed(x) => Thing::Bed(*x),

@@ -292,7 +292,11 @@ pub(crate) fn from_elsewhere(look: &Look, rate: Rate, kind: WayKindId) -> Fare {
 
 /// Adds what it costs where there is no way at all: as on the narrowest way that feet have
 /// worn, and harder.
-fn rates(look: &Look, kinds: Vec<Rate>) -> Rates {
+///
+/// Whoever goes on a path, with a pack horse or a basket, goes on a road as well. Where oats
+/// are so dear that no cart pays, loads go on somebody's back: along the road, and not through
+/// the hedges beside it.
+fn rates(look: &Look, mut kinds: Vec<Rate>) -> Rates {
     let path = look
         .facts
         .way_kinds
@@ -301,6 +305,12 @@ fn rates(look: &Look, kinds: Vec<Rate>) -> Rates {
         .min_by(|a, b| a.1.wide_m.total_cmp(&b.1.wide_m).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id);
     let mut open = path.and_then(|p| kinds.get(p.index()).copied()).unwrap_or(Rate { tonne_km: 1.0, person_km: 0.0, hours_km: 0.25, ..Rate::default() });
+    if let Some(on_path) = path.and_then(|p| kinds.get(p.index()).copied()) {
+        for (r, k) in kinds.iter_mut().zip(look.facts.way_kinds.rows()) {
+            let walked = k.medium == Medium::Road && k.carriers.iter().any(|c| c.vehicle.is_none() && c.carries_t <= 0.0);
+            if walked && on_path.tonne_km < r.tonne_km { (r.tonne_km, r.tonne_m_up) = (on_path.tonne_km, on_path.tonne_m_up); }
+        }
+    }
     let harder = look.given(&OPEN_HARDER);
     open.tonne_km *= harder;
     open.tonne_m_up *= harder;

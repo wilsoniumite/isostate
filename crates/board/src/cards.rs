@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Thing {
     Region,
-    Town(TownId), Tract(TractId), Site(SiteId), Street(StreetId), Link(LinkId), Bed(BedId), Reach(ReachId), Lake(LakeId),
+    Town(TownId), Village(VillageId), Tract(TractId), Site(SiteId), Street(StreetId), Link(LinkId), Bed(BedId), Reach(ReachId), Lake(LakeId),
     Works(WorksId), Firm(FirmId), Group(GroupId), Bank(BankId), Project(ProjectId),
     Good(GoodId), Recipe(RecipeId), Idea(IdeaId), Law(LawId), Trade(TradeId), Want(WantId), WayKind(WayKindId),
     Plant(PlantId), Animal(AnimalId),

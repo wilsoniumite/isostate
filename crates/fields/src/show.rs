@@ -55,6 +55,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     let by_machine = tf.map_or(0.0, |t| machines_do(lay, &t.tools, p.level));
     line.hands = year * (1.0 - by_machine * 0.8) / given.get(&cost::given::YEAR_HOURS) as f32;
     line.machines = by_machine;
+    line.carts = tf.filter(|t| t.farmed_ha > 0.05).map_or(0.0, |t| t.carted * DAYS as f32 * farmed(g) / t.farmed_ha);
     let wants = if farmed(g) > 0.05 { one_field(lay, given, &f.slots[i], tf, p) as f32 } else { 0.0 };
     // Hedges are older than the machines that work between them.
     line.field_ha = if line.field_ha <= 0.0 || wants <= 0.0 { wants } else { line.field_ha + (wants - line.field_ha) * (7.0 / DAYS as f64 / given.get(&FIELD_YEARS).max(1.0)) as f32 };

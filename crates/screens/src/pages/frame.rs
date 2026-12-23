@@ -336,6 +336,7 @@ pub(crate) fn kind_word(thing: Thing) -> &'static str {
     match thing {
         Thing::Region => "kind.region",
         Thing::Town(_) => "kind.town",
+        Thing::Village(_) => "kind.village",
         Thing::Tract(_) => "kind.tract",
         Thing::Site(_) => "kind.site",
         Thing::Street(_) => "kind.street",

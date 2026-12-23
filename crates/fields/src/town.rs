@@ -67,6 +67,8 @@ pub struct TownFarm {
     /// and the hectares they farm.
     pub road: f32,
     pub road_h: f32,
+    /// Tonnes that go to town in a day, gliding over a month.
+    pub carted: f32,
     pub farmed_ha: f32,
     /// Pounds a hectare that land leaves after everything, over all its tracts.
     pub rent: f32,
@@ -454,6 +456,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         brought.add(lay.goods[k], goes);
     }
     work(tf, CARTING, tonnes * tf.road_h, 0.9);
+    tf.carted += (tonnes * tf.got[CARTING] - tf.carted) / 30.0;
 
     let takes = eaten.whole();
     if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }

@@ -204,7 +204,9 @@ impl Trade {
         // It looks at every field in the region, so new ways are gathered for a while first.
         let every = if self.common.new_ways { every / 3 } else { every };
         if towns > 0 && self.common.swept.is_none_or(|d| look.day - d >= every) {
-            self.fresh.reach = Some(legs::sweep(look, &self.common));
+            let (reach, carted) = legs::sweep(look, &self.common);
+            self.fresh.reach = Some(reach);
+            self.common.carted = carted;
             self.common.swept = Some(look.day);
             self.common.new_ways = false;
         }
@@ -490,6 +492,10 @@ impl Part for Trade {
             .collect();
         self.gather(look, outs, tray);
         self.flows.turn();
+        // Farmers and villagers were on the lanes too. A seventh of the links each day, with a
+        // week's carts on each.
+        let weekday = look.day.of_week() as u32;
+        for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { passing.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
         passing.tell(look, |act| tray.way(Party::Nobody, 0, act));
     }
 

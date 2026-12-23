@@ -18,6 +18,7 @@ pub struct Board {
     pub day: Day,
     /// By `towns`.
     pub towns: Table<TownId, TownLine>,
+    pub villages: Table<VillageId, VillageLine>,
     /// By the world, from the market meetings: every ware in every town.
     pub wares: Cross<TownId, WareId, WareLine>,
     /// By `cost`, each town once a week.
@@ -87,6 +88,9 @@ impl Board {
             _ => 0.0,
         }
     }
+    pub fn villages_alive(&self) -> impl Iterator<Item = (VillageId, &VillageLine)> + '_ {
+        self.villages.iter().filter(|(_, v)| v.stands())
+    }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
     }
@@ -144,6 +148,34 @@ impl TownLine {
     pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > 2500.0 + maths::sqrt(self.built_m2.max(0) as f64) }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
+}
+
+/// A place on a town's land where people live together. It has a name, lanes and perhaps a
+/// church, and no prices of its own: it trades at the town's, less or more by the carriage. A
+/// town comes about only by giving a village a market, and stands on this list too.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VillageLine {
+    pub key: Key,
+    pub name: String,
+    pub at: Spot,
+    /// The tract it lies in, and the town where that sells.
+    pub tract: TractId,
+    pub town: Option<TownId>,
+    /// The market that is held here. It is a town or a post then, and no village.
+    pub market: Option<TownId>,
+    /// Those who rent in its lanes. While a market is held here they are the town's.
+    pub people: u32,
+    pub began: Day,
+    pub gone: Option<Day>,
+    /// What a market here would save everybody round about in a year, and what it would take to
+    /// keep one, in hours of common work, when it was last asked. Nought before that.
+    pub saves: f32,
+    pub keep: f32,
+}
+
+impl VillageLine {
+    /// Is it a village today, neither a market nor a ruin?
+    pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
 }
 
 /// One ware in one town. The most read line in the game.
@@ -381,6 +413,8 @@ pub struct TractLine {
     /// it. How much is tilled is the sum of `crops`.
     pub field_ha: f32,
     pub machines: f32,
+    /// Tonnes a year that go from here to town on the farms' own carts.
+    pub carts: f32,
     /// Growing now, for the picture: the crop's own time from sown (0) to reaped (1).
     pub season: f32,
     pub snow: f32,

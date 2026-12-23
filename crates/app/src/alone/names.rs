@@ -28,6 +28,7 @@ impl Named for Plain<'_> {
             Arg::WayKind(k) => f.way_kinds.get(*k)?.name.clone(),
             Arg::Ware(w) => ware_name(f, *w),
             Arg::Town(t) => self.board?.towns.get(*t)?.name.clone(),
+            Arg::Village(v) => self.board?.villages.get(*v)?.name.clone(),
             Arg::Works(w) => self.board?.works.get(*w)?.name.clone(),
             Arg::Firm(x) => self.board?.firms.get(*x)?.name.clone(),
             Arg::Bank(b) => format!("the bank of {}", self.name(&Arg::Town(self.board?.banks.get(*b)?.town))?),
