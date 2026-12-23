@@ -116,3 +116,26 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * **small:** Goods trains look like ladders lying on the track, because empty wagons show only dark frames. Streets hardly differ from yards under the snow, a few roofs are pink, and the blue vats and the fir are free of snow. *The wagons are open and unloaded, with a floor in the colour of snow. Snow covers steep roofs by halves, which mixes red and white to pink. Trodden streets should be darker, with wheel tracks.*
 * **small:** Single tall plank houses in bright yellow, red or teal with a grey metal-like roof stand among brick and plaster and look as if they came from another country. In 1753 two brown shells without roofs also stand among the houses, with no scaffolding to say whether they rise or fall. *The wall and roof are chosen house by house from what is at hand and not by what the town mostly builds with. The shells are either ruins or unfinished houses, and the picture should say which.*
 * **spoils it:** With the default 20 years lived before the start, the game stopped twice at the same place, on 1736-07-31: 'ware 423 in town 2 has a figure below nought', unmet -5204535448561793254. I could only take pictures with --before 1. This matters because the designer believes that the goods she filled in now work. *Not looked into. The size of the number suggests a sum that overflowed, in a ware with no price and none ever made. Command: iso-run view --quick --number 7 --cut 120,160 --town 20000,1900, with a fresh copy of the builder's shelf and with the iso-run built at 03:47.*
+
+## Numbers to look up or fit when tuning begins
+
+* **The land** (planet, 23 December 2026). The causes are real, the sizes were chosen by trying
+  some eighty mixtures on planets 1 to 8 and looked at once more on 9 to 16: SWELL 500, SWELLS_LAST
+  15, HEAT_LIFTS 1000 (1,600 by memory of the source), CUTS_SHALE 1 (granite is then cut at a third
+  of the least its source gives), CHALK_FALLS 20, STREAM_BEGINS 100, MELTS 20, HILLSIDE_KM2 2,
+  CREEPS 0.1. Middle height is 217 m where the Earth has 376, land over 2,000 m 1 part in 100 where
+  it has 6, coal under 2.4 parts in 100 where page 3 says 4. The builder's guess at the next cause:
+  the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
+  it sinks and arcs add little new land. That would move the continents.
+* **The first day** (fields, trade): FIRST_HAULS (6 t km a head a year), BEAST_WORKS (6 years for an
+  ox) and GROUND_HOURS (200) are from memory.
+* **Purses and prices of the first day**: the first price of scrap iron (0.2 hours a tonne) is far
+  too low; within four months it stands at 48,000 times that.
+
+## Wishes for the picture
+
+* The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
+  tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
+  makes.
+* The crowd in the sounds comes from people() in sound/src/made/towns.rs, one number for a town.
+  Nobody has listened yet.
