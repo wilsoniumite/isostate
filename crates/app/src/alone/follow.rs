@@ -473,6 +473,20 @@ fn country(world: &World, setup: &Setup) {
     let mut crops: Vec<_> = crops.into_iter().collect();
     crops.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     println!("      fields, ha: {}; hands on the land {}; herds: {}", joined(crops.iter().map(|(c, ha)| format!("{} {}", facts.crops[*c].name, n(*ha)))), n(hands), joined(herds.iter().map(|(h, x)| format!("{} {}", facts.herds[*h].name, n(*x)))));
+    // The work of all farms on one day: hours of hands it asks for, and the part that was done.
+    let mut work: BTreeMap<String, [f64; 2]> = BTreeMap::new();
+    let (mut hands, mut lacks) = (0.0, 0.0);
+    for (t, _) in board.towns_alive() {
+        let thinks: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
+        for (job, need) in thinks.iter().filter_map(|(k, x)| Some((k.strip_prefix("need.")?, x))) {
+            let row = work.entry(job.to_string()).or_default();
+            row[0] += need;
+            row[1] += need * thinks.get(&format!("got.{job}")).copied().unwrap_or(0.0);
+        }
+        hands += thinks.get("hands").copied().unwrap_or(0.0);
+        lacks += thinks.get("lacks_beasts").copied().unwrap_or(0.0);
+    }
+    println!("      farm work, hours a day (part done): {}; hands hired {}, beasts lacking {}", joined(work.iter().map(|(job, w)| format!("{job} {} ({:.2})", n(w[0]), w[1] / w[0].max(1e-9)))), n(hands), n(lacks));
     // What merchants took from town to town.
     let mut carried: BTreeMap<GoodId, f64> = BTreeMap::new();
     for f in &board.flows { *carried.entry(f.good).or_default() += f.a_month.to_f64(); }

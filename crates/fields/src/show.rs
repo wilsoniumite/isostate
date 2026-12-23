@@ -286,6 +286,14 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     .into_iter()
     .map(|(n, x)| (n.to_string(), x as f64))
     .collect();
+    // Beasts of work that ought to stand in the yards and do not.
+    let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
+    let lacks: f64 = (0..JOBS)
+        .filter_map(|job| lay.helpers.get(tf.tools[job].helper as usize).map(|h| (h, tf.tools[job].does, tf.yearly[job])))
+        .flat_map(|(h, does, yearly)| crate::tools::stands(look, h, does, yearly).collect::<Vec<_>>())
+        .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
+        .sum();
+    out.push(("lacks_beasts".to_string(), lacks));
     for (job, name) in JOB_NAMES.iter().enumerate() {
         if tf.need[job] > 0.0 {
             out.push((format!("need.{name}"), tf.need[job] as f64));
