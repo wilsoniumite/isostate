@@ -23,7 +23,7 @@
 //! so (`Call::GroundSold`), and that evening the rent is written in his name.
 
 use crate::given::*;
-use crate::owners::{self, Lease};
+use crate::owners::{self, Evening, Lease};
 use crate::prices;
 use crate::town::*;
 use base::*;
@@ -38,6 +38,8 @@ pub struct Sale {
     pub m2: i64,
     pub left: i64,
     pub since: Day,
+    /// When some of it was last sold. The leases are written on the morning after.
+    pub last: Option<Day>,
 }
 
 /// Who of the owners of a town's ground needs coin more than ground, with how much of it he would
@@ -86,27 +88,21 @@ pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
     let price = tf.land_m2();
     let coin = Coin::from_f64(price * m2 as f64);
     if coin.is_none() { return; }
-    tf.sale = Some(Sale { by, m2, left: m2, since: look.day });
+    tf.sale = Some(Sale { by, m2, left: m2, since: look.day, last: None });
     let a_year = Coin::from_f64(owners::leaves_m2(tf) * m2 as f64);
     out.call(Call::GroundForSale { by, purse, town, m2, coin, a_year, until: look.day + 21, why: Said::new(why).with(Arg::Town(town)) });
 }
 
 /// Somebody has paid for some of it. The rent is his from tonight.
-pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: Party, to_purse: PurseId, m2: i64, coin: Coin, out: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: Party, to_purse: PurseId, m2: i64, coin: Coin, evening: &mut Evening, out: &mut Tray) {
     let who = Party::Farms(town);
     let Some(purse) = tf.purse else { return };
-    if let Some(s) = &mut tf.sale { s.left = (s.left - m2).max(0); }
+    if let Some(s) = &mut tf.sale { (s.left, s.last) = ((s.left - m2).max(0), Some(look.day)); }
     let leases = owners::leases(look, who);
     // What was his before is so much less.
-    if by != who {
-        let mut takes = m2;
-        for l in leases.iter().filter(|l| l.to == by) {
-            let n = takes.min(l.m2);
-            takes -= n;
-            owners::less(look, who, l, n, out);
-        }
-    }
-    owners::more(look, town, tf, purse, &leases, to, to_purse, m2, out);
+    if by == who { evening.own += m2; } else { evening.less(&leases, by, m2); }
+    owners::more(look, town, tf, purse, &leases, to, to_purse, m2, evening, out);
     if by == who { tf.let_share = (tf.let_share + m2 as f32 / 10_000.0 / tf.farmed_ha.max(1.0)).min(1.0); }
     let ha = m2 as f64 / 10_000.0;
     let name = |p: Party| match p {
@@ -132,15 +128,18 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
 
 /// A lender takes ground for a debt that was not paid. It is his at what it would have fetched, and
 /// the farmers work it on and pay him rent until he has sold it.
-pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_purse: PurseId, coin: Coin, out: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_purse: PurseId, coin: Coin, evening: &mut Evening, out: &mut Tray) {
     let (Some(purse), price) = (tf.purse, tf.land_m2()) else { return };
     if price <= 0.0 { return; }
     let who = Party::Farms(town);
     let leases = owners::leases(look, who);
-    let theirs = tf.farmed_ha as f64 * 10_000.0 - leases.iter().map(|l| l.m2 as f64).sum::<f64>();
+    // Another lender may have been there before him tonight.
+    let theirs = tf.farmed_ha as f64 * 10_000.0 - leases.iter().map(|l| l.m2 as f64).sum::<f64>() - evening.own as f64;
     let m2 = (coin.to_f64() / price).min(theirs.max(0.0)) as i64;
     if m2 <= 0 { return; }
-    owners::more(look, town, tf, purse, &leases, by, to_purse, m2, out);
+    evening.own += m2;
+    owners::more(look, town, tf, purse, &leases, by, to_purse, m2, evening, out);
     let ha = m2 as f64 / 10_000.0;
     tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
     out.tell(Happening {

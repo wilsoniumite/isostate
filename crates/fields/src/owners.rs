@@ -24,6 +24,7 @@ use board::{Call, LivesOn, Look, Plan, ProjectWhat, TradeDone, Tray};
 use books::{BookAct, Deal, Leased, Terms};
 use facts::{GroundKind, Ware};
 use market::{Ask, Bid};
+use std::collections::BTreeMap;
 
 /// Ground that the farms of a town hold for a landlord.
 pub(crate) struct Lease {
@@ -50,23 +51,59 @@ impl Lease {
 
 pub(crate) fn leases(look: &Look, who: Party) -> Vec<Lease> { look.books.owes(who).into_iter().filter_map(|id| Lease::of(id, look.books.deal(id))).collect() }
 
-/// A landlord has so much less.
-pub(crate) fn less(look: &Look, who: Party, l: &Lease, m2: i64, out: &mut Tray) {
-    let left = l.m2 - m2;
-    // A corner of a hundredth is not worth a lease of its own.
-    if left * 100 <= l.m2 { estates::ends(who, l.id, out) } else { out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms: l.over(left), until: l.until.or(Some(look.day + 365)) }) }
+/// What one evening makes of the leases of a town's farms.
+///
+/// Two people may buy of one estate on the same day, and a part of it may be let afresh on that day
+/// too. The books still say what they said in the morning. So all of it is put together here first,
+/// and each lease is written once: whoever wrote it for every buyer by himself would give the first
+/// one's field back to the seller when the second one comes.
+#[derive(Default)]
+pub(crate) struct Evening {
+    by_deal: BTreeMap<DealId, Moved>,
+    /// Of the ground that nobody has a rent of, so much has gone.
+    pub own: i64,
+}
+#[derive(Default)]
+struct Moved { goes: i64, comes: i64 }
+
+impl Evening {
+    /// Of all that a landlord has let to the farms so many square metres are his no longer.
+    pub fn less(&mut self, leases: &[Lease], by: Party, m2: i64) {
+        let mut left = m2;
+        for l in leases.iter().filter(|l| l.to == by) {
+            let m = self.by_deal.entry(l.id).or_default();
+            let n = left.min(l.m2 - m.goes).max(0);
+            m.goes += n;
+            left -= n;
+        }
+    }
+
+    /// Writes it all down. What has come is let at what it leaves today.
+    pub fn write(self, look: &Look, town: TownId, tf: &TownFarm, out: &mut Tray) {
+        let who = Party::Farms(town);
+        for (id, m) in self.by_deal {
+            let Some(l) = Lease::of(id, look.books.deal(id)) else { continue };
+            let left = l.m2 - m.goes;
+            // A corner of a hundredth is not worth a lease of its own.
+            if m.comes == 0 && left * 100 <= l.m2 {
+                estates::ends(who, id, out);
+                continue;
+            }
+            let had = l.a_month.to_f64() * 12.0 / l.m2.max(1) as f64;
+            let mean = (had * left as f64 + leaves_m2(tf) * m.comes as f64) / (left + m.comes).max(1) as f64;
+            out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: estates::terms(l.tract, left + m.comes, mean), until: l.until.or(Some(look.day + 365)) });
+        }
+    }
 }
 
 /// Somebody has so much more, let at what it leaves today. Beside what he has already it is one
 /// lease with that.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn more(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, leases: &[Lease], to: Party, to_purse: PurseId, m2: i64, out: &mut Tray) {
+pub(crate) fn more(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, leases: &[Lease], to: Party, to_purse: PurseId, m2: i64, evening: &mut Evening, out: &mut Tray) {
     let who = Party::Farms(town);
     let fair = leaves_m2(tf);
     if let Some(l) = leases.iter().find(|l| l.to == to) {
-        let had = l.a_month.to_f64() * 12.0 / l.m2.max(1) as f64;
-        let mean = (had * l.m2 as f64 + fair * m2 as f64) / (l.m2 + m2).max(1) as f64;
-        out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms: estates::terms(l.tract, l.m2 + m2, mean), until: l.until });
+        evening.by_deal.entry(l.id).or_default().comes += m2;
         return;
     }
     let Some(tract) = home_tract(look, town) else { return };
@@ -220,6 +257,9 @@ fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, lease
 pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out: &mut Tray) {
     let ware = look.facts.ware(Ware::Ground(GroundKind::Farm));
     if !look.meets(town, ware) { return; }
+    // What was sold last night is only being written down this morning, and the books still have it
+    // with whoever sold it. Letting waits for the next market.
+    if tf.sale.is_some_and(|s| s.last == Some(look.day - 1)) { return; }
     let who = Party::Farms(town);
     let notice = look.given(&LET_AHEAD_DAYS).max(28.0);
     let (fair, last) = (leaves_m2(tf), 14.0);
@@ -268,13 +308,9 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
 const BIDS: [(f64, f64); 4] = [(1.0, 0.4), (0.95, 0.3), (0.9, 0.2), (0.85, 0.1)];
 
 /// Ground was let afresh. The old lease of the same landlord is over by as much.
-pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, out: &mut Tray) {
-    let who = Party::Farms(town);
-    let old = leases(look, who).into_iter().filter(|l| l.to == trade.seller && Some(l.id) != trade.deal && l.until.is_some()).min_by_key(|l| (l.until, l.id));
-    let Some(old) = old else { return };
-    let left = (old.m2 - trade.amount.0 / ONE).max(0);
-    // A corner of a hundredth is not worth a lease of its own.
-    out.book(who, TAG_DEAL, if left * 100 <= old.m2 { BookAct::End { deal: old.id } } else { BookAct::Alter { deal: old.id, terms: old.over(left), until: old.until } });
+pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, evening: &mut Evening) {
+    let old = leases(look, Party::Farms(town)).into_iter().filter(|l| l.to == trade.seller && Some(l.id) != trade.deal && l.until.is_some()).min_by_key(|l| (l.until, l.id));
+    if let Some(old) = old { evening.less(&[old], trade.seller, trade.amount.0 / ONE); }
 }
 
 /// Gives so many parts of the farms to those who live on the land here, by heads.

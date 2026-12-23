@@ -84,6 +84,7 @@ use facts::{GroundKind, Ware};
 use land::{GroundAct, Use};
 use plot::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use town::*;
 
@@ -322,6 +323,8 @@ impl Part for Fields {
                 tf.leaves(k as usize, n as f32, (n * look.board.out_there(t.buyer, look.land)) as f32);
             }
         }
+        // What becomes of the leases of each town tonight.
+        let mut leases: BTreeMap<TownId, owners::Evening> = BTreeMap::new();
         // Hands hired today are at work tomorrow.
         for t in 0..self.towns.len() {
             let tf = &mut self.towns[t];
@@ -330,7 +333,7 @@ impl Part for Fields {
                 let kind = match look.facts.wares.get(trade.ware).copied() {
                     Some(Ware::Hours(kind)) => kind,
                     Some(Ware::Ground(GroundKind::Farm)) => {
-                        owners::let_afresh(look, town, trade, tray);
+                        owners::let_afresh(look, town, trade, leases.entry(town).or_default());
                         continue;
                     }
                     _ => continue,
@@ -351,16 +354,19 @@ impl Part for Fields {
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
                 Call::GroundSold { by, to, to_purse, town, m2, coin } => {
-                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, tray); }
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, leases.entry(*town).or_default(), tray); }
                 }
                 Call::GroundTaken { by, purse, town, coin, .. } => {
-                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, *by, *purse, *coin, tray); }
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, *by, *purse, *coin, leases.entry(*town).or_default(), tray); }
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
                 _ => {}
             }
+        }
+        for (town, evening) in leases {
+            if let Some(tf) = self.towns.get(town.index()) { evening.write(look, town, tf, tray); }
         }
     }
 
