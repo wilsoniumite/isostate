@@ -5863,7 +5863,7 @@ source = "a guess: many different works under one name. Before stainless steel i
 key = "diggings"
 kind = "mine"
 size_is = "small pits for three or four hands"
-mine = { worked = "from_above" }
+mine = { worked = "from_above", hand_hours = 9000 }
 parts = [
   { key = "props, ladders and windlass", goods = { timber = 4 }, grows = "volume", years = 6 },
 ]
@@ -5876,7 +5876,7 @@ weighs_t_m2 = 1
 months = 1
 sizes = [0.2, 20]
 mark = "unchecked"
-source = "from memory. Made with timber and hands alone, so that anybody can begin"
+source = "from memory. Made with timber and hands alone, so that anybody can begin. Three and a half hands for a working year of 2,576 hours (Voth 2001). Whatever a family digs at home is dug here too, by hired hands, and further down in bell pits (crates/matter/src/spine/lodes.rs)"
 
 [[build]]
 key = "shaft_mine"
