@@ -144,7 +144,9 @@ fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let last = st.games.iter().filter(|g| g.fits == game::Fits::Whole).max_by_key(|g| g.kept);
     let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), El::Space(10.0)];
+    let picture = last.and_then(|g| Some(st.gallery.file(g.picture.as_ref()?, g.kept)));
     if let Some(g) = last {
+        if let Some(picture) = picture { list.push(El::Picture { picture, wide: 200.0, high: 125.0, on: false, tip: None, act: Some(Act::Continue) }); }
         let under = st.say(&Said::new("start.last").with(Arg::Name(g.name.clone())).with(Arg::Year(g.day.year())));
         list.push(tipped(
             st.w("start.continue"),
@@ -165,7 +167,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     list.push(button(st.w("start.settings"), Act::ToSettings));
     list.push(button(st.w("start.credits"), Act::ToCredits));
     list.push(button(st.w("start.quit"), Act::Quit));
-    let high = 440.0 * st.settings.text.max(1.0);
+    let high = (if picture.is_some() { 590.0 } else { 452.0 }) * st.settings.text.max(1.0);
     let mut at = st.middle(270.0 * st.settings.text.max(1.0).sqrt(), high);
     at.x = 48.0_f32.min(st.size[0] * 0.05);
     let mut places = vec![place(at, panel(scroll("start", column(6.0, list))))];
