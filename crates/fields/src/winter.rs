@@ -20,6 +20,8 @@
 //! * What the walking has saved of the winter's hay is remembered, and next year so many more are
 //!   kept.
 
+use crate::Fields;
+use crate::choose::Verdict;
 use crate::given::*;
 use crate::grow::Side;
 use crate::lay::{Lay, Place};
@@ -29,6 +31,7 @@ use crate::town::TownFarm;
 use crate::week::Rows;
 use base::*;
 use board::{Happening, Look, Thing, Tray, What};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// What the farms of a town know of their winters.
@@ -102,6 +105,30 @@ pub fn sown(farm: &Farm) -> impl Iterator<Item = (u16, f64)> + '_ { farm.plan.it
 pub fn carried(wants: f64, has: f64, lent: f64) -> f64 {
     if wants <= 0.0 || has >= wants { return 1.0; }
     ((has + (wants - has) * lent) / wants).clamp(0.0, 1.0)
+}
+
+/// The part of the beasts that his summer's grass would feed which each farmer of a country that is
+/// being laid out can keep through the winter, by tract. Everybody lends what he has over, as they
+/// have always done.
+pub(crate) fn first(f: &Fields, look: &Look, rules: &SoilRules, minds: &[Verdict]) -> Vec<f32> {
+    let lay = &f.lay;
+    let each: Vec<[f64; 2]> = minds
+        .par_iter()
+        .map(|v| {
+            let (i, tf) = (v.tract, &f.towns[v.town]);
+            let g = &f.ground[i];
+            let plan = v.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.0, p.1 as f64));
+            [wants(look, &lay.place[i], tf, grazing(g, f.lives[i].turf, 1.0)), brings(look, rules, lay, tf, i, f.farms[i].works(tilled(g)), &f.soils[i], g, plan, v.hay)]
+        })
+        .collect();
+    let mut sums = vec![[0.0f64; 2]; f.towns.len()];
+    for (v, [wants, has]) in minds.iter().zip(&each) { sums[v.town][(has <= wants) as usize] += (has - wants).abs(); }
+    let mut out = vec![1.0f32; f.farms.len()];
+    for (v, [wants, has]) in minds.iter().zip(&each) {
+        let [over, short] = sums[v.town];
+        out[v.tract] = carried(*wants, *has, if short > 0.0 { (over / short).min(1.0) } else { 1.0 }) as f32;
+    }
+    out
 }
 
 /// Dry tonnes of what a farmer has to spare and what he is short of, over all tracts of a town.
