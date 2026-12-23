@@ -34,7 +34,7 @@ base::givens! { pub(crate) GIVENS:
     /// How fast shells and reefs build in the warmest, clearest water while there is room for them. Old shelves hold a few metres for each million years because their floors sank no faster, and not because the reefs were slow.
     REEFS_BUILD = 30.0, "m a million years", Unchecked, "Schlager 2000; the Bahamas laid five kilometres in 160 million years";
     /// The same for the small drifting shells that make chalk, further out.
-    CHALK_FALLS = 12.0, "m a million years", Unchecked, "the chalk of England and Denmark, 400 to 1,000 m in 35 million years";
+    CHALK_FALLS = 20.0, "m a million years", Unchecked, "the chalk of England and Denmark, 400 to 1,000 m in 35 million years";
     /// And far out over the ocean's own floor, where little lives and no mud comes.
     OOZE_FALLS = 3.0, "m a million years", Unchecked, "cores of the deep sea, 1 to 10 before they are pressed";
     /// Deeper than this no light reaches the reefs, and deeper than the next shells dissolve before they come to rest.
@@ -73,6 +73,9 @@ pub(crate) struct Rocks {
     pub salt: RockId,
     pub ophiolite: RockId,
     wears: Vec<f64>,
+    /// Share of the water that goes underground: in limestone and its kin it finds its own
+    /// way through the rock and leaves the ground above without a stream.
+    sinks: Vec<f32>,
 }
 
 impl Rocks {
@@ -96,11 +99,16 @@ impl Rocks {
             chalk: id("chalk"),
             salt: id("salt_rock"),
             ophiolite: id("ophiolite"),
+            sinks: {
+                let lime = [id("limestone"), id("chalk"), id("marble")];
+                all.rocks.iter().map(|(i, r)| if lime.contains(&i) { r.leaks as f32 } else { 0.0 }).collect()
+            },
             wears: all.rocks.rows().iter().map(|r| if r.wears > 0.0 { r.wears } else { 1.0 }).collect(),
         }
     }
 
     pub fn wears(&self, rock: RockId) -> f64 { self.wears.get(rock.index()).copied().unwrap_or(1.0) }
+    pub fn sinks(&self, rock: RockId) -> f32 { self.sinks.get(rock.index()).copied().unwrap_or(0.0) }
 
     /// What a rock is at a depth, counted as if the ground had its usual warmth, and the
     /// depth at which it turns into something else again.
@@ -238,6 +246,7 @@ pub(crate) fn build(work: &mut Work, past: &mut Past, deeds: &Deeds, rocks: &Roc
 pub(crate) fn lay_bare(work: &mut Work, rocks: &Rocks) {
     work.rock = work.layers.par_iter().with_min_len(LOT).map(|c| c.first().map_or(RockId(0), |l| l.rock)).collect();
     work.wears = work.rock.par_iter().with_min_len(LOT).map(|r| rocks.wears(*r)).collect();
+    work.sinks = work.rock.par_iter().with_min_len(LOT).map(|r| rocks.sinks(*r)).collect();
 }
 
 /// How things stood before rivers or ice were let loose.

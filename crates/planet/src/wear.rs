@@ -34,6 +34,22 @@
 //! 6. *Little rain leaves high plains high.* Power goes with water. In a dry upland only
 //!    the large river that comes from elsewhere has any, so it saws a canyon into land
 //!    that stays level.
+//! 7. *Not every place is a river.* What falls on a point's own ground runs down hillsides
+//!    in small brooks, and where the ground leans too little for them they cut nothing. So
+//!    a high plain lies as it was laid until a valley has eaten its way to it. In the ages,
+//!    where a point is three kilometres wide, a river has a gorge of its own width in it,
+//!    and the ground beside the gorge goes only as fast as its sides draw back.
+//! 8. *Limestone drinks its water.* No stream forms on it, a river from elsewhere cuts
+//!    through, and the rock goes away dissolved, all of it at the same slow pace.
+//!
+//! **What holds land up.** Rivers in soft rock bring any land down to their grade within
+//! some ten million years, on this ball as on the Earth: the pace hangs on the brooks at a
+//! river's head and hardly on its length. So there are high plains only where something
+//! still lifts them, or did so lately, or where the rock is hard. Three things do. The land
+//! floats up again as it is worn, at once and not an age later ([`run`]). What lies below
+//! the plates swells and sinks within some fifteen million years, and stands high over the
+//! fires from far below and behind arcs (`Crust::swells`). And hard rock, dry air and
+//! gorges narrower than the land between them make the wearing slow.
 //!
 //! What keeps the other side steep is that the plates lift some places and not others. A
 //! river that was there before a range holds its course if it can cut as fast as the
@@ -41,9 +57,10 @@
 //! lift and cut are then reckoned together, so it saws its gorge or is beaten, and nobody
 //! decides which.
 //!
-//! **What was tried.** These formulas, written down again in a few lines of another
-//! language, without sky and without plates and with a cruder sea, on a flat patch of 300 by 240 km with points
-//! 3 km apart: rough low land of shale, and in it a strip of granite 60 km wide that is
+//! **What was tried.** The first of these formulas (points 1 to 6, with rock cut twice as
+//! fast as now), written down again in a few lines of another language, without sky and
+//! without plates and with a cruder sea, on a flat patch of 300 by 240 km with points 3 km
+//! apart: rough low land of shale, and in it a strip of granite 60 km wide that is
 //! lifted by 150 m a million years for one age. Three throws of the points agreed within
 //! two in a hundred. *Level* is land that leans less than 1 in 100 to every neighbour,
 //! *steep* more than 1 in 10 to one of them.
@@ -63,18 +80,25 @@
 //! higher and then falls gave no more level land on that patch. It is kept for what it lays
 //! down (`strata::seas`) and for what it does to coasts.
 //!
-//! **What whole planets said** (`iso-run look --counts`, planet 7 at full size). As long as
-//! the sea was lowered age by age to keep its share of land, everything soft was stripped
-//! and all land was granite: one kind of ground, 5 parts in 100 level and 12 steep. Since
-//! the lands keep their cover there are two kinds again, plains of lime and mud and ranges
-//! of granite, and 28 parts are level beside 11 that are steep. The plains are lower than
-//! the Earth's, since rivers on lands a few hundred kilometres wide bring them down to
-//! their grade within an age.
+//! **What whole planets said** (`iso-run look --counts`, planets 1, 3 and 7 at full size,
+//! means; the Earth without its ice sheets has its middle height at 376 m).
+//!
+//! | | middle height | over 300 m and level | level | steep |
+//! |---|---|---|---|---|
+//! | Before the last three things above | 92 m | 0.4 | 25 | 15 |
+//! | With them | 217 m | 6.8 | 15 | 22 |
+//!
+//! *Level* leans less than 1 in 100 to every neighbour, *steep* more than 1 in 10 to one;
+//! parts in 100 of the land. The middle height stays below the Earth's for a reason that a
+//! small ball has honestly: its rivers are a hundred or two hundred kilometres long and not
+//! three thousand, so a plain graded from the coast to its heart rises by a hundred metres
+//! and not by five hundred.
 
 pub(crate) mod flood;
 pub(crate) mod grade;
 pub(crate) mod shore;
 
+use crate::net::LOT;
 use crate::rivers::WIDE_M;
 use crate::work::{Marks, Work};
 use crate::{Lake, Net, Water};
@@ -101,6 +125,10 @@ base::givens! { pub(crate) GIVENS:
     ROUGH = 0.35, "spread", Chosen, "crooked valleys instead of rows";
     /// How many times its own width the loops of a river reach. In the time of a cold spell it cuts down no wider.
     LOOPS_WIDE = 12.0, "ratio", Unchecked, "meander belts, Leopold and Wolman 1960; the valleys that rivers cut to the lowered sea are one to a few kilometres wide";
+    /// Soil creeps, washes and slips downhill and rounds off what the streams leave between them: so fast on shale, more slowly on harder rock, which gives less soil.
+    CREEPS = 0.1, "m² a year", Unchecked, "0.005 to 0.05 for creep alone, Fernandes and Dietrich 1997; 0.02 to 0.2 with the small slides that a net of 700 m cannot show, Martin and Church 1997";
+    /// Loose ground as deep as this over limestone keeps its streams on the surface.
+    SEALS_M = 10.0, "m", Chosen, "boulder clay and loess on the chalk of England and Picardy carry ponds and brooks";
     /// A river spreads its load over ground beside it that gathers this many times less
     /// water than it does.
     COMMANDS = 8.0, "ratio", Chosen, "a stream does not flood a river";
@@ -111,12 +139,17 @@ base::givens! { pub(crate) GIVENS:
 const ROUNDS: usize = 3;
 
 /// Lets rain and rivers work for so long, in so many steps. The land rises by `rises` as
-/// they do. If `stop` says so, it ends after the step it is in, with everything in order.
-pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, stop: &dyn Fn() -> bool) {
+/// they do, and floats up when they have made it lighter: `floats` is told the metres of
+/// rock gained or lost at each point and says how far each point goes up for it. If `stop`
+/// says so, it ends after the step it is in, with everything in order.
+///
+/// Gives the metres that each point has floated up.
+pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, floats: &dyn Fn(&[f64]) -> Vec<f64>, stop: &dyn Fn() -> bool) -> Vec<f64> {
     if work.net.is_empty() || work.height.len() != work.net.len() {
-        return;
+        return vec![0.0; work.height.len()];
     }
     let steps = steps.max(1);
+    let mut floated = vec![0.0; work.height.len()];
     let step = million_years / steps as f64;
     let mut ground = Ground::new(work);
     let stands = sea_stands(million_years);
@@ -124,13 +157,29 @@ pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, stop: &dyn 
         for s in 1..=steps {
             let done = s as f64 / steps as f64;
             let sea = work.sea_m + stands * (1.0 - maths::ease(FALLS_AFTER.value, 1.0, done));
-            ground.step(work, step, sea, None);
+            let gained = ground.step(work, step, sea, None);
+            // The rock below gives way within some ten thousand years, so for rivers it is
+            // at once. A plain worn down by a metre lies seven parts in fifty lower for it.
+            let up = floats(&gained);
+            work.height.par_iter_mut().zip(&up).with_min_len(LOT).for_each(|(h, u)| *h += u);
+            floated.par_iter_mut().zip(&up).with_min_len(LOT).for_each(|(f, u)| *f += u);
             if stop() {
                 break;
             }
         }
     }
     see_water(work, &ground);
+    floated
+}
+
+/// Every point shows its river from now on: what is left of a gorge narrower than the point
+/// is opened to its whole width. For the finished net, where water and ways run over the
+/// heights as they are.
+pub(crate) fn open_gorges(work: &mut Work) {
+    work.height.par_iter_mut().zip(work.gorge_m.par_iter_mut()).with_min_len(LOT).for_each(|(h, g)| {
+        *h -= *g as f64;
+        *g = 0.0;
+    });
 }
 
 /// How much higher than at its end the sea stands through most of so long a time.
@@ -159,7 +208,7 @@ struct Ground {
     /// Solid rock worn off since the start, for finding the layer that lies open; and how
     /// readily each kind of rock wears, as far as it is seen anywhere.
     worn_m: Vec<f32>,
-    known: Vec<Option<f64>>,
+    known: Vec<Option<(f64, f32)>>,
 }
 
 impl Ground {
@@ -170,6 +219,8 @@ impl Ground {
         work.loose_m.resize(n, 0.0);
         work.rises.resize(n, 0.0);
         work.wears.resize(n, 1.0);
+        work.sinks.resize(n, 0.0);
+        work.gorge_m.resize(n, 0.0);
         let set = &work.settings;
         let older = work.age + 1 < set.ages as usize;
         let pace = set.wear * if older { set.deep_time } else { 1.0 };
@@ -179,14 +230,14 @@ impl Ground {
             .map(|p| if sky { yearly_water(&work.warmth[p], &work.rain[p], net.area_km2[p]) } else { (0.0, 0.0) })
             .collect();
         let layered = work.layers.len() == n && work.rock.len() == n;
-        let mut known: Vec<Option<f64>> = Vec::new();
+        let mut known: Vec<Option<(f64, f32)>> = Vec::new();
         if layered {
-            for (rock, wears) in work.rock.iter().zip(&work.wears) {
+            for (rock, ways) in work.rock.iter().zip(work.wears.iter().copied().zip(work.sinks.iter().copied())) {
                 if known.len() <= rock.index() {
                     known.resize(rock.index() + 1, None);
                 }
                 let seen = &mut known[rock.index()];
-                *seen = seen.or(Some(*wears));
+                *seen = seen.or(Some(ways));
             }
         }
         Ground {
@@ -204,7 +255,8 @@ impl Ground {
     /// The ways of water with the sea at a height, and which points are sea.
     fn drains(&self, work: &Work, sea_m: f64) -> (Vec<bool>, Drains) {
         let sea = sea_of(&self.net, &work.height, sea_m, INLAND_SEA_KM2.value);
-        let top: Vec<f64> = (0..sea.len()).into_par_iter().map(|p| if sea[p] { sea_m } else { work.height[p] }).collect();
+        let river = |p: usize| if work.gorge_m[p] > 0.0 { (work.height[p] - work.gorge_m[p] as f64).max(sea_m + 0.1).min(work.height[p]) } else { work.height[p] };
+        let top: Vec<f64> = (0..sea.len()).into_par_iter().map(|p| if sea[p] { sea_m } else { river(p) }).collect();
         let keeps = (work.down.len() == sea.len()).then_some(work.down.as_slice());
         let rough = ROUGH.value * work.settings.wandering_rivers;
         let drains = flood(&self.net, self.radius_km, &top, &sea, keeps, |p, q| {
@@ -214,19 +266,20 @@ impl Ground {
         (sea, drains)
     }
 
-    /// One step of time.
-    fn step(&mut self, work: &mut Work, step: f64, sea_m: f64, ice: Option<&[bool]>) {
+    /// One step of time. Gives the metres that each point of dry land has gained or lost.
+    fn step(&mut self, work: &mut Work, step: f64, sea_m: f64, ice: Option<&[bool]>) -> Vec<f64> {
         let n = self.net.len();
         // Ways are found before the land rises, so that a river meets a range in its own
         // bed and not as a lake behind it.
         let (sea, drains) = self.drains(work, sea_m);
         let stretches = drains.stretches();
         let (mut cells, mut basins) = lay_out(&drains, &stretches);
-        self.fill_in(work, step, ice, &drains, &mut cells);
+        let creeps = if ice.is_none() { self.creep(work, step, &sea) } else { vec![0.0; n] };
+        self.fill_in(work, step, ice, &drains, &creeps, &mut cells);
 
         let rivers = Rivers::of(step, self.pace, work.settings.river_load, work.settings.wandering_rivers);
         valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| {
-            v.gather(rivers.wander);
+            v.gather(rivers.wander, step);
             if ice.is_some() {
                 for c in v.cells.iter_mut() {
                     let wide_m = LOOPS_WIDE.value * WIDE_M.value * maths::sqrt(c.water.max(0.0));
@@ -245,12 +298,13 @@ impl Ground {
         });
 
         let before: Vec<f64> = (0..n).into_par_iter().map(|p| work.height[p] + work.rises[p] * step).collect();
-        let mut height = before.clone();
+        let mut height: Vec<f64> = before.par_iter().zip(&creeps).with_min_len(LOT).map(|(b, c)| b + c).collect();
         for c in &cells {
-            height[c.at as usize] = c.now;
+            height[c.at as usize] = c.mean;
+            work.gorge_m[c.at as usize] = (c.mean - c.now) as f32;
         }
         spread(&low, &cells, &mut height);
-        fill_hollows(&drains, &stretches, &cells, &basins, &mut height);
+        fill_hollows(&drains, &stretches, &cells, &basins, &mut height, &mut work.gorge_m);
 
         // The sea takes what comes out of the rivers and off the cliffs.
         let shore = Shore { net: &self.net, radius_km: self.radius_km, sea: &sea, sea_m, step };
@@ -268,17 +322,50 @@ impl Ground {
         }
         // Metres of loose ground laid under the sea, where the floor rises by less.
         let under_sea = shore.settle(&mut height, bringing);
-        self.write_down(work, &before, height, &under_sea, sea_m);
+        let gained = self.write_down(work, &before, height, &under_sea, sea_m);
         work.down = drains.down;
+        gained
+    }
+
+    /// Metres that creeping soil brings to each point of dry land or takes from it. What
+    /// goes from one point comes to its neighbour, and nothing creeps so far that a hill
+    /// would become a hollow.
+    fn creep(&self, work: &Work, step: f64, sea: &[bool]) -> Vec<f64> {
+        let net = &self.net;
+        let pace = |p: usize| if work.loose_m[p] > 1.0 { 1.0 } else { work.wears[p].min(1.0) };
+        (0..net.len())
+            .into_par_iter()
+            .with_min_len(LOT)
+            .map(|p| {
+                if sea[p] { return 0.0; }
+                let around = net.around(p);
+                // Between two points as much creeps as the harder of them lets go. Six
+                // neighbours at a distance d share an area of 0.87 d², which makes two
+                // thirds of what each of them alone would level.
+                let most = 0.9 / around.len() as f64;
+                around
+                    .iter()
+                    .map(|o| {
+                        let q = *o as usize;
+                        if sea[q] { return 0.0; }
+                        let far_m = place_far(net, self.radius_km, p, q) as f64;
+                        let share = (2.0 / 3.0 * CREEPS.value * self.pace * pace(p).min(pace(q)) * step * 1.0e6 / (far_m * far_m)).min(most);
+                        share * (work.height[q] - work.height[p])
+                    })
+                    .sum::<f64>()
+            })
+            .collect()
     }
 
     /// Tells every cell what the ground there is like.
-    fn fill_in(&self, work: &Work, step: f64, ice: Option<&[bool]>, drains: &Drains, cells: &mut [Cell]) {
+    fn fill_in(&self, work: &Work, step: f64, ice: Option<&[bool]>, drains: &Drains, creeps: &[f64], cells: &mut [Cell]) {
         cells.par_iter_mut().for_each(|c| {
             let p = c.at as usize;
             let down = drains.down[p] as usize;
-            let (quick, steep, stands) = behaves(work.wears[p], self.pace);
-            (c.quick, c.steep, c.stands, c.works) = (quick, steep, stands, 1.0);
+            let (quick, steep, stands, holds) = behaves(work.wears[p], self.pace);
+            (c.quick, c.steep, c.stands, c.holds, c.works) = (quick, steep, stands, holds, 1.0);
+            // Under loose ground the water does not find its way into the rock.
+            c.sinks = if work.loose_m[p] < SEALS_M.value { work.sinks[p] } else { 0.0 };
             c.asleep = ice.is_some_and(|i| i[p]);
             c.km2 = self.net.area_km2[p].max(1e-6);
             // Where the only point of a catchment ends in itself, the way is nought; it
@@ -289,10 +376,14 @@ impl Ground {
                 place_far(&self.net, self.radius_km, p, down)
             };
             (c.runs, c.loses) = (self.runs[p], self.loses[p]);
-            c.before = work.height[p] + work.rises[p] * step;
-            c.bed = c.before - work.loose_m[p];
-            c.now = c.before;
-            c.base = if drains.at[down] == NONE { drains.level[down] } else { work.height[p] };
+            let runs_m = c.runs as f64 * grade::YEAR_S / (c.km2 as f64 * 1.0e6);
+            c.melts = (runs_m * step * self.pace * if work.sinks[p] > 0.0 { grade::LIME_MELTS.value } else { grade::MELTS.value }) as f32;
+            let deep = work.gorge_m[p] as f64;
+            c.ground = work.height[p] + work.rises[p] * step + creeps[p];
+            c.before = c.ground - deep;
+            c.bed = c.before - (work.loose_m[p] - deep).max(0.0);
+            (c.now, c.mean) = (c.before, c.ground);
+            c.base = if drains.at[down] == NONE { drains.level[down] } else { c.before };
         });
     }
 
@@ -313,12 +404,12 @@ impl Ground {
                         continue;
                     }
                     let r = &cells[j as usize];
-                    let floods = r.pool == NONE && r.load > 0.0 && r.now > c.now && r.water > COMMANDS.value * c.water + 1e-6;
+                    let floods = r.pool == NONE && r.load > 0.0 && r.now > c.mean && r.water > COMMANDS.value * c.water + 1e-6;
                     if floods && river.is_none_or(|k| r.water > cells[k].water) {
                         river = Some(j as usize);
                     }
                 }
-                river.map(|j| (i as u32, j as u32, cells[j].now - c.now))
+                river.map(|j| (i as u32, j as u32, cells[j].now - c.mean))
             })
             .collect();
         for (i, j, lacks) in &low {
@@ -329,8 +420,9 @@ impl Ground {
     }
 
     /// Puts the new heights into the work, and what follows from them: the loose ground,
-    /// the thickness of the crust, and the layer of rock that lies open.
-    fn write_down(&mut self, work: &mut Work, before: &[f64], height: Vec<f64>, under_sea: &[(u32, f64)], sea_m: f64) {
+    /// the thickness of the crust, and the layer of rock that lies open. Gives what was
+    /// gained and lost above the water; the floor of the sea has sunk under its mud already.
+    fn write_down(&mut self, work: &mut Work, before: &[f64], height: Vec<f64>, under_sea: &[(u32, f64)], sea_m: f64) -> Vec<f64> {
         let n = height.len();
         let mut mud = vec![0f64; n];
         for (p, m) in under_sea {
@@ -345,6 +437,7 @@ impl Ground {
                 (loose.max(0.0), (-loose).max(0.0))
             })
             .collect();
+        let gained = (0..n).into_par_iter().with_min_len(LOT).map(|p| if mud[p] > 0.0 { 0.0 } else { height[p] - before[p] }).collect();
         if work.crust_km.len() == n {
             for p in 0..n {
                 let up = changed[p].0 - work.loose_m[p] - changed[p].1;
@@ -358,9 +451,10 @@ impl Ground {
                 let Some(layer) = work.layers[p].iter().find(|l| deep < l.to_m) else { continue };
                 if layer.rock != work.rock[p] {
                     // A rock that lies open nowhere yet keeps the ways of the one above.
-                    if let Some(Some(wears)) = self.known.get(layer.rock.index()) {
+                    if let Some(Some((wears, sinks))) = self.known.get(layer.rock.index()) {
                         work.rock[p] = layer.rock;
                         work.wears[p] = *wears;
+                        work.sinks[p] = *sinks;
                     }
                 }
             }
@@ -376,6 +470,7 @@ impl Ground {
             *loose = c.0;
         }
         work.height = height;
+        gained
     }
 }
 
@@ -392,7 +487,7 @@ fn spread(low: &[(u32, u32, f64)], cells: &[Cell], height: &mut [f64]) {
 
 /// Lays what came into each hollow on its floor, the deepest places first, so that the
 /// floor ends level.
-fn fill_hollows(drains: &Drains, stretches: &[flood::Stretch], cells: &[Cell], basins: &[Basin], height: &mut [f64]) {
+fn fill_hollows(drains: &Drains, stretches: &[flood::Stretch], cells: &[Cell], basins: &[Basin], height: &mut [f64], gorge_m: &mut [f32]) {
     let filled: Vec<Vec<(u32, f64)>> = stretches
         .par_iter()
         .map(|s| {
@@ -420,7 +515,9 @@ fn fill_hollows(drains: &Drains, stretches: &[flood::Stretch], cells: &[Cell], b
         })
         .collect();
     for (p, to) in filled.into_iter().flatten() {
-        height[p as usize] = to;
+        let p = p as usize;
+        height[p] = height[p].max(to);
+        gorge_m[p] = (height[p] - to) as f32;
     }
 }
 
@@ -464,8 +561,8 @@ fn see_water(work: &mut Work, ground: &Ground) {
     let (sea, drains) = ground.drains(work, work.sea_m);
     let stretches = drains.stretches();
     let (mut cells, mut basins) = lay_out(&drains, &stretches);
-    ground.fill_in(work, 0.0, None, &drains, &mut cells);
-    valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| v.gather(0.0));
+    ground.fill_in(work, 0.0, None, &drains, &vec![0.0; n], &mut cells);
+    valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| v.gather(0.0, 0.0));
 
     let mut flow = vec![0f64; n];
     let mut water: Vec<Water> = sea.iter().map(|s| if *s { Water::Sea } else { Water::Dry }).collect();

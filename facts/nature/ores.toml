@@ -1320,6 +1320,9 @@ across_km2 = [5, 200]
 share = 0.001
 
 # ------------ Stone, sand and clay: nearly everywhere
+# A quarry sells the rock it stands on. `rocks.toml` says which rock gives what (`good`, `also`), and
+# a planet has a quarry of it wherever such rock lies within `depth_m`. Here `share` is only what that
+# comes to on a usual planet; the planet does not read it for `ordinary_rock` and `river_gravel`.
 
 [[ore]]
 key = "limestone"

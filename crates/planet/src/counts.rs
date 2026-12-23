@@ -54,6 +54,7 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
             net.around(p).iter().map(|q| rise(*q as usize)).fold(0.0, f64::max)
         })
         .collect();
+    let high_plain = |p: usize| skin.height[p] > 300.0 && leans[p] < 0.02;
     for p in (0..net.len()).filter(|p| dry(*p)) {
         let km2 = net.area_km2[p] as f64;
         c.land_km2 += km2;
@@ -61,9 +62,24 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
         c.open[laid(&rocks, skin.rock[p]) as usize] += km2;
         if leans[p] < 0.01 { c.level += km2; }
         if leans[p] > 0.10 { c.steep += km2; }
+        if high_plain(p) { c.high_plain += km2; }
         lies.push((skin.height[p] as f64, km2));
     }
     let land = c.land_km2.max(1e-9);
+    c.lakes = (0..net.len()).filter(|p| matches!(skin.water[*p], Water::Lake(_))).map(|p| net.area_km2[p] as f64).sum::<f64>() / land;
+    c.largest_river = skin.flow.iter().copied().fold(0.0, f32::max) as f64;
+    let spacing_km = net.spacing_km(radius);
+    c.canyon_km = (0..net.len())
+        .into_par_iter()
+        .with_min_len(LOT)
+        .filter(|p| dry(*p) && skin.flow[*p] > 5.0)
+        .map(|p| {
+            let near = round_about(net, radius, p as u32, 3.0);
+            // A rim may lean more than the plain behind it.
+            let above = near.iter().filter(|(q, _)| skin.height[*q] > skin.height[p] + 200.0 && leans[*q] < 0.05).count();
+            if above * 5 > near.len() { spacing_km } else { 0.0 }
+        })
+        .sum();
     lies.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut below = 0.0;
     for (h, km2) in &lies {
@@ -76,7 +92,7 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
     c.highest_m = lies.last().map_or(0.0, |l| l.0);
     c.rocks = open.iter().filter(|(_, km2)| **km2 > 0.0).map(|(r, km2)| (r, km2 / land)).collect();
     c.rocks.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    for x in c.open.iter_mut().chain([&mut c.level, &mut c.steep]) { *x /= land; }
+    for x in c.open.iter_mut().chain([&mut c.level, &mut c.steep, &mut c.high_plain]) { *x /= land; }
 
     // What lies below it, on the net of the ages.
     let on_land: Vec<bool> = old.points.par_iter().with_min_len(LOT).map(|w| dry(net.nearest(*w))).collect();

@@ -25,6 +25,8 @@ base::givens! { pub(crate) GIVENS:
     MEETING_GROWS = 0.30, "km of crust a km of closing", Chosen, "India went 2,000 km into Asia and doubled its crust over a belt as wide";
     /// Where fire stands behind the trench: the floor has to go down a hundred kilometres before it sweats, and slides in at about seventy degrees here.
     ARC_BEHIND = 26.0, "km", Chosen, "110 to 300 on the Earth, drawn in with everything else on a small ball";
+    /// From the arc on as far inland as this the rock below the plate is hot.
+    HOT_WIDE = 95.0, "km", Chosen, "250 to 900 on the Earth, Hyndman, Currie and Mazzotti 2005; drawn in like the arcs";
     /// Half the width of the folded belt between two lands.
     BELT = 28.0, "km", Chosen, "the Alps are 150 across";
     /// How far a load bends the crust beside it, and how deep for each kilometre of closing.
@@ -108,11 +110,13 @@ pub(crate) struct Deed {
     pub bend: f32,
     /// Sea floor scraped up on land.
     pub scraped: f32,
+    /// How much hotter it grew below, about 1 for a full age behind an arc.
+    pub heat: f32,
 }
 
 /// A hill of height 1 and half-width 1.
 #[inline]
-fn hill(x: f64) -> f64 {
+pub(super) fn hill(x: f64) -> f64 {
     let t = 1.0 - x * x;
     if t > 0.0 { t * t } else { 0.0 }
 }
@@ -185,6 +189,8 @@ fn touch(s: &Step, e: &Edge, near: Near, home: Arrow, land: bool, wide: f64, dee
         } else if land {
             let b = hill((d - ARC_BEHIND.value * wide) / (15.0 * wide));
             give(ARC_GROWS.value * c * b * vary, c * b / 100.0, c * b / 320.0, 0.0, -5.0 * c * hill((d - 72.0 * wide) / (BEND_WIDE.value * wide)));
+            let hot = maths::ease(0.4 * ARC_BEHIND.value * wide, ARC_BEHIND.value * wide, d) * (1.0 - maths::ease(0.65 * HOT_WIDE.value * wide, HOT_WIDE.value * wide, d));
+            deed.heat += (c / 100.0 * hot) as f32;
             // Slivers of the sinking floor are scraped off at the rim, and the rim itself is
             // gnawed: some of it is dragged down, some is pushed together into the range.
             if d < GNAWED_WIDE.value {

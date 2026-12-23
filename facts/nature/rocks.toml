@@ -9,6 +9,10 @@
 # leaks         0 holds water, 1 lets it through: springs, wells, wet pits, dry hills
 # soil          what it weathers to, before anybody ploughed it, 0 to 1
 # good          what a quarry in it sells. Chalk is sold as limestone
+# also          what else is dug in it. Houses stand on limestone, slate and schist where there
+#               is no better stone. Bricks are made of shale that has gone soft at the top, of
+#               boulder clay, loess, river silt and red tropical soil as much as of clay by that
+#               name. Boulder clay holds lenses of gravel, and soft sandstone falls to sand
 # ink           red, green and blue, two figures each: its colour in cliffs, in the cut and on
 #               the map of rocks. All 22 can be told apart
 
@@ -65,6 +69,7 @@ needs_powder = true
 bears_t_m2 = 150
 leaks = 0.05
 soil = 0.35
+also = ["building_stone"]
 ink = "#8c8a7d"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -79,6 +84,7 @@ bears_t_m2 = 150
 leaks = 0.03
 soil = 0.25
 good = "slate_stone"
+also = ["building_stone"]
 ink = "#5f6873"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -136,6 +142,7 @@ bears_t_m2 = 150
 leaks = 0.45
 soil = 0.35
 good = "building_stone"
+also = ["sand_gravel"]
 ink = "#d6be8c"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -150,6 +157,7 @@ bears_t_m2 = 120
 leaks = 0.5
 soil = 0.5
 good = "building_stone"
+also = ["sand_gravel"]
 ink = "#b8694a"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -164,6 +172,7 @@ bears_t_m2 = 200
 leaks = 0.6
 soil = 0.6
 good = "limestone"
+also = ["building_stone"]
 ink = "#d9d3bf"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -177,6 +186,7 @@ needs_powder = false
 bears_t_m2 = 60
 leaks = 0.03
 soil = 0.5
+also = ["clay"]
 ink = "#7d786c"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -218,6 +228,7 @@ needs_powder = false
 bears_t_m2 = 35
 leaks = 0.5
 soil = 0.15
+also = ["clay"]
 ink = "#a5482c"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -247,6 +258,7 @@ needs_powder = false
 bears_t_m2 = 30
 leaks = 0.1
 soil = 0.6
+also = ["clay", "sand_gravel"]
 ink = "#a0917a"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -288,6 +300,7 @@ needs_powder = false
 bears_t_m2 = 8
 leaks = 0.25
 soil = 0.9
+also = ["clay"]
 ink = "#b39c78"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
@@ -301,6 +314,7 @@ needs_powder = false
 bears_t_m2 = 12
 leaks = 0.3
 soil = 1
+also = ["clay"]
 ink = "#d9bd7a"
 mark = "unchecked"
 source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"

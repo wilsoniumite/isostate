@@ -48,7 +48,7 @@ base::givens! { pub(crate) GIVENS:
 }
 
 /// Stretches in an age, after each of which the crust floats up again.
-const STRETCHES: usize = 3;
+pub(crate) const STRETCHES: usize = 3;
 /// Steps of the rivers in each.
 const RIVER_STEPS: usize = 4;
 /// Stretches on the fine net, after each of which deeper rock may lie open.
@@ -154,6 +154,7 @@ fn run(asked: Vec<Asked>, from: Option<String>, here: &Here, all: &Catalogue, wa
     watch.stage(Said::new("planet.stage.stopped"), 0.95);
     let mut stands = Stands::itself(&work);
     let sea = work.sea_m;
+    wear::open_gorges(&mut work);
     level_to_sea(&mut work, &mut stands, sea);
     sky::weather(&mut work);
     bench.close(work, stands, None, &last.settings, from, here, all)
@@ -168,6 +169,7 @@ fn empty(settings: Settings, chance: Chance, net: Arc<Net>) -> Work {
         age: 0,
         height: vec![0.0; n],
         sea_m: 0.0,
+        gorge_m: vec![0.0; n],
         rises: vec![0.0; n],
         crust_km: Vec::new(),
         land_crust: Vec::new(),
@@ -175,6 +177,7 @@ fn empty(settings: Settings, chance: Chance, net: Arc<Net>) -> Work {
         plate: Vec::new(),
         rock: Vec::new(),
         wears: Vec::new(),
+        sinks: Vec::new(),
         loose_m: vec![0.0; n],
         ice_m: vec![0.0; n],
         iced: vec![0.0; n],
@@ -307,9 +310,8 @@ impl Bench<'_> {
         let (sea_was, mut sea_will) = (work.sea_m, work.sea_m);
         for i in 0..STRETCHES {
             let left = AGE_MY.value - i as f64 * stretch;
-            self.crust.rises(work, left);
+            let will = self.crust.rises(work, left, stretch);
             if i == 0 {
-                let will: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * left).collect();
                 let land = work.settings.land.min(0.97);
                 let asked = sea_for(&work.net, &will, land);
                 if self.water.is_none_or(|w| w.land != land) {
@@ -327,8 +329,10 @@ impl Bench<'_> {
             if i != 1 { weather(work, warmer); }
             strata::seas(work, wear::sea_stands(stretch), stretch, &self.rocks);
             let before = Before::of(work);
-            wear::run(work, stretch, RIVER_STEPS, &|| false);
+            let (net, land, crust) = (work.net.clone(), work.land_crust.clone(), &self.crust);
+            wear::run(work, stretch, RIVER_STEPS, &|gained| crust.floats_up(&net, &land, gained), &|| false);
             strata::wear_off(work, &mut self.past, &mut self.crust, &before, By::Rivers, &self.rocks);
+            self.crust.risen();
             look(self.watch, work);
         }
 
@@ -407,10 +411,13 @@ impl Bench<'_> {
         work.loose_m = carry.plain(&coarse.loose_m);
         work.iced = carry.plain(&coarse.iced.iter().map(|i| *i as f64 * 0.5).collect::<Vec<f64>>()).iter().map(|i| *i as f32).collect();
         work.plate = carry.near.iter().map(|q| coarse.plate[*q as usize]).collect();
-        // Ranges that are rising now go on, more slowly: most of their rise is spent.
-        work.rises = carry.blend(&coarse.net, &fine, &coarse.rises).iter().map(|r| r * 0.5).collect();
+        work.rises = carry.blend(&coarse.net, &fine, &self.crust.rises_on(coarse, FINISH_MY.value));
         let mut stands = Stands::on(coarse, &fine, &carry, &self.crust.fold);
-        let sea = sea_for(&fine, &work.height, settings.land);
+        // Some coasts will rise a little more and others sink: the share of land is asked of
+        // the land as it will be.
+        let will: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * FINISH_MY.value).collect();
+        let sea = sea_for(&fine, &will, settings.land);
+        drop(will);
         level_to_sea(&mut work, &mut stands, sea);
         stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
         look(watch, &work);
@@ -418,18 +425,26 @@ impl Bench<'_> {
 
         watch.stage(Said::new("planet.stage.valleys"), AGES_SHARE + 0.10);
         sky::weather(&mut work);
+        let nothing = vec![0.0; coarse.net.len()];
         for i in 0..FINE_STRETCHES {
             let years = FINISH_MY.value / FINE_STRETCHES as f64;
-            wear::run(&mut work, years, FINE_STEPS, &stop);
+            let floats = |gained: &[f64]| {
+                let much = carry.mean(&fine, gained, &nothing);
+                carry.plain(&self.crust.floats_up(&coarse.net, &coarse.land_crust, &much))
+            };
+            let floated = wear::run(&mut work, years, FINE_STEPS, &floats, &stop);
             if stop() { return None; }
             let rises = std::mem::take(&mut work.rises);
             stands.rise(&rises, years);
+            stands.rise(&floated, 1.0);
             work.rises = rises;
             stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
             look(watch, &work);
             watch.stage(Said::new("planet.stage.valleys"), AGES_SHARE + 0.10 + 0.13 * (i + 1) as f32);
         }
 
+        wear::open_gorges(&mut work);
+        stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
         watch.stage(Said::new("planet.stage.last_ice"), AGES_SHARE + 0.38);
         ice::last_spells(&mut work);
         stands.lay_bare(&mut work, &coarse.layers, &self.rocks);
@@ -456,7 +471,8 @@ impl Bench<'_> {
                 let hard = 1.0 / (0.55 + 0.6 * coarse.wears[p]).min(2.5);
                 let laid = maths::ease(4.0, 24.0, coarse.loose_m[p]);
                 let sea = if coarse.height[p] < coarse.sea_m - 30.0 { 0.4 } else { 1.0 };
-                (0.28 * steep[p].min(400.0) * wide * hard + 14.0 * hard) * (1.0 - 0.85 * laid) * sea + 3.0
+                // How steep the land is says already how hard it is.
+                (0.28 * steep[p].min(400.0) * wide + 8.0 * hard * hard) * (1.0 - 0.85 * laid) * sea + 1.0
             })
             .collect();
         let hilly = carry.plain(&hilly);
