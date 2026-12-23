@@ -87,6 +87,8 @@ pub struct OldYear {
     folk: Vec<Vec<Living>>,
     /// How much of what is made for others each town makes, beside what it uses itself.
     drawn: Vec<f64>,
+    /// Of the people of each town, the part that lives in its villages.
+    country: Vec<f64>,
     /// Pounds a year that all owners of the country have.
     owners: f64,
 }
@@ -141,6 +143,7 @@ impl OldYear {
             digs: Vec::new(),
             folk: opening.towns.iter().enumerate().map(living).collect(),
             drawn: vec![1.0; towns],
+            country: opening.towns.iter().map(|t| t.country_people as f64 / ((t.people + t.country_people) as f64).max(1.0)).collect(),
             // A guess, and soon forgotten: a sixth of what everybody earns.
             owners: people * look.given(&FIRST_BUDGET) * look.given(&FIRST_WAGE) / 6.0,
         }
@@ -158,6 +161,27 @@ impl OldYear {
     /// or left over from anything.
     pub fn asks_of_the_land(&self) -> Vec<Vec<f64>> {
         self.need.iter().zip(&self.make).zip(&self.beside).map(|((need, make), beside)| need.iter().zip(make).zip(beside).map(|((n, m), b)| (n - m - b).max(0.0)).collect()).collect()
+    }
+
+    /// Of what only falls off beside something else, or lies in few places: how many times what there
+    /// is of it is wanted in the whole country. `beside` are the goods of the land that nobody can
+    /// have more of by sowing more of them.
+    pub fn wanted_over(&self, asks: &YearAsks, beside: &[GoodId]) -> Vec<(GoodId, f64)> {
+        let there = self.there(asks);
+        let need = |g: usize| self.need.iter().map(|t| t[g]).sum::<f64>();
+        let dug = |g: usize| self.digs.get(g).is_some_and(|d| !d.is_empty());
+        let made = |g: usize| self.make.iter().any(|t| t[g] > 0.0);
+        (0..there.len()).filter(|g| (dug(*g) || beside.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).collect()
+    }
+
+    /// Measures a year of each good that come about in the whole country, by whatever way.
+    fn there(&self, asks: &YearAsks) -> Vec<f64> {
+        let goods = self.need.first().map_or(0, Vec::len);
+        let mut out = vec![0.0; goods];
+        for row in self.make.iter().chain(&self.beside) { out.iter_mut().zip(row).for_each(|(a, x)| *a += x); }
+        for (g, digs) in self.digs.iter().enumerate() { out[g] += digs.iter().sum::<f64>(); }
+        for (g, n) in asks.land.iter().flat_map(|l| &l.gives) { out[g.index()] += n; }
+        out
     }
 
     /// Goods that nobody here can have, by any way: not grown, not felled, not dug, not made of
@@ -268,8 +292,13 @@ impl<'a> Plan<'a> {
 
     /// What everybody buys for themselves, by town and good; with what the farms use up, and what
     /// halls, houses and roads do. And pounds that households pay for all they buy, rent and all.
+    ///
+    /// What is asked for in vain costs nobody anything. And an owner lives in a house of his own: if
+    /// he paid himself for it, owners would grow rich by living in larger ones.
     fn bought(&mut self) -> (Vec<Vec<f64>>, f64) {
         let (look, asks, people, owners) = (self.look, self.asks, &self.people, self.y.owners);
+        let comes: Vec<f64> = self.y.there(asks).into_iter().enumerate().map(|(g, n)| (n / self.y.need.iter().map(|t| t[g]).sum::<f64>().max(1e-9)).min(1.0)).collect();
+        let first = self.y.need.iter().all(|t| t.iter().all(|n| *n <= 0.0));
         let heads: f64 = self.y.folk.iter().zip(people).map(|(f, n)| f.iter().map(|w| if w.trade.is_none() { w.share * n * rich(w.lives) } else { 0.0 }).sum::<f64>()).sum();
         let each = owners / heads.max(1e-9);
         let rows: Vec<(Vec<f64>, f64)> = self.y.folk
@@ -282,8 +311,12 @@ impl<'a> Plan<'a> {
                 for w in folk.iter_mut().filter(|w| w.share > 0.0) {
                     if w.trade.is_none() { w.income = [0.0, 0.0, each * rich(w.lives)]; }
                     let basket = asks.folk.basket(look, id, w.lives, w.trade, w.school, w.income.iter().sum());
-                    for (g, n) in basket.uses { row[g.index()] += n * w.share * people[t]; }
-                    sold += basket.costs * w.share * people[t];
+                    let mut paid = if w.trade.is_none() { 0.0 } else { basket.rent };
+                    for (g, n) in basket.uses {
+                        row[g.index()] += n * w.share * people[t];
+                        paid += n * crate::sums::good_line(look, id, g).price.map_or(0.0, Price::to_f64) * if first { 1.0 } else { comes[g.index()] };
+                    }
+                    sold += paid * w.share * people[t];
                 }
                 for (g, n) in asks.land[t].takes.goods.iter().chain(&asks.upkeep[t].goods) { row[g.index()] += n; }
                 (row, sold)
@@ -569,11 +602,17 @@ impl<'a> Plan<'a> {
                 let own = w.hours.own * self.wages[k.index()];
                 w.income = [own * (1.0 - at_home) + w.hours.other * called * common, own * at_home + w.hours.kitchen * busy * common * home, 0.0];
             }
-            // In a town with more work than hands everybody has a part of what they would do, and
-            // where hands are left over they live as the others do and do not find enough.
+            // In a town with more work than hands everybody has a part of what they would do. Hands
+            // that are left over have no trade that would feed them: they are the villagers with too
+            // little land and the day labourers of the town, who wait for the harvest.
             let owners: f64 = folk.iter().filter(|w| w.trade.is_none()).map(|w| w.share).sum();
-            let times = (1.0 - owners) / (sum - owners).max(1e-9);
+            let times = ((1.0 - owners) / (sum - owners).max(1e-9)).min(1.0);
             for w in folk.iter_mut().filter(|w| w.trade.is_some()) { w.share *= times; }
+            let over = (1.0 - sum).max(0.0);
+            let country = self.y.country[t];
+            for (trade, part) in [(self.field, country), (self.common, 1.0 - country)] {
+                if let Some(w) = folk.iter_mut().find(|w| w.trade.is_some() && w.trade == trade) { w.share += over * part; }
+            }
             sums.push(sum);
         }
         sums

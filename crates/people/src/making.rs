@@ -262,7 +262,7 @@ fn places<'a>(ctx: &'a Ctx, town: TownId) -> impl Iterator<Item = Dig> + 'a {
 fn carting(dig: &Dig, part: f64, an_hour: f64) -> f64 { dig.cart * part / an_hour.max(1e-9) }
 
 /// The trade that has most of the hours in it.
-fn whose(r: &facts::Recipe) -> Option<TradeId> {
+pub(crate) fn whose(r: &facts::Recipe) -> Option<TradeId> {
     r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade)
 }
 
@@ -332,7 +332,7 @@ fn slowness(ctx: &Ctx, g: &Group, trade: TradeId) -> Option<f64> {
     Some(1.0 + t.work)
 }
 
-fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
+pub(crate) fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
     ctx.look.facts.recipes[recipe].hours.iter().map(|h| slowness(ctx, g, h.trade).map(|s| s * h.hours)).sum()
 }
 
@@ -547,6 +547,24 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
         new.brought = old.brought;
     }
     g.bench = if new.steps.is_empty() && new.outs.is_empty() { None } else { Some(new) };
+}
+
+/// A bench at which a group has sat for as long as anybody remembers, so many hours a week, and
+/// what lies beside it: stuff until the next market day, and what was made and is not sold yet.
+pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, hours: f64) -> Option<(Bench, Vec<(GoodId, Amount)>)> {
+    let mut b = set_up(ctx, town, g, recipe)?;
+    let runs = hours / b.run_hours.max(1e-9);
+    b.hours = hours;
+    b.brought = runs * (b.steps[0].gives.iter().map(|&(good, n)| n * price_of(ctx, town.id, good).unwrap_or(0.0)).sum::<f64>() - b.stuff(ctx, town)).max(0.0);
+    b.since = ctx.day - 2 * NEW_BENCH;
+    let mut beside: Vec<(GoodId, Amount)> = b.needs.iter().map(|&(good, n)| (good, Amount::from_f64(n * runs * LAY_IN))).filter(|x| x.1.is_some()).collect();
+    for (o, (_, n)) in b.outs.iter_mut().zip(&b.steps[0].gives) {
+        o.pace = n * runs;
+        if served(ctx, o.good) { continue; }
+        o.stock = Amount::from_f64(o.pace * WEEKS_WANTED);
+        if o.stock.is_some() { beside.push((o.good, o.stock)); }
+    }
+    Some((b, beside))
 }
 
 /// Plans a thing from what can be bought here, and whatever has to be made for it first.

@@ -185,6 +185,8 @@ pub(crate) struct Group {
     /// Coin and goods it is to be given when its purse opens. Only on the first day.
     pub first: Option<Coin>,
     pub fed_first: bool,
+    /// What stands in its house on the first day, and lies beside its bench.
+    pub given: Vec<(GoodId, Amount)>,
     /// The day on which its first coin arrives. It does not reckon before that.
     pub coin_comes: Option<Day>,
     pub last_coin: Coin,
@@ -282,6 +284,7 @@ impl Group {
             lends: 0.0,
             first: None,
             fed_first: false,
+            given: Vec::new(),
             coin_comes: None,
             last_coin: Coin::NONE,
             carried_t: 0.0,

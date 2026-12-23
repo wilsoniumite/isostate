@@ -48,6 +48,9 @@ const STEPS: usize = 14;
 const TRIED: usize = 14;
 const TOWARDS: f64 = 0.6;
 const LAST: f64 = 0.6;
+/// How far the price of something of which there is only so much goes at once to where as much of
+/// it is wanted as there is.
+const SCARCE: f64 = 0.4;
 /// Rounds in which the plan of the year follows the prices each time, and those in which it
 /// closes when they stand.
 const FOLLOWS: usize = 3;
@@ -186,7 +189,9 @@ impl World {
         // be had here.
         let mut lets = vec![STEPS as f64 / 2.0; opening.towns.len()];
         let mut never = vec![false; goods];
-        self.put_worth(&lets, &never);
+        // What the things fetch, in hours, that nobody can have more of by making more of them.
+        let mut fetch: Vec<Option<f64>> = vec![None; goods];
+        self.put_worth(&lets, &never, &fetch);
         let (mut country, mut year) = {
             let look = look!(self);
             (fields::Country::draw(&look, opening), works::OldYear::begin(&look, opening, &people::Folk::of(&look, opening)))
@@ -200,29 +205,36 @@ impl World {
             };
             if lost.is_empty() { break; }
             lost.into_iter().for_each(|g| never[g.index()] = true);
-            self.put_worth(&lets, &never);
+            self.put_worth(&lets, &never, &fetch);
         }
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let mut wanted = vec![0.0f64; goods];
         for tried in 0..TRIED {
-            let corn = self.put_worth(&lets, &never);
-            self.put_dug(&year, opening);
+            let corn = self.put_worth(&lets, &never, &fetch);
+            let at_the_pit = self.put_dug(&year, opening, &fetch);
             let asks = self.asks(opening, &mut country, &wanted);
             year.go_on(&look!(self), opening, &asks.with(), FOLLOWS);
             let last = if tried == 0 { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
+            let hour = self.givens.get(&cost::FIRST_WAGE);
+            for (g, over) in year.wanted_over(&asks.with(), &country.beside()) {
+                let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
+                // What can be dug by whoever will pay for the digging is worth no less than that.
+                let least = at_the_pit[g.index()];
+                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE)).filter(|x| *x > least); }
+            }
             if tried == 0 { continue; }
             // Between the towns corn is dearer where the land round about does not feed the people.
-            let asked = year.asks_of_the_land();
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
-            let eaten: Vec<f64> = asked.iter().map(|t| t.iter().zip(&on_table).map(|(n, f)| n * f).sum()).collect();
+            let eats = self.givens.get(&cost::EATS);
+            let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
             let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS;
             for (at, hours) in lets.iter_mut().zip(country.next_worth(&worth, &grown, &eaten, 0.3)) { *at = (back(&corn, hours) + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
             eprintln!("TRY let {:.2} corn {:.0} owners {:.0} crowded {:.2} grown {:.0} eaten {:.0}", lets.iter().sum::<f64>() / lets.len() as f64, between(&corn, lets[0]), year.owners_have(), country.crowded(), grown.iter().sum::<f64>(), eaten.iter().sum::<f64>());
         }
-        self.put_worth(&lets, &never);
-        self.put_dug(&year, opening);
+        self.put_worth(&lets, &never, &fetch);
+        self.put_dug(&year, opening, &fetch);
         self.board.day = last_night;
         for _ in 0..CLOSED {
             let asks = self.asks(opening, &mut country, &wanted);
@@ -249,31 +261,37 @@ impl World {
     }
 
     /// What is dug costs in each town what it costs to bring it there.
-    fn put_dug(&mut self, year: &works::OldYear, opening: &Opening) {
+    /// Where there is too little of it for everybody it costs what they will give. Tells what the
+    /// digging and the cart alone come to, in hours, on the mean of the towns; nought for the rest.
+    fn put_dug(&mut self, year: &works::OldYear, opening: &Opening, fetch: &[Option<f64>]) -> Vec<f64> {
         let dug = {
             let look = look!(self);
             year.dug_for(&look, opening, &trade::usual_carts(&look))
         };
         self.board.day = self.board.day + 1;
+        let hour = self.givens.get(&cost::FIRST_WAGE);
+        let mut least = vec![0.0; self.facts.goods.len()];
         for (t, list) in dug.into_iter().enumerate() {
             for (g, pounds) in list {
+                least[g.index()] += pounds / hour / opening.towns.len() as f64;
                 let line = &mut self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])];
                 if line.price.is_none() { continue; }
-                let price = Price::from_f64(pounds).max(Price(1));
+                let price = Price::from_f64(fetch[g.index()].map_or(pounds, |h| pounds.max(h * hour))).max(Price(1));
                 (line.price, line.slow) = (Some(price), Some(price));
                 self.figures.guess(TownId::new(t), self.facts.find.good_ware[g], price);
             }
         }
+        least
     }
 
     /// Puts on the board what everything fetches in each town where a hectare is let for so much
     /// (a place on the stair), when some of it is not to be had. It is another night then. Tells
     /// what a million kilocalories of corn cost at each step, in hours: of the kinds that cost
     /// least.
-    fn put_worth(&mut self, lets: &[f64], never: &[bool]) -> Vec<f64> {
+    fn put_worth(&mut self, lets: &[f64], never: &[bool], fetch: &[Option<f64>]) -> Vec<f64> {
         self.board.day = self.board.day + 1;
         let world = &*self;
-        let stair: Vec<Vec<(WareId, Price)>> = (0..STEPS).into_par_iter().map(|n| world.first_prices(LET_FOR * maths::pow(A_STEP, n as f64), never)).collect();
+        let stair: Vec<Vec<(WareId, Price)>> = (0..STEPS).into_par_iter().map(|n| world.first_prices(LET_FOR * maths::pow(A_STEP, n as f64), never, fetch)).collect();
         let on_table = cost::food_in(&self.facts);
         let hour = self.givens.get(&cost::FIRST_WAGE);
         let mut corn: Vec<GoodId> = self.facts.crops.rows().iter().filter(|c| c.waits_years <= 0.0).filter_map(|c| c.gives.first()).map(|g| g.0).filter(|g| on_table[g.index()] > 0.0 && !never[g.index()]).collect();
@@ -322,13 +340,16 @@ impl World {
     /// people are many beside the good ground it is high, and everything is dear that takes much
     /// ground: beef more than bread, and bread more than what bears well here. `never` says what is
     /// not to be had.
-    fn first_prices(&self, rent: f64, never: &[bool]) -> Vec<(WareId, Price)> {
+    /// `fetch` are goods whose price is known already, in hours, because there is only so much of
+    /// them.
+    fn first_prices(&self, rent: f64, never: &[bool], fetch: &[Option<f64>]) -> Vec<(WareId, Price)> {
         let facts = &self.facts;
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
         let terms = matter::Terms { learning, patience, year_hours, hectare_hours: rent };
         let known = |idea: IdeaId| facts.ideas[idea].year <= FIRST_YEAR;
-        let hours = matter::costs_beside(facts, &known, &terms, &[]);
+        let set: Vec<(GoodId, f64)> = facts.goods.ids().filter_map(|g| Some((g, fetch[g.index()]?))).collect();
+        let hours = matter::costs_beside(facts, &known, &terms, &set);
         let years = |t: &facts::Trade| t.school_years + t.work_years;
         let least = facts.trades.rows().iter().map(years).fold(f64::INFINITY, f64::min);
         facts

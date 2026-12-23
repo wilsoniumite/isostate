@@ -209,6 +209,7 @@ impl Shelf {
     pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: f64) {
         let kit = ctx.kit;
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
+        self.fetched = vec![[0.0; 2]; kit.goods.len()];
         self.aisles = vec![Aisle { cold: 1.0, season: 1.0, ..Aisle::default() }; kit.wants.len()];
         self.rent = rent;
         // What runs on something is judged when it is known what that costs, and what serves two

@@ -17,6 +17,7 @@ use crate::given::*;
 use crate::ground;
 use crate::plot::*;
 use crate::prices;
+use crate::lay::HerdLay;
 use crate::soil::{self, SoilRules};
 use crate::tools::{self, CARTING, JOBS, PLOUGHING};
 use crate::town::*;
@@ -163,6 +164,18 @@ impl Country {
         out
     }
 
+    /// Goods that nobody can have more of by sowing or breeding more for their sake: straw and hides
+    /// and tallow, and the hay of the old meadows.
+    pub fn beside(&self) -> Vec<GoodId> {
+        let lay = &self.f.lay;
+        let sown = |k: u16| lay.crops.iter().any(|c| c.cover == PLOUGH && c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k || h.killed.first().is_some_and(|g| g.0 == k));
+        let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed))).map(|g| g.0);
+        let mut out: Vec<GoodId> = falls.filter(|k| !sown(*k)).map(|k| lay.goods[k as usize]).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     /// How many times the ground that there is would be wanted for what the country lives on,
     /// when it was last asked.
     pub fn crowded(&self) -> f64 { self.crowded }
@@ -239,8 +252,8 @@ impl Country {
                 for (k, n) in &crop.gives { gives[*k as usize] += tonnes * *n as f64 * (1.0 - crop.seed as f64); }
                 for job in 0..JOBS { jobs[job] += crop.hours[job] as f64 * ha; }
             }
-            // Corn for the beasts, of whatever costs least here.
-            let mut corn = 0.0f64;
+            // Corn for the beasts, of whatever costs least here, and hay for the winter.
+            let (mut corn, mut hay) = (0.0f64, 0.0f64);
             for (h, heads) in v.herds.iter().filter(|h| h.0 != NONE) {
                 let herd = &lay.herds[*h as usize];
                 jobs[tools::BEASTS] += (herd.hours * heads) as f64;
@@ -253,7 +266,9 @@ impl Country {
                     jobs[tools::OTHER] += grown * herd.weight as f64 * kill;
                 }
                 corn += (heads * herd.eats * (1.0 - herd.grass)) as f64;
+                hay += (heads * herd.eats * herd.grass * lay.place[i].winter) as f64;
             }
+            if let Some((k, n)) = v.hay.and_then(|c| lay.crops[c as usize].gives.first()) { gives[*k as usize] = (gives[*k as usize] - hay / n.max(1e-6) as f64).max(0.0); }
             let (mut hands, mut used) = (0.0, Vec::new());
             // Corn for the beasts, most of what costs least here: no two farmers have the same in the
             // bin.
@@ -365,9 +380,35 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         let best = yields.iter().map(|y| y[c]).fold(0.0, f64::max);
         if best <= 0.0 { continue; }
         for (v, y) in minds.iter_mut().zip(&yields).filter(|(_, y)| y[c] > 0.6 * best) {
-            if v.plan.iter().any(|p| p.0 as usize == c) || y[c] <= 0.0 { continue; }
+            if v.plan.iter().any(|p| p.0 as usize == c) { continue; }
+            // Where the fields are full one farmer in some sows it instead of what he sows least of.
+            let turns = (v.tract + c) % IN_SOME == 0;
             let slot = v.plan.iter_mut().min_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some(slot) = slot.filter(|s| s.0 == NONE || s.1 < 0.05) { *slot = (c as u16, 0.02); }
+            if let Some(slot) = slot.filter(|s| s.0 == NONE || s.1 < 0.05 || turns) { *slot = (c as u16, 0.02); }
+        }
+    }
+    // Herds that nobody thought of, on the farms with grass for them.
+    let gives = |herd: &HerdLay| -> Vec<(usize, f64)> {
+        let grown = herd.young as f64 * live;
+        let alive = herd.gives.iter().map(|g| (g.0 as usize, g.1 as f64));
+        if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, grown)]).collect(); }
+        alive.chain(herd.killed.iter().map(|g| (g.0 as usize, grown * g.1 as f64))).collect()
+    };
+    // Grass in summer on the pasture and the common of a farm, and on stubble and mown meadows.
+    let grass = |v: &choose::Verdict| {
+        let g = &f.ground[v.tract];
+        (g[PASTURE] + g[COMMON] + 0.2 * g[PLOUGH] + 0.3 * g[MEADOW]) as f64 * lay.place[v.tract].grass as f64 * look.given(&GRASS_EATEN)
+    };
+    let grazes = |v: &choose::Verdict, herd: &HerdLay| (herd.eats * herd.grass) as f64 * (1.0 - lay.place[v.tract].winter as f64).max(0.1);
+    for (h, herd) in lay.herds.iter().enumerate() {
+        let main = if draws(look.facts, lay.goods[herd.good as usize]) { herd.good as usize } else { herd.killed.first().or(herd.gives.first()).map_or(herd.good as usize, |g| g.0 as usize) };
+        let each_gives = gives(herd).iter().find(|g| g.0 == main).map_or(0.0, |g| g.1);
+        let kept: f64 = minds.iter().flat_map(|v| &v.herds).filter(|x| x.0 as usize == h).map(|x| x.1 as f64).sum();
+        if want[main] <= 0.0 || kept * each_gives > 0.1 * want[main] { continue; }
+        for v in minds.iter_mut().filter(|v| f.towns[v.town].herds[h] && choose::suits(&lay.place[v.tract], herd)) {
+            if v.herds.iter().any(|x| x.0 as usize == h) { continue; }
+            let few = (0.02 * grass(v) / grazes(v, herd).max(0.05)).min(0.05 * farmed(&f.ground[v.tract]) as f64) as f32;
+            if let Some(slot) = v.herds.iter_mut().find(|s| s.0 == NONE).filter(|_| few > 0.0) { *slot = (h as u16, few); }
         }
     }
     let out_of = |k: &(u16, f32), tonnes: f64| (k.0 as usize, tonnes * k.1 as f64);
@@ -382,12 +423,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
                 for g in &lay.crops[*c as usize].gives { let (k, n) = out_of(g, tonnes); has[k] += n; }
             }
             for (h, heads) in v.herds.iter().filter(|h| h.0 != NONE) {
-                let herd = &lay.herds[*h as usize];
-                let grown = (heads * herd.young) as f64 * live;
-                for g in &herd.gives { let (k, n) = out_of(g, *heads as f64); has[k] += n; }
-                if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { has[herd.good as usize] += grown; } else {
-                    for g in &herd.killed { let (k, n) = out_of(g, grown); has[k] += n; }
-                }
+                for (k, n) in gives(&lay.herds[*h as usize]) { has[k] += n * *heads as f64; }
             }
         }
         let lacks: Vec<f64> = want.iter().zip(&has).map(|(w, h)| (w / h).clamp(0.25, 4.0)).collect();
@@ -397,9 +433,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             .herds
             .iter()
             .map(|herd| {
-                let grown = herd.young as f64 * live;
-                let mut all: Vec<(usize, f64)> = herd.gives.iter().map(|g| out_of(g, 1.0)).collect();
-                if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { all.push((herd.good as usize, grown)); } else { all.extend(herd.killed.iter().map(|g| out_of(g, grown))); }
+                let all = gives(herd);
                 let worth = |k: usize| f.towns.first().map_or(0.0, |t| t.price(k as u16));
                 let (sum, whole) = all.iter().fold((0.0, 0.0), |s, (k, n)| (s.0 + n * worth(*k) * maths::ln(lacks[*k]), s.1 + n * worth(*k)));
                 if whole > 0.0 { maths::exp(sum / whole) } else { 1.0 }
@@ -407,7 +441,13 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             .collect();
         if round + 1 == FITTED {
             let asked: f64 = minds.iter().map(|v| ha(v) * v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64 * of_crop[p.0 as usize]).sum::<f64>()).sum();
-            crowded = (asked / may.max(1e-9)).clamp(0.05, 20.0);
+            // And the grass, by the hectares it would take.
+            let field = |v: &choose::Verdict| (f.ground[v.tract][PASTURE] + f.ground[v.tract][COMMON]) as f64;
+            let (there, eaten) = minds.iter().fold((0.0, 0.0), |s, v| {
+                let eats: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|h| h.1 as f64 * of_herd[h.0 as usize] * grazes(v, &lay.herds[h.0 as usize])).sum();
+                (s.0 + field(v), s.1 + field(v) * eats / grass(v).max(1e-9))
+            });
+            crowded = ((asked + eaten) / (may + there).max(1e-9)).clamp(0.05, 20.0);
             break;
         }
         for v in minds.iter_mut() {
@@ -415,6 +455,10 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             let sown: f32 = v.plan.iter().map(|p| p.1).sum();
             if sown > MOST_SOWN { v.plan.iter_mut().for_each(|p| p.1 *= MOST_SOWN / sown); }
             for h in v.herds.iter_mut().filter(|h| h.0 != NONE) { h.1 *= of_herd[h.0 as usize] as f32; }
+            // No more beasts than find grass.
+            let eats: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|h| h.1 as f64 * grazes(v, &lay.herds[h.0 as usize])).sum();
+            let less = (grass(v) / eats.max(1e-9)).min(1.0) as f32;
+            for h in v.herds.iter_mut().filter(|h| h.0 != NONE && lay.herds[h.0 as usize].grass > 0.0) { h.1 *= less; }
         }
     }
     crowded
@@ -422,6 +466,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
 /// Rounds in which the farms of a country come to what is wanted of them, and the part of its
 /// ploughland that a farm sows at the most.
 const FITTED: usize = 24;
+const IN_SOME: usize = 4;
 const MOST_SOWN: f32 = 0.85;
 /// Under this part of a usual harvest nobody counts on a crop.
 const HARDLY_BEARS: f64 = 0.33;

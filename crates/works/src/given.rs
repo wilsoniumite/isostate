@@ -137,6 +137,8 @@ base::givens! { pub GIVENS:
     LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
     FIRST_STOCK = 8.0, "weeks", Chosen, "the same as is kept in the purse later";
+    /// What it made lies on its shelf on the first day of the old country.
+    FIRST_SHELF = 2.0, "weeks", Chosen, "a guess: made last week and the week before";
     /// A machine or a part that nobody sells yet needs a maker first, and before that
     /// somebody who sees the order.
     ORDER_SEEN = 3.0, "months", Chosen, "a guess: a founder looks about, finds coin and calls the builders";
@@ -204,8 +206,6 @@ base::givens! { pub GIVENS:
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.
     OLD_TAKEN = 0.3, "share", Chosen, "a guess: what was nearly spent had been given up";
-    /// How far firewood is carted on the first day.
-    WOODS_KM = 5.0, "kilometres", Chosen, "a guess: from the nearest wood that is not yet cut down";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
 }

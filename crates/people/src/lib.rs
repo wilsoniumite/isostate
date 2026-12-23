@@ -556,7 +556,13 @@ impl People {
             // same week.
             let differ = look.given(&given::LARDERS_DIFFER);
             let weeks = look.given(&given::FIRST_FOOD_WEEKS) * look.chance.who(g.key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
-            let gives = opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), weeks);
+            let mut gives = opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), weeks);
+            for (good, n) in std::mem::take(&mut g.given) {
+                match gives.iter_mut().find(|x| x.0 == good) {
+                    Some(x) => x.1 += n,
+                    None => gives.push((good, n)),
+                }
+            }
             if !gives.is_empty() {
                 tray.book(who, TAG_OPEN, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand });
             }
