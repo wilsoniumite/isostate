@@ -67,6 +67,15 @@ pub fn has_thought_of(look: &Look, town: TownId, idea: IdeaId, who: Chance) -> b
     who.why("has heard of it").who(i.key).happens(takes_to_it(look.givens, pace, k.seen as f64, look.day.years_since(k.since)))
 }
 
+/// Does an idea change what the land and the beasts give, beside bringing any new thing? Then it is
+/// for whoever farms to take it up.
+pub fn changes_land(idea: &facts::Idea) -> bool { idea.effects.iter().any(|e| ["crop.", "herd.", "soil.", "wood."].iter().any(|of| e.what.starts_with(of))) }
+
+/// How steep the S was for what was new before the game began. On the land it was as flat as any
+/// that was counted: turnips and clover took from 1700 to 1836 to get about in Norfolk, which had
+/// them first in England.
+pub fn first_pace(look: &Look, idea: &facts::Idea) -> f64 { if changes_land(idea) { look.given(&SLOWEST) } else { usual_pace(look, None, &idea.branch) } }
+
 /// How likely somebody takes to a way within some years, where a share of all who could use it does
 /// (`seen`). A few come to it by themselves, from a paper or a fair.
 pub fn takes_to_it(givens: &Givens, pace: f64, seen: f64, years: f64) -> f64 { 1.0 - maths::exp(-pace * (seen.clamp(0.0, 1.0) + givens.get(&BY_THEMSELVES)) * years.max(0.0)) }

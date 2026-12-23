@@ -281,4 +281,12 @@ base::givens! { pub GIVENS:
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
     /// Coin in the farms' purse for each hectare they farm.
     FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+
+    // ------------------------------------------------ who has something new first
+    /// Farms that keep a machine between them, or have it from whoever goes with one from farm to
+    /// farm, where none has enough work for it alone.
+    SHARE_ONE = 4.0, "farms", Chosen, "a guess. In Germany a third of the farms of two to five hectares had their corn threshed by a machine in 1907 (comparison/reading/ideas.md), and none of them owned one";
+    /// Of the farmland, the part in farms of less than twenty hectares, and of twenty to a hundred.
+    LAND_SMALL = 0.20, "share", ReadBefore, "farms under 60 acres had 25 in 100 of the open and 13 of the enclosed land of the south Midlands early in the eighteenth century: Allen 1992, table 4-4, in comparison/reading/holdings.md";
+    LAND_MIDDLING = 0.40, "share", Unchecked, "the same table has 15 to 22 in 100 between 60 and 100 acres and 54 to 72 above that; what lies above 100 hectares is a guess";
 }

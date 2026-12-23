@@ -64,7 +64,13 @@ pub struct TownFarm {
     pub pays: Vec<f32>,
     /// By herd: is a beast worth more killed in the yard than on its feet?
     pub kill: Vec<bool>,
+    /// For each job the newest that some have taken to, what the others go on with, and on which part
+    /// of the land the first is used ([`TownFarm::using`]).
     pub tools: [Tool; JOBS],
+    pub olds: [Tool; JOBS],
+    pub parts: [f32; JOBS],
+    /// How far they are with each new kind of machine.
+    pub newer: Vec<Took>,
     /// Hours of hands' work in a year, by job, on ground level enough for teams.
     pub yearly: [f32; JOBS],
     /// How many there are of each of the farms' machines.
@@ -212,6 +218,7 @@ impl TownFarm {
             grows: 1.0,
             common_open: true,
             got: [1.0; JOBS],
+            parts: [1.0; JOBS],
             fed: [1.0; 2],
             ..Self::default()
         }
@@ -285,23 +292,25 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 }
                 // The team they mean to have, and beside it whatever other beasts stand in the yard:
                 // nobody digs because he would rather have horses than the oxen that are there.
-                let tool = tf.tools[job];
-                let mean = lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does));
-                let others = lay.tools_for[job].iter().filter(|k| **k != tool.helper).map(|k| &lay.helpers[*k as usize]);
+                let mean: Vec<(u16, &HelperLay, f32, f32)> = tf.using(job).filter_map(|(tool, part)| Some((tool.helper, lay.helpers.get(tool.helper as usize)?, tool.does, part))).collect();
+                let others = lay.tools_for[job].iter().filter(|k| !mean.iter().any(|m| m.0 == **k)).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
                 let level = tf.level[job].min(need);
                 let (mut done, mut minds) = (0.0, 0.0);
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
-                for (h, does) in mean.into_iter().chain(others.map(|h| (h, h.does))) {
-                    let whole = level * h.share / does;
-                    let mut hours = (whole - done / does).max(0.0).min(machines[h.good as usize]);
+                // Each of the two that are meant has its own part of the land. Whatever else stands in
+                // the yards does what those leave.
+                let parts = mean.iter().map(|m| (m.1, m.2, m.3, true)).chain(others.map(|h| (h, h.does, 1.0, false)));
+                for (h, does, part, own) in parts {
+                    let whole = level * part * h.share / does;
+                    let mut hours = (whole - if own { 0.0 } else { done / does }).max(0.0).min(machines[h.good as usize]);
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         if hours <= 0.0 { break; }
                         let has = look.books.has(store, g).to_f64() as f32;
                         if cost::works_years(look, g).is_some() {
                             // With half the beasts half of it gets done.
-                            let stands = stands(look, h, does, tf.yearly[job]).find(|s| s.0 == g).map_or(0.0, |s| s.1);
+                            let stands = stands(look, h, does, tf.yearly[job] * part).find(|s| s.0 == g).map_or(0.0, |s| s.1);
                             hours = hours.min(whole * (has / stands.max(1e-9)).min(1.0));
                         } else {
                             // An idle team eats too, but what is not in the barn it cannot eat.
@@ -314,7 +323,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     done += hours * does;
                     minds += hours * h.mind;
                     runs.push((h, hours));
-                    if done >= level * h.share * 0.999 { break; }
+                    if !own && done >= level * h.share * 0.999 { break; }
                 }
                 let hand = (need - done + minds).max(0.0);
                 let got = if hand <= left { 1.0 } else { left / hand };

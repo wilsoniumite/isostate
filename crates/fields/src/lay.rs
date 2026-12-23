@@ -38,6 +38,10 @@ pub struct Lay {
     pub tools_for: Vec<Vec<u16>>,
     pub tool_goods: Vec<GoodId>,
     pub yards: Vec<YardLay>,
+    /// Everything that somebody has thought of for the land and that a farmer takes up or not, and
+    /// for each crop the place of the newest it needs.
+    pub new: Vec<IdeaId>,
+    pub new_crop: Vec<Option<u8>>,
     /// Goods that feed a beast in place of grass, and in place of corn, as places in
     /// `goods`, with the dry tonnes in a measure.
     pub rough: Vec<(u16, f32)>,
@@ -356,6 +360,7 @@ impl Lay {
         self.tools_for = tools_for;
         self.tool_goods = tool_goods;
         self.strew_skies(look);
+        crate::taking::learn(self, all);
     }
 
     /// What a beast eats beside standing grass. Hay, straw and clover fill it as grass

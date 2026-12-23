@@ -209,6 +209,10 @@ pub struct Farm {
     pub sells_since: Day,
     /// Pounds a hectare that the next best market would leave, and which it is.
     pub beside: Option<(TownId, f32)>,
+    /// Which of the new things on the land ([`crate::taking`]) are done here, one bit for each, and
+    /// which would not have paid when they were last thought of.
+    pub took: u32,
+    pub dear: u32,
 }
 
 /// Something found out about a town's tracts that has to be done to them afterwards.

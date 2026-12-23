@@ -23,12 +23,14 @@ use crate::lay::*;
 use crate::plot::*;
 use crate::prices;
 use crate::soil::{self, SoilRules};
-use crate::tools::{self, *};
+use crate::taking;
+use crate::tools::*;
 use crate::town::TownFarm;
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat};
 use facts::Travels;
 use market::Habit;
+use std::cell::Cell;
 
 /// Pounds a hectare a year. What is sold for is already less the road.
 #[derive(Clone, Copy, Debug, Default)]
@@ -97,6 +99,9 @@ pub struct Verdict {
     pub beside: Option<(TownId, f32)>,
     pub build: Option<Box<Plan>>,
     pub takes_water: f32,
+    /// What of the new things it does, and what would not pay.
+    pub took: u32,
+    pub dear: u32,
 }
 
 /// One farmer, looking.
@@ -113,6 +118,8 @@ struct Eye<'a> {
     habit: Habit,
     /// Quick and well suited trees: kind, cubic metres on a hectare, years.
     woods: Vec<(u16, f64, f64)>,
+    /// Which of the new things on the land he reckons with ([`crate::taking`]).
+    took: Cell<u32>,
 }
 
 /// Prices as one farmer sees them at his own gate.
@@ -148,6 +155,7 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
         patience,
         habit: prices::habit(look, farm.key, patience),
         woods: Vec::new(),
+        took: Cell::new(farm.took),
     };
     eye.woods = eye.good_trees();
 
@@ -164,8 +172,14 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
     let area = farm.area_ha.max(0.1) as f64;
     let beside = (0..seen.len()).filter(|k| *k != pick).max_by(|a, b| seen[*a].worth.total_cmp(&seen[*b].worth).then(b.cmp(a)));
     let beside = beside.map(|k| (TownId(seen[k].town as u32), (seen[k].worth / area) as f32));
-    let r = seen.swap_remove(pick);
-    Some(eye.settle(&r, beside))
+    let mut r = seen.swap_remove(pick);
+    let (took, dear) = eye.new_things(&r);
+    if took != farm.took {
+        // From this year on he farms otherwise.
+        eye.took.set(took);
+        r = eye.reckon(r.town, r.road, farm.works(tilled(&f.ground[i])));
+    }
+    Some(Verdict { took, dear, ..eye.settle(&r, beside) })
 }
 
 /// How much of a tract was ploughed in the course of centuries, as a share of it: as far into it
@@ -178,7 +192,7 @@ pub(crate) fn ploughs(f: &Fields, look: &Look, i: usize) -> f64 {
     let town = f.town_of[i];
     if p.water || farm.gone || town == NOWHERE { return 0.0; }
     let patience = prices::patience(look, farm.key);
-    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new() };
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took) };
     let r = eye.reckon(town as usize, farm.road, farm.works(0.0));
     let (corn, grass) = (&r.uses[PLOUGH], r.uses[PASTURE].leaves().max(0.0));
     if corn.gross <= 0.0 { return 0.0; }
@@ -290,7 +304,7 @@ impl Eye<'_> {
         let mut hour = [0.0; JOBS];
         for (job, h) in hour.iter_mut().enumerate() {
             let pay = if matches!(job, REAPING | LIFTING | PICKING | HAYING) { busy } else { wage };
-            *h = tools::hour(lay, &tf.tools[job], pay, if matches!(job, THRESHING | BEASTS) { 1.0 } else { self.p.level as f64 });
+            *h = tf.hour(lay, job, pay, if matches!(job, THRESHING | BEASTS) { 1.0 } else { self.p.level as f64 });
         }
         // What fodder is worth to whoever has beasts: what it would fetch, by the dry tonne.
         let least = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
@@ -302,7 +316,7 @@ impl Eye<'_> {
     /// What a hectare under a crop brings and costs, before the food it takes.
     fn crop(&self, gate: &Gate, c: usize, works: [f64; 3]) -> Option<(Claim, soil::Bears)> {
         let crop = &self.f.lay.crops[c];
-        if !gate.tf.crops[c] { return None; }
+        if !gate.tf.crops[c] || self.f.lay.new_crop[c].is_some_and(|n| self.took.get() & (1 << n) == 0) { return None; }
         let b = soil::bears(&self.rules, &self.f.lay, self.i, works, self.soil, c, gate.tf.yields[c] as f64);
         if b.tonnes <= crop.yields as f64 * 0.02 { return None; }
         let seeded = b.tonnes * (1.0 - crop.seed as f64);
@@ -492,7 +506,7 @@ impl Eye<'_> {
             one.road += born * gate.way[herd.good as usize];
             if on_fields { one.gross += herd.dung as f64 * dung_t; }
             // Machines help with the milking and with nothing else in a byre.
-            let hour = tools::hour(lay, &gate.tf.tools[BEASTS], gate.tf.wage.max(1e-5) as f64, if herd.milked { 1.0 } else { 0.0 });
+            let hour = gate.tf.hour(lay, BEASTS, gate.tf.wage.max(1e-5) as f64, if herd.milked { 1.0 } else { 0.0 });
             one.work = herd.hours as f64 * hour;
             let (eats, grass) = (herd.eats as f64, herd.grass as f64);
             let hay = eats * grass * p.winter as f64 * gate.hay_t;
@@ -535,6 +549,27 @@ impl Eye<'_> {
             r.herds.push((list[n].0, s, list[n].2));
         }
         r.uses[PASTURE] = whole;
+    }
+
+    /// What of everything new he takes to this year. A crop he puts into his plan and reckons the whole
+    /// tract again; better seed and better beasts he counts by what he sells.
+    fn new_things(&self, r: &Reckon) -> (u32, u32) {
+        let lay = &self.f.lay;
+        let ha = |u: usize| self.ground[u] as f64;
+        let whole: f64 = (0..COVERS).map(|u| ha(u) * r.uses[u].cost).sum();
+        let brings = [ha(PLOUGH) * r.uses[PLOUGH].gross, (ha(PASTURE) + ha(COMMON)) * r.uses[PASTURE].gross, (ha(WOOD) + ha(PLANTED)) * r.uses[WOOD].gross.max(r.uses[PLANTED].gross)];
+        let crops: Vec<(&str, f64)> = r.plan.iter().map(|(c, s)| (self.look.facts.crops[lay.crops[*c as usize].id].name.as_str(), *s)).collect();
+        let town = TownId(r.town as u32);
+        taking::goes_over(self.look, lay, self.farm, town, whole, |n, took| {
+            let id = lay.new[n];
+            let more = taking::would_bring(self.look, &self.look.facts.ideas[id], self.look.board.known[(town, id)].skill as f64, brings, &crops);
+            if !lay.new_crop.contains(&Some(n as u8)) { return Some(more); }
+            self.took.set(took | (1 << n));
+            let with = self.reckon(r.town, r.road, self.farm.works(tilled(self.ground)));
+            self.took.set(took);
+            let without = if took == self.farm.took { r.worth } else { self.reckon(r.town, r.road, self.farm.works(tilled(self.ground))).worth };
+            Some(more + with.worth - without)
+        })
     }
 
     // ------------------------------------------------------------ making up his mind

@@ -132,7 +132,7 @@ fn per_ha(rows: &Rows, tract: u32, planted: bool, age: usize) -> f64 {
 }
 
 /// Pounds for an hour of felling with what the town fells with.
-fn by_tool(rows: &Rows, tf: &TownFarm) -> f64 { hour(rows.lay, &tf.tools[FELLING], tf.wage.max(1e-5) as f64, 0.8) }
+fn by_tool(rows: &Rows, tf: &TownFarm) -> f64 { tf.hour(rows.lay, FELLING, tf.wage.max(1e-5) as f64, 0.8) }
 
 /// Hunting for meat and hides, where wild animals are many and hands cost little beside
 /// meat. It pays at the edge of the settled country and ends as the animals do.

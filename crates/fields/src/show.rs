@@ -2,6 +2,7 @@
 //! tract, a tree or an animal.
 
 use crate::Fields;
+use crate::town::TownFarm;
 use crate::given::*;
 use crate::grow;
 use crate::lay::*;
@@ -16,6 +17,9 @@ use rayon::prelude::*;
 /// afresh once a week, a seventh of the tracts each night.
 pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     board.ditches.clone_from(&f.drawn);
+    for (t, (day, lines)) in f.uses.iter().enumerate() {
+        if *day == night.day { board::put_uses(&mut board.uses, TownId(t as u32), board::Users::Farms, lines); }
+    }
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     board.tracts.grow_to(ready, TractLine::default());
@@ -56,7 +60,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     let year: f32 = f.slots[i].iter().filter(|s| !s.is_free()).map(|s| lay.crops[s.crop as usize].hours.iter().sum::<f32>() * s.ha).sum::<f32>()
         + live.herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].hours).sum::<f32>();
     let tf = f.towns.get(town as usize);
-    let by_machine = tf.map_or(0.0, |t| machines_do(lay, &t.tools, p.level));
+    let by_machine = tf.map_or(0.0, |t| machines_do(lay, t, p.level));
     line.hands = year * (1.0 - by_machine * 0.8) / given.get(&cost::given::YEAR_HOURS) as f32;
     line.machines = by_machine;
     line.carts = tf.filter(|t| t.farmed_ha > 0.05).map_or(0.0, |t| t.carted * DAYS as f32 * farmed(g) / t.farmed_ha);
@@ -93,9 +97,9 @@ fn one_field(lay: &Lay, given: &Givens, slots: &[Slot; SLOTS], tf: Option<&crate
 
 /// Share of field work on the plain that teams and machines take, weighed by how much of a
 /// corn year each kind is.
-fn machines_do(lay: &Lay, tools: &[Tool; JOBS], level: f32) -> f32 {
+fn machines_do(lay: &Lay, tf: &TownFarm, level: f32) -> f32 {
     let weights = [(PLOUGHING, 0.5), (SOWING, 0.08), (WEEDING, 0.08), (REAPING, 0.2), (THRESHING, 0.14)];
-    weights.iter().map(|(job, w)| lay.helpers.get(tools[*job].helper as usize).map_or(0.0, |h| h.share * w)).sum::<f32>() * level
+    weights.iter().flat_map(|(job, w)| tf.using(*job).map(move |(tool, part)| (tool, part * w))).map(|(tool, w)| lay.helpers.get(tool.helper as usize).map_or(0.0, |h| h.share * w)).sum::<f32>() * level
 }
 
 /// This year's harvest beside a usual one, as far as the weather has decided it, over all
@@ -292,7 +296,8 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     // Beasts of work that ought to stand in the yards and do not.
     let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
     let lacks: f64 = (0..JOBS)
-        .filter_map(|job| lay.helpers.get(tf.tools[job].helper as usize).map(|h| (h, tf.tools[job].does, tf.yearly[job])))
+        .flat_map(|job| tf.using(job).map(move |(tool, part)| (tool, tf.yearly[job] * part)))
+        .filter_map(|(tool, yearly)| lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does, yearly)))
         .flat_map(|(h, does, yearly)| crate::tools::stands(look, h, does, yearly).collect::<Vec<_>>())
         .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
         .sum();

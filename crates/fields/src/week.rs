@@ -168,11 +168,11 @@ fn whole(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32]) {
 
 /// How much of a hand hour is left of a job when the town's tool has taken its share.
 fn by_hand(lay: &Lay, tf: &TownFarm, job: usize, level: f32) -> f32 {
-    let tool = &tf.tools[job];
-    match lay.helpers.get(tool.helper as usize) {
+    let one = |tool: Tool| match lay.helpers.get(tool.helper as usize) {
         Some(h) => 1.0 - h.share * level * (1.0 - h.mind / tool.does).max(0.0),
         None => 1.0,
-    }
+    };
+    tf.using(job).map(|(tool, part)| part * one(tool)).sum()
 }
 
 /// What a measure leaves a farmer after the road, at the town's own view of the price. The
@@ -414,12 +414,11 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let mut burns = Load::default();
     // And the beasts that have to stand in the yards for them.
     let mut yards = Load::default();
-    for job in 0..JOBS {
-        let tool = tf.tools[job];
+    for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
-        let hours = tf.level[job].max(tf.need[job] * 0.3) * h.share / tool.does * 42.0;
+        let hours = tf.level[job].max(tf.need[job] * 0.3) * part * h.share / tool.does * 42.0;
         for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) { burns.add(*g, hours * n); }
-        for (g, n) in stands(look, h, tool.does, tf.yearly[job]) { yards.add(g, n); }
+        for (g, n) in stands(look, h, tool.does, tf.yearly[job] * part) { yards.add(g, n); }
         // A team's oats go to somebody else only for more than the hands' work it saves.
         let bill: f32 = h.burns.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.prices[k as usize]) * n).sum();
         let times = if bill > 0.0 { (tool.does - h.mind).max(0.0) * tf.wage / bill } else { 0.0 };
@@ -458,8 +457,8 @@ fn keep_teams(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, yards: Lo
         // What a beast saves in hands' hours before it is worn out: for that they would part
         // with it, and they give no more for one.
         let saves = (0..JOBS)
-            .filter_map(|job| {
-                let tool = tf.tools[job];
+            .flat_map(|job| tf.using(job))
+            .filter_map(|(tool, _)| {
                 let h = lay.helpers.get(tool.helper as usize)?;
                 let n = h.burns.iter().find(|b| b.0 == good)?.1;
                 let feed: f32 = h.burns.iter().filter(|b| b.0 != good).filter_map(|(g, n)| lay.good(*g).map(|k| tf.prices[k as usize] * n)).sum();
@@ -504,11 +503,10 @@ fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w:
     let mut months = vec![[0.0f32; 12]; lay.tool_goods.len()];
     let mut worth = vec![0.0f32; lay.tool_goods.len()];
     let steady = [(BEASTS, tf.need[BEASTS]), (CARTING, tf.need[CARTING]), (FELLING, tf.need[FELLING]), (OTHER, tf.need[OTHER])];
-    for job in 0..JOBS {
-        let tool = tf.tools[job];
+    for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
         let all_year = steady.iter().find(|s| s.0 == job).map_or(0.0, |s| s.1 * 30.4);
-        for m in 0..12 { months[h.good as usize][m] += (w.year[job][m] + all_year) * h.share / tool.does; }
+        for m in 0..12 { months[h.good as usize][m] += (w.year[job][m] + all_year) * part * h.share / tool.does; }
         worth[h.good as usize] = worth[h.good as usize].max(tool.worth);
     }
     for (k, good) in lay.tool_goods.iter().enumerate() {

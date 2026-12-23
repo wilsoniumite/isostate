@@ -60,6 +60,7 @@ mod sell;
 mod show;
 mod sky;
 mod soil;
+mod taking;
 mod tools;
 mod town;
 mod week;
@@ -109,6 +110,8 @@ pub struct Fields {
     pub(crate) drawn: Vec<f32>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
     pub(crate) again: Vec<u32>,
+    /// Who does what of the new things in each town, counted once a month, and the day of that.
+    pub(crate) uses: Vec<(Day, Vec<board::UseLine>)>,
     #[serde(skip)]
     pub(crate) lay: lay::Lay,
     /// The same for a world that was fetched only to be looked at and has not lived a day.
@@ -180,7 +183,7 @@ impl Fields {
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
             // As large a part of its corn as there will stay in the villages here.
             (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
-            tf.tools = old.tools;
+            (tf.tools, tf.olds, tf.parts, tf.newer) = (old.tools, old.olds, old.parts, old.newer.clone());
         } else {
             prices::look_round(look, &self.lay, town, &mut tf, true);
         }
@@ -288,6 +291,7 @@ impl Part for Fields {
         ground::turns(self, look, tray);
         ground::fields_round(self, look);
         week::rounds(self, look, tray);
+        taking::count(self, look);
         sell::markets(self, look, tray);
     }
 
