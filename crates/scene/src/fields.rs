@@ -16,7 +16,7 @@ use crate::{LARGER, Lit, Placed};
 use base::*;
 use board::Thing;
 use fence::Fence;
-use kit::{FieldPart, Kit, Piece, PieceWhat};
+use kit::{FieldPart, Kit, Load, PersonState, Piece, PieceWhat, Vehicle, VehicleWhat};
 use land::Use;
 
 /// Something that stands on a field for a few weeks only.
@@ -79,6 +79,33 @@ pub(crate) fn fences(scope: &Scope, kit: &dyn Kit, runs: &[Run], out: &mut Laid)
     }
 }
 
+/// Those who bring a field in, on the days on which it is brought in: a row of hands with scythes
+/// and rakes, then a machine behind horses, then one that does all of it.
+#[allow(clippy::too_many_arguments)]
+fn reapers(scope: &Scope, id: TractId, what: Use, place: f64, key: Key, middle: [f64; 2], machines: f32, out: &mut Laid) {
+    let year = scope.when.day.year();
+    let on = if what == Use::Meadow { On::Mown { tract: id } } else { On::Reaped { tract: id, place, months: 0.5 } };
+    let look = unit(key, 7) * 6.28;
+    let (c, s) = (maths::cos(look), maths::sin(look));
+    // So many in a line across the field, each a little behind the last as they swing.
+    let list: Vec<(PieceWhat, f64, f64)> = if machines > 0.7 && year >= 1950 && what == Use::Plough {
+        vec![(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Combine, decade: ((year - 6) / 10).clamp(195, 205) as u8, load: Load::Empty }), 0.0, 0.0)]
+    } else if machines > 0.35 && year >= 1865 {
+        let machine = if machines > 0.7 { VehicleWhat::Tractor } else { VehicleWhat::Reaper };
+        vec![(PieceWhat::Vehicle(Vehicle { what: machine, decade: ((year - 6) / 10).clamp(186, 205) as u8, load: Load::Empty }), 0.0, 0.0)]
+    } else {
+        let dress = crate::things::dress(year);
+        (0..5).map(|i| (PieceWhat::Person { dress, state: PersonState::Reaping }, 5.5 * (i as f64 - 2.0), 3.0 * i as f64)).collect()
+    };
+    for (i, (what, along, behind)) in list.into_iter().enumerate() {
+        let at = [middle[0] + c * along - s * behind, middle[1] + s * along + c * behind];
+        if !scope.is_mine(at) || !scope.is_free(at, 3.0) { continue; }
+        let piece = out.piece(Costume::Same(Piece { what, turn: (unit(key, 20 + i as u64) * 8.0) as u8 }));
+        let placed = Placed { piece, at: scope.stand(at, 0.0), turn: look as f32, size: [LARGER; 3], of: Thing::Tract(id), risen: 1.0, lit: Lit::default() };
+        out.seasonal.push(Seasonal { placed, on });
+    }
+}
+
 /// Stooks, bales and haycocks. They are laid with the field and shown when it is reaped.
 pub(crate) fn harvest(scope: &Scope, out: &mut Laid) {
     if scope.size > 1 { return; }
@@ -92,6 +119,7 @@ pub(crate) fn harvest(scope: &Scope, out: &mut Laid) {
             let natural = |p: [f64; 2]| scope.natural(p).map_or(0.0, |n| n.1);
             let middle = plan.uv(lot.middle, natural(lot.middle));
             let n = (half / step).floor().min(6.0) as i32;
+            if scope.size == 0 { reapers(scope, *id, lot.what, lot.place, lot.key, plan.sheet(middle, natural), machines(*id), out); }
             for j in -n..=n {
                 for i in -n..=n {
                     let uv = [middle[0] + i as f64 * step, middle[1] + j as f64 * step * 0.8];

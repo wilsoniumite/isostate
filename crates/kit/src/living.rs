@@ -392,20 +392,20 @@ pub(crate) fn person(b: &mut Blocks, dress: u8, state: PersonState, turn: u8) {
         return;
     }
     let hands = match state {
-        PersonState::Walking => [vec3(-0.26, hip, 0.12), vec3(0.26, hip, -0.12)],
-        PersonState::Carrying => [vec3(-0.2, t * 0.6, -0.35), vec3(0.2, t * 0.6, -0.35)],
-        PersonState::Working => [vec3(-0.15, t * 0.42, -0.6), vec3(0.15, t * 0.42, -0.6)],
+        PersonState::Walking | PersonState::Playing | PersonState::Waiting => [vec3(-0.26, hip, 0.12), vec3(0.26, hip, -0.12)],
+        PersonState::Carrying | PersonState::Selling => [vec3(-0.2, t * 0.6, -0.35), vec3(0.2, t * 0.6, -0.35)],
+        _ => [vec3(-0.15, t * 0.42, -0.6), vec3(0.15, t * 0.42, -0.6)],
     };
     for (i, hand) in hands.into_iter().enumerate() {
         let x = if i == 0 { -0.22 } else { 0.22 };
         b.bar(neck + vec3(x, -0.08, 0.0), hand, 0.12, cloth);
     }
     match state {
-        PersonState::Carrying => b.cube(vec3(-0.28, t * 0.58, -0.62), vec3(0.28, t * 0.8, -0.28), Ink::Straw),
+        PersonState::Carrying | PersonState::Selling => b.cube(vec3(-0.28, t * 0.58, -0.62), vec3(0.28, t * 0.8, -0.28), Ink::Straw),
         PersonState::Working => {
             let a = PI * 0.3;
             b.bar(vec3(0.0, 0.05, -0.95), vec3(0.0, a.sin() * 1.3, -0.3), 0.06, Ink::Timber);
         }
-        PersonState::Walking => {}
+        _ => {}
     }
 }

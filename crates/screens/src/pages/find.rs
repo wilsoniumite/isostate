@@ -1,7 +1,7 @@
 //! The box that finds anything by its name: a good, a town, a works, an idea, a law, a map
 //! view, a term.
 
-use super::{Ctx, cards, tips};
+use super::{Ctx, cards, pictured, tips};
 use crate::act::Act;
 use crate::parts::*;
 use base::*;
@@ -82,7 +82,9 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .take(40)
         .map(|h| {
             let kind = if h.kind == "kind.town" || h.kind == "kind.works" { LinkKind::Place } else { LinkKind::Term };
-            pair(El::Link { text: h.name, kind, act: h.act, tip: Some(h.tip) }, faint(c.w(h.kind)))
+            let of = pictured::goes_to(&h.act);
+            let name = El::Link { text: h.name, kind, act: h.act, tip: Some(h.tip) };
+            pair(match of { Some(t) => pictured::before(c, t, 17.0, name), None => name }, faint(c.w(h.kind)))
         })
         .collect();
     if more > 0 { out.push(faint(c.say(&Said::new("and_more").with(Arg::Number(more as f64, Unit::Count))))); }

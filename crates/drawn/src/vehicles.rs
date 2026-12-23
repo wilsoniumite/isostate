@@ -1,22 +1,19 @@
 //! Whatever goes. Lorries, cars and tractors by the rung of their ladder, engines by what drives
 //! them, wagons by what is in them.
 //!
-//! Carts, coaches, boats, ships, trams and buses were coarser in the earlier version than the
-//! stand-ins, or not there at all, so those stay. Only their horses are changed for drawn ones.
+//! Carts, coaches, trams, buses, aeroplanes and the machines of the harvest are new, in `wheels`, and
+//! whatever floats in `boats`.
 
 use crate::houses::level;
-use crate::living;
 use crate::old::colour::{pick, shade};
-use crate::old::farm_ages::{FarmMachine, Machine, farm_machine};
 use crate::old::trains::{self, Cargo, Engine, Traction, Wagon, WagonKind, What, carriage};
 use crate::old::vehicles::{Car, CarGood, Load as Lies, Lorry, LorryRung, Stuff, Tractor, TractorRung, car, lorry, tractor};
 use crate::old::works::diggers::{self, Rig};
 use crate::old::{MeshBuf, Seed, Site};
 use crate::stuff::palette;
 use crate::taken::Taking;
-use base::key_of;
 use glam::{Quat, Vec3};
-use kit::{AnimalState, Detail, Dye, Ink, Kit, Load, Mesh, Piece, PieceWhat, Plain, Vehicle, VehicleWhat};
+use kit::{Detail, Load, Mesh, Vehicle, VehicleWhat};
 
 fn seed(turn: u8) -> Seed { Seed::of(71 + u32::from(turn) * 3) }
 
@@ -31,16 +28,10 @@ pub(crate) fn is_rail(what: VehicleWhat) -> bool {
 pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
     use VehicleWhat::*;
     let year = i32::from(v.decade) * 10 + 5;
-    match v.what {
-        PackHorse | Cart | Wagon | Coach | Plough => return Some(with_horses(v, turn, detail)),
-        Tram if v.decade < 189 => return Some(with_horses(v, turn, detail)),
-        _ => {}
-    }
     let mut b = MeshBuf::default();
     let site = Site::level(Vec3::ZERO, 0.0);
     let pal = palette();
     let (seed, lod) = (seed(turn), level(detail));
-    // A vehicle of the farm has its front to +z, all others their nose to +x.
     let mut taking = Taking::nose();
     match v.what {
         Bicycle => car(&mut b, &site, &self::Car { good: CarGood::Bicycle, detail: lod, seed }, pal),
@@ -61,12 +52,7 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         }
         Tractor => {
             let rung = match v.decade { ..193 => TractorRung::Steel, 193..198 => TractorRung::Rubber, _ => TractorRung::FourWheel };
-            if v.decade >= 203 { taking = Taking { bare: true, ..Taking::front() }; farm_machine(&mut b, &site, &FarmMachine { machine: Machine::Driverless, detail: lod, seed }, pal) } else { tractor(&mut b, &site, &self::Tractor { rung, detail: lod, seed }, pal) }
-        }
-        Reaper | Combine | PortableEngine => {
-            taking = Taking { bare: true, ..Taking::front() };
-            let machine = match v.what { Reaper => Machine::Reaper, PortableEngine => Machine::PortableEngine, _ if v.decade >= 198 => Machine::RotaryCombine, _ => Machine::Combine };
-            farm_machine(&mut b, &site, &FarmMachine { machine, detail: lod, seed }, pal);
+            tractor(&mut b, &site, &self::Tractor { rung, detail: lod, seed }, pal);
         }
         Engine | SteamEngine | DieselEngine | ElectricEngine | BatteryEngine => engine(&mut b, v.what, year, turn, detail),
         Truck => wagon(&mut b, self::Wagon::for_load(cargo(v.load, turn), year, v.load == Load::Containers), v.load != Load::Empty, turn, detail),
@@ -81,10 +67,8 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         Hauler => rig(&mut b, detail, |r| diggers::hauler(r, v.decade >= 203, stuff(v.load), pal)),
         _ => return None,
     }
-    // The machines of the farm were made to stand beside half-sized animals: a combine was shorter
-    // than a car, and the horses of a reaper came up to a man's hip.
-    let larger = match v.what { Reaper => 2.0, Combine => 2.1, PortableEngine => 1.6, Tractor if v.decade >= 203 => 1.9, Tractor => 1.3, _ => 1.0 };
-    if larger != 1.0 { taking = taking.scaled(larger); }
+    // It was made to stand beside half-sized animals.
+    if v.what == Tractor { taking = taking.scaled(1.3); }
     let mut out = Mesh::default();
     taking.plain(&b, &mut out);
     if out.corners.is_empty() { None } else { Some(out) }
@@ -182,42 +166,4 @@ fn late_carriage(b: &mut MeshBuf, decade: u8, turn: u8, detail: Detail) {
         }
         for x in [half - 0.0026, 0.0026 - half] { carriage::panel(b, z, x - 0.0014, x + 0.0014, 0.0086, 0.0192, if decade >= 200 { *v.warning } else { shade(body, 0.8) }); }
     }
-}
-
-/// The stand-in with its horses changed for drawn ones.
-fn with_horses(v: &Vehicle, turn: u8, detail: Detail) -> Mesh {
-    let plain = Plain.make(&Piece { what: PieceWhat::Vehicle(v.clone()), turn }, detail);
-    let long = Plain.stands_on(&Piece { what: PieceWhat::Vehicle(v.clone()), turn })[1];
-    let front = -long / 2.0;
-    let places: &[[f32; 2]] = match v.what {
-        VehicleWhat::PackHorse => &[[0.0, 0.0]],
-        VehicleWhat::Cart => &[[0.0, 1.3]],
-        VehicleWhat::Wagon | VehicleWhat::Plough => &[[-0.5, 1.3], [0.5, 1.3]],
-        VehicleWhat::Coach if turn % 2 == 0 => &[[-0.5, 1.2], [0.5, 1.2], [-0.5, 3.4], [0.5, 3.4]],
-        VehicleWhat::Coach => &[[-0.5, 1.2], [0.5, 1.2]],
-        _ => &[[0.0, -1.4]],
-    };
-    let mut out = Mesh::default();
-    let mut mine = vec![u32::MAX; plain.points.len()];
-    for t in plain.corners.chunks_exact(3) {
-        // A horse is the only thing of that hide before the load begins.
-        let i = t[0] as usize;
-        let hide = plain.dyes[i] == Dye::Ink(Ink::Hide);
-        if hide && (v.load != Load::Animals || plain.points[i][2] < front + 3.0) { continue; }
-        for i in t {
-            let i = *i as usize;
-            if mine[i] == u32::MAX { mine[i] = out.points.len() as u32; out.points.push(plain.points[i]); out.faces.push(plain.faces[i]); out.dyes.push(plain.dyes[i]); }
-            out.corners.push(mine[i]);
-        }
-    }
-    for (n, [x, z]) in places.iter().enumerate() {
-        let z = if v.what == VehicleWhat::PackHorse { 0.0 } else { front + z };
-        let Some(horse) = living::beast(key_of("horses"), false, AnimalState::Walking, (turn + n as u8) % 8, detail) else { continue };
-        let first = out.points.len() as u32;
-        out.points.extend(horse.points.iter().map(|p| [p[0] + x, p[1], p[2] + z]));
-        out.faces.extend(&horse.faces);
-        out.dyes.extend(&horse.dyes);
-        out.corners.extend(horse.corners.iter().map(|c| c + first));
-    }
-    out
 }
