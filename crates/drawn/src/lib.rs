@@ -17,9 +17,11 @@
 
 #![allow(clippy::disallowed_methods)]
 
+mod civic;
 mod climates;
 mod diggings;
 mod farms;
+mod hand;
 mod houses;
 mod living;
 mod public;
@@ -48,7 +50,7 @@ impl Kit for Drawn {
             PieceWhat::Vehicle(v) => vehicles::make(v, turn, detail),
             PieceWhat::Mine(m) => diggings::make(m, turn, detail),
             PieceWhat::Farm(f) => farms::make(f, turn, detail),
-            PieceWhat::Public(p) => public::make(p, turn, detail),
+            PieceWhat::Public(p) => civic::make(p, turn, detail).or_else(|| public::make(p, turn, detail)),
             PieceWhat::Way(w) => ways::make(w, turn, detail),
             PieceWhat::Heap { ink, wide } => diggings::heaped(*ink, *wide, turn, detail),
             PieceWhat::Crane { tall, kind } => diggings::crane(*tall, *kind, turn, detail),

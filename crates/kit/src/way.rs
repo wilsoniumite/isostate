@@ -13,7 +13,7 @@ const DECK: f32 = 6.0;
 
 pub(crate) fn size(p: &WayPart) -> [f32; 3] {
     match p {
-        WayPart::StoneArch { long, high, .. } | WayPart::TimberBridge { long, high } | WayPart::IronBridge { long, high } | WayPart::Truss { long, high } | WayPart::ConcreteBridge { long, high } => [dm(*long, 20.0), DECK, dm(*high, 5.0)],
+        WayPart::StoneArch { long, high, .. } | WayPart::TimberBridge { long, high } | WayPart::IronBridge { long, high } | WayPart::Truss { long, high } | WayPart::ConcreteBridge { long, high } | WayPart::Cable { long, high, .. } => [dm(*long, 20.0), DECK, dm(*high, 5.0)],
         WayPart::Pier { high, .. } => [3.0, DECK, dm(*high, 8.0)],
         WayPart::TunnelMouth { rail, .. } => if *rail { [11.0, 5.0, 8.5] } else { [12.0, 5.0, 7.0] },
         WayPart::Lock { high } => [30.0, 9.0, dm(*high, 3.0)],
@@ -21,7 +21,7 @@ pub(crate) fn size(p: &WayPart) -> [f32; 3] {
         WayPart::WindingHouse => [12.0, 8.0, 7.0],
         WayPart::EngineShed => [11.0, 5.0, 4.5],
         WayPart::Station { size, decade } => {
-            let long = [12.0, 24.0, 48.0, 90.0][usize::from(*size).min(3)];
+            let long = [12.0, 24.0, 48.0, 90.0, 110.0][usize::from(*size).min(4)];
             [long, if *size >= 3 { 26.0 } else { 9.0 }, if *decade < 195 { 4.0 } else { 5.0 }]
         }
         WayPart::SignalBox => [4.5, 3.5, 5.5],
@@ -49,7 +49,7 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
     let o = Vec3::ZERO;
     match p {
         WayPart::StoneArch { ink, .. } => arches(b, w, d, t, *ink),
-        WayPart::ConcreteBridge { .. } => {
+        WayPart::ConcreteBridge { .. } | WayPart::Cable { .. } => {
             deck(b, w, d, t, 0.9, Ink::Concrete, Ink::Concrete);
             legs(b, w, d, t - 0.9, 22.0, 1.2, Ink::Concrete);
         }

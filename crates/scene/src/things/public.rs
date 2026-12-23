@@ -98,11 +98,18 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
             PieceWhat::Public(Public::Church { wide: dm(wide, 0.5), spire: size > 0.8 && luck(site.key, "a spire").happens(0.45) })
         }
         "market_hall" => PieceWhat::Public(Public::MarketHall),
-        "school" => PieceWhat::Public(Public::School { decade: ten }),
+        // One large building and not several small ones, as far as its ground holds it.
+        "school" | "town_hall" | "hospital" => {
+            let of_size = |size| PieceWhat::Public(match name { "school" => Public::School { size, decade: ten }, "hospital" => Public::Hospital { size, decade: ten }, _ => Public::TownHall { size, decade: ten } });
+            let mut large: u8 = if size < 0.55 { 0 } else if size < 1.9 { 1 } else { 2 };
+            while large > 0 { let [w, d] = takes(b, &of_size(large)); if w * 0.75 <= long.max(deep) && d * 0.75 <= long.min(deep) { break; } large -= 1; }
+            of_size(large)
+        }
         "university" => PieceWhat::Public(Public::University { decade: ten }),
-        "town_hall" | "court" | "library" => PieceWhat::Public(Public::TownHall),
-        "hospital" => PieceWhat::Public(Public::Hospital { decade: ten }),
-        "care_home" | "workhouse" => PieceWhat::Public(Public::CareHome),
+        "court" => PieceWhat::Public(Public::Court { decade: ten }),
+        "library" => PieceWhat::Public(Public::Library { decade: ten }),
+        "care_home" => PieceWhat::Public(Public::CareHome { decade: ten }),
+        "workhouse" => PieceWhat::Public(Public::Workhouse),
         "bank_house" => PieceWhat::Public(Public::Bank),
         "car_park" => return parked(b, here, id, site, &shape),
         _ => {
@@ -115,7 +122,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     let spire = matches!(what, PieceWhat::Public(Public::Church { .. }));
     // One building for each step in size, side by side, and never so many that it is a town.
     let [w, d] = takes(b, &what);
-    let many = if spire { 1 } else { (size.sqrt().round() as usize).clamp(1, 4) };
+    // What comes in sizes has grown already.
+    let many = if spire { 1 } else if matches!(name, "school" | "town_hall" | "hospital") { ((size / 5.0).sqrt().round() as usize).clamp(1, 3) } else { (size.sqrt().round() as usize).clamp(1, 4) };
     let (along, each) = if long >= deep { (long, true) } else { (deep, false) };
     let across = if each { deep } else { long };
     // A church lies with its long side along its yard, all others look at the gate.

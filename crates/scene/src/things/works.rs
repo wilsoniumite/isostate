@@ -236,7 +236,7 @@ impl Making<'_, '_, '_> {
     fn great_shop(&mut self, w: &Wing, v: f64) -> bool {
         let cars = self.site.town.and_then(|t| self.here.face(t)).map_or(0.0, |f| f.cars);
         let by_car = w.year >= 1955 && cars > 0.15;
-        let what = PieceWhat::Public(if by_car { Public::ShoppingCentre } else { Public::DepartmentStore });
+        let what = PieceWhat::Public(if by_car { Public::ShoppingCentre } else { Public::DepartmentStore { decade: decade(w.year) } });
         let [wide, deep] = takes(self.b, &what);
         // It has one shape, so a small one is the same one smaller.
         let share = if by_car { 0.5 } else { 0.85 };

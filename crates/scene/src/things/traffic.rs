@@ -137,17 +137,17 @@ fn cars_near(here: &Here, id: LinkId) -> f64 {
 fn pace(v: VehicleWhat) -> f64 {
     match v {
         VehicleWhat::PackHorse | VehicleWhat::Cart | VehicleWhat::Wagon => 3.2,
-        VehicleWhat::Coach | VehicleWhat::Bicycle => 6.0,
-        VehicleWhat::Bus | VehicleWhat::Lorry => 13.0,
+        VehicleWhat::Coach | VehicleWhat::Cab | VehicleWhat::Bicycle => 6.0,
+        VehicleWhat::Bus | VehicleWhat::Lorry | VehicleWhat::Van => 13.0,
         VehicleWhat::Car => 16.0,
         VehicleWhat::Tram => 8.0,
         VehicleWhat::Engine | VehicleWhat::SteamEngine | VehicleWhat::DieselEngine | VehicleWhat::ElectricEngine | VehicleWhat::BatteryEngine | VehicleWhat::Truck | VehicleWhat::BrakeVan => 14.0,
         VehicleWhat::PitEngine | VehicleWhat::PitTub | VehicleWhat::Hauler => 7.0,
         VehicleWhat::Carriage => 21.0,
-        VehicleWhat::Barge | VehicleWhat::Rowboat | VehicleWhat::Smack => 3.0,
-        VehicleWhat::Sailer => 5.0,
+        VehicleWhat::Barge | VehicleWhat::NarrowBoat | VehicleWhat::Rowboat | VehicleWhat::Smack => 3.0,
+        VehicleWhat::Sailer | VehicleWhat::Trawler | VehicleWhat::Tug => 5.0,
         VehicleWhat::Steamer | VehicleWhat::Ferry => 7.0,
-        VehicleWhat::MotorShip | VehicleWhat::ContainerShip => 9.0,
+        VehicleWhat::MotorShip | VehicleWhat::Tanker | VehicleWhat::ContainerShip => 9.0,
         VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine => 4.0,
         // They are seen on the ground only.
         VehicleWhat::Aeroplane => 5.0,

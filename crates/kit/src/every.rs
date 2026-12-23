@@ -119,14 +119,19 @@ fn mines() -> Vec<Piece> {
 }
 
 fn publics() -> Vec<Piece> {
-    [
-        Public::Cross, Public::MarketHall, Public::Church { wide: 70, spire: false }, Public::Church { wide: 110, spire: true }, Public::School { decade: 187 },
-        Public::School { decade: 196 }, Public::University { decade: 181 }, Public::University { decade: 190 }, Public::University { decade: 197 }, Public::TownHall, Public::Hospital { decade: 188 }, Public::Hospital { decade: 197 }, Public::CareHome,
-        Public::Bank, Public::DepartmentStore, Public::ShoppingCentre, Public::CarPark, Public::Bandstand, Public::Grave, Public::Fountain,
-    ]
-    .into_iter()
-    .map(|p| piece(PieceWhat::Public(p), 1))
-    .collect()
+    let mut all = vec![Public::Cross, Public::MarketHall, Public::Church { wide: 70, spire: false }, Public::Church { wide: 110, spire: true }];
+    all.extend([(0, 178), (0, 186), (1, 188), (2, 189), (1, 193), (1, 196), (2, 201)].map(|(size, decade)| Public::School { size, decade }));
+    all.extend([181, 190, 197, 201].map(|decade| Public::University { decade }));
+    all.extend([(0, 179), (1, 184), (2, 188), (0, 193), (1, 194), (1, 197), (2, 198), (0, 201), (1, 202)].map(|(size, decade)| Public::TownHall { size, decade }));
+    all.extend([185, 197].map(|decade| Public::Court { decade }));
+    all.extend([190, 196, 201].map(|decade| Public::Library { decade }));
+    all.extend([(1, 178), (0, 186), (1, 188), (2, 190), (1, 194), (1, 197), (2, 198), (1, 201)].map(|(size, decade)| Public::Hospital { size, decade }));
+    all.extend([194, 201].map(|decade| Public::CareHome { decade }));
+    all.push(Public::Workhouse);
+    all.push(Public::Bank);
+    all.extend([187, 191, 194, 197, 201].map(|decade| Public::DepartmentStore { decade }));
+    all.extend([Public::ShoppingCentre, Public::CarPark, Public::Bandstand, Public::Grave, Public::Fountain]);
+    all.into_iter().map(|p| piece(PieceWhat::Public(p), 1)).collect()
 }
 
 fn farms() -> Vec<Piece> {

@@ -15,13 +15,13 @@ pub(crate) fn size(p: &Public) -> [f32; 3] {
             let w = dm(*wide, 9.0);
             [w * 1.25, w * 2.8, w * 0.85]
         }
-        Public::School { decade } => if *decade < 192 { [22.0, 9.0, 5.0] } else { [44.0, 14.0, 7.0] },
+        Public::School { decade, .. } => if *decade < 192 { [22.0, 9.0, 5.0] } else { [44.0, 14.0, 7.0] },
         Public::University { .. } => [48.0, 36.0, 11.0],
-        Public::TownHall => [26.0, 14.0, 11.0],
-        Public::Hospital { decade } => if *decade < 193 { [50.0, 12.0, 9.5] } else { [60.0, 22.0, 20.0] },
-        Public::CareHome => [34.0, 14.0, 6.0],
+        Public::TownHall { .. } | Public::Court { .. } | Public::Library { .. } => [26.0, 14.0, 11.0],
+        Public::Hospital { decade, .. } => if *decade < 193 { [50.0, 12.0, 9.5] } else { [60.0, 22.0, 20.0] },
+        Public::CareHome { .. } | Public::Workhouse => [34.0, 14.0, 6.0],
         Public::Bank => [12.0, 11.0, 9.0],
-        Public::DepartmentStore => [34.0, 24.0, 17.0],
+        Public::DepartmentStore { .. } => [34.0, 24.0, 17.0],
         Public::ShoppingCentre => [90.0, 60.0, 11.0],
         Public::CarPark => [50.0, 32.0, 14.0],
         Public::Bandstand => [6.0, 6.0, 5.0],
@@ -57,7 +57,7 @@ pub(crate) fn make(b: &mut Blocks, p: &Public, turn: u8) {
             b.drum(vec3(0.0, t + d * 0.25 + 2.6, 0.0), 2.6, 0.0, 1.8, 4, Ink::Slate, None);
         }
         Public::Church { spire, .. } => church(b, w, d, t, *spire, turn),
-        Public::School { decade } => {
+        Public::School { decade, .. } => {
             let old = *decade < 192;
             let wall = if old { Ink::RedBrick } else { Ink::Plaster };
             let form = if old { RoofForm::Gable } else { RoofForm::Flat };
@@ -78,12 +78,12 @@ pub(crate) fn make(b: &mut Blocks, p: &Public, turn: u8) {
             tower(b, vec3(0.0, 0.0, -d / 2.0 + wing / 2.0), 7.0, t * 2.0, Ink::PaleStone, 3.0);
             b.face(&[vec3(-w * 0.3, 0.1, d * 0.25), vec3(w * 0.3, 0.1, d * 0.25), vec3(w * 0.3, 0.1, -d * 0.25), vec3(-w * 0.3, 0.1, -d * 0.25)], Ink::Grass);
         }
-        Public::TownHall => {
+        Public::TownHall { .. } | Public::Court { .. } | Public::Library { .. } => {
             hall(b, o, [w, d, t], Ink::PaleStone, RoofForm::Hip, Ink::Slate, Rows { floors: 3, high: 3.6, sill: 1.0, pane: [1.2, 2.1], every: 3.0, ink: Ink::Glass });
             columns_before(b, w * 0.4, d / 2.0, t * 0.75);
             tower(b, vec3(0.0, 0.0, -d * 0.15), 5.0, t * 2.2, Ink::PaleStone, 4.0);
         }
-        Public::Hospital { decade } => {
+        Public::Hospital { decade, .. } => {
             if *decade < 193 {
                 hall(b, o, [w, d, t], Ink::RedBrick, RoofForm::Gable, Ink::Slate, Rows::of_a_house(3, Ink::Glass));
                 for x in [-0.42, 0.0, 0.42] {
@@ -95,7 +95,7 @@ pub(crate) fn make(b: &mut Blocks, p: &Public, turn: u8) {
             }
             sign(b, vec3(0.0, t * 0.8, -d / 2.0 - if *decade < 193 { 2.6 } else { 0.1 }));
         }
-        Public::CareHome => {
+        Public::CareHome { .. } | Public::Workhouse => {
             hall(b, o, [w, d, t], Ink::YellowBrick, RoofForm::Hip, Ink::RedTile, Rows::of_a_house(2, Ink::Glass));
             b.stand(vec3(0.0, 0.0, -d / 2.0 - 1.4), 5.0, 2.8, 2.8, Ink::Limewash);
         }
@@ -103,7 +103,7 @@ pub(crate) fn make(b: &mut Blocks, p: &Public, turn: u8) {
             hall(b, o, [w, d, t], Ink::GreyStone, RoofForm::Flat, Ink::Slate, Rows { floors: 2, high: 4.2, sill: 1.4, pane: [1.2, 2.2], every: 3.2, ink: Ink::Glass });
             columns_before(b, w * 0.85, d / 2.0, t * 0.8);
         }
-        Public::DepartmentStore => {
+        Public::DepartmentStore { .. } => {
             hall(b, o, [w, d, t], Ink::PaleStone, RoofForm::Flat, Ink::Tar, Rows { floors: 4, high: 4.2, sill: 1.0, pane: [2.6, 2.4], every: 4.0, ink: Ink::Glass });
             let front = walls(vec3(-w / 2.0, 0.0, -d / 2.0), vec3(w / 2.0, t, d / 2.0))[0];
             b.pane(front, 1.0, 0.4, [w - 2.0, 3.0], Ink::Glass);

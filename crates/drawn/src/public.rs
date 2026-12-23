@@ -1,14 +1,14 @@
-//! What a town builds for all, as far as it was drawn before: the church, the market, the
-//! university of three ages, the bank, the shed of shops in a sea of cars and the decks to park on.
+//! What a town builds for all, as far as it was drawn before: the church, the market, the bank and
+//! the shed of shops in a sea of cars. What it never had is in `civic`.
 
 use crate::houses::level;
 use crate::old::forms::offices::{self, Bank};
-use crate::old::forms::sheds::{self, Deck, RetailShed};
+use crate::old::forms::sheds::{self, RetailShed};
 use crate::old::town::church::{Church, NAVE_WIDTH, church};
-use crate::old::town::{campus, market};
-use crate::old::{Greenery, MeshBuf, Model, Palette, Seed, Site};
+use crate::old::town::market;
+use crate::old::{Greenery, MeshBuf, Palette, Seed, Site};
 use crate::stuff::palette;
-use crate::taken::{METRE, Taking, centred, marks, units};
+use crate::taken::{METRE, Taking, centred, marks};
 use glam::Vec3;
 use kit::{Detail, Mesh, Public};
 use std::f32::consts::PI;
@@ -45,13 +45,6 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
             let k = told / nave / METRE;
             to.scale = [METRE * k, METRE * k.min(1.0) * if big { 0.85 } else { 1.0 }];
         }
-        Public::University { decade } => {
-            // Courts side by side, each with its gate to the front.
-            let year = i32::from(*decade) * 10 + 5;
-            for (i, (x, z)) in [(-1.0, 0.5), (0.0, 0.5), (1.0, 0.5), (-1.0, -0.5), (0.0, -0.5), (1.0, -0.5)].into_iter().enumerate() {
-                campus::quad(&mut b, &site, (x * (campus::QUAD + 0.006), z * (campus::QUAD + 0.006)), 0, year, lod, without_its_yard(), seed.pick(i as i32));
-            }
-        }
         Public::Bank => { offices::bank(&mut b, &site, &Bank { detail: lod, seed }, pal); }
         Public::ShoppingCentre => {
             let (mut flat, mut green) = (MeshBuf::default(), Greenery::default());
@@ -69,12 +62,7 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
                 b.col.append(&mut hall.col);
             }
         }
-        Public::CarPark => {
-            let mut m = Model::default();
-            sheds::deck(&mut m, &site, &Deck { w: units(50.0), d: units(32.0), decks: 4, full: 0.6, detail: lod, seed }, pal);
-            b = m.solid;
-        }
-        // A school, a hospital, a town hall, a home for the old and the rest were never drawn.
+        // The rest is new, and stands in `civic`.
         _ => return None,
     }
     let mut drawn = Mesh::default();

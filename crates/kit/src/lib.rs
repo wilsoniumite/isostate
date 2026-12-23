@@ -172,6 +172,8 @@ pub enum PlantWhat {
     Glasshouse, Boxes,
     /// Water held up high for a town or a works, and goods stacked in the open.
     WaterTower, Stacks,
+    /// A mill with the wheel at its own side: where nothing else is driven by the water.
+    Watermill,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -181,7 +183,12 @@ pub enum MinePart { HorseGin, EngineHouse, Headframe { steel: bool, tall: u16 },
     Dredge, WashHouse }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum Public { Cross, MarketHall, Church { wide: u16, spire: bool }, School { decade: u8 }, University { decade: u8 }, TownHall, Hospital { decade: u8 }, CareHome, Bank, DepartmentStore, ShoppingCentre, CarPark, Bandstand, Grave, Fountain }
+pub enum Public {
+    Cross, MarketHall, Church { wide: u16, spire: bool },
+    /// `size` is 0 for one of a village or a quarter, 1 for the usual one, 2 for the largest of a city.
+    School { size: u8, decade: u8 }, University { decade: u8 }, TownHall { size: u8, decade: u8 }, Court { decade: u8 }, Library { decade: u8 }, Hospital { size: u8, decade: u8 },
+    CareHome { decade: u8 }, Workhouse, Bank, DepartmentStore { decade: u8 }, ShoppingCentre, CarPark, Bandstand, Grave, Fountain,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo { decade: u8 }, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy,
@@ -197,7 +204,12 @@ pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack, InFlower }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat, Flying }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum PersonState { Walking, Carrying, Working }
+pub enum PersonState {
+    Walking, Carrying, Working,
+    /// With a spade, with a barrow before them, with a scythe or a rake, behind a table with something
+    /// to sell, a child at play, and somebody who waits with a bag.
+    Digging, Barrow, Reaping, Selling, Playing, Waiting,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Vehicle { pub what: VehicleWhat, pub decade: u8, pub load: Load }
@@ -209,7 +221,12 @@ pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, 
     /// On the narrow track of a pit or a works, and the great truck that does without one.
     PitEngine, PitTub, Hauler,
     /// The engine that is drawn from farm to farm to drive a threshing machine.
-    PortableEngine }
+    PortableEngine,
+    /// A closed car for loads, and a carriage for one or two with one horse.
+    Van, Cab,
+    /// As wide as a lock of the old canals, a boat that fishes under steam or a motor, one that pulls
+    /// others, and one that is a row of tanks.
+    NarrowBoat, Trawler, Tug, Tanker }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Animals, Liquid, Crates, Cars, Containers }
 
@@ -217,7 +234,11 @@ pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Anim
 pub enum WayPart {
     /// So long a piece, so high, of an ink.
     StoneArch { long: u16, high: u16, ink: Ink }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
-    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool, decade: u8, ink: Ink }, Lock { high: u16 }, LockCottage, Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
+    /// Hung on cables: from one tower to the next in a bow, or `stayed` by straight ones.
+    Cable { long: u16, high: u16, stayed: bool },
+    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool, decade: u8, ink: Ink }, Lock { high: u16 }, LockCottage,
+    /// From a halt, 0, by way of a village, a town and a city to a terminus of many tracks, 4.
+    Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
     Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation, MarketStall,
     /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
     WindingHouse, EngineShed,
