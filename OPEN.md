@@ -76,6 +76,24 @@ What each mender said of their own work, before anything had been run. Check in 
 * The outline follows a click one picture later, because the maps are laid before clicks are carried out. The map views have the same delay.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
+**pipes, water and floods** (23 December 2026)
+* In 105 years of planet 7 nothing was ever laid in a street. No gasworks was founded, and the councils
+  have nothing in their chests: relief and wages take all that the rate brings, so no water works is
+  saved for. The rules for nets act (the smoke test lays one, and a gasworks put there by hand
+  plans its mains within two months), but nobody has seen one grow over decades.
+* A works, a shop or a farm buys gas and current wherever its town has any, whatever lies in its street.
+  Only homes are held to the net.
+* What a flood does to the fields is reckoned from the mean slope of a tract, and the picture and the
+  houses go by the ground itself, so the hectares told are not quite those one sees under water.
+* A river is judged by the share of its water that falls inside the region; what comes from outside
+  never floods.
+* The main from a lake in the hills to the water works of its town is on nobody's bill.
+* A tram has been laid by hand and carried a few people. No council has laid one yet: the towns of
+  1750 are too small. Buses have no lines of their own; they count where a road leaves the town.
+* A wall guards the low streets on one side of a river, the side where more houses stand.
+* `building::DRY_DAYS` and `fields::DRY_SEASON` are one number in two crates, and so are the walking pace
+  of `towns` and `building`.
+
 ## What a second pair of eyes saw in the first towns at true size (23 December 2026)
 
 True size stays: up to some 5 km it wins clearly. From 20 km outward towns lose against trees and

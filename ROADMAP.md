@@ -38,7 +38,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | being built |
 | 5 | What only works together never begins: telephone and line, lamp and station; laws and councils that change nothing | works, people, state, facts | being built |
 | 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | being built |
-| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | being built |
+| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | nets street by street, floods, walls, dams and trams stand; ice, buses and long canals for fields do not |
 | 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | being built |
 | 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | being built |
 | 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | being built |
