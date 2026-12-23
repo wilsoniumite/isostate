@@ -118,6 +118,9 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   of 1750, almost idle: shoes should come with an outfit and not stand in for one. Owners have more
   than they can spend on what is to be had in 1750. And the hours on a hectare in the facts are few
   beside what farm people of the time are said to have put into it.
+  Weak in the plan itself: hay is short on planet 7 (a quarter of what is wanted), a yard for boats
+  is planned for towns without water and then not built, servants are hours at a bench and no
+  household of a master has any living in, and no trade in the facts is a surveyor's.
 * **Purses and prices of the first day**: the first price of scrap iron (0.2 hours a tonne) is far
   too low; within four months it stands at 48,000 times that.
 

@@ -388,6 +388,7 @@ impl World {
                 // Not to be had in this country.
                 let line = &mut self.board.wares[(town, *ware)];
                 (line.price, line.slow) = (None, None);
+                self.figures.forget(town, *ware);
                 continue;
             }
             let price = Price::from_f64(a.to_f64() * maths::pow(b.to_f64() / a.to_f64(), share)).max(Price(1));
