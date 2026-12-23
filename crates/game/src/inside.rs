@@ -123,7 +123,8 @@ pub(crate) struct Hands { world: Option<ThreadPool>, spare: Option<ThreadPool> }
 
 impl Hands {
     pub fn new() -> Hands {
-        let all = std::thread::available_parallelism().map_or(4, |n| n.get());
+        // As many as the computer has, or as RAYON_NUM_THREADS allows where others are at work too.
+        let all = rayon::current_num_threads();
         let lot = |many: usize, name: &'static str| ThreadPoolBuilder::new().num_threads(many.max(1)).thread_name(move |i| format!("{name} {i}")).build().ok();
         Hands { world: lot(all - 1, "world"), spare: lot(all / 4, "beside") }
     }
