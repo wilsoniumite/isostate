@@ -26,6 +26,7 @@ pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pu
 impl Inside {
     pub(crate) fn take_letters(&mut self, frame: &Frame) {
         for l in &frame.sheet.new_letters { self.letters.keep(l.id as u64, l.wide, l.high, l.dots.clone()); }
+        for p in &frame.sheet.new_pictures { self.letters.keep_picture(p); }
     }
 
     /// Follows what is to be shown and works out from where it is seen. The number stands for

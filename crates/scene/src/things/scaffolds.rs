@@ -33,7 +33,9 @@ fn heaps(b: &mut Bench, at: Spot, faces: f64, size: [f64; 3], level: f32, of: Th
         let v = size[0] * LARGE * (0.28 - 0.5 * i as f64);
         Item::new(PieceWhat::Heap { ink, wide: dm(wide, 0.2) }, f.spot(front, v), faces, of).level(level).put(b);
     }
-    Item::new(PieceWhat::Person { dress: super::people::dress(super::seen::year(&b.bounds, b.when.day)), state: PersonState::Working }, f.spot(front, 0.6), faces + maths::PI, of).level(level).put(b);
+    let dress = super::people::dress(super::seen::year(&b.bounds, b.when.day));
+    Item::new(PieceWhat::Person { dress, state: PersonState::Working }, f.spot(front, 0.6), faces + maths::PI, of).level(level).put(b);
+    Item::new(PieceWhat::Person { dress, state: PersonState::Barrow }, f.spot(front + 2.4, size[0] * LARGE * 0.12), faces + QUARTER, of).turn(2).level(level).put(b);
 }
 
 /// A crane for whatever is larger than a house: sheers of timber, then steam, then a tower.

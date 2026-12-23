@@ -15,6 +15,11 @@ fn like(what: VehicleWhat) -> VehicleWhat {
         VehicleWhat::BrakeVan | VehicleWhat::PitTub => VehicleWhat::Truck,
         VehicleWhat::Hauler => VehicleWhat::Lorry,
         VehicleWhat::PortableEngine => VehicleWhat::Tractor,
+        VehicleWhat::Van => VehicleWhat::Car,
+        VehicleWhat::Cab => VehicleWhat::Coach,
+        VehicleWhat::NarrowBoat => VehicleWhat::Barge,
+        VehicleWhat::Trawler | VehicleWhat::Tug => VehicleWhat::Smack,
+        VehicleWhat::Tanker => VehicleWhat::MotorShip,
         other => other,
     }
 }

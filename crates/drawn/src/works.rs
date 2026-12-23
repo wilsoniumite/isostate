@@ -40,10 +40,23 @@ struct Part<'p> {
 }
 
 pub(crate) fn make(p: &PlantPart, turn: u8, detail: Detail) -> Option<Mesh> {
-    if p.state == State::Roofless { return None; }
     let piece = Piece { what: PieceWhat::Plant(p.clone()), turn };
     let [wide, deep] = Plain.stands_on(&piece);
     let tall = if p.tall > 0 { f32::from(p.tall) / 10.0 } else { usual_height(p.what) };
+    let cold = |c: Rgba| match p.state {
+        // Colour goes out of what stands cold: from afar that is all there is to see of it.
+        State::Cold | State::Empty => { let g = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) * 0.85; [c[0] * 0.5 + g * 0.5, c[1] * 0.5 + g * 0.5, c[2] * 0.5 + g * 0.5, c[3]] }
+        _ => c,
+    };
+    if p.state == State::Roofless && is_building(p.what) { return crate::rest::shell(wide, deep, tall, p.wall, false, turn, detail); }
+    // A reactor or a clean hall, with all that stands about it, is never smaller than this. Asked
+    // for on less ground, all of it is.
+    let less = if matches!(p.what, PlantWhat::Reactor | PlantWhat::CleanHall) { (wide.min(deep) / 20.0).min(1.0) } else { 1.0 };
+    if let Some(h) = crate::heavy::make(p, [wide / less, deep / less, tall / less], turn, detail) {
+        let mut out = Mesh::default();
+        Taking::front().scaled(less).add(&h.b, &mut out, cold, |_| true);
+        return if out.corners.is_empty() { None } else { Some(out) };
+    }
     let year = i32::from(p.decade) * 10 + i32::from(turn);
     let told = dress(p.wall, Ink::Slate, year, false, u32::from(turn), u32::from(p.decade), true);
     let mut pal = told.palette;
@@ -79,20 +92,32 @@ pub(crate) fn make(p: &PlantPart, turn: u8, detail: Detail) -> Option<Mesh> {
         taking.shift = [-(lo.x + hi.x) * 0.5, 0.0, -(lo.z + hi.z) * 0.5];
     }
     let mut out = Mesh::default();
-    let tint = |c: Rgba| match p.state {
-        // Colour goes out of what stands cold: from afar that is all there is to see of it.
-        State::Cold | State::Empty => { let g = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) * 0.85; [c[0] * 0.5 + g * 0.5, c[1] * 0.5 + g * 0.5, c[2] * 0.5 + g * 0.5, c[3]] }
-        _ => c,
-    };
-    taking.add(&model.solid, &mut out, tint, |_| true);
+    taking.add(&model.solid, &mut out, cold, |_| true);
     if out.corners.is_empty() { None } else { Some(out) }
 }
 
 /// Is a thing as large as it was told, or has it to be made so afterwards?
 enum Fit { Told, Into }
 
+fn is_building(what: PlantWhat) -> bool {
+    use PlantWhat::*;
+    matches!(what, Workshop | Mill | SawRoof | Hall | PaleFactory | Shed | CleanHall | Office | Gatehouse | BoilerHouse | EngineHouse | Watermill)
+}
+
 fn usual_height(what: PlantWhat) -> f32 {
     match what {
+        PlantWhat::Windmill => 13.0,
+        PlantWhat::Watermill => 8.4,
+        PlantWhat::Gasholder => 20.0,
+        PlantWhat::Reactor => 48.0,
+        PlantWhat::Turbine => 90.0,
+        PlantWhat::Dam => 30.0,
+        PlantWhat::Glasshouse => 2.5,
+        PlantWhat::Boxes => 7.8,
+        PlantWhat::Slipway => 10.0,
+        PlantWhat::ArcFurnace => 8.0,
+        PlantWhat::Pond => 0.5,
+        PlantWhat::Gantry => 12.0,
         PlantWhat::Workshop => 4.0,
         PlantWhat::Mill => 16.0,
         PlantWhat::SawRoof => 5.0,
@@ -125,7 +150,6 @@ fn usual_height(what: PlantWhat) -> f32 {
         PlantWhat::PanelRow => 2.2,
         PlantWhat::WaterTower => 22.0,
         PlantWhat::Stacks => 1.6,
-        _ => 8.0,
     }
 }
 
@@ -191,7 +215,6 @@ impl Part<'_> {
             Transformers => told(self.transformers()),
             Wall => told(self.with(|c| c.wall_run((-self.w * 0.5, 0.0), (self.w * 0.5, 0.0), self.h, self.d.max(0.0016), if self.year >= 1925 { *self.pal.modern.mullion } else { c.yard_wall() }, self.year < 1925))),
             Gate => told(self.with(|c| { let side = self.d.max(0.004); for x in [-1.0f32, 1.0] { c.pier(x * (self.w * 0.5 - side * 0.5), 0.0, side, self.h, if self.year >= 1925 { *self.pal.modern.concrete } else { c.yard_wall() }); } })),
-            PanelRow => into(self.rigged(1.0, |r| diggers::solar(r, ((self.w / 0.0165).round() as usize).max(1), &self.pal))),
             WaterTower => told(self.with(|c| { let r = self.w.min(self.d) * 0.48; c.water_tower(0.0, 0.0, self.h - r * 2.1, r); })),
             // Barrels in rows, or whatever is stacked square, of the stuff the scene says.
             Stacks if self.turn % 3 == 1 => told(self.with(|c| c.drums(0.0, 0.0, self.w, self.d, self.goods()))),
