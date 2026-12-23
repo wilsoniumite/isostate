@@ -178,8 +178,12 @@ impl House {
             }
             if d == 0 && days[LOANS] == today && self.borrows >= 1.0 {
                 if let Some(ware) = common.safe_loan {
-                    // It would pay as much as the goods bring in while the loan runs.
-                    let turns = self.gains.max(0.0) as f64 / (self.worth as f64).max(1.0);
+                    // It would pay as much as the goods bring in while the loan runs: what a pound
+                    // brings that works in the house, whoever it belongs to. By what is its own
+                    // alone a house that trades with other people's coin would seem to double it
+                    // every week, and offer interest that nobody could ever pay.
+                    let owes: f64 = self.loans.iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(*d).terms { owed.to_f64() } else { 0.0 }).sum();
+                    let turns = self.gains.max(0.0) as f64 / (self.worth as f64 + owes).max(self.borrows as f64).max(1.0);
                     let rate = Price::from_f64(turns.max(self.habit.patience.max(0.0)));
                     let half = Amount::from_f64(self.borrows as f64 / 2.0);
                     let none = (Price(0), Amount::NONE);

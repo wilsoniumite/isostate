@@ -541,7 +541,8 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
         // earned yet.
         Terms::Loan { rate, .. } => {
             let paid = Coin(-coin.0).min(b.purses[to].coin);
-            let not_yet = deal::interest(paid.0, rate, deal.days_run(day));
+            // Never more than the coin itself: nobody owes less for having borrowed.
+            let not_yet = deal::interest(paid.0, rate, deal.days_run(day)).min(paid.0);
             hand(b, to, from, paid.0);
             owe(b, id, paid.0 - not_yet);
             if let Terms::Loan { lent, .. } = &mut b.deals[id].terms { *lent += paid; }
