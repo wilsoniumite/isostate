@@ -463,7 +463,8 @@ wikipedia = "Technological unemployment"
   source = "A no."
 
   # `of` names a trade or a task. Whatever a machine would take of it stays with hands, and what
-  # does without that trade altogether (`spares` in a recipe or a carrier) may not be used.
+  # does without that trade altogether (`spares` in a recipe or a carrier: a mill, a driverless
+  # lorry) may not be used.
   [[law.answers]]
   key = "the_crafts"
   effects = [

@@ -496,6 +496,8 @@ fn makers(all: &Works, look: &Look, town: TownId, good: GoodId, but: Option<Work
 /// have gone and the coin with them, and every year it is less likely. One that the player
 /// has closed is none.
 fn lit_again(look: &Look, w: &Workplace, l: &Line) -> f64 {
+    // Nor is one that the law has stopped.
+    if !may_run(look, w.town, l.recipe) { return 0.0; }
     match l.cold {
         None => 1.0,
         Some(_) if w.shut => 0.0,

@@ -294,6 +294,9 @@ fn kept_work() -> Result<String, String> {
             world.day(&[edit]).map_err(|why| why_stopped(&why, setup, world.board()))?;
             live(&mut world, 1, setup)?;
             hands.push(world.an_hour(town, who, task).1);
+            // A mill does without weavers altogether, and is as much of a machine as a loom of theirs.
+            let mut mills = setup.facts.recipes.iter().filter(|(_, r)| r.spares.contains(&who));
+            if mills.any(|(id, _)| world.lets(town, id) == (answer == kept)) { return Err(format!("the law on a {trade} says one thing of machines and another of mills")); }
         }
         let line = format!("hands in the hour of a {trade}: {:.2} freely, {:.2} under the law, {:.2} after it", hands[0], hands[1], hands[2]);
         if !(hands[0] < 0.99 && hands[1] > 0.999 && hands[2] < 0.99) { return Err(line); }

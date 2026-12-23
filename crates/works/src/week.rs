@@ -219,7 +219,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // will not pay the cost hides the few who would. So a little is made and shown at what it
     // costs, or the few would never meet it.
     let shown = if good_line(look, w.town, main).price.is_none() { desired.min(most * look.given(&SPARE)) } else { 0.0 };
-    let wish = (desired.min(most) * pays).max(shown);
+    let wish = if may_run(look, w.town, line.recipe) { (desired.min(most) * pays).max(shown) } else { 0.0 };
     let line = &mut w.lines[n];
     line.wished += (wish - line.wished) * look.given(&TURN);
     count(w, look);

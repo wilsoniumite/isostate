@@ -3690,6 +3690,7 @@ takes = { wrought_iron = 1.12 }
 hours = { hauling = 3.0, tending = 42.0, judging = 0.6 }
 moves = [{ tonnes = 2.6, along_m = 40, up_m = 1 }]
 craft = "machine_hand"
+spares = ["smith"]
 heat_mj = 5000
 heat_c = 700
 power_kwh = 90
@@ -3708,6 +3709,7 @@ takes = { iron_wire = 1.03 }
 hours = { hauling = 0.8, tending = 9.0, judging = 0.2 }
 moves = [{ tonnes = 2.4, along_m = 40, up_m = 1 }]
 craft = "machine_hand"
+spares = ["smith"]
 power_kwh = 70
 plant = "wire_works"
 runs_a_year = 1500
@@ -3724,6 +3726,7 @@ takes = { iron_wire = 1.02, zinc = 0.005 }
 hours = { hauling = 0.1, tending = 2.4, judging = 0.1 }
 moves = [{ tonnes = 2.3, along_m = 80, up_m = 1 }]
 craft = "machine_hand"
+spares = ["smith"]
 power_kwh = 160
 plant = "wire_works"
 runs_a_year = 6000

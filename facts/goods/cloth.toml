@@ -316,6 +316,7 @@ makes = { wool_yarn = 1.0 }
 takes = { wool = 1.6 }
 hours = { tending = 9500 }
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 250
 plant = "workshop"
 runs_a_year = 1.0
@@ -333,6 +334,7 @@ takes = { wool = 1.55 }
 hours = { tending = 1900, judging = 25 }
 moves = [{ tonnes = 5, along_m = 60, up_m = 8 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 9000
 heat_c = 80
 power_kwh = 2200
@@ -353,6 +355,7 @@ takes = { wool = 1.5 }
 hours = { tending = 320, judging = 8 }
 moves = [{ tonnes = 3, along_m = 80, up_m = 6 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 14000
 heat_c = 80
 power_kwh = 3600
@@ -397,6 +400,7 @@ takes = { flax = 1.25 }
 hours = { tending = 2300, judging = 25 }
 moves = [{ tonnes = 5, along_m = 60, up_m = 8 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 7000
 heat_c = 95
 power_kwh = 2600
@@ -416,6 +420,7 @@ takes = { hemp = 1.22 }
 hours = { tending = 1200, judging = 15 }
 moves = [{ tonnes = 5, along_m = 60, up_m = 8 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 4000
 heat_c = 95
 power_kwh = 1900
@@ -435,6 +440,7 @@ takes = { flax = 1.2 }
 hours = { tending = 420, judging = 8 }
 moves = [{ tonnes = 3, along_m = 80, up_m = 6 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 9000
 heat_c = 95
 power_kwh = 4200
@@ -477,6 +483,7 @@ takes = { cotton = 1.14 }
 hours = { tending = 9800, judging = 60 }
 moves = [{ tonnes = 6, along_m = 40, up_m = 8 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 1300
 plant = "spinning_mill_water"
 runs_a_year = 25
@@ -493,6 +500,7 @@ takes = { cotton = 1.14 }
 hours = { tending = 4000, judging = 30 }
 moves = [{ tonnes = 5, along_m = 60, up_m = 10 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 2000
 plant = "spinning_mill_steam"
 runs_a_year = 130
@@ -509,6 +517,7 @@ takes = { cotton = 1.12 }
 hours = { tending = 1150, judging = 14 }
 moves = [{ tonnes = 4, along_m = 80, up_m = 10 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 2400
 plant = "spinning_mill_steam"
 runs_a_year = 190
@@ -525,6 +534,7 @@ takes = { cotton = 1.11 }
 hours = { tending = 350, judging = 7 }
 moves = [{ tonnes = 3, along_m = 80, up_m = 5 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 3200
 plant = "spinning_mill_steam"
 runs_a_year = 300
@@ -541,6 +551,7 @@ takes = { cotton = 0.5, polyester = 0.56 }
 hours = { tending = 300, judging = 7 }
 moves = [{ tonnes = 3, along_m = 80, up_m = 5 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 3000
 plant = "spinning_mill_steam"
 runs_a_year = 320
@@ -557,6 +568,7 @@ takes = { polyester = 1.03 }
 hours = { tending = 40, judging = 2 }
 moves = [{ tonnes = 2, along_m = 80, up_m = 4 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 2900
 plant = "spinning_mill_steam"
 runs_a_year = 900
@@ -573,6 +585,7 @@ takes = { cotton = 1.1 }
 hours = { tending = 42, judging = 2 }
 moves = [{ tonnes = 2, along_m = 80, up_m = 4 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 3300
 plant = "spinning_mill_steam"
 runs_a_year = 900
@@ -833,6 +846,7 @@ takes = { wool_yarn = 1.09, plant_dyes = 0.018 }
 hours = { tending = 1700, judging = 30 }
 moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 45000
 heat_c = 110
 power_kwh = 1900
@@ -854,6 +868,7 @@ takes = { wool_yarn = 1.08, coal_tar_dyes = 0.018 }
 hours = { tending = 1000, judging = 20 }
 moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 45000
 heat_c = 110
 power_kwh = 2200
@@ -875,6 +890,7 @@ takes = { wool_yarn = 1.06, coal_tar_dyes = 0.018 }
 hours = { tending = 170, judging = 9 }
 moves = [{ tonnes = 3, along_m = 100, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 40000
 heat_c = 110
 power_kwh = 3500
@@ -911,6 +927,7 @@ takes = { linen_yarn = 1.08 }
 hours = { tending = 1500, judging = 20 }
 moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 45000
 heat_c = 110
 power_kwh = 1900
@@ -932,6 +949,7 @@ takes = { linen_yarn = 1.06, coal_tar_dyes = 0.008 }
 hours = { tending = 190, judging = 9 }
 moves = [{ tonnes = 3, along_m = 100, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 40000
 heat_c = 130
 power_kwh = 3500
@@ -968,6 +986,7 @@ takes = { cotton_yarn = 1.05, plant_dyes = 0.01 }
 hours = { tending = 2700, judging = 25 }
 moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 50000
 heat_c = 110
 power_kwh = 1500
@@ -989,6 +1008,7 @@ takes = { cotton_yarn = 1.05, coal_tar_dyes = 0.012 }
 hours = { tending = 1150, judging = 16 }
 moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 50000
 heat_c = 120
 power_kwh = 1700
@@ -1009,6 +1029,7 @@ takes = { cotton_yarn = 1.04, coal_tar_dyes = 0.015 }
 hours = { tending = 230, judging = 8 }
 moves = [{ tonnes = 3, along_m = 100, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 42000
 heat_c = 130
 power_kwh = 3000
@@ -1030,6 +1051,7 @@ takes = { cotton_yarn = 1.03, coal_tar_dyes = 0.02 }
 hours = { tending = 42, judging = 4 }
 moves = [{ tonnes = 2, along_m = 100, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 32000
 heat_c = 180
 power_kwh = 4800
@@ -1065,6 +1087,7 @@ takes = { raw_silk = 1.3, coal_tar_dyes = 0.025 }
 hours = { tending = 5200, judging = 60 }
 moves = [{ tonnes = 3, along_m = 60, up_m = 3 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 50000
 heat_c = 100
 power_kwh = 2600
@@ -1163,6 +1186,7 @@ takes = { linen_yarn = 1.04 }
 hours = { tending = 420, judging = 8 }
 moves = [{ tonnes = 4, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 9000
 heat_c = 95
 power_kwh = 900
@@ -1184,6 +1208,7 @@ takes = { cotton_yarn = 1.04 }
 hours = { tending = 160, judging = 5 }
 moves = [{ tonnes = 3, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 9000
 heat_c = 95
 power_kwh = 1100
@@ -1204,6 +1229,7 @@ takes = { polyester = 0.72, pvc = 0.32 }
 hours = { tending = 26, judging = 2 }
 moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["weaver"]
 heat_mj = 14000
 heat_c = 190
 power_kwh = 1300
@@ -1380,6 +1406,7 @@ takes = { hemp = 1.0, coal_tar = 0.1 }
 hours = { tending = 65, judging = 2 }
 moves = [{ tonnes = 3, along_m = 60, up_m = 2 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 1500
 heat_c = 100
 power_kwh = 260
@@ -1414,6 +1441,7 @@ takes = { nylon = 1.02 }
 hours = { tending = 18, judging = 1 }
 moves = [{ tonnes = 2, along_m = 60, up_m = 2 }]
 craft = "machine_hand"
+spares = ["spinner"]
 power_kwh = 350
 plant = "rope_walk"
 runs_a_year = 2000
@@ -1430,6 +1458,7 @@ takes = { polyethylene = 1.03 }
 hours = { tending = 16, judging = 1 }
 moves = [{ tonnes = 2, along_m = 60, up_m = 2 }]
 craft = "machine_hand"
+spares = ["spinner"]
 heat_mj = 2500
 heat_c = 200
 power_kwh = 500
@@ -1564,6 +1593,7 @@ takes = { woollen_cloth = 0.0018, cotton_cloth = 0.0014, yarn = 0.00006 }
 hours = { tending = 8, judging = 0.25 }
 moves = [{ tonnes = 0.007, along_m = 60, up_m = 4 }]
 craft = "machine_hand"
+spares = ["tailor"]
 heat_mj = 8
 heat_c = 120
 power_kwh = 0.6
@@ -1581,6 +1611,7 @@ takes = { cotton_cloth = 0.0022, woollen_cloth = 0.0004, yarn = 0.00006 }
 hours = { tending = 3.2, judging = 0.12 }
 moves = [{ tonnes = 0.006, along_m = 80, up_m = 3 }]
 craft = "machine_hand"
+spares = ["tailor"]
 heat_mj = 8
 heat_c = 130
 power_kwh = 1.0
@@ -1598,6 +1629,7 @@ takes = { cotton_cloth = 0.0012, nylon_cloth = 0.0009, yarn = 0.00005 }
 hours = { tending = 1.7, judging = 0.08 }
 moves = [{ tonnes = 0.005, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["tailor"]
 heat_mj = 5
 heat_c = 130
 power_kwh = 1.2
@@ -1649,6 +1681,7 @@ takes = { leather = 0.0012, cotton_cloth = 0.00005, yarn = 0.00002, nails_screws
 hours = { tending = 1.5, judging = 0.05 }
 moves = [{ tonnes = 0.0025, along_m = 80, up_m = 5 }]
 craft = "machine_hand"
+spares = ["tailor"]
 power_kwh = 0.5
 plant = "shoe_factory"
 runs_a_year = 190000
@@ -1665,6 +1698,7 @@ takes = { leather = 0.0006, natural_rubber = 0.0004, sulphur = 0.00001, cotton_c
 hours = { tending = 0.85, judging = 0.03 }
 moves = [{ tonnes = 0.0022, along_m = 80, up_m = 3 }]
 craft = "machine_hand"
+spares = ["tailor"]
 heat_mj = 5
 heat_c = 150
 power_kwh = 0.9
@@ -1682,6 +1716,7 @@ takes = { synthetic_rubber = 0.0003, pvc = 0.0003, nylon_cloth = 0.00025, leathe
 hours = { tending = 0.5, judging = 0.03 }
 moves = [{ tonnes = 0.002, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["tailor"]
 heat_mj = 6
 heat_c = 190
 power_kwh = 1.3

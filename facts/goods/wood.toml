@@ -821,6 +821,7 @@ takes = { paper = 1.06 }
 hours = { tending = 130, judging = 45 }
 moves = [{ tonnes = 2.2, along_m = 80, up_m = 4 }]
 craft = "machine_hand"
+spares = ["printer"]
 power_kwh = 160
 plant = "press_hall"
 runs_a_year = 3000
@@ -837,6 +838,7 @@ takes = { paper = 1.06 }
 hours = { tending = 24, judging = 26 }
 moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
 craft = "machine_hand"
+spares = ["printer"]
 power_kwh = 330
 plant = "press_hall"
 runs_a_year = 9000

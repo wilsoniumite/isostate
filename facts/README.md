@@ -56,7 +56,7 @@ a key that stands twice.
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
 | a good | `travels = "signal"` | that it is made in one place and to be had in the whole region at no cost for the way: a broadcast, an hour of a computer or a model elsewhere |
 | a recipe | `sky` | that it lives by the sun or the wind, and for how many full hours a year its runs were written. `land` says how many a place has |
-| a recipe | `spares` | trades whose work goes on without them: a car that drives itself. A law can keep that work for people, and then nobody may do it so |
+| a recipe | `spares` | trades whose work goes on without them: a car that drives itself, a mill with machine hands and no weaver. A law can keep that work for people, and then nobody may do it so. Say it wherever the same good is also made by the trade itself, by hand |
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
 | a build | `high_m` | how high a bridge stands or a lock lifts |
