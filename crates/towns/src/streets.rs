@@ -421,7 +421,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
         let link = &look.ways.links[l];
         if link.closed.is_some() || look.facts.way_kinds[link.kind].medium != facts::Medium::Road { continue; }
         let Some(line) = layout::onward(&link.line, end, t.at, long_m) else { continue };
-        let wanted = Wanted { plan: StreetPlan::OldRoad, long_m, half_m: StreetPlan::OldRoad.half_m() as f64, deep_m };
+        let wanted = Wanted { plan: StreetPlan::OldRoad, long_m, half_m: StreetPlan::OldRoad.half_m() as f64, deep_m, front_m: p.home.front_m() };
         if let Some(f) = room.may_lie(Some(0), line, &wanted) {
             found = Some((f, StreetPlan::OldRoad));
             break;
@@ -430,7 +430,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
     // Rooms further in save more; a street up a hill costs every load that goes there.
     let near = |at: Spot| if a.village.is_some() { -at.far(end) / 1000.0 } else { t.saves(at, winds) - at.far(t.at) / 1.0e6 };
     if found.is_none() {
-        let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m };
+        let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
         found = room.branch(0, &wanted, &near, 2.0 * t.a_km as f64, luck).map(|l| (l.1, plan));
     }
     let Some((fitted, plan)) = found else { return };
@@ -493,7 +493,7 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     let line = layout::road(land, at, luck.why("which way it runs").between(0.0, maths::TAU), long_m, long_m * 0.8, luck)?;
     let laid: Vec<Laid> = round.iter().map(|s| Laid::of(&land.streets[*s])).collect();
     let plan = StreetPlan::Lane;
-    let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m };
+    let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
     let line = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &[], near: None }.may_lie(None, line, &wanted)?.line;
     let why = Said::new("towns.build.near_the_fields").with(Arg::Number(near / 1000.0, Unit::Kilometres));
     let ground = layout::ground_under(land, &line, plan.half_m() as f64, deep_m, plan.sides());

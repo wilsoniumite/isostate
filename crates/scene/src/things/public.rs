@@ -229,6 +229,20 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let of = Thing::Site(id);
     let middle = site.edge.middle();
     let n = site.edge.0.len();
+    b.taken.push((site.edge.clone(), GroundInk::Grass));
+    // Planted in clumps and along its edge, with lawns between.
+    if b.size <= 2 {
+        let around = site.edge.bounds();
+        let many = ((site.edge.area_m2() / 260.0) as i64).min(700);
+        for i in 0..many {
+            let own = luck(site.key, "a tree in a park").nth(i);
+            let at = Spot::new(around.lo.x + ((around.hi.x - around.lo.x) as f64 * own.why("east").unit()) as i32, around.lo.y + ((around.hi.y - around.lo.y) as f64 * own.why("north").unit()) as i32);
+            let edge = (0..n).map(|k| super::around::off_stretch(site.edge.0[k], site.edge.0[(k + 1) % n], at)).fold(f64::INFINITY, f64::min);
+            let clump = crate::ground::grain::slow({ let (x, y) = at.m(); [x, y] }, 60.0, key_of("clumps in a park"));
+            if !site.edge.holds(at) || edge < 4.0 || at.far(middle) < 16.0 || (edge > 14.0 && clump < 0.62) { continue; }
+            b.trees.push(crate::inner::Tree { at, key: site.key.and(0x9a4).and(i as u64), tall_m: own.why("how tall").between(8.0, 16.0) });
+        }
+    }
     let paths = 4.min(n);
     for i in 0..paths {
         let (a, c) = (site.edge.0[i * n / paths], site.edge.0[(i * n / paths + 1) % n]);

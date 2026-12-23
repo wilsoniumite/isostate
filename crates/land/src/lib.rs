@@ -453,6 +453,9 @@ impl Land {
     pub fn fetch_year(first: &Land, bytes: &[u8]) -> Result<Land, base::keep::Unreadable> { kept::fetch(first, bytes) }
 
     pub fn under(&self, at: Spot) -> Option<Under> { ask::under(self, at) }
+    /// Only whether it is dry, and what water lies there if it is not: a quarter of the trouble,
+    /// for whoever asks of every few metres of a line. None beyond the region.
+    pub fn wet(&self, at: Spot) -> Option<Wet> { ask::wet(self, at) }
     /// The surface with all shaping done, for the picture and the ways alike. The sea's
     /// level where the land is not known.
     pub fn height(&self, at: Spot) -> f32 { ask::height(self, at) as f32 }

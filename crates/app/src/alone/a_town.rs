@@ -92,7 +92,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
         let b = &all.builds[what];
         let whole = a.people / each;
         // Of churches and schools there is one to a quarter; the rest are larger instead.
-        let many = if matches!(stands, Stands::Quarter) { (whole / 1.6).round().max(1.0) } else { (whole / 4.0).ceil().max(1.0) };
+        let many = if key == "church" { (a.people / 3300.0).powf(0.85).round().max(1.0) } else if matches!(stands, Stands::Quarter) { (whole / 1.6).round().max(1.0) } else { (whole / 4.0).ceil().max(1.0) };
         for n in 0..many as usize {
             let Some(year) = grew_to((from + each * 1.6 * n as f64).max(1.0)).map(|y| y.max(since + chance.why(key).nth(n as i64).below(18) as i32)).filter(|y| *y <= a.year) else { continue };
             let size = (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0));
@@ -331,7 +331,9 @@ fn travel(all: &Catalogue, ways: &mut Ways, board: &Board, id: TownId, a: &Asked
     for link in ways.links_in(&Bounds::of(&[at]).grown(20_000.0), day) {
         if ways.is_natural(link) { continue; }
         let l = &mut ways.links[link];
-        let (tonnes, people) = if rail(l) { (a.people * 0.02, a.people * 0.05) } else { (a.people * 0.004, a.people * 0.03) };
+        // A road out of a city is one of many, and most of what passes stays in the town.
+        let busy = a.people.powf(0.6);
+        let (tonnes, people) = if rail(l) { (busy * 2.0, busy * 5.0) } else { (busy * 0.35, busy * 2.2) };
         (l.tonnes, l.people, l.sound) = ([tonnes as f32; 2], [people as f32; 2], 1.0);
     }
 }

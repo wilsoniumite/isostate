@@ -98,7 +98,9 @@ pub(crate) fn steps(from: i32, to: i32) -> Vec<i32> {
     out
 }
 
-struct Row { plan: StreetPlan, front_m: f64, used_m: f64, saves: f64, houses: Vec<Houses>, spent: bool, laid: i32, slope: f64 }
+/// `spent_m` is the least depth of plots for which no street could leave it any more: there is less
+/// room from one age to the next, and nobody asks the same twice.
+struct Row { plan: StreetPlan, front_m: f64, used_m: f64, saves: f64, houses: Vec<Houses>, spent_m: f64, laid: i32, slope: f64 }
 
 impl Row {
     /// Metres of front, of the street and of the courts behind it where ground is dear.
@@ -121,8 +123,9 @@ struct Town<'a> {
     rows: Vec<Row>,
     shut: Vec<Ring>,
     kept: Vec<(usize, OldYard)>,
-    /// The roads out of it, and how far along each of them houses stand.
-    roads: Vec<(Line, f64)>,
+    /// The roads out of it, how far along each of them houses stand, and whether carts go there
+    /// already, over every river on the way.
+    roads: Vec<(Line, f64, bool)>,
     tract: TractId,
     sky: Sky,
 }
@@ -144,11 +147,12 @@ impl Ages<'_> {
         }
         // A street on which nobody ever built is no street.
         let reach_m = t.reach_m(0.95);
+        let self_at = heart.at;
         let streets = t
             .laid
             .into_iter()
             .zip(t.rows)
-            .filter(|(_, r)| !r.houses.is_empty() || matches!(r.plan, StreetPlan::Market | StreetPlan::OldRoad))
+            .filter(|(l, r)| !r.houses.is_empty() || r.plan == StreetPlan::Market || (r.plan == StreetPlan::OldRoad && l.around.lo.far(self_at) < reach_m))
             .map(|(l, r)| FirstStreet { line: l.line, plan: r.plan, half_m: l.half_m as f32, deep_m: l.deep_m as f32, saves: r.saves as f32, laid: r.laid, houses: r.houses })
             .collect();
         Grown { streets, kept: t.kept, reach_m }
@@ -190,7 +194,7 @@ impl Town<'_> {
         let laid = Laid::new(line, half_m, deep_m);
         self.near.put(&laid, self.laid.len());
         self.laid.push(laid);
-        self.rows.push(Row { plan, front_m, used_m: 0.0, saves: 0.0, houses: Vec::new(), spent: false, laid: year, slope });
+        self.rows.push(Row { plan, front_m, used_m: 0.0, saves: 0.0, houses: Vec::new(), spent_m: f64::INFINITY, laid: year, slope });
     }
 
     // ------------------------------------------------------------ the first streets
@@ -248,12 +252,12 @@ impl Town<'_> {
                 }
                 None => layout::road(land, from, *h, far_m, STREET_LEAST_M.value, luck.why("an old road").nth(i as i64)),
             };
-            if let Some(l) = road { self.roads.push((l, 0.0)); }
+            if let Some(l) = road { self.roads.push((l, 0.0, there.is_some())); }
         }
         if self.heart.quay {
             let half = StreetPlan::Quay.half_m() as f64;
             let long = (90.0 + 2.2 * maths::sqrt(most)).min(700.0);
-            let wanted = Wanted { plan: StreetPlan::Quay, long_m: long, half_m: half, deep_m: 30.0 };
+            let wanted = Wanted { plan: StreetPlan::Quay, long_m: long, half_m: half, deep_m: 30.0, front_m: 0.0 };
             if let Some(f) = layout::quay(land, at, long, half).and_then(|l| self.room().may_lie(None, l, &wanted)) {
                 self.enter(f.line, StreetPlan::Quay, half, 30.0, f.front_m, past.from);
             }
@@ -271,13 +275,17 @@ impl Town<'_> {
         let long = (150.0 * times).min(g.get(&STREET_MOST_M));
         if whole - from < STREET_LEAST_M.value { return false; }
         let piece = layout::part(line, from, (from + long).min(whole));
-        let wanted = Wanted { plan, long_m: long, half_m: plan.half_m() as f64, deep_m: deep };
+        let wanted = Wanted { plan, long_m: long, half_m: plan.half_m() as f64, deep_m: deep, front_m: 0.0 };
+        let bridged = self.roads[i].2;
+        // Where a road that is there comes to a river it has a bridge or a ford, and houses stand on
+        // the other side as well.
+        let beyond = |from: f64| if bridged { from + 45.0 } else { whole };
         let Some(f) = self.room().may_lie(None, piece, &wanted) else {
-            self.roads[i].1 = whole;
+            self.roads[i].1 = beyond(from);
             return false;
         };
         let end = f.line.length_m();
-        self.roads[i].1 = if end + 5.0 < long.min(whole - from) { whole } else { from + end };
+        self.roads[i].1 = if end + 5.0 < long.min(whole - from) { beyond(from + end) } else { from + end };
         self.enter(f.line, plan, wanted.half_m, deep, f.front_m, year);
         true
     }
@@ -290,7 +298,6 @@ impl Town<'_> {
         let homes = self.a.homes(year, self.tract, &self.sky, !village);
         if homes.is_empty() { return; }
         let rate = g.get(&cost::WAITING);
-        if std::env::var("AGES").is_ok() && matches!(year, 1750 | 1900 | 1950 | 2040) { for h in &homes { eprintln!("HOME {year} {:<20} {} st {:>5.1} rooms {:>6.0} m2 front {:>5.1} cost {:>7.0} keep {:>5.0} a year {:>5.1} warm {:>5.1}", self.a.all.builds[h.build].name, h.storeys, h.rooms, h.plot_m2, h.front_m, h.cost, h.keep, h.a_year(rate), h.warm); } }
         let a_head = (past.rooms_a_head)(year);
         let wanted = (past.people)(year) * a_head * (1.0 + g.get(&EMPTY_USUAL));
         // An hour is worth an hour here: nothing has a price.
@@ -304,7 +311,6 @@ impl Town<'_> {
             r.saves = l.line.at(l.line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
             // Whoever goes by there buys: shops pay for the ground along the roads in the middle.
             if matches!(r.plan, StreetPlan::Market | StreetPlan::OldRoad | StreetPlan::Quay) { r.saves += 0.45 * far * maths::ease(0.55, 0.95, r.saves / far.max(1e-9)); }
-            r.spent = false;
         }
         let luck = self.a.luck.why("an age").nth(year as i64);
         self.pull_down(&homes, &curve, rate, before, year, luck);
@@ -320,14 +326,18 @@ impl Town<'_> {
         }
         // Then new streets, until everybody has a room.
         let mut tries = 0i64;
+        // Streets that send out no other in this age: what would be built there is too deep.
+        let mut shut = vec![false; self.rows.len()];
         while left > 1.0 && tries < 60_000 {
             tries += 1;
             let luck = luck.why("a new street").nth(tries);
             // The old roads first: whoever goes by there brings custom.
-            let reach = 1000.0 * round_km * if village { 1.6 } else { 1.15 };
+            // And they are staked out well ahead, or the first lane that is laid would bar them.
+            let reach = if village { 1600.0 * round_km } else { 1100.0 * round_km + 260.0 };
             let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| s.0.far(middle)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((_, i)) = next.filter(|n| n.0 < reach) {
                 if self.along_the_road(i, if village { 0.7 } else { 1.0 }, year) {
+                    shut.push(false);
                     let n = self.rows.len() - 1;
                     self.rows[n].saves = self.laid[n].line.at(40.0).map_or(0.0, |m| saves(m.0));
                     left -= self.build(n, &homes, &curve, far, rate, at_once, before, year, left, luck);
@@ -335,7 +345,9 @@ impl Town<'_> {
                 continue;
             }
             // Off the street nearest to the middle that has room beside it.
-            let Some(parent) = (0..self.rows.len()).filter(|i| !self.rows[*i].spent).min_by(|a, b| {
+            /// No plot is shallower than this.
+            const LEAST_DEEP_M: f64 = 25.0;
+            let Some(parent) = (0..self.rows.len()).filter(|i| self.rows[*i].spent_m > LEAST_DEEP_M + 0.1 && !shut[*i]).min_by(|a, b| {
                 let far = |i: usize| self.laid[i].around.lo.toward(self.laid[i].around.hi, 0.5).far(middle);
                 far(*a).total_cmp(&far(*b)).then(a.cmp(b))
             }) else { break };
@@ -354,17 +366,19 @@ impl Town<'_> {
                 _ => long.between(140.0, g.get(&STREET_MOST_M)),
             };
             let deep = home.deep_m().min(75.0);
-            let w = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m: deep };
+            if deep >= self.rows[parent].spent_m { shut[parent] = true; continue; }
+            let w = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m: deep, front_m: home.front_m() };
             let near = |at: Spot| -at.far(middle);
             match self.room().branch(parent, &w, &near, 1500.0, luck) {
                 Some((_, f)) => {
                     self.enter(f.line, plan, w.half_m, deep, f.front_m, year);
+                    shut.push(false);
                     let n = self.rows.len() - 1;
                     self.rows[n].saves = self.laid[n].line.at(self.laid[n].line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
                     let own = if plan == StreetPlan::Lane { luck } else { of_parent };
                     left -= self.build_of(n, Some(home).filter(|_| plan != StreetPlan::Lane), &homes, &curve, far, rate, at_once, before, year, left, own);
                 }
-                None => self.rows[parent].spent = true,
+                None => self.rows[parent].spent_m = deep,
             }
         }
     }
@@ -388,9 +402,11 @@ impl Town<'_> {
                 let old = homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).map_or(0.0, |x| (room - x.warm as f64 - x.keep as f64 / x.rooms as f64) * x.rooms as f64 / plot);
                 let life = b.parts.first().map_or(80.0, |p| p.years).max(30.0);
                 let age = (year - h.built) as f64;
+                // Low rooms and crooked floors: what is old lets for less.
+                let old = old * (1.0 - age / (3.0 * life)).max(0.2);
                 let worn = maths::ease(0.5 * life, 2.6 * life, age) * 0.55;
                 let years = (year - before).max(1) as f64;
-                let outdone = if new > old && old > 0.0 { (0.015 * years * (new / old)).min(0.5) } else { 0.0 };
+                let outdone = if new > old && old > 0.0 { (0.012 * years * (new / old).min(4.0)).min(0.6) } else { 0.0 };
                 let gone = h.count as f64 * (worn * years / 60.0 + outdone).min(0.9);
                 let gone = (gone + luck.nth(k as i64).unit()).floor() as u32;
                 let gone = gone.min(h.count);

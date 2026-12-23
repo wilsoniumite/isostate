@@ -41,6 +41,13 @@ pub(crate) fn under(land: &Land, at: Spot) -> Option<Under> {
     })
 }
 
+pub(crate) fn wet(land: &Land, at: Spot) -> Option<Wet> {
+    let triangle = land.terrain.triangle_at(at)?;
+    if land.terrain.tract[triangle] == crate::Terrain::NOWHERE { return None; }
+    let natural = land.terrain.height_at(at)?;
+    Some(wet_at(land, at, triangle, shaped(land, at, natural).0))
+}
+
 /// Water in the ground and goodness of the soil at a spot, 0 to 1.
 pub(crate) fn damp_and_soil(land: &Land, at: Spot) -> Option<(f64, f64)> {
     let triangle = land.terrain.triangle_at(at)?;

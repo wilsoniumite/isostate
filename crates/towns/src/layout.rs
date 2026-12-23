@@ -85,7 +85,14 @@ pub(crate) fn barriers(look: &board::Look, around: &Bounds) -> Vec<Laid> {
 
 /// What is wanted of a new street.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Wanted { pub plan: StreetPlan, pub long_m: f64, pub half_m: f64, pub deep_m: f64 }
+pub(crate) struct Wanted {
+    pub plan: StreetPlan,
+    pub long_m: f64,
+    pub half_m: f64,
+    pub deep_m: f64,
+    /// The least front that is of any use: one house of those that are to stand there.
+    pub front_m: f64,
+}
 
 /// A line on which a street can lie.
 #[derive(Clone, Debug)]
@@ -102,7 +109,7 @@ const LOOK_M: f64 = 12.0;
 /// A brook no wider than this from bank to bank is led under the paving.
 const LED_UNDER_M: f32 = 9.0;
 
-fn wet(land: &Land, at: Spot) -> Wet { land.under(at).map_or(Wet::Sea, |u| u.wet) }
+fn wet(land: &Land, at: Spot) -> Wet { land.wet(at).unwrap_or(Wet::Sea) }
 fn dry(land: &Land, at: Spot) -> bool { wet(land, at) == Wet::Dry }
 /// Dry ground, or a brook that a street goes over without a bridge.
 fn passable(land: &Land, at: Spot) -> bool {
@@ -341,8 +348,20 @@ impl<'a> Room<'a> {
             ways.push((a, ha + maths::PI));
             ways.push((b, hb));
         }
+        // The best placed first: once one of them has room, those further off need not be walked.
+        /// A crook may bring a lane so much nearer than it set out to be, in the measure of `worth`
+        /// at `SHIFTS_M` metres.
+        const SHIFTS_M: f64 = 25.0;
+        let begins = |s: Spot, heading: f64| s.step(heading, from.reach() + 20.0);
+        let mut ways: Vec<(f64, usize, Spot, f64)> = ways.into_iter().enumerate().map(|(i, (s, h))| (worth(begins(s, h)), i, s, h)).collect();
+        ways.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut best: Option<(f64, Fitted)> = None;
-        for (i, (s, heading)) in ways.into_iter().enumerate() {
+        for (hoped, i, s, heading) in ways {
+            if let Some((good, _)) = &best {
+                let there = begins(s, heading);
+                let shift = worth(there.step(heading, -SHIFTS_M)).max(worth(there.step(heading, SHIFTS_M))) - hoped;
+                if *good >= hoped + shift.max(0.0) { break; }
+            }
             // Most have no room at all, and that is seen a few steps from the corner.
             let stub = s.step(heading, from.reach().max(40.0));
             if !passable(self.land, stub) { continue; }
@@ -354,7 +373,7 @@ impl<'a> Room<'a> {
             let Some(fitted) = self.fit(&near, parent, line, wanted) else { continue };
             // A street that is mostly other people's gardens is worth nobody's while.
             let long = fitted.line.length_m();
-            if fitted.front_m < (0.8 * long).max(36.0) { continue; }
+            if fitted.front_m < (0.8 * long).max(36.0).max(wanted.front_m) { continue; }
             // Judged where its first houses stand, or a short one would always look better.
             let Some((there, _)) = fitted.line.at((from.reach() + 20.0).min(long * 0.8)) else { continue };
             let good = worth(there) - fitted.climb * climbs;
@@ -395,9 +414,6 @@ impl<'a> Room<'a> {
         while m <= long + 0.5 * LOOK_M {
             let at_m = m.min(long);
             let (s, heading) = line.at(at_m)?;
-            // Where it goes along a quay or a shore one of its sides is water.
-            let good = if w.plan == StreetPlan::Quay { dry(land, s) && !yard(s, heading) } else { clear(s, heading) };
-            if !good { break; }
             // A road goes over a railway or under it, where it meets it squarely. A lane stops.
             let last = out[out.len() - 1];
             let bars = |b: &Laid| {
@@ -436,6 +452,9 @@ impl<'a> Room<'a> {
                 shut = true;
             }
             if shut { break; }
+            // Where it goes along a quay or a shore one of its sides is water.
+            let good = if w.plan == StreetPlan::Quay { dry(land, s) && !yard(s, heading) } else { clear(s, heading) };
+            if !good { break; }
             let high = land.height(s) as f64;
             climbed += (high - last_high).abs();
             last_high = high;
