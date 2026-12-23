@@ -16,15 +16,15 @@ use record::At;
 use ui::{El, TextLook};
 
 /// How many people live in each way.
-fn heads(c: &Ctx) -> [f64; 6] {
-    let mut out = [0.0; 6];
+fn heads(c: &Ctx) -> [f64; LIVINGS.len()] {
+    let mut out = [0.0; LIVINGS.len()];
     for g in c.board().groups.rows().iter().filter(|g| g.gone.is_none()) { out[g.lives_on as usize] += f64::from(g.women + g.men + g.children); }
     out
 }
 
 /// The shares of all people who would have gained, and lost, by an answer last year. A penny
 /// moves nobody.
-fn sides(would: &[f32; 6], heads: &[f64; 6]) -> [f64; 2] {
+fn sides(would: &[f32; LIVINGS.len()], heads: &[f64; LIVINGS.len()]) -> [f64; 2] {
     const A_PENNY: f32 = 1.0 / 240.0;
     let all: f64 = heads.iter().sum::<f64>().max(1.0);
     let sum = |sign: f32| would.iter().zip(heads).filter(|(w, _)| **w * sign > A_PENNY).map(|(_, h)| h).sum::<f64>() / all;
@@ -84,7 +84,7 @@ fn laws(c: &Ctx) -> El<Act> {
 
 /// Every answer: who is for it and who against, and what it would have cost or given each
 /// way of living last year, a head.
-fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; 6]) -> El<Act> {
+fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> El<Act> {
     let l = &c.facts().laws[id];
     let mut out = Vec::new();
     let most = line.would.iter().flatten().map(|x| x.abs()).fold(1e-6, f32::max);

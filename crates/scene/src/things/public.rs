@@ -79,7 +79,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     // Whatever is no house but a field of vessels or a pavement is laid out like a works.
     let yard = match name {
         "church" | "park" => GroundInk::Grass,
-        "school" | "hospital" | "university" | "care_home" => GroundInk::Garden,
+        "school" | "high_school" | "hospital" | "university" | "care_home" => GroundInk::Garden,
         "car_park" => GroundInk::Tar,
         _ if kind.floor_m2 <= 0.0 => GroundInk::Grass,
         _ => GroundInk::Paving,
@@ -98,7 +98,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
             PieceWhat::Public(Public::Church { wide: dm(wide, 0.5), spire: size > 0.8 && luck(site.key, "a spire").happens(0.45) })
         }
         "market_hall" => PieceWhat::Public(Public::MarketHall),
-        "school" => PieceWhat::Public(Public::School { decade: ten }),
+        "school" | "high_school" => PieceWhat::Public(Public::School { decade: ten }),
         "university" => PieceWhat::Public(Public::University { decade: ten }),
         "town_hall" | "court" | "library" => PieceWhat::Public(Public::TownHall),
         "hospital" => PieceWhat::Public(Public::Hospital { decade: ten }),
@@ -137,7 +137,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         }
     }
     if spire && b.detail != Detail::Far { graves(b, site, &shape, [w * fit, d * fit], here.year - built, of); }
-    if name == "school" && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(2.0, 10.0) as usize, PersonState::Walking, site.key, Some(ground), of); }
+    if matches!(name, "school" | "high_school") && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(2.0, 10.0) as usize, PersonState::Walking, site.key, Some(ground), of); }
 }
 
 /// The year a thing on a site was built: what the council's list says, or its builders, or

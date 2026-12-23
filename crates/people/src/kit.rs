@@ -8,6 +8,13 @@ use base::*;
 use board::LivesOn;
 use facts::{Catalogue, RoomKind, Task, Travels, Ware};
 
+/// Levels of school. What a child of six needs a widow can teach in her kitchen; at twelve it takes
+/// somebody who went on himself; and at the last they go away from home.
+pub(crate) const LEVELS: usize = 3;
+pub(crate) const FIRST: usize = 0;
+pub(crate) const HIGH_SCHOOL: usize = 1;
+pub(crate) const STUDY: usize = 2;
+
 /// A place in a list that is not there.
 pub(crate) const NONE: u16 = u16::MAX;
 
@@ -35,7 +42,9 @@ pub(crate) struct Kit {
     pub room: Option<usize>,
     pub care: Option<usize>,
     pub home_things: Option<usize>,
-    pub schooling: Option<u16>,
+    /// What each level of school is sold as, by place in `goods`: the first letters, the high
+    /// school, the university.
+    pub schools: [Option<u16>; LEVELS],
     /// Places in `goods` of everything that heals: hours of whoever does, and cures.
     pub heals: Vec<u16>,
     /// Whoever is hired to carry and dig: the work anybody can do.
@@ -151,6 +160,8 @@ pub(crate) struct TradeKit {
     pub lives: LivesOn,
     pub school: f64,
     pub work: f64,
+    /// Of the years at school, those at a university.
+    pub study: f64,
     pub strength: f64,
     pub at_home: bool,
     /// Learnt in weeks, by anybody.
@@ -192,12 +203,12 @@ impl Kit {
             .collect();
 
         // Whatever serves a want, whatever such a thing uses up or needs first, and schooling.
-        let school = all.good("schooling");
+        let schools = ["schooling", "high_schooling", "study"].map(|name| all.good(name));
         let home_things = all.want("home_things");
         let care = all.want("care");
         let mut wanted = vec![false; all.goods.len()];
         for (id, g) in all.goods.iter() {
-            if g.serves.is_empty() && Some(id) != school {
+            if g.serves.is_empty() && !schools.contains(&Some(id)) {
                 continue;
             }
             wanted[id.index()] = true;
@@ -321,6 +332,7 @@ impl Kit {
                 },
                 school: t.school_years,
                 work: t.work_years,
+                study: t.study_years,
                 strength: t.strength,
                 at_home: t.at_home,
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
@@ -335,7 +347,7 @@ impl Kit {
             room: want("room"),
             care: want("care"),
             home_things: want("home_things"),
-            schooling: school.map(|g| at[g.index()]),
+            schools: schools.map(|s| s.map(|g| at[g.index()])),
             heals,
             wants,
             goods,
@@ -351,6 +363,8 @@ impl Kit {
         }
     }
 
+    /// Which level of school a good is, if it is one.
+    pub fn level(&self, h: usize) -> Option<usize> { self.schools.iter().position(|s| *s == Some(h as u16)) }
     pub fn place(&self, good: GoodId) -> Option<usize> {
         match self.at.get(good.index()) {
             Some(&h) if h != NONE => Some(h as usize),

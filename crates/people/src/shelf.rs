@@ -438,7 +438,7 @@ impl Shelf {
                 }
             }
             // What runs a lamp or a horse, and a school, is paid for by the month.
-            if g.slot.is_some() || kit.schooling == Some(h as u16) {
+            if g.slot.is_some() || kit.level(h).is_some() {
                 every = every.min(4.0);
             }
             if g.cure.is_some() {

@@ -27,6 +27,7 @@ pub(crate) struct Reach {
     /// Children of the age the law sends to school, students wanted here, people in need of
     /// a bed in the workhouse. The law asks for these on the land as well as in the streets.
     pub pupils: f64,
+    pub older: f64,
     pub students: f64,
     pub paupers: f64,
     pub streets_m: f64,
@@ -46,6 +47,7 @@ pub(crate) fn enough(look: &Look, hall: &Hall, s: &Service, force: &InForce, rea
         Size::Streets(each) => look.given(each) * reach.streets_m / 1000.0,
         Size::Clerks => services::usual(look.facts, Task::Clerking).map_or(0.0, |t| hall.hired(t)) / cost::usual_day(look.givens) / one,
         Size::Pupils => reach.pupils * force.school_paid.clamp(0.0, 1.0) / one,
+        Size::Older => reach.older * force.school_paid.clamp(0.0, 1.0) / one,
         Size::Students => reach.students / one,
         Size::Paupers => if force.relief_to == 2 { reach.paupers * look.given(&ENTERS) / one } else { 0.0 },
     }
@@ -129,12 +131,17 @@ fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &In
         let r = &look.facts.recipes[recipe];
         let (good, makes) = r.makes[0];
         // What serves a want is sold in the market. The rest is for whoever it is meant for.
-        let sells = !look.facts.goods[good].serves.is_empty();
+        // A place at a university is for whoever pays for it.
+        let sells = !look.facts.goods[good].serves.is_empty() || matches!(s.size, Size::Students);
         let could = r.runs_a_year * size / 12.0;
         let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize));
         for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
         for (g, a) in &run.takes { add(&mut goods, *g, a * runs); }
-        if sells && runs > 0.0 { gives = Some((good, makes * runs, run.each)); }
+        if sells && runs > 0.0 {
+            // A student pays for his teachers and his books, as far as the law does not.
+            let asks = if matches!(s.size, Size::Students) { run.each * (1.0 - s.paid(force)) } else { run.each };
+            gives = Some((good, makes * runs, asks));
+        }
     }
     if let Some((trade, hours)) = s.staff.and_then(|(t, h)| Some((look.facts.trade(t)?, look.given(h)))) {
         let full = (enough(look, hall, s, force, reach) / hall.has(p.service as usize).max(1e-9)).min(1.0);
@@ -150,7 +157,13 @@ fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &In
     let mut c = Chore { what: Doing::Place(p.site), hands, goods, gives, cost: 0.0, paid: s.paid(force), on, share: 0.0 };
     // What is sold pays for what goes into it; the house and its crew are the town's.
     c.cost = price_of(look, town, &c);
-    if let Some((_, made, least)) = c.gives { c.cost = (c.cost - made * least * 12.0).max(0.0); }
+    if let Some((_, made, least)) = c.gives {
+        let all = c.cost;
+        c.cost = (all - made * least * 12.0).max(0.0);
+        // The law pays its part of the whole, teachers and house, and not only of what the town
+        // has left to find.
+        if matches!(s.size, Size::Students) { c.paid = (c.paid * all / c.cost.max(1e-9)).min(1.0); }
+    }
     c
 }
 

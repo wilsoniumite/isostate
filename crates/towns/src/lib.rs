@@ -413,7 +413,7 @@ impl Part for Towns {
                     what: t.what,
                     people: 0,
                     country: 0,
-                    out: [0.0; 6],
+                    out: [0.0; board::LIVINGS.len()],
                     way_km: 0.0,
                     journeys: 0.0,
                     area_km2: 0.0,

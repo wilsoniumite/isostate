@@ -130,7 +130,7 @@ fn number(term: &'static str, value: f64, unit: Unit) -> Block {
 
 pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<Card> {
     let ages = Ages::new(look.givens);
-    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages, me.sea.open);
+    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages, me.sea.open).with(&me.studies);
     let blocks = match thing {
         Thing::Group(id) => group_card(me, &ctx, me.group(me.now(id))?),
         Thing::Trade(id) => trade_card(me, &ctx, id),
@@ -286,7 +286,7 @@ fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
 fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
     let w = id.index();
     let Some(want) = ctx.kit.wants.get(w) else { return Vec::new() };
-    let mut kinds = [(0.0f64, 0.0f64); 6];
+    let mut kinds = [(0.0f64, 0.0f64); board::LIVINGS.len()];
     let mut served = vec![0.0f64; want.goods.len()];
     let mut short = 0.0;
     for t in me.towns.iter().filter(|t| !t.gone) {
@@ -308,7 +308,7 @@ fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
             }
         }
     }
-    let names = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings"];
+    let names = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings", "people.lives.study"];
     let met = kinds.iter().zip(names).filter(|(k, _)| k.1 > 0.0).map(|(k, name)| (Said::new(name), k.0 / k.1 / want.enough)).collect();
     let mut goods: Vec<(Said, f64)> = want.goods.iter().zip(served).filter(|(_, n)| *n > 0.0).map(|(h, n)| (Said::new("people.good").with(Arg::Good(ctx.kit.goods[*h as usize].good)), n)).collect();
     goods.sort_by(|a, b| b.1.total_cmp(&a.1));

@@ -104,10 +104,10 @@ fn goes_out(s: &State, look: &Look) -> f64 {
 /// what the law asks of them, its own house, and its debts, less what the firms it owns
 /// bring in.
 pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 {
-    let p = sums::promised(&s.sums, force, &s.wide);
+    let p = sums::promised(look, &s.sums, force, &s.wide);
     let grants: f64 = s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant).sum();
     let house = s.hall.need + s.hall.mending(look) + build::saving(&s.hall, look);
-    (p.pensions + p.relief + p.care + grants + house + s.hall.debts(look.books) - s.hall.took.of(Why::Share)).max(0.0)
+    (p.pensions + p.relief + p.care + p.grants + grants + house + s.hall.debts(look.books) - s.hall.took.of(Why::Share)).max(0.0)
 }
 
 fn set_taxes(s: &mut State, look: &Look, force: &InForce) {

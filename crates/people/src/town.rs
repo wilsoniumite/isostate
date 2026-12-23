@@ -13,6 +13,7 @@ use crate::passing::Pass;
 use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::sickness::Fever;
+use crate::studies::{self, Going, Studies};
 use crate::{buying, cures, life, making, purse, rooms, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray};
@@ -33,6 +34,8 @@ pub(crate) struct Ctx<'a> {
     /// The month whose middle is past, and how far it is to the middle of the next.
     pub month: (usize, f64),
     pub sea_open: bool,
+    /// Where one can study, and who does.
+    pub studies: &'a Studies,
 }
 
 impl<'a> Ctx<'a> {
@@ -48,8 +51,10 @@ impl<'a> Ctx<'a> {
             now: year_of(look.day),
             month: if through >= 0.5 { (month, through - 0.5) } else { ((month + 11) % 12, through + 0.5) },
             sea_open,
+            studies: &studies::NOWHERE,
         }
     }
+    pub fn with(self, studies: &'a Studies) -> Ctx<'a> { Ctx { studies, ..self } }
     pub fn given(&self, given: &Given) -> f64 {
         self.look.given(given)
     }
@@ -125,7 +130,6 @@ pub(crate) struct Times {
     pub day_hours: f64,
     pub work_from: f64,
     pub school_to: f64,
-    pub university_paid: f64,
     pub trade_open: bool,
     /// Unions of workers: 0 forbidden, 1 allowed, 2 only members are hired.
     pub union: f64,
@@ -149,7 +153,6 @@ impl Times {
             day_hours: cost::day_hours(&ctx.look, town),
             work_from: law("law.work_from_age").unwrap_or(0.0),
             school_to: law("law.school_to_age").unwrap_or(0.0),
-            university_paid: law("law.university_paid").unwrap_or(0.0).clamp(0.0, 1.0),
             trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
             union: law("law.union").unwrap_or(0.0),
             own_purse: law("law.wife_purse").unwrap_or(0.0) > 0.5,
@@ -274,6 +277,8 @@ pub(crate) struct Town {
 pub(crate) struct Out {
     pub tray: Tray,
     pub passes: Vec<Pass>,
+    /// Those who leave to study.
+    pub going: Vec<Going>,
     /// Groups grown so small that they move in with the next.
     pub folds: Vec<GroupId>,
     /// Which sickness has come to which town, and how bad.
@@ -482,6 +487,7 @@ impl Town {
         let board = ctx.look.board;
         let town = &board.towns[self.id];
         let life = if heads > 0.0 { life / heads } else { 0.0 };
+        let [students, away] = studies::counted(ctx, self.id);
         let mean = {
             let (sum, n) = ctx.faces.iter().filter(|f| f.alive).fold((0.0, 0.0), |(s, n), f| (s + f.life * f.people, n + f.people));
             if n > 0.0 && sum > 0.0 { sum / n } else { life }
@@ -499,6 +505,8 @@ impl Town {
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
             hungry,
             schooled: if grown > 0.0 { (schooled / grown) as f32 } else { 0.0 },
+            students,
+            away,
             moved_to: {
                 self.went_to.retain(|(_, n)| *n >= 0.5);
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));

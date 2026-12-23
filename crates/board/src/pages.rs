@@ -149,7 +149,7 @@ pub struct TownLine {
     pub country: u32,
     /// Of the people who live in each way, in the order of [`LivesOn`], the share whose rooms
     /// are in those villages.
-    pub out: [f32; 6],
+    pub out: [f32; LIVINGS.len()],
     /// Kilometres by road from its villages to its market, over all who live there, and how
     /// many journeys there they make in a year, all together.
     pub way_km: f32,
@@ -288,7 +288,14 @@ pub struct LodeLine {
 
 /// What a group lives on (design page 9).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum LivesOn { #[default] Land, Shopwork, Office, Business, Property, Savings }
+pub enum LivesOn {
+    #[default] Land, Shopwork, Office, Business, Property, Savings,
+    /// Young people at a university, on what comes from home and what the law adds.
+    Study,
+}
+
+/// All of them, in the order of every list that is kept by them.
+pub const LIVINGS: [LivesOn; 7] = [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings, LivesOn::Study];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupLine {
@@ -336,6 +343,9 @@ pub struct LivingLine {
     pub hungry: u32,
     /// Share of the grown people who can read.
     pub schooled: f32,
+    /// Students who live here, and children of this town who study elsewhere.
+    pub students: u32,
+    pub away: u32,
     /// Where people went, most first.
     pub moved_to: Vec<(TownId, f32)>,
 }
@@ -528,7 +538,7 @@ pub struct LawLine {
     pub by_hand: bool,
     /// For every answer, what each kind of living would have paid (below nought) or got
     /// last year, a head. The order is that of [`LivesOn`].
-    pub would: Vec<[f32; 6]>,
+    pub would: Vec<[f32; LIVINGS.len()]>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

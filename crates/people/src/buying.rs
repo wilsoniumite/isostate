@@ -27,7 +27,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let books = ctx.look.books;
     let week = ctx.day.0.div_euclid(7);
-    let out = ctx.look.board.towns.get(town.id).map_or([0.0; 6], |t| t.out);
+    let out = ctx.look.board.towns.get(town.id).map_or([0.0; board::LIVINGS.len()], |t| t.out);
     // What each purse can still spend today, looked up when it is first opened.
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
     for &h in &shelf.meets[ctx.day.of_week() as usize] {
@@ -132,8 +132,7 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64)
     // hay is dear, so this hardly moves with the price.
     let need = match k.slot {
         Some(slot) => g.slots[slot as usize].need as f64,
-        None if kit.schooling == Some(h as u16) => g.school_need as f64,
-        None => 0.0,
+        None => kit.level(h).map_or(0.0, |level| g.school_need[level] as f64),
     };
     if need > 0.0 {
         let spare = if k.fresh { 0.0 } else { (have - need * WEEK * 2.0).max(0.0) };

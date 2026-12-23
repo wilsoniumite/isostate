@@ -141,3 +141,13 @@
 "tip.sickness.throat_fever" = "Diphtheria, scarlet fever, whooping cough and measles. It goes through the schools. Vaccines keep it off."
 "sickness.influenza" = "Influenza"
 "tip.sickness.influenza" = "It goes from mouth to mouth, changes from year to year, and takes mostly the old."
+
+"people.lives.study" = "At a university"
+"tip.people.lives.study" = "Young people who live in the town where they study, on what comes from home and what the law adds to it. Afterwards they are engineers, doctors or chemists, and take a place where one pays."
+"people.graduate" = "{0} finish their studies in {2} and are ready to work as {1}"
+"people.graduate.stays" = "They stay in {0}, where they know people"
+"people.graduate.home" = "They go home to {0}"
+"people.graduate.elsewhere" = "They live best in {0}"
+"people.studies" = "studies: {0}"
+"people.card.away" = "Away at a university"
+"tip.people.card.away" = "Children of theirs who study in another town. The family sends them what they live on, and pays for their place."

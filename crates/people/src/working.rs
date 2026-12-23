@@ -45,6 +45,11 @@ pub(crate) fn common_hour(ctx: &Ctx, town: &Town) -> f64 {
 /// the second and leaves the washing as it was. So the house takes a part of everybody's day,
 /// and what is left is the same part of the day that is paid.
 pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
+    // Study is a day's work, and nobody pays for it.
+    if g.kind.lives == board::LivesOn::Study {
+        g.able = Able::default();
+        return;
+    }
     let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&LONG_DAY).max(1.0));
     let works = |born: i16| Ages::at(&ctx.ages.works, ctx.age(born));
     // The starving cannot work a full day.
@@ -71,7 +76,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         } else if age < times.work_from {
             help += full;
         } else if k.trade.is_some() && k.trade == g.kind.trade {
-            let done = own.map_or(1.0, |t| if t.work > 0.0 { (k.learnt as f64 / t.work).min(1.0) } else { 1.0 });
+            let done = own.map_or(1.0, |t| if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 });
             learning += full * grade(ctx, done);
         } else {
             child += full;
@@ -330,6 +335,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         // Hours lacking at the old wage: once it has climbed, `unmet` no longer shows them. The
         // board counts the market days of thirty days.
         n.short = line.lacking().to_f64() * 7.0 / 30.0;
+        n.learners += crate::studies::will_come(ctx, t, groups.iter().map(|g| g.heads() as f64).sum()) * day;
         let gone = maths::exp(-(trade.work + 1.0) / ctx.given(&WORKING_LIFE));
         let there = n.hands * gone + n.learners;
         let places = n.jobs + n.short;

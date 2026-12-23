@@ -27,7 +27,7 @@ pub enum What {
     MineSunk, MineSpent, OreFound, HoleDry,
     WayOpened, WayBettered, WayClosed, HousesBuilt, PublicOpened, ProjectStopped,
     IdeaFirst, IdeaSpread, IdeaForgotten,
-    HarvestPoor, HarvestGood, Hunger, Sickness, Settlers,
+    HarvestPoor, HarvestGood, Hunger, Sickness, Settlers, Graduates,
     PriceRan, GoodFirst, GoodGone,
     FirmFounded, FirmFailed, BankFailed, BankShort,
     LawChanged, TreasuryShort,

@@ -32,6 +32,7 @@
 "state.kind.business" = "With a business of their own"
 "state.kind.property" = "On rent and shares"
 "state.kind.savings" = "On savings, a pension or the parish"
+"state.kind.study" = "Students"
 
 # ------------------------------------------------------------------ the government and councils
 
@@ -81,6 +82,7 @@
 "tip.state.place.belongs" = "The town whose council runs it, or the town where the government sits."
 
 "state.service.school" = "schooling"
+"state.service.high_school" = "high schools"
 "state.service.workhouse" = "the poor"
 "state.service.university" = "study"
 "state.service.water" = "clean water"

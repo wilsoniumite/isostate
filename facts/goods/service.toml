@@ -440,6 +440,102 @@ knows = ["ai_tutor"]
 mark = "chosen"
 source = "a guess: practice and marking by a model, a teacher still in the room"
 
+# What is learnt from twelve on asks for a teacher who went on himself, and fewer sit before him.
+
+[[good]]
+key = "high_schooling"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1900
+wikipedia = "Secondary school"
+mark = "unchecked"
+source = "one pupil from twelve on for a month; ten make a year"
+
+[[recipe]]
+key = "high_schooling.tutor"
+makes = { high_schooling = 1 }
+takes = { books_newspapers = 0.0002 }
+hours = { being_there = 11, judging = 4 }
+craft = "teacher"
+at_home = true
+mark = "unchecked"
+source = "from memory: a parson or a poor scholar with eight or ten boys round his table, Latin and sums"
+
+[[recipe]]
+key = "high_schooling.class"
+makes = { high_schooling = 1 }
+takes = { books_newspapers = 0.0003, paper = 0.0002 }
+hours = { being_there = 6, judging = 1.5, clerking = 0.5 }
+craft = "teacher"
+heat_mj = 160
+heat_c = 60
+plant = "high_school"
+runs_a_year = 5000
+wears = { glass = 0.00002, machinery = 0.00001 }
+mark = "unchecked"
+source = "from memory: a teacher to twenty or twenty-five, one for each subject, and a room with taps and glasses"
+
+[[recipe]]
+key = "high_schooling.with_a_model"
+makes = { high_schooling = 1 }
+takes = { books_newspapers = 0.0002, paper = 0.0002, ai_work = 14 }
+hours = { being_there = 4.6, judging = 0.9, clerking = 0.2 }
+craft = "teacher"
+heat_mj = 350
+heat_c = 60
+electric_kwh = 40
+plant = "high_school"
+runs_a_year = 5000
+wears = { laptop = 0.02 }
+knows = ["ai_tutor"]
+mark = "chosen"
+source = "a guess, as for the first school: practice and marking by a model, a teacher still in the room"
+
+# ---- and from about eighteen on, or fifteen in 1750, one goes away for it
+
+[[good]]
+key = "study"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1950
+wikipedia = "Higher education"
+mark = "unchecked"
+source = "a place at a university for one student for a month; ten make a year. Whoever has one lives in that town"
+
+[[recipe]]
+key = "study.college"
+makes = { study = 1 }
+takes = { books_newspapers = 0.0006, paper = 0.0002 }
+hours = { being_there = 6, judging = 5, clerking = 1 }
+craft = "teacher"
+heat_mj = 200
+heat_c = 60
+plant = "university"
+runs_a_year = 5000
+wears = { glass = 0.00005 }
+mark = "unchecked"
+source = "from memory: one teacher to fifteen students, 1,800 hours a year; the scholars' own work stands with the ideas"
+
+[[recipe]]
+key = "study.laboratory"
+makes = { study = 1 }
+takes = { books_newspapers = 0.0006, paper = 0.0003 }
+hours = { being_there = 4.5, judging = 4, clerking = 1, tending = 0.8 }
+craft = "teacher"
+heat_mj = 250
+heat_c = 60
+electric_kwh = 60
+plant = "university"
+runs_a_year = 5000
+wears = { glass = 0.0001, machinery = 0.00005 }
+knows = ["research_laboratory", "power_station"]
+mark = "chosen"
+source = "a guess: lectures to hundreds and a bench for each, about one teacher to twenty"
+
 [[good]]
 key = "treatment"
 family = "service"

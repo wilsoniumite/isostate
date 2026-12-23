@@ -178,7 +178,7 @@ fn first_of_what(h: &Happening) -> Option<First> {
         What::PublicOpened => h.said.args.iter().find_map(|a| if let Arg::Build(b) = a { Some(b.0 as u64) } else { None })?,
         What::GoodFirst | What::MineSunk | What::GoodGone => h.of.iter().find_map(|t| if let Thing::Good(g) = t { Some(g.0 as u64) } else { None })?,
         What::IdeaFirst => h.of.iter().find_map(|t| if let Thing::Idea(i) = t { Some(i.0 as u64) } else { None })?,
-        What::BankFailed | What::Settlers => 0,
+        What::BankFailed | What::Settlers | What::Graduates => 0,
         // What the record itself noticed: the mark that was passed, and by whom.
         What::PriceRan | What::TownOvertook => mark(&h.said)?,
         _ => return None,

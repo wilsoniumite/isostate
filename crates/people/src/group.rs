@@ -3,7 +3,7 @@
 //! the year they were born in, so nobody has to be made a year older on any day.
 
 use crate::cures::Healed;
-use crate::kit::Kit;
+use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
 use base::*;
 use board::LivesOn;
@@ -170,11 +170,11 @@ pub(crate) struct Group {
     pub school: f32,
     /// The age to which it means to keep its children at school.
     pub school_to: f32,
-    /// Months of schooling to be bought in a year, and the share that was had lately.
-    pub school_need: f32,
-    pub school_got: f32,
+    /// By level of school: months of it to be bought in a year, and the share that was had lately.
+    pub school_need: [f32; LEVELS],
+    pub school_got: [f32; LEVELS],
     /// Months bought since its people were last counted.
-    pub school_had: f32,
+    pub school_had: [f32; LEVELS],
 
     pub purse: Option<PurseId>,
     pub store: Option<StoreId>,
@@ -275,9 +275,9 @@ impl Group {
             learnt: [1.0; 2],
             school: 0.0,
             school_to: 0.0,
-            school_need: 0.0,
-            school_got: 0.0,
-            school_had: 0.0,
+            school_need: [0.0; LEVELS],
+            school_got: [0.0; LEVELS],
+            school_had: [0.0; LEVELS],
             purse: None,
             store: None,
             savings: Vec::new(),

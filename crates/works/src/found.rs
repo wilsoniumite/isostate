@@ -64,7 +64,7 @@ pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
         }
         let here = &living[town.index()];
         // One with nothing saved founds nothing, however good the thought.
-        let weights: Vec<f64> = here.iter().map(|(id, coin)| maths::sqrt(coin.max(0.0)) * eager(look.board.groups[*id].lives_on)).collect();
+        let weights: Vec<f64> = here.iter().map(|(id, coin)| maths::sqrt(coin.max(0.0)) * eager(look, &look.board.groups[*id])).collect();
         for n in 0..many {
             if let Some(k) = luck.nth(n as i64).pick(&weights) {
                 let group = here[k].0;
@@ -85,12 +85,16 @@ pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
     out
 }
 
-/// Whoever lives on a business sees more openings than somebody who has land or a pension.
-fn eager(lives_on: LivesOn) -> f64 {
-    match lives_on {
+/// Whoever lives on a business sees more openings than somebody who has land or a pension, and so
+/// does whoever has studied how things are made. Nobody founds anything while he studies.
+fn eager(look: &Look, g: &board::GroupLine) -> f64 {
+    let studied = g.trade.and_then(|t| look.facts.trades.get(t)).is_some_and(|t| t.study_years > 0.0);
+    match g.lives_on {
         LivesOn::Business => 3.0,
+        LivesOn::Office if studied => look.given(&STUDIED_SEES),
         LivesOn::Shopwork | LivesOn::Property | LivesOn::Office => 1.0,
         LivesOn::Land | LivesOn::Savings => 0.5,
+        LivesOn::Study => 0.0,
     }
 }
 

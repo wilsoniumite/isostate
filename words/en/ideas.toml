@@ -858,6 +858,8 @@
 "build.church" = "Church"
 "build.market_hall" = "Market hall"
 "build.school" = "School"
+"build.high_school" = "High school"
+"tip.build.high_school" = "For pupils from twelve on. Its teachers went to one themselves, and fewer pupils sit before each of them."
 "build.university" = "University"
 "build.town_hall" = "Town hall"
 "build.hospital" = "Hospital"

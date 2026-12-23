@@ -41,6 +41,8 @@ base::givens! { pub GIVENS:
     ENTERS = 0.3, "share", Chosen, "a guess: few go in, which is what it was for";
     /// Where a child's schooling begins.
     SCHOOL_FROM = 6.0, "years", Chosen, "the act of 1870 said five; `people` sends them at six";
+    /// The age from which it takes a high school.
+    HIGH_FROM = 12.0, "years", Chosen, "`people` sends them there from twelve";
     /// Years at a university, and years somebody works afterwards.
     STUDIES = 4.0, "years", Unchecked, "three to seven";
     WORKS_ON = 40.0, "years", Unchecked, "from twenty-two to sixty-two";
@@ -50,6 +52,9 @@ base::givens! { pub GIVENS:
     TEACHING_A_STUDENT = 120.0, "hours", Unchecked, "one teacher to fifteen students, 1,800 hours a year";
     /// Hours of judges for each place in a court house in a year.
     JUDGING_A_SEAT = 200.0, "hours", Chosen, "a guess: three judges to a court of thirty";
+
+    /// What the law gives a student to live on where it pays for all, in bare livings.
+    GRANT = 1.3, "ratio", Chosen, "a guess: what `people` reckons a student needs (PLAIN_LIVING)";
 
     // How much of it a thousand people use
     BEDS = 3.0, "a thousand", Unchecked, "from memory: Britain had five in 1900 and three in 2000";

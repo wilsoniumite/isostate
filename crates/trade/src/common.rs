@@ -246,6 +246,7 @@ fn owners(look: &Look) -> Table<TownId, Vec<(GroupId, f64)>> {
         LivesOn::Property => 1,
         LivesOn::Savings => 2,
         LivesOn::Office | LivesOn::Shopwork | LivesOn::Land => 3,
+        LivesOn::Study => u8::MAX - 1,
     };
     let mut best: Table<TownId, u8> = Table::filled(look.board.towns.len(), u8::MAX);
     let mut found: Table<TownId, Vec<(GroupId, f64)>> = Table::filled(look.board.towns.len(), Vec::new());

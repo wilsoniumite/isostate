@@ -40,7 +40,7 @@ pub(crate) struct Folk {
     /// By age, in steps of five years: women and men.
     pub ages: Vec<[f64; 2]>,
     /// How well each want is met for each way of living, weighed by heads.
-    pub met: Vec<[f64; 6]>,
+    pub met: Vec<[f64; board::LIVINGS.len()]>,
     pub heads: f64,
     /// Pounds a year of the whole, by where they come from.
     pub from: [f64; 5],
@@ -55,8 +55,8 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Folk {
     let b = c.board();
     let wants = c.facts().wants.len();
     let mut kinds: BTreeMap<(LivesOn, Option<TradeId>), Kind> = BTreeMap::new();
-    let mut met = vec![[0.0f64; 6]; wants];
-    let mut lives = [0.0f64; 6];
+    let mut met = vec![[0.0f64; board::LIVINGS.len()]; wants];
+    let mut lives = [0.0f64; board::LIVINGS.len()];
     let mut from = [0.0f64; 5];
     for (id, g) in b.groups.iter().filter(|(_, g)| g.gone.is_none() && town.is_none_or(|t| g.town == t)) {
         let heads = f64::from(g.women + g.men + g.children);

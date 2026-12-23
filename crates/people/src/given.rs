@@ -159,6 +159,14 @@ base::givens! { pub GIVENS:
     TAKES_UP_AT = 14.0, "years", Unchecked, "the usual age of apprentices, from memory";
     /// The age at which school begins.
     SCHOOL_FROM = 6.0, "years", Unchecked, "from memory";
+    /// The age from which somebody has to teach a child who went to a high school himself.
+    HIGH_FROM = 12.0, "years", Unchecked, "from memory: the usual end of the first school, in most countries and centuries";
+    /// Rooms that a student has. Most share one.
+    STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
+    /// How many times as long a learned trade takes beside a master as at a university.
+    BY_A_MASTER = 2.0, "ratio", Chosen, "a guess: surgeons were bound for seven years where a doctor of medicine studied for three or four";
+    /// How much more the town where somebody has studied, or grew up, draws him than any other where he would live as well.
+    KNOWS_PEOPLE = 0.25, "share", Chosen, "a guess: friends, teachers, a first customer";
     /// Months of school in a year.
     SCHOOL_MONTHS = 10.0, "months", Unchecked, "from memory";
     /// The age from which hardly anybody begins a trade that takes more than two years.
