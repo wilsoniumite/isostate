@@ -42,10 +42,13 @@ pub fn pace(look: &Look, town: Option<TownId>, branch: &str, gain: Gain) -> f64 
 /// than in 1750.
 pub fn pace_with(givens: &Givens, news: f64, gain: Gain) -> f64 {
     if gain.pays < 1.0 { return 0.0; }
-    let shape = givens.get(&GAIN_HURRIES) * gain.pays - givens.get(&PRICE_SLOWS) * gain.weighs * 100.0 - givens.get(&HOLDS_BACK);
+    // Mansfield's machines paid for themselves up to about three times over, and nobody has shown that
+    // people hurry any more for thirty times. They mostly do not believe it.
+    let pays = gain.pays.min(givens.get(&PAYS_WELL));
+    let shape = givens.get(&GAIN_HURRIES) * pays - givens.get(&PRICE_SLOWS) * gain.weighs * 100.0 - givens.get(&HOLDS_BACK);
     let usual = givens.get(&TAKES_UP) * news / givens.get(&USUAL_SHAPE).max(1e-6);
-    // What only just pays would by that line be taken up in centuries, and what pays tenfold in
-    // weeks. Neither has been counted anywhere, so the line ends where the counts end.
+    // What only just pays, or costs as much as its buyer owns, would by that line be taken up in
+    // centuries. That has not been counted anywhere, so the line ends where the counts end.
     (usual * shape).clamp(givens.get(&SLOWEST), givens.get(&QUICKEST))
 }
 

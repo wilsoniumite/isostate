@@ -163,9 +163,9 @@ base::givens! { pub GIVENS:
     /// tenths of them.
     HAD_BY_HALF = 25.0, "years", Chosen, "our sum of the rule by which ideas travel, on 28 towns 45 km apart where no craft is alike (comparison/reading/ideas.md, 1). Watt's engine took 3 years over fourteen counties and Newcomen's 8 over thirty, and most counties never had one";
     HAD_BY_MOST = 42.0, "years", Chosen, "the same";
-    /// How much slower an idea travels to where it only just pays, how much sooner to where it pays well, and how many times
-    /// over that is.
+    /// How much slower an idea travels to where it only just pays, how much sooner to where it pays
+    /// well, and how many times over that is. Beyond that nobody hurries more.
     DRAWN_LEAST = 0.1, "times", Chosen, "comparison/reading/ideas.md, 2: with 3 for six towns in ten and 0.1 for the rest half have it after 8 years, nine tenths after 40, and the last after 70, as with Newcomen's engine";
     DRAWN_MOST = 3.0, "times", Chosen, "the same";
-    PAYS_WELL = 3.0, "times over", Chosen, "the same";
+    PAYS_WELL = 3.0, "times over", Chosen, "the same; and the page has Mansfield's line end there, at the pace of hybrid corn in Iowa";
 }
