@@ -279,19 +279,21 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     // Those that stand there already, or would be bought anyway, are no reason for or against.
     let more = |h: &&Help| !olds.iter().any(|o| o.good == h.good) || facts.goods[h.good].lasts_years <= 0.0;
     let mut laid_out = 0.0;
-    let (mut price, mut machines) = (0.0, 0.0);
+    let (mut price, mut machines, mut first) = (0.0, 0.0, 0.0);
     for h in helps.iter().filter(more) {
         let many = machine::many(look, h.hours * a_year / n);
         let years = (1.0 / (h.wear * a_year / n / many).max(1e-9)).min(look.given(&HORIZON));
         // Its own wear stands in the run already.
         machines += many;
+        // They come one by one, and the first of them is what it takes to try.
+        first += h.price;
         price += many * h.price;
         laid_out += many * h.price * w.mind.patience;
         laid_out += many * h.price / years;
     }
     // Waiting for the coin is no part of a run in a plant that stands.
     let waits = price * w.mind.patience / (a_year / n * out).max(1e-9);
-    Some((Gain::of(look.givens, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), price * n / owns), machines))
+    Some((Gain::of(look.givens, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), first * n / owns), machines))
 }
 
 /// Hours in a run of the kind of work that a machine takes.

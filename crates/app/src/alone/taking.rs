@@ -81,8 +81,9 @@ fn try_it(args: &mut Args) -> Result<(), String> {
         let hours = hands * part * YEAR;
         let machines = (hours / (does * YEAR)).ceil().max(1.0);
         let laid_out = price * machines * (waiting + 1.0 / lasts);
-        // What a works owns is about what its hands earn in half a year.
-        Gain::of(&givens, hours * wage, hours / does * minds * wage + laid_out, laid_out, price * machines / (hands * YEAR * 0.5 * wage))
+        // What a works owns is about what its hands earn in half a year, and machines are bought one
+        // by one.
+        Gain::of(&givens, hours * wage, hours / does * minds * wage + laid_out, laid_out, price / (hands * YEAR * 0.5 * wage))
     };
     let mut knows = vec![false; counties];
     let first = counties / 2 + WIDE / 2;

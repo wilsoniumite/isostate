@@ -19,7 +19,8 @@ pub struct Gain {
     /// How many times over it pays for itself: what it leaves in a year, for each pound that has to
     /// be laid by in that year for its price and for waiting. At 1 it is no better than what is there.
     pub pays: f64,
-    /// Its price as a share of everything the buyer owns.
+    /// What has to be put down at once as a share of everything the buyer owns: one machine, where
+    /// they can be had one by one, and the whole of a furnace.
     pub weighs: f64,
 }
 
