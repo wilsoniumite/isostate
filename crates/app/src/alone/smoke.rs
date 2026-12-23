@@ -410,12 +410,13 @@ fn a_flood() -> Result<String, String> {
     for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.2), ("cost::given::HOUSE_WET", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
     let mut world = begun(&setup)?;
     live(&mut world, 5, &setup)?;
-    // A council of the first days has nothing in its chest, and a wall is built with coin.
-    let day = world.today() + 1;
-    let chests: Vec<Edit> = world.board().towns_alive().map(|(id, _)| Edit { day, what: EditWhat::GiveCoin { to: Party::Council(id), coin: Coin::from_f64(50_000.0) }, off: false }).collect();
-    world.day(&chests).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let (mut floods, mut ha, mut most) = (0, 0.0, 0.0f32);
     for _ in 0..20 {
+        // A council of the first days gives away all it has before the month is out, and a wall is
+        // built with coin.
+        let day = world.today() + 1;
+        let chests: Vec<Edit> = world.board().towns_alive().map(|(id, _)| Edit { day, what: EditWhat::GiveCoin { to: Party::Council(id), coin: Coin::from_f64(50_000.0) }, off: false }).collect();
+        world.day(&chests).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         for _ in 0..30 {
             live(&mut world, 1, &setup)?;
             let today = world.today();
@@ -425,10 +426,12 @@ fn a_flood() -> Result<String, String> {
                 most = most.max(f.peak_m);
             }
         }
+        // One before the houses of a town or a village, which its council has put up.
         let walls = &world.board().walls;
-        if floods > 0 && ha > 0.0 && !walls.is_empty() { return Ok(format!("{floods} floods, up to {most:.1} m over the banks, {ha:.0} ha under water; {} walls by {}", walls.len(), written(world.today()))); }
+        let before = walls.iter().filter(|w| w.town.is_some()).count();
+        if floods > 0 && ha > 0.0 && before > 0 { return Ok(format!("{floods} floods, up to {most:.1} m over the banks, {ha:.0} ha under water; {} walls by {}, {before} of them before houses", walls.len(), written(world.today()))); }
     }
-    Err(format!("{floods} floods, {ha:.0} ha, {} walls", world.board().walls.len()))
+    Err(format!("{floods} floods, {ha:.0} ha, {} walls, none of them before a house", world.board().walls.len()))
 }
 
 /// Somebody points at a town and wants a lake, and then at a power dam. Where there is a valley within
