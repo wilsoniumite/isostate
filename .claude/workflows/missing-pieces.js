@@ -1,10 +1,11 @@
 export const meta = {
   name: 'missing-pieces',
   description: 'Builders for the pieces of Isolated State that are still missing, each in a copy of the project of its own',
-  whenToUse: 'args: { which: [names of pieces, as in TASKS], more: { name: what was seen since } }. See the gap table in ROADMAP.md for which are done.',
-  phases: [{ title: 'Build', detail: 'one builder for each piece asked for' }],
+  whenToUse: 'args: { which: [names of pieces, as in TASKS], more: { name: what was seen since }, resume: { name: { dir, digest, transcript } } for a piece whose builder was cut off, scratch: folder, by: hour to hand in }. Start one run for each piece, so that each is merged as soon as it is done. See the gap table in ROADMAP.md for which are done.',
+  phases: [{ title: 'Build', detail: 'one builder for each piece asked for' }, { title: 'Second eyes', detail: 'somebody who did not build it tries to refute the report and mends what is wrong' }],
 }
-const SCRATCH = 'C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad'
+const SCRATCH = (args && args.scratch) || 'C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad'
+const BY = (args && args.by) ? `\nHand in by ${args.by} (look at the clock with date). What is not whole by then is left out and named under not_done; a whole part merged today is worth more than a large one merged tomorrow.` : ''
 const REPORT = { type: 'object', properties: {
   branch: { type: 'string' }, worktree: { type: 'string' }, commits: { type: 'number' },
   blocks_everybody: { type: 'array', items: { type: 'string' }, description: 'commits that mend something everybody meets; empty if none' },
@@ -39,13 +40,47 @@ Build it, in this order. (1) Think first and write the design as one page into t
   later_life: ['what the later centuries bring', 'later-life', `What the later centuries bring to people and towns. Pages 9, 12, 13, 14, 15. (1) A university that draws students from elsewhere, who live, pay and leave with a learned trade, some of whom stay and found things; schools of several levels that take years and cost hands at home; what each law on schooling really changes. (2) Medicine: a cure needs its good and somebody who gives it, vaccines, antibiotics, clean water and drains each lower the deaths they lower and no others; hospitals and care homes with their staff; epidemics that travel along the ways. (3) Works that stand empty are used again: a mill becomes flats or offices, a warehouse shops, a dead line a path, or it falls down; and the ground is cleaned if it is foul. (4) Services by wire: clerks, designers, programmers and doctors who sell to buyers in other towns once there are telephones and networks, working at home, and what that does to where people live. (5) The late years of page 15's tables (electricity, lorries, motorways, antibiotics, containers, chips, robots, AI models): follow each from idea to works to buyer to effect and build every link that is missing. Because no run lives that long yet, make a beginning by command in a later year (a planet that opens in 1900 or 1990 with the ideas of its day and a country laid out by the same plan) if one is not there, for looking only. Find out what is there first; much is written and never acts. Crates state, people, works, knowing, towns (reuse of buildings). Another builder writes the plan of the first day (works/src/open.rs, people/src/opening.rs): keep out of those files.`],
   player_things: ['what the player still lacks', 'player-things', `What the player still lacks. Pages 16 to 19, 1 and 21. (1) Rivers, hills, bays, woods and regions have names, made by the same rules as towns' names from what they are and who came there, on the map by size and distance, in stories and cards. (2) Planets ready made: ten or so chosen by looking at many (iso-run planet and view), each with a name, a picture and two sentences on what makes it interesting, on the first screen beside Surprise me. (3) Night as a switch and as an hour of the day: lit windows, street lamps by their age (none, gas, current), works that work at night. (4) The first ten minutes: what somebody sees who has never played, by page 1: the first screen, the first planet, the first choice, a story that leads to a graph that leads to a cause; find what a newcomer would miss by walking through it with view --script, and mend it. (5) Settings: size of type, both themes, colours for those who see red and green alike, keys, sound, speed, language file; all of it kept. (6) Packing: one script for each of Windows, macOS and Linux that makes a folder or archive to hand to somebody, with licences and credits inside, and a workflow file that would build all three (it is not run and nothing is pushed). (7) The duplicate twins.rs and the wishes for screens in OPEN.md. (8) News: the deaths of a famine and marks passed downward are told, and stopped building work weighs far less; the story of a town tells hunger, fever and its emptying even when it is short. (9) The strip of small pictures for each setting of a planet (the code waits for planet.strip.*). (10) Night and the narrow focus as two switches. (11) Saves: names, pictures, how old, what differs; a save of an older form says so in plain words and is not lost. Crates app, screens, views, ui, game, words. Another builder makes icons and drawn pieces (kit, drawn), another the look of towns (scene): leave those to them.`],
 }
+const EYES = { type: 'object', properties: {
+  verdict: { type: 'string', enum: ['merge', 'merge, with what is named left open', 'do not merge'] }, head: { type: 'string', description: 'the commit to merge' },
+  smoke: { type: 'string', description: 'the last lines of iso-run check --all at that commit' },
+  refuted: { type: 'array', items: { type: 'string' }, description: 'claims of the report that did not hold, and what is true' },
+  held: { type: 'array', items: { type: 'string' }, description: 'claims you tried to break and could not, and how you tried' },
+  mended: { type: 'array', items: { type: 'string' } }, left: { type: 'array', items: { type: 'string' }, description: 'faults you found and did not mend, the worst first' },
+  missing: { type: 'array', items: { type: 'string' }, description: 'parts of the task nobody has built' },
+  pictures: { type: 'array', items: { type: 'string' } },
+}, required: ['verdict', 'head', 'smoke', 'refuted', 'held', 'mended', 'left', 'missing', 'pictures'] }
+
+// Somebody was cut off in mid-work: whoever takes over gets their copy of the project and what they knew.
+const TAKE_OVER = (r) => `YOU TAKE OVER FROM SOMEBODY. The builder of this piece was cut off in mid-work. Their copy of the project is yours now: ${r.dir}. Your shell begins in the main folder every time, so begin every command with cd to that copy, and give Read, Edit and Write full paths inside it. Never build, write, commit or switch a branch in the main folder or in another copy. First read what they did, saw and thought, in order: ${r.digest} (a digest, the last third in more detail; the whole of it is in ${r.transcript}). Then git log main..HEAD, git status and git diff in the copy. Keep what is good of the changes not yet committed, commit it, and merge main, which has moved since (villages, posts and the founding of towns came in). Then go through the task below point by point: do not build again what stands, distrust what was only claimed, and finish the rest. Their scratch files are in C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad; read them, write only in your own.
+
+`
+const MANNER = `
+How to spend the time: many cores are free. Start slow commands that do not need each other side by side in one message; a script that measures something should be done in about a minute unless the answer needs a longer run; never leave out a check to save time. When you hand in, your branch has main merged into it and everything is committed.`
+
 const which = (args && args.which) || Object.keys(TASKS)
 const wanted = which.filter(k => TASKS[k])
 if (wanted.length < which.length) log(`unknown pieces left out: ${which.filter(k => !TASKS[k]).join(', ')}`)
 phase('Build')
-const reports = await parallel(wanted.map(k => () => {
-  const [label, name, task] = TASKS[k]
-  const more = args && args.more && args.more[k] ? `\nAND THIS, seen since: ${args.more[k]}` : ''
-  return agent(PRE(name) + task + more, { label, phase: 'Build', isolation: 'worktree', effort: 'xhigh', schema: REPORT }).then(r => r && ({ piece: k, ...r }))
-}))
+const reports = await pipeline(wanted,
+  k => {
+    const [label, name, task] = TASKS[k]
+    const r = args && args.resume && args.resume[k]
+    const more = args && args.more && args.more[k] ? `\nAND THIS, seen since: ${args.more[k]}` : ''
+    const opts = { label, phase: 'Build', effort: 'xhigh', schema: REPORT }
+    if (!r) opts.isolation = 'worktree'
+    return agent((r ? TAKE_OVER(r) : '') + PRE(name) + task + more + MANNER + BY, opts)
+  },
+  (built, k) => {
+    if (!built) return { piece: k, built: null, eyes: null }
+    const [label, name, task] = TASKS[k]
+    return agent(`You are the second pair of eyes on one piece of Isolated State, a simulation of 300 years of economic history on a small planet, shown as a diorama, in Rust. Somebody else built it in the copy of the project at ${built.worktree} (branch ${built.branch}). Your shell begins in another folder every time: begin every command with cd to that copy, give Read, Edit and Write full paths inside it, and never build, write, commit or switch a branch anywhere else. Read BUILDERS.md there (its rules bind you), ROADMAP.md, TREATIES.md, and the pages of isolated-state-design/ the task needs. Then read the whole of git diff main...HEAD.
+Try to refute the report. Take its claims one by one, the largest first, and see for yourself in the code and in runs whether each is true; a claim nobody can show again is refuted. Look for: rules that never act, a cap or a number picked to make a run come out well, a stub or a stand-in called done, a good, town or date named in a rule, coin or goods that come from nowhere, the same thing reckoned in two places, a door or a treaty that no longer says what the code does, words missing from words/en, work of another builder undone in a merge, something that would not come out the same twice, a day that has become slow. Look at every picture it names with your own eyes. Then go through the task and ask what is missing.
+Mend what is wrong and can be mended in under an hour, at the cause, in small commits with a message that says why; name the rest under left. Do not tune, and do not rewrite what you would only have done differently. At the end merge main into the branch, build, and run target/release/iso-run check --all: your verdict is about that commit. RAYON_NUM_THREADS=8, CARGO_BUILD_JOBS=8. Scratch files only in ${SCRATCH}/${name}-eyes. The entries for saltpetre and explosives in facts/ are the designer's own: leave them, and do not describe them.${MANNER}
+
+THE TASK IT WAS GIVEN
+${task}
+
+THE REPORT
+${JSON.stringify(built)}`, { label: `eyes: ${label}`, phase: 'Second eyes', effort: 'xhigh', schema: EYES }).then(e => ({ piece: k, built, eyes: e }), e => ({ piece: k, built, eyes: null, error: e.message }))
+  })
 return reports.filter(Boolean)
