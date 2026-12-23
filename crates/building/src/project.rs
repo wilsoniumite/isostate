@@ -118,6 +118,9 @@ pub struct Project {
     pub rested: Vec<(TradeId, f64)>,
     pub jobs: Vec<Job>,
     pub made_of: Vec<(String, Option<MaterialId>)>,
+    /// What parts of it would rather be of, how much, and what one is worth to it. Nobody has
+    /// that for sale, so it goes up without; but it asks for it.
+    pub rather: Vec<(GoodId, f64, f64)>,
 
     pub ground: Ground,
     pub stakes: Vec<Stake>,
@@ -514,6 +517,7 @@ impl Project {
         let lost = self.week_lost(look);
 
         if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(), free, lost); }
+        if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
         let weeks = self.yard_allows(look, 1.5);
@@ -697,7 +701,16 @@ impl Project {
             *old = Stage { done: old.done, lacks: old.lacks, ..new };
         }
         self.made_of = drawn.made_of;
+        self.rather = drawn.rather;
         self.fresh = true;
+    }
+
+    /// Asks at the market for what it would rather be built of and nobody here sells. If somebody
+    /// has it after all, the rest of the plan is drawn up again with that.
+    fn ask_round(&mut self, look: &Look, tray: &mut Tray, free: f64) {
+        if self.rather.is_empty() || self.share_done() > 0.5 { return; }
+        if self.is_weekday(look.day) && self.rather.iter().any(|r| cost::is_to_be_had(look, self.town, r.0)) { return self.draw_again(look); }
+        if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &self.rather, free); }
     }
 
     /// Its whole bill as things stand today.

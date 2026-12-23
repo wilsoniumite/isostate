@@ -396,7 +396,22 @@ fn debts(world: &World, setup: &Setup) {
         }
     }
     for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && gone(s.holder)) { add(format!("{}: sites, square metres", kind(s.holder)), s.edge.area_m2()); }
+    let since = |who: Party| match who {
+        Party::Works(id) => Some(board.works[id].since),
+        Party::Firm(id) => board.firms[id].gone,
+        Party::Group(id) => board.groups[id].gone,
+        Party::Bank(id) => board.banks[id].gone,
+        Party::Farms(town) | Party::Council(town) => board.towns[town].gone,
+        _ => None,
+    };
+    let mut purses: Vec<(f64, String)> = books
+        .purses()
+        .filter(|(_, p)| gone(p.owner) && p.coin.is_some())
+        .map(|(_, p)| (p.coin.to_f64(), format!("{:?} of {:?}, gone since {}", p.owner, p.home, since(p.owner).map_or("ever".to_string(), written))))
+        .collect();
+    purses.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     println!("\n  What belongs to somebody who is no more");
+    for (coin, whose) in purses.iter().take(8) { println!("    {coin:>22.2}  {whose}"); }
     if left.is_empty() { println!("    nothing"); }
     for (what, (many, much)) in left { println!("    {many:>7} {much:>14.2}  {what}"); }
 }

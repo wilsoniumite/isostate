@@ -70,6 +70,7 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
     } else {
         if let Some(p) = &plan.plot { all.add(bill::earth(look, town, &p.work)); }
         let (build, size) = main_part(look, &plan.what)?;
+        if let ProjectWhat::Plant { deep_m, .. } = &plan.what { all.add(bill::shaft(look, town, build, size, *deep_m as f64)?); }
         all.add(bill::built(look, town, build, size, patience)?);
     }
     for a in also {
@@ -292,6 +293,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         years,
         stages: drawn.stages,
         made_of: drawn.made_of,
+        rather: drawn.rather,
         spent: Coin::NONE,
         paid_in: Coin::NONE,
         low_since: None,

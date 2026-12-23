@@ -290,7 +290,7 @@ fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId
         for_whom: Party::Farms(town),
         purse,
         town,
-        what: ProjectWhat::Plant { build, size: lacks, recipes: Vec::new(), lode: None, onto: None },
+        what: ProjectWhat::Plant { build, size: lacks, recipes: Vec::new(), lode: None, deep_m: 0.0, onto: None },
         plot: None,
         cost: Coin::from_f64(bill.coin),
         a_year: Coin::from_f64(a_year),

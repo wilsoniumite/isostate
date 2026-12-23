@@ -16,6 +16,8 @@ pub enum Call {
     Halt { project: ProjectId, how: Halt, why: Said },
     /// A plant or a way needs mending beyond its owner's usual upkeep.
     Mend { site: SiteId, bill: Coin },
+    /// A landlord wants houses of his in one street mended, and pays for it.
+    MendHouses(Box<HousesToMend>),
 
     /// Somebody who means to begin something asks people to put coin into it, against a
     /// share of what will be left over. Each group decides for itself, on what it has to
@@ -74,6 +76,16 @@ pub enum Call {
     Opened { owner: Party, purse: PurseId, store: StoreId },
 }
 
+/// Houses of one owner in one street, with what a year or more of rain has done to them.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HousesToMend { pub street: StreetId, pub owner: Party, pub town: TownId, pub rows: Vec<RowToMend> }
+
+/// `work` is how many houses of the usual height, each for so many years of wear: three houses
+/// that nobody has touched for five years are fifteen. When it is done those that are lived in and
+/// those that stand empty are so many thousandths less far gone (`land::Houses::worn`).
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct RowToMend { pub row: land::Row, pub work: f64, pub by: [i32; 2] }
+
 /// What is to become of a project. The words that go with it are for people only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Halt { Stop, GoOn, GiveUp }
@@ -97,8 +109,9 @@ pub struct Plan {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ProjectWhat {
-    /// A plant with its walls and machines.
-    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, onto: Option<WorksId> },
+    /// A plant with its walls and machines. Of a mine `deep_m` says how far down the first ore lies
+    /// that it is after: its shaft has to get there before it brings up a tonne.
+    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId> },
     Homes { build: BuildId, street: Option<StreetId>, plan: StreetPlan, count: u32, storeys: u8 },
     Way { line: Box<LinePlan>, lanes: u8, ends: [Spot; 2] },
     Public { build: BuildId, size: f32 },

@@ -326,7 +326,7 @@ impl Works {
             m.pledged += own;
             tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: own, why: Why::Moved });
             let onto = (!m.has_ground()).then_some(*id);
-            let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), onto };
+            let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), deep_m: step.lode.map_or(0.0, |l| l.depth_m), onto };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
             let plan = Plan { for_whom: Party::Works(*id), purse: theirs, town: p.town, what, plot: None, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
             tray.call(Call::Build(Box::new(plan)));
@@ -345,7 +345,7 @@ impl Works {
             .with(Arg::Town(p.town))
             .with(Arg::Price(Price::from_f64(p.price_left)))
             .with(Arg::Price(Price::from_f64(p.each)));
-        let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), onto };
+        let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), deep_m: p.lode.map_or(0.0, |l| l.depth_m), onto };
         let plan = Plan { for_whom: Party::Works(b.works), purse, town: p.town, what, plot: p.plot.clone(), cost: Coin::from_f64(main), a_year: Coin::from_f64(p.earns), own: part(main), why };
         tray.call(Call::Build(Box::new(plan)));
         w.later.extend(p.before.iter().map(|s| Later { step: s.clone(), own: part(s.bill) }));
@@ -365,7 +365,7 @@ impl Works {
             to_river_m: None,
         });
         for l in std::mem::take(&mut w.later) {
-            let what = ProjectWhat::Plant { build: l.step.build, size: l.step.size as f32, recipes: vec![l.step.recipe], lode: None, onto: Some(id) };
+            let what = ProjectWhat::Plant { build: l.step.build, size: l.step.size as f32, recipes: vec![l.step.recipe], lode: None, deep_m: 0.0, onto: Some(id) };
             let why = Said::new("works.why.for_itself").with(Arg::Good(l.step.good)).with(Arg::Good(w.good));
             let cost = Coin::from_f64(l.step.bill);
             let plan = Plan { for_whom: Party::Works(id), purse, town: w.town, what, plot: plot.clone(), cost, a_year: Coin::from_f64(l.step.bill * w.mind.patience), own: l.own, why };

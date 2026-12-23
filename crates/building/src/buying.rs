@@ -82,6 +82,18 @@ pub fn goods(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64
     }
 }
 
+/// Bids for what somebody would rather build of than of what he has to take. It is a true bid: if
+/// anybody comes with some he buys it.
+pub fn wishes(look: &Look, tray: &mut Tray, by: &Buyer, rather: &[(GoodId, f64, f64)], free: f64) {
+    for (good, n, each) in rather {
+        let ware = look.facts.ware(Ware::Good(*good));
+        if !look.meets(by.town, ware) || *each <= 0.0 { continue; }
+        let none = (Price::default(), Amount::NONE);
+        let bid = Bid { who: by.party, purse: by.purse, store: Some(by.yard), steps: [(Price::from_f64(*each), at_least_one(*n)), none, none, none], spend: Coin::from_f64(free.min(n * each)), days: 0, pledge: None };
+        if bid.spend.is_some() { tray.bid(by.town, ware, bid); }
+    }
+}
+
 /// The most one would give for what is needed now: the usual price and a little, and on
 /// top of it what the week would cost if the work stood still for want of it.
 fn most_for(look: &Look, usual: f64, delay: f64, amount: f64) -> f64 {

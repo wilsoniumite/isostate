@@ -110,7 +110,7 @@ impl Building {
         let lasts = look.given(&given::RUIN_YEARS);
         self.ruins.retain(|r| {
             if look.day.years_since(r.since) < lasts { return true; }
-            if let Some(site) = r.site { tray.ground(crate::SELF, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, r.holder) }); }
+            if let Some(site) = r.site { tray.ground(crate::SELF, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, look.land.sites.get(site).map_or(r.holder, |s| s.holder)) }); }
             false
         });
     }

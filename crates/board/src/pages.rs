@@ -299,6 +299,8 @@ pub struct GroupLine {
     /// The first of the ten years in which its people were born.
     pub born: i16,
     pub gone: Option<Day>,
+    /// Of one that is no more: the group that it went over into, wherever that is by now.
+    pub heir: Option<GroupId>,
     pub women: u32,
     pub men: u32,
     pub children: u32,

@@ -169,8 +169,6 @@ base::givens! { pub GIVENS:
     DRY_DAYS = 100.0, "days", Unchecked, "from memory: canals of the English midlands stored for some three to four months";
 
     // Keeping up
-    /// Years without repair after which houses and halls fall down.
-    FALLS_AFTER = 25.0, "years", Chosen, "a guess: roof, then floors, then walls";
     /// Weeks of work the menders of a town like to have before them.
     MENDERS_WEEKS = 8.0, "weeks", Chosen, "a guess";
 }

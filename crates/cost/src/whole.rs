@@ -197,7 +197,7 @@ impl<'c> Closing<'c> {
         let town = self.town;
         let build = &town.facts().builds[id];
         let size = Size::new(1.0);
-        let raised = choices(self, |kind| town.hired(kind), town, id)?.by(&town.waiting);
+        let raised = choices(self, |kind| town.hired(kind), town, id, None)?.by(&town.waiting);
         let mut sum = Sum::default();
         (sum.wear, sum.waiting) = raised.a_year(&size, &town.waiting, build.months);
         let mut hands = 0.0;

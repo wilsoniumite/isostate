@@ -125,6 +125,8 @@ pub struct Drawn {
     pub coin: f64,
     pub upkeep: f64,
     pub made_of: Vec<(String, Option<MaterialId>)>,
+    /// What some of it would rather have been of ([`Bill::rather`]).
+    pub rather: Vec<(GoodId, f64, f64)>,
 }
 
 impl Drawn {
@@ -133,6 +135,7 @@ impl Drawn {
         self.coin += other.coin;
         self.upkeep += other.upkeep;
         self.made_of.extend(other.made_of);
+        self.rather.extend(other.rather);
     }
 }
 
@@ -157,7 +160,7 @@ fn way_of<'a>(part: &'a BuildPart, bill: &Bill) -> Option<&'a PartWay> {
 pub fn earth(look: &Look, town: TownId, work: &GroundWork) -> Drawn {
     let bill = cost::ground(look, town, work);
     let stage = Stage::of(look, town, "earth", &bill, bill.months * WEEKS_A_MONTH, |g| is_stuff(look, g));
-    Drawn { coin: bill.coin, upkeep: bill.upkeep, made_of: Vec::new(), stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
+    Drawn { coin: bill.coin, upkeep: bill.upkeep, made_of: Vec::new(), rather: bill.rather, stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
 }
 
 /// Something built, without its ground. None when it is not known how, or something it
@@ -167,7 +170,16 @@ pub fn built(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64
     let bill = cost::build_by(look, town, build, size, patience)?;
     let months = if bill.months > 0.0 { bill.months } else { b.months * maths::cbrt(size) };
     let weeks = months * WEEKS_A_MONTH;
-    Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep, made_of: bill.made_of })
+    Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep, made_of: bill.made_of, rather: bill.rather })
+}
+
+/// The metres of a mine's shaft that the bill of its plant does not know. They come first.
+pub fn shaft(look: &Look, town: TownId, build: BuildId, size: f64, deep_m: f64) -> Option<Drawn> {
+    let bill = cost::shaft(look, town, build, size, deep_m)?;
+    if bill.coin <= 0.0 { return Some(Drawn::default()); }
+    let named = |g: GoodId| is_stuff(look, g) || is_named(look, &[build], g);
+    let stage = Stage::of(look, town, "shaft", &bill, bill.months * WEEKS_A_MONTH, named);
+    Some(Drawn { coin: bill.coin, stages: vec![stage], ..Drawn::default() })
 }
 
 /// The bill has the sums, the facts have the parts. Each good goes to the parts that ask
@@ -247,7 +259,7 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8) -> Option<Draw
     stages.retain(|s| !s.is_empty());
     // The bill of a way has its land in it. Whoever stands there is asked and paid apart.
     let coin = (whole.coin - whole.parts.ground as f64).max(0.0) + more.coin;
-    Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of })
+    Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of, rather: whole.rather })
 }
 
 fn less(a: &Bill, b: &Bill) -> Bill {

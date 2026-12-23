@@ -11,7 +11,7 @@ use crate::run::Practice;
 use crate::sum::{Had, NEVER, Patience};
 use base::*;
 use board::{CostLine, Known, Look, WareLine};
-use facts::{Catalogue, GroundKind, Task, Travels, Ware};
+use facts::{BuildKind, Catalogue, GroundKind, Task, Travels, Ware};
 use std::sync::OnceLock;
 use ways::RoutesFrom;
 
@@ -60,6 +60,7 @@ pub(crate) struct Sheet {
     fetched: Slots,
     hired: Slots,
     wheels: OnceLock<Option<Wheels>>,
+    soon: OnceLock<Box<[bool]>>,
     choices: Box<[OnceLock<Option<Box<Choices>>>]>,
     raised: Box<[OnceLock<Option<Box<Raised>>>]>,
     pub masonry: OnceLock<Option<MaterialId>>,
@@ -167,6 +168,7 @@ impl Sheet {
             fetched: Slots::new(facts.goods.len()),
             hired: Slots::new(page.packed.kinds.len()),
             wheels: OnceLock::new(),
+            soon: OnceLock::new(),
             choices: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
             raised: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
             masonry: OnceLock::new(),
@@ -303,6 +305,44 @@ impl<'t> Town<'t> {
         }
     }
 
+    /// Could somebody who builds here lay hands on it within a season? What is sold here or was
+    /// lately, what another town within reach has for sale, and what somebody here could make of
+    /// such things without first building a works: a family at its bench, a pit of the village, or
+    /// a works that stands. What a good would cost if it were made is another question
+    /// ([`Town::own`]), and nobody lays a roof with the answer.
+    ///
+    /// Before the first market nothing has ever been sold, and the cost is all there is.
+    pub fn soon(&self, good: GoodId) -> bool {
+        self.sheet.soon.get_or_init(|| self.within_a_season())[good.index()]
+    }
+
+    fn within_a_season(&self) -> Box<[bool]> {
+        let (facts, packed) = (self.facts(), self.packed);
+        if !self.page.has_traded(&self.look) { return vec![true; facts.goods.len()].into(); }
+        // Timber, straw and hides come from the land here, and from no bench.
+        let grows = |g: GoodId| facts.find.made_by[g].is_empty() && self.own(g).is_finite();
+        let there = |g: GoodId| grows(g) || self.price(g).is_some() || self.offered(g).is_some() || self.lately(g).is_some() || self.brought(g).can();
+        let mut soon: Box<[bool]> = facts.goods.ids().map(there).collect();
+        // Goods before what is made of them, as far as that goes. A second round finds the few
+        // that go into each other.
+        for _ in 0..2 {
+            for id in &packed.order {
+                let r = &facts.recipes[*id];
+                let flat = &packed.recipes[id.index()];
+                if r.forbidden || r.makes.iter().all(|m| soon[m.0.index()]) { continue; }
+                let stands = self.page.is_done(&self.look, self.id, *id);
+                let at_home = match r.plant {
+                    // Whoever holds the fields can turn to anything that grows there.
+                    Some(b) => facts.builds[b].kind == BuildKind::Farm,
+                    None => flat.digs.is_none() || r.makes.iter().any(|m| self.page.is_dug(&self.look, self.id, m.0)),
+                };
+                let can = (stands || at_home) && self.knows(flat.knows.of(&packed.ideas)) && r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]);
+                if can { r.makes.iter().for_each(|m| soon[m.0.index()] = true); }
+            }
+        }
+        soon
+    }
+
     /// Nothing is cheaper than picking it up.
     pub fn least(&self, good: GoodId) -> f64 {
         let lifting = self.facts().goods[good].weight_t * self.look.given(&PICK_UP) * self.sheet.common;
@@ -327,7 +367,8 @@ impl<'t> Town<'t> {
     /// of it cannot be had.
     fn choices(&self, build: BuildId) -> Option<&'t Choices> {
         let sheet = self.sheet;
-        sheet.choices.get(build.index())?.get_or_init(|| choices(self, |kind| self.hired(kind), self, build).map(Box::new)).as_deref()
+        let soon = |g: GoodId| self.soon(g);
+        sheet.choices.get(build.index())?.get_or_init(|| choices(self, |kind| self.hired(kind), self, build, Some(&soon)).map(Box::new)).as_deref()
     }
 
     /// What it costs to build something of size 1, of what is cheapest to own at the usual
