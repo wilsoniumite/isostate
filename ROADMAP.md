@@ -20,6 +20,19 @@ below, newest first.
 
 ## Zoom-outs
 
+### A short look, 24 December 2026, six in the evening
+
+By the manager alone, after a compaction; the readers go round again when the wave under way is in, since it changes five of
+the things they would judge.
+
+**Tuning? No.** People in `main` still eat partly for nothing, and once they pay for it a tenth to a quarter die on every ground
+that was tried. Judgements, stores and who hears whom are being built, and founders who are wrong now and then come after them.
+
+**How the work goes.** Of the list below six rows are being built (the hunger, B3b, B4, B5, B7, B9), seven wait their turn (B2, B6, B8, B10, B11, 16, 18), and the rest is in. A piece takes four to six hours with
+its second reader, and every second reader has found something that the builder had told wrongly: with `gaps_close` that the want of
+carts looked cured and was only named otherwise. So the second look stays, however long it takes. Two things to do otherwise: figures come from planet 5 and
+planet 7 and never from one alone, and a brief says which files it may not touch while others have them open.
+
 ### 3. 24 December 2026, four in the morning
 
 **Tuning? No.** 225 pieces were looked at, more finely than before: 126 are full implementations, 58
