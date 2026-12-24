@@ -49,10 +49,12 @@ tests), then `git merge --ff-only merge-1` in the main folder.
 
 In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, and merchants who close a gap. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 17:45 |
+| Piece | Copy | Branch | State at 18:50 |
 |---|---|---|---|
-| a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | the three investigators have handed in, a judge ranks what they found, a builder after that |
+| a country that feeds itself | `.../copies/feeds-the-country` | `piece/feeds-the-country` | builder, from 18:50, on main and `0b022cb4`. Why they starve is known: `.claude/reports/why_they_starve.md` |
 | carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
+| less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | builder, from 18:15; its commits may come in one by one |
+| laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 | who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
 | one rule for what is kept | `.../copies/one-store` | `piece/one-store` | builder, on top of `piece/learned-losses` and the mended dinner |
@@ -78,8 +80,8 @@ and in"; what is under way may go on, so long as the systems she talked about ar
 3. `bold_founders` after `gaps_close` and `learned_losses`. Fear and hope that are heard of come last of these, when `who_hears` is in.
 4. `feeds_itself` beside them. No version goes out before people really eat, and what later briefs rest on is measured again then, `own_masters`
    above all.
-5. `said_once`, `one_holder`, `coin_at_work`, `own_masters`, `law_and_offices`, `late_works` (row 18); `OPEN.md` sorted by crate and cleared; `quick` again
+5. `said_once`, `one_holder`, `coin_at_work`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate and cleared; `quick` again
    with the computer to itself; `pop_in` last of all.
-Never more than some seven at a time. Whoever merges gives
+As many at a time as the processors carry and the files allow, some eight; usage is no reason to start fewer (Stella, 24 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
