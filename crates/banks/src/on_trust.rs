@@ -19,8 +19,8 @@ use base::*;
 use board::{Door, Look};
 use books::Terms;
 
-/// How often it has been asked for in vain, a month apart, before anybody goes to law.
-pub(crate) const IN_VAIN: u16 = 2;
+/// How often it has been asked for in vain, the first time on its day and then a month apart, before anybody goes to law.
+pub(crate) const IN_VAIN: u16 = 3;
 /// Days that somebody is given who has more than he owes; and for what is left of a debt once it has been shared out.
 pub(crate) const GIVEN_TIME: i32 = 91;
 /// Years for which it is remembered who took whom along.
