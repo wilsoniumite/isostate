@@ -37,6 +37,8 @@ base::givens! { pub GIVENS:
     /// How much of what is left over goes to the owners each month. Slowly, so that no
     /// month's shares lurch.
     PAYS_OUT = 0.25, "a month", Chosen, "a guess";
+    /// Of the coin in his purse, what a merchant puts into one road at most: the rest is in goods.
+    FOR_ONE_ROAD = 0.1, "share", Chosen, "a guess";
     /// How often a merchant looks round for something new to deal in.
     LOOKS_DAYS = 28.0, "days", Chosen, "a guess: once a month, each on a day of their own";
     /// How many new things one merchant begins at a time.

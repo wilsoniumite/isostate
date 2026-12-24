@@ -140,7 +140,26 @@ fn run(args: &mut Args) -> Result<(), String> {
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
+    about(&world, &setup);
     stopped.map_or(Ok(()), Err)
+}
+
+/// How people get about, and what everybody says that a line, a mine or a large works comes to.
+fn about(world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("\nHow people get about: kilometres an hour over all their ways, the share they ride, kilometres a head in a year, pounds for a kilometre, and where the hours go");
+    println!("{:<16}{:>8}{:>8}{:>10}{:>9}{:>11}{:>8}{:>8}{:>8}{:>9}{:>10}", "", "people", "km/h", "rides", "km", "pounds", "work", "market", "school", "the rest", "seat km/h");
+    for (id, t) in board.towns_alive() {
+        let a = board.living.get(id).map(|l| l.about).unwrap_or_default();
+        let seat = board.carters.get(id).map_or(0.0, |c| c.seat_kmh);
+        println!("{:<16}{:>8}{:>8.2}{:>10.4}{:>9.0}{:>11.6}{:>8.2}{:>8.2}{:>8.2}{:>9.2}{:>10.1}", t.name, t.everybody(), a.kmh, a.rides, a.km, a.pays, a.goes[0], a.goes[1], a.goes[2], a.goes[3], seat);
+    }
+    if board.came_to.is_empty() { return; }
+    println!("\nWhat people say that a bill comes to, and how many were ever finished");
+    for c in &board.came_to {
+        let name = match c.sort { board::WorkSort::Way(k) => setup.facts.way_kinds[k].name.clone(), board::WorkSort::Mine => "mine".to_string(), board::WorkSort::Works => "large works".to_string() };
+        println!("  {name:<18}{:>6.2} times{:>5}", c.times, c.built);
+    }
 }
 
 /// What the screens would show of a way between two towns.

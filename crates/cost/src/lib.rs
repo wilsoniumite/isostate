@@ -33,6 +33,7 @@
 //!   bends and does not jump.
 
 mod acres;
+mod along;
 mod bill;
 mod food;
 pub mod given;
@@ -48,6 +49,7 @@ mod town;
 mod whole;
 mod worth;
 
+pub use along::{Along, along, would_put_in};
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, HOURS_OUT, HOUR_RIDING, HOUR_WALKING, WALKS_KMH, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;

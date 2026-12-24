@@ -48,6 +48,9 @@ base::givens! { pub GIVENS:
     /// An hour of common work where nobody in the whole region was ever hired. It says how
     /// much a pound is worth on the first day, and nothing after that.
     FIRST_WAGE = 0.0054, "pounds an hour", ReadBefore, "a building labourer in England in 1750, 12.89 pence a day (G. Clark, English prices and wages 1209-1914, Lindert's sheet of 2006); the day of ten hours is assumed. A farm labourer had 11 pence (R. C. Allen 2005, table 11)";
+    /// Of what a new line saves on a load, the part that stays with the merchant who sends it and does not
+    /// go to whoever sells or buys, over the years in which he thinks of it.
+    MERCHANTS_KEEP = 0.25, "share", Chosen, "a guess: all of it at first, and little when others have carts on the same road";
     /// Hours of a day that is really worked, where no law says anything, and what somebody can
     /// keep at in a day, the house and the children counted. A law on the length of
     /// the day is held against this one ([`crate::day_by_law`]). The mean day of the year is

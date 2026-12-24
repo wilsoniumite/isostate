@@ -74,6 +74,8 @@ pub struct Reckons {
     pub grows: f64,
     /// What they and their lenders ask for waiting, taken together.
     pub patience: f64,
+    /// Pounds a year that those who own it gain by it beside what it takes in: cheaper carting.
+    pub beside: f64,
 }
 
 /// How it ended, for the part to act on.
@@ -111,6 +113,8 @@ pub struct Project {
     pub habit: Habit,
     /// By how much a year its owner expects what it brings to grow.
     pub grows: f64,
+    /// What it brings its owners a year beside what it takes in. No lender gets anything of that.
+    pub beside: f64,
 
     pub stages: Vec<Stage>,
     /// Shares of stages that are being done today, until the books say how much of it went.
@@ -306,6 +310,13 @@ impl Project {
 
     /// What it should bring in a year, by what the asker reckoned.
     fn brings(&self) -> f64 { self.plan.a_year.to_f64() }
+
+    /// The same to those who own it and live along it. They finish what would be dropped by anybody
+    /// who has nothing of it but the tolls.
+    pub fn worth_to_owners(&self, look: &Look) -> f64 {
+        if self.beside <= 0.0 || self.plan.a_year.is_none() { return self.worth(look); }
+        cost::Hope { a_year: self.brings() + self.beside, ..self.hope() }.worth()
+    }
 
     /// What it is worth to whoever pays, once done.
     pub fn worth(&self, look: &Look) -> f64 {
@@ -761,7 +772,7 @@ impl Project {
             *old = Stage { done: old.done * (1.0 + more), lacks: old.lacks, ..new };
             if more != 0.0 { old.grow(more); }
         }
-        let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth(look);
+        let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth_to_owners(look);
         for i in others {
             let had = |g: &GoodId| cost::is_to_be_had(look, self.town, *g);
             if !too_dear && self.stages[i].goods.iter().all(|(g, _)| had(g)) { continue; }

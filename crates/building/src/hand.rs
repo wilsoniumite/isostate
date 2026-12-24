@@ -133,11 +133,11 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     // From where it ends the rest of the way into each town goes by cart.
     let ends = [(town, first), (other, last)];
     let rest = ends.iter().filter_map(|(t, s)| look.board.towns.get(*t).map(|t| t.middle.far(*s) / 1000.0)).sum::<f64>() / 2.0;
-    let none = Case { tonnes: 0.0, people: 0.0, worth_t: 0.0, now: [0.0; 2], hour: 0.0 };
+    let none = Case { tonnes: 0.0, people: 0.0, worth_t: 0.0, now: [0.0; 2], hours: 0.0, hour: 0.0 };
     let (would, takings) = match (&case, &rate) {
         (Some((c, w)), Some(r)) => {
-            let new = traffic::with_ends(look, town, r, k.medium, km + if k.medium == facts::Medium::Road { rest * 2.0 } else { 0.0 }, climb, c.hour, rest);
-            (new, traffic::takings(look, c, new, km, &|p| w.at(p)))
+            let new = traffic::with_ends(look, town, r, k.medium, km + if k.medium == facts::Medium::Road { rest * 2.0 } else { 0.0 }, climb, c.hour, [Some(rest); 2]);
+            (new.pays, traffic::takings(look, c, new, km, &|p| w.at(p)))
         }
         _ => ([0.0; 2], traffic::Takings::default()),
     };
@@ -227,6 +227,8 @@ impl Building {
         let hope = self.hope(look, s.towns[0], brings, s.weeks);
         let why = Said::new("building.why.proposed").with(Arg::WayKind(s.line.kind));
         let toll = if payer == Payer::State { [Price::default(); 2] } else { s.toll };
+        let left = |i: usize| (s.pays[i] - s.would[i] - toll[i].to_f64() * s.line.length_m / 1000.0).max(0.0);
+        let gains = (payer == Payer::Company && s.towns[0] != s.towns[1]).then(|| board::Gains { towns: s.towns, tonne: left(0), person: left(1), was: s.pays[0] });
         let leg = Leg {
             towns: s.towns,
             ends,
@@ -237,7 +239,8 @@ impl Building {
             lanes: 1,
             also: s.also,
             instead_of: None,
-            reckons: Reckons { grows: hope.grows, patience: hope.patience },
+            reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: 0.0 },
+            gains,
             line: *s.line,
         };
         Some((Venture { home: s.towns[0], medium: k.medium, leg, later: Vec::new(), why, by: None }, payer))

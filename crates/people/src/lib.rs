@@ -465,12 +465,13 @@ impl Part for People {
                         None => moved.push(passing::Moved { from: *from, to: *to, hands, people }),
                     }
                 }
-                Call::Stake { by, purse, town, coin, earns, parts, until, .. } => {
+                Call::Stake { by, purse, town, coin, earns, parts, until, gains, .. } => {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                         && *parts > 0
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, parts: *parts, heard: look.day, until: *until });
+                        let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, heard: look.day, until: *until });
                     }
                 }
                 Call::TownFounded { town } => {

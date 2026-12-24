@@ -18,7 +18,7 @@
 use crate::project::{Also, Phase, Project, Reckons, tag};
 use crate::{Building, begin, bill, given, links, prices, promote};
 use base::*;
-use board::{Call, Done, Look, Plan, ProjectWhat, Tray, WorkSort};
+use board::{Call, Done, Gains, Look, Plan, ProjectWhat, Tray, WorkSort};
 use books::{BookAct, Deal, Terms, Why};
 use facts::{LoanKind, Medium, Ware};
 use market::Habit;
@@ -43,6 +43,9 @@ pub struct Leg {
     pub instead_of: Option<LinkId>,
     /// How those who found it worth its cost reckoned.
     pub reckons: Reckons,
+    /// What is left to whoever sends something by it when the toll is paid. None for a public road,
+    /// which nobody has to be asked for coin for, and for what no cart goes by.
+    pub gains: Option<Gains>,
 }
 
 /// A line that looks worth its cost to somebody.
@@ -82,11 +85,13 @@ pub struct Raising {
     /// The day it was last cried out.
     pub called: Day,
     pub came: Vec<(Party, Coin)>,
+    /// What the line would save those who live along it.
+    pub gains: Option<Gains>,
 }
 
 impl Raising {
-    fn new(look: &Look, wants: f64, least: f64, earns: f64, towns: Vec<TownId>) -> Raising {
-        Raising { wants, least, earns, towns, parts: 0, until: None, called: look.day, came: Vec::new() }
+    fn new(look: &Look, wants: f64, least: f64, earns: f64, towns: Vec<TownId>, gains: Option<Gains>) -> Raising {
+        Raising { wants, least, earns, towns, parts: 0, until: None, called: look.day, came: Vec::new(), gains }
     }
     fn got(&self) -> f64 { self.came.iter().map(|c| c.1.to_f64()).sum() }
 }
@@ -110,6 +115,8 @@ pub struct Company {
     pub next_why: Said,
     pub later: Vec<[TownId; 2]>,
     pub under_way: Option<ProjectId>,
+    /// What the piece under way will save those who live along it.
+    pub gains: Option<Gains>,
     pub links: Vec<LinkId>,
     pub laid_out: f64,
     pub why: Said,
@@ -182,6 +189,26 @@ pub fn savings(look: &Look) -> BTreeMap<TownId, f64> {
     out
 }
 
+/// What those who hold the ground of a town and its merchants would put into a line for what it saves
+/// them, as a promoter guesses it: so much that they have for it, with what a share earns, what they
+/// ask for waiting.
+fn along(look: &Look, gains: &Gains, town: TownId, earns: f64) -> f64 {
+    let a = cost::along(look, gains, town);
+    cost::would_put_in(a.land + a.trade, earns, look.given(&cost::WAITING))
+}
+
+/// What everybody who lives along a line gains by it in a year, beside what it takes in.
+pub fn beside(look: &Look, gains: &Option<Gains>) -> f64 {
+    gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| { let a = cost::along(look, g, *t); a.land + a.trade }).sum())
+}
+
+/// Coin that would come in for a line: from anybody with some to spare, if a share earns more than
+/// people ask for waiting; and else from those along it, each town as far as it has any.
+fn would_come(look: &Look, saved: &BTreeMap<TownId, f64>, towns: &[TownId], gains: &Option<Gains>, earns: f64) -> f64 {
+    if earns > look.given(&cost::WAITING) { return saved_in(saved, towns); }
+    gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| along(look, g, *t, earns).min(saved.get(t).copied().unwrap_or(0.0))).sum())
+}
+
 pub fn saved_in(savings: &BTreeMap<TownId, f64>, towns: &[TownId]) -> f64 {
     let mut once = towns.to_vec();
     once.sort_unstable();
@@ -241,14 +268,22 @@ impl Company {
         towns.sort_unstable();
         towns.dedup();
         if towns.is_empty() { towns.push(home); }
-        let mut weights: Vec<f64> = towns.iter().map(|t| has.get(t).copied().unwrap_or(0.0)).collect();
+        // Those along the line are asked for their part before it is seen who has coin to spare: they
+        // gain by it, and strangers do not.
+        let gains = r.gains;
+        let theirs: Vec<f64> = towns.iter().map(|t| gains.map_or(0.0, |g| along(look, &g, *t, r.earns))).collect();
+        let pays_by_itself = r.earns > look.given(&cost::WAITING);
+        let mut weights: Vec<f64> = towns.iter().zip(&theirs).map(|(t, along)| {
+            let has = has.get(t).copied().unwrap_or(0.0);
+            if pays_by_itself { has } else { has.min(*along) }
+        }).collect();
         // Nobody seems to have any: then the same is asked everywhere.
         if weights.iter().sum::<f64>() <= 0.0 { weights.iter_mut().for_each(|w| *w = 1.0); }
         let coins = share_out(Coin::from_f64(wanting).0, &weights);
         let parts = share_out(left, &weights);
         for ((town, coin), parts) in towns.iter().zip(coins).zip(parts) {
             if coin <= 0 || parts <= 0 { continue; }
-            tray.call(Call::Stake { by: me, purse, town: *town, coin: Coin(coin), earns: r.earns, parts: parts as u32, until, why: why.clone() });
+            tray.call(Call::Stake { by: me, purse, town: *town, coin: Coin(coin), earns: r.earns, parts: parts as u32, until, why: why.clone(), gains });
         }
     }
 
@@ -356,12 +391,13 @@ impl Building {
         let mut towns: Vec<TownId> = v.leg.towns.iter().chain(v.later.iter().flatten()).chain([&v.home]).copied().collect();
         let saved = savings(look);
         let earns = stake_earns(look, v.home, earns, own);
-        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (need - has).max(0.0), earns, towns);
+        let gains = v.leg.gains;
+        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (need - has).max(0.0), earns, towns, gains);
         if let Some(i) = there {
             let c = &self.companies[i];
             let has = c.free(look, self.upkeep_of(c));
             towns.push(c.town);
-            if saved_in(&saved, &towns) < need - has { return false; }
+            if would_come(look, &saved, &towns, &gains, earns) < need - has { return false; }
             // Those who own it hear of it too, wherever its other lines lie.
             towns.extend(c.links.iter().filter_map(|l| self.link_towns.get(l)).flatten());
             let c = &mut self.companies[i];
@@ -377,7 +413,7 @@ impl Building {
             self.fresh.push(id);
             return true;
         }
-        if saved_in(&saved, &towns) < need { return false; }
+        if would_come(look, &saved, &towns, &gains, earns) < need { return false; }
         let mut key = look.board.towns.get(v.home).map_or(key_of("company"), |t| t.key).and(key_of("company").0).and(look.day.0 as i64 as u64);
         while self.companies.iter().any(|c| c.key == key) { key = key.and(1); }
         let id = self.new_id();
@@ -399,6 +435,7 @@ impl Building {
             next_why: v.why.clone(),
             later: v.later,
             under_way: None,
+            gains: None,
             links: Vec::new(),
             laid_out: 0.0,
             why: v.why,
@@ -422,6 +459,7 @@ impl Building {
                     }
                     if self.companies[i].next.is_some() && self.companies[i].under_way.is_none() { self.start_leg(look, tray, i); }
                     if look.turn(self.companies[i].key, 30, "how the work comes on") { self.ask_again(look, tray, i); }
+                    if look.turn(self.companies[i].key, 30, "does anybody come") { self.look_who_comes(look, tray, i); }
                     if look.turn(self.companies[i].key, 91, "what is left for the owners") { self.pay_owners(look, tray, i); }
                     if look.turn(self.companies[i].key, 182, "the next piece") { self.next_piece(look, tray, i); }
                 }
@@ -556,7 +594,7 @@ impl Building {
         towns.push(c.town);
         let c = &mut self.companies[i];
         c.standing = Standing::Raising;
-        c.raising = Some(Raising::new(look, wants, 0.0, earns, towns));
+        c.raising = Some(Raising::new(look, wants, 0.0, earns, towns, c.gains));
         c.asked = look.day;
         let id = c.id;
         self.fresh.push(id);
@@ -589,6 +627,7 @@ impl Building {
             own: Coin::from_f64(own.min(leg.cost)),
             why: c.next_why.clone(),
         };
+        c.gains = leg.gains;
         let extra = begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) };
         let project = self.begin(look, plan, extra, tray);
         let c = &mut self.companies[i];

@@ -8,6 +8,11 @@
 //! is spread over several of those who ask. Whoever joins pays and has its share written down
 //! on the same day.
 //!
+//! A line is another matter for whoever holds ground beside it. His corn is cheaper to cart and his
+//! field worth more once it is there, and so he puts coin into a road that nobody else would touch:
+//! as much as makes up, with what it earns, for what he asks for waiting, and no more than his part of
+//! the ground is of all of it. What a road does for his neighbour he leaves to his neighbour.
+//!
 //! What was put in is no loss of income. It comes back as shares, and those are income.
 
 use crate::TAG_STAKE;
@@ -29,6 +34,8 @@ pub(crate) struct Asker {
     pub lacks: Coin,
     /// What a pound in it should earn in a year.
     pub earns: f64,
+    /// Pounds a year that it would bring all who hold the ground of this town together, beside that.
+    pub along: f64,
     /// Parts in the thing for all that coin.
     pub parts: u32,
     pub heard: Day,
@@ -47,6 +54,21 @@ impl Town {
     }
 }
 
+/// Which part of all the fields of a town is a group's: its own, and its share in the great farm.
+fn part_of_the_ground(ctx: &Ctx, town: TownId, g: &Group) -> f64 {
+    let board = ctx.look.board;
+    let tilled = |t: &board::TractLine| t.crops.iter().map(|c| c.1 as f64).sum::<f64>();
+    let of_the_farm: f64 = board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| tilled(t) * (1.0 - t.own as f64)).sum();
+    let of_families: f64 = board.holdings.iter().filter(|h| h.town == town).map(|h| h.owned as f64).sum();
+    let all = of_the_farm + of_families;
+    if all <= 0.0 { return 0.0; }
+    let owners = ctx.look.books.owners(Party::Farms(town));
+    let parts: f64 = owners.iter().map(|o| o.3 as f64).sum();
+    let theirs: f64 = owners.iter().filter(|o| o.1 == g.party()).map(|o| o.3 as f64).sum();
+    let own = board.holds(g.id).filter(|h| h.town == town).map_or(0.0, |h| h.owned as f64);
+    ((own + if parts > 0.0 { of_the_farm * theirs / parts } else { 0.0 }) / all).clamp(0.0, 1.0)
+}
+
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     if town.askers.is_empty() {
@@ -56,18 +78,28 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let mut spare = g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
+    let ground = if town.askers.iter().any(|a| a.along > 0.0) { part_of_the_ground(ctx, town.id, g) } else { 0.0 };
     for (n, a) in town.askers.iter_mut().enumerate() {
         if spare <= 0.0 || !has.is_some() {
             return;
         }
         // Heard on one evening, thought about on one of the seven days after it.
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
-        if !theirs || a.earns <= asks || a.parts == 0 || a.by == g.party() {
+        if !theirs || a.parts == 0 || a.by == g.party() || (a.earns <= asks && ground * a.along <= 0.0) {
             continue;
         }
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
-        let gives = spare * ctx.given(&INTO_ONE) * (1.0 - asks / a.earns) * likes;
+        let for_its_shares = if a.earns > asks { spare * ctx.given(&INTO_ONE) * (1.0 - asks / a.earns) * likes } else { 0.0 };
+        let for_its_road = if ground * a.along > 0.0 {
+            // The list is cried out every fortnight. What they gave the last time they have given.
+            let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
+            let gave = has as f64 * a.coin.to_f64() / a.parts as f64;
+            (cost::would_put_in(ground * a.along, a.earns, asks).min(a.coin.to_f64() * ground + gave) - gave).clamp(0.0, spare)
+        } else {
+            0.0
+        };
+        let gives = for_its_shares.max(for_its_road);
         // Whole parts, each for its share of the coin asked for. The odd one goes by luck, so
         // that those who can spare less than a part each still bring together what they would.
         let wants = gives.min(a.lacks.to_f64()) * a.parts as f64 / a.coin.to_f64().max(1e-9);

@@ -279,6 +279,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         yard: None,
         habit,
         grows: extra.reckons.map_or(0.0, |r| r.grows),
+        beside: extra.reckons.map_or(0.0, |r| r.beside),
         doing: Vec::new(),
         rested: Vec::new(),
         jobs: Vec::new(),
