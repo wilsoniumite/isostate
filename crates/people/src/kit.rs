@@ -41,6 +41,8 @@ pub(crate) struct Kit {
     /// one goes where the villages dig (`board::CommonLine`).
     pub crafts: Vec<RecipeId>,
     pub digs: Vec<RecipeId>,
+    /// The most of a want that what comes for nothing takes the place of ([`AT_MOST_FREE`]).
+    pub most_free: f64,
     pub food: Option<usize>,
     pub table: Option<usize>,
     pub warmth: Option<usize>,
@@ -440,6 +442,7 @@ impl Kit {
         let eaten = |k: &HomeGood| k.serves.iter().any(|s| Some(s.0) == want("food"));
         let milk = goods.iter().enumerate().filter(|(_, k)| k.fresh && k.grown && eaten(k)).map(|(h, _)| h).collect();
         Kit {
+            most_free: givens.get(&AT_MOST_FREE),
             milk,
             food: want("food"),
             table: want("table"),

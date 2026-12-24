@@ -111,7 +111,7 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64,
         for n in 0..4 {
             // What lies in the larder from their own ground they need not buy, nor what comes along with
             // something else.
-            let bought = now.to_buy() * if Some(w) == kit.food { 1.0 - g.own.food as f64 } else { 1.0 };
+            let bought = now.to_buy(kit) * if Some(w) == kit.food { 1.0 - g.own.food as f64 } else { 1.0 };
             let a_year = shelf.a_year(kit, g, (w, gives), &steps.at[n], open).0 * (1.0 + short) * bought;
             let much = if k.lasts > 0.0 {
                 // What lasts: as many as it would like to have, less those it has. A stove

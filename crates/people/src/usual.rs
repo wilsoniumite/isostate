@@ -202,7 +202,7 @@ impl Folk {
             let liked = parts(&pulls.iter().map(|p| (p.1, most(p.0))).collect::<Vec<_>>());
             let plain = parts(&pulls.iter().map(|p| (cube(p.1), most(p.0))).collect::<Vec<_>>());
             for (n, (h, _, gives)) in pulls.into_iter().enumerate() {
-                let much = (more * liked[n] + least * plain[n]) * now.to_buy() / gives;
+                let much = (more * liked[n] + least * plain[n]) * now.to_buy(kit) / gives;
                 if much > 0.0 { put(h, much, &mut run); }
             }
         }

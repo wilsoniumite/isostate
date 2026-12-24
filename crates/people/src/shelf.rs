@@ -425,8 +425,7 @@ impl Shelf {
         let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum::<f64>() * self.beyond_walking(ctx.kit, h);
         // Where bacon fills for less than bread does, its taste is had for next to nothing, and not for
         // nothing: people would eat it alone.
-        const NEXT_TO_NOTHING: f64 = 0.05;
-        (all > 0.0).then(|| yearly * (own / all).max(NEXT_TO_NOTHING / much))
+        (all > 0.0).then(|| yearly * (own / all).max(ctx.given(&NEXT_TO_NOTHING) / much))
     }
 
     /// The cold of this week in this town, beside a cool country's year.

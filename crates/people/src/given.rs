@@ -166,6 +166,12 @@ base::givens! { pub GIVENS:
     HOUSE_CUSTOM = 0.45, "share", WorkedOut, "0.93 of it was theirs in 1900 and 0.64 in 2005 (the same page), when they worked for pay a twentieth and some seven tenths of what men did";
     /// Units of a good table that a year of the best kept house adds for each grown person.
     HOT_DINNERS = 0.2, "units a year", Chosen, "a guess: as much as twenty kilograms of meat, for a stew instead of cold bread";
+    /// The most of a want that is met by what comes for nothing. Whoever goes to church still goes to the fair, and buys half of what he would have.
+    AT_MOST_FREE = 0.5, "share", Chosen, "a guess: people want a change";
+    /// The least part of its price that somebody pays for the sake of the want for which he buys a thing, however much it is worth for others besides.
+    NEXT_TO_NOTHING = 0.05, "share", Chosen, "a guess: bacon that fills for less than bread is not liked for nothing, or people would eat it alone";
+    /// Days in which somebody who has just sat down in a place has had nothing yet that he could count on.
+    SITS_DOWN_DAYS = 60.0, "days", Chosen, "a guess: as many market days as it takes to have everything in the house once";
     /// How well a house was kept in 1750, by the same measure.
     KEPT_THEN = 0.38, "share", WorkedOut, "5 hours of the 13";
     /// The part of what a crowded street does that stays outside the best kept house, beside one of 1750.

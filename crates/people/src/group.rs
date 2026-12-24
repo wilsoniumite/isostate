@@ -112,18 +112,15 @@ pub(crate) struct WantNow {
 impl WantNow {
     /// Of what comes for nothing, as much as takes the place of something bought. People want a
     /// change: whoever goes to church still goes to the fair, and buys half of what he would have.
-    pub fn instead(&self, plan: f64) -> f64 { (self.free as f64).min(plan * AT_MOST_FREE) }
+    pub fn instead(&self, kit: &Kit, plan: f64) -> f64 { (self.free as f64).min(plan * kit.most_free) }
     /// The share of the plan that has to be bought for the want itself. Whoever cannot pay for the least
     /// plans for less than he needs, and what comes along goes to the rest of that first: a sip of
     /// milk is no reason to leave the bread.
-    pub fn to_buy(&self) -> f64 {
+    pub fn to_buy(&self, kit: &Kit) -> f64 {
         let plan = self.plan.max(self.least) as f64;
-        if plan > 0.0 { ((plan - self.aside as f64 - self.instead(plan)) / plan).clamp(0.0, 1.0) } else { 1.0 }
+        if plan > 0.0 { ((plan - self.aside as f64 - self.instead(kit, plan)) / plan).clamp(0.0, 1.0) } else { 1.0 }
     }
 }
-
-/// The most of what somebody has of a want that what comes for nothing makes up. A guess.
-const AT_MOST_FREE: f64 = 0.5;
 
 impl Default for WantNow {
     fn default() -> WantNow {
