@@ -474,6 +474,10 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         if tf.need[job] > 0.0 {
             out.push((format!("need.{name}"), tf.need[job] as f64));
             out.push((format!("got.{name}"), tf.got[job] as f64));
+            // How much of what teams and machines are meant to do of it they do, and the part that is meant.
+            out.push((format!("drawn.{name}"), tf.drawn[job] as f64));
+            for (tool, part) in tf.using(job) { if let Some(h) = lay.helpers.get(tool.helper as usize) { out.push((format!("tool.{name}.{}", look.facts.helpers[h.helper].name), part as f64)); } }
+            out.push((format!("meant.{name}"), tf.using(job).filter_map(|(tool, part)| Some(lay.helpers.get(tool.helper as usize)?.share * part)).sum::<f32>() as f64));
         }
     }
     for (k, good) in lay.goods.iter().enumerate() {

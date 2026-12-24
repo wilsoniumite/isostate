@@ -7,6 +7,7 @@
 
 mod a_town;
 mod args;
+mod chains;
 mod compare;
 mod counts;
 mod earlier;
@@ -65,6 +66,7 @@ static COMMANDS: &[Command] = &[
     purse::PURSE,
     follow::FOLLOW,
     founding::FOUNDING,
+    chains::CHAINS,
     harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,
