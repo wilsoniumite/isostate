@@ -6,7 +6,7 @@ use super::names::{self, written};
 use super::run;
 use super::setup::{Setup, setup_help};
 use base::*;
-use board::{DIES_OF, LivesOn};
+use board::{DIES_OF, Edit, EditWhat, LivesOn};
 use std::collections::BTreeMap;
 use world::World;
 
@@ -27,6 +27,8 @@ are; and how many died in the last year because they had no roof.
   --every N           months from one count to the next (default 3)
   --towns             a line for every town, and those of its villages where somebody has no roof
   --kinds             a line for each way of living
+  --give GOOD:N,...   puts so much of a good into every town each month, as the player could: to see what
+                      a thing that nobody makes holds up
   --where N           at the end, N places with the most cabins built since the first day, and N with the
                       most old farmhouses, in kilometres from the middle as `iso-run view --at` takes them
 ",
@@ -38,13 +40,19 @@ are; and how many died in the last year because they had no roof.
         let every: u32 = args.number("every", 3)?;
         let (towns, kinds) = (args.flag("towns"), args.flag("kinds"));
         let places: usize = args.number("where", 0)?;
+        let given: Vec<(GoodId, f64)> = args.text("give")?.unwrap_or_default().split(',').filter(|x| !x.is_empty()).map(|x| {
+            let (good, n) = x.split_once(':').ok_or_else(|| format!("{x} is not GOOD:N"))?;
+            Ok((setup.facts.good(good).ok_or_else(|| format!("there is no good {good}"))?, n.parse().map_err(|_| format!("{n} is no number"))?))
+        }).collect::<Result<_, String>>()?;
         args.done()?;
         let mut world = run::begin(&setup)?;
         let from = (world.today() + 1).year();
         count(&world, &setup.facts, from, towns, kinds);
         let mut months = 0;
         while world.today() + 1 < to {
-            world.day(&[]).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
+            let day = world.today() + 1;
+            let gives: Vec<Edit> = if world.today().is_month_end() { world.board().towns_alive().flat_map(|(town, _)| given.iter().map(move |(good, n)| Edit { day, what: EditWhat::GiveGoods { town, good: *good, amount: Amount::from_f64(*n) }, off: false })).collect() } else { Vec::new() };
+            world.day(&gives).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
             if !world.today().is_month_end() { continue; }
             months += 1;
             if months % every == 0 { count(&world, &setup.facts, from, towns, kinds); }
@@ -136,6 +144,22 @@ fn count(world: &World, facts: &facts::Catalogue, since_year: i32, towns: bool, 
     }
     let list: Vec<String> = built.iter().map(|(b, [n, e, new])| format!("{n} {} ({e} empty, {new} built since {since_year})", facts.builds[*b].name)).collect();
     println!("    on the farms: {}", if list.is_empty() { "nothing".to_string() } else { list.join(", ") });
+    let (mut rising, mut done, mut bill, mut stopped) = (0, 0.0, 0.0, 0);
+    let mut ended = [0u32; 2];
+    let mut lacks: BTreeMap<String, u32> = BTreeMap::new();
+    for (id, p) in board.projects.iter() {
+        let board::ProjectWhat::Farmhouse { count, .. } = p.what else { continue };
+        match p.state {
+            board::ProjectState::Finished => ended[0] += count,
+            board::ProjectState::GivenUp => ended[1] += count,
+            state => {
+                if state == board::ProjectState::Stopped { for g in short_of(world, id, facts) { *lacks.entry(g).or_default() += count; } }
+                (rising, done, bill, stopped) = (rising + count, done + p.share_done as f64 * count as f64, bill + p.bill.to_f64(), stopped + (state == board::ProjectState::Stopped) as u32 * count);
+            }
+        }
+    }
+    println!("    masons: {rising} farmhouses rising, {:.0} in 100 done, bills of {bill:.0} pounds, {stopped} at a stand; {} finished and {} given up since the first day", 100.0 * done / f64::from(rising.max(1)), ended[0], ended[1]);
+    if !lacks.is_empty() { println!("      waiting for {}", lacks.iter().map(|(g, n)| format!("{g} ({n} houses)")).collect::<Vec<_>>().join(", ")); }
     if kinds { for (k, h) in &by { println!("      {:<9} {}", format!("{k:?}"), h.line()); } }
     if !towns { return; }
     for (t, h) in &of {
@@ -148,4 +172,13 @@ fn count(world: &World, facts: &facts::Catalogue, since_year: i32, towns: bool, 
             println!("        {}: {} in its lanes, {} on the farms, {} without a roof", v.name, v.people, v.on_farms, v.roofless);
         }
     }
+}
+
+/// What a building that stands still is waiting for, by its card.
+fn short_of(world: &World, id: ProjectId, facts: &facts::Catalogue) -> Vec<String> {
+    let blocks = world.card(board::Thing::Project(id)).map_or_else(Vec::new, |c| c.blocks);
+    blocks.iter().filter_map(|b| match b {
+        board::Block::Fact(f) => match &f.value { board::Value::Thing(board::Thing::Good(g)) => Some(facts.goods[*g].name.clone()), _ => None },
+        _ => None,
+    }).collect()
 }

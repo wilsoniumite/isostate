@@ -55,7 +55,8 @@ pub(crate) struct Roofs {
     pub wants: f32,
     pub raises: f32,
     pub put_in: f32,
-    /// Since when a mason and a joiner are at work on one for them.
+    /// Houses that they would have of a mason and a joiner, and since when these are at work on some of them.
+    pub of_masons: f32,
     pub ordered: Option<Day>,
     /// The part of its people who sleep in the house that they serve in.
     pub serves: f32,
@@ -70,11 +71,11 @@ impl Roofs {
     pub fn rooms(&self) -> f32 { self.farm[0] + self.street[0] }
     /// So large a part of the houses on the farms goes along with its people, or stays.
     pub fn keeps_part(&mut self, by: f32) {
-        for x in self.farm.iter_mut().chain(&mut self.street).chain([&mut self.wants, &mut self.raises, &mut self.put_in, &mut self.lodged, &mut self.out]) { *x *= by; }
+        for x in self.farm.iter_mut().chain(&mut self.street).chain([&mut self.wants, &mut self.of_masons, &mut self.raises, &mut self.put_in, &mut self.lodged, &mut self.out]) { *x *= by; }
     }
     pub fn adds(&mut self, o: &Roofs) {
         for (x, y) in self.farm.iter_mut().zip(o.farm).chain(self.street.iter_mut().zip(o.street)) { *x += y; }
-        for (x, y) in [(&mut self.wants, o.wants), (&mut self.put_in, o.put_in), (&mut self.lodged, o.lodged), (&mut self.out, o.out)] { *x += y; }
+        for (x, y) in [(&mut self.wants, o.wants), (&mut self.of_masons, o.of_masons), (&mut self.put_in, o.put_in), (&mut self.lodged, o.lodged), (&mut self.out, o.out)] { *x += y; }
         self.builds = self.builds.or(o.builds);
         self.ordered = self.ordered.or(o.ordered);
         self.since = match (self.since, o.since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
@@ -247,8 +248,9 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     if g.roofs.ordered.is_some_and(|d| ctx.day - d > GIVEN_UP) { g.roofs.ordered = None; }
     if holds && lack <= 0.05 && ctx.luck(g.key, "a house of one's own").happens(7.0 / 365.0) {
         g.roofs.wants = chosen.map_or(0.0, |c| wishes(ctx, town, g, c, homes)) as f32;
-        if g.roofs.ordered.is_none() && g.hungry_months <= 0.0 && !g.poor { orders(ctx, town, g, cabins, chosen, homes, tray); }
+        g.roofs.of_masons = masons(ctx, town, g, cabins, chosen, homes);
     }
+    if g.roofs.of_masons >= 1.0 && g.roofs.ordered.is_none() && g.hungry_months <= 0.0 && !g.poor { orders(ctx, town, g, cabins, chosen, tray); }
 
     // The last week's work lies in the walls.
     g.roofs.put_in += g.roofs.raises * books::WORKING_DAYS as f32;
@@ -300,34 +302,51 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
 }
 
 /// After some good years there is coin for a mason and a joiner. If a house of theirs is the cheaper to live in
-/// for what it is, all that it costs and saves put together, those who can pay for one have it built. The cabin
+/// for what it is, all that it costs and saves put together, so many families whose ground is their own mean to
+/// have one: those who live in cabins that they put up themselves, or crowd, a part of them in one year. The cabin
 /// stands empty when they have moved, or a daughter has it.
-///
-fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: Option<&CabinLine>, homes: f64, tray: &mut Tray) {
-    let Some(purse) = g.purse else { return };
-    let spare = (g.last_coin.to_f64() - g.net() * ctx.given(&PURSE_YEARS)).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
-    let rent = town.shelf.rent * 12.0;
-    let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + worse(ctx, town, c));
-    let best = cabins.iter().filter(|c| c.coin > 0.0 && c.coin as f64 * 1.1 <= spare).map(|c| (a_room(ctx, town, g, c, c.years as f64).0, c)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.build.cmp(&b.1.build)));
-    let Some((a_year, c)) = best.filter(|b| b.0 < hand.min(rent * (1.0 + ctx.given(&OWN_MASTER)))) else { return };
-    // Families who live in cabins they put up themselves, or crowd, and whose ground is their own.
+fn masons(ctx: &Ctx, town: &Town, g: &Group, cabins: &[CabinLine], by_hand: Option<&CabinLine>, homes: f64) -> f32 {
+    let Some((c, _)) = of_a_mason(ctx, town, g, cabins, by_hand) else { return 0.0 };
     let theirs = ctx.look.board.holds(g.id).map_or(0.0, |h| (h.owned / h.ha.max(1e-6)).clamp(0.0, 1.0) as f64);
     let small = (homes * ctx.given(&HOUSE_ROOMS) - g.roofs.rooms() as f64).max(0.0) / c.rooms.max(0.1) as f64;
-    let n = (small * theirs).min(homes * ctx.given(&BUILDS_A_YEAR)).min(spare / (c.coin as f64 * 1.1)).floor();
+    (small * theirs).min(homes * ctx.given(&BUILDS_A_YEAR)) as f32
+}
+
+/// The best house of a mason that they can pay for, if it is better for them than another cabin or a rented
+/// room, and pounds that they can lay out.
+fn of_a_mason<'a>(ctx: &Ctx, town: &Town, g: &Group, cabins: &'a [CabinLine], by_hand: Option<&CabinLine>) -> Option<(&'a CabinLine, f64)> {
+    let spare = (g.last_coin.to_f64() - g.net() * ctx.given(&PURSE_YEARS)).max(0.0).min(ctx.look.books.can_pay(g.purse?).to_f64());
+    let rent = town.shelf.rent * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
+    let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + worse(ctx, town, c));
+    let of = |c: &CabinLine| a_room(ctx, town, g, c, c.years as f64).0;
+    let can = cabins.iter().filter(|c| c.coin > 0.0 && c.coin as f64 * MASONS_ASK <= spare && of(c) < hand.min(rent));
+    can.min_by(|a, b| of(a).total_cmp(&of(b)).then(a.build.cmp(&b.build))).map(|c| (c, spare))
+}
+/// What has to lie ready beside what a house is thought to cost, before anybody sends for them.
+const MASONS_ASK: f64 = 1.2;
+
+/// Some of them send for the masons: a few houses at a time, where houses are lacking now.
+fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: Option<&CabinLine>, tray: &mut Tray) {
+    let (Some(purse), Some((c, spare))) = (g.purse, of_a_mason(ctx, town, g, cabins, by_hand)) else { return };
+    const AT_ONCE: f64 = 4.0;
+    let each = c.coin as f64 * MASONS_ASK;
+    let n = (g.roofs.of_masons as f64).min(AT_ONCE).min(spare / each).floor();
     if n < 1.0 { return; }
-    let cost = Coin::from_f64(n * c.coin as f64 * 1.1);
-    let saves = (rent - a_year).max(0.0) * c.rooms as f64 * n;
+    // What it brings in a year is the rent of as many rooms, less what keeps it up: so anybody would reckon who
+    // is asked for a loan on it.
+    let brings = (town.shelf.rent * 12.0 * c.rooms as f64 - c.keep_coin as f64).max(0.0) * n;
     tray.call(Call::Build(Box::new(board::Plan {
         for_whom: g.party(),
         purse,
         town: town.id,
         what: board::ProjectWhat::Farmhouse { build: c.build, tract: c.tract, count: n as u32, storeys: c.storeys },
         plot: None,
-        cost,
-        a_year: Coin::from_f64(saves),
-        own: cost,
+        cost: Coin::from_f64(n * c.coin as f64),
+        a_year: Coin::from_f64(brings),
+        own: Coin::from_f64(n * each),
         why: Said::new("people.builds.farmhouse"),
     })));
+    g.roofs.of_masons -= n as f32;
     g.roofs.ordered = Some(ctx.day);
 }
 
@@ -335,7 +354,11 @@ fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: 
 pub(crate) fn built(look: &board::Look, g: &mut Group, what: &board::ProjectWhat, stands: bool) {
     let board::ProjectWhat::Farmhouse { build, count, storeys, .. } = what else { return };
     g.roofs.ordered = None;
-    if !stands { return; }
+    // Whoever has seen it fail thinks it over again before he sends for them a second time.
+    if !stands {
+        g.roofs.of_masons = 0.0;
+        return;
+    }
     let rooms = cost::rooms_in(look.facts, *build, *storeys) as f32 * *count as f32;
     // As many cabins are left as there are families who move.
     let leaves = (*count as f32).min(g.roofs.farm[1]);
