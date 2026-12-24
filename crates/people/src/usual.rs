@@ -8,7 +8,7 @@ use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening;
-use crate::purse::{ANSWERS, heads, last_and_next, lays_out, mouths, plan, set_worth, units};
+use crate::purse::{Seeks, heads, last_and_next, lays_out, mouths, plan, put_by, set_worth, units};
 use crate::shelf::{Keeps, cube, keeps, over_the_year, parts};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
@@ -172,6 +172,10 @@ impl Folk {
             }
             set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
             join(&ctx, town.id, &mut g);
+            // Whoever has all that he would sooner have now than later puts the rest by, as in any other week. Made to
+            // spend it, the rich of 1990 wished for a nurse and a tutor each and the country was laid out for that.
+            let later = put_by(&ctx, town, &g);
+            let mut seeks = Seeks::default();
             for _ in 0..BILLS {
                 out = self.bought(town, &g, n, rents);
                 out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
@@ -186,8 +190,9 @@ impl Folk {
                     spend *= (1.0 / over).clamp(0.5, 2.0);
                     set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
                 } else {
-                    g.ln_worth += ANSWERS * maths::ln(over);
-                    let worth = g.ln_worth;
+                    let worth = seeks.next(g.ln_worth, maths::ln(over)).max(later);
+                    if worth == g.ln_worth { break; }
+                    g.ln_worth = worth;
                     plan(&ctx, town, &mut g, worth);
                 }
             }
