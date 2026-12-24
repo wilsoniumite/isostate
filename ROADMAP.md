@@ -32,23 +32,23 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 
 | | Gap | Where | State |
 |---|---|---|---|
-| 1 | One plan for the first day: trades, benches, learned people | works, people, world | being built |
-| 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | being built |
-| 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | being built |
-| 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | being built |
-| 5 | What only works together never begins: telephone and line, lamp and station; laws and councils that change nothing | works, people, state, facts | being built |
-| 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | being built |
-| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | being built |
-| 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | being built |
-| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | being built |
-| 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | being built |
-| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | brief written |
-| 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | being built |
-| 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | after the pieces |
+| 1 | One plan for the first day: trades, benches, learned people | works, people, world | built, with its second reader |
+| 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | in (24 Dec). The first years no longer empty the country: of 192,700 people in the small region 173,000 to 181,000 live after four years, where 45,000 lived after two. Still shrinking, and half the hands have no work: that is the plan of the first day |
+| 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | in (24 Dec); each kind can be watched with `iso-run ways --trial KIND` |
+| 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | in (24 Dec); prices that follow the last sale however small are with `money` |
+| 5 | What only works together never begins: telephone and line, lamp and station; laws and councils that change nothing | works, people, state, facts | in (24 Dec). No manager is for hire in 1750, so courts do not sit: with the first day |
+| 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | pieces and small pictures in (24 Dec); how towns look is with its second reader |
+| 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | built, with its second reader |
+| 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | built, with its second reader |
+| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | built, with its second reader |
+| 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | in (24 Dec). A first game still takes minutes to begin: row 15 |
+| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | being built |
+| 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | in (24 Dec): 32 real things within three times. Goods still weigh too little against wages: with `true_bills` |
+| 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | brief written (`quick`), when the first twelve are in |
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | brief written, after the first day |
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | after the first day |
 | 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
-| 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | second wave |
+| 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up`, `money` and `true_bills` being built; `harvests`, `lives` and `households` wait for the pieces they touch |
 
 **Whoever builds or checks ground of their own, losses or the sourced numbers** reads the rows of
 `comparison/reading/README.md` that name the piece, and the page behind them, before handing in.

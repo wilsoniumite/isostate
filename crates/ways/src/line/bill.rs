@@ -34,6 +34,21 @@ impl ByHeight {
     }
 }
 
+/// Depths at which a tunnel is asked for. Between them the price is read off a straight line,
+/// and below the last it goes on as it went before.
+const DEEPS: [f64; 8] = [10.0, 50.0, 100.0, 200.0, 300.0, 450.0, 700.0, 1100.0];
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ByDepth([f64; 8]);
+
+impl ByDepth {
+    pub fn at(&self, deep_m: f64) -> f64 {
+        let k = DEEPS.partition_point(|x| *x <= deep_m).clamp(1, DEEPS.len() - 1);
+        let t = (deep_m - DEEPS[k - 1]) / (DEEPS[k] - DEEPS[k - 1]);
+        maths::lerp(self.0[k - 1], self.0[k], t.max(0.0))
+    }
+}
+
 /// How the line is held up at a place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Held { Earth, Over, Under }
@@ -75,7 +90,7 @@ pub(crate) struct Bill<'a> {
     pub fill: f64,
     pub bridge: Option<ByHeight>,
     pub viaduct: Option<ByHeight>,
-    pub tunnel: Option<f64>,
+    pub tunnel: Option<ByDepth>,
     pub lock: Option<f64>,
     pub ferry: Option<f64>,
     /// Can be waded.
@@ -89,6 +104,8 @@ pub(crate) struct Bill<'a> {
     /// Pipes and wires are hung or buried and follow the ground: no earth is moved.
     pub drapes: bool,
     pub wide: f64,
+    /// So many metres of that are bought.
+    pub buys: f64,
     pub steepest: f64,
     pub tightest: f64,
     leans: f64,
@@ -103,12 +120,17 @@ impl<'a> Bill<'a> {
         if !metre.is_finite() || metre < 0.0 { return None; }
         let usable = |p: f64| (p.is_finite() && p > 0.0).then_some(p);
         let known = |b: Option<BuildId>| b.filter(|b| ask.known.contains(b));
-        let one = |b: Option<BuildId>, high: f64| known(b).and_then(|b| usable(prices.crossing(b, high)));
         let by_height = |b: Option<BuildId>| {
             let b = known(b)?;
             let mut out = [0.0; 6];
             for (o, h) in out.iter_mut().zip(HIGHS) { *o = usable(prices.crossing(b, h))?; }
             Some(ByHeight(out))
+        };
+        let by_depth = |b: Option<BuildId>| {
+            let b = known(b)?;
+            let mut out = [0.0; 8];
+            for (o, deep) in out.iter_mut().zip(DEEPS) { *o = usable(prices.crossing(b, deep))?; }
+            Some(ByDepth(out))
         };
         let dig: Vec<f64> = all.rocks.ids().map(|r| usable(prices.dig(r)).unwrap_or(f64::INFINITY)).collect();
         // What lies loose over the rock is dug like the loosest ground there is.
@@ -127,7 +149,7 @@ impl<'a> Bill<'a> {
             fill,
             bridge: by_height(kind.bridge),
             viaduct: by_height(kind.viaduct),
-            tunnel: one(kind.tunnel, 20.0),
+            tunnel: by_depth(kind.tunnel),
             // The list of what is known is about bridges and tunnels. Boats on a rope and gates of
             // timber everybody has seen; where they cannot be had they have no price.
             lock: kind.lock.filter(|_| locks).and_then(|b| usable(prices.crossing(b, LOCK_RISE_M.value))),
@@ -138,6 +160,7 @@ impl<'a> Bill<'a> {
             locks,
             drapes: matches!(kind.medium, Medium::Pipe | Medium::Wire),
             wide: kind.wide_m.max(0.5),
+            buys: kind.wide_m.max(0.5) * if matches!(kind.medium, Medium::Pipe | Medium::Wire) { WAYLEAVE.value } else { 1.0 },
             // One lock after the other is the steepest a canal can climb.
             steepest: if locks { LOCK_RISE_M.value / LOCK_LONG_M.value } else { kind.steepest.max(0.001) },
             tightest: kind.tightest_m.max(0.5),
@@ -202,9 +225,9 @@ impl<'a> Bill<'a> {
     /// there. `land` is what a square metre costs.
     pub fn choices(&self, off: f64, side: f64, look: &Look, land: f64) -> Choices {
         const NO: f64 = f64::INFINITY;
-        if self.drapes { return Choices { earth: land * self.wide, net: 0.0, built: NO, held: Held::Over }; }
+        if self.drapes { return Choices { earth: land * self.buys, net: 0.0, built: NO, held: Held::Over }; }
         // A tunnel needs a roof, and nobody has to be bought out above it.
-        let under = |deep: f64| self.tunnel.filter(|_| deep > 0.0).unwrap_or(NO);
+        let under = |deep: f64| self.tunnel.filter(|_| deep > 0.0).map_or(NO, |t| t.at(deep));
         if look.what & WET != 0 {
             // Over water on piers that go down to the bed, or under the bed.
             let over = look.deep + off.max(CLEAR_M.value);
@@ -283,10 +306,12 @@ impl<'a> Bill<'a> {
     /// itself keeps a line nobody uses from wavering.
     pub fn turn(&self, radians: f64) -> f64 { radians * (self.up * 2.0 * BEND_M.value + self.run * 5.0 + self.metre * 0.5) }
 
-    /// Pounds for a metre on a ferry. Nothing is laid there, so it costs only those who use the
-    /// way. Where the asker names no use, it counts like a metre on land: for nothing at all a
-    /// line would sail about in a bay for as long as there is water.
-    pub fn sails(&self) -> f64 { if self.run > 0.0 { self.run } else { self.metre } }
+    /// Pounds for a metre on a ferry, to those who use the way, and for the more boats and crews
+    /// that it takes the wider the water is. Where the asker names no use, it counts like a metre
+    /// on land: for next to nothing a line would sail about in a bay for as long as there is water.
+    pub fn sails(&self) -> f64 { self.boats() + if self.run > 0.0 { self.run } else { self.metre } }
+    /// Of that, what has to be bought.
+    pub fn boats(&self) -> f64 { self.ferry.unwrap_or(0.0) / FERRY_SERVES_M.value }
 
     /// The least that a metre can cost, for guessing what is still to come.
     pub fn least(&self, free: bool) -> f64 { self.run + if free { 0.0 } else { self.metre } }

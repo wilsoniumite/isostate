@@ -38,27 +38,30 @@ The entries for saltpetre and explosives in `facts/` were filled in by Stella he
 safety filter stopped a builder. Claude does not write, rework or explain them; they are used like
 any other good.
 
-## Under way since 23 December 2026, nine in the evening
+## Under way in the night of 24 December 2026
 
-Usage ran out at six that morning and cut seven builders off; they were taken up again in the same
-copies, with a digest of what they had done (`resume` in the workflow's arguments). Each piece runs
-as a workflow of its own: a builder, then a second pair of eyes that tries to refute the report.
+Each piece runs as a workflow of its own: a builder, then a second pair of eyes that tries to refute
+the report and mends. A finished branch is merged at once, with `join.sh` in
+`D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
+tests), then `git merge --ff-only merge-1` in the main folder.
 
-| Piece | Copy in `.claude/worktrees/` |
-|---|---|
-| the first day | `wf_3f8cbf24-391-1` |
-| how towns look | `wf_3f8cbf24-391-2` |
-| drawn pieces and icons | `wf_3f8cbf24-391-3` |
-| ways that get built | `wf_3f8cbf24-391-4` |
-| what only works together | `wf_02689fa0-14e-1` |
-| losses and houses | `wf_02689fa0-14e-2` |
-| what the player lacks | `wf_02689fa0-14e-3` |
-| ground of their own | `wf_e4126011-a40-1` |
-| water, gas and current | `wf_8456b590-efa-1` |
-| sourced numbers | `wf_b4061e66-cfb-1` |
-| what the later centuries bring | `wf_0f7d393b-c64-1` |
-| land and herds | the newest `wf_2084868e-41c-1` |
+In: sourced numbers, what only works together, drawn pieces, ground of their own, what the player
+lacks, losses and houses, ways that get built. Their reports are in `.claude/reports/`.
 
-Twelve readers look for real sources for the numbers nobody has looked up; their pages go to
-`comparison/reading/`. After these: `start_later`, `field_work`, the small faults in `OPEN.md`, speed.
+| Piece | Copy | Branch | State at 01:20 |
+|---|---|---|---|
+| the first day | `.claude/worktrees/wf_3f8cbf24-391-1` | `worktree-wf_3f8cbf24-391-1` | second reader |
+| how towns look | `.claude/worktrees/wf_3f8cbf24-391-2` | `worktree-wf_3f8cbf24-391-2` | second reader |
+| water, gas and current | `.claude/worktrees/wf_8456b590-efa-1` | `worktree-wf_8456b590-efa-1` | second reader |
+| what the later centuries bring | `.claude/worktrees/wf_0f7d393b-c64-1` | `worktree-wf_0f7d393b-c64-1` | second reader |
+| land and herds | `.claude/worktrees/wf_2084868e-41c-1` | `worktree-wf_2084868e-41c-1` | second reader |
+| taking up ideas | `.claude/worktrees/wf_f7f2ee84-da3-1` | `worktree-wf_f7f2ee84-da3-1` | builder |
+| work in the fields | `D:/WS/isostate-work/copies/field-work` | `piece/field-work` | builder |
+| money | `D:/WS/isostate-work/copies/money` | `piece/money` | builder |
+| true bills | `D:/WS/isostate-work/copies/true-bills` | `piece/true-bills` | builder |
+
+Then, as the pieces they touch come in: `start_later` (after the first day), `harvests` (after land
+and herds), `lives` and `households` (after the first day and later life), `quick`; then the small
+faults in `OPEN.md`, a zoom-out, and `pop_in` last of all. The usual start (twenty unseen years) has to
+be run again once the first day is in: on 24 December it left 87,000 and 118,000 people of 192,700.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.

@@ -115,6 +115,10 @@ base::givens! { pub GIVENS:
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.
     FIRST_JOURNEYS = 0.05, "km", Chosen, "a guess: one short coach journey in some years";
 
+    /// What somebody goes on foot from town to town in a year, where nothing drives that he would
+    /// pay for. The ways to market and to work are counted elsewhere.
+    ON_FOOT_KM = 60.0, "km a head a year", Chosen, "a guess: three times to another town and back, ten kilometres each way: a fair, a hiring, a wedding";
+
     // ---------------------------------------------------------------- how often
     /// How often a carrier reckons its prices afresh.
     FARES_DAYS = 14.0, "days", Chosen, "often enough for the price of oats";

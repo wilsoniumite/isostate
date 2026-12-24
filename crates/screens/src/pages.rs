@@ -259,6 +259,7 @@ impl Inside {
         st.clock += f64::from(seconds);
         if st.lives() { st.moves += seconds; }
         let mut again = st.take_in();
+        st.draw_on();
         again |= st.gallery.take_in(ui);
         again |= st.move_on(seconds);
 

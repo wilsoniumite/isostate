@@ -412,6 +412,13 @@ impl<'t> Town<'t> {
         let at = Ware::GROUNDS.iter().position(|k| *k == kind).unwrap_or(0);
         self.sheet.rents[at]
     }
+
+    /// The same in another town: what is asked there, or what this one would where nobody asks.
+    pub fn rent_in(&self, other: TownId, kind: GroundKind) -> f64 {
+        if other == self.id { return self.rent(kind); }
+        let asked = line(&self.look, other, self.look.facts.ware(Ware::Ground(kind))).and_then(|l| l.price.or(l.slow));
+        asked.map_or_else(|| self.rent(kind), |p| p.to_f64())
+    }
 }
 
 impl Shelf for Town<'_> {

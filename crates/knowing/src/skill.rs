@@ -86,10 +86,10 @@ pub(crate) fn forget(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, i
 
 /// A thirtieth of all works each day: what a works does, its town learns by doing.
 ///
-/// A trade is as good as those who live by it. Works of one town differ, and what is known in the
-/// town goes towards what each of them can do, by the hands that work there. So a trade gets better in
-/// two ways: each works learns, and gets a little ahead of the others; and those that are badly
-/// run close, and no longer weigh in it.
+/// Works of one town differ. What is known in the town follows the better of them, by the hands that
+/// work there: whoever begins goes to look at those and not at the bungler. So a trade gets better in
+/// two ways. Each works learns, and gets a little ahead of the others, who come after; and those that
+/// are badly run close (`works::year`).
 pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     let at = look.day.0.rem_euclid(ROUND) as usize;
     let years = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
@@ -115,10 +115,10 @@ pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
                     let because = Some(Said::new("knowing.because.works").with(Arg::Recipe(m.recipe)));
                     learn(k, look, tray, w.town, *idea, Heard { from: None, because, by_hand: false });
                 } else {
-                    // The best are better than the recipe says, and no town is on the mean. Nobody
-                    // forgets a trade by looking on while it is done badly.
-                    let theirs = (m.skill as f64).clamp(look.given(&LOST) * 1.5, 1.0);
-                    let skill = now.skill as f64 + (theirs - now.skill as f64) * closes;
+                    // A few are better than the recipe says, and no town is as a whole. Nobody forgets a
+                    // trade by looking on while it is done badly.
+                    let better = ((m.skill as f64).min(1.0) - now.skill as f64).max(0.0);
+                    let skill = now.skill as f64 + better * closes;
                     k.set(look.day, w.town, *idea, Known { skill: skill as f32, ..now });
                     k.done[(w.town, *idea)] = look.day;
                 }

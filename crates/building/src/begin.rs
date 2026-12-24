@@ -6,13 +6,13 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, prices, roads, water};
+use crate::{Building, given, prices, roads, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
-use facts::{Build, BuildKind};
+use facts::{Build, BuildKind, Medium};
 use land::{GroundWork, Plot, PlotWant, SiteUse};
 use market::Habit;
-use ways::{LineAsk, LinePlan};
+use ways::LineAsk;
 
 /// What a plan of this part's own brings beyond what a [`Plan`] can say.
 #[derive(Clone, Debug, Default)]
@@ -53,20 +53,17 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
     })
 }
 
-/// The link that a plan betters where it lies, if that is what it does.
-pub fn betters(look: &Look, line: &LinePlan) -> Option<LinkId> {
-    let [link] = line.on[..] else { return None };
-    look.ways.links.get(link).filter(|l| l.closed.is_none() && l.line == line.line).map(|_| link)
-}
-
 /// The whole bill, stage by stage, at the prices of today.
 pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Drawn> {
     let mut all = Drawn::default();
     let patience = cost::patience_of(look, plan.for_whom);
     if let ProjectWhat::Way { line, lanes, .. } = &plan.what {
-        // Another track beside the one that lies there is one track.
-        let lies = betters(look, line).and_then(|l| look.ways.links.get(l)).filter(|l| l.kind == line.kind).map_or(0, |l| l.lanes);
-        all.add(bill::way(look, town, line, lanes.saturating_sub(lies).max(1))?);
+        // Another track beside the one that lies there is one track; and where rails lie already,
+        // wires over them are all that an electric railway wants.
+        let under: Vec<&ways::Link> = stretch::lies_under(look, line).into_iter().map(|l| &look.ways.links[l]).collect();
+        let same = under.iter().filter(|l| l.kind == line.kind).map(|l| l.lanes).min().filter(|_| under.iter().all(|l| l.kind == line.kind));
+        let had = under.first().map(|l| l.kind).filter(|_| same.is_none());
+        all.add(bill::way(look, town, line, lanes.saturating_sub(same.unwrap_or(0)).max(1), had)?);
     } else {
         if let Some(p) = &plan.plot { all.add(bill::earth(look, town, &p.work)); }
         let (build, size) = main_part(look, &plan.what)?;
@@ -95,7 +92,7 @@ pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, 
 /// whoever has the field beside it is paid for what the road takes, and has no say.
 pub fn asks(look: &Look, plan: &Plan, works: &[GroundWork]) -> Option<(f64, bool)> {
     match &plan.what {
-        ProjectWhat::Way { line, .. } if betters(look, line).is_some() => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
+        ProjectWhat::Way { line, .. } if line.in_place => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
         _ => ground::price(look, plan.town, works, plan.for_whom),
     }
 }
@@ -171,7 +168,7 @@ fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<
 /// Outlines, lakes and everybody who stands there.
 type LaidOut = (Vec<Stake>, Vec<(u32, Ring, f32)>, Vec<GroundWork>);
 
-fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
+pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
     let mut stakes = Vec::new();
     let mut floods = Vec::new();
     let mut works = Vec::new();
@@ -192,7 +189,7 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
         }
         ProjectWhat::Homes { .. } => works.extend(plan.plot.iter().map(|p| p.work.clone())),
         ProjectWhat::Way { line, .. } => {
-            if betters(look, line).is_none() {
+            if !line.in_place {
                 let yards: Vec<Ring> = also.iter().map(|a| a.plot.edge.clone()).collect();
                 stakes = ground::stakes_along(look, line, &yards);
                 works.push(line.work.clone());
@@ -257,11 +254,11 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
 }
 
 /// Something the player puts there: no bill, no purse and nobody to ask.
-pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan) -> Project {
-    let (stakes, floods, _) = lay_out(look, &plan, &[]).unwrap_or_default();
+pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan, also: Vec<Also>) -> Project {
+    let (stakes, floods, _) = lay_out(look, &plan, &also).unwrap_or_default();
     // Its ground is entered when it is there; nothing has to be held for it before.
     let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
-    assemble(look, id, key, plan, Extra::default(), (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
+    assemble(look, id, key, plan, Extra { also, ..Extra::default() }, (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -319,25 +316,17 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
 /// How far from the first building at an end of a line the second is looked for.
 pub const BESIDE_M: f64 = 600.0;
 
-/// Another place for a project that was refused its first. False when there is none.
-pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
-    let tries = p.ground.tries as i64;
-    let named = Named::of(look.facts);
-    match &p.plan.what {
-        ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
-            let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
-            p.plan.plot = Some(plot);
-        }
-        ProjectWhat::Homes { street: None, .. } => {
-            // Without the plot it goes on from the edge of the town.
-            p.plan.plot = None;
-            return true;
-        }
-        // A road is made where it lies or not at all.
-        ProjectWhat::Way { line, .. } if betters(look, line).is_none() => {}
-        _ => return false,
-    }
+/// So many places for a station or a quay are tried before a line is given up.
+const QUAYS: i64 = 4;
+/// And each so far from the one before.
+pub const SHUNS_M: f64 = 300.0;
 
+/// Other places for whatever stands at the ends of a line, and the line between them. Without a
+/// line only the places. False when no line leads from the one to the other. It keeps away from
+/// where it was tried in vain.
+fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool {
+    let named = Named::of(look.facts);
+    let is_canal = matches!(&p.plan.what, ProjectWhat::Way { line, .. } if look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Canal));
     // First whatever stands beside it, since rails end at the gate of their station.
     let luck = look.luck(p.key, "which plot for a station").nth(tries);
     let beside = p.plan.plot.as_ref().map(|m| m.gate);
@@ -349,10 +338,13 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
         // yard, stands beside it and not where it was to stand before.
         let first = a.end.and_then(|e| gates.get(e as usize).copied().flatten());
         if let Some(b) = look.facts.builds.get(a.build) {
-            let water = named.is_harbour(a.build);
+            // The quay of a canal brings its own water.
+            let water = named.is_harbour(a.build) && !is_canal;
             let near = first.or(beside).unwrap_or(a.plot.edge.middle());
             let within = if first.is_some() { BESIDE_M } else { 1500.0 };
-            match cheapest(plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64))) {
+            let all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
+            let new = all.iter().filter(|(_, p)| !shuns.iter().any(|s| s.far(p.gate) < SHUNS_M)).cloned().collect::<Vec<_>>();
+            match cheapest(if new.is_empty() { all } else { new }) {
                 Some(plot) => a.plot = plot,
                 // Room for the platforms and none for the goods yard: then without it, unless
                 // its old place is near enough.
@@ -374,10 +366,12 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
         let ask = LineAsk {
             kind: line.kind,
             from: ends[0],
+            via: line.via.clone(),
             to: ends[1],
             use_km: brings / km,
             use_m_up: brings / km / 25.0,
-            reuse: false,
+            // As it was looked for the first time: along the old track where there is one.
+            reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Road),
             // What nobody expects to bring anything is wanted for itself.
             most: if brings > 0.0 { brings } else { f64::INFINITY },
             known: roads::known_builds(look, p.town),
@@ -386,12 +380,47 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
         let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
         p.plan.what = ProjectWhat::Way { lanes: *lanes, ends, line: Box::new(new) };
     }
+    true
+}
+
+/// Another place for a project that was refused its first. False when there is none.
+pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
+    let tries = p.ground.tries as i64;
+    let named = Named::of(look.facts);
+    match &p.plan.what {
+        ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
+            let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
+            p.plan.plot = Some(plot);
+        }
+        ProjectWhat::Homes { street: None, .. } => {
+            // Without the plot it goes on from the edge of the town.
+            p.plan.plot = None;
+            return true;
+        }
+        // A road is made where it lies or not at all.
+        ProjectWhat::Way { line, .. } if !line.in_place => {}
+        _ => return false,
+    }
+
+    // A quay can be put where no canal gets to. Whoever finds that out looks for another quay, and
+    // does not give up the canal.
+    let had = p.also.clone();
+    let mut shuns: Vec<Spot> = Vec::new();
+    let found = (0..QUAYS).any(|n| {
+        p.also = had.clone();
+        let there = ends_again(look, p, tries + n * 100, &shuns);
+        shuns.extend(p.also.iter().filter(|a| a.end.is_some()).map(|a| a.plot.gate));
+        there
+    });
+    if !found { return false; }
 
     let Some((stakes, floods, works)) = lay_out(look, &p.plan, &p.also) else { return false };
     let Some((pays, court)) = asks(look, &p.plan, &works) else { return false };
     p.stakes = stakes;
     p.floods = floods;
-    p.ground = Ground { works, pays, needs_court: court, forced: false, tries: p.ground.tries, ..Ground::default() };
+    // A court that has let a line through lets it swerve a little.
+    let forced = p.ground.forced && matches!(p.plan.what, ProjectWhat::Way { .. });
+    p.ground = Ground { works, pays, needs_court: court, forced, costs: p.ground.costs, tries: p.ground.tries, ..Ground::default() };
     true
 }
 

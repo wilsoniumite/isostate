@@ -7,12 +7,10 @@ use crate::later::Later;
 use base::*;
 use board::{EditWhat, Thing};
 use facts::{BuildKind, Catalogue, TurnsBy, Ware};
+use game::{Game, Player, Sketch};
 use land::{Shape, Use};
 use record::Sight;
-use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::sync::Arc;
-use ways::{LineAsk, LinePlan, LinePrices};
 
 /// An edit that is open on a card.
 #[derive(Clone, Debug)]
@@ -94,8 +92,8 @@ pub(crate) enum Placing {
     Town { people: u32 },
     Works { recipe: RecipeId, size: f32 },
     Public { build: BuildId, size: f32 },
-    /// Two ends, one after the other.
-    Way { kind: WayKindId, from: Option<Spot> },
+    /// From the first spot to wherever the pointer is, by those that lie between.
+    Way { kind: WayKindId, points: Vec<Spot> },
     /// Painted over the ground: ores, woods, soil and its height, and nothing else.
     Brush { stroke: Stroke, wide_m: f64, points: Vec<Spot> },
 }
@@ -155,138 +153,64 @@ pub(crate) fn painted(points: &[Spot], wide_m: f64) -> Option<Ring> {
 
 // ---------------------------------------------------------------- a way, seen before it is built
 
-/// The line that a way would take, looked for on a thread of its own.
+/// The way that lies between the spots drawn so far, looked for on a thread of its own: the same
+/// line that is laid when the edit is carried out, with its bill and what it would be good for.
 pub(crate) struct Preview {
     pub kind: WayKindId,
-    pub ends: [Spot; 2],
-    pub coming: Option<Later<Option<(LinePlan, f64)>>>,
-    /// The plan and about what it costs. None once it is known that there is none.
-    pub plan: Option<Option<(LinePlan, f64)>>,
+    /// What was asked for last. While the pointer goes on, what is shown lags a little behind.
+    pub points: Vec<Spot>,
+    pub coming: Option<Later<Option<Arc<Sketch>>>>,
+    /// None until something is known; then what lies there, or that nothing can.
+    pub plan: Option<Option<Arc<Sketch>>>,
+    /// Both ends are fixed, and it waits to be built.
+    pub done: bool,
 }
 
 impl Preview {
-    pub fn start(sight: &Arc<Sight>, kind: WayKindId, ends: [Spot; 2]) -> Preview {
-        let sight = sight.clone();
-        let coming = Later::start(move || {
-            let prices = Prices::of(&sight, ends[0])?;
-            // Every build the region knows.
-            let known = sight.facts.builds.iter().filter(|(_, b)| b.knows.iter().all(|i| prices.knows(*i))).map(|(id, _)| id).collect();
-            // Asked as `building` asks when the edit is carried out, or another line would be
-            // built than the one that was shown: the cheapest to build, whatever it costs.
-            let ask = LineAsk { kind, from: ends[0], to: ends[1], use_km: 0.0, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known };
-            let plan = sight.ways.find_line(&sight.land, &sight.facts, &ask, &prices)?;
-            let cost = prices.bill(&plan);
-            Some((plan, cost))
-        });
-        Preview { kind, ends, coming: Some(coming), plan: None }
+    pub fn start(game: Arc<Game>, sight: &Arc<Sight>, kind: WayKindId, points: Vec<Spot>, done: bool) -> Preview {
+        let mut it = Preview { kind, points: Vec::new(), coming: None, plan: None, done };
+        it.ask(game, sight, points);
+        it
+    }
+
+    /// Asks for another line. What was found last stands until this one has come.
+    pub fn ask(&mut self, game: Arc<Game>, sight: &Arc<Sight>, points: Vec<Spot>) {
+        self.points = points.clone();
+        let (sight, kind) = (sight.clone(), self.kind);
+        self.coming = Some(Later::start(move || Player::sketch(&game, &sight, kind, &points).map(Arc::new)));
+    }
+
+    pub fn sketch(&self) -> Option<&Arc<Sketch>> { self.plan.as_ref()?.as_ref() }
+
+    /// Spots along the line that is shown, for whoever lays it. The edit is worked out on the day it
+    /// takes effect, by the prices of that day, and between two crossings that cost nearly the same
+    /// it could choose the other. So it is told where the line goes: every few kilometres, wherever it
+    /// lies on the ground, since a line is held to the height of the ground where it has to go by.
+    pub fn goes_by(&self) -> Vec<Spot> {
+        const EVERY_M: f64 = 2500.0;
+        // While the last line is still being looked for, the one that is shown is another.
+        let Some(s) = self.sketch().filter(|_| self.coming.is_none()) else {
+            return self.points.get(1..self.points.len().saturating_sub(1)).unwrap_or_default().to_vec();
+        };
+        let long = s.line.length_m;
+        let on_the_ground = |at: f64| s.line.pieces.iter().any(|p| p.what == ways::PieceWhat::Level && f64::from(p.from_m) + 50.0 <= at && at <= f64::from(p.to_m) - 50.0);
+        let (mut out, mut at, mut last) = (Vec::new(), EVERY_M / 2.0, 0.0);
+        while at < long - EVERY_M / 2.0 {
+            if at - last >= EVERY_M / 2.0 && on_the_ground(at) {
+                out.extend(s.line.line.at(at).map(|x| x.0));
+                last = at;
+                at += EVERY_M;
+            } else {
+                at += 100.0;
+            }
+        }
+        out
     }
 }
 
 /// What a year's waiting is worth to most who build: a material that lasts is worth more by
 /// that much. The builder goes by the patience of whoever pays.
 const WAITING: f64 = 0.1;
-
-/// What digging and building cost about, by the board of the nearest town: goods at their
-/// price there or their cost, hours at the wage of whoever does them, lifting by whatever
-/// lifts most cheaply. The builder's own bill is made when the edit is carried out, with its
-/// interest and its ground. This one is for choosing a line and for seeing whether it is a
-/// matter of hundreds or of millions.
-struct Prices<'a> {
-    sight: &'a Sight,
-    town: TownId,
-    /// The lowest wage paid here, by the hour, and a kilowatt hour of whatever lifts.
-    wage: f64,
-    kwh: f64,
-    /// One of each build. The line finder asks for the same few many thousand times.
-    reckoned: RefCell<BTreeMap<BuildId, f64>>,
-}
-
-impl<'a> Prices<'a> {
-    fn of(sight: &'a Sight, near: Spot) -> Option<Prices<'a>> {
-        let town = crate::naming::nearest_town(sight, near)?;
-        // A wheel needs a stream, and a mill a hill: neither comes along with a line.
-        let kwh = power(sight, town, &[TurnsBy::Beast, TurnsBy::Steam, TurnsBy::Engine]);
-        Some(Prices { sight, town, wage: least_wage(sight, town), kwh, reckoned: RefCell::default() })
-    }
-    fn knows(&self, idea: IdeaId) -> bool { self.sight.board.towns_alive().any(|(t, _)| self.sight.board.knows(t, idea)) }
-
-    /// One of a build, each part of it made of what is cheapest to own: by what it costs for
-    /// each year that it lasts.
-    fn one(&self, id: BuildId) -> f64 {
-        if let Some(known) = self.reckoned.borrow().get(&id) { return *known; }
-        let it = self.reckon(id);
-        self.reckoned.borrow_mut().insert(id, it);
-        it
-    }
-    fn reckon(&self, id: BuildId) -> f64 {
-        let Some(b) = self.sight.facts.builds.get(id) else { return 0.0 };
-        let work = |hours: &[facts::Hours]| hours.iter().map(|h| h.hours * hour(self.sight, self.town, h.trade).unwrap_or(self.wage)).sum::<f64>();
-        let mut sum = work(&b.hours);
-        for part in &b.parts {
-            let ways = part.ways.iter().map(|w| {
-                let goods: Vec<Option<f64>> = w.goods.iter().map(|(g, n)| price(self.sight, self.town, *g).map(|p| p * n)).collect();
-                let out_of_reach = goods.iter().any(Option::is_none) || !w.knows.iter().all(|i| self.knows(*i));
-                let coin = goods.into_iter().flatten().sum::<f64>() + work(&w.hours) + w.power_kwh.max(0.0) * self.kwh;
-                (out_of_reach, coin / maths::annuity(WAITING, w.years.max(0.5)), coin)
-            });
-            // What nobody sells or knows how to make comes last, whatever it seems to cost.
-            sum += ways.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))).map_or(0.0, |w| w.2);
-        }
-        sum
-    }
-
-    fn bill(&self, plan: &LinePlan) -> f64 {
-        let all = &self.sight.facts;
-        let mut sum = self.metre(plan.kind) * plan.length_m;
-        for (rock, m3) in &plan.work.cut_m3 { sum += self.dig(*rock) * m3; }
-        sum += self.fill() * plan.work.fill_m3;
-        if let Some(k) = all.way_kinds.get(plan.kind) {
-            for p in &plan.pieces {
-                use ways::PieceWhat::*;
-                let (metres, up) = (f64::from(p.to_m - p.from_m).max(1.0), f64::from(p.high_m.max(0.0)));
-                let build = match p.what {
-                    Bridge => k.bridge.or(k.viaduct),
-                    Viaduct => k.viaduct.or(k.bridge),
-                    Tunnel => k.tunnel,
-                    Lock => k.lock,
-                    Ferry => k.ferry,
-                    Level | Cutting | Bank | Ford => None,
-                };
-                let Some(build) = build else { continue };
-                // A lock and a ferry are counted by the one and not by the metre.
-                sum += self.crossing(build, up) * if matches!(p.what, Lock | Ferry) { 1.0 } else { metres };
-            }
-        }
-        let strip_m2 = plan.length_m * all.way_kinds.get(plan.kind).map_or(5.0, |k| k.wide_m);
-        let middle = plan.line.0.get(plan.line.0.len() / 2).copied().unwrap_or_default();
-        sum + strip_m2 * self.ground(middle).unwrap_or(0.0)
-    }
-}
-
-impl LinePrices for Prices<'_> {
-    fn dig(&self, rock: RockId) -> f64 { self.sight.facts.rocks.get(rock).map_or(1.0, |r| r.dig_hours_m3.max(0.2)) * self.wage }
-    fn fill(&self) -> f64 { 0.5 * self.wage }
-    fn metre(&self, kind: WayKindId) -> f64 {
-        self.sight.facts.way_kinds.get(kind).map_or(0.0, |k| k.metre.iter().map(|(b, n)| n * self.one(*b)).sum())
-    }
-    fn crossing(&self, build: BuildId, high_m: f64) -> f64 {
-        let kinds = self.sight.facts.way_kinds.rows();
-        if kinds.iter().any(|k| k.ferry == Some(build)) { return self.one(build); }
-        // How high the build in the facts stands, or how far that lock lifts.
-        let usual = self.sight.facts.builds.get(build).map_or(0.0, |b| b.high_m.max(0.0));
-        if kinds.iter().any(|k| k.lock == Some(build)) { return self.one(build) * if usual > 0.0 { (high_m / usual).max(0.4) } else { 1.0 }; }
-        // The foot of a pier carries all that stands on it: a crossing of twice the height
-        // takes more than twice as much.
-        let grows = |high: f64| 1.0 + high / 10.0 + (high / 25.0) * (high / 25.0);
-        self.one(build) * grows(high_m) / grows(usual)
-    }
-    fn ground(&self, at: Spot) -> Option<f64> {
-        let tract = self.sight.land.tract_at(at)?;
-        // A field sells for about as many years' rent as people ask a tenth for waiting.
-        let rent = self.sight.board.tracts.get(tract).map_or(0.0, |t| f64::from(t.rent.max(0.0)));
-        Some(rent * 10.0 / 10_000.0)
-    }
-}
 
 /// What can turn the wheels of a works that has no stream.
 pub(crate) const IN_A_WORKS: [TurnsBy; 5] = [TurnsBy::Beast, TurnsBy::Wind, TurnsBy::Steam, TurnsBy::Engine, TurnsBy::Wire];

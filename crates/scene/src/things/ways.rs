@@ -265,7 +265,7 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
         let ProjectWhat::Way { line: plan, lanes, .. } = &p.what else { continue };
         if !plan.line.bounds().meets(&reach) { continue; }
         // One that is bettered where it lies goes on being used; nothing new is dug.
-        if plan.on.iter().any(|l| sight.ways.links.get(*l).is_some_and(|l| l.closed.is_none() && l.line == plan.line)) { continue; }
+        if plan.in_place { continue; }
         let Some(kind) = sight.facts.way_kinds.get(plan.kind) else { continue };
         let Some(course) = Course::planned(sight, plan) else { continue };
         let of = Thing::Project(*pid);

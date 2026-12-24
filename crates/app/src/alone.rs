@@ -13,6 +13,7 @@ mod edits;
 mod figures;
 mod follow;
 mod landscapes;
+mod made_ways;
 mod market;
 mod matter;
 mod mine;
@@ -62,6 +63,7 @@ static COMMANDS: [Command; 19] = [
     market::MARKET,
     taking::TAKING,
     landscapes::LINES,
+    made_ways::WAYS,
     matter::MATTER,
     showroom::SHOWROOM,
     sounds::SOUNDS,

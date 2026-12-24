@@ -19,6 +19,7 @@
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
+//! | `stretch` | a road from town to town, though gates have cut it into many links |
 //! | `water` | dams and lakes |
 //!
 //! # Its parties
@@ -52,6 +53,7 @@ mod company;
 mod ending;
 mod given;
 mod ground;
+mod hand;
 mod hearing;
 mod joins;
 mod links;
@@ -66,11 +68,14 @@ mod promote;
 mod review;
 mod roads;
 mod ruins;
+mod stretch;
 mod traffic;
 mod water;
 
 pub use given::GIVENS;
+pub use hand::{Layer, Sketch, sketch};
 pub use names::of_ways;
+pub use promote::{EndOfIt, Thought};
 
 use account::Account;
 use base::keep::Unreadable;
@@ -116,8 +121,10 @@ pub struct Building {
     nets: Vec<Net>,
     joins: Vec<Join>,
     joined: u32,
-    /// How many towns the old country has, until its roads are laid.
+    /// How many towns the old country has, until its roads are planned; and which of them are
+    /// still to be joined.
     old_towns: u32,
+    old_pairs: Vec<(TownId, TownId)>,
     /// Villages that have their lane, or were found to need none: those of lower numbers.
     lanes_to: u32,
     lanes_from: Day,
@@ -157,6 +164,14 @@ impl Building {
         Building { next: 1, old_towns: opening.towns.len() as u32, ..Building::default() }
     }
 
+    /// Every line that somebody in a town would think of today, with the sum they would do and
+    /// what would speak against it. Changes nothing: for whoever asks why there is no railway.
+    pub fn thoughts(&self, look: &Look, town: TownId) -> Vec<Thought> {
+        let mut told = Vec::new();
+        self.promote(look, town, Some(&mut told));
+        told
+    }
+
     pub(crate) fn new_id(&mut self) -> ProjectId {
         self.next = self.next.max(1) + 1;
         ProjectId(self.next - 1)
@@ -170,7 +185,7 @@ impl Building {
     fn look_for_lines(&mut self, look: &Look, tray: &mut Tray) {
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "a line worth laying")).map(|t| t.0).collect();
         let me = &*self;
-        let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t)).collect();
+        let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t, None)).collect();
         for f in found {
             for (kind, guess) in f.first { self.over.entry(kind).or_insert(guess); }
             for (key, looked) in f.looked {
@@ -178,19 +193,27 @@ impl Building {
                 self.looked.insert(key, looked);
             }
             let Some((venture, payer, cost)) = f.venture else { continue };
-            match payer {
-                Payer::Company => { self.undertake(look, venture, tray); }
-                Payer::State => {
-                    let Some(purse) = prices::purse_of(look.books, Party::State, venture.home) else { continue };
-                    // The county puts some of its coin into one great road, and borrows the rest
-                    // on its taxes.
-                    let leg = venture.leg;
-                    let own = Coin::from_f64(leg.cost).min(look.books.coin(purse).share(look.given(&given::COUNTY_ROAD)));
-                    if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { continue; }
-                    let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
-                    let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
-                    if let Some(id) = self.begin(look, plan, begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) }, tray) { self.leg_towns.insert(id, leg.towns); }
-                }
+            self.take_up(look, venture, payer, cost, tray);
+        }
+    }
+
+    /// A company or the county begins with a line that looks worth its cost. False when they have
+    /// not the coin for it, or are not likely to find it.
+    pub(crate) fn take_up(&mut self, look: &Look, venture: company::Venture, payer: Payer, cost: f64, tray: &mut Tray) -> bool {
+        match payer {
+            Payer::Company => self.undertake(look, venture, tray),
+            Payer::State => {
+                let Some(purse) = prices::purse_of(look.books, Party::State, venture.home) else { return false };
+                // The county puts some of its coin into one great road, and borrows the rest
+                // on its taxes.
+                let leg = venture.leg;
+                let own = Coin::from_f64(leg.cost).min(look.books.coin(purse).share(look.given(&given::COUNTY_ROAD)));
+                if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { return false; }
+                let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
+                let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
+                let Some(id) = self.begin(look, plan, begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) }, tray) else { return false };
+                self.leg_towns.insert(id, leg.towns);
+                true
             }
         }
     }
