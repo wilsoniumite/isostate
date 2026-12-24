@@ -263,6 +263,8 @@ well:
   (`fields/plan.rs`, `hand_out`). Woods stay now, but an orchard or a pasture may still change places.
 * When the calendar runs fast a field is ploughed in a few seconds and the team moves on by a band
   at a time. It does not glide.
+* Whoever looks back at an earlier day sees the fields as a usual year has them, with stooks and hay but
+  with nobody in them: the board of that day is not kept, only that of the year's end (`game/past.rs`).
 * `iso-run view --as-if 1965,combine,sprayer` draws the land as if its farms had such machines. Nothing
   later than horses has been seen in a game that came there by itself.
 

@@ -37,10 +37,12 @@ pub(crate) fn is_south(t: &Tract) -> bool {
     !(3..=9).contains(&warmest)
 }
 
-/// Is the season to be drawn the one of the day itself, and not one held still?
+/// Does the board tell of the day that is to be drawn? Not where the season is held still, and not
+/// where somebody looks at an earlier day: then it is the board of the kept year after it
+/// (`game::past`), and in July it would say how much snow lay in the next January.
 pub(crate) fn is_today(sight: &Sight, when: When) -> bool {
     let off = (sight.day.of_year() as f32 / DAYS as f32 - when.season).abs();
-    off.min(1.0 - off) < 0.04
+    off.min(1.0 - off) < 0.04 && (sight.board.day.0 - sight.day.0).abs() < 12
 }
 
 /// A field on a day: what it is covered with, and how high that stands, in metres as in life.
