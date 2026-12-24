@@ -44,7 +44,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | in (24 Dec). A first game still takes minutes to begin: row 15 |
 | 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | being built |
 | 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | in (24 Dec): 32 real things within three times. Goods still weigh too little against wages: with `true_bills` |
-| 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | brief written (`quick`), when the first twelve are in |
+| 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | being built (`quick`) |
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | being built (`start_later`) |
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | in (24 Dec): none are lived any more unless `--before` asks for them |
 | 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
