@@ -97,7 +97,7 @@ pub(crate) fn lent_on(look: &Look, town: TownId, build: Option<BuildId>) -> f64 
 /// The same for what is planned or rising: a house, a way or a plant.
 pub(crate) fn plan_haste(look: &Look, line: &ProjectLine) -> f64 {
     match &line.what {
-        ProjectWhat::Homes { .. } => haste(look, &given::HASTE_HOUSES),
+        ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } => haste(look, &given::HASTE_HOUSES),
         ProjectWhat::Way { .. } => haste(look, &given::HASTE_WAY),
         ProjectWhat::Ground { .. } => haste(look, &given::HASTE_GROUND),
         _ => lent_on(look, line.town, build_of(line)),
@@ -133,6 +133,7 @@ pub(crate) fn build_of(line: &ProjectLine) -> Option<BuildId> {
     match &line.what {
         ProjectWhat::Plant { build, .. }
         | ProjectWhat::Homes { build, .. }
+        | ProjectWhat::Farmhouse { build, .. }
         | ProjectWhat::Public { build, .. }
         | ProjectWhat::Ground { build, .. }
         | ProjectWhat::Dam { build, .. }

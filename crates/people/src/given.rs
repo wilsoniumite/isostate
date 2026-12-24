@@ -109,6 +109,13 @@ base::givens! { pub GIVENS:
     /// What a house of one's own is worth beyond the sum: nobody can put its people out in a bad year, nor tell
     /// them what to plant behind it. As a share of the rent.
     OWN_MASTER = 0.15, "share", Chosen, "a guess: rents were behind in one year of six or so, and whoever is put out loses about the rent of a year";
+    /// What people would give for a room with boards, a pane and a chimney beside one of logs or clay with a hole
+    /// for the smoke, as a part of the rent of the first.
+    CABINS_ARE_WORSE = 0.4, "share", Chosen, "a guess: whoever could left the cabin within ten to twenty years";
+    /// Of the price of a house, what has to be paid on the day where nobody lends more.
+    ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
+    /// Years over which the rest is paid off.
+    PAID_OFF_YEARS = 14.0, "years", Unchecked, "from memory: the first building societies wound up when every member had his house, after some ten to fifteen years";
     /// Years that a tenant can count on ground that he has let to him.
     LEASE_LEFT = 6.0, "years", Chosen, "a guess: a sixth of the leases end in a year (LEASES_END in fields)";
     /// Of the homes that would be better off with a house of their own, those that come to it within a year.

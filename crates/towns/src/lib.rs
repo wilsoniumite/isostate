@@ -467,6 +467,7 @@ impl Part for Towns {
                 Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
                 Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
                 Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
+                Call::Built { what: ProjectWhat::Farmhouse { build, tract, count, storeys }, town, .. } => if let Some(town) = self.standing(*town) { self.farmhouse_stands(look, town, *build, *tract, *count, *storeys, tray); },
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}
             }

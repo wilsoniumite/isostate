@@ -32,7 +32,7 @@ pub(crate) fn of(c: &Ctx, t: Thing) -> Option<Icon> {
             w.plant.or_else(|| w.parts.last().map(|p| p.0)).and_then(build).or_else(made)?
         }
         Thing::Project(x) => match &b.projects.get(x)?.what {
-            ProjectWhat::Plant { build: k, .. } | ProjectWhat::Homes { build: k, .. } | ProjectWhat::Public { build: k, .. } | ProjectWhat::Ground { build: k, .. } | ProjectWhat::Dam { build: k, .. } | ProjectWhat::Net { build: k, .. } => build(*k)?,
+            ProjectWhat::Plant { build: k, .. } | ProjectWhat::Homes { build: k, .. } | ProjectWhat::Farmhouse { build: k, .. } | ProjectWhat::Public { build: k, .. } | ProjectWhat::Ground { build: k, .. } | ProjectWhat::Dam { build: k, .. } | ProjectWhat::Net { build: k, .. } => build(*k)?,
             ProjectWhat::Way { .. } => "good.building_work".to_string(),
             ProjectWhat::Bore { .. } => "build.borehole_metre".to_string(),
         },

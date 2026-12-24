@@ -242,7 +242,8 @@ impl People {
                     };
                     let went = match (r.from, r.why) {
                         (Party::Group(g), Why::Rent) => Some((g, Flow::Rent(r.coin))),
-                        (Party::Group(g), Why::Tax | Why::Relief) => Some((g, Flow::Gave(r.coin))),
+                        // What is paid off on a house is no more there to live on than a tax.
+                        (Party::Group(g), Why::Tax | Why::Relief | Why::Repaid) => Some((g, Flow::Gave(r.coin))),
                         _ => None,
                     };
                     came.into_iter().chain(went)
@@ -543,6 +544,14 @@ impl Part for People {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
                 Call::TownGone { town, into } => ended.push((*town, *into)),
+                Call::Failed { who: Party::Group(id), to, pledge: Some(books::Pledge::Houses(street)) } => {
+                    let id = self.now(*id);
+                    if let Some(g) = self.group(id) { roofs::loses_house(look, g, *street, *to, tray); }
+                }
+                Call::Built { for_whom: Party::Group(id), what, .. } | Call::GivenUp { for_whom: Party::Group(id), what, .. } => {
+                    let id = self.now(*id);
+                    if let Some(g) = self.group_mut(id) { roofs::built(look, g, what, matches!(call, Call::Built { .. })); }
+                }
                 Call::District { tract, from: Some(from), to } => {
                     let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
                     let people = look.board.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64);

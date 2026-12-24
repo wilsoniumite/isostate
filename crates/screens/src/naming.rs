@@ -208,7 +208,7 @@ impl<'a> Names<'a> {
         use board::ProjectWhat::*;
         let p = self.sight?.board.projects.get(id)?;
         let what = match &p.what {
-            Plant { build, .. } | Homes { build, .. } | Public { build, .. } | Ground { build, .. } | Dam { build, .. } | Net { build, .. } => Arg::Build(*build),
+            Plant { build, .. } | Homes { build, .. } | Farmhouse { build, .. } | Public { build, .. } | Ground { build, .. } | Dam { build, .. } | Net { build, .. } => Arg::Build(*build),
             Way { line, .. } => Arg::WayKind(line.kind),
             Bore { .. } => Arg::Phrase(Word::new("name.bore")),
         };

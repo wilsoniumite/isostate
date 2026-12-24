@@ -33,7 +33,7 @@ pub fn radius_m(look: &Look, town: TownId) -> f64 {
 pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
     Some(match what {
         ProjectWhat::Plant { build, size, .. } => (*build, *size as f64),
-        ProjectWhat::Homes { build, count, storeys, .. } => {
+        ProjectWhat::Homes { build, count, storeys, .. } | ProjectWhat::Farmhouse { build, count, storeys, .. } => {
             // The facts give a house at the middle of its storeys, and more of them are more
             // of the same.
             let b = look.facts.builds.get(*build)?;
@@ -220,7 +220,7 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
                 works.push(p.work.clone());
             }
         }
-        ProjectWhat::Homes { .. } => works.extend(plan.plot.iter().map(|p| p.work.clone())),
+        ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } => works.extend(plan.plot.iter().map(|p| p.work.clone())),
         ProjectWhat::Way { line, .. } => {
             if !line.in_place {
                 let yards: Vec<Ring> = also.iter().map(|a| a.plot.edge.clone()).collect();

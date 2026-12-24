@@ -616,7 +616,8 @@ pub struct GroupLine {
     pub rest: f32,
 }
 
-/// A house that a family can put up by itself, out of what lies on its ground.
+/// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a
+/// joiner.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CabinLine {
     pub build: BuildId,
@@ -637,6 +638,11 @@ pub struct CabinLine {
     pub years: f32,
     /// It is laid of earth, which nobody digs in a frost.
     pub of_earth: bool,
+    /// Pounds for one that is had from a mason and a joiner, and those that keep it up for a year. Nought for
+    /// what a family puts up by itself: that costs it hours.
+    pub coin: f32,
+    pub keep_coin: f32,
+    pub storeys: u8,
 }
 
 /// Houses that stand on the farms of a town.

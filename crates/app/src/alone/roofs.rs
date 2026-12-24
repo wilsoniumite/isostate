@@ -89,6 +89,19 @@ fn count(world: &World, facts: &facts::Catalogue, towns: bool, kinds: bool) {
     let dead: f64 = board.towns_alive().map(|(t, _)| died(t, "no_roof")).sum();
     let cold: f64 = board.towns_alive().map(|(t, _)| died(t, "cold")).sum();
     println!("    died within a year for want of a roof {dead:.0}, of cold {cold:.0}");
+    // What stands on houses that somebody bought to live in, and how it is paid off.
+    let books = world.books();
+    let (mut many, mut owed, mut behind) = (0, 0.0, 0);
+    for (g, _) in board.groups_alive() {
+        for d in books.owes(Party::Group(g)).into_iter().map(|d| books.deal(d)).filter(|d| d.ended.is_none()) {
+            let books::Terms::Loan { owed: o, against: books::Pledge::Houses(_), .. } = &d.terms else { continue };
+            (many, owed, behind) = (many + 1, owed + o.to_f64(), behind + (d.missed > 0) as u32);
+        }
+    }
+    let offered: usize = board.houses_for_sale.iter().map(|(_, l)| l.len()).sum();
+    let mut prices: Vec<f32> = board.houses_for_sale.iter().flat_map(|(_, l)| l.iter().map(|h| h.price / h.rooms.max(0.1))).collect();
+    prices.sort_by(f32::total_cmp);
+    println!("    {many} loans of {owed:.0} pounds stand on houses, {behind} of them behind; {offered} rows are for sale, at {:.2} pounds a room in the middle", prices.get(prices.len() / 2).copied().unwrap_or(0.0));
     // Rooms in the streets, and houses on the farms.
     let (mut rooms, mut empty, mut own) = ([0.0f64; 2], [0.0f64; 2], [0.0f64; 2]);
     for (id, s) in land.streets.iter().filter(|(_, s)| s.gone.is_none()) {
@@ -115,8 +128,8 @@ fn count(world: &World, facts: &facts::Catalogue, towns: bool, kinds: bool) {
     for (t, h) in &of {
         let line = &board.towns[*t];
         println!("  {:<18} {}, rooms {} with {} empty, {} died of no roof, sale {}", line.name, h.line(), line.rooms, line.rooms_empty, died(*t, "no_roof").round(), board.houses_for_sale.get(*t).map_or(0, |l| l.len()));
-        for c in board.cabins.get(*t).into_iter().flatten().take(2) {
-            println!("        could build {}: {:.0} hours, {:.0} a year to keep, {:.2} pounds a year colder, {:.0} years", facts.builds[c.build].name, c.hours, c.keep, c.colder, c.years);
+        for c in board.cabins.get(*t).into_iter().flatten() {
+            println!("        could build {}: {:.0} hours or {:.2} pounds, {:.0} a year to keep, {:.2} pounds a year colder, {:.0} years", facts.builds[c.build].name, c.hours, c.coin, c.keep, c.colder, c.years);
         }
         for (_, v) in board.villages.iter().filter(|(_, v)| v.stands() && v.town == Some(*t) && v.roofless > 0).take(6) {
             println!("        {}: {} in its lanes, {} on the farms, {} without a roof", v.name, v.people, v.on_farms, v.roofless);

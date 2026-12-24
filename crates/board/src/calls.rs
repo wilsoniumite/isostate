@@ -176,6 +176,9 @@ pub enum ProjectWhat {
     /// that it is after: its shaft has to get there before it brings up a tonne.
     Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId> },
     Homes { build: BuildId, street: Option<StreetId>, plan: StreetPlan, count: u32, storeys: u8 },
+    /// Houses among the fields of a tract, for those who farm there ([`land::Tract::homes`]). They stand on
+    /// ground that is theirs already.
+    Farmhouse { build: BuildId, tract: TractId, count: u32, storeys: u8 },
     Way { line: Box<LinePlan>, lanes: u8, ends: [Spot; 2] },
     Public { build: BuildId, size: f32 },
     /// Drains, ditches, terraces, walls along a river.

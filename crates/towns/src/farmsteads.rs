@@ -117,7 +117,6 @@ fn on_tract(look: &Look, town: TownId, tract: TractId, id: BuildId, b: &Build, c
     // What went into it once goes into it again, piece by piece, as long as somebody lives there.
     keep += b.hours.iter().map(|h| h.hours).sum::<f64>() / years * 0.5;
     let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, g); gj * comfort.gj + hot * comfort.hot };
-    const COTTAGE: [f64; 2] = [1.0, 1.2];
     Some(CabinLine {
         build: id,
         material,
@@ -130,6 +129,9 @@ fn on_tract(look: &Look, town: TownId, tract: TractId, id: BuildId, b: &Build, c
         colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
         years: years as f32,
         of_earth: of_earth || of_turf,
+        coin: 0.0,
+        keep_coin: 0.0,
+        storeys: b.storeys[0].clamp(1, 255) as u8,
     })
 }
 
@@ -184,8 +186,26 @@ fn could_build(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<CabinL
     let mut out: Vec<CabinLine> = look.facts.builds.iter().filter(|(_, b)| b.own_hands && b.kind == BuildKind::Home && b.rooms > 0.0).filter_map(|(x, b)| on_tract(look, id, tract, x, b, comfort)).collect();
     out.sort_by(|a, b| a_room(a).total_cmp(&a_room(b)).then(a.build.cmp(&b.build)));
     out.truncate(KINDS);
+    // And what a mason and a joiner would put there: the best of the smaller houses and of the larger ones
+    // that have ground about them.
+    let sky = Sky::of(&look.land.tracts[tract]);
+    let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, look.givens); gj * comfort.gj + hot * comfort.hot };
+    for rooms in [2.0..=4.0f32, 5.0..=9.0] {
+        let fits = |h: &&Home| rooms.contains(&h.rooms) && look.facts.builds[h.build].yard_m2 >= 200.0;
+        let Some(h) = me.towns[id].homes.iter().filter(fits).min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)).then(a.build.cmp(&b.build))) else { continue };
+        let b = &look.facts.builds[h.build];
+        out.push(CabinLine {
+            build: h.build, material: h.wall, tract, rooms: h.rooms, hours: 0.0, keep: 0.0, buys: Vec::new(),
+            warm: warm(b.leaks_warmth, b.weighs_t_m2) as f32, colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
+            years: h.years, of_earth: false, coin: h.cost, keep_coin: h.keep, storeys: h.storeys,
+        });
+    }
     out
 }
+
+/// How much warmth a room of a brick cottage loses, and what its walls weigh on each square metre: what others
+/// are held against.
+const COTTAGE: [f64; 2] = [1.0, 1.2];
 
 impl Towns {
     /// Once a week each town looks round its farms.
@@ -212,6 +232,14 @@ impl Towns {
         }
     }
 
+    /// The masons have finished houses for somebody who farms here.
+    pub(crate) fn farmhouse_stands(&self, look: &Look, town: TownId, build: BuildId, tract: TractId, count: u32, storeys: u8, tray: &mut Tray) {
+        let homes = &self.towns[town].homes;
+        let material = homes.iter().find(|h| h.build == build && h.storeys == storeys).or_else(|| homes.iter().find(|h| h.build == build)).and_then(|h| h.wall);
+        let houses = Houses { build, material, built: look.day.year(), storeys, count, empty: 0, own: 0, owner: Party::Farms(town), worn: [0; 2] };
+        tray.ground(Party::Farms(town), NO_ANSWER, GroundAct::OnFarm { tract, what: OnFarm::Put(houses) });
+    }
+
     /// In so many rooms on its farms somebody lives. The others stand empty: where there are more than are
     /// needed, and of those the worst.
     pub(crate) fn farms_lived_in(&self, look: &Look, today: &Today, town: TownId, rooms: f64, tray: &mut Tray) {
@@ -227,7 +255,8 @@ impl Towns {
         }
         // Somebody moves in where houses are lacking, or out where there are too many.
         let mut more = rooms - lived;
-        rows.sort_by(|a, b| (if more > 0.0 { b.lack.total_cmp(&a.lack) } else { a.lack.total_cmp(&b.lack) }).then(a.tract.cmp(&b.tract)).then(a.row.cmp(&b.row)));
+        // The better house first when they move in, and the cabin first when they move out.
+        rows.sort_by(|a, b| (if more > 0.0 { b.lack.total_cmp(&a.lack).then(b.each.total_cmp(&a.each)) } else { a.each.total_cmp(&b.each).then(a.lack.total_cmp(&b.lack)) }).then(a.tract.cmp(&b.tract)).then(a.row.cmp(&b.row)));
         for r in rows {
             let h = &look.land.tracts[r.tract].homes[r.row];
             let n = (more.abs() / r.each.max(0.1) + 0.5).floor() as u32;
