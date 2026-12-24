@@ -314,6 +314,9 @@ pub struct Good {
     pub travels: Travels,
     /// Which wants it serves, and how much of a want one measure gives.
     pub serves: Bill,
+    /// The most of a want that can come of this one good, as a share, for each that it serves: a man
+    /// needs shoes, and they are no coat. Left out: all of it.
+    pub at_most: Option<f64>,
     /// Something a home keeps and uses for years: how many. Nought for what is used up.
     pub lasts_years: f64,
     /// What has to be in the home first: a stove, a pipe, a wire.
@@ -877,6 +880,8 @@ pub struct Want {
     pub least: f64,
     /// As much as anybody has a use for in a year. Every want has an end.
     pub enough: f64,
+    /// How much more of it is enough for whoever does a year of the heaviest work, as a share.
+    pub by_work: f64,
     /// How soon it is worth less as one has more: 1 is even, 3 is quickly.
     pub sates: f64,
     /// Its weight in what is left of a purse after the least is bought.

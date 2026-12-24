@@ -265,6 +265,15 @@ base::givens! { pub GIVENS:
     /// Food beside the least under which people are said to go hungry. One who is a hair under it
     /// may live to be old, and is nobody's hungry man.
     HUNGRY_UNDER = 0.93, "share", Unchecked, "from memory: hunger is reported where people have under 1,900 kilocalories a day for long; the least of wants.toml is 2,050";
+    /// The share of a day's work that a body can do on the least that keeps it alive.
+    TIRED = 0.7, "share", Unchecked, "from memory of R. W. Fogel: of the poorest fifth in England about 1790 most had the strength for a few hours of light work a day";
+    /// Food beside the least from which nobody is tired for want of it.
+    RESTED = 1.25, "ratio", Unchecked, "some 2,400 kilocalories a day, near what labouring families of 1750 had, whose hours are those that the recipes tell";
+    /// Units of good food a year at which somebody is as well fed as his bread says. With none of it he
+    /// is worse off, with much better.
+    GOOD_TABLE = 0.4, "units a year", Chosen, "a guess: what a labourer of 1750 has, some 20 kg of meat with milk and cheese";
+    /// How much better he can be fed by it as sickness sees it.
+    TABLE_HELPS = 0.2, "share", Chosen, "a guess: meat and milk against rickets, wasting and the fevers that find the thin";
     /// Weeks over which a body forgets what it ate.
     BODY_WEEKS = 8.0, "weeks", Chosen, "a guess: two months of fat";
     /// How much likelier the young and the old die without any fire.

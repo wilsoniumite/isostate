@@ -476,6 +476,7 @@ palerock = "#c4bba8"
 "good.advice_by_wire" = "dividers"
 # ------------------------------------------------------------------ what people want
 "want.food" = "loaf"
+"want.table" = "ham"
 "want.warmth" = "fire"
 "want.room" = "home"
 "want.clothes" = "shirt red"

@@ -42,6 +42,7 @@ pub(crate) struct Kit {
     pub crafts: Vec<RecipeId>,
     pub digs: Vec<RecipeId>,
     pub food: Option<usize>,
+    pub table: Option<usize>,
     pub warmth: Option<usize>,
     pub room: Option<usize>,
     pub care: Option<usize>,
@@ -64,6 +65,8 @@ pub(crate) struct WantKit {
     pub order: u32,
     pub least: f64,
     pub enough: f64,
+    /// How much more is enough for whoever does the heaviest work.
+    pub by_work: f64,
     pub by_cold: f64,
     pub young: f64,
     pub old: f64,
@@ -113,6 +116,8 @@ pub(crate) struct HomeGood {
     pub serves: Vec<(usize, f64)>,
     /// Which of them it is bought for until prices show better ([`crate::shelf::Offer::main`]).
     pub first: u8,
+    /// The most of a want that can come of it, as a share.
+    pub at_most: f64,
     pub lasts: f64,
     /// Spoils within days, so it is eaten or enjoyed when it is bought.
     pub fresh: bool,
@@ -197,6 +202,7 @@ impl Kit {
                     order: w.order,
                     least,
                     enough,
+                    by_work: w.by_work,
                     by_cold: w.by_cold,
                     young: w.young,
                     old: w.old,
@@ -277,6 +283,7 @@ impl Kit {
                 ware: all.ware(Ware::Good(id)),
                 serves,
                 first: first as u8,
+                at_most: g.at_most,
                 lasts: g.lasts_years,
                 fresh: g.lasts_years <= 0.0 && g.spoils_a_day > keeps_from,
                 spoils: g.spoils_a_day,
@@ -379,6 +386,7 @@ impl Kit {
         Kit {
             milk,
             food: want("food"),
+            table: want("table"),
             warmth: want("warmth"),
             room: want("room"),
             care: want("care"),
@@ -411,6 +419,12 @@ impl Kit {
     }
     pub fn trade(&self, trade: TradeId) -> &TradeKit {
         &self.trades[trade.index()]
+    }
+    /// How much of what these people do all day is strength, 0 to 1. Whoever has no trade and no field
+    /// sits, or goes about the house.
+    pub fn strength_of(&self, lives: LivesOn, trade: Option<TradeId>) -> f64 {
+        let trade = trade.or(if lives == LivesOn::Land { self.field } else { None });
+        trade.map_or(0.0, |t| self.trade(t).strength)
     }
     /// What somebody of this trade lives on.
     pub fn lives(&self, trade: Option<TradeId>) -> LivesOn {

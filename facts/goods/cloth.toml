@@ -1514,6 +1514,7 @@ weight_kg = 1.0
 bulk_m3 = 0.007
 travels = "boxed"
 serves = { clothes = 0.4 }
+at_most = 0.25
 novelty = true
 wikipedia = "Shoe"
 mark = "unchecked"

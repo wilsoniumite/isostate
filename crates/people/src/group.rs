@@ -77,11 +77,31 @@ pub(crate) struct WantNow {
     pub dear: f32,
     /// Pounds a year set aside for it by a group that cannot buy the least of everything.
     pub coin: f32,
+    /// How much more than for others is enough for them: heavy work makes hungry.
+    pub hard: f32,
+    /// Units of it that come along with what is bought for other wants: what bacon fills.
+    pub aside: f32,
+    /// Units that come for nothing: a walk in the park, a hot dinner out of what is in the house.
+    pub free: f32,
 }
+
+impl WantNow {
+    /// Of what comes for nothing, as much as takes the place of something bought. People want a
+    /// change: whoever goes to church still goes to the fair, and buys half of what he would have.
+    pub fn instead(&self, plan: f64) -> f64 { (self.free as f64).min(plan * AT_MOST_FREE) }
+    /// The share of the plan that has to be bought for the want itself.
+    pub fn to_buy(&self) -> f64 {
+        let plan = self.plan as f64;
+        if plan > 0.0 { ((plan - self.aside as f64 - self.instead(plan)) / plan).clamp(0.0, 1.0) } else { 1.0 }
+    }
+}
+
+/// The most of what somebody has of a want that what comes for nothing makes up. A guess.
+const AT_MOST_FREE: f64 = 0.5;
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0 }
+        WantNow { heads: 0.0, plan: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0 }
     }
 }
 

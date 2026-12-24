@@ -119,6 +119,8 @@ pub struct Good {
     pub spoils_a_day: f64,
     pub travels: Travels,
     pub serves: Vec<(WantId, f64)>,
+    /// The most of a want that can come of it, as a share. 1 for nearly everything.
+    pub at_most: f64,
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
@@ -355,6 +357,7 @@ pub struct Want {
     pub order: u32,
     pub least: f64,
     pub enough: f64,
+    pub by_work: f64,
     pub sates: f64,
     pub weight: f64,
     pub by_cold: f64,

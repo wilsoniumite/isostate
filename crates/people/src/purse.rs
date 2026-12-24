@@ -146,6 +146,9 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     for ((now, want), aisle) in g.wants.iter_mut().zip(&ctx.kit.wants).zip(&town.shelf.aisles) {
         now.heads = ((young * want.young + grown + old * want.old) * aisle.cold) as f32;
     }
+    // Whoever works with his back eats more before he has enough.
+    let strength = ctx.kit.strength_of(g.kind.lives, g.kind.trade);
+    for (now, want) in g.wants.iter_mut().zip(&ctx.kit.wants) { now.hard = (1.0 + want.by_work * strength) as f32; }
     // A house of twelve rooms wants more hands than one of three.
     if let Some(w) = ctx.kit.home_things {
         g.wants[w].heads *= g.large_house(ctx.given(&HOUSE_ROOMS)) as f32;
@@ -163,7 +166,7 @@ pub(crate) fn units(want: &WantKit, now: &WantNow, ln_worth: f64, poor: bool, ne
     if poor && want.least > 0.0 && !needed {
         return (0.0, 0.0);
     }
-    let all = want.enough * heads * want.share(ln_worth + ln_more + want.scale);
+    let all = want.enough * heads * now.hard as f64 * want.share(ln_worth + ln_more + want.scale);
     if poor && need > 0.0 {
         // Not enough for the least of everything: as much as was set aside for this buys.
         return ((now.coin as f64 / least.max(1e-12)).min(need), 0.0);
@@ -256,7 +259,9 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
                 .map(|w| {
                     let (a, now) = (&shelf.aisles[w], &g.wants[w]);
                     let (u, more) = units(&kit.wants[w], now, ln_worth, false, shelf.needs(kit, w, a.least), a.least, a.ln_more + ln_dear(now));
-                    u * a.least * now.dear.max(1.0) as f64 + more * a.more * now.dear as f64
+                    // What comes for nothing need not be bought. What comes along with something else
+                    // is in the price of that.
+                    u * a.least * now.dear.max(1.0) as f64 + more * a.more * now.dear as f64 - now.instead(more) * a.more * now.dear as f64
                 })
                 .sum()
         };
@@ -280,6 +285,21 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
         } else {
             0.0
         };
+    }
+    comes_along(town, g);
+}
+
+/// What of each want comes with the things that are bought for others, so that nobody buys bread
+/// for what the bacon has filled already. Twice round, since what need not be bought brings nothing
+/// along.
+fn comes_along(town: &Town, g: &mut Group) {
+    let mut bought: Vec<f64> = g.wants.iter().map(|w| w.plan as f64).collect();
+    for _ in 0..2 {
+        let along: Vec<f64> = (0..bought.len()).map(|b| bought.iter().enumerate().filter(|(w, _)| *w != b).map(|(w, n)| n * town.shelf.along(w, b)).sum()).collect();
+        for ((now, n), aside) in g.wants.iter_mut().zip(&mut bought).zip(along) {
+            now.aside = aside as f32;
+            *n = now.plan as f64 * now.to_buy();
+        }
     }
 }
 

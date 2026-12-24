@@ -50,7 +50,7 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 4] {
     let kit = ctx.kit;
     // Food. Well fed is a good deal more than not starving.
     let fed = g.body as f64;
-    let thin = ((ctx.given(&WELL_FED) - fed) / (ctx.given(&WELL_FED) - 1.0)).clamp(0.0, 1.0);
+    let thin = ((ctx.given(&WELL_FED) - crate::using::nourished(ctx, g)) / (ctx.given(&WELL_FED) - 1.0)).clamp(0.0, 1.0);
     let starving = if fed < 1.0 { ctx.given(&HUNGER_KILLS) * maths::pow(1.0 - fed, 1.5) } else { 0.0 };
     let food = 1.0 + ctx.given(&THIN) * thin;
     // Warmth: less than twice the least a body can bear.

@@ -9,7 +9,7 @@ use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening::{self, ages};
 use crate::purse::{heads, set_worth, units};
-use crate::shelf::cube;
+use crate::shelf::{cube, parts};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
@@ -147,9 +147,11 @@ impl Folk {
                     (m == w && pull > 0.0 && gives > 0.0).then_some((h, pull, gives))
                 })
                 .collect();
-            let (all, all_least) = pulls.iter().fold((0.0, 0.0), |s, p| (s.0 + p.1, s.1 + cube(p.1)));
-            for (h, pull, gives) in pulls {
-                let much = (more * pull / all + least * cube(pull) / all_least) / gives;
+            let most = |h: usize| kit.goods[h].at_most;
+            let liked = parts(&pulls.iter().map(|p| (p.1, most(p.0))).collect::<Vec<_>>());
+            let plain = parts(&pulls.iter().map(|p| (cube(p.1), most(p.0))).collect::<Vec<_>>());
+            for (n, (h, _, gives)) in pulls.into_iter().enumerate() {
+                let much = (more * liked[n] + least * plain[n]) * now.to_buy() / gives;
                 if much > 0.0 { put(h, much, &mut run); }
             }
         }

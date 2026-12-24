@@ -87,7 +87,10 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let fill = crate::own::fill(ctx, g);
     // What is left of each want is eaten, burnt or worn, as far as it is there.
     let mut had = vec![0.0f64; kit.wants.len()];
-    for (w, want) in kit.wants.iter().enumerate() {
+    // Bread comes last: by then it is known what the bacon and the beer have filled.
+    let last = |w: &usize| Some(*w) == kit.food;
+    let order = (0..kit.wants.len()).filter(|w| !last(w)).chain((0..kit.wants.len()).filter(last));
+    for (w, want) in order.map(|w| (w, &kit.wants[w])) {
         let season = town.shelf.aisles.get(w).map_or(1.0, |a| a.season);
         let now = &mut g.wants[w];
         // Whatever the plan was, nobody goes short of the least while it lies in the house;
@@ -97,10 +100,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         let least = if Some(w) == kit.food && g.own.food > 0.0 { least.max(fill * g.own.food as f64) } else { least };
         let plan = f64::max(now.plan as f64, least) * season * WEEK;
         let given = from_things[w] * WEEK;
-        let fresh = (now.fresh as f64).min((plan - given).max(0.0));
+        // What has come of it this week with things that were eaten for another want.
+        let along = if last(&w) { had[w] } else { 0.0 };
+        let fresh = (now.fresh as f64).min((plan - given - along).max(0.0));
         // A month of a school of music is not enjoyed in one evening: the rest carries over.
         now.fresh = if Some(w) == kit.food { 0.0 } else { (now.fresh as f64 - fresh) as f32 };
-        let left = (plan - given - fresh).max(0.0);
+        let left = (plan - given - along - fresh).max(0.0);
         let mut there = 0.0;
         for &h in &want.goods {
             if kit.goods[h as usize].lasts <= 0.0
@@ -133,12 +138,13 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
     // A roof is had while one lives under it. Nobody buys it by the week.
     if let Some(room) = kit.room { had[room] = g.rooms as f64 * WEEK; }
-    // A walk in the park, a Sunday in church and a borrowed book come on top of what is bought, for
-    // those who live in the town itself.
+    // A walk in the park, a Sunday in church and a borrowed book cost those nothing who live in the
+    // town itself, and some of what they would have bought they do without.
     if let Some(p) = kit.pleasure {
         let in_town = 1.0 - ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
-        had[p] += town.treats * in_town * g.wants[p].heads as f64 * WEEK;
+        g.wants[p].free = (town.treats * in_town * g.wants[p].heads as f64) as f32;
     }
+    for (had, now) in had.iter_mut().zip(&g.wants) { *had += now.free as f64 * WEEK; }
     for (w, now) in g.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }
@@ -185,6 +191,21 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             tray.book(g.party(), TAG_USE, BookAct::Run { store, takes, gives: Vec::new(), why });
         }
     }
+}
+
+/// The share of a day's work that somebody can do on what he has eaten. A body that has only the
+/// least lies down early; from a quarter more nobody notices it.
+pub(crate) fn fit(ctx: &Ctx, g: &Group) -> f64 {
+    let (fed, tired) = (g.body as f64, ctx.given(&TIRED));
+    if fed >= 1.0 { maths::lerp(tired, 1.0, ((fed - 1.0) / (ctx.given(&RESTED) - 1.0).max(1e-3)).min(1.0)) } else { tired * ((fed - 0.5) / 0.5).max(0.0) }
+}
+
+/// How well somebody is fed as sicknesses see it, beside the least: what fills him, and more if there
+/// is meat, milk and fruit in it than if it is bread alone.
+pub(crate) fn nourished(ctx: &Ctx, g: &Group) -> f64 {
+    let table = ctx.kit.table.map_or(0.0, |w| g.wants[w].had as f64 / (g.wants[w].heads as f64).max(1e-6));
+    let good = table / (table + ctx.given(&GOOD_TABLE).max(1e-6));
+    g.body as f64 * (1.0 + ctx.given(&TABLE_HELPS) * (2.0 * good - 1.0).max(-0.5))
 }
 
 /// A fuel wants its stove and a lamp its wire. A stove is bought like any other thing; a

@@ -13,6 +13,7 @@ use crate::TAG_WORK;
 use crate::given::*;
 use crate::group::{Able, Group, Held, MEN, WOMEN};
 use crate::town::{Ages, Ctx, OwnLand, Town, TradeNow};
+use crate::using;
 use base::*;
 use board::Tray;
 use books::{BookAct, Books, Terms};
@@ -52,8 +53,8 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
     let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
     let works = |born: i16| Ages::at(&ctx.ages.works, ctx.age(born));
-    // The starving cannot work a full day.
-    let fit = (g.body as f64).min(1.0);
+    // Whoever has too little to eat cannot work a full day.
+    let fit = using::fit(ctx, g);
     let mut days = [0.0; 2];
     for c in &g.grown {
         for sex in [WOMEN, MEN] {
