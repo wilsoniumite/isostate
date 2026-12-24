@@ -115,6 +115,8 @@
 "tip.fields.potassium" = "Kilograms a hectare that roots can reach. Clay has much of it and sand little."
 "fields.mould" = "Saved in the mould"
 "tip.fields.mould" = "Nitrogen that dung has left in these fields over the years and that no root can reach yet. About a twenty-fifth of it comes free each year. So better farming shows slowly, and lasts."
+"fields.foul" = "Weeds"
+"tip.fields.foul" = "How foul the ploughland is. Corn after corn fills with weeds. A year at rest, ploughed again and again, clears them, and so does a crop that is hoed. A field that gets neither loses up to a third of its corn."
 "fields.sweet" = "Limed"
 "tip.fields.sweet" = "Rain turns most soils sour. Lime or marl sweetens them for about twenty years. Ground on chalk or limestone is never sour."
 "fields.drained" = "Drained"

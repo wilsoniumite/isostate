@@ -228,6 +228,8 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
         let level = lay.place[i].level;
         let road = rows.farms[i].road.tonne;
         let g = &rows.ground[i];
+        // Pounds that the corn on it is worth, and hectares sown.
+        let (mut corn_worth, mut sown) = (0.0f64, 0.0f32);
         for (n, s) in rows.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01) {
             let crop = &lay.crops[s.crop as usize];
             let own = if n == COPPICE { 0.0 } else { s.families(n < FIELDS_KEPT, rows.farms[i].own) };
@@ -263,6 +265,10 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
             let share = if yearly { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
             let tonnes = if s.stage == Stage::Ripe { s.gives as f64 } else { grow::stands_for(&rules, lay, look.day, i, works, &rows.soils[i], s, tf, share).0 };
             let worth: f64 = tonnes * crop.gives.iter().map(|(k, n)| net(look, lay, tf, *k, road) * *n as f64).sum::<f64>();
+            if yearly {
+                sown += s.ha;
+                if !crop.rests { corn_worth += worth * s.ha as f64; }
+            }
             let more = tonnes as f32 / crop.yields.max(1e-6);
             let heavy = 0.4 + 0.6 * more;
             let thresh = hand(THRESHING) * more;
@@ -289,6 +295,26 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
                 w.coming.push((pays, hours / ahead * ours));
                 if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
             }
+        }
+        // The ground at rest, in the months in which weeds grow. An hour there is worth what they would
+        // take from the corn of the years to come.
+        let bare = (g[PLOUGH] - sown).max(0.0);
+        let hours = look.given(&FALLOW_HOURS) as f32 * bare;
+        if hours < 1.0 { continue; }
+        let own = rows.farms[i].own;
+        let hand = by_hand(lay, tf, PLOUGHING, level);
+        let warm = |m: usize| lay.warmth[i][m] >= grow::STIRS_C;
+        let months = (0..12).filter(|m| warm(*m)).count().max(1) as f32;
+        for m in (0..12).filter(|m| warm(*m)) {
+            w.year[PLOUGHING][m] += hours * level / months;
+            w.hands[m] += hours * hand / months * (1.0 - own);
+        }
+        w.small_year += hours * hand * own * more;
+        if warm(look.day.month().0 as usize) {
+            let pays = (rules.weeds * corn_worth) as f32 / (hours * hand).max(1.0);
+            let a_day = hours * hand / (months * 30.4);
+            w.coming.push((pays, a_day * (1.0 - own)));
+            if own > 0.0 { w.small.push((pays / more, a_day * own * more)); }
         }
     }
     w

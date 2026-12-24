@@ -441,7 +441,7 @@ impl Part for Fields {
         }
         if !out.is_empty() { return out; }
         for i in 0..rows {
-            let sound = self.ground[i].iter().chain(&self.soils[i].food).chain([&self.soils[i].mould]).chain(&self.woods[i].ages).chain(&self.woods[i].rows).all(|x| x.is_finite() && *x >= -0.01)
+            let sound = self.ground[i].iter().chain(&self.soils[i].food).chain([&self.soils[i].mould, &self.soils[i].foul, &self.soils[i].stirred]).chain(&self.woods[i].ages).chain(&self.woods[i].rows).all(|x| x.is_finite() && *x >= -0.01)
                 && self.lives[i].herds.iter().all(|h| h.heads.is_finite() && h.heads >= 0.0)
                 && self.slots[i].iter().all(|s| s.stands.is_finite() && s.gives.is_finite());
             if !sound { out.push(format!("fields: tract {i} holds a number that is none")); }

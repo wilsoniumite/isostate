@@ -52,6 +52,9 @@ pub struct Lay {
     /// `goods`, with the dry tonnes in a measure.
     pub rough: Vec<(u16, f32)>,
     pub corn: Vec<(u16, f32)>,
+    /// What the farms bring in that people eat and that spoils within days, and how many dry tonnes of
+    /// corn a measure of it saves in the sty: sour milk, wilted cabbages, windfalls.
+    pub slops: Vec<(u16, f32)>,
     pub ids: Ids,
     /// The middles of the districts of the sky, its months from last year to the next, and how crops
     /// answer to them.
@@ -455,6 +458,15 @@ impl Lay {
             let dry = if c.yields > heavy { roots } else { 1.0 };
             if g.spoils_a_day < soon { self.corn.push((k, (dry * g.weight_t) as f32)); }
         }
+        // By what there is to live on in it, beside the best corn that they are fed.
+        let food = cost::food_in(all);
+        let of = |k: u16| food[self.goods[k as usize].index()];
+        let corn = self.corn.iter().map(|(k, dry)| of(*k) / *dry as f64).fold(0.0, f64::max);
+        let comes = self.crops.iter().filter_map(|c| c.gives.first()).chain(self.herds.iter().flat_map(|h| &h.gives)).map(|g| g.0);
+        let mut slops: Vec<u16> = comes.filter(|k| corn > 0.0 && of(*k) > 0.0 && all.goods[self.goods[*k as usize]].spoils_a_day >= soon).collect();
+        slops.sort_unstable();
+        slops.dedup();
+        self.slops = slops.into_iter().map(|k| (k, (of(k) / corn) as f32)).collect();
     }
 
     /// The hours in a measure of each good, by the easiest way the land gives it. Only for

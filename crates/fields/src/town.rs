@@ -149,6 +149,8 @@ pub struct TownFarm {
     pub short: Vec<f32>,
     pub earns: Vec<f32>,
     pub restock: Vec<f32>,
+    /// Dry tonnes of what would have spoiled that lie in the troughs.
+    pub slops: f32,
     /// Share of the hay and of the corn that the beasts wanted and got, and dry tonnes of
     /// corn that they want in a day.
     pub fed: [f32; 2],
@@ -489,7 +491,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let mut eaten = Load::default();
     crate::seed::rations(look, lay, tf, store, &d, &mut eaten);
     // Feeding. The cheapest first, by what a dry tonne would fetch. Not of the seed.
-    let mut serve = |tf: &TownFarm, list: &[(u16, f32)], wanted: f32| -> f32 {
+    let serve = |tf: &TownFarm, list: &[(u16, f32)], wanted: f32, eaten: &mut Load| -> f32 {
         if wanted <= 1e-6 { return 1.0; }
         let mut order: Vec<(f32, usize)> = list.iter().enumerate().map(|(n, (k, dry))| (tf.prices[*k as usize] / dry, n)).collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -506,8 +508,19 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         1.0 - (lacks / wanted).clamp(0.0, 1.0)
     };
     crate::winter::walk(tf, &d);
-    let hay = serve(tf, &lay.rough, d.hay);
-    let corn = serve(tf, &lay.corn, d.corn);
+    // On the day after the market what nobody bought and would not keep until the next goes to the pigs.
+    let mut slops = 0.0;
+    for (k, dry) in &lay.slops {
+        if tf.meets.get(*k as usize).is_none_or(|m| (*m + 1) % 7 != look.day.of_week() as u8) { continue; }
+        let good = lay.goods[*k as usize];
+        let takes = ((d.corn * 7.0 - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * 0.9).max(0.0);
+        eaten.add(good, takes);
+        slops += takes * dry;
+    }
+    tf.slops = (tf.slops + slops - d.corn).max(0.0);
+    let fed = if d.corn > 0.0 { ((tf.slops + slops) / d.corn).min(1.0) } else { 0.0 };
+    let hay = serve(tf, &lay.rough, d.hay, &mut eaten);
+    let corn = fed + (1.0 - fed) * serve(tf, &lay.corn, d.corn * (1.0 - fed), &mut eaten);
     // What the barn gave today is what they have in them tomorrow.
     tf.fed = [hay, corn];
 

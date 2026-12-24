@@ -143,6 +143,9 @@ base::givens! { pub GIVENS:
     CLEANS_FROM_H = 130.0, "h/ha", Chosen, "potatoes and turnips do, corn does not";
     /// Hand hours for ploughing a fallow against its weeds.
     FALLOW_HOURS = 200.0, "h/ha", Unchecked, "two or three stirrings, lighter than for seed";
+    /// Years in which corn that is never given a rest fills its field with weeds, or a field that rests
+    /// is clean again.
+    FOULS_YEARS = 3.0, "years", Chosen, "a guess: Broadbalk at Rothamsted sank within a few years of 1914, when hands for the weeds were short, and recovered once parts of it lay fallow (comparison/reading/herds.md)";
     /// A crop heavier than this is dug or lifted and not reaped.
     HEAVY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots";
 

@@ -79,11 +79,15 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
             let kept = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
             // And less for the chance that everybody else has kept theirs too.
             let worth = kept * look.given(&KEPT_WORTH);
+            // And never less than it is worth at home, in the churn or in the trough. Where more milk came
+            // to town than anybody drank it was sold for less each week than the week before, down to some
+            // pence for a tonne, because nobody had thought of the pig.
+            let at_home = otherwise(lay, tf, k as u16);
             let mut left = brings;
             for (n, (share, least)) in STAIR.iter().enumerate() {
                 let amount = if n + 1 == STAIR.len() { left } else { brings.share(*share).min(left) };
                 left -= amount;
-                offer(amount, worth * least);
+                offer(amount, (worth * least).max(at_home));
             }
 
             // The rest of the barn. With so much of it gone each week to come has as much
@@ -103,6 +107,15 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         // For more than it would bring in the ground a farmer lets even the seed go.
         offer(seed, tf.seed_at[k] as f64);
     }
+}
+
+/// Pounds that a measure of something leaves on the farm that does not keep: made up into what does,
+/// or fed in place of the cheapest corn.
+fn otherwise(lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
+    let churned = lay.churns.iter().zip(&tf.made_worth).filter(|(c, _)| c.from == k).map(|(_, w)| *w as f64).fold(0.0, f64::max);
+    let corn = lay.corn.iter().map(|(c, dry)| tf.price(*c) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+    let fed = lay.slops.iter().find(|s| s.0 == k).map_or(0.0, |s| if corn.is_finite() { corn * s.1 as f64 } else { 0.0 });
+    churned.max(fed)
 }
 
 fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {

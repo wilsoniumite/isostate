@@ -149,6 +149,7 @@ struct Rules {
     snow_mm: f32,
     melts: f32,
     more: f32,
+    fallow: f32,
 }
 
 impl Rules {
@@ -181,6 +182,7 @@ impl Rules {
             snow_mm: g(&SNOW_MM),
             melts: g(&SNOW_MELTS),
             more: 1.0 + g(&SMALL_HOURS),
+            fallow: g(&FALLOW_HOURS),
         }
     }
 }
@@ -359,6 +361,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
     let mut used: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let ha_fed = tilled(g).max(0.1);
     let today = now.day.of_year();
+    let (mut corn, mut cleans) = (0.0f32, 0.0f32);
     for n in 0..SLOTS {
         let s = &mut slots[n];
         if s.is_free() { continue; }
@@ -367,7 +370,12 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
         let yearly = n < FIELDS_KEPT;
         // Coppice stands in the great farm's woods.
         let own = if n == COPPICE { 0.0 } else { s.families(yearly, both.own) };
-        if yearly { sum.part(both.own, s.ha, |x| &mut x.sown_all); }
+        if yearly {
+            sum.part(both.own, s.ha, |x| &mut x.sown_all);
+            // By what is meant for the year, and less where it was not sown.
+            let ha = if matches!(s.stage, Stage::Growing | Stage::Ripe) { s.stands } else { s.ha };
+            if crop.rests { cleans += ha; } else { corn += ha; }
+        }
         match s.stage {
             Stage::Bare => {
                 // Ground is opened from some weeks before its day to some weeks after.
@@ -479,7 +487,20 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
         // What stands ready is as good as in the rick to whoever reckons how long it must last.
         if s.stage == Stage::Ripe { sum.part(own, s.todo * s.gives, |x| &mut x.ripe[c]); }
     }
+    if g[PLOUGH] < 0.1 { return; }
+    // What lies at rest is ploughed again and again while weeds grow, so that they do not seed.
+    let bare = (g[PLOUGH] - corn - cleans).max(0.0);
+    if now.c >= STIRS_C && bare > 0.05 {
+        let days = (p.warm_months * 30.4).max(60.0);
+        sum.work(PLOUGHING, r.fallow * bare / days, p.level, both.own, r.more);
+        soil.stirred += (both.got[PLOUGHING] - soil.stirred) / days;
+    }
+    let share = |ha: f32| (ha / g[PLOUGH]) as f64;
+    soil::weeds(&r.soil, tf.rest as f64, soil, share(cleans), share(corn + cleans), 1.0 / DAYS as f64);
 }
+/// Weeds grow, and so does most of what is sown, in months as warm as this. `Place::warm_months`
+/// counts them.
+pub const STIRS_C: f32 = 10.0;
 
 #[allow(clippy::too_many_arguments)]
 fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut Soil, slots: &[Slot; SLOTS], live: &mut Live, now: &Today, sum: &mut TownDay) {

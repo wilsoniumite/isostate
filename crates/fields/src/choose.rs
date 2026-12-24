@@ -300,9 +300,7 @@ const TOWARDS: f64 = 0.3;
 /// Corn after corn fills with weeds. A third of it has to rest, unless something that is hoed, or
 /// that shades the ground (`rests`, of all that is `sown`), comes in between. Shares of the
 /// ploughland.
-pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 {
-    (look.given(&REST_SHARE) * tf.rest as f64 * (1.0 - rests / sown.max(1e-9)) - rests * 0.5).max(0.0)
-}
+pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 { soil::lies_fallow(&SoilRules::of(look.givens), tf.rest as f64, rests, sown) }
 
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
@@ -429,7 +427,7 @@ impl Eye<'_> {
         for round in 0..ROUNDS {
             let rests: f64 = picked.iter().filter(|n| lay.crops[list[**n].0 as usize].rests).map(|n| shares[*n]).sum();
             let sown: f64 = shares.iter().sum::<f64>().max(1e-9);
-            let rest = lies_fallow(self.look, gate.tf, rests, sown);
+            let rest = soil::lies_fallow(&self.rules, gate.tf.rest as f64, rests, sown);
             let claims: Vec<(f64, f64)> = picked.iter().map(|n| (list[*n].1.gross, list[*n].1.cost + self.eats(&list[*n], food))).collect();
             let got = fill(&claims, again, 1.0 - rest);
             shares = vec![0.0; list.len()];

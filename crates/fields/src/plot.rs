@@ -130,6 +130,10 @@ pub struct Soil {
     /// Nitrogen that dung has left in the ground and that no root can reach yet. It is a savings bank:
     /// a little of it comes free each year, for decades.
     pub mould: f32,
+    /// How foul with weeds the ploughland is, 0 clean to 1, and the part of the ploughing against them
+    /// that the ground at rest has had of late.
+    pub foul: f32,
+    pub stirred: f32,
     pub sweet: f32,
 }
 

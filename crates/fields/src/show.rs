@@ -271,6 +271,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     let s = &f.soils[i];
     out.push(with_parts("fields.goodness", goodness(&rules, p, s), Unit::Share, vec![("fields.nitrogen".into(), s.food[0] as f64), ("fields.phosphorus".into(), s.food[1] as f64), ("fields.potassium".into(), s.food[2] as f64)]));
     out.push(number("fields.mould", (s.mould * tilled(g)) as f64 / 1000.0, Unit::Tonnes));
+    if g[PLOUGH] > 0.05 { out.push(number("fields.foul", s.foul as f64, Unit::Share)); }
     out.push(number("fields.sweet", s.sweet as f64, Unit::Share));
     for (term, ha) in [("fields.drained", farm.drained), ("fields.watered", farm.watered), ("fields.stepped", farm.stepped)] {
         if ha > 0.0 { out.push(number(term, ha as f64, Unit::Hectares)); }
@@ -447,6 +448,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("ground.wet_tilled", sum(&|i| if lay.place[i].wet > 0.45 { tilled(&f.ground[i]) } else { 0.0 })),
         ("ground.sweet", sum(&|i| f.soils[i].sweet * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
         ("ground.nitrogen", sum(&|i| f.soils[i].food[0] * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
+        ("ground.foul", sum(&|i| f.soils[i].foul * f.ground[i][PLOUGH]) / sum(&|i| f.ground[i][PLOUGH]).max(1.0)),
         ("ground.mould", sum(&|i| f.soils[i].mould * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
         ("woods.farmers", sum(&|i| if matches!(f.woods[i].keeper, Keeper::Farmers | Keeper::Unasked) { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
         ("woods.estate", sum(&|i| if f.woods[i].keeper == Keeper::Estate { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),

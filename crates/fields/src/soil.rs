@@ -40,6 +40,8 @@ pub struct SoilRules {
     /// What weeds, and the same crop again, take off a harvest.
     pub weeds: f64,
     pub again: f64,
+    pub rest: f64,
+    pub fouls_years: f64,
     /// The part of dung's nitrogen that comes free at once, the part of the mould that does in a year,
     /// and the part of either that no root ever gets.
     pub quick: f64,
@@ -60,11 +62,27 @@ impl SoilRules {
             stepped_slope: given.get(&STEPPED_SLOPE),
             weeds: given.get(&WEEDS_COST),
             again: given.get(&SAME_AGAIN),
+            rest: given.get(&REST_SHARE),
+            fouls_years: given.get(&FOULS_YEARS),
             quick: given.get(&DUNG_QUICK),
             frees: given.get(&MOULD_FREES),
             gone: given.get(&FREED_LOST),
         }
     }
+}
+
+/// The part of the ploughland that has to lie bare for a year, where so much of it bears corn and so
+/// much something that is hoed or that shades the ground. Corn after corn fills with weeds, and that
+/// and nothing else is what a fallow is for: what it puts into the ground is little in a wet country.
+/// `helps` is what ideas have made of it.
+pub fn lies_fallow(r: &SoilRules, helps: f64, rests: f64, sown: f64) -> f64 { (r.rest * helps * (1.0 - rests / sown.max(1e-9)) - rests * 0.5).max(0.0) }
+
+/// So many years pass over ploughland of which this share is sown, `rests` of it with what cleans it.
+pub fn weeds(r: &SoilRules, helps: f64, soil: &mut Soil, rests: f64, sown: f64, years: f64) {
+    let needs = lies_fallow(r, helps, rests, sown);
+    let has = (1.0 - sown).max(0.0) * soil.stirred as f64;
+    let aims = if needs > 0.01 { (1.0 - has / needs).clamp(0.0, 1.0) } else { 0.0 };
+    soil.foul += ((aims - soil.foul as f64) * (years / r.fouls_years.max(0.1)).min(1.0)) as f32;
 }
 
 /// Dung with so many kilograms a hectare of each food comes onto a field.
@@ -155,6 +173,9 @@ pub fn bears(rules: &SoilRules, lay: &Lay, tract: usize, works: [f64; 3], soil: 
     let body = (0.7 + 0.5 * p.good as f64) * (1.0 - rules.sour * sour * sour);
     let at_best = c.yields as f64 * rules.fed * fit * body * ideas;
     let need = [0, 1, 2].map(|j| (c.npk[j] as f64 * at_best).max(0.0));
+    // Corn in a field that has had no rest from it fights the weeds of all the years before. What is
+    // hoed, and what stands thick enough to smother them, does not mind.
+    let at_best = if c.cover == PLOUGH && !c.rests { at_best * (1.0 - rules.weeds * soil.foul as f64) } else { at_best };
     let (fed, more) = feeds(rules, soil.food.map(|x| x as f64), need);
     Bears { tonnes: at_best * fed, at_best, need, more: more.map(|m| m * at_best) }
 }

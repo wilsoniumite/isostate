@@ -568,7 +568,7 @@ pub(crate) fn new_rows(f: &mut Fields, look: &Look) {
         // Wild ground is as full of food as it gets: what comes in and what is lost are even.
         let good = 0.35 + 1.1 * p.good as f64;
         let pool = |back: &Given, lost: &Given| (look.given(back) * good / look.given(lost) * district) as f32;
-        f.soils.push(Soil { food: [pool(&BACK_N, &LOST_N), pool(&BACK_P, &LOST_P), pool(&BACK_K, &LOST_K)], mould: 0.0, sweet: if p.limy { 1.0 } else { 0.6 } });
+        f.soils.push(Soil { food: [pool(&BACK_N, &LOST_N), pool(&BACK_P, &LOST_P), pool(&BACK_K, &LOST_K)], mould: 0.0, foul: 0.0, stirred: 1.0, sweet: if p.limy { 1.0 } else { 0.6 } });
         f.slots.push([Slot::default(); SLOTS]);
         f.lives.push(Live { turf: 0.9, wild: 1.0, fish: p.fish * 0.8, ..Live::default() });
         // A wild wood has trees of every age, and most of them old.
