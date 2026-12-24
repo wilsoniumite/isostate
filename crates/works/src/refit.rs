@@ -82,6 +82,7 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
             p.months *= 0.5;
             (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best());
             p.weigh_again();
+            p.sees_its_hopes(buyers);
             let pays = p.worth > 0.0 && p.own(look) + p.ground * look.given(&LENT) <= eye.could_pay(p.back);
             if pays && best.as_ref().is_none_or(|b| p.worth > b.worth) { best = Some(p); }
         }

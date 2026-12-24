@@ -215,6 +215,14 @@ impl Prospect {
     /// hand as well, since no lender gives it.
     pub fn own(&self, look: &Look) -> f64 { (self.bill + self.ground) * (1.0 - look.given(&LENT)) + self.bill * (self.wary - 1.0) + self.stock }
 
+    /// What of its worth is nothing but hope, for a plan whose plant stands already in part: what the same measures would fetch
+    /// by the prices of today, for as long as anybody reckons.
+    pub(crate) fn sees_its_hopes(&mut self, buyers: &Buyers) {
+        self.hopes = buyers.hopes();
+        let sober = buyers.clone().hoped(1.0 / self.hopes).left(self.makes / 12.0);
+        self.only_hope = (self.price_left - sober) * self.makes * maths::annuity(self.patience.max(0.01), self.years) * maths::discount(self.patience.max(0.0), self.months / 12.0);
+    }
+
     pub(crate) fn weigh_again(&mut self) {
         let hope = Hope { a_year: self.earns, grows: 0.0, years: self.years, wait: self.months / 12.0, scrap: 0.0, patience: self.patience };
         let outlay = self.outlay() + self.bill * (self.wary - 1.0);
@@ -770,13 +778,14 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         patience: eye.mind.patience,
         wary: 1.0,
         without: eye.unheard.clone(),
-        hopes: buyers.hopes(),
+        hopes: 1.0,
         only_hope: 0.0,
         counts_on: None,
         makes_itself: 0,
         by: Party::Nobody,
     };
     p.weigh_again();
+    p.sees_its_hopes(buyers);
     // What is bought cannot be borrowed on before it runs: all of it has to be there.
     (p.worth > 0.0 && p.outlay() <= eye.could_pay(p.back) && place.town == w.town).then_some(p)
 }
