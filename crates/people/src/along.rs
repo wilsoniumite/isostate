@@ -119,7 +119,7 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
 
 impl Group {
     /// So large a part of everything it has that goes by the head and stands in no book: what it
-    /// wants and is used to have, its hours, and what its bench does.
+    /// wants and is used to have, its hours, and what its benches do.
     fn keeps_part(&mut self, share: f64) {
         let by = share.clamp(0.0, 1.0) as f32;
         for w in &mut self.wants { for x in [&mut w.heads, &mut w.plan, &mut w.base, &mut w.least, &mut w.aside, &mut w.free, &mut w.had, &mut w.fresh, &mut w.coin] { *x *= by; } }
@@ -129,7 +129,7 @@ impl Group {
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
         for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends] { *x *= by; }
         for x in self.school_need.iter_mut().chain(&mut self.school_had) { *x *= by; }
-        if let Some(b) = &mut self.bench { b.keeps_part(share); }
+        for b in &mut self.benches { b.keeps_part(share); }
     }
 
     /// Those who have come along were so large a part of `was`. A group that begins with them (`new`)
@@ -144,10 +144,14 @@ impl Group {
             }
             for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
             for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends)] { *x += y; }
-            match (&mut self.bench, was.bench) {
-                (Some(mine), Some(theirs)) => mine.takes_in(theirs),
-                (mine @ None, theirs) => *mine = theirs,
-                _ => {}
+            // They sit down beside whoever does the same, or bring their own bench ([`crate::making::BENCHES`] are cleared
+            // up when somebody next looks round).
+            for theirs in was.benches {
+                let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
+                match self.benches.iter_mut().find(|b| what(b) == what(&theirs)) {
+                    Some(mine) => mine.takes_in(theirs),
+                    None => self.benches.push(theirs),
+                }
             }
             return;
         }
@@ -161,7 +165,7 @@ impl Group {
         // What was bought on trust is owed by those who stay, and so much coin was left with them. But
         // everybody knows how long these have been in trade.
         self.trust.since = was.trust.since;
-        (self.bench, self.bench_hour, self.own, self.spared) = (was.bench, was.bench_hour, was.own, was.spared);
+        (self.benches, self.bench_hour, self.own, self.spared) = (was.benches, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
         (self.rooms, self.lasting) = (was.rooms, was.lasting);
         (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);

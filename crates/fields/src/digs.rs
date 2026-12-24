@@ -246,17 +246,15 @@ pub fn as_ploughed(f: &mut Fields, look: &Look, i: usize) {
 /// from usual ground, and a thin crop costs nearly as much work as a full one.
 fn bears(f: &Fields, look: &Look, rules: &SoilRules, i: usize, works: [f64; 3]) -> f64 {
     let lay = &f.lay;
-    let mut soil = f.soils[i].clone();
     // Dug or not, the food in the ground is that of usual fields: what an undrained marsh holds nobody has used.
-    let worn = look.given(&OLD_FIELDS) as f32;
-    soil.food = soil.food.map(|x| x / worn);
+    let soil = &f.soils[i];
     let corn = lay
         .crops
         .iter()
         .enumerate()
         .filter(|(_, crop)| crop.cover == PLOUGH && crate::prices::knows(look, TownId(0), &look.facts.crops[crop.id].knows))
         .map(|(c, crop)| {
-            let tonnes = soil::bears(rules, lay, i, works, &soil, c, 1.0).tonnes;
+            let tonnes = soil::bears(rules, lay, i, works, soil, c, 1.0).tonnes;
             let more = tonnes / (crop.yields as f64).max(1.0e-6);
             let gross: f64 = crop.leaves(tonnes, 1.0).map(|(k, n)| n * lay.hours_in[k as usize] as f64).sum();
             let work = crop.hours.iter().map(|h| *h as f64).sum::<f64>() - crop.hours[crate::tools::PLOUGHING] as f64 * (1.0 - look.given(&TEAM_LEAVES));

@@ -77,8 +77,11 @@ pub(crate) fn rest(worth: f64, g: &Group) -> f64 {
 /// Once a week: how much of what a full year's rest is worth an hour of it is worth to a group that is so
 /// busy.
 pub(crate) fn how_busy(ctx: &Ctx, g: &mut Group) {
-    let able = (g.able.own + g.able.other) as f64;
-    let busy = if able > 0.0 { (1.0 - g.idle() / able).clamp(0.0, 1.0) } else { 1.0 };
+    // The hours between children and meals are hours like others. Whoever has all the others at work and those
+    // to himself is not at work all the year.
+    let able = (g.able.own + g.able.other + g.able.kitchen) as f64;
+    let between = (g.able.kitchen as f64 - g.on_ground()[0] - g.at_benches() / books::WORKING_DAYS as f64).max(0.0);
+    let busy = if able > 0.0 { (1.0 - (g.idle() + between) / able).clamp(0.0, 1.0) } else { 1.0 };
     Group::glide(&mut g.rests, maths::pow(busy, ctx.given(&REST_BENDS)), ctx.given(&RESTS_WEEKS));
 }
 

@@ -27,7 +27,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let mut stock = vec![0.0f64; kit.goods.len()];
     for &(good, amount) in &ctx.look.books.store(store).goods {
         if let Some(h) = kit.place(good) {
-            let benched = g.bench.as_ref().map_or(0.0, |b| b.holds(good, amount.to_f64()));
+            let benched = g.benched(good, amount.to_f64());
             // A night's spoiling comes before anything can be taken out again.
             stock[h] = ((amount.to_f64() - benched) * (1.0 - kit.goods[h].spoils)).max(0.0) * 0.999;
         }

@@ -89,8 +89,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
         for g in groups { enter(*idea, g.wed() as f64, g.plans as f64, WhyNot::NotThought); }
     }
     // Whoever makes at home what a works makes by something new.
-    for g in groups {
-        let Some((bench, step)) = g.bench.as_ref().and_then(|b| Some((b, b.steps.first()?))) else { continue };
+    for (bench, step) in groups.iter().flat_map(|g| &g.benches).filter_map(|b| Some((b, b.steps.first()?))) {
         let hands = bench.hours / (books::WORKING_DAYS as f64 * cost::day_hours(&ctx.look, town.id));
         let own = &facts.recipes[step.recipe];
         let mut ideas: Vec<IdeaId> = Vec::new();

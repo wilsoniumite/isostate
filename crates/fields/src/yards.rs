@@ -30,9 +30,7 @@ pub struct Yard {
     /// What a run takes here: goods, and hours of each trade.
     pub takes: Vec<(GoodId, f32)>,
     pub hours: Vec<(TradeId, f32)>,
-    /// Runs since the last market whose catch has not come in yet, and what nets and boats have worn
-    /// beyond what could be made good.
-    pub waits: f32,
+    /// What nets and boats have worn beyond what could be made good.
     pub owed: Vec<(GoodId, f32)>,
     /// Pounds that a run costs and brings this week, and runs a day that are wanted: why it goes or
     /// does not.
@@ -43,48 +41,27 @@ pub struct Yard {
 /// A day's runs. What a run cannot go without makes it smaller, and the books see to it. Nets, ropes and
 /// boats only wear: one goes out with the old ones, and what they have lost by it is made good as soon as
 /// there are new ones. After half a year of that they hold only half as well.
-///
-/// What would not keep until the ware is next sold is sold on the quay each morning. Here a ware has one market a
-/// week, so the whole week's catch comes in on that day, as fresh as it was. Says how much of it has come in today.
 pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: StoreId, out: &mut Tray) {
-    tf.landed.clear();
-    let weekday = look.day.of_week() as u8;
     for i in 0..tf.yards.len() {
         let kind = &lay.yards[tf.yards[i].kind as usize];
-        let (first, recipe) = (kind.gives[0].0 as usize, kind.recipe);
-        let hands = at_hand(tf, &tf.yards[i]);
-        let blunt = tf.yards[i].blunt(look);
+        let runs = tf.yards[i].runs.max(0.0) * at_hand(tf, &tf.yards[i]) * tf.yards[i].blunt(look);
+        if runs <= 0.0 { continue; }
         let y = &mut tf.yards[i];
-        y.waits += y.runs.max(0.0) * hands * blunt;
-        let quick = look.facts.goods[lay.goods[first]].spoils_a_day > QUICK;
-        if y.waits <= 0.0 || quick && tf.meets.get(first).is_some_and(|m| *m != weekday) { continue; }
-        let runs = std::mem::take(&mut y.waits);
         let whole = |n: f32| Amount::from_f64((n * runs) as f64);
         let mut takes: Vec<(GoodId, Amount)> = Vec::with_capacity(y.takes.len());
-        // How much of it can be done, by what it cannot go without.
-        let mut fed = 1.0f64;
         for (g, n) in &y.takes {
-            let wants = (*n * runs) as f64;
-            if cost::needed(look.facts, recipe, *g) {
-                fed = fed.min(look.books.has(store, *g).to_f64() / wants.max(1e-12));
-                takes.push((*g, whole(*n)));
-                continue;
-            }
+            if cost::needed(look.facts, kind.recipe, *g) { takes.push((*g, whole(*n))); continue; }
             let k = y.owed.iter().position(|o| o.0 == *g).unwrap_or_else(|| { y.owed.push((*g, 0.0)); y.owed.len() - 1 });
-            let all = wants + y.owed[k].1 as f64;
+            let all = (*n * runs + y.owed[k].1) as f64;
             let now = all.min(look.books.has(store, *g).to_f64()).max(0.0);
             y.owed[k].1 = (all - now) as f32;
             takes.push((*g, Amount::from_f64(now)));
         }
         takes.retain(|t| t.1.is_some());
-        let gives: Vec<(GoodId, Amount)> = kind.gives.iter().map(|(k, n)| (lay.goods[*k as usize], whole(*n))).filter(|t| t.1.is_some()).collect();
-        for (g, n) in &gives { tf.landed.push((*g, n.share(fed.clamp(0.0, 1.0)))); }
+        let gives = kind.gives.iter().map(|(k, n)| (lay.goods[*k as usize], whole(*n))).filter(|t| t.1.is_some()).collect();
         out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes, gives, why: Why::Made });
     }
 }
-
-/// Of a good that loses more than this in a day nothing is kept for a market that is a week away.
-const QUICK: f64 = 0.1;
 
 impl Yard {
     /// How well it goes with worn gear.

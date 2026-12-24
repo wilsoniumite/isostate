@@ -15,7 +15,7 @@
 
 use crate::Fields;
 use crate::given::*;
-use crate::lay::Lay;
+use crate::lay::{HerdLay, Lay};
 use crate::owners;
 use crate::prices;
 use crate::tools::THRESHING;
@@ -96,12 +96,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
 fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
     let who = Party::Farms(town);
     let patience = prices::patience(look, tf.key);
-    // With what has come in this morning.
-    let mut goods = look.books.store(store).goods.clone();
-    for (good, n) in &tf.landed {
-        match goods.binary_search_by_key(good, |g| g.0) { Ok(at) => goods[at].1 += *n, Err(at) => goods.insert(at, (*good, *n)) }
-    }
-    for (good, there) in &goods {
+    for (good, there) in &look.books.store(store).goods {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
         if tf.meets.get(k) != Some(&weekday) { continue; }
         let facts = &look.facts.goods[*good];
@@ -168,8 +163,10 @@ fn brought_for(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
     let g = &look.facts.goods[lay.goods[k as usize]];
     let cart = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t * (1.0 - tf.stays(k as usize)) };
     let flail = lay.crops.iter().filter(|c| c.gives[0].0 == k).map(|c| (c.hours[THRESHING] / c.yields.max(1e-6) * week::by_hand(lay, tf, THRESHING, 1.0)) as f64);
-    // The commonest beast that gives it.
-    let milked = lay.herds.iter().enumerate().filter(|(_, h)| h.milked).flat_map(|(n, h)| h.gives.iter().filter(|x| x.0 == k).map(move |x| (tf.heads[n], (h.hours / (x.1 * tf.gives[n]).max(1e-6)) as f64)));
+    // The commonest beast that gives it. The pail is for the milk: a goat is not milked for the handful of wool
+    // that she leaves on the hedge, which nobody could buy while it was to pay for that.
+    let milk = |h: &HerdLay| h.gives.iter().filter(|x| Some(x.0) != lay.ids.manure).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+    let milked = lay.herds.iter().enumerate().filter(|(_, h)| h.milked && milk(h) == Some(k)).flat_map(|(n, h)| h.gives.iter().filter(|x| x.0 == k).map(move |x| (tf.heads[n], (h.hours / (x.1 * tf.gives[n]).max(1e-6)) as f64)));
     let pail = milked.filter(|m| m.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|m| m.1 * look.given(&MILKING));
     let knife = (Some(k) == lay.ids.meat).then(|| look.given(&KILL_HOURS) * crate::plot::DEAD_WEIGHT);
     let hours = flail.fold(f64::INFINITY, f64::min);

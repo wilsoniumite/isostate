@@ -176,7 +176,7 @@ fn finds_work(g: &Group) -> f64 {
 /// Of the hours a group works, those for hire away from the house and the field.
 fn out_for_hire(ctx: &Ctx, g: &Group) -> f64 {
     let hired: f64 = g.jobs.iter().filter(|j| Some(j.trade) != ctx.kit.field).map(|j| j.hours as f64).sum();
-    let all = g.jobs.iter().map(|j| j.hours as f64).sum::<f64>() + g.bench.as_ref().map_or(0.0, |b| b.hours / books::WORKING_DAYS as f64) + g.on_ground().iter().sum::<f64>();
+    let all = g.jobs.iter().map(|j| j.hours as f64).sum::<f64>() + g.at_benches() / books::WORKING_DAYS as f64 + g.on_ground().iter().sum::<f64>();
     if all > 0.0 { hired / all } else { 0.0 }
 }
 
