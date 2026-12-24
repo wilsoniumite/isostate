@@ -22,7 +22,8 @@
 //!    ground it takes from whom.
 //!
 //! What is there already is followed where that is cheaper ([`tracks`]). Boats and aircraft
-//! have their own ways of going ([`afloat`]). Yards and houses are gone round, unless they
+//! have their own ways of going ([`afloat`]), and up a slope that is too steep for a train wagons go on a
+//! rope ([`ropes`]). Yards and houses are gone round, unless they
 //! are for sale and dearer to go round ([`walls`]).
 //!
 //! **Nobody surveys what nobody can pay.** Every line that is looked at carries with it what
@@ -41,6 +42,7 @@ mod bends;
 mod bill;
 mod level;
 mod pieces;
+mod ropes;
 mod search;
 mod tracks;
 mod walls;
@@ -236,10 +238,25 @@ impl Case<'_> {
 /// The cheapest line that can be had for what may be spent.
 pub(crate) fn find(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices) -> Option<LinePlan> {
     // The search has given up long before this if it could see that nothing would do.
-    look_for(w, land, all, ask, prices).filter(|plan| !(plan.guess > ask.most))
+    let plain = look_for_from(w, land, all, ask, prices, None);
+    let roped = ropes::with_rope(w, land, all, ask, prices, plain.as_ref());
+    // Where the land falls faster than locks can follow each other the finder goes round in rings to make room
+    // for them, and in the end under itself. Nobody digs such a canal, so there is none to be had there.
+    let is_canal = all.way_kinds.get(ask.kind).is_some_and(|k| k.medium == Medium::Canal);
+    roped.or(plain).filter(|plan| !(plan.guess > ask.most) && !(is_canal && ask.via.is_empty() && meets_itself(&plan.line)))
 }
 
-fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices) -> Option<LinePlan> {
+/// Does a line go twice through one place?
+fn meets_itself(line: &Line) -> bool {
+    let l = &line.0;
+    (0..l.len().saturating_sub(1)).any(|i| {
+        let here = Bounds::of(&[l[i], l[i + 1]]);
+        (i + 2..l.len() - 1).any(|j| here.meets(&Bounds::of(&[l[j], l[j + 1]])) && base::geo::cross(l[i], l[i + 1], l[j], l[j + 1]))
+    })
+}
+
+/// The same for a line that goes on from another piece, which came so to where it begins.
+fn look_for_from(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices, came: Option<([f64; 2], f64)>) -> Option<LinePlan> {
     let kind = all.way_kinds.get(ask.kind)?;
     match kind.medium {
         Medium::Air => return afloat::by_air(land, ask),
@@ -285,7 +302,7 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         c.ends = [leg[0], leg[1]].map(|at| End { at, high: height_there(w, land, relief, at) });
         c.far = *far;
         c.priced.borrow_mut().clear();
-        c.came = heading_at_end(&found, 4.0 * c.bill.tightest);
+        c.came = if found.is_empty() { came } else { heading_at_end(&found, 4.0 * c.bill.tightest) };
         // Where there is no room to go round, on the tip of a headland, it turns as it can.
         let mut one = closer_and_closer(&c, finest);
         if one.is_none() && c.came.take().is_some() { one = closer_and_closer(&c, finest); }

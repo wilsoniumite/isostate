@@ -99,6 +99,8 @@ base::givens! { pub GIVENS:
     FAR_KM = 60.0, "km", Chosen, "TOY.md: two days with a cart";
     /// How fast somebody goes who has to use his feet.
     WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
+    /// How fast anything on wheels gets on between houses, corners, carts and children counted.
+    STREET_KMH = 20.0, "km an hour", Unchecked, "from memory: motors in the middle of London have made 8 to 12 miles an hour from the first counts to the last; the streets of a market town are shorter and emptier";
     /// The part of all working days on which a vehicle and its crew are really under way. The
     /// rest goes on waiting for a load, a tide or a smith.
     UNDER_WAY = 0.6, "share", Chosen, "facts/ways.toml names lying idle as one reason why freights of 1830 were above bare cost";
@@ -199,6 +201,7 @@ base::givens! { pub GIVENS:
 
     // Pieces of ways, where their entries do not say it themselves
     /// How far a lock lifts a boat.
+    ROPE_M = 600.0, "m", WorkedOut, "the slope for which the rope incline of facts/builds/ways.toml is written";
     LOCK_M = 2.5, "m", ReadBefore, "29 locks for 237 feet at Caen Hill are 2.49 m each (Wikipedia); the lock of facts/builds/ways.toml is written for as much";
     /// How high something stands that carries a way.
     BRIDGE_M = 8.0, "m", Chosen, "over a river with room for boats";

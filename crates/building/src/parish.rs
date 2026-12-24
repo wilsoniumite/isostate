@@ -47,6 +47,7 @@ impl Building {
         let Some((saves, other, at, case)) = best else { return false };
         let most = bears.min(saves * years);
         let ask = LineAsk {
+            shuns: Vec::new(),
             kind,
             from: here.middle,
             via: Vec::new(),

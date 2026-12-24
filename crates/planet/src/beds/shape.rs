@@ -11,6 +11,9 @@ use crate::{Water, Way};
 use base::*;
 use facts::{Formed, Ore};
 
+/// A sheet of ore that begins no deeper than this is laid bare by every ditch and every furrow.
+pub const SHOWS_TO_M: f64 = 3.0;
+
 base::givens! { pub(crate) GIVENS:
     /// Share of an outline and its thickness that is filled with ore: bodies thin out towards their edge.
     FILLED = 0.7, "share", Chosen, "a lens fills two thirds of its box";
@@ -135,7 +138,7 @@ pub(super) fn bed(g: &Ground, id: OreId, ore: &Ore, f: &Formed, s: &Spot, across
         let q = net.nearest_from(there(x, y), under);
         let bed = level - dips * (x * cd + y * sd);
         // On the ground a sheet of soil goes up and down with it.
-        let on_top = matches!(s.lie, Lie::Skin | Lie::River | Lie::Coast) && top < 3.0;
+        let on_top = matches!(s.lie, Lie::Skin | Lie::River | Lie::Coast) && top < SHOWS_TO_M;
         (on_top || bed > skin.height[q] as f64 - 2.0) && (on_top || (skin.cover_m[q] as f64) < HIDES.value) && skin.water[q] == Water::Dry
     };
     let shows = ore.shows && (seen(0.0, 0.0) || offs.iter().any(|(x, y)| seen(x * 0.5, y * 0.5) || seen(x * 0.95, y * 0.95)));

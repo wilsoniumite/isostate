@@ -126,6 +126,21 @@ fn if_lost(look: &Look, id: IdeaId, town: TownId) -> Option<Block> {
     Some(Block::Fact(Fact { term: Word::new("knowing.idea.without"), value: Value::Number(most, Unit::Ratio), parts, measure: None }))
 }
 
+/// What holes in a piece of land have told, and in its neighbourhood: the last few, the latest first.
+pub(crate) fn tract(k: &Knowing, look: &Look, id: TractId) -> Option<Card> {
+    let edge = &look.land.tracts.get(id)?.edge;
+    let around = edge.bounds();
+    let blocks: Vec<Block> = k.below.sunk.iter().rev().filter(|s| around.holds(s.at) && edge.holds(s.at)).take(3).map(|s| {
+        let deep = Arg::Number(s.deep_m as f64, Unit::Metres);
+        let said = match s.into.first() {
+            Some(ore) => Said::new("knowing.tract.bored_into").with(Arg::Year(s.day.year())).with(deep).with(Arg::Ore(*ore)),
+            None => Said::new("knowing.tract.bored_dry").with(Arg::Year(s.day.year())).with(deep),
+        };
+        fact("knowing.tract.bored", Value::Said(said))
+    }).collect();
+    (!blocks.is_empty()).then_some(Card { of: Thing::Tract(id), blocks })
+}
+
 pub(crate) fn bed(k: &Knowing, look: &Look, id: BedId) -> Option<Card> {
     let lode = look.land.beds.get(id)?;
     let line = look.board.lodes.get(id).copied().unwrap_or_default();

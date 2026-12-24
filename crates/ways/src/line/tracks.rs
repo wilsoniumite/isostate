@@ -74,7 +74,7 @@ pub(crate) fn near(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, bill: 
         for id in w.near().links.meeting(around) {
             let l = &w.links[id];
             let Some(k) = all.way_kinds.get(l.kind) else { continue };
-            if w.is_wild(l.kind) || !l.line.0.windows(2).any(|s| Bounds::of(s).meets(around)) { continue; }
+            if ask.shuns.contains(&id) || w.is_wild(l.kind) || !l.line.0.windows(2).any(|s| Bounds::of(s).meets(around)) { continue; }
             let how = if l.closed.is_none() {
                 if w.as_good(l.kind, ask.kind) {
                     How::There

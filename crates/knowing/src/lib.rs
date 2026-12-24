@@ -42,7 +42,7 @@ mod skill;
 mod spread;
 mod using;
 
-pub use given::GIVENS;
+pub use given::{GIVENS, GOES_EVERYWHERE};
 pub use past::Years;
 
 use base::keep::Unreadable;
@@ -307,6 +307,7 @@ impl Part for Knowing {
         match thing {
             Thing::Idea(id) => cards::idea(self, look, id),
             Thing::Bed(id) => cards::bed(self, look, id),
+            Thing::Tract(id) => cards::tract(self, look, id),
             _ => None,
         }
     }
