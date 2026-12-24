@@ -215,6 +215,14 @@ impl World {
         most.or_else(nearest)
     }
 
+    /// Lets every part write its pages again on an evening on which no market was held.
+    pub(crate) fn post_quietly(&mut self) {
+        self.board.day = self.day;
+        let night = Night { day: self.day, facts: &self.facts, givens: &self.givens, books: &self.books, land: &self.land, ways: &self.ways, chance: Chance::new(self.seed) };
+        self.parts.post(&night, &mut self.board);
+        self.wake();
+    }
+
     /// Writes the board for tomorrow.
     fn night(&mut self, news: &mut Vec<Happening>, first: bool, moved: &[Moved]) {
         let day = self.day;

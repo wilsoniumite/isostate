@@ -152,6 +152,10 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
 
     told.next(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
+    if beginning.is_later() {
+        told.next(Said::new("world.begin.ways"), OPENING + (LIVING - OPENING) * 0.4)?;
+        world.lay_ways_since(&opening);
+    }
     world.bench.planned = std::mem::take(&mut opening.year);
     world.bench.past = std::mem::take(&mut opening.past);
 

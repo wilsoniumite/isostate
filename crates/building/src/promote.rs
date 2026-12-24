@@ -696,6 +696,48 @@ pub fn leg_between(me: &Building, look: &Look, home: TownId, kind: WayKindId, to
     (me.hope(look, home, leg.a_year, leg.weeks).worth() >= leg.cost).then_some(leg)
 }
 
+/// The same between two towns for whoever would have laid it, whatever he could pay, and how many times
+/// its cost it is hoped to be worth. None where it is not worth it.
+pub fn leg_of_old(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2], payer: &Payer) -> Option<(f64, Leg)> {
+    let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
+    let (case, waits) = me.case_of_old(look, kind, towns)?;
+    let seen = cost::Prices::new(*look, towns[0]).unasked();
+    let leg = me.leg(look, towns[0], kind, ends, &case, &waits, &Takings::default(), payer, &seen, f64::INFINITY, &mut Vec::new()).ok()?;
+    let worth = me.hope(look, towns[0], leg.a_year, leg.weeks).worth() / leg.cost.max(1e-9);
+    (worth >= 1.0).then_some((worth, leg))
+}
+
+impl Building {
+    fn case_of_old(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(Case, Waiting)> {
+        let medium = look.facts.way_kinds.get(kind)?.medium;
+        let case = traffic::case(look, &self.traffic, towns[0], towns[1])?;
+        Some(if matches!(medium, Medium::Pipe | Medium::Wire) { Waiting::for_line(look, &self.traffic, towns[0], towns[1], medium, &case) } else { (case, Waiting::between(look, towns[0], towns[1], medium, case.now[0])) })
+    }
+
+    /// By the pencil: how many times its cost a line between two towns would bring.
+    pub(crate) fn pencilled(&self, look: &Look, kind: WayKindId, towns: [TownId; 2], payer: &Payer) -> f64 {
+        let sum = || -> Option<f64> {
+            let k = look.facts.way_kinds.get(kind)?;
+            let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
+            let (case, waits) = self.case_of_old(look, kind, towns)?;
+            let rate = roads::rate(look, towns[0], kind)?;
+            let km = ends[0].spot.far(ends[1].spot) / 1000.0 * look.given(&given::WINDS);
+            let new = traffic::with_ends(look, towns[0], &rate, k.medium, km, km * 2.0, case.hour, 1.0);
+            let t = traffic::takings(look, &case, new, km, &|c| waits.at(c));
+            let brings = if matches!(payer, Payer::State) { t.saves } else { t.tolls };
+            let seen = cost::Prices::new(*look, towns[0]).unasked();
+            let cost = km * 1000.0 * ways::LinePrices::metre(&seen, kind) * supposed(look, kind) + self.rough_ends(look, towns[0], k, &t);
+            Some(brings * maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS)) / cost.max(1e-9))
+        };
+        sum().filter(|s| s.is_finite()).unwrap_or(0.0)
+    }
+
+    /// Is as good a way there already, for most of the length that loads go between two towns?
+    pub(crate) fn serves(&self, look: &Look, kind: WayKindId, a: TownId, b: TownId) -> bool {
+        match (End::of(look, a), End::of(look, b)) { (Some(a), Some(b)) => self.is_served(look, kind, a, b), _ => true }
+    }
+}
+
 /// Where a pipe or a wire comes to a town: at its edge, on open ground, from where what lies under
 /// the streets leads on. No mast stands in the market place.
 fn beside_town(look: &Look, end: End, toward: Spot) -> Spot {

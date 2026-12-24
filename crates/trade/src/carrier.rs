@@ -293,7 +293,7 @@ impl Carrier {
         if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
     }
 
-    fn reckon_fares(&mut self, look: &Look, common: &Common) {
+    pub(crate) fn reckon_fares(&mut self, look: &Look, common: &Common) {
         let store = self.store;
         let has = |g: GoodId| store.is_some_and(|s| look.books.has(s, g).is_some());
         self.fares = seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, |sees| fares(sees, look.facts));

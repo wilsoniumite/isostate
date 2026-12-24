@@ -115,6 +115,9 @@ base::givens! { pub GIVENS:
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.
     FIRST_JOURNEYS = 0.05, "km", Chosen, "a guess: one short coach journey in some years";
 
+    /// Of all the kilometres for which people buy a seat, the part that leads to another town, for the
+    /// years before a game that opens later than the calendar begins.
+    RIDES_OUT = 0.3, "share", Chosen, "a guess: most rides are to work and to market";
     /// What somebody goes on foot from town to town in a year, where nothing drives that he would
     /// pay for. The ways to market and to work are counted elsewhere.
     ON_FOOT_KM = 60.0, "km a head a year", Chosen, "a guess: three times to another town and back, ten kilometres each way: a fair, a hiring, a wedding";

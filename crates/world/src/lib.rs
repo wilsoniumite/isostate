@@ -20,6 +20,7 @@
 //!
 //! | File | Holds |
 //! |---|---|
+//! | `laid` | the ways that such a country has laid since |
 //! | `between` | what came about before a game that opens later than the calendar begins |
 //! | `begin` | cutting a region, opening the parts, the years before the first day |
 //! | `day` | the order above, and nothing else |
@@ -83,6 +84,7 @@ mod given;
 mod hands;
 mod joined;
 mod kept;
+mod laid;
 mod leavings;
 mod market_day;
 mod paid;

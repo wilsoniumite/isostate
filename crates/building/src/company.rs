@@ -303,6 +303,26 @@ fn owned(c: &Company, me: Party, purse: PurseId, who: Party, to: PurseId, parts:
     }
 }
 
+/// Shares of a company of old for those who live from what they own in some towns, to each by the coin
+/// in his purse. A dozen of them hold all of it.
+pub fn shares_of_old(look: &Look, c: &Company, purse: PurseId, towns: &[TownId], tray: &mut Tray) {
+    const HOLDERS: usize = 12;
+    let mut who: Vec<(GroupId, PurseId, f64)> = look
+        .board
+        .groups
+        .iter()
+        .filter(|(_, g)| g.gone.is_none() && towns.contains(&g.town) && matches!(g.lives_on, board::LivesOn::Property | board::LivesOn::Business))
+        .filter_map(|(id, g)| Some((id, *look.books.purses_of(Party::Group(id)).first()?, g.coin.to_f64().max(0.0) + (g.women + g.men) as f64 * 0.01)))
+        .collect();
+    who.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+    who.truncate(HOLDERS);
+    let all: f64 = who.iter().map(|w| w.2).sum();
+    for (id, to, weight) in who {
+        let parts = (WHOLE as f64 * weight / all.max(1e-9)).round() as u32;
+        if parts > 0 { tray.book(c.party(), tag::OTHER, BookAct::Agree(owned(c, c.party(), purse, Party::Group(id), to, parts, look.day))); }
+    }
+}
+
 impl Building {
     /// What the ways of a company take to keep, in pounds a year.
     fn upkeep_of(&self, c: &Company) -> f64 { c.links.iter().filter_map(|l| self.costs_a_year.get(l)).map(|u| *u as f64).sum() }

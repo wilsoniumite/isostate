@@ -261,6 +261,13 @@ pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan, also: Vec<Also>
     assemble(look, id, key, plan, Extra { also, ..Extra::default() }, (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
 }
 
+/// The same for a way that was laid before anybody can remember, with its toll.
+pub fn of_old(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra) -> Project {
+    let (stakes, floods, _) = lay_out(look, &plan, &extra.also).unwrap_or_default();
+    let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
+    assemble(look, id, key, plan, extra, (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (stakes, floods, works): LaidOut, (pays, needs_court): (f64, bool), drawn: Drawn) -> Project {
     let luck = look.chance.who(key).why("how a builder reckons");
