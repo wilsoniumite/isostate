@@ -13,6 +13,8 @@ use crate::Fields;
 use crate::given::*;
 use crate::lay::*;
 use crate::plot::*;
+use crate::tools::{HelperLay, JOBS};
+use crate::town::TownFarm;
 use base::*;
 use board::{Look, SIZES, UseLine, Users, WhyNot};
 use cost::Gain;
@@ -153,28 +155,65 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
             }
         }
     }
+    for line in by_machine(&f.lay, look, town, tf) {
+        if !out.iter().any(|l| l.idea == line.idea) { out.push(line); }
+    }
+    out
+}
+
+/// The same for machines, which the farms of each size keep among themselves: of all the work that a new
+/// kind could take from hands, what is done by it today. A farm that means to have one and waits for
+/// it does its work as before, so it stands among those who wait and is nobody to look at yet.
+fn by_machine(lay: &Lay, look: &Look, town: TownId, tf: &TownFarm) -> Vec<UseLine> {
     let sizes = tf.land_by_size(look);
     let year = look.given(&cost::YEAR_HOURS).max(1.0);
-    for t in &tf.newer {
-        // Machines that are meant and have not come yet do nothing.
-        let ways = f.lay.helpers.iter().filter(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows) == Some(t.idea));
-        for h in ways {
-            let hours = t.hours as f64;
-            let there = if tf.fleet.get(h.good as usize).is_some_and(|n| *n > 0.01) { 1.0 } else { 0.0 };
-            for idea in &look.facts.helpers[h.helper].knows {
-                if out.iter().any(|l| l.idea == *idea) { continue; }
-                let mut line = UseLine::new(*idea, Users::Farms);
+    let knows = |h: &HelperLay| &look.facts.helpers[h.helper].knows;
+    let took = |h: &HelperLay| cost::newest(look.facts, knows(h)).map(|i| tf.newer.iter().find(|t| t.idea == i));
+    // What everybody has always had nobody has to take to.
+    let share = |h: &HelperLay, s: usize| took(h).map_or(1.0, |t| t.map_or(0.0, |t| t.share[s] as f64));
+    let come = |h: &HelperLay| {
+        let (has, needs) = (tf.fleet[h.good as usize] as f64, tf.needs[h.good as usize] as f64);
+        if needs > 0.0 { (has / needs).min(1.0) } else { 0.0 }
+    };
+    let known: Vec<&HelperLay> = lay.helpers.iter().filter(|h| !knows(h).is_empty() && crate::prices::knows(look, town, knows(h))).collect();
+    let mut ideas: Vec<IdeaId> = known.iter().flat_map(|h| knows(h).iter().copied()).collect();
+    ideas.sort_unstable();
+    ideas.dedup();
+    let mut out = Vec::new();
+    for idea in ideas {
+        let (mut could, mut does, mut waits) = (0.0, [0.0; SIZES], [0.0; SIZES]);
+        for job in 0..JOBS {
+            let his = lay.tools_for[job].iter().map(|k| &lay.helpers[*k as usize]).filter(|h| knows(h).contains(&idea) && crate::prices::knows(look, town, knows(h)));
+            let Some(most) = his.map(|h| h.share).max_by(f32::total_cmp) else { continue };
+            let hours = tf.yearly[job] as f64;
+            could += hours * most as f64;
+            // The newest first, and the rest of the land goes by what they had before.
+            let mut left = [1.0f64; SIZES];
+            for (tool, _) in tf.using(job) {
+                let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
                 for s in 0..SIZES {
-                    let farms = tf.farmed_ha as f64 * sizes[s] / USUAL_HA[s];
-                    let share = t.share[s] as f64;
-                    let hands = hours * sizes[s] / year;
-                    // Those who have it in mind, and the rest.
-                    line.enter(s, (farms * share).max(1.01), hands * share, there, WhyNot::Waits);
-                    line.enter(s, (farms * (1.0 - share)).max(1.01), hands * (1.0 - share), 0.0, t.why[s]);
+                    let part = share(h, s).min(left[s]);
+                    left[s] -= part;
+                    if !knows(h).contains(&idea) { continue; }
+                    let work = hours * h.share as f64 * part;
+                    does[s] += work * come(h);
+                    waits[s] += work * (1.0 - come(h));
                 }
-                out.push(line);
             }
         }
+        if could <= 0.0 { continue; }
+        let by = known.iter().filter(|h| knows(h).contains(&idea)).filter_map(|h| took(h).flatten());
+        let Some(t) = tf.newer.iter().find(|t| t.idea == idea).or_else(|| by.min_by_key(|t| look.facts.ideas[t.idea].year)) else { continue };
+        let mut line = UseLine::new(idea, Users::Farms);
+        for s in 0..SIZES {
+            let (farms, hands) = (tf.farmed_ha as f64 * sizes[s] / USUAL_HA[s], could * sizes[s] / year);
+            let (does, waits) = ((does[s] / could).min(1.0), (waits[s] / could).min(1.0));
+            let rest = (1.0 - does - waits).max(0.0);
+            // Those who have taken to it and do the work by something that costs less.
+            let idle = (t.share[s] as f64 - does - waits).clamp(0.0, rest);
+            for (part, uses, why) in [(does, 1.0, WhyNot::Waits), (waits, 0.0, WhyNot::Waits), (idle, 0.0, WhyNot::TooDear), (rest - idle, 0.0, t.why[s])] { line.enter(s, farms * part, hands * part, uses, why); }
+        }
+        out.push(line);
     }
     out
 }

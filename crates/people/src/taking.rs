@@ -54,7 +54,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
             out.len() - 1
         });
         // A home counts as one of the hands that work elsewhere: one of the two who live in it.
-        out[n].enter(0, many.max(1.01), many, share, why);
+        out[n].enter(0, many, many, share, why);
     };
     for (h, k) in kit.goods.iter().enumerate().filter(|(_, k)| k.lasts > 0.0) {
         let Some(idea) = k.new.filter(|i| board.knows(town.id, *i)) else { continue };

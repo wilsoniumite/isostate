@@ -394,8 +394,9 @@ impl UseLine {
         self.could[size] += hands as f32;
         self.does[size] += (hands * share) as f32;
         self.many[size] += many as f32;
-        // Of many small ones that are counted together, those that use it.
-        self.takers[size] += (many * if many <= 1.0 && share > 0.0 { 1.0 } else { share }) as f32;
+        // One who uses it for a part of his work uses it. Of many that are counted together it is as many
+        // as the share says.
+        self.takers[size] += (many * if many == 1.0 && share > 0.0 { 1.0 } else { share }) as f32;
         self.not[why as usize] += (hands * (1.0 - share)) as f32;
     }
 }

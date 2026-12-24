@@ -615,6 +615,7 @@ fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w:
         let most = months[k].iter().copied().fold(0.0, f32::max);
         // Work of a month's weight can be spread a little over the months beside it.
         let needs = most / (40.0 * WORKING * day_hours);
+        tf.needs[k] = needs;
         let lacks = needs - tf.fleet[k];
         if lacks > 0.01 && worth[k] > 0.0 {
             tf.wants.push(Want { good: *good, amount: tf.fleet[k] + (lacks * 0.12).max(lacks.min(0.2)), worth: worth[k], day: 0 });

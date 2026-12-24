@@ -85,6 +85,8 @@ pub struct TownFarm {
     pub yearly: [f32; JOBS],
     /// How many there are of each of the farms' machines.
     pub fleet: Vec<f32>,
+    /// How many of each they mean to have: as many as the busiest month asks for.
+    pub needs: Vec<f32>,
     pub turns: Option<(GoodId, f32, f32)>,
     /// Pounds to bring a tonne in, over all its tracts, and a carter's hours; and the hectares they
     /// farm.
@@ -246,6 +248,7 @@ impl TownFarm {
             churned: vec![0.0; lay.churns.len()],
             made_worth: vec![0.0; lay.churns.len()],
             fleet: vec![0.0; lay.tool_goods.len()],
+            needs: vec![0.0; lay.tool_goods.len()],
             crops: vec![false; lay.crops.len()],
             herds: vec![false; lay.herds.len()],
             yields: vec![1.0; lay.crops.len()],
