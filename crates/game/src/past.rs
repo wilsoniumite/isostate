@@ -82,15 +82,17 @@ struct Past<'a> {
     since: Instant,
     /// A month that could not be lived again as it was.
     in_vain: Option<(u64, Day)>,
+    /// What is on show was told from a world that is gone, and has to be told from another one.
+    anew: bool,
 }
 
 pub(crate) fn look(inside: &Inside) {
     recall(inside);
-    let mut past = Past { inside, years: Vec::new(), written: Vec::new(), on_show: None, world: None, again: None, month: None, since: now(), in_vain: None };
+    let mut past = Past { inside, years: Vec::new(), written: Vec::new(), on_show: None, world: None, again: None, month: None, since: now(), in_vain: None, anew: false };
     let mut shown = None;
     while !inside.is_ending() {
         let wanted = past.wanted();
-        if wanted != shown {
+        if wanted != shown || std::mem::take(&mut past.anew) {
             match wanted {
                 Some((day, id, _)) => past.put_up(day, id),
                 // Back in the present. The years stay at hand for the next look.
@@ -314,6 +316,8 @@ impl Past<'_> {
     /// The first step has to do for this month.
     fn give_up(&mut self) {
         self.in_vain = self.month;
+        // The month before it may still stand there, and nobody can answer for that any more.
+        self.anew = matches!(self.on_show, Some(Stands::Again { .. }));
         if let Some(e) = &mut lock(&self.inside.looking).earlier { e.coming = None; }
     }
 
