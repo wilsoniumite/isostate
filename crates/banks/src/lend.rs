@@ -215,7 +215,10 @@ impl Bank {
     pub fn offer(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         // A house that people talk about keeps its coin for those who will come.
-        if cost::fear_for(look, me) > 0.0 { return; }
+        if cost::fear_for(look, me) > 0.0 {
+            self.asks = [0.0; 2];
+            return;
+        }
         // More than he wants for his own coin no banker asks, and no more than the law lets him.
         let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(self.patience);
         for kind in Ware::LOANS {

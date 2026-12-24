@@ -360,7 +360,8 @@ impl Bank {
     }
 
     /// Partners put in what the bank lacks, and as much as it needs to go on, if together they can and the law lets
-    /// anybody ask them. Those who can spare more pay more: each is good for all of it.
+    /// anybody ask them. Those who can spare more pay more: each is good for all of it. It is their money in the bank from
+    /// then on, like what they began with.
     fn partners_pay(&mut self, look: &Look, me: BankId, tray: &mut Tray) -> bool {
         let Some(purse) = self.purse else { return false };
         if cost::owners_owe(look) == OwnersOwe::TheirPart { return false; }
@@ -373,7 +374,7 @@ impl Bank {
         for (from, spares) in can {
             let pays = Coin((asked.0 as i128 * spares.0 as i128 / all.0.max(1) as i128) as i64 + 1).min(spares).min(lacks);
             if !pays.is_some() { continue; }
-            tray.book(Party::Bank(me), 0, BookAct::Pay { from, to: purse, most: pays, why: Why::Called });
+            tray.book(Party::Bank(me), 0, BookAct::Pay { from, to: purse, most: pays, why: Why::Founded });
             lacks -= pays;
         }
         tray.tell(self.said_of(look, me, Said::new("banks.partners_pay").with(Arg::Town(self.town)).with(Arg::Coin(asked)), None, 1.5));
@@ -392,7 +393,7 @@ impl Bank {
         self.asks = [0.0; 2];
         tray.book(who, 0, BookAct::Shut { bank: me });
         for id in look.books.owes(who) {
-            // The clerks go but for one, who keeps the ledger until the end and is paid by the hour.
+            // The clerks go. What is still to be written the partners write themselves.
             if matches!(look.books.deal(id).terms, Terms::Job { .. }) { tray.book(who, 0, BookAct::End { deal: id }); }
         }
         let missing = -c.own();
