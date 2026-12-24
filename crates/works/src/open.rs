@@ -103,6 +103,34 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
 /// Works of one kind among which a market of a later year is shared, before they are larger than usual.
 const RIVALS: f64 = 3.0;
 
+/// Inns, stages, post offices and exchanges of a later year, by the plan as far as it has got: they stand
+/// among the houses, where people go to them, so their ground is kept when the streets are drawn.
+/// Everything else has its yard where the last houses stand.
+pub fn among_the_houses(look: &Look, opening: &Opening) -> Vec<Vec<board::PublicHouse>> {
+    let facts = look.facts;
+    let one = |w: &WorkYear| -> Vec<board::PublicHouse> {
+        let WorkPlace::Plant { build, size } = w.place else { return Vec::new() };
+        let b = &facts.builds[build];
+        if !matches!(b.kind, BuildKind::Shop | BuildKind::Office) { return Vec::new(); }
+        let (one, many) = in_works(b, size);
+        if hands_of(facts, look.givens, w.recipe, build, one) < look.given(&SEEN_FROM) { return Vec::new(); }
+        let since = facts.recipes[w.recipe].knows.iter().chain(&b.knows).filter_map(|i| opening.past.ideas.get(*i).copied().flatten()).max().unwrap_or(calendar::FIRST_YEAR);
+        // The first by the market place and the others where people came to live.
+        (0..many.min(MOST_ROWS)).map(|n| board::PublicHouse { what: build, size: one, since, stands: if n == 0 { board::Stands::Middle } else { board::Stands::Quarter } }).collect()
+    };
+    opening.year.iter().map(|y| y.work.iter().flat_map(one).collect()).collect()
+}
+
+/// How large works of a later year are, and how many of them make up so much plant: as large as the
+/// plan reckons, and larger where their market is, so that a few rivals share it.
+fn in_works(b: &facts::Build, size: f64) -> (f64, u32) {
+    let (least, most) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
+    let one = (size / RIVALS).max(size.min(1.0)).clamp(least, most);
+    (one, (size.max(least) / one).round().clamp(1.0, 10_000.0) as u32)
+}
+/// So many works of one kind at the most stand in one town on the first day of a later year.
+const MOST_ROWS: u32 = 24;
+
 /// So much plant in one town: as many small ones as it takes, or works with a gate.
 #[allow(clippy::too_many_arguments)]
 fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
@@ -119,15 +147,13 @@ fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkY
     // As large as they usually are, and no larger than the few hands of a small place.
     let mut one = 1.0f64.clamp(least, most);
     while one > least && hands(one) >= seen { one = (one * 0.7).max(least); }
-    // In a later year works have grown to the size by which the plan reckons, and beyond it where their
-    // market is large: a few rivals share it.
     let later = opening.beginning.is_later();
-    if later { one = (size / RIVALS).max(size.min(1.0)).clamp(least, most); }
+    if later { one = in_works(b, size).0; }
     let small = hands(one) < seen;
     if !small && !later { one = size.clamp(least, most); }
     let many = (size / one).round().clamp(1.0, 10_000.0) as u32;
     let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(facts.goods[good].key.0).and(lode.map_or(0, |l| l.0.bed.0 as u64 + 1));
-    let rows = if small { 1 } else { many.min(if later { 24 } else { 6 }) };
+    let rows = if small { 1 } else { many.min(if later { MOST_ROWS } else { 6 }) };
     // As much work each week as the plan has for all of them.
     let a_week = work.runs / WEEKS_IN_YEAR / rows as f64;
     for k in 0..rows {
@@ -168,6 +194,16 @@ fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkY
             let side = look.chance.who(key).why("on which side of the town");
             let dry = |s: &Spot| look.land.under(*s).is_some_and(|u| u.wet == land::Wet::Dry);
             let edge = || (0..12).map(|i| t.at.step(side.nth(i).between(0.0, maths::TAU), t.reach_m + 120.0)).find(dry).unwrap_or(t.at);
+            // Or in the ground that was kept for it among the houses, if nobody has that yet.
+            let has = |edge: &Ring| all.works.rows().iter().any(|w| w.at.far(edge.middle()) < 1.0);
+            if lode.is_none() && let Some(kept) = t.kept.iter().filter(|k| later && k.what == build).find(|k| !has(&k.edge)) {
+                let (edge, gate) = (kept.edge.clone(), kept.gate);
+                all.works[id].at = edge.middle();
+                all.works[id].lines[0].year = kept.built as i16;
+                let level_m = look.land.ground_work(&edge, b.weighs_t_m2, facts).level_m;
+                tray.ground(Party::Works(id), crate::tag::of(crate::tag::GROUND, 0), land::GroundAct::Take { holder: Party::Works(id), what: land::SiteUse::Works, edge, gate, level_m, town: Some(town) });
+                continue;
+            }
             let near = if lode.is_some() { at } else { edge() };
             take_free_ground(all, id, near, size, recipe, build, &|e| !t.stands_on(e), look, tray);
         }

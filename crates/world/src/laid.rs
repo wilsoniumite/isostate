@@ -22,6 +22,12 @@ impl World {
         let mut news = std::mem::take(&mut self.before);
         self.used_in_a_month(opening);
         for round in 0..ROUNDS {
+            // The houses go up tomorrow, when it can be seen whose they are. Whoever looks for a place for a
+            // station goes by how far the town reached in his year.
+            for (t, line) in opening.towns.iter().zip(self.board.towns.rows_mut()) {
+                let reach = t.reach_m * maths::sqrt(since.scale().clamp(0.02, 1.0));
+                line.built_m2 = line.built_m2.max((maths::PI * reach * reach) as i64);
+            }
             let mut trays = std::mem::take(&mut self.carried);
             let new = trays.len();
             trays.extend([Tray::new(), Tray::new()]);

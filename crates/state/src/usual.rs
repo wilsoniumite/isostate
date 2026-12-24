@@ -37,12 +37,12 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 for h in &b.crew { put(Some(h.trade), h.hours * Grows::Skin.at(size)); }
                 if let Some((trade, each)) = SERVICES.iter().find(|s| all.build(s.build) == Some(build)).and_then(|s| s.staff) { put(all.trade(trade), look.given(each) * b.rooms.max(1.0) * size); }
             };
-            for k in &first.kept {
+            for k in first.kept.iter().filter(|k| services::Service::of_build(all, k.what).is_some()) {
                 let b = &all.builds[k.what];
                 house(k.what, (k.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0])), &mut put);
             }
             // What is done in those of a later year: lessons, water, a doctor's rounds.
-            for p in &first.public {
+            for p in first.public.iter().filter(|p| services::Service::of_build(all, p.what).is_some()) {
                 let Some((id, run)) = crate::chores::way_known(look, TownId::new(n), p.what).and_then(|r| Some((r, crate::chores::one_run(look, TownId::new(n), r)?))) else { continue };
                 let runs = all.recipes[id].runs_a_year * p.size * look.given(&USUALLY_FULL);
                 for (t, h) in &run.hands { put(Some(*t), h * runs); }

@@ -81,7 +81,7 @@ mod week;
 mod year;
 
 pub use given::GIVENS;
-pub use open::{Usual, of_an_age};
+pub use open::{Usual, among_the_houses, of_an_age};
 pub use usual::OldYear;
 
 use base::keep::Unreadable;

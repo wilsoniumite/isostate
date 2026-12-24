@@ -148,7 +148,6 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         let (in_towns, pits) = world.who_goes_to_town(&opening);
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
-        opening.year.clear();
         world.draw_towns(&mut opening);
         (opening.year, opening.laid_out) = world.think_out(&opening, TRIED, [half, OPENING], &told)?;
     } else {
@@ -428,6 +427,7 @@ impl World {
     fn draw_towns(&self, opening: &mut Opening) {
         let keeps = state::keeps(&look!(self), opening);
         for (t, (public, nets)) in opening.towns.iter_mut().zip(keeps) { (t.public, t.nets) = (public, nets); }
+        if opening.beginning.is_later() { for (t, more) in works::among_the_houses(&look!(self), opening).into_iter().enumerate() { opening.towns[t].public.extend(more); } }
         towns::streets(&self.land, &self.facts, &self.givens, Chance::new(self.seed), opening);
     }
 
