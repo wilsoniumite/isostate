@@ -206,7 +206,7 @@ pub(crate) fn savings_into(b: &Books, purse: PurseId) -> impl Iterator<Item = De
     let owner = b.purses[purse].owner;
     let list = if matches!(owner, Party::Bank(_)) { None } else { b.index.of(owner) };
     list.into_iter()
-        .flat_map(|of| of.owed.iter().copied())
+        .flat_map(|of| of.saves.iter().copied())
         .filter(move |id| matches!(b.deals[*id].terms, Terms::Savings { .. }) && b.deals[*id].to_purse == purse)
 }
 
@@ -350,8 +350,13 @@ pub(crate) fn wait_for_wages(deal: &mut Deal) -> bool {
 
 /// The book or the shares that would make this one a second of the same.
 fn same(b: &Books, deal: &Deal, but: Option<DealId>) -> Option<DealId> {
-    let list = b.index.of(deal.to)?;
-    list.owed.iter().copied().filter(|id| Some(*id) != but).find(|id| {
+    // Of nothing else can two be one, and whoever lets rooms has a thousand promises to look through.
+    let list = match deal.terms {
+        Terms::Savings { .. } => &b.index.of(deal.to)?.saves,
+        Terms::Owned { .. } => &b.index.of(deal.to)?.owed,
+        _ => return None,
+    };
+    list.iter().copied().filter(|id| Some(*id) != but).find(|id| {
         let d = &b.deals[*id];
         d.from == deal.from && d.to_purse == deal.to_purse && match (&d.terms, &deal.terms) {
             (Terms::Savings { .. }, Terms::Savings { .. }) => d.from_purse == deal.from_purse,
