@@ -18,17 +18,27 @@ $python = 'python', 'python3', 'py' | Where-Object { try { & $_ -c 'import sys; 
 if (-not $python) { throw 'Python 3 is not there.' }
 
 if (-not $NoBuild) {
+    # Whatever stops with a fault says in which file, and the file's whole name would carry the folders
+    # of whoever built it to everybody. They are called by what is in them instead.
+    $cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+    $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$cargo=cargo", "--remap-path-prefix=$root=isolated-state" -join [char]0x1f
     cargo build --release --locked -p app
     if ($LASTEXITCODE -ne 0) { throw 'The program does not build.' }
 }
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 $from = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root 'target' }
-$name = "Isolated State $version for Windows"
+$name = "isolated-state-$version-windows-x64"
 $to = Join-Path $from "packed\$name"
 if (Test-Path -LiteralPath $to) { throw "There is a folder $to already. Move it away first: this script throws nothing away." }
 New-Item -ItemType Directory -Path $to | Out-Null
 
-Copy-Item (Join-Path $from 'release\isolated-state.exe') $to
+$game = Join-Path $from 'release\isolated-state.exe'
+# Nothing of the home of whoever built it goes out with it.
+$inside = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($game))
+foreach ($folder in $HOME, $root) {
+    if ($inside.IndexOf($folder, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "The program still holds the name of the folder $folder." }
+}
+Copy-Item $game $to
 Copy-Item 'packing\READ-ME.txt' $to
 & $python 'packing\licences.py' $to 'x86_64-pc-windows-msvc'
 if ($LASTEXITCODE -ne 0) { throw 'A licence is missing.' }

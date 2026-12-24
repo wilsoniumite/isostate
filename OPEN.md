@@ -298,17 +298,13 @@ well:
 * A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
-* **A first game does not start in seconds, as page 18 wants.** A whole region (240 by 336 km, twenty
-  years lived before the first day) stood at 40 in 100 after ten minutes with 16 threads, while four
-  others were building on the same computer. The loading page says what one waits for and how one gets
-  about. What would help most: a packed copy brings each ready planet with a region already begun, kept
-  as a game of 1 January 1750.
-* **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
-  before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
-  23 December, eight threads, 15 minutes) and nobody in 120 by 160 km of its middle either, with all
-  that had been merged by one o'clock on the 24th. With one or two years before the first day 74,000 to 198,000 are there, and three
-  in four of them are dead within a year or two. Until families have ground of their own and the first
-  day has one plan, a newcomer finds an empty country.
+* **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
+  first day, and what is left is the making of the planet, the first time only (one and a half to three
+  minutes), and one plan for the region (half a minute to a minute for a million people; both on ten
+  threads or fewer of a crowded computer). What would help most: a packed copy brings each ready planet with a region already
+  begun, kept as a game of 1 January 1750.
+* With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
+  had nobody left on 1 January 1750 on the 24th of December, before the plan of the first day was in.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
   September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
   looked into: `iso-run run --number 21 --days 1`.
