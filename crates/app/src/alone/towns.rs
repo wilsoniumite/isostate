@@ -87,6 +87,8 @@ fn count(world: &World, all: bool) {
     println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
     if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }
     if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
+    let [pays, hands, coin, ready] = tally.wanted;
+    println!("  a market would pay in {pays} villages, of which {hands} have too few hands for one and {coin} nobody with coin for a hall; in {ready} one is being got ready");
     let board = world.board();
     let out: Vec<_> = board.works.iter().filter(|(_, w)| w.state != board::WorksState::Gone && w.site.and_then(|s| world.land().sites.get(s)).is_some_and(|s| board.towns.get(w.town).is_some_and(|t| t.is_out(s.gate)))).collect();
     let digs = out.iter().filter(|w| w.1.lode.is_some()).count();
@@ -97,13 +99,17 @@ fn count(world: &World, all: bool) {
     println!("  among the villages stand {} works that dig nothing, {digs} pits and {churches} churches; of {} plants with a gate that rise {rising} are out there", out.len() - digs, plants.len());
     println!("  a village has {:.0} people", country / tally.towns.iter().map(|t| t.villages).sum::<u32>().max(1) as f64);
     if !all { return; }
-    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh", "GBP/t", "t round", "");
+    for (_, p) in board.projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))) {
+        println!("    a hall for a market, wanted since {}: {:?}, {:.0} in 100 done, {:.0} of {:.0} pounds spent, to be ready on {}", super::names::written(p.since), p.state, 100.0 * p.share_done, p.spent.to_f64(), p.bill.to_f64(), super::names::written(p.ready));
+    }
+    for (name, km, people, comes, [farm, others], lanes) in tally.villages.iter().take(12) { println!("    {name:<18} {km:>5.0} km to a market, {people:>5} people, {lanes} lanes; {comes:.0} would come; at its door {farm:.0} farmers, {others:.0} others"); }
+    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh", "GBP/t", "t round", "hands   dealers");
     let num = |x: Option<f64>, n: usize| x.map_or("-".to_string(), |x| format!("{x:.n$}"));
     let carters = &world.board().carters;
     for t in &tally.towns {
         // What a tonne costs out to the villages, and how many go there and back in a month. A
         // stroke where nobody carries, or not this week.
         let round = carters.get(t.id).filter(|c| c.purse.is_some());
-        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), fate(t));
+        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), format!("{:>5.0} {:>6}  {}", t.keepers, t.dealers, fate(t)));
     }
 }

@@ -3,7 +3,8 @@
 //! Founding (`villages.rs`), keeping and ending go by one sum: what the walking and carting
 //! it saves is worth to everybody who comes, against the hands that keep it. A market is not
 //! given up as long as it still has the customers that such a market lives on, or one could
-//! be founded for its people and ended for its savings in turn.
+//! be founded for its people and ended for its savings in turn. And those hands have to be there
+//! (`founders.rs`): it ends when they have left.
 
 use crate::Towns;
 use crate::given::*;
@@ -191,37 +192,46 @@ impl Towns {
         Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), better_km })
     }
 
-    /// Once a year: what kind of market do the people here keep busy, if any?
+    /// Once a year: what kind of market do the people here keep busy, if any, and who is there to
+    /// keep it?
     pub(crate) fn stays(&mut self, look: &Look, today: &Today, id: TownId, tray: &mut Tray) {
         let nobody = self.towns[id].people == 0 && look.day - self.towns[id].founded > 2 * 365;
         let worth = self.worth_its_keep(look, today, id);
         let people = self.towns[id].people as f64;
-        // Both, or it could be founded and ended in turn: what it saves, and who buys there.
-        let holds = |what: Market| {
+        let hands = |what: Market| self.keepers(look, today, id, what);
+        let (hands, full) = ([hands(Market::Town), hands(Market::Post)], ground::full_hands(look, id));
+        let there = |what: Market| hands[(what == Market::Post) as usize];
+        let dealers = Towns::dealers(look, id);
+        self.towns[id].keepers = (hands[0] as f32, dealers as u16);
+        // All of them, or it could be founded and ended in turn: what it saves, or who buys there; and
+        // who sells. `has` says that it is held already.
+        let holds = |what: Market, has: bool| {
             let feeds = look.given(if what == Market::Town { &FEEDS_A_MARKET } else { &FEEDS_A_POST });
+            let kept = dealers > 0 && there(what) >= Towns::hands_needed(full, what, has, look.givens);
             // Where there is no saying it stays as it is.
-            !nobody && worth.is_none_or(|w| w.saves >= w.keep(what) || people >= feeds)
+            !nobody && kept && worth.is_none_or(|w| w.saves >= w.keep(what) || people >= feeds)
         };
         // A post is enough where nobody can go to a better market. It never gives way to a
-        // smaller one: that one ends, and its people come here.
+        // smaller one: that one ends, and its people come here. Nor does one end that would pay as a
+        // full one, and whose hands are still coming.
         let gives_way = look.given(&FAR_KM) * look.given(&GIVES_WAY);
-        let may_be_post = worth.is_none_or(|w| w.better_km.is_none_or(|km| km > gives_way));
+        let may_be_post = worth.is_none_or(|w| w.saves >= w.full || w.better_km.is_none_or(|km| km > gives_way));
         let what = self.towns[id].what;
         let t = &mut self.towns[id];
-        if what == Market::Post && worth.is_some() && holds(Market::Town) {
+        if what == Market::Post && worth.is_some() && holds(Market::Town, false) {
             t.what = Market::Town;
             t.poor_since = None;
-            let (at, why) = (t.at, Said::new("towns.post.has_grown").with(Arg::Number(people, Unit::Count)));
+            let (at, why) = (t.at, Said::new("towns.post.has_grown").with(Arg::Number(people, Unit::Count)).with(Arg::Number(hands[0].round(), Unit::Count)));
             tray.tell(Happening { day: look.day, what: What::TownFounded, of: vec![Thing::Town(id)], at: Some(at), said: Said::new("towns.founded.from_post").with(Arg::Town(id)), because: Some(why), weight: 1.5 });
             return;
         }
-        if holds(what) && (what == Market::Town || may_be_post) {
+        if holds(what, true) && (what == Market::Town || may_be_post) {
             t.poor_since = None;
             return;
         }
         let since = *t.poor_since.get_or_insert(look.day);
         if !nobody && look.day.years_since(since) < look.given(&LAST_YEARS) { return; }
-        if what == Market::Town && may_be_post && holds(Market::Post) {
+        if what == Market::Town && may_be_post && holds(Market::Post, true) {
             // Too few are left for a full market, and there is no other for them to go to.
             t.what = Market::Post;
             t.poor_since = None;
@@ -232,7 +242,8 @@ impl Towns {
         // The last town of a region is where its last people are.
         let others = self.towns.iter().any(|(o, t)| o != id && t.stands());
         if !others && !nobody { return; }
-        let why = if nobody { "towns.gone.nobody" } else if what == Market::Post && !may_be_post { "towns.gone.better_near" } else { "towns.gone.market" };
+        let left = dealers == 0 || there(what) < Towns::hands_needed(full, what, true, look.givens);
+        let why = if nobody { "towns.gone.nobody" } else if what == Market::Post && !may_be_post { "towns.gone.better_near" } else if left { "towns.gone.dealers" } else { "towns.gone.market" };
         self.end(look, id, Said::new(why), tray);
     }
 

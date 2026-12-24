@@ -54,6 +54,9 @@ pub enum Call {
     /// Somebody has paid for an old works that stood for sale, to make homes of it. It keeps its
     /// walls and makes nothing any more; the rooms are let in the street beside it.
     TakeWalls { works: WorksId, by: Party },
+    /// Somebody is having a market hall built in a village that sells in `town`, and so many people would
+    /// have that market nearer. Merchants who would keep a stall there say so.
+    MarketMeant { village: VillageId, town: TownId, people: u32 },
     TownFounded { town: TownId },
     TownGone { town: TownId, into: Option<TownId> },
     /// A tract sells somewhere else now. Everything in it that belongs to a town goes
@@ -61,6 +64,10 @@ pub enum Call {
     /// felled or grazed; `towns` only for land nobody works, and for all the land of a town
     /// that begins or ends.
     District { tract: TractId, from: Option<TownId>, to: TownId },
+
+    // From `trade`
+    /// A merchant means to keep a stall in the market that is being got ready in a village.
+    WouldDeal { village: VillageId, by: MerchantId },
 
     // From `knowing`
     Learnt { town: TownId, idea: IdeaId, from: Option<TownId> },

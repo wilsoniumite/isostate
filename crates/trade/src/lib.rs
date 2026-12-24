@@ -44,6 +44,7 @@ mod purses;
 mod sack;
 mod seasons;
 mod sending;
+mod stalls;
 mod thieves;
 
 pub use given::GIVENS;
@@ -70,6 +71,10 @@ pub struct Trade {
     carriers: Vec<Carrier>,
     common: Common,
     flows: Flows,
+    /// Who means to keep a stall in which village, once its market opens.
+    meant: Vec<(VillageId, MerchantId)>,
+    /// Markets that have opened, and how many people came to them from which town.
+    opens: Vec<(TownId, Vec<(TownId, f64)>)>,
     /// What was looked up today and is not yet on the board. Gone by tomorrow.
     #[serde(skip)]
     fresh: Fresh,
@@ -244,7 +249,20 @@ impl Trade {
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Merchant(id), purse, store } => self.opened(look, *id, *purse, *store, tray),
-                Call::TownFounded { town } => self.town_founded(look, *town, tray),
+                Call::TownFounded { town } => {
+                    let mut came: Vec<(TownId, f64)> = Vec::new();
+                    for c in &done.calls {
+                        let Call::District { tract, from: Some(from), to } = c else { continue };
+                        let people = look.board.live.get(*tract).filter(|_| to == town).map_or(0.0, |l| (l[0] + l[1]) as f64);
+                        if people <= 0.0 { continue; }
+                        match came.iter_mut().find(|c| c.0 == *from) {
+                            Some(c) => c.1 += people,
+                            None => came.push((*from, people)),
+                        }
+                    }
+                    self.opens.push((*town, came));
+                }
+                Call::MarketMeant { village, town, people } => self.would_deal(look, *village, *town, *people as f64, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::Failed { who: Party::Merchant(id), to, .. } => self.failed(look, *id, *to, tray),
                 Call::Stake { by, purse, town, coin, earns, parts, gains: Some(gains), .. } if coin.is_some() && *parts > 0 => {
@@ -254,6 +272,14 @@ impl Trade {
                 Call::Built { link: Some(link), .. } if look.ways.links.get(*link).is_some_and(|l| look.day - l.opened > 1) => self.hear_way(look, *link),
                 _ => {}
             }
+        }
+        // One that a player founded this morning is on the board from tonight.
+        let known = look.board.towns.len();
+        let (now, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.opens).into_iter().partition(|o| o.0.index() < known);
+        self.opens = later;
+        for (town, came) in now {
+            self.town_founded(look, town, tray);
+            self.follow(look, town, &came, tray);
         }
     }
 

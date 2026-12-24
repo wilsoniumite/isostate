@@ -63,6 +63,8 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
             beside: None,
             unit: Unit::PoundsAYear,
         });
+        out.push(number("towns.card.keepers", rounded(me.keepers(look, &today, id, t.what)), Unit::Count));
+        out.push(number("towns.card.dealers", Towns::dealers(look, id) as f64, Unit::Count));
         if let Some(d) = t.poor_since { out.push(number("towns.card.poor_since", d.year() as f64, Unit::Year)); }
     }
 
@@ -152,15 +154,24 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
     if let Some(r) = villages::reckon(me, look, &today, id) {
         out.push(Block::Heading("towns.card.village.why".into()));
         let shut = me.shut.iter().any(|s| s.far(v.at) < villages::SHUT_M);
+        let hands = me.hands_near(look, &today, v.tract);
         let word = match (r.pays(), shut, r.what) {
+            _ if v.ready.is_some() => "towns.card.village.market.ready",
             (_, true, _) => "towns.card.village.market.shut",
             (true, _, _) if v.people == 0 => "towns.card.village.market.nobody",
+            (true, _, _) if hands < look.given(&FIRST_HANDS) => "towns.card.village.market.no_hands",
             (true, _, _) => "towns.card.village.market.soon",
             (false, _, Market::Town) => "towns.card.village.market.not_yet",
             (false, _, Market::Post) => "towns.card.village.market.no_post",
         };
         let hours = |n: f64| Arg::Number(rounded(n), Unit::Count);
         out.push(fact("towns.card.village.no_market", Value::Said(Said::new(word).with(hours(r.draws.saved)).with(hours(r.keep)))));
+        out.push(number("towns.card.village.keepers", rounded(hands), Unit::Count));
+        if let Some(r) = v.ready {
+            out.push(number("towns.card.village.hall", r.built as f64, Unit::Share));
+            if let Some(Party::Group(g)) = r.by { out.push(fact("towns.card.village.founder", Value::Thing(Thing::Group(g)))); }
+            out.push(number("towns.card.village.dealers", r.dealers as f64, Unit::Count));
+        }
         // Whoever has it nearer here than to the market of today would come.
         let comes = |tract: &TractId| (look.land.tracts[*tract].area_m2 as f64 / 1.0e6, today.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64));
         let (km2, people) = r.draws.comes.iter().map(comes).fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1));

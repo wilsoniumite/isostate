@@ -14,6 +14,10 @@ base::givens! { pub GIVENS:
     /// Hands without whom nobody comes even to a post: an inn, a smith, a baker, a carrier, a
     /// clerk who sees to the weights. It is enough where nobody can go anywhere else.
     FIRST_HANDS = 24.0, "hands", Chosen, "a guess at the smallest market towns of England; two or three to each of ten trades";
+    /// Of the hands of a full market, those who have to be there before it is one.
+    MOST_OF_THEM = 0.6, "share", Chosen, "a guess: with a third of the trades missing one goes to the next town for the rest, and for everything else on the same day";
+    /// The part of a hall that has to stand before a market is held in it.
+    OPENS_AT = 0.5, "share", Chosen, "a guess: paving, pillars and stalls come first, and markets were held under the sky for centuries";
     /// People who keep a full market busy, if they have it at their door. The same later on,
     /// when people buy more kinds of things, and more of each.
     FEEDS_A_MARKET = 15000.0, "people", Chosen, "TOY.md: some 600 hands, 25 heads to each; from memory, a shop to 40 people in 1759 with two hands in it";

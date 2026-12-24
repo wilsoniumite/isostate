@@ -173,7 +173,7 @@ impl Towns {
         let tract = look.land.tract_at(at)?;
         let key = key_of_village(look.land.tracts[tract].key, at);
         let name = name::name(look.land, at, &|n| self.villages.iter().any(|(_, v)| v.name == n), look.chance.who(key));
-        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: false }))
+        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }))
     }
 
     /// The village that a new street out in the fields belongs to: the nearest, or one that

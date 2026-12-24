@@ -267,13 +267,15 @@ fn a_new_market() -> Result<String, String> {
     let said = |x: [f64; 4]| format!("{:.0} people from the land, {:.2} Mkcal, {:.2} ha and {:.2} places each", x[0], x[1], x[2], x[3]);
     let kept = |was: [f64; 4], is: [f64; 4]| (1..4).all(|n| is[n] >= 0.4 * was[n]);
     if after[0] < 100.0 || !kept(before, after) { return Err(format!("{name} has {}; where they came from it was {}", said(after), said(before))); }
+    let stalls = world.books().stores().filter(|(_, s)| s.town == new && matches!(s.owner, Party::Merchant(_))).count();
+    if stalls < 2 { return Err(format!("nobody but the carrier keeps a store in {name}")); }
     let all = of(&world, None);
     by_hand(&mut world, EditWhat::Close { thing: board::Thing::Town(new) })?;
     let lost: u32 = world.board().groups.rows().iter().filter(|g| g.gone.is_none() && g.town == new).map(|g| g.women + g.men + g.children).sum();
     if lost > 0 { return Err(format!("{lost} people live in {name}, which is no more")); }
     let last = of(&world, None);
     if (1..4).any(|n| last[n] < 0.8 * all[n]) { return Err(format!("with {name} the whole country had {}, and without it {}", said(all), said(last))); }
-    Ok(format!("{name} began with {}", said(after)))
+    Ok(format!("{name} began with {}, and {stalls} merchants", said(after)))
 }
 
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.

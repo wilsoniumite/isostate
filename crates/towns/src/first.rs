@@ -35,7 +35,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
         let tract = look.land.tract_at(f.at).or(f.tracts.first().copied()).unwrap_or(TractId(0));
         let village = me.villages.add(Village {
             key: key_of_village(look.land.tracts[tract].key, f.at),
-            name: f.name.clone(), at: f.at, tract, began: founded, gone: None, market: Some(id), raised: 1, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: true,
+            name: f.name.clone(), at: f.at, tract, began: founded, gone: None, market: Some(id), raised: 1, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: true, ready: None,
         });
         let mut town = Town::new(key, f.name.clone(), f.at, founded, f.why.clone(), f.what, village, crate::place::has_landing(look.land, f.at));
         town.tracts = f.tracts.clone();
@@ -67,7 +67,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
             let name = name::name(look.land, at, &|n| names.contains(n), look.chance.who(key));
             names.insert(name.clone());
             let began = if new_land { look.day } else { me.towns[town].founded };
-            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, saves: 0.0, keep: 0.0, on_the_ways: false }), at, people));
+            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }), at, people));
         }
     }
     me.onto_the_ways(tray);
