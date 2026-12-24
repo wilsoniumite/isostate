@@ -383,17 +383,29 @@ fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
 /// for what the bacon has filled already. Only as far as the bacon really came these last weeks: whoever
 /// means to have some and cannot get it needs his bread all the same. Some times round, since what need
 /// not be bought brings nothing along.
+///
+/// One want is settled after the other, each by what the others are bought for by now. Settled all at once
+/// they would pass one another by where meat fills as cheaply as bread: no bread because of the bacon and no
+/// bacon because of the bread, and nobody would buy either.
 pub(crate) fn comes_along(ctx: &Ctx, town: &Town, g: &mut Group) {
     g.wants.iter_mut().for_each(|w| w.aside = 0.0);
-    for _ in 0..3 {
-        let mut aside = vec![0.0f32; g.wants.len()];
-        for x in &town.shelf.along {
-            let w = &g.wants[x.with as usize];
-            aside[x.of as usize] += (came(ctx, g, x.with as usize) * w.to_buy(ctx.kit)) as f32 * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked);
+    // What each brings if all of it is bought.
+    let brings: Vec<(usize, usize, f64)> = town.shelf.along.iter().map(|x| {
+        let w = &g.wants[x.with as usize];
+        (x.with as usize, x.of as usize, came(ctx, g, x.with as usize) * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked) as f64)
+    }).collect();
+    for _ in 0..ROUND {
+        let mut still = false;
+        for of in 0..g.wants.len() {
+            let aside: f64 = brings.iter().filter(|b| b.1 == of).map(|b| b.2 * g.wants[b.0].to_buy(ctx.kit)).sum();
+            still |= (aside - g.wants[of].aside as f64).abs() > 0.001 * g.wants[of].plan as f64;
+            g.wants[of].aside = aside as f32;
         }
-        for (now, n) in g.wants.iter_mut().zip(aside) { now.aside = n; }
+        if !still { break; }
     }
 }
+/// So often at the most the wants are gone through until none changes any more what the others need.
+const ROUND: usize = 8;
 
 /// How much of what it means to have of a want has really come to a group these last weeks, 0 to 1.
 /// Somebody who has only just sat down here has had nothing yet, and counts on what he means to buy.

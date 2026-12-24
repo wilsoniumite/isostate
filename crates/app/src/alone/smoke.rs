@@ -500,6 +500,20 @@ fn begun(setup: &Setup) -> Result<World, String> {
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &Quiet).map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &board::Board::default())))
 }
 
+/// How many of its people a country could feed by what the plan of its first day has its fields bear, each
+/// with the least that a body needs. One of 1900 once began without a field, and a month did not show it.
+fn fed_by_its_fields(world: &World, setup: &Setup) -> Result<f64, String> {
+    let food = cost::food_in(&setup.facts);
+    let sown: Vec<bool> = setup.facts.goods.iter().map(|(id, _)| setup.facts.crops.iter().any(|(_, c)| c.gives.iter().any(|g| g.0 == id))).collect();
+    let bear: f64 = world.planned().iter().flat_map(|y| &y.makes).filter(|m| sown[m.0.index()]).map(|(g, n)| n * food[g.index()]).sum();
+    let people: f64 = world.board().towns_alive().map(|(_, t)| (t.people + t.country) as f64).sum();
+    let fed = bear / (people * LEAST_A_HEAD).max(1e-9);
+    if fed < 1.0 { return Err(format!("the fields of the first day bear food for {:.0} in 100 of its people", fed * 100.0)); }
+    Ok(fed)
+}
+/// Million kilocalories a year, by `facts/people/wants.toml`.
+const LEAST_A_HEAD: f64 = 0.75;
+
 fn live(world: &mut World, days: i32, setup: &Setup) -> Result<(), String> {
     for _ in 0..days { world.day(&[]).map_err(|why| why_stopped(&why, setup, world.board()))?; }
     Ok(())
@@ -539,6 +553,8 @@ fn a_planet() -> Result<String, String> {
 fn lives(start: Start) -> Result<String, String> {
     let setup = common()?.starting(start);
     let mut world = begun(&setup)?;
+    // Whoever lands on new land has brought what a year takes, and has no field yet.
+    if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; }
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
@@ -551,6 +567,7 @@ fn later() -> Result<String, String> {
     let mut setup = common()?.starting(Start::HalfSettled);
     setup.beginning.year = YEAR;
     let mut world = begun(&setup)?;
+    let fed = fed_by_its_fields(&world, &setup)?;
     if world.today() + 1 != Day::of(YEAR, Month(0), 1) { return Err(format!("it stands on {}", written(world.today()))); }
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
     if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
@@ -562,7 +579,7 @@ fn later() -> Result<String, String> {
     live(&mut world, 3, &setup)?;
     live(&mut again, 3, &setup)?;
     alike(&world, &again)?;
-    Ok(format!("{} towns, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 fn ways_by_hand() -> Result<String, String> {
