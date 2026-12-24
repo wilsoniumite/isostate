@@ -127,6 +127,8 @@ pub(crate) struct HomeGood {
     pub spares: bool,
     pub burns: bool,
     pub novelty: bool,
+    /// The idea without which there would be no such thing ([`crate::taking::new_by`]).
+    pub new: Option<IdeaId>,
     pub phase: u32,
     /// For a cure: how much of it is of any use, and who has to give it. It serves no want on the
     /// shelf ([`crate::cures`]).
@@ -289,6 +291,7 @@ impl Kit {
                 spares: home && runs,
                 burns: g.burns.is_some(),
                 novelty: g.novelty,
+                new: crate::taking::new_by(all, id),
                 phase: (g.key.0 >> 17) as u32,
                 cure: g.cure.map(|c| CureKit { a_head: c.a_head, by: c.by.map(|b| b.1), keeps: c.keeps_years.max(0.02) }),
                 heals_by,

@@ -9,9 +9,8 @@
 //! What a year of the game would have told has to be assumed here, and all of it stands in this one
 //! place: how many people studied, how much of a town's trade was with other towns, how fast one
 //! travelled, that what is known is used and learnt by it, and how often somebody bored. How far a
-//! known thing is really taken up is a rule of its own that is not in the game yet; until it is, a
-//! thing that is known and costs least is what the plan of the first day uses, as well as people can
-//! do it by then.
+//! known thing is really taken up follows from how long a town has known it, by the one rule for that
+//! (`cost::had_for`, `cost::share_after`).
 
 use crate::{Knowing, given::*, skill};
 use base::*;
@@ -172,7 +171,7 @@ fn studied(g: &Givens, year: i32) -> f64 { g.get(&STUDIED_1800) * maths::exp((ye
 /// How well something is done in a year that came to be known in another: what was old when the
 /// calendar began by its age, and the rest learnt with the years, since what is known is used.
 pub(crate) fn able(g: &Givens, old: i32, came: i32, year: i32) -> f64 {
-    let (begun, since) = if old <= calendar::FIRST_YEAR { (skill::of_old(g, old), calendar::FIRST_YEAR) } else { (g.get(&BEGINS) + g.get(&FROM_CRAFT) * 0.5, came) };
+    let (begun, since) = if old <= calendar::FIRST_YEAR { (skill::of_old(g, (calendar::FIRST_YEAR - old) as f64), calendar::FIRST_YEAR) } else { (g.get(&BEGINS) + g.get(&FROM_CRAFT) * 0.5, came) };
     1.0 - (1.0 - begun) * maths::exp(-(year - since).max(0) as f64 / g.get(&LEARNT_BY_YEARS).max(1e-6))
 }
 
@@ -239,7 +238,8 @@ impl Knowing {
                 let Some((year, from)) = came[t][id.index()] else { continue };
                 let since = Day::of(year, Month(0), 1) + luck.who(idea.key).why("the day").nth(t as i64).below(calendar::DAYS_IN_YEAR as u64) as i32;
                 let since = since.min(look.day);
-                self.set(look.day, TownId::new(t), id, board::Known { skill: able(g, idea.year, year, now) as f32, since, from: from.map(TownId::new) });
+                self.set(look.day, TownId::new(t), id, board::Known { skill: able(g, idea.year, year, now) as f32, since, from: from.map(TownId::new), ..board::Known::default() });
+                self.used[(TownId::new(t), id)] = cost::share_after(g, cost::first_pace(look, idea), look.day.years_since(since)) as f32;
                 self.done[(TownId::new(t), id)] = look.day;
                 let first = &mut self.ideas[id].first;
                 if first.is_none_or(|f| since < f.0) { *first = Some((since, TownId::new(t))); }

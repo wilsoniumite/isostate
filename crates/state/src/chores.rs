@@ -93,7 +93,7 @@ pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cos
         town,
         runs_a_year: look.facts.recipes[recipe].runs_a_year,
         size: 1.0,
-        skill: None,
+        skill: None, but: &[],
         patience: look.given(&cost::PUBLIC_WAITS),
         river_kw: 0.0,
         ground: None,

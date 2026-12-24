@@ -7,7 +7,7 @@
 //! soil, how many beasts to keep, what to fell or plant, which market to sell in, what
 //! machine to buy or hire, whether to clear wild ground.
 //! Offers: crops, beasts, timber, fish. Wants: hands, tools, fertiliser, ground.
-//! Writes: `tracts`.
+//! Writes: `tracts`, and its share of `uses` and `would_have`.
 //!
 //! # Where things are
 //!
@@ -22,6 +22,7 @@
 //! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `week` | the town's week: prices, work to come, what to send for |
+//! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
 //! | `forest` | who holds a wood, and for how long he can wait |
 //! | `dairy` | what is made up at the farm because it would not keep |
@@ -74,6 +75,7 @@ mod sell;
 mod show;
 mod sky;
 mod soil;
+mod taking;
 mod tools;
 mod town;
 mod week;
@@ -137,6 +139,8 @@ pub struct Fields {
     pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
     pub(crate) again: Vec<u32>,
+    /// Who does what of the new things in each town, counted once a month, and the day of that.
+    pub(crate) uses: Vec<(Day, Vec<board::UseLine>)>,
     #[serde(skip)]
     pub(crate) lay: lay::Lay,
     /// The same for a world that was fetched only to be looked at and has not lived a day.
@@ -209,7 +213,7 @@ impl Fields {
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
             // As large a part of its corn as there will stay in the villages here.
             (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
-            tf.tools = old.tools;
+            (tf.tools, tf.olds, tf.parts, tf.newer) = (old.tools, old.olds, old.parts, old.newer.clone());
         } else {
             prices::look_round(look, &self.lay, town, &mut tf, true);
         }
@@ -322,6 +326,7 @@ impl Part for Fields {
         ground::turns(self, look, tray);
         ground::fields_round(self, look);
         week::rounds(self, look, tray);
+        taking::count(self, look);
         for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, t)| t.alive) { forest::tell(look, TownId(t as u32), &mut tf.kept_ha, tray); }
         sell::markets(self, look, tray);
     }

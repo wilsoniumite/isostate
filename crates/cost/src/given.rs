@@ -185,6 +185,35 @@ base::givens! { pub GIVENS:
     /// anybody hand it over.
     NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
 
+    // How a new way is taken up by those who know of it (`taking`)
+    /// How steep the S of those who use a new way is in the usual case, before there were
+    /// newspapers and trade schools to carry it (what those add is in `idea.spread`).
+    TAKES_UP = 0.2, "a year", ReadBefore, "the middle of six counts before 1900 is 0.19: Newcomen's engine 0.055 in the middle county, threshing machines on German farms of one size 0.10, mule and power loom 0.19, Watt's engine 0.21, mowing machines 0.22. After 1900 the middle of seven is 0.46 (comparison/reading/ideas.md)";
+    /// Where the counts end, on both sides.
+    SLOWEST = 0.05, "a year", ReadBefore, "Newcomen's engine in the middle county of Britain, 0.055: Nuvolari, Verspagen and von Tunzelmann 2003, table 2";
+    QUICKEST = 1.1, "a year", ReadBefore, "hybrid corn in Iowa: Sutch 2008, figures 1 and 2";
+    /// Mansfield's line: how much steeper for each time over that it pays for itself, how much
+    /// flatter for each hundredth of what the buyer owns that it costs, and what holds everybody back.
+    GAIN_HURRIES = 0.53, "a year", ReadBefore, "Mansfield 1961, twelve machines in large American firms, in Hondap and Kydes 1979, p. 4. It is used for its shape alone";
+    PRICE_SLOWS = 0.027, "a year", ReadBefore, "the same";
+    HOLDS_BACK = 0.5, "a year", ReadBefore, "the same: 0.29 in brewing to 0.59 on the railways";
+    /// What that line gives for the usual one of his twelve machines.
+    USUAL_SHAPE = 0.47, "a year", ReadBefore, "the same: the mean of the twelve";
+    /// Those who come to a thing by themselves, beside those who see it at a neighbour's, in shares of
+    /// all users.
+    BY_THEMSELVES = 0.03, "share", Chosen, "our sum: at 0.2 a year a tenth of the users have it after 8 years, half after 17 and nine tenths after 28. The mule took 9, 17 and 32";
+    /// What changing over costs beside the price of the new thing, as a share of a year's cost of the
+    /// work: learning, spoiled stuff, days on which all stands still.
+    CHANGING_OVER = 0.1, "share", Chosen, "a guess: about five weeks";
+    /// How long it is until the first in half of the towns of a country has a thing, and in nine
+    /// tenths of them.
+    HAD_BY_HALF = 25.0, "years", Chosen, "our sum of the rule by which ideas travel, on 28 towns 45 km apart where no craft is alike (comparison/reading/ideas.md, 1). Watt's engine took 3 years over fourteen counties and Newcomen's 8 over thirty, and most counties never had one";
+    HAD_BY_MOST = 42.0, "years", Chosen, "the same";
+    /// How much slower an idea travels to where it only just pays, how much sooner to where it pays
+    /// well, and how many times over that is. Beyond that nobody hurries more.
+    DRAWN_LEAST = 0.1, "times", Chosen, "comparison/reading/ideas.md, 2: with 3 for six towns in ten and 0.1 for the rest half have it after 8 years, nine tenths after 40, and the last after 70, as with Newcomen's engine";
+    DRAWN_MOST = 3.0, "times", Chosen, "the same";
+    PAYS_WELL = 3.0, "times over", Chosen, "the same; and the page has Mansfield's line end there, at the pace of hybrid corn in Iowa";
     // Getting about
     /// How fast people walk on a dirt road, and in a street.
     WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
