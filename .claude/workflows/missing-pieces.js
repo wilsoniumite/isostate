@@ -14,7 +14,7 @@ const REPORT = { type: 'object', properties: {
   done: { type: 'array', items: { type: 'string' }, description: 'each thing built or mended: the cause, the change, what you saw before and after' },
   not_done: { type: 'array', items: { type: 'string' }, description: 'what of your task is left, and why' },
   measured: { type: 'array', items: { type: 'string' } },
-  still_wrong: { type: 'array', items: { type: 'string' } },
+  still_wrong: { type: 'array', items: { type: 'string' }, description: 'each begins with broken, small, hard ground, not there yet or not known (the four buckets at the end of TOY.md), and says how that was tried' },
   other_crates: { type: 'array', items: { type: 'string' } },
   pictures: { type: 'array', items: { type: 'string' }, description: 'absolute paths, the best first' },
   for_the_manager: { type: 'array', items: { type: 'string' } },
