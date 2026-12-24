@@ -70,7 +70,13 @@ impl Trade {
 
     fn sets_up(&mut self, look: &Look, t: Thought, tray: &mut Tray) {
         let from = match t.venture.who {
-            Founder::Carrier => self.carriers.iter().find(|c| c.town == t.town && c.stands()).map(|c| c.id),
+            Founder::Carrier => {
+                // What he has over is known since his last week, and he can lay it out once. Two who thought of it in the same week would each have had
+                // all of it, and the second would have been set up with the coin for the oats.
+                let Some(c) = self.carriers.iter_mut().find(|c| c.town == t.town && c.stands() && c.spare >= t.venture.coin) else { return };
+                c.spare -= t.venture.coin;
+                Some(c.id)
+            }
             _ => None,
         };
         let at = self.new_house(look, t.town, t.key, vec![t.family], from, tray);

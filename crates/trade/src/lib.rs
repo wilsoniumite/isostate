@@ -168,9 +168,9 @@ impl Trade {
             match e {
                 Event::Sent { from, to, way, good, tonnes } => {
                     let Some(at) = self.common.hauler(way.by).map(|h| h.at as usize) else { continue };
-                    if let Some((leg, turned)) = self.common.as_reckoned(look, from, to, way.by, good) {
-                        let there = if way.by == from { to } else { from };
-                        self.carriers[at].take_on(look, leg, turned, there, good, tonnes, way.place, way.home);
+                    if let Some(leg) = self.common.as_reckoned(look, from, to, way.by, good) {
+                        let (out, there) = if way.by == from { (true, to) } else { (false, from) };
+                        self.carriers[at].take_on(look, leg, out, there, good, tonnes, way.place, way.home);
                     }
                 }
                 Event::Road { town, good, by } => {

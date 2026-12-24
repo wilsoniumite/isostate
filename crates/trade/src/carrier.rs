@@ -207,10 +207,11 @@ impl Carrier {
         ((hired * fed + look.given(&FAMILY_HOURS)) * look.given(&UNDER_WAY)).max(1.0)
     }
 
-    /// Loads handed over today, here or in the other town: `turned` for one that comes from there. `home` is one for a cart that comes back half empty
+    /// Loads handed over today, to be taken `out` from here to the other town or to be fetched from there. `turned` where the way was reckoned in the other
+    /// direction. `home` is one for a cart that comes back half empty
     /// anyhow: beside the lifting it takes only what a laden cart takes more than an empty one, and it leaves with the next.
     #[allow(clippy::too_many_arguments)]
-    pub fn take_on(&mut self, look: &Look, leg: &Leg, turned: bool, there: TownId, good: GoodId, tonnes: f64, place: u8, home: bool) {
+    pub fn take_on(&mut self, look: &Look, (leg, turned): (&Leg, bool), out: bool, there: TownId, good: GoodId, tonnes: f64, place: u8, home: bool) {
         let g = &look.facts.goods[good];
         if g.travels == Travels::OnFoot {
             let beasts = tonnes / g.weight_t.max(1e-6);
@@ -241,7 +242,7 @@ impl Carrier {
         if home {
             h.today[1] += tonnes as f32;
             h.booked += tonnes as f32;
-        } else if !turned {
+        } else if out {
             h.today[0] += tonnes as f32;
         }
     }
