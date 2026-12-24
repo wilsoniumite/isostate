@@ -888,6 +888,8 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     let lay = &f.lay;
     let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN) as f32);
     let mut stores = Load::default();
+    // What is to be sown nobody takes into his larder.
+    let mut seeds = Load::default();
     let mut heads = vec![0.0f32; lay.herds.len()];
     // What families have reaped lies in their own houses and stacks.
     let mut small = crate::held::Small::new(lay);
@@ -925,7 +927,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
             // And for whatever is still to be sown the seed is put by.
             if s.stage == Stage::Bare && crop.seed.1 > 0.0 {
                 let seed = s.ha * crop.seed.1;
-                stores.add(lay.goods[crop.seed.0 as usize], seed * (1.0 - f.farms[i].own));
+                seeds.add(lay.goods[crop.seed.0 as usize], seed * crop.seed_rots * (1.0 - f.farms[i].own));
                 small.seed[s.crop as usize] += seed * f.farms[i].own;
             }
         }
@@ -955,6 +957,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
         let from = stores.0.iter_mut().find(|x| x.0 == good).map_or(0.0, |x| { let n = x.1.min(much); x.1 -= n; n });
         if let Some(k) = lay.good(good) { let b = &mut small.barn[0][k as usize]; *b = (*b - (much - from)).max(0.0); }
     }
+    for (good, n) in seeds.0 { stores.add(good, n); }
     // Hay beyond what the meadows gave: aftermath, and what was cut by the roadside.
     let hungry: f32 = lay.herds.iter().enumerate().map(|(h, k)| heads[h] * k.eats * k.grass).sum();
     if let Some(k) = lay.ids.hay { stores.add(lay.goods[k as usize], hungry * 0.12); }

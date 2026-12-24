@@ -104,7 +104,17 @@ fn gains(lay: &Lay, s: &mut Small, c: usize, tonnes: f32) {
 pub fn wanted(lay: &Lay, tf: &TownFarm, k: u16) -> f32 { lay.crops.iter().zip(&tf.sows).filter(|(c, _)| c.seed.0 == k).map(|(_, n)| *n).sum() }
 /// Of that, what has to lie in the barn because it does not stand in the ricks.
 pub fn in_barn(lay: &Lay, tf: &TownFarm, k: u16) -> f32 {
-    lay.crops.iter().enumerate().filter(|(_, c)| c.seed.0 == k).map(|(n, c)| (tf.sows.get(n).copied().unwrap_or(0.0) - if in_the_ear(c) { tf.ricks[n] } else { 0.0 }).max(0.0)).sum()
+    lay.crops.iter().enumerate().filter(|(_, c)| c.seed.0 == k).map(|(n, c)| (tf.sows.get(n).copied().unwrap_or(0.0) * c.seed_rots - if in_the_ear(c) { tf.ricks[n] } else { 0.0 }).max(0.0)).sum()
+}
+
+/// Is there seed of a crop in the barn, in the rick or in the ground here, or somebody who would sell
+/// it? Weightless seed always is.
+pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, c: usize) -> bool {
+    let crop = &lay.crops[c];
+    if crop.seed.1 as f64 <= look.given(&SEEDSMAN_T) || crop.cover != PLOUGH { return true; }
+    let good = lay.goods[crop.seed.0 as usize];
+    let barn = tf.store.is_none_or(|s| look.books.has(s, good).to_f64() > crop.seed.1 as f64);
+    barn || tf.ricks[c] + tf.ripe[c] + tf.small.ricks[c] + tf.small.ripe[c] + tf.small.seed[c] > crop.seed.1 || tf.comes.get(crop.gives[0].0 as usize).is_some_and(|d| *d != NONE) || cost::is_to_be_had(look, town, good)
 }
 
 /// Once a week: what seed is worth in the ground, who lends it to whom, and what is sent for.

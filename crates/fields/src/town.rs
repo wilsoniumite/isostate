@@ -368,6 +368,9 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let day_hours = cost::day_hours(look, TownId(t as u32)) as f32;
             let mut machines: Vec<f32> = tf.fleet.iter().map(|n| n * day_hours).collect();
             let mut used = Load::default();
+            // What is to be sown the teams do not get either.
+            let seeds: Vec<f32> = (0..lay.goods.len() as u16).map(|k| crate::seed::in_barn(lay, tf, k)).collect();
+            let seed = |g: GoodId| lay.good(g).map_or(0.0, |k| seeds[k as usize]);
             for job in FIRST {
                 let both = [tf.need[job], tf.small.need[job]];
                 let need = both[0] + both[1];
@@ -400,7 +403,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                             hours = hours.min(whole * (has / stands.max(1e-9)).min(1.0));
                         } else {
                             // An idle team eats too, but what is not in the barn it cannot eat.
-                            let there: f32 = feed(lay, g).into_iter().map(|(g, times)| (look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0) / times).sum();
+                            let there: f32 = feed(lay, g).into_iter().map(|(g, times)| (look.books.has(store, g).to_f64() as f32 - used.of(g) - seed(g)).max(0.0) / times).sum();
                             hours = hours.min(there / n.max(1e-9));
                         }
                     }
@@ -441,7 +444,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         let mut wants = n * hours;
                         for (g, times) in feed(lay, g) {
-                            let takes = (wants * times).min((look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0));
+                            let takes = (wants * times).min((look.books.has(store, g).to_f64() as f32 - used.of(g) - seed(g)).max(0.0));
                             if takes > 0.0 { used.add(g, takes); }
                             wants -= takes / times;
                             if wants <= 0.0 { break; }

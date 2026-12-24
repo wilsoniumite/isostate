@@ -181,14 +181,14 @@ key = "vegetables"
 gives = { vegetables = 1.0 }
 limits = { coldest_month_c = [-16.0, 29.0], warmest_month_c = [12.0, 32.0], warm_months = 4.0, rain_mm = [380.0, 3500.0], driest_months = 8.0, wetness = [0.2, 0.75], steepest = 0.3 }
 yields_t_ha = 18.0
-seed_t_ha = { vegetables = 0.054 }
+seed_t_ha = { vegetables = 0.005 }
 fears = [{ side = "dry", months = [5, 6, 7, 8], costs = 0.12 }, { side = "cold", months = [3, 4], costs = 0.06 }]
 hours = { plough = 500.0, sow = 350.0, weed = 750.0, reap = 800.0, water = 300.0 }
 sown = 3
 reaped = 9
 takes_npk = [3.5, 0.6, 4.5]
 mark = "unchecked"
-source = "Market gardens round London and Paris, dug and dunged by hand, two or three crops in a year: four or five people to a hectare in the season. Cabbages, onions, carrots, peas together. Where the dry season is long they are watered (`water`). From memory"
+source = "Market gardens round London and Paris, dug and dunged by hand, two or three crops in a year: four or five people to a hectare in the season. Cabbages, onions, carrots, peas together. Where the dry season is long they are watered (`water`). A few kilograms of seed. From memory"
 
 [[crop]]
 key = "field_beans"

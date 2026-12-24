@@ -436,6 +436,11 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     let grows: f64 = (0..f.town_of.len()).filter(on).map(|i| winter::grazing(&f.ground[i], f.lives[i].turf, 1.0) * lay.place[i].grass as f64 * look.given(&GRASS_EATEN)).sum();
     let wants = |of: &dyn Fn(&Beasts) -> f32| (0..f.town_of.len()).filter(on).map(|i| f.lives[i].herds.iter().filter(|b| b.kind != NONE && !lay.herds[b.kind as usize].shed).map(|b| { let k = &lay.herds[b.kind as usize]; (of(b) * k.eats * k.grass * (1.0 - lay.place[i].winter)) as f64 }).sum::<f64>()).sum::<f64>();
     out.extend([("grass.grows", grows), ("grass.eaten", wants(&|b| b.heads)), ("grass.meant", wants(&|b| b.want))].map(|(n, x)| (n.to_string(), x)));
+    for (c, crop) in lay.crops.iter().enumerate() {
+        let name = &look.facts.crops[crop.id].name;
+        if tf.sows.get(c).is_some_and(|n| *n > 1.0) { out.push((format!("seeded.{name}"), tf.seeded[c] as f64)); }
+        if s.sows.get(c).is_some_and(|n| *n > 1.0) { out.push((format!("small.seeded.{name}"), s.seeded[c] as f64)); }
+    }
     for (n, w) in s.work.iter().enumerate() {
         out.push((format!("small.work.{n}.pays"), w.0 as f64));
         out.push((format!("small.work.{n}.hours"), w.1 as f64));

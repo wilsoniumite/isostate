@@ -122,6 +122,9 @@ pub struct CropLay {
     pub yields: f32,
     /// What is sown on a hectare: a place in `Lay::goods`, and tonnes.
     pub seed: (u16, f32),
+    /// How many times as much has to be put by at the reaping, because some of it goes bad before the
+    /// sowing.
+    pub seed_rots: f32,
     pub fears: Vec<facts::Fear>,
     /// With which other crops it shares half of its luck.
     pub kin: u16,
@@ -354,6 +357,7 @@ impl Lay {
                 gives,
                 yields: c.yields_t_ha as f32,
                 seed,
+                seed_rots: c.seed_t_ha.first().map_or(1.0, |(g, _)| maths::exp(all.goods[*g].spoils_a_day * (c.sown.0 as i32 - c.reaped.0 as i32).rem_euclid(12) as f64 * 30.4).min(2.0) as f32),
                 fears: c.fears.clone(),
                 kin: season::kin(c),
                 hours,

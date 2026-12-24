@@ -141,7 +141,8 @@ pub fn learn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     let here = Some(town);
     for (c, crop) in lay.crops.iter().enumerate() {
         let facts = &all.crops[crop.id];
-        tf.crops[c] = knows(look, town, &facts.knows);
+        // And nobody means to grow what he has no seed of and can buy none.
+        tf.crops[c] = knows(look, town, &facts.knows) && crate::seed::to_be_had(look, lay, town, tf, c);
         tf.yields[c] = effects.times(here, "crop.yield", Some(&facts.name)) as f32;
     }
     for (h, herd) in lay.herds.iter().enumerate() {
