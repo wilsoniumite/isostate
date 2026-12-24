@@ -7,9 +7,11 @@
 //! Promises: asking never waits. [`Player::now`] and its kin give the last finished
 //! month at once, however busy the world is. The same game gives the same history.
 //!
-//! **Going back** needs nothing special. The state of a history is kept once a year. An
-//! earlier day is the kept year after it, seen as of that day; living on from there is
-//! the kept year before it and the days between lived again.
+//! **Going back** needs nothing special. The state of a history is kept once a year. At once an
+//! earlier day is the kept year after it, seen as of that day, with whatever the record has by the
+//! month put back into it. As soon as the player rests there, its month is lived again out of the
+//! kept year before it, and then everything on the screen is of that month ([`Earlier`]). Living on
+//! from there is the kept year before it as well, and the days between lived again.
 //!
 //! **Undo** takes an edit off the list and lives again from the kept year before it.
 //!
@@ -141,6 +143,8 @@ pub enum Speed { Slow, Steady, Quick, Fast, AsFastAsItGoes }
 pub struct Standing {
     pub day: Day,
     pub looking_at: Option<Day>,
+    /// Of which day the things on show are while an earlier one is looked at.
+    pub earlier: Option<Earlier>,
     pub playing: Option<Speed>,
     /// Seconds a year really takes at the moment.
     pub seconds_a_year: f32,
@@ -158,6 +162,19 @@ pub struct Standing {
     pub compared_since: Option<Day>,
     /// Nothing can be kept on this disc at present, and why.
     pub trouble: Option<Said>,
+}
+
+/// What an earlier day is told from. All figures of a day are those of its month, as the record
+/// has them, so that card, line and map say the same.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Earlier {
+    /// The last day of the month looked at.
+    pub month: Day,
+    /// The day of the state that is on show, for everything that the record does not keep. It is
+    /// `month` as soon as that month has been lived again; until then it is the end of the year.
+    pub state: Day,
+    /// The month is on its way, and how far. None: it is there, or cannot be had.
+    pub coming: Option<f32>,
 }
 
 /// A running game, as the rest of the program holds it.

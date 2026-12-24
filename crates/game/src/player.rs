@@ -92,6 +92,7 @@ pub(crate) fn standing(inside: &Inside) -> Standing {
     if s.busy.is_none() && let Some(day) = lock(&inside.looking).fetching {
         s.busy = Some((Said::new("game.busy.fetching").with(Arg::Year(day.year())), 0.0));
     }
+    s.earlier = lock(&inside.looking).earlier.filter(|_| s.looking_at.is_some());
     if let Some(trouble) = inside.cellar.trouble() { s.trouble = Some(trouble); }
     s
 }

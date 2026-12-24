@@ -1,38 +1,92 @@
-//! The thread that fetches earlier years.
+//! The thread that fetches earlier years, and lives a month of them again.
 //!
-//! An earlier day is the kept year after it, seen as of that day: everything in it says
-//! since when and until when it stood. So all days of one year are one fetch, and pulling
-//! the timeline about within it costs nothing. The last few years looked at stay at hand.
-//! Prices and people of any day come from the record, which is always at hand.
+//! An earlier day is told in two steps.
+//!
+//! 1. **At once** it is the kept year after it, seen as of that day: everything in it says since
+//!    when and until when it stood. So all days of one year are one fetch, and pulling the timeline
+//!    about within it costs nothing. What the record keeps by the month is put back into its board
+//!    ([`Record::board_of`]), so people and prices are those of the month. The last few years looked
+//!    at stay at hand.
+//! 2. **When the player rests there** the month is lived again, out of the kept year before it and
+//!    with the edits that were made then. The same game gives the same history, so this is not like
+//!    that month, it is that month: every card, list and road tells of its last evening. Should it
+//!    come out unlike what the record says (another version of the game lived it), it is let go
+//!    and the first step stands.
+//!
+//! [`Earlier`] says which of the two is on show. Whoever plays the past forward slowly has it
+//! lived along with them; pulled fast, the first step is all there is.
 
-use crate::inside::{Inside, Source, lock};
-use crate::line::sight_of;
+use crate::inside::{Inside, Source, lock, now};
+use crate::line::{guard, sight_of};
 use crate::pieces::Label;
-use crate::{History, HistoryId, HistoryWhat};
+use crate::{Earlier, History, HistoryId, HistoryWhat};
 use base::*;
+use board::Board;
 use record::Sight;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use world::World;
 
 /// Regions of earlier years kept at hand, each some hundred million bytes.
 const AT_HAND: usize = 4;
+/// Boards of earlier months, put together from the record.
+const WRITTEN: usize = 3;
 const LONG: Duration = Duration::from_secs(3600);
+/// How long somebody has to stay in one month before it is lived again. Whoever pulls the timeline
+/// about does not want a year fetched for each place they pass.
+const REST: Duration = Duration::from_millis(250);
+/// Days in the longest month: from one evening on show to the next.
+const A_MONTH: i32 = 31;
+
+/// A state of the region that something is told from.
+#[derive(Clone)]
+struct State { sight: Arc<Sight>, stands: Stands }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Stands {
+    /// Kept on the disc at the end of a year.
+    Kept(Label),
+    /// The last evening of a month that was lived again.
+    Again { course: u64, lived: Day },
+    Present(HistoryId),
+}
+
+/// A world on its way through a year that is long over.
+struct Again {
+    history: HistoryId,
+    /// What it is known by today ([`History::course`]).
+    course: u64,
+    world: World,
+    lived: Day,
+    /// Where it began, for how far it has come.
+    from: Day,
+    /// The last evening it was lived for.
+    sight: Option<Arc<Sight>>,
+}
+
+/// What there is to do for the month looked at.
+enum Next { Nothing, Rest(Duration), Live(Box<History>, Day) }
 
 struct Past<'a> {
     inside: &'a Inside,
     /// The last ones looked at, latest first.
     years: Vec<(Label, Arc<Sight>)>,
-    /// The year on show, if it is a kept one.
-    on_show: Option<Label>,
+    written: Vec<((u64, Day, Day), Arc<Board>)>,
+    on_show: Option<Stands>,
     /// The whole world of a year, for cards. Fetched together with its sight, and again when
     /// somebody asks for a card of a year whose sight was still at hand.
     world: Option<(Label, World)>,
+    again: Option<Again>,
+    /// The month looked at, by its history's course and its last day, and since when.
+    month: Option<(u64, Day)>,
+    since: Instant,
+    /// A month that could not be lived again as it was.
+    in_vain: Option<(u64, Day)>,
 }
 
 pub(crate) fn look(inside: &Inside) {
     recall(inside);
-    let mut past = Past { inside, years: Vec::new(), on_show: None, world: None };
+    let mut past = Past { inside, years: Vec::new(), written: Vec::new(), on_show: None, world: None, again: None, month: None, since: now(), in_vain: None };
     let mut shown = None;
     while !inside.is_ending() {
         let wanted = past.wanted();
@@ -40,16 +94,23 @@ pub(crate) fn look(inside: &Inside) {
             match wanted {
                 Some((day, id, _)) => past.put_up(day, id),
                 // Back in the present. The years stay at hand for the next look.
-                None => (past.world, past.on_show) = (None, None),
+                None => (past.world, past.on_show, past.again, past.month) = (None, None, None, None),
             }
             shown = wanted;
             // The player may have pulled on in the meantime.
             continue;
         }
         past.answer();
-        inside.past.wait(LONG);
+        match past.next() {
+            Next::Nothing => { inside.past.wait(LONG); }
+            Next::Rest(so_long) => { inside.past.wait(so_long); }
+            Next::Live(history, end) => past.live_on(&history, end),
+        }
     }
 }
+
+/// The last day of the month a day lies in.
+fn end_of_month(day: Day) -> Day { Day::of_month_count(day.month_count() + 1) - 1 }
 
 /// The other histories a kept game has are not lived when it is taken up again, but their
 /// lines belong on the graphs.
@@ -76,31 +137,144 @@ impl Past<'_> {
     fn put_up(&mut self, day: Day, on_show: HistoryId) {
         let game = self.inside.game();
         let played = self.inside.played();
+        let end = end_of_month(day);
         let others = game.histories.iter().filter(|h| h.id != on_show && (h.id == played || h.what == HistoryWhat::Without));
         for history in game.history(on_show).into_iter().chain(others) {
             // Pulled on to another year already: this one is of no interest any more.
             if lock(&self.inside.looking).day.is_none_or(|d| d.year() != day.year()) { return; }
-            let Some((sight, label)) = self.as_of(history, day) else { continue };
-            let seen = Arc::new(Sight { day, ..Sight::clone(&sight) });
-            let before = {
-                let mut looking = lock(&self.inside.looking);
-                if looking.day.is_none() { return; }
-                looking.sights.insert(history.id, seen)
-            };
-            drop(before);
             if history.id == on_show {
-                self.on_show = label;
-                self.inside.cards_from(label.map_or(Source::Present(on_show), source_of));
+                let month = Some((history.course(self.inside.root, end), end));
+                if self.month != month { (self.month, self.since) = (month, now()); }
             }
+            let Some(state) = self.as_of(history, day) else { continue };
+            self.show(history, day, state, history.id == on_show);
         }
     }
 
-    /// The first state after a day: one from the disc, or the present itself when the year
-    /// is not over yet.
-    fn as_of(&mut self, history: &History, day: Day) -> Option<(Arc<Sight>, Option<Label>)> {
-        let present = lock(&self.inside.shown).get(&history.id).and_then(|s| s.sight.clone()).filter(|s| s.day >= day);
-        let kept = self.inside.cellar.after(self.inside.root, history, day).filter(|k| present.as_ref().is_none_or(|p| k.lived < p.day));
-        kept.and_then(|k| self.year(k).map(|s| (s, Some(k)))).or(present.map(|p| (p, None)))
+    /// Puts up a history as it was on a day, told from this state.
+    fn show(&mut self, history: &History, day: Day, state: State, on_show: bool) {
+        let end = end_of_month(day);
+        let lived = state.sight.day;
+        let board = if lived == end { state.sight.board.clone() } else { self.as_written(history, &state.sight, end) };
+        let seen = Arc::new(Sight { day, board, ..Sight::clone(&state.sight) });
+        // Of the month that is not over yet there is nothing better than the present.
+        let has_month = self.inside.end_of(history.id).is_some_and(|last| end <= last);
+        let coming = (has_month && lived != end && self.in_vain != self.month).then_some(0.0);
+        let before = {
+            let mut looking = lock(&self.inside.looking);
+            if looking.day.is_none() { return; }
+            if on_show { looking.earlier = Some(Earlier { month: if has_month { end } else { lived }, state: lived, coming }); }
+            looking.sights.insert(history.id, seen)
+        };
+        drop(before);
+        if !on_show { return; }
+        let source = source_of(state.stands);
+        // Another evening of the same course knows better. One of another year is another thing.
+        if matches!(state.stands, Stands::Again { .. }) { self.inside.cards_better_from(source); } else { self.inside.cards_from(source); }
+        self.on_show = Some(state.stands);
+    }
+
+    /// The board of a state with everything put back into it that was written down of a month.
+    fn as_written(&mut self, history: &History, sight: &Arc<Sight>, end: Day) -> Arc<Board> {
+        let name = (history.course(self.inside.root, end), end, sight.day);
+        if let Some((_, board)) = self.written.iter().find(|w| w.0 == name) { return board.clone(); }
+        let record = lock(&self.inside.shown).get(&history.id).map(|s| s.told.record.clone());
+        let Some(record) = record.filter(|r| r.last().is_some_and(|last| end <= last)) else { return sight.board.clone() };
+        let board = Arc::new(record.board_of(sight, end));
+        self.written.insert(0, (name, board.clone()));
+        self.written.truncate(WRITTEN);
+        board
+    }
+
+    /// The state that tells best of a day: its month, lived again; the month before it, while
+    /// that goes on; or the first one kept after the day, or the present itself when the year is
+    /// not over yet.
+    fn as_of(&mut self, history: &History, day: Day) -> Option<State> {
+        let root = self.inside.root;
+        let end = end_of_month(day);
+        if let Some(a) = &self.again
+            && let Some(sight) = a.sight.as_ref().filter(|s| (0..=A_MONTH).contains(&(end - s.day)))
+        {
+            let course = history.course(root, sight.day);
+            let same = a.history == history.id && a.course == history.course(root, a.lived);
+            if same && a.lived <= end { return Some(State { sight: sight.clone(), stands: Stands::Again { course, lived: sight.day } }); }
+        }
+        let last = lock(&self.inside.shown).get(&history.id).and_then(|s| s.sight.clone());
+        let present = last.clone().filter(|s| s.day >= day);
+        let kept = self.inside.cellar.after(root, history, day).filter(|k| present.as_ref().is_none_or(|p| k.lived < p.day));
+        // Of a day in the month that is not over yet nobody has a later state, and the last one does.
+        kept.and_then(|k| self.year(k).map(|sight| State { sight, stands: Stands::Kept(k) })).or(present.or(last).map(|sight| State { sight, stands: Stands::Present(history.id) }))
+    }
+
+    // -------------------------------------------------------------------- a month lived again
+
+    /// Does a world have to be lived on for the month looked at?
+    fn next(&self) -> Next {
+        let (Some((day, id, _)), Some(month)) = (self.wanted(), self.month) else { return Next::Nothing };
+        let end = end_of_month(day);
+        let there = match self.on_show {
+            Some(Stands::Kept(l)) => l.lived == end,
+            Some(Stands::Again { lived, .. }) => lived == end,
+            Some(Stands::Present(id)) => lock(&self.inside.shown).get(&id).and_then(|s| s.sight.as_ref().map(|s| s.day)) == Some(end),
+            None => true,
+        };
+        if there || self.in_vain == Some(month) || self.inside.end_of(id).is_none_or(|last| end > last) { return Next::Nothing; }
+        let Some(history) = self.inside.history(id) else { return Next::Nothing };
+        // One that is nearly there goes on at once.
+        let near = self.is_on_the_way(&history, end) && self.again.as_ref().is_some_and(|a| end - a.lived <= A_MONTH);
+        let rested = self.since.elapsed();
+        if !near && rested < REST { return Next::Rest(REST - rested); }
+        Next::Live(Box::new(history), end)
+    }
+
+    fn is_on_the_way(&self, history: &History, end: Day) -> bool {
+        self.again.as_ref().is_some_and(|a| a.history == history.id && a.lived <= end && a.course == history.course(self.inside.root, a.lived))
+    }
+
+    /// One step of it: the world is fetched, or lives a day, or is put up. Between two of them
+    /// somebody may have asked for a card or gone elsewhere.
+    fn live_on(&mut self, history: &History, end: Day) {
+        let root = self.inside.root;
+        let before = self.inside.cellar.before(root, history, end);
+        let on_the_way = self.is_on_the_way(history, end) && before.is_none_or(|b| self.again.as_ref().is_some_and(|a| a.lived >= b.lived));
+        if !on_the_way {
+            self.again = None;
+            self.again = before.and_then(|l| Some(Again { history: history.id, course: l.course, world: self.inside.cellar.world(&l).ok()?, lived: l.lived, from: l.lived, sight: None }));
+            if self.again.is_none() { self.give_up(); }
+            return;
+        }
+        let Some(a) = &mut self.again else { return };
+        if a.lived < end {
+            let day = a.lived + 1;
+            let edits = history.on(day);
+            let world = &mut a.world;
+            if self.inside.hands.world(|| guard(day, || world.day(&edits))).is_err() {
+                self.again = None;
+                return self.give_up();
+            }
+            (a.lived, a.course) = (day, history.course(root, day));
+            let share = (a.lived - a.from) as f32 / (end - a.from).max(1) as f32;
+            if let Some(e) = &mut lock(&self.inside.looking).earlier && e.coming.is_some() { e.coming = Some(share); }
+            if day < end { return; }
+        }
+        let sight = self.inside.hands.world(|| sight_of(&a.world, end));
+        let record = lock(&self.inside.shown).get(&history.id).map(|s| s.told.record.clone());
+        if !record.is_some_and(|r| r.agrees(&sight.board, end)) {
+            self.again = None;
+            return self.give_up();
+        }
+        let sight = Arc::new(sight);
+        self.inside.put_by(a.sight.replace(sight.clone()), None);
+        let stands = Stands::Again { course: a.course, lived: end };
+        // Nobody asks the world of the kept year any more.
+        self.world = None;
+        if let Some((day, id, _)) = self.wanted() && id == history.id && end_of_month(day) == end { self.show(history, day, State { sight, stands }, true); }
+    }
+
+    /// The first step has to do for this month.
+    fn give_up(&mut self) {
+        self.in_vain = self.month;
+        if let Some(e) = &mut lock(&self.inside.looking).earlier { e.coming = None; }
     }
 
     /// The region at the end of a kept year.
@@ -125,11 +299,25 @@ impl Past<'_> {
     }
 
     fn answer(&mut self) {
-        let Some(label) = self.on_show else { return };
-        if !self.inside.is_asked(source_of(label)) { return; }
-        if self.world.as_ref().is_none_or(|w| w.0 != label) { self.world = self.inside.cellar.world(&label).ok().map(|w| (label, w)); }
-        if let Some((_, world)) = &self.world { self.inside.answer(source_of(label), world); }
+        let Some(stands) = self.on_show else { return };
+        let source = source_of(stands);
+        if !self.inside.is_asked(source) { return; }
+        match stands {
+            // The one who lives it answers for itself.
+            Stands::Present(_) => {}
+            Stands::Again { .. } => if let Some(a) = &self.again { self.inside.answer(source, &a.world); },
+            Stands::Kept(label) => {
+                if self.world.as_ref().is_none_or(|w| w.0 != label) { self.world = self.inside.cellar.world(&label).ok().map(|w| (label, w)); }
+                if let Some((_, world)) = &self.world { self.inside.answer(source, world); }
+            }
+        }
     }
 }
 
-fn source_of(label: Label) -> Source { Source::Kept { course: label.course, lived: label.lived } }
+fn source_of(stands: Stands) -> Source {
+    match stands {
+        Stands::Kept(label) => Source::Kept { course: label.course, lived: label.lived },
+        Stands::Again { course, lived } => Source::Kept { course, lived },
+        Stands::Present(id) => Source::Present(id),
+    }
+}

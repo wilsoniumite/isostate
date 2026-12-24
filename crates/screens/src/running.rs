@@ -68,6 +68,8 @@ pub(crate) struct Worked {
     pub graph: Once<views::graphs::Plotted>,
     pub money: Once<pages::money::Sums>,
     pub good: Once<pages::good_card::OfGood>,
+    /// The record up to the day looked at.
+    pub so_far: Once<Record>,
     pub news: Once<Vec<Item>>,
     pub story: Once<record::Story>,
     pub pointed: Once<Vec<String>>,
@@ -236,6 +238,7 @@ impl Running {
             || self.read.is_none()
             || self.cut.as_ref().is_some_and(|c| c.coming.is_some())
             || self.preview.as_ref().is_some_and(|p| p.coming.is_some())
+            || self.standing.earlier.is_some_and(|e| e.coming.is_some())
             || self.asked_day.is_some_and(|d| (self.day() - d).abs() > calendar::DAYS_IN_YEAR)
     }
 

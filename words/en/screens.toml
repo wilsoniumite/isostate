@@ -507,6 +507,9 @@
 "timeline.fork" = "Another history"
 "tip.timeline.fork" = "It leaves this one where its line begins."
 "timeline.looking" = "Looking back"
+"earlier.whole" = "Everything here is of {0}"
+"earlier.written" = "Of {0}, as it was written down. The rest is of {1}"
+"tip.earlier" = "A figure is that of its month, on a card as on a map and a line. The region is kept whole once a year. Between two of those evenings the record has what is written down by the month: how many people live where, what things cost, who earns what. A month you stay in is lived again out of the kept year before it, which takes some seconds, and then all of it is there."
 "tip.timeline.looking" = "The region as it was in this year, with its map, its cards and its prices. Nothing goes on until you return or live on from here."
 "timeline.live_on" = "Live on from here"
 "tip.timeline.live_on" = "Begins a second history in this year. The first is kept."
@@ -912,6 +915,7 @@
 "card.to_year" = "That year"
 "tip.card.to_year" = "Shows the region as it was then."
 "card.story" = "What it has done since"
+"card.story.later" = "What came of it after this day: {0}"
 "tip.card.story" = "Everything that has happened to it, newest first, with the reason where one was given."
 "card.back_to" = "Its card"
 

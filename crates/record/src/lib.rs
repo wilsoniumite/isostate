@@ -30,7 +30,8 @@
 //! only what is unlike an earlier one, the first of its year or of its decade. `ask` and
 //! `lately` read them again, `family` knows which tract was cut from which, `told` keeps
 //! the happenings. `marks` notices what no single part of the economy could: that a price
-//! has run away, or that a town has passed ten thousand. `twins` finds a figure of one
+//! has run away, or that a town has passed ten thousand. `then` puts the figures of an earlier
+//! month back into a board. `twins` finds a figure of one
 //! history in another, where the same town may have another number.
 
 mod ask;
@@ -50,6 +51,7 @@ mod pairs;
 mod papers;
 mod place;
 mod story;
+mod then;
 mod told;
 mod turns;
 pub mod twins;
@@ -165,6 +167,19 @@ impl Record {
     /// The range of a measure over a stretch of time, leaving out this share of the most
     /// extreme places at each end.
     pub fn range(&self, measure: MeasureId, of: At, from: Day, to: Day, leave_out: f32) -> Option<(f32, f32)> { ask::range(self, measure, of, from, to, leave_out) }
+
+    /// The board of the month a day lies in, as far as it is written down: that of a later day with
+    /// everything put back that is kept by the month, and without whatever came afterwards. The
+    /// rest is that of the later day.
+    pub fn board_of(&self, later: &Sight, day: Day) -> Board { then::board_of(self, later, day) }
+    /// Does a board tell of the month a day lies in what was written down then? Asked of a month
+    /// that has been lived again.
+    pub fn agrees(&self, board: &Board, day: Day) -> bool {
+        let Some(people) = MeasureId::of("people") else { return false };
+        let then = self.everywhere(people, At::Region, day);
+        let now: Vec<(At, f32)> = board.towns_alive().map(|(t, l)| (At::Town(t), l.people as f32)).collect();
+        !then.is_empty() && then == now
+    }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
     /// What happened after one day and up to another.

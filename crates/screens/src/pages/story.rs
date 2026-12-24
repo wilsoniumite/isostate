@@ -19,7 +19,7 @@ use ui::{El, GraphLine, LinkKind, TextLook, Tick};
 fn told(c: &Ctx, of: Thing) -> Arc<Story> {
     // The name of a thing in the debugger's words is as good a mark as any.
     let mark = key_of(&format!("{of:?}")).0;
-    c.run.worked.story.get(c.number, mark, || c.record.story(c.sight, of))
+    c.run.worked.story.get(c.number, mark, || c.so_far().story(c.sight, of))
 }
 
 pub(crate) fn of(c: &Ctx, of: Thing) -> El<Act> {
@@ -83,7 +83,7 @@ fn reason(c: &Ctx, b: &Said) -> El<Act> {
 /// The first year beside the last, one graph, the great events, and the player's edits
 /// among them. What belongs on it the record decides.
 pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
-    let told_of = c.run.worked.chronicle.get(c.number, 0, || c.record.chronicle(c.sight));
+    let told_of = c.run.worked.chronicle.get(c.number, 0, || c.so_far().chronicle(c.sight));
     let Some(all) = &*told_of else { return column(8.0, vec![heading(c.w("chronicle")), small(c.w("chronicle.not_yet"))]) };
     let years = Said::new("chronicle.years").with(Arg::Year(all.from.year())).with(Arg::Year(all.to.year()));
     let mut out = vec![

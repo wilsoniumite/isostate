@@ -6,7 +6,7 @@
 
 use crate::beside::Ask;
 use crate::cellar::{Cellar, Told};
-use crate::{Game, History, HistoryId, Order, Standing};
+use crate::{Earlier, Game, History, HistoryId, Order, Standing};
 use base::*;
 use board::{Card, Thing};
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -68,6 +68,8 @@ pub(crate) struct Looking {
     pub sights: BTreeMap<HistoryId, Arc<Sight>>,
     /// The year that is being fetched from the disc, by its last day.
     pub fetching: Option<Day>,
+    /// What the region on show is told from.
+    pub earlier: Option<Earlier>,
 }
 
 /// Who can answer for what is on show: the world of a history as it runs, or a kept one.
@@ -147,6 +149,7 @@ impl Inside {
         let standing = Standing {
             day,
             looking_at: None,
+            earlier: None,
             playing: None,
             seconds_a_year: 0.0,
             busy: None,
@@ -250,7 +253,10 @@ impl Inside {
         let left: Vec<Arc<Sight>> = {
             let mut looking = lock(&self.looking);
             looking.day = day;
-            if day.is_none() { std::mem::take(&mut looking.sights).into_values().collect() } else { Vec::new() }
+            if day.is_none() {
+                looking.earlier = None;
+                std::mem::take(&mut looking.sights).into_values().collect()
+            } else { Vec::new() }
         };
         drop(left);
         if day.is_none() { self.cards_from(Source::Present(on_show)); }
@@ -308,6 +314,16 @@ impl Inside {
     pub(crate) fn cards_from(&self, source: Source) {
         let mut cards = lock(&self.cards);
         if cards.source != source { *cards = Cards { source, turn: cards.turn + 1, ..Cards::default() }; }
+    }
+
+    /// The same, where the new one knows better what the old one said nearly right: the old cards
+    /// stand until the new ones are there, and nothing on the page jumps.
+    pub(crate) fn cards_better_from(&self, source: Source) {
+        let mut cards = lock(&self.cards);
+        if cards.source == source { return; }
+        cards.source = source;
+        cards.wanted.clear();
+        cards.next();
     }
 
     /// Answers what has been asked, if this world is the one to ask.

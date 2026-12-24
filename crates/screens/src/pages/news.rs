@@ -47,7 +47,7 @@ fn items(c: &Ctx) -> Arc<Vec<Item>> {
     let to = c.day();
     let years = if c.st.put("news.all") == "yes" { 10 } else { 60 };
     let from = to - years * calendar::DAYS_IN_YEAR;
-    c.run.worked.news.get(c.number, years as u64, || c.record.news(c.sight, from.max(c.record.first().unwrap_or(Day::FIRST)), to))
+    c.run.worked.news.get(c.number, years as u64, || c.so_far().news(c.sight, from.max(c.record.first().unwrap_or(Day::FIRST)), to))
 }
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {

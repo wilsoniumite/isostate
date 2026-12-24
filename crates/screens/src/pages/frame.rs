@@ -133,7 +133,23 @@ fn sidebar(c: &Ctx, side: Side) -> El<Act> {
         Side::Find => scroll("find.list", pages::find::page(c)),
         Side::Surprise => scroll("surprise", pages::surprise::card(c)),
     };
-    column(8.0, vec![trail(c, side), fill(body)])
+    let mut kids = vec![trail(c, side)];
+    kids.extend(told_from(c));
+    kids.push(fill(body));
+    column(8.0, kids)
+}
+
+/// Whoever looks at an earlier day reads over every panel which month its figures are of; and as
+/// long as part of it is told from the end of the year, that as well, with how far the month has come
+/// that is being lived again.
+fn told_from(c: &Ctx) -> Option<El<Act>> {
+    let e = c.earlier()?;
+    let month = Arg::Name(c.month(e.month));
+    if e.state == e.month { return Some(term(c.say(&Said::new("earlier.whole").with(month)), TextLook::Small, tip("earlier"))); }
+    let line = Said::new("earlier.written").with(month).with(Arg::Day(e.state));
+    let mut kids = vec![term(c.say(&line), TextLook::Small, tip("earlier"))];
+    if let Some(share) = e.coming { kids.push(gauge(f64::from(share), inks::navy(), 3.0)); }
+    Some(column(3.0, kids))
 }
 
 /// "Region › Blackford › Coal", which leads back.

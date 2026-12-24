@@ -228,7 +228,10 @@ fn links(c: &Ctx, w: &Word, to: &[(Thing, Option<Said>)]) -> El<Act> {
 /// The happenings that name it, newest first, each with its reason where one was told.
 pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     let all = c.record.about(of);
-    if all.is_empty() { return El::Nothing; }
+    // On an earlier day only that is told which had happened by then. What came afterwards is a
+    // click away, for whoever wants to know how it went on.
+    let (all, later): (Vec<_>, Vec<_>) = all.into_iter().partition(|h| c.earlier().is_none() || h.day <= c.day());
+    if all.is_empty() && later.is_empty() { return El::Nothing; }
     let line = |h: &board::Happening| {
         let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year").said(Said::new("a.name").with(Arg::Day(h.day)))) }, fill(small(c.say(&h.said)))])];
         if let Some(b) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(b)))])); }
@@ -239,6 +242,10 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     if all.len() > many {
         let rest = all.iter().rev().skip(many).take(80).map(|h| line(h)).collect();
         out.push(fold(&format!("story {of:?}"), faint(c.say(&Said::new("and_more").with(Arg::Number((all.len() - many) as f64, Unit::Count)))), false, column(3.0, rest)));
+    }
+    if !later.is_empty() {
+        let rest = later.iter().take(80).map(|h| line(h)).collect();
+        out.push(fold(&format!("later {of:?}"), faint(c.say(&Said::new("card.story.later").with(Arg::Number(later.len() as f64, Unit::Count)))), false, column(3.0, rest)));
     }
     column(4.0, out)
 }

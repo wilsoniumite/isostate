@@ -183,7 +183,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
     let state = state_word(w.state);
     out.push(row(8.0, vec![term(c.w(state), if gone { TextLook::Bad } else { TextLook::Body }, tip(state)), if w.how_many > 1 { small(c.say(&Said::new("works.together").with(Arg::Number(f64::from(w.how_many), Unit::Count)))) } else { El::Nothing }]));
     // A thing that has just closed answers as well: when, and why.
-    if gone && let Some(h) = c.record.about(Thing::Works(id)).into_iter().rev().find(|h| h.what == board::What::WorksClosed) {
+    if gone && let Some(h) = c.so_far().about(Thing::Works(id)).into_iter().rev().find(|h| h.what == board::What::WorksClosed) {
         out.push(El::Text { text: c.say(&Said::new("works.closed_on").with(Arg::Day(h.day))), look: TextLook::Bad });
         if let Some(why) = &h.because { out.push(body(c.say(why))); }
     }

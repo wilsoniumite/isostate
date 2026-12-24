@@ -233,7 +233,8 @@ fn firms(c: &Ctx) -> El<Act> {
 
 /// Those that could not pay, newest first, each with its reason.
 fn failed(c: &Ctx) -> El<Act> {
-    let all: Vec<&board::Happening> = c.record.happenings().iter().rev().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost)).take(60).collect();
+    let so_far = c.so_far();
+    let all: Vec<&board::Happening> = so_far.happenings().iter().rev().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost)).take(60).collect();
     if all.is_empty() { return small(c.w("money.none_failed")); }
     column(6.0, all.into_iter().map(|h| {
         let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }, fill(small(c.say(&h.said)))])];
