@@ -31,10 +31,12 @@ pub(crate) fn new_by(all: &Catalogue, good: GoodId) -> Option<IdeaId> {
 }
 
 /// Of the homes that would like to have a thing and do not, the share that comes round to it in
-/// so many years. None for what is not new.
+/// so many years. None for what is not new, and for what hangs on a wire or a pipe: that comes as
+/// the wire comes (`JOINS_YEARS`), and whoever laid it reckoned with that (TREATIES.md, 63).
 pub(crate) fn comes_round(ctx: &Ctx, town: TownId, h: usize, years: f64) -> Option<f64> {
     let board = ctx.look.board;
-    let idea = ctx.kit.goods[h].new.filter(|_| town.index() < board.known.rows())?;
+    let k = &ctx.kit.goods[h];
+    let idea = k.new.filter(|_| k.gates.is_empty() && k.uses.is_empty() && town.index() < board.known.rows())?;
     let pace = cost::usual_pace(&ctx.look, Some(town), &ctx.look.facts.ideas[idea].branch);
     Some(cost::takes_to_it(ctx.look.givens, pace, board.known[(town, idea)].seen as f64, years))
 }
