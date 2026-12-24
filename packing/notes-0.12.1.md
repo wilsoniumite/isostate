@@ -1,13 +1,14 @@
-# Isolated State 0.12.0
+# Isolated State 0.12.1
 
 **The country grows.** That was the great fault of 0.11: a region lost a fifth of its people in twelve years. In a trial of a small region 189,000 people have become 253,000 in twenty years, and hardly anybody was hungry in most of them.
 
-A game that was saved by 0.11 does not open in 0.12.
+A game that was saved by 0.11 or 0.12.0 does not open in 0.12.1.
 
 ## What is new
 
 - **A year passes in about half the time.** Everything in it still happens: the histories are the same to the last number.
-- **A game can begin in any year up to 2020.** The later ones are for looking at, see below.
+- **A game can begin in any year up to 2020.** The later ones are for looking at, see below. One country of 1900 began without a single field: everybody was thought to dine at the inn.
+- **Children go to school,** where somebody teaches and their parents can pay, and a law can build schools. Every town says who can read, and why the others are not taught.
 - **Go back in time and it is told truly.** Stop in April 1751 and everything on the screen is of April 1751: card, map, line and tooltip agree.
 - **Families plough ahead of the sowing,** keep corn for the winter and do not sell it for less than their work. Before, most of what was meant to be sown in spring was not.
 - **Harvests differ** from year to year and from district to district.
@@ -22,13 +23,13 @@ A game that was saved by 0.11 does not open in 0.12.
 - **Small shops close too easily.** A shoemaker's shop that has no thread for three weeks pays idle hands until its purse is empty. Being worked on.
 - **Prices of single goods leap.** Firewood has gone from half a pound to 95 in one town, for one market day. Being worked on.
 - **After some years many have no paid work,** two in five in the trial of twenty years.
-- **School dies out** in the first weeks of a game. Being worked on.
+- **A school law is slow.** It takes about ten years until the first school of such a law opens its door.
 - **The later centuries.** Of the works of 1990 nearly nine in ten stand still after three months. Railways, gas, current and motorways were looked at one by one, not as a whole history brings them about.
 - **Many numbers are from memory** and marked so on the page of rules, until somebody has looked them up.
 
 ## Which file
 
-- **Windows** 10 or 11, 64-bit: `isolated-state-0.12.0-windows-x64.zip`. Unpack it anywhere and start `isolated-state.exe`.
+- **Windows** 10 or 11, 64-bit: `isolated-state-0.12.1-windows-x64.zip`. Unpack it anywhere and start `isolated-state.exe`.
 
 Nothing has to be installed, and the game needs no connection. It wants a graphics card that can do Direct3D 12 or Vulkan.
 

@@ -18,6 +18,7 @@ use base::*;
 use board::Tray;
 use books::{BookAct, Books, Terms};
 use market::Ask;
+use serde::{Deserialize, Serialize};
 
 /// Pounds for an hour of the work anybody can do, as the town knows it. In its first week it
 /// knows nothing yet and asks where everybody asks.
@@ -212,9 +213,58 @@ fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
     f64::max(floor, going * (1.0 + more - gives_way / (1.0 + union)))
 }
 
+/// Some of a group who are taken on in a trade that nobody left here has learnt.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Called { pub group: GroupId, pub trade: TradeId, pub n: f32 }
+
+/// Once a week: who is asked to grow into a trade that is learnt at school. Where more hours of a clerk or a
+/// teacher are wanted than all who know it here could give, and there is coin for them, whoever wants
+/// them takes on somebody who reads best and would come for a learner's pay. So the first school of a
+/// country finds its first teachers, and a hall whose clerks have died others. What is learnt at a
+/// university is learnt there, or beside somebody who does it. But where nobody in a town does it, the first
+/// one teaches himself: an attorney's son who built instruments became the first who called himself a
+/// civil engineer. He has to have been to school for as long as a university asks for.
+pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
+    let mut out = Vec::new();
+    for (t, trade) in ctx.kit.trades.iter().enumerate().filter(|(_, k)| k.school > 0.0 && !k.quick) {
+        let now = &town.trades[t];
+        if trade.study > 0.0 && now.hands + now.learners > 0.0 { continue; }
+        let reads = if trade.study > 0.0 { trade.school - trade.study - 1.0 } else { 1.0 };
+        let gap = now.jobs + now.short - now.hands;
+        let line = &ctx.look.board.wares[(town.id, trade.ware)];
+        // Less than half a day of one of them is found somehow.
+        let Some(pays) = line.turned_away.or(line.price).map(Price::to_f64).filter(|_| gap > 0.5 * town.times.day_hours && line.lacking().is_some()) else { continue };
+        let raw = grade(ctx, 0.0);
+        let comes = |g: &Group| {
+            let years = ctx.given(&RESTS_FROM) - g.mean_age(ctx.now);
+            // What an hour brings them where they are. Of a trade with too few places only a part is work.
+            let hour = |t: Option<TradeId>| t.map_or(0.0, |t| town.trades[t.index()].hour * town.trades[t.index()].place.min(1.0));
+            let has = [hour(g.kind.trade), hour(g.other), g.bench_hour as f64, g.own.hour as f64, rest(town.times.rest, g)].into_iter().fold(0.0, f64::max);
+            g.kind.trade != Some(TradeId::new(t)) && g.kind.lives != board::LivesOn::Study && g.school as f64 >= reads && years > 2.0 * trade.work && raw * pays > has * (1.0 + ctx.given(&CHANGE_COSTS))
+        };
+        let Some(g) = groups.iter().filter(|g| comes(g)).max_by(|a, b| a.school.total_cmp(&b.school).then(b.id.cmp(&a.id))) else { continue };
+        // Of a couple one works at it, and a beginner does a third of what he will. They are not all
+        // taken on in one week: by the next some of the places may be gone.
+        let n = (gap / (town.times.day_hours * raw * 0.5) * ctx.given(&CALLED_A_WEEK)).max(1.0);
+        out.push(Called { group: g.id, trade: TradeId::new(t), n: n.min(0.5 * g.grown_ups() as f64) as f32 });
+    }
+    out
+}
+
 /// Hours in a working year here.
 pub(crate) fn year(town: &Town) -> f64 {
     town.times.day_hours * cost::WORK_DAYS
+}
+
+/// Which part of what a group does in its trade now it will still do when somebody who begins to learn it
+/// today has learnt it. By their ages: the clerks of a small town are often all of about one age, and when
+/// they go it is within a few years.
+fn still_there(ctx: &Ctx, g: &Group, trade: &crate::kit::TradeKit) -> f64 {
+    let wait = trade.work + 1.0;
+    let at = |years: f64| g.grown.iter().map(|c| (c.n[0] + c.n[1]) as f64 * ctx.ages.does(ctx.age(c.born) + years, trade.strength)).sum::<f64>();
+    let (now, then) = (at(0.0), at(wait));
+    // Those who die meanwhile have left it as well.
+    if now > 0.0 { (then / now).min(1.0) * maths::exp(-ctx.ages.grown * wait) } else { 1.0 }
 }
 
 /// What the town knows of each trade, once a week: what it pays, how many have it, how many
@@ -223,16 +273,20 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let kit = ctx.kit;
     let day = town.times.day_hours;
     let mut now = vec![TradeNow::default(); kit.trades.len()];
+    // Of those who know each trade, hours a day of the ones who will still be at it when somebody who
+    // begins to learn it now is ready.
+    let mut stays = vec![0.0f64; kit.trades.len()];
     for g in groups {
         for j in &g.jobs {
             now[j.trade.index()].jobs += j.hours as f64;
         }
         if let Some(t) = g.kind.trade {
             now[t.index()].hands += g.able.own as f64;
+            stays[t.index()] += g.able.own as f64 * still_there(ctx, g, kit.trade(t));
         }
         let her = (g.able.other * g.able.her_part) as f64;
-        if let Some(t) = g.other { now[t.index()].hands += g.able.other as f64 - her; }
-        if let Some(t) = g.hers.or(g.other) { now[t.index()].hands += her; }
+        if let Some(t) = g.other { (now[t.index()].hands, stays[t.index()]) = (now[t.index()].hands + g.able.other as f64 - her, stays[t.index()] + g.able.other as f64 - her); }
+        if let Some(t) = g.hers.or(g.other) { (now[t.index()].hands, stays[t.index()]) = (now[t.index()].hands + her, stays[t.index()] + her); }
         for k in &g.kids {
             if let Some(t) = k.trade {
                 now[t.index()].learners += (k.n[0] + k.n[1]) as f64 * day;
@@ -269,8 +323,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         // board counts the market days of thirty days.
         n.short = line.lacking().to_f64() * 7.0 / 30.0;
         n.learners += crate::studies::will_come(ctx, t, groups.iter().map(|g| g.heads() as f64).sum()) * day;
-        let gone = maths::exp(-(trade.work + 1.0) / ctx.given(&WORKING_LIFE));
-        let there = n.hands * gone + n.learners;
+        let there = stays[t] + n.learners;
         let places = n.jobs + n.short;
         n.place = if places <= 0.0 {
             0.0
@@ -282,8 +335,9 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             places / there
         };
         n.speed = ctx.look.board.effects.times(Some(town.id), "learn.speed", Some(&ctx.look.facts.trades[TradeId::new(t)].name)) * (1.0 + ctx.given(&LIBRARY_HELPS) * town.library);
-        // All who know it cannot live by one thing of which little is wanted.
-        let hands = n.hands * books::WORKING_DAYS as f64;
+        // All who know it cannot live by one thing of which little is wanted, nor can all who are learning
+        // it: a bench has so many places as well as a master.
+        let hands = there * books::WORKING_DAYS as f64;
         n.bench = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
         let an_hour = f64::max(n.hour * n.place, n.bench);
         for sex in [WOMEN, MEN] {

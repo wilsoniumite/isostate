@@ -311,6 +311,9 @@ pub enum BookAct {
     /// long. Paid from `purse`, which has to be theirs. Not for what somebody was lent, or has
     /// saved or put in: that was given to them and to nobody else.
     TakeOver { deal: DealId, by: Party, purse: PurseId },
+    /// What somebody was lent is owed to somebody else from now on, on the same terms: a deed that an heir
+    /// finds in the drawer. Paid into `purse`, which has to be the heir's. Whoever owes it is not asked.
+    Bequeath { deal: DealId, to: Party, purse: PurseId },
     /// Whoever has a promise for goods had on trust passes it on, or so much of it, to the owner of `purse`, and
     /// is good for it from then on. What he gets for it is an act of its own. If it is the word of that same
     /// owner, it is kept with that. Tells which promise the other has now. Refused for one that is behind.

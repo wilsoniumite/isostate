@@ -55,6 +55,7 @@
 # --------------------------------------------------------------------------- public buildings
 
 "state.why.law" = "The law asks for it. So far {1} of the need for this is met: {0}"
+"state.why.must" = "The law asks for it, whatever it costs"
 "state.why.worth" = "People here would give more for it than it costs. So far {1} of the need for this is met: {0}"
 "state.why.pipes" = "The works could serve more streets than it reaches: {0}"
 "state.why.lake" = "{0}: in the dry months the river gives the water works only {1} of what it could lift"

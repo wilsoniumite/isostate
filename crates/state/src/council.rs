@@ -29,6 +29,9 @@ pub(crate) struct Council {
     pub base: f64,
     /// Pounds a year that the government owes it for what the law asks of it.
     pub grant: f64,
+    /// Pounds that the government has laid by for the house of the law that this town wishes for next. They
+    /// lie in its chest and not here, where a road would be mended with them.
+    pub claim: f64,
     /// Metres of street and the cars of its people, measured once a year.
     pub streets_m: f64,
     pub cars: f64,
@@ -206,20 +209,42 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
 
     // What the government owes it: the chores the law asks for, what it still pays on houses
     // built for them, and what it saves for the next.
+    build::as_the_law_stands(&mut c.hall, force);
     let saving = build::saving(&c.hall, look);
     let of_wish = c.hall.wish.as_ref().map_or(0.0, |w| w.paid);
     let law_loans = law_loans(c, look, force);
-    c.grant = c.hall.of_law + law_loans + saving * of_wish;
+    // And what is wanting for one that is going up. The law does not ask what it is worth, so it is not
+    // left standing half done when nails are dear: within a year the rest is found.
+    let wanting = build::wanting(&c.hall, look);
+    if let Some((project, _)) = wanting { tray.call(board::Call::Halt { project, how: board::Halt::Must, why: Said::new("state.why.must") }); }
+    let rest = wanting.map_or(0.0, |w| w.1);
+    let kept = saving * of_wish;
+    c.grant = c.hall.of_law + law_loans + kept + rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
     // loans, the poor, a chest for some months, and what it saves for.
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
-    let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.coin(look);
+    let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
     let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
     let wants = sums::level(look, &[(c.base, 1.0)], need);
     c.rate += (wants - c.rate) * moves;
 
-    build::start(&mut c.hall, look, tray, force, &reach);
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
+    let had = c.claim;
+    c.claim = if of_wish > 0.0 {
+        // Out of the taxes, some of it each month; and what lies idle in the chest of the government goes to
+        // what the law has ordered before it goes to anything else. Each town has its turn on a day of its
+        // own, so they do not all begin in one spring.
+        let puts_up = c.hall.wish.as_ref().map_or(0.0, |w| w.cost) * look.given(&PUT_UP);
+        let idle = (s.hall.at_hand(look) - s.hall.need / 12.0 * look.given(&IN_HAND)).max(0.0);
+        let lacks = (puts_up - c.claim).max(0.0);
+        c.claim + (kept * month * s.able).max(lacks.min(idle * look.given(&FINDS_THE_REST)))
+    } else {
+        0.0
+    };
+    // The next town that meets this month finds so much less lying idle.
+    s.hall.laid_by = (s.hall.laid_by + c.claim - had).max(0.0);
+    build::asks_for_less(&mut c.hall, look, c.claim);
+    let begins = build::start(&mut c.hall, look, tray, force, &reach, c.claim);
     let me = Party::Council(t);
     if let Some(purse) = c.hall.purse {
         // The farms of the town pay in one sum, from one purse.
@@ -228,9 +253,20 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
             s.slips.pay(tray, look.day, me, [*theirs, purse], farms, Why::Tax, 0.0);
         }
         if let Some(theirs) = s.hall.purse {
-            s.slips.pay(tray, look.day, Party::State, [theirs, purse], c.grant * month * s.able, Why::PublicPay, 0.0);
+            // What is kept for the next house comes in one sum on the day it is begun, and what one that is
+            // going up still wants goes to the builders themselves, a part of it each month.
+            let held = if begins { std::mem::take(&mut c.claim) } else { 0.0 };
+            s.hall.laid_by = (s.hall.laid_by - held).max(0.0);
+            s.slips.pay(tray, look.day, Party::State, [theirs, purse], (c.grant - kept - rest) * month * s.able + held, Why::PublicPay, 0.0);
+            if let Some((project, _)) = wanting.filter(|_| rest > 0.0)
+                && let Some(builders) = look.books.purses_of(Party::Project(project)).first()
+            {
+                s.slips.pay(tray, look.day, Party::State, [theirs, *builders], rest * look.given(&FINDS_THE_REST) * s.able, Why::PublicPay, 0.0);
+            }
         }
     }
+    // Laid by out of this month's rate, for as long as there is something to lay it by for.
+    c.hall.laid_by = if c.hall.wish.is_none() { 0.0 } else { (c.hall.laid_by + saving * (1.0 - of_wish) * month).min(c.hall.coin(look)) };
     show(c, look, t, force, &reach);
     let short = c.hall.cut > 0;
     if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut); }
@@ -269,6 +305,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         c.hall.chores.clear();
         c.rate = 0.0;
         c.grant = 0.0;
+        c.claim = 0.0;
         c.shown = Shown::default();
     }
     tray.tell(board::Happening {
@@ -289,11 +326,11 @@ fn year(s: &State, c: &mut Council, look: &Look, force: &InForce, t: TownId) {
     build::think(&mut c.hall, look, force, &reach);
 }
 
-/// Pounds a year still paid back on houses that the law asked for.
+/// Pounds a year still paid back on houses that the law asked for, as far as it owes anything.
 fn law_loans(c: &Council, look: &Look, force: &InForce) -> f64 {
     let lent = 1.0 - look.given(&PUT_UP);
     let owing = |p: &&hall::Place| ((look.day.year() - p.built as i32) as f64) < look.given(&PAYS_BACK);
-    c.hall.places.iter().filter(owing).map(|p| build::by_the_year(look, p.cost * lent) * services::SERVICES[p.service as usize].paid(force)).sum()
+    c.hall.places.iter().filter(owing).map(|p| build::by_the_year(look, p.cost * lent) * services::SERVICES[p.service as usize].paid(force)).sum::<f64>().min(c.hall.debts(look.books))
 }
 
 /// The town's own. The lanes of its villages are their own business.

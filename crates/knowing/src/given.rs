@@ -17,6 +17,12 @@ base::givens! { pub GIVENS:
     LEARNED_YEARS = 9.0, "years", Chosen, "engineers, chemists, doctors and programmers in facts/people/trades.toml";
     /// Of those who live on what they own, the share who study for pleasure.
     GENTLEMEN = 0.01, "share", Chosen, "a guess: a parson with a telescope, a landlord with a laboratory";
+    /// Of the hours of a year that somebody who reads does not work, the part that goes into trying things out,
+    /// reading and writing to others about it.
+    SPARE_STUDY = 0.002, "share", Chosen, "a guess: one evening a year in the 1750s, for the mean of all who read. Stella, 26 Nov: the rate goes by the leisure that people have, too";
+    /// Hours of a year in which somebody is awake and neither eats nor washes; and hours of a scholar's year.
+    AWAKE = 4700.0, "hours a year", WorkedOut, "13 hours a day";
+    SCHOLARS_YEAR = 2000.0, "hours a year", Chosen, "a guess: fifty weeks of forty hours";
     /// Students to one scholar at a university.
     TO_A_SCHOLAR = 10.0, "students", Unchecked, "from memory, usual about 1900";
     /// How much more an idea is drawn to a town for all the region's study being there.

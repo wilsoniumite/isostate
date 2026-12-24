@@ -128,7 +128,8 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     ((sold * MORE + lacking) / a_month).clamp(LEAST, 1.0)
 }
 
-fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
+/// What there is to do in one house, and what a year of it costs.
+pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
     let s = &SERVICES[p.service as usize];
     let build = &look.facts.builds[p.build];
     let mut hands = Vec::new();
@@ -148,7 +149,7 @@ fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &In
         // Pumps lift no more than the river has today, and the lake.
         let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
-        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize));
+        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize).max(size));
         for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
@@ -217,7 +218,7 @@ pub(crate) fn lamp_light(look: &Look, town: TownId, tens: f64) -> Option<(GoodId
 
 /// Pounds a year for the hands and goods of a chore.
 fn price_of(look: &Look, town: TownId, c: &Chore) -> f64 {
-    let hands: f64 = c.hands.iter().map(|(t, h)| h * cost::wage(look, town, *t)).sum();
+    let hands: f64 = c.hands.iter().map(|(t, h)| h * hall::usual_wage(look, town, *t)).sum();
     let goods: f64 = c.goods.iter().map(|(g, a)| a * hall::price(look, town, *g).unwrap_or(0.0)).sum();
     hands * cost::WORK_DAYS + goods * 12.0
 }
