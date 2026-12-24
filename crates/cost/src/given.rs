@@ -34,6 +34,24 @@ base::givens! { pub GIVENS:
     /// And on loans for something that has yet to be built and to earn.
     LOSES_VENTURE = 0.01, "a year", ReadBefore, "comparison/reading/banks.md: lenders wrote off 0.5 to 1.1 in a hundred a year in ordinary times and 1.5 to 2.7 in the worst (Gent, pp. 233-234; Banking Profits, p. 84). Whole loan books; new works alone may lose more";
 
+    // Goods on trust
+    /// How long whoever sells to a trade waits for his money, in the middle. Each house has a custom of its own.
+    TRUST_DAYS = 120.0, "days", Read, "P. Earle, The Making of the English Middle Class (1989), on London 1660 to 1730: wholesalers normally gave retailers three, four or six months";
+    /// Of all that a house has in stock, coin and claims, the part that it lets stand out with its customers.
+    STANDS_OUT = 0.47, "share", Read, "the same book: of the assets of manufacturers nearly 47 in 100 were trade credit, of textile wholesalers over half";
+    /// What somebody new is let have, beside a customer whom one has known for ever.
+    FIRST_TRUST = 0.2, "share", Chosen, "a guess: about three weeks' goods where others have four months'";
+    /// How many promises somebody has to keep until he is believed half as much as anybody ever is.
+    NEW_FACE = 4.0, "promises", Chosen, "a guess: a year of bills of three or four months";
+    /// How much of what passes between two others anybody hears about.
+    TALKED_OF = 0.5, "share", Chosen, "a guess: half of it is told at the market";
+    /// Of a pound that was let stand out, what is never paid, as people say who sell so.
+    BAD_DEBTS = 0.02, "share", Unchecked, "from memory of merchants' books of the time: one to three in a hundred";
+    /// Years of his own trade that weigh as much as what everybody says.
+    LEARNT_IN = 1.0, "years", Chosen, "a guess";
+    /// How far whoever signed a promise has to be believed before a stranger takes it in place of coin.
+    KNOWN_HOUSE = 0.6, "share", Chosen, "a guess: somewhat better than half";
+
     // Shafts
     /// Of what the shafts and roads of a mine are lined with, and of the hands that build it all, the
     /// part that goes into the shafts.

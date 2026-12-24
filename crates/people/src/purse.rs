@@ -77,6 +77,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                 }
             }
             Terms::Owned { .. } => g.owns = true,
+            // A promise of others for goods, bought of whoever had it. It is paid in one sum.
+            Terms::Trust { owed, .. } => g.lent += owed,
             // A debtor who is behind brings no interest.
             Terms::Loan { owed, rate, .. } if deal.behind.is_none() => {
                 g.lends += (owed.to_f64() * rate.to_f64()) as f32;

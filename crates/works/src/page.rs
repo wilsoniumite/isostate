@@ -10,6 +10,9 @@ use board::{Board, FirmLine, Look, Night, Output, WorksLine, WorksState};
 
 pub fn post(all: &Works, night: &Night, board: &mut Board) {
     let facts = night.facts;
+    board.trust.retain(|l| !matches!(l.0, Party::Works(_)));
+    board.trust.extend(all.works.iter().filter(|(_, w)| w.stands() && w.tab.line.days > 0).map(|(id, w)| (Party::Works(id), w.tab.line)));
+    board.trust.sort_unstable_by_key(|l| l.0);
     for (id, w) in all.works.iter() {
         let new = id.index() >= board.works.len();
         if !new && w.touched != night.day { continue; }

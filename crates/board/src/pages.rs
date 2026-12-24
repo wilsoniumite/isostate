@@ -93,6 +93,8 @@ pub struct Board {
     pub flows: Vec<Flow>,
     /// Who carries between each town and its villages, and for how much.
     pub carters: Table<TownId, CarterLine>,
+    /// Houses that buy and sell on trust, in the order of their names: by `works` for its own and by `trade` for its own.
+    pub trust: Vec<(Party, TrustLine)>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
     /// By `state`.
@@ -959,6 +961,22 @@ pub struct BankLine {
 impl BankLine {
     /// Can somebody go there today with their savings, or for a loan?
     pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
+}
+
+/// How a works or a merchant stands in trade, for whoever thinks of letting it have goods on trust, and for whoever
+/// would have some from it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TrustLine {
+    /// Since when it has been in the same hands.
+    pub since: Day,
+    /// Pounds of goods that it buys in a usual month, to work them up or to sell them on.
+    pub a_month: Coin,
+    /// What it has beside what it owes: coin, stock, claims, and half of its plant.
+    pub worth: Coin,
+    /// How long it lets people wait, what it asks for a year of that, and how much more it would let stand out today.
+    pub days: i32,
+    pub asks: f32,
+    pub lets: Coin,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

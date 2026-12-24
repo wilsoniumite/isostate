@@ -185,8 +185,11 @@ pub struct TradeDone {
     pub buyer: Party,
     pub seller: Party,
     pub amount: Amount,
+    /// All that was agreed for it.
     pub coin: Coin,
-    /// For hours, rooms, ground and loans: the promise that came of it.
+    /// So much of that will be paid in some months, by the promise in `deal`: goods had on trust.
+    pub later: Coin,
+    /// For hours, rooms, ground and loans, and for goods had on trust: the promise that came of it.
     pub deal: Option<DealId>,
 }
 

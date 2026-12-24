@@ -15,7 +15,7 @@ use crate::given::*;
 use crate::house::{Event, House, LOANS, Out, ROOMS, days};
 use crate::seasons::lasting;
 use base::*;
-use board::{Call, Look, Tray};
+use board::{Call, Look, TrustLine, Tray};
 use books::{BookAct, Deal, Pledge, Terms, Why};
 use market::Bid;
 
@@ -25,7 +25,14 @@ impl House {
         self.check_desks(look, common, out);
         crate::thieves::week(self, look, common, out);
         let weeks = look.given(&PURSE_WEEKS);
+        let party = self.party();
+        let [mut owes_for_goods, mut owed, mut bound] = [0.0; 3];
         for d in &mut self.desks {
+            let [owes, comes_in, soon, comes] = d.purse.map_or([0.0; 4], |p| cost::both_ways(look, party, Some(p)));
+            d.bound = (soon - comes).max(0.0) as f32;
+            owes_for_goods += owes;
+            owed += comes_in;
+            bound += d.bound as f64;
             d.outlay += (d.meant - d.outlay) * look.given(&FOLLOWS) as f32;
             d.meant = 0.0;
         }
@@ -38,7 +45,7 @@ impl House {
         for d in &self.desks[1..] {
             let Some(purse) = d.purse else { continue };
             let coin = look.books.coin(purse).to_f64();
-            let needs = d.outlay as f64 * weeks;
+            let needs = d.outlay as f64 * weeks + d.bound as f64;
             whole += coin;
             if coin > needs * 1.25 + 1.0 {
                 out.tray.book(me, 0, BookAct::Pay { from: purse, to: home, most: Coin::from_f64(coin - needs), why: Why::Moved });
@@ -46,7 +53,7 @@ impl House {
                 short.push((purse, needs - coin));
             }
         }
-        let keeps = self.desks[0].outlay as f64 * weeks;
+        let keeps = self.desks[0].outlay as f64 * weeks + self.desks[0].bound as f64;
         let asked: f64 = short.iter().map(|s| s.1).sum();
         if asked > 0.0 {
             // Home is served as badly as the others when there is too little.
@@ -57,12 +64,14 @@ impl House {
             }
         }
 
-        let needs: f64 = self.desks.iter().map(|d| d.outlay as f64 * weeks).sum();
+        let needs: f64 = self.desks.iter().map(|d| d.outlay as f64 * weeks).sum::<f64>() + bound;
         let stock = self.stock(look);
         let owes = self.debts(look, left - keeps, out);
         // Borrow what is short, on goods that are there; never in place of the owners' part.
         self.borrows = ((needs - whole).min(look.given(&LEND_ON) * stock - owes)).max(0.0) as f32;
-        let worth = whole + stock - owes;
+        let worth = whole + stock + owed - owes - owes_for_goods;
+        self.stands_in_trade(look, whole, stock, worth, owed, needs, bound);
+        (self.owes, self.owed) = (owes_for_goods as f32, owed as f32);
         let gained = worth - self.worth as f64 + self.paid_out as f64;
         if self.worth != 0.0 {
             self.gains += ((gained * WEEKS_IN_YEAR - self.gains as f64) / WEEKS_IN_YEAR) as f32;
@@ -73,7 +82,8 @@ impl House {
         let shares = look.turn(self.key, 30, "shares") && owes <= 0.0;
         let own = if shares || look.books.owners(me).is_empty() { self.most_stock(look, common) * look.given(&OWN_PART) } else { 0.0 };
         if shares {
-            let over = ((worth - own.max(stock) - needs) * look.given(&PAYS_OUT)).min(left - keeps);
+            // What stands out with others is his, but it is no coin that he could give anybody.
+            let over = ((worth - own.max(stock) - needs) * look.given(&PAYS_OUT)).min(left - keeps - (owes_for_goods - owed).max(0.0));
             if over > 0.0 {
                 let paid = pay_owners(look, me, home, Coin::from_f64(over), &mut out.tray);
                 self.paid_out += paid.to_f64() as f32;
@@ -82,6 +92,24 @@ impl House {
         let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: own, gains: self.gains as f64 };
         seek_owners(look, common, &asks, &mut self.asked, out);
         self.rooms(look);
+    }
+
+    /// What everybody can see of the house, and how much more it lets stand out with its customers this week: about half of what it
+    /// has in all, and less while its own purse is short.
+    #[allow(clippy::too_many_arguments)]
+    fn stands_in_trade(&mut self, look: &Look, coin: f64, stock: f64, worth: f64, owed: f64, needs: f64, bound: f64) {
+        let all = coin + stock + owed;
+        // Half of what it likes to keep in the purse is enough to live on.
+        let wants = bound + (needs - bound) / 2.0;
+        let spares = if wants > 0.0 { (coin / wants).min(1.0) } else { 1.0 };
+        self.trust = TrustLine {
+            since: self.trust.since,
+            a_month: Coin::from_f64(self.desks.iter().map(|d| d.outlay as f64).sum::<f64>() * WEEKS_IN_YEAR / 12.0),
+            worth: Coin::from_f64(worth.max(0.0)),
+            days: (look.given(&cost::TRUST_DAYS) * look.chance.who(self.key).why("how long it lets people wait").between(0.5, 1.5)) as i32,
+            asks: self.habit.patience.max(0.0) as f32,
+            lets: Coin::from_f64((all * look.given(&cost::STANDS_OUT) * spares - owed).max(0.0)),
+        };
     }
 
     /// The value of all it would hold on the day of the year on which it holds most.
@@ -281,7 +309,11 @@ pub(crate) fn clear(look: &Look, me: Party, home: PurseId, others: &[PurseId], t
     }
     for id in look.books.owes(me) {
         let deal = look.books.deal(id);
-        let Terms::Loan { owed, rate, .. } = deal.terms else { continue };
+        let (owed, rate) = match deal.terms {
+            Terms::Loan { owed, rate, .. } => (owed, rate),
+            Terms::Trust { owed, .. } => (owed, Price(0)),
+            _ => continue,
+        };
         // All of it, with the interest since the last payment, as far as the purse goes.
         tray.book(me, 0, BookAct::End { deal: id });
         has -= owed.to_f64() * (1.0 + rate.to_f64() * deal.every as f64 / 365.0);
@@ -291,7 +323,7 @@ pub(crate) fn clear(look: &Look, me: Party, home: PurseId, others: &[PurseId], t
 
 /// Does somebody still wait for a loan to be paid back?
 pub(crate) fn in_debt(look: &Look, me: Party) -> bool {
-    look.books.owes(me).into_iter().any(|id| matches!(look.books.deal(id).terms, Terms::Loan { owed, .. } if owed.is_some()))
+    look.books.owes(me).into_iter().any(|id| matches!(look.books.deal(id).terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some()))
 }
 
 /// A house or a carrier as somebody sees it who might own a part of it.

@@ -234,15 +234,17 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     if most <= 0.0 { return; }
     // Wages come first. What is left goes to the goods by their weight in what it buys, and
     // something small is bought whole.
-    let free = w.free(look) - 2.0 * w.wages();
+    let free = w.spare(look) - 2.0 * w.wages();
     let by_week: f64 = w.shelves.iter().filter(|x| !x.made).map(|x| x.need * x.usual).sum();
     let mending: f64 = w.mends.iter().flat_map(|m| m.goods.iter()).map(|(g, a)| a * w.shelf(*g).map_or(0.0, |k| w.shelves[k].usual)).sum();
     let bill = (by_week + mending + machine::to_pay(w, look)).max(1e-9);
     let share = ((need + once) * usual / bill * look.given(&SPENDS)).clamp(0.05, 1.0);
     let spend = Coin::from_f64(free * share);
     w.shelves[s].bidding = true;
-    if !spend.is_some() { return; }
-    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, now + soon), spend, days: 0, pledge: None };
+    // What the coin does not reach for he would have on trust, from whoever knows him.
+    let trusted = w.tab.line.a_month.is_some();
+    if !spend.is_some() && !trusted { return; }
+    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, now + soon), spend, days: i32::from(trusted), pledge: None };
     tray.bid(w.town, w.shelves[s].ware, bid);
 }
 
@@ -287,7 +289,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
             .map(|l| usual * bears_times(l, w, look))
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
-        let free = w.free(look) - 2.0 * w.wages();
+        let free = w.spare(look) - 2.0 * w.wages();
         let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));
         if most <= 0.0 || usual <= 0.0 || !spend.is_some() { return; }
         let long = look.luck(w.key, "hired for").nth(trade.0 as i64).between(0.7, 1.3) * look.given(&HIRED_FOR);
@@ -371,13 +373,13 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
 /// Pounds of wages, rents and dues that somebody should have paid already. They come before the
 /// lenders, and fall due again by themselves on every payday, also when the job itself has ended.
 pub fn unpaid(look: &Look, who: Party) -> f64 {
-    look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| !matches!(d.terms, books::Terms::Loan { .. })).map(|d| d.behind.to_f64()).sum()
+    look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| !matches!(d.terms, books::Terms::Loan { .. } | books::Terms::Trust { .. })).map(|d| d.behind.to_f64()).sum()
 }
 
 /// Pounds still owed on a loan.
 pub fn owed(look: &Look, deal: DealId) -> f64 {
     match &look.books.deal(deal).terms {
-        books::Terms::Loan { owed, .. } if look.books.deal(deal).ended.is_none() => owed.to_f64(),
+        books::Terms::Loan { owed, .. } | books::Terms::Trust { owed, .. } if look.books.deal(deal).ended.is_none() => owed.to_f64(),
         _ => 0.0,
     }
 }

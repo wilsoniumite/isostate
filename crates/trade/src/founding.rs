@@ -370,6 +370,9 @@ impl Trade {
                 h.borrows = 0.0;
                 h.worth = 0.0;
                 h.paid_out = 0.0;
+                // A new face behind the counter.
+                h.trust.since = look.day;
+                tray.book(me, 0, BookAct::Anew { who: me });
                 (h.desks[0].purse, h.key, h.home())
             }
             Some(Seat::Carrier(at)) => {

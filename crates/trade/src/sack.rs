@@ -307,19 +307,22 @@ impl House {
         wishes.sort_by(|a, b| a.desk.cmp(&b.desk).then(b.gain.total_cmp(&a.gain)).then(a.ware.cmp(&b.ware)));
         let mut left: Option<(u8, Coin)> = None;
         for w in wishes {
+            let spare = self.spare(look, w.desk as usize);
             let desk = &mut self.desks[w.desk as usize];
             let Some((purse, store)) = desk.open() else { continue };
             desk.meant += w.finds as f32;
             let coin = match left {
                 Some((d, coin)) if d == w.desk => coin,
-                _ => look.books.coin(purse).share(look.given(&ONE_DAY)),
+                _ => spare.share(look.given(&ONE_DAY)),
             };
             // A little over, since the price may have gone up since last week.
             let most = Coin::from_f64(w.coin * (1.0 + self.habit.margin.max(0.0))).min(coin);
             left = Some((w.desk, coin - most.min(Coin::from_f64(w.finds))));
-            if most.is_some() {
+            // And beyond that on trust, as far as whoever sells it lets him.
+            let trusted = self.trust.a_month.is_some();
+            if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;
-                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: 0, pledge: None });
+                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: i32::from(trusted), pledge: None });
             }
         }
     }

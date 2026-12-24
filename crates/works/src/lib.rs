@@ -18,6 +18,7 @@
 //!   `machine`: what takes work from hands. `taking`: when a works comes to a new way, and who in
 //!   a town goes by what. `road`: from the gate to the town and back.
 //!   `water`: mills that share a river.
+//!   `trust`: goods let go and had before they are paid for.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
@@ -75,6 +76,7 @@ mod road;
 mod roofs;
 mod sums;
 mod taking;
+mod trust;
 mod usual;
 mod water;
 mod week;
@@ -282,6 +284,7 @@ impl Works {
                 road::see_to(w, look);
                 week::other_days(w, look);
             }
+            if (w.key.0 % 7) as u8 == today || w.tab.line.days == 0 { trust::week(id, w, look); }
             if w.lines.iter().any(|l| l.day == today) { month::still_here(id, w, look); }
             let mut fresh: Vec<(GoodId, f64)> = Vec::new();
             for n in 0..w.lines.len() {

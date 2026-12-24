@@ -11,6 +11,9 @@
 //!   every seller's shelf.
 //! * **Goods go first and coin follows.** Whatever cannot be paid for goes back. So whatever
 //!   a list said, nothing is taken that is not there.
+//! * **Whoever is trusted pays later.** Who would let whom have goods on trust is found out before the doors open
+//!   (`cost::buyer`), like the papers of those who come for a loan. What a buyer's coin does not reach for he has so, and what
+//!   he owes for it is written down in the evening.
 //! * **What is not paid today is not held against today's purse.** A tenant pays when the
 //!   month is over and a borrower has no coin, or would not come. Only for hands is it asked
 //!   whether there is a day's wage in the purse.
@@ -95,6 +98,9 @@ pub(crate) struct Square<'a> {
     /// lies (`banks::read`), and the most interest that the law allows.
     pub papers: Vec<((u32, u32), banks::Read)>,
     pub interest: Option<Price>,
+    /// Who would have goods on trust from whom, how much and for how long: by where the slip of the buyer lies, then that
+    /// of the seller.
+    pub trusts: Vec<((u32, u32), (u32, u32), cost::OnTrust)>,
 }
 
 impl Square<'_> {
@@ -122,6 +128,13 @@ pub(crate) struct Hall {
     bids: Vec<Bid>,
     /// How well lenders like each of those bids, for loans.
     likes: Vec<f64>,
+    /// Where the slips of the asks and the bids at a stall lie; who trusts whom there, for how many days, and how much each
+    /// seller still lets stand out; and what everybody has let others have on trust today.
+    slips: [Vec<(u32, u32)>; 2],
+    pairs: Vec<market::Trusted>,
+    days: Vec<i32>,
+    lets: Vec<Coin>,
+    let_out: Vec<(Party, Coin)>,
     order: Vec<(u64, WareId)>,
     /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
     before: Vec<(u32, Amount)>,
@@ -139,6 +152,9 @@ struct Promised {
     bid: Bid,
     amount: Amount,
     price: Price,
+    /// For goods had on trust: when they are to be paid for, and out of which store into which they went.
+    days: i32,
+    went: Option<(StoreId, StoreId)>,
 }
 
 impl Hall {
@@ -148,6 +164,7 @@ impl Hall {
         self.received.clear();
         self.coin.clear();
         self.promised.clear();
+        self.let_out.clear();
     }
 
     /// A market day: one stall after another.
@@ -177,6 +194,7 @@ impl Hall {
         self.asks.clear();
         self.bids.clear();
         self.before.clear();
+        self.slips.iter_mut().for_each(Vec::clear);
         for s in asks {
             let mut ask = sq.trays[s.tray as usize].asks[s.at as usize].2;
             // Nobody sells what is not there, nor the same sack at two prices.
@@ -202,6 +220,7 @@ impl Hall {
             if ask.amount.is_some() {
                 if known { self.before[at].1 += ask.amount } else { self.before.insert(at, (out_of, ask.amount)) }
                 self.asks.push(ask);
+                self.slips[0].push((s.tray, s.at));
             }
         }
         self.likes.clear();
@@ -225,12 +244,16 @@ impl Hall {
                 Ware::Room(_) | Ware::Ground(_) => {}
             }
             self.bids.push(bid);
+            self.slips[1].push((s.tray, s.at));
         }
+        self.pairs.clear();
+        self.days.clear();
+        if matches!(kind, Ware::Good(_)) { self.who_trusts_whom(sq); }
 
         let luck = luck.who(sq.facts.ware_key(ware));
         let meeting = match (kind, sq.interest) {
             (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, luck.why("market")),
-            _ => meet(sq.facts, kind, &self.asks, &self.bids, luck.why("market")),
+            _ => meet(sq.facts, kind, &self.asks, &self.bids, market::OnTrust { pairs: &self.pairs, lets: &self.lets }, luck.why("market")),
         };
         let mut met = Met {
             price: meeting.price,
@@ -246,12 +269,24 @@ impl Hall {
         let first = self.promised.len();
         for (n, t) in meeting.trades.iter().enumerate() {
             let (ask, bid, price) = (self.asks[t.ask], self.bids[t.bid], t.price);
-            let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, deal: None };
+            let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None };
             match kind {
                 Ware::Good(good) => {
                     let (Some(from), Some(to)) = (ask.store, bid.store) else { continue };
                     let mut moved = desk.shift(from, to, good, t.amount);
                     let costs = price.of(moved);
+                    if t.later {
+                        if !moved.is_some() { continue; }
+                        met.sold += moved;
+                        match self.let_out.iter_mut().find(|l| l.0 == ask.who) {
+                            Some(l) => l.1 += costs,
+                            None => self.let_out.push((ask.who, costs)),
+                        }
+                        let days = self.pairs.iter().position(|p| (p.bid, p.ask) == (t.bid, t.ask)).map_or(0, |n| self.days[n]);
+                        self.promised.push(Promised { trade: self.trades.len(), bid_at: t.bid, ware: kind, ask, bid, amount: Amount(costs.0), price, days, went: Some((from, to)) });
+                        self.trades.push(TradeDone { amount: moved, coin: costs, later: costs, ..done });
+                        continue;
+                    }
                     let paid = desk.pay(bid.purse, ask.purse, costs);
                     if paid < costs {
                         let worth = price.buys(paid).min(moved);
@@ -294,6 +329,25 @@ impl Hall {
         met
     }
 
+    /// Who would have goods on trust from whom at this stall.
+    fn who_trusts_whom(&mut self, sq: &Square) {
+        let Hall { slips, pairs, days, lets, asks, let_out, .. } = self;
+        lets.clear();
+        for (n, bid) in slips[1].iter().enumerate() {
+            let from = sq.trusts.partition_point(|t| t.0 < *bid);
+            for (_, ask, t) in sq.trusts[from..].iter().take_while(|t| t.0 == *bid) {
+                let Ok(at) = slips[0].binary_search(ask) else { continue };
+                pairs.push(market::Trusted { bid: n, ask: at, most: t.most, adds: Price::from_f64(t.adds) });
+                days.push(t.days);
+            }
+        }
+        if pairs.is_empty() { return; }
+        lets.extend(asks.iter().map(|a| {
+            let all = sq.board.trust.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| sq.board.trust[n].1.lets);
+            (all - let_out.iter().find(|l| l.0 == a.who).map_or(Coin::NONE, |l| l.1)).at_least_none()
+        }));
+    }
+
     /// Notes that somebody was paid.
     #[allow(clippy::too_many_arguments)]
     pub fn paid(&mut self, to: Party, purse: PurseId, from: Party, why: Why, much: Coin, crowd: &Crowd, coin: &mut Coins) {
@@ -320,7 +374,7 @@ impl Hall {
             t.coin += trade.coin;
             return;
         }
-        self.promised.push(Promised { trade: self.trades.len(), bid_at, ware, ask, bid, amount: trade.amount, price });
+        self.promised.push(Promised { trade: self.trades.len(), bid_at, ware, ask, bid, amount: trade.amount, price, days: bid.days, went: None });
         self.trades.push(trade);
     }
 }
@@ -328,13 +382,13 @@ impl Hall {
 /// How a price comes about for each kind of ware (`market`, "Two ways to a price"). What is raw is sold in
 /// a crowd at the price of the day, and so are hours, rooms and ground. What is made stands on a
 /// shelf with its price on it, and a lender says what he asks.
-pub(crate) fn meet(facts: &Catalogue, kind: Ware, asks: &[Ask], bids: &[Bid], luck: Chance) -> market::Meeting {
+pub(crate) fn meet(facts: &Catalogue, kind: Ware, asks: &[Ask], bids: &[Bid], trust: market::OnTrust, luck: Chance) -> market::Meeting {
     let posted = match kind {
         Ware::Good(good) => !facts.find.raw.get(good).copied().unwrap_or(false),
         Ware::Loan(_) => true,
         Ware::Hours(_) | Ware::Room(_) | Ware::Ground(_) => false,
     };
-    if posted { market::posted(asks, bids, luck) } else { market::meet(asks, bids, luck) }
+    if posted { market::posted(asks, bids, trust, luck) } else { market::meet(asks, bids, trust, luck) }
 }
 
 /// Coin of one stall by kinds of people: a handful of pairs.
@@ -380,7 +434,8 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
             (QUARTER, Terms::Lease { what, a_month: Coin(p.price.of(p.amount).0 / 12) })
         }
         Ware::Loan(kind) => (MONTH, loan(kind, Coin(p.amount.0), p.price, p.bid.days, p.bid.pledge?)),
-        Ware::Good(_) => return None,
+        // Paid for in one sum on the last day.
+        Ware::Good(good) => (MONTH, Terms::Trust { owed: Coin(p.amount.0), good, backs: Vec::new() }),
     };
     let key = key_of(board, p.bid.who).and(key_of(board, p.ask.who).0).and(ware.0 as u64).and(day.0 as i64 as u64).and(p.amount.0 as u64);
     Some(Deal {
@@ -391,7 +446,7 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
         to_purse: p.ask.purse,
         terms,
         since: day,
-        until: (p.bid.days > 0).then(|| day + p.bid.days),
+        until: (p.days > 0).then(|| day + p.days),
         every,
         behind: Coin::NONE,
         missed: 0,
@@ -415,6 +470,9 @@ fn write_down(hall: &mut Hall, books: &mut Books, day: Day, board: &Board) {
                 if matches!(p.ware, Ware::Loan(_)) {
                     books.act(BookAct::Pay { from: p.bid.purse, to: p.ask.purse, most: Coin(p.amount.0), why: Why::Repaid }, day);
                 }
+                if let (Ware::Good(good), Some((from, to))) = (p.ware, p.went) {
+                    books.act(BookAct::Move { from: to, to: from, good, most: trades[p.trade].amount, why: Why::Sold }, day);
+                }
                 trades[p.trade].amount = Amount::NONE;
             }
         }
@@ -430,6 +488,29 @@ pub(crate) fn in_order<T: Copy + Send + Sync>(rows: &[T], key: impl Fn(&T) -> u6
     rows.par_iter().enumerate().map(|(n, row)| (key(row), n as u32)).collect_into_vec(marks);
     marks.par_sort_unstable();
     marks.par_iter().map(|m| rows[m.1 as usize]).collect_into_vec(out);
+}
+
+/// Everybody who would buy on trust today, beside everybody who sells what he wants and would let him. One who came with two
+/// lots of a thing at two prices lets others have the first so.
+fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], bids: &[Slip]) -> Vec<((u32, u32), (u32, u32), cost::OnTrust)> {
+    if look.board.trust.is_empty() { return Vec::new(); }
+    let bid_of = |s: &Slip| trays[s.tray as usize].bids[s.at as usize].2;
+    let ask_of = |s: &Slip| trays[s.tray as usize].asks[s.at as usize].2;
+    let wants: Vec<&Slip> = bids.iter().filter(|s| matches!(look.facts.wares[s.ware], Ware::Good(_)) && bid_of(s).days > 0 && stalls.meets(s.town, s.ware, look.day)).collect();
+    let mut found: Vec<((u32, u32), (u32, u32), cost::OnTrust)> = wants
+        .into_par_iter()
+        .flat_map_iter(|s| {
+            let sold = of_ware(of_town(asks, s.town), s.ware);
+            let buyer = (!sold.is_empty()).then(|| cost::buyer(look, bid_of(s).who)).flatten();
+            sold.iter().enumerate().filter_map(move |(n, a)| {
+                let who = ask_of(a).who;
+                if sold[..n].iter().any(|b| ask_of(b).who == who) { return None; }
+                Some(((s.tray, s.at), (a.tray, a.at), buyer.as_ref()?.trusted_by(look, who)?))
+            })
+        })
+        .collect();
+    found.sort_unstable_by_key(|f| (f.0, f.1));
+    found
 }
 
 impl World {
@@ -466,6 +547,11 @@ impl World {
             papers.sort_unstable_by_key(|p| p.0);
             papers
         };
+        let trusts = {
+            let _step = watch!("markets/who trusts whom");
+            let look = look!(self);
+            who_trusts_whom(&look, trays, &self.bench.stalls, &self.bench.asks, &self.bench.bids)
+        };
         let interest = cost::interest_most(&look!(self)).map(Price::from_f64);
         let mut halls = std::mem::take(&mut self.bench.halls);
         halls.resize_with(towns, Hall::default);
@@ -480,6 +566,7 @@ impl World {
             bids: &self.bench.bids,
             papers,
             interest,
+            trusts,
         };
         let stalls = &self.bench.stalls;
         let desks = {

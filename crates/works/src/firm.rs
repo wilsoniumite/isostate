@@ -141,6 +141,8 @@ impl Works {
             .into_iter()
             .filter_map(|d| match look.books.deal(d).terms {
                 Terms::Loan { rate, .. } => Some((rate, d)),
+                // Whoever sold something on trust to one of its works.
+                Terms::Trust { .. } => Some((Price(0), d)),
                 _ => None,
             })
             .collect();
@@ -154,7 +156,11 @@ impl Works {
         for id_ in self.loans_of(id, look) {
             if left <= 0.0 { break; }
             let deal = look.books.deal(id_);
-            let Terms::Loan { owed, rate, .. } = &deal.terms else { continue };
+            let (owed, rate) = match &deal.terms {
+                Terms::Loan { owed, rate, .. } => (*owed, *rate),
+                Terms::Trust { owed, .. } => (*owed, Price(0)),
+                _ => continue,
+            };
             // With the interest since the last payment, which the books add on the day.
             let all = owed.to_f64() * (1.0 + rate.to_f64() * deal.every as f64 / DAYS_IN_YEAR as f64);
             let act = if left >= all { BookAct::End { deal: id_ } } else { BookAct::Settle { deal: id_, coin: Coin::from_f64(left) } };
@@ -222,8 +228,8 @@ impl Works {
             let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
             let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.patience };
             let worn = if paid > 0.0 { 1.0 - stands / paid } else { 0.0 };
-            worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
-            owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>();
+            worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) + w.tab.stock + w.tab.owed;
+            owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>() + w.tab.owes;
         }
         (worth, owes)
     }

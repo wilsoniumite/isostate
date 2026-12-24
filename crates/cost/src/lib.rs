@@ -53,14 +53,16 @@ mod run;
 mod sum;
 mod taking;
 mod town;
+mod trust;
 mod whole;
 mod worth;
 
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, STANDS_OUT, TRUST_DAYS, SAVERS_ASK, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
+pub use trust::{both_ways, Buyer, OnTrust, buyer, in_trade, takes_word};
 pub use taking::{Gain, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 
 use base::*;

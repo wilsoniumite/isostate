@@ -7,6 +7,8 @@
 pub use cost::{FIRST_WAGE, WAITING, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
+    /// Of what its plant cost, less wear, the part that somebody who lets a works have goods on trust counts on.
+    PLANT_SEEN = 0.5, "share", Chosen, "a guess: benches and tools fetch about half when they have to go";
     /// How far people differ in patience: two in three lie within this share of the middle.
     PATIENCE_SPREAD = 0.3, "share", Chosen, "a guess: between seven and thirteen in a hundred for two in three";
     /// How far makers differ in how they reckon, and in how full they keep their shelves.
