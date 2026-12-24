@@ -212,7 +212,8 @@ pub trait Part: Send + Sync {
     /// keeps hands puts a bid on the tray for the hours that the plan of the first day gives him, with
     /// the usual length of such a bargain, and whoever goes out to work an ask for the hours that he
     /// has for hire. Landlords and their tenants do the same with rooms, those nearest to the market
-    /// place first. Nothing else is looked for on the tray. The price is the one that the bid names, the
+    /// place first. What else lies on the tray is carried
+    /// out on the same evening. The price is the one that the bid names, the
     /// bargains are of all ages, and everybody hears of them as of any other day's
     /// (`TREATIES.md`, 87).
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) { let _ = (look, opening, tray); }

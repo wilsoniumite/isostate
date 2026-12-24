@@ -79,9 +79,11 @@ impl World {
         let mut done = Done::default();
         done.calls.append(&mut self.calls);
         in_order(&trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
-        let mut trays = std::mem::take(&mut self.carried);
+        // What else they put there is carried out with the rest of the evening.
+        trays.append(&mut self.carried);
         let mut tomorrow = Vec::new();
         take_calls(&mut trays, &mut tomorrow);
+        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
         self.carry_out(&mut trays, &mut done);
         self.evening(done, tomorrow, news, true);
     }
