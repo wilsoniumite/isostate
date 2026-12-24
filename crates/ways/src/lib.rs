@@ -227,6 +227,9 @@ pub struct Piece {
     /// Metres high or deep; for a lock, metres raised.
     pub high_m: f32,
     pub material: Option<MaterialId>,
+    /// What it was built as, where it is not what the kind of way usually has there: a bridge of long spans
+    /// over a great river.
+    pub by: Option<BuildId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

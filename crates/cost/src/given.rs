@@ -299,4 +299,8 @@ base::givens! { pub GIVENS:
     LAYS_IN_FOR = 0.02, "share", Chosen, "a guess: for a penny in four shillings nobody turns his yard over";
     /// How many times its usual use somebody has brought in a week while he fills his yard for the winter.
     BEFORE_WINTER = 2.0, "times", Chosen, "a guess: a yard that lasts twelve weeks is filled in twelve";
+    /// Metres of water in a river a metre wide; it grows with the width to the power of 0.8.
+    DEEP_BY_WIDTH = 0.077, "m", WorkedOut, "from memory of Leopold and Maddock, 1953: width goes with the root of the flow and depth with its 0.4; 4.8 and 0.27 metres at one cubic metre a second. Three metres at a hundred wide, seven at three hundred";
+    /// Hours that a pier takes for standing in water, for each metre of depth and each metre again.
+    PIER_WET_HOURS = 400.0, "h/m2", Chosen, "a guess, far under the great bridges of London: Blackfriars, 1769, cost some five hundred pounds a metre with nine arches in five metres of water, and most of it lay there";
 }

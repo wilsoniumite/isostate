@@ -93,7 +93,7 @@ pub fn bridges(look: &Look, reach: ReachId) -> Vec<(LinkId, f64, Option<BuildId>
             matches!(p.what, PieceWhat::Bridge) && l.line.at((p.from_m + p.to_m) as f64 / 2.0).is_some_and(|m| r.line.nearest_within(m.0, wide).is_some())
         };
         let metres: f64 = l.pieces.iter().filter(over).map(|p| (p.to_m - p.from_m) as f64).sum();
-        if metres > 0.0 { out.push((id, metres, k.bridge)); }
+        if metres > 0.0 { out.push((id, metres, l.pieces.iter().find(over).and_then(|p| p.by).or(k.bridge))); }
     }
     out
 }

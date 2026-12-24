@@ -700,6 +700,8 @@ pub struct Build {
     pub mine: Option<Mine>,
     /// For what carries a way: how high it stands, or how far a lock lifts, in metres.
     pub high_m: f64,
+    /// For a bridge: metres from one pier to the next.
+    pub span_m: f64,
     /// For homes and public buildings: rooms, beds, desks.
     pub rooms: f64,
     pub storeys: [u32; 2],

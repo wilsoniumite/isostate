@@ -88,7 +88,7 @@ pub fn in_place(look: &Look, chain: &[(LinkId, bool)], kind: WayKindId) -> Optio
         kind,
         line,
         level_m,
-        pieces: vec![Piece { what: PieceWhat::Level, from_m: 0.0, to_m: length_m as f32, high_m: 0.0, material: None }],
+        pieces: vec![Piece { what: PieceWhat::Level, from_m: 0.0, to_m: length_m as f32, high_m: 0.0, material: None, by: None }],
         length_m,
         climb_m,
         work: GroundWork::default(),

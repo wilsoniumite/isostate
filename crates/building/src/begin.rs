@@ -12,7 +12,7 @@ use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::{Build, BuildKind, Medium};
 use land::{GroundWork, Plot, PlotWant, SiteUse};
 use market::Habit;
-use ways::LineAsk;
+use ways::{LineAsk, LinePlan};
 
 /// What a plan of this part's own brings beyond what a [`Plan`] can say.
 #[derive(Clone, Debug, Default)]
@@ -483,7 +483,9 @@ pub fn key_of_plan(look: &Look, plan: &Plan) -> Key {
 impl Building {
     /// Takes a plan on. A plan that cannot be done at all is given up on the spot, with
     /// its reason.
-    pub(crate) fn begin(&mut self, look: &Look, plan: Plan, extra: Extra, tray: &mut Tray) -> Option<ProjectId> {
+    pub(crate) fn begin(&mut self, look: &Look, mut plan: Plan, extra: Extra, tray: &mut Tray) -> Option<ProjectId> {
+        let town = plan.town;
+        if let ProjectWhat::Way { line, .. } = &mut plan.what { choose_bridges(look, town, line); }
         let id = self.new_id();
         let mut key = key_of_plan(look, &plan);
         while self.live.iter().rev().take_while(|p| p.since == look.day).any(|p| p.key == key) { key = key.and(1); }
@@ -504,5 +506,14 @@ impl Building {
                 None
             }
         }
+    }
+}
+
+/// Which bridge goes over each water on the way is settled when the line is, by what can be built and costs
+/// least there ([`cost::bridge_for`]). It stands in the plan from then on, for the bill, the menders and the eye.
+pub(crate) fn choose_bridges(look: &Look, town: TownId, line: &mut LinePlan) {
+    let Some(kind) = look.facts.way_kinds.get(line.kind).filter(|k| !k.wider.is_empty()) else { return };
+    for p in line.pieces.iter_mut().filter(|p| p.what == ways::PieceWhat::Bridge && p.by.is_none()) {
+        p.by = cost::bridge_for(look, town, kind, (p.to_m - p.from_m).max(1.0) as f64, p.high_m.max(0.0) as f64).filter(|b| Some(*b) != kind.bridge);
     }
 }

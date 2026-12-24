@@ -128,7 +128,7 @@ impl Building {
         let mut all = bill::Stage::default();
         let mut parts: Vec<(BuildId, f64)> = kind.metre.iter().map(|(b, n)| (*b, n * l.length_m * l.lanes.max(1) as f64)).collect();
         for p in &l.pieces {
-            if let Some((b, one)) = bill::carried_by(kind, p.what) { parts.push((b, if one { 1.0 } else { (p.to_m - p.from_m) as f64 })); }
+            if let Some((b, one)) = bill::carried_by(kind, p) { parts.push((b, if one { 1.0 } else { (p.to_m - p.from_m) as f64 })); }
         }
         for (b, n) in parts {
             let Some(one) = self.wear_of_one(look, town, b, true, Party::Nobody) else { continue };
@@ -277,7 +277,6 @@ impl Building {
     /// the road stays as it is.
     fn bridge_it(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, kind: &WayKind) -> bool {
         let Some(wet) = l.pieces.iter().find(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry)) else { return false };
-        let Some(build) = kind.bridge.filter(|b| look.facts.builds.get(*b).is_some_and(|b| prices::knows(look, town, &b.knows))) else { return false };
         let Some(rate) = roads::rate(look, town, l.kind) else { return false };
         // Waiting for the boat, or taking the shoes off; and a load is handed over.
         let hour = roads::travellers_hour(look, town);
@@ -286,6 +285,7 @@ impl Building {
         let years = maths::annuity(self.patience_of(look, town, l), look.given(&given::RECKONS));
         // From dry ground to dry ground, a cart's length up each bank.
         let (from, to) = ((wet.from_m as f64 - 10.0).max(0.0), (wet.to_m as f64 + 10.0).min(l.length_m));
+        let Some(build) = cost::bridge_for(look, town, kind, to - from, wet.high_m.max(3.0) as f64) else { return false };
         let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
         let metres = (to - from).max(least);
         if saves * years < cost::build(look, town, build, metres).map_or(f64::INFINITY, |b| b.coin) { return false; }
@@ -301,7 +301,7 @@ impl Building {
         let line = LinePlan {
             kind: l.kind,
             level_m: vec![up, maths::lerp(up as f64, down as f64, 0.1) as f32, maths::lerp(up as f64, down as f64, 0.9) as f32, down],
-            pieces: vec![Piece { what: PieceWhat::Bridge, from_m: 0.0, to_m: metres as f32, high_m: wet.high_m.max(3.0), material: None }],
+            pieces: vec![Piece { what: PieceWhat::Bridge, from_m: 0.0, to_m: metres as f32, high_m: wet.high_m.max(3.0), material: None, by: (Some(build) != kind.bridge).then_some(build) }],
             length_m: course.length_m(),
             line: course,
             climb_m: [(down - up).max(0.0), (up - down).max(0.0)],
