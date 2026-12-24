@@ -12,11 +12,15 @@ pub(crate) struct Told {
     all: Arc<Vec<Happening>>,
     /// The years that are over, each with a list of its own.
     years: Vec<Arc<YearOf>>,
-    /// What there was for the first time, and which happening tells of it.
+    /// What there was for the first time, and which happening tells of it: [`OF_OLD`] where it was
+    /// there before anything was told.
     firsts: Arc<BTreeMap<First, u32>>,
     #[serde(skip)]
     spare: Spare,
 }
+
+/// Stands for a happening that nobody told, because it lies before the first day.
+const OF_OLD: u32 = u32::MAX;
 
 /// A kind of happening and what makes it one of a kind: the first railway, the first school.
 pub(crate) type First = (What, u64);
@@ -62,6 +66,7 @@ impl Told {
     }
 
     pub fn add(&mut self, mut new: Vec<Happening>) {
+        new.retain(|h| !self.is_stale(h));
         if new.is_empty() { return; }
         new.sort_by_key(|h| h.day);
         if self.all.last().is_some_and(|l| new[0].day < l.day) {
@@ -87,6 +92,32 @@ impl Told {
         self.close_years();
     }
 
+    /// An old country has had these for as long as anybody remembers, and the next one is no first.
+    pub fn of_old(&mut self, had: impl IntoIterator<Item = First>) {
+        let firsts = Arc::make_mut(&mut self.firsts);
+        for first in had { firsts.insert(first, OF_OLD); }
+        // What was told in the first days is gone through once more.
+        let all = self.all.to_vec();
+        self.cut(0);
+        self.add(all);
+    }
+
+    /// Is somebody proud of being the first to make what everybody has made for ever?
+    fn is_stale(&self, h: &Happening) -> bool { h.what == What::GoodFirst && first_of_what(h).is_some_and(|f| self.firsts.get(&f) == Some(&OF_OLD)) }
+
+    /// Gives what was told after a day another size, where whoever asks knows better than the one who
+    /// told it. Only in the year that is not over: the largest of the others are chosen already.
+    pub fn weigh(&mut self, after: Day, how: impl Fn(&Happening) -> Option<f32>) {
+        let from = self.place_after(after).max(self.open());
+        let new: Vec<(usize, f32)> = (from..self.all.len()).filter_map(|i| how(&self.all[i]).map(|w| (i, w))).collect();
+        if new.is_empty() { return; }
+        self.make_own();
+        let all = Arc::make_mut(&mut self.all);
+        for (i, weight) in new { all[i].weight = weight; }
+        // The lists read until now have the old sizes.
+        self.spare = Spare::default();
+    }
+
     /// Makes sure that nobody else reads the list that is written on.
     fn make_own(&mut self) {
         if Arc::get_mut(&mut self.all).is_some() { return; }
@@ -107,7 +138,7 @@ impl Told {
         self.all = Arc::new(self.all[..n].to_vec());
         self.spare = Spare::default();
         self.years.retain(|y| y.to as usize <= n);
-        if self.firsts.values().any(|i| *i as usize >= n) { Arc::make_mut(&mut self.firsts).retain(|_, i| (*i as usize) < n); }
+        if self.firsts.values().any(|i| *i != OF_OLD && *i as usize >= n) { Arc::make_mut(&mut self.firsts).retain(|_, i| *i == OF_OLD || (*i as usize) < n); }
     }
 
     pub fn until(&self, day: Day) -> Told {

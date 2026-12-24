@@ -92,6 +92,7 @@ pub(crate) fn standing(inside: &Inside) -> Standing {
     if s.busy.is_none() && let Some(day) = lock(&inside.looking).fetching {
         s.busy = Some((Said::new("game.busy.fetching").with(Arg::Year(day.year())), 0.0));
     }
+    s.earlier = lock(&inside.looking).earlier.filter(|_| s.looking_at.is_some());
     if let Some(trouble) = inside.cellar.trouble() { s.trouble = Some(trouble); }
     s
 }
@@ -105,9 +106,18 @@ pub(crate) fn sight(inside: &Inside, of: Option<HistoryId>) -> Option<Arc<Sight>
     past.or_else(|| lock(&inside.shown).get(&id).and_then(|s| s.sight.clone()))
 }
 
+pub(crate) fn present(inside: &Inside) -> Option<Arc<Sight>> { lock(&inside.shown).get(&inside.on_show()).and_then(|s| s.sight.clone()) }
+
 pub(crate) fn record(inside: &Inside, of: Option<HistoryId>) -> Option<Arc<Record>> {
     let id = of.unwrap_or_else(|| inside.on_show());
-    lock(&inside.shown).get(&id).map(|s| s.told.record.clone())
+    let plain = lock(&inside.shown).get(&id).map(|s| s.told.record.clone())?;
+    let (with, stale) = match &lock(&inside.looking).record {
+        Some((of, with, from)) if *of == id => if Arc::ptr_eq(from, &plain) { (Some(with.clone()), false) } else { (None, true) },
+        _ => (None, false),
+    };
+    // Its later years have been lived anew meanwhile. The months are put into the new one.
+    if stale { inside.past.ring(); }
+    Some(with.unwrap_or(plain))
 }
 
 pub(crate) fn shade(inside: &Inside, figure: Figure) -> Vec<(Day, f32, f32)> {

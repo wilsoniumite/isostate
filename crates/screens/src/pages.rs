@@ -7,9 +7,12 @@
 //! 4. do what was clicked, and give the map what the pages did not want;
 //! 5. paint.
 
+pub(crate) mod area;
 pub(crate) mod beginning;
 pub(crate) mod card_places;
+pub(crate) mod card_street;
 pub(crate) mod card_things;
+pub(crate) mod card_way;
 pub(crate) mod cards;
 pub(crate) mod compare;
 pub(crate) mod credits;
@@ -149,6 +152,8 @@ pub(crate) struct Shots {
     pub with_pages: Vec<PathBuf>,
     /// The same view in several years, taken one after another.
     pub sheet: Option<maps::Sheets>,
+    /// The same walk round a town, a picture for each year.
+    pub film: Option<crate::film::Film>,
 }
 
 /// The things of the world as small pictures, painted from the same shapes that stand on the map.
@@ -342,13 +347,14 @@ impl State {
             || self.behind.waits()
             || self.coming.is_some()
             || self.shots.sheet.is_some()
+            || self.shots.film.is_some()
             || self.run.as_ref().is_some_and(|r| r.waits())
     }
 
     pub fn facts(&self) -> Option<&Arc<Catalogue>> { if let Physics::Here(f) = &self.physics { Some(f) } else { None } }
 
     /// Names outside a game.
-    pub fn names(&self) -> Names<'_> { Names { words: &self.words, facts: self.facts().map(|f| &**f), sight: None } }
+    pub fn names(&self) -> Names<'_> { Names { words: &self.words, facts: self.facts().map(|f| &**f), sight: None, given: None } }
     pub fn w(&self, key: &str) -> String { self.words.get(key).to_string() }
     pub fn say(&self, said: &Said) -> String { self.words.say(said, &self.names()) }
 
@@ -506,7 +512,10 @@ impl State {
             let png = painter.picture(&Frame { what: region(run, hills, None, true), seconds, sheet: pages }, dots[0], dots[1]);
             write(&path, &png);
         }
-        maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
+        let film = crate::film::next(&mut self.shots.film, run, &self.words, &mut |run, wide, high| {
+            painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
+        });
+        film || maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
             painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
         })
     }
@@ -590,11 +599,28 @@ impl<'a> Ctx<'a> {
     pub fn of(st: &'a State, run: &'a Running) -> Option<Ctx<'a>> {
         let read = run.read.as_ref()?;
         let sight: &'a Sight = &read.sight;
-        Some(Ctx { st, run, sight, record: &read.record, number: read.number, names: Names { words: &st.words, facts: Some(&sight.facts), sight: Some(sight) } })
+        Some(Ctx { st, run, sight, record: &read.record, number: read.number, names: Names { words: &st.words, facts: Some(&sight.facts), sight: Some(sight), given: Some(&read.given) } })
     }
     pub fn board(&self) -> &'a Board { &self.sight.board }
     pub fn facts(&self) -> &'a Catalogue { &self.sight.facts }
     pub fn day(&self) -> Day { self.sight.day }
+    /// What the figures of an earlier day are told from. None in the present.
+    pub fn earlier(&self) -> Option<game::Earlier> { self.run.standing.earlier }
+    /// What was written down up to the day on show, and nothing of what came after it. Lines go on
+    /// beyond that day, for one looks back to see what came of it; the paper, a story and the past
+    /// on a card do not, for on that day nobody knew.
+    pub fn so_far(&self) -> Arc<Record> {
+        if self.run.standing.looking_at.is_none() { return self.run.read.as_ref().map(|r| r.record.clone()).unwrap_or_default(); }
+        let end = Day::of_month_count(self.day().month_count() + 1) - 1;
+        self.run.worked.so_far.get(self.number, 0, || self.record.until(end)).clone()
+    }
+    /// The region today, whichever day is on show: it knows where everything stands that ever stood.
+    pub fn present(&self) -> Arc<Sight> { self.run.player.present().unwrap_or_else(|| Arc::new(self.sight.clone())) }
+    /// A figure on the day on show.
+    pub fn value(&self, figure: Figure) -> Option<f64> {
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.value(history, self.record, figure, self.day()).map(f64::from)
+    }
     pub fn other(&self) -> Option<&'a Other> { self.run.read.as_ref().and_then(|r| r.other.as_ref()) }
 
     pub fn w(&self, key: &str) -> String { self.st.words.get(key).to_string() }
@@ -603,6 +629,11 @@ impl<'a> Ctx<'a> {
     pub fn thing(&self, thing: Thing) -> String { self.names.thing(thing) }
     pub fn arg(&self, arg: Arg) -> String { self.say(&Said::new("a.name").with(arg)) }
     pub fn icon(&self, key: &str) -> ui::Icon { self.st.icons.find(key) }
+    /// "April 1750".
+    pub fn month(&self, day: Day) -> String {
+        let d = day.date();
+        self.say(&Said::new("date.month").with(Arg::Year(d.year)).with(Arg::Phrase(Word::from(format!("month.{}", frame::MONTHS[d.month.0 as usize % 12])))))
+    }
 
     /// The town that is chosen, or that the chosen place belongs to. None in a year in which
     /// there was no such town yet.
@@ -761,7 +792,8 @@ impl State {
         match self.at {
             Where::Game => self.run.as_ref().is_some_and(|r| {
                 let wanted = r.choice.day.is_none_or(|d| (r.day() - d).abs() <= calendar::DAYS_IN_YEAR);
-                r.ready() && r.read.is_some() && wanted && r.stage.waiting() == 0 && r.standing.busy.is_none()
+                let month = r.standing.earlier.is_none_or(|e| e.coming.is_none());
+                r.ready() && r.read.is_some() && wanted && month && r.stage.waiting() == 0 && r.standing.busy.is_none()
             }),
             Where::Planets | Where::Beginning => self.globe.shown().is_some() && !self.globe.busy(),
             Where::Loading => false,
@@ -783,6 +815,7 @@ impl State {
             if !r.ready() { all.push("the region".to_string()); }
             if r.read.is_none() { all.push("a first reading".to_string()); }
             if let Some(d) = r.choice.day { all.push(format!("day {} while {} is on show", d.0, r.day().0)); }
+            if let Some(share) = r.standing.earlier.and_then(|e| e.coming) { all.push(format!("a month that is lived again {share:.2}")); }
             if r.stage.waiting() > 0 { all.push(format!("{} patches of land", r.stage.waiting())); }
             if let Some((said, share)) = &r.standing.busy { all.push(format!("{} {share}", self.say(said))); }
         }

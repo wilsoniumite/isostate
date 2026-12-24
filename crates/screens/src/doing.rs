@@ -223,8 +223,8 @@ impl State {
             Act::Order(order) => self.order(order),
             Act::PlayPause => if let Some(run) = &mut self.run {
                 run.over_and_over = None;
-                // Playing from an earlier day would be another history; that is asked for by name.
-                if run.standing.looking_at.is_some() { run.look_at(None); run.choice.day = None; }
+                // In an earlier year the past runs on as it did, until it meets the present. To live
+                // on from there otherwise is asked for by name, and so is the way back.
                 run.order(if run.playing() { Order::Pause } else { Order::Play(run.speed) });
             },
             Act::Faster => self.pace(|s| s.faster()),
@@ -292,6 +292,10 @@ impl State {
             Act::PictureSheet => if let Some(run) = &mut self.run {
                 self.shots.sheet = pages::maps::Sheets::begin(run, &self.shelf.folder);
             },
+            Act::Film => if let Some(run) = &mut self.run {
+                if self.shots.film.is_none() { self.shots.film = crate::film::Film::begin(run, &self.shelf.folder); }
+            },
+            Act::StopFilm => if let (Some(run), Some(film)) = (&mut self.run, self.shots.film.take()) { film.end(run, &self.words); },
             Act::Picture => if let Some(run) = &self.run {
                 let name = format!("{} {}.png", run.game.name, run.day().year());
                 self.shots.of_view.push(self.shelf.folder.join("pictures").join(safe(&name)));
@@ -310,6 +314,8 @@ impl State {
                 let same = run.tool.as_ref().is_some_and(|t| t.thing == thing && t.what == what);
                 run.tool = (!same).then(|| Tool::new(thing, what));
             },
+            Act::DrawArea => if let Some(run) = &mut self.run { run.tool = None; run.preview = None; run.placing = Some(Placing::Area { points: Vec::new() }); },
+            Act::LetGoOfArea => if let Some(run) = &mut self.run { run.area = None; if run.side == Some(Side::Area) { run.show(None); } },
             Act::CloseTool => if let Some(run) = &mut self.run { run.tool = None; run.placing = None; run.preview = None; },
             Act::Amount(written) => if let Some(t) = self.run.as_mut().and_then(|r| r.tool.as_mut()) { t.pick_amount(&written); },
             Act::Tool(pick) => self.pick(pick),

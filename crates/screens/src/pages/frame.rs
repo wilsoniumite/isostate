@@ -132,8 +132,25 @@ fn sidebar(c: &Ctx, side: Side) -> El<Act> {
         Side::Notes => scroll("notes", pages::notes::page(c)),
         Side::Find => scroll("find.list", pages::find::page(c)),
         Side::Surprise => scroll("surprise", pages::surprise::card(c)),
+        Side::Area => scroll("area", pages::area::page(c)),
     };
-    column(8.0, vec![trail(c, side), fill(body)])
+    let mut kids = vec![trail(c, side)];
+    kids.extend(told_from(c));
+    kids.push(fill(body));
+    column(8.0, kids)
+}
+
+/// Whoever looks at an earlier day reads over every panel which month its figures are of; and as
+/// long as part of it is told from the end of the year, that as well, with how far the month has come
+/// that is being lived again.
+fn told_from(c: &Ctx) -> Option<El<Act>> {
+    let e = c.earlier()?;
+    // Of years long gone only the year is written down, until a month of it has been lived again.
+    let month = if e.by_year { Arg::Year(e.month.year()) } else { Arg::Name(c.month(e.month)) };
+    let line = if e.state == e.month { Said::new("earlier.whole").with(month) } else { Said::new("earlier.written").with(month).with(Arg::Day(e.state)) };
+    // The page under it does not move when the month has come.
+    let under = high(3.0, e.coming.map_or(El::Nothing, |share| gauge(f64::from(share), inks::navy(), 3.0)));
+    Some(column(3.0, vec![term(c.say(&line), TextLook::Small, tip("earlier")), under]))
 }
 
 /// "Region › Blackford › Coal", which leads back.
@@ -162,6 +179,7 @@ fn trail(c: &Ctx, side: Side) -> El<Act> {
         Side::Notes => add(small(c.w("page.notes"))),
         Side::Find => add(small(c.w("find"))),
         Side::Surprise => add(small(c.w("page.surprise"))),
+        Side::Area => add(small(c.w("area"))),
     }
     kids.push(spring());
     if !c.run.before.is_empty() { kids.push(mark(c.icon("back"), 16.0, Act::Back, tip("back"))); }
@@ -249,21 +267,32 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     // The panels that lie over the land just now, and the window that they leave free.
     let room = c.st.room(run.graph_out);
     let mut panels: Vec<Rect> = Vec::new();
-    let mut free = Rect { x: 4.0, y: 4.0, w: w - 8.0, h: h - 8.0 };
+    let free = c.st.free_window(run);
     if !run.hidden {
         panels.extend([room.find, room.rail, room.date, room.foot]);
         if run.side.is_some() { panels.push(room.panel); }
         if c.st.maps_shown(run) { panels.push(room.maps); }
         if run.graph_out { panels.push(room.graph); }
         panels.extend(pages::news::slides(c, room.maps.x - 12.0, 12.0).iter().map(|p| p.at));
-        let left = if run.side.is_some() { room.panel } else { room.rail };
-        let x = left.x + left.w + 6.0;
-        let foot = if run.graph_out { room.graph.y } else { room.foot.y };
-        free = Rect { x, y: 6.0, w: (room.maps.x - 6.0 - x).max(1.0), h: (foot - 12.0).max(1.0) };
     }
     let meet = |a: &Rect, b: &Rect| a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     let mut taken: Vec<Rect> = Vec::new();
     let mut out = Vec::new();
+    // Where the window cuts off a wide flow, the town at its other end. The arrow beside it is drawn
+    // with the other marks over the land (`pointer`).
+    for l in c.st.leaving(run) {
+        let look = TextLook::Small;
+        let text = c.thing(Thing::Town(l.town));
+        let (wide, high) = ((c.st.ruler.wide(&text, look) + 12.0) * k, (c.st.ruler.high(look) + 4.0) * k);
+        // Inward from the arrow, whichever side that is.
+        let inward = if l.out { [-l.way[0], -l.way[1]] } else { l.way };
+        let at = [l.at[0] + inward[0] * (wide / 2.0 + 18.0), l.at[1] + inward[1] * (high / 2.0 + 18.0)];
+        let rect = Rect { x: (at[0] - wide / 2.0).clamp(free.x, (free.x + free.w - wide).max(free.x)), y: (at[1] - high / 2.0).clamp(free.y, (free.y + free.h - high).max(free.y)), w: wide, h: high };
+        if panels.iter().any(|o| meet(&rect, o)) || taken.iter().any(|o| meet(&rect, o)) { continue; }
+        taken.push(rect);
+        let about = tip(if l.out { "flow.goes_to" } else { "flow.comes_from" }).title(Arg::Town(l.town));
+        out.push(place(rect, El::Panel { pad: 1.0, kid: Box::new(row(0.0, vec![spring(), El::Term { text, look, tip: about, act: Some(Act::GoTo(Thing::Town(l.town))) }, spring()])) }));
+    }
     let mut names = run.stage.labels(sight, &run.camera.now);
     let chosen = run.choice.place;
     names.sort_by(|a, b| (Some(b.of) == chosen).cmp(&(Some(a.of) == chosen)).then(b.weight.total_cmp(&a.weight)));
@@ -285,7 +314,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         if !on_face && cut.is_some() && beyond_cut < 0.0 { continue; }
         let up = l.at[2] - f64::from(sight.land.height(at));
         let Some(p) = c.st.seen(run, at, up) else { continue };
-        let text = if on_face { c.w(&l.text) } else { l.text.clone() };
+        let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else { l.text.clone() };
         let is_chosen = Some(l.of) == chosen;
         let look = if let Some(lie) = l.lie.filter(|_| !is_chosen) { if lie.is_water() { TextLook::OnWater } else { TextLook::OnLand } } else if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
         let under = l.under.as_ref().or(match l.of {
@@ -384,6 +413,12 @@ pub(crate) fn kind_word(thing: Thing) -> &'static str {
 fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
     let run = c.run;
     let close = || button(c.w("place.let_go"), Act::CloseTool);
+    // A film takes a while, and says how far it is.
+    if let Some(film) = &c.st.shots.film {
+        let (taken, all) = film.so_far();
+        let said = Said::new("film.taking").with(Arg::Number(taken as f64, Unit::Count)).with(Arg::Number(all as f64, Unit::Count));
+        return Some(row(8.0, vec![fill(column(5.0, vec![body(c.say(&said)), gauge(taken as f64 / all.max(1) as f64, inks::navy(), 4.0)])), button(c.w("film.stop"), Act::StopFilm)]));
+    }
     if let Some(p) = &run.preview { return Some(a_way(c, p)); }
     let said = match run.placing.as_ref()? {
         Placing::Town { people } => Said::new("place.town").with(Arg::Number(f64::from(*people), Unit::Count)),
@@ -391,6 +426,7 @@ fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
         Placing::Public { build, .. } => Said::new("place.public").with(Arg::Build(*build)),
         Placing::Way { kind, points } if points.is_empty() => Said::new("place.way.first").with(Arg::WayKind(*kind)),
         Placing::Way { kind, .. } => Said::new("place.way.second").with(Arg::WayKind(*kind)),
+        Placing::Area { .. } => Said::new("place.area"),
         Placing::Brush { wide_m, .. } => {
             let sizes = crate::tool::BRUSHES.iter().enumerate().map(|(n, m)| (c.num(*m, Unit::Metres), Act::Brush(Some(format!("wide.{n}"))), (m - wide_m).abs() < 1.0)).collect();
             return Some(row(8.0, vec![fill(column(4.0, vec![small(c.w("place.brush")), choices("brush.wide", sizes)])), close()]));

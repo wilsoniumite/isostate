@@ -47,7 +47,7 @@ fn items(c: &Ctx) -> Arc<Vec<Item>> {
     let to = c.day();
     let years = if c.st.put("news.all") == "yes" { 10 } else { 60 };
     let from = to - years * calendar::DAYS_IN_YEAR;
-    c.run.worked.news.get(c.number, years as u64, || c.record.news(c.sight, from.max(c.record.first().unwrap_or(Day::FIRST)), to))
+    c.run.worked.news.get(c.number, years as u64, || c.so_far().news(c.sight, from.max(c.record.first().unwrap_or(Day::FIRST)), to))
 }
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {
@@ -56,8 +56,11 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let items = items(c);
     let mut kinds = vec![(c.w("news.kind.all"), Act::Put("news.kind".to_string(), String::new()), only.is_empty())];
     kinds.extend(KINDS.iter().map(|k| (c.w(&format!("news.kind.{k}")), Act::Put("news.kind".to_string(), k.to_string()), only == *k)));
-    // The few in each decade that a history would keep, and the rest on request.
-    let fits = |i: &&Item| (everything || i.great) && (only.is_empty() || kind(i.what) == only) && c.town().is_none_or(|t| c.st.put("news.here") != "yes" || i.to == Some(board::Thing::Town(t)));
+    // The few in each decade that a history would keep, and of the last years also what was large when
+    // it happened: a decade that has only begun has no history yet. The rest on request.
+    const LATELY: i32 = 5 * calendar::DAYS_IN_YEAR;
+    let lately = |i: &Item| i.slides && c.day() - i.day < LATELY;
+    let fits = |i: &&Item| (everything || i.great || lately(i)) && (only.is_empty() || kind(i.what) == only) && c.town().is_none_or(|t| c.st.put("news.here") != "yes" || i.to == Some(board::Thing::Town(t)));
     let shown: Vec<&Item> = items.iter().rev().filter(fits).take(150).collect();
     let mut list: Vec<El<Act>> = Vec::new();
     let mut year = None;
@@ -76,7 +79,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     ];
     if let Some(t) = c.town() { top.push(toggle(c.thing(board::Thing::Town(t)), here, Act::Put("news.here".to_string(), if here { String::new() } else { "yes".to_string() }), None)); }
     column(8.0, vec![
-        heading(c.say(&Said::new("news.paper").with(Arg::Name(c.sight.land.names().region.clone())))),
+        heading(c.say(&Said::new("news.paper").with(Arg::Name(c.names.lie(&c.sight.land.names().region))))),
         row(6.0, top),
         fill(scroll("news", column(8.0, list))),
     ])

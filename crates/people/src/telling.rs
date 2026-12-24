@@ -342,6 +342,14 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(number("people.card.own_land", town.land.hour * town.land.place, Unit::Pounds));
     }
 
+    // What became of those who have grown up and gone.
+    if !g.sent.is_empty() {
+        let mut sent = g.sent.clone();
+        sent.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let parts = sent.iter().map(|(t, n)| (t.map_or_else(|| Said::new("people.sent.else"), |t| Said::new("people.trade_is").with(Arg::Trade(t))), *n as f64)).collect();
+        blocks.push(Block::Shares { term: Word::new("people.card.sent"), parts });
+    }
+
     // What the children are learning.
     let mut learning: Vec<(Said, f64)> = Vec::new();
     for k in &g.kids {

@@ -23,7 +23,7 @@ Sizes to plan for. They come from games already played, and from what the later 
 | The computer | An ordinary home computer or a good laptop, with Windows, Mac or Linux. The look has been aimed at a middling graphics card of a few years ago |
 | What is remembered | Every price, wage, amount made, used and carried, by town and by good, and whatever a map view can show, for every year since 1750; the last ten years by month; every work, way and building with the year it came and went |
 
-The memory is not an afterthought. Every graph, map view, leaderboard and card draws on it, and so does going back to an earlier year.
+The memory is not an afterthought. Every graph, map view, leaderboard and card draws on it, and so does going back to an earlier year. What it does not hold of a month can be lived again, because the same game gives the same history.
 
 ## What the player is promised
 

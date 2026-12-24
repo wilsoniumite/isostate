@@ -45,14 +45,14 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 08:50 |
+| Piece | Copy | Branch | State at 09:45 |
 |---|---|---|---|
 | ice, ditches and won ground | `.../copies/water-rest` | `piece/water-rest` | builder |
 | why the country leaves its plan | `.../copies/leaves-its-plan` | `piece/leaves-its-plan` | builder |
 | towns that stay few | `.../copies/few-markets` | `piece/few-markets` | builder |
-| the past told truly | `.../copies/told-truly` | `piece/told-truly` | builder |
+| ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
 | no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
 

@@ -98,7 +98,8 @@ pub(crate) fn graph(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: 
         shade,
         from,
         to: Some(to),
-        now: Some(c.day()),
+        // The point on the line that tells of the day on show, and the same that stands on the cards.
+        now: Some(c.earlier().and_then(|e| c.record.told_on(e.month)).unwrap_or(c.day())),
         ticks,
         by_ratio,
         // An amount begins at nought. What lies on both sides of a middle does not.
