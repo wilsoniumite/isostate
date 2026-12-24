@@ -74,11 +74,13 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         w.plant = kind;
         w.rows[0] += ha;
     }
-    if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
+    if v.cleared > 0.0 {
+        clear(f, i, v.cleared, holds);
+        crate::afield::cleared(f, i, v.cleared);
+    }
     f.farms[i].stumps += v.cleared * look.given(&cost::given::CLEAR_STUMPS) as f32;
     crate::held::stumps(f, look, i);
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
-    if won > 0.0 { crate::afield::cleared(f, i, won); }
     if let Some(t) = f.towns.get_mut(holds.index()) {
         // Whoever works a field digs the marl for it.
         t.small.falls_to(v.marl_hours * v.own);

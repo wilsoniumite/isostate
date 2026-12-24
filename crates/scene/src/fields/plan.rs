@@ -91,7 +91,7 @@ pub(crate) struct Lot {
     pub place: f64,
     /// How far it reaches in the directions of the tract: from the least `u` and `v` to the most.
     pub reach: [f64; 4],
-    /// The last ground that was taken under the plough here.
+    /// The last ground that was taken under the plough here, or laid down to grass.
     pub newest: bool,
     /// An open field is ploughed in strips, each with a crop of its own: where the first
     /// begins, how wide they are.
@@ -362,7 +362,7 @@ impl Plan {
                 taken += 1;
                 if need <= 0.0 { break; }
             }
-            if what == Use::Plough && taken > 0 { self.lots[left[taken - 1]].newest = true; }
+            if matches!(what, Use::Plough | Use::Pasture) && taken > 0 { self.lots[left[taken - 1]].newest = true; }
             left.drain(..taken);
         }
         // Whatever is over is open country, or belongs to the largest use there is.

@@ -70,10 +70,12 @@ pub struct AfieldLine {
     pub crops: Vec<Standing>,
     /// The last harvest of each part of the ploughland.
     pub left: Vec<Stubble>,
-    /// Hectares of wood that were felled for timber and for the hearth, and hectares of wild ground
-    /// that were made into fields, in the last thirty days, gliding.
+    /// Hectares of wood that were felled for timber and for the hearth, and hectares of it that were
+    /// cleared for fields and grass, in the last thirty days, gliding.
     pub felled: f32,
     pub cleared: f32,
+    /// Hours that the stumps on its new ground will still take somebody.
+    pub stumps: f32,
 }
 
 /// The kinds of a farm's work, as [`FarmWork`] has them.

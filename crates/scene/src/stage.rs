@@ -394,7 +394,12 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
     out.patch.smoke.append(&mut bench.smoke);
     let runs = lay(&scope, &bench, &mut out);
     fields::fences(&scope, kit, &runs, &mut out);
-    fields::work::survey(&scope, &bench.taken, std::mem::take(&mut bench.steads), &mut out);
+    let clearings = fields::work::survey(&scope, &bench.taken, std::mem::take(&mut bench.steads), &mut out);
+    if !clearings.is_empty() {
+        // Trees keep off them as they do off a yard.
+        bench.taken.extend(clearings.into_iter().map(|r| (r, GroundInk::ForestFloor)));
+        scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
+    }
     woods::plant(&scope, &bench.trees, &mut out);
     wild::animals(&scope, &mut out);
     out.tracts = std::mem::take(&mut scope.tracts);

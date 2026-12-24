@@ -80,7 +80,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         line.crops.clear();
         line.left.clear();
         let l = f.lately.get(i).copied().unwrap_or_default();
-        (line.felled, line.cleared) = (l.felled, l.cleared);
+        (line.felled, line.cleared, line.stumps) = (l.felled, l.cleared, f.farms[i].stumps);
         if f.farms[i].gone { return; }
         line.left.extend(l.last.iter().enumerate().filter(|(_, l)| l.ha > 0.01).filter_map(|(n, l)| lay.crops.get(l.crop as usize).map(|c| Stubble { crop: c.id, part: n as u8, ha: l.ha, reap: l.reap })));
         let tf = f.towns.get(f.town_of[i] as usize).filter(|t| t.alive);

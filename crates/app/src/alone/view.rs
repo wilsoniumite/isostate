@@ -361,7 +361,15 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
     stage.finish();
     let laid = begun.elapsed();
 
-    if camera.fields { who_is_there(stage, &eye); }
+    if camera.fields {
+        who_is_there(stage, &eye);
+        for (what, of) in [("felled", (|l| l.felled) as fn(&board::AfieldLine) -> f32), ("made into fields", |l| l.cleared)] {
+            if let Some((t, l)) = sight.board.afield.iter().max_by(|a, b| of(a.1).total_cmp(&of(b.1))).filter(|t| of(t.1) > 0.0) {
+                let (x, y) = sight.land.tracts[t].middle.km();
+                eprintln!("   most ground was {what} lately at {x:.2},{y:.2}: {:.2} ha in a month", of(l));
+            }
+        }
+    }
 
     let chosen: Vec<Chosen> = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<_, _>>()?;
     let metres_a_point = 2.0 * eye.far * f64::from((Eye::FIELD / 2.0).tan()) / f64::from(high.max(1));
@@ -440,6 +448,7 @@ fn who_is_there(stage: &Stage, eye: &Eye) {
             Some(PieceWhat::Person { state, .. }) => format!("person {state:?}"),
             Some(PieceWhat::Vehicle(v)) => format!("vehicle {:?}{}", v.what, if v.load == kit::Load::Empty { "" } else { ", loaded" }),
             Some(PieceWhat::Animal { .. }) => "animal".to_string(),
+            Some(PieceWhat::Heap { ink: kit::Ink::DarkTimber, .. }) => "burning brush".to_string(),
             Some(PieceWhat::Farm(kit::FarmPart::Rick)) => "rick".to_string(),
             Some(PieceWhat::Field(f @ (kit::FieldPart::Stook | kit::FieldPart::HayCock | kit::FieldPart::Bale))) => format!("{f:?}"),
             _ => return,

@@ -37,8 +37,10 @@ type At = [f32; 3];
 pub(crate) const SEEN: u8 = 1;
 /// Tonnes of threshed corn or of hay in one rick.
 const A_RICK_T: f64 = 5.5;
-/// Years for which the stumps of a new field are still in it.
-const STUMP_YEARS: f64 = 7.0;
+/// Metres from the middle of a clearing to its edge.
+const CLEARING_M: f64 = 19.0;
+/// Hours that go into one drawn stump before it is out of the ground. It stands for several.
+const A_STUMP_H: f32 = 12.0;
 /// Metres a second at which a team, a sower and a mower go, as they are drawn: larger than life they
 /// take larger steps.
 const TEAM: f32 = 1.7;
@@ -58,8 +60,7 @@ pub(crate) struct Acre {
     odd: Vec<bool>,
     /// By which way a wagon goes from here to the nearest farmstead.
     home: Option<Arc<Vec<At>>>,
-    /// The last ground that was won here, since when, and where its stumps stand.
-    won: Option<Day>,
+    /// Of the last ground that was won here: where its stumps stand.
     stumps: Vec<At>,
 }
 
@@ -108,9 +109,11 @@ pub(crate) enum Post { Felling { tract: TractId, at: At, key: Key }, Flock { tra
 
 // ---------------------------------------------------------------- once
 
-pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut steads: Vec<Stead>, out: &mut Laid) {
+/// Gives back the clearings that the woodcutters have made, on which no tree is to be planted.
+pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut steads: Vec<Stead>, out: &mut Laid) -> Vec<Ring> {
+    let mut clearings = Vec::new();
     for (id, plan) in &scope.plans { out.order.insert(*id, plan.order()); }
-    if scope.size > SEEN { return; }
+    if scope.size > SEEN { return clearings; }
     let side = crate::ground::side_m(scope.size);
     // Fields reach over the edge of the patch, so what stands there is looked up as well.
     let taken = Taken::over(taken, scope.from, [-400.0, -side - 400.0, side + 400.0, 400.0]);
@@ -133,18 +136,16 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
         Some(Arc::new(line))
     };
     for (id, plan) in &scope.plans {
-        let t = &scope.sight.land.tracts[*id];
         let near = |p: [f64; 2]| steads.iter().filter(|s| s.tract == *id).map(|s| { let (x, y) = s.stacks.m(); ([x, y], maths::hypot(x - p[0], y - p[1])) }).min_by(|a, b| a.1.total_cmp(&b.1)).map(|s| s.0);
         for lot in &plan.lots {
-            if !scope.is_mine(lot.middle) || lot.m2 < 1200.0 || !matches!(lot.what, Use::Plough | Use::Meadow) { continue; }
+            if !scope.is_mine(lot.middle) || lot.m2 < 1200.0 || !(matches!(lot.what, Use::Plough | Use::Meadow) || lot.newest) { continue; }
             let (rows, odd) = rows(scope, plan, lot, &free);
             if rows.len() < 2 { continue; }
-            let won = if lot.newest { t.held.iter().filter(|h| h.what == Use::Plough).map(|h| h.since).max().filter(|d| d.year() > 1750) } else { None };
-            let stumps = if won.is_some() { stumps(scope, plan, lot, &free) } else { Vec::new() };
+            let stumps = if lot.newest { stumps(scope, plan, lot, &free) } else { Vec::new() };
             let home = near(lot.middle).and_then(|s| way(lot.middle, s, 42.0));
-            out.acres.push(Acre { tract: *id, what: lot.what, place: lot.at(), key: lot.key, m2: lot.m2, rows, odd, home, won, stumps });
+            out.acres.push(Acre { tract: *id, what: lot.what, place: lot.at(), key: lot.key, m2: lot.m2, rows, odd, home, stumps });
         }
-        posts(scope, *id, plan, &free, out);
+        clearings.extend(posts(scope, *id, plan, &free, out));
     }
     for s in &mut steads {
         let Some(plan) = scope.plans.get(&s.tract) else { continue };
@@ -155,6 +156,7 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
     // Those beyond the edge were only asked for the way to them.
     steads.retain(|s| { let (x, y) = s.at.m(); scope.is_mine([x, y]) });
     out.steads = steads;
+    clearings
 }
 
 /// The lines along the rows of a field on which one can walk.
@@ -212,24 +214,34 @@ fn stumps(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) ->
         .collect()
 }
 
-/// Where the woodcutters of a tract are, and the shepherd.
-fn posts(scope: &Scope, id: TractId, plan: &Plan, free: &dyn Fn([f64; 2], f64) -> bool, out: &mut Laid) {
-    // At the edge of what is still standing: where the wood is thinnest and there are trees.
+/// Is anybody felling on a tract, so that it can be seen?
+pub(crate) fn is_felled(sight: &Sight, tract: TractId) -> bool { sight.board.afield.get(tract).is_some_and(|l| l.felled > 0.02) }
+
+/// Where the woodcutters of a tract are, if there are any, and the shepherd. Gives back the clearing
+/// round the first of them.
+fn posts(scope: &Scope, id: TractId, plan: &Plan, free: &dyn Fn([f64; 2], f64) -> bool, out: &mut Laid) -> Option<Ring> {
+    // At the edge of what is still standing. Every patch has to choose the same spot, so whether
+    // anything is in the way there is asked afterwards.
     let mut best: Option<(f64, [f64; 2], Key)> = None;
-    for lot in plan.lots.iter().filter(|l| matches!(l.what, Use::Wood | Use::Planted | Use::Wild)) {
+    let felled = is_felled(scope.sight, id);
+    for lot in plan.lots.iter().filter(|l| felled && matches!(l.what, Use::Wood | Use::Planted | Use::Wild | Use::Common)) {
         for i in 0..6 {
             let around = maths::sqrt(lot.m2) * 0.5;
             let at = [lot.middle[0] + around * (unit(lot.key, 70 + i) * 2.0 - 1.0), lot.middle[1] + around * (unit(lot.key, 80 + i) * 2.0 - 1.0)];
             let Some(foot) = footing(scope, at) else { continue };
             let edge = if lot.what == Use::Wood { plan.stock.held as f64 } else { foot.cover };
             let off = foot.grain - edge;
-            if off < 0.0 || off > 0.12 || !free(at, 6.0) || !scope.lot_at(at).is_some_and(|l| l.1.key == lot.key) { continue; }
-            let worth = off + if lot.what == Use::Wild { 0.2 } else { 0.0 };
+            if off > 0.08 || scope.lot_at(at).is_none_or(|l| l.1.key != lot.key) { continue; }
+            let worth = off.abs() + if matches!(lot.what, Use::Wood | Use::Planted) { 0.0 } else { 0.1 };
             if best.is_none_or(|b| worth < b.0) { best = Some((worth, at, lot.key)); }
         }
     }
-    if let Some((_, at, key)) = best && scope.is_mine(at) { out.posts.push(Post::Felling { tract: id, at: scope.stand(at, 0.0), key }); }
-    let Some(line) = scope.line(id) else { return };
+    let mut clearing = None;
+    if let Some((_, at, key)) = best && scope.is_mine(at) && free(at, 8.0) {
+        out.posts.push(Post::Felling { tract: id, at: scope.stand(at, 0.0), key });
+        clearing = Some(Ring((0..9).map(|k| Spot::from_m(at[0], at[1]).step(maths::TAU * k as f64 / 9.0, CLEARING_M * (0.8 + 0.3 * unit(key, 95 + k)))).collect()));
+    }
+    let Some(line) = scope.line(id) else { return clearing };
     let all = &scope.sight.facts;
     // Small beasts that live on grass have somebody with them; cattle find their way.
     let flock = line.herds.iter().filter(|(h, heads)| *heads >= 25.0 && all.herds.get(*h).is_some_and(|k| k.grass > 0.4 && all.goods.get(k.good).is_some_and(|g| (0.01..0.2).contains(&g.weight_t)))).max_by(|a, b| a.1.total_cmp(&b.1));
@@ -240,6 +252,7 @@ fn posts(scope: &Scope, id: TractId, plan: &Plan, free: &dyn Fn([f64; 2], f64) -
         let at = [lot.middle[0] + maths::cos(angle) * far, lot.middle[1] + maths::sin(angle) * far];
         if scope.is_mine(at) && free(at, 3.0) { out.posts.push(Post::Flock { tract: id, at: scope.stand(at, 0.0), key: lot.key, herd: *herd }); }
     }
+    clearing
 }
 
 // ---------------------------------------------------------------- every week
@@ -498,12 +511,10 @@ impl Crew<'_> {
     }
 
     /// Brush burns and stumps stand where ground was won for the plough.
-    fn won(&mut self, acre: &Acre, cleared: f32, day: Day) {
-        let Some(since) = acre.won else { return };
-        let years = day.years_since(since);
-        if !(0.0..STUMP_YEARS).contains(&years) || acre.stumps.is_empty() { return; }
+    fn won(&mut self, acre: &Acre, cleared: f32, stumps: f32) {
+        if acre.stumps.is_empty() || stumps <= 0.0 { return; }
         let of = Thing::Tract(acre.tract);
-        let left = ((1.0 - years / STUMP_YEARS) * acre.stumps.len() as f64).ceil() as usize;
+        let left = ((stumps / A_STUMP_H).ceil() as usize).min(acre.stumps.len());
         self.mark(left as u64 ^ 0x3700);
         for (i, at) in acre.stumps.iter().take(left).enumerate() {
             if !self.seen(i) { continue; }
@@ -638,8 +649,8 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
     for acre in &laid.acres {
         let Some(Some(year)) = years.get(&acre.tract) else { continue };
         let snow = snow(acre.tract);
-        let here = if acre.what == Use::Plough { year.plough(acre.place) } else { year.meadow(acre.place) };
-        crew.won(acre, year.line.cleared, when.day);
+        crew.won(acre, year.line.cleared, year.line.stumps);
+        let here = match acre.what { Use::Plough => year.plough(acre.place), Use::Meadow => year.meadow(acre.place), _ => continue };
         let Some(here) = here else {
             // It rests, and whatever grazes here goes over it. A third of a pasture's grass grows on it.
             if snow > 0.4 || acre.what != Use::Plough { continue; }
