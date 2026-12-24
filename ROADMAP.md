@@ -34,7 +34,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 
 | | Gap | Brief | State |
 |---|---|---|---|
-| 0 | Most of what is meant to be sown is not: three hectares in ten of the spring crops in 1750, half in the years after (seen by drawing it). Hands, teams, seed, or a plan that asks too much: nobody knows yet | with `harvests` and `first_morning`, which read it in `OPEN.md`; if neither has it, the next piece of all | open |
+| 0 | Most of what is meant to be sown is not: three hectares in ten of the spring crops in 1750, half in the years after (seen by drawing it). It was the families' ploughing, which all fell into the weeks of sowing; ground is opened ahead now (`harvests`), and round the town that was followed 78 to 88 in 100 of all that is meant stand at midsummer. The families still mean to sow more than they can | the rest in `OPEN.md`, with how families price their own hours | half |
 | A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | next |
 | B | Markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | next |
 | C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | to be mended by whoever merges `money` | next |

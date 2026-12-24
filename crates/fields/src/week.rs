@@ -224,6 +224,8 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
     let (sow_days, reap_days) = (look.given(&SOW_DAYS) as i32, look.given(&REAP_DAYS) as f32);
     let month = |day: i32| (day.rem_euclid(DAYS) * 12 / DAYS) as usize;
     let ahead = AHEAD as f32;
+    let opens_ahead = look.given(&OPENS_AHEAD) as i32;
+    let months_ahead = (opens_ahead / 30).max(1);
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     for i in list {
         let i = *i as usize;
@@ -237,7 +239,9 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
             let own = if n == COPPICE { 0.0 } else { s.families(n < FIELDS_KEPT, rows.farms[i].own) };
             let ours = 1.0 - own;
             let hand = |job: usize| crop.hours[job] * by_hand(lay, tf, job, level);
-            let sows = hand(PLOUGHING) + hand(SOWING);
+            // Of a hectare still to be sown, so much is not opened yet.
+            let open = if matches!(s.stage, Stage::Bare | Stage::Sowing) { 1.0 - (s.opened[0] + s.opened[1]) / if s.stage == Stage::Bare { s.ha } else { s.todo.max(0.01) } } else { 1.0 }.clamp(0.0, 1.0);
+            let sows = hand(PLOUGHING) * open + hand(SOWING);
             let reaps = hand(REAPING) + hand(LIFTING) + hand(PICKING) + hand(HAYING);
             let minds = hand(WEEDING) + hand(WATERING);
             let yearly = crop.cover == PLOUGH;
@@ -245,11 +249,17 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
 
             // The whole year, for machines and for steady hands. As it is on this tract.
             let (sow, reap) = (s.sow as i32, s.reap as i32);
-            for job in [PLOUGHING, SOWING] { w.year[job][month(sow)] += crop.hours[job] * s.ha * level; }
+            w.year[SOWING][month(sow)] += crop.hours[SOWING] * s.ha * level;
             for job in [REAPING, LIFTING, PICKING, HAYING] { w.year[job][month(reap)] += crop.hours[job] * s.ha * level; }
-            w.hands[month(sow)] += sows * s.ha * ours;
+            w.hands[month(sow)] += hand(SOWING) * s.ha * ours;
+            // The ground is opened in the months before.
+            for m in 0..months_ahead {
+                let at = month(sow - sow_days / 2 - m * 30);
+                w.year[PLOUGHING][at] += crop.hours[PLOUGHING] * s.ha * level / months_ahead as f32;
+                w.hands[at] += hand(PLOUGHING) * s.ha * ours / months_ahead as f32;
+            }
             w.hands[month(reap)] += reaps * s.ha * ours;
-            w.small_year += (sows + reaps + minds + hand(THRESHING)) * s.ha * own * more;
+            w.small_year += (hand(PLOUGHING) + hand(SOWING) + reaps + minds + hand(THRESHING)) * s.ha * own * more;
             let months = (long / 30).max(1);
             for m in 0..months {
                 let at = month(sow + m * 30);
@@ -283,7 +293,8 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
                     let since = (today - sow + sow_days * 2 / 3).rem_euclid(DAYS);
                     let begins = if since < sow_days / 2 { 0 } else { DAYS - since };
                     let part = ((AHEAD - begins) as f32 / sow_days as f32).clamp(0.0, 1.0);
-                    (s.ha * sows * part, sows + minds + reaps * heavy + thresh)
+                    let opens = if begins < opens_ahead { (ahead / begins.max(1) as f32).min(1.0) } else { 0.0 };
+                    (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), sows + minds + reaps * heavy + thresh)
                 }
                 Stage::Sowing => (s.todo * sows, sows + minds + reaps * heavy + thresh),
                 Stage::Growing => {

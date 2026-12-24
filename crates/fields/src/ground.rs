@@ -385,7 +385,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         f.town_of[k] = f.town_of[i];
         f.ground[k] = f.ground[i].map(|ha| ha * part);
         f.soils[k] = f.soils[i];
-        f.slots[k] = f.slots[i].map(|s| Slot { ha: s.ha * part, todo: s.todo * part, stands: s.stands * part, ..s });
+        f.slots[k] = f.slots[i].map(|s| Slot { ha: s.ha * part, todo: s.todo * part, stands: s.stands * part, opened: s.opened.map(|ha| ha * part), ..s });
         let mut live = f.lives[i];
         for h in &mut live.herds { (h.heads, h.want) = (h.heads * part, h.want * part); }
         live.fish *= part;

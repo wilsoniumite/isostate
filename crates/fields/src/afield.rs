@@ -150,8 +150,8 @@ fn standing(lay: &Lay, tf: Option<&TownFarm>, level: f32, [own, more]: [f32; 2],
         match s.stage {
             Stage::Bare => [None; 2],
             Stage::Sowing => {
-                let [ours, theirs] = sown_by(s, tf, sow_days, own);
-                [PLOUGHING, SOWING].map(|job| at_work(lay, tf, job, [crop.hours[job] * ours, crop.hours[job] * theirs * more], level, day_hours))
+                let sown = sown_by(s, tf, sow_days, own);
+                [(PLOUGHING, s.to_open(sown)), (SOWING, sown)].map(|(job, [ours, theirs])| at_work(lay, tf, job, [crop.hours[job] * ours, crop.hours[job] * theirs * more], level, day_hours))
             }
             Stage::Growing => {
                 let long = days_between(s.sow, s.reap) as f32;

@@ -849,6 +849,7 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
     f.farms[i].parts = v.parts;
     let g = f.ground[i];
     let today = look.day.of_year();
+    let (sow_days, opens_ahead) = (look.given(&SOW_DAYS) as i32, look.given(&OPENS_AHEAD) as f32);
     // As it would stand if last year's plan had been the same.
     let grown = |sow: u16, reap: u16| -> Option<i32> {
         let since = (today - sow as i32).rem_euclid(DAYS);
@@ -861,6 +862,11 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
         if let Some(days) = if yearly { grown(sow, reap) } else { Some((today - reap as i32).rem_euclid(DAYS)) } {
             (s.stage, s.stands, s.days, s.care) = (Stage::Growing, ha, days as u16, days as f32);
             s.theirs = f.farms[i].own;
+        } else if yearly && f.lay.crops[crop as usize].hours[PLOUGHING] > 0.0 {
+            // The ground for spring corn has been open since the autumn, as far as it is by this day.
+            let waits = (sow as i32 - sow_days * 2 / 3 - today).rem_euclid(DAYS);
+            let open = ha * if waits >= DAYS - sow_days / 2 { 1.0 } else { (1.0 - waits as f32 / opens_ahead).clamp(0.0, 1.0) };
+            s.opened = [open * (1.0 - f.farms[i].own), open * f.farms[i].own];
         }
         f.slots[i][n] = s;
     };

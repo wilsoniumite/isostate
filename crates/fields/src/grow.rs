@@ -126,6 +126,7 @@ impl Side {
 struct Rules {
     soil: SoilRules,
     sow_days: i32,
+    ahead: i32,
     reap_days: f32,
     sheds: f32,
     scrub: f32,
@@ -159,6 +160,7 @@ impl Rules {
         Self {
             soil: SoilRules::of(look.givens),
             sow_days: look.given(&SOW_DAYS) as i32,
+            ahead: look.given(&OPENS_AHEAD) as i32,
             reap_days: g(&REAP_DAYS),
             sheds: g(&SHEDS),
             scrub: g(&SCRUB_YEARS),
@@ -387,6 +389,17 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 if since >= r.sow_days / 2 || s.ha <= 0.01 {
                     // It wants seed if it comes to be sown before there is new corn.
                     if (s.sow as i32 - today).rem_euclid(DAYS) < (s.reap as i32 - today).rem_euclid(DAYS) { sum.part(own, s.ha.max(0.0) * crop.seed.1, |x| &mut x.sows[c]); }
+                    // Until then the ground is opened for it, a little each day, where nothing stands on
+                    // it and it is not frozen.
+                    let waits = DAYS - since;
+                    if waits <= r.ahead && now.c > 0.0 && crop.hours[PLOUGHING] > 0.0 {
+                        let ha = s.ha.min(g[PLOUGH] - used).max(0.0);
+                        for (n, (part, more)) in [(1.0 - own, 1.0), (own, r.more)].into_iter().enumerate() {
+                            let pace = (ha * part - s.opened[n]).max(0.0) / waits as f32;
+                            sum.sides[n].work(PLOUGHING, crop.hours[PLOUGHING] * pace * more, p.level);
+                            s.opened[n] += pace * [&tf.got, &tf.small.got][n][PLOUGHING];
+                        }
+                    }
                     continue;
                 }
                 let ha = s.ha.min(g[PLOUGH] - used);
@@ -401,12 +414,17 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 // Each as far as its hands and its seed reach.
                 let own = both.own;
                 let mut done = sown_by(s, tf, r.sow_days as f32, own);
+                // What was opened ahead only wants its seed.
+                let open = s.to_open(done);
                 for (n, more) in [1.0, r.more].into_iter().enumerate() {
-                    for job in [PLOUGHING, SOWING] { sum.sides[n].work(job, crop.hours[job] * done[n] * more, p.level); }
+                    sum.sides[n].work(PLOUGHING, crop.hours[PLOUGHING] * open[n] * more, p.level);
+                    sum.sides[n].work(SOWING, crop.hours[SOWING] * done[n] * more, p.level);
                 }
                 let ploughs = crop.hours[PLOUGHING] > 0.0;
                 for (n, got) in [&tf.got, &tf.small.got].into_iter().enumerate() {
-                    done[n] *= if ploughs { got[PLOUGHING].min(got[SOWING]) } else { got[SOWING] };
+                    let ready = (done[n] - open[n]) * got[SOWING];
+                    s.opened[n] -= ready;
+                    done[n] = ready + open[n] * if ploughs { got[PLOUGHING].min(got[SOWING]) } else { got[SOWING] };
                     sum.sides[n].seed[c] += done[n] * crop.seed.1;
                     sum.sides[n].sown_ha += done[n];
                 }
@@ -419,6 +437,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 if s.todo <= 0.01 || since >= r.sow_days {
                     // What was not sown in its weeks is not sown this year.
                     s.todo = 0.0;
+                    s.opened = [0.0; 2];
                     s.stage = if s.stands > 0.01 { Stage::Growing } else { Stage::Bare };
                 }
             }

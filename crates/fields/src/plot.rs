@@ -71,6 +71,8 @@ pub struct Slot {
     pub ha: f32,
     pub todo: f32,
     pub stands: f32,
+    /// Hectares ploughed ahead for it and not sown yet: by the farm that hires, and by the families.
+    pub opened: [f32; 2],
     /// What the season has made of it beside the mean of many years, once it is ripe.
     pub sky: f32,
     /// The part of what is sown and stands that is the families' own. It is reaped by whoever sowed
@@ -86,7 +88,7 @@ pub struct Slot {
 
 impl Default for Slot {
     fn default() -> Self {
-        Self { crop: NONE, stage: Stage::Bare, sow: 0, reap: 0, days: 0, ha: 0.0, todo: 0.0, stands: 0.0, sky: 1.0, theirs: 0.0, care: 0.0, bears: 1.0, gives: 0.0 }
+        Self { crop: NONE, stage: Stage::Bare, sow: 0, reap: 0, days: 0, ha: 0.0, todo: 0.0, stands: 0.0, opened: [0.0; 2], sky: 1.0, theirs: 0.0, care: 0.0, bears: 1.0, gives: 0.0 }
     }
 }
 
@@ -95,6 +97,8 @@ impl Slot {
     /// The part of it that is the families', where they hold `own` of the tract. Hay and trees are not
     /// sown, and go with the ground.
     pub fn families(&self, yearly: bool, own: f32) -> f32 { if yearly && self.stage != Stage::Bare { self.theirs } else { own } }
+    /// Of so many hectares sown by either side, those that have to be ploughed first.
+    pub fn to_open(&self, sown: [f32; 2]) -> [f32; 2] { [0, 1].map(|n| (sown[n] - self.opened[n]).max(0.0)) }
     /// Ground it keeps others from using now.
     pub fn takes(&self) -> f32 {
         if self.is_free() { return 0.0; }

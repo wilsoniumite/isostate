@@ -161,6 +161,9 @@ base::givens! { pub GIVENS:
     // ------------------------------------------------ crops and their year
     /// Days in which ground is ploughed and sown for one crop.
     SOW_DAYS = 40.0, "days", Unchecked, "Michaelmas to the first hard frost, or March to mid April";
+    /// Days before its sowing from which ground for a crop is opened, where it lies free. Without it half
+    /// a year's ploughing falls into the weeks of sowing, and whoever has no team sows a third of his land.
+    OPENS_AHEAD = 120.0, "days", Unchecked, "ground for spring corn was broken from Martinmas on and lay over winter in the frost, that for wheat was ploughed through the summer: English husbandry, from memory";
     /// Days in which a crop is brought in if there are hands enough.
     REAP_DAYS = 18.0, "days", Unchecked, "three weeks of August";
     /// Share of a ripe crop that is shed or spoiled in a day of usual weather.
