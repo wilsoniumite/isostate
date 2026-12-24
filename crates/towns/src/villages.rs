@@ -44,7 +44,7 @@ pub(crate) enum VillageWish { Asked { saves: f64, keep: f64, raised: bool }, Gon
 /// have their turn today are through, one after the other, so that two know of each other.
 pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<VillageWish> {
     let v = &me.villages[id];
-    if v.people == 0 && v.streets.is_empty() && look.day.years_since(v.began) > look.given(&GROWN_OVER) { return Some(VillageWish::Gone); }
+    if v.everybody() == 0 && v.streets.is_empty() && look.day.years_since(v.began) > look.given(&GROWN_OVER) { return Some(VillageWish::Gone); }
     let r = reckon(me, look, today, id)?;
     Some(VillageWish::Asked { saves: r.draws.saved, keep: r.keep, raised: r.pays() })
 }
@@ -97,7 +97,7 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
     for (o, v) in me.villages.iter() {
         let far = v.at.far(at);
         // A market is given to people. Where everybody has left there is nobody to keep it.
-        if !v.stands() || v.people == 0 || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
+        if !v.stands() || v.everybody() == 0 || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
         let t = &land.tracts[v.tract];
         let mut p = today.offers(look, v.tract);
         if t.by_sea { p.harbour = place::harbour(land, v.at); }

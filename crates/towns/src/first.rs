@@ -70,7 +70,10 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
             let name = name::name(look.land, at, &|n| names.contains(n), look.chance.who(key));
             names.insert(name.clone());
             let began = if new_land { look.day } else { me.towns[town].founded };
-            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, on_farms: 0, roofless: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }), at, people));
+            // Of all who belong to it those are in no lane.
+            let out = old[i].on_farms;
+            let on_farms = (people * out / (1.0 - out)).round() as u32;
+            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, on_farms, roofless: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }), at, people));
         }
     }
     me.onto_the_ways(tray);

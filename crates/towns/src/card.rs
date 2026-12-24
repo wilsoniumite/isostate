@@ -160,7 +160,7 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
         return Some(out);
     }
     // Counted where they sleep: in the lanes, on the farms round about, and those who have nothing over them.
-    out.push(number("towns.card.village.people", (v.people + v.on_farms + v.roofless) as f64, Unit::Count));
+    out.push(number("towns.card.village.people", v.everybody() as f64, Unit::Count));
     out.push(number("towns.card.village.lanes_hold", v.people as f64, Unit::Count));
     if v.on_farms > 0 { out.push(number("towns.card.village.on_farms", v.on_farms as f64, Unit::Count)); }
     if v.roofless > 0 { out.push(number("towns.card.village.roofless", v.roofless as f64, Unit::Count)); }
@@ -187,7 +187,7 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
         let word = match (r.pays(), shut, r.what) {
             _ if v.ready.is_some() => "towns.card.village.market.ready",
             (_, true, _) => "towns.card.village.market.shut",
-            (true, _, _) if v.people == 0 => "towns.card.village.market.nobody",
+            (true, _, _) if v.everybody() == 0 => "towns.card.village.market.nobody",
             (true, _, _) if hands < look.given(&FIRST_HANDS) => "towns.card.village.market.no_hands",
             (true, _, _) => "towns.card.village.market.soon",
             (false, _, Market::Town) => "towns.card.village.market.not_yet",

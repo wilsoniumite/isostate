@@ -147,6 +147,8 @@ pub(crate) struct Village {
 impl Village {
     /// Is it a village today, neither a market nor a ruin?
     pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
+    /// All who belong to it: in its lanes, on the farms round it, and those out there without a roof.
+    pub fn everybody(&self) -> u32 { self.people + self.on_farms + self.roofless }
 }
 
 /// Whose a new street is to be.

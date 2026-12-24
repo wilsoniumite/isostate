@@ -374,6 +374,8 @@ pub struct VillageLine {
 impl VillageLine {
     /// Is it a village today, neither a market nor a ruin?
     pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
+    /// All who belong to it: in its lanes, on the farms round it, and those out there without a roof.
+    pub fn everybody(&self) -> u32 { self.people + self.on_farms + self.roofless }
 }
 
 /// One ware in one town. The most read line in the game.
