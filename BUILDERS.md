@@ -42,8 +42,11 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    stay in it, build in it, commit to its branch in small steps with a message that says why.
    Never push, never touch another copy or the main folder. End messages with
    `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
-2. **Others are at work on this computer.** Set `RAYON_NUM_THREADS=4` and
-   `CARGO_BUILD_JOBS=6`, and have one long run going at a time. Keep single runs short: a coarse planet (`--quick`), few years, a
+2. **Others are at work on this computer.** Four threads for runs and `CARGO_BUILD_JOBS=6` are your share. For
+   one quick look give a run all four (`RAYON_NUM_THREADS=4`). Whatever takes several runs, such as four kinds of luck, two
+   planets, or old against new, goes side by side with one thread each (`RAYON_NUM_THREADS=1`), four at the most: threads share a run badly.
+   Four first years of planet 7 took 90 seconds in a row and 65 side by side, with the same marks (24 December
+   2026). Keep single runs short: a coarse planet (`--quick`), few years, a
    small region (`--region LAT,LON,120,160`) wherever it shows the same thing. Run long
    things in the background. Do not open the game's window; `iso-run view` takes pictures.
 3. **Mend causes.** A fault in the economy is mended where it begins, never by a cap, a floor
@@ -64,8 +67,11 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    side means. A treaty you add has a name and no number, and you leave
    `world::FORM` alone and say in your report that you changed what is kept: whoever merges gives both numbers. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`, never on drive C).
-   A plain fault that blocks everybody goes into a
-   commit of its own, named at the top of your report.
+   **What is of use to others now does not wait for the rest.** A plain fault that blocks everybody, a quicker way to
+   the same history, a tool, a check: put it into a commit of its own that stands on `main` alone, prove it (the smoke tests; and `run --marks` before
+   and after, where it says that no history changes), and tag it `ready/PIECE-1`, `ready/PIECE-2` (`git tag ready/PIECE-1 HASH`).
+   Whoever merges looks for these tags each time and takes such commits in by themselves; name them at the top of your report too. On 24 December
+   2026 a commit that made everybody's builds three times cheaper lay finished for two and a half hours because nobody knew of it.
 9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
    fault: on 24 December 2026 it took a fresh build of ours for a trojan by a machine's guess and put it away
    in the middle of a run. Its log says so (PowerShell: `Get-WinEvent` on `Microsoft-Windows-Windows
