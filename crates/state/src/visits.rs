@@ -48,7 +48,7 @@ pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
         farms[m] += worth(look, id, t);
         hectares[m] += farmed(look, id, t);
     }
-    let commons = look.board.tracts.iter().map(|(id, t)| common(look, id, t)).sum();
+    let commons = look.board.tracts.iter().map(|(id, _)| common(look, id)).sum();
     let mut all = Sums { farms, hectares, commons, ..Sums::default() };
     let mut rooms = vec![0.0; towns];
     for g in look.board.groups_alive().map(|g| g.1).filter(|g| g.gone.is_none()) {
@@ -80,12 +80,8 @@ fn farmed(look: &Look, id: TractId, t: &board::TractLine) -> f64 {
 /// Pounds a year that they are worth in rent.
 fn worth(look: &Look, id: TractId, t: &board::TractLine) -> f64 { t.rent.max(0.0) as f64 * farmed(look, id, t) }
 
-/// Of that, what comes of the grass that is everybody's: the rent of a farm goes by all that its beasts find to eat, and it
-/// has its part by the hectare.
-fn common(look: &Look, id: TractId, t: &board::TractLine) -> f64 {
-    let open = look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Common)) as f64 / HECTARE_M2;
-    if open > 0.0 { worth(look, id, t) * open / (open + farmed(look, id, t)) } else { 0.0 }
-}
+/// Hectares of a tract that are everybody's grass.
+fn common(look: &Look, id: TractId) -> f64 { look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Common)) as f64 / HECTARE_M2 }
 
 fn new_rounds(s: &mut State, look: &Look) {
     let towns = look.board.towns.len();
@@ -161,7 +157,7 @@ fn farms(s: &mut State, look: &Look) {
         let Some(sum) = t.market.and_then(|m| s.quarter.farms.get_mut(m)) else { continue };
         *sum += worth(look, id, t);
         if let Some(ha) = t.market.and_then(|m| s.quarter.hectares.get_mut(m)) { *ha += farmed(look, id, t); }
-        s.quarter.commons += common(look, id, t);
+        s.quarter.commons += common(look, id);
     }
 }
 

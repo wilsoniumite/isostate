@@ -65,7 +65,7 @@ pub(crate) struct Sums {
     pub farms: Table<TownId, f64>,
     /// Hectares of it.
     pub hectares: Table<TownId, f64>,
-    /// What the commons would bring in rent, if they were somebody's.
+    /// Hectares of the commons.
     pub commons: f64,
     /// Begun on the first day of a round, so that everybody is in it.
     pub whole: bool,

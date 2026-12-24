@@ -230,7 +230,7 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
         // a part of the ground, and the rest is the lord's.
         let mut graze = [0.0; KINDS];
         for h in &look.board.holdings { if let Some(g) = look.board.groups.get(h.group) { graze[g.lives_on as usize] += h.beasts.max(0.0) as f64 * look.board.towns.get(h.town).map_or(0.0, |t| t.country as f64); } }
-        moves += pass(&mut pays, s.sums.commons * sets("law.common_to_lords"), &graze, &one(LivesOn::Property));
+        moves += pass(&mut pays, s.sums.commons * a_hectare_lets_for(look) * sets("law.common_to_lords"), &graze, &one(LivesOn::Property));
     }
     if about("law.roads") {
         let mends: f64 = s.councils.rows().iter().filter(|c| c.stands).flat_map(|c| &c.hall.chores).filter(|c| c.what == crate::hall::Doing::Roads).map(|c| c.cost).sum();
@@ -305,6 +305,16 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
         moves += pass(&mut pays, more, &seen.owns, if sets("law.rival") >= 2.0 { bears } else { &seen.buys });
     }
     (pays, moves)
+}
+
+/// Pounds a year that landlords are paid for a hectare of the farmland that is let. Not what a farm might bear by its harvest: that is many
+/// times as much where most of it is eaten by those who grow it, and no landlord has ever seen it.
+fn a_hectare_lets_for(look: &Look) -> f64 {
+    let (mut rent, mut ha) = (0.0, 0.0);
+    for (_, d) in look.books.deals() {
+        if let Terms::Lease { what: books::Leased::Farm { m2, .. }, a_month } = &d.terms { (rent, ha) = (rent + a_month.to_f64() * 12.0, ha + *m2 as f64 / 10_000.0); }
+    }
+    if ha > 0.0 { rent / ha } else { 0.0 }
 }
 
 /// The same roads mended by the same men, and paid for in this way.
