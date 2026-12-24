@@ -11,7 +11,7 @@ use board::{Board, Look, WareLine};
 pub use cost::day_hours;
 use cost::{RunAsk, RunCost};
 use facts::{BuildKind, Catalogue, Task, Travels, TurnsBy};
-use market::{Habit, Seen};
+use market::Habit;
 
 // ---------------------------------------------------------------- the board
 
@@ -27,8 +27,7 @@ pub fn good_line(look: &Look, town: TownId, good: GoodId) -> WareLine {
 /// they have no cost of their own to go by.
 pub fn expects(look: &Look, mind: &Habit, town: TownId, good: GoodId, own_cost: Option<f64>) -> Option<f64> {
     let w = good_line(look, town, good);
-    let seen = Seen { last: w.price, slow: w.slow, year_ago: w.year_ago };
-    mind.expects(&seen, own_cost.map(Price::from_f64)).map(Price::to_f64).filter(|p| *p > 0.0)
+    mind.expects(&w.seen(), own_cost.map(Price::from_f64)).map(Price::to_f64).filter(|p| *p > 0.0)
 }
 
 /// What a good fetched here at the last market; where nobody sold any, the most that somebody
@@ -196,9 +195,11 @@ pub fn brings(line: &Line, w: &Workplace, look: &Look) -> f64 { comes_in(line, w
 
 /// The same at the prices of the last market, for what is made, bought and paid this week. A
 /// run is reckoned at the prices of today, and what it brings in has to be seen with the
-/// same eyes: when flour and bread have both doubled the baker is no worse off.
+/// same eyes: when flour and bread have both doubled the baker is no worse off. What stands on his
+/// shelf at a price of his own brings that price, for as long as people take it.
 pub fn brings_now(line: &Line, w: &Workplace, look: &Look) -> f64 {
-    comes_in(line, w, look, |good| fetched(look, w.town, good).or_else(|| expects(look, &w.mind, w.town, good, None)))
+    let own = |good: GoodId| w.shelf(good).map(|s| &w.shelves[s]).filter(|s| s.made && s.tag.0 > 0 && look.day - s.last <= TAKEN_LATELY && !look.facts.find.raw[good]).map(|s| s.tag.to_f64());
+    comes_in(line, w, look, |good| own(good).or_else(|| fetched(look, w.town, good)).or_else(|| expects(look, &w.mind, w.town, good, None)))
 }
 
 fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> Option<f64>) -> f64 {

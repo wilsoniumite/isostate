@@ -21,7 +21,7 @@ pub fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'a WareL
     (town.index() < board.wares.rows() && ware.index() < board.wares.columns()).then(|| &board.wares[(town, ware)])
 }
 pub fn seen(look: &Look, town: TownId, ware: WareId) -> Seen {
-    line(look, town, ware).map_or(Seen::default(), |w| Seen { last: w.price, slow: w.slow, year_ago: w.year_ago })
+    line(look, town, ware).map_or(Seen::default(), |w| w.seen())
 }
 /// Does a town know all of these?
 pub fn knows(look: &Look, town: TownId, ideas: &[IdeaId]) -> bool {

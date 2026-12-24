@@ -15,6 +15,9 @@ pub const WEEKS_IN_MONTH: f64 = WEEKS_IN_YEAR / 12.0;
 pub const DAYS: f64 = books::WORKING_DAYS as f64;
 /// Days without a single sale after which a maker reckons that nobody wants it: half a year.
 pub const SILENT_DAYS: i32 = DAYS_IN_YEAR / 2;
+/// Days since the last sale for which a price on the door is still one at which people buy: a month
+/// of markets.
+pub const TAKEN_LATELY: i32 = 30;
 
 /// One works, or all the small ones that make one good in one town, counted together.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -217,7 +220,13 @@ pub struct Shelf {
     pub ware: WareId,
     pub weekday: u8,
     pub made: bool,
+    /// What its maker would ask today, and the price that is written on the door. The first moves with the
+    /// shelf and with what it costs him, and the second follows when it is some way off
+    /// (`market::Habit::tag`).
     pub ask: Price,
+    pub tag: Price,
+    /// What a measure cost in full when he last thought about it, plant and all.
+    pub cost: f64,
     /// Measures asked for in a usual week.
     pub flow: f64,
     /// Measures its own plants would use in a week.

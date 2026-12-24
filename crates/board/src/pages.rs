@@ -87,10 +87,7 @@ pub struct Board {
 }
 
 impl Board {
-    pub fn seen(&self, town: TownId, ware: WareId) -> Seen {
-        let w = &self.wares[(town, ware)];
-        Seen { last: w.price, slow: w.slow, year_ago: w.year_ago }
-    }
+    pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
     pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
@@ -228,6 +225,11 @@ impl VillageLine {
 pub struct WareLine {
     /// What it cost at the last market. None: nobody sells it here.
     pub price: Option<Price>,
+    /// What it goes for these weeks, every market of the last month weighed by what was sold there; and
+    /// where less was sold in it than is usual, the slow price for the rest. So a crumb at a mad
+    /// price says next to nothing, and half as much sold at twice the price says half of it. Whoever adds up a cost, a
+    /// bill or a plan takes this one. None where nothing has been sold for a month.
+    pub going: Option<Price>,
     /// The mean of three years, and the price in this week a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
@@ -250,9 +252,14 @@ pub struct WareLine {
     pub next: Option<Price>,
     pub turned_away: Option<Price>,
     pub met: Day,
+    /// From fields, herds, woods, waters and pits (`facts::Find::raw`): it has a new price at every
+    /// market. All other goods stand on shelves with their price on them.
+    pub raw: bool,
 }
 
 impl WareLine {
+    /// What can be seen of its price here, by whoever has to guess at the next one.
+    pub fn seen(&self) -> Seen { Seen { last: self.price, slow: self.slow, year_ago: self.year_ago, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
     /// all that was asked for where nobody did. Whoever asks whether more is wanted here
     /// asks this.

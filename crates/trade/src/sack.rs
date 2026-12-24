@@ -27,7 +27,7 @@ use crate::seasons::lasting;
 use base::*;
 use board::Look;
 use facts::{Travels, Ware};
-use market::{Ask, Bid, Habit, Seen};
+use market::{Ask, Bid, Habit};
 
 /// Somewhere that would take more of a good.
 #[derive(Clone, Copy, Debug)]
@@ -160,8 +160,9 @@ impl House {
         }
 
         // What a sack should fetch here.
-        let paid = (s.paid > 0.0).then(|| Price::from_f64(s.paid as f64));
-        let seen = Seen { last: line.price, slow: line.slow, year_ago: line.year_ago };
+        // What it cost him: the sack, the hour at the counter, and what he adds for the risk.
+        let paid = (s.paid > 0.0).then(|| Price::from_f64(s.paid as f64 * (1.0 + margin) + counter(look, common, town, s.good)));
+        let seen = line.seen();
         let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
         let worth = match (line.price, line.turned_away) {
             // Nobody sold it here, and somebody would have given so much for it.
@@ -222,7 +223,15 @@ impl House {
         let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
         let wanted = (shelf_weeks + season_weeks).max(1.0 / 7.0);
         let ask = self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted);
-        if have > 0.0 && ask.0 > 0 {
+        // What is made he sells at the price on his door, all of it, and changes that only when it is
+        // some way off. A sack of corn has the price of the day.
+        let raw = look.facts.find.raw[s.good];
+        let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
+        self.shelves[at].tag = tag;
+        if have > 0.0 && tag.0 > 0 && !raw {
+            out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount: Amount::from_f64(have), least: tag, what: None });
+        }
+        if have > 0.0 && ask.0 > 0 && raw {
             // Stock that has to last until a harvest is stretched to it; a shelf that is filled
             // every few weeks may run low.
             let lasts = maths::lerp(own_weeks.min(wanted), wanted, by_season).max(1.0);
@@ -265,7 +274,7 @@ impl House {
             }
         }
         // Never dearer than what it sells for itself on the same day.
-        let below = if have > 0.0 { ask.to_f64() * 0.98 } else { f64::INFINITY };
+        let below = if have > 0.0 { tag.to_f64() * 0.98 } else { f64::INFINITY };
         let market = line.price.map(Price::to_f64);
         lists.retain_mut(|p| {
             p.top = p.top.min(below);

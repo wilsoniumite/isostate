@@ -76,13 +76,14 @@ pub(crate) fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'
 }
 
 pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
-    line(look, town, look.facts.find.good_ware[good])?.price.map(Price::to_f64)
+    let line = line(look, town, look.facts.find.good_ware[good])?;
+    line.price.and(line.going.or(line.price)).map(Price::to_f64)
 }
 
 /// What somebody of a trade was last paid here for an hour, or in the last years.
 pub(crate) fn paid(look: &Look, town: TownId, trade: TradeId) -> Option<f64> {
     let line = line(look, town, look.facts.find.trade_ware[trade])?;
-    line.price.or(line.slow).map(Price::to_f64).filter(|w| *w > 0.0)
+    line.price.and(line.going).or(line.price).or(line.slow).map(Price::to_f64).filter(|w| *w > 0.0)
 }
 
 /// The same in the nearest town, by the hours on the road, that has paid for any. Those that
@@ -144,7 +145,7 @@ impl Sheet {
             if skill > 0.0 { h.does_hours / Practice::of(look, skill).hours } else { 0.0 }
         };
 
-        let ground = |kind| line(look, town, facts.ware(Ware::Ground(kind))).and_then(|l| l.price.or(l.slow)).map(Price::to_f64);
+        let ground = |kind| line(look, town, facts.ware(Ware::Ground(kind))).and_then(|l| l.going.or(l.price).or(l.slow)).map(Price::to_f64);
         let farm = ground(GroundKind::Farm).unwrap_or_else(|| {
             // What the fields round the town bring in. Nobody's land costs nothing.
             let middle = look.board.towns.get(town).and_then(|t| look.land.tract_at(t.middle));
@@ -230,9 +231,11 @@ impl<'t> Town<'t> {
 
     // ------------------------------------------------------------ goods
 
-    /// What a measure cost at the last market. None: nobody sells it here.
+    /// What a measure goes for these weeks ([`WareLine::going`]), and not what the last one was
+    /// sold at, however few there were. None: nobody sells it here.
     pub fn price(&self, good: GoodId) -> Option<f64> {
-        self.wares.get(self.facts().find.good_ware[good].index())?.price.map(Price::to_f64)
+        let line = self.wares.get(self.facts().find.good_ware[good].index())?;
+        line.price.and(line.going.or(line.price)).map(Price::to_f64)
     }
 
     /// What it is usually sold for here, if it only happens to be sold out: somebody sold some
@@ -240,7 +243,7 @@ impl<'t> Town<'t> {
     /// a sum would jump to the cost by hand and back whenever a shelf was empty for a week.
     pub fn lately(&self, good: GoodId) -> Option<f64> {
         let line = self.wares.get(self.facts().find.good_ware[good].index())?;
-        if line.price.is_none() && line.sold.is_some() { line.slow.map(Price::to_f64) } else { None }
+        if line.price.is_none() && line.sold.is_some() { line.going.or(line.slow).map(Price::to_f64) } else { None }
     }
 
     /// What somebody asks for it who found no buyer on the last market day: it can be had for

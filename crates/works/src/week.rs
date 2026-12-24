@@ -53,6 +53,8 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
                     weekday: weekday(look, w.town, ware),
                     made: false,
                     ask: Price(0),
+                    tag: Price(0),
+                    cost: 0.0,
                     flow: 0.0,
                     need: 0.0,
                     offered: 0.0,

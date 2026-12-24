@@ -210,7 +210,7 @@ impl Hall {
         }
 
         let luck = luck.who(sq.facts.ware_key(ware));
-        let meeting = market::meet(&self.asks, &self.bids, luck.why("market"));
+        let meeting = meet(sq.facts, kind, &self.asks, &self.bids, luck.why("market"));
         let mut met = Met {
             price: meeting.price,
             sold: Amount::NONE,
@@ -220,11 +220,11 @@ impl Hall {
             next: meeting.next,
             turned_away: meeting.turned_away,
         };
-        let Some(price) = meeting.price else { return met };
+        if meeting.price.is_none() { return met; }
         let mut coin = Coins::default();
         let first = self.promised.len();
         for (n, t) in meeting.trades.iter().enumerate() {
-            let (ask, bid) = (self.asks[t.ask], self.bids[t.bid]);
+            let (ask, bid, price) = (self.asks[t.ask], self.bids[t.bid], t.price);
             let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, deal: None };
             match kind {
                 Ware::Good(good) => {
@@ -289,6 +289,10 @@ impl Hall {
     fn promise(&mut self, first: usize, bid_at: usize, trade: TradeDone, ware: Ware, ask: Ask, bid: Bid, price: Price) {
         let alike = |p: &&mut Promised| p.ask.who == ask.who && p.ask.purse == ask.purse && p.ask.what == ask.what;
         if let Some(p) = self.promised[first..].iter_mut().rev().take_while(|p| p.bid_at == bid_at).find(alike) {
+            // A lender asks more for the second hundred than for the first. It is one loan all the same,
+            // at what the two come to together.
+            let (a, b) = (p.amount.0 as i128, trade.amount.0 as i128);
+            p.price = Price(((p.price.0 as i128 * a + price.0 as i128 * b) / (a + b).max(1)) as i64);
             p.amount += trade.amount;
             let t = &mut self.trades[p.trade];
             t.amount += trade.amount;
@@ -298,6 +302,18 @@ impl Hall {
         self.promised.push(Promised { trade: self.trades.len(), bid_at, ware, ask, bid, amount: trade.amount, price });
         self.trades.push(trade);
     }
+}
+
+/// How a price comes about for each kind of ware (`market`, "Two ways to a price"). What is raw is sold in
+/// a crowd at the price of the day, and so are hours, rooms and ground. What is made stands on a
+/// shelf with its price on it, and a lender says what he asks.
+pub(crate) fn meet(facts: &Catalogue, kind: Ware, asks: &[Ask], bids: &[Bid], luck: Chance) -> market::Meeting {
+    let posted = match kind {
+        Ware::Good(good) => !facts.find.raw.get(good).copied().unwrap_or(false),
+        Ware::Loan(_) => true,
+        Ware::Hours(_) | Ware::Room(_) | Ware::Ground(_) => false,
+    };
+    if posted { market::posted(asks, bids, luck) } else { market::meet(asks, bids, luck) }
 }
 
 /// Coin of one stall by kinds of people: a handful of pairs.

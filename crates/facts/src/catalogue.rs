@@ -60,6 +60,10 @@ pub struct Find {
     /// The goods that serve a want.
     pub serves: Table<WantId, Vec<GoodId>>,
     pub good_ware: Table<GoodId, WareId>,
+    /// Is a good raw: what fields, herds, woods, waters and pits give, and what is picked up when
+    /// something is worn out? Such things find a new price at every market. All others are made, and
+    /// stand on a shelf with their price on them (`market`).
+    pub raw: Table<GoodId, bool>,
     pub trade_ware: Table<TradeId, WareId>,
 }
 

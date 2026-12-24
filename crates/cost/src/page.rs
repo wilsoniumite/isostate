@@ -125,7 +125,7 @@ impl Rows {
         let facts = look.facts;
         let sells = |g: GoodId| {
             let line = line(look, town, facts.find.good_ware[g])?;
-            Some((g.0, (town, line.price.or(line.next)?.to_f64(), line.price.is_some())))
+            Some((g.0, (town, line.price.and(line.going).or(line.price).or(line.next)?.to_f64(), line.price.is_some())))
         };
         Rows {
             payers: facts.trades.ids().filter_map(|t| Some((t.0, (town, paid(look, town, t)?)))).collect(),

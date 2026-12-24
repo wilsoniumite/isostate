@@ -1,7 +1,7 @@
 //! What people bring to market: a list instead of an order, a part of the shelf instead of
 //! all of it, and a guess at the price that is their own.
 
-use crate::{BY_COST, BY_LAST, BY_SEASON, BY_SLOW, Habit, MARGIN, STEP, Seen};
+use crate::{BY_COST, BY_LAST, BY_SEASON, BY_SLOW, HOLDS, Habit, MARGIN, RAW_BY_COST, RAW_BY_LAST, RAW_BY_SEASON, RAW_BY_SLOW, STEP, Seen, Weights};
 use base::*;
 
 pub(crate) fn pace(shelf: Amount, days_left: f64, every: f64) -> Amount {
@@ -47,26 +47,28 @@ pub(crate) fn steps(worth: Price, amount: Amount, bends: f64) -> [(Price, Amount
 pub(crate) fn draw(givens: &Givens, luck: Chance, patience: f64, spread: f64) -> Habit {
     let around = |what: &str, middle: f64| luck.why(what).around(middle, spread);
     // A player can set a weight to nothing, and even all four of them.
-    let weight = |what: &str, given: &Given| around(what, givens.get(given).max(0.0));
-    let (last, slow) = (weight("by last", &BY_LAST), weight("by slow", &BY_SLOW));
-    let (season, cost) = (weight("by season", &BY_SEASON), weight("by cost", &BY_COST));
-    let sum = (last + slow + season + cost).max(f64::MIN_POSITIVE);
+    let weigh = |of: [&Given; 4]| {
+        let [last, slow, season, cost] = [("by last", of[0]), ("by slow", of[1]), ("by season", of[2]), ("by cost", of[3])].map(|(what, given)| around(what, givens.get(given).max(0.0)));
+        let sum = (last + slow + season + cost).max(f64::MIN_POSITIVE);
+        Weights { last: last / sum, slow: slow / sum, season: season / sum, cost: cost / sum }
+    };
     Habit {
-        last: last / sum,
-        slow: slow / sum,
-        season: season / sum,
-        cost: cost / sum,
+        made: weigh([&BY_LAST, &BY_SLOW, &BY_SEASON, &BY_COST]),
+        raw: weigh([&RAW_BY_LAST, &RAW_BY_SLOW, &RAW_BY_SEASON, &RAW_BY_COST]),
         patience: around("patience", patience),
         margin: around("margin", givens.get(&MARGIN)),
         step: around("step", givens.get(&STEP)),
+        holds: around("holds", givens.get(&HOLDS)),
     }
 }
 
 /// The mean by ratio, so that a price ten times too high for a week pulls no harder than one
-/// ten times too low. What cannot be seen is left out, and the rest carries its weight.
+/// ten times too low. What cannot be seen is left out, and the rest carries its weight. Where
+/// nothing at all is to be seen that one gives any weight to, one's own cost is all there is to go by.
 pub(crate) fn expects(habit: &Habit, seen: &Seen, cost: Option<Price>) -> Option<Price> {
     let (mut sum, mut weight) = (0.0, 0.0);
-    for (price, w) in [(seen.last, habit.last), (seen.slow, habit.slow), (seen.year_ago, habit.season), (cost, habit.cost)] {
+    let by = if seen.raw { &habit.raw } else { &habit.made };
+    for (price, w) in [(seen.last, by.last), (seen.slow, by.slow), (seen.year_ago, by.season), (cost, by.cost)] {
         if let Some(price) = price
             && price.0 > 0
             && w > 0.0
@@ -75,7 +77,7 @@ pub(crate) fn expects(habit: &Habit, seen: &Seen, cost: Option<Price>) -> Option
             weight += w;
         }
     }
-    (weight > 0.0).then(|| Price::from_f64(maths::exp(sum / weight)).max(Price(1)))
+    if weight > 0.0 { Some(Price::from_f64(maths::exp(sum / weight)).max(Price(1))) } else { cost.filter(|c| c.0 > 0) }
 }
 
 /// A price answers the stock that is there (design page 10). The step is whole when the shelf
@@ -86,4 +88,25 @@ pub(crate) fn next_ask(habit: &Habit, last: Price, floor: Price, weeks_in_stock:
     let lacks = if has + wants > 0.0 { (wants - has) / (wants + has) } else { 0.0 };
     // The same step up and down by ratio: ten weeks up and ten down end where they began.
     last.times(maths::exp(habit.step * lacks)).max(floor)
+}
+
+pub(crate) fn next_among(habit: &Habit, last: Price, floor: Price, has: f64, wants: f64, others: Option<Price>, vain: f64) -> Price {
+    let would = next_ask(habit, last, floor, has, wants);
+    if would <= last { return would; }
+    let (Some(others), true) = (others, last.0 > 0) else { return would };
+    let up = maths::ln(would.to_f64() / last.to_f64());
+    let as_theirs = maths::ln(others.max(Price(1)).to_f64() / last.to_f64()).clamp(0.0, up);
+    last.times(maths::exp(as_theirs + (up - as_theirs) * vain.clamp(0.0, 1.0))).max(floor)
+}
+
+pub(crate) fn tag(habit: &Habit, stands: Price, would: Price, floor: Price) -> Price {
+    if stands.0 <= 0 || stands < floor { return would.max(floor); }
+    // As far up as down, by ratio.
+    let off = maths::ln(would.max(Price(1)).to_f64() / stands.to_f64()).abs();
+    if off >= maths::ln(1.0 + habit.holds.max(0.0)) { would.max(floor) } else { stands }
+}
+
+pub(crate) fn passes_on(habit: &Habit, ask: Price, cost_was: f64, cost_is: f64) -> Price {
+    if ask.0 <= 0 || cost_was <= 0.0 || cost_is <= 0.0 { return ask; }
+    ask.times(maths::pow(cost_is / cost_was, habit.made.cost.clamp(0.0, 1.0)))
 }
