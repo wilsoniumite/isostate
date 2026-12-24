@@ -8,6 +8,8 @@
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
 base::givens! { pub GIVENS:
+    /// Of what a family earns until pay day or the harvest, the part for which shops let it have bread, fuel and shoes before.
+    ON_THE_SLATE = 0.5, "share", Chosen, "a guess: the rest is rent, and what has to be bought where nobody chalks up anything";
     // How people differ
     /// How much patience and habits differ from one group to another, as a spread of ratios.
     DIFFER_PATIENCE = 0.3, "ratio", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess";

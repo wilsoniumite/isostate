@@ -289,7 +289,7 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
     }
 
     let first = sq.board.towns[j.towns[0]].key;
-    let meeting = crate::market_day::meet(sq.facts, facts::Ware::Good(good), &asks, &bids, sq.luck.who(first).who(sq.facts.ware_key(ware)).why("market"));
+    let meeting = crate::market_day::meet(sq.facts, facts::Ware::Good(good), &asks, &bids, Default::default(), sq.luck.who(first).who(sq.facts.ware_key(ware)).why("market"));
     let (mut sold, mut bought) = (vec![Amount::NONE; many], vec![Amount::NONE; many]);
     let mut sales: Vec<(usize, usize, Amount, Coin)> = Vec::with_capacity(meeting.trades.len());
     for t in &meeting.trades {
@@ -350,7 +350,7 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
             figures.flow(town, good, Flow::Used, gone.0);
         }
         let hall = &mut halls[town.index()];
-        hall.trades.push(TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: moved - gone, coin: paid, deal: None });
+        hall.trades.push(TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: moved - gone, coin: paid, later: Coin::NONE, deal: None });
         hall.paid(ask.who, ask.purse, bid.who, Why::Bought(ware), paid, sq.crowd, &mut coins);
     }
     for (owner, toll) in tolls {

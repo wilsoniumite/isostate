@@ -39,6 +39,7 @@ mod given;
 mod ledger;
 mod lend;
 mod memory;
+mod on_trust;
 mod papers;
 mod say;
 mod till;
@@ -52,7 +53,7 @@ use base::*;
 use board::{Board, Call, Card, Done, Door, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use books::Why;
 use facts::Ware;
-use memory::{Bank, Waiting};
+use memory::{Bank, Hurt, Waiting};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -62,6 +63,8 @@ pub struct Banks {
     banks: Table<BankId, Bank>,
     /// Plans that wait for somebody to pay for them.
     waiting: Waiting,
+    /// Who lost what in the last years by whom, on goods had on trust.
+    hurt: Vec<Hurt>,
 }
 
 impl Banks {
@@ -114,7 +117,7 @@ impl Banks {
 impl Bank {
     /// One day of one bank. It touches nothing but itself and its tray, so all of them can
     /// work at once.
-    fn day(&mut self, look: &Look, me: BankId, waiting: &Waiting, buyer: Option<(BankId, PurseId)>, tray: &mut Tray) {
+    fn day(&mut self, look: &Look, me: BankId, waiting: &Waiting, late: &[(TownId, DealId)], hurt: &[Hurt], buyer: Option<(BankId, PurseId)>, tray: &mut Tray) {
         if self.gone.is_some() || self.purse.is_none() || look.board.towns.get(self.town).is_none() {
             return;
         }
@@ -122,7 +125,8 @@ impl Bank {
         let month = look.turn(self.key, 30, "closes the month");
         if counts {
             self.count(look, me);
-            self.look_into(look, me, tray);
+            self.look_into(look, me, hurt, tray);
+            self.wait_in_vain(look, me, late, hurt, tray);
         }
         match self.door {
             Door::Open => {
@@ -177,7 +181,8 @@ impl Part for Banks {
         // Whoever would take over the debtors of a house that is wound up.
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
 
-        let waiting = &self.waiting;
+        let (waiting, hurt) = (&self.waiting, self.hurt.as_slice());
+        let late = on_trust::late(look);
         let trays: Vec<Tray> = self
             .banks
             .rows_mut()
@@ -185,7 +190,7 @@ impl Part for Banks {
             .enumerate()
             .map(|(i, bank)| {
                 let mut tray = Tray::new();
-                bank.day(look, BankId::new(i), waiting, buyers[i], &mut tray);
+                bank.day(look, BankId::new(i), waiting, &late, hurt, buyers[i], &mut tray);
                 tray
             })
             .collect();
@@ -215,6 +220,7 @@ impl Part for Banks {
                     }
                 }
                 Call::BankStopped { bank, .. } => self.stakes_lost(*bank),
+                Call::NotPaid { who, to, lost } => on_trust::remember(&mut self.hurt, look, *to, *who, *lost),
                 Call::Built { project, what, site, link, cost, .. } => {
                     for bank in self.banks.rows_mut() {
                         bank.built(*project, what, *site, *link, *cost);

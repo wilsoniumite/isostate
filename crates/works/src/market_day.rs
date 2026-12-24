@@ -229,21 +229,39 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     };
     if now + soon <= 0.0 { return; }
     let mends = w.mends.iter().filter(|m| of(&m.goods, good) > 0.0).map(|m| m.bears).fold(0.0, f64::max);
-    let bears = bears(w, good, look).max(usual * mends).max(machine::worth(w, good, look));
+    let bears = bears(w, good, look).max(holds_up(w, good, look)).max(usual * mends).max(machine::worth(w, good, look));
     let most = pressed(look, bears, usual, now, now + soon);
     if most <= 0.0 { return; }
     // Wages come first. What is left goes to the goods by their weight in what it buys, and
     // something small is bought whole.
-    let free = w.free(look) - 2.0 * w.wages();
+    let free = w.spare(look) - 2.0 * w.wages();
     let by_week: f64 = w.shelves.iter().filter(|x| !x.made).map(|x| x.need * x.usual).sum();
     let mending: f64 = w.mends.iter().flat_map(|m| m.goods.iter()).map(|(g, a)| a * w.shelf(*g).map_or(0.0, |k| w.shelves[k].usual)).sum();
     let bill = (by_week + mending + machine::to_pay(w, look)).max(1e-9);
     let share = ((need + once) * usual / bill * look.given(&SPENDS)).clamp(0.05, 1.0);
     let spend = Coin::from_f64(free * share);
     w.shelves[s].bidding = true;
-    if !spend.is_some() { return; }
-    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, now + soon), spend, days: 0, pledge: None };
+    // What the coin does not reach for he would have on trust, from whoever knows him: as much as there are hands for.
+    let hands = if w.tab.line.a_month.is_some() { manned(w, look) } else { 0.0 };
+    let trusted = Amount::from_f64((now + soon) * hands).is_some();
+    if !spend.is_some() && !trusted { return; }
+    // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
+    let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps(look) { market::COIN_FIRST } else { market::TRUST_FIRST };
+    let much = (now + soon) * if trusted { hands } else { 1.0 };
+    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, much), spend, days: how, pledge: None };
     tray.bid(w.town, w.shelves[s].ware, bid);
+}
+
+/// Of the work it would like to do in a week, the part for which it has hands in its pay, or coin to hire them ([`hands`]).
+///
+/// Whoever has goods on trust owes for them whether they are worked up or not. A wine cellar without a penny for anybody to press them had fruit
+/// from the farms for forty pounds, let it rot, failed, and had more under its next owner: fourteen times in five years.
+fn manned(w: &Workplace, look: &Look) -> f64 {
+    let wage = |trade: TradeId| w.posts.iter().find(|p| p.trade == trade).map_or(0.0, |p| p.usual);
+    let asks: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
+    if asks <= 0.0 { return 1.0; }
+    let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / WEEKS_IN_MONTH;
+    ((w.wages() + more) / asks).min(1.0)
 }
 
 /// How many times its price everything that goes into a run could cost, goods and hands
@@ -262,10 +280,37 @@ fn bears(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     w.lines.iter().filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0).map(|l| of(&l.sum.at, good) * bears_times(l, w, look)).fold(0.0, f64::max)
 }
 
+/// What it is worth to a works that this one thing does not hold up all the rest.
+///
+/// By its weight in the bill a shoemaker would give a farthing more for thread, and stand idle for a month beside a hide that is cut
+/// already, while whoever sews at home gives ten times the price. So for something small he goes up until his whole bill feels it. And where all
+/// else lies there and is paid for, whatever the run leaves over is there for the one thing that is lacking: nothing else asks for a part of it.
+fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
+    let Some(store) = w.store else { return 0.0 };
+    let there = |g: GoodId, much: f64| look.books.has(store, g).to_f64() + w.shelf(g).map_or(0.0, |s| w.shelves[s].drawn) >= much;
+    w.lines
+        .iter()
+        .filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0 && needed(look, l.recipe, good))
+        .map(|l| {
+            let (at, amount) = (of(&l.sum.at, good), of(&l.sum.takes, good));
+            // Half a week's work, or a run where that is more.
+            let half = (l.wished * 0.5).max(1e-9);
+            let only = l.sum.takes.iter().all(|(g, a)| *g == good || !needed(look, l.recipe, *g) || there(*g, a * half));
+            let gain = if only { (brings_now(l, w, look) - l.sum.gross).max(0.0) } else { 0.0 };
+            at + gain.max(l.sum.gross * look.given(&TRIFLE)) / amount
+        })
+        .fold(0.0, f64::max)
+}
+
 // ---------------------------------------------------------------- hands
 
 /// The market day of a trade: hires where hands are missing, and lets some go where there
 /// have been too many for some weeks.
+///
+/// Small shops pay by the piece, as shoemakers, tailors, weavers and nailers did in 1750 (from memory): a week without leather is a week
+/// without pay, and whoever has nothing to sew looks for something else on Monday. A mill keeps its people for some weeks, since it would not find the like
+/// again. When small shops kept them as mills do, two months without an input took all their coin, for hands who sat there, and they ended with the
+/// leather on the shelf and nobody to pay for sewing it.
 pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut Tray) {
     let Some(purse) = w.purse else { return };
     let Post { trade, usual, have, want, .. } = w.posts[p];
@@ -287,7 +332,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
             .map(|l| usual * bears_times(l, w, look))
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
-        let free = w.free(look) - 2.0 * w.wages();
+        let free = w.spare(look) - 2.0 * w.wages();
         let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));
         if most <= 0.0 || usual <= 0.0 || !spend.is_some() { return; }
         let long = look.luck(w.key, "hired for").nth(trade.0 as i64).between(0.7, 1.3) * look.given(&HIRED_FOR);
@@ -297,12 +342,13 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
         tray.bid(w.town, w.posts[p].ware, bid);
         return;
     }
+    let small = w.small;
     let post = &mut w.posts[p];
     if post.have > want * (1.0 + look.given(&LET_GO_FROM)) + 0.05 {
         post.over = post.over.saturating_add(1);
         // With no work at all nobody is kept waiting for it.
-        if want <= 0.0 || post.over as f64 >= look.given(&LET_GO_AFTER) {
-            let many = (post.have - want) * if want <= 0.0 { 1.0 } else { look.given(&LET_GO) };
+        if want <= 0.0 || small || post.over as f64 >= look.given(&LET_GO_AFTER) {
+            let many = (post.have - want) * if want <= 0.0 || small { 1.0 } else { look.given(&LET_GO) };
             let_go(id, w, trade, many, tray, look);
         }
     } else {
@@ -320,6 +366,25 @@ pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
         if p.want - p.have < 0.05 || !hours.is_some() { continue; }
         let steps = [(Price::from_f64(p.usual), hours), none, none, none];
         tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.coin(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
+    }
+}
+
+/// What a works that has long stood buys and sells in a usual month, on the same evening: for whoever writes down what it owes and is
+/// owed (`cost::Buyer`).
+pub fn trades(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
+    let (Some(purse), Some(store), true) = (w.purse, w.store, w.stands()) else { return };
+    let who = Party::Works(id);
+    let none = (Price::default(), Amount::NONE);
+    for s in &w.shelves {
+        let price = Price::from_f64(if s.made { ware_line(look.board, w.town, s.ware).price.map_or(s.usual, Price::to_f64) } else { s.usual });
+        let makes: f64 = w.lines.iter().map(|l| l.wished * of(&look.facts.recipes[l.recipe].makes, s.good)).sum();
+        let amount = Amount::from_f64(if s.made { makes } else { s.need } * WEEKS_IN_MONTH);
+        if !amount.is_some() || price.0 <= 0 { continue; }
+        if s.made {
+            tray.ask(w.town, s.ware, Ask { who, purse, store: Some(store), amount, least: price, each: None, what: None });
+        } else {
+            tray.bid(w.town, s.ware, Bid { who, purse, store: Some(store), steps: [(price, amount), none, none, none], spend: price.of(amount), days: market::TRUST_FIRST, pledge: None });
+        }
     }
 }
 
@@ -364,8 +429,16 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if !w.stands() || w.lines.iter().all(|l| l.cold.is_some()) { return; }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
     if !look.meets(w.town, ware) { return; }
-    let lacks = w.keeps(look) * 0.5 - w.free(look);
+    let lacks = w.keeps(look) * 0.5 - w.spare(look);
     if lacks < 1.0 { return; }
+    // What others owe him for goods is as good as coin to whoever knows them, and costs less than a loan on his shelves.
+    if let Some((deal, amount)) = cost::turns_to_coin(look, Party::Works(id), w.town, purse, lacks) {
+        let usual = ware_line(look.board, w.town, ware).price.map_or(w.mind.patience * 0.5, Price::to_f64);
+        let steps = list(look, w.mind.patience * 1.5, usual.min(w.mind.patience), amount);
+        let spend: Coin = steps.iter().map(|(p, a)| p.of(*a)).sum();
+        tray.bid(w.town, ware, Bid { who: Party::Works(id), purse, store: None, steps, spend, days: 90, pledge: Some(Pledge::Promise(deal)) });
+        return;
+    }
     let stock: f64 = look.books.store(store).goods.iter().map(|(g, a)| a.to_f64() * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
     let owed: f64 = w.loans.iter().map(|d| owed(look, *d)).sum();
     let could = stock * look.given(&ON_STOCK) - owed;
@@ -384,13 +457,13 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
 /// Pounds of wages, rents and dues that somebody should have paid already. They come before the
 /// lenders, and fall due again by themselves on every payday, also when the job itself has ended.
 pub fn unpaid(look: &Look, who: Party) -> f64 {
-    look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| !matches!(d.terms, books::Terms::Loan { .. })).map(|d| d.behind.to_f64()).sum()
+    look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| !matches!(d.terms, books::Terms::Loan { .. } | books::Terms::Trust { .. })).map(|d| d.behind.to_f64()).sum()
 }
 
 /// Pounds still owed on a loan.
 pub fn owed(look: &Look, deal: DealId) -> f64 {
     match &look.books.deal(deal).terms {
-        books::Terms::Loan { owed, .. } if look.books.deal(deal).ended.is_none() => owed.to_f64(),
+        books::Terms::Loan { owed, .. } | books::Terms::Trust { owed, .. } if look.books.deal(deal).ended.is_none() => owed.to_f64(),
         _ => 0.0,
     }
 }

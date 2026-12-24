@@ -231,6 +231,14 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.beds("ore_dug", |x, v| if let Some(l) = b.lodes.get_mut(x) { l.dug_t = v; });
     of.beds("years_left", |x, v| if let Some(l) = b.lodes.get_mut(x) { l.years_left = Some(v as f32); });
 
+    // What is owed for goods is written down town by town, and not who owes it: each as much of it as in the later year.
+    for (key, one) in [("on_trust", (|l| &mut l.owes) as fn(&mut board::TrustLine) -> &mut Coin), ("on_trust_late", |l| &mut l.late)] {
+        let mut sums: BTreeMap<TownId, (f64, f64)> = BTreeMap::new();
+        for (_, l) in &mut b.trust { let town = l.town; sums.entry(town).or_default().0 += one(l).to_f64(); }
+        of.towns(key, |t, v| if let Some(x) = sums.get_mut(&t) { x.1 = v; });
+        for (_, l) in &mut b.trust { if let Some((was, is)) = sums.get(&l.town).filter(|x| x.0 > 0.0) { let x = one(l); *x = Coin::from_f64(x.to_f64() * is / was); } }
+    }
+
     // ------------------------------------------------------------ councils and the state
     let mut council = |key: &str, put: fn(&mut board::CouncilLine, f64)| of.towns(key, |t, v| if let Some(l) = b.councils.get_mut(t) { put(l, v); });
     council("council_rate", |l, v| l.rate = v as f32);

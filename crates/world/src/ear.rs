@@ -126,6 +126,7 @@ impl World {
                 Pledge::Link(_) => "a way",
                 Pledge::Houses(_) => "houses",
                 Pledge::Taxes => "taxes",
+                Pledge::Promise(_) => "a promise",
                 Pledge::Project(_) => "a plan",
             };
             Some(Lent { deal, to: d.from, by: d.to, coin: lent, owed, rate, days, against })
