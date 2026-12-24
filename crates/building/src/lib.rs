@@ -138,6 +138,8 @@ pub struct Building {
     trams: Vec<trams::Tram>,
     /// Lakes that keep water for the fields below.
     dams: Vec<water::FieldDam>,
+    /// And those that keep it for the water works of a town, with the cubic metres in them.
+    town_lakes: Vec<(SiteId, TownId, f32)>,
     /// Banks along rivers, those that are being raised, and what places remember of floods.
     walls: Vec<walls::Wall>,
     walling: Vec<(ProjectId, walls::Wall)>,
@@ -345,6 +347,7 @@ impl Part for Building {
         {
             let _step = watch!("act/building/water for the fields");
             self.dams_for_fields(look, tray);
+            self.lakes_for_towns(look, tray);
         }
         {
             let _step = watch!("act/building/floods and walls");

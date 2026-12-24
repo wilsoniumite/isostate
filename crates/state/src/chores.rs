@@ -104,6 +104,13 @@ pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cos
     })
 }
 
+/// Of the water that the works of a town could lift, the part that there is: all works drink of one river.
+pub(crate) fn river_has(look: &Look, hall: &Hall, p: &Place, town: TownId) -> f64 {
+    let lifts = cost::lifts_m3_s(look, p.build, hall.has(p.service as usize));
+    if lifts <= 0.0 { return 1.0; }
+    (cost::town_drinks(look, town).has() / lifts).min(1.0)
+}
+
 /// How much of what a place could do is asked for.
 fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
     if a_month <= 0.0 { return 0.0; }
@@ -138,7 +145,8 @@ fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &In
         // What serves a want is sold in the market. The rest is for whoever it is meant for.
         // A place at a university is for whoever pays for it.
         let sells = !look.facts.goods[good].serves.is_empty() || matches!(s.size, Size::Students);
-        let could = r.runs_a_year * size / 12.0;
+        // Pumps lift no more than the river has today, and the lake.
+        let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
         let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize));
         for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }

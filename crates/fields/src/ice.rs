@@ -60,6 +60,7 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
         // Whoever comes to a water in the middle of a winter finds what the usual weeks before have left.
         was.unwrap_or_else(|| usual_until(look.day, &lay.warmth[k], deep_m, salt)).after(air, deep_m, salt)
     };
+    let carries: Vec<f32> = reaches.par_iter().with_min_len(256).enumerate().map(|(i, r)| drains.flow(r, i, runs.get(i).copied().unwrap_or(1.0), &today) as f32).collect();
     // Every river, also where no boat goes: somebody looks at them.
     f.river_frost.par_iter_mut().with_min_len(256).enumerate().for_each(|(i, cold)| *cold = Some(after(lay.river_sky[i], *cold, reaches[i].deep_m as f64, reaches[i].salt)));
     let (river_frost, frost) = (&f.river_frost, &f.frost);
@@ -72,10 +73,11 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let w = l.water.as_ref().filter(|_| l.closed.is_none())?;
             let river = w.reach.and_then(|id| Some((reaches.get(id.index())?, id.index())));
             let cold = river.and_then(|r| river_frost[r.1]).unwrap_or_else(|| after(*tract, frost[*i as usize], w.deep_m as f64, w.salt));
-            let loads = river.map_or(255, |(r, at)| Water::loads_at(r, drains.flow(r, at, runs.get(at).copied().unwrap_or(1.0), &today)));
+            let loads = river.map_or(255, |(r, at)| Water::loads_at(r, carries[at] as f64));
             Some((*i, cold, if cold.stops() { 0 } else { loads.max(1) }))
         })
         .collect();
+    f.carries = carries;
     let mut on = Vec::new();
     for (i, cold, today) in new {
         f.frost[i as usize] = Some(cold);

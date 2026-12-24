@@ -46,7 +46,7 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
             let wide = look.facts.builds.get(*build)?.floor_m2;
             (*build, if wide > 0.0 { *m2 as f64 / wide } else { *m2 as f64 / 10_000.0 })
         }
-        ProjectWhat::Dam { build, reach, along_m, high_m } => (*build, water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64)?),
+        ProjectWhat::Dam { build, reach, along_m, high_m, .. } => (*build, water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64)?),
         ProjectWhat::Net { build, km, .. } => (*build, *km as f64 * 1000.0),
         ProjectWhat::Bore { deep_m, .. } => (Named::of(look.facts).borehole?, *deep_m as f64),
         ProjectWhat::Way { .. } => return None,
@@ -69,6 +69,7 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
         let (build, size) = main_part(look, &plan.what)?;
         if let ProjectWhat::Plant { deep_m, .. } = &plan.what { all.add(bill::shaft(look, town, build, size, *deep_m as f64)?); }
         let mut built = bill::built(look, town, build, size, patience)?;
+        if let ProjectWhat::Dam { main_m, .. } = &plan.what && let Some(pipe) = main_pipe(look).filter(|_| *main_m > 0.0) { all.add(bill::built(look, town, pipe, *main_m as f64, patience)?); }
         if let ProjectWhat::Plant { onto: Some(works), .. } = &plan.what { spare_walls(look, town, *works, build, size, &mut built); }
         all.add(built);
     }
@@ -76,6 +77,7 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
         let from = all.stages.len();
         all.add(bill::earth(look, town, &a.plot.work));
         all.add(bill::built(look, town, a.build, a.size, patience)?);
+        if let Some(pipe) = main_pipe(look).filter(|_| a.main_m > 0.0) { all.add(bill::built(look, town, pipe, a.main_m, patience)?); }
         // The station rises while the rails are laid, and not when the last of them lies.
         all.stages[from..].iter_mut().for_each(|s| s.place = n as u8 + 1);
     }
@@ -86,6 +88,9 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
     all.coin = all.stages.iter().map(|s| s.coin(look, town)).sum();
     Some(all)
 }
+
+/// The pipe that leads a town its water: what the good that is lifted out of a river is laid as.
+fn main_pipe(look: &Look) -> Option<BuildId> { look.facts.build("water_main_metre") }
 
 /// What goes into walls that stand empty needs none of its own: their part comes off the bill, as
 /// far as there is floor for it.

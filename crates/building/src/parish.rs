@@ -140,7 +140,7 @@ impl Building {
                 // Forty lifts an hour of two tonnes: some 200,000 t a year for one crane.
                 let size = (tonnes / 200_000.0).max(c.sizes[0]);
                 let place = begin::plots(look, town, c, size, plot.gate, 400.0, false, None, who, look.luck(here.key, "where the crane goes"));
-                if let Some((_, p)) = place.into_iter().next() { also.push(Also { build: id, size, plot: p, what: SiteUse::Harbour, end: None, town, lake: None }); }
+                if let Some((_, p)) = place.into_iter().next() { also.push(Also { build: id, size, plot: p, what: SiteUse::Harbour, end: None, town, lake: None, main_m: 0.0 }); }
             }
         }
         let why = Said::new("building.quay.saves").with(Arg::Number(tonnes, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(gains)));

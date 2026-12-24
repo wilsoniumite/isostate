@@ -56,6 +56,10 @@ pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
     ];
     // What the people of the place have of it, in words.
     blocks.push(fact("state.place.gives", Value::Said(Said::new(format!("state.gives.{}", crate::services::SERVICES[p.service as usize].key)))));
+    if let (Some(t), true) = (hall.town, cost::lifts_m3_s(look, p.build, p.size) > 0.0) {
+        let d = cost::town_drinks(look, t);
+        blocks.push(Block::Fact(Fact { term: Word::new("state.place.river"), value: Value::Number(crate::chores::river_has(look, hall, p, t), Unit::Share), parts: vec![(Word::new("state.place.river.now"), d.today), (Word::new("state.place.river.lakes"), d.lakes), (Word::new("state.place.river.wells"), d.wells), (Word::new("state.place.river.lifts"), cost::lifts_m3_s(look, p.build, hall.has(p.service as usize)))], measure: None }));
+    }
     if build.rooms > 0.0 { blocks.push(number("state.place.rooms", p.size * build.rooms, Unit::Count)); }
     if p.cost > 0.0 { blocks.push(number("state.place.cost", p.cost, Unit::Pounds)); }
     match hall.chores.iter().find(|c| c.what == Doing::Place(p.site)) {

@@ -80,6 +80,8 @@ pub struct Board {
     pub ditches: Vec<f32>,
     /// Centimetres of ice on each stretch of river. By [`ReachId`], by `fields`.
     pub ice: Vec<f32>,
+    /// Cubic metres a second that each stretch of river carries today. By [`ReachId`], by `fields`.
+    pub carries: Vec<f32>,
     /// Rivers that stand over their banks, and those that did until this week. By `fields`.
     pub floods: Vec<FloodLine>,
     /// Villages with a well of their own, in the order of their ids. By `building`; None until it has looked.
@@ -87,6 +89,8 @@ pub struct Board {
     /// Walls along rivers, and lakes that keep water for the fields below, by `building`.
     pub walls: Vec<WallLine>,
     pub dams: Vec<DamLine>,
+    /// Lakes that a town has for its water works, and cubic metres in each. By `building`.
+    pub town_lakes: Vec<(TownId, f32)>,
     /// What farmers would lead to their fields if the river had it in summer. By `fields`.
     pub thirst: Vec<ThirstLine>,
     /// By `trade`.

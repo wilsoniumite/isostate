@@ -238,6 +238,7 @@ fn nets(world: &World) {
     println!("\nFarmers would water {:.0} ha more along {} stretches of river that have no water for it in summer, and gain {:.0} pounds a year; {} lakes let water down to fields", thirst.0, board.thirst.len(), thirst.1, board.dams.len());
     let power = board.mills.iter().fold((0.0, 0.0), |s, (_, m)| (s.0 + m.kw, s.1 + m.taken_kw));
     println!("Mills share {:.0} kW of falling water and use {:.0} of it", power.0, power.1);
+    println!("Lakes of towns: {}", if board.town_lakes.is_empty() { "none".to_string() } else { board.town_lakes.iter().map(|(t, m3)| format!("{:.1} million cubic metres for {}", m3 / 1.0e6, board.towns[*t].name)).collect::<Vec<_>>().join(", ") });
     let mut public: BTreeMap<&str, usize> = BTreeMap::new();
     for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none()) { if let land::SiteUse::Public(b) = s.what { *public.entry(facts.builds[b].name.as_str()).or_default() += 1; } }
     println!("\nWhat is there for everybody: {}", public.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));

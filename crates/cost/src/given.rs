@@ -305,4 +305,10 @@ base::givens! { pub GIVENS:
     PIER_WET_HOURS = 400.0, "h/m2", Chosen, "a guess, far under the great bridges of London: Blackfriars, 1769, cost some five hundred pounds a metre with nine arches in five metres of water, and most of it lay there";
     /// Hours a day by which it takes a home longer to fetch its water where the village has no well.
     FETCHES_HOURS = 0.7, "h a day", Unchecked, "from memory of African villages: a round of half a mile with two pails, and two or three rounds a day";
+    /// How near a river has to run for a town to drink from it.
+    WATER_NEAR_M = 4000.0, "m", Chosen, "an hour's leat or a wheel and a pipe";
+    /// Of what a river carries in some month, what a town may lead off.
+    WATER_TAKES = 0.3, "share", Chosen, "a guess: the mills and the people below were there first";
+    /// Water that springs and deep wells give a town.
+    WELLS_M3_S = 0.02, "m3/s", WorkedOut, "a tenth of 600 mm of rain sinks into the ground, and a fifth of that can be had again: on the fifty square kilometres within an hour of a town that is 600,000 cubic metres a year, for some fifteen thousand people";
 }
