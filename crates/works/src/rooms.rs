@@ -2,24 +2,29 @@
 //!
 //! Whether houses by its gate come cheaper than wages for which people walk further is weighed by
 //! `towns`, which knows where rooms stand empty and what a house costs (`towns::cottages`). Here it is
-//! only seen that nobody comes, although it is wanted.
+//! only seen that posts stay empty although there is work for them.
 
 use crate::memory::*;
 use base::*;
 use board::{Call, Look, Tray, WorksState};
 
-/// Markets in a row at which a post was offered to nobody. After that it is no bad week.
-const IN_VAIN: u16 = 3;
-/// Fewer than these find a bed in the village.
+/// Of its posts, those that have to stand empty before somebody thinks of building for them. Fewer are the
+/// usual coming and going.
+const EMPTY_POSTS: f64 = 0.25;
+/// Fewer hands than these find a bed in the village.
 const SOME_HANDS: f64 = 4.0;
+/// Days after it opened in which posts are being filled.
+const QUARTER: i32 = 91;
 
 /// Once a quarter.
 pub fn asks(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
-    if w.site.is_none() || !matches!(w.state, WorksState::Running | WorksState::Slack) || !look.turn(w.key, 91, "rooms for its hands") { return; }
+    let runs = matches!(w.state, WorksState::Running | WorksState::Slack) && look.day - w.founded > QUARTER;
+    if w.site.is_none() || !runs || !look.turn(w.key, QUARTER, "rooms for its hands") { return; }
     let day = cost::day_hours(look, w.town).max(1.0);
-    let lacks = w.posts.iter().filter(|p| p.vain >= IN_VAIN).map(|p| (p.want - p.have).max(0.0)).sum::<f64>() / day;
-    if lacks < SOME_HANDS { return; }
+    let lacks = w.posts.iter().map(|p| (p.want - p.have).max(0.0)).sum::<f64>() / day;
+    let all = w.hours() / day + lacks;
+    if lacks < SOME_HANDS || lacks < EMPTY_POSTS * all { return; }
     // Within the town there are rooms, or somebody builds them for whoever pays the rent.
     if !look.board.towns.get(w.town).is_some_and(|t| t.is_out(w.at)) { return; }
-    tray.call(Call::NeedsRooms { works: id, firm: w.firm, town: w.town, lacks: lacks as f32, all: (w.hours() / day + lacks) as f32 });
+    tray.call(Call::NeedsRooms { works: id, firm: w.firm, town: w.town, lacks: lacks as f32, all: all as f32 });
 }
