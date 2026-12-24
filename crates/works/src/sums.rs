@@ -28,8 +28,8 @@ pub fn good_line(look: &Look, town: TownId, good: GoodId) -> WareLine {
 /// it for himself, and so does everybody who has gone to a place to found something there.
 pub fn heard_line(look: &Look, here: TownId, town: TownId, good: GoodId) -> WareLine { look.board.ware_heard(here, LivesOn::Business, town, look.facts.find.good_ware[good]) }
 
-/// Has he heard here of something that was begun there on a day?
-pub fn heard_of(look: &Look, here: TownId, town: TownId, on: Day) -> bool { look.board.has_heard(here, LivesOn::Business, town, on) }
+/// The day up to which he has heard here of whatever was begun there.
+pub fn heard_until(look: &Look, here: TownId, town: TownId) -> Day { look.board.knows_until(here, LivesOn::Business, town) }
 
 /// What somebody expects a good to fetch here, in pounds. None where nobody sells it and
 /// they have no cost of their own to go by.

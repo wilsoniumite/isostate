@@ -432,7 +432,11 @@ pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(G
 /// Is somebody building a works in one of these towns that will sell a good within the next years?
 pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bool {
     let makes = |r: RecipeId| look.facts.recipes[r].main() == good;
-    towns.iter().any(|t| all.works_in(*t).iter().any(|w| all.works[*w].coming.iter().any(|c| makes(c.recipe) && (*t == towns[0] || heard_of(look, towns[0], *t, c.since)) && !c.halted && c.project.is_none_or(|p| within_a_year(look, p) > 0.0))) || all.others_rising.iter().any(|o| o.0 == *t && makes(o.1)))
+    towns.iter().any(|t| {
+        let until = if *t == towns[0] { look.day } else { heard_until(look, towns[0], *t) };
+        let comes = |c: &Coming| makes(c.recipe) && c.since <= until && !c.halted && c.project.is_none_or(|p| within_a_year(look, p) > 0.0);
+        all.works_in(*t).iter().any(|w| all.works[*w].coming.iter().any(comes)) || all.others_rising.iter().any(|o| o.0 == *t && makes(o.1))
+    })
 }
 
 /// Measures a month that another maker could sell because they were lacking.
@@ -462,11 +466,11 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
     let facts = look.facts;
     let mut out = Vec::new();
     let use_ = look.given(&USE);
+    let until = if here == town { look.day } else { heard_until(look, here, town) };
     for id in all.works_in(town) {
         if Some(*id) == but { continue; }
         let w = &all.works[*id];
-        let heard = |on: Day| here == town || heard_of(look, here, town, on);
-        if !heard(w.founded) { continue; }
+        if w.founded > until { continue; }
         let mut inside = w.shelf(good).map_or(0.0, |s| w.shelves[s].need) * WEEKS_IN_MONTH;
         for l in &w.lines {
             let amount = of(&facts.recipes[l.recipe].makes, good);
@@ -483,7 +487,7 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
             let cost = if !main { 0.0 } else { l.sum.each * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 } };
             if could > 0.0 { out.push((cost, could)); }
         }
-        for c in w.coming.iter().filter(|c| heard(c.since)) {
+        for c in w.coming.iter().filter(|c| c.since <= until) {
             let r = &facts.recipes[c.recipe];
             let comes = match c.project {
                 Some(p) => within_a_year(look, p),

@@ -244,8 +244,12 @@ impl Board {
 
     /// Has somebody of this living heard here of what happened there on that day? What is older than the game
     /// everybody has.
-    pub fn has_heard(&self, here: TownId, lives: LivesOn, there: TownId, on: Day) -> bool {
-        on <= self.hearing.began() || self.heard_until(here, lives, there).is_some_and(|d| on <= d)
+    pub fn has_heard(&self, here: TownId, lives: LivesOn, there: TownId, on: Day) -> bool { on <= self.hearing.began() || on <= self.knows_until(here, lives, there) }
+
+    /// The day up to which he has heard of whatever happened there, for whoever asks it of a hundred things.
+    pub fn knows_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Day {
+        let began = self.hearing.began();
+        self.heard_until(here, lives, there).map_or(began, |d| d.max(began))
     }
 
     /// A ware in another town as somebody of this living has heard of it here: the last market of which news has
