@@ -25,7 +25,7 @@ use crate::kit::{FIRST, HIGH_SCHOOL, LEVELS, STUDY, TradeKit};
 use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
 use crate::purse::mouths;
 use crate::studies::{Going, University, months_wanted, nearest};
-use crate::town::{Ages, Ctx, Out, Town, TradeNow};
+use crate::town::{Ctx, Out, Town, TradeNow};
 use crate::working::effect;
 use base::*;
 use board::LivesOn;
@@ -331,7 +331,7 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
         let free = paid(town, age);
         let fees = if free >= 1.0 { 0.0 } else { price(age)? * ctx.given(&SCHOOL_MONTHS) * (1.0 - free) };
         // As much as it is strong for its age, where there is work to be found.
-        let earns = if age < town.times.work_from { 0.0 } else { common * Ages::at(&ctx.ages.works, age) };
+        let earns = if age < town.times.work_from { 0.0 } else { common * ctx.ages.does(age, 0.5) };
         Some(fees + earns)
     };
     let from = ctx.given(&SCHOOL_FROM);
@@ -505,5 +505,5 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
 /// trades that are closed to her.
 pub(crate) fn pay_gap(ctx: &Ctx, town: &Town, trade: TradeId) -> (f64, f64) {
     let t = ctx.kit.trade(trade);
-    (effect(ctx, WOMEN, t.strength), if open_to_women(town, t) { 1.0 } else { ctx.given(&LET_IN) })
+    (effect(ctx, town, WOMEN, t.strength), if open_to_women(town, t) { 1.0 } else { ctx.given(&LET_IN) })
 }

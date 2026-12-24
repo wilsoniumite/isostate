@@ -213,7 +213,8 @@ fn plan(world: &World, setup: &Setup, all: bool) {
                     let coin = n * much * pounds(*g, t);
                     let good = &facts.goods[*g];
                     let counts = |s: &(WantId, f64)| s.1 * facts.wants[s.0].weight / facts.wants[s.0].enough;
-                    let want = good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map_or("else".to_string(), |s| facts.wants[s.0].name.clone());
+                    let first = good.bought_for.or_else(|| good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map(|s| s.0));
+                    let want = first.map_or("else".to_string(), |w| facts.wants[w].name.clone());
                     *wants.entry(want).or_default() += coin;
                     *goods.entry(*g).or_default() += coin;
                 }

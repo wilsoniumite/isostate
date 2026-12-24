@@ -123,6 +123,10 @@ pub struct Good {
     pub spoils_a_day: f64,
     pub travels: Travels,
     pub serves: Vec<(WantId, f64)>,
+    /// The most of a want that can come of it, as a share. 1 for nearly everything.
+    pub at_most: f64,
+    /// The want it is bought for, if that does not hang on what things cost.
+    pub bought_for: Option<WantId>,
     /// Of what carries people, from door to door.
     pub km_an_hour: f64,
     pub lasts_years: f64,
@@ -368,6 +372,7 @@ pub struct Want {
     pub order: u32,
     pub least: f64,
     pub enough: f64,
+    pub by_work: f64,
     pub sates: f64,
     pub weight: f64,
     pub by_cold: f64,

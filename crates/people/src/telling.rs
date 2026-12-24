@@ -6,7 +6,7 @@ use crate::given::*;
 use crate::group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use crate::kit::Kit;
 use crate::learning::pay_gap;
-use crate::purse::mouths;
+use crate::purse::{LaidOut, last_and_next, lays_out, mouths};
 use crate::town::{Ages, Ctx, Town};
 use base::*;
 use board::{Block, Board, Card, Fact, GroupLine, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
@@ -53,7 +53,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         .par_iter()
         .flat_map_iter(|t| {
             let enough = &enough;
-            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, enough)))
+            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough)))
         })
         .collect();
     for (id, line) in lines {
@@ -77,7 +77,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     }
 }
 
-fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
+fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.able.own + g.able.other;
@@ -109,7 +109,7 @@ fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
         own_hours: g.on_ground().iter().sum::<f64>() as f32,
         spare_hours: idle,
         hour: g.own.hour,
-        rest: crate::working::rest(night.givens, g) as f32,
+        rest: crate::working::rest(rest, g) as f32,
     }
 }
 
@@ -198,6 +198,13 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         Block::Shares { term: Word::new("people.card.hours_go"), parts: shares([("people.from.hire", hired / day), ("people.from.ground", ground / day), ("people.from.bench", bench / day), ("people.from.none", idle / day)]) },
         Block::Shares { term: Word::new("people.card.comes_in"), parts: shares([("people.from.hire", wages), ("people.from.ground", fields), ("people.from.bench", made), ("people.from.rents", rents)]) },
     ];
+    let year = cost::year(&ctx.look, id);
+    blocks.push(Block::Heading(Word::new("people.card.year")));
+    blocks.push(number("people.card.worked_day", year.hours as f64, Unit::Hours));
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.year_hours"), value: Value::Number(year.all(), Unit::Hours), parts: Vec::new(), measure: Some(Word::new("work_hours")) }));
+    let sundays = calendar::DAYS_IN_YEAR as f64 - cost::WORK_DAYS;
+    let days = [("people.year.worked", year.days()), ("people.year.sundays", sundays), ("people.year.church", year.church as f64), ("people.year.mondays", year.mondays as f64), ("people.year.saturdays", year.saturdays as f64), ("people.year.holidays", year.holidays as f64)];
+    blocks.push(Block::Shares { term: Word::new("people.card.days"), parts: days.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w).with(Arg::Number(n.round(), Unit::Count)), n)).collect() });
     blocks.extend(getting_about(town));
     blocks.extend(homes(ctx, town));
     blocks.extend(deaths(town));
@@ -238,18 +245,22 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks.push(number("people.card.childhood", g.childhood as f64, Unit::Ratio));
 
     // Where the purse goes, want by want.
-    let mut spent: Vec<(Said, f64)> = kit
-        .wants
-        .iter()
-        .enumerate()
-        .map(|(w, _)| (Said::new("people.want").with(Arg::Want(WantId::new(w))), g.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.more)))
-        .filter(|s| s.1 > 0.0)
-        .collect();
+    let spent = lays_out(ctx, town, g, g.spends as f64).wants;
+    let mut spent: Vec<(Said, f64)> = spent.into_iter().enumerate().filter(|s| s.1 > 0.0).map(|(w, coin)| (Said::new("people.want").with(Arg::Want(WantId::new(w))), coin)).collect();
     spent.sort_by(|a, b| b.1.total_cmp(&a.1));
     blocks.push(Block::Shares { term: Word::new("people.card.purse"), parts: spent });
 
+    if g.spends > 0.0 {
+        for (term, out) in ["people.card.last_shilling", "people.card.next_shilling"].into_iter().zip(last_and_next(ctx, town, g, g.spends as f64)) {
+            let parts = in_goods(ctx, town, &out);
+            if !parts.is_empty() { blocks.push(Block::Shares { term: Word::new(term), parts }); }
+        }
+    }
+
     if let Some(food) = kit.food {
         blocks.push(number("people.card.food", g.body as f64, Unit::Ratio));
+        let fit = crate::using::fit(ctx, g);
+        if fit < 0.995 { blocks.push(number("people.card.fit", fit, Unit::Share)); }
         if g.body < 1.0 {
             let lacks = kit.wants[food].least * mouths(g) * (1.0 - g.body as f64);
             blocks.push(number("people.card.lacks", lacks / heads, Unit::PerHead));
@@ -321,7 +332,12 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             measure: None,
         }));
     }
-    blocks.push(number("people.card.rest", crate::working::rest(ctx.look.givens, g), Unit::Pounds));
+    // What they turn to where their own trade has no place, or who have none.
+    let turns_to = |t: TradeId| Value::Said(Said::new("people.trade_is").with(Arg::Trade(t)));
+    if let Some(t) = g.other.filter(|t| g.able.other > 0.0 && Some(*t) != g.kind.trade) { blocks.push(Block::Fact(Fact { term: Word::new("people.card.falls_back"), value: turns_to(t), parts: Vec::new(), measure: None })); }
+    if let Some(t) = g.hers.filter(|t| g.able.her_part > 0.0 && Some(*t) != g.other) { blocks.push(Block::Fact(Fact { term: Word::new("people.card.hers_falls_back"), value: turns_to(t), parts: Vec::new(), measure: None })); }
+    blocks.push(number("people.card.kept", g.able.kept as f64, Unit::Share));
+    blocks.push(number("people.card.rest", crate::working::rest(town.times.rest, g), Unit::Pounds));
     if town.land.place > 0.0 {
         blocks.push(number("people.card.own_land", town.land.hour * town.land.place, Unit::Pounds));
     }
@@ -358,6 +374,31 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks.extend(cost::card_on_trust(&ctx.look, g.party()));
     blocks.push(Block::Story);
     blocks
+}
+
+/// Coin laid out for each want, by the goods that it goes for: the most of them by name, and the rest
+/// in one.
+fn in_goods(ctx: &Ctx, town: &Town, out: &LaidOut) -> Vec<(Said, f64)> {
+    const NAMED: usize = 8;
+    let mut parts: Vec<(Said, f64)> = Vec::new();
+    for (w, pounds) in out.wants.iter().enumerate().filter(|x| *x.1 > 0.0) {
+        if Some(w) == ctx.kit.room {
+            parts.push((Said::new("people.want").with(Arg::Want(WantId::new(w))), *pounds));
+            continue;
+        }
+        for (h, part) in town.shelf.goes_on(ctx, w) {
+            let said = Said::new("people.good").with(Arg::Good(ctx.kit.goods[h].good));
+            match parts.iter_mut().find(|p| p.0 == said) { Some(p) => p.1 += pounds * part, None => parts.push((said, pounds * part)) }
+        }
+    }
+    if out.put_by > 0.0 { parts.push((Said::new("people.put_by"), out.put_by)); }
+    parts.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let all: f64 = parts.iter().map(|p| p.1).sum();
+    if all <= 0.0 { return Vec::new(); }
+    let rest: f64 = parts.iter().skip(NAMED).map(|p| p.1).sum();
+    parts.truncate(NAMED);
+    if rest > 0.0 { parts.push((Said::new("people.else"), rest)); }
+    parts
 }
 
 /// Who lives with whom, how many children they have, and why not more or fewer than people had when a
@@ -488,7 +529,7 @@ fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
     let t = ctx.kit.trade(id);
     let alive = || me.towns.iter().filter(|t| !t.gone && !t.groups.is_empty());
     let sum = |f: &dyn Fn(&Town) -> f64| alive().map(f).sum::<f64>();
-    let day = cost::usual_day(ctx.look.givens);
+    let day = cost::usual_day(ctx.look.givens, ctx.look.board);
     let hands = sum(&|t| t.trades[id.index()].hands / t.times.day_hours.max(1.0));
     let learners = sum(&|t| t.trades[id.index()].learners / t.times.day_hours.max(1.0));
     let places = sum(&|t| (t.trades[id.index()].jobs + t.trades[id.index()].short) / t.times.day_hours.max(1.0));
@@ -502,7 +543,7 @@ fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
         number("people.trade.hands", hands, Unit::Count),
         number("people.trade.learners", learners, Unit::Count),
         number("people.trade.places", places, Unit::Count),
-        number("people.trade.woman", 1.0 - ctx.given(&WEAKER) * t.strength, Unit::Ratio),
+        number("people.trade.woman", crate::hours::by_strength(ctx, t.strength), Unit::Ratio),
         number("people.trade.day", day, Unit::Hours),
     ];
     let mut best: Vec<(TownId, f64)> = alive().filter(|t| t.trades[id.index()].seen).map(|t| (t.id, t.trades[id.index()].hour)).collect();
@@ -593,7 +634,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("own.brings".into(), look.board.holds(g.id).map_or(0.0, |h| h.brings as f64)),
         ("own.asks".into(), look.board.holds(g.id).map_or(0.0, |h| h.asks() as f64)),
         ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
-        ("rest".into(), if g.ln_worth == 0.0 { 0.0 } else { look.given(&REST) * maths::exp(-g.ln_worth) }),
+        ("rest".into(), crate::working::rest(town.times.rest, g)),
         ("bench.hours".into(), g.bench.as_ref().map_or(0.0, |b| b.hours)),
         ("bench.an_hour".into(), g.bench_hour as f64),
         ("bare".into(), town.shelf.bare * mouths(g)),

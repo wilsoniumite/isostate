@@ -149,7 +149,7 @@ impl World {
     pub fn planned(&self) -> &[board::TownYear] { &self.bench.planned }
 
     /// Hours of a full day of work, by custom: what one pair of hands offers.
-    pub fn usual_day(&self) -> f64 { cost::usual_day(&self.givens) }
+    pub fn usual_day(&self) -> f64 { cost::usual_day(&self.givens, &self.board) }
 
     /// Before the trays are emptied. The asks and bids are as they were made: what a purse or a
     /// store really had shows in the trades.

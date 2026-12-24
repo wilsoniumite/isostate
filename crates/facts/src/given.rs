@@ -5,9 +5,9 @@ base::givens! { pub GIVENS:
     /// What a pair of hands gives at a crank or a windlass, all day long. Whoever has no horse,
     /// wheel or engine turns and lifts with that.
     HAND_KW = 0.061, "kW", ReadBefore, "a man at a crank, eight hours a day: 18 lb at 2.5 feet a second (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 83, table I, line 7); at a capstan 0.072";
-    /// Hours that one pair of hands works in a year, and a machine in one shift. How long a
-    /// day is follows from it (`cost::day_hours`), unless a law says otherwise.
-    YEAR_HOURS = 2576.0, "hours a year", ReadBefore, "men in England in 1760: H.-J. Voth, The Longest Years, Journal of Economic History 61 (2001), table 5. The same table has 3,328 in 1800 and 3,356 in 1830";
+    /// Hours that one pair of hands works in a year of 1750, and a machine in one shift. What they are
+    /// in a town on some later day is asked of `cost::year`, which begins with this.
+    YEAR_HOURS = 2668.0, "hours a year", ReadBefore, "men in England in 1760, those on the land and those off it weighed by how many they were: H.-J. Voth, The Longest Years, Journal of Economic History 61 (2001), tables 5 to 7, as comparison/reading/spending.md adds them up. The same sum gives 3,293 for 1800 and 3,196 for 1830";
     /// What a year of learning adds to an hour's pay, as a share, each year on top of the ones
     /// before. Only for a trade that nobody in the region has been hired for yet: there is no
     /// wage to be seen.

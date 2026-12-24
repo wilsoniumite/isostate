@@ -57,6 +57,7 @@ mod town;
 mod trust;
 mod whole;
 mod worth;
+mod year;
 
 pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
@@ -64,6 +65,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
+pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, card_on_trust, in_trade, pays_late, stand, takes_word, turns_to_coin, waits};
 
@@ -181,34 +183,6 @@ pub fn about_km(look: &Look, town: TownId, wage: f64) -> f64 {
     let hour = maths::lerp(look.given(&given::HOUR_WALKING), look.given(&given::HOUR_RIDING), a.rides as f64);
     // Nobody has to take a seat.
     (hour * wage / a.kmh as f64 + a.pays as f64).min(on_foot)
-}
-
-/// Days on which people work in a year, by custom: a price for hours is paid on six days of
-/// every week.
-pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0;
-
-/// Hours of a full day where no law says anything: the working year over its days.
-pub fn usual_day(givens: &Givens) -> f64 {
-    givens.get(&YEAR_HOURS) / WORK_DAYS
-}
-
-/// Hours of a full day under a law on how long people may be kept at work, or with None where
-/// there is no such law.
-///
-/// A law speaks of a day that is worked ([`WORKED_DAY`]). The usual day here is the mean of all
-/// working days of the year, with those on which nobody was hired among them, and is shorter.
-/// So the law is held against the first, and the second loses the same part. It can make a day
-/// shorter and not longer: nobody has to stay as long as they may be kept.
-pub fn day_by_law(givens: &Givens, law: Option<f64>) -> f64 {
-    let usual = usual_day(givens);
-    // A year can be set so long that such days do not fill it. Then the days are longer.
-    let worked = givens.get(&WORKED_DAY).max(usual).max(1.0);
-    law.filter(|h| *h > 0.0).map_or(usual, |h| usual * (h / worked).min(1.0))
-}
-
-/// Hours of a full day in a town, by custom and by the law that is in force there.
-pub fn day_hours(look: &Look, town: TownId) -> f64 {
-    day_by_law(look.givens, look.board.effects.to(Some(town), "law.day_hours", None))
 }
 
 /// What somebody who builds asks for a year's waiting, as far as anybody else can know it. A
@@ -562,7 +536,7 @@ pub fn wants_coin<'a>(look: &'a Look, who: Key, purse: PurseId) -> impl Iterator
 /// digs. Nought where nobody can say.
 pub fn years_work(look: &Look, town: TownId, coin: f64) -> f64 {
     let common = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0);
-    let year = common.map_or(0.0, |t| wage(look, town, t)) * look.given(&YEAR_HOURS);
+    let year = common.map_or(0.0, |t| wage(look, town, t)) * year_hours(look, town);
     if year > 0.0 { coin / year } else { 0.0 }
 }
 /// Years of one pair of hands from which a mill or a hall is a large one, whose bill can go far wrong for

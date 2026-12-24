@@ -10,7 +10,7 @@
 //! |---|---|
 //! | thin food, cold | a better purse |
 //! | other people's sickness | room, in the street and in the house; knowing why |
-//! | foul water | mains and drains, and only the two together |
+//! | foul water | mains and drains, and only the two together; a clean house |
 //! | coal smoke over a town | other fires |
 //! | what goes about ([`crate::sickness`]) | vaccines, food, clean water, each its own |
 //! | tobacco | less tobacco, a generation later |
@@ -24,7 +24,7 @@
 use crate::given::*;
 use crate::group::{Group, MEN, WOMEN, whole};
 use crate::town::{Ages, Cause, Ctx, Town};
-use crate::{cures, sickness};
+use crate::{cures, hours, sickness, using};
 use base::*;
 use board::LivesOn;
 
@@ -72,7 +72,7 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
     let kit = ctx.kit;
     // Food. Well fed is a good deal more than not starving.
     let fed = g.body as f64;
-    let thin = ctx.given(&THIN) * ((ctx.given(&WELL_FED) - fed) / (ctx.given(&WELL_FED) - 1.0)).clamp(0.0, 1.0);
+    let thin = ctx.given(&THIN) * ((ctx.given(&WELL_FED) - using::nourished(ctx, g)) / (ctx.given(&WELL_FED) - 1.0)).clamp(0.0, 1.0);
     // A body that has a little too little gives way slowly, and one that has half of what it needs is
     // dead within the year.
     let starving = ctx.given(&HUNGER_KILLS) * maths::pow((1.0 - fed).max(0.0), ctx.given(&HUNGER_BITES));
@@ -90,8 +90,10 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
     let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / 8.0).max(1e-6);
     let room = (to_a_room - 1.0).max(0.0) / (to_a_room + 2.0);
     let (kills, by_water, by_smoke) = (ctx.given(&CROWDING_KILLS), ctx.given(&WATER_PART), ctx.given(&SMOKE_PART));
-    let crowd = kills * (street * (1.0 - by_water - by_smoke) + ctx.given(&ROOM_CROWDS) * room) * times.crowding;
-    let water = kills * street * by_water * foul(town) * times.crowding;
+    // Whoever washes and sweeps keeps a part of the street's sicknesses and of its water outside the door.
+    let dirt = hours::lets_in(ctx, g);
+    let crowd = kills * (street * dirt * (1.0 - by_water - by_smoke) + ctx.given(&ROOM_CROWDS) * room) * times.crowding;
+    let water = kills * street * dirt * by_water * foul(town) * times.crowding;
     // At the smoke of an English town of the 1850s it does its part of the harm of a street of that
     // time, which was about half as bad as a street can be. Twice as much smoke is not twice as bad.
     let soot = town.smoke / ctx.given(&SMOKE_USUAL);

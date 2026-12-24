@@ -78,7 +78,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     let (sow_days, reap_days) = (night.givens.get(&SOW_DAYS) as f32, night.givens.get(&REAP_DAYS) as f32);
-    let day_hours = cost::usual_day(night.givens) as f32;
+    let day_hours = cost::usual_day(night.givens, board) as f32;
     let more = 1.0 + night.givens.get(&SMALL_HOURS) as f32;
     let weekday = night.day.of_week() as usize;
     board.afield.grow_to(ready, AfieldLine::default());

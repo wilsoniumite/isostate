@@ -115,6 +115,7 @@ pub(crate) static VIEWS: &[View] = &[
     // Work and money.
     view("wage", F::Work, D::Ground).of("wage").ink(0).even(),
     view("real_wage", F::Work, D::Ground).of("real_wage").ink(4).even(),
+    view("work_hours", F::Work, D::Ground).of("work_hours").ink(1).even(),
     view("income", F::Work, D::Ground).of("income").ink(0).by_ratio(),
     view("output_head", F::Work, D::Ground).of("output_head").ink(2).by_ratio(),
     view("output_km2", F::Work, D::Ground).of("output_km2").ink(2).by_ratio(),

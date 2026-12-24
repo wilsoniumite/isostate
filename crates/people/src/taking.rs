@@ -91,7 +91,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
     // Whoever makes at home what a works makes by something new.
     for g in groups {
         let Some((bench, step)) = g.bench.as_ref().and_then(|b| Some((b, b.steps.first()?))) else { continue };
-        let hands = bench.hours / (books::WORKING_DAYS as f64 * cost::usual_day(ctx.look.givens));
+        let hands = bench.hours / (books::WORKING_DAYS as f64 * cost::day_hours(&ctx.look, town.id));
         let own = &facts.recipes[step.recipe];
         let mut ideas: Vec<IdeaId> = Vec::new();
         let ways = || facts.find.made_by[own.main()].iter().map(|r| &facts.recipes[*r]).filter(|r| r.main() == own.main() && r.digs == own.digs && !r.forbidden);
