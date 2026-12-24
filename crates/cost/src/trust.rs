@@ -53,8 +53,8 @@ pub fn buyer(look: &Look, who: Party) -> Option<Buyer> {
     for id in look.books.owes(who) {
         let deal = look.books.deal(id);
         let Terms::Trust { owed, .. } = deal.terms else { continue };
-        // Word of that gets round.
-        if deal.behind.is_some() { return None; }
+        // Word of that gets round, also when he was given time.
+        if deal.missed > 0 { return None; }
         all += owed.to_f64();
         match owes.iter_mut().find(|o| o.0 == deal.to) {
             Some(o) => o.1 += owed.to_f64(),

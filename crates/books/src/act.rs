@@ -531,7 +531,7 @@ fn alter(b: &mut Books, id: DealId, mut terms: Terms, until: Option<Day>) -> Boo
         // Given time: what he owes, for what and by whose word stays as it was.
         (Terms::Trust { .. }, Terms::Trust { .. }) => {
             deal.behind = Coin::NONE;
-            deal.missed = 0;
+            // How often he could not pay stays written there: nobody lets him have more before this is paid.
             deal.until = until.or(deal.until);
             enter(b, id);
             return BookDone::Done;

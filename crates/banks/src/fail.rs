@@ -217,7 +217,9 @@ impl Bank {
         }
         let owed: f64 = loans.iter().map(|l| l.1.to_f64()).sum();
         let me_party = Party::Bank(me);
-        if has.kept >= first + owed {
+        // Whoever has been given time for his goods already, and has let it go by, is worth what a hurried sale brings.
+        let again = matches!(look.books.deal(id).terms, Terms::Trust { .. }) && look.books.deal(id).missed > on_trust::IN_VAIN;
+        if (if again { has.hurried } else { has.kept }) >= first + owed {
             let deal = look.books.deal(id);
             // Whoever sold him goods waits another quarter, all of them alike.
             for (id, _) in &loans {

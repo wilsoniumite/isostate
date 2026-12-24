@@ -276,7 +276,7 @@ pub enum BookAct {
     /// savings stays what it is, whatever the new terms say: that changes only by coin
     /// ([`BookAct::Settle`]) or by a loss ([`BookAct::WriteOff`]). A loan agreed anew has
     /// nothing behind: what was missed is part of what is owed, and with a last day it is all
-    /// paid back in even payments from now on. Refused for a job that is over.
+    /// paid back in even payments from now on. For goods had on trust it gives time: only the day is another. Refused for a job that is over.
     Alter { deal: DealId, terms: Terms, until: Option<Day> },
     /// Ends it. Wages, rents and dues are paid up to today first, as far as the purse
     /// goes. Wages that are still behind then stay owed, and fall due every week until they

@@ -63,8 +63,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // Whoever lives in a village bids so much less in town as the way home costs.
             let far = offer.far * out[g.kind.lives as usize] as f64;
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
-            // Some weeks of bread and rent are kept back from everything else.
-            let keep = if first { 0.0 } else { (shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS) };
+            // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
+            let keep = if first { 0.0 } else { g.bound as f64 + (shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS) };
             let can = (*left - keep).max(0.0);
             // At a dearer price a household spends more on what it needs, but not without end.
             let plan = take[2] * price;

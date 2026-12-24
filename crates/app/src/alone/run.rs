@@ -398,6 +398,12 @@ fn on_trust(world: &World, setup: &Setup) {
         late += n.late.to_f64();
         if n.failed_on.is_some_and(|d| today - d < 365) { failed += 1; }
     }
+    let mut by: BTreeMap<&str, [f64; 5]> = BTreeMap::new();
+    for (who, n) in books.names() {
+        let s = by.entry(kind(who)).or_default();
+        for (s, x) in s.iter_mut().zip([1.0, n.kept.to_f64(), n.late.to_f64(), n.gave.to_f64(), n.lost.to_f64()]) { *s += x; }
+    }
+    for (who, [n, kept, late, gave, lost]) in by { println!("    {n:.0} {who}: paid {kept:.0} on the day and {late:.0} not; gave {gave:.0} and lost {lost:.0}"); }
     println!("    {passed_on:>14.2}  of it passed on to others. By what people remember: {gave:.0} given, {lost:.0} lost; {kept:.0} paid on the day, {late:.0} not; {failed} could not pay on some day of the last year");
     let mut goods: Vec<(f64, GoodId)> = goods.into_iter().map(|(g, c)| (c, g)).collect();
     goods.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
