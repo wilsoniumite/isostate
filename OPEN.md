@@ -432,4 +432,6 @@ and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
   of that year reaches down.
 * To begin in 1900 takes 70 seconds on this ground and three to four minutes on a whole region of 25 towns, in 1990
   100 seconds: half of it for the plan, which is made twice, half for the ways.
-* On new land a later year brings what is known and nothing that stands, by intent.
+* New land opens in a later year as it does in 1750, with whatever the plan of one town by itself needs: 125 works
+  for 4,000 people in 1900 (14 in 1750), and in 1950 a power station with a cooling tower. Whoever lands then
+  would bring most of it by ship for years.

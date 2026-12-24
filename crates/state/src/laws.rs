@@ -113,7 +113,11 @@ impl Book {
         if look.given(&LAWS_MOVE) < 0.5 { return book; }
         for (law, l) in look.facts.laws.iter() {
             let came = (0..l.answers.len()).filter_map(|a| Some((Self::day_of(look, law, a)?, a))).filter(|c| c.0 <= look.day).max();
-            if let Some((since, answer)) = came { (book.lines[law].answer, book.lines[law].since) = (answer as u8, since); }
+            // What nobody has changed is as old as the calendar.
+            match came {
+                Some((since, answer)) => (book.lines[law].answer, book.lines[law].since) = (answer as u8, since),
+                None => book.lines[law].since = look.day.min(Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1),
+            }
         }
         book
     }
