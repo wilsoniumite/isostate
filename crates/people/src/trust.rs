@@ -41,6 +41,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     // What the finished things bring belongs to whoever sold the stuff, from the first day and not only when he comes for it. Whoever
     // took it for his own would have eaten it by then.
     g.bound = (owes - comes).max(0.0) as f32;
+    g.turns = crate::making::turns_over(ctx, g, store) as f32;
     for act in cost::pays_late(look, g.party(), look.books.can_pay(purse).to_f64() / 2.0) { tray.book(g.party(), 0, act); }
 }
 

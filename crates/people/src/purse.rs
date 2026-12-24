@@ -108,8 +108,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     {
         tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight });
     }
-    // Not theirs is what they owe for stuff that is worked up and sold.
-    g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound as f64)).at_least_none();
+    // Not theirs is what they owe for stuff that is worked up and sold, nor what new stuff costs for it.
+    g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound.max(g.turns) as f64)).at_least_none();
     // Rents from houses in other towns come into purses there. They are sent home.
     for other in books.purses_of(who) {
         let most = books.coin(other);

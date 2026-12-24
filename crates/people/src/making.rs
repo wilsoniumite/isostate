@@ -239,6 +239,26 @@ impl Bench {
     }
 }
 
+/// What stuff has cost that lay at the benches at other times, as yarn or in the cloth, and does not now: it was
+/// worked up and sold, and the coin for it is there to buy the next. A family that took it for its income would
+/// eat its yarn. Whoever strains lamp oil turns over ten times as much as he earns by it, and one
+/// good week in January cost him his trade.
+pub(crate) fn turns_over(ctx: &Ctx, g: &Group, store: StoreId) -> f64 {
+    let books = ctx.look.books;
+    let price = |good: GoodId| price_of(ctx, g.kind.town, good).unwrap_or(0.0);
+    let one = |b: &Bench| {
+        let Some(first) = b.steps.first().filter(|_| b.run_hours > 0.0) else { return 0.0 };
+        let main = first.gives[0];
+        let out = b.outs.iter().find(|o| o.good == main.0);
+        // Runs a week, as it works or as it sells, and runs in what lies there finished.
+        let runs = (b.hours / b.run_hours).max(out.map_or(0.0, |o| o.pace) / main.1);
+        let made = out.map_or(0.0, |o| o.stock.to_f64()) / main.1;
+        let lies = |n: &(GoodId, f64)| (books.has(store, n.0).to_f64() / n.1.max(1e-12)).min(runs * LAY_IN);
+        b.needs.iter().map(|n| n.1 * price(n.0) * (runs * (LAY_IN + WEEKS_WANTED) - lies(n) - made).max(0.0)).sum::<f64>()
+    };
+    g.benches.iter().map(one).sum()
+}
+
 /// Pounds of stuff that all benches of a family take in a month at their pace, and what stuff and finished things lie there
 /// now. Yarn that two of them work up lies there once.
 pub(crate) fn in_trade(ctx: &Ctx, g: &Group, store: StoreId) -> (f64, f64) {
@@ -939,8 +959,9 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (Purs
         // as somebody trusts it.
         let trusted = g.trust.a_month.is_some() && g.trust.slate > 0;
         let free = (*left - g.bound as f64).max(0.0);
-        // Half of what is in the purse at the most: the family eats first.
-        let spend = f64::min(free * 0.5, want * price * 1.7);
+        // What the benches have turned over, and of all else in the purse half at the most: the family eats first.
+        let turns = free.min(g.turns as f64);
+        let spend = f64::min(turns + (free - turns) * 0.5, want * price * 1.7);
         if spend <= 0.0 && !trusted { continue; }
         *left -= f64::min(spend, want * price);
         let stair = crate::kit::haggles(g.phase, good.0, ctx.day);

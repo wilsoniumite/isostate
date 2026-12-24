@@ -298,6 +298,8 @@ pub(crate) struct Group {
     /// How the benches stand with those who sell it stuff, and how much coin is due to them within the month.
     pub trust: board::TrustLine,
     pub bound: f32,
+    /// Coin in the purse that belongs to the benches and not to the family ([`crate::making::turns_over`]).
+    pub turns: f32,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
     /// What it does on ground of its own, and has from there.
@@ -413,6 +415,7 @@ impl Group {
             benches: Vec::new(),
             trust: Default::default(),
             bound: 0.0,
+            turns: 0.0,
             bench_hour: 0.0,
             own: Own::default(),
             spared: 0.0,
