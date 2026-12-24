@@ -6,7 +6,8 @@ this is yours just as much as it is mine."
 
 1. Read `ROADMAP.md` first: the one question (features or tuning?), the list of gaps, the last
    zoom-out. Then `ARCHITECTURE.md`, `TREATIES.md`, `BUILDERS.md`, and `TOY.md`.
-2. The design is `isolated-state-design/`. Her words in quotation marks decide.
+2. The design is `isolated-state-design/`. Her words in quotation marks say what she wants and why; they are hunches to be tested
+   and no laws. Question them, and tell her when a test goes against one (24 December).
 3. `git log`, `git status` and `git worktree list` say what is under way. Builders work in
    worktrees on branches of their own; you merge. **Nothing is pushed anywhere without her word.**
 4. After every compaction, and before calling a stage done, run the workflow `zoom-out`
@@ -68,7 +69,7 @@ Before a version is packed, live a full year from 1800, 1900 and 1990 on several
 every smoke test and starved a country of 1900, since the test lives a month.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `one_store` and `own_masters` (after `feeds_itself`, same files), `who_hears` and `coin_at_work` (B7 and B8 of `ROADMAP.md`), `bold_founders` (after `every_need`), `gaps_close`,
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `feeds_itself`, then `who_hears` (page 22 of the design), then `one_store` and `bold_founders`, which need it (Stella's order); `own_masters` (same files as `feeds_itself`), `coin_at_work` (B8 of `ROADMAP.md`), `gaps_close`,
 `every_need`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.

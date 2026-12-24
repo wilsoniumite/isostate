@@ -129,7 +129,7 @@ the log and a file for every fault are there too.
 
 | Folder | What it holds |
 |---|---|
-| `isolated-state-design/` | What the game is. Twenty-one pages and some pictures of the earlier version. They decide |
+| `isolated-state-design/` | What the game is. Twenty-two pages and some pictures of the earlier version. They decide |
 | `crates/` | The program, one folder for each part |
 | `facts/` | Everything the world is made of and everything given about people: goods, recipes, ideas, laws, ways, crops. One more of anything is one more entry here |
 | `words/en/` | Every word the player reads. No sentence stands in the code |
