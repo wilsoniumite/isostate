@@ -178,7 +178,10 @@ impl Households for Folk {
         HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each, house: g.able.house as f64 * each }
     }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
-    fn farmers(&self, look: &Look) -> f64 { look.given(&FIRST_FARMERS) }
+    fn farmers(&self, look: &Look) -> f64 {
+        // Whoever has come to new land has come for a farm. Nobody there has had time to be anybody's hand.
+        if self.new_land { 1.0 } else { look.given(&FIRST_FARMERS) }
+    }
     fn lives(&self, trade: TradeId) -> (LivesOn, f64) {
         let t = self.kit.trade(trade);
         // Farm people could spell out a page; whoever learnt a trade in a town mostly read and wrote.

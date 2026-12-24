@@ -39,6 +39,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     let ploughs = c.ploughs(look, 1);
     let laid = c.laid_out();
     let trees = c.trees_on(look, &wanted);
+    let new_land = c.new_land;
     let mut f = c.f;
     for (i, share) in &ploughs { settle(&mut f, look, *i, *share, laid, trees[*i], tray); }
 
@@ -51,6 +52,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     };
     // And all of them together grow what is wanted.
     if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, &wanted, 1.0); }
+    if new_land { for v in &mut thoughts { (v.would, v.own) = (1.0, 1.0); } }
     for v in thoughts { plant(&mut f, look, v.tract, v); }
     f.laid = Some(0);
     for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].at, opening.towns[t].people + opening.towns[t].country_people, opening.year.get(t)); }
@@ -77,6 +79,8 @@ pub struct Country {
     /// centuries as much as all of them together found buyers for.
     wide: f64,
     yields: Vec<(CropId, f64)>,
+    /// Nobody has farmed here before, and every field is in the hands of the family that broke it.
+    new_land: bool,
 }
 
 /// Hectares that are there and hectares that are wanted for what a country lives on.
@@ -107,6 +111,7 @@ const SOILS_ASKED: usize = 5;
 impl Country {
     /// Whose land everything is, and how far it lies from its market.
     pub fn draw(look: &Look, opening: &Opening) -> Country {
+        let new_land = opening.beginning.start == board::Start::NewLand;
         let mut f = Fields::default();
         f.wake(look);
         let cart = f.lay.cart_hours * look.given(&cost::given::FIRST_WAGE);
@@ -114,7 +119,7 @@ impl Country {
         for (t, first) in opening.towns.iter().enumerate() {
             let key = look.board.towns.get(TownId(t as u32)).map_or_else(|| key_of(&first.name), |l| l.key);
             let mut tf = TownFarm::new(key, &f.lay);
-            tf.let_share = look.given(&LET_SHARE) as f32;
+            tf.let_share = if new_land { 0.0 } else { look.given(&LET_SHARE) as f32 };
             // What the villages eat and burn of theirs never goes to town.
             tf.villagers = (first.country_people as f64 / (first.people + first.country_people).max(1) as f64) as f32;
             f.towns.push(tf);
@@ -136,7 +141,7 @@ impl Country {
         // Where the search for what old fields hold sets out.
         let worn = look.given(&OLD_FIELDS) as f32;
         for i in &tracts { for x in &mut f.soils[*i].food { *x *= worn; } }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, crowded: 1.0, ground: Taken::default(), mown: opening.laid_out.mown, planted: opening.laid_out.planted, wide: opening.laid_out.ploughed, yields: Vec::new() }
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, crowded: 1.0, ground: Taken::default(), mown: opening.laid_out.mown, planted: opening.laid_out.planted, wide: opening.laid_out.ploughed, yields: Vec::new(), new_land }
     }
 
     /// Every town's farms read the board.
@@ -437,6 +442,7 @@ impl Country {
         let ploughs = self.ploughs(look, every);
         let trees = self.trees_on(look, wanted);
         let laid = self.laid_out();
+        let new_land = self.new_land;
         let f = &mut self.f;
         let before: Vec<Ground> = ploughs.iter().map(|(i, _)| f.ground[*i]).collect();
         for (i, share) in &ploughs {
@@ -448,7 +454,7 @@ impl Country {
         let rules = SoilRules::of(look.givens);
         let (told, ground, bears): (Vec<(usize, [f32; 3], T)>, Taken, _) = {
             let f = &*f;
-            let mut minds: Vec<choose::Verdict> = ploughs.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).collect();
+            let mut minds: Vec<choose::Verdict> = ploughs.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).map(|v| if new_land { choose::Verdict { would: 1.0, own: 1.0, ..v } } else { v }).collect();
             let (ground, bears) = as_wanted(f, look, &rules, &mut minds, wanted, every as f64);
             (minds.par_iter().map(|v| (v.tract, old_ground(f, look, &rules, v), tells(f, v))).collect(), ground, bears)
         };
