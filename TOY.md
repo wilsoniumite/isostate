@@ -194,6 +194,16 @@ coke, no peat, no fireclay, 21 goods that can never be made, thirteenth of ninet
 of land, coal with coke, iron under a tenth of it, limestone, fireclay, 8 goods. Its whole region is the best of the nineteen as well. Whatever is said about works, ways and ideas is tried there from now on, and on 7 as the
 hard ground beside it.
 
+**And the other end: a land of plenty** (Stella, for the tuning phase; "really not right now"). "It might be nice to generate an ultra surplus region [...] where the richness of
+ores and stuff is like super, super high and land is mostly flat. And there's like lots of water and canals and high fertility". Her guess, "entirely speculative": it "explodes in terms
+of population and then hits a sort of cap, and then it just sort of sits there waiting for the tech to come along, right? Because our techs are exogenous."
+
+* **What it would show:**† a ceiling that rises only when a new idea arrives is what Malthus saw, and no run has shown it yet. And whatever still goes wrong on perfect ground cannot be the
+  ground's fault: it is the sharpest of the tests for *broken*.
+* **How to make one:**† the planet has settings for most of it: `coal`, `ore` and `oil` up to 20 times the usual, `rain`, `warmth`, `wear` high and `young_ranges` low for flat land, `land`. Nothing sets
+  how fertile soil is; it comes out of rock, rain and ice. What it gives has to be looked at with `iso-run look`.
+* So there are three grounds to try things on: **plenty** (still to be made), **sensible** (planet 5) and **hard** (planet 7).
+
 **The first fault that was sorted by a trial:** the hunger. With people really eating (`piece/feeds-itself`) this many are left after two years, 1750 and 1751:
 planet 5, 295,000 to 248,500 and 226,400 (two kinds of luck); planet 3, 372,400 to 298,800; planet 9, 364,000 to 299,900; planet 2, 342,400 to 310,100; planet 7, 189,400 to 150,000 to 162,500. A tenth to a quarter die
 on every ground. So it is broken, and neither small nor hard ground.
