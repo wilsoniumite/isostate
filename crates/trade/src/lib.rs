@@ -237,7 +237,8 @@ impl Trade {
         let mut other = ice::other_ways(look, &mut self.common);
         other.extend(due.iter().copied());
         let other: Vec<TownId> = other.into_iter().collect();
-        if look.ways.has_seasons() {
+        // When the last water is as it usually is, those who still go round it are told so.
+        if look.ways.has_seasons() || other.iter().any(|t| look.board.detours.get(*t).is_some_and(|d| !d.is_empty())) {
             let today = legs::search(look, &self.common, &other, Travels::Sacks, When::Today);
             let (fresh, common) = (&self.fresh.routes, &self.common);
             self.fresh.detours = today
