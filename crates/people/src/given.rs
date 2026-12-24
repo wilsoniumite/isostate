@@ -162,6 +162,16 @@ base::givens! { pub GIVENS:
     HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
     /// The same for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth; mothers of eleven western countries gave 54 minutes a day to the care of children in 1965 and 104 in 2012 (comparison/reading/children.md)";
+    /// Years over which people have come to know how much dearer or cheaper everything becomes.
+    LOOKS_BACK = 15.0, "years", Chosen, "a guess: half a working life; prices of 1750 to 1900 went up and down by a third within twenty years, and who lent on consols asked three in a hundred all the same";
+    /// The least that a bank opens a book for, for one home, before savings banks; and the least that a partner puts into a
+    /// firm before it is cut into shares.
+    SAVES_LEAST = 10.0, "pounds", Unchecked, "from memory: what banks of the 18th century took at interest";
+    SHARE_LEAST = 5.0, "pounds", Chosen, "a guess: a share in a canal was a hundred pounds, one in a ship or a shop a few";
+    /// The part of the people of ninety and more who cannot get through a day without somebody, none of whom is younger than
+    /// seventy; and hours a day that such a one takes of whoever looks after him.
+    FRAIL = 0.6, "share", Unchecked, "from memory of surveys of about 2000: one in ten from seventy to seventy-five, half and more past ninety";
+    TENDED_HOURS = 3.0, "hours a day", Unchecked, "from memory: twenty hours a week and more, by those who look after a parent";
     /// The least that keeps a home going: fire, water and porridge.
     HOUSE_LEAST = 2.2, "hours a day", Chosen, "a guess: less than half of what a home of 1750 gave";
     /// The part of a child's strength that the house has of it while it is at school.

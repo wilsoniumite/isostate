@@ -34,7 +34,7 @@ use facts::LoanKind;
 fn hope(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> Hope {
     Hope {
         a_year: worth::brings(look, line, then),
-        grows: 0.0,
+        grows: cost::dearer(look),
         years: worth::life_of(look, line),
         wait: (line.ready - look.day).max(0) as f64 / 365.0,
         scrap: 0.0,

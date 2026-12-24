@@ -227,7 +227,8 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
 fn lend(s: &mut State, look: &Look, tray: &mut Tray) {
     s.to_lend = 0.0;
     let Some(chest) = s.hall.purse else { return };
-    let mut idle = (s.hall.at_hand(look) - goes_out(s, look) / 12.0 * (look.given(&IN_HAND) + 1.0)).max(0.0);
+    let mut idle = (s.hall.at_hand(look) - goes_out(s, look) / 12.0 * (look.given(&IN_HAND) + 1.0)).max(0.0) + s.for_towns;
+    let had = idle;
     let days = (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32;
     // What it pays itself on what it owes, or what a public body asks for waiting.
     let pays = s.hall.loans(look.books).into_iter().filter_map(|d| match look.books.deal(d).terms { Terms::Loan { rate, .. } => Some(rate.to_f64()), _ => None }).fold(look.given(&cost::PUBLIC_WAITS), f64::max);
@@ -256,6 +257,11 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) {
         let years = lacks / build::saving(&c.hall, look).max(1e-9);
         crate::told::lent(look, tray, t, coin, service, years);
     }
+    // What was borrowed for them goes first. If nobody wants it any more it is the chest's, which pays its lenders back when it is full.
+    let left = if s.to_lend > 0.0 { (s.for_towns - (had - idle)).max(0.0) } else { 0.0 };
+    s.hall.held = (s.hall.held - (s.for_towns - left)).max(0.0);
+    s.for_towns = left;
+    s.to_lend = (s.to_lend - left).max(0.0);
 }
 
 /// Borrows when the chest runs low, against the taxes, and for what towns would have of it; pays back when it is full. The

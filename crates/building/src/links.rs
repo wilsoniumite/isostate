@@ -460,8 +460,8 @@ impl Building {
         let why = Said::new(word).with(Arg::WayKind(best.to)).with(Arg::Coin(Coin::from_f64(best.saves)));
         let toll_road = kind.medium == Medium::Road && roads::law(look, town) == 1;
         let towns = self.link_towns.get(&id).copied().unwrap_or([town, town]);
-        let reckons = Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 };
-        let worth = |a_year: f64| cost::Hope { a_year, grows: 0.0, years: look.given(&given::RECKONS), wait: 1.0, scrap: 0.0, patience: reckons.patience }.worth();
+        let reckons = Reckons { grows: cost::dearer(look), patience: look.given(&cost::WAITING), beside: 0.0 };
+        let worth = |a_year: f64| cost::Hope { a_year, grows: cost::dearer(look), years: look.given(&given::RECKONS), wait: 1.0, scrap: 0.0, patience: reckons.patience }.worth();
         if kind.medium != Medium::Road || (toll_road && matches!(l.owner, Party::Project(_))) {
             // Its own owner's business, and its own tolls': what comes in beyond what the line
             // leaves them now.
@@ -523,7 +523,7 @@ impl Building {
         let waits = look.given(&cost::WAITING);
         let patience = self.patience_of(look, town, l);
         let is_owners = matches!(l.owner, Party::Project(_) | Party::Firm(_) | Party::Works(_));
-        let hope = |a_year: f64| cost::Hope { a_year, grows: 0.0, years: look.given(&given::RECKONS), wait: 0.5, scrap: 0.0, patience }.worth();
+        let hope = |a_year: f64| cost::Hope { a_year, grows: cost::dearer(look), years: look.given(&given::RECKONS), wait: 0.5, scrap: 0.0, patience }.worth();
         // What a metre of a kind takes in a year, whatever it lies on.
         let keeps = |k: &WayKind| k.metre.iter().filter_map(|(b, n)| bill::wear(look, town, *b, 1.0, true, waits).map(|w| price_of(look, town, &w) * n)).sum::<f64>() * metres;
         let old = look.facts.way_kinds.get(l.kind)?;

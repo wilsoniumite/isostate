@@ -42,6 +42,10 @@ pub struct Board {
     /// What the homes of each town would give for things that they cannot have yet, or that
     /// would be of no use to them: a lamp where there is no current. In the order of the goods.
     pub wishes: Table<TownId, Vec<WishLine>>,
+    /// How much dearer a living has become in a year, on the mean of a good many years: 0.01 is one in a hundred, and
+    /// below nought it has become cheaper. The one figure for how coin loses or gains, by which everybody reckons who
+    /// lends, saves or builds for years (`cost::dearer`).
+    pub dearer: f32,
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,

@@ -164,6 +164,8 @@ this list does nothing: add it here together with the rule that reads it.
 | `plan.error` (how wrong whoever plans is about its bill) | `ways`, `mines`, `works` | building |
 | `idea.pace`, `idea.spread` | branch | knowing |
 | `office.hours` (clerking) | | cost |
+| `road.trusts` (1: somebody here knows how a road is kept by a toll) | | building |
+| `save.least`, `share.least` (pounds a home that a bank takes in, and that somebody has to put into a firm at the least) | | people |
 | `stores.weeks` | | trade |
 | `carry.load_hours` | medium | trade |
 | `law.rent_to_all` (share), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |

@@ -151,6 +151,8 @@ pub struct Prospect {
     pub worth: f64,
     pub back: f64,
     pub patience: f64,
+    /// How much dearer everything becomes in a year meanwhile ([`cost::dearer`]).
+    pub dearer: f64,
     /// How many times its bill people expect such a thing to come to, by the last ones they saw.
     pub wary: f64,
     /// New machines that are known here and that it goes without, because the founder does not
@@ -180,7 +182,7 @@ impl Prospect {
     pub fn own(&self, look: &Look) -> f64 { (self.bill + self.ground) * (1.0 - look.given(&LENT)) + self.bill * (self.wary - 1.0) + self.stock }
 
     pub(crate) fn weigh_again(&mut self) {
-        let hope = Hope { a_year: self.earns, grows: 0.0, years: self.years, wait: self.months / 12.0, scrap: 0.0, patience: self.patience };
+        let hope = Hope { a_year: self.earns, grows: self.dearer, years: self.years, wait: self.months / 12.0, scrap: 0.0, patience: self.patience };
         let outlay = self.outlay() + self.bill * (self.wary - 1.0);
         self.worth = hope.worth() - outlay;
         self.back = hope.earns_on(outlay.max(1e-9));
@@ -382,6 +384,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
+        dearer: cost::dearer(look),
         wary: cost::comes_to(look, place.town, build, place.lode.map_or(0.0, |l| l.depth_m as f64), bill.coin),
         without: eye.unheard.clone(),
     };
@@ -603,6 +606,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
+        dearer: cost::dearer(look),
         wary: 1.0,
         without: eye.unheard.clone(),
     };

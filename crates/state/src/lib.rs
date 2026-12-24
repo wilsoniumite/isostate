@@ -99,8 +99,10 @@ pub struct State {
     /// Share of what it promised that it can pay.
     pub(crate) able: f64,
     pub(crate) short: bool,
-    /// Pounds that towns would have of it for their water, drains and schools, beyond what lies idle in its chest.
+    /// Pounds that towns would have of it for their water, drains and schools, beyond what lies idle in its chest; and what
+    /// it has borrowed for them and not handed on yet, which is held in the chest.
     pub(crate) to_lend: f64,
+    pub(crate) for_towns: f64,
     pub(crate) told: told::Told,
     /// Since when nobody has sat at the desks of the government.
     pub(crate) empty: Option<Day>,
@@ -286,6 +288,9 @@ impl State {
             if let (Ware::Loan(_), Party::State) = (look.facts.wares[t.ware], t.buyer) {
                 let rate = t.deal.and_then(|d| look.books.get_deal(d)).and_then(|d| if let Terms::Loan { rate, .. } = d.terms { Some(rate) } else { None });
                 told::borrowed(look, tray, Coin(t.amount.0), rate.unwrap_or_default(), self.to_lend > 0.0);
+                // What was asked for in the name of the towns is not spent on clerks.
+                let theirs = t.amount.to_f64().min(self.to_lend);
+                (self.to_lend, self.for_towns, self.hall.held) = (self.to_lend - theirs, self.for_towns + theirs, self.hall.held + theirs);
             }
             let (Ware::Hours(trade), Some(deal)) = (look.facts.wares[t.ware], t.deal) else { continue };
             let Some(Terms::Job { wage, .. }) = look.books.get_deal(deal).map(|d| &d.terms) else { continue };

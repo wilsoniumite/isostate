@@ -298,7 +298,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
         let hope = |room: f64| Hope {
             a_year: (room + better) * h.rooms as f64 * let_out + ground.shops * plot - h.keep as f64,
-            grows: 0.0,
+            grows: cost::dearer(look),
             years: h.years as f64,
             wait: h.months as f64 / 12.0,
             // The ground is still there when the walls are gone.
@@ -366,7 +366,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         // ground.
         let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
         let left = ((homes::walls_last(look.facts, b, h.material) - age as f64) * (1.0 - gone.min(1.0))).max(5.0);
-        let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
+        let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: cost::dearer(look), years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
         let Some(purse) = today::purse_in(look, h.owner, a.town) else { continue };
         let Some(who) = as_builder(look, today, a.town, h.owner, look.books.coin(purse).to_f64() * look.given(&PUTS_AGAIN)) else { continue };
         let floors = b.floor_m2 * h.storeys.max(1) as f64;

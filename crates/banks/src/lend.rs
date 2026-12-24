@@ -61,7 +61,7 @@ use market::Ask;
 /// Parts in which the till is offered.
 const PARTS: i64 = 4;
 
-/// The five things an ask is made of. They add up to it.
+/// The six things an ask is made of. They add up to it.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Rate {
     pub savers: f64,
@@ -69,10 +69,13 @@ pub(crate) struct Rate {
     pub losses: f64,
     pub clerks: f64,
     pub empty_till: f64,
+    /// What a pound will buy less when it comes back: savers and owners mean their part in bread and not in coin. Below
+    /// nought where everything becomes cheaper.
+    pub dearer: f64,
 }
 
 impl Rate {
-    pub fn whole(&self) -> f64 { self.savers + self.owners + self.losses + self.clerks + self.empty_till }
+    pub fn whole(&self) -> f64 { (self.savers + self.owners + self.losses + self.clerks + self.empty_till + self.dearer).max(0.0) }
 }
 
 fn at_risk(look: &Look, kind: LoanKind) -> f64 {
@@ -198,6 +201,7 @@ impl Bank {
             losses: self.loses[i] * part / at_risk(look, kind).max(1e-9),
             clerks: self.papers(look, kind) / look.given(&given::LOAN_USUAL).max(1.0),
             empty_till: caught * look.given(&given::SHORT_COSTS),
+            dearer: cost::dearer(look),
         })
     }
 

@@ -461,6 +461,9 @@ fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
         // A promise with something owed in it is opened by paying that in, and joined to the
         // book the group already has at that bank.
         let Some((bank, till)) = town.bank.filter(|b| fear_for(&ctx.look, b.0) <= 0.0) else { return };
+        // A bank opens no book for shillings, until there is one that is meant for them.
+        let least = ctx.look.board.effects.to(Some(town.id), "save.least", None).unwrap_or(ctx.given(&SAVES_LEAST));
+        if (coin - wish) < least * g.homes() && g.savings.is_empty() { return; }
         tray.book(
             g.party(),
             TAG_BANK,

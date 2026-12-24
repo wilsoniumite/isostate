@@ -415,6 +415,9 @@ pub(crate) struct Town {
     pub smoke: f64,
     /// By trade: how likely somebody is killed at it here, beside the time from which the figures are.
     pub safe: Vec<f64>,
+    /// Hours a day that each home gives to somebody old who cannot do without it: his children, as a rule. Less where
+    /// others are paid for that, at his bed or in a care home.
+    pub tends: f64,
     /// How many children of a hundred live to grow up, as parents here have come to expect.
     pub expected_to_live: f64,
     /// The usual dangers here, for the length of a life: young, grown, old, and any age.
@@ -502,6 +505,7 @@ impl Town {
             burnt: 0.0,
             smoke: 0.0,
             safe: vec![1.0; ctx.kit.trades.len()],
+            tends: 0.0,
             expected_to_live: ctx.given(&LIVED_BEFORE),
             risk: [1.0, 1.0, 1.0, 0.0],
             living: Living::default(),
@@ -655,6 +659,7 @@ impl Town {
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
+        self.tends = crate::hours::tends(ctx, self.id, groups);
         self.heard = crate::moving::hears_of(ctx, self.id);
         self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }

@@ -228,7 +228,7 @@ impl Building {
                 let line = stretch::in_place(look, &chain, b.to)?;
                 let ends = [*line.line.0.first()?, *line.line.0.last()?];
                 let why = Said::new("building.line.better").with(Arg::WayKind(b.to)).with(Arg::Coin(Coin::from_f64(b.saves)));
-                let leg = Leg { towns: [town, town], ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, weeks: 0.0, a_year: b.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
+                let leg = Leg { towns: [town, town], ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, weeks: 0.0, a_year: b.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: cost::dearer(look), patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
                 Some((if county { Party::State } else { Party::Council(town) }, leg, why))
             })
             .collect()

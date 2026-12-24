@@ -199,7 +199,7 @@ impl Building {
     /// The same as a piece of a line, for the roads that were laid before the first day.
     pub(crate) fn round_of_old(&self, look: &Look, town: TownId) -> Option<(Leg, Said)> {
         let r = self.round(look, town, Asks::OfOld, None).0?;
-        let leg = Leg { towns: [town, town], ends: r.ends, line: r.line, lanes: 1, also: Vec::new(), cost: r.cost, weeks: r.weeks, a_year: r.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
+        let leg = Leg { towns: [town, town], ends: r.ends, line: r.line, lanes: 1, also: Vec::new(), cost: r.cost, weeks: r.weeks, a_year: r.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: cost::dearer(look), patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
         Some((leg, r.why))
     }
 

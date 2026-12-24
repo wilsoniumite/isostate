@@ -65,7 +65,7 @@ impl Towns {
         let mut n = fits.min(can);
         while n >= 1.0 {
             let a_year = rooms_after(look, today, w.town, t, rent, n * b.rooms) * b.rooms * let_out - bill.upkeep;
-            let worth = Hope { a_year, grows: 0.0, years: look.given(&OLD_WALLS), wait: b.months / 12.0, scrap: 0.0, patience: who.rate }.worth() * n;
+            let worth = Hope { a_year, grows: cost::dearer(look), years: look.given(&OLD_WALLS), wait: b.months / 12.0, scrap: 0.0, patience: who.rate }.worth() * n;
             let cost = bill.coin * n;
             if worth > cost + asked {
                 if let Some(to) = look.books.purses_of(Party::Firm(w.firm)).into_iter().find(|p| !look.books.purse(*p).closed) {

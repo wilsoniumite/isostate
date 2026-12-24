@@ -645,6 +645,11 @@ pub fn taken_apart(parts: &CostParts) -> Vec<(Word, f64)> {
 
 // ---------------------------------------------------------------- worth
 
+/// How much dearer everything becomes in a year, as people have come to know it. Ten in a hundred is meant in what coin
+/// buys and not in coin: whoever reckons what a thing will bring in years has it grow by this (`Hope::grows`), and
+/// whoever lends asks so much more for the year.
+pub fn dearer(look: &Look) -> f64 { look.board.dearer as f64 }
+
 /// What somebody thinks something will bring in. The sum is one; what goes in is their
 /// own.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

@@ -177,7 +177,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, other)).max(times.rest * g.rests as f64) };
     let spared = if homes > 0.0 { g.spared as f64 / (homes * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
     let home = house(ctx, hour, 1.0 - (1.0 - spared) * times.house);
-    let asks = homes * home.hours + small * ctx.given(&CHILD_HOURS);
+    let asks = homes * (home.hours + town.tends) + small * ctx.given(&CHILD_HOURS);
     let house = (asks - help * long).max(asks * 0.5);
     // By custom most of it falls to the women, and the less so the more of a year they are paid for.
     let by_women = 0.5 + ctx.given(&HOUSE_CUSTOM) * (1.0 - g.able.hers as f64);
@@ -220,6 +220,16 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         let least = ctx.given(&HOUSE_LEAST) / ctx.given(&HOUSE_ENOUGH).max(1e-6);
         g.wants[t].free = ((home.kept - least).max(0.0) * ctx.given(&HOT_DINNERS) * g.wants[t].heads as f64) as f32;
     }
+}
+
+/// Hours a day for each home of a town that go to the old who cannot be left alone, but for those whom somebody looks after
+/// for pay (`care`, by the month, at home or in a care home).
+pub(crate) fn tends(ctx: &Ctx, town: TownId, groups: &[Group]) -> f64 {
+    let frail = |age: f64| ctx.given(&FRAIL) * maths::ease(70.0, 90.0, age);
+    let old: f64 = groups.iter().flat_map(|g| &g.grown).map(|c| (c.n[0] + c.n[1]) as f64 * frail(ctx.age(c.born))).sum();
+    let paid = ctx.look.facts.good("care").map_or(0.0, |g| ctx.look.board.wares[(town, ctx.look.facts.find.good_ware[g])].sold.to_f64());
+    let homes: f64 = groups.iter().map(|g| g.homes()).sum();
+    if homes > 0.0 { (old - paid).max(0.0) * ctx.given(&TENDED_HOURS) / homes } else { 0.0 }
 }
 
 /// How much more than on the mean of the year people on the land do in a day at this time of it: by

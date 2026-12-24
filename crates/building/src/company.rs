@@ -154,7 +154,7 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
     let metre = look.facts.way_kinds.get(leg.line.kind).and_then(|k| k.metre.first());
     let lender = cost::Hope {
         a_year: leg.a_year,
-        grows: 0.0,
+        grows: cost::dearer(look),
         years: metre.and_then(|m| bill::life(look, m.0, &[], years)).unwrap_or(years),
         // As many weeks as the line takes, and the quarter of a year before the first spade that
         // its own line on the board speaks of.

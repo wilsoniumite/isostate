@@ -85,6 +85,10 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
         let for_its_shares = if a.earns > asks { spare * ctx.given(&INTO_ONE) * (1.0 - asks / a.earns) * likes } else { 0.0 };
+        // A partner comes with some pounds, and not with what is left on a Saturday, until firms are cut into shares. A family
+        // that has less keeps out; land it may buy by the acre.
+        let least = ctx.look.board.effects.to(Some(town.id), "share.least", None).unwrap_or(ctx.given(&SHARE_LEAST));
+        let for_its_shares = if a.m2 <= 0 && for_its_shares < least * g.homes() { 0.0 } else { for_its_shares };
         let for_its_road = if ground * a.along > 0.0 {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
