@@ -1,6 +1,6 @@
 # A walk: a bank that fails, and everybody who loses by it
 
-This is how it goes in the code as drafted. It was read, not run.
+This is how it went in the code as first drafted. It was read, not run. Since 24 December 2026 a bank ends otherwise: its doors shut, its notes become claims, its partners are called on, and it is wound up over years (treaties 102 to 107, `crates/banks/src/fail.rs`).
 
 **The coin.** Every payment takes from one purse exactly what it puts into another, and first looks what is there. I found no step where the sum of all purses changes, and none where a purse goes below nought. What goes wrong below is not coin that vanishes. It is claims, and who is paid first.
 

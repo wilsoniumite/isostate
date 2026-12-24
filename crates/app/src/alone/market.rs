@@ -35,6 +35,8 @@ one good. Ambry makes it cheaply, Bexley at a middling cost, Corrow dearly.
   --alone          no carriers: three towns that know nothing of one another
   --only WAY       crowd (one price for all, of the day) or door (each maker's own, which stands
                    until it is a tenth off). Without it both are tried, on the same luck
+  --raw            instead: which goods of the facts are sold in a crowd, and which with a price on
+                   the door
   --shock KIND     none (the default), harvest (Ambry makes a third for half a year),
                    crowd (Corrow wants half as much again from then on), dear (making costs
                    half as much again everywhere)
@@ -69,6 +71,15 @@ struct Carrier { habit: Habit, from: usize, to: usize, there: Amount, on_the_way
 struct Week { price: Option<f64>, sold: f64, unmet: f64, short: f64, scarce: bool, came: f64 }
 
 fn try_it(args: &mut Args) -> Result<(), String> {
+    if args.flag("raw") {
+        let facts = super::setup::work_out(args)?.catalogue;
+        args.done()?;
+        for (raw, how) in [(true, "In a crowd, at the price of the day"), (false, "With a price on the door")] {
+            let names: Vec<&str> = facts.goods.iter().filter(|(id, _)| facts.find.raw[*id] == raw).map(|(_, g)| g.name.as_str()).collect();
+            println!("{how}, {} goods:\n  {}\n", names.len(), names.join(", "));
+        }
+        return Ok(());
+    }
     let weeks = args.number("weeks", 520usize)?.max(2);
     let every = args.number("every", 26usize)?.max(1);
     let shock = match args.text("shock")?.as_deref() {
