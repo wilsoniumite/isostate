@@ -421,6 +421,22 @@ impl WareLine {
     /// all that was asked for where nobody did. Whoever asks whether more is wanted here
     /// asks this.
     pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
+
+    /// What those would give who go without: pounds for a measure, and the part of them that would take it
+    /// at that. Everybody who thinks of making it asks here, at a bench or for a works.
+    ///
+    /// Their offers run from what a tenth of them would give ([`WareLine::turned_away`]) down to what it has
+    /// cost here, or `costs` to make where it was never sold, at which all of them would buy. Whoever thinks
+    /// of making it reckons with the middle of that. Where neither is known only a tenth is sure to buy.
+    pub fn would_pay(&self, costs: Option<f64>) -> Option<(f64, f64)> {
+        const SURE: f64 = market::IN_EARNEST;
+        let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
+        let was = pounds(self.price.or(self.next)).or(pounds(self.slow)).or(costs.filter(|c| *c > 0.0));
+        match (pounds(self.turned_away), was) {
+            (Some(most), Some(was)) if was < most => Some((maths::sqrt(was * most), (SURE + 1.0) / 2.0)),
+            (most, was) => most.or(was).map(|p| (p, SURE)),
+        }
+    }
 }
 
 /// What a good costs to make in a town by the cheapest way known there. None where it

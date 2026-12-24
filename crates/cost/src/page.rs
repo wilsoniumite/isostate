@@ -116,9 +116,12 @@ fn slots<T>(n: usize) -> Box<[OnceLock<T>]> {
 type Payer = (TownId, f64);
 /// A town where a good can be had, at what, and whether anybody bought it there.
 type Seller = (TownId, f64, bool);
+/// A town over an ore that nobody sells there, and what a measure of it would cost to dig.
+type Digger = (TownId, f64);
 
-/// What was paid in a town for an hour of each trade, and what each good can be had for.
-struct Rows { payers: Vec<(u32, Payer)>, sellers: Vec<(u32, Seller)> }
+/// What was paid in a town for an hour of each trade, what each good can be had for, and what lies
+/// in its ground that nobody has begun to dig for sale.
+struct Rows { payers: Vec<(u32, Payer)>, sellers: Vec<(u32, Seller)>, diggers: Vec<(u32, Digger)> }
 
 impl Rows {
     fn of(look: &Look, town: TownId) -> Rows {
@@ -127,20 +130,31 @@ impl Rows {
             let line = line(look, town, facts.find.good_ware[g])?;
             Some((g.0, (town, line.price.and(line.going).or(line.price).or(line.next)?.to_f64(), line.price.is_some())))
         };
+        let costs = crate::town::costs(look, town);
+        let digs = |g: GoodId| {
+            let c = costs.get(g.index())?;
+            facts.recipes[c.recipe?].digs?;
+            Some((g.0, (town, c.cost?.to_f64())))
+        };
+        let sellers: Vec<(u32, Seller)> = facts.goods.ids().filter_map(sells).collect();
+        let sold = |g: GoodId| sellers.binary_search_by_key(&g.0, |s| s.0).is_ok();
+        let diggers = facts.goods.ids().filter(|g| !sold(*g)).filter_map(digs).collect();
         Rows {
+            diggers,
             payers: facts.trades.ids().filter_map(|t| Some((t.0, (town, paid(look, town, t)?)))).collect(),
-            sellers: facts.goods.ids().filter_map(sells).collect(),
+            sellers,
         }
     }
 }
 
-struct Lists { payers: ByWare<Payer>, sellers: ByWare<Seller> }
+struct Lists { payers: ByWare<Payer>, sellers: ByWare<Seller>, diggers: ByWare<Digger> }
 
 impl Lists {
     fn of(look: &Look, rows: Vec<Rows>) -> Lists {
         Lists {
             payers: ByWare::of(look.facts.trades.len(), (TownId(0), 0.0), || rows.iter().flat_map(|r| &r.payers)),
             sellers: ByWare::of(look.facts.goods.len(), (TownId(0), 0.0, false), || rows.iter().flat_map(|r| &r.sellers)),
+            diggers: ByWare::of(look.facts.goods.len(), (TownId(0), 0.0), || rows.iter().flat_map(|r| &r.diggers)),
         }
     }
 }
@@ -243,13 +257,19 @@ impl Page {
         self.towns_by_ware(look).sellers.of_one(good.index())
     }
 
-    /// Both lists are made in one go. The page of wares is long and has a row for each town, so
+    /// Every town with an ore in its ground that nobody sells there, and what a measure of it would
+    /// cost to dig, by that town's page of last week.
+    pub fn diggers(&self, look: &Look, good: GoodId) -> &[Digger] {
+        self.towns_by_ware(look).diggers.of_one(good.index())
+    }
+
+    /// All lists are made in one go. The page of wares is long and has a row for each town, so
     /// it is read town by town and not once from top to bottom for each ware.
     fn towns_by_ware(&self, look: &Look) -> &Lists {
         self.towns_by_ware.get_or_init(|| Lists::of(look, look.board.towns_alive().map(|(town, _)| Rows::of(look, town)).collect()))
     }
 
-    /// Makes both lists before anybody asks. Whoever asks first would otherwise make them
+    /// Makes these lists before anybody asks. Whoever asks first would otherwise make them
     /// alone, while all others wait for them.
     pub fn make_ready(&self, look: &Look) {
         if self.towns_by_ware.get().is_none() {

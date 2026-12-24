@@ -17,7 +17,7 @@ use crate::given::*;
 use crate::memory::*;
 use base::*;
 use board::{Look, MillLine, Power, WorksState};
-use facts::{BuildKind, Measure};
+use facts::BuildKind;
 use land::Reach;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -52,7 +52,7 @@ pub fn one_more(look: &Look, reach: ReachId) -> f64 {
 
 /// Is this a wall across a valley, with turbines in it?
 pub fn is_dam(look: &Look, recipe: RecipeId, build: BuildId) -> bool {
-    look.facts.builds[build].kind == BuildKind::Water && look.facts.goods[look.facts.recipes[recipe].main()].measure == Measure::Mwh
+    look.facts.builds[build].kind == BuildKind::Water && look.facts.goods[look.facts.recipes[recipe].main()].is_current()
 }
 
 /// The best valley for one within reach of a spot, if a megawatt hour leaves so much, and nobody
@@ -112,7 +112,7 @@ fn wants(w: &Workplace, look: &Look) -> f64 {
         .map(|l| {
             let r = &look.facts.recipes[l.recipe];
             let runs = r.runs_a_year * l.size;
-            if look.facts.builds[l.build].kind == BuildKind::Water && look.facts.goods[r.main()].measure == Measure::Mwh {
+            if look.facts.builds[l.build].kind == BuildKind::Water && look.facts.goods[r.main()].is_current() {
                 // A dam runs day and night.
                 runs * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0)
             } else if matches!(l.sum.power, Power::Water) || l.sum.gross <= 0.0 {

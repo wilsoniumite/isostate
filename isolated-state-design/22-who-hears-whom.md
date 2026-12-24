@@ -1,0 +1,76 @@
+# 22. Who hears whom
+
+Nobody in the region knows everything. People know what they have lived through and what they hear from others. One reckoning says who hears whom, how much and how late, and all news goes by it: ideas, prices, finds of ore, where life is better, who does not pay, what others fear and what they hope for. The rule is the same in 1750 and in 2050. What changes is who hears whom.
+
+Stella calls it the knowledge system: "this general system for sharing information about ideas, prices, and like prospecting information for deposits and things like this". Like matter ([6](06-matter.md)) it is meant to be general: "These feel like general systems to me that I want to tune until they feel both realistic, but then beautiful emergent behavior comes out of them" (17 Dec). Words without a date on this page are hers of 24 December.
+
+## Each looks at the neighbours
+
+No community is drawn on a map and none has a list of members. "Each agent just looks at their neighbors, right? [...] you can share this kind of meta information in a way that doesn't require you to define larger groups." Where people hear much of one another, they come to know and to feel the same. Where hearing stops, a community ends. So a valley, a trade or a class becomes one by itself.
+
+Who counts as a neighbour is "a bit of who you trade with, a bit of who you're physically is near you, and then when you get the internet, I don't know, we could make a bit of everyone":
+
+| People hear | Because | 1750 | Later |
+|---|---|---|---|
+| those who live near | they meet | the village, and the next market town on market day | the same, and further as journeys take fewer hours |
+| those they trade with | carters, merchants and letters come with the goods | a few towns | as far as goods go |
+| those who moved, and their kin | whoever settles brings along what he knows, and writes home† | a few | many |
+| those a line reaches | post, telegraph, telephone, the net | nobody but by letter | anybody who has it and pays for it |
+| whoever speaks to all at once | newspaper, broadcasting | hardly anybody | everybody on the same day |
+
+- **It gives two answers for each pair: how much one hears of the other, and how late.**† A price needs the second above all, and a mood the first.
+- **Attention is one whole.**† Who hears more from afar hears less from next door. So the net does not only add to what people know. It changes whom they are like.
+- **A railway, a post and a wire need no rule of their own.** The railway shortens the hours and carries more trade. The telegraph shortens the wait. That merchants then keep less in store, and that ideas come sooner, follows from this and is written nowhere.† "This is going to make communication technology be a big deal."
+
+## What keeps people from hearing each other
+
+"You have cultures and languages, and that creates natural kind of barriers for knowledge and communication spreading [...] so that could be like Chinese to English, or it could be rich to poor."
+
+People hear those best who are like them. Labourers hear labourers and landlords hear landlords, so the rich can be calm beside a hungry street.† A mountain range needs no rule: it is hours of road. School makes it easier to take in what is strange ([13](13-ideas.md)).
+
+## What goes by it
+
+| News | Who goes by it | What comes of it |
+|---|---|---|
+| Ideas: that a thing can be done, and how | towns, works, farms, homes ([13](13-ideas.md)) | they spread along busy roads, later along wires |
+| Prices | merchants, farmers, founders ([10](10-work-and-prices.md)) | a price from afar is as old as the way it came. The gap between two towns stays open longer where news is slow |
+| Finds of ore, and dry holes | whoever looks for ore or founds a works on it ([14](14-towns-and-land.md)) | the rush begins next door |
+| Where one lives better, or goes hungry | those who think of moving ([9](09-people.md)) | people follow those who went before |
+| Who pays and who does not | whoever lends or lets others wait ([11](11-money-and-banks.md))† | a bad name goes as far as one is known |
+| What others fear and hope for | everybody who stores, spends, lends or founds | below |
+
+Only what somebody could know is passed on. What a town has not heard, it does not go by, and what it did not hear in time it goes by late. A town's own market is known there at once. The player sees everything ([18](18-the-screens.md)).
+
+## Fear and hope
+
+"If maybe your stores are fine, but if your sort of neighbor has this kind of fear, then you might absorb a bit of that." The spirit of an age is no number of its own. It is what comes of everybody listening.
+
+- **What one feels is mostly what one has lived through, and partly the mean of what one hears.** It is a mean and not a sum. Then a fright passed from town to town gets fainter on the way and dies out by itself when nobody lives through it again. Passed on whole, it would never end.†
+- **What was lived through fades,** in a firm over about ten years. Whoever went hungry as a child remembers it for life and hands a part of it on.†
+- **Fear makes people keep more:** more corn, more coin, more of whatever ran short.
+- **Hope makes them bolder.**† Whose neighbour grew rich by an ironworks thinks of one sooner, and that may end in more ironworks than anybody needs.
+
+In 1750 a hunger frightens the next valley and nobody else. Two centuries later one next door weighs much less, and a small one far off is felt a little everywhere in the same week.† Then a whole region can fill its larders at once, or begin to build at once, though nobody is much worse or better off.
+
+## What one sees
+
+"You should be able to see how knowledge is flowing" (Stella, 17 Dec).
+
+- **A map of who hears whom:** choose a town, and see whom it hears, and how old its news from there is.†
+- **A map of any one piece of news:** an idea, a price, a find, a fright, week by week on its way ([19](19-the-map-views.md)).†
+- **A card says from whom somebody has it:** "Heard of it from Blackford, by a merchant, in March."†
+
+## Signs that it works
+
+- A bad harvest in one valley raises the price of corn in the next town within weeks and in the last one much later. After the telegraph that is days everywhere.
+- With the telegraph merchants keep less in store, and nobody wrote that they should.
+- Two towns of the same size, one on a railway and one behind a range, know different things.
+- Cut a road, and what lies behind it falls behind in ideas and prices, and stays calm when the others are afraid.
+- In 1750 every valley has moods of its own. In 2000 most rise and fall together.
+
+## Open
+
+- How much each way of hearing weighs, and how quickly likeness wears off. Some of it can be looked up: how long letters took, how far people married, how an engine went from county to county.
+- Whether peoples of different language and custom live in one region, and where they come from. Until then only livelihood and distance divide people.†
+- Whether people can hear what is not so.
+- How finely it is reckoned: by town, or by town and livelihood†. Anything finer has to show that it is worth the time.

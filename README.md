@@ -129,7 +129,7 @@ the log and a file for every fault are there too.
 
 | Folder | What it holds |
 |---|---|
-| `isolated-state-design/` | What the game is. Twenty-one pages and some pictures of the earlier version. They decide |
+| `isolated-state-design/` | What the game is. Twenty-four pages and some pictures of the earlier version. They decide |
 | `crates/` | The program, one folder for each part |
 | `facts/` | Everything the world is made of and everything given about people: goods, recipes, ideas, laws, ways, crops. One more of anything is one more entry here |
 | `words/en/` | Every word the player reads. No sentence stands in the code |
@@ -154,8 +154,8 @@ ui  views  screens  sound  app
 
 ## Where to begin reading
 
-1. `isolated-state-design/01-the-game.md` and `02-principles.md`: what it is for, and the
-   rules every other page obeys.
+1. `isolated-state-design/00-the-systems.md`: the list of what the game is made of. Then `01-the-game.md`
+   and `02-principles.md`: what it is for, and the rules every other page obeys.
 2. `ARCHITECTURE.md`: how the program is divided, why, and what would be hard to change.
 3. `crates/board/src/lib.rs`: how nine parts work together without knowing each other.
 4. The `lib.rs` of any part. It is the part's door: what it knows, what it does not know,

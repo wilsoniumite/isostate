@@ -39,7 +39,8 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
                    works, farm yards, councils, or nobody. By the rules that the parts of the
                    economy go by themselves
   --hangs-on       what a land goes without: whole kinds of land by their weather, two things
-                   lacking at once, and each ore and each crop by itself
+                   lacking at once, and each ore and each crop by itself; with --year only
+                   by what is known then, where a later way round is no help yet
   --as-if-written  supposes that every good which is named and has no entry lies about for
                    the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
@@ -88,7 +89,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         return if strict && count.nobody() > 0 { Err(format!("\n{} recipes belong to nobody", count.nobody())) } else { Ok(()) };
     }
     if hangs_on {
-        hanging(facts);
+        hanging(facts, year.unwrap_or(i32::MAX));
         return Ok(());
     }
     if let Some(late) = late {
@@ -137,15 +138,17 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
 
 /// What a land loses that has everything but one thing. A thing on which much hangs, and that is
 /// not one of the great ores, mostly hides a second way that nobody wrote down.
-fn hanging(facts: &Catalogue) {
+fn hanging(facts: &Catalogue, year: i32) {
+    if year != i32::MAX { println!("With what history knew by {year}\n"); }
     let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.ids().collect(), facts.crops.ids().collect());
-    climates(facts, &ores, &crops);
-    pairs(facts, &ores, &crops);
+    climates(facts, &ores, &crops, year);
+    kindred(facts, &ores, &crops, year);
+    pairs(facts, &ores, &crops, year);
     let without_ore = ores.iter().map(|ore| (facts.ores[*ore].name.clone(), ores.iter().copied().filter(|o| o != ore).collect::<Vec<_>>(), crops.clone()));
     let without_crop = crops.iter().map(|crop| (facts.crops[*crop].name.clone(), ores.clone(), crops.iter().copied().filter(|c| c != crop).collect::<Vec<_>>()));
     let mut found: Vec<(String, Vec<String>)> = without_ore
         .chain(without_crop)
-        .map(|(name, ores, crops)| (name, matter::never_made(facts, &ores, &crops).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect()))
+        .map(|(name, ores, crops)| (name, matter::not_made_yet(facts, &ores, &crops, &known_by(facts, year)).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect()))
         .collect();
     found.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(&b.0)));
     println!("What a land goes without that has everything but this");
@@ -166,7 +169,7 @@ const LANDS: [(&str, [f64; 2], f64); 7] = [
 /// What whole kinds of land go without that have every bed of ore but those that weather makes in
 /// another climate. Rubber and bauxite both want it hot and wet, so a cool land lacks both, and
 /// nobody who takes away one thing at a time would see what that costs it.
-fn climates(facts: &Catalogue, ores: &[OreId], crops: &[CropId]) {
+fn climates(facts: &Catalogue, ores: &[OreId], crops: &[CropId], year: i32) {
     use facts::raw::Origin;
     println!("What whole kinds of land go without that have every ore a land of their kind can have");
     for (name, [coldest, warmest], rain) in LANDS {
@@ -183,14 +186,34 @@ fn climates(facts: &Catalogue, ores: &[OreId], crops: &[CropId]) {
         });
         let (grown, dug): (Vec<CropId>, Vec<OreId>) = (crops.iter().copied().filter(grows).collect(), ores.iter().copied().filter(formed).collect());
         // What is only the crop or the ore itself says nothing.
-        let lost: Vec<String> = matter::never_made(facts, &dug, &grown).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect();
+        let lost: Vec<String> = matter::not_made_yet(facts, &dug, &grown, &known_by(facts, year)).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect();
         println!("  {name:<14} {:>2} crops, {:>2} ores; without {:>3}: {}", grown.len(), dug.len(), lost.len(), lost.join(", "));
     }
     println!();
 }
 
+/// What lies in one kind of ground is lacking together: a land of old rock has no coal of any sort,
+/// and mostly no oil. What such a land goes without is another list than that of each coal alone,
+/// for which the next one stands in.
+fn kindred(facts: &Catalogue, ores: &[OreId], crops: &[CropId], year: i32) {
+    let burns = |o: &OreId| facts.goods[facts.ores[*o].good].burns.is_some();
+    let flows = |o: &OreId| matches!(facts.goods[facts.ores[*o].good].travels, facts::Travels::Tank | facts::Travels::Pipe);
+    let kinds: [(&str, Vec<OreId>); 3] = [
+        ("no coal and no peat", ores.iter().copied().filter(|o| burns(o) && !flows(o)).collect()),
+        ("no oil and no gas", ores.iter().copied().filter(|o| burns(o) && flows(o)).collect()),
+        ("none of these", ores.iter().copied().filter(burns).collect()),
+    ];
+    println!("What a land goes without that has everything but whatever burns out of the ground");
+    for (name, without) in kinds {
+        let left: Vec<OreId> = ores.iter().copied().filter(|o| !without.contains(o)).collect();
+        let lost: Vec<String> = matter::not_made_yet(facts, &left, crops, &known_by(facts, year)).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect();
+        println!("  {name:<20} {:>2} ores less; without {:>3}: {}", without.len(), lost.len(), lost.join(", "));
+    }
+    println!();
+}
+
 /// Two things that a land can do without one at a time and not both at once.
-fn pairs(facts: &Catalogue, ores: &[OreId], crops: &[CropId]) {
+fn pairs(facts: &Catalogue, ores: &[OreId], crops: &[CropId], year: i32) {
     #[derive(Clone, Copy, PartialEq)]
     enum Of { Ore(OreId), Crop(CropId) }
     let all: Vec<Of> = ores.iter().map(|o| Of::Ore(*o)).chain(crops.iter().map(|c| Of::Crop(*c))).collect();
@@ -198,7 +221,7 @@ fn pairs(facts: &Catalogue, ores: &[OreId], crops: &[CropId]) {
     let lost = |without: &[Of]| -> std::collections::BTreeSet<GoodId> {
         let ores: Vec<OreId> = ores.iter().copied().filter(|o| !without.contains(&Of::Ore(*o))).collect();
         let crops: Vec<CropId> = crops.iter().copied().filter(|c| !without.contains(&Of::Crop(*c))).collect();
-        matter::never_made(facts, &ores, &crops).into_iter().map(|x| x.0).collect()
+        matter::not_made_yet(facts, &ores, &crops, &known_by(facts, year)).into_iter().map(|x| x.0).collect()
     };
     let alone: Vec<_> = all.iter().map(|x| lost(&[*x])).collect();
     let mut found: Vec<(usize, String)> = Vec::new();

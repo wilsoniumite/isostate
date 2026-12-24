@@ -21,6 +21,10 @@ kit  drawn  scene  draw   pieces / how they look / what stands where / the graph
 ui  views  screens  sound  app
 ```
 
+**`isolated-state-design/00-the-systems.md` lists what the game is made of.** Whatever you build belongs to a
+line of it. If you need a system, a memory or a judgement that has no line there, say so in your report
+before you build one of your own.
+
 **`TREATIES.md` settles what falls between two parts.** Read it after the doors. Where it and
 some code disagree, it is right.
 
@@ -108,6 +112,17 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   takes over, a `BuildKind`), not by key, unless the design page itself names the thing.
 - **What is given is declared,** beside the rule that uses it, with `base::givens!`, a unit,
   an honest mark and a source. A bare number in a rule must be arithmetic or geometry.
+- **Meant, promised and had are three things.** Only what is had can be eaten, spent or lent. Of 104 faults
+  sorted on 24 December 2026 (`.claude/reports/systems_tried.md`) fourteen counted one of the others as had:
+  a wage that was promised, coin kept for somebody else, a sale before the yarn was paid. Give a figure
+  the word it deserves.
+- **The first day has no rules of its own.** Eighteen of those faults sat in the plan of the first day, where it guessed
+  what a part could have been asked. Whoever lays out a clerk, a field or a loan calls the function by
+  which that is decided on every other day.
+- **When a town begins or ends, everything told by town goes along:** larders, purses, stores, places at work,
+  leases, fields, the births of the year. Twelve faults, and thousands of dead, were something that stayed behind.
+- **Do not let a run wait for a trifle.** A run in the books does as much as its scarcest thing allows. Things that do
+  not need one another are runs of their own, and what only wears out is not waited for (`cost::needed`).
 - **Say it in keys.** No sentence for the player in the code: `Said::new("works.closed.no_buyers")`
   with its arguments. Write the English for every key you use into `words/en/<crate>.toml`,
   flat, one line each: `"works.closed.no_buyers" = "Closed: nobody bought its {0}"`. A term

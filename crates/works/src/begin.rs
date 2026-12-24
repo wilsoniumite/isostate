@@ -160,7 +160,6 @@ impl Works {
             self.works[works].coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
         }
         p.before = inside;
-        let town = p.town;
         let mines = mines
             .into_iter()
             .enumerate()
@@ -168,10 +167,10 @@ impl Works {
                 let key = self.works[works].key.and(77 + n as u64);
                 let small = step.hands < look.given(&SEEN_FROM);
                 let mind = self.works[works].mind;
-                let id = self.new_works(firm, town, step.good, step.at, small, key, mind, look, tray);
+                let id = self.new_works(firm, step.town, step.good, step.at, small, key, mind, look, tray);
                 let m = &mut self.works[id];
                 m.lode = step.lode;
-                if m.has_ground() { m.road = road::look_up(look, step.at, town, step.good); }
+                if m.has_ground() { m.road = road::look_up(look, step.at, step.town, step.good); }
                 m.coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
                 self.name_mine(id, look);
                 (id, step)
@@ -327,18 +326,27 @@ impl Works {
         let main = (bill - steps).max(bill * 0.05);
         let part = |cost: f64| Coin::from_f64(walls * (cost / bill.max(1e-9)).min(1.0));
 
-        let mut rest = had;
+        // What stays with the works, and what of all of it is not spoken for yet.
+        let (mut rest, mut free) = (had, had);
         for (id, step) in &b.mines {
             let m = &mut self.works[*id];
             let Some(theirs) = m.purse else { continue };
-            let own = part(step.bill).min(rest);
-            rest -= own;
-            m.pledged += own;
-            tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: own, why: Why::Moved });
+            // Nobody lends a pound or two. What would be left to borrow of so small a pit whoever founds
+            // it pays himself, or it would wait for ever for the rest of its ladders.
+            let own = part(step.bill);
+            let small = step.bill - own.to_f64() < cost::least_loan(look, step.town, facts::LoanKind::Venture);
+            let own = if small { Coin::from_f64(step.bill) } else { own }.min(free);
+            free -= own;
+            let stock = Coin::from_f64(step.stock).min(free);
+            free -= stock;
+            rest -= stock;
+            m.pledged += stock;
+            tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: stock, why: Why::Moved });
             let onto = (!m.has_ground()).then_some(*id);
             let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), deep_m: step.lode.map_or(0.0, |l| l.depth_m), onto };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
-            let plan = Plan { for_whom: Party::Works(*id), purse: theirs, town: p.town, what, plot: None, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
+            // The works that wants the ore pays for the pit, and adds to it when it comes out dearer.
+            let plan = Plan { for_whom: Party::Works(*id), purse, town: step.town, what, plot: None, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
             tray.call(Call::Build(Box::new(plan)));
         }
         tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: purse, most: rest, why: Why::Moved });

@@ -20,6 +20,31 @@ each in the code first: some were done by their owner in the same hour.
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
+  without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
+  offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
+  in 1750. (c) Horses in front of carriers' carts and the teams of the farms eat oats and nothing else, so a land where no oats grow
+  has them dear; coaches and posts have a second fodder. (d) A thing that is bought by councils (school laptops, scanners, carts for
+  night soil) or by families for a bench at home is no first outfit yet: `state` and `people/making.rs` buy it as they wear it out.
+  (e) A works that waits for the whole of its outfit lives on its coin meanwhile, and one that founded for servers which nobody makes shuts
+  when it has none left. (f) In a country of 1950 warm water lies in the streets of half of the towns. In history that was so in few
+  countries then: the first day goes by what would have paid by that year, and nobody was too poor in councils or coin to begin.
+  (g) The generations after 2026 (`knowing::AFTER_TODAY`) are guesses in kind as well as in number: layered solar cells, stacked chips, three steps of
+  AI models. (h) Pits are now opened under other towns for the works that want their ore (borax, fluorite and barite were seen), but several
+  firms that begin in one spring each dig a pit of their own, since none of them sees what the others have only begun; and they close
+  with the works that they were dug for. (i) Bones broken or ground for the fields, as in Yorkshire
+  before 1842, were taken back: what falls off beside something else has no more of itself, and the plan of a first day in 1850 bid for
+  bones until they cost fourteen million hours a tonne, with no potatoes in the ground. They still go into superphosphate, glue and
+  matches. Whoever mends the plan (`works/usual.rs`, `new_and_plain`: a part of all goes by the old way whatever that costs)
+  can put them back. (j) The rounds of that plan (`world/begin.rs`) stopped as soon as the ground was let for as much as there is of it, three times running.
+  In 1900 that was so after five rounds with orchards everywhere and no corn, and in a trial more than half of the people were gone within a year. Now they
+  go on until the fields bear half of what is eaten. And people were parted between fields and towns by a plan of fourteen rounds, in which the fields of 1950
+  bore an eighth of what is eaten: so a seventh of the hands were lacking there from the first day. Now that plan goes to its end as well, and the
+  second goes on from it. (k) For some ten rounds nobody grows corn at all, since wool, tallow and eggs fetch thousands of hours by then: the plan finds its way out by itself, but whoever
+  mends the prices of what the ground limits saves a third of an opening. (l) Smoke is never washed: a station that does it pays more for its coal and its limestone than the gypsum
+  brings, and no law asks for it (`flue_gas_washing`). It belongs to the laws on foul air. (m) Current that a recipe names itself (`electric_kwh`: light, chemistry, but also the
+  sorting machines of a post office) still stops everything: without current a post office of 1950 sends nothing. What hands can go on with is what stands as `power_kwh` and the work of
+  helpers.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
@@ -700,6 +725,12 @@ well:
   things: how much of the region is lived, and that the land is cut open.
 
 ## What the player has now, and where it is thin (23 December 2026)
+
+* **Settlers from over the sea may go** (Stella, 24 December: "I kind of want to remove settlers generally"; a wish and not yet an order). Then nobody sails away either, who takes his coin out of the country (`people/passing.rs`).
+  One thing first, once people really eat: does empty land fill by its own children? In one run of two years (one kind of luck, eaten for nothing) some 4,000 people on new land had 141 births and 116 deaths in a year, 35 and 29 in a thousand;
+  at that pace they are some 26,000 after three hundred years. The American colonies doubled in about 25 years, mostly by their own children (from memory). If births do not answer to good empty land, settlers have been hiding it.
+* **The two limits on a wage are on no screen** (24 December). Stella's paper: a wage stands between what a machine would cost that does the same and what one could live on without the work. `Hour::gives_way_at` (`cost/src/lib.rs`)
+  knows the first and nobody reads it. A line on the card of a trade and of a town would show where each kind of work stands between the two.
 
 * A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it

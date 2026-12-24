@@ -105,7 +105,12 @@ impl<'a> Names<'a> {
     fn recipe(&self, id: RecipeId) -> Option<String> {
         let f = self.facts?;
         let r = f.recipes.get(id)?;
-        let chosen: Vec<String> = facts::load::way_name(&r.name).split('+').skip(1).map(|m| self.key("material", m)).collect();
+        // A metal that was chosen, or what it does without: "without phosphate rock".
+        let one = |m: &str| match m.strip_prefix("without_") {
+            Some(good) => self.say(Said::new("name.recipe.without").with(Arg::Name(self.key("good", good)))),
+            None => self.key("material", m),
+        };
+        let chosen: Vec<String> = facts::load::way_name(&r.name).split('+').skip(1).map(one).collect();
         let mut key = facts::load::plain_name(&r.name);
         let way = loop {
             let full = format!("recipe.{key}");

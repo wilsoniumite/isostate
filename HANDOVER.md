@@ -6,7 +6,9 @@ this is yours just as much as it is mine."
 
 1. Read `ROADMAP.md` first: the one question (features or tuning?), the list of gaps, the last
    zoom-out. Then `ARCHITECTURE.md`, `TREATIES.md`, `BUILDERS.md`, and `TOY.md`.
-2. The design is `isolated-state-design/`. Her words in quotation marks decide.
+2. The design is `isolated-state-design/`; its page 0 lists the systems the game is made of, and whatever is new
+   gets a place there first. Her words in quotation marks say what she wants and why; they are hunches to be tested
+   and no laws. Question them, and tell her when a test goes against one (24 December).
 3. `git log`, `git status` and `git worktree list` say what is under way. Builders work in
    worktrees on branches of their own; you merge. **Nothing is pushed anywhere without her word.**
 4. After every compaction, and before calling a stage done, run the workflow `zoom-out`
@@ -45,14 +47,13 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), and ice, ditches, lakes, buses and fish. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, and a second way for every need. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 14:52 |
+| Piece | Copy | Branch | State at 15:44 |
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | three investigators, a builder after them |
 | merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
 | ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
-| no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
@@ -68,8 +69,8 @@ Before a version is packed, live a full year from 1800, 1900 and 1990 on several
 every smoke test and starved a country of 1900, since the test lives a month.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `one_store` and `own_masters` (after `feeds_itself`, same files), `bold_founders` (after `every_need`), `gaps_close`,
-`every_need`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `feeds_itself`, then `who_hears` (page 22 of the design), then `one_store` and `bold_founders`, which need it (Stella's order); `own_masters` (same files as `feeds_itself`), `coin_at_work` (B8 of `ROADMAP.md`), `gaps_close`,
+`learned_losses` (with the home of judgements, needs nothing else), `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.

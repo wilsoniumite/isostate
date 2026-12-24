@@ -199,6 +199,8 @@ pub struct Help {
     /// there can do.
     pub wants: f64,
     pub there: f64,
+    /// It stands in for nobody's hands: the work is done with it or not at all ([`crate::machine::kept`]).
+    pub must: bool,
 }
 
 /// The way from a gate to the middle of the town, for loads.

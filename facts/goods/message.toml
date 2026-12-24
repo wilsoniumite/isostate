@@ -268,9 +268,9 @@ water_m3 = 800
 wears = { graphite = 0.1, stainless_steel = 0.02 }
 days = 20
 knows = ["transistor", "ammonia_from_air"]
-instead = { graphite = { takes = { carbon_electrodes = 0.12 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.12 } }, stainless_steel = { takes = { steel = 0.03, glass = 0.004 } }, coke = { takes = { charcoal = 2.76 } } }
 mark = "unchecked"
-source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn"
+source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn. Where there is no stainless steel the columns are of plain steel, which dry gas leaves alone, and of glass at the clean end: a guess. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[good]]
 key = "solar_silicon"
@@ -297,9 +297,9 @@ water_m3 = 200
 wears = { graphite = 0.04, stainless_steel = 0.005 }
 days = 8
 knows = ["solar_cell", "computer_works"]
-instead = { graphite = { takes = { carbon_electrodes = 0.05 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.05 } }, stainless_steel = { takes = { steel = 0.0075, glass = 0.001 } }, coke = { takes = { charcoal = 1.84 } } }
 mark = "unchecked"
-source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside"
+source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside. Columns without stainless steel as for electronic_silicon.crystal. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "solar_silicon.refrozen"
@@ -313,7 +313,7 @@ runs_a_year = 1200
 wears = { graphite = 0.09, stainless_steel = 0.003 }
 days = 9
 knows = ["solar_cell", "computer_works", "arc_furnace"]
-instead = { graphite = { takes = { carbon_electrodes = 0.11 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.11 } }, stainless_steel = { takes = { steel = 0.005 } } }
 mark = "unchecked"
 source = "from memory of trials in Japan and Norway about 2000 to 2010: silicon of the arc furnace stirred under lime slag, boiled in a vacuum and frozen twice from one end, so that what is foreign gathers at the other. Clean enough for solar cells and never for chips"
 
@@ -325,8 +325,8 @@ parts = [
   { key = "walls", asks = { wall_mill = 2600 }, grows = "skin", years = 50 },
   { key = "roof", goods = { sheet_tinplate = 56 }, asks = { roof_hall = 7000 }, grows = "volume", years = 40 },
   { key = "arc furnace", goods = { firebrick = 160, steel = 90, copper = 6, transformer = 40 }, grows = "volume", years = 15 },
-  { key = "columns, bells and pipes", goods = { stainless_steel = 260, steel = 300, machinery = 120, pumps = 40 }, asks = { vessel_pressure = 600 }, grows = "skin", years = 15 },
-  { key = "crystal pullers and saws", goods = { machinery = 260, stainless_steel = 60, copper_wire = 10 }, grows = "volume", years = 12 },
+  { key = "columns, bells and pipes", goods = { stainless_steel = 260, steel = 300, machinery = 120, pumps = 40 }, asks = { vessel_pressure = 600 }, instead = { stainless_steel = { takes = { steel = 380, glass = 25 } } }, grows = "skin", years = 15 },
+  { key = "crystal pullers and saws", goods = { machinery = 260, stainless_steel = 60, copper_wire = 10 }, instead = { stainless_steel = { takes = { steel = 80, copper = 12 } } }, grows = "volume", years = 12 },
 ]
 hours = { tending = 220000, judging = 60000 }
 craft = "fitter"
@@ -340,7 +340,7 @@ crew = { tending = 40000, judging = 20000 }
 knows = ["transistor"]
 storeys = [1, 3]
 mark = "chosen"
-source = "taken from a chemical works of its throughput; no such works was looked up"
+source = "taken from a chemical works of its throughput; no such works was looked up. Without stainless steel the columns are of plain steel and glass: a guess"
 
 [[good]]
 key = "transistor"
@@ -421,6 +421,34 @@ knows = ["integrated_circuit", "computer_works"]
 mark = "unchecked"
 source = "15 square millimetres each"
 
+[[recipe]]
+key = "integrated_circuit.fine"
+makes = { integrated_circuit = 1 }
+takes = { electronic_silicon = 0.000000021, copper = 0.0000004, polyethylene = 0.0000006, gold = 0.0000000004 }
+hours = { tending = 0.008, judging = 0.0006 }
+craft = "machine_hand"
+electric_kwh = 0.14
+plant = "chip_plant"
+runs_a_year = 1600000000
+water_m3 = 0.0007
+knows = ["fine_chips", "integrated_circuit"]
+mark = "unchecked"
+source = "the same circuit in lines half as wide: 7 square millimetres, of a slice with 1.8 times the room. Slices of 200 mm came in 1992 and of 300 mm in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026). The rest reckoned from the area, a guess"
+
+[[recipe]]
+key = "integrated_circuit.wide"
+makes = { integrated_circuit = 1 }
+takes = { electronic_silicon = 0.000000009, copper = 0.0000004, polyethylene = 0.0000005, gold = 0.0000000003 }
+hours = { tending = 0.0025, judging = 0.0003 }
+craft = "machine_hand"
+electric_kwh = 0.075
+plant = "chip_plant"
+runs_a_year = 4500000000
+water_m3 = 0.0004
+knows = ["wide_wafers", "fine_chips"]
+mark = "unchecked"
+source = "3 square millimetres, and carried from machine to machine under the roof with nobody near. Slices of 200 mm came in 1992 and of 300 mm in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026), and the second change took 30 to 40 in 100 off what a chip costs (the same page, which gives no source for it). A circuit that only has to do what it always did stays with such lines: the finest are for others"
+
 [[good]]
 key = "memory_chip"
 family = "message"
@@ -446,6 +474,48 @@ water_m3 = 0.0064
 knows = ["integrated_circuit"]
 mark = "unchecked"
 source = "80 square millimetres each"
+
+[[recipe]]
+key = "memory_chip.fine"
+makes = { memory_chip = 1 }
+takes = { electronic_silicon = 0.00000024, copper = 0.0000003, polyethylene = 0.0000006, gold = 0.0000000005 }
+hours = { tending = 0.015, judging = 0.0025 }
+craft = "machine_hand"
+electric_kwh = 1.4
+plant = "chip_plant"
+runs_a_year = 190000000
+water_m3 = 0.0068
+knows = ["fine_chips", "integrated_circuit"]
+mark = "unchecked"
+source = "still 80 square millimetres, since it is as much memory as its year can put on them; but more of them at once on slices of 200 mm. A gigabyte got cheaper by some 36 in 100 a year, ten times in five years (AI Impacts, from the prices kept by J. C. McCallum, as quoted by a search of 24 December 2026): that is in what a chip holds, and not here"
+
+[[recipe]]
+key = "memory_chip.wide"
+makes = { memory_chip = 1 }
+takes = { electronic_silicon = 0.00000021, copper = 0.0000003, polyethylene = 0.0000006, gold = 0.0000000004 }
+hours = { tending = 0.005, judging = 0.002 }
+craft = "machine_hand"
+electric_kwh = 1.6
+plant = "chip_plant"
+runs_a_year = 360000000
+water_m3 = 0.007
+knows = ["wide_wafers", "fine_chips"]
+mark = "unchecked"
+source = "70 square millimetres on slices of 300 mm. Slices of 200 mm came in 1992 and of 300 mm in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026). The rest reckoned from the area, a guess"
+
+[[recipe]]
+key = "memory_chip.stacked"
+makes = { memory_chip = 1 }
+takes = { electronic_silicon = 0.00000012, copper = 0.0000003, polyethylene = 0.0000004, gold = 0.0000000002 }
+hours = { tending = 0.003, judging = 0.0015 }
+craft = "machine_hand"
+electric_kwh = 1.1
+plant = "chip_plant"
+runs_a_year = 600000000
+water_m3 = 0.004
+knows = ["stacked_chips", "short_light"]
+mark = "chosen"
+source = "layers of memory built one over another instead of beside each other: a guess at what comes after the lines cannot get any finer"
 
 [[good]]
 key = "microprocessor"
@@ -473,6 +543,34 @@ knows = ["microprocessor"]
 mark = "unchecked"
 source = "150 square millimetres each, spoiled ones counted; judging is each chip's share of drawing it"
 
+[[recipe]]
+key = "microprocessor.fine"
+makes = { microprocessor = 1 }
+takes = { electronic_silicon = 0.00000018, copper = 0.0000009, polyethylene = 0.000003, gold = 0.0000000008 }
+hours = { tending = 0.018, judging = 0.012 }
+craft = "machine_hand"
+electric_kwh = 1.2
+plant = "chip_plant"
+runs_a_year = 190000000
+water_m3 = 0.006
+knows = ["fine_chips", "microprocessor"]
+mark = "unchecked"
+source = "one that minds a machine and need not get any cleverer: 60 square millimetres in finer lines. Slices of 200 mm came in 1992 and of 300 mm in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026). The rest reckoned from the area, a guess"
+
+[[recipe]]
+key = "microprocessor.wide"
+makes = { microprocessor = 1 }
+takes = { electronic_silicon = 0.00000007, copper = 0.0000008, polyethylene = 0.0000025, gold = 0.0000000006 }
+hours = { tending = 0.005, judging = 0.006 }
+craft = "machine_hand"
+electric_kwh = 0.55
+plant = "chip_plant"
+runs_a_year = 600000000
+water_m3 = 0.0028
+knows = ["wide_wafers", "fine_chips", "microprocessor"]
+mark = "unchecked"
+source = "22 square millimetres on slices of 300 mm. Slices of 200 mm came in 1992 and of 300 mm in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026). The rest reckoned from the area, a guess"
+
 [[good]]
 key = "processor"
 family = "message"
@@ -499,6 +597,34 @@ knows = ["microprocessor", "desk_computer", "numbered_tools"]
 mark = "unchecked"
 source = "400 square millimetres each, counted two and a half times for its many layers"
 
+[[recipe]]
+key = "processor.wide"
+makes = { processor = 1 }
+takes = { electronic_silicon = 0.0000009, copper = 0.00002, polyethylene = 0.00001, gold = 0.0000000015 }
+hours = { tending = 0.05, judging = 0.3 }
+craft = "machine_hand"
+electric_kwh = 15
+plant = "chip_plant"
+runs_a_year = 18000000
+water_m3 = 0.07
+knows = ["wide_wafers", "fine_chips", "desk_computer"]
+mark = "unchecked"
+source = "as large as ever, since it is as clever as its year allows, but on slices of 300 mm with wires of copper. Slices of 200 mm came in 1992 and of 300 mm in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026). The rest a guess"
+
+[[recipe]]
+key = "processor.short_light"
+makes = { processor = 1 }
+takes = { electronic_silicon = 0.0000006, copper = 0.00002, polyethylene = 0.00001, gold = 0.000000001 }
+hours = { tending = 0.035, judging = 0.35 }
+craft = "machine_hand"
+electric_kwh = 24
+plant = "chip_plant"
+runs_a_year = 26000000
+water_m3 = 0.08
+knows = ["short_light", "wide_wafers", "desk_computer"]
+mark = "unchecked"
+source = "drawn with light so short that air swallows it, in fewer steps than the old light would take. From lines of 28 nanometres to those of 2 a slice takes 3.46 times the electricity and 2.3 times the water (imec, The environmental footprint of logic CMOS technologies, read 24 December 2026). The areas are a guess: two thirds of processor.wide"
+
 [[good]]
 key = "ai_accelerator"
 family = "message"
@@ -506,6 +632,7 @@ measure = "piece"
 weight_kg = 2
 bulk_m3 = 0.003
 travels = "boxed"
+lasts_years = 5
 common = 2023
 wikipedia = "Neural processing unit"
 mark = "unchecked"
@@ -525,6 +652,21 @@ days = 90
 knows = ["ai_accelerator"]
 mark = "unchecked"
 source = "from memory: 800 square millimetres, much of it spoiled, over eighty layers; judging is each one's share of drawing it and of its programs. What it sold for in 2023 was ten times its cost"
+
+[[recipe]]
+key = "ai_accelerator.short_light"
+makes = { ai_accelerator = 1 }
+takes = { electronic_silicon = 0.00001, copper = 0.0014, aluminium = 0.0003, polyethylene = 0.0002, gold = 0.00000002, memory_chip = 80, integrated_circuit = 60 }
+hours = { tending = 3.5, judging = 16 }
+craft = "machine_hand"
+electric_kwh = 650
+plant = "chip_plant"
+runs_a_year = 480000
+water_m3 = 3.0
+days = 90
+knows = ["short_light", "ai_accelerator"]
+mark = "unchecked"
+source = "From lines of 28 nanometres to those of 2 a slice takes 3.46 times the electricity and 2.3 times the water (imec, The environmental footprint of logic CMOS technologies, read 24 December 2026). Many more are made of one drawing, so each bears less of it: a guess. What it does better stands with ai_work"
 
 # ================================================================ sets
 
@@ -951,8 +1093,9 @@ runs_a_year = 2.5
 wears = { tools = 4 }
 days = 500
 knows = ["satellite"]
+instead = { titanium = { takes = { aluminium = 3, steel = 1.5 } } }
 mark = "unchecked"
-source = "from memory: 100 to 200 million dollars, half of it the rocket; its oxygen is taken from the air"
+source = "from memory: 100 to 200 million dollars, half of it the rocket; its oxygen is taken from the air. Tanks and frames can be of aluminium and steel and weigh more, as the first ones did"
 
 [[recipe]]
 key = "satellite.landed_rocket"
@@ -995,8 +1138,9 @@ plant = "electronics_hall"
 runs_a_year = 840
 days = 10
 knows = ["optical_fibre"]
+instead = { coke = { takes = { charcoal = 0.575 } } }
 mark = "unchecked"
-source = "from memory: glass laid down out of a vapour, then drawn thin as a hair"
+source = "from memory: glass laid down out of a vapour, then drawn thin as a hair. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[good]]
 key = "network_gear"

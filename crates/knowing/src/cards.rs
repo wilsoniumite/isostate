@@ -30,6 +30,7 @@ pub(crate) fn idea(k: &Knowing, look: &Look, id: IdeaId) -> Option<Card> {
         for w in &waits {
             match w {
                 Waits::Held => blocks.push(fact("knowing.idea.state", Value::Said(Said::new("knowing.idea.held")))),
+                Waits::Never => blocks.push(fact("knowing.idea.state", Value::Said(Said::new("knowing.idea.never")))),
                 Waits::Year(y) => blocks.push(fact("knowing.idea.state", Value::Said(Said::new("knowing.idea.too_early").with(Arg::Year(*y))))),
                 _ => {}
             }
@@ -82,7 +83,7 @@ pub(crate) fn idea(k: &Knowing, look: &Look, id: IdeaId) -> Option<Card> {
         if heads > 0.0 { blocks.push(number("knowing.idea.quicker", coming::by_study(look, who.iter().sum(), heads), Unit::Ratio)); }
     }
     if heads > 0.0 { blocks.push(number("knowing.idea.reads", read / heads, Unit::Share)); }
-    blocks.push(fact("knowing.idea.year", Value::Number(coming::year_of(k, look, id) as f64, Unit::Year)));
+    if let Some(year) = coming::year_of(k, look, id) { blocks.push(fact("knowing.idea.year", Value::Number(year as f64, Unit::Year))); }
     if !idea.after.is_empty() {
         let to = idea.after.iter().map(|a| (Thing::Idea(*a), None)).collect();
         blocks.push(Block::Links { term: Word::new("knowing.idea.after"), to });

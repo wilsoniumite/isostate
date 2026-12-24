@@ -6,7 +6,7 @@ use crate::place::{climate, east_north, rain_of, v3, warmth_of};
 use crate::{Bed, Climate, Planet, Region, RegionCard, Water};
 use base::geo::Bounds;
 use base::*;
-use facts::{Catalogue, Limits, Measure};
+use facts::{Catalogue, Limits};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
@@ -220,7 +220,7 @@ fn can_be_made(all: &Catalogue, ores: &Table<OreId, bool>) -> Table<GoodId, bool
             can[g] = true;
         }
     }
-    let current: Vec<GoodId> = all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect();
+    let current: Vec<GoodId> = all.goods.iter().filter(|(_, g)| g.is_current()).map(|(id, _)| id).collect();
     let mut raised: Table<BuildId, bool> = Table::filled(all.builds.len(), false);
     let mut waiting: Vec<RecipeId> = all.recipes.iter().filter(|(_, r)| !r.forbidden).map(|(id, _)| id).collect();
     loop {

@@ -14,7 +14,7 @@ A fact stands on one page, and the others point to it. Where two pages disagree,
 
 | Mark | Meaning |
 |---|---|
-| "Quotation marks" (Stella, 21 Dec) | Her own words, with their date in 2026. Many were spoken, and they are left as she said them. They decide |
+| "Quotation marks" (Stella, 21 Dec) | Her own words, with their date in 2026. Many were spoken, and they are left as she said them. They say what she wants and why. They are hunches to be tested and no laws: how a thing is done may always be questioned, and a test that goes against one is told to her (Stella, 24 Dec: "It's always really important to not let that happen, and to really question me") |
 | No mark | Settled over the course of the project, mostly in pages written by Claude, an AI model, and in versions that Stella played. She has not weighed every sentence |
 | † | An idea of Claude's, added while writing this set. Nobody has agreed to it yet. It may be struck out |
 | **Open** | Not decided. The builder may propose |
@@ -25,6 +25,7 @@ The lists called "Signs that it works" are Claude's throughout.
 
 | | | |
 |---|---|---|
+| 0 | [The systems](00-the-systems.md) | The list of what the game is made of. Whatever is new gets its place here first (draft, under review) |
 | 1 | [The game](01-the-game.md) | What it is, what one does in it, what comes in the first release and what after |
 | 2 | [Principles](02-principles.md) | The rules every other page obeys |
 | | **The world** | |
@@ -43,6 +44,8 @@ The lists called "Signs that it works" are Claude's throughout.
 | 13 | [Ideas](13-ideas.md) | When and where a thing becomes known |
 | 14 | [Towns and land](14-towns-and-land.md) | How towns begin, grow and empty; rent; the frontier; finding ores |
 | 15 | [Three hundred years](15-three-hundred-years.md) | The eras, and the starts |
+| 22 | [Who hears whom](22-who-hears-whom.md) | How ideas, prices, finds, fear and hope get from one to another |
+| 23 | [How people judge](23-how-people-judge.md) | The tools that all who decide can share, and what each brings along |
 | | **What one sees** | |
 | 16 | [The look](16-the-look.md) | The diorama, light, seasons, motion, sound |
 | 17 | [The assets](17-the-assets.md) | The lists |

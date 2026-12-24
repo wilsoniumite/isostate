@@ -13,7 +13,7 @@
 use crate::given::{BRIDGE_M, KEEPS, YEAR_HOURS};
 use crate::power::{Mover, movers};
 use base::*;
-use facts::{Build, BuildKind, Catalogue, FarmWork, Grows, HAND_KW, Helper, Hours, Lies, Measure, Task};
+use facts::{Build, BuildKind, Catalogue, FarmWork, Grows, HAND_KW, Helper, Hours, Lies, Task};
 use std::collections::BTreeMap;
 
 pub(crate) const TASKS: usize = 5;
@@ -249,7 +249,7 @@ impl Packed {
         }
 
         packed.mason = all.trade("mason").or(usual[Task::Tending as usize]);
-        packed.current = all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect();
+        packed.current = all.goods.iter().filter(|(_, g)| g.is_current()).map(|(id, _)| id).collect();
         packed.fodder = fodder(all, givens);
         packed.movers = movers(all, givens);
         packed.order = order(all);
