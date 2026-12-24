@@ -194,6 +194,7 @@ base::givens! { pub GIVENS:
 
     // Pieces of ways, where their entries do not say it themselves
     /// How far a lock lifts a boat.
+    ROPE_M = 600.0, "m", WorkedOut, "the slope for which the rope incline of facts/builds/ways.toml is written";
     LOCK_M = 2.5, "m", ReadBefore, "29 locks for 237 feet at Caen Hill are 2.49 m each (Wikipedia); the lock of facts/builds/ways.toml is written for as much";
     /// How high something stands that carries a way.
     BRIDGE_M = 8.0, "m", Chosen, "over a river with room for boats";

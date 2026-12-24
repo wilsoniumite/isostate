@@ -266,6 +266,27 @@ fn signals(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, 
 fn helpers(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, of: Thing) {
     const OVER_M: f64 = 700.0;
     let year = here.year;
+    // Where the way itself says that there is a rope, its engine stands at the head of that slope.
+    let ropes: Vec<&ways::Piece> = link.pieces.iter().filter(|p| p.what == ways::PieceWhat::Rope).collect();
+    if !ropes.is_empty() {
+        for p in ropes {
+            let (a, c) = (p.from_m as f64, p.to_m as f64);
+            let head = if course.level(a) > course.level(c) { a } else { c };
+            let (at, angle) = course.at(head);
+            let [_, deep] = takes(b, &PieceWhat::Way(WayPart::WindingHouse));
+            // On whichever side there is room, and else at the end of the rails.
+            let sides = [QUARTER, -QUARTER].map(|q| at.step(angle + q, half + deep / 2.0 + 3.0));
+            let free = |s: &Spot| {
+                let around = Around::of(here, &Bounds::of(&[*s]).grown(60.0));
+                around.is_free(here.sight, at.toward(*s, 0.5), *s, &|s| if s.of == super::around::Runs::Link(link_of(of)) { 0.0 } else { all_of(s) })
+            };
+            let spot = sides.into_iter().find(|s| free(s)).unwrap_or(sides[0]);
+            let faces = toward(spot, at);
+            Item::new(PieceWhat::Way(WayPart::WindingHouse), spot, faces, of).turn(turn_of(luck(link.key, "the engine of the rope"))).level(course.level(head)).put(b);
+            smoke(b, spot, course.level(head), 13.9, Ink::Smoke, 0.4);
+        }
+        return;
+    }
     if !(1825..1970).contains(&year) || course.long < OVER_M * 1.5 { return; }
     let n = ((course.long - OVER_M) / 200.0).ceil() as usize;
     let steepest = (0..=n).map(|i| (course.long - OVER_M) * i as f64 / n.max(1) as f64).map(|m| (m, (course.level(m + OVER_M) - course.level(m)) as f64 / OVER_M)).max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));

@@ -84,6 +84,7 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
     let waits: f64 = l.pieces.iter().map(|p| match p.what {
         PieceWhat::Ferry => FERRY_KM.value,
         PieceWhat::Ford => FORD_KM.value,
+        PieceWhat::Rope => ROPE_KM.value,
         _ => 0.0,
     }).sum();
     let (up, down) = if forth { (l.climb_m[0], l.climb_m[1]) } else { (l.climb_m[1], l.climb_m[0]) };

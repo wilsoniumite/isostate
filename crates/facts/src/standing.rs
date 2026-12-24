@@ -484,7 +484,7 @@ fn law(l: &mut raw::Law, lost: &mut Vec<String>) -> Stands {
 // ---------------------------------------------------------------- ways and land
 
 /// What can carry a way over and through.
-const CROSSINGS: [&str; 5] = ["bridge", "viaduct", "tunnel", "lock", "ferry"];
+const CROSSINGS: [&str; 6] = ["bridge", "viaduct", "tunnel", "lock", "ferry", "rope"];
 
 /// What a herd gives beside goods: its pull. It is no good, because nobody buys it apart
 /// from the animal; whoever ploughs or carts reckons with the animal.

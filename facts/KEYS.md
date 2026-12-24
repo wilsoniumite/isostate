@@ -76,7 +76,7 @@ Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_
 Public: `church` `market_hall` `school` `high_school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`
 `gas_main_metre` `sewer_metre` `street_wire_metre` `telephone_line_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
-`tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one)
+`tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `rope_incline`(one) `airfield`(one)
 Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a hectare) `river_wall_metre` `borehole_metre`
 
 ## Ideas, by craft (design page 13 has the years)

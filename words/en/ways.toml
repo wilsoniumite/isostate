@@ -15,6 +15,8 @@
 "tip.ways.piece.tunnel" = "Dug where going through is cheaper than going round or over, all the loads to come counted in. How deep it lies hardly matters."
 "ways.piece.lock" = "Lock"
 "tip.ways.piece.lock" = "A chamber between two gates that lifts a boat or lets it down. Each boat takes a chamber full of water with it."
+"ways.piece.rope" = "Slope with a rope"
+"tip.ways.piece.rope" = "Too steep for a train. An engine at the top winds the wagons up on a rope, a few at a time, and lets the empty ones down."
 "ways.piece.ford" = "Ford"
 "tip.ways.piece.ford" = "Shallow water that carts wade through. In high water they wait."
 "ways.piece.ferry" = "Ferry"

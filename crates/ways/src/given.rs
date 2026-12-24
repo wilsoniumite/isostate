@@ -99,6 +99,10 @@ base::givens! { pub GIVENS:
     /// Earth is wheeled no further along a line than this. Beyond, a cutting is tipped beside it
     /// and a bank dug from the fields at its foot.
     HAUL_M = 540.0, "m", WorkedOut, "a cubic metre tipped and another brought are twice 1.8 t at 1.5 h/t; wheeling one takes an hour for each 100 m (land/src/given.rs)";
+    /// The steepest slope up which wagons are wound on a rope.
+    ROPE_STEEPEST = 0.25, "ratio", Unchecked, "from memory: most inclines of the Stockton and Darlington and of the Cromford and High Peak line rose by one in eight to one in thirty, those of quarries by one in four and more";
+    /// What it takes to hang a train on the rope and to put it together again, as kilometres of line.
+    ROPE_KM = 4.0, "km", Chosen, "a guess: some twenty minutes at the pace of an early goods train, at both ends together";
     /// Metres between water and the way over it.
     CLEAR_M = 4.0, "m", Chosen, "room for a flood; a boat with its mast down";
     /// How far a bridge goes on over each bank.

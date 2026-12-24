@@ -311,7 +311,7 @@ const COIN_STATE: f64 = 100_000.0;
 fn needed(facts: &Catalogue, kind: WayKindId) -> Vec<IdeaId> {
     let k = &facts.way_kinds[kind];
     let mut all: Vec<IdeaId> = k.knows.clone();
-    let builds = k.metre.iter().map(|m| m.0).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten());
+    let builds = k.metre.iter().map(|m| m.0).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry, k.rope].into_iter().flatten());
     let stops = facts.builds.iter().filter(|(_, b)| k.medium == Medium::Rail && b.kind == facts::BuildKind::WayPiece && b.knows == k.knows).map(|b| b.0);
     for b in builds.chain(stops) { all.extend(&facts.builds[b].knows); }
     let year = |i: &IdeaId| facts.ideas[*i].year;

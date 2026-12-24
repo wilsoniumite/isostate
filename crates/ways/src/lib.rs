@@ -171,7 +171,11 @@ pub struct Piece {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum PieceWhat { Level, Cutting, Bank, Bridge, Viaduct, Tunnel, Lock, Ford, Ferry }
+pub enum PieceWhat {
+    Level, Cutting, Bank, Bridge, Viaduct, Tunnel, Lock, Ford, Ferry,
+    /// Wagons are wound up it on a rope, by an engine at its top; `high_m` is how much they rise.
+    Rope,
+}
 
 // ---------------------------------------------------------------- carriage
 
@@ -394,7 +398,8 @@ pub trait LinePrices {
     fn metre(&self, kind: WayKindId) -> f64;
     /// A metre of a crossing, so high or so deep: a tunnel under so much of a hill is another
     /// thing than one with a shaft every furlong. Two are not counted by the metre: a lock,
-    /// which raises a boat by `high_m`, and a ferry with its two landings ([`Ways::ferries`]).
+    /// which raises a boat by `high_m`, and a ferry with its two landings ([`Ways::ferries`]). Of a slope
+    /// with a rope `high_m` says how long it is, and what is told is the whole of it.
     fn crossing(&self, build: BuildId, high_m: f64) -> f64;
     /// To buy and clear a square metre at a spot. None where it cannot be had: then the line
     /// goes round, as it does round yards and houses that nobody will sell. Ways that lie

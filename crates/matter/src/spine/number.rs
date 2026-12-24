@@ -566,6 +566,7 @@ fn way_kind(w: &raw::WayKind, keys: &Keys, hands: &Hands, here: &Here) -> WayKin
         tunnel: over("tunnel"),
         lock: over("lock"),
         ferry: over("ferry"),
+        rope: over("rope"),
         deepest_cut_m: w.deepest_cut_m,
         carriers: w.carriers.iter().map(|c| carrier(c, w.medium, keys, hands, here)).collect(),
         worn: w.worn,
