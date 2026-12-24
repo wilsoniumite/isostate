@@ -171,6 +171,10 @@ impl House {
             s.sold = 0.0;
         }
 
+        self.shelves[at] = s;
+        self.hears(at, look, common);
+        s.sells = self.shelves[at].sells;
+
         // What he adds to what it cost him, and that is more where he is the only one who has it.
         let sold = line.sold.to_f64() / WEEKS_IN_MONTH;
         let margin = margin * market::adds_alone(look.givens, if sold > 0.0 { (s.sells as f64 / sold).min(1.0) } else { 1.0 });

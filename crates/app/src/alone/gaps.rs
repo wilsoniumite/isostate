@@ -55,7 +55,7 @@ const SAYS: [(Says, &str); 18] = [
     (Says::Outbid, "bids for it and gets none"),
     (Says::Sends, "is sending some"),
     (Says::Begins, "will begin to fetch it there when he next looks round"),
-    (Says::Grows, "will send more when he next looks round"),
+    (Says::Grows, "means to send more from week to week"),
     (Says::Busy, "has better things to begin"),
     (Says::OthersAtIt, "others have enough on the road"),
     (Says::TooLittle, "his part would not pay for the waybill"),

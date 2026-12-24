@@ -8,7 +8,7 @@
 //! Whoever sells a thing somewhere already looks at it no less than he who does not. A shelf that is
 //! filled for the custom it has never finds out that ten times as much would sell there, nor that the
 //! same thing lies cheaper in the next town but one. So he means to sell his share of what is missing
-//! as well, and buys where it is cheap beside where he has always bought.
+//! as well, a quarter of it each week ([`House::hears`]), and buys where it is cheap beside where he has always bought.
 //!
 //! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
 //! country begins stand for all the merchants of a town in one kind of goods.
@@ -71,7 +71,30 @@ impl House {
     /// The goods it knows about.
     fn trades_in(&self, common: &Common) -> Vec<GoodId> { self.families.iter().filter_map(|f| common.families.get(*f as usize)).flat_map(|f| f.goods.iter().copied()).collect() }
 
-    /// Every gap between home and one of the towns near by that would pay it, the best first.
+    /// Does it bring a good from one town to another already?
+    pub fn brings(&self, good: GoodId, from: TownId, to: TownId) -> bool {
+        let shelf = |t: TownId| self.desk_in(t).and_then(|d| self.find(good, d as u8).ok()).map(|s| &self.shelves[s]);
+        shelf(to).is_some_and(|s| s.sells > 0.0) && shelf(from).is_some_and(|s| s.buys)
+    }
+
+    /// On the day on which a good meets where it sells it. With every cart that comes home a merchant hears what the other
+    /// market paid last week. So where he brings a thing already he need not wait until he looks round again: he
+    /// means to sell a week's part more of it, or leaves it.
+    pub fn hears(&mut self, at: usize, look: &Look, common: &Common) {
+        let s = self.shelves[at];
+        if s.sells <= 0.0 { return; }
+        let to = self.desks[s.desk as usize].town;
+        let price = |t: TownId| line(look, t, look.facts.ware(Ware::Good(s.good)));
+        let there = price(to);
+        let from: Vec<TownId> = self.shelves[self.of(s.good)].iter().filter(|o| o.buys && o.desk != s.desk && (o.desk == 0 || s.desk == 0)).map(|o| self.desks[o.desk as usize].town).collect();
+        let best = from.into_iter().filter_map(|f| self.gap(look, common, s.good, f, &price(f), to, &there).ok()).max_by(|a, b| a.gains.total_cmp(&b.gains).then(b.from.cmp(&a.from)));
+        let Some(g) = best else { return };
+        let (papers, coin) = self.first_weeks(&g, self.lays_out(look) / look.given(&STARTS).max(1.0), look, common);
+        if papers * coin < 1.0 { return; }
+        self.shelves[at].sells += (g.a_week * coin * 7.0 / look.given(&LOOKS_DAYS).max(7.0)) as f32;
+    }
+
+    /// Every gap between home and one of the towns near by that would pay it to begin something new, the best first.
     pub fn finds(&self, look: &Look, common: &Common, near: &[TownId]) -> Vec<Gap> {
         let home = self.home();
         let mut found: Vec<Gap> = Vec::new();
@@ -86,8 +109,8 @@ impl House {
                     continue;
                 }
                 let away = line(look, there, ware);
-                found.extend(self.gap(look, common, good, home, &here, there, &away).ok());
-                found.extend(self.gap(look, common, good, there, &away, home, &here).ok());
+                if !self.brings(good, home, there) { found.extend(self.gap(look, common, good, home, &here, there, &away).ok()); }
+                if !self.brings(good, there, home) { found.extend(self.gap(look, common, good, there, &away, home, &here).ok()); }
             }
         }
         found.sort_by(|a, b| b.gains.total_cmp(&a.gains).then((a.good, a.from, a.to).cmp(&(b.good, b.from, b.to))));

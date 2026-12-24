@@ -21,7 +21,7 @@ pub enum Says {
     Sends,
     /// He would begin to deal in it when he next looks round, or to fetch it from there as well.
     Begins,
-    /// He sells some there already, and would send more from when he next looks round.
+    /// He sells some there already, and means to send more from the next market day.
     Grows,
     /// He has better things to begin, as many as he can see to in a month.
     Busy,
@@ -148,7 +148,7 @@ impl Trade {
                     if b.left <= least * b.there { continue; }
                     b.says = self.houses.iter().zip(&will).filter(|(h, _)| h.gone.is_none()).filter_map(|(h, will)| {
                         let mut s = h.says(look, &self.common, &b)?;
-                        if matches!(s.2, Says::Begins | Says::Grows) && !will.contains(&(b.good, b.from, b.to)) { s.2 = Says::Busy; }
+                        if s.2 == Says::Begins && !will.contains(&(b.good, b.from, b.to)) { s.2 = Says::Busy; }
                         Some(s)
                     }).collect();
                     out.push(b);
