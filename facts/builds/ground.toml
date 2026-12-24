@@ -178,7 +178,7 @@ source = "From memory of boring for coal about 1800: a gang of four made some tw
 
 [[build]]
 key = "well_shaft"
-kind = "water"
+kind = "public"
 size_is = "one well, ten metres deep"
 parts = [
   { key = "lining", asks = { wall_cellar = 35 }, grows = "volume", years = 150 },

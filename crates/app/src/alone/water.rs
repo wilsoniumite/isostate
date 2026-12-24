@@ -241,9 +241,20 @@ fn nets(world: &World) {
     println!("Lakes of towns: {}", if board.town_lakes.is_empty() { "none".to_string() } else { board.town_lakes.iter().map(|(t, m3)| format!("{:.1} million cubic metres for {}", m3 / 1.0e6, board.towns[*t].name)).collect::<Vec<_>>().join(", ") });
     let mut public: BTreeMap<&str, usize> = BTreeMap::new();
     for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none()) { if let land::SiteUse::Public(b) = s.what { *public.entry(facts.builds[b].name.as_str()).or_default() += 1; } }
+    if let Some((_, w)) = world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && matches!(s.what, land::SiteUse::Public(b) if facts.builds[b].name == "well_shaft")).last() { println!("The last well is at {}", place(w.gate)); }
     println!("\nWhat is there for everybody: {}", public.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));
-    let bridges: BTreeMap<&str, usize> = world.ways().links.iter().filter(|(_, l)| l.closed.is_none()).flat_map(|(_, l)| l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Bridge).filter_map(|p| p.by.or(facts.way_kinds[l.kind].bridge))).fold(BTreeMap::new(), |mut all, b| { *all.entry(facts.builds[b].name.as_str()).or_default() += 1; all });
-    println!("Bridges: {}", bridges.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));
+    // How many of each kind, and where the longest is.
+    let mut bridges: BTreeMap<&str, (usize, f64, Spot)> = BTreeMap::new();
+    for (_, l) in world.ways().links.iter().filter(|(_, l)| l.closed.is_none()) {
+        for p in l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Bridge) {
+            let Some(b) = p.by.or(facts.way_kinds[l.kind].bridge) else { continue };
+            let (long, at) = (f64::from(p.to_m - p.from_m), l.line.at(f64::from(p.from_m + p.to_m) / 2.0).map_or(Spot::default(), |m| m.0));
+            let e = bridges.entry(facts.builds[b].name.as_str()).or_insert((0, 0.0, at));
+            e.0 += 1;
+            if long > e.1 { (e.1, e.2) = (long, at); }
+        }
+    }
+    println!("Bridges: {}", bridges.iter().map(|(name, (n, long, at))| format!("{n} {name}, the longest of {long:.0} m at {}", place(*at))).collect::<Vec<_>>().join("; "));
     for (what, lines) in [("trams", &board.trams), ("buses", &board.buses)] {
         let mut by_town: BTreeMap<TownId, (usize, f64)> = BTreeMap::new();
         for l in lines { let t = by_town.entry(l.town).or_default(); (t.0, t.1) = (t.0 + 1, t.1 + f64::from(l.km)); }
@@ -256,4 +267,10 @@ fn nets(world: &World) {
         let joined = board.living.get(n.town).map_or(0.0, |l| l.joined.iter().filter(|j| goods.contains(&j.0)).map(|j| j.1).fold(0.0, f32::max));
         println!("  {:<18} {:<22} {:>6.1} km {:>4} streets {:>7.0} homes before it, {:>4.0}% of all homes joined, {:?}", board.towns[n.town].name, facts.builds[n.build].name, n.metres / 1000.0, n.streets.len(), n.homes, joined * 100.0, n.owner);
     }
+}
+
+/// Kilometres from the middle of the region, as `iso-run view --at` takes them.
+fn place(at: Spot) -> String {
+    let (x, y) = at.km();
+    format!("{x:.2},{y:.2}")
 }

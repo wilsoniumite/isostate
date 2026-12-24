@@ -57,7 +57,9 @@ impl Building {
         let gains = homes * look.given(&cost::FETCHES_HOURS) * 365.0 * hour * look.given(&given::HOUR_AT_HOME);
         let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
         if gains <= 0.0 { return; }
-        let place = begin::plots(look, town, b, size, v.at, 300.0, false, None, who, look.luck(v.key, "where the well is sunk"));
+        // Close to the middle first: everybody goes there, some of them twice a day.
+        let near = |within: f64| begin::plots(look, town, b, size, v.at, within, false, None, who, look.luck(v.key, "where the well is sunk"));
+        let Some(place) = [40.0, 80.0, 150.0, 300.0].into_iter().map(near).find(|p| !p.is_empty()) else { return };
         let Some((_, plot)) = place.into_iter().min_by(|a, b| a.1.gate.far(v.at).total_cmp(&b.1.gate.far(v.at)).then(a.1.gate.cmp(&b.1.gate))) else { return };
         let why = Said::new("building.well.saves").with(Arg::Village(id)).with(Arg::Number(homes, Unit::Count));
         let mut plan = Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
