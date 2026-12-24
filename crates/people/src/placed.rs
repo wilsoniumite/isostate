@@ -120,7 +120,7 @@ pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
 /// Coin that comes back out of something, and is no gain.
 pub(crate) fn comes_back(look: &Look, from: Party, why: Why) -> bool {
     match why {
-        Why::Founded | Why::Moved | Why::Compensation => !matches!(from, Party::Nobody | Party::Hand | Party::Group(_)),
+        Why::Founded | Why::Moved => !matches!(from, Party::Nobody | Party::Hand | Party::Group(_)),
         Why::Share => matches!(from, Party::Firm(f) if look.board.firms.get(f).is_some_and(|f| f.works.is_empty())),
         _ => false,
     }
@@ -160,6 +160,8 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
         let Some(deal) = look.books.get_deal(p.deal).filter(|d| d.key == p.key && d.to == who && d.ended.is_some()) else { continue };
         lost[p.on as usize] += match deal.terms {
             Terms::Loan { owed, .. } => owed.to_f64(),
+            // The state has taken it over, and owes them what it was worth.
+            _ if look.books.owners(p.with).iter().any(|o| o.1 == Party::State) => 0.0,
             _ => p.coin.to_f64(),
         };
     }
