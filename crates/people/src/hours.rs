@@ -269,14 +269,21 @@ fn all_would(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<f64> {
 }
 
 /// An old country that opens later than 1750 has kept its customs for as long, and they have gone where
-/// its people would have them; they may have agreed on the day for as long as the law has let them.
+/// its people would have them; they may have agreed on the day for as long as the law has let them, and
+/// women have come to a man's pay for as long as it has asked for that.
 pub(crate) fn settle(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let Some(wish) = all_would(ctx, town, groups) else { return };
     town.settled = true;
     let years = ctx.now - calendar::FIRST_YEAR as f64;
     let union = town.times.union;
-    let since = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers).filter(|a| a.effects.iter().any(|e| e.what == "law.union" && e.to == Some(union))).filter_map(|a| a.year).min();
-    let agreed = if union >= 1.0 { ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64 } else { 0.0 };
+    // Years for which the law has said so, by the year in which it says it by itself.
+    let for_years = |what: &str, to: f64| {
+        let answers = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers);
+        let since = answers.filter(|a| a.effects.iter().any(|e| e.what == what && e.to == Some(to))).filter_map(|a| a.year).min();
+        ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64
+    };
+    let agreed = if union >= 1.0 { for_years("law.union", union) } else { 0.0 };
+    if town.times.equal_pay { town.open = 1.0 - maths::exp(-for_years("law.women_pay", 1.0).max(0.0) / ctx.given(&GENERATION)) as f32; }
     let weeks = |years: f64| (years * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
     let mut year = town.custom;
     for left in (0..weeks(years)).rev() { moves(ctx, &mut year, wish, left < weeks(agreed)); }

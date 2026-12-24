@@ -178,6 +178,8 @@ pub(crate) struct Times {
     /// Unions of workers: 0 forbidden, 1 allowed, 2 only members are hired.
     pub union: f64,
     pub own_purse: bool,
+    /// A woman has a man's pay for a man's work, by law.
+    pub equal_pay: bool,
     pub pension_age: Option<f64>,
 }
 
@@ -205,6 +207,7 @@ impl Times {
             trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
             union: law("law.union").unwrap_or(0.0),
             own_purse: law("law.wife_purse").unwrap_or(0.0) > 0.5,
+            equal_pay: law("law.women_pay").unwrap_or(0.0) > 0.5,
             pension_age: law("law.pension_age").filter(|a| *a > 0.0 && law("law.pension").unwrap_or(0.0) > 0.0),
         }
     }
@@ -353,7 +356,8 @@ pub(crate) struct Town {
     pub custom: YearOfWork,
     /// That it is what an old country has come to by its own rule, and not what stood in 1750.
     pub settled: bool,
-    /// How far women are let do what men do, 0 to 1. It follows the law over a generation.
+    /// How far women have the places and the pay that men have for the same work, 0 to 1. It follows the law on
+    /// that over a generation.
     pub open: f32,
     pub trades: Vec<TradeNow>,
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
@@ -627,7 +631,7 @@ impl Town {
         self.times = Times::read(ctx, self.id);
         if !self.settled { crate::hours::settle(ctx, self, groups); }
         self.custom = crate::hours::custom(ctx, self, groups);
-        Group::glide(&mut self.open, if self.times.trade_open { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
+        Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
         let board = ctx.look.board;
         let line = &board.towns[self.id];
         self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };

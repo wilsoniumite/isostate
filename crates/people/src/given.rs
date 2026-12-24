@@ -117,8 +117,8 @@ base::givens! { pub GIVENS:
     LATER = 20.0, "years", Chosen, "a guess: from the middle of a working life to the end of it";
     /// How much less an hour of a woman does than a man's in work that asks for nothing but strength.
     WEAKER = 0.25, "share", Chosen, "a guess: for day work of the 1750s that asked for no skill women had 0.60 of a man's pay (J. Humphries and J. Weisdorf 2015, table A1, read). How much of that was strength and how much closed doors is disputed (comparison/reading/spending.md); half of each is taken, at the labourer's strength of 0.8";
-    /// How much less women are paid than the same hands would bring, for the places that are left to them, while trades and agreements are closed.
-    KEPT_DOWN = 0.25, "share", Chosen, "the other half of the same 0.60. Girls of the mills of 1833 earned what boys did until about sixteen, and women of thirty 0.43 of a man (the same page)";
+    /// How much less women are paid than the same hands would bring, for the places that are left to them, until the law asks for a man's pay for a man's work and a generation has passed.
+    KEPT_DOWN = 0.25, "share", Chosen, "the other half of the same 0.60. Girls of the mills of 1833 earned what boys did until about sixteen, and women of thirty 0.43 of a man; the middle pay of all women stood at 0.51 of the men's in 1886, 0.47 in 1938 and 0.54 in 1970, and only then rose, to 0.81 in 2010 (the same page)";
     /// What somebody does who has only begun to learn a trade, beside one who knows it.
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
     /// Years of work over which half of those in a trade and more leave it.

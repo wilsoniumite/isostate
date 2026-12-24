@@ -486,6 +486,23 @@ wikipedia = "Married Women's Property Act 1870"
   source = "From memory: her wages in 1870, everything else she owned in 1882."
 
 [[law]]
+key = "womens_pay"
+wikipedia = "Equal Pay Act 1970"
+
+  [[law.answers]]
+  key = "as_agreed"
+  effects = [{ what = "law.women_pay", to = 0.0 }]
+  mark = "worked_out"
+  source = "A no: a woman has what a master will give her for the places that are left to her."
+
+  [[law.answers]]
+  key = "same_for_the_same_work"
+  year = 1975
+  effects = [{ what = "law.women_pay", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the Equal Pay Act of 1970, in force from the end of 1975. That the gap closed after it and hardly before was read (Gazeley, in comparison/reading/spending.md)."
+
+[[law]]
 key = "kept_work"
 wikipedia = "Technological unemployment"
 
