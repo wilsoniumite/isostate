@@ -54,7 +54,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 | E | One ore ends a region's light: bones, vessels without stainless steel, ovens without fireclay, chains whose ores lie under two towns, machines that need never exist, chips and panels by generations | `every_need` | being built |
 | F | Ice and dry months, old ditches, pumped land, won ground, bridges by their span, wells, buses, fish | `water_rest` | in (24 Dec) but for won ground: no town weighs walling land in or cutting off a loop of its river (OPEN.md) |
 | G | Roads round a town, sidings, inclines, dry holes, dead lines | `ways_rest` | being built |
-| H | Laws without anybody to uphold them, who pays and who gets, offices and courts that nobody buys from, a family that borrows, foul ground | `law_and_offices` | |
+| H | Laws without anybody to uphold them, who pays and who gets, offices and courts that nobody buys from, a family that borrows | `law_and_offices` | |
 
 Rows 17 to 19 of the table below stay open, and `start_later`, `first_morning` and `quick` with them.
 
@@ -101,7 +101,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | in (24 Dec): none are lived any more unless `--before` asks for them |
 | 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
 | 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up`, `money`, `true_bills`, `lives`, `harvests` and `households` in (24 Dec) |
-| 18 | Late things followed from idea to works to buyer to effect (containers, motorways, robots, AI models, antibiotics, the school laws); foul ground and its cleaning; a dead line that becomes a path; who goes to a university | all | `late_works`, after `leaves_its_plan`: a later year opens and lives, and most of its works stand still within a quarter |
+| 18 | Late things followed from idea to works to buyer to effect (containers, motorways, robots, AI models, antibiotics, the school laws); a dead line that becomes a path; who goes to a university | all | `late_works`, after `leaves_its_plan`: a later year opens and lives, and most of its works stand still within a quarter |
 | 19 | Taking up, where it stops short: carriers, machines on building sites, kinds of houses and schools still use all their town knows from the first day; hands at a bench are never asked whether a machine pays; no credit for a machine; nobody ever founds a maker of machines, so no loom and no threshing machine has been at work in any run | works, people, trade, building, banks | after `money` and `households` |
 
 **Whoever builds or checks ground of their own, losses or the sourced numbers** reads the rows of

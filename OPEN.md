@@ -689,6 +689,9 @@ well:
 
 ## What the player has now, and where it is thin (23 December 2026)
 
+* **Settlers from over the sea may go** (Stella, 24 December: "I kind of want to remove settlers generally"; a wish and not yet an order). Then nobody sails away either, who takes his coin out of the country (`people/passing.rs`).
+  One thing first, once people really eat: does empty land fill by its own children? In one run of two years (one kind of luck, eaten for nothing) some 4,000 people on new land had 141 births and 116 deaths in a year, 35 and 29 in a thousand;
+  at that pace they are some 26,000 after three hundred years. The American colonies doubled in about 25 years, mostly by their own children (from memory). If births do not answer to good empty land, settlers have been hiding it.
 * **The two limits on a wage are on no screen** (24 December). Stella's paper: a wage stands between what a machine would cost that does the same and what one could live on without the work. `Hour::gives_way_at` (`cost/src/lib.rs`)
   knows the first and nobody reads it. A line on the card of a trade and of a town would show where each kind of work stands between the two.
 
