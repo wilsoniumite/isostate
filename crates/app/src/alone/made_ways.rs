@@ -47,7 +47,8 @@ that somebody there would think of, with the sum and what speaks against it.
   --between A,B       the two towns (default: two large ones at a middling distance)
   --camera \"NAME WORDS\"   a picture of the last day, or with --yearly of the end of every year: a
                       name and the words of `view` from --at to --pace. Can be given several times.
-                      \"--at way\" looks at the longest way that somebody laid
+                      \"--at way\" looks at the longest way that somebody laid, \"--at way:canal\" at
+                      the longest of that kind and \"--at end:airway\" at where that begins
   --out FOLDER        where the pictures go (default: here)
   --stall GOOD,TOWN   what this good did at its stall there every week it met
   --draw KIND,A,B     on the last day: the line that the player would be shown between two towns, with
@@ -211,10 +212,22 @@ fn pictures(world: &World, cameras: &[String], out: &std::path::Path) -> Result<
     let sight = std::sync::Arc::new(super::run::sight(world));
     let mut painter = draw::Painter::without_window(super::planet::fine()).map_err(|e| e.0)?;
     let mut stage = scene::Stage::usual();
-    // The way that is looked at when none is named: the longest there is.
-    let longest = made(world).filter(|(_, l)| l.closed.is_none()).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).and_then(|(_, l)| l.line.at(l.length_m / 2.0)).map(|s| s.0.km());
+    // The way that is looked at: the longest there is, of the kind that is named.
+    let longest = |kind: Option<&str>, middle: bool| {
+        let is = |l: &ways::Link| kind.is_none_or(|k| world.facts().way_kinds[l.kind].name == k);
+        let (_, l) = made(world).filter(|(_, l)| l.closed.is_none() && is(l)).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m))?;
+        l.line.at(if middle { l.length_m / 2.0 } else { 0.0 }).map(|s| s.0.km())
+    };
     for line in cameras {
-        let line = match longest { Some((x, y)) => line.replace("--at way", &format!("--at {x},{y}")), None => line.replace("--at way", "") };
+        let line: String = line
+            .split(' ')
+            .map(|word| {
+                let (what, kind) = word.split_once(':').map_or((word, None), |(w, k)| (w, Some(k)));
+                if !matches!((what, kind), ("way", _) | ("end", Some(_))) { return word.to_string(); }
+                longest(kind, what == "way").map_or("0,0".to_string(), |(x, y)| format!("{x},{y}"))
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
         let camera = super::view::of_line(&line)?;
         let file = out.join(format!("{}-{}.png", camera.name, world.today().year()));
         super::planet::save(&file, &super::view::photograph(&mut painter, &mut stage, &record::Record::default(), &sight, &camera, [1600, 900])?)?;
@@ -485,7 +498,7 @@ fn given_up(world: &World, names: &Plain, id: ProjectId) -> String {
 /// Every way that was made and not worn.
 pub(crate) fn made<'a>(world: &'a World) -> impl Iterator<Item = (LinkId, &'a ways::Link)> + 'a {
     let kinds = &world.facts().way_kinds;
-    world.ways().links.iter().filter(move |(id, l)| !world.ways().is_natural(*id) && kinds.get(l.kind).is_some_and(|k| !k.worn))
+    world.ways().links.iter().filter(move |(id, l)| kinds.get(l.kind).is_some_and(|k| k.medium == facts::Medium::Air || !world.ways().is_natural(*id) && !k.worn))
 }
 
 /// The whole net, by kind: links and kilometres, and how many links are of each length.
@@ -529,6 +542,8 @@ fn standing(world: &World, setup: &Setup) {
         let names = Plain { board: Some(world.board()), ..setup.names() };
         let at = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |s| s.0.km());
         let why = world.why_laid(id).map(|w| if w.word == Word::new("building.line.between") { format!("; at {:.2},{:.2}", at.0, at.1) } else { format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
+        let ropes: Vec<String> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Rope).map(|p| { let at = l.line.at((p.from_m + p.to_m) as f64 / 2.0).map_or((0.0, 0.0), |s| s.0.km()); format!("; a rope of {:.0} m, {:.0} m up, at {:.2},{:.2}", p.to_m - p.from_m, p.high_m, at.0, at.1) }).collect();
+        let why = format!("{}{why}", ropes.concat());
         println!(
             "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}{why}",
             written(world.today()), id.0, l.length_m / 1000.0, end(l.ends[0]), end(l.ends[1]), super::follow::called(world, setup, l.owner), written(l.opened),
