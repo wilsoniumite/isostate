@@ -540,7 +540,7 @@ fn thoughts(world: &World, setup: &Setup, why: Option<&str>) -> Result<(), Strin
         all.sort_by(|a, b| (b.brings / b.cost.max(1.0)).total_cmp(&(a.brings / a.cost.max(1.0))));
         if only.is_none() { all.truncate(2); }
         for t in &all {
-            let to = t.works.map_or_else(|| board.towns[t.towns[1]].name.clone(), |w| format!("W{} {}", w.0, board.works[w].name));
+            let to = t.works.map_or_else(|| if t.towns[0] == t.towns[1] { "round it".to_string() } else { board.towns[t.towns[1]].name.clone() }, |w| format!("W{} {}", w.0, board.works[w].name));
             let n = |x: f64| if x.is_finite() { figures::short(Some(x as f32)) } else { "-".to_string() };
             println!(
                 "{:<14} {:<14} {:<16} {:>6.1} {:>9} {:>9} {:>8} {:>8} {:>7} {:>7} {:>10} {:>11} {:>11}  {:?}{}",

@@ -12,7 +12,7 @@ use board::{Happening, Look, Plan, ProjectWhat, Thing, Tray, What};
 use facts::{Medium, WayKind};
 use land::{Clears, GroundAct, GroundWork, SiteUse, Use};
 use serde::{Deserialize, Serialize};
-use ways::{LinePlan, Link, Piece, PieceWhat, WayAct};
+use ways::{LinePlan, Link, NodeWhat, Piece, PieceWhat, WayAct};
 
 /// How the owner of a toll feels their way: a little up, and on in the same direction for
 /// as long as it brings more.
@@ -81,6 +81,28 @@ pub fn hand_link(look: &Look, tray: &mut Tray, who: Party, link: LinkId, to: Par
     for site in ground_of(look, link) { tray.ground(who, tag::OTHER, GroundAct::Hand { site, to }); }
 }
 
+/// All pieces of the line that a link is a part of: on both sides as far as the next station, basin or town,
+/// or to where another line of the same owner branches off. In the order in which one goes along it.
+pub fn line_of(look: &Look, id: LinkId) -> Vec<LinkId> {
+    let ways = look.ways;
+    let medium = |l: &Link| look.facts.way_kinds.get(l.kind).map(|k| k.medium);
+    let Some(first) = ways.links.get(id) else { return Vec::new() };
+    let mut out = vec![id];
+    for end in [1, 0] {
+        let mut at = first.ends[end];
+        loop {
+            let node = &ways.nodes[at];
+            if matches!(node.what, NodeWhat::Town(_) | NodeWhat::Station(_) | NodeWhat::Quay(_)) { break; }
+            let mut on = node.links.iter().filter(|l| !out.contains(l)).filter(|l| { let l = &ways.links[**l]; l.closed.is_none() && l.owner == first.owner && medium(l) == medium(first) });
+            let (Some(next), None) = (on.next().copied(), on.next()) else { break };
+            if end == 1 { out.push(next); } else { out.insert(0, next); }
+            let l = &ways.links[next];
+            at = if l.ends[0] == at { l.ends[1] } else { l.ends[0] };
+        }
+    }
+    out
+}
+
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
     Case { tonnes: (l.tonnes[0] + l.tonnes[1]) as f64 * 365.0, people: (l.people[0] + l.people[1]) as f64 * 365.0, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
 }
@@ -103,6 +125,9 @@ impl Building {
         let Some(kind) = look.facts.way_kinds.get(l.kind) else { return };
         // Rivers, lakes, the sea and the sky keep themselves.
         if matches!(kind.medium, Medium::River | Medium::Sea | Medium::Air) { return; }
+        // Houses have been put up beside it since, or have fallen.
+        let among = crate::round::among_houses(look, l);
+        if among != l.among { tray.way(SELF, tag::OTHER, WayAct::Among { link: id, parts: among }); }
         let Some(middle) = l.line.at(l.length_m / 2.0).map(|a| a.0) else { return };
         let Some(town) = town_near(look, middle) else { return };
 
@@ -155,8 +180,6 @@ impl Building {
         let step = look.given(&given::TOLL_STEP);
         if brings < t.brought as f64 * 0.99 { t.down = !t.down; }
         t.brought = brings as f32;
-        t.lean = if brings < costs { t.lean.saturating_add(1) } else { 0 };
-        let lean = t.lean;
         let mut times = if t.down { 1.0 - step } else { 1.0 + step };
         if prices::setting(look, town, "law.rival", 0.0) >= 1.0 && brings > 0.0 {
             // By law no more than it costs to keep, and a return on what was laid out.
@@ -164,7 +187,15 @@ impl Building {
             times = times.min((costs + laid * look.given(&cost::WAITING)) / brings);
         }
         self.set_toll(tray, id, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i].times(times))));
-        if (lean as f64) < look.given(&given::LEAN_YEARS) { return false; }
+        // A line is one thing, however many gates and crossings have cut it into links: it is looked at on
+        // the day of its first piece, and is given up as a whole.
+        let line = line_of(look, id);
+        if line.iter().min() != Some(&id) { return false; }
+        let brings: f64 = line.iter().map(|l| income(look, *l)).sum();
+        let costs: f64 = line.iter().map(|x| self.costs_a_year.get(x).map_or(costs * look.ways.links[*x].length_m / l.length_m.max(1.0), |c| *c as f64)).sum();
+        let t = self.tolling.entry(id).or_default();
+        t.lean = if brings < costs { t.lean.saturating_add(1) } else { 0 };
+        if (t.lean as f64) < look.given(&given::LEAN_YEARS) { return false; }
 
         // It does not even pay for its own repair. If everybody together gains more by it
         // than that, the county may keep it on; otherwise it closes.
@@ -172,22 +203,27 @@ impl Building {
         let own = roads::rate(look, town, l.kind);
         let saves = match (cart, own) {
             (Some(c), Some(o)) => {
-                let km = l.length_m / 1000.0;
                 let hour = roads::travellers_hour(look, town);
-                let (road, here) = (roads::over(&c, km, l.climb_m[0] as f64, hour), roads::over(&o, km, l.climb_m[0] as f64, hour));
-                let case = case_of(look, town, l, road);
-                case.tonnes * finite(road[0] - here[0]) + case.people * finite(road[1] - here[1])
+                let of_one = |l: &Link| {
+                    let km = l.length_m / 1000.0;
+                    let (road, here) = (roads::over(&c, km, l.climb_m[0] as f64, hour), roads::over(&o, km, l.climb_m[0] as f64, hour));
+                    let case = case_of(look, town, l, road);
+                    case.tonnes * finite(road[0] - here[0]) + case.people * finite(road[1] - here[1])
+                };
+                line.iter().map(|x| of_one(&look.ways.links[*x])).sum()
             }
             _ => 0.0,
         };
-        self.forget_link(id);
         let state = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| look.books.coin(p).to_f64());
         if saves > costs && state > costs * look.given(&given::COUNTY_SURE) && roads::law(look, town) == 2 {
-            hand_link(look, tray, SELF, id, Party::State);
-            tray.way(SELF, tag::OTHER, WayAct::Toll { link: id, toll: [Price(0); 2] });
+            for x in line {
+                self.forget_link(x);
+                hand_link(look, tray, SELF, x, Party::State);
+                tray.way(SELF, tag::OTHER, WayAct::Toll { link: x, toll: [Price(0); 2] });
+            }
             return true;
         }
-        self.close_link(look, tray, id, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))));
+        self.close_line(look, tray, &line, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))), true);
         true
     }
 
@@ -245,13 +281,22 @@ impl Building {
 
     /// Takes a link up: the net first, then its ground, which stays with whoever held it.
     /// False when it is not there any more.
-    pub(crate) fn close_link(&mut self, look: &Look, tray: &mut Tray, id: LinkId, why: Said) -> bool {
-        let Some(l) = look.ways.links.get(id).filter(|l| l.closed.is_none()) else { return false };
-        tray.way(SELF, tag::OTHER, WayAct::Close { link: id });
-        for site in ground_of(look, id) { tray.ground(SELF, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, l.owner) }); }
-        self.forget_link(id);
+    pub(crate) fn close_link(&mut self, look: &Look, tray: &mut Tray, id: LinkId, why: Said) -> bool { self.close_line(look, tray, &[id], why, false) }
+
+    /// The same for all pieces of a line. One that is only `left` keeps its bed, for whoever goes there on
+    /// foot.
+    fn close_line(&mut self, look: &Look, tray: &mut Tray, line: &[LinkId], why: Said, left: bool) -> bool {
+        let line: Vec<LinkId> = line.iter().copied().filter(|l| look.ways.links.get(*l).is_some_and(|l| l.closed.is_none())).collect();
+        // The longest of its pieces speaks for all.
+        let Some((id, l)) = line.iter().map(|id| (*id, &look.ways.links[*id])).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m).then(b.0.cmp(&a.0))) else { return false };
+        for x in &line {
+            tray.way(SELF, tag::OTHER, if left { WayAct::Leave { link: *x } } else { WayAct::Close { link: *x } });
+            for site in ground_of(look, *x) { tray.ground(SELF, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, l.owner) }); }
+            self.forget_link(*x);
+        }
+        let length_m: f64 = line.iter().map(|x| look.ways.links[*x].length_m).sum();
         let mut of = vec![Thing::Link(id), Thing::WayKind(l.kind)];
-        if let Some(t) = self.link_towns.get(&id) { of.extend(t.map(Thing::Town)); }
+        if let Some(t) = line.iter().find_map(|x| self.link_towns.get(x)) { of.extend(t.map(Thing::Town)); }
         tray.tell(Happening {
             day: look.day,
             what: What::WayClosed,
@@ -259,7 +304,7 @@ impl Building {
             at: l.line.at(l.length_m / 2.0).map(|a| a.0),
             said: Said::new("building.told.closed").with(Arg::WayKind(l.kind)),
             because: Some(why),
-            weight: (l.length_m / 10_000.0) as f32,
+            weight: (length_m / 10_000.0) as f32,
         });
         true
     }
@@ -342,7 +387,7 @@ impl Building {
             // second track by itself. Then it asks for it, as it did for the first.
             let Party::Project(company) = l.owner else { return };
             if gains <= 0.0 || !self.companies.iter().any(|c| c.id == company) { return; }
-            let Some((cost, weeks)) = whole_cost(look, town, &line, best.lanes, ends).filter(|c| worth(gains) > c.0) else { return };
+            let Some((cost, _, weeks)) = whole_cost(look, town, &line, best.lanes, ends).filter(|c| worth(gains) > c.0) else { return };
             let leg = Leg { towns, ends, line, lanes: best.lanes, also: Vec::new(), cost, weeks, a_year: gains, toll, instead_of: None, reckons, gains: None };
             self.undertake(look, Venture { home: town, medium: kind.medium, leg, later: Vec::new(), why, by: Some(company) }, tray);
             return;
@@ -479,11 +524,12 @@ impl Building {
     }
 }
 
-/// Pounds for a line without stations, with the ground it still needs, and weeks to lay it.
-fn whole_cost(look: &Look, town: TownId, line: &LinePlan, lanes: u8, ends: [Spot; 2]) -> Option<(f64, f64)> {
+/// Pounds for a line without stations, with the ground it still needs, pounds a year to keep it, and weeks
+/// to lay it.
+pub fn whole_cost(look: &Look, town: TownId, line: &LinePlan, lanes: u8, ends: [Spot; 2]) -> Option<(f64, f64, f64)> {
     let what = ProjectWhat::Way { line: Box::new(line.clone()), lanes, ends };
     let plan = Plan { for_whom: Party::Nobody, purse: PurseId(0), town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.line.better") };
-    begin::whole_cost(look, &plan, &[]).map(|c| (c.0, c.2))
+    begin::whole_cost(look, &plan, &[])
 }
 
 /// Does a new line lie where a link lay that the player has closed?

@@ -187,7 +187,7 @@ pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     // free however far it led, and the track to the next town went ten times round the bay by
     // boat.
     const GOES_KM: f64 = 1000.0;
-    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
+    let ask = LineAsk { shuns: Vec::new(), kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
     look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))
 }
@@ -199,7 +199,7 @@ fn bridge(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     // So many go there every day that a metre further round, or an hour at a ford, is worse than any
     // arch: that is why it was built.
     const BUSY_KM: f64 = 1.0e6;
-    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: BUSY_KM, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+    let ask = LineAsk { shuns: Vec::new(), kind, from, via: Vec::new(), to, use_km: BUSY_KM, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
     let plan = look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))?;
     let arches = plan.pieces.iter().any(|p| matches!(p.what, ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct));
     (arches && plan.length_m < 1.5 * from.far(to) + 10.0).then_some(plan)

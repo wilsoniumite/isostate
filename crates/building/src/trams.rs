@@ -145,7 +145,7 @@ impl Building {
         let seen = cost::Prices::new(*look, town);
         // With the pencil first.
         if worth < straight.length_m() * ways::LinePrices::metre(&seen, kind) { return false; }
-        let ask = LineAsk { kind, from: here.middle, to: end, via: Vec::new(), use_km: first.a_day * 365.0 * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
+        let ask = LineAsk { shuns: Vec::new(), kind, from: here.middle, to: end, via: Vec::new(), use_km: first.a_day * 365.0 * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
         let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
         let from_first = line.line.0.first().is_some_and(|s| s.far(here.middle) <= line.line.0.last().map_or(f64::INFINITY, |l| l.far(here.middle)));
         let r = rides(look, &homes, &line.line, line.length_m, from_first, heads);

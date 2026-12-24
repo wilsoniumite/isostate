@@ -577,6 +577,7 @@ impl Building {
                 also.extend(own);
             }
             let ask = LineAsk {
+                shuns: Vec::new(),
                 kind,
                 from: spots[0],
                 via: Vec::new(),

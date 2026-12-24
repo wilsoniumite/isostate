@@ -23,6 +23,9 @@ pub(crate) struct KindOf {
     pub feet: bool,
     /// Climbs by locks and not by a slope.
     pub locks: bool,
+    /// Somebody made a bed for it over the open country, which is there when nothing goes on it any more.
+    pub bed: bool,
+    pub wide_m: f64,
 }
 
 pub(crate) fn note(all: &Catalogue) -> Table<WayKindId, KindOf> {
@@ -40,6 +43,9 @@ fn of(k: &WayKind) -> KindOf {
         first: k.carriers.iter().position(|c| c.carries_t > 0.0).unwrap_or(0) as u8,
         feet: goes_on_foot(k),
         locks: by_locks(k),
+        // A tram lies in the street, a pipe under the grass and a wire over it.
+        bed: !k.worn && !k.metre.is_empty() && match k.medium { Medium::Rail => k.wide_m >= 5.0, Medium::Canal | Medium::Road => true, _ => false },
+        wide_m: k.wide_m,
     }
 }
 

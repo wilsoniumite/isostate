@@ -97,6 +97,8 @@ base::givens! { pub GIVENS:
     HOUR_WALKING = 0.9, "share", ReadBefore, "0.92 in the same tables";
     /// How fast somebody goes who has to use his feet.
     WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
+    /// How fast anything on wheels gets on between houses, corners, carts and children counted.
+    STREET_KMH = 20.0, "km an hour", Unchecked, "from memory: motors in the middle of London have made 8 to 12 miles an hour from the first counts to the last; the streets of a market town are shorter and emptier";
     /// Rooms that a student has. Most share one.
     STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
     /// What a student lives on beside the least a body can live on. The law gives as much where it

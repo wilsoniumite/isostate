@@ -147,6 +147,9 @@ pub struct Link {
     /// How many times as far a kilometre of it feels as one of a new and empty way: worn,
     /// full or shallow. Noted when it has changed by more than anybody would overlook.
     pub felt: f32,
+    /// Where it runs between houses, in metres from its first end. No motor goes there as it does
+    /// between the fields, and what that costs is in [`Rate`]. Told by [`WayAct::Among`].
+    pub among: Vec<[f32; 2]>,
     /// What took its place when it was closed. Acts that still name it are done to that.
     pub became: Option<LinkId>,
     /// Kinds it has been, and the day on which each of them ended.
@@ -195,11 +198,18 @@ pub struct Rate {
     /// How many times as much an hour on it counts for as one in a seat: nought or 1 for whoever is
     /// carried, more for whoever goes on his own feet.
     pub weary: f64,
+    /// What a kilometre between houses costs beyond one between fields, for a tonne and for a seat, and
+    /// how many hours more it takes: nothing for whoever goes no faster than a street lets him.
+    pub tonne_among: f64,
+    pub person_among: f64,
+    pub hours_among: f64,
 }
 
 impl Rate {
     /// Pounds for a traveller's kilometre, to whom an hour in a seat is worth `hour`.
     pub fn person(&self, hour: f64) -> f64 { self.person_km + self.hours_km * self.weary.max(1.0) * hour }
+    /// Pounds more for each kilometre of it that runs between houses, for a tonne and for a traveller.
+    pub fn among(&self, hour: f64) -> [f64; 2] { [self.tonne_among, self.person_among + self.hours_among * self.weary.max(1.0) * hour] }
 }
 
 /// How to get from one place to another, by the cheapest way for a kind of load.
@@ -363,6 +373,9 @@ pub struct LineAsk {
     /// That of a track which wheels have worn is not: whose fields it runs over stands in the
     /// plan's `work.clears`, as for a new line.
     pub reuse: bool,
+    /// Links that it may not follow, though they lie there: whoever wants a road round a town does not
+    /// want the one that goes through it.
+    pub shuns: Vec<LinkId>,
     /// The most it may cost to build, in pounds, by `prices`: what [`LinePlan::guess`] will
     /// say. The search stops when no line can be had for that. `f64::INFINITY` for whoever
     /// only wants to know.
@@ -430,10 +443,15 @@ pub enum WayAct {
     /// A day's wear on everything; what nobody uses or mends grows over.
     Weather { days: i32 },
     Close { link: LinkId },
+    /// Nobody keeps it any more. Its rails go or its gates rot, and what is left is what feet and wheels
+    /// make of its bed: a path along a dead line or a dead canal, an earth road where a better one lay.
+    Leave { link: LinkId },
     /// Which of its carriers goes on each kind of way now, by the number that
     /// [`Rate::carrier`] gives. Decides how much a lane passes. Whoever posts the rates tells
     /// it when one of them changes.
     Carriers { on: Vec<(WayKindId, u8)> },
+    /// Between which of its metres a road runs among houses.
+    Among { link: LinkId, parts: Vec<[f32; 2]> },
     /// A reservoir or a new ditch brings so much more water to the top of a canal.
     Feed { link: LinkId, m3_s: f32 },
 }

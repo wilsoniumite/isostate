@@ -168,6 +168,11 @@ pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
 pub fn travel_hour(look: &Look, wage: f64) -> f64 { wage * look.given(&given::HOUR_RIDING) }
 pub fn weary(givens: &Givens) -> f64 { givens.get(&given::HOUR_WALKING) / givens.get(&given::HOUR_RIDING).max(1e-6) }
 
+/// Hours more that a kilometre between houses takes somebody who makes so many kilometres an hour between
+/// the fields. A cart and a walker go no slower there, so before there were motors nobody lost anything by
+/// going through a town.
+pub fn slower_among(givens: &Givens, km_an_hour: f64) -> f64 { (1.0 / givens.get(&given::STREET_KMH).max(0.1) - 1.0 / km_an_hour.max(0.1)).max(0.0) }
+
 /// Hours a year for which people are out of the house on the way to somewhere, by whatever they go: to work,
 /// to market, to school, to their kin and for pleasure. When ways become faster they go further, and are
 /// not home any sooner. The number stands with the other wants in the facts.

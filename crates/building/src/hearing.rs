@@ -258,7 +258,14 @@ impl Building {
         for (i, a) in p.also.iter().enumerate() {
             if let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) { self.also_built.insert(site, (a.build, a.size)); }
         }
-        if let Some(link) = p.link { self.way_opened(look, &p, link, first); }
+        if let Some(link) = p.link {
+            self.way_opened(look, &p, link, first);
+            for id in std::iter::once(link).chain(p.links.iter().copied().filter(|l| *l != link)) {
+                let Some(l) = look.ways.links.get(id) else { continue };
+                let among = crate::round::among_houses(look, l);
+                if among != l.among { tray.way(SELF, tag::OTHER, WayAct::Among { link: id, parts: among }); }
+            }
+        }
         // Whether it was opened, or somebody else's way was there first.
         if let Some(c) = self.companies.iter_mut().find(|c| c.under_way == Some(p.id)) { c.under_way = None; }
         // Where a road went under a lake, carts find a way round.

@@ -115,6 +115,11 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             w.shut(id, None, day);
             Ok(WayDone::Done)
         }
+        WayAct::Leave { link } => {
+            let id = standing(w, link)?;
+            leave(w, id, day);
+            Ok(WayDone::Done)
+        }
         WayAct::Carriers { on } => {
             let known = w.carriers.clone();
             w.carriers.grow_to(w.kinds.len(), 0);
@@ -127,6 +132,13 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             if w.carriers == known { return Err(WayRefused::Same); }
             let all: Vec<LinkId> = w.links.ids().collect();
             for id in all { w.note_feeling(id); }
+            Ok(WayDone::Done)
+        }
+        WayAct::Among { link, parts } => {
+            let id = standing(w, link)?;
+            if w.links[id].among == parts { return Err(WayRefused::Same); }
+            w.links[id].among = parts;
+            w.weigh_anew(id);
             Ok(WayDone::Done)
         }
         WayAct::Feed { link, m3_s } => {
@@ -204,12 +216,62 @@ fn weather(w: &mut Ways, days: i32, day: Day) {
         };
         if now <= GONE.value {
             w.links[id].sound = 0.0;
-            w.shut(id, None, day);
+            leave(w, id, day);
         } else {
             w.links[id].sound = now as f32;
             w.note_feeling(id);
         }
     }
+}
+
+/// Closes a way that nobody keeps any more. If it had a bed of its own, that is there for whoever goes on
+/// foot, and has easier slopes than any path: along the ballast of a dead line, on the towpath beside a
+/// dead canal. Of a road that was made the carts keep as much open as they need. From then on it is like
+/// any other track: it stays as long as somebody goes there, and grows over when nobody does.
+///
+/// The old way is not said to have become this one, for its cuttings and banks still lie there for
+/// whoever wants to lay rails on them again.
+fn leave(w: &mut Ways, id: LinkId, day: Day) {
+    let l = w.links[id].clone();
+    let what = w.kinds.get(l.kind).filter(|k| k.bed).cloned();
+    // The least that feet wear, or the best that carts do.
+    let is_road = what.as_ref().is_some_and(|k| k.medium == Medium::Road);
+    let trodden = |k: &crate::kinds::KindOf| k.worn && k.medium == Medium::Road && k.betters.is_empty() != is_road;
+    let kind = w.kinds.iter().find(|(_, k)| trodden(k)).map(|k| k.0);
+    if let (Some(what), Some(kind)) = (what, kind) {
+        let mut strip = l.strip();
+        // A lock is a wall with a plank over it, and one walks round it.
+        for p in &mut strip.pieces { if p.what == PieceWhat::Lock { p.what = PieceWhat::Level; } }
+        if what.locks { strip = beside(strip, what.wide_m / 2.0 + 2.0); }
+        let first = w.links.len();
+        let length_m = strip.long();
+        let plan = LinePlan { kind, line: Line(strip.line), level_m: strip.level, pieces: strip.pieces, length_m, climb_m: if what.locks { [0.0; 2] } else { l.climb_m }, work: Default::default(), on: Vec::new(), in_place: false, via: Vec::new(), guess: 0.0 };
+        if open(w, plan, l.ends, Party::Nobody, 1, day).is_ok() {
+            for new in (first..w.links.len()).map(LinkId::new) {
+                let n = &mut w.links[new];
+                if n.kind != kind || n.opened != day || n.owner != Party::Nobody { continue; }
+                n.sound = HALF_OPEN;
+                // Whoever went on a road goes on.
+                if is_road { (n.tonnes, n.people, n.near) = (l.tonnes, l.people, l.near); }
+                w.note_feeling(new);
+            }
+        }
+    }
+    w.shut(id, None, day);
+}
+
+/// How much of a track can be told from the grass on the day on which nobody looks after it any more.
+const HALF_OPEN: f32 = 0.5;
+
+/// The same course so many metres to its left, from the same beginning to the same end.
+fn beside(mut strip: Strip, metres: f64) -> Strip {
+    let n = strip.line.len();
+    let was = strip.line.clone();
+    for i in 1..n.saturating_sub(1) {
+        let along = maths::atan2(was[i + 1].y as f64 - was[i - 1].y as f64, was[i + 1].x as f64 - was[i - 1].x as f64);
+        strip.line[i] = was[i].step(along + maths::PI / 2.0, metres);
+    }
+    strip
 }
 
 // ---------------------------------------------------------------- nodes
@@ -370,6 +432,7 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
         }
     }
     cross(w, kind, &strip, &on, &mut marks, day);
+    if w.kinds.get(kind).is_some_and(|k| k.bed && k.medium != Medium::Road) { off_the_line(w, &strip, day); }
 
     marks.sort_by(|a, b| a.along.total_cmp(&b.along).then(a.node.cmp(&b.node)));
     // Two marks on one spot: the ends of the plan stay, and of the others the first.
@@ -411,6 +474,19 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
         first = first.or(Some(id));
     }
     first.map(WayDone::Link).ok_or(WayRefused::Same)
+}
+
+/// Where rails are laid again on a dead line, or a canal is filled, nobody walks there any more.
+fn off_the_line(w: &mut Ways, strip: &Strip, day: Day) {
+    let course = Line(strip.line.clone());
+    let line = Boxed::of(&course);
+    let near = w.near().links.meeting(&course.bounds());
+    for id in near {
+        let l = &w.links[id];
+        if l.closed.is_some() || !w.kinds.get(l.kind).is_some_and(|k| k.worn && k.betters.is_empty()) { continue; }
+        let on = [0.1, 0.3, 0.5, 0.7, 0.9].into_iter().all(|t| l.line.at(l.length_m * t).is_some_and(|s| line.nearest_within(s.0, FOLLOWS_M).is_some()));
+        if on { w.shut(id, None, day); }
+    }
 }
 
 /// A node at a spot where a way of the same sort runs or ends.

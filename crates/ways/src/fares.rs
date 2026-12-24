@@ -17,6 +17,9 @@ pub(crate) struct Fare {
     pub load: f64,
     pub hours_km: f64,
     pub hours_load: f64,
+    /// Beyond that for a kilometre between houses: pounds and hours.
+    pub among: f64,
+    pub hours_among: f64,
     /// Somebody goes there at all.
     pub runs: bool,
     /// A boat that finds no quay has to be loaded over the beach.
@@ -65,7 +68,7 @@ impl Fares {
         for i in 0..=last {
             let ground = i == last || kinds[i].medium == Medium::Road && kinds[i].carriers.iter().any(|c| c.vehicle.is_none());
             if !ground { continue; }
-            self.of[i] = Fare { km, up: km / 1000.0 * OPEN_CLIMB.value, load: 0.0, hours_km: rates.open.hours_km, hours_load: 0.0, runs: true, boat: false };
+            self.of[i] = Fare { km, up: km / 1000.0 * OPEN_CLIMB.value, load: 0.0, hours_km: rates.open.hours_km, runs: true, ..Fare::default() };
             self.family[i] = self.family[last];
         }
     }
@@ -79,6 +82,8 @@ impl Fares {
                 load: hour * r.hours_load,
                 hours_km: r.hours_km,
                 hours_load: r.hours_load,
+                among: r.among(hour)[1],
+                hours_among: r.hours_among,
                 // Time is always spent, so nobody has told a rate that takes none.
                 runs: r.hours_km > 0.0 && km > 0.0 && km < NO_PRICE,
                 boat: matches!(medium, Medium::River | Medium::Sea),
@@ -114,7 +119,13 @@ impl Fares {
     #[inline]
     pub fn along(&self, kind: u16, w: &Weight) -> f64 {
         let f = self.of(kind);
-        w.felt as f64 * f.km + w.up as f64 * f.up + w.toll[self.who] as f64
+        w.felt as f64 * f.km + w.among as f64 * f.among + w.up as f64 * f.up + w.toll[self.who] as f64
+    }
+    /// Hours to go along it.
+    #[inline]
+    pub fn hours(&self, kind: u16, w: &Weight) -> f64 {
+        let f = self.of(kind);
+        w.felt as f64 * f.hours_km + w.among as f64 * f.hours_among
     }
     /// Pounds to get on or off a vehicle of a family, by the easiest of its ways.
     pub fn handling(&self, family: usize) -> f64 {
@@ -136,6 +147,8 @@ fn fare(r: &Rate, medium: Medium) -> Fare {
         load: r.tonne_load.max(0.0),
         hours_km: r.hours_km,
         hours_load: r.hours_load,
+        among: r.tonne_among.max(0.0),
+        hours_among: r.hours_among,
         runs: true,
         boat: matches!(medium, Medium::River | Medium::Sea),
     }

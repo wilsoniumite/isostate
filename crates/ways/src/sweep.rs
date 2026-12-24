@@ -143,7 +143,7 @@ impl<'a> Swept<'a> {
                 By::Went { from, along } => {
                     let t = self.pack.stretch(along as usize);
                     km += t.weight.km as f64;
-                    hours += t.weight.felt as f64 * self.fares.of(t.kind).hours_km;
+                    hours += self.fares.hours(t.kind, &t.weight);
                     r.links.extend(self.pack.links_of(t).iter().rev().copied());
                     at = from;
                 }
@@ -218,7 +218,7 @@ pub(crate) fn onto_net(w: &Ways, pack: &Pack, fares: &Fares, seeds: Vec<Join>, b
             next.family = Some(family);
             next.cost += handled * fares.load(kind, false) + fares.along(kind, &weight);
             next.km += weight.km as f64;
-            next.hours += handled * fare.hours_load + weight.felt as f64 * fare.hours_km;
+            next.hours += handled * fare.hours_load + fares.hours(kind, &weight);
             // Coming back, the first of the two is taking off, which is no loading.
             next.loads += u32::from(handled > if back { 1.0 } else { 0.0 });
             next.links.push((*l, forth));

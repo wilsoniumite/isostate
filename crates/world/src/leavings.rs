@@ -160,11 +160,12 @@ pub(crate) fn pulled_down(world: &World, trays: &[Tray]) -> Tray {
         give(who, built_of(&world.facts, *build, h.material, (*count).min(h.count) as f64));
     }
     for (_, _, act) in trays.iter().flat_map(|t| &t.ways) {
-        let WayAct::Close { link } = act else { continue };
+        // A way that is only left has its rails taken up, and its bridges stand.
+        let (link, left) = match act { WayAct::Close { link } => (link, false), WayAct::Leave { link } => (link, true), _ => continue };
         let Some(l) = world.ways.links.get(*link).filter(|l| l.closed.is_none()) else { continue };
         let kind = &world.facts.way_kinds[l.kind];
         let mut goods: Vec<(GoodId, f64)> = kind.metre.iter().flat_map(|(b, many)| built_of(&world.facts, *b, None, many * l.length_m * l.lanes.max(1) as f64)).collect();
-        for p in &l.pieces {
+        for p in l.pieces.iter().filter(|_| !left) {
             let over = match p.what {
                 PieceWhat::Bridge => kind.bridge,
                 PieceWhat::Viaduct => kind.viaduct,

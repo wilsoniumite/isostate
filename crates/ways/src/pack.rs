@@ -42,6 +42,8 @@ pub(crate) struct Weight {
     pub felt: f32,
     pub up: f32,
     pub down: f32,
+    /// Kilometres of it between houses.
+    pub among: f32,
     /// Pounds for a tonne and for a traveller.
     pub toll: [f32; 2],
 }
@@ -90,6 +92,7 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
         felt: (km * l.felt as f64 + waits) as f32,
         up,
         down,
+        among: l.among.iter().map(|p| p[1] - p[0]).sum::<f32>() / 1000.0,
         toll: [(l.toll[0].to_f64() * km) as f32, (l.toll[1].to_f64() * km) as f32],
     }
 }
@@ -100,19 +103,20 @@ impl Weight {
         self.felt += o.felt;
         self.up += o.up;
         self.down += o.down;
+        self.among += o.among;
         for i in 0..2 { self.toll[i] += o.toll[i]; }
     }
     /// This part of a way that is the same all along.
     pub fn times(self, share: f64) -> Weight {
         let s = share as f32;
-        Weight { km: self.km * s, felt: self.felt * s, up: self.up * s, down: self.down * s, toll: self.toll.map(|t| t * s) }
+        Weight { km: self.km * s, felt: self.felt * s, up: self.up * s, down: self.down * s, among: self.among * s, toll: self.toll.map(|t| t * s) }
     }
     /// The same way gone back.
     pub fn back(self) -> Weight { Weight { up: self.down, down: self.up, ..self } }
     /// Over open ground, in metres.
     pub fn walk(along: f64, up: f64, down: f64) -> Weight {
         let km = (along / 1000.0) as f32;
-        Weight { km, felt: km, up: up as f32, down: down as f32, toll: [0.0; 2] }
+        Weight { km, felt: km, up: up as f32, down: down as f32, among: 0.0, toll: [0.0; 2] }
     }
 }
 

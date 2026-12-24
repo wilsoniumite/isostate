@@ -23,7 +23,14 @@ impl World {
         let mut news = std::mem::take(&mut self.before);
         // What was looked at last: the year, and what lay there.
         let mut seen = None;
+        let mut looked_at = 0;
         for _ in 0..ROUNDS {
+            // Where a road runs between houses a motor goes no faster than a cart.
+            for id in (looked_at..self.ways.links.len()).map(LinkId::new) {
+                let parts = building::among_houses(&look!(self), &self.ways.links[id]);
+                if !parts.is_empty() { let _ = self.ways.act(ways::WayAct::Among { link: id, parts }, self.day); }
+            }
+            looked_at = self.ways.links.len();
             // The houses go up tomorrow, when it can be seen whose they are. Whoever looks for a place for a
             // station goes by how far the town reached in his year.
             for (t, line) in opening.towns.iter().zip(self.board.towns.rows_mut()) {

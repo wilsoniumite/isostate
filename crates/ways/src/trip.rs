@@ -91,7 +91,7 @@ fn whole_way(a: &Join, b: &Join, kind: WayKindId, weight: &Weight, links: Vec<(L
     Route {
         tonne: a.cost + b.cost + fares.along(kind, weight),
         km: (a.km + b.km) as f32 + weight.km,
-        hours: (a.hours + b.hours + weight.felt as f64 * fares.of(kind).hours_km) as f32,
+        hours: (a.hours + b.hours + fares.hours(kind, weight)) as f32,
         changes: (a.loads + b.loads).saturating_sub(1).min(255) as u8,
         links,
     }
@@ -155,7 +155,7 @@ fn beside(w: &Ways, land: &Land, relief: &Relief, fares: &Fares, at: Spot, back:
             j.node = l.ends[end];
             j.cost += fares.along(kind, &weight);
             j.km += weight.km as f64;
-            j.hours += weight.felt as f64 * fares.of(kind).hours_km;
+            j.hours += fares.hours(kind, &weight);
             j.links.push((u.link, forth));
             seeds.push(j);
         }

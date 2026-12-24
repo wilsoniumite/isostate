@@ -410,6 +410,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
         let brings = p.plan.a_year.to_f64() * maths::annuity(p.patience(), look.given(&given::RECKONS));
         let km = (line.length_m / 1000.0).max(0.1);
         let ask = LineAsk {
+            shuns: Vec::new(),
             kind: line.kind,
             from: ends[0],
             via: line.via.clone(),

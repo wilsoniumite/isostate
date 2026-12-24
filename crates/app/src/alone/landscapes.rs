@@ -282,7 +282,7 @@ impl Ground {
         let kind = *self.facts.find.way_kind.get(kind).ok_or_else(|| format!("there is no way of the kind {kind}"))?;
         let k = &self.facts.way_kinds[kind];
         let known = [k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten().collect();
-        Ok(LineAsk { kind, from: m(from.0, from.1), via: Vec::new(), to: m(to.0, to.1), use_km: use_.0, use_m_up: use_.1, reuse, most: f64::INFINITY, known })
+        Ok(LineAsk { shuns: Vec::new(), kind, from: m(from.0, from.1), via: Vec::new(), to: m(to.0, to.1), use_km: use_.0, use_m_up: use_.1, reuse, most: f64::INFINITY, known })
     }
 
     /// Looks for a new line and sees whether it is a sensible one, at the most so many times

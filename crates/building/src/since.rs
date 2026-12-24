@@ -58,12 +58,14 @@ pub struct Since {
     /// What was drawn up and found not to be worth it, and what it had been hoped to bring by the pencil.
     /// It is drawn again when that has become a good deal more.
     tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
+    /// The year in which somebody last thought of a road round a town.
+    rounds: BTreeMap<TownId, i32>,
     done: bool,
 }
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), done: false }
     }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
@@ -126,12 +128,33 @@ impl Building {
         let times = |list: &[Pair]| list.iter().map(|p| Pair { tonnes: p.tonnes * scale, coin: p.coin * scale, ..*p }).collect();
         self.traffic = Traffic { pairs: times(&since.pairs), liquids: times(&since.liquids) };
         let legs = self.worth_laying(look, since);
-        if legs.is_empty() {
+        for (payer, leg) in &legs {
+            let owner = match payer {
+                Payer::State => Party::State,
+                Payer::Company => { let medium = look.facts.way_kinds.get(leg.line.kind).map_or(Medium::Road, |k| k.medium); self.company_of_old(look, leg.towns[0], medium, leg, tray) }
+            };
+            let why = Said::new("building.line.between").with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year)));
+            self.lay_at_once(look, owner, leg.clone(), why, tray);
+        }
+        if !legs.is_empty() { return true; }
+        // Where the roads lie between the towns, somebody thinks of those who only pass through.
+        let rounds = self.rounds_worth_laying(look, since);
+        if rounds.is_empty() {
             if !since.next() { since.done = true; }
             return true;
         }
-        for (payer, leg) in legs { self.lay_at_once(look, payer, leg, tray); }
+        for (owner, leg, why) in rounds { self.lay_at_once(look, owner, leg, why, tray); }
         true
+    }
+
+    /// Roads round the towns that would pay in the year that is looked at. Each town thinks of one in ten
+    /// years.
+    fn rounds_worth_laying(&self, look: &Look, since: &mut Since) -> Vec<(Party, Leg, Said)> {
+        let year = since.year;
+        let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).filter(|t| since.rounds.get(t) != Some(&year)).collect();
+        for t in &towns { since.rounds.insert(*t, year); }
+        let county = since.of_year(&since.roads) == Some(2);
+        towns.par_iter().with_max_len(1).filter_map(|t| self.round_of_old(look, *t).map(|(leg, why)| (if county { Party::State } else { Party::Council(*t) }, leg, why))).collect()
     }
 
     /// The lines that would pay in the year that is looked at, the best first, and no two at one town.
@@ -186,14 +209,8 @@ impl Building {
     }
 
     /// Puts a line there with everything that belongs to it, and enters it for whoever laid it.
-    fn lay_at_once(&mut self, look: &Look, payer: Payer, leg: Leg, tray: &mut Tray) {
+    fn lay_at_once(&mut self, look: &Look, owner: Party, leg: Leg, why: Said, tray: &mut Tray) {
         let home = leg.towns[0];
-        let medium = look.facts.way_kinds.get(leg.line.kind).map_or(Medium::Road, |k| k.medium);
-        let owner = match payer {
-            Payer::State => Party::State,
-            Payer::Company => self.company_of_old(look, home, medium, &leg, tray),
-        };
-        let why = Said::new("building.line.between").with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year)));
         let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
         let plan = Plan { for_whom: owner, purse: PurseId(0), town: home, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(leg.a_year), own: Coin::NONE, why };
         let id = self.new_id();
