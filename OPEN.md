@@ -212,8 +212,10 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
 * **Markets, and what is left of `few_markets`** (24 December 2026; `TOY.md` has the counts). (a) Farmers still go to markets
-  further off than the nearest: the mean way of the whole region goes from 18 to 27 km in five years, because the price of the
-  same corn, milk or meat differs up to tenfold between two towns 45 km apart for years, and merchants do not level it.
+  further off than the nearest: the mean way of the whole region goes from 17 to 28 km in five years, and in the small region 32 in 100
+  go past the nearest market to one that lies 42 km from it (`iso-run towns` says so now). It was thought that gaps in prices
+  which merchants leave open were the cause. They are not: merchants close them now (next entry) and the way is no shorter. What such a tract has
+  left over is next to nothing, some pounds a year of several hundred that it sells, so a small difference decides.
   (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
   rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
   (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen markets of the whole
@@ -237,10 +239,25 @@ What each mender said of their own work, before anything had been run. Check in 
   some 11,000 to 15,000 people live nearer to each of a handful of villages than to any market, which are more than 60 km off, and
   have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
   and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
-  for a farm while another is nearer, whatever the sum says. Nobody has tried how far the sum alone, with the way of those who live
-  there in it, would hold them (`gaps_close` tries it). (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
+  for a farm while another is nearer, whatever the sum says. It is still needed: without it the mean way is 48 km after five years instead
+  of 28. A ship is why. With water counted at no less than a cart costs, and without the cut, it is 33 km; with both it is 29 to 30. (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
   `people/journeys.rs`, 800 and 1,500 m in `towns/cottages.rs`, 600 m in `towns/founders.rs`, 400 m in `building/ruins.rs`. (o) Everything
   that was counted over five and twenty years is one run of luck.
+* **Gaps in prices between towns, what is left of `gaps_close`** (24 December 2026; `iso-run gaps` finds them and says what each merchant answers).
+  The cause was neither blindness nor coin: every carrier of the small region was without a pound within a few months of 1750, for
+  he paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8, and a yard without coin never carried again. Four kinds of
+  luck over five years, by the same program with and without the mends, are in the table under this entry. What is weak:
+  (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
+  a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
+  half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,
+  and the towns stay as far apart in corn as before. (b) **Freight is reckoned at the inn and not by the hurry of the good:** all
+  loads pay one fare, and a load of silk waits behind bricks. (c) Oxen eat and pull like horses: two for one, and no slower.
+  (d) **Merchants' own bids** are still in `WareLine::short` for everybody else. Whoever would found a cart works reads there what forty houses asked for that
+  mean to sell to one another. (e) A house stands for all merchants of a town in one kind of goods, so it is large and there is one; that two compete is
+  seen only between towns. (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
+  from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
+  (h) Dung goes for 40 to 60 pounds a tonne and potatoes for up to 30 in some months, beside maize at one to three: whoever wants them in the ground wants them at any price
+  (`fields`, `people`). (i) Farmers cart by what carriers ask, shortage and all, and not by what their own team costs them. (j) The map of prices shows what a crumb went for.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.

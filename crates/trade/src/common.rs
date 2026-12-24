@@ -83,8 +83,8 @@ pub(crate) struct Common {
     /// Towns whose boats lie in the ice.
     pub iced: BTreeSet<TownId>,
     /// Days that a load waits in a town, by the kind of way on which it goes, and hands' hours of loads that the
-    /// carriers would still take on for it.
-    pub waits: Table<TownId, Vec<[f32; 2]>>,
+    /// carriers would still take on for it, and how many times its cost they ask there.
+    pub waits: Table<TownId, Vec<[f32; 3]>>,
     pub haulers: Table<TownId, Option<Hauler>>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,

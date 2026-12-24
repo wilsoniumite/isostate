@@ -111,6 +111,9 @@ impl Common {
         // Whoever comes to the inn is not the only one that day.
         let room = look.given(&ONE_SENDER) * room_h / (leg.hours as f64 * self.load_t[good] as f64).max(1e-9);
         let rush = look.given(&RUSH) * wait / 7.0;
+        // A drover needs no cart, so what is asked because carts are short is not asked of him.
+        let dear = self.waits.get(by).filter(|_| on_foot).map_or(1.0, |w| leg.on.iter().filter_map(|on| w.get(on.0.index())).fold(1.0, |m: f64, w| m.max(w[2] as f64)));
+        let tonne = (leg.tonne - leg.toll).max(0.0) as f64 / dear + leg.toll as f64;
         let pays = self.pays_t[good] as f64;
         let days = if on_foot {
             // Cattle walk. Somebody walks behind them.
@@ -119,7 +122,7 @@ impl Common {
             leg.days as f64
         };
         let comes = if by == from { 0.0 } else { leg.days as f64 };
-        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, room, ice: leg.ice })
+        Some(Way { pounds: tonne * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, room, ice: leg.ice })
     }
 }
 

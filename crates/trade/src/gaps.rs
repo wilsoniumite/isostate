@@ -182,9 +182,14 @@ fn goes_by(l: &WareLine, there: bool) -> Option<f64> {
 }
 
 fn between(look: &Look, common: &Common, usual: &Habit, good: GoodId, from: TownId, to: TownId) -> Option<Between> {
+    let line = |t: TownId| line(look, t, look.facts.ware(Ware::Good(good)));
+    between_at(look, common, usual, good, [from, to], [goes_by(&line(from), false)?, goes_by(&line(to), true)?])
+}
+
+/// The same at two prices that somebody has before his eyes.
+fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, to]: [TownId; 2], [here, there]: [f64; 2]) -> Option<Between> {
     let ware = look.facts.ware(Ware::Good(good));
     let (h, t) = (line(look, from, ware), line(look, to, ware));
-    let (here, there) = (goes_by(&h, false)?, goes_by(&t, true)?);
     let leg = common.goes(look, from, to, good)?;
     let way = common.way(look, from, to, good)?;
     let g = &look.facts.goods[good];
@@ -279,9 +284,11 @@ impl Trade {
     pub(crate) fn why_dear(&self, look: &Look, good: GoodId) -> Vec<(TownId, Said)> {
         let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
         let common = &self.common;
+        // By the prices of the last market, which are those that stand on the page of each town.
+        let shown = |t: TownId| { let l = line(look, t, look.facts.ware(Ware::Good(good))); l.price.or(l.going).map(Price::to_f64) };
         let mut out = Vec::new();
         for (to, _) in look.board.towns_alive().filter(|(t, _)| line(look, *t, look.facts.ware(Ware::Good(good))).going.is_some()) {
-            let from = neighbours(common, look, to).into_iter().filter_map(|from| between(look, common, &usual, good, from, to)).filter(|b| !matches!(b.kind, Kind::NotHere | Kind::NotThere));
+            let from = neighbours(common, look, to).into_iter().filter_map(|from| between_at(look, common, &usual, good, [from, to], [shown(from)?, shown(to)?])).filter(|b| !matches!(b.kind, Kind::NotHere | Kind::NotThere));
             // Where bringing it leaves most, or takes least.
             let Some(mut b) = from.max_by(|a, b| a.left.total_cmp(&b.left).then(b.from.cmp(&a.from))) else {
                 out.push((to, Said::new("merchant.why.nobody_else")));
@@ -308,7 +315,7 @@ impl Trade {
             let straight = look.board.towns.get(b.from).zip(look.board.towns.get(b.to)).map_or(b.km, |(a, b)| a.middle.far(b.middle) / 1000.0);
             let leg = self.common.goes(look, b.from, b.to, b.good);
             let by_sea = leg.is_some_and(|l| l.on.iter().any(|on| look.facts.way_kinds[on.0].medium == facts::Medium::Sea));
-            let dear = self.asked_over(b);
+            let dear = if look.facts.goods[b.good].travels == facts::Travels::OnFoot { 1.0 } else { self.asked_over(b) };
             let most = look.given(&MOST_OF_THE_WAY);
             return if spoils > most * whole {
                 costs("merchant.why.spoils").with(km)
