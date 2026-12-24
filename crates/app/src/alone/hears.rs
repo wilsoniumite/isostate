@@ -31,7 +31,7 @@ iso-run hears: begins a region, lives some days and tells of whom each town hear
   --ideas             how many years passed from the first town to half of them and to nine in ten, for
                       ideas that came since 1750, by the years in which they came
   --towns             a line for each town: how far off the others are, how much it hears of them, how many
-                      of the ideas that came since 1750 it knows, and since how long
+                      of the ideas that came since 1750 it knows, and how many years behind the first town it is with them
   --moods             a made-up fright, with the days and shares of today: in how many towns it is felt, how
                       strongly and how late; and whether the moods of the towns rise and fall together
   --edits FILE        changes made on the way
@@ -212,17 +212,25 @@ fn lags(world: &World) {
 /// Two towns of one size, one on a railway and one behind a range, know different things.
 fn each_town(world: &World) {
     let (board, facts) = (world.board(), world.facts());
-    println!("\n  {:<18} {:>8} {:>10} {:>10} {:>8} {:>8} {:>10}", "town", "people", "h to next", "h to half", "talk", "knows", "for years");
+    println!("\n  {:<18} {:>8} {:>10} {:>10} {:>8} {:>8} {:>10}", "town", "people", "h to next", "h to half", "talk", "knows", "behind");
     let mut all: Vec<(f64, String)> = Vec::new();
     let towns: Vec<TownId> = board.towns_alive().filter(|(t, _)| t.index() < board.known.rows()).map(|t| t.0).collect();
     for &t in &towns {
         let Some(line) = board.hearing.towns.get(t) else { continue };
         let mut hours: Vec<f64> = towns.iter().filter(|s| **s != t).filter_map(|s| Some(board.person_goes(t, *s)?.hours as f64)).collect();
         hours.sort_by(f64::total_cmp);
-        let new: Vec<f64> = facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR).map(|(id, _)| board.known[(t, id)]).filter(|k| k.skill > 0.0).map(|k| world.today().years_since(k.since)).collect();
+        // Of what is new, how many years after the first town each was heard of here; what nobody has told them yet, as of today.
+        let mut new: Vec<f64> = Vec::new();
+        let mut knows = 0;
+        for id in facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR).map(|i| i.0) {
+            let Some(first) = towns.iter().map(|s| board.known[(*s, id)]).filter(|k| k.skill > 0.0).map(|k| k.since).min() else { continue };
+            let here = board.known[(t, id)];
+            if here.skill > 0.0 { knows += 1; }
+            new.push(if here.skill > 0.0 { here.since.years_since(first) } else { world.today().years_since(first) });
+        }
         let talk: f64 = line.from.iter().map(|e| e.talk as f64).sum();
         let at = |n: usize| hours.get(n).copied().unwrap_or(f64::NAN);
-        all.push((talk, format!("  {:<18} {:>8} {:>10.1} {:>10.1} {:>8.2} {:>8} {:>10.1}", board.towns[t].name, board.towns[t].everybody(), at(0), at(hours.len() / 2), talk, new.len(), new.iter().sum::<f64>() / new.len().max(1) as f64)));
+        all.push((talk, format!("  {:<18} {:>8} {:>10.1} {:>10.1} {:>8.2} {:>8} {:>10.1}", board.towns[t].name, board.towns[t].everybody(), at(0), at(hours.len() / 2), talk, knows, new.iter().sum::<f64>() / new.len().max(1) as f64)));
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (_, text) in all { println!("{text}"); }
