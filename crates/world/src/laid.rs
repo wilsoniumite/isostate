@@ -135,7 +135,8 @@ impl World {
             // Carts have worn the roads of old, and feet the path along a line that was given up.
             let of_old = worn && !closes;
             if n >= links && l.opened == self.day { l.opened = if of_old { Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1 } else { day }; }
-            if l.closed == Some(self.day) && stood.get(n).is_some_and(|s| *s) { l.closed = Some(day); }
+            // One that was cut in two and closed on the same evening as well.
+            if l.closed == Some(self.day) && stood.get(n).is_none_or(|s| *s) { l.closed = Some(day); }
             if l.was.len() > was.get(n).copied().unwrap_or(0) && let Some(last) = l.was.last_mut() && last.0 == self.day { last.0 = day; }
         }
         for (_, s) in self.land.sites.iter_mut().skip(sites) { if s.since == self.day && matches!(s.what, SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir | SiteUse::Way(_)) { s.since = day; } }
