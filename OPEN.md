@@ -276,7 +276,7 @@ What each mender said of their own work, before anything had been run. Check in 
   luck over five years, with and without the mends, are in the table under this entry.
   **What holds back most is still the carters' room** (second look, same evening). The tool said "is sending some" of every load that a carter had cut to a part, so
   the want of carts looked cured. Named by itself (`Says::FewCarts`) it keeps 2 to 69 in 100 of the worth from moving, by luck and year (small region, four lucks, 1750 to
-  1754), and 2 to 49 when dung is left out. On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung is half to nine tenths of these pounds in 1750
+  1754), and 2 to 49 when dung is left out (two lucks). On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung is half to nine tenths of these pounds in 1750
   and 1751** in three lucks of four: in `fields/week.rs`, `spread`, the farms bid a quarter more than last week's price for what they lack, every week, with no regard to what it adds to a harvest, so
   it climbs from a penny to 60 to 500 pounds a tonne (it costs 0.07 to make), and families laid out 70,000 pounds a year on it in Torhaven alone. Until that is mended read `iso-run gaps` with `--good`. In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
   (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
@@ -307,7 +307,7 @@ What each mender said of their own work, before anything had been run. Check in 
   | firewood | 0.80, 0.70 | 1.05, 0.81 | 0.75, 0.56 | 0.64, 0.46 | 0.67, 0.57 |
 
   Wool, the tenth, is left out: from 1753 on too few towns sell any. After the second look (ports that had stopped taking loads, and shelves that counted the same buyers every week) the
-  same four lucks sent 3,400, 3,900, 4,200, 5,100 and 5,500 pounds a week, by sea a third to a half more tonne-kilometres, and the spreads are no different beyond the noise.
+  same four lucks sent 3,400, 3,900, 4,200, 5,100 and 5,500 pounds a week, by sea a quarter to three quarters more tonne-kilometres, and the spreads are no different beyond the noise.
 
   `comparison/reading/markets.md` has no figure for how far prices lay apart between towns, and one is wanted before this is fitted. What it has fits half: tonnes fall by 1.2 to 1.5
   in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 (there; in the small region 16 to 65 from one December to the next) is more than it cost
