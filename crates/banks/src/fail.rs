@@ -286,7 +286,9 @@ impl Bank {
             at: look.board.towns.get(self.town).map(|t| t.middle),
             said: Said::new("banks.failed.bank").with(Arg::Town(self.town)).with(Arg::Number(lose, Unit::Share)),
             because: Some(Said::new("banks.failed.lost_on_loans").with(Arg::Coin(missing)).with(Arg::Coin(Coin::from_f64(self.lost_month)))),
-            weight: 3.0 + 7.0 * lose as f32,
+            // It is news by what savers lose. A bank with nothing of its own is a crumb short now and
+            // then, and nobody but its clerk would ever hear of it.
+            weight: 10.0 * lose as f32,
         });
     }
 
