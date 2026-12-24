@@ -166,6 +166,19 @@ pub fn allows(line: &Line, look: &Look) -> Option<(f64, GoodId)> {
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
 }
 
+/// Pounds for those of the things that nobody can do without which a plant has not got. None where one
+/// of them is not to be had.
+pub fn still_to_buy(look: &Look, town: TownId, line: &Line) -> Option<f64> {
+    let mut all = 0.0;
+    for h in line.sum.helps.iter().filter(|h| h.must) {
+        let more = h.wants - line.machines.iter().find(|m| m.good == h.good).map_or(0.0, |m| m.count);
+        if more * (ONE as f64) < 1.0 { continue; }
+        if !cost::is_to_be_had(look, town, h.good) { return None; }
+        all += more * h.price;
+    }
+    Some(all)
+}
+
 /// Has it nothing yet to do its work with? Then nobody can say that its wares find no buyers.
 pub fn waits_for_all(line: &Line) -> bool { line.sum.helps.iter().any(|h| h.must && !line.machines.iter().any(|m| m.good == h.good && m.count > 0.0)) }
 
