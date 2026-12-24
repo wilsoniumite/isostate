@@ -2,7 +2,7 @@
 
 Nobody in the region knows everything. People know what they have lived through and what they hear from others. One reckoning says who hears whom, how much and how late, and all news goes by it: ideas, prices, finds of ore, where life is better, who does not pay, what others fear and what they hope for. The rule is the same in 1750 and in 2050. What changes is who hears whom.
 
-Stella calls it the knowledge system: "this general system for sharing information about ideas, prices, and like prospecting information for deposits and things like this". It is one of three that she named as general from the start, beside matter ([6](06-matter.md)) and the way in which everybody wants and decides ([9](09-people.md), [10](10-work-and-prices.md)): "These feel like general systems to me that I want to tune until they feel both realistic, but then beautiful emergent behavior comes out of them" (17 Dec). Words without a date on this page are hers of 24 December.
+Stella calls it the knowledge system: "this general system for sharing information about ideas, prices, and like prospecting information for deposits and things like this". Like matter ([6](06-matter.md)) it is meant to be general: "These feel like general systems to me that I want to tune until they feel both realistic, but then beautiful emergent behavior comes out of them" (17 Dec). Words without a date on this page are hers of 24 December.
 
 ## Each looks at the neighbours
 
