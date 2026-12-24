@@ -231,9 +231,9 @@ pub fn divides(givens: &Givens, needs: &[Need], patience: f64, has: f64) -> (f64
     let brings = givens.get(&IN_A_HURRY).clamp(0.0, 1.0);
     let (things, coin) = takes(needs, patience, brings);
     if things + coin <= has { return (0.0, coin); }
-    // By steps of the logarithm: between a hundredth and what nobody ever made of a pound.
+    // By steps of the logarithm, to a fiftieth: between a hundredth and what nobody ever made of a pound.
     let (mut lo, mut hi) = (0.01f64, 1000.0f64);
-    for _ in 0..14 {
+    for _ in 0..9 {
         let mid = maths::sqrt(lo * hi);
         let (things, coin) = takes(needs, patience + mid, brings);
         if things + coin > has { lo = mid } else { hi = mid }
