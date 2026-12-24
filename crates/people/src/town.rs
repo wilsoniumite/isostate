@@ -386,6 +386,7 @@ impl Town {
         buying::goods(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
+        crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
@@ -400,6 +401,7 @@ impl Town {
             purse::heads(ctx, self, g);
         }
         purse::promises(ctx, g, &mut out.tray);
+        crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);
         own::week(ctx, self, g, &mut out.tray);

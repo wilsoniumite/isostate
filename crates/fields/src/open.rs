@@ -22,7 +22,7 @@ use crate::soil::{self, SoilRules};
 use crate::tools::{self, CARTING, JOBS, PLOUGHING, THRESHING};
 use crate::town::*;
 use base::*;
-use board::{LaidOut, LandYear, Look, Opening, Takes, TownYear, Tray, WorkPlace};
+use board::{LaidOut, LandYear, LiesYear, Look, Opening, Takes, TownYear, Tray, WorkPlace};
 use books::BookAct;
 use rayon::prelude::*;
 
@@ -297,7 +297,7 @@ impl Country {
         // used up, and rent.
         // And the hay that its own beasts eat.
         // Last of all hectares of fields, and those in the hands of families.
-        type One = (usize, Vec<f64>, f64, Vec<(GoodId, f64)>, f64, f64, [f64; 2]);
+        type One = (usize, Vec<f64>, f64, Vec<(GoodId, f64)>, f64, f64, [f64; 2], LiesYear);
         let each: Vec<One> = self.asked(look, every, wanted, |f, v| {
             let (i, lay) = (v.tract, &f.lay);
             let (g, level) = (&f.ground[i], lay.place[i].level);
@@ -305,6 +305,10 @@ impl Country {
             let works = f.farms[i].works(tilled(g));
             let mut gives = vec![0.0f64; lay.goods.len()];
             let mut jobs = [0.0f64; JOBS];
+            // When each of them is to be done.
+            let mut when = [[0.0f64; 12]; JOBS];
+            let month = |day: i32| (day.rem_euclid(DAYS) * 12 / DAYS) as usize;
+            let mut lies = LiesYear { plough: g[PLOUGH] as f64, sown: v.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.1 * g[PLOUGH]) as f64).sum(), meadow: g[MEADOW] as f64, grass: (g[PASTURE] + g[COMMON]) as f64, trees: g[ORCHARD] as f64, ..LiesYear::default() };
             let sown = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, (share * g[PLOUGH]) as f64, 1.0 - again * *share as f64));
             let grass = v.hay.map(|c| (c, g[MEADOW] as f64, 1.0));
             let trees = v.trees.map(|c| (c, g[ORCHARD] as f64, 1.0));
@@ -312,7 +316,18 @@ impl Country {
                 let crop = &lay.crops[c as usize];
                 let tonnes = soil::bears(&rules, lay, i, works, &f.soils[i], c as usize, 1.0).tonnes * less * ha;
                 for (k, n) in &crop.gives { gives[*k as usize] += tonnes * *n as f64 * (1.0 - crop.seed as f64); }
-                for job in 0..JOBS { jobs[job] += crop.hours[job] as f64 * ha; }
+                let (_, [sow, reap]) = lay.crop_at(i, c as usize);
+                let (sow, reap, grows) = (sow as i32, reap as i32, (days_between(sow, reap) / 30).max(1));
+                for job in 0..JOBS {
+                    let hours = crop.hours[job] as f64 * ha;
+                    jobs[job] += hours;
+                    match job {
+                        PLOUGHING | tools::SOWING => when[job][month(sow)] += hours,
+                        THRESHING => (0..4).for_each(|m| when[job][month(reap + 15 + m * 30)] += hours / 4.0),
+                        tools::WEEDING | tools::WATERING => (0..grows).for_each(|m| when[job][month(sow + m * 30)] += hours / grows as f64),
+                        _ => when[job][month(reap)] += hours,
+                    }
+                }
             }
             // Corn for the beasts, of whatever costs least here, and hay for the winter.
             let (mut corn, mut hay) = (0.0f64, 0.0f64);
@@ -348,18 +363,26 @@ impl Country {
                 for (k, dry, each) in costs { used.push((lay.goods[k as usize], corn / dry * part(each) / all)); }
             }
             for (job, hours) in jobs.iter().enumerate().filter(|j| *j.1 > 0.0) {
+                let before = hands;
+                let spread = |hands: f64, lies: &mut LiesYear| {
+                    let known: f64 = when[job].iter().sum();
+                    for m in 0..12 { lies.months[m] += (hands - before) * if known > 0.0 { when[job][m] / known } else { 1.0 / 12.0 }; }
+                    if known <= 0.0 { lies.beasts += hands - before; }
+                };
                 let tool = &tf.tools[job];
                 let Some(h) = lay.helpers.get(tool.helper as usize) else {
                     hands += hours;
+                    spread(hands, &mut lies);
                     continue;
                 };
                 let by_team = hours * (h.share * level) as f64;
                 let runs = by_team / tool.does as f64;
                 hands += hours - by_team + runs * h.mind as f64;
+                spread(hands, &mut lies);
                 used.push((lay.tool_goods[h.good as usize], runs * (1.0 + h.upkeep as f64) / h.life as f64));
                 used.extend(h.burns.iter().map(|(good, n)| (*good, runs * *n as f64)));
             }
-            (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten, [ha_of(g), v.would as f64 * ha_of(g)])
+            (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten, [ha_of(g), v.would as f64 * ha_of(g)], lies)
         });
         // Next time as much is mown as would have been wanted, and all ground that is wanted is
         // counted together.
@@ -379,7 +402,8 @@ impl Country {
         let mut out = vec![LandYear::default(); self.stand.len()];
         let mut sums = vec![(vec![0.0f64; lay.goods.len()], vec![0.0f64; look.facts.goods.len()], 0.0f64); out.len()];
         let mut fields = vec![[0.0f64; 2]; out.len()];
-        for (town, gives, hands, used, rent, _, [ha, own]) in each {
+        for (town, gives, hands, used, rent, _, [ha, own], lies) in each {
+            out[town].lies.add(&lies, every as f64);
             let sum = &mut sums[town];
             fields[town] = [fields[town][0] + ha, fields[town][1] + own];
             for (all, one) in sum.0.iter_mut().zip(gives) { *all += one * every as f64; }

@@ -73,6 +73,8 @@ struct Living {
     hours: HandHours,
     spent: SpentHours,
     income: [f64; 3],
+    /// Hours a year of servants that a head of them keeps.
+    keeps: Option<(TradeId, f64)>,
 }
 
 /// The plan as far as it has got. Prices are looked for at the same time as the plan is made
@@ -133,7 +135,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), spent: SpentHours::default(), income: [0.0; 3] }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -317,7 +319,9 @@ impl<'a> Plan<'a> {
                 let mut sold = 0.0;
                 for w in folk.iter_mut().filter(|w| w.share > 0.0) {
                     if w.trade.is_none() { w.income = [0.0, 0.0, each * rich(look, w.lives)]; }
-                    let basket = asks.folk.basket(look, id, w.lives, w.trade, w.school, w.income.iter().sum());
+                    let (basket, keeps) = lives_on(look, asks, id, w);
+                    w.keeps = keeps;
+                    if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.trade.is_none() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {
                         row[g.index()] += n * w.share * people[t];
@@ -564,6 +568,7 @@ impl<'a> Plan<'a> {
             }
             add(&mut row[0], &self.asks.land[t].takes.hours, 1.0);
             add(&mut row[0], &self.asks.upkeep[t].hours, 1.0);
+            for w in &self.y.folk[t] { if let Some(k) = w.keeps { add(&mut row[0], &[k], w.share * self.people[t]); } }
         }
         for (g, digs) in self.y.digs.iter().enumerate() {
             for (pit, much) in self.pits[g].iter().zip(digs).filter(|p| *p.1 > 0.0) {
@@ -681,8 +686,8 @@ impl<'a> Plan<'a> {
                     .filter(|w| w.share > 0.0)
                     .flat_map(|w| if self.field.is_some() && w.trade == self.field { self.farmers_and_hands(t, w) } else { vec![w.clone()] })
                     .map(|w| {
-                        let basket = self.asks.folk.basket(self.look, id, w.lives, w.trade, w.school, w.income.iter().sum());
-                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands) }
+                        let (basket, keeps) = lives_on(self.look, self.asks, id, &w);
+                        FolkYear { rooms: basket.rooms, servants: keeps.map_or(0.0, |k| k.1), lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands) }
                     })
                     .collect();
                 let mut work = Vec::new();
@@ -729,12 +734,23 @@ impl<'a> Plan<'a> {
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
                     larder,
+                    lies: self.asks.land[t].lies,
+                    rent: self.asks.land[t].rent,
                     comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), f.3)).collect(),
                     hauls: hauls[t],
                 }
             })
             .collect()
     }
+}
+
+/// What a head of people who live in one way buys in a year, and the servants they keep.
+fn lives_on(look: &Look, asks: &YearAsks, town: TownId, w: &Living) -> (board::Basket, Option<(TradeId, f64)>) {
+    let pounds: f64 = w.income.iter().sum();
+    let of = |pounds: f64| asks.folk.basket(look, town, w.lives, w.trade, w.school, pounds);
+    let first = of(pounds);
+    let Some((k, hours)) = asks.folk.servants(look, town, w.lives, pounds, first.rooms).filter(|k| k.1 > 0.0) else { return (first, None) };
+    (of(pounds - hours * cost::wage(look, town, k)), Some((k, hours)))
 }
 
 /// How much more an owner's household lives on than another owner's: landlords beside masters.

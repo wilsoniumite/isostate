@@ -200,6 +200,9 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
             g.other = Some(TradeId::new(quick[n]));
             open[n] -= g.able.other as f64;
         }
+        if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade && f.servants > 0.0) {
+            crate::servants::as_ever(ctx, town.id, g, folk.servants * g.heads() as f64 / cost::WORK_DAYS, tray);
+        }
         let Some(purse) = g.purse else { continue };
         let taken = bench(g) + ground(g);
         let (own, other) = (g.able.own as f64, g.able.other as f64);

@@ -57,6 +57,7 @@ mod telling;
 mod town;
 mod usual;
 mod using;
+mod servants;
 mod working;
 
 use base::keep::Unreadable;
@@ -307,7 +308,11 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     g.rooms += rooms;
                     g.lasting += rooms;
                 }
-                Ware::Hours(_) | Ware::Ground(_) | Ware::Loan(_) => {}
+                Ware::Hours(trade) => {
+                    let hours = t.amount.to_f64();
+                    if let Some(deal) = t.deal.filter(|_| hours > 0.0) { g.servants.push(group::Held { deal, trade, hours: hours as f32, wage: (t.coin.to_f64() / hours) as f32 }); }
+                }
+                Ware::Ground(_) | Ware::Loan(_) => {}
             }
         }
         if let Party::Group(g) = t.seller

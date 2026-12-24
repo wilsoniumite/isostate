@@ -15,6 +15,9 @@ use crate::working::hands;
 use base::*;
 use board::{Basket, HandHours, Households, LivesOn, Look, Opening};
 
+/// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
+const HEADS_A_HOME: f64 = 3.2;
+
 /// People in the middling crowd that is asked instead of a town's own.
 const CROWD: i64 = 20_000;
 
@@ -178,6 +181,10 @@ impl Households for Folk {
         let t = self.kit.trade(trade);
         // Farm people could spell out a page; whoever learnt a trade in a town mostly read and wrote.
         (t.lives, if Some(trade) == self.kit.field { 0.8 } else { f64::max(t.school, 1.0) })
+    }
+    fn servants(&self, look: &Look, town: TownId, lives: LivesOn, pounds: f64, rooms: f64) -> Option<(TradeId, f64)> {
+        let trade = self.kit.serves?;
+        Some((trade, crate::servants::kept(look, town, trade, lives, pounds * HEADS_A_HOME, rooms * HEADS_A_HOME) / HEADS_A_HOME * cost::WORK_DAYS))
     }
     fn quick(&self, trade: TradeId) -> bool { self.kit.trade(trade).quick }
     fn slowness(&self, trade: TradeId) -> Option<f64> {

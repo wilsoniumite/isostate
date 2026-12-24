@@ -45,6 +45,11 @@ pub(crate) struct Kit {
     pub common: Option<TradeId>,
     /// Work on the land.
     pub field: Option<TradeId>,
+    /// Whoever is hired to be there: servants in a house. What they do is this good, so many
+    /// measures an hour.
+    pub serves: Option<TradeId>,
+    pub service: Option<u16>,
+    pub service_an_hour: f64,
     pub rooms: WareId,
 }
 
@@ -337,6 +342,16 @@ impl Kit {
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
             })
             .collect();
+        let serves = all.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::BeingThere)).map(|(id, _)| id);
+        // What a servant does with nothing but her hands and what stands in the house, and gives most
+        // of what a home wants done.
+        let done = |r: &facts::Recipe| -> Option<(u16, f64)> {
+            let (good, n) = *r.makes.first()?;
+            let things = all.want("home_things")?;
+            (by_hand(r) && r.digs.is_none() && r.takes.is_empty() && serves.is_some() && r.hours.iter().all(|h| Some(h.trade) == serves) && all.goods[good].serves.first().is_some_and(|s| s.0 == things) && at[good.index()] != NONE)
+                .then(|| (at[good.index()], n / r.hours.iter().map(|h| h.hours).sum::<f64>()))
+        };
+        let service = all.recipes.iter().filter_map(|(_, r)| done(r)).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect();
         let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
@@ -362,6 +377,9 @@ impl Kit {
             digs,
             common,
             field,
+            serves,
+            service: service.map(|s| s.0),
+            service_an_hour: service.map_or(0.0, |s| s.1),
             rooms: all.ware(Ware::Room(RoomKind::Home)),
         }
     }
