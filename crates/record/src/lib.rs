@@ -60,6 +60,7 @@ pub mod twins;
 pub use chronicle::{Beside, Chronicle};
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
+pub use then::NOT_PUT_BACK;
 pub use turned::GaveUp;
 
 use base::*;
@@ -194,10 +195,13 @@ impl Record {
     /// extreme places at each end.
     pub fn range(&self, measure: MeasureId, of: At, from: Day, to: Day, leave_out: f32) -> Option<(f32, f32)> { ask::range(self, measure, of, from, to, leave_out) }
 
-    /// The board of the month a day lies in, as far as it is written down: that of a later day with
-    /// everything put back that is kept by the month, and without whatever came afterwards. The
-    /// rest is that of the later day.
-    pub fn board_of(&self, later: &Sight, day: Day) -> Board { then::board_of(self, later, day) }
+    /// The region in the month a day lies in, as far as it is written down: that of a later day with
+    /// what is kept by the month put back into its board and its ways, and without whatever came
+    /// afterwards. The rest is that of the later day: the land, and the figures in [`NOT_PUT_BACK`].
+    pub fn sight_of(&self, later: &Sight, day: Day) -> Sight { then::sight_of(self, later, day) }
+    /// The figures that a sight tells otherwise than they are written down for a day: how many places have
+    /// each, and at how many of them it differs. The smoke test on earlier days asks.
+    pub fn unlike(&self, sight: &Sight, day: Day) -> Vec<(&'static str, usize, usize)> { then::unlike(self, sight, day) }
     /// Does a board tell of the month a day lies in what was written down then? Asked of a month
     /// that has been lived again.
     pub fn agrees(&self, board: &Board, day: Day) -> bool {

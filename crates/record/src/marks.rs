@@ -48,7 +48,8 @@ pub(crate) fn of_old(r: &mut Record, s: &Sight) {
     let first = Day::of_month_count(s.day.month_count());
     had.extend(s.ways.links.iter().filter(|(_, l)| l.opened <= first).map(|(_, l)| (What::WayOpened, l.kind.0 as u64)));
     for (_, c) in s.board.councils.iter() { had.extend(c.public.iter().filter(|p| i32::from(p.2) < first.year()).map(|p| (What::PublicOpened, p.0.0 as u64))); }
-    for w in s.board.works.rows().iter().filter(|w| w.since <= first && w.lode.is_some()) {
+    // Its `since` is only that of how it stands now, so its age is that of what was sunk.
+    for w in s.board.works.rows().iter().filter(|w| w.lode.is_some() && w.parts.iter().any(|p| i32::from(p.1) < first.year())) {
         had.extend(w.makes.iter().filter_map(|o| s.facts.recipes.get(o.recipe)).map(|x| (What::MineSunk, x.main().0 as u64)));
     }
     // A thing is of old if one of the towns that stood long before knew all that a way of making it takes,

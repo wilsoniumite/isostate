@@ -420,7 +420,7 @@ impl Running {
             && let Some(present) = self.player.present()
         {
             let record = self.player.record();
-            self.coming_year = Some((day, Later::start(move || Arc::new(Sight { day, board: Arc::new(record.board_of(&present, day)), ..(*present).clone() }))));
+            self.coming_year = Some((day, Later::start(move || Arc::new(record.sight_of(&present, day)))));
         }
         None
     }

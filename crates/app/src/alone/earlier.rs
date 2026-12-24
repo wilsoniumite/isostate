@@ -40,11 +40,25 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
     walk.choose(&format!("town:{}", town.0))?;
     if walk.screens.chosen() != Some(Thing::Town(town)) { return Err(format!("{name} could not be chosen")); }
 
+    // A piece of country round it, for what is drawn today has to answer for a day on which some of its fields
+    // were not cut out yet.
+    walk.go(&format!("at \"{name}\" 20000; click \"Area\"; draw 760,250 1000,220 1240,260 1260,450 1200,640 1000,680 760,640 740,450; wait 0.5"))?;
+    let area = |walk: &mut Walk| -> Result<f64, String> {
+        walk.go("open area; wait 0.2")?;
+        let n = beside(walk, "People", TextLook::Heading, TextLook::Number).ok_or("the area that was drawn does not say how many live in it")?.1;
+        walk.go("open nothing; wait 0.1")?;
+        Ok(n)
+    };
+    area(&mut walk)?;
+    walk.choose(&format!("town:{}", town.0))?;
+
     walk.go(&format!("at \"{name}\" 20000; glance 1750-04-15; map people; wait 0.4"))?;
     let early = walk.screens.standing().and_then(|s| s.earlier).ok_or("nobody says what the day is told from")?;
     if early.month != Day::of(1750, Month(3), 30) { return Err(format!("the figures of 15 April are said to be of the month that ends on day {}", early.month.0)); }
     let first = places(&mut walk, town)?;
-    board_and_record(&walk).map_err(|why| format!("as it was written down: {why}"))?;
+    let inside = area(&mut walk)?;
+    walk.choose(&format!("town:{}", town.0))?;
+    let at_once = board_and_record(&walk, record::NOT_PUT_BACK).map_err(|why| format!("as it was written down: {why}"))?;
     walk.settle()?;
     let late = walk.screens.standing().and_then(|s| s.earlier).ok_or("nobody says what the day is told from")?;
     if late.state != late.month { return Err(format!("the month was not lived again: it is still told from day {}, and at first it was from day {}", late.state.0, early.state.0)); }
@@ -53,7 +67,11 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
         if all.iter().any(|s| (s.1 - all[0].1).abs() > 0.5) { return Err(format!("{when} one town has on one day: {}", all.iter().map(|(place, n)| format!("{n:.0} people {place}")).collect::<Vec<_>>().join(", "))); }
     }
     if first[0].1 != second[0].1 { return Err(format!("the card says {:.0} people at once and {:.0} when the month has been lived again", first[0].1, second[0].1)); }
-    let everywhere = board_and_record(&walk)?;
+    let everywhere = board_and_record(&walk, &[])?;
+    if at_once != everywhere { return Err(format!("at once {at_once}, and once the month was lived again {everywhere}")); }
+    let again = area(&mut walk)?;
+    if inside < first[0].1 || inside != again { return Err(format!("{inside:.0} people live in the area round {name} at once, and {again:.0} once the month was lived again")); }
+    walk.choose(&format!("town:{}", town.0))?;
     // Back in the present nothing is of an earlier day.
     walk.go("look now")?;
     if walk.screens.standing().is_some_and(|s| s.earlier.is_some()) { return Err("in the present it is still told of an earlier day".to_string()); }
@@ -112,8 +130,9 @@ fn beside(walk: &mut Walk, word: &str, look: TextLook, number: TextLook) -> Opti
     })
 }
 
-/// Do the board and the record of an earlier month say the same of every town, price and works?
-fn board_and_record(walk: &Walk) -> Result<String, String> {
+/// Do the region on show and the record of an earlier month say the same: of every town, price and works, and
+/// of whatever else is written down, but for some figures?
+fn board_and_record(walk: &Walk, but: &[&str]) -> Result<String, String> {
     let sight = walk.screens.sight().ok_or("there is no region")?;
     let record = walk.screens.record().ok_or("there is no record")?;
     let of = |key: &str, at: At| Figure::of(key, at).and_then(|f| record.value(f, sight.day)).map(f64::from);
@@ -129,10 +148,15 @@ fn board_and_record(walk: &Walk) -> Result<String, String> {
             prices += usize::from(board.is_some());
         }
     }
-    for (w, l) in sight.board.works.iter().filter(|(_, l)| l.state != WorksState::Gone) {
+    // Every works that is written down stands on the board, and with as many hands.
+    for (w, l) in sight.board.works.iter() {
+        let stands = !matches!(l.state, WorksState::Gone | WorksState::Rising);
         let Some(hands) = of("hands", At::Works(w)) else { continue };
-        if !alike(f64::from(l.hands), hands) { return Err(format!("{} has {} hands on the board and {hands} in the record", l.name, l.hands)); }
+        if !stands || !alike(f64::from(l.hands), hands) { return Err(format!("{} stands: {stands}, with {} hands on the board and {hands} in the record", l.name, l.hands)); }
         works += 1;
     }
+    // And all the rest. A few pieces of ground and of road have been parted since, and answer for a whole.
+    let wrong: Vec<String> = record.unlike(&sight, sight.day).into_iter().filter(|(key, all, other)| other * 20 > *all && !but.contains(key)).map(|(key, all, other)| format!("{key} at {other} of {all} places")).collect();
+    if !wrong.is_empty() { return Err(format!("not as in the record: {}", wrong.join(", "))); }
     Ok(format!("{prices} prices and the hands of {works} works are the same on the board and in the record"))
 }

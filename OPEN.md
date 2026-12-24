@@ -208,8 +208,8 @@ What each mender said of their own work, before anything had been run. Check in 
 **world, record and game**
 * An earlier day is told in two steps (treaty on the day on show). Until its month has been lived again, which takes as
   long as the days from the kept year before it do, only what the record keeps by the month is of that month: how income
-  is made up, how well each want is met, what a works has in its yard and why people die are of the end of the year, and the
-  line over the panel says so. `record/src/then.rs` lists what is put back.
+  is made up, what a works has in its yard, why people die, and the land and the course of the ways themselves are of the end
+  of the year, and the line over the panel says so. `NOT_PUT_BACK` in `record/src/then.rs` lists the figures.
 * A month looked at in a year long gone (more than ten years back) is held only while somebody looks back. The map of
   another year beside the one on show is always told from the record alone.
 * What a group itself gave up when something grew dear is written down nowhere: the books know what a town used of each

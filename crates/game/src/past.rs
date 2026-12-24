@@ -4,8 +4,8 @@
 //!
 //! 1. **At once** it is the kept year after it, seen as of that day: everything in it says since
 //!    when and until when it stood. So all days of one year are one fetch, and pulling the timeline
-//!    about within it costs nothing. What the record keeps by the month is put back into its board
-//!    ([`Record::board_of`]), so people and prices are those of the month. The last few years looked
+//!    about within it costs nothing. What the record keeps by the month is put back into it
+//!    ([`Record::sight_of`]), so people, prices and traffic are those of the month. The last few years looked
 //!    at stay at hand.
 //! 2. **When the player rests there** the month is lived again, out of the kept year before it and
 //!    with the edits that were made then. The same game gives the same history, so this is not like
@@ -21,7 +21,6 @@ use crate::line::{guard, sight_of};
 use crate::pieces::Label;
 use crate::{Earlier, History, HistoryId, HistoryWhat};
 use base::*;
-use board::Board;
 use record::{Record, Sight};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -29,7 +28,7 @@ use world::World;
 
 /// Regions of earlier years kept at hand, each some hundred million bytes.
 const AT_HAND: usize = 4;
-/// Boards of earlier months, put together from the record.
+/// Earlier months, put together from the record.
 const WRITTEN: usize = 3;
 const LONG: Duration = Duration::from_secs(3600);
 /// How long somebody has to stay in one month before it is lived again. Whoever pulls the timeline
@@ -71,7 +70,7 @@ struct Past<'a> {
     inside: &'a Inside,
     /// The last ones looked at, latest first.
     years: Vec<(Label, Arc<Sight>)>,
-    written: Vec<((u64, Day, Day), Arc<Board>)>,
+    written: Vec<((u64, Day, Day), Arc<Sight>)>,
     on_show: Option<Stands>,
     /// The whole world of a year, for cards. Fetched together with its sight, and again when
     /// somebody asks for a card of a year whose sight was still at hand.
@@ -159,8 +158,8 @@ impl Past<'_> {
         let end = end_of_month(day);
         let lived = state.sight.day;
         if lived == end && on_show { self.write_down(history.id, &state.sight); }
-        let board = if lived == end { state.sight.board.clone() } else { self.as_written(history, &state.sight, end) };
-        let seen = Arc::new(Sight { day, board, ..Sight::clone(&state.sight) });
+        let of_the_month = if lived == end { state.sight.clone() } else { self.as_written(history, &state.sight, end) };
+        let seen = Arc::new(Sight { day, ..Sight::clone(&of_the_month) });
         // Of the month that is not over yet there is nothing better than the present.
         let has_month = self.inside.end_of(history.id).is_some_and(|last| end <= last);
         let coming = (has_month && lived != end && self.in_vain != self.month).then_some(0.0);
@@ -207,15 +206,15 @@ impl Past<'_> {
         lock(&self.inside.looking).record = Some((id, with, now));
     }
 
-    /// The board of a state with everything put back into it that was written down of a month.
-    fn as_written(&mut self, history: &History, sight: &Arc<Sight>, end: Day) -> Arc<Board> {
+    /// A state with what was written down of a month put back into it.
+    fn as_written(&mut self, history: &History, sight: &Arc<Sight>, end: Day) -> Arc<Sight> {
         let name = (history.course(self.inside.root, end), end, sight.day);
-        if let Some((_, board)) = self.written.iter().find(|w| w.0 == name) { return board.clone(); }
-        let Some(record) = self.record(history.id).filter(|r| r.last().is_some_and(|last| end <= last)) else { return sight.board.clone() };
-        let board = Arc::new(record.board_of(sight, end));
-        self.written.insert(0, (name, board.clone()));
+        if let Some((_, seen)) = self.written.iter().find(|w| w.0 == name) { return seen.clone(); }
+        let Some(record) = self.record(history.id).filter(|r| r.last().is_some_and(|last| end <= last)) else { return sight.clone() };
+        let seen = Arc::new(record.sight_of(sight, end));
+        self.written.insert(0, (name, seen.clone()));
         self.written.truncate(WRITTEN);
-        board
+        seen
     }
 
     /// The state that tells best of a day: its month, lived again; the month before it, while
