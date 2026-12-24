@@ -54,9 +54,12 @@ pub(crate) fn whole_land(land: &Land, all: &Catalogue) -> Vec<Feeds> {
 }
 
 /// Hours of work in one measure of each good, everything followed to the ground, by the
-/// ways known in a year. Only for choosing among houses where nothing has a price.
-pub(crate) fn hours_in(all: &Catalogue, year: i32) -> Vec<f64> {
-    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
+/// ways known in a year: for choosing among houses where nothing has a price.
+pub(crate) fn hours_in(all: &Catalogue, year: i32) -> Vec<f64> { hours_by(all, &|i| all.ideas[i].year <= year) }
+
+/// The same by the ways that somebody knows.
+pub(crate) fn hours_by(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<f64> {
+    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| known(*i));
     let mut hours = vec![f64::INFINITY; all.goods.len()];
     for (_, c) in all.crops.iter().filter(|(_, c)| knows(&c.knows)) {
         let tonnes: f64 = c.gives.iter().map(|g| g.1).sum::<f64>() * c.yields_t_ha;

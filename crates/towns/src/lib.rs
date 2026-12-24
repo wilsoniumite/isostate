@@ -23,6 +23,7 @@
 //! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
 //! | `lofts` | homes in old walls that stand empty |
+//! | `carting` | what a tonne takes on the way to market, in the carter's and the horse's own hours |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
 //! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
 //!
@@ -54,6 +55,7 @@
 
 mod ages;
 mod card;
+mod carting;
 mod edit;
 mod feeds;
 mod first;
@@ -105,7 +107,7 @@ pub struct Towns {
     streets: Table<StreetId, Option<Along>>,
     villages: Table<VillageId, Village>,
     /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
-    /// and off: the mean of some years.
+    /// and off: the mean of some years ([`carting`]).
     fares: Option<[f64; 2]>,
     /// The two nearest markets of every tract over the ground, as when one last began or
     /// ended. It is kept with a game: tracts have been cut since, and looked up again it would
@@ -388,7 +390,7 @@ impl Part for Towns {
         self.called.retain(|c| look.day - c.since < 4);
         let today = Today::of(self, look);
         self.count(look, &today);
-        self.note_fares(look, &today);
+        self.note_fares(look);
         first::hand_out(self, look, &today, tray);
         rooms::enter(self, look);
         self.after_floods(look, tray);

@@ -30,8 +30,9 @@ base::givens! { pub GIVENS:
     /// The same two for whoever lives from a works or a pit, and buys all their bread.
     WORKS_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
     WORKS_TONNES = 1.0, "t a year", Unchecked, "half a tonne of food, the rest fuel, beer, cloth and iron";
-    /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
-    CART_HOURS = 1.6, "h/t km", WorkedOut, "what `trade` makes of facts/ways.toml on the first day: three quarters of a carter to 0.4 t at 2.9 km an hour, paid for idle days as well, 1.1; the rest is the horse, the cart and his keep";
+    /// A usual way to market. It only says which carrier takes the least work, one that is quickly
+    /// loaded or one that goes cheaply once it is.
+    MARKET_KM = 25.0, "km", Chosen, "TOY.md: 25 km from the edge of a town's country to its middle";
     /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
     /// size and brought.
     PLAIN_HOURS = 30.0, "h/t", Chosen, "used on the first day only, when nothing has a price";

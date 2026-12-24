@@ -7,6 +7,7 @@
 //! stand in the desert, posts and thatch in the rainforest and brick on the clay of a cool
 //! plain, and nobody wrote that down.
 
+use crate::carting;
 use crate::given::*;
 use base::*;
 use board::Look;
@@ -216,7 +217,7 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: 
     let known = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
     let near = all.rocks.get(t.rock).and_then(|r| r.good);
     // Beside its making a tonne has to be brought from some miles away.
-    let brought = g.get(&CART_HOURS) * 8.0;
+    let brought = carting::least(all, hours, &|i| all.ideas[i].year <= year, g).km * 8.0;
     let of = |good: GoodId, n: f64| {
         let own = hours[good.index()];
         n * if Some(good) == near { own } else { own + brought * all.goods[good].weight_t }

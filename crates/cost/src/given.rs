@@ -73,6 +73,11 @@ base::givens! { pub GIVENS:
     HOUR_WALKING = 0.9, "share", ReadBefore, "0.92 in the same tables";
     /// How fast somebody goes who has to use his feet.
     WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
+    /// The part of all working days on which a vehicle and its crew are really under way. The
+    /// rest goes on waiting for a load, a tide or a smith.
+    UNDER_WAY = 0.6, "share", Chosen, "facts/ways.toml names lying idle as one reason why freights of 1830 were above bare cost";
+    /// Added to a carrier's cost for the office, for loss, and as the owner's own.
+    CARRIER_KEEPS = 0.12, "share", Chosen, "a guess";
     /// Rooms that a student has. Most share one.
     STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
     /// What a student lives on beside the least a body can live on. The law gives as much where it

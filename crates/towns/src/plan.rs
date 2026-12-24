@@ -50,7 +50,7 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
     let in_towns = g.get(&IN_TOWNS);
     let country: Vec<f64> = people.iter().map(|p| p * (1.0 - in_towns)).collect();
     let full = first_full(all, g);
-    let markets = markets::choose(land, &tracts, &country, &places, full, g, chance);
+    let markets = markets::choose(land, all, &tracts, &country, &places, full, g, chance);
     if markets.is_empty() {
         // Too poor even for a post by the sum: its people still meet somewhere.
         let best = (0..tracts.len()).max_by(|a, b| people[*a].total_cmp(&people[*b]).then(b.cmp(a)));

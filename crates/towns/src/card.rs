@@ -139,11 +139,11 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
     if let Some(town) = town {
         out.push(fact("towns.card.village.sells", Value::Thing(Thing::Town(town))));
         let c = ground::carting(me, look);
-        if let Some((km, _)) = ground::way_to(me, look, &today, &c, v.tract, |t| t == town) { out.push(number("towns.card.village.way", km, Unit::Kilometres)); }
+        if let Some((km, _)) = ground::way_to(me, look, &c, v.tract, |t| t == town) { out.push(number("towns.card.village.way", km, Unit::Kilometres)); }
         // What the carrier asks for a tonne over the mean of the way, and what it is by weight.
         if let Some(a_tonne) = look.board.carters.get(town).map(|c| c.tonne as f64).filter(|t| *t > 0.0) {
             let round = me.towns[town].way_km as f64;
-            let km = ground::way_to(me, look, &today, &c, v.tract, |t| t == town).map_or(round, |w| w.0);
+            let km = ground::way_to(me, look, &c, v.tract, |t| t == town).map_or(round, |w| w.0);
             out.push(number("towns.card.village.tonne", if round > 0.0 { a_tonne * km / round } else { a_tonne }, Unit::Pounds));
         }
     }

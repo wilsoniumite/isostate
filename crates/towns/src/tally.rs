@@ -48,7 +48,7 @@ impl Towns {
         let today = Today::of(self, look);
         let winds = look.given(&WINDS);
         let mut towns: Vec<TownTally> = Vec::new();
-        let cart_hours = ground::asked_today(look, &today).map(|now| (ground::carting(self, look).cart_km, now[0]));
+        let cart_hours = ground::carried_today(look).map(|now| (ground::carting(self, look).cart_km, now.km));
         for (id, t) in self.towns.iter().filter(|(_, t)| t.stands()) {
             let (mut villages, mut heads, mut way, mut known, mut road) = (0u32, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
             for v in self.villages_of(id) {
