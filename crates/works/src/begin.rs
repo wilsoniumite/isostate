@@ -17,6 +17,7 @@ use crate::{Works, names, prospect, road, tag, water};
 use base::*;
 use board::{Call, Happening, Look, Plan, Power, ProjectWhat, SentBy, Thing, Tray, What, WorksState};
 use books::{BookAct, Deal, Terms, Why};
+use judging::{Lived, Temper};
 use market::Habit;
 use serde::{Deserialize, Serialize};
 
@@ -88,12 +89,12 @@ impl Works {
     /// Somebody has decided. Whoever had the same thought in the same place today is told
     /// so at the notary's, and goes home.
     pub(crate) fn begin(&mut self, found: Found, look: &Look, tray: &mut Tray) {
-        let Found { founder, mind, mut best, next } = found;
+        let Found { founder, temper, mut best, next } = found;
         if self.begun.iter().any(|b| b.since == look.day && b.prospect.good == best.good && b.prospect.town == best.town) { return; }
         let needs = best.own(look).max(if best.buys.is_some() { best.outlay() } else { 0.0 });
         // Two plans of one firm on one day would count the same coin. What people would put in
         // was weighed with the plan.
-        if matches!(founder.whose, Whose::Firm(_)) && needs > found::could_raise(look, &founder, self) * 1.05 { return; }
+        if matches!(founder.whose, Whose::Firm(_)) && needs > found::could_raise(look, &founder, self).0 * 1.05 { return; }
 
         // An old works that is bought, small ones joined by one more, or something new.
         // Pits a walk away on the same bed are another row.
@@ -110,11 +111,11 @@ impl Works {
             // Whoever buys does it for a firm of their own.
             (Whose::Firm(id), _, _) if there.is_none() || best.buys.is_some() => id,
             (_, Some(works), None) => self.works[works].firm,
-            _ => self.new_firm(founder.town, founder.key, mind.patience, look, tray),
+            _ => self.new_firm(founder.town, founder.key, temper, look, tray),
         };
         let works = match there {
             Some(id) => id,
-            None => self.new_works(firm, best.town, best.good, best.at, best.hands < look.given(&SEEN_FROM), founder.key, mind, look, tray),
+            None => self.new_works(firm, best.town, best.good, best.at, best.hands < look.given(&SEEN_FROM), founder.key, temper.habit, look, tray),
         };
         let needs = Coin::from_f64(needs);
         let means = match founder.whose {
@@ -397,7 +398,7 @@ impl Works {
         let w = &mut self.works[b.works];
         let Some(asked) = w.for_sale.take() else { return };
         let old = w.firm;
-        w.mind = Habit { patience: b.prospect.patience, ..w.mind };
+        w.mind = Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         for n in 0..w.lines.len() {
             if w.lines[n].recipe == b.prospect.recipe { crate::year::warm(w, n, look); }
         }
@@ -474,7 +475,7 @@ impl Works {
 
     // ------------------------------------------------------------ rows
 
-    pub(crate) fn new_firm(&mut self, home: TownId, key: Key, patience: f64, look: &Look, tray: &mut Tray) -> FirmId {
+    pub(crate) fn new_firm(&mut self, home: TownId, key: Key, temper: Temper, look: &Look, tray: &mut Tray) -> FirmId {
         let firm = Firm {
             sells: None,
             key: key.and(1),
@@ -484,7 +485,9 @@ impl Works {
             founded: look.day,
             gone: None,
             works: Vec::new(),
-            patience,
+            temper,
+            lived: Lived::default(),
+            given_up: Vec::new(),
             saving: 0.0,
             pledged: Coin::NONE,
             quarter: 0.0,

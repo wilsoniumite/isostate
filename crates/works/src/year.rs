@@ -254,7 +254,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: w.mind, coin: own * 2.0, asks: false, luck, but: Some(id), unheard: taking::does_without(look, w) };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w) };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -353,8 +353,9 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let w = &all.works[id];
     let lode = w.lode?;
     let firm = &all.firms[w.firm];
-    let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + town_puts_in(look, firm.home);
-    let eye = Eye { all, look, mind: w.mind, coin, asks: true, luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w) };
+    let (theirs, asks) = town_puts_in(look, firm.home);
+    let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + theirs;
+    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w) };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };
@@ -590,7 +591,8 @@ impl Works {
         if asks > 0.0 {
             // Nobody lays out a list where he sees nobody who could sign it. It is laid out
             // where the firm is at home.
-            if town_puts_in(look, self.firms[firm].home) * joins(look, p.back) < asks {
+            let (theirs, want) = town_puts_in(look, self.firms[firm].home);
+            if theirs * joins(want, p.back) < asks {
                 self.firms[firm].saving = self.firms[firm].saving.max(needs);
                 return;
             }

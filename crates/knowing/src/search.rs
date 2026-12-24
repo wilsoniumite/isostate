@@ -158,8 +158,8 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         .into_iter()
         .filter_map(|b| Some((look.land.beds[b].bed.ore, look.land.lode_top_m(b, at)?)))
         .collect();
-    // Owners differ in what they ask for waiting, each the same for life.
-    let asks = look.chance.who(tract.key).why("patience").around(look.given(&cost::WAITING), 0.3);
+    // Owners differ in what they ask for waiting, each the same for life and in whatever he does.
+    let asks = look.board.temper(holder).map_or_else(|| cost::patience_of(look, holder), |t| t.patience());
     let wait = maths::discount(asks, look.given(&MINE_WAITS)) * maths::annuity(asks, look.given(&MINE_RUNS));
 
     let mut best: Option<Hole> = None;

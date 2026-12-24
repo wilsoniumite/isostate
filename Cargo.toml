@@ -17,6 +17,7 @@ land = { path = "crates/land" }
 ways = { path = "crates/ways" }
 books = { path = "crates/books" }
 market = { path = "crates/market" }
+judging = { path = "crates/judging" }
 board = { path = "crates/board" }
 cost = { path = "crates/cost" }
 people = { path = "crates/people" }

@@ -8,6 +8,7 @@ use crate::place::{Offers, Place};
 use base::*;
 use board::{Look, ProjectLine, ProjectState, ProjectWhat};
 use facts::{GroundKind, LoanKind, RoomKind, Task, Ware};
+use judging::Temper;
 use market::Seen;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -263,7 +264,9 @@ pub(crate) fn purse_in(look: &Look, who: Party, town: TownId) -> Option<PurseId>
     look.books.purses_of(who).into_iter().find(|p| { let p = look.books.purse(*p); p.home == town && !p.closed })
 }
 
-/// How patient somebody is, drawn once for life.
-pub(crate) fn patience(look: &Look, who: Party) -> f64 {
-    look.chance.who(key_of_party(look, who)).why("patience").around(look.given(&cost::WAITING), look.given(&PATIENCE_DIFFERS))
+/// What somebody is like, drawn once for life. A family is the same when it lets rooms as when it lends. For others who
+/// have houses it is drawn here.
+pub(crate) fn temper(look: &Look, who: Party) -> Temper {
+    if let Some(theirs) = look.board.temper(who) { return theirs; }
+    Temper::draw(look.givens, look.chance.who(key_of_party(look, who)), look.given(&cost::WAITING))
 }

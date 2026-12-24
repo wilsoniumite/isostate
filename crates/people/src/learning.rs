@@ -204,7 +204,7 @@ struct Draw { weight: f64, away: f64, to: Option<University> }
 
 /// How strongly each trade draws children of this group who have had so much school.
 fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> {
-    let patience = g.habit.patience.max(0.01);
+    let patience = g.temper.patience().max(0.01);
     // What one family has to send somebody away with. Families of one group differ: where the mean
     // could just pay, half of them can.
     let spare = can_spare(ctx, g) / g.homes().max(1e-6);
@@ -351,7 +351,7 @@ pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) 
 /// its people had as children. Today's price of the cheapest loaf has no say: a dear year
 /// would otherwise take the children out of school, and a cheap one would fill it.
 fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
-    let patience = g.habit.patience.max(0.01);
+    let patience = g.temper.patience().max(0.01);
     // Where nobody teaches, what it would cost if somebody did: they go on wishing for it, and ask.
     let price = |age: f64| town.shelf.school(ctx.kit, level(ctx, age));
     let common = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]);
@@ -404,7 +404,7 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     if age > ctx.given(&RESTS_FROM) {
         return;
     }
-    let patience = g.habit.patience.max(0.01);
+    let patience = g.temper.patience().max(0.01);
     let left = (ctx.given(&RESTS_FROM) - age).max(1.0);
     let homes = g.homes().max(1e-6);
     let now = match g.kind.trade {

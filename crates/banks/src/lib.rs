@@ -220,7 +220,7 @@ impl Part for Banks {
                     }
                 }
                 Call::BankStopped { bank, .. } => self.stakes_lost(*bank),
-                Call::NotPaid { who, to, lost } => on_trust::remember(&mut self.hurt, look, *to, *who, *lost),
+                Call::NotPaid { who, to, lost, lent: None } => on_trust::remember(&mut self.hurt, look, *to, *who, *lost),
                 Call::Built { project, what, site, link, cost, .. } => {
                     for bank in self.banks.rows_mut() {
                         bank.built(*project, what, *site, *link, *cost);

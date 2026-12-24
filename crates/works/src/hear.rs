@@ -315,7 +315,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         // What was entered as sold brought nothing after all.
-        Call::NotPaid { to: Party::Works(id), lost, .. } => {
+        Call::NotPaid { to: Party::Works(id), lost, lent: None, .. } => {
             if let Some(w) = all.works.get_mut(*id) { w.accounts.month.dues += lost.to_f64(); }
         }
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),

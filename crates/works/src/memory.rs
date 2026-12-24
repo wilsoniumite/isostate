@@ -8,6 +8,7 @@ use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{CostParts, Look, Power, SentBy, WorksState};
 use facts::{Catalogue, Good};
+use judging::{Lived, On, Temper};
 use market::Habit;
 use serde::{Deserialize, Serialize};
 
@@ -404,7 +405,11 @@ pub struct Firm {
     pub founded: Day,
     pub gone: Option<Day>,
     pub works: Vec<WorksId>,
-    pub patience: f64,
+    /// Whoever founded it goes on in it: what he is like, and what has been lost since by what it built.
+    pub temper: Temper,
+    pub lived: Lived,
+    /// Works of its own that stand cold, and what it has given up for lost on each.
+    pub given_up: Vec<(WorksId, f64)>,
     /// Coin it is keeping together for a plan.
     pub saving: f64,
     /// Coin in its purse that belongs to a plan already: what it puts up itself, and what
@@ -585,6 +590,9 @@ impl Workplace {
 }
 
 impl Firm {
+    /// Of every pound that it puts into works for a year, what it reckons to lose. At first it believes its own sums.
+    pub fn fears(&self, look: &Look) -> f64 { self.lived.loses(look.givens, look.day, On::Share, 0.0, self.worth.max(self.free(look))) }
+
     /// Coin that is not promised to a plan.
     pub fn free(&self, look: &Look) -> f64 {
         self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))

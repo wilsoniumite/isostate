@@ -42,6 +42,8 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             spare_hours: 0.0,
             hour: 0.0,
             rest: 0.0,
+            temper: Default::default(),
+            loses: [0.0; 3],
         };
         board.groups.grow_to(me.places.len(), blank);
     }
@@ -110,6 +112,8 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
         spare_hours: idle,
         hour: g.own.hour,
         rest: crate::working::rest(rest, g) as f32,
+        temper: g.temper,
+        loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
     }
 }
 

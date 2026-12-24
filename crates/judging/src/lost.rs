@@ -1,0 +1,116 @@
+//! How likely a loss is.
+//!
+//! Everybody begins with what one hears: attorneys say that of a hundred pounds lent on a farm eight
+//! shillings are lost in a year. What he lives through himself weighs beside that, pound for pound: what
+//! he had out, for how long, and what of it he never saw again. One sum for all:
+//!
+//! ```text
+//! (what he believed at first x its weight + what he lost) / (its weight + what he risked)
+//! ```
+//!
+//! What was lived through fades, and what he believed at first does not. So after a crash loans are dear
+//! for some years, and in calm times they are cheap, though never for nothing.
+//!
+//! How much the first belief weighs is written nowhere. It counts for as much as having had out all he
+//! owns, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
+//! not a banker with ten thousand.
+
+use crate::REMEMBERS;
+use base::*;
+use serde::{Deserialize, Serialize};
+
+/// What coin was put out on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum On {
+    /// Lent on something that is there: ground, houses, goods.
+    Safe,
+    /// Lent on something that has yet to be built and to earn.
+    Venture,
+    /// Put into a works, a bank or a line, for a share of what is left over.
+    Share,
+}
+
+pub const ON: [On; 3] = [On::Safe, On::Venture, On::Share];
+
+/// So much was risked in one way, and so much lost by it: pounds out for a year, and pounds. Both fade.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Risked {
+    risked: f64,
+    lost: f64,
+    /// When it was last thought of.
+    day: Day,
+}
+
+impl Risked {
+    fn left(&self, day: Day, years: f64) -> f64 { maths::exp(-day.years_since(self.day).max(0.0) / years.max(0.1)) }
+
+    /// As he sees it today who remembers for so many years.
+    fn on(&self, day: Day, years: f64) -> Risked {
+        let left = self.left(day, years);
+        Risked { risked: self.risked * left, lost: self.lost * left, day }
+    }
+
+    /// So much more was out for so long (pounds times years), and so many pounds of it are lost. Below
+    /// nothing: some that had been given up came back after all. That takes away from what was lost, and
+    /// teaches nobody to expect a gain.
+    pub fn adds(&mut self, day: Day, years: f64, risked: f64, lost: f64) {
+        *self = self.on(day, years);
+        self.risked += risked.max(0.0);
+        self.lost = (self.lost + lost).max(0.0);
+    }
+
+    /// Of every pound that is out for a year, what he reckons to lose. `believed` is what he thought before he had
+    /// seen anything, and `weight` what that counts for, in pounds out for a year.
+    pub fn expects(&self, day: Day, years: f64, believed: f64, weight: f64) -> f64 {
+        let now = self.on(day, years);
+        expects_to_lose(believed, weight, now.risked, now.lost)
+    }
+
+    /// With what somebody else has been through: whoever joins a household, or in time whoever one
+    /// hears of, as far as one hears him.
+    pub fn and(&self, other: &Risked, years: f64) -> Risked {
+        let day = self.day.max(other.day);
+        let (mine, theirs) = (self.on(day, years), other.on(day, years));
+        Risked { risked: mine.risked + theirs.risked, lost: mine.lost + theirs.lost, day }
+    }
+
+    pub fn part(&self, share: f64) -> Risked { Risked { risked: self.risked * share, lost: self.lost * share, day: self.day } }
+}
+
+/// The one sum. All four in the same measure: pounds out for a year, or bills, or sales of a year.
+pub fn expects_to_lose(believed: f64, weight: f64, risked: f64, lost: f64) -> f64 {
+    let (weight, risked) = (weight.max(0.0), risked.max(0.0));
+    if weight + risked <= 0.0 { return believed; }
+    ((believed * weight + lost) / (weight + risked)).max(0.0)
+}
+
+/// What somebody asks for a year without his coin: his patience, which is given, and beside it the fear
+/// of not seeing it again, which is learnt. Stella, 24 December 2026: "fixed patience plus learned fear."
+/// Whoever asks so much of a thing that may be lost any year gets his patience on the mean.
+pub fn asks(patience: f64, fear: f64) -> f64 { patience + fear }
+
+/// What somebody has been through, in the one form that everybody keeps: a few figures that fade, and
+/// no diary.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Lived { lost: [Risked; ON.len()] }
+
+impl Lived {
+    /// He had so much out for so long (pounds times years), and has lost so many pounds of it.
+    pub fn risks(&mut self, givens: &Givens, day: Day, on: On, risked: f64, lost: f64) { self.lost[on as usize].adds(day, givens.get(&REMEMBERS), risked, lost); }
+
+    /// How much of a pound he reckons to lose in a year. `has` is all he owns.
+    pub fn loses(&self, givens: &Givens, day: Day, on: On, believed: f64, has: f64) -> f64 {
+        let years = givens.get(&REMEMBERS);
+        self.lost[on as usize].expects(day, years, believed, has.max(1.0) * years)
+    }
+
+    /// Of what he had been through so large a part goes with those who leave, with their coin.
+    pub fn parts(&mut self, share: f64) -> Lived {
+        let share = share.clamp(0.0, 1.0);
+        let goes = Lived { lost: self.lost.map(|r| r.part(share)) };
+        self.lost = self.lost.map(|r| r.part(1.0 - share));
+        goes
+    }
+
+    pub fn joins(&mut self, givens: &Givens, other: &Lived) { for (mine, theirs) in self.lost.iter_mut().zip(&other.lost) { *mine = mine.and(theirs, givens.get(&REMEMBERS)); } }
+}
