@@ -204,6 +204,15 @@ fn pit_on_hill(g: &mut Ground) -> Result<(), String> {
     // Over flat country nobody builds an engine house.
     let p = g.line("a railway over the plain", "railway", (-6000.0, 2000.0), (1500.0, 1000.0), BUSY, 1.1)?;
     g.want(p.pieces.iter().all(|q| q.what != PieceWhat::Rope), "wagons go on a rope in flat country");
+    // When the pit is given up its line becomes a path, and nobody waits for an engine on a path.
+    let (from, to) = ((-4000.0, 0.0), (3400.0, 0.0));
+    let p = g.line("the branch once more", "railway", from, to, BUSY, 1.4)?;
+    g.open(p, from, to)?;
+    let rails: Vec<LinkId> = g.ways.links.ids().collect();
+    for link in rails { g.ways.act(WayAct::Leave { link }, LONG_AGO + 1).map_err(|e| format!("it could not be left: {e:?}"))?; }
+    let path: Vec<&ways::Link> = g.ways.links.iter().map(|l| l.1).filter(|l| l.closed.is_none()).collect();
+    let (any, roped) = (!path.is_empty(), path.iter().any(|l| l.pieces.iter().any(|q| q.what == PieceWhat::Rope)));
+    g.want(any && !roped, "whoever walks along the dead line waits for the engine of the rope");
     Ok(())
 }
 
