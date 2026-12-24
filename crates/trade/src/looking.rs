@@ -18,11 +18,12 @@
 
 use crate::common::{Common, WEEKS_IN_MONTH, goes_for, heard, line, price_of};
 use crate::gaps::{Says, neighbours};
+use crate::fares::NO_WAY;
 use crate::given::*;
 use crate::house::{Desk, House, Out};
 use crate::sack::{counter, keeping};
 use base::*;
-use board::{Look, WareLine};
+use board::{LivesOn, Look, WareLine};
 use facts::Ware;
 
 /// Something that might be worth beginning.
@@ -239,7 +240,9 @@ impl House {
         }
         let home = self.home();
         let there = near[luck.nth(1).below(near.len() as u64) as usize];
-        // What people might like, that can be bought here and has no price there.
+        // Of a town from which no news comes nobody can say what it lacks.
+        if look.board.news_takes(home, LivesOn::Business, there).is_none() { return; }
+        // What people might like, that can be bought here and has no price there, as far as is known.
         let goods: Vec<(GoodId, f64)> = self
             .families
             .iter()
@@ -253,7 +256,9 @@ impl House {
             return;
         }
         let (good, costs) = goods[luck.nth(2).below(goods.len() as u64) as usize];
-        let Some(way) = common.way(look, home, there, good) else { return };
+        // Nor while ice shuts the way, when it is said to cost millions: he would write them on the new shelf as what the thing is
+        // worth, and nobody would ever put that right.
+        let Some(way) = common.way(look, home, there, good).filter(|w| w.pounds < NO_WAY) else { return };
         let lands_at = costs + way.pounds + counter(look, common, there, good);
         let coin = self.coin(look).to_f64() * look.given(&TRIAL);
         let weeks = 2.0 + look.given(&SAFETY);
