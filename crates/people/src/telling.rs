@@ -456,7 +456,7 @@ fn roofs(ctx: &Ctx, g: &Group, blocks: &mut Vec<Block>) {
     if let Some(since) = r.since { blocks.push(Block::Fact(Fact { term: Word::new("people.card.roofless"), value: Value::Said(Said::new("people.card.roofless.since").with(Arg::Number(r.out.round() as f64, Unit::Count)).with(Arg::Day(since))), parts: Vec::new(), measure: None })); }
     if let Some(build) = r.builds {
         let hours = ctx.look.board.cabins.get(g.kind.town).and_then(|c| c.iter().find(|c| c.build == build)).map_or(0.0, |c| c.hours);
-        blocks.push(Block::Fact(Fact { term: Word::new("people.card.builds"), value: Value::Said(Said::new("people.card.builds.what").with(Arg::Build(build)).with(Arg::Number(r.raises.round() as f64, Unit::Count)).with(Arg::Number(hours.round() as f64, Unit::Count))), parts: Vec::new(), measure: None }));
+        blocks.push(Block::Fact(Fact { term: Word::new("people.card.builds"), value: Value::Said(Said::new("people.card.builds.what").with(Arg::Build(build)).with(Arg::Number((r.raises - r.mends).max(0.0).round() as f64, Unit::Count)).with(Arg::Number(hours.round() as f64, Unit::Count))), parts: Vec::new(), measure: None }));
     }
 }
 
