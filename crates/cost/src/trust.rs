@@ -93,8 +93,9 @@ impl Buyer {
         let has = self.owes.iter().find(|o| o.0 == seller).map_or(0.0, |o| o.1);
         let others = look.given(&TALKED_OF) * (self.all - has);
         let by_trade = self.line.a_month.to_f64() * days as f64 / 30.0 * maths::lerp(first, 1.0, believed) - has - others;
-        // What he owes is off his worth already, and what he bought with it is on it.
-        let by_worth = self.line.worth.to_f64() - has - others;
+        // What he owes is off his worth already, and what he bought with it is on it. All of it stands behind his word where a
+        // judge makes him hand it over, and less where none sits. Then people sell on trust to those whom they know.
+        let by_worth = self.line.worth.to_f64() * crate::by_court(look) - has - others;
         let most = by_trade.min(by_worth).min(gives.lets.to_f64());
         if most <= 0.0 { return None; }
         let adds = gives.asks as f64 * days as f64 / 365.0 + risk(look, seller, self.who, gives) * (1.5 - believed);
@@ -122,7 +123,9 @@ fn keeps(look: &Look, good: GoodId) -> i32 {
 fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
     let [gave, lost] = look.books.with_such(seller, buyer);
     let told = line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN);
-    ((lost.to_f64() + look.given(&BAD_DEBTS) * told) / (gave.to_f64() + told).max(1.0)).min(1.0)
+    let lost = ((lost.to_f64() + look.given(&BAD_DEBTS) * told) / (gave.to_f64() + told).max(1.0)).min(1.0);
+    // What he has not seen yet himself: a country without a court, or one that has just lost it.
+    1.0 - (1.0 - lost) * crate::by_court(look)
 }
 
 /// Would somebody take a promise that others have made, in place of coin? Says what he takes off for a year of waiting. He does when he

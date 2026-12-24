@@ -77,8 +77,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         }
         // Heard on one evening, thought about on one of the seven days after it.
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
-        // Ground is as safe as anything there is.
-        let asks = if a.m2 > 0 { asks * ctx.given(&GROUND_ASKS) } else { asks };
+        // Ground is as safe as anything there is, where a court says whose it is.
+        let asks = if a.m2 > 0 { asks * ctx.given(&GROUND_ASKS) / cost::by_court(&ctx.look).max(0.1) } else { asks };
         if !theirs || a.parts == 0 || a.by == g.party() || (a.earns <= asks && ground * a.along <= 0.0) {
             continue;
         }
