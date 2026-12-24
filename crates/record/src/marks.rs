@@ -27,6 +27,7 @@ const REGION_FROM: f64 = 100_000.0;
 
 pub(crate) fn look(r: &mut Record, s: &Sight) {
     price_of_a_town(r, s);
+    harvest_of_a_town(r, s);
     let mut new = Vec::new();
     prices(r, s, &mut new);
     gone(r, s, &mut new);
@@ -122,6 +123,21 @@ fn price_of_a_town(r: &mut Record, s: &Sight) {
         })
         .collect();
     r.told.weigh(before, |h| weights.iter().find(|w| h.what == What::PriceRan && w.0 == h.day && h.of.contains(&Thing::Good(w.1)) && h.of.contains(&Thing::Town(w.2))).map(|w| w.3));
+}
+
+/// Farmers tell of a harvest by how far it is from the usual. Round a city that is more bread than round a
+/// post in the hills, so it is weighed by who eats from it: ordinary is one that leaves two thousand
+/// people without their year's bread, or gives it to them.
+fn harvest_of_a_town(r: &mut Record, s: &Sight) {
+    const ORDINARY: f64 = 2000.0;
+    let before = r.months.len().checked_sub(2).map_or(Day(i32::MIN), |n| r.months[n].day);
+    let eat = |h: &Happening| {
+        if !matches!(h.what, What::HarvestPoor | What::HarvestGood) || !h.said.word.0.starts_with("fields.harvest.") { return None; }
+        let town = h.of.iter().find_map(|t| if let Thing::Town(t) = t { s.board.towns.get(*t) } else { None })?;
+        let share = h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Share) = a { Some(*n) } else { None })?;
+        Some((town.everybody() as f64 * (1.0 - share).abs() / ORDINARY) as f32)
+    };
+    r.told.weigh(before, eat);
 }
 
 /// What share of all that is sold each ware is, by value, at its price of that month or at another.

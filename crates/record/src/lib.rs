@@ -142,7 +142,11 @@ impl Record {
     /// Takes down the board in the middle of a month, for as long as nothing later comes: so that a
     /// game that rests there says the same on a line as on a card. Nothing is noticed on such a day;
     /// that waits for the end of the month.
-    pub fn take_so_far(&mut self, sight: &Sight) { fold::so_far(self, sight) }
+    pub fn take_so_far(&mut self, sight: &Sight) {
+        // A game that is taken up again on the last evening of a month has that month already, and its
+        // year if it was the last of one.
+        if self.last() != Some(sight.day) { fold::so_far(self, sight) }
+    }
     /// Takes down a month that has been lived again and that the record had let go. In every answer
     /// it stands for itself from then on, and its year for the other months.
     pub fn take_again(&mut self, sight: &Sight) { fold::again(self, sight) }

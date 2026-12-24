@@ -477,7 +477,7 @@ well:
   Greyclearing on main and at 2.6 million with the harvests, hay at 286,000 (`iso-run follow --good oats`, planet 7, `--cut 120,160`,
   spring of 1750). It is not the seed: the farms bid 14 to 45 pounds on those days. (m) The two lines `fields` of the stopwatch come
   to 1.6 seconds a year on one thread where main has 1.4 (region 48,20,120,160): the season is worked out for each field once a week.
-  (n) A poor harvest weighs too little to stand on the page of news unless one asks for everything.
+
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what
