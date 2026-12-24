@@ -90,7 +90,7 @@ pub(crate) struct Kilometre {
     pub days: f64,
     pub sure: bool,
     /// What of `burns` and of `waiting` is for the beasts themselves, and is it only their price that nobody knows?
-    beast: [f64; 2],
+    pub beast: [f64; 2],
     only_beast: bool,
 }
 impl Kilometre {
@@ -98,6 +98,7 @@ impl Kilometre {
     fn add(&mut self, k: &Kilometre, part: f64) {
         let mine = [&mut self.hands, &mut self.burns, &mut self.vehicle, &mut self.waiting, &mut self.keeps, &mut self.hands_h, &mut self.hours, &mut self.days];
         for (x, y) in mine.into_iter().zip([k.hands, k.burns, k.vehicle, k.waiting, k.keeps, k.hands_h, k.hours, k.days]) { *x += y * part; }
+        self.beast = [0, 1].map(|n| self.beast[n] + k.beast[n] * part);
         self.sure &= k.sure;
     }
     /// The same with beasts that cost less, so that all of it comes to no more than `most`. What they eat stays what it is.

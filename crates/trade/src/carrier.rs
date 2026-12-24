@@ -754,8 +754,10 @@ impl Carrier {
                     match own { Some(own) => kilometre(&sees, &common.manger.teams(k, place)[own]), None => driven(&sees, k, place, c) }
                 };
                 let whole = |k: &Kilometre| k.whole() / each(c);
-                // What he would have had for himself goes first.
-                let bare = |k: &Kilometre| (k.whole() - k.keeps) / each(c);
+                // What he would have had for himself goes first. And whoever asks what oats are worth has the horse already: it stands in the yard and is no
+                // cheaper hungry. As long as its price was in this sum nobody fed a horse once horses were dear.
+                let feeds = own.is_none() && c.vehicle != Some(good);
+                let bare = |k: &Kilometre| (k.whole() - k.keeps - if feeds { k.beast[0] + k.beast[1] } else { 0.0 }) / each(c);
                 let (one, two) = (at(FAR_UP), at(FAR_UP * 2.0));
                 let in_it = |of: &dyn Fn(&Kilometre) -> f64| { let a_pound = (of(&two) - of(&one)) / FAR_UP; (of(&one) - a_pound * FAR_UP, a_pound) };
                 let ((free, pound), (bare_free, bare_pound)) = (in_it(&whole), in_it(&bare));
