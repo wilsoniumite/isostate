@@ -103,6 +103,7 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
             // Who gains from the left, who loses from the right, and in between those to
             // whom it is the same.
             kids.push(El::Bar { parts: vec![(gain as f32, inks::rises(), Some(tip("law.gain").number(gain, Unit::Share))), ((1.0 - gain - lose).max(0.0) as f32, inks::pale(), Some(tip("law.same"))), (lose as f32, inks::falls(), Some(tip("law.lose").number(lose, Unit::Share)))], high: 9.0 });
+            if let Some(m) = line.moves.get(n).filter(|m| **m >= 1.0) { kids.push(faint(c.say(&Said::new("law.moves").with(Arg::Coin(Coin::from_f64(f64::from(*m))))))); }
             for (l, x) in LIVINGS.iter().zip(w) {
                 let look = if x.abs() < 0.004 { TextLook::Faint } else if *x > 0.0 { TextLook::Good } else { TextLook::Bad };
                 let half = |s: f32| El::Bar { parts: if s >= 0.0 { vec![(0.5, inks::NONE, None), (s * 0.5, inks::rises(), None), (0.5 - s * 0.5, inks::NONE, None)] } else { vec![(0.5 + s * 0.5, inks::NONE, None), (-s * 0.5, inks::falls(), None), (0.5, inks::NONE, None)] }, high: 6.0 };
@@ -156,21 +157,25 @@ pub(crate) fn law(c: &Ctx, id: LawId) -> El<Act> {
 
 fn coin(c: &Ctx) -> El<Act> {
     let t = &c.board().treasury;
-    let side = |word: &'static str, mut list: Vec<(String, f64)>| -> El<Act> {
+    // Of what was bought and sold the reader wants to know what it was: silver for the mint, or slates for a roof.
+    let name = |why: &(String, Option<WareId>)| why.1.map_or_else(|| c.w(&format!("why.{}", why.0)), |w| c.arg(Arg::Ware(w)));
+    let side = |word: &'static str, mut list: Vec<((String, Option<WareId>), f64)>| -> El<Act> {
         list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         // Coin of one kind may stand there more than once.
         let whole: f64 = list.iter().map(|x| x.1).sum();
         let mut out = vec![pair(term(c.w(word), TextLook::Heading, tip(word)), body(c.num(whole, Unit::PoundsAYear)))];
-        if whole > 0.0 { out.push(bar(list.iter().enumerate().map(|(i, x)| (x.1, inks::part(i), Some(tip(format!("why.{}", x.0)).number(x.1, Unit::PoundsAYear)))).collect(), 11.0)); }
-        out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(c.w(&format!("why.{}", x.0)))]), small(c.num(x.1, Unit::PoundsAYear)))));
+        if whole > 0.0 { out.push(bar(list.iter().enumerate().map(|(i, x)| (x.1, inks::part(i), Some(tip(format!("why.{}", x.0.0)).number(x.1, Unit::PoundsAYear)))).collect(), 11.0)); }
+        out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(name(&x.0))]), small(c.num(x.1, Unit::PoundsAYear)))));
         column(3.0, out)
     };
-    let took: Vec<(String, f64)> = t.took.iter().map(|(w, n)| (why(w), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
-    let spent: Vec<(String, f64)> = t.spent.iter().map(|(w, n)| (why(w), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let took: Vec<((String, Option<WareId>), f64)> = t.took.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let spent: Vec<((String, Option<WareId>), f64)> = t.spent.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
     let mut out = vec![
         pair(term(c.w("government.coin"), TextLook::Body, tip("government.coin").figure(c.figure(figures::TREASURY, At::Region))), El::Text { text: c.num(t.coin.to_f64(), Unit::Pounds), look: TextLook::Number }),
         pair(term(c.w("government.owes"), TextLook::Body, tip("government.owes")), body(c.num(t.owes.to_f64(), Unit::Pounds))),
         pair(term(c.w("government.hands"), TextLook::Body, tip("government.hands")), body(c.num(f64::from(t.hands), Unit::Count))),
+        pair(term(c.w("government.clerks"), TextLook::Body, tip("government.clerks").figure(c.figure(&["state_clerks"], At::Region))), body(c.num(f64::from(t.clerks), Unit::Share))),
+        pair(term(c.w("government.court"), TextLook::Body, tip("government.court").figure(c.figure(&["court"], At::Region))), body(c.num(f64::from(t.court), Unit::Share))),
         side("government.took", took),
         side("government.spent", spent),
     ];

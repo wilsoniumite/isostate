@@ -28,6 +28,8 @@ pub(crate) struct Order { pub clerks: f64, pub watch: f64, pub loose: Vec<LawId>
 impl Order {
     /// Of a town whose clerks and constables have been there for as long as anybody remembers.
     pub fn of_old() -> Order { Order { clerks: 1.0, watch: 1.0, loose: Vec::new() } }
+    /// Of a place where there has never been anybody to uphold a law. What the judges uphold is said for the whole region.
+    fn none(all: &Catalogue) -> Order { Order { loose: all.laws.iter().filter(|(_, l)| l.upheld_by.is_some_and(|by| by != Upholds::Court)).map(|l| l.0).collect(), ..Order::default() } }
     fn of(&self, by: Upholds) -> f64 { match by { Upholds::Clerks => self.clerks, Upholds::Watch => self.watch, Upholds::Court => 1.0 } }
 }
 
@@ -86,10 +88,21 @@ fn nearest(s: &State, look: &Look, t: TownId) -> Option<TownId> {
     look.board.towns_alive().filter(|(o, _)| stands(*o)).map(|(o, l)| (l.middle.far(at), o)).filter(|o| o.0 <= far).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|o| o.1)
 }
 
+/// The markets of an old country that have no council: those within two days of a town that has one have counted on its
+/// constables for as long as anybody remembers, and the others never had any.
+pub(crate) fn as_ever(s: &mut State, look: &Look, opening: &board::Opening) {
+    let far = look.given(&cost::given::FAR_KM) * 1000.0;
+    let stands: Vec<Spot> = opening.towns.iter().enumerate().filter(|(i, _)| s.councils.get(TownId::new(*i)).is_some_and(|c| c.stands)).map(|(_, t)| t.at).collect();
+    for (i, t) in opening.towns.iter().enumerate() {
+        let near = stands.iter().any(|at| at.far(t.at) <= far);
+        if let Some(c) = s.councils.get_mut(TownId::new(i)) { c.order = if near { Order::of_old() } else { Order::none(look.facts) }; }
+    }
+}
+
 /// New land: nobody upholds anything yet.
 pub(crate) fn none_yet(s: &mut State, all: &Catalogue) {
     s.book.loosen_all(all);
-    for c in s.councils.rows_mut() { c.order = Order { loose: all.laws.iter().filter(|(_, l)| l.upheld_by.is_some()).map(|l| l.0).collect(), ..Order::default() }; }
+    for c in s.councils.rows_mut() { c.order = Order::none(all); }
 }
 
 /// What holds in one town beside the page of the region, for the board: how things are without those laws that nobody

@@ -1313,6 +1313,9 @@ pub struct CouncilLine {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: Coin }
 
+/// Which ware was paid for, where coin went for one.
+pub fn bought(why: &Why) -> Option<WareId> { if let Why::Bought(ware) = why { Some(*ware) } else { None } }
+
 /// Kinds of payer, for the flows of coin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Who { People(LivesOn), Works, Merchants, Banks, Councils, State, Projects, Hand, Nobody }

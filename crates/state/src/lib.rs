@@ -189,7 +189,7 @@ impl State {
             if c.stands { c.order = order::Order::of_old(); }
             s.councils.add(c);
         }
-        if !old { order::none_yet(&mut s, look.facts); }
+        if old { order::as_ever(&mut s, look, opening); } else { order::none_yet(&mut s, look.facts); }
         if let Some(i) = seat.filter(|_| old) {
             s.hall.ask_for_purse(look, tray);
             // An old country has had its judges for as long as anybody remembers.
