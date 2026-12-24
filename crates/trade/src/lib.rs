@@ -166,6 +166,7 @@ impl Trade {
                     let c = self.common.crowd_mut(town, good);
                     c.road = (c.road + by).max(0.0);
                 }
+                Event::Bids { town, good, much } => self.common.crowd_mut(town, good).new[1] += much as f32,
                 Event::Shelf { town, good, by } => {
                     let c = self.common.crowd_mut(town, good);
                     c.shelves = (c.shelves as i32 + by).max(0) as u16;
@@ -421,6 +422,7 @@ impl Trade {
             if let Party::Merchant(id) = t.buyer {
                 match (self.seats.get(id).copied(), ware, t.deal) {
                     (Some(Seat::House(at)), Ware::Good(good), _) => {
+                        self.common.crowd_mut(t.town, good).new[0] += t.amount.to_f64() as f32;
                         let service = self.common.services.iter().position(|s| *s == Some(good));
                         let h = &mut self.houses[at as usize];
                         match service {

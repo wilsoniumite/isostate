@@ -39,13 +39,15 @@ pub(crate) struct Gap {
 
 /// How much more a week would close a gap. Each more sold there lowers the price there and raises it
 /// here. So much makes a sack worth the same in both.
-pub(crate) fn closes(look: &Look, gap: f64, fetches: f64, there: &WareLine, costs: f64, here: &WareLine) -> f64 {
-    let use_of = |l: &WareLine| (l.used.to_f64().max(l.sold.to_f64()) + l.lacking().to_f64()) / WEEKS_IN_MONTH;
+///
+/// `there` and `here` are what is used and what is lacking in a month ([`Common::wanted`]), `offered` what is for sale here.
+pub(crate) fn closes(look: &Look, gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount) -> f64 {
+    let use_of = |l: [f64; 2]| (l[0] + l[1]) / WEEKS_IN_MONTH;
     let bend = look.given(&BEND);
     let slope = |price: f64, uses: f64| price / (bend * uses.max(1e-9));
-    let closes = gap / (slope(fetches, use_of(there)) + slope(costs, use_of(here).max(here.offered.to_f64() / WEEKS_IN_MONTH)));
+    let closes = gap / (slope(fetches, use_of(there)) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH)));
     // And what was lacking there before the price climbed is missing beside that.
-    closes + there.lacking().to_f64() / WEEKS_IN_MONTH
+    closes + there[1] / WEEKS_IN_MONTH
 }
 
 impl House {
@@ -107,7 +109,7 @@ impl House {
         if gap <= 0.0 {
             return Err(Says::WontLast);
         }
-        let closes = closes(look, gap, fetches, there, costs, here);
+        let closes = closes(look, gap, fetches, common.wanted(to, good, there), costs, common.wanted(from, good, here), here.offered);
         let crowd = common.crowd(to, good);
         let missing = closes - crowd.road / (way.weeks + 1.0);
         // One of the shelves may be his own.

@@ -163,7 +163,7 @@ impl House {
             let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold >= 0.9 * s.put);
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
-                s.sold.max(s.sells) as f64 + line.lacking().to_f64() / WEEKS_IN_MONTH / others
+                s.sold.max(s.sells) as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others
             } else {
                 s.sold as f64
             };
@@ -339,6 +339,14 @@ impl House {
             let how = if !trusted { market::NO_TRUST } else if full { market::COIN_FIRST } else { market::TRUST_FIRST };
             if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;
+                if let Ware::Good(good) = look.facts.wares[w.ware] {
+                    // As far as the coin goes, and at what it cost last week: that is how the board counts what was lacking.
+                    let l = line(look, town, w.ware);
+                    let at = l.price.or(l.going).or(l.slow).unwrap_or(w.steps[0].0);
+                    let would: f64 = w.steps.iter().filter(|s| s.0 >= at).map(|s| s.1.to_f64()).sum();
+                    let much = if trusted { would } else { would.min(most.to_f64() / at.to_f64().max(1e-9)) };
+                    out.events.push(crate::house::Event::Bids { town, good, much });
+                }
                 out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how, pledge: None });
             }
         }

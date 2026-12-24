@@ -147,6 +147,8 @@ pub(crate) enum Event {
     /// Handed to the carriers of one of the two towns.
     Sent { from: TownId, to: TownId, by: TownId, good: GoodId, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
+    /// A merchant means to buy so much there today, at the price of last week.
+    Bids { town: TownId, good: GoodId, much: f64 },
     Shelf { town: TownId, good: GoodId, by: i32 },
     /// Somebody would set up for themselves, with one desk or one family of goods.
     Part { parent: MerchantId, desk: u8, family: Option<u8> },
