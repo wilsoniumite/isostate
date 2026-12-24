@@ -473,7 +473,10 @@ impl Part for People {
             if town.touched == look.day {
                 face.clone_from(&town.face);
                 stood.forget_before(still_told);
-                stood.write(look.day, face.clone());
+                // What an old town is like when it is first added up it has been for years.
+                let began = look.board.hearing.began();
+                let old = stood.is_empty() && look.board.towns.get(town.id).is_some_and(|t| t.founded <= began);
+                stood.write(if old { look.day.min(began) } else { look.day }, face.clone());
             }
             face.alive &= !town.gone;
         }

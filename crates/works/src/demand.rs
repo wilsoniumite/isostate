@@ -13,8 +13,8 @@
 //! of growing, and one that thinks of making for itself what it buys.
 //!
 //! **Of the other towns he knows what has been heard where he stands** (design page 22): what a thing fetched there when
-//! the news left, and none of the mills that were begun since. So two in two towns may answer one shortage, and
-//! more of them the slower news is.
+//! the news left, and none of the mills that were begun since. So one shortage may be answered
+//! in several towns at once, and the more often the slower news is.
 //!
 //! # What only works together
 //!
