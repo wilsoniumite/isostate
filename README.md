@@ -10,7 +10,7 @@ thing is there because somebody in the region chose it, for a reason the player 
 > branch [`first-version`](../../tree/first-version), and its versions 0.1 to 0.10 are on the
 > [releases page](../../releases) as before. Games saved in one do not open in the other.
 
-![Farmland beside a canal](isolated-state-design/pictures/farmland-and-canals-1850.jpg)
+![Ochremouth in May 1750: a harbour town with red roofs at the mouth of a river, hedged meadows, orchards and striped fields round it](assets/pictures/a-harbour-town-1750.jpg)
 
 Designed by Stella. The plants, the animals and the living land are by Lexi. Claude, an AI model,
 wrote nearly all of the program and most of the words, from Stella's designs and under her direction.
@@ -24,6 +24,10 @@ Take the newest version from the [releases page](../../releases), unpack it and 
 it. The page says for which computers there is one. A graphics card that can do Vulkan, Metal or
 Direct3D 12 is needed. The program is not signed, so Windows will warn of an unknown publisher:
 **More info**, then **Run anyway**.
+
+![A planet with a region chosen on it, its climates and what lies in its ground](assets/pictures/a-planet-and-a-region.jpg)
+
+![The first day in Taronmeet, with a few questions one might ask](assets/pictures/the-first-day.jpg)
 
 ## How it stands
 

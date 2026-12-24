@@ -276,11 +276,18 @@ well:
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
 * **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
-  first day, and what is left is the making of the planet, the first time only, and one plan for the
-  region (TIMES). What would help most: a packed copy brings each ready planet with a region already
+  first day, and what is left is the making of the planet, the first time only (one and a half to three
+  minutes), and one plan for the region (half a minute to a minute for a million people; both on ten
+  threads or fewer of a crowded computer). What would help most: a packed copy brings each ready planet with a region already
   begun, kept as a game of 1 January 1750.
 * With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
   had nobody left on 1 January 1750 on the 24th of December, before the plan of the first day was in.
+* **Towns empty in the first half year** (24 December, Averil, a whole region): Taronmeet fell from
+  17,938 people on 1 January 1750 to 8,781 in June, Brightferry from 8,398 to 4,107, while the region
+  kept its million. Probably they go to the land because nobody is hired on the first morning
+  (`first_morning`); not looked into.
+* A bank with nothing of its own breaks as soon as it is a crumb short, three of them in the first five
+  months. The news no longer tells of it; the rule is with `money`.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
   September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
   looked into: `iso-run run --number 21 --days 1`.
