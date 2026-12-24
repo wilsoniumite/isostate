@@ -104,6 +104,9 @@ impl Lived {
         self.lost[on as usize].expects(day, years, believed, has.max(1.0) * years)
     }
 
+    /// What he has lost so, as far as he still remembers it: in pounds.
+    pub fn lost(&self, givens: &Givens, day: Day, on: On) -> f64 { self.lost[on as usize].on(day, givens.get(&REMEMBERS)).lost }
+
     /// Of what he had been through so large a part goes with those who leave, with their coin.
     pub fn parts(&mut self, share: f64) -> Lived {
         let share = share.clamp(0.0, 1.0);
