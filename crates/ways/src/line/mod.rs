@@ -241,7 +241,19 @@ pub(crate) fn find(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices
     let _step = watch!("a line is looked for");
     let plain = look_for_from(w, land, all, ask, prices, None);
     let roped = ropes::with_rope(w, land, all, ask, prices, plain.as_ref());
-    roped.or(plain).filter(|plan| !(plan.guess > ask.most))
+    // Where the land falls faster than locks can follow each other the finder goes round in rings to make room
+    // for them, and in the end under itself. Nobody digs such a canal, so there is none to be had there.
+    let is_canal = all.way_kinds.get(ask.kind).is_some_and(|k| k.medium == Medium::Canal);
+    roped.or(plain).filter(|plan| !(plan.guess > ask.most) && !(is_canal && ask.via.is_empty() && meets_itself(&plan.line)))
+}
+
+/// Does a line go twice through one place?
+fn meets_itself(line: &Line) -> bool {
+    let l = &line.0;
+    (0..l.len().saturating_sub(1)).any(|i| {
+        let here = Bounds::of(&[l[i], l[i + 1]]);
+        (i + 2..l.len() - 1).any(|j| here.meets(&Bounds::of(&[l[j], l[j + 1]])) && base::geo::cross(l[i], l[i + 1], l[j], l[j + 1]))
+    })
 }
 
 /// The same for a line that goes on from another piece, which came so to where it begins.

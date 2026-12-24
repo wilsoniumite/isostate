@@ -65,6 +65,8 @@ pub struct Since {
     rounds: BTreeMap<TownId, i32>,
     /// The year in which the owners of the lines last thought about what they ask, and how often in it.
     asked: (i32, u8),
+    /// The year in which no line between two towns pays any more. A road round a town changes nothing in that.
+    settled: i32,
     /// Stretches of road that were made better, by their first link and the kind they became.
     bettered: BTreeSet<(LinkId, WayKindId)>,
     /// By the first piece of a line: in how many looks one after another it did not take in what its repair
@@ -77,7 +79,7 @@ pub struct Since {
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), bettered: BTreeSet::new(), lean: BTreeMap::new(), judged: 0, done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), lean: BTreeMap::new(), judged: 0, done: false }
     }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
@@ -148,10 +150,13 @@ impl Building {
             if self.ask_anew_of_old(look, tray) { return true; }
             since.asked.1 = ASKED;
         }
-        let legs = {
+        let legs = if since.settled == since.year {
+            Vec::new()
+        } else {
             let _step = watch!("ways laid since/lines thought of/between towns");
             self.worth_laying(look, since)
         };
+        if legs.is_empty() { since.settled = since.year; }
         for (payer, leg) in &legs {
             let owner = match payer {
                 Payer::State => Party::State,

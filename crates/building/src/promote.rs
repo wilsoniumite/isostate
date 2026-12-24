@@ -741,17 +741,21 @@ impl Building {
         let mut near = end.spot;
         for (n, (build, size, what)) in ends_of(look, kind, tonnes, people).into_iter().enumerate() {
             let b = look.facts.builds.get(build)?;
-            let found = begin::plots(look, end.town, b, size, near, if n == 0 { within } else { begin::BESIDE_M }, false, None, Party::Nobody, look.luck(key, "where to stop").nth(n as i64));
+            let plots = |again: i64| begin::plots(look, end.town, b, size, near, if n == 0 { within } else { begin::BESIDE_M }, false, None, Party::Nobody, look.luck(key, "where to stop").nth(n as i64 + 100 * again));
             // What stands beside it stays beside it, wherever that is.
             let elsewhere = |p: &land::Plot| n > 0 || !shuns.iter().any(|s| s.far(p.gate) < begin::SHUNS_M);
             // Nobody drives over a runway.
             let in_one_piece = |p: &land::Plot| kind.medium != Medium::Air || !is_crossed(look, &p.edge);
-            let plot = found
-                .into_iter()
-                .filter(|(_, p)| elsewhere(p) && in_one_piece(p))
-                .map(|(coin, p)| (coin + p.gate.far(end.spot) * far_costs, p))
-                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
-                .map(|p| p.1);
+            // A handful of plots is offered at a time, and a mile of ground without a lane is not among each.
+            const LOOKS_AGAIN: i64 = 8;
+            let plot = (0..if kind.medium == Medium::Air { LOOKS_AGAIN } else { 1 }).find_map(|again| {
+                plots(again)
+                    .into_iter()
+                    .filter(|(_, p)| elsewhere(p) && in_one_piece(p))
+                    .map(|(coin, p)| (coin + p.gate.far(end.spot) * far_costs, p))
+                    .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
+                    .map(|p| p.1)
+            });
             let Some(plot) = plot else {
                 // Room for the platforms and none for the goods yard: then without it.
                 if n == 0 { return None } else { continue }

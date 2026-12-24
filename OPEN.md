@@ -164,7 +164,8 @@ What each mender said of their own work, before anything had been run. Check in 
 
 * **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
   country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
-  companies or councils laid every kind but the motorway, which nobody there has the traffic for.
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for. Motorways and airfields
+  are seen in an opening of 1950 or 1990 on a region of 200 by 240 km or more; no live year has been watched in which one was laid.
   A pipeline takes about half a year from the first spade, a canal or a railway one to three. With true bills the trial of a
   railway opened two lines in each of two builds, four to five years after the first day, and with posted prices one within
   seventeen months. A canal is thought of there only with 2,000 tonnes a day (`--tonnes 2000`), since the councils have bettered
@@ -225,10 +226,20 @@ What each mender said of their own work, before anything had been run. Check in 
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
 * A railway between towns has a station at both ends. Roads to a works are laid. A branch of rails into its yard is reckoned
-  without a cart at that end since the night of 24 December. At the end of one trial two towns would have begun such a branch
-  (`iso-run ways`, the list of thoughts); none was seen laid.
-* A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
-  canal or a railway was not watched so long.
+  without a cart at that end since the night of 24 December. In four trials such a branch was laid, of 1.3 to 3.9 km
+  (`iso-run ways --trial railway`). Works change what they do and rest often: one of the four carried half a tonne a day,
+  since its works had come to rest before it opened, another 126.
+* **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
+* A canal and a railway were seen to be given up, six and a half and seven years after they opened. Neither ever had traffic worth
+  the name: the quay of the canal had no road (mended since), and the railway was reckoned to bring £53,141 a year and brought £23.
+  Why the sum was so wrong nobody has looked. A line that lived and then lost its traffic has only been seen to close in the years before a later first day.
+* **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 500 m long at the least. No company has
+  been seen to choose one by itself: the usual planet has no pit on such a slope. One was watched on a hill that was put
+  there by hand (`shape`, then `way`), and one stands among the twelve small landscapes. What goes up it counts it as four kilometres; in the picture there is the engine house, and no rope and no wagon that hangs on one.
+* **Whoever raises the land leaves the roads where they were**: a road through a new hill of 200 m lies in a trench as deep (`shape` in
+  `iso-run edits`).
+* A hole for a well or for ore is lined with iron pipe over its whole depth, so most of them stop for "No pipes to be had" or
+  because the coin runs out. Really only loose ground is lined.
 * Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
   What turns off to a third town on the way is still counted as going all the way.
 * A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
@@ -648,7 +659,7 @@ well:
   founder and somebody who lets rooms want the same walls on one day, the second pays for walls that he
   does not get.
 * Nobody asks whether old walls suit what goes in: a charcoal furnace moved into a coach works.
-* Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
+* Foul ground and its cleaning do not exist.
 * How far old walls, students and work by wire slow a year down has not been measured against a program without them.
 * `iso-run view --edits` does not live the same history twice; without edits it does.
 
@@ -685,14 +696,14 @@ well:
   works has a story, and no street is older than its houses. And not all of it follows from what is known here: how many people
   study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
   goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
-* What lies there on the first day differs a good deal from one year of opening to the next, because each has its own plan:
-  on this ground 80 km of railway in 1850, 38 and a canal in 1900 (276 km on the whole region, before `households`), 155
-  and three canals in 1950, 204 and one canal in 1990. Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
+* What lies there on the first day differs from one year of opening to the next, because each has its own plan: @NETS@
+  Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
   cheap now looks as if it had been worth building then. What it goes with is of its year.
-* No line is closed before the first day. On the morning of 1950 all loads go by free roads and nothing by rail or canal, and it is
-  left to the rule by which any line closes that does not pay for its repair (`building/links.rs`). Now and then a
-  station stands where no road gets to.
-* Dirt roads of the old country run through the middle of a town of 1990 in the colour of dirt, between paved streets.
+* **Hardly a railway is left in 1950.** Lines of the years before ask tolls and are given up like any other since 24 December, and those of 1830
+  to 1880 carry 100 to 1,000 tonnes a day until lorries come in the 1930s; then nearly all are closed by 1940. A lorry costs
+  about 0.02 hours of work for a tonne-kilometre here, and really cost about 0.06 in 1950: that is a matter of the facts (`facts/ways.toml`) and was left alone.
+* A station of the years before stood where no road gets to in two of the last five openings that were looked through, one each time; both lines were closed by then.
+* A road round a town that was laid in 1910 can lie empty in 1950, when a motorway has taken the traffic.
 * Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
   of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
