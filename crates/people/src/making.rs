@@ -231,7 +231,7 @@ const NEW_BENCH: i32 = 120;
 /// or has cost, at which all of them would buy. Whoever thinks of making it reckons with the middle of that.
 /// Where it has never been sold only the first of the two is known, and only a tenth is sure to buy.
 fn would_pay(line: &board::WareLine) -> Option<(f64, f64)> {
-    const SURE: f64 = 0.1;
+    const SURE: f64 = market::IN_EARNEST;
     let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
     let was = pounds(line.price.or(line.next)).or(pounds(line.slow));
     match (pounds(line.turned_away), was) {

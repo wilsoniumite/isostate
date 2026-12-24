@@ -122,8 +122,8 @@ pub(crate) struct Will {
 }
 
 /// What can be handed on by itself: a share in a firm, a farm or a bank, the rent of fields, and what
-/// somebody was lent, a neighbour or the government. Rents of rooms belong to the house. A family that lives in one pays the old owner
-/// until its agreement runs out, and agrees the next with the new one.
+/// somebody was lent, a neighbour or the government. Rents of rooms belong to the house. A family that
+/// lives in one pays the old owner until its agreement runs out, and agrees the next with the new one.
 pub(crate) fn can_pass(terms: &Terms) -> bool {
     matches!(terms, Terms::Owned { .. } | Terms::Lease { what: Leased::Farm { .. }, .. } | Terms::Loan { .. })
 }

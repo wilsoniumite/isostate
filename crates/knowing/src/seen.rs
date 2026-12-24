@@ -68,13 +68,11 @@ impl Seen {
             }
             self.turnover[t] = turnover as f32;
         }
-        let heads = self.heads.get(t).copied().unwrap_or_default();
-        let gentlemen = heads.free as f64 * look.given(&GENTLEMEN);
-        self.study[t] = (heads.learned as f64 + gentlemen + scholars(look, t) + spare_time(look, t)) as f32;
+        self.study[t] = self.who_studies(look, t).iter().sum::<f64>() as f32;
     }
 
     /// How many are paid to study in a town or live from what they own and study for pleasure, how many
-    /// scholars its university has, and what the spare hours of everybody else come to: for the card.
+    /// scholars its university has, and what the spare hours of everybody else come to.
     pub fn who_studies(&self, look: &Look, t: TownId) -> [f64; 4] {
         let heads = self.heads.get(t).copied().unwrap_or_default();
         [heads.learned as f64, heads.free as f64 * look.given(&GENTLEMEN), scholars(look, t), spare_time(look, t)]
