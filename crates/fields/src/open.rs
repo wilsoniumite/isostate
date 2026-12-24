@@ -187,10 +187,11 @@ impl Country {
     }
 
     /// The goods of the land that nobody can have more of by sowing or breeding more for their sake:
-    /// straw and hides and tallow. What is sown costs its ground, and beasts and meat their keep.
-    pub fn beside(&self) -> Vec<GoodId> {
+    /// straw and hides and tallow. What is sown costs its ground, and beasts and meat their keep. A horse
+    /// is not bred for its hide either, though that is most of what is left of it.
+    pub fn beside(&self, facts: &facts::Catalogue) -> Vec<GoodId> {
         let lay = &self.f.lay;
-        let for_itself = |k: u16| lay.crops.iter().any(|c| c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k || h.killed.first().is_some_and(|g| g.0 == k));
+        let for_itself = |k: u16| lay.crops.iter().any(|c| c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k || h.killed.first().is_some_and(|g| g.0 == k && !facts.goods[lay.goods[k as usize]].serves.is_empty()));
         let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed).chain(&h.calf))).map(|g| g.0);
         let mut out: Vec<GoodId> = falls.filter(|k| !for_itself(*k)).map(|k| lay.goods[k as usize]).collect();
         out.sort_unstable();
