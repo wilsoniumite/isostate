@@ -38,7 +38,7 @@ it is kept, and for every answer what each way of living would have paid or got,
 };
 
 /// What offices make, and the care that belongs with them.
-const OFFICES: [&str; 7] = ["office_work", "banking_insurance", "law_accounts", "doctors_visit", "treatment", "ward_care", "books_newspapers"];
+const OFFICES: [&str; 8] = ["office_work", "banking_insurance", "law_accounts", "doctors_visit", "treatment", "ward_care", "care", "books_newspapers"];
 
 fn run(args: &mut super::args::Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
