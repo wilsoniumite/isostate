@@ -50,7 +50,7 @@ Once a week the overseers of a town go round. They ask what the cheapest food co
 
 England paid some 0.11 pounds a head and year about 1750, one part in a hundred of all it earned, and twice that share by 1800 ([Boyer](https://eh.net/encyclopedia/english-poor-laws/)). The card of the law on relief shows the same figure for the region.
 
-The answer in force decides who is fed. The parish feeds whoever lacks bread. Under the workhouse the old have it brought to them as before, for of all paupers of England only 12 to 26 in 100 were ever in a house; and whoever could work goes in, some at once and the others as the months of hunger go by.† Where nobody is fed, kin are left, the road to another town, and begging. The News says how many beg, and people die.
+The answer in force decides who is fed. The parish feeds whoever lacks bread. Under the workhouse the old have it brought to them as before, for of all paupers of England only 12 to 26 in 100 were ever in a house; and whoever could work goes in, some at once and the others as the months of hunger go by.† Where a town has no bed for them they are fed at the door. Where nobody is fed, kin are left, the road to another town, and begging. The News says how many beg, and people die.
 
 ## Who pays and who gets
 

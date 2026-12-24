@@ -120,7 +120,10 @@ fn poor(c: &Ctx, p: &board::PoorLine) -> Vec<El<Act>> {
         let of = Said::new("town.fed.of").with(Arg::Number(f64::from(p.fed.min(p.lacks)), Unit::Count)).with(Arg::Number(p.gives.to_f64(), Unit::Pounds)).with(Arg::Number(f64::from(p.rate), Unit::Share));
         small(c.say(&of))
     } else {
-        El::Text { text: c.w("town.fed.nobody"), look: TextLook::Bad }
+        // Where the law gives everybody the same by head, that is all there is.
+        let laws = &c.board().laws;
+        let by_head = c.facts().laws.iter().filter_map(|(id, l)| l.answers.get(laws.get(id)?.answer as usize)).any(|a| a.effects.iter().any(|e| e.what == "law.relief.to" && e.to == Some(3.0)));
+        El::Text { text: c.w(if by_head { "town.fed.by_head" } else { "town.fed.nobody" }), look: TextLook::Bad }
     };
     vec![without, pair(term(c.w("town.fed"), TextLook::Body, tip("town.fed")), fed)]
 }

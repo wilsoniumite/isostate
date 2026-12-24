@@ -14,7 +14,7 @@
 //!
 //! The law says who is fed. Under the workhouse the old have their bread brought to them as before (in England three of four paupers were
 //! never in a house, see [`ENTERS`]), and whoever could work has to go in: some do at once, and the others one after another as
-//! the months of hunger go by. Where the law feeds nobody the overseers do not go round. Then there are kin (`people`), the road to
+//! the months of hunger go by. Whoever finds no bed there is fed at the door, for only a house can keep anybody off. Where the law feeds nobody the overseers do not go round. Then there are kin (`people`), the road to
 //! another town, and begging, and the News says how many.
 
 use crate::{State, council, given::*, laws::InForce, sums};
@@ -28,12 +28,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Poor {
     pub line: PoorLine,
-    /// When the town last talked of it, and of what.
-    pub told: Option<(Day, Talk)>,
+    /// When the town last talked of each kind of it.
+    pub told: [Option<Day>; TALKS],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Talk { Fed, Short, Nobody }
+/// What a town says of its poor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Talk { Fed, Short, StayOut, ByHead, Nobody }
+const TALKS: usize = 5;
 
 const WEEK: i32 = 7;
 const WEEKS: f64 = 52.0;
@@ -47,6 +49,8 @@ struct Pays { purse: PurseId, worth: f64, spare: f64 }
 pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let towns = look.board.towns.len();
     s.poor.grow_to(towns, Poor::default());
+    // Whose market is given up is counted with the town that he sells in now.
+    for (t, p) in s.poor.iter_mut() { if look.board.towns.get(t).is_none_or(|l| l.gone.is_some()) { *p = Poor::default(); } }
     let turns: Vec<bool> = (0..towns).map(|t| look.board.towns.get(TownId::new(t)).is_some_and(|l| l.gone.is_none() && look.turn(l.key, WEEK, "the overseers go round"))).collect();
     if !turns.contains(&true) { return; }
     let mut there: Vec<Vec<GroupId>> = vec![Vec::new(); towns];
@@ -67,14 +71,15 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
 #[allow(clippy::too_many_arguments)]
 fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: TownId, groups: &[GroupId], mut pays: Vec<Pays>, on_table: &[f64]) {
     let there = council::there(s, look, t);
+    let beds = s.councils.get(t).map_or(0.0, |c| c.shown.poor_beds as f64).clamp(0.0, 1.0);
     let offered = offered(look, t, on_table);
     let town: f64 = groups.iter().map(|g| sums::heads(&look.board.groups[*g])).sum();
     // By the cheapest there is first, and then by what as much of it costs as they lack all together.
     let cheapest = offered.first().map_or(s.poor[t].line.bread as f64, |o| o.0);
     if cheapest <= 0.0 { return; }
-    let first = asks(look, force, t, groups, &there, cheapest, on_table);
+    let first = asks(look, force, t, groups, &there, beds, cheapest, on_table);
     let bread = costs(&offered, first.lack).unwrap_or(cheapest);
-    let round = if bread > cheapest { asks(look, force, t, groups, &there, bread, on_table) } else { first };
+    let round = if bread > cheapest { asks(look, force, t, groups, &there, beds, bread, on_table) } else { first };
     let list = round.poor;
     let need: f64 = list.iter().map(|l| l.pounds * l.given).sum();
     let mut line = PoorLine { bread: bread as f32, lacks: list.iter().map(|l| l.heads).sum::<f64>() as f32, ..PoorLine::default() };
@@ -94,8 +99,8 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
         line.fed = list.iter().map(|l| l.heads * l.given * share).sum::<f64>() as f32;
         line.gives = Coin::from_f64(need * share);
     }
-    let feeds = matches!(force.relief_to, 1 | 2);
-    tells(&mut s.poor[t], look, tray, [feeds, chest.is_some()], t, line, town);
+    let asks: f64 = list.iter().map(|l| l.heads * l.given).sum();
+    tells(&mut s.poor[t], look, tray, force.relief_to, chest.is_some(), t, line, [asks, town]);
     s.poor[t].line = line;
 }
 
@@ -103,8 +108,9 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
 #[derive(Default)]
 struct Round { poor: Vec<Lacks>, pays: Vec<Pays>, lack: f64 }
 
-/// From door to door, when a million kilocalories cost so much.
-fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sums::There, bread: f64, on_table: &[f64]) -> Round {
+/// From door to door, when a million kilocalories cost so much and there are beds for such a part of those who would go in.
+#[allow(clippy::too_many_arguments)]
+fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sums::There, beds: f64, bread: f64, on_table: &[f64]) -> Round {
     let mut out = Round::default();
     let Some(want) = look.facts.want("food").map(|w| &look.facts.wants[w]) else { return out };
     for id in groups {
@@ -124,7 +130,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         let at_home = if lacks > 0.0 { larder(look, *id, on_table).min(eats) } else { 0.0 };
         if lacks > at_home * bread {
             out.lack += eats - at_home;
-            out.poor.push(Lacks { purse, heads: sums::heads(g), pounds: lacks - at_home * bread, given: given(look, g, force) });
+            out.poor.push(Lacks { purse, heads: sums::heads(g), pounds: lacks - at_home * bread, given: given(look, g, force.relief_to, beds) });
         } else if !hungry {
             // The collector passes by a door behind which people starve.
             out.pays.push(Pays { purse, worth: g.rooms.max(0.0) as f64 * there.room, spare: coin - eats * bread * look.given(&LEFT_WEEKS) });
@@ -145,14 +151,14 @@ fn soon_gone(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
 /// The place of relief among what somebody lives on ([`board::GroupLine::income`]).
 const RELIEF: usize = 4;
 
-/// What the law gives of all that is wanting to him.
-fn given(look: &Look, g: &board::GroupLine, force: &InForce) -> f64 {
-    match force.relief_to {
+/// What the law (`by`, [`InForce::relief_to`]) gives of all that is wanting to him.
+fn given(look: &Look, g: &board::GroupLine, by: u8, beds: f64) -> f64 {
+    match by {
         1 => 1.0,
         2 => {
             let old = sums::share_older(g.born, look.day.year(), look.given(&OLD_AT));
             let goes_in = 1.0 - maths::pow(1.0 - look.given(&ENTERS).clamp(0.0, 1.0), 1.0 + g.hungry_months.max(0.0) as f64);
-            old + (1.0 - old) * goes_in
+            old + (1.0 - old) * (1.0 - beds * (1.0 - goes_in))
         }
         _ => 0.0,
     }
@@ -207,18 +213,31 @@ fn laid(look: &Look, pays: &[Pays], need: f64) -> (f64, f64) {
     (high, comes(high))
 }
 
-/// The town talks of its poor when they are many, or when nobody feeds them, once in a year for each. Does the law have them
-/// fed, and is there a council that could lay a rate for it?
-fn tells(p: &mut Poor, look: &Look, tray: &mut Tray, [feeds, council]: [bool; 2], t: TownId, line: PoorLine, town: f64) {
-    let many = look.given(&POOR_TOLD);
-    let begs = (line.lacks - line.fed).max(0.0) as f64;
-    let (talk, heads) = if begs > many * town { (if feeds { Talk::Short } else { Talk::Nobody }, begs) } else if line.fed as f64 > many * town { (Talk::Fed, line.fed as f64) } else { return };
-    if p.told.is_some_and(|(day, of)| of == talk && look.day - day < calendar::DAYS_IN_YEAR) { return; }
-    p.told = Some((look.day, talk));
+/// The town talks of its poor when they are many, or when many are not fed, once in a year for each. Does the law have them
+/// fed (`by`, [`InForce::relief_to`]), and is there a council that could lay a rate for it? `asks` are those who take what the law gives, and go into the house for
+/// it where they have to.
+#[allow(clippy::too_many_arguments)]
+fn tells(p: &mut Poor, look: &Look, tray: &mut Tray, by: u8, council: bool, t: TownId, line: PoorLine, [asks, town]: [f64; 2]) {
+    let many = look.given(&POOR_TOLD) * town;
+    let (lacks, fed) = (line.lacks as f64, line.fed as f64);
+    let (talk, heads) = match by {
+        1 | 2 if !council => (Talk::Short, lacks),
+        1 | 2 if asks - fed > many => (Talk::Short, asks - fed),
+        1 | 2 if lacks - asks > many => (Talk::StayOut, lacks - asks),
+        1 | 2 => (Talk::Fed, fed),
+        3 => (Talk::ByHead, lacks),
+        _ => (Talk::Nobody, lacks),
+    };
+    if heads <= many { return; }
+    let told = &mut p.told[talk as usize];
+    if told.is_some_and(|day| look.day - day < calendar::DAYS_IN_YEAR) { return; }
+    *told = Some(look.day);
     let people = Arg::Number(heads.round(), Unit::Count);
     let (said, because) = match talk {
         Talk::Fed => (Said::new("state.poor.fed").with(Arg::Town(t)).with(people).with(Arg::Number(line.rate as f64, Unit::Share)), "state.because.no_bread"),
         Talk::Short => (Said::new("state.poor.short").with(Arg::Town(t)).with(people), if council { "state.because.no_rate_enough" } else { "state.because.no_council" }),
+        Talk::StayOut => (Said::new("state.poor.stay_out").with(Arg::Town(t)).with(people), "state.because.workhouse"),
+        Talk::ByHead => (Said::new("state.poor.by_head").with(Arg::Town(t)).with(people), "state.because.by_head"),
         Talk::Nobody => (Said::new("state.poor.nobody").with(Arg::Town(t)).with(people), "state.because.no_relief"),
     };
     tray.tell(Happening {
