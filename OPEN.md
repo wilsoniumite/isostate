@@ -397,9 +397,11 @@ well:
   all, and not the farms that hire, whose ploughing was all done. It is the families: in March 1750 round the
   town of middle size there, their part asked 181,000 hours of ploughing and 27,000 of sowing a day, and all
   their hands had 35,000. Ground was only ploughed in the very weeks in which it was sown. Now it is opened up
-  to 120 days ahead (`OPENS_AHEAD`), with the same hours in all, and round that town 84, 88, 78 and 78 hectares
-  of a hundred meant stand at midsummer of 1750 to 1753, where it was 78, 83, 76 and 69 (`iso-run follow
-  --thinks fields`). What is still missing: an hour of the families counts a quarter of a farmhand's wage in
+  to 120 days ahead (`OPENS_AHEAD`), with the same hours in all. Of a hundred hectares whose weeks of sowing were
+  over, 7, 6, 6 and 11 were left unsown round that town at midsummer of 1750 to 1753, where without it 24, 8, 11
+  and 15 were (`iso-run follow --thinks fields`: `left` beside `stand`). Most of the rest that is meant and does not
+  stand is no lack: rye, wheat and oats that came into a plan after their season and wait for the autumn (`wait`),
+  12 to 20 in 100 of all. What is still missing: an hour of the families counts a quarter of a farmhand's wage in
   what they mean to grow (`small.hour`), and that the weeks of sowing are dearer than the rest of the year is
   in no sum of theirs, so they still mean to sow more than they can. The picture does not show who ploughs
   ahead: `afield.rs` tells of teams on ground that is being sown only.

@@ -34,7 +34,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 
 | | Gap | Brief | State |
 |---|---|---|---|
-| 0 | Most of what is meant to be sown is not: three hectares in ten of the spring crops in 1750, half in the years after (seen by drawing it). It was the families' ploughing, which all fell into the weeks of sowing; ground is opened ahead now (`harvests`), and round the town that was followed 78 to 88 in 100 of all that is meant stand at midsummer. The families still mean to sow more than they can | the rest in `OPEN.md`, with how families price their own hours | half |
+| 0 | Most of what is meant to be sown is not: three hectares in ten of the spring crops in 1750, half in the years after (seen by drawing it). It was the families' ploughing, which all fell into the weeks of sowing; ground is opened ahead now (`harvests`), and round the town that was followed 6 to 11 hectares in 100 are left when the weeks of sowing are over, where it was 8 to 24. The families still mean to sow more than they can | the rest in `OPEN.md`, with how families price their own hours | half |
 | A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | next |
 | B | Markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | next |
 | B2 | Small works die out: nothing brings a shop its hides once it has neither hides nor coin. Goods on credit between trades, which no page of the design names | `on_credit` | being built at once, as the price of having merged `money` |

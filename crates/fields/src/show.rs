@@ -442,9 +442,18 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     let on = |i: &usize| f.town_of[*i] == town.0 && *i < lay.place.len();
     let grows: f64 = (0..f.town_of.len()).filter(on).map(|i| winter::grazing(&f.ground[i], f.lives[i].turf, 1.0) * lay.place[i].grass as f64 * look.given(&GRASS_EATEN)).sum();
     let wants = |of: &dyn Fn(&Beasts) -> f32| (0..f.town_of.len()).filter(on).map(|i| f.lives[i].herds.iter().filter(|b| b.kind != NONE && !lay.herds[b.kind as usize].shed).map(|b| { let k = &lay.herds[b.kind as usize]; (of(b) * k.eats * k.grass * (1.0 - lay.place[i].winter)) as f64 }).sum::<f64>()).sum::<f64>();
-    // Hectares meant for what is sown each year, those that stand, and those that are opened for it.
-    let year = (0..f.town_of.len()).filter(on).flat_map(|i| &f.slots[i][..FIELDS_KEPT]).filter(|s| !s.is_free()).fold([0.0f64; 3], |a, s| [a[0] + s.ha as f64, a[1] + s.stands as f64, a[2] + (s.opened[0] + s.opened[1]) as f64]);
-    out.extend([("fields.meant", year[0]), ("fields.stand", year[1]), ("fields.opened", year[2])].map(|(n, x)| (n.to_string(), x)));
+    // Hectares meant for what is sown each year, those that stand, and those that are opened for it. Of the
+    // rest, those that were left when the weeks of sowing were over, and those that wait for them.
+    let mut year = [0.0f64; 5];
+    let mut waits = vec![0.0f64; lay.crops.len()];
+    for s in (0..f.town_of.len()).filter(on).flat_map(|i| &f.slots[i][..FIELDS_KEPT]).filter(|s| !s.is_free()) {
+        let left = (s.ha - s.stands).max(0.0) as f64;
+        let bare = matches!(s.stage, Stage::Bare | Stage::Sowing);
+        if bare { waits[s.crop as usize] += left; }
+        for (sum, x) in year.iter_mut().zip([s.ha as f64, s.stands as f64, (s.opened[0] + s.opened[1]) as f64, if bare { 0.0 } else { left }, if bare { left } else { 0.0 }]) { *sum += x; }
+    }
+    out.extend(["fields.meant", "fields.stand", "fields.opened", "fields.left", "fields.wait"].iter().zip(year).map(|(n, x)| (n.to_string(), x)));
+    out.extend(waits.iter().enumerate().filter(|w| *w.1 >= 1.0).map(|(c, x)| (format!("fields.wait.{}", look.facts.crops[lay.crops[c].id].name), *x)));
     out.extend([("grass.grows", grows), ("grass.eaten", wants(&|b| b.heads)), ("grass.meant", wants(&|b| b.want))].map(|(n, x)| (n.to_string(), x)));
     for (c, crop) in lay.crops.iter().enumerate() {
         let name = &look.facts.crops[crop.id].name;
