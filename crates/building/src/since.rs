@@ -30,7 +30,10 @@ const STEP: i32 = 10;
 /// So many rounds of asking and answering a way may take until it lies there.
 const PATIENT: usize = 14;
 /// Lines that are drawn up in one round.
-const DRAWN: usize = 8;
+const DRAWN: usize = 16;
+/// What a line has to be worth by the pencil, beside its cost, before it is drawn up. A promoter who walks
+/// one a year can look at less likely ones; here every pair of towns is asked in every ten years.
+const BY_THE_PENCIL: f64 = 0.5;
 
 /// What is known of the years before, and how far they have been gone through.
 pub struct Since {
@@ -139,7 +142,7 @@ impl Building {
             .collect();
         // First with a pencil, and the best of those are drawn up.
         let mut scored: Vec<(f64, usize)> = ideas.par_iter().enumerate().map(|(n, (a, b, k, payer))| (self.pencilled(look, *k, [*a, *b], payer), n)).collect();
-        let least = look.given(&given::PENCIL);
+        let least = look.given(&given::PENCIL).max(BY_THE_PENCIL);
         let key = |n: usize| (ideas[n].0, ideas[n].1, ideas[n].2);
         scored.retain(|(score, n)| *score > least && since.tried.get(&key(*n)).is_none_or(|hoped| *score > hoped * look.given(&given::MORE_GOES)));
         scored.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));

@@ -528,7 +528,8 @@ impl Building {
             };
             let found = look.ways.find_line(look.land, look.facts, &ask, seen).ok_or_else(|| {
                 // Whoever comes home without a line at least knows what one would come to here, and the
-                // next with a pencil goes by that.
+                // next with a pencil goes by that. (Of the lines of old nobody goes by it.)
+                if bears.is_infinite() { return EndOfIt::TooDear; }
                 let far = LineAsk { most: most * LOOKS_PAST, ..ask.clone() };
                 match look.ways.find_line(look.land, look.facts, &far, seen) {
                     Some(line) => {
