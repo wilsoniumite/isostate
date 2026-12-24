@@ -6,7 +6,7 @@ use crate::page::hands;
 use crate::prospect::Not;
 use crate::sums::*;
 use base::*;
-use board::{Block, Card, Fact, Look, Thing, Value, WorksState};
+use board::{Block, Card, Fact, Look, Thing, Value, WhyNot, WorksState};
 
 pub fn card(all: &Works, look: &Look, thing: Thing) -> Option<Card> {
     match thing {
@@ -80,6 +80,25 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
             }));
         }
     }
+    // What is new in its trade: what it goes by, what it tries, and what keeps it from the rest.
+    let new: Vec<(Thing, Option<Said>)> = w
+        .took
+        .iter()
+        .map(|t| {
+            let why = match t.why {
+                _ if t.share > 0.0 && t.share < 1.0 && !w.small => "works.new.tries",
+                WhyNot::Waits | WhyNot::NotThought if t.share > 0.0 => "works.new.goes_by",
+                WhyNot::NotThought => "works.new.not_thought",
+                WhyNot::TooDear => "works.new.dear",
+                WhyNot::Unskilled => "works.new.unskilled",
+                WhyNot::OldStands => "works.new.old_stands",
+                WhyNot::Waits => "works.new.waits",
+                WhyNot::Law => "works.new.law",
+            };
+            (Thing::Idea(t.idea), Some(Said::new(why)))
+        })
+        .collect();
+    if !new.is_empty() { out.push(Block::Links { term: Word::new("works.new"), to: new }); }
     if w.road.tonne > 0.0 {
         out.push(Block::Fact(Fact {
             term: Word::new("works.road"),
@@ -251,6 +270,10 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
     let Party::Works(id) = who else { return Vec::new() };
     let Some(w) = all.works.get(id) else { return Vec::new() };
     let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.cost)];
+    for t in &w.took {
+        let name = &look.facts.ideas[t.idea].name;
+        for (k, x) in [("took", t.share), ("pays", t.pays)] { out.push((format!("{name}.{k}"), x as f64)); }
+    }
     for l in &w.lines {
         let name = &look.facts.recipes[l.recipe].name;
         let figures = [
