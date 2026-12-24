@@ -75,6 +75,32 @@ base::givens! { pub GIVENS:
     TALK_ROAD = 0.5, "talk", Chosen, "a guess, less than what trade brings";
     /// Hours of travel over which visits fall to about a third.
     VISIT_HOURS = 10.0, "hours", Unchecked, "a day on the road; journeys fall off about so in every count of travellers";
+    /// Hours of a year in which somebody in a town hears of another when there is one of talk of it between them.
+    TALK_HOURS = 18.0, "hours a year", Chosen, "a guess: a few evenings with a carter in the inn, and the market days";
+    /// Talk at home, with those who live in the same town and round it, beside which all from elsewhere is weighed.
+    TALK_HOME = 40.0, "talk", WorkedOut, "two hours a day at 18 hours a year for one of talk. In a usual town of 1750 it leaves 8 in 100 of what somebody hears for all other towns; from memory, about half of the friends whom people in the United States have on the net live more than 80 km away";
+    /// Talk by letter with kin, for as many who live there as live at home: only for whom letters go to.
+    TALK_KIN = 30.0, "talk", Chosen, "a guess, as for those who came: whoever has gone writes home (design page 22)";
+    /// How many times as much as a labourer somebody hears of other towns from those who pass: whoever lives
+    /// on a business, and whoever lives on property, at a desk or at a university.
+    MASTERS_HEAR = 3.0, "ratio", Chosen, "a guess: carters and merchants come to them first";
+    GENTRY_HEARS = 2.0, "ratio", Chosen, "a guess: they travel, and are visited";
+    /// Of what somebody hears from a town, the part that comes from those who live as he does, however few they are.
+    OWN_KIND = 0.5, "share", Chosen, "a guess: labourers hear labourers and landlords hear landlords (design page 22)";
+    /// People who sit round one set, or use one telephone.
+    AROUND_A_SET = 4.0, "people", Chosen, "a home";
+    /// Hours in which a traveller or a carter gets on in a day.
+    DAY_ON_THE_ROAD = 10.0, "hours a day", Unchecked, "from memory: a carter's day; mail coaches and trains go on by night, but their hours are few";
+    /// Days until one certain piece of news has been brought by somebody, from a town of which there is one of talk.
+    TOLD_WITHIN = 5.0, "days", Chosen, "a guess: from a market town next door within the week, with one market day in it";
+    /// Hours a year of letters or calls from a town for each head here at which two in three who have any use for its news get it by them.
+    HEARS_IT = 0.2, "hours a year", WorkedOut, "a letter a day in a town of five thousand, at three hours for a letter";
+    /// Hours a year with papers at which somebody has the news from them.
+    READS_A_PAPER = 20.0, "hours a year", Chosen, "a guess: half an hour with a weekly paper";
+    /// Days until what the first in a town have heard the whole market has.
+    ROUND_THE_TOWN = 3.5, "days", WorkedOut, "until the next market day, on the mean of a week";
+    /// Hours a year in which somebody of 1750 heard anything of others than those of his own village.
+    BEYOND_THE_DOOR = 260.0, "hours a year", Chosen, "a guess: five hours a week, at market, at church and on the road";
     /// How much sooner an idea is taken up for a craft of its kind mastered already.
     ALIKE = 2.0, "ratio", Chosen, "design page 13: it takes hold sooner where something similar is made";
     /// How ready a town is where nobody went to school, beside one where everybody did.
@@ -91,6 +117,8 @@ base::givens! { pub GIVENS:
     READ_BY_ALL = 150.0, "years", Unchecked, "from memory: nearly everybody could in Britain by 1900";
     /// Of all that a town buys and sells, the part that comes from other towns or goes there.
     TRADE_BEYOND = 0.35, "share", Chosen, "a guess; the plan of the first day has about so much";
+    /// Of the hours of letters, papers and sets in those years (`past::NEWS_THEN`), the share that told of other towns.
+    NEWS_AFAR = 0.4, "share", Chosen, "between a letter and a paper, as the facts have them (`tells`)";
     /// How fast somebody goes from town to town on foot, and how much longer the road is than the
     /// crow's.
     ON_FOOT = 4.5, "km/h", Unchecked, "a walker with a pack";

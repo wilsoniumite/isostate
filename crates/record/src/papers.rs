@@ -51,6 +51,7 @@ fn matters(what: What) -> (f32, f32) {
         IdeaFirst => (1.0, 0.0),
         IdeaForgotten => (0.9, 0.0),
         IdeaSpread => (0.4, 0.0),
+        NewsQuicker => (0.6, 1.5),
         GoodFirst => (0.5, 0.6),
         GoodGone => (1.0, 0.0),
         PriceRan => (1.0, 0.0),

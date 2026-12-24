@@ -509,12 +509,10 @@ base::givens! { pub GIVENS:
     HOME_EATS = 3.0, "people", Chosen, "a guess: two grown and a child or two";
     /// Rooms of such a home.
     HOME_ROOMS = 1.5, "rooms", Chosen, "a guess";
-    /// How far people err about a town they have only heard of.
+    /// How far people err about a town they have only heard of, beside that the news is old.
     HEARSAY = 0.1, "share", Chosen, "a guess";
-    /// Hours on the road at which a town is heard of a good deal less than one next door.
+    /// Hours on foot that somebody who goes to another town for work weighs beside those of the way itself.
     HEARD_HOURS = 6.0, "hours", Chosen, "a guess: a day on foot";
-    /// How fast it is heard of less with each hour beyond that: the power.
-    FAR_FADES = 1.5, "power", ReadBefore, "men who went to Paris before the railways fell off by 1.25 to 1.75 with distance and women by 2.4 to 3 (M. Kelly and C. Ó Gráda 2018, p. 4); 1.0 in England with kin held still";
     /// Years over which those who pack spread what the move costs.
     PACKS_YEARS = 8.0, "years", Chosen, "a guess";
     /// How many still come where no room stands empty.

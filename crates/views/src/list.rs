@@ -87,6 +87,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("goes", F::Good, D::Flows).needs(Needs::Good).of("went").may(TOWN).whole(drawn!(goods::where_goes)).empty("view.empty.no_trade"),
     view("price", F::Good, D::Ground).needs(Needs::Good).of("price").ink(0).empty("view.empty.nobody_sells"),
     view("cost", F::Good, D::Ground).needs(Needs::Good).of("cost").ink(0).empty("view.empty.nobody_can"),
+    view("price_told", F::Good, D::Ground).needs(Needs::GoodAndTown).own(folk::price_told).ink(0).by_ratio().empty("view.empty.nobody_told"),
     view("price_over_cost", F::Good, D::Ground).needs(Needs::Good).of("price_over_cost").sides().empty("view.empty.no_gap"),
     view("use", F::Good, D::Ground).needs(Needs::Good).of("use_a_head").ink(1).empty("view.empty.nobody_uses"),
     view("surplus", F::Good, D::Discs).needs(Needs::Good).of("surplus").sides().empty("view.empty.nobody_uses"),
@@ -150,6 +151,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).all_years().empty("view.empty.nobody_knows_it"),
     view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).even().empty("view.empty.nobody_uses_it"),
     view("taught", F::Ideas, D::Arcs).needs(Needs::Idea).ink(3).may(TOWN).whole(drawn!(folk::taught)).empty("view.empty.nobody_knows_it"),
+    view("hears", F::Ideas, D::Arcs).may(TOWN).ink(2).whole(drawn!(folk::hears)).says(folk::says_hears).empty("view.empty.nobody_hears"),
     view("ideas_known", F::Ideas, D::Ground).of("ideas_known").ink(3).even(),
     // Government.
     view("tax", F::Government, D::Ground).own(change::tax).sides().empty("view.empty.no_taxes"),

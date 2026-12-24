@@ -424,7 +424,7 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
             let long = l.line.length_m();
             let ordered = l.pieces.windows(2).all(|w| w[0].to_m <= w[1].from_m + 1.0) && l.pieces.iter().all(|p| p.from_m <= p.to_m && p.to_m as f64 <= long + 2.0);
             if l.line.0.len() < 2 || l.level_m.len() != l.line.0.len() || !l.level_m.iter().all(|m| m.is_finite()) || leap > 1500.0 || !ordered {
-                return Err(format!("{name} L{}: {} bends, {} heights, the longest straight {leap:.0} m of {long:.0}, pieces in order: {ordered}", id.0, l.line.0.len(), l.level_m.len()));
+                return Err(format!("{name} L{}: {} bends, {} heights, the longest straight {leap:.0} m of {long:.0}, pieces in order: {ordered} ({})", id.0, l.line.0.len(), l.level_m.len(), l.pieces.iter().map(|p| format!("{:?} {:.1} to {:.1}", p.what, p.from_m, p.to_m)).collect::<Vec<_>>().join(", ")));
             }
         }
         // Nothing on rails turns on the spot, and no barge does. Such a line goes round in short

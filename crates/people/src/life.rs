@@ -128,8 +128,8 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
             // It takes a little of the family's coin along, a bed and a pot.
             let coin = g.last_coin.at_least_none().share(m as f64 / heads as f64 * ctx.given(&DOWRY));
             g.last_coin -= coin;
-            // They reckon with what their work is said to pay, until they have been paid.
-            let said = if to == g.kind.town { pay } else { trade.and_then(|t| ctx.faces.get(to.index())?.pay.get(t.index()).copied()).unwrap_or(pay) };
+            // They reckon with what their work is said to pay, by what is told of the town at home, until they have been paid.
+            let said = if to == g.kind.town { pay } else { trade.and_then(|t| ctx.heard(town.id, g.kind.lives, to)?.pay.get(t.index()).copied()).unwrap_or(pay) };
             let mut income = [0.0; 5];
             if trade.is_some() {
                 income[WAGES] = ((cell.n[WOMEN] as f64 * said[WOMEN] + cell.n[MEN] as f64 * said[MEN]) * working::grade(ctx, done)) as f32;
