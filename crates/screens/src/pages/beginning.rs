@@ -1,5 +1,5 @@
-//! Before the first day: what kind of beginning? Four choices, each already filled in: the
-//! start, how full of people the settled part is, the name of the game, and the rules,
+//! Before the first day: what kind of beginning? Five choices, each already filled in: the
+//! start, the year, how full of people the settled part is, the name of the game, and the rules,
 //! which are folded away as "the game's own".
 
 use super::{State, place};
@@ -14,6 +14,8 @@ use ui::{El, Place, TextLook};
 pub(crate) struct Choices {
     pub start: Start,
     pub full: f64,
+    /// The year in which it opens.
+    pub year: i32,
     /// None: as the start has it. Settlers come to new land, and not to the others.
     pub settlers: Option<bool>,
     pub seed: u64,
@@ -25,14 +27,18 @@ pub(crate) struct Choices {
 impl Default for Choices {
     fn default() -> Self {
         let b = Beginning::default();
-        Choices { start: b.start, full: b.full, settlers: None, seed: b.seed, name: String::new(), givens: Givens::default() }
+        Choices { start: b.start, full: b.full, year: b.year, settlers: None, seed: b.seed, name: String::new(), givens: Givens::default() }
     }
 }
 
 impl Choices {
     pub fn settlers_come(&self) -> bool { self.settlers.unwrap_or(self.start == Start::NewLand) }
     pub fn beginning(&self) -> Beginning {
-        Beginning { start: self.start, full: self.full, settlers: self.settlers_come(), seed: self.seed, ..Beginning::default() }
+        let usual = Beginning::default();
+        // What is laid out for a later year is a guess, and to live twenty years more unseen would make it
+        // no truer. Whoever wants to see how it settles sees it.
+        let years_before = if self.year > usual.year { 0 } else { usual.years_before };
+        Beginning { start: self.start, full: self.full, settlers: self.settlers_come(), seed: self.seed, year: self.year, years_before }
     }
 }
 
@@ -72,6 +78,16 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let mut kids = vec![
         row(12.0, starts),
         El::Rule,
+        pair(term(st.w("begin.year"), TextLook::Body, tip("begin.year")), body(b.year.to_string())),
+        El::Slider {
+            id: id("begin.year"),
+            lo: f64::from(calendar::FIRST_YEAR),
+            hi: f64::from(Beginning::LAST_YEAR),
+            at: f64::from(b.year),
+            ticks: (0..=5).map(|n| (f64::from(calendar::FIRST_YEAR + 50 * n), inks::gold())).collect(),
+            act: |to| Act::BeginSetting("year".to_string(), to),
+        },
+        small(st.w(if b.year > calendar::FIRST_YEAR { "begin.year.guess" } else { "begin.year.first" })),
         pair(term(st.w("begin.full"), TextLook::Body, tip("begin.full").number(b.full, Unit::Ratio)), body(st.words.number(b.full, Unit::Share))),
         // England in 1750 stands at 1, and the mark shows it.
         El::Slider { id: id("begin.full"), lo: 0.2, hi: 2.0, at: b.full, ticks: vec![(1.0, inks::gold())], act: |to| Act::BeginSetting("full".to_string(), to) },

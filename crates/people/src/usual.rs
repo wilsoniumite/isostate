@@ -7,8 +7,8 @@ use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
-use crate::opening::{self, ages};
-use crate::purse::{heads, last_and_next, lays_out, set_worth, units};
+use crate::opening;
+use crate::purse::{heads, last_and_next, lays_out, mouths, set_worth, units};
 use crate::shelf::{cube, parts};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
@@ -24,6 +24,10 @@ const CROWD: i64 = 20_000;
 pub struct Folk {
     kit: Kit,
     ages: Ages,
+    /// How many there are of each age.
+    by_age: Vec<f64>,
+    /// Years at school of everybody grown, whatever they live by.
+    schooled: f64,
     towns: Vec<Town>,
     /// Nobody has lived there before, and everybody has brought food for the first winter.
     new_land: bool,
@@ -49,7 +53,7 @@ impl Folk {
                 })
                 .collect()
         };
-        Folk { kit, ages, towns, new_land: opening.beginning.start == Start::NewLand }
+        Folk { kit, ages, by_age: opening::ages(look, opening), schooled: opening.past.schooled, towns, new_land: opening.beginning.start == Start::NewLand }
     }
 
     /// The same for the towns that stand today, by the prices on the board, for whoever asks how a purse
@@ -69,7 +73,8 @@ impl Folk {
                 town
             }).collect()
         };
-        Folk { kit, ages, towns, new_land: false }
+        let by_age = crate::Cohorts::begin(look.givens).ages();
+        Folk { kit, ages, by_age, schooled: 0.0, towns, new_land: false }
     }
 
     /// How people who live so lay out a purse of so many pounds a head: by want, what a unit costs, how
@@ -101,7 +106,7 @@ impl Folk {
         let kind = Kind { town: town.id, lives, trade, born: 0 };
         let mut g = Group::new(GroupId(0), kind, key_of("the usual household"), ctx.look.chance, ctx.day, ctx.look.givens, &self.kit);
         let this_year = year_of(ctx.day).floor() as i16;
-        for (age, n) in share_out(CROWD, &ages(ctx)).into_iter().enumerate() {
+        for (age, n) in share_out(CROWD, &self.by_age).into_iter().enumerate() {
             let born = this_year - 1 - age as i16;
             let stay = (n as f64 * (1.0 - maths::ease(14.0, 27.0, age as f64))).round() as i64;
             if stay > 0 {
@@ -143,6 +148,8 @@ impl Folk {
         let mut out = Basket::default();
         let mut spend = income;
         let homes = g.homes().max(1e-6);
+        // How well they live, in bare livings: whether a wire is led into their house goes by that.
+        g.life = (income / (mouths(&g) * town.bare_goods(&ctx)).max(1e-9)).min(1000.0) as f32;
         // Things that last are weighed by what they wear and by the waiting for the coin in them,
         // and only the first of the two is paid every year. Whoever reckons so has something left,
         // and buys for that as well. And a stove opens the way to other fuels.
@@ -153,6 +160,7 @@ impl Folk {
                 g.gates[at] = (have * n / homes).min(1.0) as f32;
             }
             set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
+            join(&ctx, town.id, &mut g);
             out = self.bought(town, &g, n);
             out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
             out.costs += fees / n;
@@ -162,6 +170,7 @@ impl Folk {
             if out.costs <= 0.0 { break; }
             spend *= (income / (out.costs * n)).clamp(0.5, 2.0);
         }
+        out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
     }
 
@@ -219,6 +228,21 @@ impl Folk {
     }
 }
 
+/// Pipes and wires lead into a group's homes as they would after the years in which the thing could be
+/// had here: into those of the better off first (`using::open_gates`). As the calendar begins nothing
+/// comes through any.
+fn join(ctx: &Ctx, town: TownId, g: &mut Group) {
+    if year_of(ctx.day) < calendar::FIRST_YEAR as f64 { return; }
+    let look = &ctx.look;
+    for (n, gate) in ctx.kit.gates.iter().enumerate() {
+        let Gate::Joined(h) = gate else { continue };
+        let good = ctx.kit.goods[*h as usize].good;
+        let known = |r: &RecipeId| look.facts.recipes[*r].knows.iter().map(|i| look.board.known[(town, *i)]).try_fold(Day(i32::MIN / 2), |since, k| (k.skill > 0.0).then_some(since.max(k.since)));
+        let since = if look.board.wares[(town, look.facts.find.good_ware[good])].price.is_none() { None } else { look.facts.find.made_by[good].iter().filter(|r| !look.facts.recipes[**r].forbidden).filter_map(known).min() };
+        g.gates[n] = since.map_or(0.0, |since| g.wealthy() * (1.0 - maths::exp(-(ctx.day.years_since(since).max(0.0)) / ctx.given(&JOINS_YEARS)))) as f32;
+    }
+}
+
 impl Households for Folk {
     fn hours(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64) -> HandHours {
         let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
@@ -234,7 +258,7 @@ impl Households for Folk {
     fn lives(&self, trade: TradeId) -> (LivesOn, f64) {
         let t = self.kit.trade(trade);
         // Farm people could spell out a page; whoever learnt a trade in a town mostly read and wrote.
-        (t.lives, if Some(trade) == self.kit.field { 0.8 } else { f64::max(t.school, 1.0) })
+        (t.lives, f64::max(if Some(trade) == self.kit.field { 0.8 } else { f64::max(t.school, 1.0) }, self.schooled))
     }
     fn servants(&self, look: &Look, town: TownId, lives: LivesOn, pounds: f64, rooms: f64) -> Option<(TradeId, f64)> {
         let trade = self.kit.serves?;

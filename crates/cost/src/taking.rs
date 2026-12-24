@@ -104,9 +104,15 @@ pub fn share_after(givens: &Givens, pace: f64, years: f64) -> f64 {
 }
 
 /// How many years ago the first in a town of the old country had an idea, if anybody there has yet:
-/// some towns have it at once, and in some it is news fifty years later. On the first day nobody
-/// can look it up, so all who begin on that day ask here and get the same answer.
+/// some towns have it at once, and in some it is news fifty years later. All who begin on the first
+/// day ask here and get the same answer: what stands on the board, once somebody has written that
+/// (`knowing`, which knows more of it for a game that opens later).
 pub fn had_for(look: &Look, idea: IdeaId, town: TownId) -> Option<f64> {
+    let known = &look.board.known;
+    if town.index() < known.rows() && idea.index() < known.columns() {
+        let k = known[(town, idea)];
+        return (k.skill > 0.0).then(|| look.day.years_since(k.since)).filter(|years| *years > 0.0);
+    }
     let i = look.facts.ideas.get(idea)?;
     let luck = look.chance.who(i.key).why("when the first in a town had it").nth(town.0 as i64);
     // Nine tenths lie 1.28 spreads above the middle of a bell.

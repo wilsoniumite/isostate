@@ -140,7 +140,7 @@ impl OldYear {
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
-            shows: crate::open::ore_that_shows(look, opening),
+            shows: crate::open::ore_in_reach(look, opening),
             need: none(),
             make: none(),
             beside: none(),
@@ -203,6 +203,13 @@ impl OldYear {
         facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g).is_empty())).collect()
     }
 
+    /// Which ores lie anywhere in the old country where somebody can get at them.
+    pub fn ores(&self, look: &Look) -> Vec<bool> {
+        let mut out = vec![false; look.facts.ores.len()];
+        for s in &self.shows { out[look.land.beds[s.bed].bed.ore.index()] = true; }
+        out
+    }
+
     /// What a measure of everything that is dug costs in each town: at the pit from which it comes
     /// there for least, and the cart. So a town far from the coal burns wood, and nobody begins with
     /// a price for it that holds at the pit's mouth only.
@@ -233,7 +240,14 @@ impl<'a> Plan<'a> {
     fn draw(look: &'a Look<'a>, opening: &Opening, asks: &'a YearAsks<'a>, y: &'a mut OldYear) -> Plan<'a> {
         let facts = look.facts;
         let towns = opening.towns.len();
-        let ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| ways_of(look, asks, TownId::new(t), g)).collect()).collect();
+        let ways: Vec<Vec<Vec<Way>>> = (0..towns)
+            .into_par_iter()
+            .map(|t| {
+                let mut ways: Vec<Vec<Way>> = facts.goods.ids().map(|g| ways_of(look, asks, TownId::new(t), g)).collect();
+                leave_out_rings(facts, &mut ways);
+                ways
+            })
+            .collect();
         let pits = facts.goods.ids().map(|g| pits_of(look, g, &y.shows)).collect();
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
@@ -689,7 +703,7 @@ impl<'a> Plan<'a> {
                     .flat_map(|w| if self.field.is_some() && w.trade == self.field { self.farmers_and_hands(t, w) } else { vec![w.clone()] })
                     .map(|w| {
                         let (basket, keeps) = lives_on(self.look, self.asks, id, &w);
-                        FolkYear { rooms: basket.rooms, servants: keeps.map_or(0.0, |k| k.1), lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands) }
+                        FolkYear { rooms: basket.rooms, servants: keeps.map_or(0.0, |k| k.1), lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands), joined: basket.joined }
                     })
                     .collect();
                 let mut work = Vec::new();
@@ -806,6 +820,51 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
     new_and_plain(look, town, &mut out);
     out.retain(|w| w.share >= look.given(&HARDLY));
     out
+}
+
+/// Leaves out every way that takes as much of a thing as it makes, once all that goes into it is
+/// followed down: zinc ore sorted out of lead ore that was sorted out of zinc ore. Priced by the
+/// tonne each half of such a ring looks cheap, and a plan that went by it would grow without end.
+fn leave_out_rings(facts: &facts::Catalogue, ways: &mut [Vec<Way>]) {
+    let goods = ways.len();
+    let takes = |ways: &[Vec<Way>], g: usize| -> Vec<(usize, f64)> {
+        let all: f64 = ways[g].iter().map(|w| w.share).sum();
+        ways[g].iter().flat_map(|w| w.takes.iter().map(move |(x, n)| (x.index(), n * w.share / all / facts.recipes[w.recipe].makes[0].1))).collect()
+    };
+    // Which goods lead back to themselves at all: those that are left when whatever takes none of the
+    // others, and whatever none of the others takes, has been put aside.
+    let edges: Vec<Vec<(usize, f64)>> = (0..goods).map(|g| takes(ways, g)).collect();
+    let mut in_ring: Vec<bool> = edges.iter().map(|e| !e.is_empty()).collect();
+    loop {
+        let mut taken = vec![false; goods];
+        for g in (0..goods).filter(|g| in_ring[*g]) { for (x, _) in &edges[g] { taken[*x] = true; } }
+        let less: Vec<usize> = (0..goods).filter(|g| in_ring[*g] && (!taken[*g] || edges[*g].iter().all(|(x, _)| !in_ring[*x]))).collect();
+        if less.is_empty() { break; }
+        for g in less { in_ring[g] = false; }
+    }
+    // Longer than any ring of real making.
+    const STEPS: usize = 12;
+    for g in 0..goods {
+        if !in_ring[g] { continue; }
+        let comes_back = |way: &Way, ways: &[Vec<Way>]| -> f64 {
+            let mut now: Vec<(usize, f64)> = way.takes.iter().map(|(x, n)| (x.index(), n / facts.recipes[way.recipe].makes[0].1)).collect();
+            let mut back = 0.0;
+            for _ in 0..STEPS {
+                let mut next = std::collections::BTreeMap::<usize, f64>::new();
+                for (x, n) in now {
+                    if x == g { back += n; continue; }
+                    if !in_ring[x] || n < 1e-9 { continue; }
+                    for (y, m) in takes(ways, x) { *next.entry(y).or_default() += n * m; }
+                }
+                now = next.into_iter().collect();
+                if back >= 1.0 || now.is_empty() { break; }
+            }
+            back
+        };
+        let mine = std::mem::take(&mut ways[g]);
+        let keeps: Vec<bool> = mine.iter().map(|w| comes_back(w, ways) < 1.0).collect();
+        ways[g] = mine.into_iter().zip(keeps).filter(|w| w.1).map(|w| w.0).collect();
+    }
 }
 
 /// What is new has not reached everybody: a part of all is still made as it always was, by those who

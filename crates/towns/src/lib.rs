@@ -80,7 +80,8 @@ mod villages;
 mod wear;
 mod worth;
 
-pub use given::GIVENS;
+pub use feeds::Harvest;
+pub use given::{FRONTIER_KM, GIVENS, HEADS_A_HAND, IN_TOWNS};
 pub use premises::Premises;
 pub use sample::{Laidout, Sample, SampleYard, Stands, people_in, sample};
 pub use tally::{Tally, TownTally};
@@ -543,14 +544,33 @@ impl Part for Towns {
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
 }
 
-/// Draws the old country: which half is settled, where its towns stand and why, and how
-/// many live round each. Called before any part opens.
+/// Draws the old country as the calendar begins: which half is settled, where its towns stand and
+/// why, and how many live round each. Called before any part opens. The streets follow
+/// ([`streets`]), when it is known in which year the game opens and how many live where by then.
 pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, givens: &Givens, beginning: &board::Beginning, chance: Chance) -> Opening {
     // Rivers and shores are read from the land itself. Before the first day there is no
     // other way on the list than those, so it has nothing to add.
     let _ = ways;
     plan::plan(land, all, givens, beginning, chance)
 }
+
+/// The same country in a later year: how far it has spread, and which towns it has founded there.
+pub fn later(land: &land::Land, all: &facts::Catalogue, givens: &Givens, chance: Chance, opening: &mut Opening) { plan::later(land, all, givens, chance, opening) }
+
+/// Shares its people out: the part `in_towns` lives in towns, and so many of them (`pits`, by town)
+/// where ore is dug.
+#[allow(clippy::too_many_arguments)]
+pub fn settle_later(land: &land::Land, all: &facts::Catalogue, givens: &Givens, year: &Harvest, chance: Chance, in_towns: f64, pits: &[f64], opening: &mut Opening) { plan::settle_later(land, all, givens, year, chance, in_towns, pits, opening) }
+
+/// Draws the streets of every town, with their houses and the ground kept among them.
+pub fn streets(land: &land::Land, all: &facts::Catalogue, givens: &Givens, chance: Chance, opening: &mut Opening) { plan::streets(land, all, givens, chance, opening) }
+
+/// People that some tracts feed in a year, by what farmers know.
+pub fn fed(land: &land::Land, all: &facts::Catalogue, year: &Harvest, tracts: &[TractId]) -> f64 { plan::fed(land, all, year, tracts) }
+
+/// Empty land to which the people of an old country can go on, the nearest first, and how many
+/// kilometres of ground lie between.
+pub fn beyond(land: &land::Land, opening: &Opening) -> Vec<(TractId, f32)> { plan::beyond(land, opening) }
 
 /// The towns of the plan as they stand on the board while the first prices are looked for. Once
 /// this part has opened it writes them itself.
@@ -560,7 +580,7 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         name: f.name.clone(),
         node: NodeId(0),
         middle: f.at,
-        founded: Day::FIRST,
+        founded: opening.beginning.first_day(),
         gone: None,
         why_here: f.why.clone(),
         what: f.what,

@@ -13,9 +13,9 @@ pub(crate) struct Heard {
 }
 
 /// Skill in an idea that a town had known for some years when the game began.
-pub(crate) fn of_old(look: &Look, years: f64) -> f64 {
-    let young = look.given(&YOUNG_IN_1750);
-    let age = years.max(0.0) / look.given(&OLD_AFTER).max(1.0);
+pub(crate) fn of_old(g: &Givens, years: f64) -> f64 {
+    let young = g.get(&YOUNG_IN_1750);
+    let age = years.max(0.0) / g.get(&OLD_AFTER).max(1.0);
     young + (1.0 - young) * age.min(1.0)
 }
 
