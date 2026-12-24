@@ -816,20 +816,6 @@ mark = "unchecked"
 source = "from memory: a stamp instead of a book, and one round for a whole street. The whole cost of the British post for each thing it carried was about 0.8 pence in 1850 and 0.7 in 1900, which is 0.4 and 0.11 hours of a labourer's work; this stands between"
 
 [[recipe]]
-key = "post_telegrams.telegraph"
-makes = { post_telegrams = 1 }
-takes = { paper = 0.001 }
-hours = { clerking = 42, hauling = 12, judging = 0.5 }
-craft = "clerk"
-plant = "office_house"
-runs_a_year = 500
-wears = { telegraph_gear = 0.0012, zinc = 0.004, copper = 0.001 }
-knows = ["telegraph"]
-tells = { afar = 0.9, waits_days = 0.1, by_wire = true, both = true }
-mark = "unchecked"
-source = "from memory: ten or twelve minutes for each at both ends; one that arrives today counts as four letters, so this is 250 of them. The current comes from cells in the cellar, which eat zinc: a kilogram and more for each kilowatt hour"
-
-[[recipe]]
 key = "post_telegrams.motor"
 makes = { post_telegrams = 1 }
 takes = { paper = 0.008, petrol = 0.012 }
@@ -857,6 +843,32 @@ knows = ["web", "rented_computing"]
 tells = { afar = 0.8, by_wire = true, both = true }
 mark = "unchecked"
 source = "from memory: electric post"
+
+[[good]]
+key = "telegrams"
+family = "service"
+measure = "piece"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { news_company = 120 }
+tells = { afar = 0.9, waits_days = 0.1, by_wire = true, both = true }
+common = 1865
+wikipedia = "Telegraphy"
+mark = "unchecked"
+source = "a thousand telegrams. One that is there today counts as four letters, so twelve hours of voices. It is a thing of its own and no way of sending letters: who has time writes, and who has none pays many times as much"
+
+[[recipe]]
+key = "telegrams.wire"
+makes = { telegrams = 1 }
+takes = { paper = 0.004 }
+hours = { clerking = 2600, hauling = 700, judging = 40 }
+craft = "clerk"
+plant = "office_house"
+runs_a_year = 125
+wears = { telegraph_gear = 0.0048, zinc = 0.016, copper = 0.004 }
+knows = ["telegraph"]
+mark = "unchecked"
+source = "worked out: a telegram cost a shilling at the least in Britain until 1885, and the state's telegraphs took more than 92 pence of each hundred that they earned to run (H. Meyer, The British State Telegraphs, 1907, by a search extract; the shilling from memory), so nearly four hours of a labourer's work each. Only ten or twelve minutes of that are the keys at both ends: the rest is waiting for the next one, boys who run, and offices where few come. The current comes from cells in the cellar, which eat zinc: a kilogram and more for each kilowatt hour"
 
 # ================================================================ evenings
 
