@@ -3,7 +3,9 @@
 //! Most people move once, on the day they leave home, and look round then ([`for_the_young`], asked by
 //! [`crate::life`]). Those who have a home look at other towns about twice a year, each on a day of
 //! its own, and few of them go. Either looks at a handful of towns: those where kin already live, and a
-//! few it has heard of, the near and the large ones sooner than the rest. It compares what it would
+//! few it has heard of, those sooner of which more is told here (`Board::hearing`). It knows them as they were
+//! when the news left ([`Ctx::heard`]): a mill that has closed since still hires, as far as anybody here
+//! can say, and some who set out for it are sorry. It compares what it would
 //! have there with what it has here: the pay of its trade and the likelihood of a place, or a
 //! farm of its own where land is free; what its own basket, rent and all, would cost there; and the
 //! journey spread over some years.
@@ -29,7 +31,7 @@ use crate::kit::Kit;
 use crate::passing::{EARNED, Pass, PassWhy, abroad};
 use crate::town::{Ctx, Face, Out, Town};
 use base::*;
-use board::LivesOn;
+use board::{LIVINGS, LivesOn};
 use books::BookAct;
 use facts::Medium;
 use serde::{Deserialize, Serialize};
@@ -42,36 +44,25 @@ const LOOKS_AT_OTHERS: i64 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Heard {
     pub town: TownId,
-    /// How much sooner than others it comes to mind: a large one, and one that is near.
-    pub weight: f32,
+    /// By way of living, how much sooner than others it comes to mind: of all that they hear, the share that
+    /// tells of it.
+    pub weight: [f32; LIVINGS.len()],
     /// Hours on foot, where one can go all the way on foot.
     pub walks: Option<f32>,
 }
 
-/// Nobody has heard of more towns than this. The others are far away or small, and all of them together
-/// would seldom come to mind.
-const HEARD_OF: usize = 48;
-
-/// The towns that people here have heard of, those that come to mind first at the head. Looked up once
+/// The towns of which people here hear, those of which most is told at the head. Looked up once
 /// a week for the whole town.
 pub(crate) fn hears_of(ctx: &Ctx, town: TownId) -> Vec<Heard> {
-    let Some(routes) = ctx.look.board.routes.get(town) else { return Vec::new() };
-    let (near, fades) = (ctx.given(&HEARD_HOURS), ctx.given(&FAR_FADES));
-    let mut all: Vec<Heard> = ctx
-        .faces
-        .iter()
-        .enumerate()
-        .filter_map(|(t, f)| {
-            let id = TownId::new(t);
-            if !f.alive || f.bare <= 0.0 || id == town { return None; }
-            let r = routes.people.get(id)?.as_ref()?;
-            let weight = maths::sqrt(f.people.max(1.0)) / maths::pow(r.hours as f64 + near, fades);
-            Some(Heard { town: id, weight: weight as f32, walks: (r.hours as f64 <= ctx.given(&WALKS_FOR) && on_foot(ctx, r)).then_some(r.hours) })
+    let (board, routes) = (ctx.look.board, ctx.look.board.routes.get(town));
+    let ears = board.hearing.towns.get(town).map_or(&[][..], |l| &l.from);
+    ears.iter()
+        .filter(|e| ctx.faces.get(e.town.index()).is_some_and(|f| f.alive))
+        .filter_map(|e| {
+            let r = routes?.people.get(e.town)?.as_ref()?;
+            Some(Heard { town: e.town, weight: e.share, walks: (r.hours as f64 <= ctx.given(&WALKS_FOR) && on_foot(ctx, r)).then_some(r.hours) })
         })
-        .collect();
-    all.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(a.town.cmp(&b.town)));
-    all.truncate(HEARD_OF);
-    all
+        .collect()
 }
 
 /// Pounds a year that a couple of this trade would earn in a town.
@@ -133,7 +124,7 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
             weights[i] = 0.0;
         }
     }
-    let mut heard: Vec<f64> = town.heard.iter().map(|h| if look_at.contains(&h.town) { 0.0 } else { h.weight as f64 }).collect();
+    let mut heard: Vec<f64> = town.heard.iter().map(|h| if look_at.contains(&h.town) { 0.0 } else { h.weight[g.kind.lives as usize] as f64 }).collect();
     for n in LOOKS_AT_KIN..LOOKS_AT_KIN + LOOKS_AT_OTHERS {
         if let Some(i) = luck.nth(n).pick(&heard) {
             look_at.push(town.heard[i].town);
@@ -144,7 +135,7 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
     // The best of what it has looked at, by its own reckoning.
     let mut best: Option<(TownId, f64)> = None;
     for id in look_at {
-        let Some(face) = ctx.faces.get(id.index()).filter(|f| f.alive && f.bare > 0.0) else { continue };
+        let Some(face) = ctx.heard(town.id, g.kind.lives, id).filter(|f| f.bare > 0.0) else { continue };
         let Some(Some(route)) = routes.people.get(id) else { continue };
         let errs = ctx.given(&HEARSAY);
         let there = (earns(ctx, face, trade) + owned) * luck.nth(20 + id.0 as i64).between(1.0 - errs, 1.0 + errs) / dearer(g, here, face);
@@ -213,7 +204,7 @@ fn home_again(ctx: &Ctx, town: &Town, g: &mut Group, rooted: f64, years: f64, ou
     let idle = if able > 0.0 { g.idle() / able } else { 0.0 };
     let luck = ctx.luck(g.key, "home again");
     let reached = |t: TownId| ctx.look.board.routes.get(town.id).is_some_and(|r| matches!(r.people.get(t), Some(Some(_))));
-    let draws: Vec<f64> = town.roots.iter().map(|r| ctx.faces.get(r.0.index()).filter(|f| f.alive && reached(r.0)).map_or(0.0, |f| r.1 * well(ctx, f))).collect();
+    let draws: Vec<f64> = town.roots.iter().map(|r| ctx.heard(town.id, g.kind.lives, r.0).filter(|_| reached(r.0)).map_or(0.0, |f| r.1 * well(ctx, f))).collect();
     let Some(i) = luck.nth(0).pick(&draws) else { return };
     // Of all who would go to one of these towns, as many as it is well spoken of.
     let well = draws.iter().sum::<f64>() / came;
@@ -268,7 +259,7 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
             out.tray.book(g.party(), TAG_KIN, BookAct::Coin { purse, coin: -coin });
         }
     }
-    if hungry > 0.0 && let Some(to) = where_bread_is(ctx, town, luck.nth(60)) {
+    if hungry > 0.0 && let Some(to) = where_bread_is(ctx, town, g.kind.lives, luck.nth(60)) {
         let kind = Kind { town: to, lives: ctx.kit.lives(ctx.kit.common), trade: ctx.kit.common, born: g.kind.born };
         let on_foot = goes(ctx.given(&TAKE_THE_ROAD) * hungry) * (1.0 - pays);
         go_as(ctx, g, kind, |age| leaves(late, age) * on_foot, PassWhy::ByRoad, "takes to the road", out);
@@ -280,14 +271,14 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
 pub(crate) fn passage(ctx: &Ctx, town: &Town) -> f64 { ctx.given(&PASSAGE_MONTHS) / 12.0 * ctx.given(&SEA_LIFE) * town.plain_living() }
 
 /// The town to which somebody walks who has nothing: where a day's work can be had that feeds him, where
-/// few go hungry, a near one sooner than a far one and a large one sooner than a small one.
-fn where_bread_is(ctx: &Ctx, town: &Town, luck: Chance) -> Option<TownId> {
+/// few go hungry, by what is told of it here, and the sooner the more is told.
+fn where_bread_is(ctx: &Ctx, town: &Town, lives: LivesOn, luck: Chance) -> Option<TownId> {
     let here = ctx.faces.get(town.id.index())?;
     let feeds = |f: &Face| ctx.kit.common.and_then(|t| f.pay.get(t.index())).map_or(0.0, |p| p[MEN]) / f.bare.max(1e-9) * (1.0 - f.hungry);
     let least = feeds(here);
     let draw = |h: &Heard| {
-        let (Some(walks), Some(f)) = (h.walks, ctx.faces.get(h.town.index()).filter(|f| f.alive && f.bare > 0.0)) else { return 0.0 };
-        (feeds(f) - least).max(0.0) * maths::sqrt(f.people.max(1.0)) / (walks as f64 + ctx.given(&HEARD_HOURS))
+        let (Some(_), Some(f)) = (h.walks, ctx.heard(town.id, lives, h.town).filter(|f| f.bare > 0.0)) else { return 0.0 };
+        (feeds(f) - least).max(0.0) * h.weight[lives as usize] as f64
     };
     let draws: Vec<f64> = town.heard.iter().map(draw).collect();
     luck.pick(&draws).map(|i| town.heard[i].town)
