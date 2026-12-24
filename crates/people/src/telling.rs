@@ -70,6 +70,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     for t in me.towns.iter().filter(|t| t.touched == night.day) {
         board.living[t.id] = t.line.clone();
         board.wishes[t.id].clone_from(&t.wishes);
+        if t.uses.0 == night.day { board::put_uses(&mut board.uses, t.id, board::Users::Homes, &t.uses.1); }
     }
 }
 
@@ -338,7 +339,7 @@ fn homes(town: &Town) -> Vec<Block> {
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_wed"), value: Value::Said(why_wed(h)), parts: Vec::new(), measure: None }));
     if h.widows > 0.005 { blocks.push(share("people.card.widows", h.widows)); }
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.born"), value: Value::Number(h.born as f64, Unit::Ratio), parts: vec![(Word::new("people.card.wish"), h.wish as f64)], measure: Some(Word::new("born_to")) }));
-    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_born"), value: Value::Said(why_born(h, town.times.planned > 0.0)), parts: Vec::new(), measure: None }));
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_born"), value: Value::Said(why_born(h, town.times.planned)), parts: Vec::new(), measure: None }));
     blocks.push(share("people.card.child_costs", h.child_costs));
     if h.plans > 0.005 { blocks.push(share("people.card.plans", h.plans)); }
     blocks

@@ -2,7 +2,7 @@
 //! one run comes to. Everything is added up by `cost`; this only asks it the right thing.
 
 use crate::given::*;
-use crate::machine;
+use crate::{machine, taking};
 use crate::memory::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::Line;
@@ -103,7 +103,13 @@ pub fn plant_in(facts: &Catalogue, recipe: RecipeId) -> Option<BuildId> {
 /// the goods.
 #[allow(clippy::too_many_arguments)]
 pub fn run_of(look: &Look, town: TownId, recipe: RecipeId, size: f64, runs_a_year: f64, skill: Option<f64>, fuel: Option<GoodId>, patience: f64, river_kw: f64, only_run: bool) -> Option<RunCost> {
-    let ask = RunAsk { recipe, town, runs_a_year: runs_a_year.max(1e-6), size, skill, patience, river_kw, ground: None, only_run };
+    run_but(look, &[], town, recipe, size, runs_a_year, skill, fuel, patience, river_kw, only_run)
+}
+
+/// The same for whoever has not taken to some of the ideas that his town knows (`taking`).
+#[allow(clippy::too_many_arguments)]
+pub fn run_but(look: &Look, but: &[IdeaId], town: TownId, recipe: RecipeId, size: f64, runs_a_year: f64, skill: Option<f64>, fuel: Option<GoodId>, patience: f64, river_kw: f64, only_run: bool) -> Option<RunCost> {
+    let ask = RunAsk { recipe, town, runs_a_year: runs_a_year.max(1e-6), size, skill, but, patience, river_kw, ground: None, only_run };
     let mut sum = match fuel {
         Some(fuel) => cost::run_burning(look, &ask, fuel)?,
         None => cost::run(look, &ask)?,
@@ -143,6 +149,54 @@ pub fn load_by_town(look: &Look, town: TownId, at: Spot, goes: &[(GoodId, f64)],
     bought + sold
 }
 
+/// Two parts of one works as one: so much of a run is done by the second way, and the rest as
+/// before.
+fn joined(all: Option<(RunCost, Vec<Help>)>, one: (RunCost, Vec<Help>), part: f64) -> (RunCost, Vec<Help>) {
+    let (mut sum, mut helps) = all.unwrap_or_default();
+    let (new, more) = one;
+    sum.whole += new.whole * part;
+    sum.beside += new.beside * part;
+    sum.each += new.each * part;
+    let f = part as f32;
+    for (a, b) in [
+        (&mut sum.parts.goods, new.parts.goods),
+        (&mut sum.parts.fuel, new.parts.fuel),
+        (&mut sum.parts.wages, new.parts.wages),
+        (&mut sum.parts.ground, new.parts.ground),
+        (&mut sum.parts.wear, new.parts.wear),
+        (&mut sum.parts.waiting, new.parts.waiting),
+        (&mut sum.parts.carriage, new.parts.carriage),
+    ] {
+        *a += b * f;
+    }
+    for (g, much) in new.takes { put(&mut sum.takes, g, much * part); }
+    for (t, hours) in new.hands { put(&mut sum.hands, t, hours * part); }
+    sum.fuel = new.fuel.or(sum.fuel);
+    sum.power = new.power.or(sum.power);
+    for mut h in more {
+        h.hours *= part;
+        h.wear *= part;
+        h.instead.1 *= part;
+        h.saves *= part;
+        h.by *= part;
+        for m in &mut h.minds { m.1 *= part; }
+        for b in &mut h.burns { b.1 *= part; }
+        match helps.iter_mut().find(|x| x.good == h.good && x.instead.0 == h.instead.0) {
+            Some(x) => {
+                x.hours += h.hours;
+                x.wear += h.wear;
+                x.instead.1 += h.instead.1;
+                x.saves += h.saves;
+                x.by += h.by;
+                for (t, n) in h.minds { put(&mut x.minds, t, n); }
+                for (g, n) in h.burns { put(&mut x.burns, g, n); }
+            }
+            None => helps.push(h),
+        }
+    }
+    (sum, helps)
+}
+
 /// Reckons a plant's run afresh, at today's prices, at the pace it has and with the machines
 /// that are there.
 pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option<GoodId>)> {
@@ -156,9 +210,29 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     // turns the wheels of all of them.
     let n = line.count.max(1) as f64;
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
-    let mut sum = run_of(look, w.town, line.recipe, line.size / n, pace / n, Some(line.skill as f64), line.fuel, w.mind.patience, kw, true)?;
-    let helps = machine::in_a_run(look, w.town, line.recipe, &sum);
-    let helps = machine::as_it_stands(look, line, pace, out, &mut sum, helps);
+    let mixed = |parts: Vec<(Vec<IdeaId>, f64)>| -> Option<(RunCost, Vec<Help>)> {
+        let mut all: Option<(RunCost, Vec<Help>)> = None;
+        for (but, part) in parts {
+            let sum = run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true)?;
+            let helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
+            if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
+            all = Some(joined(all, (sum, helps), part));
+        }
+        all
+    };
+    // Whoever is half way with something new reckons both halves, and so far only what has come of
+    // the new machines does any work.
+    let meant = mixed(taking::parts(look, w, |t| t.share as f64))?;
+    let come = |t: &taking::Took| t.share as f64 * machine::has_come(look, line, pace, &meant.1, t.idea);
+    let waits = w.took.iter().any(|t| t.share > 0.0 && come(t) < t.share as f64);
+    let (mut sum, helps, wanted) = if waits {
+        let (sum, helps) = mixed(taking::parts(look, w, come))?;
+        (sum, helps, Some(meant.1.clone()))
+    } else {
+        (meant.0, meant.1, None)
+    };
+    let mut helps = machine::as_it_stands(look, line, pace, out, &mut sum, helps);
+    if let Some(wanted) = wanted { helps = machine::as_meant(look, line, pace, helps, wanted); }
     let mut hands = std::mem::take(&mut sum.hands);
     let mut gross = sum.whole + sum.beside;
     let mut parts = sum.parts;

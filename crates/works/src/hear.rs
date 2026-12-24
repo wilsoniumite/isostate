@@ -294,6 +294,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
             let recipe = if let ProjectWhat::Plant { recipes, .. } = what { recipes.first().copied() } else { None };
             given_up(all, *id, *project, recipe, why, look, tray);
         }
+        Call::Learnt { town, idea, .. } => all.first_hears(look, *town, *idea),
         // A new way may lead past somebody's gate.
         Call::Built { what: ProjectWhat::Way { .. }, town, .. } => {
             for w in all.works.rows_mut().iter_mut().filter(|w| w.has_ground() && w.town == *town) { w.road.on = None; }

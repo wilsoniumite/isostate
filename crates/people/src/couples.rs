@@ -240,7 +240,7 @@ fn early(age: f64) -> f64 { 1.0 - maths::ease(26.0, 42.0, age) }
 
 /// Those who take up planning: whoever would have more than he wants asks how others do it.
 fn spread(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
-    if town.times.planned <= 0.0 { return; }
+    if !town.times.planned { return; }
     let comes = comes_by_itself(ctx, town) * town.expected_to_live;
     let too_many = (1.0 - g.wish as f64 / comes.max(1e-6)).max(0.0);
     let now = (g.plans as f64).max(ctx.given(&FIRST_PLANNERS));

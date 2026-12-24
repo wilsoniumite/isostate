@@ -146,6 +146,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("left", F::Ground, D::Discs).of("ore_years").may(GOOD).ink(5).by_ratio().whole(drawn!(below::what_is_left)).says(below::says_ore).empty("view.empty.no_mines"),
     // Ideas.
     view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).all_years().empty("view.empty.nobody_knows_it"),
+    view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).even().empty("view.empty.nobody_uses_it"),
     view("taught", F::Ideas, D::Arcs).needs(Needs::Idea).ink(3).may(TOWN).whole(drawn!(folk::taught)).empty("view.empty.nobody_knows_it"),
     view("ideas_known", F::Ideas, D::Ground).of("ideas_known").ink(3).even(),
     // Government.
@@ -183,6 +184,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("deposits", &["ore_known"]),
     ("left", &["ore_dug"]),
     ("known", &["skill", "towns_that_know"]),
+    ("used", &["idea_could", "idea_does"]),
     ("taught", &["taught_by"]),
     ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains", "watch", "public_worth"]),
 ];

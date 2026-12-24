@@ -160,7 +160,7 @@ pub(crate) struct Times {
     /// How deep people draw the smoke of tobacco: a pipe beside a cigarette.
     pub inhaled: f64,
     /// Somebody here knows how a family is planned.
-    pub planned: f64,
+    pub planned: bool,
     pub house: f64,
     /// Hours for hire on each of the six working days of a week, by custom and by law. The
     /// books pay by them, so days on which nobody works are counted in.
@@ -189,7 +189,7 @@ impl Times {
             childbed: times("deaths.childbed"),
             care_saves: law("care.saves").unwrap_or(ctx.given(&CARE_SAVES)).clamp(0.0, 1.0),
             inhaled: law("smoke.inhaled").unwrap_or(ctx.given(&PIPES_INHALED)),
-            planned: law("births.planned").unwrap_or(0.0),
+            planned: ctx.kit.plans.iter().any(|i| town.index() < ctx.look.board.known.rows() && ctx.look.board.knows(town, *i)),
             house: times("home.hours"),
             day_hours: cost::day_hours(&ctx.look, town),
             work_from: law("law.work_from_age").unwrap_or(0.0),
@@ -378,6 +378,8 @@ pub(crate) struct Town {
     pub line: LivingLine,
     /// What its homes would give for what they cannot have yet.
     pub wishes: Vec<WishLine>,
+    /// Who has what is new, once a month, and the day of that.
+    pub uses: (Day, Vec<board::UseLine>),
     pub face: Face,
     pub touched: Day,
 }
@@ -448,6 +450,7 @@ impl Town {
             hungry_since: None,
             line: LivingLine::default(),
             wishes: Vec::new(),
+            uses: (Day::default(), Vec::new()),
             face: Face::default(),
             touched: ctx.day,
         }
@@ -568,7 +571,7 @@ impl Town {
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
-        self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), "good.liked", Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
+        self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }
         let over = line.built_m2 as f64 / 1e6;
         let a_year = std::mem::take(&mut self.burnt) * calendar::DAYS_IN_YEAR as f64 / 7.0;
@@ -596,6 +599,7 @@ impl Town {
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
         self.wishes = self.wish_for(ctx, groups);
+        if ctx.day - self.uses.0 >= 28 || self.uses.1.is_empty() { self.uses = (ctx.day, crate::taking::lines(ctx, self, groups)); }
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
         sickness::week(ctx, self, groups, out);
