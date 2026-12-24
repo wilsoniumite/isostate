@@ -28,7 +28,10 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     s.hall.fade();
     let me = look.chance.who(s.hall.key);
     if s.hall.town.is_none_or(|t| look.board.towns.get(t).is_none_or(|l| l.gone.is_some())) { take_seat(s, look, tray); }
-    if look.day.is_turn_of(me, MONTH, "looks whether it can stand") { stand(s, look, tray, force); }
+    if look.day.is_turn_of(me, MONTH, "looks whether it can stand") {
+        let would = s.book.if_somebody_governed(look.facts);
+        stand(s, look, tray, &would);
+    }
     if look.day.is_turn_of(me, MONTH, "is trusted to judge") {
         // Trust in a court comes and goes more slowly than its judges, and goes too where there is
         // no government left to pay them.

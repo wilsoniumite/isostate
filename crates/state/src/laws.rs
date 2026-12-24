@@ -204,6 +204,8 @@ impl Book {
     }
 
     pub fn in_force(&self, all: &Catalogue) -> InForce { self.if_were(all, None) }
+    /// What the laws would have a government take and pay, whether or not there is one: for whoever thinks of founding it.
+    pub fn if_somebody_governed(&self, all: &Catalogue) -> InForce { Book { nobody: false, lines: self.lines.clone() }.in_force(all) }
     /// The laws of today, but for one of them.
     pub fn if_were(&self, all: &Catalogue, instead: Option<(LawId, usize)>) -> InForce {
         let mut out = InForce::default();
