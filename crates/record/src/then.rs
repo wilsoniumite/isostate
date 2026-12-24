@@ -349,6 +349,14 @@ pub const NOT_PUT_BACK: &[&str] = &[
 /// places it has there and at how many of them it differs.
 pub(crate) fn unlike(record: &Record, sight: &Sight, day: Day) -> Vec<(&'static str, usize, usize)> {
     let mut out = Vec::new();
+    // Growth is what is left when deaths and departures are taken from births and arrivals, and each of
+    // those was written down to a thousandth part. Where they nearly make up for one another what is left
+    // can be no nearer than they are.
+    let rest = |key: &str, at: At| {
+        let At::Town(t) = at else { return 0.0 };
+        let (Some(l), Some(line)) = (sight.board.living.get(t).filter(|_| key == "growth"), sight.board.towns.get(t)) else { return 0.0 };
+        0.001 * l.in_a_year[..5].iter().sum::<f32>() / line.everybody().max(1) as f32
+    };
     for (i, m) in crate::measures().iter().enumerate().filter(|m| m.1.two.is_none()) {
         let measure = MeasureId(i as u16);
         // As near as it is kept, and as near as whole people can be shared out.
@@ -364,7 +372,7 @@ pub(crate) fn unlike(record: &Record, sight: &Sight, day: Day) -> Vec<(&'static 
             if let At::Link(l) = at && sight.ways.links.get(l).is_some_and(|l| l.opened > day) { return; }
             all += 1;
             let there = record.value(crate::Figure { measure, at }, day);
-            if there.is_none_or(|t| (t - v).abs() > near(v)) && !(there.is_none() && v == 0.0) { other += 1; }
+            if there.is_none_or(|t| (t - v).abs() > near(v) + rest(m.key, at)) && !(there.is_none() && v == 0.0) { other += 1; }
         });
         if other > 0 { out.push((m.key, all, other)); }
     }
