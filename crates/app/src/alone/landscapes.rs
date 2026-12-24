@@ -1,4 +1,4 @@
-//! Eleven small landscapes, made up by hand, and a line looked for on each
+//! Twelve small landscapes, made up by hand, and a line looked for on each
 //! (`comparison/ground-and-ways.md`, 4). They say only whether a sensible line is found: one
 //! that goes from the one end to the other, no steeper than such a way can be, not twice
 //! through one place, not through a yard or a lake, and not by the moon. What it costs there
@@ -17,9 +17,9 @@ use ways::{LineAsk, LinePlan, LinePrices, NodeWhat, PieceWhat, WayAct, WayDone, 
 
 pub(crate) const LINES: Command = Command {
     name: "lines",
-    short: "looks for a line on eleven small made-up landscapes",
+    short: "looks for a line on twelve small made-up landscapes",
     help: "
-iso-run lines: lays a road, a railway or a canal over eleven small landscapes made up by hand: a
+iso-run lines: lays a road, a railway or a canal over twelve small landscapes made up by hand: a
 flat field, a hill, a lake, a yard in the way and so on. Prints how long each line is, what is
 on it and how long the looking took, and whether it is a sensible one.
 
@@ -52,7 +52,7 @@ pub(crate) struct Seen { pub told: Vec<String>, pub faults: Vec<String> }
 
 type Trial = fn(&mut Ground) -> Result<(), String>;
 
-pub(crate) static LANDSCAPES: [(&str, Trial); 11] = [
+pub(crate) static LANDSCAPES: [(&str, Trial); 12] = [
     ("a flat field", flat),
     ("a hill, for a quiet road and a busy one", hill),
     ("a slope of one in four, for carts", steep),
@@ -64,6 +64,7 @@ pub(crate) static LANDSCAPES: [(&str, Trial); 11] = [
     ("a yard in the way", yard),
     ("a town on a hill", town_on_hill),
     ("a pit on a hill, up which wagons go on a rope", pit_on_hill),
+    ("a railway that is given up, and laid again", dead_line),
 ];
 
 /// Lays a landscape out and looks for its lines. Where none is found, that is a fault too.
@@ -76,7 +77,7 @@ pub(crate) fn look_at(name: &str, facts: &Arc<Catalogue>, draw: bool) -> Seen {
     Seen { told: ground.told, faults: ground.faults }
 }
 
-// ---------------------------------------------------------------- the eleven
+// ---------------------------------------------------------------- the twelve
 
 fn flat(g: &mut Ground) -> Result<(), String> {
     g.lie(&|_, _| 20.0);
@@ -203,6 +204,41 @@ fn pit_on_hill(g: &mut Ground) -> Result<(), String> {
     // Over flat country nobody builds an engine house.
     let p = g.line("a railway over the plain", "railway", (-6000.0, 2000.0), (1500.0, 1000.0), BUSY, 1.1)?;
     g.want(p.pieces.iter().all(|q| q.what != PieceWhat::Rope), "wagons go on a rope in flat country");
+    Ok(())
+}
+
+/// People walk along a dead line for as long as there are any, and rails lie on its bed again when somebody
+/// lays them.
+fn dead_line(g: &mut Ground) -> Result<(), String> {
+    g.lie(&|x, y| 20.0 + 25.0 * bump(x, y, 1500.0));
+    let (from, to) = ((-4000.0, 0.0), (4000.0, 0.0));
+    let p = g.line("a railway", "railway", from, to, BUSY, 1.3)?;
+    let bed = p.line.clone();
+    g.open(p, from, to)?;
+    let rails: Vec<LinkId> = g.ways.links.ids().collect();
+    for link in &rails { g.ways.act(WayAct::Leave { link: *link }, LONG_AGO + 1).map_err(|e| format!("it could not be left: {e:?}"))?; }
+    let paths = |g: &Ground| -> Vec<LinkId> { g.ways.links.iter().filter(|(_, l)| l.closed.is_none()).map(|l| l.0).collect() };
+    let path = paths(g);
+    let long: f64 = path.iter().map(|l| g.ways.links[*l].length_m).sum();
+    g.told.push(format!("{long:.0} m of path are left of it"));
+    g.want(rails.iter().all(|l| g.ways.links[*l].closed.is_some()), "it is still a railway");
+    g.want((long - bed.length_m()).abs() < 50.0 && path.iter().all(|l| g.facts.way_kinds[g.ways.links[*l].kind].worn), "no path lies where it was");
+    // Twenty people a day keep it open for ten years, and in another ten without them it grows over.
+    let mut day = LONG_AGO + 1;
+    for walks in [true, false] {
+        for _ in 0..520 {
+            day = day + 7;
+            if walks { for l in &path { let _ = g.ways.act(WayAct::Pass { link: *l, forth: true, tonnes: 0.0, people: 140.0, near: true }, day); } }
+            let _ = g.ways.act(WayAct::Weather { days: 7 }, day);
+        }
+        let stands = paths(g).len();
+        g.want((stands > 0) == walks, if walks { "a path on which people walk has grown over" } else { "a path on which nobody walks is still there" });
+    }
+    let ask = g.ask("railway", from, to, BUSY, true)?;
+    let again = g.look_for("a railway again", &ask, 1.3)?;
+    let on: f64 = again.line.0.windows(2).filter(|w| bed.nearest(w[0]).is_some_and(|n| n.2 <= 12.0)).map(|w| w[0].far(w[1])).sum();
+    g.told.push(format!("{:.0} in a hundred of it lie on the old bed", 100.0 * on / again.length_m));
+    g.want(on >= 0.8 * again.length_m, "it does not use the old bed");
     Ok(())
 }
 

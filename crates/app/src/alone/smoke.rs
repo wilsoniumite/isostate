@@ -31,7 +31,7 @@ pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, Strin
 
 pub static ALL: &[Smoke] = &[
     Smoke { name: "every way of making gives what goes in and has somebody who could run it, and every thing its picture", run: hands_for_all },
-    Smoke { name: "eleven small landscapes, a sensible line on each", run: landscapes },
+    Smoke { name: "twelve small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
