@@ -329,6 +329,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * Merchants mean to lay in 5 to 13 weeks before a winter, and what really lies on their shelves hardly follows it: more
   than that lies there unsold in most towns all the year. Families and farms lay nothing in.
 * Lakes and the sea freeze by the weather for boats, and by a monthly rule in the picture.
+* The paper never has a word of the ice: whoever tells of it gives it a weight of one at the most, `record` counts six
+  tenths of that, and a headline begins at one. It stands in the list of what a town has done, among everything else.
 * Whoever looks for a line reckons with the depth of the water under a bridge and not with how wide it is, since he does
   not know that before he is across. Over a deep bay he may still lay a bridge of miles: on planet 7, region 48,20, the
   state has a road of 8.5 kilometres in 1930 of which 5.8 hang over the sea beside the coast (it would have paid, by the
@@ -336,7 +338,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * A ditch that nobody scours and a mill that nobody minds cost hours, and where the hours are lacking no harvest suffers.
 * The fuel of a pump house is that of a farm's engine for the same hours, which is too little.
 * A village has a well or has none. It does not run dry, and how many houses draw from it is asked once. On new land one
-  takes three years or more to be finished, for want of stone, rope and hands like everything that is built there.
+  takes three years or more to be finished, for want of stone, rope and hands like everything that is built there; and
+  where the farms have little coin hardly one is begun (planet 7, region 14,-65: two for sixteen villages in four years).
 * What springs give a town (`WELLS_M3_S`) is the same everywhere, in a desert and on chalk.
 * A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
   one by itself: from 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
