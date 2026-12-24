@@ -43,6 +43,7 @@ The lists called "Signs that it works" are Claude's throughout.
 | 13 | [Ideas](13-ideas.md) | When and where a thing becomes known |
 | 14 | [Towns and land](14-towns-and-land.md) | How towns begin, grow and empty; rent; the frontier; finding ores |
 | 15 | [Three hundred years](15-three-hundred-years.md) | The eras, and the starts |
+| 22 | [Who hears whom](22-who-hears-whom.md) | How ideas, prices, finds, fear and hope get from one to another |
 | | **What one sees** | |
 | 16 | [The look](16-the-look.md) | The diorama, light, seasons, motion, sound |
 | 17 | [The assets](17-the-assets.md) | The lists |

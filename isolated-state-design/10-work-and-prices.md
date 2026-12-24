@@ -56,6 +56,7 @@ Ore is broken, smelted, made into steel and rolled. One works can do all four st
 - **They differ.** "they can consider things like cost plus and historic price and lots of other things and maybe mix them in different proportions" (Stella, 19 Dec). Each keeps its own mixture. If all took up whatever did best last year, all would move together.†
 - **They act at different times.** Market days come every week or month, and large decisions about once a year, each on its own day.
 - **They act once, on what they knew.** Makers are each other's buyers. If everybody were asked again until all their plans agreed, the asking would go round without end. Stocks take up the mistakes, and the next market day corrects them.
+- **They know a far price by hearing of it,** and it is as old as the way it came ([22](22-who-hears-whom.md)).
 - **The next sack goes where it does most good,** and so does the next coin. A merchant who serves two towns sends more to the dearer one, until a sack is worth the same in both.
 
 ## How a price comes about
