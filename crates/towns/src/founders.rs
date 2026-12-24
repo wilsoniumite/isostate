@@ -140,7 +140,11 @@ impl Towns {
         })?;
         let who = Party::Group(group);
         let want = PlotWant { floor_m2: b.floor_m2 * size, yard_m2: b.yard_m2 * size, steepest: b.steepest, weighs_t_m2: b.weighs_t_m2, on_water: false, over: None, within_m: HALL_WITHIN_M, mine: Some(who) };
-        let plot = look.land.plots(v.at, &want, look.facts, look.luck(v.key, "where the hall stands")).into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))?;
+        // As near to where the lanes meet as there is ground for it.
+        let plot = [0.12, 0.25, 0.5, 1.0].iter().find_map(|near| {
+            let want = PlotWant { within_m: HALL_WITHIN_M * near, ..want.clone() };
+            look.land.plots(v.at, &want, look.facts, look.luck(v.key, "where the hall stands")).into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))
+        })?;
         let ground = cost::ground(look, town, &plot.work).coin + cost::clearing_for(look, town, &plot.work, who, false)?;
         let cost = Coin::from_f64(bill.coin + ground);
         let why = Said::new("towns.why.hall").with(Arg::Village(village));
