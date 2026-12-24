@@ -217,7 +217,7 @@ impl Building {
     fn town_gone(&mut self, look: &Look, tray: &mut Tray, town: TownId, into: Option<TownId>) {
         for p in self.live.iter_mut().filter(|p| p.town == town) {
             match into {
-                Some(t) if !matches!(p.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Net { .. }) => {
+                Some(t) if !matches!(p.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } | ProjectWhat::Net { .. }) => {
                     p.town = t;
                     p.hire_days = 0;
                     p.plan.town = t;

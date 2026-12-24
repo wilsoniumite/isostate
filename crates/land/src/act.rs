@@ -8,7 +8,7 @@
 use crate::cells::Near;
 use crate::given::*;
 use crate::{
-    Fallen, GroundAct, GroundDone, Holding, Houses, Land, Lode, Pond, Refused, Row, Shape, Shaping, Site, SiteUse, Street, StreetPlan, Tract, Use, Wet, ask,
+    Fallen, GroundAct, GroundDone, Holding, Houses, OnFarm, Land, Lode, Pond, Refused, Row, Shape, Shaping, Site, SiteUse, Street, StreetPlan, Tract, Use, Wet, ask,
     shapes, split,
 };
 use base::*;
@@ -31,6 +31,14 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
         GroundAct::Wear { street, row, by } => wear(land, street, row, by),
         GroundAct::Fall { street, row, count } => fall(land, street, row, count, day),
         GroundAct::Empty { street, row, empty } => empty_houses(land, street, row, empty),
+        GroundAct::LivesIn { street, row, own } => {
+            let s = standing(land, street)?;
+            let h = s.houses.iter_mut().find(|h| h.row() == row).ok_or(Refused::NotHeld)?;
+            h.own = own.min(h.count);
+            if h.own + h.empty > h.count { set_empty(h, h.count - h.own); }
+            Ok(GroundDone::Done)
+        }
+        GroundAct::OnFarm { tract, what } => on_farm(land, tract, what),
         GroundAct::EndStreet { street } => {
             let s = standing(land, street)?;
             s.gone = Some(day);
@@ -39,6 +47,7 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
             s.built_m = 0.0;
             Ok(GroundDone::Done)
         }
+        GroundAct::HomesPass { street, row, count, to } => homes_pass(land, street, row, count, to),
         GroundAct::HandHouses { street, build, built, count, from, to } => hand_houses(land, street, (build, built), count, from, to),
         GroundAct::StreetTo { street, town } => street_to(land, street, town),
         GroundAct::Shape { edge, to } => {
@@ -412,7 +421,8 @@ fn pass_on(land: &mut Land, from: Party, to: Party, day: Day) -> Answer {
         if s.gone.is_some() || !s.houses.iter().any(|h| h.owner == from) { continue; }
         for h in std::mem::take(&mut s.houses) {
             let owner = if h.owner == from { to } else { h.owner };
-            put_houses(s, Houses { owner, ..h });
+            let own = if matches!(owner, Party::Group(_)) { h.own } else { 0 };
+            put_houses(&mut s.houses, Houses { owner, own, ..h });
         }
         land.near.put_houses(to, id);
     }
@@ -458,16 +468,59 @@ fn lay_street(land: &mut Land, town: TownId, line: Line, plan: StreetPlan, [half
     Ok(GroundDone::Street(id))
 }
 
+/// Farmhouses and cabins of a tract. What was cut into two since is asked piece by piece; a new
+/// house stands on the piece with the most fields.
+fn on_farm(land: &mut Land, tract: TractId, what: OnFarm) -> Answer {
+    let mut tracts = Vec::new();
+    ask::in_use_of(land, tract, &mut tracts);
+    if let OnFarm::Put(houses) = what {
+        let id = tracts.into_iter().max_by(|a, b| land.tracts[*a].farmed_m2().cmp(&land.tracts[*b].farmed_m2()).then(b.cmp(a))).ok_or(Refused::NotHeld)?;
+        if houses.count > 0 { put_houses(&mut land.tracts[id].homes, Houses { empty: houses.empty.min(houses.count), ..houses }); }
+        return Ok(GroundDone::Done);
+    }
+    let mut done = 0;
+    let mut left = if let OnFarm::Fall { count, .. } = what { count } else { 0 };
+    for id in tracts {
+        let homes = &mut land.tracts[id].homes;
+        if let OnFarm::To(owner) = what {
+            // Rows that were told apart by their owner alone are one from now on.
+            for h in std::mem::take(homes) { put_houses(homes, Houses { owner, ..h }); }
+            done += 1;
+            continue;
+        }
+        for h in homes.iter_mut() {
+            match what {
+                OnFarm::Wear { row, by } if h.row() == row => for i in 0..2 { h.worn[i] = (h.worn[i] as i32 + by[i]).clamp(0, MOST_WORN) as u16; },
+                OnFarm::Empty { row, empty } if h.row() == row => {
+                    set_empty(h, empty);
+                    h.own = h.own.min(h.count - h.empty);
+                }
+                OnFarm::Fall { row, .. } if h.row() == row => {
+                    let n = left.min(h.empty);
+                    if n == 0 { continue; }
+                    h.worn[1] = (h.worn[1] as f64 - Houses::UNLIKE * n as f64 / h.empty as f64).max(0.0) as u16;
+                    (h.count, h.empty, left) = (h.count - n, h.empty - n, left - n);
+                }
+                _ => continue,
+            }
+            done += 1;
+        }
+        homes.retain(|h| h.count > 0);
+    }
+    if done == 0 { Err(Refused::NotHeld) } else { Ok(GroundDone::Done) }
+}
+
 /// Houses of one kind, year and owner stand in one row of the list.
-fn put_houses(s: &mut Street, houses: Houses) {
-    match s.houses.iter_mut().find(|h| h.row() == houses.row()) {
+fn put_houses(rows: &mut Vec<Houses>, houses: Houses) {
+    match rows.iter_mut().find(|h| h.row() == houses.row()) {
         Some(h) => {
             let [old, new] = [[h.count - h.empty.min(h.count), h.empty], [houses.count - houses.empty.min(houses.count), houses.empty]];
             for i in 0..2 { h.worn[i] = between((h.worn[i], old[i]), (houses.worn[i], new[i])); }
             h.count += houses.count;
             h.empty += houses.empty;
+            h.own = (h.own + houses.own).min(h.count - h.empty.min(h.count));
         }
-        None => s.houses.push(houses),
+        None => rows.push(houses),
     }
 }
 
@@ -535,7 +588,7 @@ fn house(land: &mut Land, street: StreetId, houses: Houses) -> Answer {
     let s = standing(land, street)?;
     if houses.count == 0 { return Ok(GroundDone::Done); }
     let owner = houses.owner;
-    put_houses(s, Houses { empty: houses.empty.min(houses.count), ..houses });
+    put_houses(&mut s.houses, Houses { empty: houses.empty.min(houses.count), ..houses });
     // The stones of the old walls are in the new ones.
     let mut over = houses.count;
     for f in &mut s.fallen {
@@ -572,6 +625,7 @@ fn unhouse(land: &mut Land, street: StreetId, build: BuildId, built: i32, count:
         h.count -= n;
         // The empty ones come down first.
         h.empty = h.empty.saturating_sub(n).min(h.count);
+        h.own = h.own.min(h.count - h.empty);
         left -= n;
     }
     if left == count && count > 0 { return Err(Refused::NotHeld); }
@@ -589,24 +643,43 @@ fn hand_houses(land: &mut Land, street: StreetId, (build, built): (BuildId, i32)
     for h in s.houses.iter_mut().filter(|h| h.build == build && h.built == built && h.owner == from) {
         let n = left.min(h.count);
         if n == 0 { continue; }
-        // To the nearest house. Neither side is left with more empty ones than it has houses.
-        let empty = ((h.empty as u64 * n as u64 + h.count as u64 / 2) / h.count as u64) as u32;
-        handed.push(Houses { count: n, empty, owner: to, ..*h });
+        // Those in which he lives himself go last. Of the others, as large a part of the empty ones, to the nearest
+        // house: neither side is left with more of them than it has houses.
+        let others = h.for_others();
+        let own = n.saturating_sub(others);
+        let empty = if others > 0 { ((h.empty as u64 * (n - own) as u64 + others as u64 / 2) / others as u64) as u32 } else { 0 };
+        handed.push(Houses { count: n, empty, own: if matches!(to, Party::Group(_)) { own } else { 0 }, owner: to, ..*h });
         h.count -= n;
         h.empty -= empty;
+        h.own -= own;
         left -= n;
     }
     if handed.is_empty() && count > 0 { return Err(Refused::NotHeld); }
     s.houses.retain(|h| h.count > 0);
-    for h in handed { put_houses(s, h); }
+    for h in handed { put_houses(&mut s.houses, h); }
     land.near.put_houses(to, street);
     Ok(GroundDone::Houses(count - left))
+}
+
+/// Houses in which their owner lives become those of somebody who goes on living there.
+fn homes_pass(land: &mut Land, street: StreetId, of: Row, count: u32, to: Party) -> Answer {
+    let s = standing(land, street)?;
+    let h = s.houses.iter_mut().find(|h| h.row() == of).ok_or(Refused::NotHeld)?;
+    let n = count.min(h.own);
+    if n == 0 { return Err(Refused::NotHeld); }
+    let goes = Houses { count: n, empty: 0, own: n, owner: to, ..*h };
+    (h.count, h.own) = (h.count - n, h.own - n);
+    s.houses.retain(|h| h.count > 0);
+    put_houses(&mut s.houses, goes);
+    land.near.put_houses(to, street);
+    Ok(GroundDone::Houses(n))
 }
 
 fn empty_houses(land: &mut Land, street: StreetId, of: Row, empty: u32) -> Answer {
     let s = standing(land, street)?;
     let h = s.houses.iter_mut().find(|h| h.row() == of).ok_or(Refused::NotHeld)?;
     set_empty(h, empty);
+    h.own = h.own.min(h.count - h.empty);
     Ok(GroundDone::Done)
 }
 
@@ -630,6 +703,8 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
         let river = if common * 2 > tract.area_m2 { wet } else { 0 };
         let n = make_room(&mut land.tracts[t], (common - river).clamp(0, open), holder);
         give(land, t, Use::Water, holder, n, day);
+        // Nobody lives on a farm that has no field above the water.
+        if land.tracts[t].farmed_m2() == 0 { land.tracts[t].homes.clear(); }
     }
     // Nobody lives in a street under water.
     for id in ask::streets_in(land, &edge.bounds(), day) {

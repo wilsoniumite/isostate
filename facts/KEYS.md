@@ -71,7 +71,7 @@ stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` 
 
 ## Homes, public buildings, pieces of ways (whoever writes `builds/`)
 
-Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_town_house` `weaver_cottage` `brick_terrace` `bay_terrace` `villa` `court_block` `flats_over_shops`
+Homes: `log_cabin` `sod_house` `first_cabin` `clay_cabin` `stone_cabin` `cottage` `farmhouse` `timber_town_house` `plain_town_house` `weaver_cottage` `brick_terrace` `bay_terrace` `villa` `court_block` `flats_over_shops`
 `semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house` `flats_in_old_walls`
 Public: `church` `market_hall` `school` `high_school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`

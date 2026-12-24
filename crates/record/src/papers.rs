@@ -46,6 +46,7 @@ fn matters(what: What) -> (f32, f32) {
         PostGone => (0.4, 0.0),
         Settlers => (0.8, 2.5),
         OnTheRoad => (1.0, 1.5),
+        NoRoof => (0.9, 1.0),
         Graduates => (0.4, 2.0),
         IdeaFirst => (1.0, 0.0),
         IdeaForgotten => (0.9, 0.0),
@@ -228,6 +229,7 @@ fn heads(what: What) -> Option<(&'static str, u64)> {
     Some(match what {
         TownFounded => ("news.head.town_founded", 3),
         TownGone => ("news.head.town_gone", 2),
+        NoRoof => ("news.head.no_roof", 2),
         WorksOpened => ("news.head.works_opened", 3),
         WorksGrew => ("news.head.works_grew", 2),
         WorksChanged => ("news.head.works_changed", 1),

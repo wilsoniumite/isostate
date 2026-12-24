@@ -102,6 +102,15 @@ pub enum Call {
     /// they hear of their new market. Whoever keeps something by group gives them their part of it:
     /// `fields` the ground they hold, and their places on the farms, which have come along as well.
     Along { from: GroupId, to: GroupId, town: TownId, share: f32 },
+    /// Families have put up so many houses for themselves on the ground they hold, with their own hands
+    /// ([`crate::CabinLine`]). `towns` enters them where houses are lacking.
+    Cabins { by: GroupId, town: TownId, build: BuildId, material: Option<MaterialId>, count: u32 },
+    /// In so many rooms of the houses on a town's farms somebody lives. Said once a week, by all of them
+    /// together; `towns` knows by it which stand empty.
+    FarmsLivedIn { town: TownId, rooms: f32 },
+    /// A family that lives in a town has bought houses there to live in, and has paid for them
+    /// ([`crate::HouseLine`]).
+    HouseBought { by: GroupId, street: StreetId, row: land::Row, count: u32 },
     /// Families with idle hands mean to clear free ground and live from it: as much as so many
     /// hours a year can keep. `fields` finds the place, in the country round this town.
     Claim { by: GroupId, town: TownId, hours: f32 },
@@ -169,6 +178,9 @@ pub enum ProjectWhat {
     /// that it is after: its shaft has to get there before it brings up a tonne.
     Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId> },
     Homes { build: BuildId, street: Option<StreetId>, plan: StreetPlan, count: u32, storeys: u8 },
+    /// Houses among the fields of a tract, for those who farm there ([`land::Tract::homes`]). They stand on
+    /// ground that is theirs already.
+    Farmhouse { build: BuildId, tract: TractId, count: u32, storeys: u8 },
     Way { line: Box<LinePlan>, lanes: u8, ends: [Spot; 2] },
     Public { build: BuildId, size: f32 },
     /// Drains, ditches, terraces, walls along a river.

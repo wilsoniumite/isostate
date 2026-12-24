@@ -44,13 +44,13 @@ pub(crate) struct Own {
 }
 
 impl Group {
-    /// Hours of a working day that go to its own ground: those between children and meals first,
+    /// Hours of a working day that go to its own ground, when those for the roof are given: those between children and meals first,
     /// as far as they go, and then hours that somebody might have hired.
     pub fn on_ground(&self) -> [f64; 2] {
         let wish: f64 = self.own.work.iter().map(|w| w.1 as f64).sum();
         let [own, other] = self.free();
         let at_home = wish.min(self.able.kitchen as f64);
-        [at_home, (wish - at_home).min((own + other) as f64)]
+        [at_home, (wish - at_home).min(((own + other) as f64 - self.roofs.raises as f64).max(0.0))]
     }
     /// Those of the second kind, by what they bear.
     pub fn from_the_field(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
@@ -69,7 +69,7 @@ impl Group {
         let bench = self.at_benches() / books::WORKING_DAYS as f64;
         let [at_home, out] = self.on_ground();
         let bench = (bench - (self.able.kitchen as f64 - at_home)).max(0.0);
-        ((own + other) as f64 - out - bench).max(0.0)
+        ((own + other) as f64 - out - bench - self.roofs.raises as f64).max(0.0)
     }
 }
 
@@ -83,7 +83,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // when it is done: whoever has little else to do weeds for what no hired man would.
     let all = g.able.kitchen + g.able.own + g.able.other;
     let whole = if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { town.times.rest * maths::exp(-g.ln_worth) };
-    let mut busy = (all - g.able.kitchen - free[0] - free[1]).max(0.0) as f64;
+    let mut busy = (all - g.able.kitchen - free[0] - free[1] + g.roofs.raises).max(0.0) as f64;
     for w in &mut work {
         // As busy as this at the most.
         let most = if whole > 0.0 { maths::pow((w.0 as f64 / whole).max(0.0), 1.0 / ctx.given(&REST_BENDS)) * all as f64 } else { f64::INFINITY };
@@ -91,7 +91,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         *w = if much > 0.0 && w.0 > 0.0 { (w.0, much as f32) } else { (0.0, 0.0) };
         busy += w.1 as f64;
     }
-    let mut left = g.able.kitchen + free[0] + free[1];
+    // Whoever has no roof puts one up before he goes to the field.
+    let mut left = (g.able.kitchen + free[0] + free[1] - g.roofs.raises).max(0.0);
     g.own.misses = 0.0;
     for w in &work {
         if w.1 > left + 0.05 && w.1 > 0.0 {
@@ -120,6 +121,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let least = (town.bare_goods(ctx) * crate::purse::mouths(g) * ctx.given(&FED_UNTIL)).max(1e-9);
     let fed = (g.own.food as f64 + g.last_coin.to_f64().max(0.0) / least).min(1.0);
     if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack > 0.5 && fed > 0.2 && g.idle_weeks > ctx.given(&LOOKS_FOR_GROUND) as f32
+        && crate::roofs::in_time(ctx, town, g)
         && ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS))
     {
         tray.call(Call::Claim { by: g.id, town: town.id, hours: (idle * cost::WORK_DAYS * fed) as f32 });

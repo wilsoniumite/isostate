@@ -150,6 +150,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         let mut g = Group::new(id, kind, key, ctx.look.chance, ctx.day, ctx.look.givens, ctx.kit);
         // How they grew up is told from how they live, once that is known.
         g.grew = false;
+        if kind.trade.is_some() && kind.trade == ctx.kit.serves { g.roofs.serves = 1.0; }
         (g.grown, g.kids) = (grown, kids);
         g.tidy();
         // Who lives with whom, as people of the time have always married.
@@ -236,11 +237,14 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     g.coin_comes = None;
     // And the rent is paid out of it, by all who do not live in a house of their own.
     if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) {
-        g.rooms = (folk.rooms * g.heads() as f64) as f32;
-        if g.kind.lives != LivesOn::Property { g.rent = (g.rooms as f64 * town.shelf.rent * 12.0) as f32; }
+        let rents = folk.rooms * g.heads() as f64 * crate::roofs::tenants(g);
+        g.rooms = g.roofs.rooms() + rents as f32;
+        g.rent = (rents * town.shelf.rent * 12.0) as f32;
     }
     crate::purse::heads(ctx, town, g);
     crate::purse::reckon(ctx, town, g, tray);
+    // What it rents it hears of tonight, when the leases are written.
+    g.rooms = g.roofs.rooms();
     // He has long worked for what the plan pays him, so an hour of rest is worth no more to him than the worst paid
     // hour of it. Those with fewer mouths to feed would ask a fifth more than anybody gives, and with them
     // half of the yarn of a town would stay on its shelves.
@@ -283,7 +287,7 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
     let mut there = [0.0f64; 2];
     for (id, s) in ctx.look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
         let lane = ctx.look.board.lane_of.get(id).copied().flatten().is_some();
-        there[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.count as f64).sum::<f64>();
+        there[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.for_others() as f64).sum::<f64>();
     }
     // Who lives in the streets, as a part of each group, and what all of them and all the others would have.
     let mut inside = first.people as f64 / (first.people + first.country_people).max(1) as f64 * town.groups.iter().map(|g| g.heads() as f64).sum::<f64>();
@@ -296,7 +300,8 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
         inside -= heads * part;
         // Servants sleep where they serve.
         let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { ctx.kit.serves.map_or(0.0, |k| year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() * year.folk.iter().map(|f| f.share).sum::<f64>().recip() / (year.wanted[k.index()] / heads_of(town)).max(1e-9)) } else { 0.0 };
-        let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0));
+        // What is their own they need not rent.
+        let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0)) * crate::roofs::tenants(g);
         wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
         line.push((g, rooms, part));
     }

@@ -8,7 +8,7 @@ use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening;
-use crate::purse::{heads, last_and_next, lays_out, mouths, set_worth, units};
+use crate::purse::{Seeks, heads, last_and_next, lays_out, mouths, plan, put_by, set_worth, units};
 use crate::shelf::{Keeps, cube, keeps, over_the_year, parts};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
@@ -18,8 +18,9 @@ use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start};
 /// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
 const HEADS_A_HOME: f64 = 3.2;
 
-/// How often a household is asked at the most until what it buys comes to what it has.
-const SETTLES: usize = 16;
+/// So often a planned household looks at which stoves and wires it has, and so often each time at its whole bill.
+const STOVES: usize = 3;
+const BILLS: usize = 8;
 
 /// People in the middling crowd that is asked instead of a town's own.
 const CROWD: i64 = 20_000;
@@ -157,10 +158,13 @@ impl Folk {
         let homes = g.homes().max(1e-6);
         // How well they live, in bare livings: whether a wire is led into their house goes by that.
         g.life = (income / (mouths(&g) * town.bare_goods(&ctx)).max(1e-9)).min(1000.0) as f32;
-        // Things that last are weighed by what they wear and by the waiting for the coin in them,
-        // and only the first of the two is paid every year. Whoever reckons so has something left,
-        // and buys for that as well. And a stove opens the way to other fuels.
-        for _ in 0..SETTLES {
+        // Of its rooms it rents those that are not its own.
+        let rents = 1.0 - cost::owns_first(look, town.id, lives, trade.is_none());
+        // Everything is found together, the rooms and the bread: the one worth of a coin at which all of it comes
+        // to what they have. The bill of the whole basket is held against the purse, with the rent in it and
+        // with things that last at what they wear in a year, and a coin is worth so much more or less by what is
+        // over or lacking. A stove opens the way to other fuels, so the bill is written some times anew.
+        for _ in 0..STOVES {
             for (at, gate) in kit.gates.iter().enumerate() {
                 let Gate::Own(h) = gate else { continue };
                 let have = out.stands.iter().find(|s| s.0 == kit.goods[*h as usize].good).map_or(0.0, |s| s.1);
@@ -168,24 +172,40 @@ impl Folk {
             }
             set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
             join(&ctx, town.id, &mut g);
-            out = self.bought(town, &g, n);
-            out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
-            out.costs += fees / n;
-            g.rent = (out.rent * n) as f32;
-            g.rooms = (out.rooms * n) as f32;
+            // Whoever has all that he would sooner have now than later puts the rest by, as in any other week. Made to
+            // spend it, the rich of 1990 wished for a nurse and a tutor each and the country was laid out for that.
+            let later = put_by(&ctx, town, &g);
+            let mut seeks = Seeks::default();
+            for _ in 0..BILLS {
+                out = self.bought(town, &g, n, rents);
+                out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
+                out.costs += fees / n;
+                g.rent = (out.rent * n) as f32;
+                g.rooms = (out.rooms * n) as f32;
+                let over = out.costs * n / income.max(1e-9);
+                if out.costs <= 0.0 || income <= 0.0 || (over - 1.0).abs() < 0.002 { break; }
+                if g.poor {
+                    // Whoever has not enough for the least of everything pays for his room and has so much less for
+                    // the rest.
+                    spend *= (1.0 / over).clamp(0.5, 2.0);
+                    set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
+                } else {
+                    let worth = seeks.next(g.ln_worth, maths::ln(over)).max(later);
+                    if worth == g.ln_worth { break; }
+                    g.ln_worth = worth;
+                    plan(&ctx, town, &mut g, worth);
+                }
+            }
             heads(&ctx, town, &mut g);
-            if out.costs <= 0.0 { break; }
-            let over = income / (out.costs * n);
-            if (over - 1.0).abs() < 0.005 { break; }
-            spend *= over.clamp(0.5, 2.0);
         }
         out.rest = town.times.rest * maths::exp(-g.ln_worth);
         out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
     }
 
-    /// What a group with this worth of a coin takes home in a year, for each of `n` heads.
-    fn bought(&self, town: &Town, g: &Group, n: f64) -> Basket {
+    /// What a group with this worth of a coin takes home in a year, for each of `n` heads. It pays for the part
+    /// `rents` of its rooms.
+    fn bought(&self, town: &Town, g: &Group, n: f64, rents: f64) -> Basket {
         let (kit, shelf) = (&self.kit, &town.shelf);
         let mut out = Basket::default();
         let mut run = vec![0.0f64; kit.slots.len()];
@@ -241,7 +261,7 @@ impl Folk {
             out.costs += much * shelf.price(h).unwrap_or(0.0) / n;
         }
         out.rooms = rooms / n;
-        out.rent = out.rooms * shelf.rent * 12.0;
+        out.rent = out.rooms * shelf.rent * 12.0 * rents;
         out.costs += out.rent;
         out
     }

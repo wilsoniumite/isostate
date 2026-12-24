@@ -15,6 +15,7 @@ mod figures;
 mod follow;
 mod founding;
 mod gaps;
+mod roofs;
 mod harvests;
 mod landscapes;
 mod loans;
@@ -69,6 +70,7 @@ static COMMANDS: &[Command] = &[
     follow::FOLLOW,
     founding::FOUNDING,
     gaps::GAPS,
+    roofs::ROOFS,
     harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,

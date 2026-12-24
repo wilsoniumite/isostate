@@ -158,6 +158,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
     // A roof is had while one lives under it. Nobody buys it by the week.
     if let Some(room) = kit.room { had[room] = g.rooms as f64 * WEEK; }
+    // And a fire under the sky warms nobody.
+    if let Some(warmth) = kit.warmth { had[warmth] *= g.roofed(); }
     // A walk in the park, a Sunday in church and a borrowed book cost those nothing who live in the
     // town itself, and some of what they would have bought they do without.
     if let Some(p) = kit.pleasure {

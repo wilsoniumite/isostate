@@ -120,6 +120,10 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
 - **The first day has no rules of its own.** Eighteen of those faults sat in the plan of the first day, where it guessed
   what a part could have been asked. Whoever lays out a clerk, a field or a loan calls the function by
   which that is decided on every other day.
+- **Whoever touches the first day or a purse lives 1990 as well.** `iso-run run --quick --number 7 --cut 120,160 --before 0 --from 1990 --to 1991`
+  takes a minute or two, and the smoke tests do not do it. Twice on 24 December every one of them passed while the countries of 1900 or 1990
+  starved in a year: the rich of 1990 have more than they
+  care to spend, and a rule that made them spend it laid the country out for nurses and tutors.
 - **When a town begins or ends, everything told by town goes along:** larders, purses, stores, places at work,
   leases, fields, the births of the year. Twelve faults, and thousands of dead, were something that stayed behind.
 - **Do not let a run wait for a trifle.** A run in the books does as much as its scarcest thing allows. Things that do

@@ -95,6 +95,8 @@ impl Known {
         let by_year = years.into_par_iter().map(|y| (y, feeds::hours_in(all, &|i| came[i].is_some_and(|c| c <= y)))).collect();
         Known { by_year, came }
     }
+    /// Every home that is known in a year, by itself among its fields.
+    pub fn homes(&self, all: &Catalogue, year: i32, t: &land::Tract, sky: &Sky, g: &Givens) -> Vec<Home> { self.at(year).map_or_else(Vec::new, |(y, hours)| homes::of_old(all, hours, &self.knew(*y), t, sky, false, g)) }
     fn knew(&self, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| self.came.get(i).copied().flatten().is_some_and(|c| c <= year) }
     fn at(&self, year: i32) -> Option<&(i32, Vec<f64>)> { self.by_year.iter().rev().find(|k| k.0 <= year.max(calendar::FIRST_YEAR)).or(self.by_year.first()) }
 }
@@ -559,7 +561,7 @@ impl Town<'_> {
                 if freed < new.front_m() * 0.8 { break; }
                 let built = (year - (luck.why("in which year").nth(k).unit() * years) as i32).min(latest);
                 r.used_m += new.front_m();
-                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, owner: Party::Nobody, worn: [0; 2] });
+                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, own: 0, owner: Party::Nobody, worn: [0; 2] });
             }
         }
     }
@@ -590,7 +592,7 @@ impl Town<'_> {
             let n = go.round().max(1.0).min(fits).min(((left - put) / home.rooms as f64).ceil());
             if n < 1.0 { break; }
             let built = (year - (luck.why("in which year").unit() * (year - before) as f64) as i32).min(self.a.day.year());
-            let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: n as u32, empty: 0, owner: Party::Nobody, worn: [0; 2] };
+            let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: n as u32, empty: 0, own: 0, owner: Party::Nobody, worn: [0; 2] };
             let row = &mut self.rows[i];
             row.used_m += n * home.front_m();
             match row.houses.iter_mut().find(|h| h.build == houses.build && h.built == built && h.storeys == houses.storeys && h.material == houses.material) {

@@ -25,6 +25,8 @@ pub enum What {
     PostFounded, PostGone,
     WorksOpened, WorksGrew, WorksChanged, WorksSlack, WorksClosed, WorksSold, WorksReopened,
     MineSunk, MineSpent, OreFound, HoleDry,
+    /// People who have nothing over their heads when the frost comes.
+    NoRoof,
     WayOpened, WayBettered, WayClosed, HousesBuilt, HousesFell, PublicOpened, ProjectStopped,
     /// A line, a mine or a large works that is being built will cost more than was thought.
     CostsMore,
