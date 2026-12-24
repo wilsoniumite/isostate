@@ -39,7 +39,8 @@ not right yet:
   fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
 - **Nobody has played through to the later centuries yet.** Railways, current and motorways are
   written and were looked at one by one.
-- **It is slow.** A year takes some 10 to 45 seconds at full speed.
+- **It is slow.** A year of a whole region takes about a minute at full speed, and one of a smaller
+  region several times less.
 - **Every sound is put together by rules,** and nobody has listened to all of them.
 
 ## Running it
