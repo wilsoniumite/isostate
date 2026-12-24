@@ -7,14 +7,16 @@
 //! are in use; it begins in one town, is learnt by doing, and travels with trade and with
 //! people.
 //! Wants: boreholes (projects), scholars' hours.
-//! Writes: `known`, `lodes`, and its share of `effects` and `uses`.
+//! Writes: `known`, `hearing`, `lodes`, and its share of `effects` and `uses`.
 //!
 //! What stands where:
 //!
 //! * `coming`: how an idea is had for the first time, and in which town.
 //! * `past`: what came to be known in the years before a game that opens later than 1750.
 //! * `skill`: how well a town can do it: learning by doing, and forgetting.
-//! * `spread`: from town to town.
+//! * `hearing`: who hears whom, how much and how late: the page of the board by which everything is
+//!   told from town to town.
+//! * `spread`: how ideas go by it.
 //! * `gain`: what an idea would bring a town, so that it comes sooner to where it pays.
 //! * `using`: how many go by what is known: what people have before their eyes, and how far a cure
 //!   or a way of keeping books has got about. Works, farms and hands at home say for themselves
@@ -32,6 +34,7 @@ mod coming;
 mod effects;
 mod gain;
 mod given;
+mod hearing;
 mod past;
 mod search;
 mod seen;
@@ -65,6 +68,8 @@ pub struct Knowing {
     pub(crate) lines: Table<TownId, (Day, Vec<board::UseLine>)>,
     /// Who came to each town within about a year, and from where.
     pub(crate) came: Table<TownId, Vec<(TownId, f32)>>,
+    /// The lines on who hears whom that were written today.
+    pub(crate) hears: Vec<(TownId, board::HearLine)>,
     pub(crate) said: effects::Posted,
     pub(crate) below: below::Below,
 }
@@ -223,7 +228,8 @@ impl Part for Knowing {
             using::month(self, look, *t);
             gain::month(self, look, *t);
         }
-        spread::today(self, look, tray, &today);
+        hearing::today(self, look, &today);
+        spread::today(self, look, tray);
         effects::region(self, look, false);
         for t in &today { effects::town(self, look, *t); }
         below::today(self, look, tray);
@@ -258,6 +264,8 @@ impl Part for Knowing {
         for t in (0..rows).map(TownId::new) {
             if t.index() >= had || self.fresh[t] >= night.day - 1i32 { board.known.row_mut(t).copy_from_slice(self.known.row(t)); }
         }
+        board.hearing.grow_to(rows, board::HearLine::default());
+        for (t, line) in &self.hears { board.hearing[*t] = line.clone(); }
         for (t, (day, lines)) in self.lines.iter() {
             if *day >= night.day - 1i32 { board::put_uses(&mut board.uses, t, board::Users::All, lines); }
         }

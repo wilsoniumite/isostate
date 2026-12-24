@@ -27,6 +27,8 @@ pub struct Board {
     pub costs: Cross<TownId, GoodId, CostLine>,
     /// By `knowing`.
     pub known: Cross<TownId, IdeaId, Known>,
+    /// Of whom each town hears, how much and how late.
+    pub hearing: Table<TownId, crate::HearLine>,
     /// Who takes up what is known, and why the rest do not: town by town, in the order of the ideas
     /// and then of [`Users`]. By whoever has the users: `works`, `fields`, `people`, and `knowing` for
     /// what everybody has about them.
