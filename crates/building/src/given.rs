@@ -27,7 +27,7 @@ base::givens! { pub GIVENS:
     /// most that lenders ever give. Where it gives less they put up so much more.
     OWNERS_PUT = 0.45, "share", Chosen, "design page 11: what a lender would lose by selling in a hurry, and some of what turns out dearer; railways of the 1840s were lent a third and a quarter";
     /// Of a bill, the most that a lender lends while the thing is rising.
-    LENT_AT_MOST = 0.65, "share", WorkedOut, "what banks leave when they have taken off HASTE_PLANT, 0.35";
+    LENT_AT_MOST = 0.5, "share", ReadBefore, "comparison/reading/banks.md: mills and power works borrowed 40 to 50 in a hundred; it is about what `banks` leaves when it has taken off half for going on and half for being broken up";
     /// Of a bill, what has to be covered beyond it before anybody begins: bricks turn out
     /// dearer, and interest is added while it rises.
     DEARER = 0.05, "share", Chosen, "a guess: half a year's interest on the lent part, and a little";

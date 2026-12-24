@@ -215,7 +215,7 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
             store: None,
             amount: Amount::from_f64(l.m2 as f64),
             least: Price::from_f64(least).max(Price(1)),
-            what: Some(Leased::Farm { tract: l.tract, m2: l.m2 }),
+            each: None, what: Some(Leased::Farm { tract: l.tract, m2: l.m2 }),
         });
     }
     if whole <= 0.0 || fair <= 0.0 { return; }

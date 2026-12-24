@@ -290,6 +290,7 @@ impl Works {
                 mend::week(id, w, look, tray);
                 machine::put_up(id, w, look, tray);
                 road::tell(id, w, look, tray);
+                if let Some(act) = w.purse.and_then(|p| cost::wants_coin(look, w.key, p)) { tray.book(Party::Works(id), 0, act); }
             }
         }
         // A plant whose run has never been reckoned, as on the first day, does it at once.

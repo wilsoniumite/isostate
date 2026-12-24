@@ -1,10 +1,10 @@
 //! What a bank shows: its line on the board, and its card.
 
-use crate::memory::Bank;
+use crate::memory::{Bank, at};
 use crate::papers::others_on;
 use crate::{Banks, given};
 use base::*;
-use board::{BankLine, Block, Board, Card, Fact, Look, Thing, Value};
+use board::{BankLine, Block, Board, Card, Door, Fact, Look, Thing, Value};
 use books::Terms;
 use facts::LoanKind;
 
@@ -21,7 +21,9 @@ fn line(b: &Bank) -> BankLine {
     BankLine {
         key: b.key,
         town: b.town,
+        door: b.door,
         till: c.till,
+        notes: c.notes,
         lent: c.all_lent(),
         doubt: c.all_doubt(),
         to_banks: c.to_banks,
@@ -29,6 +31,7 @@ fn line(b: &Bank) -> BankLine {
         own: c.own(),
         pays: b.pays as f32,
         asks: [b.asks[0] as f32, b.asks[1] as f32],
+        lends: [b.lends[0] as f32, b.lends[1] as f32],
         lost: Coin::from_f64(b.lost_month),
         refused: b.refused,
         stopped: c.claims.is_some(),
@@ -61,7 +64,9 @@ impl Bank {
         for (kind, term) in [(LoanKind::Safe, "banks.card.asks_safe"), (LoanKind::Venture, "banks.card.asks_venture")] {
             // The next pound, as if a tenth of the till had just been lent.
             let free = c.free().to_f64();
-            let Some(rate) = self.rate(look, kind, free * 0.1, free * 0.9) else { continue };
+            if self.door != Door::Open { continue; }
+            let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
+            let Some(rate) = self.rate(look, kind, free * 0.1, free * 0.1, lends) else { continue };
             blocks.push(Block::Sum {
                 term: Word::new(term),
                 lines: vec![
@@ -77,8 +82,30 @@ impl Bank {
             });
         }
 
+        if self.door == Door::Notary {
+            let minds = self.loans.iter().filter(|(_, n)| n.minded).map(|(id, _)| look.books.deal(*id)).filter_map(|d| match d.terms { Terms::Loan { owed, .. } if d.ended.is_none() => Some(owed), _ => None });
+            let (many, much) = minds.fold((0, Coin::NONE), |a, o| (a.0 + 1, a.1 + o));
+            blocks = vec![Block::Heading(Word::new("banks.card.attorney")), fact("banks.card.minds", much.to_f64(), Unit::Pounds), fact("banks.card.minds_many", many as f64, Unit::Count)];
+            blocks.push(Block::Links { term: Word::new("banks.card.town"), to: vec![(Thing::Town(self.town), None)] });
+            blocks.push(Block::Story);
+            return Card { of: Thing::Bank(me), blocks };
+        }
+        if let Some(w) = self.winding {
+            blocks.push(Block::Heading(Word::new("banks.card.shut")));
+            blocks.push(fact("banks.card.claims", w.claims.to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.paid_out", w.paid.to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.called", w.called.to_f64(), Unit::Pounds));
+        }
+        if self.door == Door::Open {
+            blocks.push(fact("banks.card.notes", c.notes.to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.metal", self.purse.map_or(0.0, |p| look.books.metal(p).to_f64()), Unit::Pounds));
+            blocks.push(fact("banks.card.passes", look.books.paper(me).map_or(0.0, |p| p.passes.len() as f64), Unit::Count));
+            for (kind, term) in [(LoanKind::Safe, "banks.card.lends_safe"), (LoanKind::Venture, "banks.card.lends_venture")] {
+                if self.lends[at(kind)] < 1.0 { blocks.push(fact(term, self.lends[at(kind)], Unit::Share)); }
+            }
+        }
         if c.all_doubt().is_some() { blocks.push(fact("banks.card.doubt", c.all_doubt().to_f64(), Unit::Pounds)); }
-        let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some()).map(|(id, n)| match look.books.deal(*id).terms {
+        let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some() && !n.minded).map(|(id, n)| match look.books.deal(*id).terms {
             Terms::Loan { lent, against, .. } => (n.most - lent - others_on(look, look.books.deal(*id).from, against, *id).1).at_least_none(),
             _ => Coin::NONE,
         }).sum();

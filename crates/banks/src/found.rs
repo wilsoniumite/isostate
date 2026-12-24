@@ -1,29 +1,39 @@
 //! How banks begin and end.
 //!
-//! The old country has one in every town from the first day, with coin of its own and owners.
-//! A town founded later gets one that only keeps savings, until somebody has put in coin that
-//! can be lost before a saver's is (`TREATIES.md`, 20). It cries out what it wants and what
-//! banks have brought their owners lately, and each group of people decides for itself. After
-//! they have had their time, the bank of another town puts in some of what is still lacking,
-//! if it has coin lying idle. So does a bank that has failed and wants to lend as before.
+//! # Before there were banks
 //!
-//! A works needs all of its bill before it can begin, and gives back what came if that is too
-//! little. A bank has no such least size: it lends in the measure of what its owners put in
-//! (`lend`), so every pound is of use on the day it comes, and nothing is given back.
+//! In every town sits an attorney who knows who has coin to spare and who wants some. He brings the two
+//! together, writes the papers, minds them, and takes a few shillings for it. The coin goes straight from one neighbour to
+//! the other, for years, and whoever lent it cannot have it back tomorrow (`people`, lends). Nobody makes a pound out
+//! of nothing in this way. On the first day only the largest town of a region has a bank, and here or
+//! there another one: in 1750 there were a dozen outside London.
+//!
+//! # How an attorney becomes a banker
+//!
+//! Once a year he looks at what he minds. How much is lent here and at what, and how much more would be taken? If somebody stood
+//! between the two, paid savers a little for coin they can have back any day, and lent it out, what would be
+//! left when a clerk is paid? If that is more than people ask who risk their own money, he looks for partners
+//! (`TREATIES.md`, 20): coin that can be lost before a saver's is. Each group of
+//! people decides for itself. When half of what he wanted has come he opens his door as a bank, and otherwise everybody
+//! gets theirs back. So banks come where much is lent, and as many as that feeds, and no rule says how many.
+//!
+//! A bank that has lost much asks for coin of its own in the same way. After people have had their time, the bank of
+//! another town puts in some of what is still lacking, if it has coin lying idle.
+//!
+//! When a bank has shut its doors (`fail`), another attorney sets up beside it.
 
 use crate::given;
 use crate::memory::Bank;
 use crate::till::promise;
 use crate::Banks;
 use base::*;
-use board::{Call, Look, Opening, Tray};
+use crate::worth::line;
+use board::{Call, Door, Happening, Look, Opening, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
+use facts::Ware;
 
 /// Tag of a founder's payment: this, and the number of the new bank.
 pub(crate) const FOUNDS: u32 = 1 << 24;
-
-/// Coin a bank should own for so many people.
-fn own_for(look: &Look, people: u32) -> Coin { Coin::from_f64(look.given(&given::OWN_A_HEAD) * (people as f64).max(look.given(&given::FEWEST))) }
 
 /// How well a bank in one town is known in another: 1 next door, half as well at some distance,
 /// and None where no road leads.
@@ -33,38 +43,144 @@ pub(crate) fn nearness(look: &Look, from: TownId, to: TownId) -> Option<f64> {
     Some(near / (near + km.max(0.0)))
 }
 
-fn new_bank(look: &Look, key: Key, town: TownId, people: u32) -> Bank {
+/// An attorney sets up. Whoever he is, he would be this patient as a banker.
+fn new_house(look: &Look, key: Key, town: TownId) -> Bank {
     let luck = look.chance.who(key).why("who runs the bank");
     let patience = luck.around(look.given(&cost::WAITING), look.given(&given::UNLIKE));
     let loses = [look.given(&given::LOSES_SAFE), look.given(&given::LOSES_VENTURE)];
-    let mut bank = Bank::new(key, town, look.day, patience, look.given(&given::UNREST), loses);
-    bank.wants = own_for(look, people);
-    bank
+    Bank::new(key, town, look.day, patience, look.given(&given::UNREST), loses)
 }
 
 impl Banks {
     pub(crate) fn open_all(look: &Look, opening: &Opening, tray: &mut Tray) -> Banks {
         let mut banks = Banks::default();
+        let people = |t: &board::FirstTown| (t.people + t.country_people) as f64;
+        let largest = opening.towns.iter().enumerate().max_by(|a, b| people(a.1).total_cmp(&people(b.1)).then(b.0.cmp(&a.0))).map(|t| t.0);
         for (i, first) in opening.towns.iter().enumerate() {
             // `towns` numbers the first towns in the order in which they were planned.
             let town = TownId::new(i);
-            let mut bank = new_bank(look, key_of(&first.name).and(key_of("bank").0), town, first.people + first.country_people);
-            bank.to_come = bank.wants;
+            let key = key_of(&first.name).and(key_of("bank").0);
+            let mut bank = new_house(look, key, town);
+            let has_one = Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / look.given(&given::FIRST_BANKS).max(1.0));
+            if has_one {
+                bank.door = Door::Open;
+                bank.wants = Coin::from_f64(look.given(&given::FIRST_OWN));
+                bank.to_come = bank.wants;
+            }
             let id = banks.banks.add(bank);
             tray.book(Party::Bank(id), 0, BookAct::Open { owner: Party::Bank(id), town });
         }
         banks
     }
 
-    /// A market town without a bank asks for one. It is there for those on the land as well.
-    pub(crate) fn town_founded(&mut self, look: &Look, town: TownId, tray: &mut Tray) {
-        if self.banks.iter().any(|(_, b)| b.town == town && b.gone.is_none()) {
-            return;
-        }
+    /// The house in a town that people go to: its bank, or its attorney. Not one that has shut its doors.
+    pub(crate) fn house_of(&self, town: TownId) -> Option<BankId> {
+        self.banks.iter().find(|(_, b)| b.town == town && b.gone.is_none() && b.door != Door::Shut).map(|b| b.0)
+    }
+
+    /// A town that has nobody who writes papers gets an attorney. He is there for those on the land as well.
+    pub(crate) fn an_attorney_for(&mut self, look: &Look, town: TownId, tray: &mut Tray) {
+        if self.house_of(town).is_some() { return; }
         let line = look.board.towns.get(town);
+        // The one who comes after a bank that failed is another man.
+        let before = self.banks.iter().filter(|(_, b)| b.town == town).count() as u64;
         let key = line.map_or(key_of("town").and(town.0 as u64), |t| t.key).and(key_of("bank").0);
-        let id = self.banks.add(new_bank(look, key, town, line.map_or(0, |t| t.people + t.country)));
+        let id = self.banks.add(new_house(look, if before > 0 { key.and(before) } else { key }, town));
         tray.book(Party::Bank(id), 0, BookAct::Open { owner: Party::Bank(id), town });
+    }
+
+    /// Where the only house of a town has shut its doors somebody else hangs out his plate.
+    pub(crate) fn fill_places(&mut self, look: &Look, tray: &mut Tray) {
+        let without: Vec<TownId> = self.banks.rows().iter().filter(|b| b.door == Door::Shut && b.gone.is_none_or(|d| look.day - d < 60)).map(|b| b.town).collect();
+        for town in without {
+            if look.board.towns.get(town).is_some_and(|t| t.gone.is_none()) { self.an_attorney_for(look, town, tray); }
+        }
+    }
+
+    /// Once a year an attorney asks himself whether he should be a banker: what would a pound of partners' money bring?
+    fn as_a_bank(&self, look: &Look, id: BankId) -> Option<(Coin, f64)> {
+        let b = &self.banks[id];
+        let clerk = look.facts.trade("clerk")?;
+        let part = [look.given(&given::AT_RISK_SAFE), look.given(&given::AT_RISK_VENTURE)];
+        let loses = [look.given(&given::LOSES_SAFE), look.given(&given::LOSES_VENTURE)];
+        let (mut lent, mut own, mut earns) = (0.0, 0.0, 0.0);
+        for (i, kind) in Ware::LOANS.iter().enumerate() {
+            // What neighbours lend one another here, as far as he minds it.
+            let minded: f64 = b.loans.iter().filter(|(_, n)| n.minded).map(|(d, _)| look.books.deal(*d)).map(|d| match d.terms {
+                Terms::Loan { kind: k, owed, .. } if k == *kind && d.ended.is_none() => owed.to_f64(),
+                _ => 0.0,
+            }).sum();
+            let Some(l) = line(look, b.town, look.facts.ware(Ware::Loan(*kind))) else { continue };
+            // And what was asked for in vain: a month of that, for every month a loan runs on the mean.
+            let much = minded + l.lacking().to_f64();
+            let rate = l.going.or(l.price).or(l.slow).or(l.turned_away).map_or(0.0, Price::to_f64);
+            let rate = cost::interest_most(look).map_or(rate, |most| rate.min(most));
+            lent += much;
+            own += much * part[i];
+            earns += much * (rate - loses[i]);
+        }
+        let own = own.max(1.0);
+        let costs = look.given(&given::SAVERS_ASK) * (lent - own).max(0.0) + look.given(&given::HOUSE_HOURS) * cost::wage(look, b.town, clerk);
+        Some((Coin::from_f64(own), (earns - costs) / own))
+    }
+
+    /// Attorneys who would be bankers, and what became of those who asked for partners.
+    pub(crate) fn become_banks(&mut self, look: &Look, tray: &mut Tray) {
+        let attorneys: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door == Door::Notary && b.purse.is_some()).map(|b| b.0).collect();
+        for id in attorneys {
+            let b = &self.banks[id];
+            let who = Party::Bank(id);
+            let Some(purse) = b.purse else { continue };
+            if let Some(until) = b.asks_until {
+                // Whoever joined has paid by the day after the list closed.
+                if look.day <= until + 2 { continue; }
+                let enough = b.put_in.to_f64() >= b.wants.to_f64() * look.given(&given::OPENS_WITH);
+                if enough { self.opens(look, id, tray); } else { self.gives_back(look, id, purse, tray); }
+                self.banks[id].asks_until = None;
+                continue;
+            }
+            if !look.turn(b.key, 365, "thinks of a bank") { continue; }
+            let Some((own, earns)) = self.as_a_bank(look, id) else { continue };
+            if earns <= b.patience { continue; }
+            let (town, until) = (b.town, look.day + look.given(&given::ASKS_DAYS) as i32);
+            let why = Said::new("banks.stake.begins").with(Arg::Town(town));
+            tray.call(Call::Stake { by: who, purse, town, coin: own, earns, parts: 1000, until, why });
+            let b = &mut self.banks[id];
+            (b.wants, b.put_in, b.asks_until) = (own, Coin::NONE, Some(until));
+        }
+    }
+
+    fn opens(&mut self, look: &Look, id: BankId, tray: &mut Tray) {
+        let b = &mut self.banks[id];
+        b.door = Door::Open;
+        b.since = look.day;
+        b.wants = b.put_in;
+        b.owners_got = b.patience;
+        b.earned = 0.0;
+        b.paid_on = look.day;
+        tray.tell(Happening {
+            day: look.day,
+            what: What::FirmFounded,
+            of: vec![Thing::Bank(id), Thing::Town(b.town)],
+            at: look.board.towns.get(b.town).map(|t| t.middle),
+            said: Said::new("banks.opens").with(Arg::Town(b.town)).with(Arg::Coin(b.put_in)),
+            because: Some(Said::new("banks.opens.much_is_lent")),
+            weight: 3.0,
+        });
+    }
+
+    /// Too few joined. Each gets back what he put in.
+    fn gives_back(&mut self, look: &Look, id: BankId, purse: PurseId, tray: &mut Tray) {
+        let who = Party::Bank(id);
+        let b = &mut self.banks[id];
+        let owners = look.books.owners(who);
+        let came = std::mem::take(&mut b.put_in).min(look.books.coin(purse));
+        let shares = share_out(came.0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
+        for ((deal, _, to, _), share) in owners.into_iter().zip(shares) {
+            if share > 0 { tray.book(who, 0, BookAct::Pay { from: purse, to, most: Coin(share), why: Why::Founded }); }
+            tray.book(who, 0, BookAct::End { deal });
+        }
+        b.wants = Coin::NONE;
     }
 
     /// Takes over purses that have been opened, and puts in the coin the old country begins
@@ -90,7 +206,7 @@ impl Banks {
         let seeking: Vec<BankId> = self
             .banks
             .iter()
-            .filter(|(_, b)| b.gone.is_none() && b.purse.is_some() && b.put_in < b.wants)
+            .filter(|(_, b)| b.gone.is_none() && b.door == Door::Open && b.purse.is_some() && b.put_in < b.wants)
             .filter(|(_, b)| b.asks_until.is_none_or(|until| look.day >= until) && look.turn(b.key, 30, "looks for a founder"))
             .map(|b| b.0)
             .collect();
@@ -133,7 +249,7 @@ impl Banks {
         let town = self.banks[child].town;
         self.banks
             .iter()
-            .filter(|(id, b)| *id != child && b.gone.is_none())
+            .filter(|(id, b)| *id != child && b.gone.is_none() && b.door == Door::Open)
             .filter_map(|(id, b)| {
                 let can = Coin(b.counted.free().min(b.counted.own()).0 / 4).min(lacks);
                 Some((nearness(look, town, b.town)? * can.to_f64(), id, b.purse?, can))
@@ -150,7 +266,7 @@ impl Banks {
         let me = &self.banks[child];
         let (mut sum, mut weight) = (0.0, 0.0);
         for (id, b) in self.banks.iter() {
-            if id == child || b.gone.is_some() || !b.counted.own().is_some() {
+            if id == child || b.gone.is_some() || b.door != Door::Open || !b.counted.own().is_some() {
                 continue;
             }
             let Some(near) = nearness(look, me.town, b.town) else { continue };
@@ -175,9 +291,10 @@ impl Banks {
     /// A bank whose town is gone, or that the player closes, goes to another with everything
     /// it holds and owes.
     pub(crate) fn merge(&mut self, look: &Look, from: BankId, into: Option<TownId>, tray: &mut Tray) -> bool {
-        if self.banks.get(from).is_none_or(|b| b.gone.is_some()) {
+        if self.banks.get(from).is_none_or(|b| b.gone.is_some() || b.door == Door::Shut) {
             return false;
         }
+        let door = self.banks[from].door;
         let here = look.board.towns.get(self.banks[from].town).map(|t| t.middle);
         let far = |b: &Bank| match (here, look.board.towns.get(b.town)) {
             (Some(a), Some(t)) => a.far(t.middle),
@@ -186,7 +303,7 @@ impl Banks {
         let to = self
             .banks
             .iter()
-            .filter(|(id, b)| *id != from && b.gone.is_none() && b.purse.is_some())
+            .filter(|(id, b)| *id != from && b.gone.is_none() && b.purse.is_some() && if door == Door::Notary { b.door != Door::Shut } else { b.door == Door::Open })
             .min_by(|a, b| {
                 let (x, y) = (Some(a.1.town) != into, Some(b.1.town) != into);
                 x.cmp(&y).then(far(a.1).total_cmp(&far(b.1))).then(a.0.cmp(&b.0))
@@ -194,6 +311,14 @@ impl Banks {
             .map(|b| b.0);
         // The last bank of a region has nobody to go to, and stays.
         let Some(to) = to else { return false };
+        if door == Door::Notary {
+            // Whoever minded the papers of a town that is gone hands them to the next, and his few shillings with them.
+            tray.book(Party::Bank(from), 0, BookAct::PassOn { from: Party::Bank(from), to: Party::Bank(to), home: self.banks[to].town });
+            let b = &mut self.banks[from];
+            b.gone = Some(look.day);
+            b.into = Some(to);
+            return true;
+        }
         let (old, new) = (Party::Bank(from), Party::Bank(to));
         let own = |b: &Bank| b.counted.own().to_f64().max(0.0);
         let (theirs, ours) = (own(&self.banks[from]), own(&self.banks[to]));

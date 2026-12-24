@@ -24,6 +24,8 @@ struct Slate {
     gets: Vec<(u32, i64)>,
     /// Prices at which somebody changes their mind.
     marks: Vec<i64>,
+    /// What is left behind each door.
+    left: Vec<i64>,
 }
 
 thread_local! {
@@ -367,51 +369,56 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, law:
         slate.buyers.sort_by(|a, b| like(b.1).total_cmp(&like(a.1)));
     }
 
+    slate.left.clear();
+    slate.left.extend(slate.sources.iter().map(|s| asks[s.2 as usize].amount.0));
     let mut at = 0;
-    let mut has = asks[slate.sources[0].2 as usize].amount.0;
     let (mut sold, mut paid) = (0i64, 0i128);
-    // The dearest door at which anybody bought.
-    let mut last = 0;
-    let mut touched = false;
+    // The dearest door at which anybody bought, and how many doors anybody has been to.
+    let (mut last, mut opened) = (0, 0);
     slate.gets.clear();
     for n in 0..slate.buyers.len() {
         let i = slate.buyers[n].1;
         let bid = &bids[i as usize];
         let (mut got, mut coin) = (0i64, bid.spend.0.max(0));
-        while let Some(&(price, _, ask)) = slate.sources.get(at) {
+        while at < slate.left.len() && slate.left[at] == 0 { at += 1; }
+        let mut door = at;
+        while let Some(&(price, _, ask)) = slate.sources.get(door) {
+            if slate.left[door] == 0 {
+                door += 1;
+                continue;
+            }
             // What they would have in all at this price, less what they have bought cheaper.
             let wishes: i64 = bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0, |s, x| s.saturating_add(x.1.0));
             let more = within(wishes - got, coin, price);
             if wishes <= got || more <= 0 { break; }
-            let mut amount = more.min(has);
+            let most = asks[ask as usize].each.map_or(i64::MAX, |e| e.0);
+            let mut amount = more.min(slate.left[door]).min(most);
             if costs(amount, price) > coin { amount = buys(coin, price).min(amount); }
-            if amount <= 0 { break; }
-            let cost = costs(amount, price);
-            out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(price) });
-            (sold, paid, last, touched) = (sold + amount, paid + cost as i128, price, true);
-            coin -= cost;
-            got += amount;
-            has -= amount;
-            if has == 0 {
-                at += 1;
-                touched = false;
-                has = slate.sources.get(at).map_or(0, |s| asks[s.2 as usize].amount.0);
-            } else if amount >= more {
+            if amount <= 0 {
+                if most <= 0 { door += 1; continue; }
                 break;
             }
+            let cost = costs(amount, price);
+            out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(price) });
+            (sold, paid, last, opened) = (sold + amount, paid + cost as i128, last.max(price), opened.max(door + 1));
+            coin -= cost;
+            got += amount;
+            slate.left[door] -= amount;
+            // On to the next door where this one is empty, or lets nobody have more.
+            if slate.left[door] > 0 && amount < most { break; }
+            door += 1;
         }
         slate.gets.push((i, got));
     }
     out.sold = Amount(sold);
     out.left = Amount(offered - sold);
-    let next = slate.sources.get(if touched { at + 1 } else { at }).map(|s| s.0);
-    out.next = next.map(Price);
+    out.next = slate.sources.get(opened).map(|s| Price(s.0));
     if sold <= 0 {
         out.turned_away = in_earnest(bids, i64::MAX);
         return out;
     }
     out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));
-    if at >= slate.sources.len() {
+    if slate.left.iter().all(|l| *l == 0) {
         // The shelves are empty. Whoever came too late would have bought so much more at the last door.
         let lacks = slate.gets.iter().fold(0i64, |sum, (i, got)| sum.saturating_add((want(&bids[*i as usize], last) - got).max(0)));
         (out.unmet, out.short) = (Amount(lacks), Amount(lacks));

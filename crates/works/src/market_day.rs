@@ -77,24 +77,24 @@ fn offer(id: WorksId, w: &mut Workplace, s: usize, spare: f64, purse: PurseId, s
         let most = w.held_to.filter(|_| good == w.good).map_or(Price(i64::MAX), |held| held.max(floor));
         let tag = w.mind.tag(w.shelves[s].tag, ask, floor.max(Price(1))).min(most);
         w.shelves[s].tag = tag;
-        tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: all, least: tag, what: None });
+        tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: all, least: tag, each: None, what: None });
         return;
     }
     w.shelves[s].tag = ask;
     // What does not keep is sold today or never, and what is only left over goes as it can.
     if !w.shelves[s].made || weeks < 1.0 {
-        tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: all, least: ask, what: None });
+        tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: all, least: ask, each: None, what: None });
         return;
     }
     // What comes out of the ground has a price of the day. The week's share at the week's ask; the
     // rest of the heap is there too, but dearer, since somebody will come for it later: so a run on
     // a pit lifts the price by degrees.
     let first = market::pace(all, weeks * 7.0, 7.0).min(all);
-    if first.is_some() { tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: first, least: ask, what: None }); }
+    if first.is_some() { tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: first, least: ask, each: None, what: None }); }
     let rest = all - first;
     if rest.is_some() {
         let dearer = ask.times(1.0 + 2.0 * w.mind.step.max(0.0)).max(ask);
-        tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: rest, least: dearer, what: None });
+        tray.ask(w.town, w.shelves[s].ware, Ask { who, purse, store: Some(store), amount: rest, least: dearer, each: None, what: None });
     }
 }
 
@@ -160,9 +160,10 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
         // a week's bad trade; but when wheat has fallen to a third, a miller who only took off
         // pennies would sit on dear flour for half a year, his mill standing still.
         let over = if has + likes > 0.0 { ((has - likes) / (has + likes)).max(0.0) } else { 0.0 };
-        if fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.made.cost * over)); }
+        if !raw && fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.made.cost * over)); }
         shelf.ask = if raw {
-            mind.next_ask(shelf.ask, floor.max(Price(1)), has, likes)
+            let worth = mind.expects(&line.seen(), None).unwrap_or(shelf.ask);
+            mind.of_the_day(worth, floor.max(Price(1)), has, likes)
         } else {
             mind.next_among(shelf.ask, floor.max(Price(1)), has, likes, line.price, vain)
         };

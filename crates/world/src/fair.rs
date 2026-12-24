@@ -88,14 +88,14 @@ impl Fair {
                     // learning is worth.
                     let t = &look.facts.trades[*trade];
                     let wage = look.given(&cost::FIRST_WAGE) * maths::pow(1.0 + look.given(&cost::LEARNING), t.school_years + t.work_years);
-                    tray.ask(town, ware, Ask { who, purse, store: None, amount: Amount::from_f64(HANDS), least: Price::from_f64(wage), what: None });
+                    tray.ask(town, ware, Ask { who, purse, store: None, amount: Amount::from_f64(HANDS), least: Price::from_f64(wage), each: None, what: None });
                 }
                 let Ware::Good(good) = what else { continue };
                 if !look.meets(town, ware) { continue; }
                 let Some(price) = self.price(*good, look.day.year()).filter(|p| *p > 0.0) else { continue };
                 let there = look.books.has(store, *good).to_f64();
                 if there < STOCK { gives.push((*good, Amount::from_f64(STOCK - there))); }
-                tray.ask(town, ware, Ask { who, purse, store: Some(store), amount: Amount::from_f64(STOCK), least: Price::from_f64(price).max(Price(2)), what: None });
+                tray.ask(town, ware, Ask { who, purse, store: Some(store), amount: Amount::from_f64(STOCK), least: Price::from_f64(price).max(Price(2)), each: None, what: None });
                 let none = (Price(0), Amount::NONE);
                 let much = Amount::from_f64(STOCK.min(COIN * 0.01 / price));
                 tray.bid(town, ware, Bid { who, purse, store: Some(store), steps: [(Price::from_f64(price * GIVES).max(Price(1)), much), none, none, none], spend: Coin::from_f64(COIN * 0.01), days: 0, pledge: None });

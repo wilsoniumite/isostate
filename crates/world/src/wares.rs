@@ -161,7 +161,7 @@ impl Figures {
     /// goods, work, rooms and ground alike, and its people remember what they paid there.
     /// What was sold, made and carried stays with the old one. Both have to have their rows.
     pub fn go_by(&mut self, lines: &mut Cross<TownId, WareId, WareLine>, new: TownId, old: TownId) {
-        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, going: l.going, slow: l.slow, year_ago: l.year_ago, met: l.met, raw: l.raw, ..WareLine::default() }).collect();
+        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, going: l.going, told: l.told, slow: l.slow, year_ago: l.year_ago, met: l.met, raw: l.raw, ..WareLine::default() }).collect();
         lines.row_mut(new).copy_from_slice(&row);
         let theirs = &self.towns[old.index()];
         let ours = OfTown {
@@ -305,6 +305,11 @@ impl OfTown {
             // Of this market's own size there was nothing to compare with the first time.
             let missing = if slow > 0.0 { (cell.usual as f64 * 30.0 / 7.0 - sold).max(0.0) } else { 0.0 };
             Price::from_f64((cell.month as f64 + slow * missing) / (sold + missing)).max(Price(1))
+        });
+        line.told = m.price.map(|p| {
+            let (now, sold) = (p.to_f64(), m.sold.to_f64());
+            let missing = line.going.map_or(0.0, |_| (cell.usual as f64 - sold).max(0.0));
+            if sold + missing > 0.0 { Price::from_f64((now * sold + line.going.map_or(now, Price::to_f64) * missing) / (sold + missing)).max(Price(1)) } else { p }
         });
 
         let at = &mut self.year[ware.index()];

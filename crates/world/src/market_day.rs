@@ -91,6 +91,10 @@ pub(crate) struct Square<'a> {
     pub trays: &'a [Tray],
     pub asks: &'a [Slip],
     pub bids: &'a [Slip],
+    /// What lenders see in the papers of each of those who come for a loan today, by where their slip
+    /// lies (`banks::read`), and the most interest that the law allows.
+    pub papers: Vec<((u32, u32), banks::Read)>,
+    pub interest: Option<Price>,
 }
 
 impl Square<'_> {
@@ -116,6 +120,8 @@ pub(crate) struct Hall {
     promised: Vec<Promised>,
     asks: Vec<Ask>,
     bids: Vec<Bid>,
+    /// How well lenders like each of those bids, for loans.
+    likes: Vec<f64>,
     order: Vec<(u64, WareId)>,
     /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
     before: Vec<(u32, Amount)>,
@@ -198,19 +204,34 @@ impl Hall {
                 self.asks.push(ask);
             }
         }
+        self.likes.clear();
         for s in bids {
             let mut bid = sq.trays[s.tray as usize].bids[s.at as usize].2;
             match kind {
                 Ware::Good(_) if bid.store.is_none() => continue,
-                Ware::Loan(_) if bid.pledge.is_none() => continue,
+                Ware::Loan(_) => {
+                    // Nobody lends more on a thing than it bears, whatever is asked for on it.
+                    let Ok(n) = sq.papers.binary_search_by_key(&(s.tray, s.at), |p| p.0) else { continue };
+                    let read = sq.papers[n].1;
+                    let mut left = Amount::from_f64(read.most);
+                    for step in &mut bid.steps {
+                        step.1 = step.1.min(left);
+                        left -= step.1;
+                    }
+                    if !bid.steps.iter().any(|x| x.1.is_some()) { continue; }
+                    self.likes.push(read.likes);
+                }
                 Ware::Good(_) | Ware::Hours(_) => bid.spend = bid.spend.min(desk.coin(bid.purse)),
-                Ware::Loan(_) | Ware::Room(_) | Ware::Ground(_) => {}
+                Ware::Room(_) | Ware::Ground(_) => {}
             }
             self.bids.push(bid);
         }
 
         let luck = luck.who(sq.facts.ware_key(ware));
-        let meeting = meet(sq.facts, kind, &self.asks, &self.bids, luck.why("market"));
+        let meeting = match (kind, sq.interest) {
+            (Ware::Loan(_), Some(most)) => market::chosen(&self.asks, &self.bids, most, &self.likes, luck.why("market")),
+            _ => meet(sq.facts, kind, &self.asks, &self.bids, luck.why("market")),
+        };
         let mut met = Met {
             price: meeting.price,
             sold: Amount::NONE,
@@ -429,6 +450,23 @@ impl World {
         let mut elsewhere: Vec<(TownId, WareId)> = joint.iter().flat_map(|j| j.towns.iter().map(|t| (*t, j.ware))).collect();
         elsewhere.sort_unstable();
 
+        let papers = {
+            let _step = watch!("markets/papers read");
+            let look = look!(self);
+            let kinds = Ware::LOANS.map(|k| (self.facts.ware(Ware::Loan(k)), k));
+            let asked: Vec<(&Slip, LoanKind)> = self.bench.bids.iter().filter_map(|s| {
+                let kind = kinds.iter().find(|k| k.0 == s.ware)?.1;
+                self.bench.stalls.meets(s.town, s.ware, day).then_some((s, kind))
+            }).collect();
+            let mut papers: Vec<((u32, u32), banks::Read)> = asked.par_iter().filter_map(|(s, kind)| {
+                let bid = trays[s.tray as usize].bids[s.at as usize].2;
+                let asks: f64 = bid.steps.iter().map(|x| x.1.to_f64()).sum();
+                Some(((s.tray, s.at), banks::read(&look, s.town, bid.who, *kind, bid.pledge?, asks)))
+            }).collect();
+            papers.sort_unstable_by_key(|p| p.0);
+            papers
+        };
+        let interest = cost::interest_most(&look!(self)).map(Price::from_f64);
         let mut halls = std::mem::take(&mut self.bench.halls);
         halls.resize_with(towns, Hall::default);
         let square = Square {
@@ -440,6 +478,8 @@ impl World {
             trays,
             asks: &self.bench.asks,
             bids: &self.bench.bids,
+            papers,
+            interest,
         };
         let stalls = &self.bench.stalls;
         let desks = {

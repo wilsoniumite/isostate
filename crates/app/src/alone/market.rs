@@ -261,7 +261,7 @@ fn live(trial: &Trial, towns: &mut [Town], carriers: &mut [Carrier], week: usize
 fn ask(who: Key, amount: Amount, least: Price) -> Ask {
     // Purses and stores have no number here: nothing is entered in any books.
     let n = (who.0 >> 32) as u32;
-    Ask { who: Party::Hand, purse: PurseId(n), store: Some(StoreId(n)), amount, least, what: None }
+    Ask { who: Party::Hand, purse: PurseId(n), store: Some(StoreId(n)), amount, least, each: None, what: None }
 }
 fn bid(who: Key, steps: [(Price, Amount); 4], spend: f64) -> Bid {
     let n = (who.0 >> 32) as u32;

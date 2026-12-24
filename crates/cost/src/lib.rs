@@ -49,7 +49,7 @@ mod whole;
 mod worth;
 
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;
@@ -472,17 +472,44 @@ pub fn lends_at(look: &Look, town: TownId, kind: facts::LoanKind) -> Option<f64>
     let routes = look.board.routes.get(town);
     let near = |there: TownId| there == town || routes.and_then(|r| r.loads.get(there)).is_some_and(|r| r.is_some());
     let kind = facts::Ware::LOANS.iter().position(|k| *k == kind)?;
-    let banks = look.board.banks.iter().filter(|(_, b)| b.gone.is_none() && !b.stopped && b.own.is_some() && b.till.is_some() && near(b.town));
+    let banks = look.board.banks.iter().filter(|(_, b)| b.serves() && b.own.is_some() && b.till.is_some() && near(b.town));
     banks.map(|(_, b)| b.asks[kind] as f64).filter(|a| *a > 0.0).min_by(f64::total_cmp)
 }
-/// How many of those who have savings at a bank would come for them this week, from what
+/// The most that the law lets a lender take for a year. None where it is left to the two of them.
+pub fn interest_most(look: &Look) -> Option<f64> { look.board.effects.to(None, "law.interest_most", None).filter(|m| *m > 0.0) }
+
+/// What whoever owns a thing answers with when it owes more than it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnersOwe { AllTheyHave, AsMuchAgain, TheirPart }
+
+/// By the law of today. Where no law says anything it is as it always was: with all they have.
+pub fn owners_owe(look: &Look) -> OwnersOwe {
+    match look.board.effects.to(None, "law.owners_owe", None).unwrap_or(0.0) as i64 {
+        i64::MIN..=0 => OwnersOwe::AllTheyHave,
+        1 => OwnersOwe::AsMuchAgain,
+        _ => OwnersOwe::TheirPart,
+    }
+}
+
+/// How many of those who have savings at a bank, or its notes, would come for them this week, from what
 /// everybody can see: what it lost in the last thirty days, against what it has left of its
 /// own. If the next month were like the last, would it come out of the savings? Nought for a
 /// bank that has lost little, 1 for one that owns nothing any more.
+///
+/// And where people stand at the counter and wait, others come because of that alone.
 pub fn fear_for(look: &Look, bank: BankId) -> f64 {
-    let Some(b) = look.board.banks.get(bank).filter(|b| b.gone.is_none() && b.owes_savers.is_some()) else { return 0.0 };
+    let Some(b) = look.board.banks.get(bank).filter(|b| b.gone.is_none() && b.door == board::Door::Open && (b.owes_savers + b.notes).is_some()) else { return 0.0 };
     if !b.own.is_some() { return 1.0; }
-    maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64())
+    let queue = if b.stopped { look.given(&given::QUEUES) } else { 0.0 };
+    maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64()).max(queue)
+}
+
+/// Whoever has a bank's notes in his purse, and hears bad things of that bank, takes them there and wants
+/// coin. Asked once a week by whoever keeps a purse; `who` is his name for good.
+pub fn wants_coin(look: &Look, who: Key, purse: PurseId) -> Option<books::BookAct> {
+    let paper = &look.books.get_purse(purse)?.paper;
+    let most: Coin = paper.iter().filter(|(bank, _)| look.luck(who, "is its paper good").nth(bank.0 as i64).happens(fear_for(look, *bank))).map(|p| p.1).sum();
+    most.is_some().then_some(books::BookAct::Cash { purse, most })
 }
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {

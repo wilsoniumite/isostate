@@ -23,6 +23,14 @@ base::givens! { pub GIVENS:
     /// Of what a bank owns, the part that one month has to take before anybody comes for his
     /// savings because of it. When it takes all of it everybody comes.
     FEARS_FROM = 0.5, "share", Chosen, "a guess: another such month, and savers lose";
+    /// How many come in a week where others stand at the counter already and wait in vain.
+    QUEUES = 0.03, "share a week", ReadBefore, "comparison/reading/banks.md: 6 to 7 in a hundred accounts were closed in 19 days of a run in 1854, 12 in a month in 1857 (O Grada and White 2003, pp. 219-227)";
+    /// What people ask for coin they can have back on any day: the patience of savers.
+    SAVERS_ASK = 0.03, "a year", Unchecked, "comparison/reading/banks.md: savings banks paid 3 to 4 before 1861, the Post Office 2.5 after, London bankers nothing on current accounts; three lies in the middle and nothing read is good enough to move it";
+    /// What a lender expects to lose on safe loans in a year, before he has learnt better.
+    LOSES_SAFE = 0.004, "a year", ReadBefore, "comparison/reading/banks.md: between London bankers who lent on pledges, about 0.2 in a hundred, and those who bought bills, 0.6 (Gent, pp. 143 and 147)";
+    /// And on loans for something that has yet to be built and to earn.
+    LOSES_VENTURE = 0.01, "a year", ReadBefore, "comparison/reading/banks.md: lenders wrote off 0.5 to 1.1 in a hundred a year in ordinary times and 1.5 to 2.7 in the worst (Gent, pp. 233-234; Banking Profits, p. 84). Whole loan books; new works alone may lose more";
 
     // Shafts
     /// Of what the shafts and roads of a mine are lined with, and of the hands that build it all, the

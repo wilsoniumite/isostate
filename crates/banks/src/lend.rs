@@ -11,23 +11,42 @@
 //! * what it would cost to be without this pound when a saver comes for it. That is next to
 //!   nothing while the till is full, and dear when it is nearly empty.
 //!
-//! Safe loans come out at four to five in a hundred, ventures at seven to eight, and neither
-//! number is written anywhere.
+//! # In notes and not in coin
+//!
+//! What a bank lends is mostly its own paper (`books::Paper`). A pound of that costs it nothing to
+//! make. It costs what may come of it: one more pound for which somebody may want coin some morning. So the
+//! last line of the sum asks how much ready money there is beside all that can be asked for on demand,
+//! savings and notes together. Ready money is the coin in the till and what lies at a larger bank, which
+//! comes with the next coach. A bank that has a tenth of its promises ready pays next to nothing for the
+//! fear of a run, and one that has a twentieth pays dearly. That tenth is written nowhere. How restless the people
+//! are it learns from what they fetch.
 //!
 //! # What keeps lending from running away
 //!
-//! No share of the till is set aside by decree. The till is offered in four parts, each a
-//! little dearer than the one before, because each leaves less behind for savers and more
-//! at stake for the owners. So a rush of plans raises the rate before it empties the bank,
+//! What can be lent is offered in four parts, each a little dearer than the one before, because each
+//! leaves less behind for whoever comes with a note and more at stake for the owners. So a rush of plans
+//! raises the rate before it empties the bank,
 //! and sorts out the plans that earn least. After losses the owners have less, their part
 //! of every ask rises, and lending slows by itself until they have earned it back. That is
 //! what a bad year does to a town, and nothing here softens it.
+//!
+//! And notes come home. Whatever is bought elsewhere is paid in silver, and that is fetched from the till
+//! of the bank whose paper it was.
+//!
+//! # Where the law caps interest
+//!
+//! A bank that may take no more than five in a hundred does not lend at a loss. Nor does it turn away
+//! everybody who is a greater risk. It lends them less: on half a mill nobody loses who gets half
+//! the mill. So it asks how much less it would have to lend on a thing until the lawful rate pays for what is
+//! still at risk ([`Bank::lends`]), and the owner puts up more. And as more people want coin at five than there is coin,
+//! it takes those it likes best ([`Read::likes`]).
 
 use crate::given;
 use crate::memory::{Bank, at};
-use crate::worth::line;
+use crate::worth::{self, line};
 use base::*;
 use board::{Look, Tray};
+use books::{Pledge, Terms};
 use facts::{LoanKind, Ware};
 use market::Ask;
 
@@ -55,6 +74,59 @@ fn at_risk(look: &Look, kind: LoanKind) -> f64 {
     }
 }
 
+/// The same where no more than a share of the usual is lent on the thing. In a bad year it is worth so
+/// much less, and what is lent beyond that is lost.
+fn at_risk_of(part: f64, lends: f64) -> f64 { (1.0 - (1.0 - part) / lends.max(1e-6)).clamp(0.0, part) }
+
+/// What a lender sees in the papers that somebody brings to the market with him.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Read {
+    /// The most that he can have on that pledge, beside what is lent on it already.
+    pub most: f64,
+    /// How well a lender likes it, where he cannot sort them out by what they would pay: what the pledge
+    /// would bring him in a hurry beside all that would be owed on it.
+    pub likes: f64,
+}
+
+/// Reads the papers of somebody who comes for a loan, before anything is lent. The lender he finds reads them
+/// once more with his own eyes (`papers`).
+///
+/// This was once done the night after, and what a pledge did not bear was sent back in the morning. As long as a bank
+/// had little coin that was a small matter. A bank that writes notes would lend a whole town's plans on
+/// Tuesday and have them back on Wednesday, every week.
+pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pledge, asks: f64) -> Read {
+    let patience = look.given(&cost::WAITING);
+    // How much less the bank of the town lends on a thing because of a law on interest.
+    let less = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves()).map_or(1.0, |(_, b)| b.lends[at(kind)] as f64);
+    let bears = match who {
+        Party::Project(p) if against != Pledge::Taxes => match look.board.projects.get(p) {
+            Some(line) => crate::papers::plan_worth(look, line, None, patience) * (1.0 - worth::plan_haste(look, line)) * less,
+            None => 0.0,
+        },
+        Party::Project(p) => look.board.projects.get(p).map_or(0.0, |line| worth::taxes(look, line.for_whom)),
+        _ => {
+            let (worth, haste) = worth::pledge(look, against, who, None, patience);
+            let cargo = match against {
+                // What is on its way is not on the shelf. The coin that will buy it lies in the purse, and so will
+                // what is lent for it.
+                Pledge::Goods(_) => look.books.purses_of(who).first().map_or(0.0, |p| look.books.coin(*p).to_f64()) + asks,
+                _ => 0.0,
+            };
+            worth * (1.0 - haste) * if against == Pledge::Taxes { 1.0 } else { less } + cargo
+        }
+    };
+    let others = crate::papers::others_on(look, who, against, DealId(u32::MAX));
+    // Of a building that rises only the coin counts that was paid out, as in the promise to it.
+    let owed = if matches!(against, Pledge::Project(_)) { others.1 } else { others.0 }.to_f64();
+    let waits = look.books.owes(who).into_iter().any(|d| {
+        let deal = look.books.deal(d);
+        matches!(deal.terms, Terms::Loan { .. }) && deal.missed > 0
+    });
+    let most = (bears - owed).max(0.0);
+    let likes = if waits { 0.0 } else { bears / (bears + owed + asks.min(most)).max(1e-9) };
+    Read { most, likes }
+}
+
 impl Bank {
     /// Pounds that could be lost on everything it has lent, in a bad year.
     pub fn at_stake(&self, look: &Look) -> f64 {
@@ -62,15 +134,20 @@ impl Bank {
         Ware::LOANS.iter().map(|k| self.counted.good(*k).to_f64() * at_risk(look, *k)).sum()
     }
 
+    /// Pounds that it could give for its promises within some days: what is in the till, and what lies
+    /// at other banks; less what is asked for already.
+    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.counted.claims).to_f64() }
+
     /// What it asks for a loan after which it will have lent so many pounds more than it had
-    /// at its last count, and so many are left in the till. None for a bank that owns
+    /// at its last count, some of them in coin and the rest in its own notes. `lends` is how much it
+    /// lends on a thing beside the usual. None for a bank that owns
     /// nothing: whoever has nothing to lose must not lend other people's savings.
-    pub fn rate(&self, look: &Look, kind: LoanKind, more: f64, left: f64) -> Option<Rate> {
+    pub fn rate(&self, look: &Look, kind: LoanKind, more: f64, in_notes: f64, lends: f64) -> Option<Rate> {
         let own = self.counted.own().to_f64();
         if own <= 0.0 {
             return None;
         }
-        let part = at_risk(look, kind);
+        let part = at_risk_of(at_risk(look, kind), lends);
         let savers = look.given(&given::SAVERS_ASK).max(self.elsewhere);
         // At once what it owns, their patience. At twice, twice that: a loss would now take
         // twice as much of what they have. With hardly anything lent their coin lies idle
@@ -87,31 +164,50 @@ impl Bank {
         };
         let wage = look.facts.trade("clerk").map_or(0.0, |clerk| cost::wage(look, self.town, clerk));
 
-        // How likely it is that savers ask for more in a month than is left, if what they ask
+        // How likely it is that more is asked for in a month than is ready, if what is asked
         // for is spread like the usual bell. 1.7 fits this curve to that one.
-        let restless = self.restless();
+        let left = self.ready() - (more - in_notes);
+        let restless = self.restless() + in_notes * self.month_share();
         let caught = if restless > 0.0 { 1.0 / (1.0 + maths::exp(1.7 * left / restless)) } else { 0.0 };
         Some(Rate {
             savers: savers * (1.0 - part),
             owners: owners * part,
-            losses: self.loses[i],
+            losses: self.loses[i] * part / at_risk(look, kind).max(1e-9),
             clerks: hours * wage / usual.max(1.0),
             empty_till: caught * look.given(&given::SHORT_COSTS),
         })
     }
 
+    /// How much it lends on a thing, beside what it would without the law, so that a loan pays for itself
+    /// at the most that may be asked. None where even the safest would not.
+    fn within_the_law(&self, look: &Look, kind: LoanKind, more: f64, in_notes: f64, most: f64) -> Option<f64> {
+        let fits = |lends: f64| self.rate(look, kind, more, in_notes, lends).is_some_and(|r| r.whole() <= most);
+        if fits(1.0) { return Some(1.0); }
+        // On less than this there is nothing at risk any more, and less would help nobody.
+        let (mut lo, mut hi) = (1.0 - at_risk(look, kind), 1.0);
+        if !fits(lo) { return None; }
+        for _ in 0..20 {
+            let middle = (lo + hi) / 2.0;
+            if fits(middle) { lo = middle } else { hi = middle }
+        }
+        Some(lo)
+    }
+
     /// Offers what is free on the days on which loans meet in this town.
     pub fn offer(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
+        // A house that people talk about keeps its coin for those who will come.
+        if cost::fear_for(look, me) > 0.0 { return; }
+        let law = cost::interest_most(look);
         for kind in Ware::LOANS {
             let ware = look.facts.ware(Ware::Loan(kind));
             if !look.meets(self.town, ware) {
                 continue;
             }
-            // The coin of last night, and not of the last count: nobody can lend what went
-            // out yesterday.
+            // As it is tonight, and not at the last count: nobody can lend what went
+            // out yesterday. What its owners have earned is theirs, and is not lent to anybody.
             let c = self.counted;
-            let mut free = (look.books.coin(purse) - c.claims - c.soon).at_least_none();
+            let mut free = (look.books.can_pay(purse) - c.claims - c.soon - self.owners_wait).at_least_none();
             if kind == LoanKind::Venture {
                 // Merchants come before new plans: what they will want until next week stays.
                 let safe = line(look, self.town, look.facts.ware(Ware::Loan(LoanKind::Safe)));
@@ -122,10 +218,20 @@ impl Bank {
             if part <= 0 {
                 continue;
             }
+            let room = look.books.paper(me).map_or(0, |p| p.room());
+            let notes = |lent: Coin| Coin(lent.0.min(room)).to_f64();
+            let first = Coin(part);
+            self.lends[at(kind)] = match law {
+                Some(most) => self.within_the_law(look, kind, first.to_f64(), notes(first), most).unwrap_or(0.0),
+                None => 1.0,
+            };
             for i in 1..=PARTS {
                 let lent = Coin(part * i);
-                let Some(rate) = self.rate(look, kind, lent.to_f64(), (free - lent).to_f64()) else { break };
+                // Under a cap that not even the safest loan pays for it asks what it would have to, and nobody may give it.
+                let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
+                let Some(rate) = self.rate(look, kind, lent.to_f64(), notes(lent), lends) else { break };
                 if i == 1 { self.asks[at(kind)] = rate.whole(); }
+                if law.is_some_and(|most| rate.whole() > most + 1e-9) { break; }
                 tray.ask(self.town, ware, Ask {
                     who: Party::Bank(me),
                     purse,
@@ -133,6 +239,8 @@ impl Bank {
                     // One of a loan is one pound.
                     amount: Amount(part),
                     least: Price::from_f64(rate.whole()),
+                    // One name is good for so much and no more, over all four parts.
+                    each: Some(Amount(Coin::from_f64(self.counted.own().to_f64() * look.given(&given::ONE_NAME)).0 / PARTS)),
                     what: None,
                 });
             }

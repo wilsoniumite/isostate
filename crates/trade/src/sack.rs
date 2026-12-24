@@ -222,14 +222,21 @@ impl House {
         let town_weeks = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
         let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
         let wanted = (shelf_weeks + season_weeks).max(1.0 / 7.0);
-        let ask = self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted);
         // What is made he sells at the price on his door, all of it, and changes that only when it is
         // some way off. A sack of corn has the price of the day.
         let raw = look.facts.find.raw[s.good];
+        let ask = if raw {
+            // With more in the barn than can go before the next harvest, waiting for a better price is no reason to
+            // ask one: what is kept beyond that day meets the new corn. Only what another town gives still holds.
+            let floor = if in_stock > wanted { elsewhere } else { floor };
+            self.habit.of_the_day(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
+        } else {
+            self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
+        };
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
         self.shelves[at].tag = tag;
         if have > 0.0 && tag.0 > 0 && !raw {
-            out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount: Amount::from_f64(have), least: tag, what: None });
+            out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount: Amount::from_f64(have), least: tag, each: None, what: None });
         }
         if have > 0.0 && ask.0 > 0 && raw {
             // Stock that has to last until a harvest is stretched to it; a shelf that is filled
@@ -248,7 +255,7 @@ impl House {
             let dearest = ask.times(maths::pow((1.0 - missing).max(1e-3), -1.0 / look.given(&BEND).max(0.05))).max(dearer);
             for (amount, least) in [(first, ask), (second, dearer), (third, dearest)] {
                 if amount.is_some() {
-                    out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount, least, what: None });
+                    out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount, least, each: None, what: None });
                 }
             }
         }

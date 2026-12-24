@@ -1,20 +1,33 @@
-//! The till: counting it, paying savers and owners out of it, keeping clerks, and sending
-//! what nobody here needs to a town where it is wanted.
+//! The till: counting it, writing notes beside it, paying savers and owners out of it, keeping clerks,
+//! and sending what nobody here needs to a town where it is wanted.
+//!
+//! # A little coin, and a balance with a larger bank
+//!
+//! A country bank keeps in its till what may be asked for in a week. What else it has ready lies at the largest
+//! bank it knows, in the town where most is bought and sold, and earns a little there. When more is asked for than lies in
+//! the till it sends for some. That is cheap, and it ties the small house to the large one: when that one
+//! shuts its doors, the coin of all the others is behind them.
 //!
 //! # What keeps the coin from sloshing
 //!
-//! Each bank does this once a month on a day of its own, looks at a few banks it knows, and
+//! The largest bank has nobody to keep its coin with. It looks once a month at a few banks it knows, and
 //! moves half of what would make two tills equally full. It sends only where the till is
 //! emptier than its own *and* savers are paid enough to be worth the trouble. The first
 //! condition points one way between any two banks, so coin never runs in a ring, and it
 //! vanishes as the tills draw level.
+//!
+//! # How much paper
+//!
+//! A bank means to have so many notes out that in a usual month it could pay whoever comes. Beyond that it
+//! pays in coin. How much is asked for in a month it learns from what was fetched: savings that were drawn, and notes
+//! that came back for coin.
 
 use crate::found::nearness;
 use crate::given;
 use crate::memory::{Bank, Counted, Note, at};
 use crate::worth::line;
 use base::*;
-use board::{Look, Tray};
+use board::{Door, Look, Tray};
 use books::{BookAct, Deal, Terms, WORKING_DAYS, Why};
 use facts::Ware;
 use market::Bid;
@@ -32,10 +45,15 @@ impl Bank {
         let before = self.counted;
         let days = (look.day - before.day).max(0) as f64;
         self.lost_month *= 1.0 - (days / 30.0).min(1.0);
+        // Notes that were brought for coin since then, and those for which there was none.
+        let paper = look.books.paper(me);
+        let (cashed, refused) = paper.map_or((Coin::NONE, Coin::NONE), |p| (p.cashed, p.refused));
+        let fetched = cashed - std::mem::replace(&mut self.cashed, cashed);
+        let in_vain = refused - std::mem::replace(&mut self.refused_notes, refused);
         // The ledgers that others kept this week.
         self.bought += (std::mem::take(&mut self.today) - self.bought) / 4.0;
         self.went_under(look, who);
-        let mut now = Counted { day: look.day, till: look.books.coin(purse), ..Counted::default() };
+        let mut now = Counted { day: look.day, till: look.books.coin(purse), notes: paper.map_or(Coin::NONE, |p| p.out), claims: in_vain, ..Counted::default() };
         let mut stakes = Vec::new();
         for id in look.books.is_owed(who) {
             let deal = look.books.deal(id);
@@ -67,7 +85,7 @@ impl Bank {
         // A loan that is paid, or was passed on, leaves the ledger.
         self.loans.retain(|id, note| {
             let deal = look.books.deal(*id);
-            deal.ended.is_none() && deal.to == who && deal.key == note.key
+            deal.ended.is_none() && (note.minded || deal.to == who) && deal.key == note.key
         });
         // Coin put into a young bank counts as long as its shares do, and is lost with them.
         let lost: Coin = self.stakes.iter().filter(|s| !stakes.contains(&s.0)).map(|s| s.1).sum();
@@ -98,8 +116,8 @@ impl Bank {
         // How restless savings are is learnt from what went, over half a year. What comes in
         // frightens nobody, or the first savers of a young bank would scare it for a decade.
         // Coming and going being alike, twice what the goings say is the whole of it.
-        if days > 0.0 && before.savers.is_some() {
-            let went = ((before.savers - now.savers).to_f64() / before.savers.to_f64()).max(0.0);
+        if days > 0.0 && before.on_demand().is_some() {
+            let went = ((before.savers - now.savers).at_least_none() + fetched).to_f64() / before.on_demand().to_f64();
             let week = days / 7.0;
             self.unrest += (2.0 * went * went / week - self.unrest) * (week / 26.0).min(1.0);
         }
@@ -125,8 +143,29 @@ impl Bank {
         for (kind, coin) in lost { self.loses_on(kind, coin); }
     }
 
-    /// Pounds of savings that may well be asked for in a month.
-    pub fn restless(&self) -> f64 { self.counted.savers.to_f64() * maths::sqrt(self.unrest * 30.0 / 7.0) }
+    /// Of all that can be asked for on demand, what may well be asked for in a month, as a share.
+    pub fn month_share(&self) -> f64 { maths::sqrt(self.unrest * 30.0 / 7.0) }
+
+    /// And in pounds.
+    pub fn restless(&self) -> f64 { self.counted.on_demand().to_f64() * self.month_share() }
+
+    /// Says how much of its paper there may be, and where it is taken: in its own town, and in those near by that
+    /// have no bank and deal with this one.
+    pub fn write_notes(&self, look: &Look, me: BankId, tray: &mut Tray) {
+        let Some(purse) = self.purse else { return };
+        let sound = self.counted.own().is_some() && cost::fear_for(look, me) <= 0.0;
+        let most = if sound { (self.ready() / self.month_share().max(1e-3) - self.counted.savers.to_f64()).max(0.0) } else { 0.0 };
+        let serves = |t: TownId| look.board.banks.iter().filter(move |(_, b)| b.town == t && b.serves()).map(|b| b.0).next();
+        let mut passes = vec![self.town];
+        for (t, _) in look.board.towns_alive() {
+            let near = |bank: TownId| nearness(look, t, bank).filter(|n| *n >= 0.5);
+            if t == self.town || near(self.town).is_none() || serves(t).is_some() { continue; }
+            let best = look.board.banks.iter().filter(|(_, b)| b.serves()).filter_map(|(id, b)| Some((near(b.town)?, id))).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+            if best.is_some_and(|b| b.1 == me) { passes.push(t); }
+        }
+        passes.sort_unstable();
+        tray.book(Party::Bank(me), 0, BookAct::Paper { bank: me, till: purse, most: Coin::from_f64(most), passes });
+    }
 
     /// Closes the month: the ledger is gone through, savers and owners are paid, and the bank
     /// learns from its losses.
@@ -140,8 +179,11 @@ impl Bank {
         // What borrowers paid, less the clerks. Savers and owners share it in the measure of
         // what each asks for waiting, because the owners' coin is lost first.
         let left = (self.earned - self.counted.wages * days / 365.0 - std::mem::take(&mut self.work)).max(0.0);
+        // What its notes earned belongs to the owners alone: whoever has a note asks no interest on it, and they
+        // stand behind it.
         let weight = own * self.patience / look.given(&given::SAVERS_ASK).max(1e-6);
-        let part = if savers > 0.0 { left * savers / (savers + weight) } else { 0.0 };
+        let by_savings = left * (savers + own) / (savers + own + self.counted.notes.to_f64()).max(1e-9);
+        let part = if savers > 0.0 { by_savings * savers / (savers + weight) } else { 0.0 };
         if savers > 0.0 {
             let rate = part / savers * 365.0 / days;
             self.pays += (rate - self.pays) / 3.0;
@@ -179,6 +221,31 @@ impl Bank {
         self.send(look, me, purse, tray);
     }
 
+    /// An attorney lives on what borrowers pay him for the papers. It goes to people of the town who live by such work.
+    pub fn live_on_fees(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
+        let Some(purse) = self.purse else { return };
+        self.earned = 0.0;
+        // While partners are being looked for what lies here is theirs.
+        if self.asks_until.is_some() { return; }
+        let coin = look.books.coin(purse);
+        if coin < Coin(ONE) { return; }
+        use board::LivesOn::{Business, Office, Property};
+        for lives in [Office, Business, Property] {
+            let (mut people, mut weights) = (Vec::new(), Vec::new());
+            for (id, g) in look.board.groups.iter().filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0) {
+                people.push(id);
+                weights.push((g.women + g.men) as f64);
+            }
+            // The same family for as long as it lives there: the office is theirs.
+            if let Some(at) = look.chance.who(self.key).why("whose office it is").pick(&weights)
+                && let Some(to) = look.books.purses_of(Party::Group(people[at])).first().copied()
+            {
+                tray.book(Party::Bank(me), 0, BookAct::Pay { from: purse, to, most: coin, why: Why::Share });
+                return;
+            }
+        }
+    }
+
     /// Owners leave in the bank what they put in and what its loans ask for. A twelfth of
     /// what lies there beyond that goes to them each month.
     fn pay_owners(&mut self, look: &Look, me: BankId, purse: PurseId, paid: f64, tray: &mut Tray) {
@@ -191,11 +258,15 @@ impl Bank {
             return;
         }
         let keeps = self.at_stake(look).max(self.put_in.to_f64());
-        let over = (self.counted.own().to_f64() - keeps) / 12.0;
-        let over = over.min(self.counted.free().to_f64() - paid);
+        let over = ((self.counted.own().to_f64() - keeps) / 12.0).max(0.0);
+        // It is theirs from this day on. If it is not there today it is put by as borrowers pay, and lent to
+        // nobody (`lend`). A bank that lent out every pound it earned would grow for ever and never pay anybody.
+        self.owners_wait = Coin::from_f64(over);
+        let over = over.min((look.books.can_pay(purse) - self.counted.claims - self.counted.soon).to_f64() - paid);
         if over <= 0.0 || self.counted.claims.is_some() {
             return;
         }
+        self.owners_wait -= Coin::from_f64(over);
         let shares = share_out(Coin::from_f64(over).0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
         for (owner, share) in owners.iter().zip(shares) {
             if share > 0 {
@@ -250,11 +321,24 @@ impl Bank {
         }
         if fled { return; }
 
+        if let Some((there, to)) = self.keeps_with(look, me) {
+            // A week's asking stays in the till, twice over; the rest is safer and of more use there.
+            let week = self.counted.on_demand().to_f64() * maths::sqrt(self.unrest);
+            let metal = look.books.metal(purse).to_f64() - self.counted.claims.to_f64() - self.counted.soon.to_f64() - self.owners_wait.to_f64();
+            self.elsewhere = (look.board.banks[there].pays as f64 - cost).max(0.0);
+            if metal > 3.0 * week {
+                self.put_with(look, me, purse, there, to, Coin::from_f64(metal - 2.0 * week), tray);
+            } else if metal < week {
+                self.fetch(look, me, Coin::from_f64(2.0 * week - metal), tray);
+            }
+            return;
+        }
+
         self.elsewhere = 0.0;
         let mut known: Vec<(BankId, PurseId, f64)> = Vec::new();
         let mut weights: Vec<f64> = Vec::new();
         for (there, l) in look.board.banks.iter() {
-            if there == me || l.gone.is_some() || l.stopped || cost::fear_for(look, there) > 0.0 {
+            if there == me || !l.serves() || cost::fear_for(look, there) > 0.0 {
                 continue;
             }
             let Some(nearness) = nearness(look, self.town, l.town) else { continue };
@@ -297,6 +381,33 @@ impl Bank {
         }
     }
 
+    /// The bank with which it keeps its balance: the largest that it knows and trusts, if that is larger than itself.
+    fn keeps_with(&self, look: &Look, me: BankId) -> Option<(BankId, PurseId)> {
+        let size = |l: &board::BankLine| l.owes_savers + l.notes + l.own;
+        let mine = self.counted.on_demand() + self.counted.own();
+        look.board
+            .banks
+            .iter()
+            .filter(|(id, l)| *id != me && l.serves() && size(l) > mine && nearness(look, self.town, l.town).is_some() && cost::fear_for(look, *id) <= 0.0)
+            .max_by(|a, b| size(a.1).cmp(&size(b.1)).then(b.0.cmp(&a.0)))
+            .and_then(|(id, _)| Some((id, look.books.purses_of(Party::Bank(id)).first().copied()?)))
+    }
+
+    /// Sends for coin that lies at other banks, at the one that has most of it first.
+    fn fetch(&self, look: &Look, me: BankId, mut lacks: Coin, tray: &mut Tray) {
+        let mut there: Vec<(Coin, DealId)> = look.books.is_owed(Party::Bank(me)).into_iter().filter_map(|id| match look.books.deal(id).terms {
+            Terms::Savings { owed } if owed.is_some() => Some((owed, id)),
+            _ => None,
+        }).collect();
+        there.sort_unstable_by(|a, b| b.cmp(a));
+        for (owed, id) in there {
+            if !lacks.is_some() { break; }
+            let coin = lacks.min(owed);
+            tray.book(Party::Bank(me), 0, BookAct::Settle { deal: id, coin: -coin });
+            lacks -= coin;
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn put_with(&self, look: &Look, me: BankId, purse: PurseId, there: BankId, to: PurseId, coin: Coin, tray: &mut Tray) {
         if !coin.is_some() {
@@ -315,25 +426,15 @@ impl Bank {
         tray.book(who, 0, BookAct::Agree(promise(self.key.and(there.0 as u64), Party::Bank(there), to, who, purse, terms, look.day, 30)));
     }
 
-    /// When savers or builders stand waiting and the till is empty, what other banks owe is
-    /// asked for at once, the largest first.
+    /// When savers or builders stand waiting and the till is empty, or people bring notes and there is no coin,
+    /// what other banks owe is asked for at once. A house that is shut asks for all of it.
     pub fn call_home(&self, look: &Look, me: BankId, tray: &mut Tray) {
         let c = &self.counted;
-        let mut lacks = c.claims + c.soon - c.till;
-        if !lacks.is_some() {
-            return;
-        }
-        let mut there: Vec<(Coin, DealId)> = look.books.is_owed(Party::Bank(me)).into_iter().filter_map(|id| match look.books.deal(id).terms {
-            Terms::Savings { owed } if owed.is_some() => Some((owed, id)),
-            _ => None,
-        }).collect();
-        there.sort_unstable_by(|a, b| b.cmp(a));
-        for (owed, id) in there {
-            if !lacks.is_some() { break; }
-            let coin = lacks.min(owed);
-            tray.book(Party::Bank(me), 0, BookAct::Settle { deal: id, coin: -coin });
-            lacks -= coin;
-        }
+        if self.door == Door::Shut { return self.fetch(look, me, c.to_banks, tray); }
+        let week = Coin::from_f64(c.on_demand().to_f64() * maths::sqrt(self.unrest));
+        let metal = self.purse.map_or(Coin::NONE, |p| look.books.metal(p));
+        let lacks = (c.claims + c.soon - self.purse.map_or(Coin::NONE, |p| look.books.can_pay(p))).max(c.claims + week - metal);
+        if lacks.is_some() { self.fetch(look, me, lacks, tray); }
     }
 
     /// Pounds of loans agreed in this town in the last month.
@@ -346,7 +447,8 @@ impl Bank {
     /// Hours of ledgers in a year: so many for each saver and each loan.
     fn ledgers(&self, look: &Look) -> f64 {
         let c = &self.counted;
-        (c.heads * look.given(&given::HOURS_A_SAVER)
+        (look.given(&given::HOUSE_HOURS)
+            + c.heads * look.given(&given::HOURS_A_SAVER)
             + c.loans[0] as f64 * look.given(&given::HOURS_SAFE)
             + c.loans[1] as f64 * look.given(&given::HOURS_VENTURE))
             * look.board.effects.times(Some(self.town), "office.hours", None)

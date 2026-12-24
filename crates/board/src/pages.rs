@@ -230,6 +230,9 @@ pub struct WareLine {
     /// price says next to nothing, and half as much sold at twice the price says half of it. Whoever adds up a cost, a
     /// bill or a plan takes this one. None where nothing has been sold for a month.
     pub going: Option<Price>,
+    /// What the last market says to whoever has to guess at the next one: its price, and where less was sold there
+    /// than on a usual day, the going price for the rest. None where nobody sold any.
+    pub told: Option<Price>,
     /// The mean of three years, and the price in this week a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
@@ -259,7 +262,7 @@ pub struct WareLine {
 
 impl WareLine {
     /// What can be seen of its price here, by whoever has to guess at the next one.
-    pub fn seen(&self) -> Seen { Seen { last: self.price, slow: self.slow, year_ago: self.year_ago, raw: self.raw } }
+    pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
     /// all that was asked for where nobody did. Whoever asks whether more is wanted here
     /// asks this.
@@ -603,11 +606,30 @@ pub struct CarterLine {
     pub a_month: f32,
 }
 
+/// How far a banking house has come, or how far it is gone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Door {
+    /// An attorney or a notary: he knows who has coin to spare and who wants some, writes the papers
+    /// and minds them. He takes in no savings and lends nothing himself.
+    #[default]
+    Notary,
+    /// A bank: it takes in savings, lends, and writes notes.
+    Open,
+    /// It owed more than it had. What it is owed is called in and shared out, over years.
+    Shut,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BankLine {
     pub key: Key,
     pub town: TownId,
+    /// Is it a bank already, or still an attorney who brings lenders and borrowers together; or has it shut its
+    /// doors for good?
+    pub door: Door,
+    /// Coin and the notes of other banks.
     pub till: Coin,
+    /// Its own notes that go from hand to hand, and that it owes to whoever has them.
+    pub notes: Coin,
     /// All that borrowers owe it, and how much of that it does not expect to see again. The
     /// second is off what it owns already.
     pub lent: Coin,
@@ -617,12 +639,19 @@ pub struct BankLine {
     pub own: Coin,
     pub pays: f32,
     pub asks: [f32; 2],
+    /// Under a law that caps interest, how much it lends on a thing beside what it would lend without that law.
+    pub lends: [f32; 2],
     /// In the last thirty days.
     pub lost: Coin,
     /// The best plan it had no coin for.
     pub refused: Option<(Party, f32)>,
     pub stopped: bool,
     pub gone: Option<Day>,
+}
+
+impl BankLine {
+    /// Can somebody go there today with their savings, or for a loan?
+    pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

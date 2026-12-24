@@ -1,13 +1,17 @@
-//! Banks (design page 11).
+//! Banks, and the attorneys before them (design page 11).
 //!
 //! Knows: what each bank holds, has lent and owes; what it thinks of each borrower.
 //! Does not know: how a mill works.
 //! Decides: whom to lend to, the best first, and at what price; when to call a borrower
-//! failed, and who takes over; where idle coin goes.
+//! failed, and who takes over; where idle coin goes; when there is enough lending in a town for a bank.
 //! Offers: loans, safe and venture. Wants: savings.
 //! Writes: `banks`.
 //!
 //! # How it goes
+//!
+//! Every town has one house for such things. In most it is an attorney's: he brings neighbours together who
+//! lend to one another, and minds their papers. In some it is a bank. It may shut its doors, and then another
+//! attorney sets up beside it.
 //!
 //! Every bank counts its till once a week, on a weekday of its own, and closes its month
 //! once in thirty days, also on a day of its own. In between it only offers coin, on the two
@@ -15,17 +19,19 @@
 //!
 //! | When | What | Where |
 //! |---|---|---|
-//! | loans meet in the town | offers what is free, in four parts, each dearer | `lend` |
-//! | the night after | reads the papers, sends back what a pledge does not bear | `papers` |
-//! | once a week | counts; fills the purses of plants that rise; looks into those behind | `till`, `papers`, `fail` |
-//! | once a month | goes through the ledger and takes what it has lost | `ledger` |
+//! | loans meet in the town | offers what it can lend, in four parts, each dearer | `lend` |
+//! | the night after | reads the papers, sends back what a pledge does not bear; an attorney does it for his neighbours | `papers` |
+//! | once a week | counts; says how many notes it means to have out; fills the purses of plants that rise; looks into those behind | `till`, `papers`, `fail` |
+//! | once a month | goes through the ledger and takes what it has lost; calls on owners of what failed | `ledger`, `fail` |
 //! | the same day | pays savers and owners, learns, moves coin to and from other banks | `till` |
+//! | once a month, with its doors shut | calls in what it can and shares it out | `fail` |
 //! | once a month, while it lacks coin of its own | asks people to put some in | `found` |
+//! | once a year, each attorney | asks himself whether there is enough to do for a bank | `found` |
 //! | once a year, each plan | reads it again, on what is still to pay | `papers` |
 //!
-//! Everything happens by promises in the books: savings are owed by the bank to the saver,
-//! loans by the borrower to the bank, shares by the bank to its owners. A bank has no coin
-//! that is not in its purse, so what it owes is always what it holds, is owed, and has lost.
+//! Everything happens by promises in the books: savings are owed by the bank to the saver, and notes to whoever has them;
+//! loans by the borrower to the bank, shares by the bank to its owners. What lies in its purse is coin or the
+//! paper of others, so what it owes is always what it holds, is owed, and has lost.
 
 mod fail;
 mod found;
@@ -39,10 +45,11 @@ mod till;
 mod worth;
 
 pub use given::GIVENS;
+pub use lend::{Read, read};
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Board, Call, Card, Done, Door, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use books::Why;
 use facts::Ware;
 use memory::{Bank, Waiting};
@@ -74,6 +81,13 @@ impl Banks {
         }
     }
 
+    /// The nearest bank that is open, with its till.
+    fn nearest_open(&self, look: &Look, town: TownId) -> Option<(BankId, PurseId)> {
+        let here = look.board.towns.get(town)?.middle;
+        let far = |b: &Bank| look.board.towns.get(b.town).map_or(f64::MAX, |t| t.middle.far(here));
+        self.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door == Door::Open).filter_map(|(id, b)| Some((far(b), id, b.purse?))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|b| (b.1, b.2))
+    }
+
     /// Coin that came into the tills today, and what for: interest from banks that have some of
     /// theirs, a part of what is left over in what they own, and coin of new owners. Savings
     /// and what borrowers pay back stand in the ledgers and are counted there.
@@ -87,6 +101,12 @@ impl Banks {
                 // The first coin of the old country comes from nobody. It was written down when
                 // it was put in.
                 Why::Founded if r.from != Party::Nobody => bank.put_in += r.coin,
+                // Something that was given up for lost comes back after all. While a house winds itself up it is
+                // its own owners who pay, and that is counted there.
+                Why::Called if bank.door == Door::Open => {
+                    bank.lost[1] -= r.coin.to_f64();
+                    bank.lost_month = (bank.lost_month - r.coin.to_f64()).max(0.0);
+                }
                 _ => {}
             }
         }
@@ -96,25 +116,52 @@ impl Banks {
 impl Bank {
     /// One day of one bank. It touches nothing but itself and its tray, so all of them can
     /// work at once.
-    fn day(&mut self, look: &Look, me: BankId, waiting: &Waiting, tray: &mut Tray) {
+    fn day(&mut self, look: &Look, me: BankId, waiting: &Waiting, buyer: Option<(BankId, PurseId)>, tray: &mut Tray) {
         if self.gone.is_some() || self.purse.is_none() || look.board.towns.get(self.town).is_none() {
             return;
         }
-        let counts = look.chance.who(self.key).why("counting day").below(7) as i32;
-        if look.day.of_week() == counts {
+        let counts = look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32;
+        let month = look.turn(self.key, 30, "closes the month");
+        if counts {
             self.count(look, me);
             self.look_into(look, me, tray);
-            self.may_fail(look, me, tray);
-            self.keep_promises(look, me, waiting, tray);
-            self.mind_the_counter(look, me, tray);
-            self.call_home(look, me, tray);
         }
-        if look.turn(self.key, 30, "closes the month") {
-            self.close_month(look, me, tray);
+        match self.door {
+            Door::Open => {
+                if counts {
+                    self.mind_the_counter(look, me, tray);
+                    self.may_fail(look, me, tray);
+                    if self.door == Door::Shut { return; }
+                    self.write_notes(look, me, tray);
+                    self.keep_promises(look, me, waiting, tray);
+                    self.call_home(look, me, tray);
+                }
+                if month {
+                    self.call_in(look, me, tray);
+                    self.close_month(look, me, tray);
+                }
+                self.offer(look, me, tray);
+                self.hire(look, me, tray);
+                self.buy_work(look, me, tray);
+            }
+            Door::Notary => {
+                if counts { self.keep_promises(look, me, waiting, tray); }
+                if month {
+                    self.call_in(look, me, tray);
+                    self.live_on_fees(look, me, tray);
+                }
+            }
+            Door::Shut => {
+                if counts {
+                    self.keep_promises(look, me, waiting, tray);
+                    self.call_home(look, me, tray);
+                }
+                if month {
+                    self.call_in(look, me, tray);
+                    self.wind_up(look, me, buyer, tray);
+                }
+            }
         }
-        self.offer(look, me, tray);
-        self.hire(look, me, tray);
-        self.buy_work(look, me, tray);
     }
 }
 
@@ -126,7 +173,11 @@ impl Part for Banks {
         self.move_in(look, tray);
         self.close_gone(look, tray);
         self.find_founders(look, tray);
+        self.become_banks(look, tray);
+        self.fill_places(look, tray);
         papers::follow_plans(look, &mut self.waiting);
+        // Whoever would take over the debtors of a house that is wound up: the nearest that is open.
+        let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.nearest_open(look, b.town) } else { None }).collect();
 
         let waiting = &self.waiting;
         let trays: Vec<Tray> = self
@@ -136,7 +187,7 @@ impl Part for Banks {
             .enumerate()
             .map(|(i, bank)| {
                 let mut tray = Tray::new();
-                bank.day(look, BankId::new(i), waiting, &mut tray);
+                bank.day(look, BankId::new(i), waiting, buyers[i], &mut tray);
                 tray
             })
             .collect();
@@ -158,7 +209,7 @@ impl Part for Banks {
         }
         for call in &done.calls {
             match call {
-                Call::TownFounded { town } => self.town_founded(look, *town, tray),
+                Call::TownFounded { town } => self.an_attorney_for(look, *town, tray),
                 Call::TownGone { town, into } => {
                     let gone: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.town == *town && b.gone.is_none()).map(|b| b.0).collect();
                     for bank in gone {
@@ -181,11 +232,12 @@ impl Part for Banks {
                 bank.today += trade.amount.to_f64();
                 bank.work += trade.coin.to_f64();
             }
-            if let (Party::Bank(id), Some(deal)) = (trade.seller, trade.deal)
-                && matches!(look.facts.wares[trade.ware], Ware::Loan(_))
-                && let Some(bank) = self.banks.get_mut(id)
-            {
-                bank.lent(look, id, deal, tray);
+            if let (Ware::Loan(_), Some(deal)) = (look.facts.wares[trade.ware], trade.deal) {
+                if let Party::Bank(id) = trade.seller {
+                    if let Some(bank) = self.banks.get_mut(id) { bank.lent(look, id, deal, tray); }
+                } else if let Some(id) = self.house_of(trade.town) {
+                    self.banks[id].minds(look, id, deal, tray);
+                }
             }
         }
     }

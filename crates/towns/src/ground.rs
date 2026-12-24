@@ -107,7 +107,7 @@ pub(crate) fn offer(me: &Towns, look: &Look, id: TownId, works: bool, ware: Ware
             let purse = *purses.entry(h.holder).or_insert_with(|| today::purse_in(look, h.holder, id));
             let Some(purse) = purse else { continue };
             let least = Price::from_f64(least).max(Price(1));
-            tray.ask(id, ware, Ask { who: h.holder, purse, store: None, amount: Amount::from_f64(h.m2 as f64), least, what: Some(Leased::Farm { tract: *tract, m2: h.m2 }) });
+            tray.ask(id, ware, Ask { who: h.holder, purse, store: None, amount: Amount::from_f64(h.m2 as f64), least, each: None, what: Some(Leased::Farm { tract: *tract, m2: h.m2 }) });
         }
     }
 }

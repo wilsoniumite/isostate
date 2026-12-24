@@ -90,6 +90,15 @@ pub(crate) fn next_ask(habit: &Habit, last: Price, floor: Price, weeks_in_stock:
     last.times(maths::exp(habit.step * lacks)).max(floor)
 }
 
+/// How far a price of the day answers the heap: the root of how much too large or too small it is, as with the
+/// farms' own barns. A tenth less corn made it three tenths dearer in England (Davenant 1699), which is a good
+/// deal more; but whoever looks at his own heap does not know how large the others are.
+pub(crate) fn of_the_day(worth: Price, floor: Price, has: f64, wants: f64) -> Price {
+    let (has, wants) = (has.max(0.0), wants.max(0.0));
+    let times = if has + wants > 0.0 && wants > 0.0 { maths::sqrt(2.0 * wants / (has + wants)) } else { 1.0 };
+    worth.times(times).max(floor)
+}
+
 pub(crate) fn next_among(habit: &Habit, last: Price, floor: Price, has: f64, wants: f64, others: Option<Price>, vain: f64) -> Price {
     let would = next_ask(habit, last, floor, has, wants);
     if would <= last { return would; }

@@ -183,6 +183,8 @@ pub struct Ask {
     pub store: Option<StoreId>,
     pub amount: Amount,
     pub least: Price,
+    /// No more than so much of it to any one buyer. A lender spreads what he lends.
+    pub each: Option<Amount>,
     /// What is being let, lent or hired out, for those wares.
     pub what: Option<books::Leased>,
 }
@@ -328,6 +330,13 @@ impl Habit {
     /// up, and never for less than `floor`.
     pub fn next_ask(&self, last: Price, floor: Price, weeks_in_stock: f64, weeks_wanted: f64) -> Price {
         habit::next_ask(self, last, floor, weeks_in_stock, weeks_wanted)
+    }
+    /// What somebody asks today for a thing that has a price of the day: corn, cattle, coal. It begins from what
+    /// the thing is worth here now, and answers the heap that lies there: a barn that would last twice as long as
+    /// until the harvest has to go cheaper, or it will still be full when the new corn comes in. Nobody
+    /// remembers what he asked last week.
+    pub fn of_the_day(&self, worth: Price, floor: Price, weeks_in_stock: f64, weeks_wanted: f64) -> Price {
+        habit::of_the_day(worth, floor, weeks_in_stock, weeks_wanted)
     }
     /// The same for somebody with a price on his door and others beside him who sell the same.
     /// `others` is what it goes for in the town, and `vain` what part of all who came for it went home

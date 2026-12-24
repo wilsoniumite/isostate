@@ -68,6 +68,7 @@ impl Bank {
         for (id, note) in &self.loans {
             let deal = look.books.deal(*id);
             if let Terms::Loan { kind, owed, .. } = deal.terms
+                && !note.minded
                 && deal.ended.is_none()
                 && deal.key == note.key
             {

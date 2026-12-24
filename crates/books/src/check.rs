@@ -23,10 +23,24 @@ pub(crate) fn check(b: &Books, all: &Catalogue) -> Vec<Fault> {
 
     let mut faults = Vec::new();
     let mut coin = 0i64;
+    let mut paper = vec![0i64; b.paper.len()];
     for (_, p) in b.purses.iter() {
-        coin += p.coin.0;
+        coin += p.metal().0;
+        if p.metal().0 < 0 { faults.push(fault("paper_without_a_purse", Some(p.owner), None, p.metal().0)); }
+        for (bank, much) in &p.paper {
+            if much.0 <= 0 || p.owner == Party::Bank(*bank) { faults.push(fault("paper_out_of_place", Some(p.owner), None, much.0)); }
+            match paper.get_mut(bank.index()) {
+                Some(sum) => *sum += much.0,
+                None => faults.push(fault("paper_of_nobody", Some(p.owner), None, much.0)),
+            }
+        }
         if p.coin.0 < 0 { faults.push(fault("purse_below_nought", Some(p.owner), None, p.coin.0)); }
         if p.closed && p.coin.0 != 0 { faults.push(fault("coin_in_closed_purse", Some(p.owner), None, p.coin.0)); }
+    }
+    // What people have of a bank's paper is what the bank says that it owes them for it.
+    for ((id, p), there) in b.paper.iter().zip(&paper) {
+        if p.out.0 != *there { faults.push(fault("paper_does_not_add_up", Some(Party::Bank(id)), None, *there - p.out.0)); }
+        if p.shut && p.out.0 != 0 { faults.push(fault("paper_of_a_shut_bank", Some(Party::Bank(id)), None, p.out.0)); }
     }
     tell(faults);
     let should = b.tally.coin_at_start + b.tally.coin_added;
