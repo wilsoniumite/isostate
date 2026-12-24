@@ -3,7 +3,7 @@
 
 use super::index::Here;
 use super::put::*;
-use super::{people, places, seen};
+use super::{people, seen};
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
@@ -35,8 +35,7 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
         let free = |at: Spot| land.under(at).is_some_and(|u| u.wet == land::Wet::Dry) && !land.sites_in(&base::geo::Bounds::of(&[at]), sight.day).into_iter().any(|s| { let s = &land.sites[s]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) });
         if !free(at) { continue; }
         let of = Thing::Town(id);
-        let larger = places::larger(b.size);
-        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), at, angle, of).scaled(larger).put(b);
+        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), at, angle, of).put(b);
         if b.detail == Detail::Far { continue; }
         // One stall for every few hundred people who have no shop to go to.
         let shops: u32 = face.shops.values().sum();
@@ -125,13 +124,18 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     let spire = matches!(what, PieceWhat::Public(Public::Church { .. }));
     // One building for each step in size, side by side, and never so many that it is a town.
     let [w, d] = takes(b, &what);
-    // What comes in sizes has grown already.
-    let many = if spire { 1 } else if matches!(name, "school" | "town_hall" | "hospital") { ((size / 5.0).sqrt().round() as usize).clamp(1, 3) } else { (size.sqrt().round() as usize).clamp(1, 4) };
+    // A school or a hospital grows by another wing. A market hall or a town hall is one house, and a
+    // greater one in a greater town: three of the same side by side are three towns' halls. What comes
+    // in sizes has grown already.
+    let one = spire || matches!(name, "market_hall" | "town_hall" | "court" | "library" | "bank_house");
+    let more = if matches!(name, "school" | "town_hall" | "hospital") { size / 5.0 } else { size };
+    let many = if one { 1 } else { (more.sqrt().round() as usize).clamp(1, 4) };
+    let grown = if one && !spire { more.sqrt().clamp(1.0, 1.75) } else { 1.0 };
     let (along, each) = if long >= deep { (long, true) } else { (deep, false) };
     let across = if each { deep } else { long };
     // A church lies with its long side along its yard, all others look at the gate.
     let (w, d, turned) = if spire && w < d { (d, w, true) } else { (w, d, false) };
-    let fit = (along * 0.88 / many as f64 / w).min(across * 0.8 / d).min(1.0);
+    let fit = (along * 0.88 / many as f64 / w).min(across * 0.8 / d).min(grown);
     let ground = site.level_m;
     for i in 0..many {
         let u = along * ((i as f64 + 0.5) / many as f64 - 0.5);
@@ -224,7 +228,8 @@ fn parked(b: &mut Bench, here: &Here, id: SiteId, site: &Site, shape: &(Frame, f
 
 /// Cars side by side in a piece of ground, so full.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, full: f64, level: f32, key: Key, of: Thing, most: usize) {
+pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, full: f64, level: impl Into<Option<f32>>, key: Key, of: Thing, most: usize) {
+    let level = level.into();
     // A bay as drawn, and a lane between two rows of them.
     const BAY: [f64; 2] = [6.0, 12.5];
     const LANE_M: f64 = 9.0;
@@ -240,7 +245,8 @@ pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, 
             let at = frame.spot(ground.u0 + BAY[0] * (i as f64 + 0.5), ground.v0 + BAY[1] / 2.0 + (BAY[1] + LANE_M) * r as f64);
             let made = year - own.why("how old").below(12) as i32;
             let car = PieceWhat::Vehicle(kit::Vehicle { what: kit::VehicleWhat::Car, decade: decade(made), load: kit::Load::Empty });
-            Item::new(car, at, frame.angle + if own.why("backs in").happens(0.5) { QUARTER } else { -QUARTER }, of).turn(turn_of(own)).level(level).put(b);
+            let car = Item::new(car, at, frame.angle + if own.why("backs in").happens(0.5) { QUARTER } else { -QUARTER }, of).turn(turn_of(own));
+            match level { Some(l) => car.level(l), None => car }.put(b);
         }
     }
 }
@@ -254,17 +260,22 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let middle = site.edge.middle();
     let n = site.edge.0.len();
     b.taken.push((site.edge.clone(), GroundInk::Grass));
-    // Planted in clumps and along its edge, with lawns between.
-    if b.size <= 2 {
+    // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
+    // and the last thing of a park that is seen.
+    let larger = match b.size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.4, 5 => 4.0, _ => 6.5 };
+    // But no crown is wider than half the park.
+    let larger = f64::min(larger, 1.0 + site.edge.area_m2().sqrt() / 45.0);
+    {
         let around = site.edge.bounds();
-        let many = ((site.edge.area_m2() / 260.0) as i64).min(700);
+        let many = ((site.edge.area_m2() * b.moved.map_or(1.0, |m| m.apart * m.apart) / (260.0 * larger * larger)) as i64).clamp(3, 700);
         for i in 0..many {
             let own = luck(site.key, "a tree in a park").nth(i);
             let at = Spot::new(around.lo.x + ((around.hi.x - around.lo.x) as f64 * own.why("east").unit()) as i32, around.lo.y + ((around.hi.y - around.lo.y) as f64 * own.why("north").unit()) as i32);
             let edge = (0..n).map(|k| super::around::off_stretch(site.edge.0[k], site.edge.0[(k + 1) % n], at)).fold(f64::INFINITY, f64::min);
             let clump = crate::ground::grain::slow({ let (x, y) = at.m(); [x, y] }, 60.0, key_of("clumps in a park"));
-            if !site.edge.holds(at) || edge < 4.0 || at.far(middle) < 16.0 || (edge > 14.0 && clump < 0.62) { continue; }
-            b.trees.push(crate::inner::Tree { at, key: site.key.and(0x9a4).and(i as u64), tall_m: own.why("how tall").between(8.0, 16.0) });
+            if !site.edge.holds(at) || edge < 4.0 || at.far(middle) < 16.0 || (edge > 14.0 * larger && clump < 0.62) { continue; }
+            let at = b.moved.map_or(at, |m| m.of(at));
+            b.trees.push(crate::inner::Tree { at, key: site.key.and(0x9a4).and(i as u64), tall_m: own.why("how tall").between(8.0, 16.0), larger });
         }
     }
     let paths = 4.min(n);

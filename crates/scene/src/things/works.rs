@@ -77,37 +77,37 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) { lay_out
 /// Below this share of floor a yard is mostly open ground.
 const OPEN: f64 = 0.03;
 
-/// From afar the pieces of a yard are fewer and larger like all that is built: its tallest and
-/// widest, and at least one chimney. `first` is the first of them on the bench.
-pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, middle: Spot) {
-    let larger = super::places::larger(b.size);
+/// From afar the pieces of a yard are fewer, as all that is built: its tallest and widest, and at
+/// least one chimney. `first` is the first of them on the bench. One stands for so many as would fill
+/// the ground if they were `larger`, and `is` says how much larger than near by they are drawn already.
+pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64, is: f64) {
     if larger <= 1.0 || b.placed.len() <= first { return; }
-    let at = at_level(b, middle, 0.0);
-    let mut own: Vec<(f64, Placed)> = b
+    let mut own: Vec<(f64, bool, Placed)> = b
         .placed
         .drain(first..)
         .map(|p| {
             let what = &b.pieces.rows[p.piece as usize].what;
             let [w, d] = b.kit.stands_on(&Piece { what: what.clone(), turn: 0 }).map(|m| (m * p.size[0]) as f64);
             // A chimney says more of a works than its longest shed.
-            let says = if matches!(what, PieceWhat::Plant(PlantPart { what: PlantWhat::Chimney | PlantWhat::CoolingTower | PlantWhat::Gasholder | PlantWhat::BlastFurnace, .. })) { 1.0e4 } else { 0.0 };
-            (w * d + says, p)
+            let tall = matches!(what, PieceWhat::Plant(PlantPart { what: PlantWhat::Chimney | PlantWhat::CoolingTower | PlantWhat::Gasholder | PlantWhat::BlastFurnace, .. }));
+            (w * d, tall, p)
         })
         .collect();
-    own.sort_by(|a, b| b.0.total_cmp(&a.0));
+    own.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.total_cmp(&a.0)));
     let many = (own.len() as f64 / (larger * larger)).ceil().clamp(1.0, 14.0) as usize;
-    // One of the tall ones and then the broad ones.
-    let tall = own.iter().filter(|p| p.0 >= 1.0e4).count();
-    let kept = own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1)));
-    let kept: Vec<Placed> = kept.map(|p| p.1).collect();
-    for mut p in kept {
-        p.size = p.size.map(|s| s * larger as f32);
-        // Nearer to the middle, or half of them would stand among the houses beside it.
-        let pull = (0.45 + 0.55 / larger) as f32;
-        p.at = [at[0] + (p.at[0] - at[0]) * pull, p.at[1], at[2] + (p.at[2] - at[2]) * pull];
-        b.placed.push(p);
-    }
+    // Some of the tall ones and then the broad ones.
+    let tall = own.iter().filter(|p| p.1).count();
+    // A chimney stands out: by it one knows a town that works from one that trades.
+    let stands_out = (super::afar::marks_larger(b.size) / is).max(1.0) as f32;
+    for p in own.iter_mut().take(tall) { p.2.size = p.2.size.map(|s| s * stands_out); }
+    b.placed.extend(own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1))).map(|p| p.2));
+    let from = smoke.min(b.smoke.len());
+    b.smoke[from..].sort_by(|a, b| b.much.total_cmp(&a.much));
     b.smoke.truncate(smoke + 1);
+    // And its smoke comes out at the top of it as it stands now.
+    if let Some(foot) = own.first().filter(|p| p.1).map(|p| p.2.at[1]) {
+        for s in &mut b.smoke[from..] { (s.at[1], s.larger) = (foot + (s.at[1] - foot) * stands_out, s.larger * stands_out); }
+    }
 }
 
 /// Waterworks and the like, which belong to a council and stand on no works' list.
@@ -127,9 +127,65 @@ struct Making<'a, 'b, 'k> {
     old_wall: Ink,
 }
 
+/// Floors of a plant of a size at its usual height, all of them together.
+fn floors_m2(all: &facts::Catalogue, w: &Wing) -> f64 {
+    let b = &all.builds[w.build];
+    b.floor_m2 * w.size * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0
+}
+
+/// A shop or an office in a street of the middle: one house that stands on all of its ground, wall to
+/// wall with the next. As many storeys as its floors need on so much ground, which is how dear
+/// ground is seen from afar.
+fn premises(b: &mut Bench, here: &Here, site: &Site, w: &Wing) {
+    let all = &here.sight.facts;
+    b.taken.push((site.edge.clone(), GroundInk::Paving));
+    let Some(yard) = Yard::of(site, 0.0) else { return };
+    let (whole, frame, level) = (yard.span(), yard.frame, site.level_m);
+    let own = luck(site.key, "a house of business");
+    let town_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
+    let storeys = floors_m2(all, w) / (site.edge.area_m2() * 0.89).max(1.0);
+    let faces = frame.angle - QUARTER;
+    let state = w.state;
+    let size_of_store = takes(b, &PieceWhat::Public(Public::DepartmentStore { decade: decade(w.year) }));
+    let mut stand = |what: PieceWhat, u: f64, v: f64, fit: f64, size: [f64; 3]| {
+        Item::new(what, frame.spot(u, v), faces, w.of).turn(turn_of(own.nth((u * 10.0) as i64))).scaled(fit).level(level).risen(w.rising.unwrap_or(1.0)).put(b);
+        if let Some(done) = w.rising {
+            scaffolds::round(b, frame.spot(u, v), faces, size, level, done, here.year, w.of);
+        }
+    };
+    let (along, deep) = (whole.wide(), whole.deep());
+    let middle = [(whole.u0 + whole.u1) / 2.0, (whole.v0 + whole.v1) / 2.0];
+    if all.builds[w.build].kind == BuildKind::Shop {
+        let what = PieceWhat::Public(Public::DepartmentStore { decade: decade(w.year) });
+        let [wide, back] = size_of_store;
+        // Side by side, if there is ground for more than one.
+        let many = (along / wide).round().max(1.0);
+        let fit = (along * 0.97 / many / wide).min(deep * 0.95 / back);
+        if fit > 0.62 {
+            for i in 0..many as usize { stand(what.clone(), whole.u0 + along * (i as f64 + 0.5) / many, middle[1], fit.min(1.2), [wide * fit / LARGE, back * fit / LARGE, 17.0]); }
+            return;
+        }
+    }
+    let (wide, back) = ((along - 1.0) / LARGE, (deep - 1.5) / LARGE);
+    // It is drawn taller than it is broad, for its ground is not enlarged. Where that would make a
+    // pencil of it, it has fewer storeys.
+    let most = (wide.min(back) * 0.95).max(3.0);
+    let storeys = storeys.round().clamp(1.0, most);
+    let what = if all.builds[w.build].kind == BuildKind::Shop {
+        PieceWhat::House(kit::House { style: kit::Style::OverShops, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(back, 0.5), storeys: storeys.clamp(3.0, 7.0) as u8, wall: town_wall, roof: Ink::Slate, joined: [false; 2], shop: true, state })
+    } else {
+        let wall = match w.year { ..1930 => if own.why("of stone").happens(0.45) { Ink::PaleStone } else { town_wall }, _ => if own.why("glass").happens(0.5) { Ink::Glass } else { Ink::Concrete } };
+        PieceWhat::Plant(PlantPart { what: PlantWhat::Office, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(back, 0.5), tall: dm(storeys * 3.4, 1.0), wall, state })
+    };
+    stand(what, middle[0], middle[1], 1.0, [wide, back, storeys * 3.4 + 1.0]);
+}
+
 fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>) {
     let all = &here.sight.facts;
     let area = site.edge.area_m2().max(1.0);
+    if let [w] = &wings[..] {
+        if matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop) && all.builds[w.build].name != "studio" && floors_m2(all, w) > area * 0.8 { return premises(b, here, site, w); }
+    }
     let floor_m2: f64 = wings.iter().map(|w| all.builds[w.build].floor_m2 * w.size).sum();
     let open = floor_m2 < area * OPEN && !wings.is_empty();
     let paved = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
@@ -498,7 +554,7 @@ impl Making<'_, '_, '_> {
             let (u, v) = (own.why("along").between(o.u0, o.u1), own.why("across").between(o.v0, o.v1));
             let at = self.yard.frame.spot(u, v);
             if !self.site.edge.holds(at) || self.stood.iter().any(|s| u > s.block.u0 - 6.0 && u < s.block.u1 + 6.0 && v > s.block.v0 - 6.0 && v < s.block.v1 + 6.0) { continue; }
-            self.b.trees.push(Tree { at, key: self.site.key.and(0x9a7).and(i as u64), tall_m: own.why("how tall").between(5.0, 11.0) });
+            self.b.trees.push(Tree { at, key: self.site.key.and(0x9a7).and(i as u64), tall_m: own.why("how tall").between(5.0, 11.0), larger: 1.0 });
         }
     }
 

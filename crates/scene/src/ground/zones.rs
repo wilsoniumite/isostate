@@ -84,7 +84,9 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     score[FROSTY] = frost(k.at, hot);
     score[DESERT] = (6.5 - rainy) / 2.5 + 0.35 * whim(1100.0, "dunes");
     score[STEPPE] = (15.0 - rainy) / 5.0 + 0.35 * whim(1100.0, "steppe") - 0.8 * (damp - 0.45).max(0.0);
-    score[MARSH] = (damp - 0.88) * 6.0 - k.steep * 12.0;
+    // Rushes stand in patches where the water is, with grass between them, and thin out toward dry
+    // ground: a marsh has no edge that one could draw.
+    score[MARSH] = (damp - 0.90) * 6.0 - k.steep * 12.0 + 0.5 * whim(210.0, "rushes") + 0.25 * whim(90.0, "rushes, small") - 0.36;
     score[HEATH] = ((0.36 - soil) * 4.0).min((19.0 - hot) / 4.0).min((rainy - 24.0) / 8.0) + 0.25 * whim(900.0, "heath");
 
     let kept_off = keeps_off(bare, score[FROSTY]);

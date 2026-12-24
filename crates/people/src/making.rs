@@ -85,6 +85,8 @@ pub(crate) struct Untried {
     pub trade: Option<TradeId>,
     /// How readily it comes to mind, beside the others.
     pub likely: f64,
+    /// Somebody here asks for it, in vain.
+    pub asked: bool,
 }
 
 /// What a group makes at home.
@@ -225,7 +227,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
             if asked || !serves.is_empty() || all.find.used_by.get(good).is_some_and(|u| !u.is_empty()) {
                 let needed = serves.iter().any(|(w, _)| all.wants[*w].least > 0.0);
                 let likely = if asked { 10.0 } else if needed { 4.0 } else if !serves.is_empty() { 2.0 } else { 1.0 };
-                town.untried.push(Untried { recipe: id, trade, likely });
+                town.untried.push(Untried { recipe: id, trade, likely, asked });
             }
             continue;
         }
@@ -262,7 +264,7 @@ fn places<'a>(ctx: &'a Ctx, town: TownId) -> impl Iterator<Item = Dig> + 'a {
 fn carting(dig: &Dig, part: f64, an_hour: f64) -> f64 { dig.cart * part / an_hour.max(1e-9) }
 
 /// The trade that has most of the hours in it.
-fn whose(r: &facts::Recipe) -> Option<TradeId> {
+pub(crate) fn whose(r: &facts::Recipe) -> Option<TradeId> {
     r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade)
 }
 
@@ -333,7 +335,7 @@ fn slowness(ctx: &Ctx, g: &Group, trade: TradeId) -> Option<f64> {
     Some(1.0 + t.work)
 }
 
-fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
+pub(crate) fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
     ctx.look.facts.recipes[recipe].hours.iter().map(|h| slowness(ctx, g, h.trade).map(|s| s * h.hours)).sum()
 }
 
@@ -510,10 +512,19 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
                 }
             }
             let best = good.iter().map(|x| x.1 * x.2).fold(0.0, f64::max);
+            // Whoever sits idle, and could not live by anything that is made here already, hears what
+            // people ask for in vain and makes that. So a chain begins at its far end, with somebody who
+            // wants a spade, and is followed back to the iron and the ore.
+            let feeds = g.bench.as_ref().is_some_and(|b| !b.steps.is_empty() && b.brought / spare > floor);
+            if best <= floor && !begun && !feeds {
+                let in_vain: Vec<f64> = town.untried.iter().map(|u| if u.asked && hours_of(ctx, g, u.recipe).is_some() { 1.0 } else { 0.0 }).collect();
+                found = luck.nth(5).pick(&in_vain).map(|n| town.untried[n].recipe);
+                trial = found.is_some();
+            }
             // Staying at what one does is worth something: the wheel stands there already.
             // It is weighed by all the hours there are to spare, like the others: a bench that
             // sells a little very dearly leaves most hands idle.
-            let now = g.bench.as_ref().filter(|b| !b.steps.is_empty()).map(|b| (b.brought / spare, b.an_hour()));
+            let now = g.bench.as_ref().filter(|b| found.is_none() && !b.steps.is_empty()).map(|b| (b.brought / spare, b.an_hour()));
             let bears = 1.0 + ctx.given(&BEARS);
             if best > floor && now.is_none_or(|(brings, _)| best > brings * bears) {
                 let weights: Vec<f64> = good.iter().map(|x| crate::shelf::cube(x.1 * x.2 / best)).collect();
@@ -550,6 +561,24 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
         new.brought = old.brought;
     }
     g.bench = if new.steps.is_empty() && new.outs.is_empty() { None } else { Some(new) };
+}
+
+/// A bench at which a group has sat for as long as anybody remembers, so many hours a week, and
+/// what lies beside it: stuff until the next market day, and what was made and is not sold yet.
+pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, hours: f64) -> Option<(Bench, Vec<(GoodId, Amount)>)> {
+    let mut b = set_up(ctx, town, g, recipe)?;
+    let runs = hours / b.run_hours.max(1e-9);
+    b.hours = hours;
+    b.brought = runs * (b.steps[0].gives.iter().map(|&(good, n)| n * price_of(ctx, town.id, good).unwrap_or(0.0)).sum::<f64>() - b.stuff(ctx, town)).max(0.0);
+    b.since = ctx.day - 2 * NEW_BENCH;
+    let mut beside: Vec<(GoodId, Amount)> = b.needs.iter().map(|&(good, n)| (good, Amount::from_f64(n * runs * LAY_IN))).filter(|x| x.1.is_some()).collect();
+    for (o, (_, n)) in b.outs.iter_mut().zip(&b.steps[0].gives) {
+        o.pace = n * runs;
+        if served(ctx, o.good) { continue; }
+        o.stock = Amount::from_f64(o.pace * WEEKS_WANTED);
+        if o.stock.is_some() { beside.push((o.good, o.stock)); }
+    }
+    Some((b, beside))
 }
 
 /// Plans a thing from what can be bought here, and whatever has to be made for it first.

@@ -247,8 +247,12 @@ impl<'a> Here<'a> {
             if by(Travels::Wire) { if g.common.is_some_and(|y| y >= 1990) { 3 } else { 2 } } else if by(Travels::Pipe) { 1 } else { 0 }
         });
 
-        let tiles = all.good("roof_tiles").and_then(|g| (id.index() < board.costs.rows()).then(|| board.costs[(id, g)].recipe).flatten());
-        let slates = tiles.and_then(|r| all.recipes.get(r)).is_some_and(|r| r.takes.iter().any(|x| all.goods[x.0].family == "ore"));
+        // Split from slate where a bed of it comes to the surface within a day's cart of the town, and fired
+        // from clay elsewhere. The ground says so and not what tiles cost today: in one dear week every
+        // roof of a town turned from red to blue.
+        const CARTED_M: f64 = 20_000.0;
+        let split: Vec<GoodId> = all.good("roof_tiles").map_or(Vec::new(), |tiles| all.recipes.iter().filter(|(_, r)| r.makes.iter().any(|m| m.0 == tiles)).flat_map(|(_, r)| r.takes.iter().map(|x| x.0)).filter(|g| all.goods[*g].family == "ore").collect());
+        let slates = sight.land.beds.iter().any(|(_, l)| l.bed.shows && split.contains(&all.ores[l.bed.ore].good) && l.edge.middle().far(t.middle) < CARTED_M);
 
         // The commonest wall among its older houses.
         let mut walls: BTreeMap<Option<MaterialId>, u32> = BTreeMap::new();

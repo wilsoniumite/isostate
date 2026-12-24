@@ -390,6 +390,20 @@ impl Works {
     }
 }
 
+// ---------------------------------------------------------------- the first day
+
+/// Of all who could go by a way when the old country is laid out, the share that does in a town. It has
+/// been on its way there since somebody first had it, sooner where it saves much (`old` and `new`
+/// are pounds for a measure by the best plain way and by this one). Everybody, where there is no
+/// other way.
+pub fn gone_over(look: &Look, town: TownId, ideas: &[IdeaId], old: Option<f64>, new: f64) -> f64 {
+    let (Some(old), Some(idea)) = (old, newest(look.facts, ideas)) else { return 1.0 };
+    let Some(years) = cost::had_for(look, idea, town) else { return 0.0 };
+    // What has to be bought first is in both already.
+    let gain = Gain::of(look.givens, old, new, 0.0, 0.0);
+    cost::share_after(look.givens, cost::pace(look, Some(town), &look.facts.ideas[idea].branch, gain), years)
+}
+
 // ---------------------------------------------------------------- founders
 
 /// What a founder has not given a thought, of all that is new in his town. He has no plant that

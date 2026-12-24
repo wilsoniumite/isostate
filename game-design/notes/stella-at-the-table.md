@@ -220,3 +220,15 @@ The slip read: *To Sir Henry Loxley, of Skell: the old low pit is dry by January
 - **A law needs a reason that an industrialist can feel.** The school: hands that learn sooner. Children out of the pit: goodwill, or the pleasure of being rich enough to be kind. A law without one is scenery.
 - **Heaps are the third number,** beside made and used, with an arrow: growing or shrinking. Claude had said the evening before that oversupply could not be seen. It can, and she saw it.
 - **A bit bored after four months of 1750.** One hour and more for a single winter, and most of it reading.
+
+## Afterwards: the magic is the gap
+
+Claude had worried that in a living market somebody else fills every gap before the player sees it.
+
+> In a living market, somebody else may fill every gap before you see it. Very good point, but somebody else does not have the magical abilities I do. So what's very obviously unprofitable to them, if I've picked right, is quite profitable for me. And that's what the whole magical abilities makes possible, and that's why I can do things the simulation has actually missed out on. I think that's where the sort of difference lies. But I really enjoyed this, and if you've got nothing coming next, you can start thinking about the more deeper actual systems and all the abilities and all the UI elements we're gonna need and all of that kind of stuff.
+
+**What Claude takes from it**
+
+- **An ability is a gap that only you can see.** It makes something pay for you that pays for nobody else. That is what abilities are *for,* and each one must be able to say which gap it opens.
+- **"If I've picked right":** the ability must not pay everywhere. It is a key, and the map is full of locks. A plain "ten in a hundred more" has no lock, and is no ability.
+- The worry does not vanish, it moves. Nobody can copy her, but she can flood her own market.

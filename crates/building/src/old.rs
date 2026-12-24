@@ -86,6 +86,10 @@ impl Building {
         }
         pairs.sort_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
         self.old_pairs = pairs.into_iter().map(|p| (p.1, p.2)).collect();
+        // Inside a town a bridge joins its streets on either side of a river.
+        for b in std::mem::take(&mut self.old_bridges) {
+            if let (Some(a), Some(c)) = (b.0.first(), b.0.last()) { self.join_by_bridge(look.day, *a, *c); }
+        }
         if self.old_pairs.is_empty() { self.down_to_the_water(look); }
     }
 

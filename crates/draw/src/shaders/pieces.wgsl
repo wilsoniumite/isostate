@@ -174,7 +174,12 @@ fn paint(in: PieceOut) -> @location(0) vec4<f32> {
     if (in.ink < OWN) { col = col * mix(0.80, 1.0, smoothstep(0.0, 2.6, in.own.y)); }
     col = col * (1.0 - 0.10 * scene.air.x);
 
-    let lies = snow_on(in.how.x, n, in.weather.x);
+    // It lies on a slope or it has slid off: a roof is white or red and never pink. From one house to
+    // the next it goes a little sooner or later, for some are better heated.
+    var lies = snow_on(in.how.x, n, in.weather.x);
+    if (in.how.x > 0.35 && in.how.x <= 1.0) {
+        lies = smoothstep(0.38, 0.48, lies / in.how.x + (in.weather.z - 0.5) * 0.3) * mix(0.8, 1.0, in.how.x);
+    }
     var out = lit(mix(col, SNOW, lies), n, in.rel);
     if (lies > 0.0) {
         // Snow throws the light on from grain to grain, so that a slope turned from a low sun is

@@ -79,7 +79,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let w = &mut all.works[id];
     w.river = crate::water::river(look, at, look.given(&LEAT));
     w.road = crate::road::look_up(look, at, town, r.main());
-    stand_up(all, id, recipe, build, size, 1, cost, lode, look);
+    stand_up(all, id, recipe, build, size, 1, cost, lode, None, look);
     all.name_mine(id, look);
     first_of_its_kind(&mut all.works[id], build, size, look);
     take_ground(all, id, at, size, recipe, build, look, tray);
@@ -113,7 +113,7 @@ fn first_of_its_kind(w: &mut Workplace, build: BuildId, size: f64, look: &Look) 
 /// Puts a plant into a works as if it had always stood there, or so many small ones that are
 /// so large together, with coin and stock for the first weeks to come when its purse is open.
 #[allow(clippy::too_many_arguments)]
-pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, size: f64, count: u32, cost: f64, lode: Option<Working>, look: &Look) {
+pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, size: f64, count: u32, cost: f64, lode: Option<Working>, a_week: Option<f64>, look: &Look) {
     let facts = look.facts;
     let w = &mut all.works[id];
     if lode.is_some() { w.lode = lode; }
@@ -124,7 +124,7 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     let new = look.facts.helpers.iter().filter(|h| known(look, w.town, &h.knows)).filter_map(|h| cost::newest(look.facts, &h.knows));
     let ways = cost::newest(look.facts, &crate::taking::ideas_of(look, recipe, Some(build)));
     for idea in new.chain(ways).collect::<Vec<_>>() { w.takes_up(look, idea, 1.0); }
-    line.wished = 0.6 * line.most(facts);
+    line.wished = a_week.map_or(0.6 * line.most(facts), |runs| runs.min(line.most(facts)));
     line.runs = line.wished;
     w.lines.push(line);
     let n = w.lines.len() - 1;

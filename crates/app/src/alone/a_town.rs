@@ -19,7 +19,7 @@ use facts::{BuildKind, Catalogue, Medium, Travels, Ware};
 use land::{GroundAct, GroundDone, Land, SiteUse, Use, Wet};
 use record::Sight;
 use std::sync::Arc;
-use ways::{LineAsk, NodeWhat, WayAct, WayDone, Ways};
+use ways::{LineAsk, NodeWhat, PieceWhat, WayAct, WayDone, Ways};
 use world::{Sample, SampleYard, Stands, Usual};
 
 /// "20000,1900", and which town of the region gives its place.
@@ -37,7 +37,9 @@ impl Asked {
 }
 
 /// What towns had in common: the build, since when, to how many people one of the usual size, how
-/// many people a town had to have before it built one, and where it was put.
+/// many people a town had to have before it built one, and where it was put. Whatever stands in the
+/// middle stands there once, as large as so many people need it, and a large town has more of them
+/// for its quarters.
 const IN_COMMON: [(&str, i32, f64, f64, Stands); 13] = [
     ("church", 1300, 2200.0, 0.0, Stands::Quarter),
     ("market_hall", 1560, 9000.0, 1500.0, Stands::Middle),
@@ -77,7 +79,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
 
     clear(&mut land, &mut board, id, at, reach, sight.day);
     learn(all, &mut board, a.year);
-    mend_roads(all, &mut ways, &board, id, a.year, sight.day);
+    mend_roads(all, &land, &mut ways, &board, id, a.year, sight.day);
     let roads = roads_from(&ways, &board, id, at, day);
     let rail = if a.year >= 1845 { railway(all, &land, &mut ways, at, a, chance, sight.day) } else { None };
     if a.year >= 1845 && rail.is_none() { eprintln!("no railway found its way past the town"); }
@@ -93,30 +95,36 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
         let whole = a.people / each;
         // Of churches and schools there is one to a quarter; the rest are larger instead.
         let many = if key == "church" { (a.people / 3300.0).powf(0.85).round().max(1.0) } else if matches!(stands, Stands::Quarter) { (whole / 1.6).round().max(1.0) } else { (whole / 4.0).ceil().max(1.0) };
+        // One great one for the whole town, and to each quarter of a large one a smaller of its own.
+        let once = matches!(stands, Stands::Middle);
+        let quarters = if once { match key { "town_hall" => 0.0, "bank_house" => (a.people / 30_000.0).floor(), _ => (a.people / 70_000.0).floor() } } else { 0.0 };
+        let many = if once { 1.0 + quarters.min(12.0) } else { many };
         for n in 0..many as usize {
             // The second when there were people enough for a second.
             let Some(year) = grew_to((from + (a.people - from).max(0.0) * n as f64 / many).max(1.0)).map(|y| y.max(since + chance.why(key).nth(n as i64).below(18) as i32)).filter(|y| *y <= a.year) else { continue };
-            let size = (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0));
-            let stands = if key == "church" && n == 0 { Stands::Middle } else { stands };
+            let size = if once { if n == 0 { whole.powf(0.6).clamp(b.sizes[0].max(0.6), b.sizes[1].min(if key == "bank_house" { 2.0 } else { 7.0 })) } else { 0.8 } } else { (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0)) };
+            let stands = if key == "church" && n == 0 { Stands::Middle } else if once && n > 0 { Stands::Quarter } else { stands };
             yards.push(SampleYard { year: if key == "church" && n == 0 { 1300 } else { year }, what, m2: (b.floor_m2 + b.yard_m2) * size, stands });
         }
     }
     let common = yards.len();
     // The country round it buys here as well.
     let (works, shops) = world::of_an_age(all, &givens, a.people * 1.8, a.year);
-    // Whoever writes and reckons sits in the middle of the town.
+    // Whoever writes and reckons sits in the middle of the town, and is reckoned with there.
     let clerks = |w: &Usual| all.builds[w.build].kind == BuildKind::Office;
-    let works: Vec<(Usual, i32)> = works.into_iter().filter(|w| !clerks(w) || a.year >= 1880).take(((a.people / 700.0) as usize).clamp(2, 170)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
+    let works: Vec<(Usual, i32)> = works.into_iter().filter(|w| !clerks(w)).take(((a.people / 700.0) as usize).clamp(2, 170)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
     let by_water = land.boats_within(at, 900.0).is_some() || land.river_from(at).is_some_and(|r| r.1 < 700.0);
     for (w, year) in &works {
         let b = &all.builds[w.build];
         let wet = by_water && (*year < 1830 || b.kind == BuildKind::Water || chance.why("a wharf").nth(w.recipe.index() as i64).happens(0.3));
-        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if clerks(w) { Stands::Middle } else if wet { Stands::Water } else { Stands::Edge } });
+        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if wet { Stands::Water } else { Stands::Edge } });
     }
 
     let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, kept: rail.iter().map(|r| r.station.clone()).collect(), yards: &yards };
     let begun = crate::pace::now();
-    let (streets, kept, _) = world::sample(&land, all, &givens, day, &asked);
+    let world::Laidout { streets, kept, premises, bridges, .. } = world::sample(&land, all, &givens, day, &asked);
+    let over = bridges.iter().filter(|l| bridge(all, &land, &mut ways, l, a.year, sight.day)).count();
+    if !bridges.is_empty() { eprintln!("    {over} bridges of its own"); }
 
     let took = begun.elapsed().as_secs_f64();
 
@@ -154,9 +162,29 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
             board.works.add(line_of(all, id, w, *year, a.year, Some(site), board.firms.next_id(), chance));
         }
     }
+    let (mut tallest, mut desks) = (0, 0.0);
+    for p in &premises {
+        let works_id = board.works.next_id();
+        let b = &all.builds[p.what];
+        let level_m = land.ground_work(&p.edge, b.weighs_t_m2, all).level_m;
+        let since = Day::of(p.built, Month(4), 1);
+        let Ok(GroundDone::Site(site)) = land.act(GroundAct::Take { holder: Party::Works(works_id), what: SiteUse::Works, edge: p.edge.clone(), gate: p.gate, level_m, town: Some(id) }, since) else { continue };
+        let Some((recipe, r)) = all.recipes.iter().filter(|(_, r)| r.plant == Some(p.what)).min_by_key(|(_, r)| r.knows.iter().map(|i| all.ideas[*i].year).max().unwrap_or(0)) else { continue };
+        // So many of its kind as its floors would make, at the usual height of one.
+        let usual = b.floor_m2 * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0;
+        let size = p.floor_m2 / usual.max(1.0);
+        let w = Usual { recipe, build: p.what, size, hands: p.floor_m2 / 18.0, runs_a_month: size * r.runs_a_year / 12.0 };
+        let mut line = line_of(all, id, &w, p.built, a.year, Some(site), board.firms.next_id(), chance);
+        line.parts = vec![(p.what, p.built as i16, size as f32)];
+        line.heap.clear();
+        board.works.add(line);
+        (tallest, desks) = (tallest.max(p.storeys), desks + p.floor_m2);
+    }
+    if !premises.is_empty() { eprintln!("    {} shops and offices with {:.0} m2 of floor, up to {tallest} storeys", premises.len(), desks); }
     if let Some(r) = &rail {
         let _ = land.act(GroundAct::Take { holder: Party::State, what: SiteUse::Station, edge: r.station.clone(), gate: r.gate, level_m: land.height(r.gate), town: Some(id) }, Day::of(1846, Month(4), 1));
     }
+    if let Some(r) = &rail { let (x, y) = r.gate.km(); eprintln!("    its station stands at {x:.2},{y:.2}"); }
     if rail.is_some() { sidings(all, &land, &mut ways, &board, id, day); }
     keep_shop(all, &mut board, id, shops);
     drive(all, &mut board, id, a);
@@ -164,6 +192,8 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     plough_on(&mut board, a.year);
     town_ground(&mut land, id, at, reach, day);
     let t = &mut board.towns[id];
+    // Whatever small market stood there: a sea wall, a council and a grey ground are a town's.
+    t.what = board::Market::Town;
     (t.people, t.built_m2, t.streets_m, t.rooms) = (a.people as u32, built_m2 as i64, metres as f32, rooms as u32);
     board.day = day;
     eprintln!("a town of {:.0} in {}, in the place of {}: {houses} houses in {:.1} km of streets on {:.2} km2, {stood} yards; laid out in {:.1} s", a.people, a.year, t.name, metres / 1000.0, built_m2 / 1.0e6, took);
@@ -195,18 +225,39 @@ fn learn(all: &Catalogue, board: &mut Board, year: i32) {
             if i.year <= year && idea.index() < board.known.columns() { board.known[(town, idea)].skill = 1.0; }
         }
     }
-    // On each kind of way goes the best that is known.
+    // On each kind of way goes the best of those that have been known for a while: an engine is
+    // not on every line in the year it is thought of.
+    const COMES_YEARS: i32 = 25;
     for (kind, k) in all.way_kinds.iter() {
-        let best = (0..k.carriers.len()).filter(|c| k.carriers[*c].knows.iter().all(|i| all.ideas[*i].year <= year) && k.carriers[*c].carries_t > 0.0).last();
+        let best = (0..k.carriers.len()).filter(|c| k.carriers[*c].knows.iter().all(|i| all.ideas[*i].year <= year - COMES_YEARS) && k.carriers[*c].carries_t > 0.0).last();
         if let (Some(r), Some(c)) = (board.rates.by_kind.get_mut(kind), best) { r.carrier = c as u8; }
     }
 }
 
-fn mend_roads(all: &Catalogue, ways: &mut Ways, board: &Board, id: TownId, year: i32, day: Day) {
+fn mend_roads(all: &Catalogue, land: &Land, ways: &mut Ways, board: &Board, id: TownId, year: i32, day: Day) {
     let key = match year { ..1790 => return, 1790..1912 => "gravel_road", _ => "paved_road" };
     let Some(kind) = all.find.way_kind.get(key).copied() else { return };
     let links: Vec<LinkId> = ways.links_in(&Bounds::of(&[board.towns[id].middle]).grown(30_000.0), day).into_iter().filter(|l| all.way_kinds.get(ways.links[*l].kind).is_some_and(|k| k.medium == Medium::Road)).collect();
     for link in links { let _ = ways.act(WayAct::Better { link, kind }, day); }
+    // Nobody drives through a river on a made road: where the old track waded there is a bridge by now.
+    const NEAR_M: f64 = 6000.0;
+    let k = &all.way_kinds[kind];
+    let wades = |pieces: &[ways::Piece]| pieces.iter().any(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry));
+    let near = ways.links_in(&Bounds::of(&[board.towns[id].middle]).grown(NEAR_M), day);
+    for link in near {
+        let l = &ways.links[link];
+        if l.kind != kind || !wades(&l.pieces) { continue; }
+        let (ends, long) = (l.ends, l.length_m as f64);
+        let [from, to] = ends.map(|n| ways.nodes[n].at);
+        let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: 1.0e6, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+        let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { continue };
+        // Over a bay the ferry goes on.
+        const EACH_M: f64 = 8.0;
+        let by_sea = (0..=(plan.length_m / EACH_M) as usize).filter_map(|n| land.wet(plan.line.at(n as f64 * EACH_M)?.0)).any(|w| matches!(w, Wet::Sea | Wet::Lake(_)));
+        if wades(&plan.pieces) || by_sea || plan.length_m > 1.5 * long { continue; }
+        let _ = ways.act(WayAct::Close { link }, day - 1);
+        let _ = ways.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::State, lanes: 2 }, day);
+    }
 }
 
 /// The roads that end in the town, each from there outward.
@@ -256,7 +307,11 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         let prices = Made { facts: all, land };
         let mut stops = vec![from, p, q];
         stops.extend(to);
-        let Some(plans) = stops.windows(2).map(|w| ways.find_line(land, all, &ask(w[0], w[1]), &prices)).collect::<Option<Vec<_>>>() else { continue };
+        let Some(mut plans) = stops.windows(2).map(|w| ways.find_line(land, all, &ask(w[0], w[1]), &prices)).collect::<Option<Vec<_>>>() else { continue };
+        // The finder knows where a line has to come, and not which way it has to run there: it is led
+        // into the platforms on a curve. One that would have to turn back finds another place.
+        let run = heading(p, q);
+        if !lead_in(land, &mut plans[0], true, run) || (plans.len() > 2 && !lead_in(land, &mut plans[2], false, run)) { continue; }
         let node = |ways: &mut Ways, at: Spot| match ways.act(WayAct::Node { at, what: NodeWhat::Junction }, day) { Ok(WayDone::Node(n)) => Some(n), _ => None };
         let Some(nodes) = stops.iter().map(|s| node(ways, *s)).collect::<Option<Vec<_>>>() else { continue };
         let mut lines = Vec::new();
@@ -271,6 +326,66 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         return Some(Rail { lines, station, gate: s.step(beside, deep + 11.0) });
     }
     None
+}
+
+/// A bridge that a town built from one of its streets to the other bank.
+fn bridge(all: &Catalogue, land: &Land, ways: &mut Ways, line: &Line, year: i32, day: Day) -> bool {
+    let key = match year { ..1790 => "dirt_road", 1790..1912 => "gravel_road", _ => "paved_road" };
+    let Some(kind) = all.find.way_kind.get(key).copied() else { return false };
+    let k = &all.way_kinds[kind];
+    let (Some(from), Some(to)) = (line.0.first().copied(), line.0.last().copied()) else { return false };
+    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: 1.0e6, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+    let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { return false };
+    // One that goes round by somewhere else is no bridge.
+    if plan.length_m > 1.5 * from.far(to) + 10.0 { return false; }
+    let mut node = |at: Spot| match ways.act(WayAct::Node { at, what: NodeWhat::Junction }, day) { Ok(WayDone::Node(n)) => Some(n), _ => None };
+    let (Some(p), Some(q)) = (node(from), node(to)) else { return false };
+    ways.act(WayAct::Open { plan: Box::new(plan), ends: [p, q], owner: Party::State, lanes: 2 }, day).is_ok()
+}
+
+fn heading(from: Spot, to: Spot) -> f64 { maths::atan2(to.y as f64 - from.y as f64, to.x as f64 - from.x as f64) }
+
+/// Bends the last stretch of a line, or its first, until it runs a given way at its end. False if that
+/// would be no curve for a train, or would run through water that the line has no bridge for.
+fn lead_in(land: &Land, plan: &mut ways::LinePlan, last: bool, run: f64) -> bool {
+    const ROUND_M: f64 = 420.0;
+    let long = plan.line.length_m();
+    let Some((tip, before)) = (if last { plan.line.0.last().copied().zip(plan.line.at(long - 40.0)) } else { plan.line.0.first().copied().zip(plan.line.at(40.0)) }) else { return false };
+    let own = if last { heading(before.0, tip) } else { heading(tip, before.0) };
+    let turn = { let d = (own - run).rem_euclid(maths::TAU); d.min(maths::TAU - d) };
+    if turn > 1.15 { return false; }
+    if turn < 0.02 { return true; }
+    let bend_m = (ROUND_M * turn * 1.3).clamp(80.0, long * 0.4);
+    let from_m = if last { long - bend_m } else { bend_m };
+    // Nothing but a bed on the land is moved.
+    if plan.pieces.iter().any(|p| !matches!(p.what, PieceWhat::Level | PieceWhat::Bank | PieceWhat::Cutting) && if last { p.to_m as f64 > from_m - 20.0 } else { (p.from_m as f64) < from_m + 20.0 }) { return false; }
+    let (Some((from, dir)), tip_dir) = (plan.line.at(from_m), run) else { return false };
+    let (a, b) = if last { (from.step(dir, bend_m * 0.42), tip.step(tip_dir, -bend_m * 0.42)) } else { (tip.step(tip_dir, bend_m * 0.42), from.step(dir, -bend_m * 0.42)) };
+    let (start, end) = if last { (from, tip) } else { (tip, from) };
+    const STEPS: usize = 14;
+    let curve: Vec<Spot> = (0..=STEPS).map(|k| {
+        let t = k as f64 / STEPS as f64;
+        let (p, q, r) = (start.toward(a, t), a.toward(b, t), b.toward(end, t));
+        p.toward(q, t).toward(q.toward(r, t), t)
+    }).collect();
+    if curve.iter().any(|s| land.under(*s).is_none_or(|u| u.wet != Wet::Dry || u.slope > 0.1)) { return false; }
+    // Heights and pieces keep their share of the way.
+    let mut along = vec![0.0];
+    for w in plan.line.0.windows(2) { along.push(along[along.len() - 1] + w[0].far(w[1])); }
+    let level = |m: f64| {
+        let i = along.partition_point(|a| *a <= m).clamp(1, along.len() - 1);
+        let t = ((m - along[i - 1]) / (along[i] - along[i - 1]).max(1e-6)).clamp(0.0, 1.0);
+        plan.level_m[i - 1] + (plan.level_m[i] - plan.level_m[i - 1]) * t as f32
+    };
+    let bent: Vec<(Spot, f32)> = curve.iter().enumerate().map(|(k, s)| { let t = k as f64 / STEPS as f64 * bend_m; (*s, level(if last { from_m + t } else { t })) }).collect();
+    let kept = plan.line.0.iter().copied().zip(plan.level_m.iter().copied()).zip(&along).filter(|(_, m)| if last { **m < from_m - 1.0 } else { **m > from_m + 1.0 }).map(|x| x.0);
+    let all: Vec<(Spot, f32)> = if last { kept.chain(bent).collect() } else { bent.into_iter().chain(kept).collect() };
+    let now: f64 = curve.windows(2).map(|w| w[0].far(w[1])).sum();
+    let moved = |m: f32| { let m = m as f64; (if last { if m <= from_m { m } else { from_m + (m - from_m) * now / bend_m } } else if m >= from_m { m + now - bend_m } else { m * now / bend_m }) as f32 };
+    for p in &mut plan.pieces { (p.from_m, p.to_m) = (moved(p.from_m), moved(p.to_m)); }
+    (plan.line, plan.level_m) = (Line(all.iter().map(|x| x.0).collect()), all.iter().map(|x| x.1).collect());
+    plan.length_m = plan.line.length_m();
+    true
 }
 
 /// The largest works near the line have a track of their own to the gate, if one can be laid there

@@ -59,8 +59,9 @@ use std::sync::{Arc, OnceLock};
 /// exaggerated"). One number, so that among themselves they are true.
 ///
 /// From so high that one house can no longer be told from the next, what people have built is
-/// drawn fewer and larger still, in steps up to five times this, as the woods are. Only the
-/// picture knows of it: what is drawn stands where it stands, and answers a click as itself.
+/// drawn fewer and larger still, as the woods are, and always inside the outline that the town has
+/// (`things::afar`). Only the picture knows of it: what is drawn answers a click as the thing it
+/// stands for.
 pub const LARGER: f32 = 2.5;
 
 /// How many times as wide as life roads and rivers are drawn. A bridge spans the river as
@@ -161,14 +162,25 @@ pub struct GroundMesh {
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
     /// shade among its neighbours, 1 to 255 (nought is no field). Of water: how deep it is, by
-    /// [`GroundMesh::deep`].
+    /// [`GroundMesh::deep`]; of the sea or a lake how far off its shore is as well, by
+    /// [`GroundMesh::off_shore`]; and of a river how far it has become the sea or the lake that it
+    /// runs into, by [`GroundMesh::joins`].
     pub tone: Vec<[u8; 2]>,
     pub corners: Vec<u32>,
 }
 
 impl GroundMesh {
     /// The tone of water so many metres deep: fine steps in the shallows, where one sees them.
-    pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 0] }
+    /// It lies far from any shore.
+    pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 255] }
+    /// The same of the sea or a lake, so many metres off its shore: there the rim of foam lies, as wide
+    /// everywhere. Told from how the depth falls it had teeth, for each triangle fell in its own way.
+    pub fn off_shore(m: f64, off_m: f64) -> [u8; 2] { [GroundMesh::deep(m)[0], off_m.clamp(0.0, 255.0).round() as u8] }
+    /// The same of a river near its mouth: which share of it, 0 to 1, is sea or lake already.
+    pub fn joins(m: f64, share: f64, lake: bool) -> [u8; 2] {
+        let n = (share.clamp(0.0, 1.0) * 127.0) as u8;
+        [GroundMesh::deep(m)[0], if lake { 128 + n } else { n }]
+    }
 }
 
 /// What ground is made of. What it looks like in a month, under snow or in a drought is
@@ -187,6 +199,11 @@ pub enum GroundInk {
     HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
     /// A town from so high up that no house can be told from the next.
     Roofs,
+    /// Streets, yards and all else between the roofs of a town, seen from afar; and a wood seen from
+    /// so high that no ground shows between its trees.
+    Town, Woods,
+    /// The gardens and greens of a town, seen from so high that yards and paths lie in one colour with them.
+    TownGreen,
 }
 
 /// One piece standing somewhere.
@@ -226,7 +243,8 @@ pub struct Mover {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32 }
+/// `larger` is how many times as large as from near by: seen from afar one chimney stands for several.
+pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32, pub larger: f32 }
 
 /// A name on the map. `at` is metres east and north on the region's sheet, and up, as tall
 /// as life. The heaviest come first.

@@ -97,7 +97,7 @@ pub use given::GIVENS;
 pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
-pub use towns::{Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
+pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use works::{Usual, of_an_age};
 /// The rule by which a new way is taken up, for whoever tries it alone (`iso-run taking`).
 pub mod taking {

@@ -60,10 +60,10 @@ pub(crate) fn firm_of(all: &Works, look: &Look, town: TownId, recipe: RecipeId) 
 }
 
 /// One step more in a works that stands, as old as if it had always been there.
-pub(crate) fn add(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, size: f64, key: Key, look: &Look) {
+pub(crate) fn add(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, size: f64, key: Key, a_week: f64, look: &Look) {
     let town = all.works[id].town;
     let cost = cost::build(look, town, build, size).map_or(0.0, |b| b.coin);
-    stand_up(all, id, recipe, build, size, 1, cost, None, look);
+    stand_up(all, id, recipe, build, size, 1, cost, None, Some(a_week), look);
     let luck = look.chance.who(key).why("how old it is on the first day");
     let Some(l) = all.works[id].lines.last_mut() else { return };
     for (p, worn) in l.worn.iter_mut().enumerate() { *worn = luck.nth(p as i64).unit() as f32 * 0.9; }
