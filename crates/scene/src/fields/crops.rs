@@ -12,7 +12,7 @@
 
 use crate::{GroundInk, When};
 use base::*;
-use board::{AfieldLine, Growth, Standing};
+use board::{AfieldLine, Growth, Standing, Stubble};
 use facts::{Catalogue, Crop, FieldWork};
 use land::{Tract, Use};
 use record::Sight;
@@ -95,7 +95,12 @@ struct Turn { place: u16, gang: usize, from: f64, to: f64 }
 
 /// One crop as it stands on the day that is drawn.
 #[derive(Clone, Debug)]
-struct Now { of: Standing, looks: Looks, hay: bool, own: Vec<Turn>, gangs: usize }
+struct Now { of: Standing, looks: Looks, hay: bool, round: Round }
+
+/// The fields of a crop shared out among its gangs. If it was sown on a part of them only, each gang has
+/// come that far on its round.
+#[derive(Clone, Debug)]
+struct Round { own: Vec<Turn>, gangs: usize }
 
 /// What is found on one field.
 #[derive(Clone, Copy, Debug)]
@@ -108,6 +113,8 @@ pub(crate) struct Here {
     pub gone: f64,
     /// Days that one such round over the field takes.
     pub days: f64,
+    /// So far across it something stands or stood, once it is sown.
+    pub sown: f64,
     /// Which of the gangs at work on this crop has the field, and how many gangs there are.
     pub gang: usize,
     pub gangs: usize,
@@ -134,9 +141,10 @@ pub(crate) struct Year<'a> {
     raw: Option<u16>,
 }
 
-/// What stood somewhere before, and the day of the year from which on it was brought in.
-#[derive(Clone, Copy, Debug)]
-struct Left { looks: Looks, reap: i32 }
+/// What stood somewhere before, on what part of the ground meant for it, and the day of the year from
+/// which on it was brought in.
+#[derive(Clone, Debug)]
+struct Left { looks: Looks, reap: i32, stood: f64, round: Round }
 
 /// Which part of the farm's land each field belongs to, by the place of the field. In the order of the
 /// places.
@@ -196,10 +204,10 @@ fn usually(s: &Standing, day: i32, yearly: bool) -> Standing {
 }
 
 /// For some weeks after the last of it was brought in one still sees where the work went last.
-fn lately(s: Standing, day: i32) -> Standing {
+fn lately(s: Standing, stood: f32, day: i32) -> Standing {
     let since = after(s.reap as i32, day);
     let over = matches!(s.growth, Growth::Bare | Growth::Growing) && (s.growth == Growth::Bare || s.season < 0.2) && since < REAPED_IN * 2;
-    if over { Standing { growth: Growth::Ripe, done: (since as f32 / REAPED_IN as f32).max(1.0), ..s } } else { s }
+    if over { Standing { growth: Growth::Ripe, done: (since as f32 / REAPED_IN as f32).max(1.0), stands: stood, ..s } } else { s }
 }
 
 impl<'a> Year<'a> {
@@ -230,25 +238,40 @@ impl<'a> Year<'a> {
         let fields = order.map_or(&made_up, |o| &o[0]);
         let share = |list: Vec<(u8, f32)>| -> Vec<(u8, f64)> { list.into_iter().map(|(part, ha)| (part, ha as f64 / there)).collect() };
         // In a season that is held still every crop was there last year as well.
-        let known: Vec<(CropId, u8, f32, u16)> = if today { line.left.iter().map(|l| (l.crop, l.part, l.ha, l.reap)).collect() } else { ploughed.iter().map(|s| (s.crop, s.part, s.ha, s.reap)).collect() };
-        let last = Parts::out(fields, moved[1], &share(known.iter().map(|l| (l.1, l.2)).collect()));
+        let stood = |s: &Standing| line.left.iter().find(|l| (l.part, l.crop) == (s.part, s.crop)).map(|l| l.stood);
+        let known: Vec<Stubble> = if today { line.left.clone() } else { ploughed.iter().map(|s| Stubble { crop: s.crop, part: s.part, ha: s.ha, stood: stood(s).unwrap_or(1.0), reap: s.reap }).collect() };
+        let last = Parts::out(fields, moved[1], &share(known.iter().map(|l| (l.part, l.ha)).collect()));
         let ploughs = |s: &Standing| of(s) == Some(Use::Plough);
         let (mut has, mut wants) = (Vec::new(), Vec::new());
         for part in 0..4u8 {
             let crop = line.crops.iter().position(|s| s.part == part && ploughs(s));
-            let stubble = known.iter().position(|l| l.1 == part && after(began, l.3 as i32) <= after(began, day));
+            let stubble = known.iter().position(|l| l.part == part && after(began, l.reap as i32) <= after(began, day));
             // Until the year turns the stubble keeps its fields, whatever is meant to come there next.
             let ha = match (crop.map(|c| &line.crops[c]), stubble) {
-                (Some(s), Some(l)) if s.growth == Growth::Bare => known[l].2,
+                (Some(s), Some(l)) if s.growth == Growth::Bare => known[l].ha,
                 (Some(s), _) => s.ha,
-                (None, Some(l)) => known[l].2,
+                (None, Some(l)) => known[l].ha,
                 (None, None) => continue,
             };
             has.push((crop, stubble));
             wants.push((part, ha));
         }
         let now = Parts::out(fields, moved[0], &share(wants));
-        let left = known.iter().map(|l| Left { looks: all.crops.get(l.0).map_or(Looks::Corn, looks), reap: l.3 as i32 }).collect();
+        // The fields that a part has, one after the other as they are worked.
+        let round = |parts: &Parts, nth: Option<usize>, part: u8, moved: f64, ha: f32| {
+            let mut own: Vec<(u16, f64)> = fields.iter().filter(|f| nth.is_some() && parts.at(f.0) == nth).map(|f| (f.0, f.1 as f64)).collect();
+            let begins = part as f64 * 0.25;
+            own.sort_by_key(|f| (((f.0 as f64 / 65535.0 + moved - begins).rem_euclid(1.0) * 1.0e6) as i64, f.0));
+            Round::of(own, ha)
+        };
+        let left = known
+            .iter()
+            .enumerate()
+            .map(|(k, l)| {
+                let round = match has.iter().position(|h: &(Option<usize>, Option<usize>)| h.1 == Some(k)) { Some(nth) => round(&now, Some(nth), l.part, moved[0], l.ha), None => round(&last, Some(k), l.part, moved[1], l.ha) };
+                Left { looks: all.crops.get(l.crop).map_or(Looks::Corn, looks), reap: l.reap as i32, stood: l.stood as f64, round }
+            })
+            .collect();
 
         let crops = line
             .crops
@@ -258,20 +281,15 @@ impl<'a> Year<'a> {
                 let on = of(s)?;
                 let c = all.crops.get(s.crop)?;
                 let hay = match on { Use::Plough => false, Use::Meadow => true, _ => return None };
-                let state = if today { lately(*s, day) } else { usually(s, day, !hay) };
-                let gangs = ((s.ha as f64 / A_GANG_HA).round() as usize).clamp(1, GANGS);
-                let mut crop = Now { of: state, looks: looks(c), hay, own: Vec::new(), gangs };
-                if hay {
-                    if let Some(o) = order { crop.shares(o[1].iter().map(|f| (f.0, f.1 as f64)).collect()); }
-                } else {
-                    let nth = has.iter().position(|h: &(Option<usize>, Option<usize>)| h.0 == Some(i));
-                    let own = fields.iter().filter(|f| nth.is_some() && now.at(f.0) == nth).map(|f| (f.0, f.1 as f64));
-                    let mut own: Vec<(u16, f64)> = own.collect();
-                    let begins = s.part as f64 * 0.25;
-                    own.sort_by_key(|f| (((f.0 as f64 / 65535.0 + moved[0] - begins).rem_euclid(1.0) * 1.0e6) as i64, f.0));
-                    crop.shares(own);
-                }
-                Some(crop)
+                // What is only meant for next spring has not been brought in this autumn.
+                let was = if hay { Some(s.stands) } else { stood(s) };
+                let state = match (today, was) {
+                    (true, Some(part)) => lately(*s, part, day),
+                    (true, None) => *s,
+                    (false, _) => Standing { stands: match s.growth { Growth::Growing | Growth::Ripe => s.stands, _ => was.unwrap_or(1.0) }, ..usually(s, day, !hay) },
+                };
+                let round = if hay { Round::of(order.map_or_else(Vec::new, |o| o[1].iter().map(|f| (f.0, f.1 as f64)).collect()), s.ha) } else { round(&now, has.iter().position(|h| h.0 == Some(i)), s.part, moved[0], s.ha) };
+                Some(Now { of: state, looks: looks(c), hay, round })
             })
             .collect();
         Some(Year { line, day, began, crops, now, has, last, left, sown: sown / there, raw: None })
@@ -301,30 +319,32 @@ impl<'a> Year<'a> {
         let Some((here, c)) = self.plough(place).and_then(|h| Some((h, self.crops[h.crop].as_ref()?))) else {
             // It rests this year. What nobody means to sow at all has grass on it before long.
             let kept = (at * 13.7).rem_euclid(1.0) * (1.0 - self.sown);
-            let was = self.before(place);
+            let was = self.before(place, within);
             return if kept > self.sown * 0.6 && was.ink == GroundInk::Fallow { Field::flat(GroundInk::Meadow) } else { was };
         };
         // Neighbours are never quite on the same day.
         let own = ((at * 7.31).rem_euclid(1.0) as f32 - 0.5) * 0.05;
         match here.growth {
-            Growth::Sowing if within > here.gone => self.before(place),
+            Growth::Sowing if within > here.gone => self.before(place, within),
+            // Nobody came round to sowing here.
+            Growth::Growing | Growth::Ripe if within > here.sown => self.before(place, within),
             Growth::Sowing if within > here.gone - FRESH => Field::flat(GroundInk::Furrow),
             Growth::Sowing => Field::flat(GroundInk::Sown),
             Growth::Growing => c.grown((c.of.season + own * (1.0 - c.of.season)).clamp(0.0, 1.0)),
             Growth::Ripe if within > here.gone => c.grown(1.0),
             Growth::Ripe => cut(c.looks),
-            Growth::Bare => self.before(place),
+            Growth::Bare => self.before(place, within),
         }
     }
 
     /// Ground as the last crop has left it: one of this year, on the fields it has had since the year
     /// turned, or one of last year, on those it had then.
-    fn before(&self, place: u16) -> Field {
+    fn before(&self, place: u16, within: f64) -> Field {
         let this_year = self.now.at(place).and_then(|n| self.has[n].1).and_then(|l| self.left.get(l));
         let before = || self.last.at(place).and_then(|k| self.left.get(k)).filter(|l| after(self.began, l.reap) > after(self.began, self.day));
-        match this_year.or_else(before) {
-            // Weeds come, and the sheep go over it.
-            Some(l) if after(l.reap, self.day) < 80 => cut(l.looks),
+        match this_year.or_else(before).filter(|l| within <= l.round.reaches(place, l.stood)) {
+            // Weeds come, and the sheep go over it: here sooner and there later.
+            Some(l) if after(l.reap, self.day) < 60 + ((place as f64 / 65535.0 * 23.7).rem_euclid(1.0) * 50.0) as i32 => cut(l.looks),
             _ => Field::flat(GroundInk::Fallow),
         }
     }
@@ -346,22 +366,22 @@ impl<'a> Year<'a> {
     }
 }
 
-impl Now {
-    /// Shares out its fields, which come in the order in which they are worked, among its gangs. Each
-    /// gang goes over its own one after the other, and each is as long at it as the crop is in the
-    /// field.
-    fn shares(&mut self, own: Vec<(u16, f64)>) {
-        self.gangs = self.gangs.min(own.len().max(1));
+impl Round {
+    /// Shares out fields, which come in the order in which they are worked, among as many gangs as so many
+    /// hectares keep busy. Each gang goes over its own one after the other, and each is as long at it as
+    /// the crop is in the field.
+    fn of(own: Vec<(u16, f64)>, ha: f32) -> Round {
+        let gangs = ((ha as f64 / A_GANG_HA).round() as usize).clamp(1, GANGS).min(own.len().max(1));
         let whole: f64 = own.iter().map(|o| o.1).sum::<f64>().max(1.0e-9);
-        let mut lists: Vec<Vec<(u16, f64)>> = vec![Vec::new(); self.gangs];
+        let mut lists: Vec<Vec<(u16, f64)>> = vec![Vec::new(); gangs];
         let mut gone = 0.0;
         for (n, (place, wide)) in own.iter().enumerate() {
             // Every gang has a field to begin with.
-            let gang = (((gone + wide / 2.0) / whole * self.gangs as f64) as usize).min(self.gangs - 1).min(n).max((n + self.gangs).saturating_sub(own.len()));
+            let gang = (((gone + wide / 2.0) / whole * gangs as f64) as usize).min(gangs - 1).min(n).max((n + gangs).saturating_sub(own.len()));
             lists[gang].push((*place, *wide));
             gone += wide;
         }
-        self.own = lists
+        let own = lists
             .into_iter()
             .enumerate()
             .flat_map(|(gang, list)| {
@@ -376,16 +396,33 @@ impl Now {
                     .collect::<Vec<_>>()
             })
             .collect();
+        Round { own, gangs }
     }
 
-    fn here(&self, crop: usize, place: u16) -> Here {
+    fn turn(&self, place: u16) -> Turn {
         // A strip that is not sown with the rest of its field is worked when the field is in which its
         // place lies. So is ground that is seen from too far off to have fields.
         let turn = self.own.iter().min_by_key(|t| t.place.abs_diff(place)).copied().unwrap_or(Turn { place, gang: 0, from: 0.0, to: 1.0 });
-        let turn = if turn.place == place { turn } else { let at = (turn.from + turn.to) / 2.0; Turn { from: at, to: at + 0.02, ..turn } };
+        if turn.place == place { turn } else { let at = (turn.from + turn.to) / 2.0; Turn { from: at, to: at + 0.02, ..turn } }
+    }
+
+    /// How far across a field it goes, if all gangs have come so far on their rounds: nought or less where
+    /// it has not come to it, and one or more where it is past it.
+    fn reaches(&self, place: u16, round: f64) -> f64 { let t = self.turn(place); (round - t.from) / (t.to - t.from).max(1.0e-6) }
+}
+
+impl Now {
+    fn here(&self, crop: usize, place: u16) -> Here {
+        let turn = self.round.turn(place);
         let wide = (turn.to - turn.from).max(1.0e-6);
-        let days = match self.of.growth { Growth::Sowing => SOWN_IN, _ => REAPED_IN } as f64 * wide;
-        Here { crop, growth: self.of.growth, gone: (self.of.done as f64 - turn.from) / wide, days, gang: turn.gang, gangs: self.gangs }
+        let (done, stands) = (self.of.done as f64, self.of.stands as f64);
+        // Only what stands is brought in, and in as many days as if it were all.
+        let (come, days, sown) = match self.of.growth {
+            Growth::Sowing => (done, SOWN_IN as f64 * wide, 1.0),
+            Growth::Ripe => (done * stands, REAPED_IN as f64 * wide / stands.max(0.01), stands),
+            Growth::Growing | Growth::Bare => (done, REAPED_IN as f64 * wide, stands),
+        };
+        Here { crop, growth: self.of.growth, gone: (come - turn.from) / wide, days, sown: ((sown - turn.from) / wide).clamp(0.0, 1.0), gang: turn.gang, gangs: self.round.gangs }
     }
 
     /// Standing, from sown to ripe.

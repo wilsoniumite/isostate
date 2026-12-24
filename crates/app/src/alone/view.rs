@@ -349,7 +349,7 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
             let l = &sight.board.tracts[t];
             let a = &sight.board.afield[t];
             eprintln!("{} tract {} held {:?} hands {} herds {:?}", written(sight.day), t.0, sight.land.tracts[t].held.iter().map(|h| (h.what, h.m2 / 10_000)).collect::<Vec<_>>(), l.hands, l.herds.iter().map(|h| (sight.facts.herds[h.0].name.clone(), h.1)).collect::<Vec<_>>());
-            for s in &a.crops { eprintln!("   {} {:?} ha {:.1} done {:.2} season {:.2} sow {} reap {} work {:?}", sight.facts.crops[s.crop].name, s.growth, s.ha, s.done, s.season, s.sow, s.reap, s.work); }
+            for s in &a.crops { eprintln!("   {} {:?} ha {:.1} stands {:.2} done {:.2} season {:.2} sow {} reap {} work {:?}", sight.facts.crops[s.crop].name, s.growth, s.ha, s.stands, s.done, s.season, s.sow, s.reap, s.work); }
             eprintln!("   felled {:.2} cleared {:.2} yard {:?}", a.felled, a.cleared, l.market.map(|m| &sight.board.yards[m]));
         }
     }

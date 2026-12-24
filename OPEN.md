@@ -319,6 +319,11 @@ well:
   no place, so nobody is seen at those either.
 * Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
   the country are gold and then stubble at once. In life hill and valley are some weeks apart.
+* Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
+  left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
+  1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
+  since 24 December: wide ground at rest, and corn on a part of it. Whether hands, teams or seed are short, or
+  the plan asks for too much, nobody has looked into.
 * The hands that pick fruit are in the ledger, some twenty on a tract for four weeks, and nobody is seen in
   an orchard: `scene/fields/work.rs` knows ploughland and meadows only.
 * A rick yard has room for six to eight ricks. A farm with more corn or hay than that shows a full yard

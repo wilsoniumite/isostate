@@ -237,6 +237,15 @@ fn stumps(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) ->
         .collect()
 }
 
+/// The work that leaves something standing on the field of a crop: what has straw is reaped, as the
+/// farms have it, and hay is made. Roots, flax and cotton leave nothing.
+fn left_by(all: &Catalogue, crop: CropId) -> Option<FarmWork> {
+    let c = all.crops.get(crop)?;
+    if c.hours.iter().any(|(w, _)| *w == facts::FieldWork::Hay) { return Some(FarmWork::Hay); }
+    let straw = all.good("straw");
+    c.gives.iter().any(|(g, _)| Some(*g) == straw).then_some(FarmWork::Reap)
+}
+
 /// Is anybody felling on a tract, so that it can be seen?
 pub(crate) fn is_felled(sight: &Sight, tract: TractId) -> bool { sight.board.afield.get(tract).is_some_and(|l| l.felled > 0.02) }
 
@@ -430,7 +439,7 @@ impl Crew<'_> {
         let with = |kind: FarmWork| yard.and_then(|y| y.with[kind as usize]);
         let key = acre.key.and(0xf1e1d).and(here.crop as u64);
         let bands = acre.bands();
-        let is_on = (0.0..1.0).contains(&here.gone);
+        let is_on = (0.0..1.0).contains(&here.gone) && (here.growth != Growth::Ripe || here.gone < here.sown);
         // The band that the work has come to.
         let band = acre.rows.iter().rposition(|r| r.within <= here.gone).unwrap_or(0).min(bands - 1);
         match here.growth {
@@ -454,8 +463,8 @@ impl Crew<'_> {
                 let Some(w) = s.work[0].filter(|_| snow < 0.3 && (0.1..0.75).contains(&s.season)) else { return };
                 // They are now on one field and now on another, a week on each.
                 let week = key.and(day.0.div_euclid(7) as u64);
-                let share = (acre.m2 / 10_000.0 / s.ha.max(0.1) as f64).min(1.0) as f32;
-                let at = (unit(week, 3) * bands as f64) as usize;
+                let share = (acre.m2 * here.sown / 10_000.0 / (s.ha * s.stands).max(0.1) as f64).min(1.0) as f32;
+                let at = (unit(week, 3) * here.sown * bands as f64) as usize;
                 match self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.0) {
                     Some(team) => if count(w.teams * share * WEEDS_SEEN, unit(week, 4), 1) > 0 {
                         let v = self.vehicle(team, Load::Empty);
@@ -468,7 +477,12 @@ impl Crew<'_> {
                 }
             }
             Growth::Ripe => {
-                let Some(w) = s.work[0] else { return self.left_over(acre, here, None, FarmWork::Reap, key, of) };
+                let Some(w) = s.work[0] else {
+                    // The last of it was cut some days ago, and what was cut still stands there as
+                    // they left it.
+                    let Some(kind) = left_by(self.all, s.crop) else { return };
+                    return self.left_over(acre, here, self.team(with(kind), kind), kind, key, of);
+                };
                 let team = self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.005);
                 if is_on { self.bring_in(acre, here, year, w, team, band, key, day, of); }
                 self.left_over(acre, here, team, w.kind, key, of);
@@ -559,7 +573,7 @@ impl Crew<'_> {
         for j in 0..acre.bands() {
             let middle = acre.middle(j);
             let since = (here.gone - middle) * here.days;
-            if here.gone < middle || !days.contains(&since) || acre.odd[j] { continue; }
+            if here.gone < middle || here.sown < middle || !days.contains(&since) || acre.odd[j] { continue; }
             let (a, b) = acre.band(j);
             let long = Self::long(a);
             let n = (long / apart).floor() as usize;
@@ -711,7 +725,7 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
         let snow = snow(acre.tract);
         crew.won(acre, year.line.cleared, year.line.stumps);
         let here = match acre.what { Use::Plough => year.plough(acre.place), Use::Meadow => year.meadow(acre.place), _ => continue };
-        let Some(here) = here else {
+        let Some(here) = here.filter(|h| h.sown > 0.0 || !matches!(h.growth, Growth::Growing | Growth::Ripe)) else {
             // It rests, and whatever grazes here goes over it. A third of a pasture's grass grows on it.
             if snow > 0.4 || acre.what != Use::Plough { continue; }
             if let Some((herd, heads)) = grazes(sight, acre.tract) {
@@ -764,10 +778,10 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
 /// Beside a pasture so much grows on ground that rests (`fields::grow`).
 pub(crate) const REST_GRASS: f64 = 0.35;
 
-/// Ploughland that no crop is meant for this year.
+/// Ploughland on which nothing stands this year: no crop is meant for it, or it was not sown.
 pub(crate) fn resting_m2(sight: &Sight, tract: TractId) -> f64 {
     let all = &sight.facts;
-    let sown: f64 = sight.board.afield.get(tract).map_or(0.0, |l| l.crops.iter().filter(|s| all.crops.get(s.crop).is_some_and(|c| super::crops::stands_on(all, c) == Use::Plough)).map(|s| s.ha as f64).sum());
+    let sown: f64 = sight.board.afield.get(tract).map_or(0.0, |l| l.crops.iter().filter(|s| all.crops.get(s.crop).is_some_and(|c| super::crops::stands_on(all, c) == Use::Plough)).map(|s| (s.ha * if matches!(s.growth, Growth::Growing | Growth::Ripe) { s.stands } else { 1.0 }) as f64).sum());
     (sight.land.tracts.get(tract).map_or(0.0, |t| t.m2_of(Use::Plough) as f64) - sown * 10_000.0).max(0.0)
 }
 

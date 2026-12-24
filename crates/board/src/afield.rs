@@ -40,11 +40,13 @@ pub struct Standing {
     /// Which of the farm's parts of its land it has. Whatever comes after it there has the same, and
     /// it keeps it when another crop goes.
     pub part: u8,
-    /// Hectares that it stands on or is meant for.
+    /// Hectares that are meant for it, and the part of them on which it stands. What is not sown in its
+    /// weeks is not sown that year, and a flood takes some; where hands are short that is most of it.
     pub ha: f32,
+    pub stands: f32,
     pub growth: Growth,
-    /// The part of them that is sown, while it is being sown; that is in, while it is being
-    /// brought in.
+    /// The part of them that is sown, while it is being sown; the part of what stood that is in, while
+    /// it is being brought in.
     pub done: f32,
     /// Its own time, from sown (0) to ripe (1).
     pub season: f32,
@@ -60,7 +62,9 @@ pub struct Standing {
 pub struct Stubble {
     pub crop: CropId,
     pub part: u8,
+    /// As in [`Standing`]: what was meant for it, and the part of that on which it stood.
     pub ha: f32,
+    pub stood: f32,
     /// The day of the year from which on it was brought in.
     pub reap: u16,
 }
