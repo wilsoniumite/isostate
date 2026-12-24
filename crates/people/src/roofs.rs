@@ -527,6 +527,12 @@ pub(crate) fn by_hand(ctx: &Ctx, town: &Town) -> bool {
     !(0..=ahead).any(|m| frozen(town, (ctx.month.0 + m) % 12)) && ctx.look.board.cabins.get(town.id).is_some_and(|c| !c.is_empty())
 }
 
+/// The part of a group that has no roof when it is freezing or soon will be.
+pub(crate) fn winter_finds(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    let near = (0..2).any(|m| frozen(town, (ctx.month.0 + m) % 12));
+    if near { 1.0 - g.roofed() } else { 0.0 }
+}
+
 /// What the cold does to those who sleep in the open this month: a rate of dying in a year for somebody of
 /// twenty-five who has no roof ([`crate::dying`]).
 pub(crate) fn freezes(ctx: &Ctx, town: &Town, g: &Group) -> f64 {

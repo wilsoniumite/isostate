@@ -126,6 +126,9 @@ base::givens! { pub GIVENS:
     NO_ROOF_KILLS = 0.12, "a year", Unchecked, "from memory: of some 8,000 who wintered by the Missouri in 1846 in tents, wagons and dugouts one in ten to fifteen died in five months at five below freezing; the small and the old were most of them";
     /// How much oftener a fever strikes those who lie in the wet.
     WET_WEAKENS = 1.8, "ratio", Chosen, "a guess, from what is told of camps";
+    /// Of those who came from elsewhere and have no roof when it freezes, how many go home within the year at that
+    /// pace.
+    WINTERS_AT_HOME = 4.0, "a year", Chosen, "a guess: most of them within a quarter";
     /// How strongly a town with empty rooms draws those who have no roof, as a gain in what they live on.
     A_ROOF_DRAWS = 1.5, "share", Chosen, "a guess: nobody winters in the open for the sake of a better wage";
     /// The part of its income that a family will not go beyond for rent.

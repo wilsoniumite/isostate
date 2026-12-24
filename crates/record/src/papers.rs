@@ -228,6 +228,7 @@ fn heads(what: What) -> Option<(&'static str, u64)> {
     Some(match what {
         TownFounded => ("news.head.town_founded", 3),
         TownGone => ("news.head.town_gone", 2),
+        NoRoof => ("news.head.no_roof", 2),
         WorksOpened => ("news.head.works_opened", 3),
         WorksGrew => ("news.head.works_grew", 2),
         WorksChanged => ("news.head.works_changed", 1),

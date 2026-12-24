@@ -67,6 +67,8 @@ a key that stands twice.
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
 | a build | `within` | it is put into walls that stand, and has none of its own: flats in an old mill |
+| a build | `own_hands` | a family can put it up by itself, out of what lies on its ground. What is raw in it is fetched there, and what is made (a door, nails) is bought or done without |
+| a build | `for_oneself` | nobody builds it for others to live in |
 | a build | `high_m` | how high a bridge stands or a lock lifts |
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
