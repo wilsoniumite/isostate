@@ -149,6 +149,8 @@ struct Eye<'a> {
     woods: Vec<(u16, f64, f64)>,
     /// Which of the new things on the land he reckons with ([`crate::taking`]).
     took: Cell<u32>,
+    /// Does he look at the prices of years just now, and not at those of this spring?
+    years: Cell<bool>,
     /// Who holds the wood here.
     keeper: Keeper,
 }
@@ -203,7 +205,7 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
         patience,
         habit: prices::habit(look, farm.key, patience),
         woods: Vec::new(),
-        took: Cell::new(farm.took),
+        took: Cell::new(farm.took), years: Cell::new(false),
         keeper: keeper(f, look, i),
     };
     eye.woods = eye.good_trees();
@@ -249,7 +251,7 @@ pub(crate) fn beasts(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Beast)> {
     let (p, farm, town) = (&f.lay.place[i], &f.farms[i], f.town_of[i]);
     if p.water || farm.gone || !f.towns.get(town as usize).is_some_and(|t| t.alive) { return Vec::new(); }
     let patience = prices::patience(look, farm.key);
-    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took), keeper: f.woods[i].keeper };
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took), years: Cell::new(false), keeper: f.woods[i].keeper };
     let gate = eye.gate(town as usize, farm.road);
     (0..f.lay.herds.len()).filter_map(|h| Some((h, eye.beast(&gate, h, 0.0)?))).collect()
 }
@@ -267,7 +269,7 @@ pub(crate) fn lies(f: &Fields, look: &Look, i: usize) -> [(usize, f64); 4] {
     let town = f.town_of[i];
     if p.water || farm.gone || town == NOWHERE { return USES.map(|u| (u, 0.0)); }
     let patience = prices::patience(look, farm.key);
-    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took), keeper: f.woods[i].keeper };
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took), years: Cell::new(false), keeper: f.woods[i].keeper };
     let r = eye.reckon(town as usize, farm.road, farm.works(0.0));
     let gate = eye.gate(town as usize, farm.road);
     let area = f.ground[i].iter().sum::<f32>().max(0.1);
@@ -379,6 +381,8 @@ impl Eye<'_> {
             let own = self.habit.expects(&prices::seen(self.look, id, ware), None).map_or(town_says, Price::to_f64);
             // And a town does not pay more for all that its fields bear than it does now.
             let price = maths::sqrt(town_says.max(0.0) * own) * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
+            // By what it has brought for years, where that is asked and anybody knows it.
+            let price = if self.years.get() { self.look.board.wares[(id, ware)].slow.map(Price::to_f64).filter(|p| *p > 0.0).unwrap_or(price) } else { price };
             let (net, off) = match g.travels {
                 Travels::OnFoot => {
                     let days = (road.km / lay.walks[k]) as f64;
@@ -746,7 +750,15 @@ impl Eye<'_> {
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
         held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);
-        self.move_ground(&gate, &self.with_hay(&gate, r), &mut v, &mut g);
+        // What is sown is chosen by the prices of this spring. But who grubs up a wood or lays down a field to grass does it
+        // for ten years, and one dear summer does not pay for that. By the prices of the month a country broke up half
+        // as much ground again as it had under the plough, within eight months of its first dear bread, and had
+        // no hands left to weed what stood there.
+        self.years.set(true);
+        let far = self.reckon(r.town, r.road, self.farm.works(tilled(self.ground)));
+        let long = self.gate(r.town, r.road);
+        self.years.set(false);
+        self.move_ground(&long, &self.with_hay(&long, &far), &mut v, &mut g);
         self.stock(&gate, r, &mut v, &g);
         self.feed(&gate, r, &mut v, &g);
         self.dig(&gate, r, &mut v, &g);
