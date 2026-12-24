@@ -20,6 +20,17 @@ each in the code first: some were done by their owner in the same hour.
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
+  without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
+  offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
+  in 1750. (c) Horses in front of carriers' carts and the teams of the farms eat oats and nothing else, so a land where no oats grow
+  has them dear; coaches and posts have a second fodder. (d) A thing that is bought by councils (school laptops, scanners, carts for
+  night soil) or by families for a bench at home is no first outfit yet: `state` and `people/making.rs` buy it as they wear it out.
+  (e) A works that waits for the whole of its outfit lives on its coin meanwhile, and one that founded for servers which nobody makes shuts
+  when it has none left. (f) In a country of 1950 warm water lies in the streets of half of the towns. In history that was so in few
+  countries then: the first day goes by what would have paid by that year, and nobody was too poor in councils or coin to begin.
+  (g) The generations after 2026 (`knowing::AFTER_TODAY`) are guesses in kind as well as in number: layered solar cells, stacked chips, three steps of
+  AI models. (h) Pits under other towns are seen in plans (borax, fluorite); none was seen to open within sixteen months on the small region.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
