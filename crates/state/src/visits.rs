@@ -46,7 +46,7 @@ pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
     }
     let mut all = Sums { farms, ..Sums::default() };
     let mut rooms = vec![0.0; towns];
-    for g in look.board.groups.rows().iter().filter(|g| g.gone.is_none()) {
+    for g in look.board.groups_alive().map(|g| g.1).filter(|g| g.gone.is_none()) {
         let folk = opening.year.get(g.town.index()).and_then(|y| y.folk.iter().find(|f| f.lives == g.lives_on && f.trade == g.trade));
         let price = |good: GoodId| crate::hall::price(look, g.town, good).unwrap_or(0.0);
         let bought = folk.map_or(0.0, |f| f.uses.iter().map(|(good, n)| n * price(*good)).sum::<f64>()) * sums::heads(g);
@@ -108,7 +108,7 @@ fn students(s: &State, look: &Look) -> Table<TownId, f64> {
     let towns = look.board.towns.len();
     let mut out = Table::filled(towns, 0.0);
     let place = look.facts.good(crate::services::STUDY).map(|g| look.facts.find.good_ware[g]);
-    for g in look.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == board::LivesOn::Study) {
+    for g in look.board.groups_alive().map(|g| g.1).filter(|g| g.gone.is_none() && g.lives_on == board::LivesOn::Study) {
         if let Some(n) = out.get_mut(g.town) { *n += (g.women + g.men) as f64; }
     }
     if let Some(ware) = place {
@@ -149,7 +149,7 @@ fn farms(s: &mut State, look: &Look) {
 const HECTARE_M2: f64 = 10_000.0;
 
 fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
-    let all = look.board.groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(id, g)| (id, g.key));
+    let all = look.board.groups_alive().filter(|(_, g)| g.gone.is_none()).map(|(id, g)| (id, g.key));
     let today = s.people.today(look, MONTH, "tax day", all);
     if today.is_empty() { return; }
     // Everybody of one town reckons with the same few figures: asked for once a day.

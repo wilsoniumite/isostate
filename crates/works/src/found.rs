@@ -59,7 +59,7 @@ pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
         if living.is_empty() {
             // Only on days on which somebody needs it: who has what, town by town.
             living.resize(look.board.towns.len(), Vec::new());
-            for (id, g) in look.board.groups.iter() {
+            for (id, g) in look.board.groups_alive() {
                 if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, saved(look, id))); }
             }
         }
@@ -119,7 +119,7 @@ pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> f64 {
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
 /// the call, so everybody counts who has something saved.
 pub fn town_puts_in(look: &Look, town: TownId) -> f64 {
-    let here = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none());
+    let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
     here.map(|(id, _)| saved(look, id)).sum::<f64>() * look.given(&VENTURE)
 }
 

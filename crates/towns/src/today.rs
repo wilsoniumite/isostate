@@ -83,7 +83,7 @@ impl Today {
             let mut heads = vec![0u32; n];
             let mut kinds = vec![[0.0f64; board::LIVINGS.len()]; n];
             let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
-            for (id, g) in look.board.groups.iter() {
+            for (id, g) in look.board.groups_alive() {
                 if g.gone.is_some() || g.town.index() >= n { continue; }
                 let these = g.women + g.men + g.children;
                 heads[g.town.index()] += these;
@@ -111,7 +111,7 @@ impl Today {
                 if p.state == ProjectState::Stopped { return 0.0; }
                 (within / (p.ready - look.day).max(1) as f64).min(1.0)
             };
-            for (_, p) in look.board.projects.iter() {
+            for (_, p) in look.board.projects_alive() {
                 if matches!(p.state, ProjectState::Finished | ProjectState::GivenUp) { continue; }
                 let ProjectWhat::Homes { build, street, count, storeys, .. } = &p.what else { continue };
                 let Some(b) = look.facts.builds.get(*build) else { continue };
