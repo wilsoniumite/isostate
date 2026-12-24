@@ -49,7 +49,6 @@ fn whole(ask: &LineAsk, plan: &LinePlan) -> f64 {
 
 /// The best line with a rope at one of its ends, if there is one that is better than the best without.
 pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices, plain: Option<&LinePlan>) -> Option<LinePlan> {
-    let _step = watch!("is there a slope for a rope");
     let kind = all.way_kinds.get(ask.kind)?;
     let rope = kind.rope.filter(|r| ask.known.contains(r))?;
     if !ask.via.is_empty() { return None; }
@@ -101,7 +100,6 @@ pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, p
         let long = from.far(s.foot);
         let heading = [(s.foot.x as f64 - from.x as f64) / geo::CM_IN_M / long, (s.foot.y as f64 - from.y as f64) / geo::CM_IN_M / long];
         let on = LineAsk { from: s.foot, to: other, most: ask.most - s.guess, ..ask.clone() };
-        let _step = watch!("a line with a rope");
         let Some(rest) = look_for_from(w, land, all, &on, prices, Some((heading, long))) else { continue };
         // One that begins somewhere else, because an old line leads on, does not meet the rope.
         if rest.line.0.first().is_none_or(|f| f.far(s.foot) > 1.0) { continue; }
