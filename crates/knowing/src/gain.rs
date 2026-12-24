@@ -61,7 +61,7 @@ fn pays(k: &Knowing, look: &Look, t: TownId, id: IdeaId, skill: f64) -> Option<f
         }
         let plant = recipe.plant.map_or(&[][..], |b| &facts.builds[b].knows);
         if !others(&recipe.knows) || !others(plant) { continue; }
-        let Some((old, _)) = without(look, t, id, good) else { continue };
+        let Some(old) = without(look, t, id, good) else { continue };
         let ask = |only_run: bool| cost::RunAsk { recipe: r, town: t, runs_a_year: 0.0, size: 1.0, skill: Some(skill), but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run };
         let (Some(whole), Some(run)) = (cost::run(look, &ask(false)), cost::run(look, &ask(true))) else { continue };
         let pays = cost::Gain::of(look.givens, old, whole.each, whole.each - run.each, 0.0).pays;
@@ -77,32 +77,34 @@ fn pays(k: &Knowing, look: &Look, t: TownId, id: IdeaId, skill: f64) -> Option<f
     }
 }
 
-/// What a measure of something costs here by the best way that does without an idea, or what it is sold
-/// for if that is less.
-pub(crate) fn without(look: &Look, t: TownId, id: IdeaId, good: GoodId) -> Option<(f64, Option<RecipeId>)> {
+/// What a measure of something costs here by the best way that does without an idea, or what it is
+/// sold for if that is less: nobody lays out a furnace to undersell himself.
+fn without(look: &Look, t: TownId, id: IdeaId, good: GoodId) -> Option<f64> {
     let facts = look.facts;
     let line = &look.board.costs[(t, good)];
     let has = |r: RecipeId| {
         let r = &facts.recipes[r];
         r.knows.contains(&id) || r.plant.is_some_and(|b| facts.builds[b].knows.contains(&id))
     };
+    let sold = look.board.price(t, facts.find.good_ware[good]).map(Price::to_f64).filter(|p| *p > 0.0);
     // Mostly the cheapest way known here does without it, since nobody here knows it.
-    if let (Some(cost), Some(r)) = (line.cost, line.recipe)
-        && !has(r)
-    {
-        return Some((cost.to_f64(), Some(r)));
-    }
-    facts.find.made_by[good]
-        .iter()
-        .filter(|r| {
+    let made = match (line.cost, line.recipe) {
+        (Some(cost), Some(r)) if !has(r) => Some(cost.to_f64()),
+        _ => {
             let known = |ideas: &[IdeaId]| ideas.iter().all(|i| look.board.knows(t, *i));
-            let way = &facts.recipes[**r];
-            !has(**r) && !way.forbidden && way.main() == good && known(&way.knows) && way.plant.is_none_or(|b| known(&facts.builds[b].knows))
-        })
-        .filter_map(|r| {
-            let ask = cost::RunAsk { recipe: *r, town: t, runs_a_year: 0.0, size: 1.0, skill: None, but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false };
-            Some((*r, cost::run(look, &ask)?.each))
-        })
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-        .map(|(r, c)| (c, Some(r)))
+            let ways = facts.find.made_by[good].iter().filter(|r| {
+                let way = &facts.recipes[**r];
+                !has(**r) && !way.forbidden && way.main() == good && known(&way.knows) && way.plant.is_none_or(|b| known(&facts.builds[b].knows))
+            });
+            ways.filter_map(|r| {
+                let ask = cost::RunAsk { recipe: *r, town: t, runs_a_year: 0.0, size: 1.0, skill: None, but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false };
+                cost::run(look, &ask).map(|c| c.each)
+            })
+            .min_by(f64::total_cmp)
+        }
+    };
+    match (made, sold) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
 }
