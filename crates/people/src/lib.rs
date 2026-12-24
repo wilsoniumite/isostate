@@ -42,6 +42,7 @@
 //! drawn afresh. To market it goes when a good meets there and its turn has come for it.
 
 mod about;
+mod along;
 mod buying;
 mod cohorts;
 mod couples;
@@ -51,6 +52,7 @@ mod frontier;
 mod given;
 mod group;
 mod hours;
+mod journeys;
 mod kit;
 mod learning;
 mod lends;
@@ -531,10 +533,11 @@ impl Part for People {
 
         self.meet_new_towns(look, &kit, &ages);
         let mut moved: Vec<passing::Moved> = std::mem::take(&mut self.later);
+        let mut ended: Vec<(TownId, Option<TownId>)> = Vec::new();
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
-                Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
+                Call::TownGone { town, into } => ended.push((*town, *into)),
                 Call::District { tract, from: Some(from), to } => {
                     let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
                     let people = look.board.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64);
@@ -575,12 +578,16 @@ impl Part for People {
                 _ => {}
             }
         }
-        moved.retain(|m| m.hands > 0.0 || m.people > 0.0);
+        // Where the town itself goes all that is left of it goes at once.
+        moved.retain(|m| (m.hands > 0.0 || m.people > 0.0) && !ended.contains(&(m.from, Some(m.to))));
         let known = self.towns.len();
         self.later = moved.extract_if(.., |m| m.to.index() >= known).collect();
         if !moved.is_empty() {
             self.districts(look, &kit, &moved, tray);
         }
+        // Whoever lived on land that sells in a third town now has gone there. The others, and all
+        // who lived in the town itself, go where it went.
+        for (town, into) in ended { self.town_gone(look, town, into, tray); }
     }
 
     fn post(&self, night: &Night, board: &mut Board) {

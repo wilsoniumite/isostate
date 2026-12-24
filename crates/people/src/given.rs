@@ -47,6 +47,8 @@ base::givens! { pub GIVENS:
     LEARNS_WORTH = 0.5, "share", Chosen, "a guess: habits of spending change over some months";
     /// Weeks over which income is felt as income.
     INCOME_WEEKS = 13.0, "weeks", Chosen, "a guess: a quarter of a year";
+    /// What lasts so long is worth a journey to another town.
+    BOUGHT_SELDOM = 1.0, "years", Chosen, "design page 14: what is bought once a year, or once in a life";
     /// Weeks of bread and rent kept back before anything else is bought.
     KEEPS_BACK_WEEKS = 2.0, "weeks", Chosen, "wages come by the week and rent by the month";
     /// The part of what they have in hand that families give in a week to their own who are in need.

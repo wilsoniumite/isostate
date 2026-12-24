@@ -181,6 +181,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     if !c.stands { return; }
     c.hall.ask_for_purse(look, tray);
     c.hall.forget_ruins(look);
+    build::finds(&mut c.hall, look, &s.parish);
     c.hall.forget_lost(look);
 
     let reach = reach(s, look, t, c, force);

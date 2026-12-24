@@ -672,13 +672,22 @@ impl Shelf {
         if memory < 0.05 && !ctx.kit.goods[h].needed {
             return None;
         }
-        let mut s = Steps { price: [0.0; 4], yearly: [0.0; 4], at: [Among::default(); 4], serves: false, memory };
+        let in_vain = ctx.kit.goods[h].needed && ctx.look.board.wares.row(town).get(ctx.kit.goods[h].ware.index()).is_some_and(|l| l.lacking() > l.sold);
+        Some(Steps { memory, ..self.steps_at(ctx, h, o.price + o.haul, if in_vain { IN_VAIN } else { RUNGS }) })
+    }
+
+    /// Pounds a year for having one measure that costs so much. None where what it runs on is not for sale.
+    pub fn a_year_of(&self, ctx: &Ctx, h: usize, price: f64) -> Option<f64> { self.yearly(ctx, h, price) }
+
+    /// The same round a price that is asked somewhere else, with the way in it, at so many times that price.
+    pub fn steps_at(&self, ctx: &Ctx, h: usize, price: f64, rungs: [f64; 4]) -> Steps {
+        let o = self.offers[h];
+        let mut s = Steps { price: [0.0; 4], yearly: [0.0; 4], at: [Among::default(); 4], serves: false, memory: 1.0 };
         let main = self.main(ctx.kit, h);
         let liking = self.liking(ctx, &o, ctx.kit.goods[h].novelty);
         let others = main.map_or(Vec::new(), |(w, _)| self.beside(ctx.kit, h, w));
-        let in_vain = ctx.kit.goods[h].needed && ctx.look.board.wares.row(town).get(ctx.kit.goods[h].ware.index()).is_some_and(|l| l.lacking() > l.sold);
-        for (n, rung) in if in_vain { IN_VAIN } else { RUNGS }.into_iter().enumerate() {
-            let price = (o.price + o.haul) * rung;
+        for (n, rung) in rungs.into_iter().enumerate() {
+            let price = price * rung;
             s.price[n] = price;
             let Some((w, _)) = main else { continue };
             let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };
@@ -686,7 +695,7 @@ impl Shelf {
             s.yearly[n] = yearly;
             s.at[n] = self.among(ctx, w, unit, (liking, ctx.kit.goods[h].at_most), &others);
         }
-        Some(s)
+        s
     }
 
     /// Everything else that is on sale for the same want.

@@ -47,6 +47,10 @@ pub enum Call {
 
     // From `works`
     WorksClosed { works: WorksId, firm: FirmId, town: TownId, hands: f32, why: Said },
+    /// It has lacked so many hands for some weeks (`lacks`) beside the others it has (`all` together), and
+    /// lies out in the country. `towns` weighs a row of cottages by its gate against the wages for which people
+    /// would come from further away; the firm pays for them.
+    NeedsRooms { works: WorksId, firm: FirmId, town: TownId, lacks: f32, all: f32 },
     /// A works that somebody could buy.
     ForSale { works: WorksId, least: Coin },
 
@@ -54,6 +58,9 @@ pub enum Call {
     /// Somebody has paid for an old works that stood for sale, to make homes of it. It keeps its
     /// walls and makes nothing any more; the rooms are let in the street beside it.
     TakeWalls { works: WorksId, by: Party },
+    /// Somebody is having a market hall built in a village that sells in `town`, and so many people would
+    /// have that market nearer. Merchants who would keep a stall there say so.
+    MarketMeant { village: VillageId, town: TownId, people: u32 },
     TownFounded { town: TownId },
     TownGone { town: TownId, into: Option<TownId> },
     /// A tract sells somewhere else now. Everything in it that belongs to a town goes
@@ -61,6 +68,10 @@ pub enum Call {
     /// felled or grazed; `towns` only for land nobody works, and for all the land of a town
     /// that begins or ends.
     District { tract: TractId, from: Option<TownId>, to: TownId },
+
+    // From `trade`
+    /// A merchant means to keep a stall in the market that is being got ready in a village.
+    WouldDeal { village: VillageId, by: MerchantId },
 
     // From `knowing`
     Learnt { town: TownId, idea: IdeaId, from: Option<TownId> },
@@ -84,6 +95,11 @@ pub enum Call {
     /// So large a part of what one group holds of its town's fields goes to another: to those who
     /// come after, or to a household that takes the last of them in.
     Ground { from: GroupId, to: GroupId, share: f32 },
+    /// So large a part of a group has come under another town with the land it lives on, and is this
+    /// group there from now on: the same people in the same houses. Called on the evening on which
+    /// they hear of their new market. Whoever keeps something by group gives them their part of it:
+    /// `fields` the ground they hold, and their places on the farms, which have come along as well.
+    Along { from: GroupId, to: GroupId, town: TownId, share: f32 },
     /// Families with idle hands mean to clear free ground and live from it: as much as so many
     /// hours a year can keep. `fields` finds the place, in the country round this town.
     Claim { by: GroupId, town: TownId, hours: f32 },

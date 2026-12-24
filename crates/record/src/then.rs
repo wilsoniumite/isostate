@@ -136,7 +136,14 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let times = |n: &mut u32, of: Option<&(f64, f64)>| if let Some((was, is)) = of && *was > 0.0 { *n = (f64::from(*n) * is / was).round() as u32; };
     for l in b.groups.rows_mut() {
         if let Some(k) = l.trade { times(&mut l.at_work, at_work.get(&(l.town, k))); }
-        times(&mut l.looking, looking.get(&l.town));
+    }
+    // Shared out among them, so that they come to what is written down. Where each of a hundred groups is
+    // rounded by itself a town is a dozen people out.
+    for (t, (was, is)) in looking {
+        if was <= 0.0 { continue; }
+        let mut these: Vec<&mut board::GroupLine> = b.groups.rows_mut().iter_mut().filter(|l| l.town == t && l.looking > 0).collect();
+        let weights: Vec<f64> = these.iter().map(|l| f64::from(l.looking)).collect();
+        for (l, n) in these.iter_mut().zip(share_out(is.round() as i64, &weights)) { l.looking = n as u32; }
     }
 
     // ------------------------------------------------------------ works, firms and banks
@@ -342,6 +349,14 @@ pub const NOT_PUT_BACK: &[&str] = &[
 /// places it has there and at how many of them it differs.
 pub(crate) fn unlike(record: &Record, sight: &Sight, day: Day) -> Vec<(&'static str, usize, usize)> {
     let mut out = Vec::new();
+    // Growth is what is left when deaths and departures are taken from births and arrivals, and each of
+    // those was written down to a thousandth part. Where they nearly make up for one another what is left
+    // can be no nearer than they are.
+    let rest = |key: &str, at: At| {
+        let At::Town(t) = at else { return 0.0 };
+        let (Some(l), Some(line)) = (sight.board.living.get(t).filter(|_| key == "growth"), sight.board.towns.get(t)) else { return 0.0 };
+        0.001 * l.in_a_year[..5].iter().sum::<f32>() / line.everybody().max(1) as f32
+    };
     for (i, m) in crate::measures().iter().enumerate().filter(|m| m.1.two.is_none()) {
         let measure = MeasureId(i as u16);
         // As near as it is kept, and as near as whole people can be shared out.
@@ -357,7 +372,7 @@ pub(crate) fn unlike(record: &Record, sight: &Sight, day: Day) -> Vec<(&'static 
             if let At::Link(l) = at && sight.ways.links.get(l).is_some_and(|l| l.opened > day) { return; }
             all += 1;
             let there = record.value(crate::Figure { measure, at }, day);
-            if there.is_none_or(|t| (t - v).abs() > near(v)) && !(there.is_none() && v == 0.0) { other += 1; }
+            if there.is_none_or(|t| (t - v).abs() > near(v) + rest(m.key, at)) && !(there.is_none() && v == 0.0) { other += 1; }
         });
         if other > 0 { out.push((m.key, all, other)); }
     }
