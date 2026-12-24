@@ -175,7 +175,21 @@ fn say_month(world: &World) {
         })
         .collect();
     lines.sort_by(|a, b| b.0.total_cmp(&a.0));
-    println!("  {}  {}; {detours} ways between towns lead round the ice", written(world.today()), went.join(", "));
+    // Weeks of sale on each shelf, as they are and as the merchant means it for the winter. Every shelf counts alike.
+    let (mut laid, mut has, mut shelves) = (0.0, 0.0, 0.0);
+    for n in 0.. {
+        let who = Party::Merchant(MerchantId(n));
+        if world.books().purses_of(who).is_empty() { break; }
+        let thinks = world.thinks(who);
+        let of = |shelf: &str, what: &str| thinks.iter().find(|t| t.0 == format!("{shelf}.{what}")).map_or(0.0, |t| t.1);
+        for shelf in thinks.iter().filter_map(|t| t.0.strip_suffix(".laid")).filter(|s| of(s, "seasonal") > 0.0) {
+            let weeks = |much: f64| (much / of(shelf, "sells").max(1.0e-9)).min(52.0);
+            laid += weeks(of(shelf, "laid"));
+            has += weeks(of(shelf, "has"));
+            shelves += 1.0;
+        }
+    }
+    println!("  {}  {}; {detours} ways between towns lead round the ice; on shelves that are filled by water lie {:.1} weeks, and {:.1} are meant for the months in which it is shut", written(world.today()), went.join(", "), has / f64::max(shelves, 1.0), laid / f64::max(shelves, 1.0));
     for (_, l) in lines.iter().take(4) { println!("      {l}"); }
 }
 

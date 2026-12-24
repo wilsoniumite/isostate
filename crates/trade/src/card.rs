@@ -114,7 +114,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
             }
             for (i, s) in h.shelves.iter().enumerate() {
                 let shelf = format!("{}@{}", look.facts.goods[s.good].name, name(s.desk));
-                let figures = [("buys", f64::from(u8::from(s.buys))), ("has", h.lies(look, i)), ("road", s.road), ("sells", s.sells as f64), ("want", s.want as f64), ("lot", s.lot as f64), ("worth", s.worth as f64), ("paid", s.paid as f64), ("lead", s.lead as f64), ("laid", s.laid as f64)];
+                let figures = [("buys", f64::from(u8::from(s.buys))), ("has", h.lies(look, i)), ("road", s.road), ("sells", s.sells as f64), ("want", s.want as f64), ("lot", s.lot as f64), ("worth", s.worth as f64), ("paid", s.paid as f64), ("lead", s.lead as f64), ("laid", s.laid as f64), ("seasonal", f64::from(u8::from(s.comes.is_some())))];
                 for (k, x) in figures { out.push((format!("{shelf}.{k}"), x)); }
                 let town = h.desks[s.desk as usize].town;
                 out.push((format!("{shelf}.keeping"), crate::sack::keeping(look, &trade.common, &h.habit, town, s.good, s.worth as f64)));
