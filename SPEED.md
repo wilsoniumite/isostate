@@ -24,8 +24,9 @@ with the cuts, both built alike and run one after the other:
   (`people/src/shelf.rs`, `Wanes`). And what everything costs at nine rents is reckoned from one page.
 * **Builds** were what the processors did most of. See below.
 
-What was tried and left out: reckoning a cost anew only where something it hangs from has sunk (`matter/src/closing.rs`). In nearly every round
-nearly everything sinks, and keeping count cost what it saved.
+What was tried and left out: reckoning a cost anew only where something it hangs from has sunk (`matter/src/closing.rs`): in nearly every round
+nearly everything sinks, and keeping count cost what it saved. Leaving ways out from the start of which nobody may hear gave a fourteenth of that step and is not worth its lines. And judging a region
+only by the belt of the ball in which it lies (`planet/src/region/offer.rs`): on a ball of 350 kilometres the belt is most of it, and it took longer.
 
 Lanes lie otherwise, so marks moved with the first and the second of these commits. Held against main at the end of 1751 under four kinds of luck: people 195,100 and 195,100 (planet 7), 303,300 and 303,400
 (planet 5); deaths in 1751 4,959 and 4,928, 7,680 and 7,710; works 284 and 285, 447 and 466; wheat at 1.9 and 1.5 pounds, 1.7 and 1.7, where one kind of luck differs from another by three times;
