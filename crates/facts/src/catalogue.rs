@@ -22,6 +22,7 @@ pub struct Catalogue {
     pub materials: Table<MaterialId, Material>,
     pub trades: Table<TradeId, Trade>,
     pub wants: Table<WantId, Want>,
+    pub sicknesses: Vec<Sickness>,
     pub ideas: Table<IdeaId, Idea>,
     pub laws: Table<LawId, Law>,
     pub way_kinds: Table<WayKindId, WayKind>,
@@ -121,6 +122,8 @@ pub struct Good {
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
+    /// A metre of the pipe or wire through which it comes to the houses of a street.
+    pub laid_as: Option<BuildId>,
     pub novelty: bool,
     /// Megajoules in one measure and how hot it burns, if it is a fuel.
     pub burns: Option<Burns>,
@@ -129,9 +132,30 @@ pub struct Good {
     /// For scrap, rags and old paper: of which stuffs it is what is left, and what share by
     /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
     pub left_of: Option<(Vec<GoodId>, f64)>,
+    pub cure: Option<Cure>,
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
+}
+
+/// What heals and is no hour of anybody's. The fields mean what they do at [`crate::raw::Cure`].
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Cure { pub a_head: f64, pub by: Option<(GoodId, f64)>, pub keeps_years: f64 }
+
+/// A fever that goes about, as [`crate::raw::Sickness`] has it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sickness {
+    pub key: Key,
+    pub name: String,
+    pub often: f64,
+    pub by_water: f64,
+    /// The young, the grown, the old.
+    pub hits: [f64; 3],
+    pub safe_years: f64,
+    pub held_by: Option<GoodId>,
+    pub held_from: Option<IdeaId>,
+    pub cured_by: Option<GoodId>,
+    pub wikipedia: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -222,6 +246,8 @@ pub struct Build {
     pub rooms: f64,
     pub storeys: [u32; 2],
     pub leaks_warmth: f64,
+    /// It is put into walls that stand, and has none of its own.
+    pub within: bool,
     pub mark: Mark,
 }
 
@@ -233,6 +259,9 @@ pub struct Build {
 pub struct BuildPart {
     pub name: String,
     pub ways: Vec<PartWay>,
+    /// Walls, floors or a roof: what is left standing when everything that worked in it has been
+    /// carried out, and serves for something else.
+    pub shell: bool,
     pub grows: Grows,
     /// Years it lasts as it is usually made. What one way of making it lasts stands there.
     pub years: f64,
@@ -315,6 +344,8 @@ pub struct Trade {
     pub usual_for: Vec<Task>,
     pub school_years: f64,
     pub work_years: f64,
+    /// Of the years at school, those at a university.
+    pub study_years: f64,
     pub strength: f64,
     pub at_home: bool,
 }
@@ -432,6 +463,10 @@ pub struct Herd {
     pub good: GoodId,
     pub gives: Vec<(GoodId, f64)>,
     pub killed: Vec<(GoodId, f64)>,
+    /// What one of the young gives that is killed in its first weeks, and the share of them that
+    /// is brought up.
+    pub calf: Vec<(GoodId, f64)>,
+    pub reared: f64,
     pub eats_t: f64,
     pub grass: f64,
     pub young_a_year: f64,
@@ -440,6 +475,15 @@ pub struct Herd {
     pub limits: Limits,
     pub walks_km: f64,
     pub knows: Vec<IdeaId>,
+}
+impl Herd {
+    /// Mouths for each grown one, itself among them, when this share of the young is brought up. A
+    /// growing beast eats `young_eat` of what a grown one does. Whoever keeps a grown beast keeps
+    /// its young until they are grown, and what goes to the butcher in its first weeks lives on its
+    /// mother's milk, which is already taken off what she gives.
+    pub fn mouths(&self, reared: f64, young_eat: f64) -> f64 { 1.0 + self.young_a_year * reared * self.grown_years * young_eat }
+    /// Everything that one of them ever leaves behind, alive or dead.
+    pub fn leaves(&self) -> impl Iterator<Item = GoodId> + '_ { self.gives.iter().chain(&self.killed).chain(&self.calf).map(|g| g.0) }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

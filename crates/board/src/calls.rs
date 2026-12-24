@@ -25,6 +25,16 @@ pub enum Call {
     /// `Terms::Owned` for its part of `parts`, both on the same day.
     Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said },
 
+    /// Farmland is for sale: so much of what is worked round a town, for so much coin, and whoever
+    /// has it is paid so much rent a year by the farms there. Each group of the town decides for
+    /// itself. Whoever buys pays into `purse` and says so with [`Call::GroundSold`] on the same day;
+    /// what nobody wants stays with `by`.
+    GroundForSale { by: Party, purse: PurseId, town: TownId, m2: i64, coin: Coin, a_year: Coin, until: Day, why: Said },
+    /// So much of it has been bought and paid for. `fields` writes the rent in the new owner's name.
+    GroundSold { by: Party, to: Party, to_purse: PurseId, town: TownId, m2: i64, coin: Coin },
+    /// A lender whose loan stood on farmland and was not paid has the land for so much of the debt.
+    GroundTaken { by: Party, purse: PurseId, from: Party, town: TownId, coin: Coin },
+
     // From `building`
     /// Finished. Whoever it was for takes it over tomorrow.
     Built { project: ProjectId, for_whom: Party, what: ProjectWhat, town: TownId, site: Option<SiteId>, link: Option<LinkId>, cost: Coin },
@@ -38,6 +48,9 @@ pub enum Call {
     ForSale { works: WorksId, least: Coin },
 
     // From `towns`
+    /// Somebody has paid for an old works that stood for sale, to make homes of it. It keeps its
+    /// walls and makes nothing any more; the rooms are let in the street beside it.
+    TakeWalls { works: WorksId, by: Party },
     TownFounded { town: TownId },
     TownGone { town: TownId, into: Option<TownId> },
     /// A tract sells somewhere else now. Everything in it that belongs to a town goes
@@ -124,9 +137,12 @@ pub enum ProjectWhat {
     Public { build: BuildId, size: f32 },
     /// Drains, ditches, terraces, walls along a river.
     Ground { build: BuildId, tract: TractId, m2: i64 },
-    Dam { build: BuildId, reach: ReachId, high_m: f32 },
-    /// Pipes or wires along a town's streets.
-    Net { build: BuildId, km: f32 },
+    /// Across a river, so many metres along its line as it is written.
+    Dam { build: BuildId, reach: ReachId, along_m: f32, high_m: f32 },
+    /// Pipes or wires along a town's streets. Whoever only knows how much of it is wanted leaves the
+    /// streets out, and `building` looks for them: those next to where it lies already, and first
+    /// where most people live.
+    Net { build: BuildId, km: f32, streets: Vec<StreetId> },
     /// A hole bored to see what is below.
     Bore { at: Spot, deep_m: f32 },
 }

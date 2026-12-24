@@ -14,7 +14,7 @@ pub(crate) const LEVELS: [Level; 3] = [Level::Place, Level::Town, Level::Whole];
 pub(crate) struct Cell { pub level: Level, pub row: usize, pub col: usize }
 
 /// How many kinds of living there are.
-pub(crate) const KINDS: usize = 6;
+pub(crate) const KINDS: usize = board::LIVINGS.len();
 
 pub(crate) fn column(measure: MeasureId, level: Level) -> usize { measure.0 as usize * LEVELS.len() + level as usize }
 

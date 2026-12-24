@@ -100,6 +100,37 @@ mark = "unchecked"
 source = "Dimensions from memory of English board schools: about a square metre and a half to a child, with halls. Teachers are hired for the schooling and are not counted here."
 
 [[build]]
+key = "high_school"
+kind = "public"
+size_is = "one high school of 500 places, with a hall and rooms for science"
+parts = [
+  { key = "walls", asks = { wall_public = 2300 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 1500 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 105 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 24 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 1500, beam_floor = 120 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 420 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 140, doors_windows = 14, nails_screws = 3.6 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 58, sand_gravel = 160 }, grows = "volume", years = 50 },
+  { key = "hearths and chimneys", asks = { wall_inner = 120 }, grows = "volume", years = 80 },
+  { key = "desks, books and glasses", goods = { furniture = 16, books_newspapers = 2, glass = 0.5 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 8500, tending = 33000, judging = 2000 }
+craft = "mason"
+floor_m2 = 1500
+yard_m2 = 6000
+steepest = 0.08
+weighs_t_m2 = 3.5
+months = 18
+sizes = [0.1, 6]
+crew = { being_there = 3500, clerking = 2500, tending = 1500 }
+rooms = 500
+storeys = [2, 4]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of English county schools of about 1905: six square metres to a pupil with hall and laboratories. Between the school and the university above and below."
+
+[[build]]
 key = "university"
 kind = "public"
 size_is = "one college and its halls, for 500 students"

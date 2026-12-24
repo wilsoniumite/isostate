@@ -71,8 +71,7 @@ pub(crate) fn reap(closing: &mut Closing) {
     }
 
     for herd in facts.herds.rows().iter().filter(|h| town.knows(&h.knows) && bears(tract, &h.limits, grows)) {
-        // Whoever keeps a grown beast keeps its young until they are grown.
-        let eats = herd.eats_t * (1.0 + herd.young_a_year * herd.grown_years * look.given(&YOUNG));
+        let eats = herd.eats_t * herd.mouths(herd.reared, look.given(&YOUNG));
         let mut sum = ground(eats * herd.grass / look.given(&PASTURE).max(0.01) * rough);
         let bought = eats * (1.0 - herd.grass);
         if bought > 1e-6 {
@@ -82,7 +81,16 @@ pub(crate) fn reap(closing: &mut Closing) {
         sum += hands(closing, FarmWork::Beasts, herd.hours_a_year);
         let better = effects.times(Some(town.id), "herd.gives", Some(&herd.name));
         let mut gives: Vec<(GoodId, f64)> = herd.gives.iter().map(|(g, n)| (*g, n * better)).collect();
-        gives.push((herd.good, herd.young_a_year));
+        // A heavier beast counts for more than one of 1750.
+        let meat = effects.times(Some(town.id), "herd.meat", Some(&herd.name));
+        gives.push((herd.good, herd.young_a_year * herd.reared * meat));
+        for (good, n) in &herd.calf {
+            let n = n * herd.young_a_year * (1.0 - herd.reared) * meat;
+            match gives.iter_mut().find(|g| g.0 == *good) {
+                Some(g) => g.1 += n,
+                None => gives.push((*good, n)),
+            }
+        }
         closing.offer(&gives, false, waits(sum, herd.grown_years * 0.5), None);
 
         let beast = closing.had(herd.good);

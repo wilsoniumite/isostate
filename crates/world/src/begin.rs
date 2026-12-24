@@ -27,13 +27,14 @@ use rayon::prelude::*;
 use std::sync::Arc;
 use ways::Ways;
 
-/// How far along each piece of the work is when it begins. Only for the bar on the screen:
-/// about how the time divides when the years before are twenty.
+/// How far along each piece of the work is when it begins. Only for the bar on the screen: about how
+/// the time divided over a whole region of fourteen towns, on ten threads.
 const CUTTING: f32 = 0.0;
-const WATER: f32 = 0.12;
-const PLANNING: f32 = 0.15;
-const PRICES: f32 = 0.18;
-const OPENING: f32 = 0.19;
+const WATER: f32 = 0.29;
+const PLANNING: f32 = 0.30;
+const PRICES: f32 = 0.46;
+const OPENING: f32 = 0.93;
+/// And where years are lived beforehand they take most of the time, so all of that is no more than this.
 const LIVING: f32 = 0.22;
 
 /// Hours of common work for which a hectare of ploughland may be let in a town of the old country:
@@ -68,9 +69,12 @@ const CLOSES: usize = 10;
 const CLOSED: usize = 3;
 
 /// Whoever waits, and what they are told.
-struct Told<'a> { waiting: &'a dyn Waiting, day: Day }
+struct Told<'a> { waiting: &'a dyn Waiting, day: Day, laid_out: f32 }
 
 impl Told<'_> {
+    /// The same, by how far along the laying out is.
+    fn laying(&self, said: Said, share: f32) -> Result<(), Stopped> { self.next(said, share * self.laid_out) }
+
     /// Says what comes next. An error if nobody waits any more.
     fn next(&self, said: Said, share: f32) -> Result<(), Stopped> {
         if self.waiting.stop() {
@@ -85,16 +89,16 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     let days = beginning.years_before.max(0) * DAYS_IN_YEAR;
     // The day before the first that is lived.
     let day = beginning.eve();
-    let mut told = Told { waiting, day };
+    let mut told = Told { waiting, day, laid_out: if days > 0 { LIVING } else { 1.0 } };
 
-    told.next(Said::new("world.begin.cutting"), CUTTING)?;
+    told.laying(Said::new("world.begin.cutting"), CUTTING)?;
     let land = Land::cut(planet, region, &facts);
-    told.next(Said::new("world.begin.water"), WATER)?;
+    told.laying(Said::new("world.begin.water"), WATER)?;
     let ways = Ways::from_water(&land, &facts);
-    told.next(Said::new("world.begin.planning"), PLANNING)?;
+    told.laying(Said::new("world.begin.planning"), PLANNING)?;
     let chance = Chance::new(beginning.seed);
     let mut opening = towns::plan(&land, &ways, &facts, &givens, beginning, chance);
-    if beginning.is_later() { told.next(Said::new("world.begin.between").with(Arg::Year(beginning.as_of())), PLANNING)?; }
+    if beginning.is_later() { told.laying(Said::new("world.begin.between").with(Arg::Year(beginning.as_of())), PLANNING)?; }
     let harvest = crate::between::lived(&land, &facts, &givens, &mut opening, chance);
     // Whoever lands on empty land in a later year begins there as others did before him.
     let later = beginning.is_later() && beginning.start != board::Start::NewLand;
@@ -103,7 +107,6 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         towns::settle_later(&land, &facts, &givens, &harvest, chance, first_guess(&givens, beginning.as_of()), &[], &mut opening);
     }
 
-    told.next(Said::new("world.begin.prices"), PRICES)?;
     let towns = opening.towns.len();
     let mut world = World {
         seed: beginning.seed,
@@ -139,22 +142,25 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     if later {
         // How many hands the land needs is known only when the year has been thought through once, and
         // so is how many live in towns. Then the towns are drawn, and the plan is made for those.
-        (opening.year, opening.laid_out) = world.think_out(&opening, ROUGHLY);
-        told.next(Said::new("world.begin.moving"), PRICES + (OPENING - PRICES) * 0.5)?;
+        let half = maths::lerp(PRICES as f64, OPENING as f64, 0.4) as f32;
+        (opening.year, opening.laid_out) = world.think_out(&opening, ROUGHLY, [PRICES, half], &told)?;
+        told.laying(Said::new("world.begin.moving"), half)?;
         let (in_towns, pits) = world.who_goes_to_town(&opening);
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
         opening.year.clear();
-        told.next(Said::new("world.begin.prices"), PRICES + (OPENING - PRICES) * 0.6)?;
+        world.draw_towns(&mut opening);
+        (opening.year, opening.laid_out) = world.think_out(&opening, TRIED, [half, OPENING], &told)?;
+    } else {
+        world.draw_towns(&mut opening);
+        (opening.year, opening.laid_out) = world.think_out(&opening, TRIED, [PRICES, OPENING], &told)?;
     }
-    world.draw_towns(&mut opening);
-    (opening.year, opening.laid_out) = world.think_out(&opening, TRIED);
 
-    told.next(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
+    told.laying(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
     if beginning.is_later() {
         world.date_the_fields(&opening);
-        told.next(Said::new("world.begin.ways"), OPENING + (LIVING - OPENING) * 0.4)?;
+        told.laying(Said::new("world.begin.ways"), OPENING + (LIVING - OPENING) * 0.4)?;
         world.lay_ways_since(&opening);
     }
     world.bench.planned = std::mem::take(&mut opening.year);
@@ -222,7 +228,8 @@ impl World {
     ///
     /// What nobody can have in this country, because it does not grow in its climate or lies in no
     /// hill of it, has no price, and nobody asks for it (design page 10).
-    fn think_out(&mut self, opening: &Opening, rounds: usize) -> (Vec<board::TownYear>, board::LaidOut) {
+    fn think_out(&mut self, opening: &Opening, rounds: usize, bar: [f32; 2], told: &Told) -> Result<(Vec<board::TownYear>, board::LaidOut), Stopped> {
+        told.laying(Said::new("world.begin.prices"), bar[0])?;
         let goods = self.facts.goods.len();
         // Every sum of a day goes by one sheet of prices (`cost`). Here they are tried one after
         // another on the same day, so each trial is a night of its own, and the last of them is the
@@ -262,6 +269,7 @@ impl World {
         let caught = country.caught(&look!(self));
         let mut closed = 0;
         for tried in 0..rounds {
+            told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * tried as f32 / rounds as f32)?;
             let corn = self.put_worth(&here, &lets, &never, &fetch);
             let at_the_pit = self.put_dug(&year, opening, &fetch);
             let asks = self.asks(opening, &mut country, &wanted);
@@ -307,7 +315,7 @@ impl World {
         let asks = self.asks(opening, &mut country, &wanted);
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
-        (year.write(&look, opening, &asks.with()), country.laid_out())
+        Ok((year.write(&look, opening, &asks.with()), country.laid_out()))
     }
 
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The

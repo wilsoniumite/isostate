@@ -37,10 +37,13 @@ pub fn keeps(look: &Look, opening: &Opening) -> Vec<(Vec<PublicHouse>, Vec<(Buil
             if town.what != Market::Town { return out; }
             let hall = Hall::new(Party::Council(t), key_of(&town.name), t);
             let people = town.people as f64;
+            let round = people + town.country_people as f64;
+            let high = look.given(&HIGH_FROM);
             let reach = Reach {
                 people,
                 income: people * a_head,
-                pupils: if force.school_to > 0.0 { (people + town.country_people as f64) * of_age(look.given(&SCHOOL_FROM), force.school_to) } else { 0.0 },
+                pupils: round * of_age(look.given(&SCHOOL_FROM), force.school_to.min(high)),
+                older: round * of_age(high, force.school_to),
                 students: if students.contains(&n) { look.given(&UNIVERSITY_FOR) / 1000.0 } else { 0.0 },
                 // In a usual year one in fifty has nothing.
                 paupers: people * look.given(&POOR_SHARE),

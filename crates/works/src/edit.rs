@@ -66,6 +66,9 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let nearest = || look.board.towns_alive().min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at))).map(|t| t.0);
     let town = by_tract.or_else(nearest)?;
     let size = size.clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
+    // Falling water wants a valley: the best one near the spot that was pointed at.
+    let dam = if crate::water::is_dam(look, recipe, build) { Some(crate::water::valley_by_hand(look, town, at)?) } else { None };
+    let at = dam.as_ref().map_or(at, |d| d.lake.gate);
     let key = key_of("by hand").and(look.day.0 as i64 as u64).and(at.x as u32 as u64).and(at.y as u32 as u64);
     let mind = crate::found::mind(look, key);
     let lode = r.digs.and_then(|ore| {
@@ -82,7 +85,14 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     stand_up(all, id, recipe, build, size, 1, cost, lode, None, look);
     all.name_mine(id, look);
     first_of_its_kind(&mut all.works[id], build, size, look);
-    take_ground(all, id, at, size, recipe, build, look, tray);
+    match dam {
+        Some(d) => {
+            let town = Some(town);
+            tray.ground(Party::Works(id), crate::tag::of(crate::tag::GROUND, 0), GroundAct::Take { holder: Party::Works(id), what: SiteUse::Works, edge: d.lake.dam, gate: d.lake.gate, level_m: d.lake.level_m, town });
+            all.works[id].fills = Some((d.lake.edge, d.lake.level_m));
+        }
+        None => take_ground(all, id, at, size, recipe, build, look, tray),
+    }
     tray.tell(Happening {
         day: look.day,
         what: What::ByHand,

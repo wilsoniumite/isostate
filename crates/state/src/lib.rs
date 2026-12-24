@@ -163,7 +163,6 @@ impl State {
                 let mut keys: Vec<&str> = services::OF_OLD.to_vec();
                 // In a later year what the town has given itself since.
                 for p in &town.public { if let Some(k) = services::Service::of_build(look.facts, p.what).map(|n| services::SERVICES[n].key).filter(|k| !keys.contains(k)) { keys.push(k); } }
-                c.hall.nets = town.nets.clone();
                 s.of_old.push(build::OfOld::new(c.hall.who, town, &keys, people, 0.0));
                 if schools.contains(&i) && !opening.beginning.is_later() {
                     let students = look.given(&given::UNIVERSITY_FOR) / 1000.0;
@@ -266,6 +265,11 @@ impl State {
             match call {
                 Call::Opened { owner, purse, store } => {
                     if let Some(h) = self.hall_of(*owner) {
+                        // Whoever comes to own something in another town is given a purse there as
+                        // well. A hall hires and buys at home, and a stall takes no coin that lies in
+                        // another town, so with that purse for its own it would never hire again.
+                        let home = |p: &PurseId| look.books.get_purse(*p).is_some_and(|p| Some(p.home) == h.town);
+                        if h.purse.as_ref().is_some_and(home) && !home(purse) { continue; }
                         h.purse = Some(*purse);
                         h.store = Some(*store);
                     }

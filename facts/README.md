@@ -53,6 +53,8 @@ a key that stands twice.
 |---|---|---|
 | a good | `burns` | megajoules in one measure, how hot a furnace gets with it, its soot; for a coal also what is in it. One more fuel is one more good with this line |
 | a good | `turns` | what an engine, a wheel or a beast gives at its shaft, and what it asks for that. One more engine is one more good with this line |
+| a good | `cure` | for what heals and is no hour of anybody's: measures a year for each person of which there is any use, by whose hours it is given, and for how long it holds. What it does to deaths is said by the ideas |
+| a trade | `study_years` | how many of its years at school are at a university |
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
@@ -61,6 +63,7 @@ a key that stands twice.
 | a recipe | `spares` | trades whose work goes on without them: a car that drives itself, a mill with machine hands and no weaver. A law can keep that work for people, and then nobody may do it so. Say it wherever the same good is also made by the trade itself, by hand |
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
+| a build | `within` | it is put into walls that stand, and has none of its own: flats in an old mill |
 | a build | `high_m` | how high a bridge stands or a lock lifts |
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
@@ -83,7 +86,7 @@ head of `people/wants.toml`.
 | `goods/<family>.toml` | goods of one family, their hand recipes, helpers and plants |
 | `ask/*.toml` | recipes by property |
 | `builds/*.toml` | houses, public buildings, pieces of ways, farm and water works |
-| `people/*.toml` | trades, wants |
+| `people/*.toml` | trades, wants, sicknesses |
 | `ideas/*.toml`, `laws.toml` | |
 | `ways.toml` | kinds of way and their carriers |
 | `living/*.toml` | crops, herds, plants, animals |
@@ -127,12 +130,14 @@ this list does nothing: add it here together with the rule that reads it.
 
 | Name | `of` | Read by |
 |---|---|---|
-| `deaths.young`, `deaths.grown`, `deaths.old`, `deaths.crowding`, `births` | | people |
+| `deaths.young`, `deaths.grown`, `deaths.old`, `births` | the good by which it reaches people: a cure, an hour of `treatment` or `ward_care`. Left out: what people do for themselves once they know | people |
+| `deaths.crowding`, `water.clean` (how much of the good of clean water a main brings) | | people |
 | `learn.speed` | trade | people |
 | `home.hours` (hours the house takes) | | people |
 | `crop.yield` | crop | fields |
 | `soil.rest` (share left fallow), `soil.back` (goodness put back a year) | | fields |
-| `herd.gives` | herd | fields |
+| `herd.gives`: milk, wool, eggs | herd | fields |
+| `herd.meat`: weight at market | herd | fields |
 | `wood.grows` | | fields |
 | `find.depth_m`, `find.chance` | | knowing |
 | `idea.pace`, `idea.spread` | branch | knowing |

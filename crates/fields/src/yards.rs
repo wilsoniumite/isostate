@@ -30,6 +30,10 @@ pub struct Yard {
     /// What a run takes here: goods, and hours of each trade.
     pub takes: Vec<(GoodId, f32)>,
     pub hours: Vec<(TradeId, f32)>,
+    /// Pounds that a run costs and brings this week, and runs a day that are wanted: why it goes or
+    /// does not.
+    #[serde(skip)]
+    pub why: Vec<(&'static str, f32)>,
 }
 
 /// A day's runs. What is missing from the barn makes the run smaller; the books see to it.
@@ -47,7 +51,7 @@ pub fn run(lay: &Lay, town: TownId, tf: &TownFarm, store: StoreId, out: &mut Tra
 
 /// Share of a yard's runs for which there are hands. Farm hands do what a farm hand can,
 /// when nothing more pressing waits; other trades are hired for it.
-fn at_hand(tf: &TownFarm, y: &Yard) -> f32 {
+pub fn at_hand(tf: &TownFarm, y: &Yard) -> f32 {
     let mut least = 1.0f32;
     for (trade, _) in &y.hours {
         let wants: f32 = tf.yards.iter().flat_map(|y| y.hours.iter().map(move |h| (h, y.runs))).filter(|(h, _)| h.0 == *trade).map(|(h, runs)| h.1 * runs).sum();
@@ -152,6 +156,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
             if let Some(c) = cost.filter(|_| season) {
                 // `beside` is already off the whole; it is counted in what the run brings.
                 let whole = (c.whole + c.beside) * harder;
+                y.why = vec![("costs", whole as f32), ("brings", brings as f32), ("wanted", wants as f32), ("harder", harder as f32)];
                 if whole < brings {
                     let most = size * recipe.runs_a_year / if yard.lends == Lends::Frost { 60.0 } else { 300.0 };
                     let mut runs = most.min(wants);

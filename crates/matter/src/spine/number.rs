@@ -12,8 +12,8 @@ use super::{fold, hands, lodes};
 use crate::burning;
 use base::*;
 use facts::{
-    Animal, Build, BuildPart, Burns, Carrier, Catalogue, Crop, FieldWork, Good, Helper, Herd, Here, Hours, Idea, Law, LawAnswer,
-    Material, Medium, Ore, PartWay, Plant, Recipe, Rock, Task, Trade, Turns, Want, WayKind, load, raw,
+    Animal, Build, BuildPart, Burns, Carrier, Catalogue, Crop, Cure, FieldWork, Good, Helper, Herd, Here, Hours, Idea, Law, LawAnswer,
+    Material, Medium, Ore, PartWay, Plant, Recipe, Rock, Sickness, Task, Trade, Turns, Want, WayKind, load, raw,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,6 +40,8 @@ pub(crate) fn number(making: Making<'_>) -> (Catalogue, BTreeSet<(String, String
     let mut all = Catalogue { gravity: here.gravity, air: here.air, ..Default::default() };
     all.goods = sorted(goods, |g| g.key.clone(), |g| good(&g, &keys));
     all.materials = sorted(&file.material, |m| m.key.clone(), |m| material(m, &keys));
+    all.sicknesses = file.sickness.iter().map(|s| sickness(s, &keys)).collect();
+    all.sicknesses.sort_by(|a, b| a.name.cmp(&b.name));
     all.trades = sorted(&file.trade, |t| t.key.clone(), trade);
     all.wants = sorted(&file.want, |w| (w.order, w.key.clone()), want);
     all.builds = sorted(builds, |b| b.raw.key.clone(), |b| build(&b, &keys));
@@ -219,6 +221,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         lasts_years: g.lasts_years,
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),
+        laid_as: g.laid_as.as_ref().and_then(|b| keys.builds.get(b)).copied(),
         novelty: g.novelty,
         burns: burning::burns(g),
         turns: g.turns.as_ref().map(|t| Turns {
@@ -232,6 +235,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
             upkeep_share: t.upkeep_share,
         }),
         left_of: g.left_of.as_ref().map(|l| (keys.good_list(&l.of), l.saved.clamp(0.0, 1.0))),
+        cure: g.cure.as_ref().map(|c| Cure { a_head: c.a_head, by: c.by.as_ref().and_then(|key| Some((*keys.goods.get(key)?, c.by_a_head))), keeps_years: c.keeps_years }),
         common: g.common,
         wikipedia: g.wikipedia.clone(),
         mark: load::honest(g.mark, &g.source),
@@ -333,7 +337,7 @@ fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {
                     knows: keys.idea_list(&way.knows),
                 }
             });
-            BuildPart { name: part.name.clone(), ways: ways.collect(), grows: part.grows, years: part.years }
+            BuildPart { name: part.name.clone(), ways: ways.collect(), shell: part.shell, grows: part.grows, years: part.years }
         })
         .collect();
     Build {
@@ -356,6 +360,7 @@ fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {
         rooms: r.rooms,
         storeys: if r.storeys[1] > 0 { r.storeys } else { [1, 1] },
         leaks_warmth: r.leaks_warmth,
+        within: r.within,
         mark: load::honest(r.mark, &r.source),
     }
 }
@@ -466,6 +471,7 @@ fn trade(t: &raw::Trade) -> Trade {
         usual_for: t.usual_for.clone(),
         school_years: t.school_years,
         work_years: t.work_years,
+        study_years: t.study_years,
         strength: t.strength,
         at_home: t.at_home,
     }
@@ -484,6 +490,22 @@ fn want(w: &raw::Want) -> Want {
         young: w.young,
         old: w.old,
         swaps: w.swaps,
+    }
+}
+
+fn sickness(s: &raw::Sickness, keys: &Keys) -> Sickness {
+    let good = |key: &Option<String>| key.as_ref().and_then(|k| keys.goods.get(k).copied());
+    Sickness {
+        key: key_of(&s.key),
+        name: s.key.clone(),
+        often: s.often,
+        by_water: s.by_water.clamp(0.0, 1.0),
+        hits: [s.young, s.grown, s.old],
+        safe_years: s.safe_years,
+        held_by: good(&s.held_by),
+        held_from: s.held_from.as_ref().and_then(|k| keys.ideas.get(k).copied()),
+        cured_by: good(&s.cured_by),
+        wikipedia: s.wikipedia.clone(),
     }
 }
 
@@ -609,6 +631,8 @@ fn herd(h: &raw::Herd, keys: &Keys) -> Herd {
         good: keys.goods.get(&h.good).copied().unwrap_or(GoodId(0)),
         gives: keys.goods(&h.gives),
         killed: keys.goods(&h.killed),
+        calf: keys.goods(&h.calf),
+        reared: if h.reared > 0.0 && !h.calf.is_empty() { h.reared.min(1.0) } else { 1.0 },
         eats_t: h.eats_t,
         grass: h.grass,
         young_a_year: h.young_a_year,

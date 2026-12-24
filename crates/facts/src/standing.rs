@@ -44,6 +44,7 @@ pub fn standing(file: &File) -> Standing {
         sift(&mut file.helper, &mut set_aside, |h, _| helper(h, &names));
         sift(&mut file.trade, &mut set_aside, |t, _| trade(t));
         sift(&mut file.want, &mut set_aside, |w, _| want(w));
+        sift(&mut file.sickness, &mut set_aside, |s, lost| sickness(s, &names, lost));
         sift(&mut file.idea, &mut set_aside, |i, lost| idea(i, &names, lost));
         sift(&mut file.law, &mut set_aside, law);
         sift(&mut file.way, &mut set_aside, |w, lost| way(w, &names, lost));
@@ -248,6 +249,11 @@ fn good(g: &mut raw::Good, names: &Names, lost: &mut Vec<String>) -> Stands {
         ("lasts_years", g.lasts_years),
     ])?;
     names.keep_lines("want", &mut g.serves, "its use for", lost);
+    if let Some(cure) = &mut g.cure
+        && let Some(key) = cure.by.take_if(|key| !names.has("good", key))
+    {
+        lost.push(format!("whoever gives it, \"{key}\": there is no such good"));
+    }
     // What cannot be used at home without a thing that nobody has serves nobody there. It can
     // still be sold to whoever makes something of it.
     let asks: Vec<String> = g.needs_at_home.iter().chain(g.uses.keys()).filter(|key| !names.has("good", key)).cloned().collect();
@@ -257,6 +263,9 @@ fn good(g: &mut raw::Good, names: &Names, lost: &mut Vec<String>) -> Stands {
         lost.push(format!("{served}, which asks for {}, and there is no such good", asks.join(", ")));
         g.needs_at_home.retain(|key| names.has("good", key));
         g.uses.retain(|key, _| names.has("good", key));
+    }
+    if let Some(build) = g.laid_as.take_if(|b| !names.has("build", b)) {
+        lost.push(format!("what it is led through, for there is no build called {build}"));
     }
     if let Some(turns) = &mut g.turns
         && let Err(why) = names.any_of("good", &mut turns.feed, "what turns it", lost)
@@ -407,7 +416,19 @@ fn trade(t: &raw::Trade) -> Stands {
     if !t.does.values().any(|d| *d > 0.0) {
         return Err("it can do nothing".to_string());
     }
-    none_below(&[("school_years", t.school_years), ("work_years", t.work_years)])
+    none_below(&[("school_years", t.school_years), ("work_years", t.work_years), ("study_years", t.study_years)])?;
+    if t.study_years > t.school_years { Err("it studies for longer than it is at school".to_string()) } else { Ok(()) }
+}
+
+fn sickness(s: &mut raw::Sickness, names: &Names, lost: &mut Vec<String>) -> Stands {
+    for (what, good) in [("what keeps from it", &mut s.held_by), ("what cures it", &mut s.cured_by)] {
+        if let Some(key) = good.take_if(|key| !names.has("good", key)) {
+            lost.push(format!("{what}, \"{key}\": there is no such good"));
+        }
+    }
+    // Without the idea the good would work from the first day.
+    if s.held_from.as_ref().is_some_and(|key| !names.has("idea", key)) { s.held_by = None; }
+    none_below(&[("often", s.often), ("by_water", s.by_water), ("young", s.young), ("grown", s.grown), ("old", s.old), ("safe_years", s.safe_years)])
 }
 
 fn want(w: &raw::Want) -> Stands {
@@ -536,7 +557,7 @@ fn crop(c: &mut raw::Crop, names: &Names, lost: &mut Vec<String>) -> Stands {
 fn herd(h: &mut raw::Herd, names: &Names, lost: &mut Vec<String>) -> Stands {
     names.need("good", [&h.good])?;
     names.need("idea", &h.knows)?;
-    for gives in [&mut h.gives, &mut h.killed] {
+    for gives in [&mut h.gives, &mut h.killed, &mut h.calf] {
         gives.retain(|key, _| {
             let stands = key == PULL || names.has("good", key);
             if !stands {

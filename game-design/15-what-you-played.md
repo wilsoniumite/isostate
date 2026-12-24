@@ -89,7 +89,7 @@ Every word in bold can be changed. Then one of yours carries it, wherever they l
 
 In 1750 you own three things and know every brick. By 1900 it is a list of 150, and you look at it with a cup of tea. Three of them glow, never more, because something there is worth your eye. The rest of this is on [page 18](18-habits-of-the-house.md).
 
-**What there are few of stays yours to the end:** the first canal, twenty railways, one long tunnel, the first air route. Two clicks, a line, a cost, and yes.
+**What there are few of stays yours to the end:** the first canal, twenty railways, one long tunnel, the first air route. You click the line out over the land, point by point, and watch the viaducts appear ([22](22-the-first-clicks.md)).
 
 ## Laws
 
@@ -118,14 +118,14 @@ It already lets a player set a works down anywhere, and choose two towns to join
 - **Several towns seen as one place.** A small job.
 - **The gift.** Every works has a skill of its own that it could hang on.
 
-## Click it
+## You clicked it
 
-There is a [sketch of the round](sketch/the-marlows.html): one file, open it in a browser. The map, the trade of the towns you choose, building, who pays, January, and *always*. Nothing in it is simulated, and it says so. But the furnace that pays only where Judith lives is truly in its sums.
+There is a [sketch of the round](sketch/the-marlows.html): one file, open it in a browser. You pressed January once and stopped, because it is the *land* that makes you want to touch anything. What follows from that stands on [page 22](22-the-first-clicks.md): every book open from the start, a row of notices that is also the tutorial, and laying a line yourself.
 
 ## What I would do next
 
 1. **Count the gaps** in a living region, as soon as regions live long enough. (In the last finished runs the number of works fell by a third or more in four years, so today it would measure a collapse.) Each January: how many things are there that one of your four purses could pay for, and that stay open longer than a year, and why? How many more with this gift or that? Three at any time is a game. None is a spectator sport. The three is my guess.
-2. **After 1.0, the sandbox with a purse** and one gift. The same map and the same clicks, but one family pays for them, owns what it built, and can lose it. No council, no traits, no rivals. If that is fun for an evening, everything else has something to stand on.
+2. **After 1.0, the sandbox with a purse** and one gift. The same map and the same clicks, but one family pays for them, owns what it built, and can lose it. Laying a line with pegs, the row of notices and the open books belong in it from the start. No council, no traits, no rivals. If that is fun for an evening, everything else has something to stand on.
 3. Then the family, together with new ways, and then habits.
 4. Then laws, and the others.
 

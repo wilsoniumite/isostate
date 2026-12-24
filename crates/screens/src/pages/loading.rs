@@ -23,6 +23,8 @@ pub(crate) struct Coming {
     surprise: Option<super::surprise::Asked>,
     /// Play as soon as it is there: a new game does, an opened one stands as it was left.
     plays: bool,
+    /// Years that a new game lives unseen before its first day.
+    years_before: i32,
     /// Seconds since everything was ready, while the view goes down.
     down: f32,
 }
@@ -36,6 +38,7 @@ impl State {
         self.globe.hold_region(Some(game.region.clone()));
         self.behind.run = None;
         let folder = self.shelf.room_for(&game.name);
+        let years_before = game.beginning.years_before;
         self.coming = Some(Coming {
             region: Some(game.region.clone()),
             name: game.name.clone(),
@@ -44,6 +47,7 @@ impl State {
             run: None,
             surprise,
             plays: true,
+            years_before,
             down: 0.0,
         });
         self.at = Where::Loading;
@@ -62,6 +66,7 @@ impl State {
             name,
             surprise: None,
             plays: false,
+            years_before: 0,
             down: 0.0,
         });
         self.at = Where::Loading;
@@ -148,10 +153,14 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     };
     let name = if coming.name.is_empty() { st.w("loading.game") } else { coming.name.clone() };
     let mut kids = vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)];
-    // A new game takes some minutes to be ready, and whoever waits wants to know for what.
+    // A new game takes a while to be ready, and whoever waits wants to know for what.
     if coming.plays {
         let begins = coming.run.as_ref().map(|r| r.game.beginning.clone()).unwrap_or_default();
-        kids.push(faint(st.say(&if begins.is_later() { Said::new("loading.why.later").with(Arg::Year(begins.year)) } else { Said::new("loading.why").with(Arg::Number(f64::from(begins.years_before), Unit::Count)) })));
+        kids.push(faint(match coming.years_before {
+            _ if begins.is_later() => st.say(&Said::new("loading.why.later").with(Arg::Year(begins.year))),
+            ..1 => st.w("loading.why"),
+            years => st.say(&Said::new("loading.why.years").with(Arg::Number(f64::from(years), Unit::Count))),
+        }));
     }
     let k = st.settings.text.max(1.0);
     let mut at = st.middle(460.0 * k.sqrt(), (if coming.plays { 148.0 } else { 104.0 }) * k);

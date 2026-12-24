@@ -1,5 +1,7 @@
 //! What is given about towns, streets and houses and does not follow from anything else.
 
+pub use cost::given::{TOWN_TRIPS, WALKS_KMH};
+
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a
     // town and ends one.
@@ -28,8 +30,6 @@ base::givens! { pub GIVENS:
     /// The same two for whoever lives from a works or a pit, and buys all their bread.
     WORKS_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
     WORKS_TONNES = 1.0, "t a year", Unchecked, "half a tonne of food, the rest fuel, beer, cloth and iron";
-    /// How fast people walk on a dirt road.
-    WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
     /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
     CART_HOURS = 1.6, "h/t km", WorkedOut, "what `trade` makes of facts/ways.toml on the first day: three quarters of a carter to 0.4 t at 2.9 km an hour, paid for idle days as well, 1.1; the rest is the horse, the cart and his keep";
     /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
@@ -201,8 +201,6 @@ base::givens! { pub GIVENS:
     LEADS_NOWHERE = 0.4, "share", Chosen, "a guess: about two in five streets of an estate of the 1960s";
     /// Years in which a town is young, and lays out its streets by a plan.
     YOUNG_YEARS = 60.0, "years", Chosen, "a guess: two generations";
-    /// Journeys to work, market and school in a year, for each head in a town.
-    TOWN_TRIPS = 300.0, "journeys a head a year", Unchecked, "most days one, there and back";
     /// Share of the days' journeys that go to the shops, the school and the church in the
     /// middle, wherever people work.
     TO_THE_MIDDLE = 0.33, "share", Unchecked, "travel surveys: a third to a half of journeys are for work";
@@ -221,4 +219,14 @@ base::givens! { pub GIVENS:
     // Ground
     /// Years for which ground under a works is let.
     LEASE_YEARS = 21.0, "years", Unchecked, "leases of 21 years were usual in English mill towns; 99 for whole estates";
+
+    // Old walls
+    /// Years after which a works that stands cold is looked at as walls and nothing else.
+    LEFT_COLD = 1.0, "years", Chosen, "a guess: until then its owner hopes to light it again";
+    /// Of the floor of an old works, the part that goes to stairs and passages beside each flat.
+    STAIRS = 0.25, "share", Unchecked, "from memory of blocks with a passage down the middle";
+    /// Metres to a street to which a door can be made.
+    NEXT_DOOR_M = 400.0, "m", Chosen, "a guess";
+    /// Years that old walls last once people live in them and mend them.
+    OLD_WALLS = 60.0, "years", Chosen, "a guess: as long as anybody reckons";
 }

@@ -21,7 +21,9 @@ pub struct Beginning {
     /// People may come by sea.
     pub settlers: bool,
     pub seed: u64,
-    /// Years lived before the first day, unseen.
+    /// Years lived before the first day, unseen. Usually none: the plan of the first day is a country
+    /// that has fed and clothed itself for centuries, so there is nothing left for them to put right,
+    /// and whoever begins a game wants to see it. `iso-run ... --before YEARS` asks for some.
     pub years_before: i32,
     /// The year in which it opens. A country of a later year than the first of the calendar is a
     /// guess at how it would stand ([`Past`]), and the player is told so; the honest history is the
@@ -42,7 +44,7 @@ impl Beginning {
 
 impl Default for Beginning {
     fn default() -> Self {
-        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 20, year: calendar::FIRST_YEAR }
+        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 0, year: calendar::FIRST_YEAR }
     }
 }
 

@@ -34,6 +34,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
 
     open_gates(ctx, town, g, &stock, homes);
+    pay_for_pipes(ctx, town, g, homes, tray);
 
     // How far the lamps have current and the horses hay.
     let mut taken = vec![0.0f64; kit.goods.len()];
@@ -81,6 +82,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
         taken[h] += stock[h] * (WEEK / k.lasts).min(1.0);
     }
+
+    crate::cures::week(ctx, g, &stock, &mut taken);
 
     let fill = crate::own::fill(ctx, g);
     // What is left of each want is eaten, burnt or worn, as far as it is there.
@@ -185,6 +188,58 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
 }
 
+/// What stood in the larders of the low streets when the river came in is spoiled, and of all homes
+/// of the town each group has its share of those: whoever has little has it on the ground floor.
+pub(crate) fn wet_larders(ctx: &Ctx, town: TownId, groups: &[Group], tray: &mut Tray) {
+    let look = &ctx.look;
+    let rooms = |s: StreetId| look.land.streets[s].houses.iter().map(|h| look.facts.builds[h.build].rooms * h.count as f64).sum::<f64>();
+    for f in look.board.floods.iter().filter(|f| f.is_just_over(ctx.day) && !f.held) {
+        let low: f64 = cost::low_streets(look, f.reach, f.peak_m as f64)
+            .into_iter()
+            .filter(|l| l.town == Some(town) && look.board.walled(f.reach, l.along_m, l.left) < f.peak_m)
+            .map(|l| rooms(l.what) * l.deep_m.min(1.0))
+            .sum();
+        let all = look.board.towns.get(town).map_or(0.0, |t| t.rooms as f64);
+        if low <= 0.0 || all <= 0.0 { continue; }
+        for g in groups {
+            let Some(store) = g.store else { continue };
+            let share = (low / all).min(1.0) * ctx.given(&LARDER_WET);
+            let eaten = |good: GoodId| ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].lasts <= 0.0 && ctx.kit.goods[h].serves.iter().any(|(w, _)| Some(*w) == ctx.kit.food));
+            let takes: Vec<(GoodId, Amount)> = look.books.store(store).goods.iter().filter(|(good, _)| eaten(*good)).map(|(good, a)| (*good, a.share(share))).filter(|x| x.1.is_some()).collect();
+            if !takes.is_empty() { tray.book(g.party(), TAG_USE, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled }); }
+        }
+    }
+}
+
+/// Of the homes of a group, the share before whose door the pipe or the wire for a good lies, and
+/// the share of those that would give so much a year for being joined. None for what nobody has
+/// to lay in a street.
+fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)> {
+    let build = ctx.look.facts.goods[good].laid_as?;
+    let Some(led) = ctx.look.board.led(town.id, build) else { return Some((0.0, 0.0)) };
+    let out = ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+    let reach = led.reach[0] as f64 * (1.0 - out) + led.reach[1] as f64 * out;
+    Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.homes().max(1e-6), led.charge as f64)))
+}
+
+/// What a group pays this week for being joined: by the home and by the pipe, to whoever owns it.
+fn pay_for_pipes(ctx: &Ctx, town: &Town, g: &Group, homes: f64, tray: &mut Tray) {
+    let Some(from) = g.purse else { return };
+    let mut paid: Vec<BuildId> = Vec::new();
+    for (n, gate) in ctx.kit.gates.iter().enumerate() {
+        let Gate::Joined(h) = *gate else { continue };
+        let Some(build) = ctx.look.facts.goods[ctx.kit.goods[h as usize].good].laid_as else { continue };
+        if g.gates[n] <= 0.0 || paid.contains(&build) { continue; }
+        let Some(led) = ctx.look.board.led(town.id, build).filter(|l| l.charge > 0.0) else { continue };
+        // The home is joined once to a pipe, whatever comes through it.
+        paid.push(build);
+        let books = ctx.look.books;
+        let to = books.purses_of(led.owner).into_iter().filter(|p| !books.purse(*p).closed).max_by_key(|p| (books.purse(*p).home == town.id, std::cmp::Reverse(*p)));
+        let coin = Coin::from_f64(homes * g.gates[n] as f64 * led.charge as f64 * WEEK);
+        if let Some(to) = to && coin.is_some() { tray.book(g.party(), TAG_USE, BookAct::Pay { from, to, most: coin, why: Why::Toll }); }
+    }
+}
+
 /// A fuel wants its stove and a lamp its wire. A stove is bought like any other thing; a
 /// pipe or a wire is led into more homes every month once something comes through it, into
 /// those of the better off first.
@@ -194,9 +249,12 @@ fn open_gates(ctx: &Ctx, town: &Town, g: &mut Group, stock: &[f64], homes: f64) 
         match *gate {
             Gate::Own(h) => g.gates[n] = (stock[h as usize] / homes).min(1.0) as f32,
             Gate::Joined(h) => {
-                let years = if town.shelf.offers[h as usize].sure > 0.0 { ctx.given(&JOINS_YEARS) } else { ctx.given(&UNJOINS_YEARS) };
-                let to = if town.shelf.offers[h as usize].sure > 0.0 { g.wealthy() } else { 0.0 };
-                if to > g.gates[n] as f64 || town.shelf.offers[h as usize].sure <= 0.0 {
+                // Only where it lies before the door, and only those who would pay for being joined.
+                let lies = led_to(ctx, town, g, kit.goods[h as usize].good);
+                let flows = town.shelf.offers[h as usize].sure > 0.0 && lies.is_none_or(|l| l.0 > 0.0);
+                let years = if flows { ctx.given(&JOINS_YEARS) } else { ctx.given(&UNJOINS_YEARS) };
+                let to = if flows { lies.map_or(g.wealthy(), |(reach, pays)| g.wealthy() * reach * pays) } else { 0.0 };
+                if to > g.gates[n] as f64 || !flows {
                     Group::glide(&mut g.gates[n], to, years * 365.0 / 7.0);
                 }
             }

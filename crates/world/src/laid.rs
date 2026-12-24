@@ -41,7 +41,7 @@ impl World {
         let mut trays = std::mem::take(&mut self.carried);
         trays.push(Tray::new());
         let last = trays.len() - 1;
-        self.parts.building.owners_of_old(&look!(self), &mut trays[last]);
+        self.parts.building.settle_since(&look!(self), &since, &opening.towns, &mut trays[last]);
         self.quiet_evening(trays, since.year, &mut news);
         self.before = news;
     }

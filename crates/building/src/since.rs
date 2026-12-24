@@ -188,7 +188,7 @@ impl Building {
     }
 
     /// The company that would have laid it: one that has a line of the kind at one of its ends, or a new
-    /// one. Its purse is opened tonight, and those who live from property own it ([`Self::owners_of_old`]).
+    /// one. Its purse is opened tonight, and those who live from property own it ([`Self::settle_since`]).
     fn company_of_old(&mut self, look: &Look, home: TownId, medium: Medium, leg: &Leg, tray: &mut Tray) -> Party {
         let near = |c: &Company| c.medium == medium && (leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| leg.towns.contains(t))));
         if let Some(c) = self.companies.iter().find(|c| near(c)) { return c.party(); }
@@ -220,10 +220,11 @@ impl Building {
         Party::Project(id)
     }
 
-    /// When all lies there: every company belongs to those who live from what they own in the towns along
+    /// When all lies there: what is led through the streets is, and every company belongs to those who live from what they own in the towns along
     /// its lines, to each by what is in his purse.
-    pub fn owners_of_old(&mut self, look: &Look, tray: &mut Tray) {
+    pub fn settle_since(&mut self, look: &Look, since: &Since, towns: &[board::FirstTown], tray: &mut Tray) {
         self.live.clear();
+        self.nets_of_old(look, towns, &|ideas| ideas.iter().filter_map(|i| since.ideas.get(*i).copied().flatten()).max().unwrap_or(calendar::FIRST_YEAR));
         for c in &self.companies {
             let Some(purse) = c.purse else { continue };
             if !look.books.owners(c.party()).is_empty() { continue; }

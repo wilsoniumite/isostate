@@ -5,22 +5,43 @@ diorama. The player makes a planet, picks a piece of it, and watches farms, town
 works and railways come out of the ground. Nothing on the map is placed by a script: each
 thing is there because somebody in the region chose it, for a reason the player can find.
 
-Designed by Stella. The plants, the animals and the living land are by Lexi. The program is
+> **This is a new game.** It was written from its first line on in December 2026, and from version
+> 0.11 on it stands in the place of the earlier one. Nothing of that is lost: its source is on the
+> branch [`first-version`](../../tree/first-version), and its versions 0.1 to 0.10 are on the
+> [releases page](../../releases) as before. Games saved in one do not open in the other.
+
+![Ochremouth in May 1750: a harbour town with red roofs at the mouth of a river, hedged meadows, orchards and striped fields round it](assets/pictures/a-harbour-town-1750.jpg)
+
+Designed by Stella. The plants, the animals and the living land are by Lexi. Claude, an AI model,
+wrote nearly all of the program and most of the words, from Stella's designs and under her direction.
+No picture comes from an image generator: every house, tree and train is put together by rules.
+Nothing is written or drawn by a model while you play, and the game needs no connection. It is
 written in Rust, without a game engine.
+
+## To play
+
+Take the newest version from the [releases page](../../releases), unpack it and start the program in
+it. The page says for which computers there is one. A graphics card that can do Vulkan, Metal or
+Direct3D 12 is needed. The program is not signed, so Windows will warn of an unknown publisher:
+**More info**, then **Run anyway**.
+
+![A planet with a region chosen on it, its climates and what lies in its ground](assets/pictures/a-planet-and-a-region.jpg)
+
+![The first day in Taronmeet, with a few questions one might ask](assets/pictures/the-first-day.jpg)
 
 ## How it stands
 
-**It compiles, lives and draws, and it is not a game to play yet.** The whole program was written
-in one go from the design pages in December 2026, first compiled on the 22nd, and lived its first
-year the same evening. Towns, land, houses, markets, works, banks and screens are there and can be
-looked at. Some pieces are missing still (`ROADMAP.md` keeps the list), and until they are in, no
-number is fitted: a country of today opens well and starves within a few years.
+Early, and open about it. A planet forms before your eyes, a region opens within a minute or so, and
+towns, land, houses, markets, works, banks, laws and ways are all there to be looked into. What is
+not right yet:
 
-Not here yet:
-
-- **Recorded sounds.** Every sound is put together by rules, and nobody has listened to them yet.
-  A recorded file with the same name takes the place of the made one.
-- **The physics screen,** which is meant to come last of all.
+- **The country shrinks,** by a fifth in the first twelve years and two fifths in seventeen, and half
+  of the hands have no work. So the first decades are the ones to play now. No number has been fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
+- **Nobody has played through to the later centuries yet.** Railways, current and motorways are
+  written and were looked at one by one.
+- **It is slow.** A year of a whole region takes about a minute at full speed, and one of a smaller
+  region several times less.
+- **Every sound is put together by rules,** and nobody has listened to all of them.
 
 ## Running it
 
@@ -150,7 +171,10 @@ Whoever is going to write something also reads `BUILDERS.md`, and for the facts
 
 ## Whose it is
 
-`crates/drawn` holds the drawn houses, works, trains, plants and animals of the earlier version,
-by the Isolated State authors. They may be used under the [MIT licence](crates/drawn/LICENSE-MIT)
-or the [Apache Licence 2.0](crates/drawn/LICENSE-APACHE), whichever one prefers. The plants, the
-animals and the living land are by Lexi. The font is Fredoka, under its own licence in `fonts/`.
+Everything here may be used under the [MIT licence](LICENSE-MIT) or the
+[Apache Licence 2.0](LICENSE-APACHE), whichever one prefers, as the earlier version could. The name
+Isolated State is not part of that: a version of your own that you pass on should carry another name.
+
+`crates/drawn` holds the drawn houses, works, trains, plants and animals of the earlier version, by the
+Isolated State authors. The plants, the animals and the living land are by Lexi. The font is Fredoka,
+under its own licence in `fonts/`.

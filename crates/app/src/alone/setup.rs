@@ -38,7 +38,7 @@ macro_rules! setup_help {
     --luck N            another run of luck on the same ground (default 1)
     --from YEAR         opens in a later year than 1750, up to 2020: a guess at how a country of
                         that year stands, since nobody has lived the years before
-    --before YEARS      lived unseen before the first day (default 20)
+    --before YEARS      lived unseen before the first day (default 0)
     --given KEY=VALUE   changes a given number. Can be given several times
 "
     };
