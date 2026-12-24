@@ -52,7 +52,7 @@ use base::keep::Unreadable;
 use base::*;
 use board::{Board, Call, Card, Done, Door, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use books::Why;
-use facts::Ware;
+use facts::{LoanKind, Ware};
 use memory::{Bank, Hurt, Waiting};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -87,13 +87,14 @@ impl Banks {
     /// Coin that came into the tills today, and what for: interest from banks that have some of
     /// theirs, a part of what is left over in what they own, and coin of new owners. Savings
     /// and what borrowers pay back stand in the ledgers and are counted there.
-    fn paid_in(&mut self, done: &Done) {
+    fn paid_in(&mut self, look: &Look, done: &Done) {
+        let farmland = Why::Bought(look.facts.ware(Ware::Ground(facts::GroundKind::Farm)));
         let first = done.received.partition_point(|r| r.to < Party::Bank(BankId(0)));
         for r in &done.received[first..] {
             let Party::Bank(id) = r.to else { break };
             let Some(bank) = self.banks.get_mut(id) else { continue };
             match r.why {
-                Why::Interest | Why::Share => bank.earned += r.coin.to_f64(),
+                Why::Interest | Why::Share | Why::WoundUp => bank.earned += r.coin.to_f64(),
                 // The first coin of the old country comes from nobody. It was written down when
                 // it was put in.
                 Why::Founded if r.from != Party::Nobody => {
@@ -104,10 +105,9 @@ impl Banks {
                 }
                 // Something that was given up for lost comes back after all. While a house winds itself up it is
                 // its own owners who pay, and that is counted there.
-                Why::Called if bank.door == Door::Open => {
-                    bank.lost[1] -= r.coin.to_f64();
-                    bank.lost_month = (bank.lost_month - r.coin.to_f64()).max(0.0);
-                }
+                Why::Called if bank.door == Door::Open => bank.loses_on(LoanKind::Venture, -r.coin.to_f64()),
+                // The ground that it took for a debt has found a buyer. All that was owed on it was given up on that day.
+                why if why == farmland && bank.door == Door::Open => bank.loses_on(LoanKind::Safe, -r.coin.to_f64()),
                 _ => {}
             }
         }
@@ -200,7 +200,7 @@ impl Part for Banks {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
-        self.paid_in(done);
+        self.paid_in(look, done);
         self.kept(look, done);
         for (who, tag, answer) in &done.book {
             let Party::Bank(by) = who else { continue };

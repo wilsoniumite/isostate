@@ -195,16 +195,10 @@ pub fn about_km(look: &Look, town: TownId, wage: f64) -> f64 {
     (hour * wage / a.kmh as f64 + a.pays as f64).min(on_foot)
 }
 
-/// What those of a town ask for a year of a pound that they put into somebody's venture, those with much coin before the
-/// others: their patience, and what such ventures have taught them to fear. A town knows that of its own people.
+/// What those of a town ask for a year of a pound that they put into somebody's venture ([`board::LivingLine::partners_ask`]).
+/// A town knows that of its own people. Where nobody has coin, what is usual.
 pub fn partners_ask(look: &Look, town: TownId) -> f64 {
-    let (mut all, mut asks) = (0.0, 0.0);
-    for (_, g) in look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()) {
-        let coin = g.coin.to_f64().max(0.0) * g.temper.bold;
-        all += coin;
-        asks += coin * judging::asks(g.temper.patience(), g.loses[judging::On::Share as usize] as f64);
-    }
-    if all > 0.0 { asks / all } else { look.given(&WAITING) }
+    look.board.living.get(town).map(|l| l.partners_ask as f64).filter(|asks| *asks > 0.0).unwrap_or_else(|| look.given(&WAITING))
 }
 
 /// What somebody who builds asks for a year's waiting, as far as anybody else can know it. A

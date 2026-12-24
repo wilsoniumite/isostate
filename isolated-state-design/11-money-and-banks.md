@@ -19,14 +19,29 @@ It enters the cost of a thing three times: while the plant rises, while it stand
 "Fixed patience plus learned fear. That makes a lot of sense to me" (Stella, 24 Dec). She wanted it tried and not just built, so this says what is there and what was seen.
 
 - **Patience is given,** and drawn once for each person. It never changes.
-- **Fear is what he reckons to lose of a pound in a year.** He begins with what is told: attorneys say four in a thousand on a farm or a row of houses, and one in a hundred on what has yet to be built. Of a share he believes what he is promised. Then he goes by his own purse: what he had out, for how long, and what never came back. What was told him counts for as much as having had all he owns out for ten years, so twenty pounds lost frighten a widow and not a banker. What he has lived through fades over some ten years.
+- **Fear is what he reckons to lose of a pound in a year.** He begins with what is told: attorneys say four in a thousand on a farm or a row of houses, and one in a hundred on what has yet to be built. Of a share he believes what he is promised. Then he goes by his own purse: what he had out, for how long, and what never came back. What was told him counts for as much as having had all he owned out for ten years, so twenty pounds lost frighten a widow and not a banker. What he has lived through fades over some ten years.
 - **He asks for both together,** and that is his interest. Banks, neighbours who lend, buyers of shares, families that found a works, and firms that open another all reckon so, each by his own losses ([23](23-how-people-judge.md)). What others lost they do not hear yet ([22](22-who-hears-whom.md)).
 
-@@SEEN@@
+**What was seen** (24 December, ten years each, with and without the memory; `iso-run loans`). People still eat partly for nothing in these runs, so only the two columns can be held against each other, and no figure alone.
+
+| Planet 5 from 1850, the years 1855 to 1859, four kinds of luck | nobody but banks learnt | all learn |
+|---|---|---|
+| Interest on new loans, in 100 a year | 7.1 (6.2 to 8.3) | 6.8 (6.4 to 7.1) |
+| Given up for lost in a year, of 100 owed | 11.4 (6.9 to 13.4) | 5.4 (3.8 to 6.6) |
+| Coin of others put into works and banks, 1,000 pounds a year | 59 (38 to 104) | 111 (44 to 173) |
+| Plants begun in a year | 174 (135 to 225) | 236 (200 to 267) |
+
+- **While the law holds interest at five, nothing learnt shows in it.** On planet 7 from 1750 loans cost 4.9 with the memory and without it. It would have to show in how much is lent on a thing, and hardly does (`OPEN.md`).
+- **After 1854 risk has its price, but the memory of families moves it little.** Loans on what is there cost 6 to 7 in a hundred. Those on what is to be built climb from 6 to 9.5 within five years, while about a tenth of them is lost each year. Without the memory they climbed from 7 to 9, for banks had learnt before. New is where it ends: a bank asked no more than its own patience, and now asks up to what a partner would want, and partners are afraid too. Town by town a bank that has lost much asks more than one that has lost little, but losses explain only a small part of the difference.
+- **About half as much was lost, and rather more was founded.** Nobody had foreseen the second. Memory and the new end to what a bank asks came together in these runs, so which of the two did it is not known.
+- **Whether cheap loans bring a rush, and the rush a crash, is not settled.** From one year to the next nothing can be seen in runs of ten years. In one run of twenty years, made before banks looked at partners, the coin that people put into works and banks rose from 15,000 pounds in 1867 to 209,000 in 1871, stayed near 120,000 for four years while safe loans went from 6.6 to 7.5 in a hundred, and was 23,000 in 1879. A quarter as many plants were begun then as in 1871. That is one swing. Whether it comes again and again nobody has seen.
 
 **Is patience a fear as well?** Everybody might be born expecting that something goes badly wrong once in so many years, though nothing ever has. That one number would be the patience in interest (I may never see this again) and the least that anybody keeps in the larder (I may run short). **They stay two things.** Four reasons, the strongest first:
 
-@@FEAR@@
+1. **In the game it changes nothing one could see.** It was built on a branch and lived for ten years with four kinds of luck. Patience was learnt away by less than a tenth of a point out of ten, since hardly anybody has much of what he owns out with others. Only families with nearly all they own in shares came down, by up to four points, and those have the most to lose.
+2. **On paper one number does both only by luck.** Nobody ever lost by the loans that were safest, and in the 18th century people asked 3.5 in a hundred for them, prices taken off (Schmelzing 2020). Of a harvest next to nothing was carried over in Kent and nothing in Cornwall from 1600 to 1750 (Brunt and Cannon 2026, abstract only). Both can come from one fear if a month without bread hurts no more than five times what that bread costs. In the game homes bid up to eight times. Then the fear behind an empty larder is good for 2 in a hundred and no more (`comparison/toys/one-inborn-fear.py`).
+3. **In people it turns the other way.** Whoever went short as a child is found to be more patient later, and to save more (Adamopoulou and others 2024 on Italy; Chen and de la Rupelle on China; seen as abstracts only). One fear would have him ask more interest.
+4. **It does not explain the long fall.** The safest interest came down from 9 in the 15th century to 1 in ours, and those loans had never failed. A fear that is unlearnt over centuries would look like that, but not with a memory of ten years. A patience that is fixed for ever does not explain it either. That is open.†
 
 ## On trust
 

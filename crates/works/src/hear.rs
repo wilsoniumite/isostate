@@ -251,7 +251,7 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for r in &done.received {
         match (r.to, r.why) {
             (Party::Firm(id), Why::Founded) if all.firms.get(id).is_some() => if !all.bought_in(id, r.coin, tray) { all.paid_in(id, r.from, r.coin, look, tray) },
-            (Party::Firm(id), Why::Share) => {
+            (Party::Firm(id), Why::Share | Why::WoundUp) => {
                 if let Some(f) = all.firms.get_mut(id) { f.quarter += r.coin.to_f64(); }
             }
             (Party::Project(_), Why::Founded) => {

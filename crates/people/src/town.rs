@@ -753,6 +753,7 @@ impl Town {
     fn add_up(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         let mut ages = [[0u32; 2]; 20];
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
+        let (mut coin, mut asks) = (0.0, 0.0);
         for g in groups.iter() {
             let mut add = |born: i16, n: [u32; 2]| {
                 let step = step_of(ctx.day, born);
@@ -770,6 +771,10 @@ impl Town {
             if g.hungry_months > 0.0 {
                 hungry += n;
             }
+            // The bold put in more than others who have as much.
+            let theirs = g.last_coin.to_f64().max(0.0) * g.temper.bold;
+            coin += theirs;
+            asks += theirs * judging::asks(g.temper.patience(), g.fears(ctx.look.givens, ctx.day, judging::On::Share));
         }
         let board = ctx.look.board;
         let town = &board.towns[self.id];
@@ -810,6 +815,7 @@ impl Town {
             roofless: groups.iter().map(|g| g.roofs.out).sum::<f32>().round() as u32,
             own_roof: beside(|g| g.roofs.rooms()),
             on_farms: beside(|g| g.roofs.farm[0]),
+            partners_ask: if coin > 0.0 { (asks / coin) as f32 } else { 0.0 },
             schooled: if grown > 0.0 { (schooled / grown) as f32 } else { 0.0 },
             students,
             away,

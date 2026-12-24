@@ -9,9 +9,12 @@
 //! | A loan ends with something still owed on it | what was owed |
 //! | A share ends: the firm was wound up, or went to somebody else for its debts | the coin put into it, less what had come back of that |
 //! | It is called on for the debts of what it owned | what it pays |
+//! | Whoever owned the borrower is called on, and pays (`Why::Called`) | that is taken off again |
 //!
-//! What a share pays year by year is income and not coin that comes back, unless the firm has nothing left to run
-//! and shares out what its things have fetched. A promise that is kept badly, a share that pays four in a hundred
+//! What a share pays year by year is income and not coin that comes back. What comes back has a name of its own
+//! (`Why::WoundUp`, `Why::Founded`, `Why::Moved`): a list that did not fill, a share that somebody else bought, or what
+//! the last things of a firm, a house or a line have fetched. Whoever lent on farmland has the ground for it when it is not
+//! paid, and has lost only what the ground does not cover (`fields::estates::taken`). A promise that is kept badly, a share that pays four in a hundred
 //! where twelve were promised, is no loss here: nobody has written down what was promised.
 
 use crate::group::Group;
@@ -59,9 +62,12 @@ impl Group {
     /// All the coin it owns: at hand, with a bank, and out with others.
     pub fn owns_in_all(&self) -> f64 { (self.last_coin.at_least_none() + self.placed.iter().map(|p| p.coin).sum::<Coin>()).to_f64() }
 
-    /// Of every pound that is out for a year, what it reckons to lose. A loss is measured by all it owns, or, by whoever
+    /// Of every pound that is out for a year, what it reckons to lose. A loss is measured by all it owned before, or, by whoever
     /// has put by nothing, by what comes in in a year: twenty pounds are no fright to people who earn five thousand.
-    pub fn fears(&self, givens: &Givens, day: Day, on: On) -> f64 { self.lived.loses(givens, day, on, hears(givens, on), self.owns_in_all().max(self.yearly())) }
+    pub fn fears(&self, givens: &Givens, day: Day, on: On) -> f64 {
+        let had = self.owns_in_all() + self.lived.lost_in_all(givens, day);
+        self.lived.loses(givens, day, on, hears(givens, on), had.max(self.yearly()))
+    }
 
     /// Somebody has given back coin that was put into something of his: he had too little together, or somebody else
     /// bought the share.
@@ -76,6 +82,14 @@ impl Group {
 
     /// So much of what it had out is gone for good.
     pub fn loses(&mut self, look: &Look, on: On, coin: Coin) { self.lived.risks(look.givens, look.day, on, 0.0, coin.to_f64()); }
+
+    /// Something of a loan that it had given up for lost has come after all. Nobody says of which: it is taken off where
+    /// more was lost.
+    pub fn regains(&mut self, look: &Look, coin: Coin) {
+        let lost = |on: On| self.lived.lost(look.givens, look.day, on);
+        let on = if lost(On::Safe) > lost(On::Venture) { On::Safe } else { On::Venture };
+        self.lived.risks(look.givens, look.day, on, 0.0, -coin.to_f64());
+    }
 
     /// A share goes to somebody else, and the coin that stands in it with it.
     pub fn hands_share(&mut self, deal: DealId) -> Coin {
@@ -119,13 +133,7 @@ pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
 }
 
 /// Coin that comes back out of something, and is no gain.
-pub(crate) fn comes_back(look: &Look, from: Party, why: Why) -> bool {
-    match why {
-        Why::Founded | Why::Moved => !matches!(from, Party::Nobody | Party::Hand | Party::Group(_)),
-        Why::Share => matches!(from, Party::Firm(f) if look.board.firms.get(f).is_some_and(|f| f.works.is_empty())),
-        _ => false,
-    }
-}
+pub(crate) fn comes_back(from: Party, why: Why) -> bool { matches!(why, Why::Founded | Why::Moved | Why::WoundUp) && !matches!(from, Party::Nobody | Party::Hand | Party::Group(_)) }
 
 /// Goes through all that it has out: what stands was at risk for one more week, and what stands no more has come
 /// back or is lost.
@@ -135,13 +143,14 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
     let mut now: Vec<Placed> = Vec::with_capacity(was.len());
     for id in look.books.is_owed(who) {
         let deal = look.books.deal(id);
-        let before = || was.binary_search_by_key(&id, |p| p.deal).ok().map(|n| was[n]).filter(|p| p.key == deal.key);
+        // A house that has moved writes its shares down anew, and the coin in them stays where it was.
+        let before = |of: Party| was.binary_search_by_key(&id, |p| p.deal).ok().map(|n| was[n]).filter(|p| p.key == deal.key).or_else(|| was.iter().find(|p| p.on == On::Share && p.with == of && look.books.get_deal(p.deal).is_none_or(|d| d.key != p.key || d.ended.is_some())).copied());
         let (on, coin) = match deal.terms {
             Terms::Loan { kind, owed, .. } => (sort_of(kind), owed),
             Terms::Owned { of, parts } => {
                 let new: Coin = g.put_in.iter().filter(|p| p.with == of).map(|p| p.coin).sum();
                 g.put_in.retain(|p| p.with != of);
-                let there = before().map(|p| p.coin);
+                let there = before(of).map(|p| p.coin);
                 if there.is_none() && !new.is_some() {
                     let Some(coin) = by_its_books(look, of, parts) else { continue };
                     (On::Share, coin)
@@ -161,8 +170,8 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
         let Some(deal) = look.books.get_deal(p.deal).filter(|d| d.key == p.key && d.to == who && d.ended.is_some()) else { continue };
         lost[p.on as usize] += match deal.terms {
             Terms::Loan { owed, .. } => owed.to_f64(),
-            // The state has taken it over, and owes them what it was worth.
-            _ if look.books.owners(p.with).iter().any(|o| o.1 == Party::State) => 0.0,
+            // The state has taken it over, and owes them what it was worth. Or the share is theirs still, on another paper.
+            _ if look.books.owners(p.with).iter().any(|o| o.1 == Party::State || o.1 == who) => 0.0,
             _ => p.coin.to_f64(),
         };
     }

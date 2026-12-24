@@ -12,7 +12,7 @@
 //! for some years, and in calm times they are cheap, though never for nothing.
 //!
 //! How much the first belief weighs is written nowhere. It counts for as much as having had out all he
-//! owns, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
+//! owned before the loss, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
 //! not a banker with ten thousand.
 
 use crate::{Lacks, Of, REMEMBERS, Short};
@@ -102,11 +102,15 @@ impl Lived {
     /// He had so much out for so long (pounds times years), and has lost so many pounds of it.
     pub fn risks(&mut self, givens: &Givens, day: Day, on: On, risked: f64, lost: f64) { self.lost[on as usize].adds(day, givens.get(&REMEMBERS), risked, lost); }
 
-    /// How much of a pound he reckons to lose in a year. `has` is all he owns.
-    pub fn loses(&self, givens: &Givens, day: Day, on: On, believed: f64, has: f64) -> f64 {
+    /// How much of a pound he reckons to lose in a year. `had` is all he owned before any of it was lost: whoever measured
+    /// a loss by what it has left him would count it twice, and somebody who lost nearly all would never get over it.
+    pub fn loses(&self, givens: &Givens, day: Day, on: On, believed: f64, had: f64) -> f64 {
         let years = givens.get(&REMEMBERS);
-        self.lost[on as usize].expects(day, years, believed, has.max(1.0) * years)
+        self.lost[on as usize].expects(day, years, believed, had.max(1.0) * years)
     }
+
+    /// All that he has lost, in whatever way, as far as he still remembers it: in pounds.
+    pub fn lost_in_all(&self, givens: &Givens, day: Day) -> f64 { ON.iter().map(|on| self.lost(givens, day, *on)).sum() }
 
     /// What he has lost so, as far as he still remembers it: in pounds.
     pub fn lost(&self, givens: &Givens, day: Day, on: On) -> f64 { self.lost[on as usize].on(day, givens.get(&REMEMBERS)).lost }

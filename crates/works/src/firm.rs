@@ -8,7 +8,7 @@ use crate::memory::{Sells, WEEKS_IN_YEAR, Workplace};
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{LivesOn, Look, Tray, WorksState};
-use books::{BookAct, Terms};
+use books::{BookAct, Terms, Why};
 use cost::Hope;
 use judging::On;
 use market::Habit;
@@ -85,9 +85,11 @@ impl Works {
         f.saving *= 0.75;
         let out = (coin - keep - plans).max(0.0) * share;
         let shares = share_out(Coin::from_f64(out).0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
-        // Paid on the share itself, so that the books know what for.
-        for ((deal, ..), part) in owners.iter().zip(shares) {
-            if part > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(part) }); }
+        // Paid on the share itself, so that the books know what for. What its last things have fetched is no
+        // earning: it is what the owners put in, or what is left of it.
+        for ((deal, _, to, _), part) in owners.iter().zip(shares) {
+            if part <= 0 { continue; }
+            tray.book(who, 0, if ends { BookAct::Pay { from: look.books.deal(*deal).from_purse, to: *to, most: Coin(part), why: Why::WoundUp } } else { BookAct::Settle { deal: *deal, coin: Coin(part) } });
         }
     }
 
@@ -111,6 +113,14 @@ impl Works {
         let f = &mut self.firms[id];
         f.given_up = given_up;
         f.lived.risks(look.givens, look.day, On::Share, risked, lost);
+    }
+
+    /// Somebody has paid for one of its works. Of one that it had given up for lost so much has come back after all.
+    pub(crate) fn has_back(&mut self, id: FirmId, works: WorksId, coin: Coin, look: &Look) {
+        let f = &mut self.firms[id];
+        let Some(n) = f.given_up.iter().position(|g| g.0 == works) else { return };
+        let gone = f.given_up.remove(n).1;
+        f.lived.risks(look.givens, look.day, On::Share, 0.0, -gone.min(coin.to_f64()));
     }
 
     /// How a works reckons when more coin is to go into it: it has to earn back what its firm has seen lost by such plans as well.
@@ -143,7 +153,7 @@ impl Works {
     /// Whoever buys into a shop pays its firm, and that hands it to whoever goes. True if it was such coin.
     pub(crate) fn bought_in(&mut self, id: FirmId, coin: Coin, tray: &mut Tray) -> bool {
         let (Some(s), Some(purse)) = (self.firms[id].sells, self.firms[id].purse) else { return false };
-        tray.book(Party::Firm(id), 0, BookAct::Pay { from: purse, to: s.to, most: coin, why: books::Why::Moved });
+        tray.book(Party::Firm(id), 0, BookAct::Pay { from: purse, to: s.to, most: coin, why: Why::Moved });
         true
     }
 

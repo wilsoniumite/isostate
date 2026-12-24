@@ -857,6 +857,9 @@ pub struct LivingLine {
     pub roofless: u32,
     pub own_roof: f32,
     pub on_farms: f32,
+    /// What they ask for a year of a pound that they put into somebody's venture, those with much coin before the others:
+    /// their patience, and what such ventures have taught them to fear ([`judging::asks`]). Nought where nobody has any.
+    pub partners_ask: f32,
     /// Share of the grown people who can read.
     pub schooled: f32,
     /// Students who live here, and children of this town who study elsewhere.
