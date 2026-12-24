@@ -20,13 +20,14 @@ each in the code first: some were done by their owner in the same hour.
 ## Known to be weak
 
 * **Seen on whole regions while 0.11.0 was made ready (24 December).** For `first_morning`: towns lose up to half of their
-  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750). For `money`: a bank with next to
-  nothing of its own breaks when it is a millionth of a pound short.
-* **Banks, notes and prices** (24 December, by whoever built them). (a) In a country that shrinks by two or three in a
-  hundred a year no bank lives long: it lends on houses and mills that nobody needs three years later, its partners pay in for
-  a while, and then its doors shut. With the usual givens that took two to six years. Whether banks hold in a country that
-  lives could not be seen. (b) An attorney who becomes a banker was seen only when a clerk
-  was made to cost a tenth (`HOUSE_HOURS=200`): in ordinary runs there was never enough lent in one town for it (from £5,000 to £20,000). (c) Savings can be put only into the bank of one's own town, though its
+  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750).
+* **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
+  six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
+  to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
+  pounds, and an hour of a clerk costs more, since nobody goes to school (row A of `ROADMAP.md`). Nothing is worse done for want of
+  them, though a bank whose ledgers nobody keeps should lose by it. And they lend less every year (£100,600 in 1754, £22,000 in 1763, with £325,000 in
+  one till), since thirty hours of a clerk at that wage are more than five in a hundred of a small loan. (b) An attorney opened a bank by himself in January 1755, in a run with
+  a law of ten in a hundred; under the law of five none was seen to. (c) Savings can be put only into the bank of one's own town, though its
   notes pass in towns round about. (d) Only families, merchants and works bring notes back when a bank is talked about; farms,
   councils, builders and the government keep them until the doors are shut. (e) Whoever is called on for the debts of what
   he owned pays out of his purse, month by month for six years. His houses and his land are not sold for it. (f) Where the
@@ -37,15 +38,14 @@ each in the code first: some were done by their owner in the same hour.
   a balance with, and most of the region's coin comes to lie in its till: £64,000 of £150,000 that it had in one run. (i) One price that
   farmers cannot get rid of: oats at some £1,700 a tonne were seen in one town for months before raw goods answered the heap
   (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off.
-* **Small works end faster than they did** (24 December, seen on the last evening of the new prices and not solved). In the
-  middle of planet 7 (`--cut 80,100 --before 0`) works went from 260 to 134 between the end of 1750 and the end of 1752, where the program
-  before went from 285 to 252. Tried one by one: the five in a hundred that give up for reasons of their own are 10 of them, small
-  loans that banks no longer write 4, and prices on the door about half of the rest: with the old line-up for all goods 218 stood at the end of 1751 and
-  not 180. A maker now gets his own price, which is cost and a margin, and no longer what the dearest maker of the town
-  needs; so whoever stands half idle, as most do in a country with too many hands, cannot pay his rent and wages from that, and more than half of those
-  that stood still had no coin left at all. In the same runs a tenth as many people were hungry (1,100 and 3,500 against 6,200 and
-  12,100). Whether so many works were too many, or whether a shop has to ask for its idle hours too, somebody should
-  look at before anything is tuned.
+* **Small works end faster than they did** (24 December, from the new prices, and not solved). In the
+  middle of planet 7 (`--cut 80,100 --before 0`) works go from 254 at the end of 1750 to 186, 162, 145 and 112 at the end of the next four years, and then stay between 76 and 145 until 1763; with the
+  program before they went from 285 to 252 and then up to 342. Tried one by one, one run each, to the end of 1751 (180 with all of it): nobody gives up for reasons of his own
+  211, prices on the door that change every week 181, the old weights 185, a margin of three tenths 168, a bank in every town 186. It is not that a price on the door does not
+  pay for idle hours. Of the small shops of fourteen years, counted once a year each, 1,680 stood idle for more than nine tenths of their time; 1,086 had none of the goods they work up, 835 had less than a quarter of the coin they mean to keep (many had
+  neither), and for 76 a run did not pay. The old line-up paid whoever had anything to sell what the most hurried buyer would give, and that was the coin
+  with which a shop bought its next hides. Now it has to come from somewhere else. A shop without coin has nothing to pledge, its firm helps it by what it spends, which is nothing, and nobody orders
+  a pair of shoes and pays half of it beforehand. That last one is how it was done, and what I would try first.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
@@ -333,6 +333,38 @@ well:
   iron costs (31 hours a tonne in 1750).
 
 ## Wishes for the picture
+
+**Work in the fields** (`fields/afield.rs`, `scene/fields/work.rs`, `crops.rs`), 24 December:
+
+* Wool comes in all the year in `fields`, so there is no week of shearing and nobody is seen at it.
+  The same holds for milking: the hours of it are in the day's work with the beasts, and one line of
+  cows on their way home stands for them. Hedging and spreading have hours in the farms' backlog and
+  no place, so nobody is seen at those either.
+* Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
+  the country are gold and then stubble at once. In life hill and valley are some weeks apart.
+* Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
+  left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
+  1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
+  since 24 December: wide ground at rest, and corn on a part of it. Whether hands, teams or seed are short, or
+  the plan asks for too much, nobody has looked into.
+* The hands that pick fruit are in the ledger, some twenty on a tract for four weeks, and nobody is seen in
+  an orchard: `scene/fields/work.rs` knows ploughland and meadows only.
+* A rick yard has room for six to eight ricks. A farm with more corn or hay than that shows a full yard
+  from July until spring, and not how it shrinks (`Crew::stead`).
+* While the calendar runs, a camera that stands still over a valley has 110 to 220 of its 325 patches laid
+  anew every day, at some 55 thousandths of a second of one thread each: the tonnes on the roads near by,
+  what a town's market says of its shops and cars, and the hands and herds of the farms are a step further
+  every day (`things::changed`). Dressing them for their fields is a fiftieth of that.
+* A wagon goes from a field to the rick yard in a straight line and through the hedges on its way. If a
+  yard or a river lies in the way there is none.
+* What a tract holds is handed out to its fields afresh whenever a farmer changes his mind
+  (`fields/plan.rs`, `hand_out`). Woods stay now, but an orchard or a pasture may still change places.
+* When the calendar runs fast a field is ploughed in a few seconds and the team moves on by a band
+  at a time. It does not glide.
+* Whoever looks back at an earlier day sees the fields as a usual year has them, with stooks and hay but
+  with nobody in them: the board of that day is not kept, only that of the year's end (`game/past.rs`).
+* `iso-run view --as-if 1965,combine,sprayer` draws the land as if its farms had such machines. Nothing
+  later than horses has been seen in a game that came there by itself.
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now

@@ -212,6 +212,8 @@ pub enum PersonState {
     /// With a spade, with a barrow before them, with a scythe or a rake, behind a table with something
     /// to sell, a child at play, and somebody who waits with a bag.
     Digging, Barrow, Reaping, Selling, Playing, Waiting,
+    /// With a basket of seed at the hip, a hoe, a flail, a crook and an axe.
+    Sowing, Hoeing, Flailing, Herding, Felling,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -229,7 +231,10 @@ pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, 
     Van, Cab,
     /// As wide as a lock of the old canals, a boat that fishes under steam or a motor, one that pulls
     /// others, and one that is a row of tanks.
-    NarrowBoat, Trawler, Tug, Tanker }
+    NarrowBoat, Trawler, Tug, Tanker,
+    /// A plough behind two pairs of oxen; a box that sows in rows; a wagon with ladders for sheaves and
+    /// hay; the machine that threshes; and a tractor with long arms that sprays.
+    OxPlough, Drill, HarvestWagon, Thresher, Sprayer }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Animals, Liquid, Crates, Cars, Containers }
 

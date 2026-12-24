@@ -43,7 +43,7 @@ A failure changes the owner and leaves the thing. A shop opens the next day, a w
 
 ## When a bank fails
 
-A bank that owes more than it has, or that has had no coin for its customers for some weeks, shuts its doors. Its notes are waste paper from that morning, and a claim like a savings book. Nobody draws. What borrowers pay and what its partners are called on for is shared out from time to time, to everybody by one share, and after some six years the rest is sold and the house is gone. One that was only short of coin may open again. Meanwhile plants stand half built, builders and brickmakers lose their work, and whoever had a hundred pounds there has nothing to pay the harvesters with.
+A bank that owes more than it has asks its partners first, and they put in what is lacking for as long as they can. When they cannot, or when it has had no coin for its customers for some weeks, it shuts its doors. Its notes are waste paper from that morning, and a claim like a savings book. Nobody draws. What borrowers pay and what its partners are called on for is shared out from time to time, to everybody by one share, and after some six years the rest is sold and the house is gone. One that was only short of coin may open again. Meanwhile plants stand half built, builders and brickmakers lose their work, and whoever had a hundred pounds there has nothing to pay the harvesters with.
 
 In good years plans look good, much is lent and much is built. No rule is written for a boom or a crash, and both can come out.
 

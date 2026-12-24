@@ -306,11 +306,11 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: St
         let u = half - HEDGE_M * LARGE / 2.0;
         if u > 0.0 && own.why("a hedge").happens(0.7) { Item::new(PieceWhat::Field(FieldPart::Hedge), f.spot(u, side * 1.8), to_street, of).turn(turn_of(own)).put(b); }
     }
-    // A car beside the house, where there is room for one, or before it at the kerb.
-    let cars = face.map_or(0.0, |f| f.cars) as f64 * 2.4;
-    if lived_in && cars > 0.0 && own.why("a car").happens(cars) {
+    // A car or a coach beside the house, where there is room for one, or before it at the kerb.
+    let [cars, coaches] = face.map_or([0.0; 2], |f| [f.cars, f.coaches]).map(|n| n as f64 * 2.4);
+    if lived_in && cars + coaches > 0.0 && own.why("a car").happens(cars + coaches) {
         let made = year - own.why("how old the car is").below(12) as i32;
-        let car = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Car, decade: decade(made), load: kit::Load::Empty });
+        let car = PieceWhat::Vehicle(Vehicle { what: if own.why("behind horses").happens(coaches / (cars + coaches)) { VehicleWhat::Cab } else { VehicleWhat::Car }, decade: decade(made), load: kit::Load::Empty });
         let turn = turn_of(own.why("which car"));
         if gap * 2.0 > 6.0 {
             Item::new(car, f.spot(half - gap * 0.9 - 0.5, side * (p.body.back + 8.0)), to_street, of).turn(turn).put(b);
