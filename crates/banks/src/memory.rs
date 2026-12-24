@@ -200,6 +200,8 @@ pub(crate) struct Counted {
     /// Clerks' hours a working day, and their pay in a year.
     pub hired: Amount,
     pub wages: f64,
+    /// Interest in a year on all that it still counts on in full.
+    pub brings: f64,
 }
 
 impl Counted {

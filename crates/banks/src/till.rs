@@ -69,6 +69,7 @@ impl Bank {
                         *note = Note { key: deal.key, agreed: rate, read: true, most: owed, project, looked: look.day, ..Note::default() };
                     }
                     now.doubt[at(kind)] += owed - note.good(owed);
+                    if note.counts.is_none() { now.brings += owed.to_f64() * rate.to_f64(); }
                     // Interest counts as earned while a borrower keeps up, on a debt that the bank
                     // expects to see again. On a plant that is still rising it is added to the
                     // debt, and nobody can be paid with it yet.
@@ -462,6 +463,20 @@ impl Bank {
             * look.board.effects.times(Some(self.town), "office.hours", None)
     }
 
+    /// The most that an hour in its counting house is worth to it: what its loans bring in a year, or while it is young what
+    /// its partners hope to get for their money, shared over all the hours that its ledgers ask for. A till is full of
+    /// other people's coin, and nobody who looks only at that sees that he pays his clerk more than the clerk's loans bring in.
+    fn an_hour_is_worth(&self, look: &Look) -> Price {
+        let brings = self.counted.brings.max(self.counted.own().to_f64() * self.patience);
+        Price::from_f64(brings / self.ledgers(look).max(1.0))
+    }
+
+    /// What it would give for so many hours, the dearest first, and never more than they are worth to it.
+    fn bids_for(&self, look: &Look, worth: Price, hours: f64) -> [(Price, Amount); 4] {
+        let most = self.an_hour_is_worth(look);
+        market::steps(worth, Amount::from_f64(hours), 0.5).map(|(price, much)| (price.min(most), much))
+    }
+
     /// A bank is a till and its promises. Its counting house can be somebody else's: whoever
     /// keeps a parlour or a house with a counter and ten desks for such work sells hours of it
     /// in the town (design page 7, "Banking and insurance"), and the bank buys there what its own
@@ -480,7 +495,7 @@ impl Bank {
             who: Party::Bank(me),
             purse,
             store: Some(store),
-            steps: market::steps(worth, Amount::from_f64(week), 0.5),
+            steps: self.bids_for(look, worth, week),
             spend: Coin::from_f64(spend),
             days: 0,
             pledge: None,
@@ -508,7 +523,7 @@ impl Bank {
             who: Party::Bank(me),
             purse,
             store: None,
-            steps: market::steps(worth, Amount::from_f64(gap), 0.5),
+            steps: self.bids_for(look, worth, gap),
             spend: Coin::from_f64(spend),
             days: days as i32,
             pledge: None,
