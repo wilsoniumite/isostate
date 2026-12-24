@@ -125,11 +125,11 @@ fn poor(c: &Ctx, p: &board::PoorLine) -> Vec<El<Act>> {
     vec![without, pair(term(c.w("town.fed"), TextLook::Body, tip("town.fed")), fed)]
 }
 
-/// Since when a town goes hungry, and why, as it was told when that began.
+/// Since when a town goes hungry, and why, as it was told when that began. Not who died of it, nor who feeds them.
 fn hungry_since(c: &Ctx, id: TownId) -> Option<El<Act>> {
     let so_far = c.so_far();
     let told = so_far.about(Thing::Town(id));
-    let h = told.iter().rev().take_while(|h| c.day() - h.day < 2 * calendar::DAYS_IN_YEAR).find(|h| h.what == board::What::Hunger && !h.said.word.0.starts_with("record.died"))?;
+    let h = told.iter().rev().take_while(|h| c.day() - h.day < 2 * calendar::DAYS_IN_YEAR).find(|h| h.what == board::What::Hunger && !["record.died", "state.poor"].iter().any(|k| h.said.word.0.starts_with(k)))?;
     let day = El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) };
     Some(row(8.0, vec![faint(c.w("hungry.told")), day, fill(h.because.as_ref().map_or(El::Nothing, |b| small(c.say(b))))]))
 }
