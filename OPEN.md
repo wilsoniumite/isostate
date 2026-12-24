@@ -36,6 +36,16 @@ each in the code first: some were done by their owner in the same hour.
   (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
   middle one, but each town's own frights still weigh most. Whoever builds fear says whether that is enough. (j) A harvest that failed in the largest town of a region of 1850
   moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
+  A second pair of eyes added: (k) still known everywhere on the same day: how many merchants have a shelf in a town and what is on the road to it (`Common::crowd`), what each market
+  in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
+  (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
+  other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
+  spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.
+* **A lane that nobody uses for some weeks is closed for good** (24 December, seen in a run of the whole region of planet 7, `trade/carrier.rs`). A yard reckons the hours that its boats
+  and carts could do (`look_over`, `could_h`) as what it did of late times the part of its needs that stands there. When less is sent that falls with it, the last loads on the quay then wait longer, `way`
+  says so to whoever asks, and past `CLEARS_DAYS` nobody sends anything any more: 94 hours of loads stood in town 16 in July 1752 while its boats were said to do three seconds' work a day.
+  Until 1765 ten towns told a merchant who asked that his load would wait for more than 10^7 days, one of them without end. What a yard could do should come from the vehicles that stand in it. Whoever mends it looks at
+  the queues of the piece on carts and horses first, which reckons with the same figure.
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
