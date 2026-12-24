@@ -17,18 +17,6 @@ pub(crate) struct Given {
     things: BTreeMap<Thing, String>,
 }
 
-/// The name of old of whatever a piece of land or water belongs to.
-fn of_old(land: &Land, thing: Thing) -> Option<&str> {
-    let names = land.names();
-    match thing {
-        Thing::Region => Some(names.region.as_str()),
-        Thing::Reach(r) => names.river(r).map(|l| l.name.as_str()),
-        Thing::Lake(l) => names.lake(l).map(|l| l.name.as_str()),
-        Thing::Tract(t) => names.country(land, t).or(names.island(land, t)).map(|l| l.name.as_str()),
-        _ => None,
-    }
-}
-
 impl Given {
     /// Those given up to a day, the last of several for one thing.
     pub fn of(edits: &[Edit], land: &Land, day: Day) -> Given {
@@ -37,7 +25,7 @@ impl Given {
         list.sort_by_key(|e| e.day);
         for e in list {
             let EditWhat::Rename { thing, name } = &e.what else { continue };
-            match (*thing, of_old(land, *thing)) {
+            match (*thing, thing.name_in(land)) {
                 (Thing::Town(_) | Thing::Village(_) | Thing::Works(_) | Thing::Firm(_), _) => {}
                 (_, Some(old)) => { out.lies.insert(old.to_string(), name.clone()); }
                 (thing, None) => { out.things.insert(thing, name.clone()); }

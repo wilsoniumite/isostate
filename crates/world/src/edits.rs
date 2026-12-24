@@ -159,7 +159,9 @@ impl World {
             // here goes by the name of a river, a road or a bank: whoever writes it on a screen reads it
             // from the list of edits.
             EditWhat::Rename { thing, name } if !matches!(thing, Thing::Town(_) | Thing::Village(_) | Thing::Works(_) | Thing::Firm(_)) => {
-                tray.tell(told(day, vec![*thing], None, Said::new("world.hand.renamed").with(Arg::Name(name.clone()))));
+                let to = Arg::Name(name.clone());
+                let said = match thing.name_in(&self.land) { Some(old) => Said::new("world.hand.renamed").with(Arg::Name(old.to_string())).with(to), None => Said::new("world.hand.named").with(to) };
+                tray.tell(told(day, vec![*thing], None, said));
                 true
             }
             EditWhat::Shape { edge, to } => {

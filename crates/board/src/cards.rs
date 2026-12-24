@@ -13,6 +13,22 @@ pub enum Thing {
     Plant(PlantId), Animal(AnimalId),
 }
 
+impl Thing {
+    /// The name that the land itself gave it: of a river, a lake, the hills or the wood that a tract lies
+    /// in, and of the region.
+    pub fn name_in(self, land: &land::Land) -> Option<&str> {
+        let names = land.names();
+        let lie = match self {
+            Thing::Region => return Some(&names.region),
+            Thing::Reach(r) => names.river(r),
+            Thing::Lake(l) => names.lake(l),
+            Thing::Tract(t) => names.country(land, t).or(names.island(land, t)),
+            _ => None,
+        };
+        lie.map(|l| l.name.as_str())
+    }
+}
+
 /// One thing told by the part it belongs to. Terms and numbers only; sentences are in
 /// the tooltips behind the terms.
 #[derive(Clone, Debug, Serialize, Deserialize)]
