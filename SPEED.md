@@ -137,6 +137,7 @@ The names took 3.8 before. **Shadows** were out of all proportion: the pieces in
 | Largest town, from | Millions of triangles in the shadows | One picture, thousandths of a second |
 |---|---|---|
 | 900 m | 6.3 → **4.9** | 5.2 → 4.5 |
+| 1,500 m, at dusk | 8.4 → **6.2** | 6.9 → 5.2 |
 | 2,500 m | 17.6 → **11.6** | 11.6 → 11.5 |
 | 9,000 m | 30.6 → **14.2** | 25.0 → **10.5** |
 | 40,000 m | 11.5 → **4.3** | 8.7 → **5.6** |
