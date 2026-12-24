@@ -78,6 +78,8 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("lent", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.lent.to_f64())),
     // What lies there and what is lent out, together: how much of a bank it is.
     Measure::new("bank_moves", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.owes_savers.to_f64() + b.lent.to_f64())).two("deposits", "lent", together),
+    // What goes from hand to hand on their word alone.
+    Measure::new("bank_notes", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.notes.to_f64())),
     Measure::new("bank_own", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.own.to_f64())),
     Measure::new("bank_lost", Unit::PoundsAYear, Banks, Scale::Ratio, Mean, Add, |s, put| banks(s, put, |b| b.lost.to_f64() * MONTHS_A_YEAR)),
     // By the year: what savers get, what is asked for a safe loan and for a venture.

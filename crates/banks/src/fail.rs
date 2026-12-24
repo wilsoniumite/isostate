@@ -210,7 +210,8 @@ impl Bank {
             let lost = *owed - owed.share(bears);
             lost_by.push((deal.to_purse, lost.to_f64()));
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
-            if deal.to == me_party { lost_here += lost.to_f64(); }
+            // An attorney has lost nothing himself. He tells what those lost whose papers he minds.
+            if deal.to == me_party || self.door == Door::Notary { lost_here += lost.to_f64(); }
             // A lender on farmland has the land for what it does not get back, and sells it. One
             // piece for all it had lent.
             if matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { against: Pledge::Ground(_), .. })) && lost.is_some() {
@@ -276,15 +277,18 @@ impl Bank {
         // so that a crash can be followed from the loan that failed first.
         let what = if matches!(who, Party::State | Party::Council(_)) { What::TreasuryShort } else { What::FirmFailed };
         let own = self.counted.own().to_f64().max(1.0);
+        let private = self.door == Door::Notary;
+        // Beside a bank's own money, and among neighbours beside what is lent there in all.
+        let beside = if private { self.loans.iter().filter(|(_, n)| n.minded).map(|(d, _)| match look.books.deal(*d).terms { Terms::Loan { owed, .. } => owed.to_f64(), _ => 0.0 }).sum::<f64>().max(1.0) } else { own };
         tray.tell(Happening {
             day: look.day,
             what,
             of: vec![Thing::Bank(me), Thing::Town(self.town)],
             at: look.board.towns.get(self.town).map(|t| t.middle),
-            said: Said::new("banks.failed.borrower").with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
+            said: Said::new(if private { "banks.failed.neighbour" } else { "banks.failed.borrower" }).with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
             because: Some(Said::new("banks.failed.owes_more").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes)))),
             // A loss of a tenth of what the bank owns is ordinary news.
-            weight: (lost / own * 10.0).min(10.0) as f32,
+            weight: (lost / beside * 10.0).min(10.0) as f32,
         });
     }
 
@@ -335,12 +339,24 @@ impl Bank {
 
     /// Does it owe more than it has, or have people come in vain for too long? Then the doors shut.
     pub fn may_fail(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
-        let who = Party::Bank(me);
         let c = self.counted;
         let hollow = !c.own().is_some() && c.on_demand().is_some();
         // Whoever cannot give coin for his note within some weeks has broken his word, and a court says so.
         let broke = self.short_since.is_some_and(|d| look.day - d > WAITED) && c.claims.to_f64() > self.ready();
         if !hollow && !broke { return; }
+        let missing = -c.own();
+        let because = if hollow {
+            Said::new("banks.shut.lost_on_loans").with(Arg::Coin(missing)).with(Arg::Coin(Coin::from_f64(self.lost_month)))
+        } else {
+            Said::new("banks.shut.no_coin").with(Arg::Coin(c.claims)).with(Arg::Coin(c.till))
+        };
+        self.shuts(look, me, because, tray);
+    }
+
+    /// The doors shut, for whatever reason, and what it owes becomes a claim on what it has.
+    pub fn shuts(&mut self, look: &Look, me: BankId, because: Said, tray: &mut Tray) {
+        let who = Party::Bank(me);
+        let c = self.counted;
         let claims = c.on_demand();
         self.door = Door::Shut;
         self.winding = Some(Winding { since: look.day, claims, ..Winding::default() });
@@ -355,11 +371,6 @@ impl Bank {
         let missing = -c.own();
         let lose = (missing.to_f64() / claims.to_f64().max(1.0)).clamp(0.0, 1.0);
         tray.call(Call::BankStopped { bank: me, savers_lose: lose as f32 });
-        let because = if hollow {
-            Said::new("banks.shut.lost_on_loans").with(Arg::Coin(missing)).with(Arg::Coin(Coin::from_f64(self.lost_month)))
-        } else {
-            Said::new("banks.shut.no_coin").with(Arg::Coin(c.claims)).with(Arg::Coin(c.till))
-        };
         tray.tell(Happening {
             day: look.day,
             what: What::BankFailed,

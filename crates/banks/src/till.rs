@@ -430,6 +430,11 @@ impl Bank {
     /// what other banks owe is asked for at once. A house that is shut asks for all of it.
     pub fn call_home(&self, look: &Look, me: BankId, tray: &mut Tray) {
         let c = &self.counted;
+        // The paper of other houses that has come in goes home to them, for coin.
+        if let Some(purse) = self.purse {
+            let paper: Coin = look.books.get_purse(purse).map_or(Coin::NONE, |p| p.paper.iter().map(|n| n.1).sum());
+            if paper.is_some() { tray.book(Party::Bank(me), 0, BookAct::Cash { purse, most: paper }); }
+        }
         if self.door == Door::Shut { return self.fetch(look, me, c.to_banks, tray); }
         let week = Coin::from_f64(c.on_demand().to_f64() * maths::sqrt(self.unrest));
         let metal = self.purse.map_or(Coin::NONE, |p| look.books.metal(p));

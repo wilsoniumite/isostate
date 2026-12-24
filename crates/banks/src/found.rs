@@ -309,8 +309,14 @@ impl Banks {
                 x.cmp(&y).then(far(a.1).total_cmp(&far(b.1))).then(a.0.cmp(&b.0))
             })
             .map(|b| b.0);
-        // The last bank of a region has nobody to go to, and stays.
-        let Some(to) = to else { return false };
+        // The only bank of a region has nobody to go to. It shuts its doors, and what it is owed is called in. An
+        // attorney who has nobody to hand his papers to goes on minding them.
+        let Some(to) = to else {
+            if door != Door::Open { return false; }
+            let why = Said::new(if into.is_some() || look.board.towns.get(self.banks[from].town).is_none_or(|t| t.gone.is_some()) { "banks.shut.town_gone" } else { "banks.shut.by_hand" });
+            self.banks[from].shuts(look, from, why, tray);
+            return true;
+        };
         if door == Door::Notary {
             // Whoever minded the papers of a town that is gone hands them to the next, and his few shillings with them.
             tray.book(Party::Bank(from), 0, BookAct::PassOn { from: Party::Bank(from), to: Party::Bank(to), home: self.banks[to].town });

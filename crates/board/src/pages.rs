@@ -667,7 +667,8 @@ pub struct BankLine {
     pub own: Coin,
     pub pays: f32,
     pub asks: [f32; 2],
-    /// Under a law that caps interest, how much it lends on a thing beside what it would lend without that law.
+    /// How much it lends on a thing beside the usual. Less than 1 where a law caps interest below what the risk
+    /// is worth, or where it has lost much on such loans; nought where it lends on none of them.
     pub lends: [f32; 2],
     /// In the last thirty days.
     pub lost: Coin,

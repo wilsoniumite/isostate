@@ -33,10 +33,18 @@
 //! And notes come home. Whatever is bought elsewhere is paid in silver, and that is fetched from the till
 //! of the bank whose paper it was.
 //!
+//! # The most that anybody is asked
+//!
+//! There is an end to what a bank asks, also where no law says so. Whoever risks his own money wants about ten in
+//! a hundred for it. If a loan cost more than that, a sound borrower would look for a partner instead, and only those would
+//! still come who do not mean to pay, or who have nothing left to lose. So a banker asks no more than he wants for his own coin.
+//! Without this one bank, after some bad years, asked 110 in a hundred of whoever came with a plan, because it had
+//! learnt to lose as much; and there were always some with a roof half on who took it.
+//!
 //! # Where the law caps interest
 //!
-//! A bank that may take no more than five in a hundred does not lend at a loss. Nor does it turn away
-//! everybody who is a greater risk. It lends them less: on half a mill nobody loses who gets half
+//! The law may put that end lower. A bank that may take no more than five in a hundred does not lend at a loss. Nor
+//! does it turn away everybody who is a greater risk. It lends them less: on half a mill nobody loses who gets half
 //! the mill. So it asks how much less it would have to lend on a thing until the lawful rate pays for what is
 //! still at risk ([`Bank::lends`]), and the owner puts up more. And as more people want coin at five than there is coin,
 //! it takes those it likes best ([`Read::likes`]).
@@ -98,6 +106,8 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
     let patience = look.given(&cost::WAITING);
     // How much less the bank of the town lends on a thing because of a law on interest.
     let less = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves()).map_or(1.0, |(_, b)| b.lends[at(kind)] as f64);
+    // Where the bank lends nothing on such things a neighbour may still, and as much as is usual.
+    let less = if less > 0.0 { less } else { 1.0 };
     let bears = match who {
         Party::Project(p) if against != Pledge::Taxes => match look.board.projects.get(p) {
             Some(line) => crate::papers::plan_worth(look, line, None, patience) * (1.0 - worth::plan_haste(look, line)) * less,
@@ -178,9 +188,9 @@ impl Bank {
         })
     }
 
-    /// How much it lends on a thing, beside what it would without the law, so that a loan pays for itself
-    /// at the most that may be asked. None where even the safest would not.
-    fn within_the_law(&self, look: &Look, kind: LoanKind, more: f64, in_notes: f64, most: f64) -> Option<f64> {
+    /// How much it lends on a thing, beside the usual, so that a loan pays for itself
+    /// at the most that can be asked. None where even the safest would not.
+    fn at_that_rate(&self, look: &Look, kind: LoanKind, more: f64, in_notes: f64, most: f64) -> Option<f64> {
         let fits = |lends: f64| self.rate(look, kind, more, in_notes, lends).is_some_and(|r| r.whole() <= most);
         if fits(1.0) { return Some(1.0); }
         // On less than this there is nothing at risk any more, and less would help nobody.
@@ -198,7 +208,8 @@ impl Bank {
         let Some(purse) = self.purse else { return };
         // A house that people talk about keeps its coin for those who will come.
         if cost::fear_for(look, me) > 0.0 { return; }
-        let law = cost::interest_most(look);
+        // More than he wants for his own coin no banker asks, and no more than the law lets him.
+        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(self.patience);
         for kind in Ware::LOANS {
             let ware = look.facts.ware(Ware::Loan(kind));
             if !look.meets(self.town, ware) {
@@ -221,17 +232,14 @@ impl Bank {
             let room = look.books.paper(me).map_or(0, |p| p.room());
             let notes = |lent: Coin| Coin(lent.0.min(room)).to_f64();
             let first = Coin(part);
-            self.lends[at(kind)] = match law {
-                Some(most) => self.within_the_law(look, kind, first.to_f64(), notes(first), most).unwrap_or(0.0),
-                None => 1.0,
-            };
+            self.lends[at(kind)] = self.at_that_rate(look, kind, first.to_f64(), notes(first), most).unwrap_or(0.0);
             for i in 1..=PARTS {
                 let lent = Coin(part * i);
-                // Under a cap that not even the safest loan pays for it asks what it would have to, and nobody may give it.
+                // Where not even the safest loan pays for itself at that, it says what it would have to ask, and lends to nobody.
                 let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
                 let Some(rate) = self.rate(look, kind, lent.to_f64(), notes(lent), lends) else { break };
                 if i == 1 { self.asks[at(kind)] = rate.whole(); }
-                if law.is_some_and(|most| rate.whole() > most + 1e-9) { break; }
+                if rate.whole() > most + 1e-9 { break; }
                 tray.ask(self.town, ware, Ask {
                     who: Party::Bank(me),
                     purse,

@@ -75,8 +75,8 @@ pub(crate) struct Bank {
     pub owners_got: f64,
     /// What it asks for the next pound of each kind.
     pub asks: [f64; 2],
-    /// Under a law that caps interest: how much it lends on a thing, beside what it would lend without that
-    /// law. The less it lends on it the less it can lose, and so a loan at the lawful rate may pay it after all.
+    /// How much it lends on a thing beside the usual, where at the most that it can ask, by law or by good sense, the
+    /// usual would not pay for the risk. The less it lends on it the less it can lose, and so a loan at the lawful rate may pay it after all.
     pub lends: [f64; 2],
     /// Profits of its owners that are still to be paid out. They come before new loans.
     pub owners_wait: Coin,

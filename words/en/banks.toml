@@ -2,6 +2,9 @@
 
 # {0} is who failed, {1} the town, {2} what was owed, {3} what the bank lost.
 "banks.failed.borrower" = "{0} cannot pay {2}. The bank of {1} loses {3}"
+"banks.failed.neighbour" = "{0} cannot pay {2}. Neighbours round {1} who had lent it lose {3}"
+"banks.shut.by_hand" = "You had it closed, and there was no other bank to take it over"
+"banks.shut.town_gone" = "Its town is no more, and there was no other bank to take it over"
 "banks.who.farms" = "The farms"
 "banks.who.state" = "The state"
 "banks.who.merchant" = "A merchant"
@@ -77,9 +80,9 @@
 "banks.card.metal" = "Coin in the till"
 "banks.card.passes" = "Towns where its notes are taken"
 "banks.card.lends_safe" = "Lends on a pledge, of the usual"
-"tip.banks.card.lends_safe" = "The law lets it take no more interest. So it lends less on each thing, until even that rate pays for the risk."
+"tip.banks.card.lends_safe" = "It can take no more interest, by law or because no sound borrower would pay it. So it lends less on each thing, until even that rate pays for the risk."
 "banks.card.lends_venture" = "Lends on a plan, of the usual"
-"tip.banks.card.lends_venture" = "The law lets it take no more interest. So it lends less on each thing, until even that rate pays for the risk."
+"tip.banks.card.lends_venture" = "It can take no more interest, by law or because no sound borrower would pay it. So it lends less on each thing, until even that rate pays for the risk."
 "banks.card.promised" = "Promised to plants that are rising"
 "tip.banks.card.promised" = "Still to be paid out for things being built. It is paid as the work goes on."
 "banks.card.asked_in_vain" = "Asked for in vain"
