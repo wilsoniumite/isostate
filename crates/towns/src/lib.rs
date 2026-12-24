@@ -453,6 +453,7 @@ impl Part for Towns {
             self.fresh.push(Fresh { town: t.town, deal, rooms: t.amount.to_f64() as f32, shop: kind == facts::RoomKind::Shop });
         }
         let mut lived: Vec<(TownId, f32)> = Vec::new();
+        let mut put: Vec<farmsteads::Cabins> = Vec::new();
         for c in &done.calls {
             match c {
                 // A farmer has chosen another market.
@@ -461,7 +462,7 @@ impl Part for Towns {
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
-                Call::Cabins { town, build, material, count, .. } => if let Some(town) = self.standing(*town) { self.cabins_stand(look, town, *build, *material, *count, tray); },
+                Call::Cabins { by, town, build, material, count } => if let Some(town) = self.standing(*town) { put.push(farmsteads::Cabins { by: *by, town, build: *build, material: *material, count: *count }); },
                 Call::FarmsLivedIn { town, rooms } => if self.towns.get(*town).is_some_and(|t| t.stands()) { lived.push((*town, *rooms)); },
                 Call::HouseBought { by, street, row, count } => sale::changes_hands(look, *by, *street, *row, *count, tray),
                 Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
@@ -472,6 +473,7 @@ impl Part for Towns {
                 _ => {}
             }
         }
+        self.cabins_stand(look, &put, tray);
         if !lived.is_empty() {
             let today = Today::of(self, look);
             for (town, rooms) in lived { self.farms_lived_in(look, &today, town, rooms as f64, tray); }

@@ -27,6 +27,8 @@ are; and how many died in the last year because they had no roof.
   --every N           months from one count to the next (default 3)
   --towns             a line for every town, and those of its villages where somebody has no roof
   --kinds             a line for each way of living
+  --where N           at the end, N places with the most cabins built since the first day, and N with the
+                      most old farmhouses, in kilometres from the middle as `iso-run view --at` takes them
 ",
         setup_help!()
     ),
@@ -35,6 +37,7 @@ are; and how many died in the last year because they had no roof.
         let to = args.text("to")?.map(|t| names::day(&t)).transpose()?.unwrap_or(Day::of(calendar::FIRST_YEAR + 1, Month(0), 1));
         let every: u32 = args.number("every", 3)?;
         let (towns, kinds) = (args.flag("towns"), args.flag("kinds"));
+        let places: usize = args.number("where", 0)?;
         args.done()?;
         let mut world = run::begin(&setup)?;
         count(&world, &setup.facts, towns, kinds);
@@ -44,6 +47,15 @@ are; and how many died in the last year because they had no roof.
             if !world.today().is_month_end() { continue; }
             months += 1;
             if months % every == 0 { count(&world, &setup.facts, towns, kinds); }
+        }
+        for (what, new) in [("cabins", true), ("old farmhouses", false)] {
+            let mut most: Vec<(u32, Spot, String)> = world.land().tracts.iter().filter(|(_, t)| !t.homes.is_empty()).map(|(_, t)| {
+                let of = |h: &&land::Houses| (h.built >= calendar::FIRST_YEAR) == new;
+                (t.homes.iter().filter(of).map(|h| h.count).sum(), t.middle, t.homes.iter().map(|h| format!("{} {} of {}{}", h.count, setup.facts.builds[h.build].name, h.built, if h.empty > 0 { format!(" ({} empty)", h.empty) } else { String::new() })).collect::<Vec<_>>().join(", "))
+            }).collect();
+            most.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+            if places > 0 { println!("\n  Most {what}"); }
+            for (n, at, is) in most.into_iter().take(places) { println!("    {n:>3} at {:.2},{:.2}: {is}", at.x as f64 / 100_000.0, at.y as f64 / 100_000.0); }
         }
         Ok(())
     },

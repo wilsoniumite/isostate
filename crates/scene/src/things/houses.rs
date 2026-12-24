@@ -22,7 +22,7 @@ use land::StreetPlan;
 pub(super) fn style(all: &Catalogue, build: BuildId) -> Style {
     let Some(b) = all.builds.get(build) else { return Style::Cottage };
     match b.name.as_str() {
-        "log_cabin" => Style::Cabin,
+        "log_cabin" | "first_cabin" | "clay_cabin" | "stone_cabin" => Style::Cabin,
         "sod_house" => Style::Sod,
         "cottage" => Style::Cottage,
         "farmhouse" => Style::Farmhouse,

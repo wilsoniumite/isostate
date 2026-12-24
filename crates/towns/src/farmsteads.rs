@@ -43,6 +43,9 @@ use std::collections::BTreeMap;
 /// So many kinds are held out to those who mean to build.
 const KINDS: usize = 3;
 
+/// Houses that families of one group have put up by themselves.
+pub(crate) struct Cabins { pub by: GroupId, pub town: TownId, pub build: BuildId, pub material: Option<MaterialId>, pub count: u32 }
+
 /// What lies on a piece of ground that somebody could build of.
 struct Lies { wood: bool, earth: bool, stone: bool }
 
@@ -215,21 +218,37 @@ impl Towns {
         for id in ids { self.cabins[id] = could_build(self, look, today, id); }
     }
 
-    /// Families have put up houses. Each stands where one was lacking.
-    pub(crate) fn cabins_stand(&self, look: &Look, town: TownId, build: BuildId, material: Option<MaterialId>, count: u32, tray: &mut Tray) {
+    /// Families have put up houses, all those of one day together. Each stands where one was lacking: on the
+    /// farms, or for those who live from something else along the streets of their town or in a lane.
+    pub(crate) fn cabins_stand(&self, look: &Look, put: &[Cabins], tray: &mut Tray) {
+        if put.is_empty() { return; }
         let today = Today::of(self, look);
-        let mut where_: Vec<(f64, TractId)> = lacks(self, look, &today, town);
-        where_.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        let storeys = look.facts.builds[build].storeys[0].clamp(1, 255) as u8;
-        let mut left = count;
-        for (n, (lack, tract)) in where_.iter().enumerate() {
-            if left == 0 { break; }
-            // The last takes what is left when there is nowhere else.
-            let here = if n + 1 == where_.len() { left } else { (lack.ceil().max(1.0) as u32).min(left) };
-            left -= here;
-            let houses = Houses { build, material, built: look.day.year(), storeys, count: here, empty: 0, own: 0, owner: Party::Farms(town), worn: [0; 2] };
-            tray.ground(Party::Farms(town), NO_ANSWER, GroundAct::OnFarm { tract: *tract, what: OnFarm::Put(houses) });
+        let mut lack: BTreeMap<TownId, Vec<(f64, TractId)>> = BTreeMap::new();
+        for c in put {
+            let storeys = look.facts.builds[c.build].storeys[0].clamp(1, 255) as u8;
+            let houses = Houses { build: c.build, material: c.material, built: look.day.year(), storeys, count: c.count, empty: 0, own: 0, owner: Party::Farms(c.town), worn: [0; 2] };
+            if look.board.groups.get(c.by).is_some_and(|g| g.lives_on != board::LivesOn::Land) {
+                let Some(street) = self.where_there_is_room(look, c.town) else { continue };
+                tray.ground(Party::Group(c.by), NO_ANSWER, GroundAct::House { street, houses: Houses { own: c.count, owner: Party::Group(c.by), ..houses } });
+                continue;
+            }
+            let list = lack.entry(c.town).or_insert_with(|| lacks(self, look, &today, c.town));
+            let mut there: BTreeMap<TractId, u32> = BTreeMap::new();
+            for _ in 0..c.count {
+                let Some(most) = list.iter_mut().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))) else { break };
+                most.0 -= 1.0;
+                *there.entry(most.1).or_default() += 1;
+            }
+            for (tract, count) in there { tray.ground(Party::Farms(c.town), NO_ANSWER, GroundAct::OnFarm { tract, what: OnFarm::Put(Houses { count, ..houses }) }); }
         }
+    }
+
+    /// The street of a town, or a lane of its villages where it has none, with the most front that nobody has
+    /// built on.
+    fn where_there_is_room(&self, look: &Look, town: TownId) -> Option<StreetId> {
+        let free = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none()).map(|s| s.front_m - s.built_m);
+        let lane = |s: &StreetId| self.streets.get(*s).and_then(|a| a.as_ref()).is_none_or(|a| a.village.is_some());
+        self.towns[town].streets.iter().filter_map(|s| Some((lane(s), free(s)?, *s))).min_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2))).map(|x| x.2)
     }
 
     /// The masons have finished houses for somebody who farms here.

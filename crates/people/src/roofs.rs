@@ -252,7 +252,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
                 g.roofs.street = [g.roofs.street[0] + n * c.rooms, g.roofs.street[1] + n];
                 (g.rooms, g.lasting) = (g.rooms + n * c.rooms, g.lasting + n * c.rooms);
             }
-            town.farms.recent.push((ctx.day, if farmer { n * c.rooms } else { 0.0 }));
+            if farmer { town.farms.recent.push((ctx.day, n * c.rooms)); }
             tray.call(Call::Cabins { by: g.id, town: town.id, build: c.build, material: c.material, count: n as u32 });
             // The nails and the door that they could buy go into it.
             if let Some(store) = g.store {
