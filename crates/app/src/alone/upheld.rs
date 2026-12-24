@@ -236,6 +236,22 @@ fn fullest(world: &World, setup: &Setup) {
     println!("{many} things are being built. They hold {holds:.0} and still want {wants:.0} by their bills");
     let banks: f64 = all.iter().filter(|x| matches!(x.1, Party::Bank(_))).map(|x| x.0.to_f64()).sum();
     println!("The banks hold {banks:.0}");
+    // Families with ground of their own: how many hectares, how many of them went hungry lately, what they have in the purse a head,
+    // and who has borrowed on what.
+    let own = |g: GroupId| board.holds(g).map_or(0.0, |h| h.owned.max(0.0) as f64);
+    let holders: Vec<_> = board.groups_alive().filter(|(id, _)| own(*id) > 0.0).collect();
+    let hungry = holders.iter().filter(|(_, g)| g.hungry_months > 0.0).count();
+    let mut purse: Vec<f64> = holders.iter().map(|(_, g)| g.coin.to_f64() / (g.women + g.men + g.children).max(1) as f64).collect();
+    purse.sort_by(f64::total_cmp);
+    let part = |x: f64| purse.get((purse.len() as f64 * x) as usize).copied().unwrap_or(0.0);
+    let mut on: std::collections::BTreeMap<&str, (usize, f64)> = std::collections::BTreeMap::new();
+    for (_, d) in world.books().deals() {
+        let (books::Terms::Loan { owed, against, .. }, Party::Group(_)) = (&d.terms, d.from) else { continue };
+        let word = match against { books::Pledge::Ground(_) => "ground", books::Pledge::Houses(_) => "a house", books::Pledge::Goods(_) => "goods", books::Pledge::Taxes => "taxes", books::Pledge::Project(_) => "a plan", _ => "something else" };
+        let line = on.entry(word).or_default();
+        *line = (line.0 + 1, line.1 + owed.to_f64());
+    }
+    println!("{} groups have {:.0} ha of their own, {hungry} of them went hungry lately; pounds in the purse a head of the poorest tenth, of one in the middle and of the richest tenth: {:.2}, {:.2}, {:.2}. Loans to groups: {on:?}", holders.len(), holders.iter().map(|(id, _)| own(*id)).sum::<f64>(), part(0.1), part(0.5), part(0.9));
     // What a bank has lent through a purse of its own in another town, and how many banks stand behind one borrower.
     let mut behind: std::collections::BTreeMap<Party, (std::collections::BTreeSet<BankId>, f64, usize)> = std::collections::BTreeMap::new();
     let (mut away, mut pounds) = (0, 0.0);
