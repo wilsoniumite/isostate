@@ -52,7 +52,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     // And whoever has walked here because nothing grows where they come from: of each kind that grazes
     // round the town as large a part as it is of the whole. So a cow that is away is counted once, and
     // as a cow.
-    if let Some(t) = f.towns.get(town as usize).filter(|_| live.guests > 0.01) {
+    if let Some(t) = f.towns.get(town as usize).filter(|t| t.alive && live.guests > 0.01) {
         let grazes = |h: usize| if lay.herds[h].shed { 0.0 } else { t.heads[h] };
         let eat: f32 = lay.herds.iter().enumerate().map(|(h, k)| grazes(h) * k.eats_with(t.rears[h]) * k.grass).sum();
         for (h, k) in lay.herds.iter().enumerate().filter(|h| grazes(h.0) > 0.0) {
