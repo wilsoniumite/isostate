@@ -121,3 +121,40 @@ some 900 hands.
 - The three hands, the seventy, the two journeys and the 0.6 tonnes were chosen by people who knew that ten was
   wanted. They can be defended and have no source. A trade directory of one old county town would check them.
 - Real coasts and hills will move the first count by a few either way.
+
+## What a small region leaves out, and when to help it (a thought for later)
+
+Nobody works on this now. It is written down on 24 December 2026, when it was found that no airfield pays in a region of
+this size, for the time when the systems are in and the economy stands.
+
+**Stella's thought.** Matter, bodies and sums in the game are of true size, and the region is not: it has few people, little ground and no
+abroad. So some things that happened in reality will not happen here, and airports are "a great example of that". For most of them that is fine: "I'm quite
+happy with the fact that airports don't pay in a region this small. That sounds very intuitive to me". But where something is
+wanted for its own sake, the game may step away from reality and say so: "a real true representation of this region wouldn't have these
+airports, but we're making a diorama here. We want to have that plane, even if it looks kind of like a silly distance for that plane
+to be flying." Where to put such a change is the interesting question. It could go as deep as gravity, "but that might have odd counter things";
+or into one place, "just the airport recipe is slightly adjusted". And there may be no planes for a second reason: nobody travels for
+pleasure yet. "I'm not sure, of course, and we can investigate it more later once we have more of the systems down and more of the economy
+stabilized."
+
+**First ask whether it is the size at all.**† "The region is too small" explains everything, so it can hide a fault. On the
+day this was written three airways did lie in 1990, by a wrong sum that counted everybody on a road as somebody who might fly; and before that
+none lay, since nobody had asked for one. There is a test: open the same country with the ways between its towns five times as long, or with
+five times the people. If the thing comes then, it was the size. If it does not, something is broken, and it is mended and not helped.
+
+**Three places to help, the general one first.**†
+
+| Where | What it would mean | What speaks against it |
+|---|---|---|
+| **How far a kilometre between towns goes** | one figure: on the way from town to town each kilometre stands for some. Trains, lorries and planes then come one after another for the same reason as in life | corn, coal and letters get dearer to send as well, so it moves everything and has to be tried for everything |
+| **People who come and go from outside** | the region has an abroad for travellers only, which most real airports live by | the region is closed on purpose (page 1 of the design), and what they bring and take is coin |
+| **The one thing itself** | its recipe is made a little cheaper | quick and harmless, but each thing needs its own, and after twenty of them nobody knows what is true |
+
+**Whichever it is:**† every such change stands in one list with what it is for, how large it is, and what would be true; and one switch turns all of them
+off, so that whoever plays in the sandbox can see the region as it would really be. A change that is hidden in a recipe looks like a fact.
+
+**An ore that the region does not have** is another matter. There the answer is not to help, but that every need has a second way (`every_need`, page 6): going
+without is part of the story of that place.
+
+**Seen so far, for this list:** airfields (1990, 200 by 240 km). Railways hardly live past 1950, but there the hours of a lorry are in doubt (`OPEN.md`), so that
+may be a fault and not the size.
