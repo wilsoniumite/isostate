@@ -49,11 +49,10 @@ impl<'a> Years<'a> {
 
     /// One year more, in a country of so many people.
     pub fn year(&mut self, year: i32, people: f64) {
-        let late = self.givens.get(&CALENDAR_LATE).round() as i32;
         let facts = self.facts;
         let mut new = Vec::new();
         for (id, idea) in facts.ideas.iter() {
-            if self.ideas[id].is_some() || year < idea.year + late { continue; }
+            if self.ideas[id].is_some() || crate::coming::comes_in(self.givens, idea.year).is_none_or(|y| year < y) { continue; }
             if !idea.after.iter().all(|a| self.knew(*a, year - 1)) { continue; }
             // A list that is empty asks for goods that this world has not written down.
             if !idea.in_use.iter().all(|l| l.is_empty() || l.iter().any(|g| self.had[g.index()])) { continue; }

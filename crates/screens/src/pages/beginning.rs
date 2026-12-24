@@ -42,6 +42,10 @@ impl Choices {
     }
 }
 
+/// How fast things go on that nobody has seen yet: one of the rules, and the one that decides most
+/// about the last decades. So it stands on the page itself.
+const AFTER_TODAY: &str = "knowing::given::AFTER_TODAY";
+
 const STARTS: [(Start, &str); 3] = [(Start::HalfSettled, "begin.half_settled"), (Start::Settled, "begin.settled"), (Start::NewLand, "begin.new_land")];
 
 impl State {
@@ -75,6 +79,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
             ])
         })
         .collect();
+    let after = game::all_givens().into_iter().find(|g| g.key == AFTER_TODAY).map_or(1.0, |g| b.givens.get(g));
     let mut kids = vec![
         row(12.0, starts),
         El::Rule,
@@ -95,6 +100,12 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
             fill(term(st.w("begin.settlers"), TextLook::Body, tip("begin.settlers"))),
             toggle(st.w(if b.settlers_come() { "yes" } else { "no" }), b.settlers_come(), Act::BeginSetting("settlers".to_string(), f64::from(u8::from(!b.settlers_come()))), None),
         ]),
+        pair(
+            term(st.w("begin.after_today"), TextLook::Body, tip("begin.after_today").number(after, Unit::Ratio)),
+            body(if after <= 0.0 { st.w("begin.after_today.none") } else { st.say(&Said::new("begin.after_today.times").with(Arg::Number(after, Unit::Ratio))) }),
+        ),
+        // In quarters, up to three times as fast; the mark shows the guess of the facts.
+        El::Slider { id: id("begin.after_today"), lo: 0.0, hi: 3.0, at: after, ticks: vec![(1.0, inks::gold())], act: |to| Act::BeginSetting(AFTER_TODAY.to_string(), (to * 4.0).round() / 4.0) },
         El::Rule,
         row(8.0, vec![term(st.w("begin.name"), TextLook::Body, tip("begin.name")), fill(El::Input { id: id("begin.name"), text: b.name.clone(), hint: st.usual_name(), act: Act::Name })]),
         row(8.0, vec![

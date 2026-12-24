@@ -81,7 +81,7 @@ Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a
 
 ## Ideas, by craft (design page 13 has the years)
 
-power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `lithium_battery`
+power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `long_running_reactor` `hot_gas_turbine`
 metal `coke_iron` `crucible_steel` `puddling` `rolling_mill` `hot_blast` `cheap_steel` `basic_steel` `aluminium_electric` `high_speed_steel` `arc_furnace` `stainless_steel` `cemented_carbide` `neodymium_magnet` `zinc_condenser` `electric_refining` `hydrogen_iron`
 cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin` `power_loom` `iron_power_loom` `sewing_machine` `nylon` `polyester`
 making `screw_lathe` `machine_shop` `steam_hammer` `moving_line` `numbered_tools` `industrial_robot` `computer_works` `general_robot`
@@ -93,7 +93,7 @@ ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicyc
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`
 house `narrow_fireplace` `gas_cooker` `filament_lamp` `tungsten_lamp` `vacuum_cleaner` `washing_machine` `refrigerator` `canning` `air_conditioner` `heat_pump` `microwave` `led_lamp`
 messages `telegraph` `penny_post` `sea_cable` `telephone` `gramophone` `radio_telegraph` `vacuum_tube` `cinema` `broadcasting` `television` `colour_television` `flat_screen` `satellite` `optical_fibre` `mobile_telephone` `web` `smartphone`
-reckoning `typewriter` `punched_cards` `valve_computer` `transistor` `integrated_circuit` `microprocessor` `desk_computer` `rented_computing` `ai_accelerator` `ai_models`
+reckoning `typewriter` `punched_cards` `valve_computer` `transistor` `integrated_circuit` `microprocessor` `desk_computer` `rented_computing` `ai_accelerator` `ai_models` `fine_chips` `wide_wafers` `short_light` `stacked_chips` `ai_long_tasks` `ai_every_trade` `ai_own_research`
 health `smallpox_vaccine` `germ_theory` `clean_water` `xrays` `antibiotics` `modern_medicine` `scanner`
 organising `turnpike_trust` `department_store` `office_machines` `forklift_pallet` `just_in_time` `routed_lorries` `joint_stock` `savings_bank`
 What was known by 1750 needs no idea: leave `knows` empty.

@@ -115,6 +115,50 @@ marks = { year = "read_before" }
 source = "From memory: Neural networks trained on graphics chips, about 2011. Year: GPU-trained networks win image contests from 2011; the accelerators of 2017 to 2024 (Wikipedia or the maker's own page)"
 
 [[idea]]
+key = "fine_chips"
+branch = "reckoning"
+year = 1992
+after = ["integrated_circuit", "computer_works"]
+in_use = [["integrated_circuit", "microprocessor", "memory_chip"]]
+craft = "chips"
+wikipedia = "Wafer (electronics)"
+mark = "worked_out"
+source = "Slices of 200 mm came in 1992 (Wikipedia, 'Wafer (electronics)', read 24 December 2026), with lines of half a thousandth of a millimetre: from memory."
+
+[[idea]]
+key = "wide_wafers"
+branch = "reckoning"
+year = 2001
+after = ["fine_chips", "industrial_robot"]
+in_use = [["integrated_circuit", "microprocessor", "memory_chip"]]
+craft = "chips"
+wikipedia = "Wafer (electronics)"
+mark = "worked_out"
+source = "Slices of 300 mm: brought in 1999 (Wikipedia, 'Wafer (electronics)', read 24 December 2026), and in the works about two years later: 2002 by WikiChip, as quoted by a search on that day."
+
+[[idea]]
+key = "short_light"
+branch = "reckoning"
+year = 2019
+after = ["wide_wafers"]
+in_use = [["processor", "ai_accelerator", "memory_chip"]]
+craft = "chips"
+wikipedia = "Extreme ultraviolet lithography"
+mark = "unchecked"
+source = "From memory: the first chips sold in numbers that were drawn with light of 13.5 millionths of a millimetre, 2019."
+
+[[idea]]
+key = "stacked_chips"
+branch = "reckoning"
+year = 2030
+after = ["short_light"]
+in_use = [["memory_chip"]]
+craft = "chips"
+wikipedia = "Three-dimensional integrated circuit"
+mark = "chosen"
+source = "A guess at when whole circuits and not only memory cells are built one over another as a matter of course."
+
+[[idea]]
 key = "ai_models"
 branch = "reckoning"
 year = 2022
@@ -126,3 +170,39 @@ wikipedia = "Large language model"
 mark = "chosen"
 marks = { year = "read_before" }
 source = "From memory: ChatGPT, 2022. Effect a guess. Year: the chat model, public from 30 November 2022 (Wikipedia, 'ChatGPT')"
+
+[[idea]]
+key = "ai_long_tasks"
+branch = "reckoning"
+year = 2028
+after = ["ai_models"]
+in_use = [["ai_work"]]
+craft = "programs"
+effects = [{ what = "idea.pace", times = 1.15 }]
+wikipedia = "AI agent"
+mark = "chosen"
+source = "Nobody has seen it: a guess. Models that take on a task of some days and bring back what was asked for. One setting moves the years of all that comes after today, and can leave it out (knowing::given::AFTER_TODAY)."
+
+[[idea]]
+key = "ai_every_trade"
+branch = "reckoning"
+year = 2033
+after = ["ai_long_tasks"]
+in_use = [["ai_work"], ["ai_accelerator"]]
+craft = "programs"
+effects = [{ what = "idea.pace", times = 1.25 }]
+wikipedia = "Artificial general intelligence"
+mark = "chosen"
+source = "Nobody has seen it: a guess. As good at every desk as whoever sits there."
+
+[[idea]]
+key = "ai_own_research"
+branch = "reckoning"
+year = 2040
+after = ["ai_every_trade"]
+in_use = [["ai_work"], ["ai_accelerator"]]
+craft = "programs"
+effects = [{ what = "idea.pace", times = 1.6 }]
+wikipedia = "Recursive self-improvement"
+mark = "chosen"
+source = "Nobody has seen it: a guess. Models that find out what nobody knew, how to build better ones among it."

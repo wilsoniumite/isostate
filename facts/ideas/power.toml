@@ -200,6 +200,17 @@ mark = "unchecked"
 source = "From memory: The Neuchâtel power station and the Heinkel jet, both 1939."
 
 [[idea]]
+key = "hot_gas_turbine"
+branch = "power"
+year = 2016
+after = ["gas_turbine", "high_steam", "computer_works"]
+in_use = [["electricity"], ["natural_gas"], ["nickel", "cobalt"]]
+craft = "steam"
+wikipedia = "Combined-cycle power plant"
+mark = "worked_out"
+source = "Bouchain in France, 17 June 2016: 62.22 in 100 (General Electric, press release, read 24 December 2026)."
+
+[[idea]]
 key = "solar_cell"
 branch = "power"
 year = 1954
@@ -209,6 +220,28 @@ craft = "cells"
 wikipedia = "Solar cell"
 mark = "unchecked"
 source = "From memory: Bell Laboratories, 1954."
+
+[[idea]]
+key = "thin_solar_cell"
+branch = "power"
+year = 2016
+after = ["solar_cell", "computer_works"]
+in_use = [["solar_panel"], ["solar_silicon", "electronic_silicon"]]
+craft = "cells"
+wikipedia = "Diamond wire saw"
+mark = "unchecked"
+source = "From memory: blocks sawn with a wire set with diamonds and cells whose back throws the light once more through the slice, both usual within three years of 2016. A watt took 16 g of silicon in 2004 and 2.0 in 2024 (Fraunhofer ISE, Photovoltaics Report, 2025, as quoted by a search of 24 December 2026)."
+
+[[idea]]
+key = "layered_solar_cell"
+branch = "power"
+year = 2031
+after = ["thin_solar_cell"]
+in_use = [["solar_panel"]]
+craft = "cells"
+wikipedia = "Perovskite solar cell"
+mark = "chosen"
+source = "A guess at the year in which they last long enough on a roof. In the laboratory such a cell has reached 35.2 in 100 (Fraunhofer ISE, page of the Photovoltaics Report, read 24 December 2026)."
 
 [[idea]]
 key = "nuclear_power"
@@ -223,6 +256,17 @@ marks = { year = "read_before" }
 source = "From memory: Calder Hall, 1956; Obninsk ran from 1954. Year: 1956 (Wikipedia or the maker's own page)"
 
 [[idea]]
+key = "long_running_reactor"
+branch = "power"
+year = 1998
+after = ["nuclear_power", "microprocessor"]
+in_use = [["uranium_fuel"], ["electricity"]]
+craft = "nuclear"
+wikipedia = "Capacity factor"
+mark = "worked_out"
+source = "The middle of the climb from 66 in 100 of what the stations could do in 1990 to 88 in 2000 and 90 in 2002 (U.S. Energy Information Administration, Annual Energy Review, table 9.2, read 24 December 2026)."
+
+[[idea]]
 key = "large_wind_turbine"
 branch = "power"
 year = 1980
@@ -234,6 +278,28 @@ mark = "unchecked"
 source = "From memory: Danish machines sold in numbers from about 1980."
 
 [[idea]]
+key = "tall_wind_turbine"
+branch = "power"
+year = 2004
+after = ["large_wind_turbine", "microprocessor"]
+in_use = [["wind_turbine"], ["electricity"]]
+craft = "wind"
+wikipedia = "Wind turbine design"
+mark = "worked_out"
+source = "From when on machines ran better on the mean: 31 in 100 for those of 2004 to 2012 against 25 for those of 1998 to 2001 (Lawrence Berkeley National Laboratory, Wind Energy Technology Data Update 2020, as quoted by a search of 24 December 2026)."
+
+[[idea]]
+key = "wide_wind_turbine"
+branch = "power"
+year = 2014
+after = ["tall_wind_turbine", "glass_wool"]
+in_use = [["wind_turbine"], ["electricity"]]
+craft = "wind"
+wikipedia = "Wind turbine design"
+mark = "worked_out"
+source = "As tall_wind_turbine: 41 in 100 for those of 2014 to 2018. The rotor of 2023 has 134 m and that of 1998 and 1999 had 48 (U.S. Department of Energy, Land-Based Wind Market Report 2024, read 24 December 2026)."
+
+[[idea]]
 key = "lithium_battery"
 branch = "power"
 year = 1991
@@ -243,3 +309,25 @@ craft = "cells"
 wikipedia = "Lithium-ion battery"
 mark = "unchecked"
 source = "From memory: Sony, 1991."
+
+[[idea]]
+key = "great_battery_works"
+branch = "power"
+year = 2017
+after = ["lithium_battery", "industrial_robot"]
+in_use = [["lithium_battery"], ["electric_car", "laptop", "smartphone", "electric_lorry"]]
+craft = "cells"
+wikipedia = "Gigafactory"
+mark = "unchecked"
+source = "From memory: the first works for tens of millions of such batteries a year, in Nevada, made cells from January 2017. A kilowatt hour cost 1,436 dollars in 2010 and 115 in 2024 (BloombergNEF, 2024 survey, read 24 December 2026; 2010 from a search on that day)."
+
+[[idea]]
+key = "sodium_battery"
+branch = "power"
+year = 2025
+after = ["great_battery_works"]
+in_use = [["lithium_battery"]]
+craft = "cells"
+wikipedia = "Sodium-ion battery"
+mark = "unchecked"
+source = "Made in numbers from December 2025 (CATL's Naxtra, as told by several papers in a search of 24 December 2026)."

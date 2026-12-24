@@ -980,6 +980,22 @@ mark = "unchecked"
 source = "the hot breath of a gas turbine boils water for a second one: 55 in 100. Blades came from aircraft"
 
 [[recipe]]
+key = "electricity.gas_and_steam_hot"
+makes = { electricity = 1.0 }
+takes = { natural_gas = 0.159 }
+hours = { tending = 0.03, judging = 0.015 }
+craft = "fitter"
+plant = "gas_power_station"
+runs_a_year = 300000
+wears = { nickel = 0.000003, cobalt = 0.0000005, steel = 0.0001 }
+water_m3 = 0.9
+knows = ["hot_gas_turbine", "gas_turbine", "steam_turbine", "high_steam"]
+instead = { cobalt = { takes = { nickel = 0.000001 } } }
+mark = "worked_out"
+marks = { hours = "unchecked", "wears.nickel" = "unchecked", "wears.cobalt" = "unchecked" }
+source = "62.22 in 100 at Bouchain in France on 17 June 2016 (General Electric, press release, read 24 December 2026), beside the 55 of electricity.gas_and_steam. Blades cast as one crystal, cooled through holes and coated with fired clay"
+
+[[recipe]]
 key = "electricity.gas_boiler"
 makes = { electricity = 1.0 }
 hours = { tending = 0.12, judging = 0.03 }
@@ -1014,13 +1030,43 @@ makes = { electricity = 1.0 }
 hours = { tending = 0.08, judging = 0.02 }
 craft = "fitter"
 plant = "wind_farm"
+runs_a_year = 22600
+sky = { by = "wind", hours = 2800 }
+wears = { lubricating_oil = 0.00006, lithium_battery = 0.03 }
+instead = { lithium_battery = { takes = { diesel = 0.03 } } }
+knows = ["large_wind_turbine", "transformer"]
+mark = "unchecked"
+source = "ten megawatts turning at a quarter of full strength over the year, where the best of 2010 make a third: elsewhere the place decides. Machines built in 1998 to 2001 ran at 25 in 100 of full strength in 2019, those of 2004 to 2012 at 31 and those of 2014 to 2018 at 41 (Lawrence Berkeley National Laboratory, Wind Energy Technology Data Update 2020, as quoted by a search of 24 December 2026). For still days a seventh of it goes through batteries, each good for some five thousand fillings, or an oil engine stands by for an eighth of the hours"
+
+[[recipe]]
+key = "electricity.wind_tall"
+makes = { electricity = 1.0 }
+hours = { tending = 0.06, judging = 0.015 }
+craft = "fitter"
+plant = "wind_farm"
 runs_a_year = 28000
 sky = { by = "wind", hours = 2800 }
 wears = { lubricating_oil = 0.00003, lithium_battery = 0.03 }
 instead = { lithium_battery = { takes = { diesel = 0.03 } } }
-knows = ["large_wind_turbine", "transformer"]
+knows = ["tall_wind_turbine", "transformer"]
 mark = "unchecked"
-source = "ten megawatts turning at a third of full strength over the year, as on windy coasts; elsewhere the place decides. For still days a seventh of it goes through batteries, each good for some five thousand fillings, or an oil engine stands by for an eighth of the hours"
+marks = { runs_a_year = "worked_out" }
+source = "the same ten megawatts on higher towers, with blades that turn to meet the wind: 31 in 100 of full strength. Machines built in 1998 to 2001 ran at 25 in 100 of full strength in 2019, those of 2004 to 2012 at 31 and those of 2014 to 2018 at 41 (Lawrence Berkeley National Laboratory, Wind Energy Technology Data Update 2020, as quoted by a search of 24 December 2026)"
+
+[[recipe]]
+key = "electricity.wind_wide"
+makes = { electricity = 1.0 }
+hours = { tending = 0.04, judging = 0.012 }
+craft = "fitter"
+plant = "wind_farm"
+runs_a_year = 37000
+sky = { by = "wind", hours = 2800 }
+wears = { lubricating_oil = 0.00002, lithium_battery = 0.03, steel = 0.0002, glass_wool = 0.00001, polyester = 0.000008 }
+instead = { lithium_battery = { takes = { diesel = 0.03 } } }
+knows = ["wide_wind_turbine", "transformer"]
+mark = "unchecked"
+marks = { runs_a_year = "worked_out" }
+source = "a rotor of 134 m before a machine of 3.4 megawatts, 178 in 100 more than the 48 m of 1998 and 1999 (U.S. Department of Energy, Land-Based Wind Market Report 2024, read 24 December 2026), so it runs at 41 in 100 of full strength. Machines built in 1998 to 2001 ran at 25 in 100 of full strength in 2019, those of 2004 to 2012 at 31 and those of 2014 to 2018 at 41 (Lawrence Berkeley National Laboratory, Wind Energy Technology Data Update 2020, as quoted by a search of 24 December 2026). What the longer blades and the higher tower weigh more, a quarter, stands as wear, a guess"
 
 [[recipe]]
 key = "electricity.sun"
@@ -1039,16 +1085,31 @@ source = "ten megawatts of panels at 1,300 full hours: 950 in a cool country, 1,
 [[recipe]]
 key = "electricity.uranium"
 makes = { electricity = 1000.0 }
-takes = { uranium_fuel = 0.0032 }
+takes = { uranium_fuel = 0.0045 }
 hours = { tending = 90.0, clerking = 30.0, judging = 40.0, being_there = 40.0 }
+craft = "engineer"
+plant = "nuclear_station"
+runs_a_year = 2450
+wears = { steel = 0.05 }
+water_m3 = 2000
+knows = ["nuclear_power", "high_steam"]
+mark = "unchecked"
+source = "written for a thousand megawatt hours, so that the fuel can be weighed: 28 megawatt days from a kilogram, a third of it current, from memory. American stations ran at 56 in 100 of what they could in 1975 and in 1980 (U.S. Energy Information Administration, Annual Energy Review, table 9.2, read 24 December 2026). The papers and the watch are the law's"
+
+[[recipe]]
+key = "electricity.uranium_long"
+makes = { electricity = 1000.0 }
+takes = { uranium_fuel = 0.0028 }
+hours = { tending = 70.0, clerking = 30.0, judging = 40.0, being_there = 30.0 }
 craft = "engineer"
 plant = "nuclear_station"
 runs_a_year = 3900
 wears = { steel = 0.05 }
 water_m3 = 2000
-knows = ["nuclear_power", "high_steam"]
+knows = ["long_running_reactor", "nuclear_power", "high_steam"]
 mark = "unchecked"
-source = "written for a thousand megawatt hours, so that the fuel can be weighed: 40 megawatt days from a kilogram, a third of it current. The papers and the watch are the law's"
+marks = { runs_a_year = "worked_out" }
+source = "the same station that stands still for four weeks in eighteen months and not for half of the year: 66 in 100 of what it could in 1990, 88 in 2000 and 91 in 2010 (U.S. Energy Information Administration, Annual Energy Review, table 9.2, read 24 December 2026). The fuel stays in for longer, some 45 megawatt days from a kilogram: from memory"
 
 [[good]]
 key = "uranium_fuel"

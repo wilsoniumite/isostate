@@ -10,6 +10,11 @@ base::givens! { pub GIVENS:
     TINKERERS = 1_000_000.0, "people", Chosen, "about the people of the usual region in 1750";
     /// Years by which the whole calendar of ideas is late (or early, below nought).
     CALENDAR_LATE = 0.0, "years", Chosen, "design page 13: one setting moves the whole calendar";
+    /// How fast, and with that how far, things go on that nobody has seen yet: 1 as the facts guess, 2
+    /// for twice as fast, nought for not at all.
+    AFTER_TODAY = 1.0, "ratio", Chosen, "nobody knows. The facts hold guesses at what comes after 2026: models that finish a job, know every trade and do research of their own, robots for any work, cells in two layers";
+    /// The last year of which anybody can tell.
+    TODAY = 2026.0, "year", Chosen, "when these facts were written";
     /// So many people at study among a thousand double what tinkering alone does. Beyond
     /// that it goes by the root.
     STUDY_DOUBLES = 3.0, "in a thousand", Chosen, "a guess; Britain had about one engineer, chemist or doctor in a thousand in 1800 and thirty in 2000";

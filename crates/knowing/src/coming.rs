@@ -10,17 +10,34 @@ use board::{Look, Tray};
 
 /// What an idea is still waiting for.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Waits { Held, Year(i32), Idea(IdeaId), Goods(Vec<GoodId>) }
+pub(crate) enum Waits { Held, Never, Year(i32), Idea(IdeaId), Goods(Vec<GoodId>) }
 
-pub(crate) fn year_of(k: &Knowing, look: &Look, id: IdeaId) -> i32 {
-    k.ideas[id].year + look.given(&CALENDAR_LATE).round() as i32
+/// The first year in which an idea can be had. None for one that is guessed to come after today, where
+/// nothing is to come of such guesses. A year that the player has written himself stands as it is.
+pub(crate) fn year_of(k: &Knowing, look: &Look, id: IdeaId) -> Option<i32> {
+    let (own, written) = (k.ideas[id].year, look.facts.ideas[id].year);
+    if own == written { comes_in(look.givens, own) } else { Some(own + late(look.givens)) }
+}
+
+fn late(givens: &Givens) -> i32 { givens.get(&CALENDAR_LATE).round() as i32 }
+
+/// The same by the facts alone.
+pub(crate) fn comes_in(givens: &Givens, year: i32) -> Option<i32> {
+    let today = givens.get(&TODAY).round() as i32;
+    if year <= today { return Some(year + late(givens)); }
+    let pace = givens.get(&AFTER_TODAY);
+    (pace > 0.0).then(|| today + ((year - today) as f64 / pace).ceil().min(10_000.0) as i32 + late(givens))
 }
 
 pub(crate) fn waits_for(k: &Knowing, look: &Look, id: IdeaId) -> Vec<Waits> {
     let idea = &look.facts.ideas[id];
     let mut out = Vec::new();
     if k.ideas[id].held { out.push(Waits::Held); }
-    if look.day.year() < year_of(k, look, id) { out.push(Waits::Year(year_of(k, look, id))); }
+    match year_of(k, look, id) {
+        None => out.push(Waits::Never),
+        Some(year) if look.day.year() < year => out.push(Waits::Year(year)),
+        Some(_) => {}
+    }
     out.extend(idea.after.iter().filter(|a| k.ideas[**a].towns == 0).map(|a| Waits::Idea(*a)));
     // One good of each list. A list that is empty asks for goods this world does not have
     // written down, and nobody waits for those.

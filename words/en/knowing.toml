@@ -48,6 +48,7 @@
 "knowing.idea.state" = "State"
 "tip.knowing.idea.state" = "Whether the region knows it. If not, whether it could come any day, or still waits for something."
 "knowing.idea.held" = "Held back by you"
+"knowing.idea.never" = "Nobody has seen it yet, and this game leaves such guesses out"
 "knowing.idea.too_early" = "Too early: nobody in the world had it before {0}"
 "knowing.idea.within_reach" = "Within reach"
 "knowing.idea.known_in" = "Known in {0} of {1} towns"
