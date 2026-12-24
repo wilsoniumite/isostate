@@ -100,7 +100,8 @@ pub struct Board {
     pub flows: Vec<Flow>,
     /// Who carries between each town and its villages, and for how much.
     pub carters: Table<TownId, CarterLine>,
-    /// Houses that buy and sell on trust, in the order of their names: by `works` for its own and by `trade` for its own.
+    /// Whoever buys or sells on trust, in the order of their names: works by `works`, merchants by `trade`, the farms of a town by
+    /// `fields`, and families, who only buy so, by `people`.
     pub trust: Vec<(Party, TrustLine)>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
@@ -1082,8 +1083,8 @@ impl BankLine {
     pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
 }
 
-/// How a works or a merchant stands in trade, for whoever thinks of letting it have goods on trust, and for whoever
-/// would have some from it.
+/// How somebody stands in trade, for whoever thinks of letting him have goods on trust, and for whoever would have some
+/// from him.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TrustLine {
     /// Since when it has been in the same hands, and the town it is at home in.
@@ -1095,7 +1096,7 @@ pub struct TrustLine {
     pub owed: Coin,
     /// Pounds of goods that it buys in a usual month, to work them up or to sell them on.
     pub a_month: Coin,
-    /// What it has beside what it owes: coin, stock, claims, and half of its plant.
+    /// What it has beside what it owes: coin, stock, claims, and what its plant would fetch; of a family, what it earns until it pays.
     pub worth: Coin,
     /// A family pays when it has coin again, on pay day or after the harvest: so many days from now. Nought for a trade, which
     /// keeps to whatever is the custom of the house it buys from.
