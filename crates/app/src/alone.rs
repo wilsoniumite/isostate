@@ -7,6 +7,7 @@
 
 mod a_town;
 mod args;
+mod chains;
 mod compare;
 mod counts;
 mod earlier;
@@ -68,6 +69,7 @@ static COMMANDS: &[Command] = &[
     follow::FOLLOW,
     food::FOOD,
     founding::FOUNDING,
+    chains::CHAINS,
     harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,
