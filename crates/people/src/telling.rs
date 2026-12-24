@@ -651,6 +651,15 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("school_to".into(), g.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
+    for (t, trade) in look.facts.trades.iter() {
+        let learns: u32 = g.kids.iter().filter(|k| k.trade == Some(t)).map(|k| k.n[0] + k.n[1]).sum();
+        if learns > 0 { out.push((format!("learns.{}", trade.name), learns as f64)); }
+    }
+    for (level, name) in ["first", "high", "study"].iter().enumerate() {
+        out.push((format!("school.{name}.asks"), g.school_need[level] as f64));
+        out.push((format!("school.{name}.gets"), g.school_got[level] as f64));
+    }
+    for b in g.bench.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }
     for (w, now) in g.wants.iter().enumerate() {
         let name = &look.facts.wants[WantId::new(w)].name;
         out.push((format!("plan.{name}"), now.plan as f64));
