@@ -331,6 +331,16 @@ pub(crate) fn mint_pays(givens: &Givens, all: &facts::Catalogue, silver: GoodId)
     Price::from_f64(givens.get(&MINT_PRICE) * all.goods[silver].weight_t * (1.0 - givens.get(&MINT_KEEPS)))
 }
 
+/// The mint weighs the silver and pays the same for it to everybody, whatever he asked at his stall: what its price is above that
+/// comes on top the same evening. Else whoever knows least of prices would make the government rich, and the coin that was
+/// struck of his silver would lie in its chest and never come to anybody.
+pub(crate) fn pays_in_full(s: &State, look: &Look, tray: &mut Tray, t: &board::TradeDone) {
+    let (Some(chest), Ware::Good(silver)) = (s.hall.purse, look.facts.wares[t.ware]) else { return };
+    let lacks = mint_pays(look.givens, look.facts, silver).of(t.amount) - t.coin;
+    let Some(to) = look.books.purse_at(t.seller, t.town).filter(|_| lacks.is_some()) else { return };
+    tray.book(Party::State, NO_ANSWER, BookAct::Pay { from: chest, to, most: lacks, why: Why::Bought(t.ware) });
+}
+
 /// The silver is melted: now there is that much more coin in the region.
 pub(crate) fn struck(s: &State, look: &Look, tray: &mut Tray, silver: Amount, share: f64) {
     let (Some(purse), Some(good)) = (s.hall.purse, look.facts.good(services::SILVER)) else { return };

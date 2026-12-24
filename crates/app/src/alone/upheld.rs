@@ -239,6 +239,7 @@ fn fullest(world: &World, setup: &Setup) {
 }
 
 fn councils(world: &World, setup: &Setup) {
+    println!("\nThe government: {}", world.thinks(Party::State).iter().map(|x| format!("{} {:.1}", x.0, x.1)).collect::<Vec<_>>().join(", "));
     println!("\nEvery council: people of the town, rate, coin, constables, order, what is in its mind");
     for (t, c) in world.board().councils.iter().filter(|(_, c)| c.stands) {
         let Some(town) = world.board().towns.get(t).filter(|t| t.gone.is_none()) else { continue };

@@ -281,6 +281,8 @@ impl State {
         // Councils and the government stand behind everybody else in that order, together.
         let first = done.trades.partition_point(|t| t.buyer < Party::Council(TownId(0)));
         let law = look.facts.good(deeds::LAW).map(|g| look.facts.find.good_ware[g]);
+        let silver = look.facts.good(services::SILVER);
+        for t in done.trades[first..].iter().filter(|t| t.buyer == Party::State && silver.is_some_and(|s| look.facts.wares[t.ware] == Ware::Good(s))) { treasury::pays_in_full(self, look, tray, t); }
         for t in done.trades[first..].iter().take_while(|t| t.buyer <= Party::State) {
             if let Ware::Good(good) = look.facts.wares[t.ware] && let Some(h) = self.hall_of(t.buyer) {
                 if Some(t.ware) == law && matches!(t.buyer, Party::Council(_)) { h.held = (h.held - t.coin.to_f64()).max(0.0); } else { h.served(look, good, t.amount, tray); }
