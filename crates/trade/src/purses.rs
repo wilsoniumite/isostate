@@ -15,7 +15,7 @@ use crate::given::*;
 use crate::house::{Event, House, LOANS, Out, ROOMS, days};
 use crate::seasons::lasting;
 use base::*;
-use board::{Call, Look, TrustLine, Tray};
+use board::{Call, Look, Tray};
 use books::{BookAct, Deal, Pledge, Terms, Why};
 use market::Bid;
 
@@ -70,7 +70,18 @@ impl House {
         // Borrow what is short, on goods that are there; never in place of the owners' part.
         self.borrows = ((needs - whole).min(look.given(&LEND_ON) * stock - owes)).max(0.0) as f32;
         let worth = whole + stock + owed - owes - owes_for_goods;
-        self.stands_in_trade(look, whole, stock, worth, owed, needs, bound);
+        // What everybody can see of the house, and how much more it lets stand out with its customers this week. Half of what it
+        // likes to keep in the purse is enough to live on.
+        (self.trust, _) = cost::stand(look, me, cost::InHand {
+            key: self.key,
+            since: self.trust.since,
+            coin: whole,
+            stock,
+            plant: 0.0,
+            a_month: self.desks.iter().map(|d| d.outlay as f64).sum::<f64>() * WEEKS_IN_YEAR / 12.0,
+            keeps: (needs - bound) / 2.0,
+            patience: self.habit.patience,
+        });
         (self.owes, self.owed) = (owes_for_goods as f32, owed as f32);
         let gained = worth - self.worth as f64 + self.paid_out as f64;
         if self.worth != 0.0 {
@@ -92,24 +103,6 @@ impl House {
         let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: own, gains: self.gains as f64 };
         seek_owners(look, common, &asks, &mut self.asked, out);
         self.rooms(look);
-    }
-
-    /// What everybody can see of the house, and how much more it lets stand out with its customers this week: about half of what it
-    /// has in all, and less while its own purse is short.
-    #[allow(clippy::too_many_arguments)]
-    fn stands_in_trade(&mut self, look: &Look, coin: f64, stock: f64, worth: f64, owed: f64, needs: f64, bound: f64) {
-        let all = coin + stock + owed;
-        // Half of what it likes to keep in the purse is enough to live on.
-        let wants = bound + (needs - bound) / 2.0;
-        let spares = if wants > 0.0 { (coin / wants).min(1.0) } else { 1.0 };
-        self.trust = TrustLine {
-            since: self.trust.since,
-            a_month: Coin::from_f64(self.desks.iter().map(|d| d.outlay as f64).sum::<f64>() * WEEKS_IN_YEAR / 12.0),
-            worth: Coin::from_f64(worth.max(0.0)),
-            days: (look.given(&cost::TRUST_DAYS) * look.chance.who(self.key).why("how long it lets people wait").between(0.5, 1.5)) as i32,
-            asks: self.habit.patience.max(0.0) as f32,
-            lets: Coin::from_f64((all * look.given(&cost::STANDS_OUT) * spares - owed).max(0.0)),
-        };
     }
 
     /// The value of all it would hold on the day of the year on which it holds most.
@@ -369,7 +362,41 @@ pub(crate) fn seek_owners(look: &Look, common: &Common, it: &Partners, asked: &m
         parts: 1000,
         until,
         why: Said::new("merchant.why.partners").with(Arg::Town(it.town)),
+        gains: None,
     });
+}
+
+/// A list that lies open for a line in one town.
+pub(crate) struct List { pub by: Party, pub purse: PurseId, pub town: TownId, pub coin: f64, pub earns: f64, pub parts: u32 }
+
+/// Merchants put coin into a road or a canal for the freight it saves them, each for his part of the
+/// trade of his town, though its tolls may never pay him anything.
+pub(crate) fn for_a_road(houses: &[House], look: &Look, list: &List, gains: &board::Gains, tray: &mut Tray) {
+    let along = cost::along(look, gains, list.town);
+    if along.trade <= 0.0 { return; }
+    let at_home = |h: &&House| h.gone.is_none() && h.desks.first().is_some_and(|d| d.town == list.town && d.purse.is_some());
+    let all: f64 = houses.iter().filter(at_home).map(|h| h.worth.max(0.0) as f64).sum();
+    if all <= 0.0 { return; }
+    let owners = look.books.owners(list.by);
+    let a_part = list.coin / list.parts as f64;
+    for h in houses.iter().filter(at_home) {
+        let Some(purse) = h.desks[0].purse else { continue };
+        let me = Party::Merchant(h.id);
+        let part = h.worth.max(0.0) as f64 / all;
+        let gave = owners.iter().filter(|o| o.1 == me).map(|o| o.3).sum::<u32>() as f64 * a_part;
+        // Those who hold the ground are asked for the rest.
+        let his = list.coin * part * along.trade / (along.trade + along.land);
+        let wants = cost::would_put_in(along.trade * part, list.earns, h.habit.patience.max(0.01)).min(his + gave) - gave;
+        let has = look.books.can_pay(purse).to_f64();
+        // Whole shares, the odd one by luck. A share is a thousandth of the whole line and more than most
+        // merchants would give, and so none of them ever gave anything.
+        let shares = (wants.min(has * look.given(&FOR_ONE_ROAD)) / a_part.max(1e-9)).max(0.0);
+        let odd = look.luck(h.key.and(books::key_of_party(list.by).0), "the odd share in a road").happens(shares - shares.floor()) as u32;
+        let parts = shares as u32 + odd;
+        if parts == 0 || parts as f64 * a_part > has { continue; }
+        tray.book(me, 0, BookAct::Pay { from: purse, to: list.purse, most: Coin::from_f64(parts as f64 * a_part), why: Why::Founded });
+        tray.book(me, 0, BookAct::Agree(own_deal(h.key.and(books::key_of_party(list.by).0).and(look.day.0 as i64 as u64), list.by, list.purse, me, purse, parts, look.day)));
+    }
 }
 
 /// So many parts of a house, written down for somebody.

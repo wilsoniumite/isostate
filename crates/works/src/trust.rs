@@ -41,30 +41,20 @@ impl Tab {
 
 /// Once a week, on the day on which the master does his writing.
 pub fn week(id: WorksId, w: &mut Workplace, look: &Look) {
-    let who = Party::Works(id);
-    let [owes, owed, soon, comes] = cost::both_ways(look, who, None);
     let lies = |s: &Shelf| w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64());
     // What it made is reckoned at what the making cost: whether anybody gives more is still to be seen.
     let each = |s: &Shelf| if s.made { w.lines.iter().filter(|l| l.main(look.facts) == s.good).map(|l| l.sum.each).fold(0.0, f64::max).min(s.ask.to_f64()) } else { s.usual };
     let stock: f64 = w.shelves.iter().map(|s| lies(s) * each(s)).sum();
-    let coin = w.free(look);
-    let loans: f64 = w.loans.iter().map(|d| crate::market_day::owed(look, *d)).sum();
-    let behind = crate::market_day::unpaid(look, who);
-    let a_month: f64 = w.shelves.iter().filter(|s| !s.made).map(|s| s.need * s.usual).sum::<f64>() * WEEKS_IN_MONTH;
-    // Hands are paid every week, whoever pays or does not.
-    let needs = w.wages() * WEEKS_IN_MONTH + behind + (soon - comes).max(0.0);
-    let spares = if needs > 0.0 { (coin / needs).min(1.0) } else { 1.0 };
-    let all = coin + stock + owed;
-    let lets = (all * look.given(&cost::STANDS_OUT) * spares - owed).max(0.0);
-    let days = look.given(&cost::TRUST_DAYS) * look.chance.who(w.key).why("how long it lets people wait").between(0.5, 1.5);
-    let stands = w.stands() && !w.shut;
-    let line = TrustLine {
+    let a_month = w.shelves.iter().filter(|s| !s.made).map(|s| s.need * s.usual).sum::<f64>() * WEEKS_IN_MONTH;
+    let (line, [owes, owed, soon, comes]) = cost::stand(look, Party::Works(id), cost::InHand {
+        key: w.key,
         since: w.tab.line.since,
-        a_month: Coin::from_f64(if stands { a_month } else { 0.0 }),
-        worth: Coin::from_f64((all + w.standing() * look.given(&PLANT_SEEN) - owes - loans - behind).max(0.0)),
-        days: days as i32,
-        asks: w.mind.patience.max(0.0) as f32,
-        lets: Coin::from_f64(lets),
-    };
+        coin: w.free(look),
+        stock,
+        plant: w.standing() * look.given(&PLANT_SEEN),
+        a_month: if w.stands() && !w.shut { a_month } else { 0.0 },
+        keeps: 0.0,
+        patience: w.mind.patience,
+    });
     w.tab = Tab { line, owes, owed, soon, comes, stock };
 }

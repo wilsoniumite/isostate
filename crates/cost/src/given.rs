@@ -76,11 +76,21 @@ base::givens! { pub GIVENS:
     /// An hour of common work where nobody in the whole region was ever hired. It says how
     /// much a pound is worth on the first day, and nothing after that.
     FIRST_WAGE = 0.0054, "pounds an hour", ReadBefore, "a building labourer in England in 1750, 12.89 pence a day (G. Clark, English prices and wages 1209-1914, Lindert's sheet of 2006); the day of ten hours is assumed. A farm labourer had 11 pence (R. C. Allen 2005, table 11)";
+    /// Of what a new line saves on a load, the part that stays with the merchant who sends it and does not
+    /// go to whoever sells or buys, over the years in which he thinks of it.
+    MERCHANTS_KEEP = 0.25, "share", Chosen, "a guess: all of it at first, and little when others have carts on the same road";
     /// Hours of a day that is really worked, where no law says anything, and what somebody can
     /// keep at in a day, the house and the children counted. A law on the length of
     /// the day is held against this one ([`crate::day_by_law`]). The mean day of the year is
     /// shorter, since there are days on which nobody is hired.
     WORKED_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
+    /// What an hour on the way is worth to whoever sits in a seat, beside an hour's pay. Trade,
+    /// building, people and towns all ask for it here ([`crate::travel_hour`]).
+    HOUR_RIDING = 0.45, "share", ReadBefore, "0.46 of what is taken home, used for the railways of 1865 and 1912 and taken over from British transport studies of today (Leunig 2005, tables 10 and 13, in comparison/reading/ways.md)";
+    /// The same on foot: nobody can sew or sleep meanwhile, and the shoes wear.
+    HOUR_WALKING = 0.9, "share", ReadBefore, "0.92 in the same tables";
+    /// How fast somebody goes who has to use his feet.
+    WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
     /// Rooms that a student has. Most share one.
     STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
     /// What a student lives on beside the least a body can live on. The law gives as much where it
@@ -243,8 +253,6 @@ base::givens! { pub GIVENS:
     DRAWN_MOST = 3.0, "times", Chosen, "the same";
     PAYS_WELL = 3.0, "times over", Chosen, "the same; and the page has Mansfield's line end there, at the pace of hybrid corn in Iowa";
     // Getting about
-    /// How fast people walk on a dirt road, and in a street.
-    WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
     /// Journeys to work, market and school in a year, for each head in a town.
     TOWN_TRIPS = 300.0, "journeys a head a year", Unchecked, "most days one, there and back";
 

@@ -656,7 +656,7 @@ impl<'a> Plan<'a> {
         (farmers.trade, farmers.share, hands.share) = (None, w.share * part, w.share * (1.0 - part));
         // Nobody can do more than he has hours for: what is over the others do.
         let all = w.spent.land + w.spent.left;
-        let theirs = (w.spent.land * own / part.max(1e-9)).clamp(((w.spent.land - all * (1.0 - part)) / part.max(1e-9)).max(0.0), all);
+        let theirs = (w.spent.land * own / part.max(1e-9)).clamp(((w.spent.land - all * (1.0 - part)) / part.max(1e-9)).clamp(0.0, all.max(0.0)), all.max(0.0));
         let others = (w.spent.land - theirs * part) / (1.0 - part).max(1e-9);
         (farmers.spent.land, farmers.spent.left) = (theirs, all - theirs);
         (hands.spent.land, hands.spent.left) = (others, all - others);

@@ -15,6 +15,7 @@
 //! | `project` | one project and its days, from the first coin to the last nail |
 //! | `begin` | a plan becomes a project: place, outline, bill |
 //! | `bill`, `buying`, `ground` | what it takes and when; going to market; having the ground |
+//! | `unforeseen` | what nobody knew when it was drawn up, and what people say of such bills |
 //! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
@@ -74,6 +75,7 @@ mod roads;
 mod ruins;
 mod stretch;
 mod traffic;
+mod unforeseen;
 mod usual;
 mod trams;
 mod walls;
@@ -164,6 +166,9 @@ pub struct Building {
     /// Ways, and towns whose quay, the player has closed.
     shut: Vec<LinkId>,
     shut_quays: Vec<TownId>,
+
+    /// What people tell of the lines, mines and large works of the last years.
+    memory: BTreeMap<board::WorkSort, unforeseen::Memory>,
 
     /// Whose line on the board has to be written again tonight.
     fresh: Vec<ProjectId>,

@@ -146,3 +146,58 @@ pub fn both_ways(look: &Look, who: Party, purse: Option<PurseId>) -> [f64; 4] {
     }
     sums
 }
+
+/// What somebody in trade finds when he looks into his purse and at his shelves, in pounds.
+#[derive(Clone, Copy, Debug)]
+pub struct InHand {
+    pub key: Key,
+    pub since: Day,
+    /// Coin that is his to lay out, and what lies on the shelves.
+    pub coin: f64,
+    pub stock: f64,
+    /// What else he has that everybody can see, as far as it would bring anything: benches, tools, a herd.
+    pub plant: f64,
+    /// What goods he buys in a usual month.
+    pub a_month: f64,
+    /// What he likes to have in the purse beside what he has promised to pay within the month.
+    pub keeps: f64,
+    pub patience: f64,
+}
+
+/// How somebody stands in trade, once a week: what he says on the board, and what he owes and is owed ([`both_ways`]). One sum for
+/// all who sell on trust.
+///
+/// He lets about half of what he owns stand out with his customers, as houses of his time did, and less while he is short
+/// of coin for hands, landlords and those whom he owes himself: then he sells to whoever pays today.
+pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
+    let ways = both_ways(look, who, None);
+    let [owes, owed, soon, comes] = ways;
+    let (mut debts, mut month) = (0.0, 0.0);
+    for id in look.books.owes(who) {
+        let deal = look.books.deal(id);
+        match deal.terms {
+            Terms::Trust { .. } | Terms::Savings { .. } | Terms::Owned { .. } => {}
+            Terms::Loan { owed, .. } => {
+                debts += owed.to_f64();
+                month += deal.behind.to_f64() + deal.a_year() / 12.0;
+            }
+            _ => {
+                debts += deal.behind.to_f64();
+                month += deal.behind.to_f64() + deal.a_year() / 12.0;
+            }
+        }
+    }
+    let needs = month + (soon - comes).max(0.0) + has.keeps;
+    let spares = if needs > 0.0 { (has.coin / needs).clamp(0.0, 1.0) } else { 1.0 };
+    let all = has.coin + has.stock + owed;
+    let days = look.given(&TRUST_DAYS) * look.chance.who(has.key).why("how long it lets people wait").between(0.5, 1.5);
+    let line = TrustLine {
+        since: has.since,
+        a_month: Coin::from_f64(has.a_month.max(0.0)),
+        worth: Coin::from_f64((all + has.plant - owes - debts).max(0.0)),
+        days: days as i32,
+        asks: has.patience.max(0.0) as f32,
+        lets: Coin::from_f64((all * look.given(&STANDS_OUT) * spares - owed).max(0.0)),
+    };
+    (line, ways)
+}

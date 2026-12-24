@@ -69,9 +69,13 @@ impl Building {
     }
 
     /// The nearest spot on a road, if it is a good deal nearer than any node.
-    fn nearest_on_road(&self, look: &Look, at: Spot, node_far: f64) -> Option<Place> {
+    fn nearest_on_road(&self, look: &Look, at: Spot, node_far: f64) -> Option<Place> { self.roads_near(look, at, node_far).first().copied() }
+
+    /// The nearest spot on each road round about, the nearest road first.
+    fn roads_near(&self, look: &Look, at: Spot, node_far: f64) -> Vec<Place> {
         let around = Bounds::of(&[at]).grown(node_far.min(4000.0) * 0.7);
-        look.ways
+        let mut all: Vec<(f64, LinkId, Spot)> = look
+            .ways
             .links_in(&around, look.day)
             .into_iter()
             .filter_map(|id| {
@@ -82,8 +86,9 @@ impl Building {
                 // Not beside its ends: those are nodes already.
                 (along > 50.0 && l.length_m - along > 50.0 && far < node_far * 0.7).then_some((far, id, spot))
             })
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-            .map(|(_, id, spot)| Place::On(id, spot))
+            .collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        all.into_iter().map(|(_, id, spot)| Place::On(id, spot)).collect()
     }
 
     /// Carries every join a step further.
@@ -115,7 +120,13 @@ impl Building {
         // it. Were it left without one, no cart would ever get to it.
         for ((_, ends, climbs, tries, by_bridge), plan) in ready.iter().zip(&plans) {
             if plan.is_some() || *by_bridge || *tries >= TO_A_ROAD { continue; }
-            let Some(to) = self.nearest_on_road(look, look.ways.nodes[ends[0]].at, 4000.0) else { continue };
+            // The nearest road may lie beyond the same wall. So he tries one after another until he finds one
+            // that a cart gets to.
+            const ROADS_TRIED: usize = 8;
+            let from = look.ways.nodes[ends[0]].at;
+            let near = self.roads_near(look, from, 4000.0);
+            let gets_there = |p: &Place| matches!(p, Place::On(_, spot) if self::track(look, from, *spot).is_some());
+            let Some(to) = near.iter().take(ROADS_TRIED).copied().find(gets_there) else { continue };
             self.join(day, Place::Node(ends[0]), to, *climbs);
             if let Some(j) = self.joins.last_mut() { j.tries = TO_A_ROAD; }
         }

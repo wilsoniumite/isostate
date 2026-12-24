@@ -47,6 +47,9 @@ pub(crate) struct Kit {
     pub care: Option<usize>,
     pub pleasure: Option<usize>,
     pub home_things: Option<usize>,
+    /// The want for getting about, and kilometres in an hour on one's own feet.
+    pub about: Option<usize>,
+    pub walks: f64,
     /// What each level of school is sold as, by place in `goods`: the first letters, the high
     /// school, the university.
     pub schools: [Option<u16>; LEVELS],
@@ -68,6 +71,8 @@ pub(crate) struct WantKit {
     pub young: f64,
     pub old: f64,
     pub swaps: f64,
+    /// Hours a year that a grown person gives to it, if it is a want for hours; nought if not.
+    pub hours: f64,
     /// The logarithm of `enough / weight`: what turns a price and the worth of a coin into
     /// a place on the curve.
     pub scale: f64,
@@ -142,6 +147,10 @@ pub(crate) struct HomeGood {
     pub by_hand: f64,
     /// It grows on the land.
     pub grown: bool,
+    /// Of what carries people: kilometres in an hour. Nought for a seat, which goes as fast as whoever
+    /// sells it (`seat`), and for all that carries nobody.
+    pub kmh: f64,
+    pub seat: bool,
 }
 
 /// Measures a year for each person of which anybody has a use, hours of whoever gives it a year
@@ -206,6 +215,7 @@ impl Kit {
                     young: w.young,
                     old: w.old,
                     swaps: w.swaps.max(0.2),
+                    hours: w.hours,
                     scale: maths::ln(enough / w.weight.max(1e-9)),
                     at_least: w.weight / enough * (maths::pow(had, -sates) - 1.0).max(1e-9),
                     sates,
@@ -262,6 +272,14 @@ impl Kit {
                 Some((serves, hours)) => (serves.clone(), *hours),
                 None => (g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect(), 0.0),
             };
+            // What carries somebody no faster than his feet serves nobody. Of the rest counts by how much
+            // further he comes.
+            let about = g.serves.iter().any(|(w, _)| all.wants[*w].hours > 0.0);
+            if about && g.km_an_hour > 0.0 {
+                let further = (1.0 - givens.get(&cost::WALKS_KMH) / g.km_an_hour).max(0.0);
+                for s in &mut serves { if all.wants[WantId::new(s.0)].hours > 0.0 { s.1 *= further; } }
+                serves.retain(|s| s.1 > 0.0);
+            }
             let heals_by = g.serves.iter().find(|s| Some(s.0) == care).map_or(0.0, |s| s.1);
             if g.cure.is_some() { serves.clear(); }
             let heal = (heals_by > 0.0).then_some(heals.len() as u16);
@@ -299,6 +317,8 @@ impl Kit {
                 tonnes: on_a_cart(g),
                 by_hand,
                 grown: grown[id.index()],
+                kmh: if about { g.km_an_hour } else { 0.0 },
+                seat: about && g.km_an_hour <= 0.0,
             });
         }
 
@@ -390,6 +410,8 @@ impl Kit {
             care: want("care"),
             pleasure: want("pleasure"),
             home_things: want("home_things"),
+            about: all.wants.iter().find(|(_, w)| w.hours > 0.0).map(|(w, _)| w.index()),
+            walks: givens.get(&cost::WALKS_KMH),
             schools: schools.map(|s| s.map(|g| at[g.index()])),
             heals,
             wants,

@@ -92,14 +92,14 @@ impl Building {
     fn saves_km(&self, look: &Look, town: TownId, kind: WayKindId, line: &Line) -> Option<f64> {
         let hour = roads::travellers_hour(look, town);
         let rail = roads::rate(look, town, kind).filter(|r| r.hours_km > 0.0)?;
-        let by_rail = rail.person_km + rail.hours_km * hour;
-        let walk = hour / look.given(&given::WALKS_KMH);
-        let mut now = walk;
+        let by_rail = rail.person(hour);
+        // His feet, or whatever people there have to go by.
+        let mut now = cost::about_km(look, town, prices::common(look, town).map_or(0.0, |c| c.1));
         for id in look.ways.links_in(&line.bounds().grown(200.0), look.day) {
             let l = &look.ways.links[id];
             if look.facts.way_kinds.get(l.kind).is_none_or(|k| k.medium != Medium::Road) { continue; }
             let Some(r) = look.board.rates.by_kind.get(l.kind).filter(|r| r.hours_km > 0.0 && r.person_km < 1.0e5) else { continue };
-            now = now.min(r.person_km + r.hours_km * hour);
+            now = now.min(r.person(hour));
         }
         Some(now - by_rail).filter(|s| *s > 0.0)
     }

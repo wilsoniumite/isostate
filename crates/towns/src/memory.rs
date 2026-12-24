@@ -46,6 +46,8 @@ pub(crate) struct Town {
     /// Ground near by that could be let: tract, and pounds a room a year saved there.
     pub offers: Vec<(TractId, f32)>,
     pub looked: Option<Day>,
+    /// How many times as far as on foot its people come in an hour, all their ways together.
+    pub reach: f32,
     /// Kilometres by road from its villages, and journeys to market a year for each who lives
     /// there.
     pub way_km: f32,
@@ -82,7 +84,8 @@ impl Town {
             streets: Vec::new(), tracts: Vec::new(), area_m2: 0,
             poles: vec![Pole { at, share: 1.0 }], pace: [1.0; SECTORS], a_km: 0.0, homes: Vec::new(), curve: Curve::default(),
             usual_warm: 0.0, usual_saves: 0.0,
-            offers: Vec::new(), looked: None, way_km: 0.0, trips: 0.0,
+            offers: Vec::new(), looked: None, reach: 1.0,
+            way_km: 0.0, trips: 0.0,
             lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
             people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None,
         }
@@ -102,7 +105,7 @@ impl Town {
     /// Those who live in the town itself.
     pub fn own(&self) -> u32 { self.people.saturating_sub(self.country) }
     /// Is a spot so far from the last houses that whoever works there lives there too?
-    pub fn is_out(&self, at: Spot) -> bool { at.far(self.at) > 2500.0 + maths::sqrt(self.built_m2.max(0) as f64) }
+    pub fn is_out(&self, at: Spot) -> bool { at.far(self.at) > board::goes_to_work_m(self.reach as f64) + maths::sqrt(self.built_m2.max(0) as f64) }
 }
 
 /// A place on a town's land where people live together. It has a name and lanes and no

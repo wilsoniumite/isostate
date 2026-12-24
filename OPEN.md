@@ -51,6 +51,12 @@ each in the code first: some were done by their owner in the same hour.
   neither), and for 76 a run did not pay. The old line-up paid whoever had anything to sell what the most hurried buyer would give, and that was the coin
   with which a shop bought its next hides. Now it has to come from somewhere else. A shop without coin has nothing to pledge, its firm helps it by what it spends, which is nothing, and nobody orders
   a pair of shoes and pays half of it beforehand. That last one is how it was done, and what I would try first.
+* **What a family asks for the corn it sells (24 December, for whoever merges `harvests`).** Watched with `iso-run ways --quick
+  --number 7 --cut 120,160 --before 0 --to 1751 --quiet --stall maize,Stenwood` after `money`: 5.93 pounds a tonne on 4 January, 1.53 on the
+  25th, 0.25 in May, with 5,760 t offered and 160 sold in the month. `people/own.rs` `sell` asks parts of the last price. `harvests`
+  puts the work of threshing and carting under it. What is still lacking is what the great farm has (`fields/sell.rs`): what the
+  sack is worth if it is kept until new corn comes, less what spoils and what waiting costs, or fed to a beast of its own. And
+  whether anybody would rather eat maize at a pound than oats at twenty is for `households`.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
@@ -63,7 +69,7 @@ each in the code first: some were done by their owner in the same hour.
 What each mender said of their own work, before anything had been run. Check in the code first.
 
 **facts and matter**
-* **Goods weigh too little against wages**, as `comparison/reading/ways.md` says too. By `iso-run matter --real` things come to 0.28 of what they sold for, in the middle of sixteen, when the price is turned into hours by a labourer's wage: corn and coal of 1750, tunnels and a lock 0.28 to 0.47, bricks 0.57, but bar iron 0.19, steel rails of 1902 0.13, a tramway 0.12, meat 0.10 and light in 1800 0.03. A sum in hours leaves out the road between one works and the next, stocks that lie about, merchants, taxes and tithe, and the land that lies fallow beside the corn. The region adds all of these by itself when it runs; nobody has yet looked at how much of the gap is left then.
+* **Goods weigh too little against wages**, as `comparison/reading/ways.md` says too. By `iso-run matter --real` things come to 0.28 of what they sold for, in the middle of sixteen, when the price is turned into hours by a labourer's wage: corn and coal of 1750, tunnels and a lock 0.28 to 0.47, bricks 0.57, but bar iron 0.19, steel rails of 1902 0.13, a tramway 0.12, meat 0.10 and light in 1800 0.03. A sum in hours leaves out the road between one works and the next, stocks that lie about, merchants, taxes and tithe, and the land that lies fallow beside the corn. The region adds all of these by itself when it runs; nobody has yet looked at how much of the gap is left then. **In a region that runs nothing can be read of it yet** (24 December 2026, with posted prices, small region of planet 7, the last price at eight year's ends over the common wage of that day, in hours a tonne): bricks 190 to 540 (really 28), wrought iron 840 to 15,700 (3,165), wheat 23 to 200 (1,527), oats 1,500 to 23,400 (912), a tonne-kilometre by road 5 to 20, or 9 to 32 hours a ton-mile (really 3 to 4), where the sum in hours says 0.8. So what is made and what is carried stand far above life and corn far below it, and none of that says whether the hours in the facts are right. Horses, where one is sold at all, go at 110 to 600 pounds and once at 600,000, where 15 are usual; I take that for the main reason why carting is dear.
 * Tallow and hides are reckoned at a quarter of what the meat beside them costs by the tonne (`matter::closing::BESIDE`), one number for straw, hides, manure and slag, while its own source line says that tallow and hides stood above beef. With meat too cheap besides, a candle of 1800 costs a thirtieth of what it did. The young of whatever is kept for milk are shared out by the same quarter: a goat of 1750 comes to two hours and a buffalo to 76, beside an ox at 901.
 * `charcoal.kiln`, the brick beehive, needs 14 hours a tonne from memory and no idea, beside 77 that were read for the clamp. So nobody of 1750 would build a clamp. It was common only in the nineteenth century.
 * A digging recipe is written out for classes of richness, and one class holds all that lies within two and a half times of its leanest (`spine/lodes.rs`, `classes`). A small step in the richness that is ordinary can move it into another class: nickel ore went from 5.5 to 4.0 in 100 as read, and its cost from 129 to 638 hours of 1750, since the poor and the ordinary stand in one class now and are reckoned at their middle.
@@ -104,23 +110,48 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
   country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
   companies or councils laid every kind but the motorway, which nobody there has the traffic for.
-  A pipeline takes about half a year from the first spade, a canal or a railway one to three.
+  A pipeline takes about half a year from the first spade, a canal or a railway one to three. With true bills the trial of a
+  railway opened two lines in each of two builds, four to five years after the first day, and with posted prices one within
+  seventeen months. A canal is thought of there only with 2,000 tonnes a day (`--tonnes 2000`), since the councils have bettered
+  the roads first; it was thought to cost 507,365 pounds, met four troubles, opened after four years of work for 470,453 and
+  carries 860 to 930 tonnes a day.
 * **A canal once stood still for good** (planet 7, `--trial canal`, an earlier build): 63 of 100 done, "no lime to be had" for
   three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
   and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
   twice its remembered price is refused for some two months before it is paid (`project::go_on`, `waited`): begin there.
+* **True bills (24 December 2026, `building/src/unforeseen.rs`).** (a) No source was read for mills and mines: they have the
+  error of the lines, and half of it for what stands on ground that one can walk over (MILLS_SURER, a guess). (b) Only the work
+  grows. That land and law cost more than was thought, and that a line takes in less, is not drawn; what goes by it comes out by
+  itself. (c) What was thought and what it came to differ by more than the hidden error where builders bid against one another
+  for the last nails: in two years of the small region 430 purchases of large works stood above three times the usual price,
+  15,000 pounds for what usually costs 1,800. A builder gives up to a week of standing still for a crumb, and a founder who
+  expects 160,000 pounds a year of a workshop of 77 loses 3,000 with each week. The rule holds; what founders expect does not.
+* **Who lives along a line (24 December 2026).** In the small region the landed have hardly any coin and those with coin hold
+  hardly any ground: of those who could have put coin into one road the largest held 2.9 of 100 of the fields of its town. So no
+  line was seen built for their sake alone. They were seen to pay: 894 and 177 pounds of a list of 31,000, which was not filled.
+  Merchants were asked 209 times in two trials and gave nothing. They reckon by what goes between the two towns now, and in a
+  trial, where everything can be had everywhere, that is next to nothing; in a region left alone it is some tens of tonnes a
+  month, and there no line got as far as a list. With a hundred times the gain they paid as they should. Works, which gain as
+  much by cheaper coal and carting, are not asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.
+* **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
+  the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
+* **More markets on the first day** (24 December 2026). An hour's walk counts for 0.9 of an hour's pay now, as was read, and not
+  for 0.4. So a market saves more: the whole region of planet 7 begins with 18 towns and 4 posts where it had 16 and 2, and the
+  mean way to market is 24.0 km and not 26.8. With the smaller markets that `money` brought (415 hands to a full one and not
+  619) it is 22 and 4, and 21.6 km. Whoever takes up `few_markets` begins there.
+* **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
+  MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
+  the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
-* A railway between towns has a station at both ends. Roads to a works are laid; a branch of rails into its yard is planned
-  (`promote::pits`) and none was seen laid.
+* A railway between towns has a station at both ends. Roads to a works are laid. A branch of rails into its yard is reckoned
+  without a cart at that end since the night of 24 December. At the end of one trial two towns would have begun such a branch
+  (`iso-run ways`, the list of thoughts); none was seen laid.
 * A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
   canal or a railway was not watched so long.
 * Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
   What turns off to a third town on the way is still counted as going all the way.
-* While a line waits for its last stage its coin lies idle, and one that is refused its first place starts with what was
-  gathered for the first bill: such lines take two years where one would do.
 * A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
 * A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
-* Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
 * A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose
   half as much again as it costs elsewhere.
 * A way drawn by hand that nobody knows yet is priced by its hours, as if everybody knew it. Goods that are bought today keep

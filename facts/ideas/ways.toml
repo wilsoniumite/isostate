@@ -12,6 +12,17 @@ mark = "unchecked"
 source = "From memory: Trésaguet in France, 1764; McAdam about 1816."
 
 [[idea]]
+key = "contour_maps"
+branch = "ways"
+year = 1791
+in_use = [["books_newspapers", "paper"]]
+craft = "roads"
+effects = [{ what = "plan.error", of = "ways", times = 0.8 }]
+wikipedia = "Contour line"
+mark = "chosen"
+source = "From memory: Hutton drew lines of equal height to weigh Schiehallion in 1777, and Dupain-Triel printed a map of France with them in 1791. Whoever has one can lay a line over it at his table before he walks. The effect is a guess."
+
+[[idea]]
 key = "steamer"
 branch = "ways"
 year = 1807

@@ -38,6 +38,7 @@
 //! months), looks at other towns (about twice a year) and thinks ahead (about yearly), each
 //! drawn afresh. To market it goes when a good meets there and its turn has come for it.
 
+mod about;
 mod buying;
 mod cures;
 mod frontier;
@@ -303,7 +304,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             match ware {
                 Ware::Good(good) => {
                     if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) {
-                        enjoy(kit, g, h, t.amount.to_f64());
+                        enjoy(kit, g, h, t.amount.to_f64(), shelf.beyond_walking(kit, h));
                         if let Some(store) = g.store {
                             tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(good, t.amount)], gives: Vec::new(), why: Why::Eaten });
                         }
@@ -358,7 +359,10 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
 }
 
 /// Something that would be spoiled by the end of the week is eaten or enjoyed at once.
-fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
+///
+/// `gives` says how much of what stands in the facts it is worth here: a seat in a slow coach is
+/// little more than a walk.
+fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
     let k = &kit.goods[h];
     let used = k.slot.map_or(0.0, |s| {
         // What runs a lamp or a set serves through it. Only the rest serves by itself.
@@ -368,7 +372,7 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
         runs
     });
     for &(w, n) in &k.serves {
-        g.wants[w].fresh += ((much - used) * n) as f32;
+        g.wants[w].fresh += ((much - used) * n * gives) as f32;
         if k.spares && Some(w) == kit.home_things {
             g.helped += ((much - used) * n) as f32;
         }
@@ -479,12 +483,15 @@ impl Part for People {
                         None => moved.push(passing::Moved { from: *from, to: *to, hands, people }),
                     }
                 }
-                Call::Stake { by, purse, town, coin, earns, parts, until, .. } => {
+                Call::Stake { by, purse, town, coin, earns, parts, until, gains, .. } => {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                         && *parts > 0
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, parts: *parts, m2: 0, heard: look.day, until: *until });
+                        let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
+                        // Whose the ground is goes through all the land, so it is asked once for all of them.
+                        if along > 0.0 { t.ground = cost::Ground::of(look, *town); }
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, heard: look.day, until: *until });
                     }
                 }
                 Call::GroundForSale { by, purse, town, m2, coin, a_year, until, .. } => {
@@ -493,7 +500,7 @@ impl Part for People {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), parts, m2: *m2, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, heard: look.day, until: *until });
                     }
                 }
                 Call::TownFounded { town } => {
