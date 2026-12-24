@@ -30,7 +30,7 @@ each in the code first: some were done by their owner in the same hour.
   founded in six years from 1838 (wire works stopped for want of nails and boards); a country that opens in 1845 has some, and the others follow within weeks.
   (e) Homes of 1900 hardly buy telegrams (0.01 a head in a year, where Britain sent two), so news is older there (3 days between two towns) than in the
   region of 1850 (under a day), where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`, `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND`, and `afar` in
-  the facts. (g) Works, offices and merchants buy letters or none, and no telegrams: what a merchant hears by wire he has from his family's own. (h) New ideas take a fifth
+  the facts. (g) Works, offices and merchants buy letters or none, and no telegrams: what a merchant hears by wire he has from his family's own. (h) New ideas take a tenth
   to two fifths longer from town to town than by the factors that are gone: half of the towns 4.9 years after the first where it was 4.6 (1800 to 1849), 2.4 where it was 1.8 (1900 to 1949).
   Watt's engine took 3 and Newcomen's 8. (i) The moods of two towns do not rise and fall together in 2000 any more than in 1750 when a made-up fright asks the page
   (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
