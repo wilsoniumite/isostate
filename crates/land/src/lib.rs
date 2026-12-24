@@ -515,6 +515,9 @@ impl Land {
     pub fn sites_in(&self, around: &Bounds, day: Day) -> Vec<SiteId> { ask::sites_in(self, around, day) }
     /// Streets there on a day that come through a box.
     pub fn streets_in(&self, around: &Bounds, day: Day) -> Vec<StreetId> { ask::streets_in(self, around, day) }
+    /// Every street in which somebody may have houses, without going through all of them. Whoever
+    /// had some once may still be on the list, so look at the houses.
+    pub fn houses_of(&self, who: Party) -> Vec<StreetId> { cells::Near::all_of(&self.near.houses, who) }
     /// Metres from the surface down to the top of a bed at a spot.
     pub fn lode_top_m(&self, bed: BedId, at: Spot) -> Option<f64> { ask::lode_top_m(self, bed, at) }
     /// The nearest water that carries a barge: river, lake or sea, and metres to it.
