@@ -215,7 +215,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * What a group itself gave up when something grew dear is written down nowhere: the books know what a town used of each
   good, and not who bought it. So the card tells what its town gave up (`record/src/turned.rs`). For the group itself
   `people` would have to keep the goods of each want for a year or two.
-* Which trades the children of a group took up later is not kept either. Its card says what they are learning now.
+* What became of the children of a group is counted by the trade they left home with (`Group::sent`). Where they are now, and
+  whether they still have that trade, is written down nowhere.
 * Where a coin history has the town but no figure for some month, that month's shade is made of the histories that have one, as before.
 * A town founded after the parting on another spot, or a works, way or group begun on another day, has another key and so counts as another thing. Such figures get no shade, even where a person would call them the same.
 
