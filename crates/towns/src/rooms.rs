@@ -95,6 +95,17 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
     // How each landlord reckons, and his purse here. He has houses in many streets.
     let mut landlords: BTreeMap<Party, Option<(PurseId, Habit)>> = BTreeMap::new();
     let (mut all, mut empty) = (0.0f64, 0.0f64);
+    // A town has thousands of rows of houses and a handful of kinds: rooms in one, and for each
+    // room what it takes to keep, to warm and to pay for.
+    let mut kinds: Vec<(BuildId, u8, f64, [f64; 3])> = Vec::new();
+    let kind_of = |h: &Houses| {
+        let home = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).or_else(|| t.homes.iter().find(|x| x.build == h.build));
+        let each = home.map_or([0.0, t.usual_warm as f64, 0.0], |x| {
+            let n = (x.rooms as f64).max(1e-6);
+            [x.keep as f64 / n, x.warm as f64, x.a_year(rate) - x.warm as f64]
+        });
+        (h.build, h.storeys, homes::rooms_in(look.facts, h.build, h.storeys), each)
+    };
 
     for sid in &t.streets {
         let (Some(a), Some(s)) = (me.streets.get(*sid).and_then(|a| a.as_ref()), look.land.streets.get(*sid)) else { continue };
@@ -103,13 +114,12 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             .houses
             .iter()
             .map(|h| {
-                let home = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).or_else(|| t.homes.iter().find(|x| x.build == h.build));
-                let each = homes::rooms_in(look.facts, h.build, h.storeys);
-                let (keep, warm, cost) = home.map_or((0.0, t.usual_warm as f64, 0.0), |x| {
-                    let n = (x.rooms as f64).max(1e-6);
-                    (x.keep as f64 / n, x.warm as f64, x.a_year(rate) - x.warm as f64)
+                let like = kinds.iter().position(|k| (k.0, k.1) == (h.build, h.storeys)).unwrap_or_else(|| {
+                    kinds.push(kind_of(h));
+                    kinds.len() - 1
                 });
-                Row { houses: h, rooms_each: each, free: 0.0, keep, warm, cost }
+                let (_, _, rooms_each, [keep, warm, cost]) = kinds[like];
+                Row { houses: h, rooms_each, free: 0.0, keep, warm, cost }
             })
             .collect();
         let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.count as f64).sum();
