@@ -32,7 +32,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 
 | | Gap | Where | State |
 |---|---|---|---|
-| 1 | One plan for the first day: trades, benches, learned people | works, people, world | built, with its second reader |
+| 1 | One plan for the first day: trades, benches, learned people | works, people, world | in (24 Dec): the plan closes and is read by works, people, fields and the carters' yards (treaty 86). Open: nobody is hired on the first morning, halls have no purse and merchants no stock, so no school paid by law begins; lessons at a teacher's table do |
 | 2 | Nobody lives from ground of their own; one purse a town owns every field. "The missing floor under a living" | people, fields | in (24 Dec). The first years no longer empty the country: of 192,700 people in the small region 173,000 to 181,000 live after four years, where 45,000 lived after two. Still shrinking, and half the hands have no work: that is the plan of the first day |
 | 3 | Nothing beyond a dirt track is ever built; travellers are not on the roads; the player's own ways never appear | building, cost, ways | in (24 Dec); each kind can be watched with `iso-run ways --trial KIND` |
 | 4 | Losses never reach the banks; houses never wear out or fall; plans count on what nobody sells | banks, building, towns | in (24 Dec); prices that follow the last sale however small are with `money` |

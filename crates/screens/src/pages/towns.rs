@@ -1,7 +1,7 @@
 //! Which towns rise, and which fall? All of them with their people, what a wage buys, their
 //! growth and their main trade. A click chooses one, and the mark beside it goes there.
 
-use super::goods::{MONTHS, head, spare};
+use super::goods::{head, spare};
 use super::timeline::change;
 use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
@@ -135,11 +135,11 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     ])
 }
 
-/// How many came, left, were born and died in the last month, by the year.
+/// How many came, left, were born and died in the last year.
 fn moved(c: &Ctx) -> El<Act> {
     let mut n = [0.0f64; 6];
     for l in c.board().living.rows() {
-        for (n, v) in n.iter_mut().zip([l.born, l.died, l.came, l.left, l.from_sea, l.to_sea]) { *n += f64::from(v) * MONTHS; }
+        for (n, v) in n.iter_mut().zip(l.in_a_year) { *n += f64::from(v); }
     }
     let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v, Unit::Count)), TextLook::Small, tip(word));
     let mut kids = vec![one("all_towns.born", n[0]), one("all_towns.died", n[1]), one("all_towns.moved", n[2])];

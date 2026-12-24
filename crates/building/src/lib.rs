@@ -70,12 +70,14 @@ mod roads;
 mod ruins;
 mod stretch;
 mod traffic;
+mod usual;
 mod water;
 
 pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::of_ways;
 pub use promote::{EndOfIt, Thought};
+pub use usual::usual;
 
 use account::Account;
 use base::keep::Unreadable;

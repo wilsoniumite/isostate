@@ -182,8 +182,27 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   it has 6, coal under 2.4 parts in 100 where page 3 says 4. The builder's guess at the next cause:
   the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
   it sinks and arcs add little new land. That would move the continents.
-* **The first day** (fields, trade): FIRST_HAULS (6 t km a head a year), BEAST_WORKS (6 years for an
-  ox) and GROUND_HOURS (200) are from memory.
+* **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
+  (200) are from memory. The plan of the first day (treaty 86) needs only about two thirds of the
+  hours the people have (planet 7; fewer where the land is good). Three causes are known. Clogs
+  serve the want for clothes at a seventh of what a coat costs, so the plan clothes people in clogs and leaves the wheel and the loom, the largest industry
+  of 1750, almost idle: shoes should come with an outfit and not stand in for one. Owners have more
+  than they can spend on what is to be had in 1750. And the hours on a hectare in the facts are few
+  beside what farm people of the time are said to have put into it.
+  What to hold it against: 36.8 in 100 of all who worked in Britain in 1759 did so in farming
+  (S. Broadberry, B. Campbell, A. Klein, M. Overton and B. van Leeuwen 2013, table 7B), and the plan
+  has some 70 who live as farm hands, those included for whom it has no work. And a labourer spent
+  more than half of what he had on food (facts/people/wants.toml), and in the plan 14 to 22 in 100.
+  Weak in the plan itself: hay is short everywhere (a tenth to a half of what is wanted), potatoes by
+  a quarter and fruit by half on some planets. Where a farmer by himself would plough nothing
+  nobody ploughs, however dear corn is: `LaidOut::ploughed` only multiplies what he would do, and it
+  stands at its bound of 20 where people are many. Trees are not the kind each town lacks most, but
+  what the whole country does. Swine eat half as much corn as people. Servants are hours at a bench
+  and no household of a master has any living in, and no trade in the facts is a surveyor's.
+  The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the weeks of the year.
+  Idle hands make what is asked for in vain (people, making.rs) only where nothing at all that is
+  made in the town would pay them, and that is hardly ever so: some eight times in a month among
+  1.4 million people.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what
