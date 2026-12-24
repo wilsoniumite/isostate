@@ -7,7 +7,7 @@
 
 use crate::given::*;
 use crate::{
-    GroundAct, GroundDone, Holding, Houses, Land, Lode, Pond, Refused, Shape, Shaping, Site, SiteUse, Street, StreetPlan, Tract, Use, Wet, ask,
+    Fallen, GroundAct, GroundDone, Holding, Houses, Land, Lode, Pond, Refused, Row, Shape, Shaping, Site, SiteUse, Street, StreetPlan, Tract, Use, Wet, ask,
     shapes, split,
 };
 use base::*;
@@ -27,11 +27,14 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
         GroundAct::LayStreet { town, line, plan, half_m, deep_m } => lay_street(land, town, line, plan, [half_m, deep_m], day),
         GroundAct::House { street, houses } => house(land, street, houses),
         GroundAct::Unhouse { street, build, built, count } => unhouse(land, street, build, built, count),
-        GroundAct::Empty { street, build, built, empty } => empty_houses(land, street, build, built, empty),
+        GroundAct::Wear { street, row, by } => wear(land, street, row, by),
+        GroundAct::Fall { street, row, count } => fall(land, street, row, count, day),
+        GroundAct::Empty { street, row, empty } => empty_houses(land, street, row, empty),
         GroundAct::EndStreet { street } => {
             let s = standing(land, street)?;
             s.gone = Some(day);
             s.houses.clear();
+            s.fallen.clear();
             s.built_m = 0.0;
             Ok(GroundDone::Done)
         }
@@ -437,6 +440,7 @@ fn lay_street(land: &mut Land, town: TownId, line: Line, plan: StreetPlan, [half
         front_m: long as f32 * plan.sides() as f32,
         built_m: 0.0,
         houses: Vec::new(),
+        fallen: Vec::new(),
         line,
     });
     Ok(GroundDone::Street(id))
@@ -444,9 +448,10 @@ fn lay_street(land: &mut Land, town: TownId, line: Line, plan: StreetPlan, [half
 
 /// Houses of one kind, year and owner stand in one row of the list.
 fn put_houses(s: &mut Street, houses: Houses) {
-    let of = |h: &Houses| (h.build, h.material, h.built, h.storeys, h.owner);
-    match s.houses.iter_mut().find(|h| of(h) == of(&houses)) {
+    match s.houses.iter_mut().find(|h| h.row() == houses.row()) {
         Some(h) => {
+            let [old, new] = [[h.count - h.empty.min(h.count), h.empty], [houses.count - houses.empty.min(houses.count), houses.empty]];
+            for i in 0..2 { h.worn[i] = between((h.worn[i], old[i]), (houses.worn[i], new[i])); }
             h.count += houses.count;
             h.empty += houses.empty;
         }
@@ -454,10 +459,78 @@ fn put_houses(s: &mut Street, houses: Houses) {
     }
 }
 
+/// How far gone the houses of two rows are together.
+fn between(a: (u16, u32), b: (u16, u32)) -> u16 {
+    let n = a.1 as u64 + b.1 as u64;
+    if n == 0 { return a.0; }
+    ((a.0 as u64 * a.1 as u64 + b.0 as u64 * b.1 as u64 + n / 2) / n) as u16
+}
+
+/// So many of a row stand empty from today. Whoever moves out leaves a house like the others that
+/// are lived in, and whoever moves in takes one of the better of those that stand empty.
+fn set_empty(h: &mut Houses, empty: u32) {
+    let (had, now) = (h.empty.min(h.count), empty.min(h.count));
+    if now > had {
+        h.worn[1] = between((h.worn[1], had), (h.worn[0], now - had));
+    } else if now < had {
+        // They are spread evenly about the middle one. Without the best of them the middle is as
+        // much worse as what was taken is better.
+        let stay = now as f64 / had as f64;
+        let taken = (h.worn[1] as f64 - Houses::UNLIKE * stay).max(0.0);
+        let rest = (h.worn[1] as f64 - taken * (1.0 - stay)) / stay.max(1e-9);
+        h.worn[0] = between((h.worn[0], h.count - had), (taken as u16, had - now));
+        if now > 0 { h.worn[1] = rest.min(MOST_WORN as f64) as u16; }
+    }
+    h.empty = now;
+}
+
+/// By then the best of them has fallen as well.
+const MOST_WORN: i32 = 1000 + Houses::UNLIKE as i32;
+
+fn wear(land: &mut Land, street: StreetId, of: Row, by: [i32; 2]) -> Answer {
+    let s = standing(land, street)?;
+    let mut any = false;
+    for h in s.houses.iter_mut().filter(|h| h.row() == of) {
+        for i in 0..2 { h.worn[i] = (h.worn[i] as i32 + by[i]).clamp(0, MOST_WORN) as u16; }
+        any = true;
+    }
+    if any { Ok(GroundDone::Done) } else { Err(Refused::NotHeld) }
+}
+
+fn fall(land: &mut Land, street: StreetId, of: Row, count: u32, day: Day) -> Answer {
+    let s = standing(land, street)?;
+    let mut left = count;
+    let mut fallen: Vec<Fallen> = Vec::new();
+    for h in s.houses.iter_mut().filter(|h| h.row() == of) {
+        let n = left.min(h.empty).min(h.count);
+        if n == 0 { continue; }
+        fallen.push(Fallen { build: h.build, material: h.material, built: h.built, storeys: h.storeys, count: n, fell: day });
+        // The worst have gone, so those that are left are less far gone in the middle.
+        h.worn[1] = (h.worn[1] as f64 - Houses::UNLIKE * n as f64 / h.empty as f64).max(0.0) as u16;
+        h.count -= n;
+        h.empty -= n;
+        left -= n;
+    }
+    if left == count && count > 0 { return Err(Refused::NotHeld); }
+    s.houses.retain(|h| h.count > 0);
+    s.built_m = (s.built_m - (count - left) as f32 * s.plan.front_m()).max(0.0);
+    s.fallen.retain(|f| day.years_since(f.fell) < WALLS_STAND.value);
+    s.fallen.extend(fallen);
+    Ok(GroundDone::Houses(count - left))
+}
+
 fn house(land: &mut Land, street: StreetId, houses: Houses) -> Answer {
     let s = standing(land, street)?;
     if houses.count == 0 { return Ok(GroundDone::Done); }
     put_houses(s, Houses { empty: houses.empty.min(houses.count), ..houses });
+    // The stones of the old walls are in the new ones.
+    let mut over = houses.count;
+    for f in &mut s.fallen {
+        let n = over.min(f.count);
+        f.count -= n;
+        over -= n;
+    }
+    s.fallen.retain(|f| f.count > 0);
     // May come to more than the front there is. Then some stand in courts behind, and
     // whoever lays out streets can see that this one is full.
     s.built_m += houses.count as f32 * s.plan.front_m();
@@ -515,16 +588,11 @@ fn hand_houses(land: &mut Land, street: StreetId, (build, built): (BuildId, i32)
     Ok(GroundDone::Houses(count - left))
 }
 
-fn empty_houses(land: &mut Land, street: StreetId, build: BuildId, built: i32, empty: u32) -> Answer {
+fn empty_houses(land: &mut Land, street: StreetId, of: Row, empty: u32) -> Answer {
     let s = standing(land, street)?;
-    let mut left = empty;
-    let mut any = false;
-    for h in s.houses.iter_mut().filter(|h| h.build == build && h.built == built) {
-        h.empty = left.min(h.count);
-        left -= h.empty;
-        any = true;
-    }
-    if any { Ok(GroundDone::Done) } else { Err(Refused::NotHeld) }
+    let h = s.houses.iter_mut().find(|h| h.row() == of).ok_or(Refused::NotHeld)?;
+    set_empty(h, empty);
+    Ok(GroundDone::Done)
 }
 
 // ---------------------------------------------------------------- water
@@ -554,6 +622,7 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
         if shapes::line_inside_m(&s.line, &edge) * 2.0 > s.line.length_m() {
             s.gone = Some(day);
             s.houses.clear();
+            s.fallen.clear();
             s.built_m = 0.0;
         }
     }

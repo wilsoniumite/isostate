@@ -135,7 +135,7 @@ impl Building {
         self.costs_a_year.insert(id, costs as f32);
         let years = { let b = self.behind.entry(Minded::Link(id)).or_insert(0.0); *b += 1.0; *b };
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, l.owner, Minded::Link(id), &all, years as f64, years, (1.0 - l.sound).max(0.0));
+        self.menders[at].offer(look, tray, l.owner, Minded::Link(id), &all, years as f64, years, (1.0 - l.sound).max(0.0), Vec::new());
         costs
     }
 

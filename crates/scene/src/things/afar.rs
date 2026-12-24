@@ -203,7 +203,7 @@ fn great(place: &Place) -> Vec<Block> {
         .plots
         .iter()
         .enumerate()
-        .filter(|(_, p)| is_great(p) && p.rising.is_none())
+        .filter(|(_, p)| is_great(p) && p.rising.is_none() && p.fell.is_none())
         .map(|(i, p)| {
             let faces = p.angle - p.side * QUARTER;
             let (long, deep) = (p.body.wide * LARGE, p.body.deep * LARGE);
@@ -221,7 +221,7 @@ fn great(place: &Place) -> Vec<Block> {
 fn rows(place: &Place, reach: &Reach, size: u8) -> Vec<Block> {
     let mut lines: BTreeMap<(StreetId, bool, i64), Vec<u32>> = BTreeMap::new();
     for (i, p) in place.plots.iter().enumerate() {
-        if is_great(p) || p.rising.is_some() { continue; }
+        if is_great(p) || p.rising.is_some() || p.fell.is_some() { continue; }
         // A court is not seen from so high, behind what stands before it.
         if p.behind > 0.0 && size > FROM_SIZE { continue; }
         lines.entry((p.street, p.side > 0.0, (p.behind / 6.0) as i64)).or_default().push(i as u32);

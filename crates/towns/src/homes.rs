@@ -151,9 +151,7 @@ pub(crate) fn times(b: &Build, storeys: u32) -> f64 {
 }
 
 /// Rooms in one house of a kind at a height.
-pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {
-    all.builds.get(build).map_or(0.0, |b| b.rooms * times(b, storeys.max(1) as u32))
-}
+pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 { cost::rooms_in(all, build, storeys) }
 
 #[allow(clippy::too_many_arguments)]
 fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sought: &[(IdeaId, i32)], sky: &Sky, comfort: Comfort, close: bool, g: &Givens) {
@@ -184,7 +182,7 @@ fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost
 
 /// Years until a house has to be built anew. The walls are written first; when they are
 /// through the house is.
-fn walls_last(all: &Catalogue, b: &Build, wall: Option<MaterialId>) -> f64 {
+pub(crate) fn walls_last(all: &Catalogue, b: &Build, wall: Option<MaterialId>) -> f64 {
     let Some(p) = b.parts.first() else { return 60.0 };
     p.ways.iter().find(|w| w.material == wall).or(p.ways.first()).map_or(p.years, |w| cost::lasts(all, p, w)).max(10.0)
 }

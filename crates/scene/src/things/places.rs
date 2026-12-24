@@ -70,6 +70,8 @@ pub(super) struct Plot {
     /// Which of the houses of its street that have a front it is, counted from the market.
     pub from_market: u32,
     pub rising: Option<ProjectId>,
+    /// Walls in the grass, and the year they fell.
+    pub fell: Option<i32>,
 }
 
 impl Plot {
@@ -138,7 +140,7 @@ pub(super) fn together(here: &land::Land, day: Day) -> Vec<(Vec<StreetId>, Bound
 pub(super) fn box4(b: &Bounds) -> [f64; 4] { let ((w, s), (e, n)) = (b.lo.m(), b.hi.m()); [w, s, e, n] }
 
 /// Houses that were built together.
-struct Group { street: usize, key: Key, build: BuildId, material: Option<MaterialId>, built: i32, storeys: u8, count: u32, rising: Option<ProjectId> }
+struct Group { fell: Option<i32>, street: usize, key: Key, build: BuildId, material: Option<MaterialId>, built: i32, storeys: u8, count: u32, rising: Option<ProjectId> }
 
 /// The place with these streets, as it stands.
 pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<Place> {
@@ -172,7 +174,7 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
     let sight = here.sight;
     let mut k = Key(0x9ace);
     for s in streets { let s = &sight.land.streets[*s]; k = k.and(s.key.0).and(s.half_m.to_bits() as u64).and(s.deep_m.to_bits() as u64); }
-    for g in groups { k = k.and(g.key.0).and(g.count as u64).and(g.rising.map_or(0, |p| p.0 as u64 + 1)); }
+    for g in groups { k = k.and(g.key.0).and(g.count as u64).and(g.rising.map_or(0, |p| p.0 as u64 + 1)).and(g.fell.map_or(0, |y| y as i64 as u64)); }
     for id in sight.land.sites_in(around, sight.day) {
         let s = &sight.land.sites[id];
         if !matches!(s.what, SiteUse::Way(_)) { k = k.and(s.key.0).and(s.edge.twice_area() as u64); }
@@ -197,8 +199,13 @@ fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
         for h in s.houses.iter().filter(|h| h.count > 0) {
             match out[first..].iter_mut().find(|g| g.build == h.build && g.built == h.built && g.storeys == h.storeys) {
                 Some(g) => g.count += h.count,
-                None => out.push(Group { street, key: key(h.build, h.built, h.storeys), build: h.build, material: h.material, built: h.built, storeys: h.storeys, count: h.count, rising: None }),
+                None => out.push(Group { fell: None, street, key: key(h.build, h.built, h.storeys), build: h.build, material: h.material, built: h.built, storeys: h.storeys, count: h.count, rising: None }),
             }
+        }
+        // What fell keeps its ground until somebody builds there.
+        for f in &s.fallen {
+            let key = key(f.build, f.built, f.storeys).and(key_of("fallen").0).and(f.fell.0 as i64 as u64);
+            out.push(Group { fell: Some(f.fell.year()), street, key, build: f.build, material: f.material, built: f.built, storeys: f.storeys, count: f.count, rising: None });
         }
         for p in here.ix.rising_in.get(id).into_iter().flatten() {
             let line = &here.sight.board.projects[*p];
@@ -206,7 +213,7 @@ fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
             let built = line.ready.year();
             // The same material as its youngest neighbours, until the books say.
             let material = s.houses.iter().max_by_key(|h| h.built).and_then(|h| h.material);
-            out.push(Group { street, key: key(*build, built, *storeys), build: *build, material, built, storeys: *storeys, count: *count, rising: Some(*p) });
+            out.push(Group { fell: None, street, key: key(*build, built, *storeys), build: *build, material, built, storeys: *storeys, count: *count, rising: Some(*p) });
         }
     }
     // A block takes the ground of five houses or more.
@@ -457,7 +464,7 @@ impl<'a, 'b> Filling<'a, 'b> {
         let turn = l.sides[side];
         let joined = if joins(shape.style) { joined } else { [false; 2] };
         let behind = l.behind(side, row, m - shape.front / 2.0, m + shape.front / 2.0);
-        Some(Plot { key, row: row_key, street: l.id, build: g.build, material: g.material, built: g.built, storeys: g.storeys, body: *shape, at: at.step(angle + turn * QUARTER, l.half), angle, side: turn, behind, joined, along: m, deep: l.deep, from_market: 0, rising: g.rising })
+        Some(Plot { fell: g.fell, key, row: row_key, street: l.id, build: g.build, material: g.material, built: g.built, storeys: g.storeys, body: *shape, at: at.step(angle + turn * QUARTER, l.half), angle, side: turn, behind, joined, along: m, deep: l.deep, from_market: 0, rising: g.rising })
     }
 
     /// A stretch for so many houses side by side: which side, which row, and where it begins.
