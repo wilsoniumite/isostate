@@ -42,7 +42,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 | B2 | Small works die out: nothing brings a shop its hides once it has neither hides nor coin. Goods on credit between trades, which no page of the design names | `on_credit` | being built at once, as the price of having merged `money` |
 | C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | with `harvests`, which already sets the work of threshing and carting under it (`Board::least`); what it is worth if it is kept: OPEN.md | in with `harvests` (24 Dec): nobody sells off the land for less than the work, or than it is worth at home |
 | D | An earlier day is not told truly: card, tooltip and line give three figures for one town on one day. Thin cards, news by weight, areas, renaming | `told_truly` | being built |
-| E | One ore ends a region's light: bones, vessels without stainless steel, ovens without fireclay, chains whose ores lie under two towns, machines that need never exist, chips and panels by generations | `every_need` | |
+| E | One ore ends a region's light: bones, vessels without stainless steel, ovens without fireclay, chains whose ores lie under two towns, machines that need never exist, chips and panels by generations | `every_need` | being built |
 | F | Ice and dry months, old ditches, pumped land, won ground, bridges by their span, wells, buses, fish | `water_rest` | |
 | G | Roads round a town, sidings, inclines, dry holes, dead lines | `ways_rest` | |
 | H | Laws without anybody to uphold them, who pays and who gets, offices and courts that nobody buys from, a family that borrows, foul ground | `law_and_offices` | |

@@ -49,15 +49,16 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 
 | Piece | Copy | Branch | State at 08:10 |
 |---|---|---|---|
-| goods on credit | `.../copies/on-credit` | `piece/on-credit` | builder |
+| goods on credit | `.../copies/on-credit` | `piece/on-credit` | second reader |
 | why the country leaves its plan | `.../copies/leaves-its-plan` | `piece/leaves-its-plan` | builder |
 | towns that stay few | `.../copies/few-markets` | `piece/few-markets` | builder |
 | the past told truly | `.../copies/told-truly` | `piece/told-truly` | builder |
+| no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
 
-**Release 0.11.0** was made ready by a session of its own (branch `release/0.11.0`, commit `5086d8c`, merged
-into `main`). It asks Stella before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old
-game; if she says yes that commit is pushed and tagged `v0.11.0`. Rewrite no commit that is in it.
+**Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. Nothing after it
+has been pushed: every push still needs Stella's word. A 0.12 to be packed on her disk is meant to follow once
+the hunger of founded towns is mended.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
 zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `leaves_its_plan`, `schooling`, `few_markets`, `told_truly`,
