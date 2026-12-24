@@ -432,7 +432,18 @@ impl People {
             crate::sickness::brought(look, &fevers, to_town, n, country, luck);
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
-        if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
+        if to != p.from && p.ground > 0.0 {
+            tray.call(Call::Ground { from: p.from, to, share: p.ground });
+            // And of the houses that stand on it.
+            if let Some(g) = self.group_mut(p.from) {
+                let goes = g.roofs.farm_goes(p.ground);
+                (g.rooms, g.lasting) = ((g.rooms - goes[0]).max(0.0), (g.lasting - goes[0]).max(0.0));
+                if let Some(h) = self.group_mut(to) {
+                    h.roofs.farm = [h.roofs.farm[0] + goes[0], h.roofs.farm[1] + goes[1]];
+                    (h.rooms, h.lasting) = (h.rooms + goes[0], h.lasting + goes[0]);
+                }
+            }
+        }
         if to != p.from && (p.why == PassWhy::District || p.coin.is_some() || !p.goods.is_empty() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
             let why = match p.why {
                 PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
@@ -572,6 +583,7 @@ impl People {
         }
         (g.rent, g.taken) = (g.rent + old.rent, g.taken + old.taken);
         (g.rooms, g.lasting) = (g.rooms + old.rooms, g.lasting + old.lasting);
+        g.roofs.adds(&old.roofs);
         for (now, was) in g.wants.iter_mut().zip(&old.wants) {
             (now.plan, now.had, now.fresh, now.coin) = (now.plan + was.plan, now.had + was.had, now.fresh + was.fresh, now.coin + was.coin);
         }

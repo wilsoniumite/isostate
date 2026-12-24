@@ -365,6 +365,8 @@ fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {
         storeys: if r.storeys[1] > 0 { r.storeys } else { [1, 1] },
         leaks_warmth: r.leaks_warmth,
         within: r.within,
+        own_hands: r.own_hands,
+        for_oneself: r.for_oneself,
         mark: load::honest(r.mark, &r.source),
     }
 }

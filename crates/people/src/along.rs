@@ -129,6 +129,7 @@ impl Group {
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
         for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends] { *x *= by; }
         for x in self.school_need.iter_mut().chain(&mut self.school_had) { *x *= by; }
+        self.roofs.keeps_part(by);
         if let Some(b) = &mut self.bench { b.keeps_part(share); }
     }
 
@@ -144,6 +145,7 @@ impl Group {
             }
             for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
             for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends)] { *x += y; }
+            self.roofs.adds(&was.roofs);
             match (&mut self.bench, was.bench) {
                 (Some(mine), Some(theirs)) => mine.takes_in(theirs),
                 (mine @ None, theirs) => *mine = theirs,
@@ -163,7 +165,7 @@ impl Group {
         self.trust.since = was.trust.since;
         (self.bench, self.bench_hour, self.own, self.spared) = (was.bench, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
-        (self.rooms, self.lasting) = (was.rooms, was.lasting);
+        (self.rooms, self.lasting, self.roofs) = (was.rooms, was.lasting, was.roofs);
         (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);
     }
 }

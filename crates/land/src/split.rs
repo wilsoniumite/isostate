@@ -298,6 +298,17 @@ pub(crate) fn split(land: &mut Land, tract: TractId, along: &Line, day: Day) -> 
         land.tracts.add(child);
     }
     land.tracts[id].into = ids.to_vec();
+    // The farmhouses stand where the fields are.
+    let farmed = ids.map(|h| land.tracts[h].farmed_m2().max(1));
+    for h in std::mem::take(&mut land.tracts[id].homes) {
+        let of = |n: u32| ((n as i64 * farmed[0] + (farmed[0] + farmed[1]) / 2) / (farmed[0] + farmed[1])) as u32;
+        let first = crate::Houses { count: of(h.count), empty: of(h.empty), own: of(h.own), ..h };
+        let first = crate::Houses { empty: first.empty.min(first.count), own: first.own.min(first.count - first.empty.min(first.count)), ..first };
+        let (empty, count) = (h.empty - first.empty, h.count - first.count);
+        let empty = empty.min(count);
+        let second = crate::Houses { count, empty, own: (h.own - first.own).min(count - empty), ..h };
+        for (t, h) in ids.iter().zip([first, second]) { if h.count > 0 { land.tracts[*t].homes.push(h); } }
+    }
     for (site, m2) in sites {
         let on = &mut land.sites[site].on;
         on.retain(|o| o.0 != id);
@@ -362,6 +373,7 @@ fn like(land: &Land, id: TractId, parent: &Tract, edge: Ring, area_m2: i64, held
         old_land: parent.old_land,
         beside,
         held,
+        homes: Vec::new(),
         from: Some(id),
         since: day,
         into: Vec::new(),

@@ -21,6 +21,8 @@
 //! | `round` | a town looked at afresh, four times a year |
 //! | `rooms` | letting homes and shops |
 //! | `wear` | which houses are worth mending, and which fall |
+//! | `farmsteads` | houses that stand among the fields, and what a family can put up by itself |
+//! | `sale` | houses in the streets in which their owner lives, and which a landlord would sell |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
 //! | `cottages` | rows that a works far from any rooms puts up for its hands |
 //! | `lofts` | homes in old walls that stand empty |
@@ -60,6 +62,7 @@ mod card;
 mod cottages;
 mod carting;
 mod edit;
+mod farmsteads;
 mod feeds;
 mod first;
 mod founders;
@@ -77,6 +80,7 @@ mod place;
 mod plan;
 mod premises;
 mod rooms;
+mod sale;
 mod sample;
 mod round;
 mod streets;
@@ -127,6 +131,13 @@ pub struct Towns {
     /// Who lives where, for the board: worked out every day.
     #[serde(skip)]
     live: Table<TractId, [f32; 2]>,
+    /// What a family could put up by itself on the land of each town, and until the country is laid out the
+    /// two kinds of house that stand on its farms.
+    cabins: Table<TownId, Vec<board::CabinLine>>,
+    #[serde(skip)]
+    first_farms: Vec<Option<[homes::Home; 2]>>,
+    /// Houses that landlords would sell, by town.
+    for_sale: Table<TownId, Vec<board::HouseLine>>,
     /// Works that cannot fill their posts and ask for rooms by the gate.
     needs: Vec<cottages::Needs>,
     /// What rivers and ores give to whom. It follows from the land.
@@ -271,7 +282,7 @@ impl Towns {
         const SPLIT_EVERY: i32 = 3 * 365;
         let me: &Towns = self;
         let (asking, cutting) = (look.turns(365, "what a piece of land asks itself"), look.turns(SPLIT_EVERY, "is it still one piece"));
-        let wishes: Vec<(TractId, Option<ground::TractWish>, Option<Line>)> = look
+        let wishes: Vec<(TractId, Option<ground::TractWish>, Option<Line>, Tray)> = look
             .land
             .tracts
             .rows()
@@ -284,11 +295,14 @@ impl Towns {
                 let cut = cutting.is(t.key);
                 if !asks && !cut { return None; }
                 let wish = if asks { ground::turn(me, look, today, id) } else { None };
+                let mut rain = Tray::new();
+                if asks && !t.homes.is_empty() { Towns::farms_wear(look, id, t, &mut rain); }
                 let line = if cut { look.land.split_wanted(id).map(|w| w.along) } else { None };
-                (wish.is_some() || line.is_some()).then_some((id, wish, line))
+                (wish.is_some() || line.is_some() || !rain.ground.is_empty()).then_some((id, wish, line, rain))
             })
             .collect();
-        for (id, wish, line) in wishes {
+        for (id, wish, line, rain) in wishes {
+            tray.join(rain);
             match wish {
                 Some(ground::TractWish::Moves { tract, from, to }) => {
                     if !self.towns[to].stands() { continue; }
@@ -372,7 +386,7 @@ impl Towns {
         let Some(id) = street.filter(|s| stands(s)).or_else(nearest) else { return };
         let same = |h: &&homes::Home| h.build == *build && h.storeys == *storeys;
         let material = t.homes.iter().find(same).or_else(|| t.homes.iter().find(|h| h.build == *build)).and_then(|h| h.wall);
-        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, owner, worn: [0; 2] };
+        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, own: 0, owner, worn: [0; 2] };
         tray.ground(owner, NO_ANSWER, GroundAct::House { street: id, houses });
         let line = &look.land.streets[id].line;
         // A row that one builder puts up at once is an ordinary piece of news.
@@ -410,6 +424,8 @@ impl Part for Towns {
         self.streets_day(look, &today, tray);
         self.lofts_day(look, &today, tray);
         self.cottages_day(look, &today, tray);
+        self.farms_day(look, &today);
+        self.sales_day(look, &today);
         self.villages_day(look, &today, tray);
         self.open_markets(look, &today, tray);
         self.halls_to_councils(look, tray);
@@ -436,6 +452,7 @@ impl Part for Towns {
             let Some(deal) = t.deal else { continue };
             self.fresh.push(Fresh { town: t.town, deal, rooms: t.amount.to_f64() as f32, shop: kind == facts::RoomKind::Shop });
         }
+        let mut lived: Vec<(TownId, f32)> = Vec::new();
         for c in &done.calls {
             match c {
                 // A farmer has chosen another market.
@@ -444,12 +461,19 @@ impl Part for Towns {
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
+                Call::Cabins { town, build, material, count, .. } => if let Some(town) = self.standing(*town) { self.cabins_stand(look, town, *build, *material, *count, tray); },
+                Call::FarmsLivedIn { town, rooms } => if self.towns.get(*town).is_some_and(|t| t.stands()) { lived.push((*town, *rooms)); },
+                Call::HouseBought { by, street, row, count } => sale::changes_hands(look, *by, *street, *row, *count, tray),
                 Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
                 Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
                 Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}
             }
+        }
+        if !lived.is_empty() {
+            let today = Today::of(self, look);
+            for (town, rooms) in lived { self.farms_lived_in(look, &today, town, rooms as f64, tray); }
         }
         self.laid = match self.laid.take() {
             // The streets lie. By the second evening it stands on the board who lives from property,
@@ -466,6 +490,10 @@ impl Part for Towns {
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
+        board.cabins.clone_from(&self.cabins);
+        board.houses_for_sale.clone_from(&self.for_sale);
+        board.farm_homes = farmsteads::farm_homes(self, night.land, night.facts);
+        sale::at_home(night, board);
         board.lane_of.grow_to(self.streets.len(), None);
         for (id, a) in self.streets.iter() { board.lane_of[id] = a.as_ref().and_then(|a| a.village); }
         for (id, v) in self.villages.iter() {
@@ -474,10 +502,11 @@ impl Part for Towns {
                 Some(line) => {
                     if line.name != v.name { line.name = v.name.clone(); }
                     (line.tract, line.town, line.market, line.people, line.gone) = (v.tract, town, v.market, v.people, v.gone);
+                    (line.on_farms, line.roofless) = (v.on_farms, v.roofless);
                     (line.saves, line.keep) = (v.saves, v.keep);
                 }
                 None => {
-                    board.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, began: v.began, gone: v.gone, saves: v.saves, keep: v.keep });
+                    board.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, on_farms: v.on_farms, roofless: v.roofless, began: v.began, gone: v.gone, saves: v.saves, keep: v.keep });
                 }
             }
         }

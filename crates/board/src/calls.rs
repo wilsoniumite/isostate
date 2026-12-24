@@ -100,6 +100,15 @@ pub enum Call {
     /// they hear of their new market. Whoever keeps something by group gives them their part of it:
     /// `fields` the ground they hold, and their places on the farms, which have come along as well.
     Along { from: GroupId, to: GroupId, town: TownId, share: f32 },
+    /// Families have put up so many houses for themselves on the ground they hold, with their own hands
+    /// ([`crate::CabinLine`]). `towns` enters them where houses are lacking.
+    Cabins { by: GroupId, town: TownId, build: BuildId, material: Option<MaterialId>, count: u32 },
+    /// In so many rooms of the houses on a town's farms somebody lives. Said once a week, by all of them
+    /// together; `towns` knows by it which stand empty.
+    FarmsLivedIn { town: TownId, rooms: f32 },
+    /// A family that lives in a town has bought houses there to live in, and has paid for them
+    /// ([`crate::HouseLine`]).
+    HouseBought { by: GroupId, street: StreetId, row: land::Row, count: u32 },
     /// Families with idle hands mean to clear free ground and live from it: as much as so many
     /// hours a year can keep. `fields` finds the place, in the country round this town.
     Claim { by: GroupId, town: TownId, hours: f32 },

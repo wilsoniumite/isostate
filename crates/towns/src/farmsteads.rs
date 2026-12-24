@@ -1,0 +1,329 @@
+//! Houses that stand among the fields and in no street: farmhouses, cottages by a holding, cabins on
+//! ground that was cleared last spring (design pages 14, 16 and 17).
+//!
+//! They go with the ground. Whoever holds fields lives in one, and whoever clears wild ground beyond
+//! the last house puts one up with his own hands. The land's book says of such a house what it says of
+//! the fields round it, *the farmers who sell in this town*, and which of the families there have how
+//! many rooms in them is for `people` to say, as `fields` says who holds how many hectares
+//! (OWNGROUND.md). Three things pass between them:
+//!
+//! | | |
+//! |---|---|
+//! | `Board::cabins` | what a family could put up out of what lies on its ground, and where one is lacking |
+//! | `Call::Cabins` | so many of them stand now, and are entered where they are lacking most |
+//! | `Call::FarmsLivedIn` | in so many rooms somebody lives; the others stand empty |
+//!
+//! # What it is built of
+//!
+//! Of whatever lies there. Logs where trees stand, loose stones where rock comes up to the grass,
+//! clay or turf elsewhere. The facts name the stuff and the hours of putting it together
+//! (`own_hands` in facts/builds); what it takes to win the stuff is said here. A house of logs
+//! costs its people some weeks and lets the wind through, one of clay takes longer and is warmer, and
+//! what a cold house burns in fifteen winters weighs as much as the building of it: that is why
+//! nobody has to be told what to build where.
+//!
+//! # What becomes of it
+//!
+//! Whoever lives there keeps it up with his own hands. When nobody does the rain comes through
+//! the roof, and after some years there are walls in the grass.
+
+use crate::Towns;
+use crate::ages::Known;
+use crate::given::*;
+use crate::homes::{self, Home, Sky};
+use crate::memory::*;
+use crate::today::{self, Today};
+use crate::wear;
+use base::*;
+use board::{CabinLine, FarmHomes, Look, Opening, Tray};
+use facts::{Build, BuildKind};
+use land::{GroundAct, Houses, Land, OnFarm, Tract};
+use std::collections::BTreeMap;
+
+/// So many kinds are held out to those who mean to build.
+const KINDS: usize = 3;
+
+/// What lies on a piece of ground that somebody could build of.
+struct Lies { wood: bool, earth: bool, stone: bool }
+
+impl Lies {
+    fn on(look: &Look, id: TractId) -> Lies {
+        let t = &look.land.tracts[id];
+        let rock = look.facts.rocks.get(t.rock);
+        let cover_m = look.land.under(t.middle).map_or(0.0, |u| u.cover_m as f64);
+        let hard = rock.is_some_and(|r| r.dig_hours_m3 >= look.given(&HARD_ROCK));
+        // Sand and gravel hold no wall together, and water runs through them.
+        let binds = rock.is_some_and(|r| !hard && r.leaks <= look.given(&EARTH_BINDS));
+        Lies {
+            wood: look.board.tracts.get(id).is_some_and(|l| l.timber_m3 as f64 > look.given(&TREES_FOR_CABINS)),
+            earth: binds || cover_m > 0.6,
+            stone: hard && (cover_m < 1.5 || t.slope > 0.08),
+        }
+    }
+}
+
+/// What a family could put up on a tract with its own hands, and what living in it would be like.
+fn on_tract(look: &Look, town: TownId, tract: TractId, id: BuildId, b: &Build, comfort: homes::Comfort) -> Option<CabinLine> {
+    if !b.knows.iter().all(|i| homes::knows(look, town, *i)) || look.land.tracts[tract].slope as f64 > b.steepest { return None; }
+    let g = look.givens;
+    let all = look.facts;
+    let lies = Lies::on(look, tract);
+    let sky = Sky::of(&look.land.tracts[tract]);
+    // Turf grows wherever it rains.
+    const DRY_MM: f64 = 250.0;
+    let (mut hours, mut keep) = (b.hours.iter().map(|h| h.hours).sum::<f64>(), 0.0);
+    let mut buys: Vec<(GoodId, f32)> = Vec::new();
+    let mut walls: Option<(Option<MaterialId>, f64, bool)> = None;
+    for p in &b.parts {
+        // The way that takes the fewest hours for each year that it lasts, of those whose stuff lies there.
+        let mut best: Option<(f64, f64, f64, &facts::PartWay, bool)> = None;
+        for w in p.ways.iter().filter(|w| w.knows.iter().all(|i| homes::knows(look, town, *i))) {
+            let (mut wins, mut made, mut soil) = (w.hours.iter().map(|h| h.hours).sum::<f64>(), 0.0, false);
+            let mut there = true;
+            for (good, n) in &w.goods {
+                let t = all.goods[*good].weight_t * n;
+                if !all.find.raw[*good] { made += t; continue; }
+                let wood = all.goods[*good].burns.is_some();
+                let stony = !wood && all.rocks.iter().any(|(_, r)| r.good == Some(*good) && r.dig_hours_m3 >= g.get(&HARD_ROCK));
+                let here = if wood { lies.wood } else if stony { lies.stone } else { lies.earth };
+                // A few poles and a hearth stone are dragged here from further off.
+                const A_FEW_T: f64 = 1.3;
+                there &= here || t <= A_FEW_T;
+                soil |= !wood && !stony && t > A_FEW_T;
+                wins += t * g.get(if wood { &WINS_WOOD } else { &WINS_EARTH }) * if here { 1.0 } else { 2.0 };
+            }
+            // Of what has to be bought only a door, a pane or some nails are done without: no wall is.
+            if !there || made > 0.5 { continue; }
+            let years = cost::lasts(all, p, w).max(1.0);
+            let a_year = wins / maths::annuity(g.get(&cost::WAITING), years) + made;
+            if best.is_none_or(|b| a_year < b.0) { best = Some((a_year, wins, years, w, soil)); }
+        }
+        let Some((_, wins, years, way, soil)) = best else {
+            // Boards on the floor and panes in the window come later; a wall and a roof have to be there.
+            if walls.is_none() || p.name.contains("roof") { return None; }
+            continue;
+        };
+        hours += wins;
+        keep += wins / years;
+        for (good, n) in way.goods.iter().filter(|x| !all.find.raw[x.0]) {
+            match buys.iter_mut().find(|b| b.0 == *good) { Some(b) => b.1 += *n as f32, None => buys.push((*good, *n as f32)) }
+        }
+        if walls.is_none() { walls = Some((way.material, years, soil)); }
+    }
+    let (material, years, of_earth) = walls?;
+    // A house whose walls are hours and nothing else is of turf.
+    let of_turf = !lies.wood && !of_earth && b.hours.iter().map(|h| h.hours).sum::<f64>() > 0.8 * hours;
+    if of_turf && sky.rain.iter().sum::<f64>() < DRY_MM { return None; }
+    // What went into it once goes into it again, piece by piece, as long as somebody lives there.
+    keep += b.hours.iter().map(|h| h.hours).sum::<f64>() / years * 0.5;
+    let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, g); gj * comfort.gj + hot * comfort.hot };
+    const COTTAGE: [f64; 2] = [1.0, 1.2];
+    Some(CabinLine {
+        build: id,
+        material,
+        tract,
+        rooms: b.rooms as f32,
+        hours: hours as f32,
+        keep: keep as f32,
+        buys,
+        colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
+        years: years as f32,
+        of_earth: of_earth || of_turf,
+    })
+}
+
+/// Houses on a tract in which somebody lives or could, and how many there are.
+fn stand(all: &facts::Catalogue, t: &Tract) -> FarmHomes {
+    let mut out = FarmHomes::default();
+    for h in &t.homes {
+        let rooms = homes::rooms_in(all, h.build, h.storeys);
+        let empty = h.empty as f64 * wear::fit(h);
+        let lived = (h.count - h.empty.min(h.count)) as f64;
+        out.houses += (lived + empty) as f32;
+        out.rooms += ((lived + empty) * rooms) as f32;
+        out.empty += empty as f32;
+        out.empty_rooms += (empty * rooms) as f32;
+    }
+    out
+}
+
+/// The houses on the farms of every town, as the land has them tonight.
+pub(crate) fn farm_homes(me: &Towns, land: &Land, all: &facts::Catalogue) -> Table<TownId, FarmHomes> {
+    let mut out = Table::filled(me.towns.len(), FarmHomes::default());
+    for (id, t) in land.tracts.iter().filter(|(_, t)| !t.homes.is_empty()) {
+        let Some(town) = me.sells.get(id).copied().flatten() else { continue };
+        let (h, sum) = (stand(all, t), &mut out[town]);
+        (sum.houses, sum.rooms, sum.empty, sum.empty_rooms) = (sum.houses + h.houses, sum.rooms + h.rooms, sum.empty + h.empty, sum.empty_rooms + h.empty_rooms);
+    }
+    out
+}
+
+/// How many houses each tract of a town lacks: as many families live from its fields as fall to it of
+/// all who hold ground there, and so many houses stand on it. Below nought: more than it needs.
+fn lacks(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<(f64, TractId)> {
+    let homes: f64 = today.groups_of(id).filter(|g| look.board.holds(*g).is_some_and(|h| h.ha > 0.0) && look.board.groups[*g].lives_on == board::LivesOn::Land).map(|g| couples(&look.board.groups[g])).sum();
+    let ha = |t: TractId| look.board.tracts.get(t).map_or(0.0, |l| l.own as f64) * look.land.tracts[t].farmed_m2() as f64 / 10_000.0;
+    let tracts: Vec<(f64, TractId)> = me.towns[id].tracts.iter().filter(|t| look.land.tracts[**t].into.is_empty()).map(|t| (ha(*t), *t)).collect();
+    let all: f64 = tracts.iter().map(|t| t.0).sum();
+    tracts
+        .into_iter()
+        .filter(|(ha, t)| *ha > 0.1 || !look.land.tracts[*t].homes.is_empty())
+        .map(|(ha, t)| (homes * ha / all.max(1e-9) - stand(look.facts, &look.land.tracts[t]).houses as f64, t))
+        .collect()
+}
+
+/// Homes of a group, about: a couple to most of them.
+pub(crate) fn couples(g: &board::GroupLine) -> f64 { (g.women + g.men) as f64 / GROWN_IN_A_HOME }
+const GROWN_IN_A_HOME: f64 = 1.8;
+
+/// Where one more house is lacking most in a town, and what those who hold the ground could put up there by
+/// themselves.
+fn could_build(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<CabinLine> {
+    let Some(hour) = today.hour(look, id) else { return Vec::new() };
+    let Some((_, tract)) = lacks(me, look, today, id).into_iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))) else { return Vec::new() };
+    let comfort = homes::comfort(look, id, hour);
+    let rate = look.given(&cost::WAITING);
+    let a_room = |c: &CabinLine| (c.hours as f64 / maths::annuity(rate, c.years as f64) + c.keep as f64) * hour / c.rooms as f64 + c.colder as f64;
+    let mut out: Vec<CabinLine> = look.facts.builds.iter().filter(|(_, b)| b.own_hands && b.kind == BuildKind::Home && b.rooms > 0.0).filter_map(|(x, b)| on_tract(look, id, tract, x, b, comfort)).collect();
+    out.sort_by(|a, b| a_room(a).total_cmp(&a_room(b)).then(a.build.cmp(&b.build)));
+    out.truncate(KINDS);
+    out
+}
+
+impl Towns {
+    /// Once a week each town looks round its farms.
+    pub(crate) fn farms_day(&mut self, look: &Look, today: &Today) {
+        self.cabins.grow_to(self.towns.len(), Vec::new());
+        let ids: Vec<TownId> = self.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id) && (self.cabins[*id].is_empty() || look.turn(t.key, 7, "what could be built out there"))).map(|t| t.0).collect();
+        for id in ids { self.cabins[id] = could_build(self, look, today, id); }
+    }
+
+    /// Families have put up houses. Each stands where one was lacking.
+    pub(crate) fn cabins_stand(&self, look: &Look, town: TownId, build: BuildId, material: Option<MaterialId>, count: u32, tray: &mut Tray) {
+        let today = Today::of(self, look);
+        let mut where_: Vec<(f64, TractId)> = lacks(self, look, &today, town);
+        where_.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let storeys = look.facts.builds[build].storeys[0].clamp(1, 255) as u8;
+        let mut left = count;
+        for (n, (lack, tract)) in where_.iter().enumerate() {
+            if left == 0 { break; }
+            // The last takes what is left when there is nowhere else.
+            let here = if n + 1 == where_.len() { left } else { (lack.ceil().max(1.0) as u32).min(left) };
+            left -= here;
+            let houses = Houses { build, material, built: look.day.year(), storeys, count: here, empty: 0, own: 0, owner: Party::Farms(town), worn: [0; 2] };
+            tray.ground(Party::Farms(town), NO_ANSWER, GroundAct::OnFarm { tract: *tract, what: OnFarm::Put(houses) });
+        }
+    }
+
+    /// In so many rooms on its farms somebody lives. The others stand empty: where there are more than are
+    /// needed, and of those the worst.
+    pub(crate) fn farms_lived_in(&self, look: &Look, today: &Today, town: TownId, rooms: f64, tray: &mut Tray) {
+        struct Some_ { lack: f64, tract: TractId, row: usize, each: f64 }
+        let mut rows: Vec<Some_> = Vec::new();
+        let mut lived = 0.0;
+        for (lack, tract) in lacks(self, look, today, town) {
+            for (row, h) in look.land.tracts[tract].homes.iter().enumerate() {
+                let each = homes::rooms_in(look.facts, h.build, h.storeys);
+                lived += each * (h.count - h.empty.min(h.count)) as f64;
+                rows.push(Some_ { lack, tract, row, each });
+            }
+        }
+        // Somebody moves in where houses are lacking, or out where there are too many.
+        let mut more = rooms - lived;
+        rows.sort_by(|a, b| (if more > 0.0 { b.lack.total_cmp(&a.lack) } else { a.lack.total_cmp(&b.lack) }).then(a.tract.cmp(&b.tract)).then(a.row.cmp(&b.row)));
+        for r in rows {
+            let h = &look.land.tracts[r.tract].homes[r.row];
+            let n = (more.abs() / r.each.max(0.1) + 0.5).floor() as u32;
+            if n == 0 { break; }
+            let empty = if more > 0.0 { h.empty - n.min((h.empty as f64 * wear::fit(h)).floor() as u32) } else { h.empty + n.min(h.count - h.empty) };
+            if empty == h.empty { continue; }
+            more -= (h.empty as f64 - empty as f64) * r.each;
+            tray.ground(h.owner, NO_ANSWER, GroundAct::OnFarm { tract: r.tract, what: OnFarm::Empty { row: h.row(), empty } });
+        }
+    }
+
+    /// A year of rain on the houses of a tract. Whoever lives in one sees to it by himself, and those that
+    /// stand empty go the way of all empty houses (`wear`).
+    pub(crate) fn farms_wear(look: &Look, id: TractId, t: &Tract, tray: &mut Tray) {
+        for (i, h) in t.homes.iter().enumerate() {
+            let luck = look.luck(t.key, "a year of rain on the farms").nth(i as i64);
+            let whole = |x: f64, why: &str| (x + luck.why(why).unit()).floor();
+            let by = whole(1000.0 / cost::stands_unmended(look, h.build, h.material).max(1.0), "how much") as i32;
+            // What was let go before is put right a year's worth at a time.
+            tray.ground(h.owner, NO_ANSWER, GroundAct::OnFarm { tract: id, what: OnFarm::Wear { row: h.row(), by: [-by, by] } });
+            let after = Houses { worn: [h.worn[0], (h.worn[1] as i32 + by).min(u16::MAX as i32) as u16], ..*h };
+            let down = (whole(h.empty as f64 * after.past(1, 1000.0), "which are down") as u32).min(h.empty);
+            if down > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::OnFarm { tract: id, what: OnFarm::Fall { row: h.row(), count: down } }); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the first day
+
+/// The part of the country people of each town of the plan who live in houses on their own farms, and
+/// not in the lanes of a village. On new land everybody has only just come ashore.
+pub(crate) fn on_farms(opening: &Opening, town: usize) -> f64 {
+    let Some(year) = opening.year.get(town).filter(|_| opening.beginning.start != board::Start::NewLand) else { return 0.0 };
+    let f = &opening.towns[town];
+    let farmers: f64 = year.folk.iter().filter(|f| f.lives == board::LivesOn::Land && f.trade.is_none()).map(|f| f.share).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9);
+    let all = (f.people + f.country_people) as f64;
+    (farmers * all / (f.country_people as f64).max(1.0)).min(0.95)
+}
+
+/// The two houses that stand on the farms of an old country: what a holding of some acres has, and what
+/// the larger farms have. Of whatever is cheapest to have there, as in its villages.
+pub(crate) fn kinds_of_old(look: &Look, known: &Known, f: &board::FirstTown) -> Option<[Home; 2]> {
+    let tract = look.land.tract_at(f.at).or(f.tracts.first().copied())?;
+    let (t, sky) = (&look.land.tracts[tract], Sky::of(&look.land.tracts[tract]));
+    let list = known.homes(look.facts, look.day.year(), t, &sky, look.givens);
+    let rate = look.given(&cost::WAITING);
+    let best = |rooms: std::ops::RangeInclusive<f32>| {
+        let fits = |h: &&Home| rooms.contains(&h.rooms) && look.facts.builds[h.build].yard_m2 >= 200.0;
+        list.iter().filter(fits).min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)).then(a.build.cmp(&b.build))).copied()
+    };
+    let small = best(2.0..=4.0).or_else(|| best(1.0..=9.0))?;
+    Some([small, best(5.0..=9.0).unwrap_or(small)])
+}
+
+/// Puts the farmhouses of the old country among its fields, once the board says who farms and where the
+/// fields are.
+pub(crate) fn first_farms(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tray) {
+    let kinds = std::mem::take(&mut me.first_farms);
+    let large = look.given(&LARGE_FARMHOUSES);
+    let old = look.given(&FARMHOUSE_YEARS);
+    for (n, two) in kinds.into_iter().enumerate() {
+        let (id, Some(two)) = (TownId::new(n), two) else { continue };
+        // Those who live from a farm; whoever hires himself out has his cottage in the village.
+        let homes: f64 = today.groups_of(id).map(|g| &look.board.groups[g]).filter(|g| g.lives_on == board::LivesOn::Land && g.trade.is_none()).map(couples).sum();
+        let own = |t: &TractId| look.board.tracts.get(*t).map_or(0.0, |l| l.own as f64) * look.land.tracts[*t].farmed_m2() as f64;
+        let tracts = &me.towns[id].tracts;
+        let weights: Vec<f64> = tracts.iter().map(own).collect();
+        if weights.iter().sum::<f64>() <= 0.0 { continue; }
+        for (t, count) in tracts.iter().zip(share_out(homes.round() as i64, &weights)) {
+            if count <= 0 { continue; }
+            let luck = look.chance.who(look.land.tracts[*t].key).why("farmhouses of the old country");
+            let of_the_large = ((count as f64 * large + luck.why("a large one").unit()).floor() as u32).min(count as u32);
+            for (k, (home, many)) in two.iter().zip([count as u32 - of_the_large, of_the_large]).enumerate() {
+                if many == 0 { continue; }
+                let built = look.day.year() - luck.why("how old").nth(k as i64).between(3.0, old) as i32;
+                let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: many, empty: 0, own: 0, owner: Party::Farms(id), worn: [0; 2] };
+                tray.ground(houses.owner, NO_ANSWER, GroundAct::OnFarm { tract: *t, what: OnFarm::Put(houses) });
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- counting
+
+/// People who live in houses on the farms, by village: each house belongs to the nearest one.
+pub(crate) fn by_village(me: &Towns, look: &Look, id: TownId, here: &[VillageId]) -> BTreeMap<VillageId, f64> {
+    let mut out: BTreeMap<VillageId, f64> = BTreeMap::new();
+    for t in &me.towns[id].tracts {
+        let tract = &look.land.tracts[*t];
+        if tract.homes.is_empty() { continue; }
+        let h = stand(look.facts, tract);
+        let near = here.iter().map(|v| (me.villages[*v].at.far(tract.middle), *v)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        if let Some((_, v)) = near { *out.entry(v).or_default() += (h.rooms - h.empty_rooms).max(0.0) as f64; }
+    }
+    out
+}

@@ -1,8 +1,8 @@
-//! Rooms: how many a group would live in at what rent, and looking for them.
+//! Rooms to rent: how many a group would live in at what rent, and looking for them.
 //!
-//! Everybody who lives in a town or on the land that sells there rents by the room in one
-//! market. An agreement stands for some years, so a rise in rents reaches few people at a
-//! time, and nobody moves house for a penny.
+//! Whoever has no house of his own ([`crate::roofs`]), or too few rooms in it, rents by the room, and in a
+//! town and on the land that sells there that is one market. An agreement stands for some years, so a
+//! rise in rents reaches few people at a time, and nobody moves house for a penny.
 
 use crate::TAG_ROOMS;
 use crate::given::*;
@@ -41,6 +41,10 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
         true
     });
+    // What is their own in the streets stands in the land's book.
+    g.roofs.street = ctx.look.board.at_home.get(g.id).copied().unwrap_or(g.roofs.street);
+    let own = g.roofs.rooms() as f64;
+    (all, lasting) = (all + own, lasting + own);
     (g.rooms, g.lasting) = (all as f32, lasting as f32);
     // Far more rooms than it would rent today: the dearest are given up, a part at a time.
     if let (Some(room), Some((id, _, rooms))) = (ctx.kit.room, dearest) {
@@ -75,6 +79,8 @@ pub(crate) fn look_for(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         if have >= least && !ctx.luck(g.key, "look for rooms").happens(1.0 / 8.0) {
             continue;
         }
+        // A house of his own that stands empty comes first.
+        let have = have + if have < now.plan as f64 { crate::roofs::into_his_own(ctx, town.id, g, now.plan as f64 - have, tray) } else { 0.0 };
         let mut steps = [(Price::default(), Amount::NONE); 4];
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {

@@ -261,6 +261,10 @@ pub struct Build {
     pub leaks_warmth: f64,
     /// It is put into walls that stand, and has none of its own.
     pub within: bool,
+    /// A family can put it up by itself, out of what lies on its ground.
+    pub own_hands: bool,
+    /// Nobody builds it for others to live in.
+    pub for_oneself: bool,
     pub mark: Mark,
 }
 

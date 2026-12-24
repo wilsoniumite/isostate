@@ -5,14 +5,14 @@
 //! different from the land as it was cut: who holds what, what was split, and everything
 //! that people have put there.
 
-use crate::{Beside, Holding, Land, Lode, Pond, Shaping, Site, Street, Tract};
+use crate::{Beside, Holding, Houses, Land, Lode, Pond, Shaping, Site, Street, Tract};
 use base::keep::{Unreadable, from_bytes, to_bytes};
 use base::*;
 use serde::{Deserialize, Serialize};
 
 /// What can change about a tract that was there before.
 #[derive(Serialize, Deserialize)]
-struct Changed { tract: TractId, held: Vec<Holding>, beside: Vec<Beside>, into: Vec<TractId> }
+struct Changed { tract: TractId, held: Vec<Holding>, beside: Vec<Beside>, into: Vec<TractId>, homes: Vec<Houses> }
 
 #[derive(Serialize, Deserialize)]
 struct Kept {
@@ -36,8 +36,8 @@ pub(crate) fn keep(land: &Land, first: &Land) -> Vec<u8> {
         .iter()
         .filter_map(|(id, was)| {
             let t = &land.tracts[id];
-            let same = t.held == was.held && t.beside == was.beside && t.into == was.into;
-            (!same).then(|| Changed { tract: id, held: t.held.clone(), beside: t.beside.clone(), into: t.into.clone() })
+            let same = t.held == was.held && t.beside == was.beside && t.into == was.into && t.homes == was.homes;
+            (!same).then(|| Changed { tract: id, held: t.held.clone(), beside: t.beside.clone(), into: t.into.clone(), homes: t.homes.clone() })
         })
         .collect();
     to_bytes(&Kept {
@@ -63,7 +63,7 @@ pub(crate) fn fetch(first: &Land, bytes: &[u8]) -> Result<Land, Unreadable> {
     let mut land = first.clone();
     for c in kept.changed {
         let t = land.tracts.get_mut(c.tract).ok_or_else(|| Unreadable("a tract that is not there".to_string()))?;
-        (t.held, t.beside, t.into) = (c.held, c.beside, c.into);
+        (t.held, t.beside, t.into, t.homes) = (c.held, c.beside, c.into, c.homes);
     }
     for t in kept.tracts { land.tracts.add(t); }
     for l in kept.lakes { land.lakes.add(l); }

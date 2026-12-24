@@ -46,6 +46,7 @@ fn matters(what: What) -> (f32, f32) {
         PostGone => (0.4, 0.0),
         Settlers => (0.8, 2.5),
         OnTheRoad => (1.0, 1.5),
+        NoRoof => (0.9, 1.0),
         Graduates => (0.4, 2.0),
         IdeaFirst => (1.0, 0.0),
         IdeaForgotten => (0.9, 0.0),

@@ -14,6 +14,7 @@ mod edits;
 mod figures;
 mod follow;
 mod founding;
+mod roofs;
 mod harvests;
 mod landscapes;
 mod made_ways;
@@ -64,6 +65,7 @@ static COMMANDS: &[Command] = &[
     purse::PURSE,
     follow::FOLLOW,
     founding::FOUNDING,
+    roofs::ROOFS,
     harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,

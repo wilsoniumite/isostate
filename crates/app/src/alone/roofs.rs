@@ -1,0 +1,125 @@
+//! Whose roof is over whom: who rents, who lives in a house of his own on a farm or in a street, who has
+//! none at all, and what stands empty.
+
+use super::Command;
+use super::names::{self, written};
+use super::run;
+use super::setup::{Setup, setup_help};
+use base::*;
+use board::{DIES_OF, LivesOn};
+use std::collections::BTreeMap;
+use world::World;
+
+pub(crate) const ROOFS: Command = Command {
+    name: "roofs",
+    short: "who rents, who has a house of his own, who has no roof, and what stands empty",
+    help: concat!(
+        "
+iso-run roofs: lives a region and says every few months, for all of it and town by town, how many
+people rent, how many live in houses of their own on the farms and in the streets, how many have no
+roof and since when; rooms and those of them that stand empty; the houses on the farms by what they
+are; and how many died in the last year because they had no roof.
+
+  iso-run roofs --quick --number 7 --cut 120,160 --before 0 --to 1755
+  iso-run roofs --quick --number 7 --before 0 --start new --to 1752
+
+  --to DAY            stops before it (default 1751-01)
+  --every N           months from one count to the next (default 3)
+  --towns             a line for every town, and those of its villages where somebody has no roof
+  --kinds             a line for each way of living
+",
+        setup_help!()
+    ),
+    run: |args| {
+        let setup = Setup::from(args)?;
+        let to = args.text("to")?.map(|t| names::day(&t)).transpose()?.unwrap_or(Day::of(calendar::FIRST_YEAR + 1, Month(0), 1));
+        let every: u32 = args.number("every", 3)?;
+        let (towns, kinds) = (args.flag("towns"), args.flag("kinds"));
+        args.done()?;
+        let mut world = run::begin(&setup)?;
+        count(&world, &setup.facts, towns, kinds);
+        let mut months = 0;
+        while world.today() + 1 < to {
+            world.day(&[]).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
+            if !world.today().is_month_end() { continue; }
+            months += 1;
+            if months % every == 0 { count(&world, &setup.facts, towns, kinds); }
+        }
+        Ok(())
+    },
+};
+
+#[derive(Default, Clone, Copy)]
+struct Heads { all: f64, farms: f64, own: f64, lets: f64, roofless: f64, rooms: f64, homes: f64 }
+
+impl Heads {
+    fn add(&mut self, g: &board::GroupLine) {
+        let n = (g.women + g.men + g.children) as f64;
+        let (none, rooms) = (g.roofless as f64, g.rooms.max(1e-6) as f64);
+        let roofed = n - none;
+        self.all += n;
+        self.roofless += none;
+        self.farms += roofed * g.farm_rooms as f64 / rooms;
+        self.own += roofed * (g.own_rooms - g.farm_rooms).max(0.0) as f64 / rooms;
+        self.lets += roofed * (g.rooms - g.own_rooms).max(0.0) as f64 / rooms;
+        self.rooms += g.rooms as f64;
+        self.homes += (g.women + g.men) as f64 / 1.8;
+    }
+    fn line(&self) -> String {
+        let part = |x: f64| 100.0 * x / self.all.max(1.0);
+        format!("{:>8.0} people: {:>5.1} in 100 on farms, {:>5.1} in their own house in a street, {:>5.1} rent, {:>5.1} without a roof ({:.0}); {:.2} rooms a head", self.all, part(self.farms), part(self.own), part(self.lets), part(self.roofless), self.roofless, self.rooms / self.all.max(1.0))
+    }
+}
+
+fn count(world: &World, facts: &facts::Catalogue, towns: bool, kinds: bool) {
+    let (board, land) = (world.board(), world.land());
+    let mut all = Heads::default();
+    let mut of: BTreeMap<TownId, Heads> = BTreeMap::new();
+    let mut by: BTreeMap<LivesOn, Heads> = BTreeMap::new();
+    let mut since: Option<Day> = None;
+    for (_, g) in board.groups_alive() {
+        all.add(g);
+        of.entry(g.town).or_default().add(g);
+        by.entry(g.lives_on).or_default().add(g);
+        since = match (since, g.roofless_since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
+    }
+    println!("\n{}  {}", written(world.today()), all.line());
+    if let Some(d) = since { println!("    some have had none since {}", written(d)); }
+    let died = |id: TownId, what: &str| board.living.get(id).map_or(0.0, |l| l.dead_of[DIES_OF.iter().position(|d| *d == what).unwrap_or(0)] as f64);
+    let dead: f64 = board.towns_alive().map(|(t, _)| died(t, "no_roof")).sum();
+    let cold: f64 = board.towns_alive().map(|(t, _)| died(t, "cold")).sum();
+    println!("    died within a year for want of a roof {dead:.0}, of cold {cold:.0}");
+    // Rooms in the streets, and houses on the farms.
+    let (mut rooms, mut empty, mut own) = ([0.0f64; 2], [0.0f64; 2], [0.0f64; 2]);
+    for (id, s) in land.streets.iter().filter(|(_, s)| s.gone.is_none()) {
+        let lane = board.lane_of.get(id).copied().flatten().is_some() as usize;
+        for h in &s.houses {
+            let each = cost::rooms_in(facts, h.build, h.storeys);
+            rooms[lane] += each * h.count as f64;
+            empty[lane] += each * h.empty as f64;
+            own[lane] += each * h.own as f64;
+        }
+    }
+    for (n, what) in ["streets of the towns", "lanes of the villages"].into_iter().enumerate() {
+        println!("    {what}: {:.0} rooms, {:.1} in 100 of them empty, in {:.1} the owner lives", rooms[n], 100.0 * empty[n] / rooms[n].max(1.0), 100.0 * own[n] / rooms[n].max(1.0));
+    }
+    let mut built: BTreeMap<BuildId, [u32; 3]> = BTreeMap::new();
+    for h in land.tracts.iter().flat_map(|(_, t)| &t.homes) {
+        let x = built.entry(h.build).or_default();
+        *x = [x[0] + h.count, x[1] + h.empty, x[2] + if h.built >= calendar::FIRST_YEAR { h.count } else { 0 }];
+    }
+    let list: Vec<String> = built.iter().map(|(b, [n, e, new])| format!("{n} {} ({e} empty, {new} built since {})", facts.builds[*b].name, calendar::FIRST_YEAR)).collect();
+    println!("    on the farms: {}", if list.is_empty() { "nothing".to_string() } else { list.join(", ") });
+    if kinds { for (k, h) in &by { println!("      {:<9} {}", format!("{k:?}"), h.line()); } }
+    if !towns { return; }
+    for (t, h) in &of {
+        let line = &board.towns[*t];
+        println!("  {:<18} {}, rooms {} with {} empty, {} died of no roof, sale {}", line.name, h.line(), line.rooms, line.rooms_empty, died(*t, "no_roof").round(), board.houses_for_sale.get(*t).map_or(0, |l| l.len()));
+        for c in board.cabins.get(*t).into_iter().flatten().take(2) {
+            println!("        could build {}: {:.0} hours, {:.0} a year to keep, {:.2} pounds a year colder, {:.0} years", facts.builds[c.build].name, c.hours, c.keep, c.colder, c.years);
+        }
+        for (_, v) in board.villages.iter().filter(|(_, v)| v.stands() && v.town == Some(*t) && v.roofless > 0).take(6) {
+            println!("        {}: {} in its lanes, {} on the farms, {} without a roof", v.name, v.people, v.on_farms, v.roofless);
+        }
+    }
+}

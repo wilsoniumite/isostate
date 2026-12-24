@@ -883,6 +883,9 @@
 
 "build.log_cabin" = "Log cabin"
 "build.sod_house" = "Sod house"
+"build.first_cabin" = "One-room log cabin"
+"build.clay_cabin" = "Clay cabin"
+"build.stone_cabin" = "Loose-stone cabin"
 "build.cottage" = "Cottage"
 "build.farmhouse" = "Farmhouse"
 "build.timber_town_house" = "Timber-framed town house"

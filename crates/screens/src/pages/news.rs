@@ -18,7 +18,7 @@ pub(crate) const KINDS: [&str; 8] = ["hunger", "harvests", "markets", "towns", "
 
 pub(crate) fn kind(what: What) -> &'static str {
     match what {
-        What::Hunger | What::Sickness | What::OnTheRoad => "hunger",
+        What::Hunger | What::Sickness | What::OnTheRoad | What::NoRoof => "hunger",
         What::HarvestPoor | What::HarvestGood | What::Flood | What::WoodKept => "harvests",
         What::PriceRan | What::GoodFirst | What::GoodGone | What::FirmFounded | What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::LandSold | What::LandTaken => "markets",
         What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::Graduates | What::HousesBuilt | What::HousesFell => "towns",
@@ -36,7 +36,7 @@ pub(crate) fn rings(what: What) -> Option<&'static str> {
     match what {
         What::HarvestGood | What::GoodFirst | What::TownFounded | What::PostFounded | What::Settlers | What::Graduates | What::HousesBuilt | What::IdeaFirst => Some("good_news"),
         What::WorksOpened | What::WorksReopened | What::MineSunk | What::OreFound | What::WayOpened | What::WayBettered | What::PublicOpened => Some("good_news"),
-        What::Hunger | What::Sickness | What::OnTheRoad | What::HarvestPoor | What::Flood | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
+        What::Hunger | What::Sickness | What::OnTheRoad | What::NoRoof | What::HarvestPoor | What::Flood | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
         What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::LandTaken | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::CostsMore | What::ProjectStopped => Some("bad_news"),
         What::PriceRan | What::FirmFounded | What::TownOvertook | What::HousesFell | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::WoodKept | What::LandSold | What::ByHand => None,
     }
@@ -120,7 +120,7 @@ pub(crate) fn slides(c: &Ctx, right: f32, top: f32) -> Vec<Place<Act>> {
             let when = i.day.date();
             let line = format!("{} · {}", c.w(&word), c.say(&Said::new("date.month").with(Arg::Year(when.year)).with(Arg::Phrase(Word::from(format!("month.{}", super::frame::MONTHS[when.month.0 as usize % 12]))))));
             let act = i.to.map(Act::GoTo).or(i.at.map(Act::GoToSpot)).unwrap_or(Act::Open(crate::Page::News));
-            let mark_ink = if matches!(i.what, What::Hunger | What::Sickness | What::FirmFailed | What::BankFailed | What::HarvestPoor | What::Flood) { inks::falls() } else { inks::orange() };
+            let mark_ink = if matches!(i.what, What::Hunger | What::Sickness | What::NoRoof | What::FirmFailed | What::BankFailed | What::HarvestPoor | What::Flood) { inks::falls() } else { inks::orange() };
             let mut kids = vec![
                 row(6.0, vec![wide(4.0, El::Bar { parts: vec![(1.0, mark_ink, None)], high: 12.0 }), fill(faint(line)), mark(c.icon("close"), 12.0, Act::Unslide(n), tip("news.let_go"))]),
                 El::Term { text: c.say(&i.head), look: TextLook::Heading, tip: tip(word).says(i.earned.clone()), act: Some(act) },

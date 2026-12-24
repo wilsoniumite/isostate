@@ -241,7 +241,7 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
     let mut there = [0.0f64; 2];
     for (id, s) in ctx.look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
         let lane = ctx.look.board.lane_of.get(id).copied().flatten().is_some();
-        there[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.count as f64).sum::<f64>();
+        there[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.for_others() as f64).sum::<f64>();
     }
     // Who lives in the streets, as a part of each group, and what all of them and all the others would have.
     let mut inside = first.people as f64 / (first.people + first.country_people).max(1) as f64 * town.groups.iter().map(|g| g.heads() as f64).sum::<f64>();
@@ -254,7 +254,8 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
         inside -= heads * part;
         // Servants sleep where they serve.
         let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { ctx.kit.serves.map_or(0.0, |k| year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() * year.folk.iter().map(|f| f.share).sum::<f64>().recip() / (year.wanted[k.index()] / heads_of(town)).max(1e-9)) } else { 0.0 };
-        let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0));
+        // What is their own they need not rent.
+        let rooms = (folk.rooms * heads * (1.0 - live_in.min(1.0)) - g.roofs.rooms() as f64).max(0.0);
         wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
         line.push((g, rooms, part));
     }

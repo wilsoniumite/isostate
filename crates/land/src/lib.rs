@@ -190,6 +190,9 @@ pub struct Tract {
     pub old_land: u8,
     /// Who holds how much of it, for what. Adds up to `area_m2`.
     pub held: Vec<Holding>,
+    /// Farmhouses and cabins that stand among its fields and in no street. They go with the ground:
+    /// their owner is whoever holds the fields, and the ground they stand on is counted with those.
+    pub homes: Vec<Houses>,
     /// The piece this was cut from, and the day; and the pieces it was cut into. Only a
     /// tract without children is in use.
     pub from: Option<TractId>,
@@ -332,6 +335,9 @@ pub struct Houses {
     pub storeys: u8,
     pub count: u32,
     pub empty: u32,
+    /// And so many in which whoever owns them lives himself. Nobody looks for a tenant for those. The
+    /// rest, which is neither, is let.
+    pub own: u32,
     pub owner: Party,
     /// How far gone they are for want of mending, in thousandths, in the middle of the row:
     /// those that are lived in, and those that stand empty. At nought all is as it was built, and at
@@ -344,6 +350,10 @@ pub struct Houses {
 pub struct Row { pub build: BuildId, pub material: Option<MaterialId>, pub built: i32, pub storeys: u8, pub owner: Party }
 
 impl Houses {
+    /// Those that are neither empty nor lived in by whoever owns them.
+    pub fn let_out(&self) -> u32 { self.count.saturating_sub(self.empty).saturating_sub(self.own) }
+    /// Those in which somebody else than their owner could live.
+    pub fn for_others(&self) -> u32 { self.count.saturating_sub(self.own) }
     pub fn row(&self) -> Row { Row { build: self.build, material: self.material, built: self.built, storeys: self.storeys, owner: self.owner } }
     /// Houses of a row are not all alike. The best of those that are lived in, or empty, is less
     /// far gone than the middle of them by so much, and the worst as much further.
@@ -557,6 +567,8 @@ impl Land {
 impl Tract {
     /// How much of it is held for a use, by anybody.
     pub fn m2_of(&self, what: Use) -> i64 { self.held.iter().filter(|h| h.what == what).map(|h| h.m2).sum() }
+    /// How much of it is farmed: ploughed, mown, grazed, planted with fruit.
+    pub fn farmed_m2(&self) -> i64 { self.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard | Use::Common)).map(|h| h.m2).sum() }
     /// Sea or lake through and through.
     pub fn is_water(&self) -> bool { self.held.iter().all(|h| h.what == Use::Water) }
 }
@@ -590,6 +602,10 @@ pub enum GroundAct {
     Fall { street: StreetId, row: Row, count: u32 },
     /// How many houses of a row stand empty.
     Empty { street: StreetId, row: Row, empty: u32 },
+    /// In how many houses of a row its owner lives himself.
+    LivesIn { street: StreetId, row: Row, own: u32 },
+    /// Something becomes of the farmhouses and cabins on a tract.
+    OnFarm { tract: TractId, what: OnFarm },
     EndStreet { street: StreetId },
     /// So many houses of one kind, year and owner get another owner, and with them their
     /// share of those that stand empty. As many as `from` has there, if that is fewer.
@@ -603,6 +619,19 @@ pub enum GroundAct {
     /// By the player's hand.
     Lay { bed: Box<Lode> },
     Flood { dam: SiteId, edge: Ring, level_m: f32 },
+}
+
+/// What becomes of the houses that stand among the fields of a tract ([`Tract::homes`]).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum OnFarm {
+    Put(Houses),
+    /// Further gone, or mended: those that are lived in and those that stand empty.
+    Wear { row: Row, by: [i32; 2] },
+    /// The worst of the empty ones fall down.
+    Fall { row: Row, count: u32 },
+    Empty { row: Row, empty: u32 },
+    /// Whoever holds the fields now has the houses on them.
+    To(Party),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

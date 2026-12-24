@@ -34,6 +34,10 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             school_years: 0.0,
             skill: 0.0,
             rooms: 0.0,
+            farm_rooms: 0.0,
+            own_rooms: 0.0,
+            roofless: 0,
+            roofless_since: None,
             income: [0.0; 5],
             coin: Coin::NONE,
             met: Vec::new(),
@@ -63,6 +67,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         let l = &mut board.groups[id];
         (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
         (l.coin, l.rooms, l.hungry_months, l.income) = (Coin::NONE, 0.0, 0.0, [0.0; 5]);
+        (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     // The dead have their heirs, and those have theirs. Told once a month, on the last day.
     if night.day.is_month_end() {
@@ -102,6 +107,10 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
         school_years: g.school,
         skill: g.skill,
         rooms: g.rooms,
+        farm_rooms: g.roofs.farm[0],
+        own_rooms: g.roofs.rooms(),
+        roofless: (g.roofs.out.round() as u32).min(women + men + children),
+        roofless_since: g.roofs.since,
         income: g.income.map(|x| x / heads),
         coin: coin + g.saved,
         met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),

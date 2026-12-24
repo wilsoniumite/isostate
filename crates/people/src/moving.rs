@@ -160,7 +160,12 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
         let friends = maths::sqrt(kin(town, id) / ctx.given(&KIN_ENOUGH)).min(1.0);
         let known = ctx.given(&STRANGER) + (1.0 - ctx.given(&STRANGER)) * friends;
         let lodged = ctx.given(&NO_ROOMS);
-        let rooms = lodged + (1.0 - lodged) * maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), face.empty);
+        // Whoever goes for ground of his own can put a house on it, if there is time before the frost.
+        let builds = (g.kind.lives == LivesOn::Land && face.builds) as u8 as f64;
+        let empty = maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), face.empty);
+        let rooms = lodged + (1.0 - lodged) * empty.max(builds);
+        // Whoever has no roof here thinks of a place where rooms are to be had, and most of all when it freezes.
+        let gain = gain + g.roofs.out as f64 / g.heads().max(1) as f64 * empty * ctx.given(&A_ROOF_DRAWS);
         let pull = gain * known * rooms * well(ctx, face);
         if gain > 0.0 && best.is_none_or(|b| pull > b.1) {
             best = Some((id, pull));
