@@ -871,6 +871,9 @@ fn a_dam() -> Result<String, String> {
             if kw == 0 { return Err("the power dam has a lake and no works".to_string()); }
             // A month's end, so that the ledgers of the ground are looked through.
             live(&mut world, 35, &setup)?;
+            // The council's lake lets water down to its works in the dry months.
+            let kept = world.board().town_lakes.iter().map(|l| f64::from(l.1)).sum::<f64>();
+            if kept <= 0.0 { return Err("a council has a lake, and no water works counts on it".to_string()); }
             return Ok(format!("lakes of {} ha", lakes(&world).iter().map(|ha| format!("{ha:.1}")).collect::<Vec<_>>().join(" and ")));
         }
     }
