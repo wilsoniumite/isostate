@@ -71,6 +71,13 @@ pub enum Call {
     /// so many tonnes of clean ore, and the barren rock that lay in the way.
     Dug { town: TownId, bed: BedId, tonnes: f64, barren_t: f64 },
 
+    /// So large a part of what one group holds of its town's fields goes to another: to those who
+    /// come after, or to a household that takes the last of them in.
+    Ground { from: GroupId, to: GroupId, share: f32 },
+    /// Families with idle hands mean to clear free ground and live from it: as much as so many
+    /// hours a year can keep. `fields` finds the place, in the country round this town.
+    Claim { by: GroupId, town: TownId, hours: f32 },
+
     // From `state`
     LawChanged { law: LawId, answer: u8 },
     /// A court lets somebody buy ground against its owner's will.

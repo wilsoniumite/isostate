@@ -21,7 +21,7 @@
 //!   kept.
 
 use crate::given::*;
-use crate::grow::TownDay;
+use crate::grow::Side;
 use crate::lay::{Lay, Place};
 use crate::plot::*;
 use crate::soil::{self, SoilRules};
@@ -177,7 +177,7 @@ pub(crate) fn tell(look: &Look, town: TownId, tf: &mut TownFarm, tray: &mut Tray
 
 /// What the day has told: how much the herds of a town did not find where they stood, and how much
 /// grass was left over on other tracts. Tomorrow they walk there.
-pub(crate) fn walk(tf: &mut TownFarm, d: &TownDay) {
+pub(crate) fn walk(tf: &mut TownFarm, d: &Side) {
     let w = &mut tf.winters;
     w.lacked += d.winter[0] - w.lacked / DAYS as f32;
     w.walked += d.winter[1] - w.walked / DAYS as f32;

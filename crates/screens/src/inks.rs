@@ -8,15 +8,15 @@ use ui::look::Look;
 
 pub(crate) type Ink = [f32; 4];
 
-pub(crate) const NAVY: Ink = Look::NAVY;
-pub(crate) const BROWN: Ink = Look::BROWN;
-pub(crate) const ORANGE: Ink = Look::ORANGE;
-pub(crate) const RISES: Ink = Look::RISES;
-pub(crate) const FALLS: Ink = Look::FALLS;
-pub(crate) const GOLD: Ink = Look::GOLD;
-pub(crate) const FAINT: Ink = Look::FAINT;
+pub(crate) fn navy() -> Ink { Look::navy() }
+pub(crate) fn brown() -> Ink { Look::brown() }
+pub(crate) fn orange() -> Ink { Look::orange() }
+pub(crate) fn rises() -> Ink { Look::rises() }
+pub(crate) fn falls() -> Ink { Look::falls() }
+pub(crate) fn gold() -> Ink { Look::gold() }
+pub(crate) fn grey() -> Ink { Look::faint() }
 /// A little darker than the panel, for what is empty in a bar.
-pub(crate) const PALE: Ink = Look::TAN;
+pub(crate) fn pale() -> Ink { Look::tan() }
 pub(crate) const NONE: Ink = [0.0, 0.0, 0.0, 0.0];
 
 /// Parts of a whole, one after another.
@@ -25,12 +25,12 @@ pub(crate) fn part(n: usize) -> Ink { Look::kind(n) }
 pub(crate) fn faint(ink: Ink, much: f32) -> Ink { [ink[0], ink[1], ink[2], ink[3] * much] }
 
 /// A thing keeps its colour from graph to graph, because the colour comes from its key.
-pub(crate) fn of_key(key: Key) -> Ink { Look::kind((key.0 % Look::KINDS.len() as u64) as usize) }
+pub(crate) fn of_key(key: Key) -> Ink { Look::kind((key.0 % Look::KINDS_THERE_ARE as u64) as usize) }
 
 /// The same for several on one graph. Two that have the same colour cannot be told apart
 /// there, so whoever comes later takes the next one that is free.
 pub(crate) fn apart(keys: &[Key]) -> Vec<Ink> {
-    let many = Look::KINDS.len();
+    let many = Look::KINDS_THERE_ARE;
     let mut taken = vec![false; many];
     keys.iter()
         .map(|k| {
@@ -45,6 +45,7 @@ pub(crate) fn apart(keys: &[Key]) -> Vec<Ink> {
 /// From pale to dark in one ink, for how much there is of something.
 pub(crate) fn shade(ink: Ink, share: f32) -> Ink {
     let s = 0.15 + 0.85 * share.clamp(0.0, 1.0);
+    let from = pale();
     let mix = |a: f32, b: f32| a + (b - a) * s;
-    [mix(PALE[0], ink[0]), mix(PALE[1], ink[1]), mix(PALE[2], ink[2]), 1.0]
+    [mix(from[0], ink[0]), mix(from[1], ink[1]), mix(from[2], ink[2]), 1.0]
 }

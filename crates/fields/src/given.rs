@@ -189,10 +189,9 @@ base::givens! { pub GIVENS:
     BRANCHES_T = 0.15, "t/m3", Unchecked, "";
     /// Bark that is worth stripping from it.
     BARK_T = 0.02, "t/m3", Unchecked, "only some of the trees are oak or spruce";
-    /// Hours to grub the stumps out of a hectare.
-    STUMP_HOURS = 500.0, "h/ha", Unchecked, "settlers in Ontario cleared about an acre and a half a man and winter";
-    /// Hours to break a hectare of wild ground, beyond a year's ordinary ploughing.
-    BREAK_HOURS = 150.0, "h/ha", Unchecked, "stones, scrub and the first turning of the sod";
+    /// Hours to dig a hectare over for an orchard, beyond a year's ordinary ploughing. What wild
+    /// ground takes stands in `cost`.
+    BREAK_HOURS = 150.0, "h/ha", Unchecked, "stones and roots, spade deep";
     /// Hours to hedge and ditch a hectare that was common.
     HEDGE_HOURS = 90.0, "h/ha", Unchecked, "";
     /// Hours to plant a hectare with trees and keep them until they stand.
@@ -264,6 +263,10 @@ base::givens! { pub GIVENS:
     SPEND_SHARE = 0.12, "share", Chosen, "";
     /// Working days of wages that must lie in the purse for each hand that is hired.
     PAID_AHEAD_DAYS = 40.0, "days", Chosen, "";
+    /// The part of the corn in the barn, beyond the beasts' own, that a farm would give for wages.
+    CORN_IN_WAGES = 0.5, "share", Chosen, "a guess: the rest is for the rent and the smith";
+    /// The most of a wage that is paid in corn.
+    MOST_IN_CORN = 0.8, "share", Chosen, "a guess: nobody can wear corn";
     /// How readily a yard does without hands when they get dearer. At 1 it would spend the
     /// same on fewer.
     PUTS_OFF = 3.0, "ratio", Chosen, "a guess: a half dearer, and it takes less than a third of them; as merchants do";
@@ -299,6 +302,49 @@ base::givens! { pub GIVENS:
     HARVEST_POOR = 0.82, "share", Chosen, "about one year in ten";
     /// And one above this.
     HARVEST_GOOD = 1.12, "share", Chosen, "";
+
+    // ------------------------------------------------ ground of one's own
+    /// What it costs to watch and to house hired hands, beside their wage. Nobody watches his
+    /// own family.
+    WATCHES = 0.125, "share", Chosen, "a guess: a bailiff or a foreman to some eight hands";
+    /// How much more each hour of a team or a machine costs somebody who has work for it on a few
+    /// days only.
+    SMALL_DEARER = 0.5, "share", Chosen, "a guess: the way there, the waiting, and what the owner asks";
+    /// How many more hours a small farm takes for the same field: strips far apart, a short day at
+    /// each, nobody who does one thing all week.
+    SMALL_HOURS = 0.5, "share", Read, "wages for an acre on Young's farms of about 1770, by Allen 1988: 1.50 pounds below 20 ha, 0.96 at 60 to 80 ha, and what a farm bears did not follow its size (comparison/reading/holdings.md)";
+    /// How far farmers differ in what they could pay for the same ground, beside what the work on
+    /// it costs.
+    FARMERS_DIFFER = 0.15, "share", Chosen, "a guess";
+    /// The part of a tract's leases that run out in a year.
+    LEASES_END = 0.17, "a year", Chosen, "a guess: from a third in open country, let from year to year, to a tenth on great estates";
+    /// The part of an open common that is grazed by the beasts of families.
+    COMMON_TO_ALL = 0.9, "share", Chosen, "a guess: farms had rights there too";
+    /// The part of a common that is waste and open to everybody's beasts. On the rest each holding
+    /// has a right to so many and no more.
+    WASTE = 0.2, "share", Read, "3.8 of the 19.5 parts in a hundred of England's land that had any common right, 1725 to 1774 (comparison/reading/holdings.md)";
+    /// What those who live from hire on the land hold on the first day beside those who have a farm.
+    SOME_GROUND = 0.15, "ratio", Read, "20 in a hundred have some ground and too little, 45 a garden or nothing: about a third of them with half of what is enough (the same page)";
+    /// Ground behind the house of a smith or weaver in a village, for each head.
+    GARDEN_HA = 0.05, "ha", Chosen, "a guess: half an acre to a cottage of four or five";
+    /// Hectares below which nobody goes out to clear wild ground.
+    A_CLAIM_HA = 2.0, "ha", Chosen, "a guess: what two people can break in a winter or two";
+    /// Kilometres to the market at which wild ground is worth about a third of the same next to it.
+    HEARD_OF_KM = 40.0, "km", Chosen, "a guess: two days there and back";
+    /// Days over which it shows how well somebody keeps his ground.
+    CARE_DAYS = 120.0, "days", Chosen, "a guess: a season";
+    /// The part of its ground that a family lets go in a week that did nothing of what it asked for.
+    LETS_GO = 0.02, "a week", Chosen, "a guess: half of it within a year";
+    /// The part of threshed corn that families keep back for their beasts until they have enough.
+    TAIL_CORN = 0.3, "share", Chosen, "a guess: the small grain and a little more";
+    /// The part of its coin that a household of means puts into ground in a month when some is for
+    /// sale.
+    INTO_GROUND = 0.2, "share", Chosen, "a guess: ground was what everybody with coin wanted";
+    /// What spoils quicker than this is carried home on the day, the rest once a week.
+    CARRIED_SOON = 0.05, "a day", Chosen, "milk, and nothing that keeps for a fortnight";
+    /// The chance of a place for hire that farm people of the old country reckon with on the first
+    /// day. Nothing tells it yet.
+    FIRST_PLACE = 0.7, "share", Chosen, "a guess: labourers of 1759 found some 64 in a hundred of their work on farms, which Allen assumes (comparison/reading/holdings.md), and a little elsewhere";
 
     // ------------------------------------------------ the first day
     /// What a team leaves of the ploughing that is counted by hand, with its keep.

@@ -40,6 +40,35 @@ pub(crate) const PRESETS: [(&str, &[(&str, f64)]); 7] = [
     ("planet.preset.on_its_side", &[("axial_tilt", 3.6)]),
 ];
 
+/// A planet that comes with the game: chosen by looking at many, each good for another kind of
+/// game. Only its number and its settings are carried, for a whole planet weighs as much as a
+/// long film: it is made when it is first wanted, before the player's eyes, and then lies on
+/// the shelf. A copy of the game that has them made beside it (see `packing/`) opens them at once.
+pub(crate) struct Ready {
+    /// Its name and two sentences stand under `planet.ready.<key>`.
+    pub key: &'static str,
+    pub seed: u64,
+    pub set: &'static [(&'static str, f64)],
+    pub picture: &'static [u8],
+}
+
+impl Ready {
+    pub fn settings(&self) -> Settings {
+        let mut out = Settings { seed: self.seed, ..Settings::default() };
+        for (name, value) in self.set {
+            if let Some(k) = planet::knobs().iter().find(|k| k.name == *name) { (k.set)(&mut out, *value); }
+        }
+        out
+    }
+}
+
+macro_rules! ready {
+    ($($key:literal $seed:literal $set:expr;)*) => {
+        pub(crate) const READY: &[Ready] = &[$(Ready { key: $key, seed: $seed, set: $set, picture: include_bytes!(concat!("../../../assets/planets/", $key, ".png")) }),*];
+    };
+}
+include!("ready.rs");
+
 /// Between the thread that makes and the page that shows.
 #[derive(Default)]
 pub(crate) struct Watching {
@@ -102,6 +131,12 @@ pub(crate) struct Globe {
     opening: Option<Later<Result<Planet, base::keep::Unreadable>>>,
     keeping: Option<Later<Result<(PathBuf, Arc<Planet>), base::keep::Unreadable>>>,
     pub trouble: Option<String>,
+    /// Under this name it goes on the shelf by itself when it is made: one that came with the game.
+    pub keep_as: Option<String>,
+    /// One of those was asked for before the physics were there.
+    pub wanted: Option<usize>,
+    /// It has just been kept, and has no picture yet beside its file.
+    pub wants_picture: bool,
 
     pub age: Option<usize>,
     pub layer: BallLayer,
@@ -145,6 +180,9 @@ impl Globe {
             opening: None,
             keeping: None,
             trouble: None,
+            keep_as: None,
+            wanted: None,
+            wants_picture: false,
             age: None,
             layer: BallLayer::Ground,
             flat: false,
@@ -182,6 +220,7 @@ impl Globe {
     pub fn new_number(&mut self, seed: u64) {
         self.settings.seed = seed;
         self.name.clear();
+        self.keep_as = None;
     }
 
     pub fn make(&mut self, facts: &Arc<Catalogue>, trial: bool) {
@@ -214,6 +253,19 @@ impl Globe {
         self.trouble = None;
         self.clear_region();
         self.place = None;
+    }
+
+    /// One of the planets that come with the game: from the shelf if it is there, and else made.
+    /// True if it has to be made.
+    pub fn ready(&mut self, which: &Ready, name: String, shelf: &Shelf) -> bool {
+        if self.busy() && self.opening.is_some() { return false; }
+        let there = shelf.planets().into_iter().find(|p| p.name == name && p.seed == which.seed);
+        self.settings = which.settings();
+        self.name = name.clone();
+        self.trouble = None;
+        if let Some(p) = there { self.keep_as = None; self.open(p.path, shelf); return false; }
+        self.keep_as = Some(name);
+        true
     }
 
     pub fn open(&mut self, path: PathBuf, shelf: &Shelf) {
@@ -282,6 +334,7 @@ impl Globe {
                     self.name = planet.name.clone();
                     self.planet = Some(planet);
                     self.path = Some(path);
+                    self.wants_picture = true;
                     // The page asks the shelf again.
                     self.kept.clear();
                 }

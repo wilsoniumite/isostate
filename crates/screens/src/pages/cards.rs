@@ -5,7 +5,7 @@
 //! This file lays out what a part says. `card_places` has the heads of the cards of
 //! everything that stands somewhere, `card_things` those of everything else.
 
-use super::{Ctx, card_places, card_things, good_card, tips};
+use super::{Ctx, card_places, card_things, good_card, pictured, tips};
 use crate::act::{Act, Side};
 use crate::inks;
 use crate::naming::{arg_of, thing_of};
@@ -39,7 +39,9 @@ pub(crate) fn thing(c: &Ctx, t: Thing) -> El<Act> {
 /// The head of a card: its name, what kind of thing it is, and what can be done with it at
 /// once: go there, pin it to the graph, read its story.
 pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
-    let mut line = vec![fill(title(c.thing(t)))];
+    let mut line = Vec::new();
+    if let Some(icon) = pictured::of(c, t) { line.push(pictured::plain(icon, 36.0)); }
+    line.push(fill(title(c.thing(t))));
     if c.run.place_of(t).is_some() { line.push(mark(c.icon("goto"), 18.0, Act::GoTo(t), tip("card.go"))); }
     if let Thing::Town(_) = t { line.push(mark(c.icon("pin"), 18.0, Act::Pin(t), tip("graph.pin"))); }
     let kind = super::frame::kind_word(t);
@@ -168,7 +170,7 @@ pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> {
         other => match arg_of(other) { Some(a) => tip(super::frame::kind_word(other)).title(a), None => tip(super::frame::kind_word(other)) },
     };
     let place = c.run.place_of(t).is_some();
-    El::Link { text: c.thing(t), kind: if place { LinkKind::Place } else { LinkKind::Term }, act: Act::Choose(t), tip: Some(about) }
+    pictured::before(c, t, 17.0, El::Link { text: c.thing(t), kind: if place { LinkKind::Place } else { LinkKind::Term }, act: Act::Choose(t), tip: Some(about) })
 }
 
 fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {

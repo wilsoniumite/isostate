@@ -45,9 +45,9 @@ impl Built {
 pub(crate) fn site() -> Site<'static> { Site::level(Vec3::ZERO, 0.0) }
 
 pub(crate) fn make(h: &House, turn: u8, detail: Detail) -> Option<Mesh> {
-    if h.state == State::Roofless { return None; }
     let plain = Plain.stands_on(&Piece { what: PieceWhat::House(h.clone()), turn });
     let (wide, deep) = (plain[0], plain[1]);
+    if h.state == State::Roofless { let storeys = if h.storeys == 0 { usual_storeys(h.style) } else { h.storeys }; return crate::rest::shell(wide, deep.min(wide.max(7.0)), 2.8 * f32::from(storeys) + 0.6, h.wall, true, turn, detail); }
     // Built together, and so of one stuff: a row is known by its year and its measure.
     let row = u32::from(h.decade) * 7 + u32::from(h.storeys) * 3 + u32::from(h.wide / 8);
     let year = i32::from(h.decade) * 10 + i32::from(turn);

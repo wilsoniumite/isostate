@@ -46,6 +46,8 @@ pub(super) const LIST: &[Measure] = &[
     .nought(),
     // Hectares in one field: how far a team or a machine goes before it has to turn.
     Measure::new("field_size", Unit::Hectares, Tracts, Scale::Ratio, Mean, WeighedBy("field_land"), |s, put| farmed(s, put, |l| (!l.crops.is_empty() && l.field_ha > 0.0).then_some(l.field_ha))),
+    // The part of the fields and grass that families hold and work for themselves.
+    Measure::new("own_ground", Unit::Share, Tracts, Scale::Even, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| (l.own > 0.0).then_some(l.own))).grain(SHARE),
     Measure::new("timber", Unit::CubicMetres, Tracts, Scale::Ratio, Last, Add, |s, put| farmed(s, put, |l| (l.timber_m3 > 0.0).then_some(l.timber_m3))).nought(),
     Measure::new("herds", Unit::Count, Tracts, Scale::Ratio, Mean, Add, |s, put| {
         farmed(s, put, |l| {

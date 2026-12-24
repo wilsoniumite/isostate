@@ -45,6 +45,7 @@ pub(crate) const DEPOSITS: &[&str] = &["deposits"];
 pub(crate) const SAVINGS_RATE: &[&str] = &["savings_rate"];
 pub(crate) const HARVEST: &[&str] = &["harvest"];
 pub(crate) const FIELD_SIZE: &[&str] = &["field_size"];
+pub(crate) const OWN_GROUND: &[&str] = &["own_ground"];
 pub(crate) const SOIL: &[&str] = &["soil"];
 pub(crate) const TOWNS_THAT_KNOW: &[&str] = &["towns_that_know"];
 pub(crate) const TREASURY: &[&str] = &["treasury"];

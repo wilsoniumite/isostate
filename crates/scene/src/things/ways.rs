@@ -280,6 +280,8 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
             }
         }
         if !matches!(p.state, ProjectState::Rising) { continue; }
+        // The piers of a bridge stand in the valley before anything lies on them.
+        if half > 0.0 { for s in course.spans.iter().filter(|s| matches!(s.what, PieceWhat::Bridge | PieceWhat::Viaduct) && s.to - s.from > 40.0 && come > s.from - 150.0 && come < s.to) { bridges::piers(b, here, &course, s, half, of); } }
 
         // Where they are at work, and which way the bed they came on lies.
         let under = course.spans.iter().find(|s| come > s.from && come < s.to);

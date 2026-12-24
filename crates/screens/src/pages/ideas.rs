@@ -219,7 +219,7 @@ fn tree(c: &Ctx, stands: &[Stand], shown: &[IdeaId], branch: &str) -> El<Act> {
 }
 
 /// An idea has a picture of its own, or else that of its branch.
-fn picture(c: &Ctx, i: &facts::Idea) -> ui::Icon {
+pub(crate) fn picture(c: &Ctx, i: &facts::Idea) -> ui::Icon {
     let own = c.icon(&format!("idea.{}", i.name));
     if c.st.icons.is_drawn(own) { own } else { c.icon(&format!("branch.{}", i.branch)) }
 }
@@ -267,7 +267,7 @@ fn over_time(c: &Ctx, stands: &[Stand], shown: &[IdeaId]) -> El<Act> {
             if red >= a && red < b && i.year > calendar::FIRST_YEAR {
                 let mark = 0.006;
                 parts.push(((red - a) as f32, ink, None));
-                parts.push((mark, inks::FALLS, Some(tip("idea.history").number(f64::from(i.year), Unit::Year))));
+                parts.push((mark, inks::falls(), Some(tip("idea.history").number(f64::from(i.year), Unit::Year))));
                 parts.push((((b - red) as f32 - mark).max(0.0), ink, None));
             } else {
                 parts.push(((b - a) as f32, ink, None));
