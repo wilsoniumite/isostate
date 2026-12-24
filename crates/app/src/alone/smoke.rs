@@ -689,8 +689,8 @@ fn a_tram() -> Result<String, String> {
 }
 
 /// A school stands and the law sends children to it, in a country that has hardly anybody who could teach
-/// there. Its council takes on whoever reads best, and there are places that all pay for. How many
-/// children come is not asked.
+/// there. Its council takes on whoever reads best, so that more teach there than before, and there are places
+/// that all pay for. How many children come is not asked.
 fn a_school() -> Result<String, String> {
     let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
@@ -712,7 +712,7 @@ fn a_school() -> Result<String, String> {
     for _ in 0..24 {
         live(&mut world, 10, &setup)?;
         most = most.max(world.board().councils.get(town).map_or(0.0, |c| c.schools));
-        if most > 0.02 { return Ok(format!("{:.0} in 100 children have a place that all pay for by {}; {before} people taught there before, and {} do now", 100.0 * most, written(world.today()), teach(&world))); }
+        if most > 0.02 && teach(&world) > before { return Ok(format!("{:.0} in 100 children have a place that all pay for by {}; {before} people taught there before, and {} do now", 100.0 * most, written(world.today()), teach(&world))); }
     }
     Err(format!("eight months later {:.1} in 100 children have a place; {} teachers live there, {before} did before", 100.0 * most, teach(&world)))
 }
