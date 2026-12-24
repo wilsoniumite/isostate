@@ -689,6 +689,9 @@ well:
 
 ## What the player has now, and where it is thin (23 December 2026)
 
+* **The two limits on a wage are on no screen** (24 December). Stella's paper: a wage stands between what a machine would cost that does the same and what one could live on without the work. `Hour::gives_way_at` (`cost/src/lib.rs`)
+  knows the first and nobody reads it. A line on the card of a trade and of a town would show where each kind of work stands between the two.
+
 * A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
   cannot be shown early. A packed copy can bring them made, at 260 MB each.

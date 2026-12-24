@@ -230,8 +230,10 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
             let own_cost = costs.and_then(|c| c[good.index()].cost).map(Price::to_f64);
             let gain = |town: TownId, way: f64| {
                 let w = good_line(look, town, good);
-                let (Some(price), Some(cost)) = (w.price.and(w.going).or(w.price).or(w.turned_away).map(Price::to_f64), own_cost.or(w.slow.map(Price::to_f64))) else { return 0.0 };
-                (price - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good))
+                let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
+                let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
+                let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| w.would_pay(Some(cost)))) else { return 0.0 };
+                (price - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * part)
             };
             let mut coin = gain(home.town, 0.0);
             if let Some(other) = other
