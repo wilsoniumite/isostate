@@ -239,7 +239,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // What the scarcest input allows. Worn tools hold back nothing until they have been put
     // off for too long.
     w.lacks = None;
-    let mut crank = 0.0f64;
+    let mut by_hands = 0.0f64;
     let mut fed = 1.0f64;
     let line = &w.lines[n];
     for (good, amount) in &line.sum.takes {
@@ -247,9 +247,13 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         if *amount <= 0.0 || amount * wish * (ONE as f64) < 1.0 { continue; }
         let Some(k) = w.shelf(*good) else { continue };
         let shelf = &w.shelves[k];
-        if is_feed(look, line.recipe, *good) {
-            let there = look.books.has(store, *good).to_f64();
-            if there < amount * runs { crank = crank.max(1.0 - there / (amount * runs).max(1e-12)); }
+        if only_drives(look, line.recipe, *good) {
+            // What stands still for want of current or hay is done by hands, and takes longer.
+            let there = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
+            if there < amount * runs {
+                by_hands += by_hand(look, line, *good, 1.0 - there / (amount * runs).max(1e-12));
+                if w.lacks.is_none() { w.lacks = Some(*good); }
+            }
         } else if needed(look, line.recipe, *good) {
             let at_hand = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
             fed = fed.min((at_hand / (amount * wish)).max(0.0));
@@ -270,7 +274,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     }
     let line = &w.lines[n];
 
-    if crank > 0.0 { runs *= by_the_crank(look, line, crank); }
+    if by_hands > 0.0 { runs *= slower(line, by_hands); }
 
     // How it has gone of late, for its own plans and for whoever counts it as a rival. A week
     // in which it could not have paid for what it wished to do is a poor one too, however
@@ -324,12 +328,13 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let wants = amount * runs;
         let has = look.books.has(store, good).to_f64();
         let hard = needed(look, w.lines[n].recipe, good);
+        let drives = only_drives(look, w.lines[n].recipe, good);
         let shelf = &mut w.shelves[k];
         // What was drawn on the day it was bought has left the store already.
         let from_vat = wants.min(shelf.drawn);
         shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
         let rest = wants - from_vat;
-        let take = if hard && !is_feed(look, w.lines[n].recipe, good) {
+        let take = if hard && !drives {
             rest
         } else if hard {
             // What the horse has not had today it does not want tomorrow as well.

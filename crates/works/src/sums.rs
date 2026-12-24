@@ -325,11 +325,38 @@ pub fn is_feed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
         && look.facts.goods.rows().iter().any(|g| g.turns.as_ref().is_some_and(|t| t.by == TurnsBy::Beast) && g.uses.iter().any(|u| u.0 == good))
 }
 
-/// How much of the pace is left where hands have to turn a share of what beasts should have.
-pub fn by_the_crank(look: &Look, line: &Line, share: f64) -> f64 {
+/// Does this do nothing here but turn wheels and feed machines? Then a week without it does not stop
+/// the works: "when only the current fails, its machines stop and its hands go on with what hands can
+/// do" (design page 10). Not so where the work itself is done by current, as in a bath of aluminium or
+/// a picture house, or where the same coal is under the kiln.
+pub fn only_drives(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
+    if is_feed(look, recipe, good) { return true; }
+    let (r, g) = (&look.facts.recipes[recipe], &look.facts.goods[good]);
+    let current = g.travels == Travels::Wire;
+    (current && r.electric_kwh <= 0.0 || !current && g.burns.is_some()) && !r.fuels.contains(&good) && !r.takes.iter().chain(&r.wears).any(|t| t.0 == good)
+}
+
+/// Is a run at a standstill without it?
+pub fn stops(look: &Look, recipe: RecipeId, good: GoodId) -> bool { needed(look, recipe, good) && !only_drives(look, recipe, good) }
+
+/// Hours that hands have to put into a run for a part of what a good should have driven: the turning of
+/// the wheels, and the work of the machines that stand still.
+pub fn by_hand(look: &Look, line: &Line, good: GoodId, share: f64) -> f64 {
+    let current = look.facts.goods[good].travels == Travels::Wire;
+    let turns = is_feed(look, line.recipe, good) || match line.sum.power {
+        board::Power::Wire => current,
+        board::Power::Water | board::Power::Wind => false,
+        _ => !current && look.facts.goods[good].burns.is_some(),
+    };
+    let crank = if turns { look.facts.recipes[line.recipe].power_kwh / look.given(&facts::HAND_KW) } else { 0.0 };
+    let machines: f64 = line.sum.helps.iter().filter(|h| !h.must && of(&h.burns, good) > 0.0).map(|h| h.instead.1 * h.there).sum();
+    (crank + machines) * share.clamp(0.0, 1.0)
+}
+
+/// How much of the pace is left when the same hands have so many hours more to do in each run.
+pub fn slower(line: &Line, more: f64) -> f64 {
     let hours: f64 = line.sum.hands.iter().map(|h| h.1).sum();
-    let crank = look.facts.recipes[line.recipe].power_kwh / look.given(&facts::HAND_KW) * share.clamp(0.0, 1.0);
-    if hours + crank > 0.0 { hours / (hours + crank) } else { 1.0 }
+    if hours + more > 0.0 { hours / (hours + more) } else { 1.0 }
 }
 
 /// How far somebody goes over the usual price who could bear more: all the way for what is
