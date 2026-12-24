@@ -166,7 +166,7 @@ mark = "unchecked"
 source = "from memory: an enamelled range"
 
 # A fire in the open hearth keeps an eighth of its heat in the room (goods/fuel.toml), and whoever has
-# nothing better buys coal or wood for that. The three below keep more of it. Each is what warms one
+# nothing better buys coal or wood for that. The four below keep more of it. Each is what warms one
 # room through a winter, with its fuel under `uses`; so a home that has one burns that much through it
 # and only the rest on the hearth.
 
@@ -271,6 +271,32 @@ at_home = true
 knows = ["narrow_fireplace"]
 mark = "unchecked"
 source = "from memory: he says that a bricklayer did two in a day once he knew how; the bricks are laid into the old hearth"
+
+[[good]]
+key = "narrow_hearth"
+family = "house"
+measure = "piece"
+weight_kg = 320
+bulk_m3 = 0.25
+travels = "loose"
+serves = { warmth = 6.8 }
+lasts_years = 40
+uses = { firewood = 2.0 }
+common = 1800
+wikipedia = "Rumford fireplace"
+mark = "read_before"
+source = "the same essay, for whoever burns logs: Rumford's own first ones did. A fifth to a quarter of some 15 GJ in a tonne of wood. What it weighs and how long it lasts from memory"
+
+[[recipe]]
+key = "narrow_hearth.set"
+makes = { narrow_hearth = 1 }
+takes = { bricks = 0.3, lime = 0.025 }
+hours = { tending = 11 }
+craft = "mason"
+at_home = true
+knows = ["narrow_fireplace"]
+mark = "unchecked"
+source = "as narrow_fireplace.set; wood wants a somewhat larger one"
 
 [[good]]
 key = "gas_cooker"

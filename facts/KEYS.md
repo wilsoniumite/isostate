@@ -42,7 +42,7 @@ says what becomes of the entry that names it.
 **vehicle**(piece) `cart` `coach` `barge` `sailing_ship` `fishing_boat` `steam_locomotive` `railway_wagon` `electric_train` `diesel_locomotive`
 `steamship` `motor_ship` `container_ship` `bicycle` `motor_car` `line_built_car` `modern_car` `electric_car` `lorry` `electric_lorry` `bus` `airliner` `jet_airliner`
 
-**house** `doors_windows` `lift`(piece) `stove`(piece) `room_stove`(piece) `tiled_stove`(piece) `narrow_fireplace`(piece) `gas_cooker`(piece) `radiators` `air_conditioner`(piece) `heat_pump`(piece) `oil_gas_lamp`(piece)
+**house** `doors_windows` `lift`(piece) `stove`(piece) `room_stove`(piece) `tiled_stove`(piece) `narrow_fireplace`(piece) `narrow_hearth`(piece) `gas_cooker`(piece) `radiators` `air_conditioner`(piece) `heat_pump`(piece) `oil_gas_lamp`(piece)
 `filament_lamp`(piece) `tungsten_lamp`(piece) `led_lamp`(piece) `pots_cutlery` `clocks_watches`(piece) `jewellery` `toys_instruments` `electrical_goods`(piece)
 `vacuum_cleaner`(piece) `refrigerator`(piece) `washing_machine`(piece) `microwave`(piece) `house_robot`(piece)
 

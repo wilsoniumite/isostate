@@ -305,8 +305,10 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
                 .sum()
         };
         // Spending falls as a coin is worth more, so halving finds the place.
-        let (mut lo, mut hi) = (top - 30.0, top + 30.0);
-        for _ in 0..26 {
+        // It is seldom far from where it was a month ago.
+        let near = (g.ln_worth - 2.0, g.ln_worth + 2.0);
+        let (mut lo, mut hi, halves) = if g.ln_worth != 0.0 && cost(g, near.0) > left && cost(g, near.1) <= left { (near.0, near.1, 17) } else { (top - 30.0, top + 30.0, 26) };
+        for _ in 0..halves {
             let middle = 0.5 * (lo + hi);
             if cost(g, middle) > left { lo = middle } else { hi = middle }
         }
