@@ -241,13 +241,27 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let share = ((need + once) * usual / bill * look.given(&SPENDS)).clamp(0.05, 1.0);
     let spend = Coin::from_f64(free * share);
     w.shelves[s].bidding = true;
-    // What the coin does not reach for he would have on trust, from whoever knows him.
-    let trusted = w.tab.line.a_month.is_some();
+    // What the coin does not reach for he would have on trust, from whoever knows him: as much as there are hands for.
+    let hands = if w.tab.line.a_month.is_some() { manned(w, look) } else { 0.0 };
+    let trusted = Amount::from_f64((now + soon) * hands).is_some();
     if !spend.is_some() && !trusted { return; }
     // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
     let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps(look) { market::COIN_FIRST } else { market::TRUST_FIRST };
-    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, now + soon), spend, days: how, pledge: None };
+    let much = (now + soon) * if trusted { hands } else { 1.0 };
+    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, much), spend, days: how, pledge: None };
     tray.bid(w.town, w.shelves[s].ware, bid);
+}
+
+/// Of the work it would like to do in a week, the part for which it has hands in its pay, or coin to hire them ([`hands`]).
+///
+/// Whoever has goods on trust owes for them whether they are worked up or not. A wine cellar without a penny for anybody to press them had fruit
+/// from the farms for forty pounds, let it rot, failed, and had more under its next owner: fourteen times in five years.
+fn manned(w: &Workplace, look: &Look) -> f64 {
+    let wage = |trade: TradeId| w.posts.iter().find(|p| p.trade == trade).map_or(0.0, |p| p.usual);
+    let asks: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
+    if asks <= 0.0 { return 1.0; }
+    let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / WEEKS_IN_MONTH;
+    ((w.wages() + more) / asks).min(1.0)
 }
 
 /// How many times its price everything that goes into a run could cost, goods and hands
