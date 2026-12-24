@@ -278,11 +278,13 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
             // going up still wants goes to the builders themselves, a part of it each month.
             let held = if begins { std::mem::take(&mut c.claim) } else { 0.0 };
             s.hall.laid_by = (s.hall.laid_by - held).max(0.0);
-            s.slips.pay(tray, look.day, Party::State, [theirs, purse], (c.grant - kept - rest) * month * s.able + held, Why::PublicPay, 0.0);
+            let pays = s.can_pay((c.grant - kept - rest) * month * s.able) + held;
+            s.slips.pay(tray, look.day, Party::State, [theirs, purse], pays, Why::PublicPay, 0.0);
             if let Some((project, _)) = wanting.filter(|_| rest > 0.0)
                 && let Some(builders) = look.books.purses_of(Party::Project(project)).first()
             {
-                s.slips.pay(tray, look.day, Party::State, [theirs, *builders], rest * look.given(&FINDS_THE_REST) * s.able, Why::PublicPay, 0.0);
+                let pays = s.can_pay(rest * look.given(&FINDS_THE_REST) * s.able);
+                s.slips.pay(tray, look.day, Party::State, [theirs, *builders], pays, Why::PublicPay, 0.0);
             }
         }
     }

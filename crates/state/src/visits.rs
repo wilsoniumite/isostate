@@ -203,8 +203,10 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
                 s.pot = Coin::from_f64(pot);
                 s.slips.pay(tray, look.day, me, [chest, purse], part, Why::Relief, 0.0);
             }
-            s.slips.pay(tray, look.day, me, [chest, purse], due.pension * s.able * seen, Why::Pension, 0.0);
-            s.slips.pay(tray, look.day, me, [chest, purse], due.from_state * s.able * seen, Why::Relief, 0.0);
+            for (much, why) in [(due.pension, Why::Pension), (due.from_state, Why::Relief)] {
+                let pays = s.can_pay(much * s.able * seen);
+                s.slips.pay(tray, look.day, me, [chest, purse], pays, why, 0.0);
+            }
         }
         if let Some(c) = s.councils.get_mut(g.town).filter(|c| c.stands) {
             let (hers, council) = (c.hall.purse, Party::Council(g.town));

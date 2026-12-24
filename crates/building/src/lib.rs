@@ -264,7 +264,7 @@ impl Building {
                 // The county puts some of its coin into one great road, and borrows the rest
                 // on its taxes.
                 let leg = venture.leg;
-                let own = Coin::from_f64(leg.cost).min(look.books.coin(purse).share(look.given(&given::COUNTY_ROAD)));
+                let own = Coin::from_f64(leg.cost).min(prices::may_spend(look, Party::State, purse).share(look.given(&given::COUNTY_ROAD)));
                 if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { return false; }
                 let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
                 let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };

@@ -1369,6 +1369,9 @@ pub struct LawLine {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct TreasuryLine {
     pub coin: Coin,
+    /// What of that is not spoken for: not the pay of its own clerks and judges for the next weeks, and nothing that it
+    /// lays by or has borrowed for the towns. Whoever builds in its name spends out of this.
+    pub free: Coin,
     pub owes: Coin,
     pub took: Vec<(Why, Coin)>,
     pub spent: Vec<(Why, Coin)>,

@@ -103,6 +103,8 @@ pub struct State {
     /// it has borrowed for them and not handed on yet, which is held in the chest.
     pub(crate) to_lend: f64,
     pub(crate) for_towns: f64,
+    /// What the government has today for others ([`Hall::for_others`]), less what it has promised since this morning.
+    pub(crate) spare: f64,
     /// Pounds that are struck today and in its chest tomorrow.
     pub(crate) at_mint: f64,
     /// What it still owes for silver, and into which purse.
@@ -206,6 +208,13 @@ impl State {
     /// The part of its dues, taxes and payments alike, that the government's own clerks see to: with half of the
     /// clerks it needs it knocks at half of the doors.
     pub(crate) fn seen_to(&self) -> f64 { self.hall.share_of(hall::Doing::Clerks).clamp(0.0, 1.0) }
+
+    /// So much of `much` as the government can pay to others today.
+    pub(crate) fn can_pay(&mut self, much: f64) -> f64 {
+        let pays = much.min(self.spare).max(0.0);
+        self.spare -= pays;
+        pays
+    }
 
     fn hall_of(&mut self, who: Party) -> Option<&mut Hall> {
         match who {
@@ -384,6 +393,7 @@ impl Part for State {
         self.book.nobody = !self.stands;
         let force = self.book.in_force(look.facts);
         self.roads.today(look);
+        self.spare = self.hall.for_others(look.books, look.givens);
         visits::today(self, look, tray, &force);
         firms::today(self, look, tray, &force);
         treasury::today(self, look, tray, &force);
@@ -416,6 +426,7 @@ impl Part for State {
         let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.coin(p));
         board.treasury = TreasuryLine {
             coin: coin(&self.hall),
+            free: Coin::from_f64(self.hall.for_others(night.books, night.givens)),
             owes: self
                 .hall
                 .loans(night.books)

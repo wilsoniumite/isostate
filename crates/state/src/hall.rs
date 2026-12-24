@@ -200,6 +200,13 @@ impl Hall {
     pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
     /// What of it is there for the needs of the day.
     pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.held).max(0.0) }
+    /// What of that is there for others, when those who sit at its desks have their pay for the next weeks. The government pays
+    /// pensions, relief and what towns have of it out of this and no more. It goes as far as its clerks do: once it had paid
+    /// them last, and within half a year a country of a million had nobody who asked for a tax, and no pensions either.
+    pub fn for_others(&self, books: &Books, givens: &Givens) -> f64 {
+        let coin = self.purse.map_or(0.0, |p| books.coin(p).to_f64());
+        (coin - self.laid_by - self.held - self.need / 12.0 * givens.get(&IN_HAND) / 2.0).max(0.0)
+    }
     /// Its debts, the oldest first: what it borrowed itself, and what came to it with a house
     /// that was built on credit.
     pub fn loans(&self, books: &Books) -> Vec<DealId> {

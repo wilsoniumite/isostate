@@ -442,7 +442,7 @@ impl Building {
     fn bears(&self, look: &Look, town: TownId, medium: Medium, payer: &Payer, savings: &BTreeMap<TownId, f64>, stops: &[TownId]) -> f64 {
         match payer {
             Payer::State => {
-                let coin = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| look.books.coin(p).to_f64());
+                let coin = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| prices::may_spend(look, Party::State, p).to_f64());
                 coin * look.given(&given::COUNTY_ROAD) / look.given(&given::COUNTY_LEAST).max(0.01)
             }
             Payer::Company => {
