@@ -160,12 +160,10 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
         return Some(out);
     }
     // Counted where they sleep: in the lanes, on the farms round about, and those who have nothing over them.
-    out.push(Block::Fact(Fact {
-        term: "towns.card.village.people".into(),
-        value: Value::Number((v.people + v.on_farms + v.roofless) as f64, Unit::Count),
-        parts: [("towns.card.village.lanes_hold", v.people), ("towns.card.village.on_farms", v.on_farms), ("towns.card.village.roofless", v.roofless)].into_iter().filter(|p| p.1 > 0 || p.0 == "towns.card.village.lanes_hold").map(|p| (p.0.into(), p.1 as f64)).collect(),
-        measure: None,
-    }));
+    out.push(number("towns.card.village.people", (v.people + v.on_farms + v.roofless) as f64, Unit::Count));
+    out.push(number("towns.card.village.lanes_hold", v.people as f64, Unit::Count));
+    if v.on_farms > 0 { out.push(number("towns.card.village.on_farms", v.on_farms as f64, Unit::Count)); }
+    if v.roofless > 0 { out.push(number("towns.card.village.roofless", v.roofless as f64, Unit::Count)); }
     if v.began.year() > calendar::FIRST_YEAR { out.push(number("towns.card.village.began", v.began.year() as f64, Unit::Year)); }
 
     let today = Today::of(me, look);
