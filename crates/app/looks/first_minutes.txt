@@ -1,8 +1,14 @@
-# What somebody sees who has never played: iso-run view --quick --page start --script crates/app/looks/first_minutes.txt --shelf an-empty-folder --out pictures-out/
-# The first page, a ready planet (it is made if the shelf does not hold it), a region, the beginning
-# and the way down. A whole region takes longer to begin than a script waits; the first questions
-# are seen in any game that has only begun, on a shelf without another one.
+# What somebody sees who has never played: iso-run view --planet KEPT.planet --page start --script crates/app/looks/first_minutes.txt --shelf an-empty-folder --out pictures-out/
+# The first page, a ready planet (it is made if the shelf does not hold it), a region, the beginning,
+# the way down, the first day with its questions, a town, and half a year later. About six minutes on
+# few threads. --planet names any planet that is made already: the tool wants one, and the walk does not
+# use it. The same shelf once more with `click "Continue"` shows how one goes on.
 wait 1; shot first_page; check first_page
-click "Averil"; wait 3; shot planet; check planet
-click "Start here"; wait 1; shot beginning
-click "Begin"; wait 3; snap on_the_way
+click "Averil"; wait 3; snap planet_forms; shot planet; check planet
+click "Start here"; wait 1; shot beginning; check beginning
+click "Begin"; wait 6; snap on_the_way; shot first_day; check first_day
+choose town:largest; shot town; check town
+open nothing; at largest 1800 20 35; shot streets
+live 1750-06-15; shot half_a_year; check half_a_year
+open towns; shot towns; check towns
+open news; shot news; check news

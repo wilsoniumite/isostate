@@ -43,6 +43,7 @@ mod places;
 mod public;
 mod quays;
 mod put;
+mod rivers;
 mod ruins;
 mod scaffolds;
 mod seen;
@@ -79,6 +80,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
         return ways::put(b, &here);
     }
     ruins::put(b, &here);
+    rivers::put(b, &here);
     if afar.is_empty() && b.size < afar::FROM_SIZE {
         farms::put(b, &here);
         streets::put(b, &here);
@@ -206,6 +208,7 @@ pub(crate) fn changed(sight: &Sight, bounds: &Bounds, _day: Day) -> u64 {
     sites(&here, &wide, &mut n);
     links(&here, bounds, &mut n);
     farmland(&here, bounds, &mut n);
+    rivers_of(&here, bounds, &mut n);
     n.0
 }
 
@@ -308,6 +311,21 @@ fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {
             n.id(*id);
             n.add((here.year - sight.land.sites[*id].gone.map_or(0, |g| g.year())) / 6);
         }
+    }
+}
+
+/// Rivers over their banks, by hands of height, and walls beside them.
+fn rivers_of(here: &Here, bounds: &Bounds, n: &mut Number) {
+    let board = &here.sight.board;
+    let near = bounds.grown(600.0);
+    let meets = |r: ReachId| here.sight.land.reaches.get(r).is_some_and(|r| r.line.bounds().meets(&near));
+    for f in board.floods.iter().filter(|f| f.over.is_none() && !f.held && f.rise_m > 0.05 && meets(f.reach)) {
+        n.id(f.reach);
+        n.put((f.rise_m * 5.0).round() as u64);
+    }
+    for w in board.walls.iter().filter(|w| meets(w.reach)) {
+        n.id(w.reach);
+        n.put(w.high_m.to_bits() as u64 ^ w.town.map_or(0, |t| t.0 as u64 + 1) << 32);
     }
 }
 

@@ -57,7 +57,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     let w = &all.works[id];
     let facts = look.facts;
     let mut steps = Vec::new();
-    if !w.stands() { return steps; }
+    if !w.stands() || w.homes { return steps; }
     if w.lines.is_empty() {
         if w.coming.is_empty() { steps.push(Step::Fold); }
         return steps;

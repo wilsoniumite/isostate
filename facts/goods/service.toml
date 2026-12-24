@@ -386,10 +386,9 @@ source = "one pupil for a month; ten make a year"
 key = "schooling.dame"
 makes = { schooling = 1 }
 hours = { being_there = 9 }
-craft = "teacher"
 at_home = true
 mark = "unchecked"
-source = "from memory: a widow's kitchen with a dozen children, five hours a day"
+source = "from memory: a widow's kitchen with a dozen children, five hours a day. She could read and often no more, so it is no teacher's craft: that is how a country without a single school had readers"
 
 [[recipe]]
 key = "schooling.class"
@@ -420,6 +419,105 @@ wears = { laptop = 0.012 }
 knows = ["ai_tutor"]
 mark = "chosen"
 source = "a guess: practice and marking by a model, a teacher still in the room"
+
+# What is learnt from twelve on asks for a teacher who went on himself, and fewer sit before him.
+
+[[good]]
+key = "high_schooling"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1900
+wikipedia = "Secondary school"
+mark = "unchecked"
+source = "one pupil from twelve on for a month; ten make a year"
+
+[[recipe]]
+key = "high_schooling.tutor"
+makes = { high_schooling = 1 }
+takes = { books_newspapers = 0.0002 }
+hours = { being_there = 11, judging = 4 }
+craft = "teacher"
+at_home = true
+instead = { books_newspapers = { hours = { being_there = 2 } } }
+mark = "unchecked"
+source = "from memory: a parson or a poor scholar with eight or ten boys round his table, Latin and sums"
+
+[[recipe]]
+key = "high_schooling.class"
+makes = { high_schooling = 1 }
+takes = { books_newspapers = 0.0003, paper = 0.0002 }
+hours = { being_there = 6, judging = 1.5, clerking = 0.5 }
+craft = "teacher"
+heat_mj = 160
+heat_c = 60
+plant = "high_school"
+runs_a_year = 5000
+wears = { glass = 0.00002, machinery = 0.00001 }
+instead = { books_newspapers = { hours = { being_there = 2 } }, machinery = { hours = { judging = 0.2 } } }
+mark = "unchecked"
+source = "from memory: a teacher to twenty or twenty-five, one for each subject, and a room with taps and glasses"
+
+[[recipe]]
+key = "high_schooling.with_a_model"
+makes = { high_schooling = 1 }
+takes = { books_newspapers = 0.0002, paper = 0.0002, ai_work = 14 }
+hours = { being_there = 4.6, judging = 0.9, clerking = 0.2 }
+craft = "teacher"
+heat_mj = 350
+heat_c = 60
+electric_kwh = 40
+plant = "high_school"
+runs_a_year = 5000
+wears = { laptop = 0.02 }
+knows = ["ai_tutor"]
+mark = "chosen"
+source = "a guess, as for the first school: practice and marking by a model, a teacher still in the room"
+
+# ---- and from about eighteen on, or fifteen in 1750, one goes away for it
+
+[[good]]
+key = "study"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1950
+wikipedia = "Higher education"
+mark = "unchecked"
+source = "a place at a university for one student for a month; ten make a year. Whoever has one lives in that town"
+
+[[recipe]]
+key = "study.college"
+makes = { study = 1 }
+takes = { books_newspapers = 0.0006, paper = 0.0002 }
+hours = { being_there = 6, judging = 5, clerking = 1 }
+craft = "teacher"
+heat_mj = 200
+heat_c = 60
+plant = "university"
+runs_a_year = 5000
+wears = { glass = 0.00005 }
+instead = { books_newspapers = { hours = { being_there = 3 } } }
+mark = "unchecked"
+source = "from memory: one teacher to fifteen students, 1,800 hours a year; the scholars' own work stands with the ideas. Without books the master reads aloud and they write it down, which is what a lecture was; how much longer that takes is a guess"
+
+[[recipe]]
+key = "study.laboratory"
+makes = { study = 1 }
+takes = { books_newspapers = 0.0006, paper = 0.0003 }
+hours = { being_there = 4.5, judging = 4, clerking = 1, tending = 0.8 }
+craft = "teacher"
+heat_mj = 250
+heat_c = 60
+electric_kwh = 60
+plant = "university"
+runs_a_year = 5000
+wears = { glass = 0.0001, machinery = 0.00005 }
+knows = ["research_laboratory", "power_station"]
+mark = "chosen"
+source = "a guess: lectures to hundreds and a bench for each, about one teacher to twenty"
 
 [[good]]
 key = "treatment"
@@ -452,9 +550,36 @@ at_home = true
 mark = "unchecked"
 source = "from memory: a midwife, or a neighbour who knows herbs"
 
+[[good]]
+key = "ward_care"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { care = 1 }
+common = 1890
+wikipedia = "Hospital"
+mark = "unchecked"
+source = "an hour of a nurse or a doctor in a hospital, where there is a table to cut on, clean linen and somebody awake at night. What can be done only there stands with the ideas"
+
 [[recipe]]
-key = "treatment.ward"
-makes = { treatment = 1.25 }
+key = "ward_care.infirmary"
+makes = { ward_care = 1 }
+takes = { medicines = 0.00002, linen = 0.00001 }
+hours = { being_there = 0.62, tending = 0.3, judging = 0.05, hauling = 0.12 }
+craft = "nurse"
+heat_mj = 25
+heat_c = 60
+plant = "hospital"
+runs_a_year = 160000
+water_m3 = 0.02
+wears = { surgical_tools = 0.000001 }
+mark = "chosen"
+source = "from memory: the infirmaries of English towns from about 1730, with nurses whom nobody had taught, two in a bed and clean straw on Saturdays. No better than a neighbour at home; that is a guess"
+
+[[recipe]]
+key = "ward_care.ward"
+makes = { ward_care = 1.25 }
 takes = { medicines = 0.00002, linen = 0.00001 }
 hours = { being_there = 0.6, tending = 0.25, judging = 0.05, clerking = 0.05, hauling = 0.05 }
 craft = "nurse"
@@ -469,8 +594,8 @@ mark = "unchecked"
 source = "from memory: one nurse to several beds, so an hour of hers reaches more of the sick"
 
 [[recipe]]
-key = "treatment.surgery"
-makes = { treatment = 2.4 }
+key = "ward_care.surgery"
+makes = { ward_care = 2.4 }
 takes = { medicines = 0.00004, linen = 0.00001 }
 hours = { being_there = 0.55, judging = 0.35, clerking = 0.15 }
 craft = "doctor"
@@ -485,8 +610,8 @@ mark = "chosen"
 source = "an hour of a doctor who can cut and not kill, at 2.4 of a nurse's: a guess"
 
 [[recipe]]
-key = "treatment.modern_ward"
-makes = { treatment = 1.35 }
+key = "ward_care.modern_ward"
+makes = { ward_care = 1.35 }
 takes = { medicines = 0.00004, antibiotics = 0.000002, polyethylene = 0.0001, cotton_cloth = 0.00001 }
 hours = { being_there = 0.62, tending = 0.18, judging = 0.1, clerking = 0.1 }
 craft = "nurse"
@@ -503,8 +628,8 @@ mark = "unchecked"
 source = "from memory; that people live longer by it stands with the ideas"
 
 [[recipe]]
-key = "treatment.modern_doctor"
-makes = { treatment = 3 }
+key = "ward_care.modern_doctor"
+makes = { ward_care = 3 }
 takes = { medicines = 0.0001, antibiotics = 0.000004, polyethylene = 0.0001 }
 hours = { being_there = 0.5, judging = 0.45, clerking = 0.25 }
 craft = "doctor"
@@ -965,6 +1090,7 @@ family = "service"
 measure = "month"
 half_spoiled_days = 0.05
 travels = "never"
+laid_as = "telephone_line_metre"
 common = 1900
 wikipedia = "Telecommunications network"
 mark = "unchecked"
@@ -1056,6 +1182,108 @@ wears = { ai_accelerator = 0.0038, server = 0.0006, network_gear = 0.0004 }
 knows = ["ai_models"]
 mark = "chosen"
 source = "a guess: nine seconds of an accelerator for each minute of a clerk, 40,000 hours to its life, 1.2 kW with its cooling; judging is the making of the models shared out. Off by ten either way"
+
+# ================================================================ work by wire
+#
+# What is asked and answered over a line can be done in any town, at a table at home. It is an
+# hour like any other of its craft, but the whole region is one market for it
+# (`travels = "signal"`), so a clerk in a small town where rooms are cheap sells to an office in a
+# large one. Whoever buys it does so in place of hands of his own: the helpers stand in
+# machine.toml. A line and a screen are part of what it costs to do.
+
+[[good]]
+key = "clerking_by_wire"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "signal"
+common = 2005
+wikipedia = "Remote work"
+mark = "chosen"
+source = "an hour of a clerk at the other end of a line: orders, bookings, accounts, answers to callers"
+
+[[recipe]]
+key = "clerking_by_wire.telephone"
+makes = { clerking_by_wire = 1 }
+takes = { telephone_net = 0.012, paper = 0.00001 }
+hours = { clerking = 1.15 }
+craft = "clerk"
+at_home = true
+wears = { telephone = 0.00003, home_computer = 0.00012 }
+knows = ["telephone", "desk_computer"]
+mark = "chosen"
+source = "a guess at the first who typed at home about 1985 and sent it down the telephone: a line's month is some eighty hours of it, and a seventh of the time goes in waiting for the line"
+
+[[recipe]]
+key = "clerking_by_wire.net"
+makes = { clerking_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { clerking = 1.02 }
+craft = "clerk"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "desk_computer"]
+mark = "chosen"
+source = "a guess: a line's month is a month's work, and a laptop lasts for five years of it"
+
+[[good]]
+key = "advice_by_wire"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "signal"
+common = 2010
+wikipedia = "Remote work"
+mark = "chosen"
+source = "an hour of an engineer, a designer or a programmer who sends what he has drawn or written"
+
+[[recipe]]
+key = "advice_by_wire.programmer"
+makes = { advice_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { judging = 1.05 }
+craft = "programmer"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "desk_computer"]
+mark = "chosen"
+source = "a guess: an hour in twenty goes in asking what was meant"
+
+[[recipe]]
+key = "advice_by_wire.engineer"
+makes = { advice_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { judging = 1.1 }
+craft = "engineer"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "desk_computer"]
+mark = "chosen"
+source = "a guess: drawings go by wire, and now and then he has to come and look"
+
+[[good]]
+key = "doctor_by_wire"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "signal"
+serves = { care = 2 }
+common = 2020
+wikipedia = "Telehealth"
+mark = "chosen"
+source = "an hour of a doctor who sees his patients on a screen. He asks and prescribes and cannot lay a hand on anybody, so it counts for two thirds of an hour of a modern doctor; that is a guess"
+
+[[recipe]]
+key = "doctor_by_wire.screen"
+makes = { doctor_by_wire = 1 }
+takes = { telephone_net = 0.007 }
+hours = { being_there = 0.6, judging = 0.4 }
+craft = "doctor"
+at_home = true
+wears = { laptop = 0.00011 }
+knows = ["web", "mobile_telephone", "modern_medicine"]
+mark = "chosen"
+source = "a guess, as for the others who work by wire"
 
 # ================================================================ rooms to do it in
 #

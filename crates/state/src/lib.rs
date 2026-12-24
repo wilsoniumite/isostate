@@ -259,6 +259,11 @@ impl State {
             match call {
                 Call::Opened { owner, purse, store } => {
                     if let Some(h) = self.hall_of(*owner) {
+                        // Whoever comes to own something in another town is given a purse there as
+                        // well. A hall hires and buys at home, and a stall takes no coin that lies in
+                        // another town, so with that purse for its own it would never hire again.
+                        let home = |p: &PurseId| look.books.get_purse(*p).is_some_and(|p| Some(p.home) == h.town);
+                        if h.purse.as_ref().is_some_and(home) && !home(purse) { continue; }
                         h.purse = Some(*purse);
                         h.store = Some(*store);
                     }

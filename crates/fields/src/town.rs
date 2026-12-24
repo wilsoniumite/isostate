@@ -28,6 +28,7 @@ pub const TAG_OPEN: u32 = 1;
 pub const TAG_DAILY: u32 = 2;
 pub const TAG_PAY: u32 = 3;
 pub const TAG_DEAL: u32 = 4;
+pub const TAG_FLOOD: u32 = 5;
 /// Ground acts carry the tract, from here on.
 pub const TAG_TRACT: u32 = 1 << 24;
 

@@ -75,6 +75,15 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
             enter(idea, homes - would, 0.0, if on_sale { WhyNot::TooDear } else { WhyNot::Waits });
         }
     }
+    // Whom a cure has reached goes by the good it comes in.
+    for (n, h) in kit.heals.iter().enumerate() {
+        let name = &facts.goods[kit.goods[*h as usize].good].name;
+        let why = if town.shelf.offers[*h as usize].sure > 0.0 { WhyNot::TooDear } else { WhyNot::Waits };
+        let comes_in_it = |i: &facts::Idea| i.effects.iter().any(|e| e.of.as_ref() == Some(name) && cost::comes_in_a_good(facts, i, e));
+        for (idea, _) in facts.ideas.iter().filter(|(id, i)| board.knows(town.id, *id) && comes_in_it(i)) {
+            for g in groups { enter(idea, g.homes(), crate::cures::reach(ctx, g, n), why); }
+        }
+    }
     // Whoever makes at home what a works makes by something new.
     for g in groups {
         let Some((bench, step)) = g.bench.as_ref().and_then(|b| Some((b, b.steps.first()?))) else { continue };

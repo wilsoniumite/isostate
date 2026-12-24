@@ -28,6 +28,8 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         }
     }
     held::post(f, board);
+    board.floods.clone_from(&f.floods);
+    board.thirst = crate::rivers::thirst(f, night.givens);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     board.tracts.grow_to(ready, TractLine::default());

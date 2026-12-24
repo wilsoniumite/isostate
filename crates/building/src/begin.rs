@@ -46,8 +46,8 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
             let wide = look.facts.builds.get(*build)?.floor_m2;
             (*build, if wide > 0.0 { *m2 as f64 / wide } else { *m2 as f64 / 10_000.0 })
         }
-        ProjectWhat::Dam { build, reach, high_m } => (*build, water::dam_size(look, *build, *reach, *high_m as f64)?),
-        ProjectWhat::Net { build, km } => (*build, *km as f64 * 1000.0),
+        ProjectWhat::Dam { build, reach, along_m, high_m } => (*build, water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64)?),
+        ProjectWhat::Net { build, km, .. } => (*build, *km as f64 * 1000.0),
         ProjectWhat::Bore { deep_m, .. } => (Named::of(look.facts).borehole?, *deep_m as f64),
         ProjectWhat::Way { .. } => return None,
     })
@@ -68,13 +68,32 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
         if let Some(p) = &plan.plot { all.add(bill::earth(look, town, &p.work)); }
         let (build, size) = main_part(look, &plan.what)?;
         if let ProjectWhat::Plant { deep_m, .. } = &plan.what { all.add(bill::shaft(look, town, build, size, *deep_m as f64)?); }
-        all.add(bill::built(look, town, build, size, patience)?);
+        let mut built = bill::built(look, town, build, size, patience)?;
+        if let ProjectWhat::Plant { onto: Some(works), .. } = &plan.what { spare_walls(look, town, *works, build, size, &mut built); }
+        all.add(built);
     }
     for a in also {
         all.add(bill::earth(look, town, &a.plot.work));
         all.add(bill::built(look, town, a.build, a.size, patience)?);
     }
     Some(all)
+}
+
+/// What goes into walls that stand empty needs none of its own: their part comes off the bill, as
+/// far as there is floor for it.
+fn spare_walls(look: &Look, town: TownId, works: WorksId, build: BuildId, size: f64, drawn: &mut Drawn) {
+    let (Some(w), b) = (look.board.works.get(works), &look.facts.builds[build]) else { return };
+    let needs = board::indoors_m2(b, size);
+    if w.walls.is_empty() || needs <= 0.0 { return; }
+    let stays = 1.0 - (w.free_m2(look.facts) / needs).min(1.0);
+    for s in drawn.stages.iter_mut().filter(|s| b.parts.iter().any(|p| p.shell && p.name == s.name)) {
+        drawn.coin -= crate::links::price_of(look, town, s) * (1.0 - stays);
+        for x in s.goods.iter_mut().chain(&mut s.wear) { x.1 *= stays; }
+        for x in s.hours.iter_mut().chain(&mut s.by_hand) { x.1 *= stays; }
+        s.weeks = (s.weeks * stays).max(0.5);
+    }
+    drawn.stages.retain(|s| !s.goods.is_empty() && s.goods.iter().any(|g| g.1 >= bill::UNIT) || s.hours.iter().any(|h| h.1 > 0.0));
+    drawn.coin = drawn.coin.max(0.0);
 }
 
 /// Pounds for all of it, ground and owners too, and pounds a year to keep it up. None where
@@ -174,11 +193,17 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
     let mut works = Vec::new();
     let stake = |p: &Plot, what: SiteUse, grows: Option<SiteId>| Stake { what, edge: p.edge.clone(), gate: p.gate, level_m: p.work.level_m, site: None, for_now: false, grows, stood: false };
     match &plan.what {
-        ProjectWhat::Plant { build, recipes, onto, .. } => {
+        ProjectWhat::Plant { build, size, recipes, onto, .. } => {
             let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site);
             if let Some(p) = &plan.plot {
                 stakes.push(stake(p, site_use(look, *build, recipes), grows));
                 works.push(p.work.clone());
+                // A works that is a dam has its lake behind it, and that land is bought first.
+                if let Some(lake) = water::behind_a_works(look, *build, p) {
+                    works.push(drowned(look, &lake.edge));
+                    works.push(lake.beyond_the_bill(look, *size as f64));
+                    floods.push((0, lake.edge, lake.level_m));
+                }
             }
         }
         ProjectWhat::Public { build, .. } => {
@@ -198,10 +223,11 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
                 works.push(ground::under_a_track(look, line));
             }
         }
-        ProjectWhat::Dam { reach, high_m, .. } => {
-            let lake = water::lake(look.land, *reach, None, *high_m as f64)?;
+        ProjectWhat::Dam { reach, along_m, high_m, .. } => {
+            let lake = cost::lake(look.land, *reach, Some(*along_m as f64), *high_m as f64)?;
             let (s, w) = dam(look, &lake);
             stakes.push(s);
+            works.push(lake.beyond_the_bill(look, lake.m3 / 1.0e6));
             floods.push((0, lake.edge, lake.level_m));
             works.extend(w);
         }
@@ -218,7 +244,7 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
     Some((stakes, floods, works))
 }
 
-fn dam(look: &Look, lake: &water::Lake) -> (Stake, Vec<GroundWork>) {
+fn dam(look: &Look, lake: &cost::Lake) -> (Stake, Vec<GroundWork>) {
     let s = Stake { what: SiteUse::Reservoir, edge: lake.dam.clone(), gate: lake.gate, level_m: lake.level_m, site: None, for_now: false, grows: None, stood: false };
     let at_dam = GroundWork { clears: look.land.clears(&lake.dam), ..GroundWork::default() };
     (s, vec![at_dam, drowned(look, &lake.edge)])
@@ -238,6 +264,7 @@ fn life(look: &Look, what: &ProjectWhat, made_of: &[(String, Option<MaterialId>)
 fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> Result<Project, Said> {
     let town = plan.town;
     if !prices::stands(look, town) { return Err(Said::new("building.why.no_town")); }
+    if matches!(&plan.what, ProjectWhat::Net { streets, .. } if streets.is_empty()) { return Err(Said::new("building.why.no_street")); }
     // What goes under the roof of a works that stands has its ground already.
     let under_a_roof = matches!(plan.what, ProjectWhat::Plant { onto: Some(_), .. });
     let on_the_farms = matches!(plan.what, ProjectWhat::Plant { build, .. } if Some(build) == Named::of(look.facts).farmyard);

@@ -145,7 +145,7 @@ fn number(term: &'static str, value: f64, unit: Unit) -> Block {
 
 pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<Card> {
     let ages = Ages::new(look.givens);
-    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages);
+    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages).with(&me.studies);
     let blocks = match thing {
         Thing::Group(id) => group_card(me, &ctx, me.group(me.now(id))?),
         Thing::Trade(id) => trade_card(me, &ctx, id),
@@ -177,11 +177,13 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         rents += (g.income[RENTS] + g.income[SHARES]) as f64;
     }
     let shares = |parts: [(&'static str, f64); 4]| parts.into_iter().filter(|p| p.1 > 0.0).map(|(w, n)| (Said::new(w), n)).collect::<Vec<_>>();
-    Some(vec![
+    let mut blocks = vec![
         Block::Heading(Word::new("people.card.live_from")),
         Block::Shares { term: Word::new("people.card.hours_go"), parts: shares([("people.from.hire", hired / day), ("people.from.ground", ground / day), ("people.from.bench", bench / day), ("people.from.none", idle / day)]) },
         Block::Shares { term: Word::new("people.card.comes_in"), parts: shares([("people.from.hire", wages), ("people.from.ground", fields), ("people.from.bench", made), ("people.from.rents", rents)]) },
-    ])
+    ];
+    blocks.extend(alive(ctx, town, id));
+    Some(blocks)
 }
 
 /// What a group earns, eats, owns and lacks, and what it is thinking of.
@@ -306,6 +308,44 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks
 }
 
+/// What keeps the people of a town alive, what goes about there, and who studies.
+fn alive(ctx: &Ctx, town: &crate::town::Town, id: TownId) -> Vec<Block> {
+    let mut blocks = vec![Block::Heading(Word::new("people.card.alive"))];
+    let share = |term: &'static str, value: f64| number(term, value, Unit::Share);
+    if town.water > 0.0 { blocks.push(share("people.card.water", town.water)); }
+    if town.drains > 0.0 { blocks.push(share("people.card.drains", town.drains)); }
+    for (s, f) in ctx.look.facts.sicknesses.iter().zip(&town.fevers).filter(|(_, f)| f.now > 0.0) {
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.goes_about"),
+            value: Value::Said(Said::new("people.sickness.now").with(Arg::Phrase(crate::sickness::word(s)))),
+            parts: vec![(Word::new("people.card.bad"), f.now), (Word::new("people.card.safe"), 1.0 - (1.0 - f.immune) * (1.0 - f.held))],
+            measure: None,
+        }));
+    }
+    let studies: Vec<(Said, f64)> = ctx.studies.under_way.iter().filter(|s| s.at == id).fold(Vec::new(), |mut all: Vec<(TradeId, f64)>, s| {
+        let n = (s.n[0] + s.n[1]) as f64;
+        match all.iter_mut().find(|a| a.0 == s.trade) { Some(a) => a.1 += n, None => all.push((s.trade, n)) }
+        all
+    }).into_iter().map(|(t, n)| (Said::new("people.learns").with(Arg::Trade(t)), n)).collect();
+    if !studies.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.students"), parts: studies }); }
+    let [_, away] = crate::studies::counted(ctx, id);
+    if away > 0 { blocks.push(number("people.card.away", away as f64, Unit::Count)); }
+    // How many have had each thing that heals. These are no parts of one whole: somebody may have had
+    // all of them, or none.
+    let had = crate::cures::reach_in(ctx, &town.groups);
+    let heals = ctx.kit.heals.iter().zip(&had).filter(|(_, r)| **r > 0.005).map(|(h, r)| {
+        let name = &ctx.look.facts.goods[ctx.kit.goods[*h as usize].good].name;
+        Block::Fact(Fact { term: Word::from(format!("good.{name}")), value: Value::Number(*r, Unit::Share), parts: Vec::new(), measure: None })
+    });
+    let heals: Vec<Block> = heals.collect();
+    if blocks.len() == 1 { blocks.clear(); }
+    if !heals.is_empty() {
+        blocks.push(Block::Heading(Word::new("people.card.heals")));
+        blocks.extend(heals);
+    }
+    blocks
+}
+
 /// A trade in the region: who has it, who learns it, and where it pays.
 fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
     let t = ctx.kit.trade(id);
@@ -345,7 +385,7 @@ fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
 fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
     let w = id.index();
     let Some(want) = ctx.kit.wants.get(w) else { return Vec::new() };
-    let mut kinds = [(0.0f64, 0.0f64); 6];
+    let mut kinds = [(0.0f64, 0.0f64); board::LIVINGS.len()];
     let mut served = vec![0.0f64; want.goods.len()];
     let mut short = 0.0;
     for t in me.towns.iter().filter(|t| !t.gone) {
@@ -367,7 +407,7 @@ fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
             }
         }
     }
-    let names = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings"];
+    let names = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings", "people.lives.study"];
     let met = kinds.iter().zip(names).filter(|(k, _)| k.1 > 0.0).map(|(k, name)| (Said::new(name), k.0 / k.1 / want.enough)).collect();
     let mut goods: Vec<(Said, f64)> = want.goods.iter().zip(served).filter(|(_, n)| *n > 0.0).map(|(h, n)| (Said::new("people.good").with(Arg::Good(ctx.kit.goods[*h as usize].good)), n)).collect();
     goods.sort_by(|a, b| b.1.total_cmp(&a.1));

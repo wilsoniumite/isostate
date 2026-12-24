@@ -71,6 +71,10 @@ pub fn has_thought_of(look: &Look, town: TownId, idea: IdeaId, who: Chance) -> b
 /// for whoever farms to take it up.
 pub fn changes_land(idea: &facts::Idea) -> bool { idea.effects.iter().any(|e| ["crop.", "herd.", "soil.", "wood."].iter().any(|of| e.what.starts_with(of))) }
 
+/// Does an effect come in something that has to be bought, as a cure does? Then it holds for those who
+/// have had that, home by home (`people`), and not by how many have heard of it.
+pub fn comes_in_a_good(facts: &facts::Catalogue, idea: &facts::Idea, effect: &facts::Effect) -> bool { !changes_land(idea) && effect.of.as_ref().is_some_and(|of| facts.good(of).is_some()) }
+
 /// How steep the S was for what was new before the game began. On the land it was as flat as any
 /// that was counted: turnips and clover took from 1700 to 1836 to get about in Norfolk, which had
 /// them first in England.

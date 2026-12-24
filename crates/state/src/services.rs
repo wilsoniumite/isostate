@@ -22,10 +22,13 @@ pub(crate) enum Size {
     Streets(&'static Given),
     /// A desk for each clerk in service.
     Clerks,
-    /// By law: a desk for each child, a place for each student, a bed for each pauper.
+    /// By law: a desk for each child under [`HIGH_FROM`] and for each from there on, and a bed for
+    /// each pauper.
     Pupils,
-    Students,
+    Older,
     Paupers,
+    /// A place for each student, who pays for what the law leaves him to pay.
+    Students,
 }
 
 pub(crate) struct Service {
@@ -48,9 +51,10 @@ const fn plain(key: &'static str, build: &'static str, size: Size, worth: &'stat
     Service { key, build, net: None, whose: Whose::Town, size, worth: Some(worth), healthy: false, staff: None }
 }
 
-pub(crate) static SERVICES: [Service; 14] = [
+pub(crate) static SERVICES: [Service; 15] = [
     // What the law asks for comes first. Where the law asks for nothing, nothing is wanted.
     Service { key: "school", build: "school", net: None, whose: Whose::Town, size: Size::Pupils, worth: None, healthy: false, staff: None },
+    Service { key: "high_school", build: "high_school", net: None, whose: Whose::Town, size: Size::Older, worth: None, healthy: false, staff: None },
     Service { key: "workhouse", build: "workhouse", net: None, whose: Whose::Town, size: Size::Paupers, worth: None, healthy: false, staff: None },
     Service {
         key: "university",
@@ -60,7 +64,7 @@ pub(crate) static SERVICES: [Service; 14] = [
         size: Size::Students,
         worth: Some(&WORTH_STUDY),
         healthy: false,
-        staff: Some((TEACHER, &TEACHING_A_STUDENT)),
+        staff: None,
     },
     Service { key: "water", build: "water_works", net: Some("water_main_metre"), healthy: true, ..plain("", "", Size::Heads(&WATER_SIZE), &WORTH_WATER) },
     Service { key: "drains", build: "sewage_works", net: Some("sewer_metre"), healthy: true, ..plain("", "", Size::Heads(&DRAINS_SIZE), &WORTH_DRAINS) },
@@ -95,6 +99,8 @@ pub(crate) const ROOM: &str = "room";
 /// What a street lamp gives, whatever burns in it.
 pub(crate) const LIGHT: &str = "light";
 pub(crate) const CARE: &str = "care";
+/// A place at a university.
+pub(crate) const STUDY: &str = "study";
 /// What the menders sell (`building`).
 pub(crate) const REPAIR: &str = "repair";
 /// What coin is made of (design page 11).
@@ -110,7 +116,7 @@ impl Service {
     /// the children whose place is paid by all, so those are paid for whole.
     pub fn paid(&self, force: &InForce) -> f64 {
         let yes = match self.size {
-            Size::Pupils => return if force.school_paid > 0.0 && force.school_to > 0.0 { 1.0 } else { 0.0 },
+            Size::Pupils | Size::Older => return if force.school_paid > 0.0 && force.school_to > 0.0 { 1.0 } else { 0.0 },
             Size::Students => return force.university_paid.clamp(0.0, 1.0),
             Size::Paupers => force.relief_to == 2,
             _ => false,
@@ -125,4 +131,4 @@ pub(crate) fn usual(all: &Catalogue, task: Task) -> Option<TradeId> {
 }
 
 /// Kinds of living, in the order of `LivesOn`.
-pub(crate) const KINDS: usize = 6;
+pub(crate) const KINDS: usize = board::LIVINGS.len();

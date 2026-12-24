@@ -26,7 +26,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let books = ctx.look.books;
     let week = ctx.day.0.div_euclid(7);
-    let out = ctx.look.board.towns.get(town.id).map_or([0.0; 6], |t| t.out);
+    let out = ctx.look.board.towns.get(town.id).map_or([0.0; board::LIVINGS.len()], |t| t.out);
     // What each purse can still spend today, looked up when it is first opened.
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
     for &h in &shelf.meets[ctx.day.of_week() as usize] {
@@ -70,7 +70,10 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let plan = take[2] * price;
             let stair = UP_TO * haggles(g.phase, k.phase, ctx.day);
             let dearest = (0..3).map(|n| take[n] * steps.price[n] * stair).fold(plan, f64::max);
-            let spend = Coin::from_f64(can.min(dearest));
+            // A place that the law pays for costs its student less than the smallest coin there is.
+            // Whoever has one can have it.
+            const SMALLEST: Coin = Coin(1);
+            let spend = if can >= SMALLEST.to_f64() && dearest > 0.0 { Coin::from_f64(can.min(dearest)).max(SMALLEST) } else { Coin::NONE };
             if !spend.is_some() {
                 continue;
             }
@@ -95,6 +98,7 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64,
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let (k, offer) = (&kit.goods[h], &shelf.offers[h]);
     let every = offer.every as f64 * WEEK;
+    if k.cure.is_some() { return crate::cures::wanted(ctx, g, h, steps, every, have); }
     let mut take = [0.0; 4];
 
     // For its want.
@@ -132,8 +136,7 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64,
     // where the line costs more than the telephone gives, the telephone falls silent.
     let (need, bears) = match k.slot {
         Some(slot) => (g.slots[slot as usize].need as f64, g.slots[slot as usize].bears as f64),
-        None if kit.schooling == Some(h as u16) => (g.school_need as f64, f64::INFINITY),
-        None => (0.0, 0.0),
+        None => kit.level(h).map_or((0.0, 0.0), |level| (g.school_need[level] as f64, f64::INFINITY)),
     };
     if need > 0.0 {
         let spare = if k.fresh { 0.0 } else { (have - need * WEEK * 2.0).max(0.0) };

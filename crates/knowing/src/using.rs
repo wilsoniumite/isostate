@@ -30,8 +30,8 @@ pub(crate) fn month(k: &mut Knowing, look: &Look, t: TownId) {
         let pace = cost::usual_pace(look, Some(t), &idea.branch);
         let more = (1.0 - used) * cost::takes_to_it(look.givens, pace, used, years);
         k.used[(t, id)] = (used + more).min(1.0) as f32;
-        // What farmers take up they say themselves.
-        if by_itself(idea) && !cost::changes_land(idea) && people > 0.0 {
+        // What farmers take up they say themselves, and so do homes of the cures they have had.
+        if by_itself(idea) && !cost::changes_land(idea) && !idea.effects.iter().all(|e| cost::comes_in_a_good(look.facts, idea, e)) && people > 0.0 {
             let mut line = UseLine::new(id, Users::All);
             line.enter(0, people, people, used, WhyNot::NotThought);
             lines.push(line);

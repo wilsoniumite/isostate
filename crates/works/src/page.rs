@@ -27,6 +27,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
                 state: w.state,
                 since: w.since,
                 parts: Vec::new(),
+                walls: Vec::new(),
                 hands: 0.0,
                 busy: 0.0,
                 heap: Vec::new(),
@@ -60,6 +61,8 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.parts.clear();
         line.parts.extend(w.lines.iter().map(|l| (l.build, l.year, l.size as f32)));
         line.parts.sort_by_key(|p| p.1);
+        line.walls.clear();
+        line.walls.extend(w.walls.iter().map(|x| (x.build, x.year, x.size as f32)));
         line.hands = (w.hours() / full) as f32;
         line.busy = w.busy(facts) as f32;
         line.heap.clear();

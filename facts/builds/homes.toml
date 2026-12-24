@@ -810,3 +810,31 @@ storeys = [1, 3]
 leaks_warmth = 1
 mark = "unchecked"
 source = "From memory of Andalusia and the Aegean: thick walls washed with lime each spring, small windows, a low roof of round tiles."
+
+# ---------------------------------------------------------------- in walls that were made for something else
+
+[[build]]
+key = "flats_in_old_walls"
+kind = "home"
+size_is = "one flat of three rooms in an old mill or warehouse"
+within = true
+parts = [
+  { key = "partitions", asks = { wall_partition = 62 }, grows = "volume", years = 80 },
+  { key = "boards and doors", goods = { sawn_timber = 1.1, doors_windows = 0.35, nails_screws = 0.05 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 9 }, grows = "volume", years = 50 },
+  { key = "plaster and wash", goods = { lime = 1.3, sand_gravel = 3.6 }, grows = "volume", years = 40 },
+  { key = "water and stove", goods = { pottery = 0.02, cast_iron = 0.09 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 90, tending = 420, judging = 40 }
+craft = "carpenter"
+floor_m2 = 72
+yard_m2 = 0
+steepest = 0.3
+weighs_t_m2 = 0.5
+months = 4
+sizes = [1, 400]
+rooms = 3
+storeys = [1, 1]
+leaks_warmth = 0.9
+mark = "unchecked"
+source = "From memory of mills and warehouses made into flats: a third to a half of what a new block costs. Pipes, wires and radiators come with those who want them, as in any other house of its time."

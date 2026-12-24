@@ -75,7 +75,7 @@ const PARTS: usize = 7;
 pub(super) fn shares(ask: &Asking) -> Plotted {
     let one = ask.spec.measures.first().copied().unwrap_or_default();
     let mut parts: Vec<(Said, Option<Thing>, Line)> = match one {
-        "living_people" => (0..6u8).map(|k| (named(Arg::Phrase(Word::new(LIVES[k as usize]))), None, ask.line(one, At::Living(ask.town().unwrap_or(WHOLE), k)))).collect(),
+        "living_people" => (0..LIVES.len() as u8).map(|k| (named(Arg::Phrase(Word::new(LIVES[k as usize]))), None, ask.line(one, At::Living(ask.town().unwrap_or(WHOLE), k)))).collect(),
         "workers" => trades(ask),
         "used" => fuels(ask),
         "bought_by_people" if ask.spec.measures.len() == 1 => spending(ask),

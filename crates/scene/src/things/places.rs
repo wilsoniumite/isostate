@@ -196,7 +196,8 @@ fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
         let s = &here.sight.land.streets[*id];
         let key = |build: BuildId, built: i32, storeys: u8| s.key.and(all.builds[build].key.0).and(built as i64 as u64).and(storeys as u64);
         let first = out.len();
-        for h in s.houses.iter().filter(|h| h.count > 0) {
+        // Flats in an old mill are seen where the mill stands.
+        for h in s.houses.iter().filter(|h| h.count > 0 && !all.builds[h.build].within) {
             match out[first..].iter_mut().find(|g| g.build == h.build && g.built == h.built && g.storeys == h.storeys) {
                 Some(g) => g.count += h.count,
                 None => out.push(Group { fell: None, street, key: key(h.build, h.built, h.storeys), build: h.build, material: h.material, built: h.built, storeys: h.storeys, count: h.count, rising: None }),
@@ -210,6 +211,7 @@ fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
         for p in here.ix.rising_in.get(id).into_iter().flatten() {
             let line = &here.sight.board.projects[*p];
             let ProjectWhat::Homes { build, count, storeys, .. } = &line.what else { continue };
+            if all.builds[*build].within { continue; }
             let built = line.ready.year();
             // The same material as its youngest neighbours, until the books say.
             let material = s.houses.iter().max_by_key(|h| h.built).and_then(|h| h.material);

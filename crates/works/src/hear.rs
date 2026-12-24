@@ -89,6 +89,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         if let (tag::GROUND, Ok(GroundDone::Site(site))) = (kind, what) {
             w.site = Some(*site);
             w.touched = look.day;
+            if let Some((edge, level_m)) = w.fills.take() { tray.ground(*who, tag::of(tag::GROUND, 1), land::GroundAct::Flood { dam: *site, edge, level_m }); }
         }
         if kind != tag::DIG { continue; }
         let Some(line) = w.lines.get(n) else { continue };
@@ -306,6 +307,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
             if let Some(f) = all.firms.get_mut(*id) { f.purse = f.purse.or(Some(*purse)); }
         }
         Call::Dug { town, bed, tonnes, barren_t } => all.dug_by_hand(*town, *bed, *tonnes, *barren_t, look),
+        Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),
         _ => {}

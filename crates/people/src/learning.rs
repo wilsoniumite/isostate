@@ -4,6 +4,11 @@
 //! The rest is learnt beside somebody who does it, only where there is such work, and it
 //! fades in those who stop.
 //!
+//! School has levels ([`crate::kit::LEVELS`]): the first letters, which a widow teaches in her
+//! kitchen; the high school from twelve on, whose teachers went to one themselves; and the
+//! university, for which one goes away ([`crate::studies`]). Each year of any of them costs the
+//! teacher's pay, and the hands of a child that would otherwise bring something home.
+//!
 //! **People look ahead.** A trade is judged by what it will pay once it has been learnt,
 //! with those already learning it counted in ([`TradeNow::place`]), against the years it
 //! takes and by the patience of this family. If everybody looked at the wage of the day, a
@@ -15,9 +20,10 @@
 
 use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, RENTS, SALES, SHARES, WAGES, WOMEN};
-use crate::kit::TradeKit;
+use crate::kit::{FIRST, HIGH_SCHOOL, LEVELS, STUDY, TradeKit};
 use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
 use crate::purse::mouths;
+use crate::studies::{Going, University, months_wanted, nearest};
 use crate::town::{Ages, Ctx, Out, Town, TradeNow};
 use crate::working::effect;
 use base::*;
@@ -26,35 +32,35 @@ use books::Terms;
 
 /// The share of a pupil's school that somebody else pays for. A council counts only places
 /// that all pay for, as a share of the children there are.
-fn paid(town: &Town, age: f64) -> f64 {
-    if age < town.times.school_to {
-        town.schools
-    } else if age >= 18.0 {
-        town.times.university_paid
-    } else {
-        0.0
-    }
-}
+fn paid(town: &Town, age: f64) -> f64 { if age < town.times.school_to { town.schools } else { 0.0 } }
+
+/// Which school a child of this age goes to.
+fn level(ctx: &Ctx, age: f64) -> usize { if age < ctx.given(&HIGH_FROM) { FIRST } else { HIGH_SCHOOL } }
 
 /// What the time since the last count has taught everybody.
-pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
+pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     // What was bought of the schooling that was wanted.
-    let asked = g.school_need as f64 * years;
-    if asked > 0.0 {
-        Group::glide(&mut g.school_got, (g.school_had as f64 / asked).min(1.0), 2.0);
+    for n in 0..LEVELS {
+        let asked = g.school_need[n] as f64 * years;
+        if asked > 0.0 {
+            Group::glide(&mut g.school_got[n], (g.school_had[n] as f64 / asked).min(1.0), 2.0);
+        }
+        g.school_had[n] = 0.0;
     }
-    g.school_had = 0.0;
-    let (bought, parents) = (g.school_got as f64, g.school as f64);
+    let parents = g.school as f64;
     let (from, months) = (ctx.given(&SCHOOL_FROM), ctx.given(&SCHOOL_MONTHS));
-    let mut need = 0.0;
+    let mut need = [0.0; LEVELS];
+    // Those at a university are grown, and there for nothing else.
+    if g.kind.lives == LivesOn::Study { need[STUDY] = months_wanted(&ctx.look, g); }
     for k in &mut g.kids {
         let age = ctx.age(k.born);
         if (from..g.school_to as f64).contains(&age) {
-            let free = paid(town, age);
+            let (free, level) = (paid(town, age), level(ctx, age));
+            let bought = g.school_got[level] as f64;
             // Parents who can read teach their own a little where there is no school.
             let home = if (k.school as f64) < parents { ctx.given(&HOME_TEACHES) + ctx.given(&LIBRARY_TEACHES) * town.library } else { 0.0 };
             k.school += (years * f64::max(free + (1.0 - free) * bought, home)) as f32;
-            need += (k.n[0] + k.n[1]) as f64 * months * (1.0 - free);
+            need[level] += (k.n[0] + k.n[1]) as f64 * months * (1.0 - free);
         }
         if let Some(t) = k.trade {
             let now = &town.trades[t.index()];
@@ -62,12 +68,12 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
             let place = if now.jobs > 0.0 || now.short > 0.0 { 1.0 } else { ctx.given(&WITHOUT_WORK) };
             // Whoever came with too little school for it learns to write and to reckon at the same
             // desk: a clerk's boy, a surgeon's apprentice, one who helps the curate with the small ones.
-            let letters = if ctx.kit.trade(t).school > k.school as f64 + 1.0 { ctx.given(&LETTERS_BESIDE) } else { 0.0 };
+            let letters = if ctx.kit.trade(t).school - ctx.kit.trade(t).study > k.school as f64 + 1.0 { ctx.given(&LETTERS_BESIDE) } else { 0.0 };
             k.school += (years * letters) as f32;
             k.learnt += (years * now.speed * place * (1.0 - letters)) as f32;
         }
     }
-    g.school_need = need as f32;
+    g.school_need = need.map(|n| n as f32);
 
     // The grown get better while they work at it, and rusty when they do not.
     if let Some(t) = g.kind.trade {
@@ -88,7 +94,7 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
             if k.trade.is_some() || ctx.age(k.born) < starts {
                 g.kids.push(k);
             } else {
-                take_up(ctx, town, g, k, i as i64);
+                take_up(ctx, town, g, k, i as i64, out);
             }
         }
     }
@@ -119,60 +125,111 @@ pub(crate) fn knows(ctx: &Ctx, town: &Town, trade: Option<TradeId>) -> [f32; 2] 
     }
 }
 
-/// What a trade is worth today to somebody of this age with so much school: its pay over a
-/// working life, less the years of waiting, by this family's own patience.
-fn worth(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64) -> f64 {
-    let (kit, now): (&TradeKit, &TradeNow) = (&ctx.kit.trades[t], &town.trades[t]);
-    let study = (kit.school - school).max(0.0);
-    let wait = study + kit.work / now.speed.max(0.1);
-    let life = ctx.given(&RESTS_FROM) - age - wait;
-    if life <= 0.0 {
-        return 0.0;
-    }
-    let pay = couple(ctx, town, t);
-    let learner = ctx.given(&LEARNER) * pay * maths::annuity(patience, kit.work) * maths::discount(patience, study);
-    pay * maths::annuity(patience, life) * maths::discount(patience, wait) + learner
+/// One way of coming to a trade.
+#[derive(Clone, Copy, Debug, Default)]
+struct Way {
+    /// What the trade is worth to somebody who goes this way: its pay over a working life, less the
+    /// years of waiting and what they cost.
+    worth: f64,
+    /// The university, if it leads there, and pounds a year that a family has to send.
+    at: Option<(University, f64)>,
 }
 
+/// The ways to a trade for somebody of this age with so much school, by this family's own
+/// patience: beside a master, and by way of a university where the trade is one that is studied.
+fn ways(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64) -> [Way; 2] {
+    let (kit, now): (&TradeKit, &TradeNow) = (&ctx.kit.trades[t], &town.trades[t]);
+    let pay = couple(ctx, town, t);
+    let work = kit.work / now.speed.max(0.1);
+    // `lacks`: years at school before anything begins. `studies`: years in which nothing is earned.
+    let way = |lacks: f64, studies: f64, costs: f64| {
+        let wait = lacks + studies + work;
+        let life = ctx.given(&RESTS_FROM) - age - wait;
+        if life <= 0.0 { return 0.0; }
+        let learner = ctx.given(&LEARNER) * pay * maths::annuity(patience, kit.work) * maths::discount(patience, lacks + studies);
+        let fees = costs * maths::annuity(patience, studies) * maths::discount(patience, lacks);
+        (pay * maths::annuity(patience, life) * maths::discount(patience, wait) + learner - fees).max(0.0)
+    };
+    if kit.study <= 0.0 { return [Way { worth: way((kit.school - school).max(0.0), 0.0, 0.0), at: None }, Way::default()]; }
+    let lacks = (kit.school - kit.study - school).max(0.0);
+    // A master takes nobody where he has no work himself.
+    let master = if now.jobs > 0.0 || now.short > 0.0 { way(lacks, kit.study * ctx.given(&BY_A_MASTER), 0.0) } else { 0.0 };
+    let away = nearest(ctx, town.id).map_or(Way::default(), |(u, costs)| Way { worth: way(lacks, kit.study, costs), at: Some((u, costs)) });
+    [Way { worth: master, at: None }, away]
+}
+
+/// What a trade is worth today to somebody of this age with so much school, by the best way there.
+fn worth(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64) -> f64 {
+    ways(ctx, town, t, age, school, patience).iter().map(|w| w.worth).fold(0.0, f64::max)
+}
+
+/// Pounds a year that a group could spare for schools of all kinds, from what it really buys beside
+/// a bare living and beside what its people had as children.
+fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
+    g.net() * (1.0 - 1.0 / (g.life as f64).max(1.0)) * ctx.given(&SCHOOL_SHARE) * maths::pow(g.better(), ctx.given(&HOPE_BENDS))
+}
+
+/// How strongly a trade draws, which part of those it draws goes to a university for it, and where.
+#[derive(Clone, Copy, Debug, Default)]
+struct Draw { weight: f64, away: f64, to: Option<University> }
+
 /// How strongly each trade draws children of this group who have had so much school.
-fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<f64> {
+fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> {
     let patience = g.habit.patience.max(0.01);
-    let mut worths: Vec<f64> = (0..ctx.kit.trades.len())
+    // What one family has to send somebody away with. Families of one group differ: where the mean
+    // could just pay, half of them can.
+    let spare = can_spare(ctx, g) / g.homes().max(1e-6);
+    let all: Vec<[Way; 2]> = (0..ctx.kit.trades.len())
         .map(|t| {
             let kit = &ctx.kit.trades[t];
             let ours = g.kind.trade.or(if g.kind.lives == LivesOn::Land { ctx.kit.field } else { None }) == Some(TradeId::new(t));
             // The school has to be behind them, but for what is learnt by the way; or there has to be
             // somebody here who lives by it and takes them on. So a country without a school has
             // clerks and teachers all the same, and when it wants schools there is who can teach.
-            if kit.school > school + 1.0 && town.trades[t].hands <= 0.0 {
-                return 0.0;
+            let schooled = kit.school - kit.study <= school + 1.0;
+            if !schooled && town.trades[t].hands <= 0.0 {
+                return [Way::default(); 2];
             }
-            let mut w = worth(ctx, town, t, age, school, patience);
-            if ours {
+            let mut ways = ways(ctx, town, t, age, school, patience);
+            // A university takes nobody who has not been to school.
+            if !schooled { ways[1] = Way::default(); }
+            let times = if ours {
                 // They grew up beside it: half learnt, and known to whoever hires.
-                w *= 1.0 + ctx.given(&FOLLOWS);
+                1.0 + ctx.given(&FOLLOWS)
             } else if (!town.times.trade_open || town.times.union >= 2.0) && kit.work >= 2.0 && !kit.at_home {
-                w *= ctx.given(&KEPT_OUT);
-            }
-            w
+                ctx.given(&KEPT_OUT)
+            } else {
+                1.0
+            };
+            // A master lets in whom his guild lets in. A university takes whoever pays.
+            ways[0].worth *= times;
+            ways[1].worth *= times.max(1.0);
+            ways
         })
         .collect();
-    let best = worths.iter().copied().fold(0.0, f64::max);
-    if best > 0.0 {
-        let sharp = ctx.given(&CHOOSES);
-        for w in &mut worths {
-            *w = if *w > 0.0 { maths::exp(sharp * (*w / best - 1.0)) } else { 0.0 };
-        }
-    }
-    worths
+    let best = all.iter().flatten().map(|w| w.worth).fold(0.0, f64::max);
+    let sharp = ctx.given(&CHOOSES);
+    let pull = |w: f64| if w > 0.0 && best > 0.0 { maths::exp(sharp * (w / best - 1.0)) } else { 0.0 };
+    all.into_iter()
+        .map(|[beside, away]| {
+            let Some((to, costs)) = away.at else { return Draw { weight: pull(beside.worth), ..Draw::default() } };
+            let x = spare / costs.max(1e-9);
+            let able = x * x / (1.0 + x * x);
+            // Whoever can goes the better way.
+            let goes = if away.worth >= beside.worth { able * pull(away.worth) } else { 0.0 };
+            let weight = goes + (1.0 - if goes > 0.0 { able } else { 0.0 }) * pull(beside.worth);
+            Draw { weight, away: if weight > 0.0 { goes / weight } else { 0.0 }, to: Some(to) }
+        })
+        .collect()
 }
 
 /// Children of one year part into trades. Girls part as boys do: most will marry within
 /// their own kind of household, and what they may learn themselves is counted in
 /// [`knows`].
-fn take_up(ctx: &Ctx, town: &Town, g: &mut Group, kid: Kid, nth: i64) {
+fn take_up(ctx: &Ctx, town: &Town, g: &mut Group, kid: Kid, nth: i64, out: &mut Out) {
     let luck = ctx.luck(g.key, "take up a trade").nth(nth);
-    let draws = draws(ctx, town, g, ctx.age(kid.born), kid.school as f64);
+    let all = draws(ctx, town, g, ctx.age(kid.born), kid.school as f64);
+    let draws: Vec<f64> = all.iter().map(|d| d.weight).collect();
     let mut into = vec![[0u32; 2]; draws.len()];
     let mut any = false;
     for sex in [WOMEN, MEN] {
@@ -196,10 +253,27 @@ fn take_up(ctx: &Ctx, town: &Town, g: &mut Group, kid: Kid, nth: i64) {
         g.kids.push(Kid { trade: g.other, ..kid });
         return;
     }
-    for (t, n) in into.into_iter().enumerate().filter(|(_, n)| *n != [0, 0]) {
+    for (t, mut n) in into.into_iter().enumerate().filter(|(_, n)| *n != [0, 0]) {
         let trade = Some(TradeId::new(t));
+        let kit = &ctx.kit.trades[t];
+        if let (Some(to), true) = (all[t].to, all[t].away > 0.0) {
+            // Those for whom the trade is closed marry into it instead, and stay until then.
+            let lets_in = [open_to_women(town, kit), true];
+            let mut goes = [0u32; 2];
+            for sex in [WOMEN, MEN] {
+                if lets_in[sex] { goes[sex] = luck.why("to a university").nth(t as i64 * 2 + sex as i64).how_many(n[sex] as u64, all[t].away) as u32; }
+                n[sex] -= goes[sex];
+            }
+            if goes != [0, 0] {
+                out.going.push(Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: kid.born, n: goes, school: kid.school, childhood: g.life, needs: kit.study as f32 });
+                g.recount = true;
+            }
+            if n == [0, 0] { continue; }
+        }
         // A child of the trade has watched it for years.
-        let learnt = if trade == g.kind.trade { ctx.kit.trades[t].work * ctx.given(&WATCHED) } else { 0.0 };
+        let watched = if trade == g.kind.trade { kit.work * ctx.given(&WATCHED) } else { 0.0 };
+        // What a university would have taught has to be picked up first.
+        let learnt = watched - kit.study * ctx.given(&BY_A_MASTER);
         g.kids.push(Kid { n, trade, learnt: learnt as f32, ..kid });
     }
 }
@@ -229,6 +303,7 @@ pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, inc
 pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
     let years = (ctx.day - g.thought).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
     g.thought = ctx.day;
+    if g.kind.lives == LivesOn::Study { return; }
     plan_school(ctx, town, g);
     hand_down(ctx, g, out);
     if !live_on_own(ctx, town, g, out) {
@@ -247,12 +322,12 @@ pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) 
 /// would otherwise take the children out of school, and a cheap one would fill it.
 fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     let patience = g.habit.patience.max(0.01);
-    let price = ctx.kit.schooling.and_then(|h| town.shelf.price(h as usize));
+    let price = |age: f64| ctx.kit.schools[level(ctx, age)].and_then(|h| town.shelf.price(h as usize));
     let common = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]);
     // What a year at this age costs, or None where there is no school to go to.
     let year = |age: f64| -> Option<f64> {
         let free = paid(town, age);
-        let fees = if free >= 1.0 { 0.0 } else { price? * ctx.given(&SCHOOL_MONTHS) * (1.0 - free) };
+        let fees = if free >= 1.0 { 0.0 } else { price(age)? * ctx.given(&SCHOOL_MONTHS) * (1.0 - free) };
         let earns = if age < town.times.work_from { 0.0 } else { common * ctx.given(&CHILD_EARNS) * Ages::at(&ctx.ages.works, age) };
         Some(fees + earns)
     };
@@ -260,7 +335,7 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     // Children in each year of age, on the mean of all who could be at school.
     let ages = 20.0 - from;
     let at_school = g.kids.iter().filter(|k| (from..20.0).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>() / ages.max(1.0);
-    let spare = g.net() * (1.0 - 1.0 / (g.life as f64).max(1.0)) * ctx.given(&SCHOOL_SHARE) * maths::pow(g.better(), ctx.given(&HOPE_BENDS));
+    let spare = can_spare(ctx, g);
     let (mut best, mut most) = (0.0, f64::MIN);
     let (mut spent, mut burden) = (0.0, 0.0);
     let mut can = 0.0;
@@ -268,7 +343,7 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
         let had = s as f64;
         let start = f64::max(from + had, ctx.given(&TAKES_UP_AT));
         let gives = (0..ctx.kit.trades.len())
-            .filter(|&t| ctx.kit.trades[t].school <= had)
+            .filter(|&t| ctx.kit.trades[t].school - ctx.kit.trades[t].study <= had)
             .map(|t| worth(ctx, town, t, start, had, patience))
             .fold(0.0, f64::max)
             * maths::discount(patience, start - from);
@@ -308,7 +383,9 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let gains: Vec<f64> = (0..ctx.kit.trades.len())
         .map(|t| {
             let kit = &ctx.kit.trades[t];
-            if g.kind.trade == Some(TradeId::new(t)) || kit.school > g.school as f64 + 0.5 || (kit.work > 2.0 && age > ctx.given(&TOO_OLD)) {
+            // Nobody with a family goes back to a university.
+            let studied = g.kind.trade.is_some_and(|t| ctx.kit.trade(t).study > 0.0);
+            if g.kind.trade == Some(TradeId::new(t)) || kit.school > g.school as f64 + 0.5 || (kit.study > 0.0 && !studied) || (kit.work > 2.0 && age > ctx.given(&TOO_OLD)) {
                 return 0.0;
             }
             let gain = worth(ctx, town, t, age, g.school as f64, patience) / now.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);

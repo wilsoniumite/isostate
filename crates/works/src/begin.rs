@@ -150,7 +150,7 @@ impl Works {
         for (recipe, build) in p.before.iter().map(|b| (b.recipe, b.build)).chain([(p.recipe, p.build)]) {
             if let Some(idea) = cost::newest(look.facts, &crate::taking::ideas_of(look, recipe, Some(build))) { if w.takes_to(look, &[idea]) <= 0.0 { w.takes_up(look, idea, 1.0); } }
         }
-        if p.buys.is_none() {
+        if p.buys.is_none() || p.refits {
             // From this evening on everybody who looks about counts it.
             w.coming.push(Coming { recipe: p.recipe, build: p.build, size: p.size, since: look.day, project: None, edge: p.plot.as_ref().map(|x| x.edge.clone()), change, halted: false });
         }
@@ -313,10 +313,10 @@ impl Works {
             tray.tell(Happening { day: look.day, what: What::FirmFounded, of, at: Some(b.prospect.at), said, because: Some(b.prospect.why("works.why.founded")), weight: weight(b.prospect.hands) });
         }
         if !b.new_works { self.works[b.works].told = Some(Box::new(told(&b.prospect, b.next.as_deref(), look))); }
-        if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
+        if b.prospect.refits { self.refit(b, had, from, look, tray) } else if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
     }
 
-    fn call_builders(&mut self, b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
+    pub(crate) fn call_builders(&mut self, b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
         let p = &b.prospect;
         let Some(purse) = self.works[b.works].purse else { return };
         let bill = p.bill + p.ground;
@@ -399,11 +399,7 @@ impl Works {
         // The price goes to whoever had it before, and the rest is its first coin.
         if let Some(to) = self.firms[old].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: asked.min(had), why: Why::Moved }); }
         if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: (had - asked).at_least_none(), why: Why::Moved }); }
-        self.firms[old].works.retain(|x| *x != b.works);
-        self.firms[old].touched = look.day;
-        self.works[b.works].firm = b.firm;
-        if !self.firms[b.firm].works.contains(&b.works) { self.firms[b.firm].works.push(b.works); }
-        self.firms[b.firm].touched = look.day;
+        self.passes_to(b.works, b.firm, look);
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,
@@ -519,6 +515,8 @@ impl Works {
             since: look.day,
             founded: look.day,
             lines: Vec::new(),
+            walls: Vec::new(),
+            homes: false,
             shelves: Vec::new(),
             posts: Vec::new(),
             jobs: Vec::new(),
@@ -536,6 +534,7 @@ impl Works {
             pledged: Coin::NONE,
             lode: None,
             river: None,
+            fills: None,
             road: Road::default(),
             passed: [0.0; 2],
             sent: SentBy::Cart,

@@ -30,12 +30,14 @@ const COMMON_TO: f64 = 0.8;
 /// Laws are posted by `state` on the same page, under names that begin so.
 const OF_LAWS: &str = "law.";
 
-/// The effects of one idea at some skill, in the hands of those who go by it. A multiplier works as
-/// far as people can do it and as many as do; a setting holds once half of that is there.
-fn lines(idea: &Idea, skill: f64, out: &mut Vec<Line>) {
-    // In steps of a fiftieth, so that the page is not written anew for every grain of skill.
-    let skill = in_steps(skill);
+/// The effects of one idea at some skill, in the hands of that share of all who go by it. A multiplier
+/// works as far as people can do it and as many as do; a setting holds once half of that is there. Of
+/// what comes in a good it is for whoever buys it to have it or not.
+fn lines(look: &Look, idea: &Idea, skill: f64, used: f64, out: &mut Vec<Line>) {
     for e in &idea.effects {
+        // In steps of a fiftieth, so that the page is not written anew for every grain of skill.
+        let skill = in_steps(if cost::comes_in_a_good(look.facts, idea, e) { skill } else { skill * used });
+        if skill <= 0.0 { continue; }
         if let Some(times) = e.times {
             out.push((e.what.clone(), e.of.clone(), Change::Times(1.0 + (times - 1.0) * skill)));
         }
@@ -76,8 +78,8 @@ pub(crate) fn town(k: &mut Knowing, look: &Look, t: TownId) {
     let mut out = Vec::new();
     for (id, idea) in look.facts.ideas.iter() {
         if idea.effects.is_empty() || k.said.common[id] { continue; }
-        let skill = k.skill(t, id) as f64 * crate::using::share(k, look, t, id);
-        if skill > 0.0 { lines(idea, skill, &mut out); }
+        let skill = k.skill(t, id) as f64;
+        if skill > 0.0 { lines(look, idea, skill, crate::using::share(k, look, t, id), &mut out); }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
     if out != k.said.towns[t] {
@@ -104,19 +106,20 @@ pub(crate) fn region(k: &mut Knowing, look: &Look, now: bool) {
     let mut moved = false;
     for (id, idea) in look.facts.ideas.iter() {
         if idea.effects.is_empty() { continue; }
-        let (mut know, mut can) = (0.0, 0.0);
+        let (mut know, mut can, mut do_it) = (0.0, 0.0, 0.0);
         for (t, w) in &weights {
             let s = k.skill(*t, id) as f64;
             if s > 0.0 {
                 know += w;
-                can += w * s * crate::using::share(k, look, *t, id);
+                can += w * s;
+                do_it += w * s * crate::using::share(k, look, *t, id);
             }
         }
         let share = know / people;
         let common = if k.said.common[id] { share >= COMMON_TO } else { share >= COMMON_FROM };
         moved |= common != k.said.common[id];
         k.said.common[id] = common;
-        if common { lines(idea, can / know, &mut out); }
+        if common { lines(look, idea, can / know, do_it / can, &mut out); }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
     if out != k.said.region {

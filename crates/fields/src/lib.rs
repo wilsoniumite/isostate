@@ -70,6 +70,7 @@ mod owners;
 mod plot;
 mod prices;
 mod range;
+mod rivers;
 mod sell;
 mod show;
 mod sky;
@@ -127,6 +128,15 @@ pub struct Fields {
     pub(crate) towns: Vec<TownFarm>,
     /// Cubic metres a second taken out for ditches, by reach.
     pub(crate) drawn: Vec<f32>,
+    /// What each stretch carries beside what it carries in the mean of a usual year, the last
+    /// days together; and which of them stand over their banks.
+    #[serde(default)]
+    pub(crate) runs: Vec<f32>,
+    /// By tract: hectares and pounds a year that are lost for want of water in summer.
+    #[serde(default)]
+    pub(crate) thirst: std::collections::BTreeMap<u32, (f32, f32)>,
+    #[serde(default)]
+    pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
     pub(crate) again: Vec<u32>,
     /// Who does what of the new things in each town, counted once a month, and the day of that.
@@ -303,9 +313,14 @@ impl Part for Fields {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.wake(look);
+        rivers::let_down(self, look);
         ground::look_again(self, look, tray);
         let sky = sky::today(look, self.lay.skies.len());
         town::hands(self, look, tray);
+        {
+            let _step = watch!("act/fields/rivers");
+            rivers::day(self, look, &sky, tray);
+        }
         let sums = grow::day(self, look, &sky);
         town::barns(self, look, sums, tray);
         ground::turns(self, look, tray);
