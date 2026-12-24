@@ -21,7 +21,8 @@
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
-//! * `hear`: answers and calls. `open`: the first day. `page`, `card`, `edit`: for others.
+//! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
+//!   on it. `page`, `card`, `edit`: for others.
 //!
 //! # What could make this part swing or seize up, and what prevents it
 //!
@@ -65,6 +66,7 @@ mod open;
 mod page;
 mod prospect;
 mod road;
+mod roofs;
 mod sums;
 mod water;
 mod week;

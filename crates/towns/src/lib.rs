@@ -19,6 +19,7 @@
 //! | `homes`, `worth` | what each home costs to build, keep and warm; what being near is worth |
 //! | `round` | a town looked at afresh, four times a year |
 //! | `rooms` | letting homes and shops |
+//! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
 //! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
@@ -72,6 +73,7 @@ mod streets;
 mod tally;
 mod today;
 mod villages;
+mod wear;
 mod worth;
 
 pub use given::GIVENS;
@@ -281,16 +283,18 @@ impl Towns {
     }
 
     /// On the morning after a river has gone back, some of the houses that stood in it are not
-    /// there any more. What can be mended is `building`'s to mend, and what families had in the
-    /// house is for `people` to count.
+    /// there any more, and the others are the worse for it until their landlords have had them mended,
+    /// which is for `building` to do. What families had in the house is for `people` to count.
     fn after_floods(&self, look: &Look, tray: &mut Tray) {
         for f in look.board.floods.iter().filter(|f| f.is_just_over(look.day) && !f.held) {
             let mut fell: BTreeMap<TownId, (u32, Spot)> = BTreeMap::new();
             for low in cost::low_streets(look, f.reach, f.peak_m as f64) {
                 if look.board.walled(f.reach, low.along_m, low.left) >= f.peak_m { continue; }
-                let (falls, _) = cost::wet_house(look, low.deep_m);
+                let (falls, wet) = cost::wet_house(look, low.deep_m);
                 let s = &look.land.streets[low.what];
                 for h in &s.houses {
+                    let by = cost::wet_wear(wet);
+                    if by > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: low.what, row: h.row(), by: [by, by] }); }
                     let many = h.count as f64 * falls;
                     let luck = look.luck(s.key, "which houses the river took").who(look.facts.builds[h.build].key).nth(h.built as i64);
                     let count = many.floor() as u32 + u32::from(luck.happens(many - many.floor()));
@@ -345,7 +349,7 @@ impl Towns {
         let Some(id) = street.filter(|s| stands(s)).or_else(nearest) else { return };
         let same = |h: &&homes::Home| h.build == *build && h.storeys == *storeys;
         let material = t.homes.iter().find(same).or_else(|| t.homes.iter().find(|h| h.build == *build)).and_then(|h| h.wall);
-        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, owner };
+        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, owner, worn: [0; 2] };
         tray.ground(owner, NO_ANSWER, GroundAct::House { street: id, houses });
         let line = &look.land.streets[id].line;
         // A row that one builder puts up at once is an ordinary piece of news.

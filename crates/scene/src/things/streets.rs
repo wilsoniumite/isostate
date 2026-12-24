@@ -85,7 +85,7 @@ fn is_close(here: &Here, s: &Street) -> bool { matches!(s.plan, StreetPlan::Mark
 
 fn ground(b: &mut Bench, here: &Here, id: StreetId) {
     let s = &here.sight.land.streets[id];
-    if s.houses.is_empty() && !here.ix.rising_in.contains_key(&id) { return; }
+    if s.houses.is_empty() && s.fallen.is_empty() && !here.ix.rising_in.contains_key(&id) { return; }
     let close = is_close(here, s);
     let ink = if close { GroundInk::Yard } else { GroundInk::Meadow };
     // From afar a town is one patch of ground, and its gardens are no more than its green.
@@ -113,6 +113,11 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
             let (v0, v1) = (p.side * from, p.side * to);
             b.taken.push((f.ring(Oblong { u0, u1, v0: v0.min(v1), v1: v0.max(v1) }), ink));
         };
+        if p.fell.is_some() {
+            // Grass comes back over the yard before the walls are gone.
+            lay(b, -half, half, 0.0, p.deep, GroundInk::Meadow);
+            continue;
+        }
         if p.behind > 0.0 {
             let g = p.ground();
             b.taken.push((f.ring(Oblong { u0: g.u0 - 1.2, u1: g.u1 + 1.2, v0: g.v0 - 1.2, v1: g.v1 + 1.2 }), GroundInk::Yard));
@@ -153,6 +158,10 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here) {
         (GroundInk::Dirt | GroundInk::Gravel, StreetPlan::Market | StreetPlan::Quay) => GroundInk::Paving,
         (ink, _) => ink,
     };
+    // Nobody has gone along it for some years: grass between two rows of fallen walls.
+    const GROWS_OVER: f64 = 8.0;
+    let left = s.houses.is_empty() && !here.ix.rising_in.contains_key(&id) && !s.fallen.is_empty() && s.fallen.iter().all(|f| here.sight.day.years_since(f.fell) > GROWS_OVER);
+    let ink = if left { GroundInk::DryGrass } else { ink };
     let half = s.half_m as f64;
     let ring = s.line.strip(half * 2.0);
     if ring.0.len() < 3 || !ring.bounds().grown(half).meets(&b.bounds) { return; }

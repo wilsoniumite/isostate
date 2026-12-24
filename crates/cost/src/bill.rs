@@ -11,7 +11,7 @@
 //! for each tonne than a small one, ten cottages cost ten times one, and nothing here
 //! says that being large is good.
 
-use crate::given::{MONTH, PIERS_GROW};
+use crate::given::{MONTH, PIERS_GROW, SHAFT_SHARE};
 use crate::hands::Crew;
 use crate::packed::{Part, Way};
 use crate::sum::{NEVER, Patience, Size, Sum, gather};
@@ -24,6 +24,9 @@ use facts::{Build, BuildKind, GroundKind};
 #[derive(Clone, Debug)]
 pub(crate) struct Raised {
     pub parts: Box<[Stood]>,
+    /// What some of the parts would rather be of, if anybody here made it or brought it, and how
+    /// many times what it costs to make that would still be no dearer than what they are of.
+    pub rather: Box<[(Stood, f64)]>,
     /// Pounds for putting the parts together, which has to be done again when the longest
     /// lived of them is worn out.
     pub labour: f64,
@@ -46,18 +49,28 @@ pub(crate) struct Stood {
 pub(crate) struct Choices {
     /// By part, and within a part from the cheapest to the longest lived.
     ways: Box<[Stood]>,
+    /// The same of a stuff that nobody here has for sale and nobody could soon bring or make.
+    dreams: Box<[Stood]>,
     labour: f64,
 }
 
 /// None where some part cannot be had in any way that is known.
-pub(crate) fn choices<S: Shelf>(shelf: &S, hour: impl Fn(u32) -> f64, town: &Town, build: BuildId) -> Option<Choices> {
+///
+/// `soon` says which goods can be laid hands on within a season. A way that asks for others counts
+/// only where a part can be made in no other way: then the thing is ordered and waited for. A
+/// roof that could be of slate is not planned in a stuff that nobody makes, however little that
+/// would cost if somebody did. But the builders say that they would rather have it (`Bill::rather`),
+/// and that is how somebody comes to make it.
+pub(crate) fn choices<S: Shelf>(shelf: &S, hour: impl Fn(u32) -> f64, town: &Town, build: BuildId, soon: Option<&dyn Fn(GoodId) -> bool>) -> Option<Choices> {
     let packed = town.packed;
     let built = packed.builds.get(build.index())?;
     // To raise things to their place, by an engine that others hire on other days.
     let lifting = town.wheels().map_or(NEVER, |w| w.cost.total());
     let mut ways: Vec<Stood> = Vec::new();
+    let mut dreams: Vec<Stood> = Vec::new();
     for (n, part) in built.parts.of(&packed.parts).iter().enumerate() {
         let first = ways.len();
+        let mut later: Vec<Stood> = Vec::new();
         for way in part.ways.of(&packed.ways) {
             if !town.knows(way.knows.of(&packed.ideas)) {
                 continue;
@@ -66,47 +79,63 @@ pub(crate) fn choices<S: Shelf>(shelf: &S, hour: impl Fn(u32) -> f64, town: &Tow
             let hours: f64 = way.work.of(&packed.work).iter().map(|w| w.hours * hour(w.kind)).sum();
             let coin = goods + hours + if way.kwh > 0.0 { way.kwh * lifting } else { 0.0 };
             if coin.is_finite() {
-                ways.push(Stood { n: n as u32, coin, part: *part, way: *way });
+                let there = soon.is_none_or(|soon| way.goods.of(&packed.pairs).iter().all(|(g, _)| soon(*g)));
+                (if there { &mut ways } else { &mut later }).push(Stood { n: n as u32, coin, part: *part, way: *way });
             }
         }
-        ways[first..].sort_by(|a, b| a.coin.total_cmp(&b.coin).then(b.way.years.total_cmp(&a.way.years)));
-        // A dearer one is worth thinking about only if it lasts longer.
-        let (mut kept, mut lasts) = (first, 0.0);
-        for i in first..ways.len() {
-            if ways[i].way.years > lasts {
-                lasts = ways[i].way.years;
-                ways[kept] = ways[i];
-                kept += 1;
-            }
-        }
-        ways.truncate(kept);
-        if kept == first {
+        if ways.len() == first { ways.append(&mut later); }
+        worth_choosing(&mut ways, first);
+        let begins = dreams.len();
+        dreams.append(&mut later);
+        worth_choosing(&mut dreams, begins);
+        if ways.len() == first {
             return None;
         }
     }
     let labour = built.labour.of(&packed.work).iter().map(|w| w.hours * hour(w.kind)).sum();
-    Some(Choices { ways: ways.into_boxed_slice(), labour })
+    Some(Choices { ways: ways.into_boxed_slice(), dreams: dreams.into_boxed_slice(), labour })
+}
+
+/// Of the ways of one part, from `first` on, those that somebody might choose: a dearer one is worth
+/// thinking about only if it lasts longer.
+fn worth_choosing(ways: &mut Vec<Stood>, first: usize) {
+    ways[first..].sort_by(|a, b| a.coin.total_cmp(&b.coin).then(b.way.years.total_cmp(&a.way.years)));
+    let (mut kept, mut lasts) = (first, 0.0);
+    for i in first..ways.len() {
+        if ways[i].way.years > lasts {
+            lasts = ways[i].way.years;
+            ways[kept] = ways[i];
+            kept += 1;
+        }
+    }
+    ways.truncate(kept);
 }
 
 impl Choices {
     /// What somebody of this patience builds of: of each part what comes to least for a year.
     pub fn by(&self, patience: &Patience) -> Raised {
+        let a_year = |one: &Stood| one.coin * patience.a_year(one.way.years);
         let mut parts: Vec<Stood> = Vec::new();
         for ways in self.ways.chunk_by(|a, b| a.n == b.n) {
             let mut best = ways[0];
             if ways.len() > 1 {
                 let mut least = NEVER;
                 for one in ways {
-                    let a_year = one.coin * patience.a_year(one.way.years);
-                    if a_year < least {
-                        (least, best) = (a_year, *one);
+                    if a_year(one) < least {
+                        (least, best) = (a_year(one), *one);
                     }
                 }
             }
             parts.push(best);
         }
+        let better = |ways: &[Stood]| {
+            let best = ways.iter().min_by(|a, b| a_year(a).total_cmp(&a_year(b)))?;
+            let has = parts.iter().find(|p| p.n == best.n)?;
+            (a_year(best) < a_year(has)).then(|| (*best, a_year(has) / a_year(best).max(1e-9)))
+        };
+        let rather: Vec<(Stood, f64)> = self.dreams.chunk_by(|a, b| a.n == b.n).filter_map(better).collect();
         let longest = parts.iter().map(|p| p.way.years).fold(1.0, f64::max);
-        Raised { parts: parts.into_boxed_slice(), labour: self.labour, longest }
+        Raised { parts: parts.into_boxed_slice(), rather: rather.into_boxed_slice(), labour: self.labour, longest }
     }
 }
 
@@ -311,6 +340,36 @@ pub(crate) fn bill(town: &Town, id: BuildId, size: f64, piers: f64, patience: &P
     bill.months = build.months * size.edge;
     bill.upkeep = upkeep;
     bill.made_of = made_of;
+    bill.rather = raised.rather.iter().flat_map(|(stood, worth)| {
+        let much = size.at(stood.part.grows) * if stood.part.pier { piers } else { 1.0 };
+        stood.way.goods.of(&packed.pairs).iter().filter(|(g, _)| !town.soon(*g)).map(move |(g, n)| (*g, n * much, town.had(*g).each * worth))
+    }).collect();
+    Some(bill)
+}
+
+/// A shaft that goes deeper than the one its build was written for: the more of its lining, of the
+/// hands that sank it, and of the months.
+pub(crate) fn shaft(town: &Town, id: BuildId, size: f64, deep_m: f64) -> Option<Bill> {
+    let packed = town.packed;
+    let build = town.facts().builds.get(id)?;
+    let Some(mine) = build.mine.filter(|m| m.worked == facts::Worked::Shaft && m.deep_m > 0.0 && deep_m > m.deep_m) else { return Some(Bill::default()) };
+    let raised = town.raised(id)?;
+    let built = &packed.builds[id.index()];
+    let size = Size::new(size);
+    let more = (deep_m / mine.deep_m - 1.0) * town.look.given(&SHAFT_SHARE);
+    let mut heap = Heap::default();
+    // The shafts and roadways are written first, as walls are.
+    if let Some(stood) = raised.parts.first() {
+        let much = size.at(stood.part.grows) * more;
+        heap.goods.extend(stood.way.goods.of(&packed.pairs).iter().map(|(g, n)| (*g, n * much)));
+        heap.work.extend(stood.way.work.of(&packed.work).iter().map(|w| (w.kind, w.hours * much)));
+        heap.kwh += stood.way.kwh * much;
+    }
+    // A mine twice as large has not twice as many shafts, but wider ones.
+    heap.work.extend(built.labour.of(&packed.work).iter().map(|w| (w.kind, w.hours * more * size.edge)));
+    let mut bill = heap.settle(town)?;
+    // One goes down after the other, however many hands there are.
+    bill.months = build.months * more;
     Some(bill)
 }
 

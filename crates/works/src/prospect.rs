@@ -312,7 +312,10 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
         left = each * 1.02;
     }
     if makes <= 0.0 { return None; }
-    let bill = cost::build_by(look, place.town, build, size, eye.mind.patience)?;
+    let mut bill = cost::build_by(look, place.town, build, size, eye.mind.patience)?;
+    // The first ore lies so deep, and all the way down to it is paid for before it brings anything.
+    let shaft = cost::shaft(look, place.town, build, size, place.lode.map_or(0.0, |l| l.depth_m as f64))?;
+    (bill.coin, bill.months) = (bill.coin + shaft.coin, bill.months + shaft.months);
     let m2 = (b.floor_m2 + b.yard_m2) * size;
     // Bought once. In town that is what its rent is worth to somebody as patient.
     let rent = look.board.towns[place.town].ground[1].to_f64();
@@ -478,8 +481,9 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
             let size = (a_year / (r.makes[0].1 * r.runs_a_year * look.given(&USE))).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
             let run = run_of(look, place.town, recipe, size, a_year / r.makes[0].1, None, None, eye.mind.patience, place.river_kw, false)?;
             let bill = cost::build_by(look, place.town, build, size, eye.mind.patience)?;
+            let shaft = cost::shaft(look, place.town, build, size, lode.map_or(0.0, |l| l.depth_m as f64))?;
             let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, place.town) * DAYS * WEEKS_IN_YEAR);
-            Some((run.each, Before { good, recipe, build, size, bill: bill.coin, hands, lode, at, along: false }))
+            Some((run.each, Before { good, recipe, build, size, bill: bill.coin + shaft.coin, hands, lode, at, along: false }))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.recipe.cmp(&b.1.recipe)))
         .map(|x| x.1)
@@ -496,7 +500,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     // Nobody buys pits for ore that they do not reach. What it takes to get at that is for
     // whoever has the mine to find out (`year`).
     let r = &look.facts.recipes[line.recipe];
-    if r.digs.is_some() && !w.lode.is_some_and(|l| facts::load::suits(r, l.depth_m as f64, l.grade as f64)) { return None; }
+    if r.digs.is_some() && !w.lode.is_some_and(|l| facts::load::suits(r, l.depth_m as f64, l.grade as f64) && l.depth_m as f64 <= cost::winds_to(look, w.town, line.build)) { return None; }
     let out = line.out(look.facts);
     let could = line.full(look.facts) * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;

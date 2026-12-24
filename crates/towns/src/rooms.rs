@@ -26,6 +26,7 @@ use crate::memory::*;
 use crate::streets;
 use crate::today::{self, Today};
 use crate::villages::{self, Housed};
+use crate::wear;
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Leased, Terms};
@@ -59,6 +60,12 @@ pub(crate) fn enter(me: &mut Towns, look: &Look) {
 }
 
 struct Row<'a> { houses: &'a Houses, rooms_each: f64, free: f64, keep: f64, warm: f64, cost: f64 }
+
+impl Row<'_> {
+    /// Of its rooms in which nobody lives, those in which somebody could. The others are waiting
+    /// to fall down (`wear`).
+    fn fit(&self) -> f64 { self.free * wear::fit(self.houses) }
+}
 
 pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_meet: bool, shops_meet: bool) -> Letting {
     let t = &me.towns[id];
@@ -112,8 +119,6 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
         // moved by the same step, one that once asked too much would stand empty for ever.
         let beside = if t.empty > 0.0 && t.rooms > 0.0 && rooms > 0.0 { (free / rooms) / (t.empty as f64 / t.rooms as f64) } else { 1.0 };
         let home_weeks = (home_weeks * beside).min(52.0);
-        all += rooms;
-        empty += free;
         let walks = a.village.and_then(|v| me.villages.get(v)).map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
         let mut told = Told { rooms: rooms as f32, let_out: let_out as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
         if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
@@ -149,14 +154,18 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             r.free = left.min(r.rooms_each * r.houses.count as f64);
             left -= r.free;
         }
+        // A house that is nearly down is no room to let, and nobody counts on it.
+        let unfit: f64 = rows.iter().map(|r| r.free - r.fit()).sum();
+        all += rooms - unfit;
+        empty += (free - unfit).max(0.0);
         for r in &rows {
             // For the picture: whole houses with nobody in them.
             let whole = (r.free / r.rooms_each.max(0.1)).floor() as u32;
             if homes_meet && whole != r.houses.empty {
-                out.tray.ground(r.houses.owner, NO_ANSWER, GroundAct::Empty { street: *sid, build: r.houses.build, built: r.houses.built, empty: whole });
+                out.tray.ground(r.houses.owner, NO_ANSWER, GroundAct::Empty { street: *sid, row: r.houses.row(), empty: whole });
             }
             // Rooms are let whole.
-            let free = (r.free + 1.0e-6).floor();
+            let free = (r.fit() + 1.0e-6).floor();
             if free < 1.0 || r.houses.owner == Party::Nobody { continue; }
             let who = r.houses.owner;
             let purse = *purses.entry(who).or_insert_with(|| {
@@ -174,8 +183,10 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             let last = if since <= 60 && a.ask.0 > 0 { Some(a.ask) } else { habit.expects(&seen_home, Some(cost)) };
             let last = last.unwrap_or(cost);
             let ask = habit.next_ask(last, floor, home_weeks, look.given(&WAITS_WEEKS));
-            // What a tenant would have to be let off for a colder room, or one further out.
-            let worse = (r.warm - t.usual_warm as f64) - (a.saves - t.usual_saves) as f64 + walks;
+            // What a tenant would have to be let off for a colder room, or one further out. Where the
+            // rain comes in as much warmth goes out again.
+            let leaks = r.warm.max(0.0) * r.houses.worn[1] as f64 / 1000.0;
+            let worse = (r.warm + leaks - t.usual_warm as f64) - (a.saves - t.usual_saves) as f64 + walks;
             let least = |p: Price| Price::from_f64(p.to_f64() + worse / 12.0).max(floor);
             if homes_meet { told.ask = Some(ask); }
 

@@ -16,7 +16,7 @@ use crate::menders::Minded;
 use crate::project::{Project, tag};
 use crate::{Building, SELF, begin, bill, given, links, prices};
 use base::*;
-use board::{Happening, Look, Plan, ProjectWhat, Thing, Tray, WallLine, What};
+use board::{Happening, Look, Plan, ProjectWhat, RowToMend, Thing, Tray, WallLine, What};
 use books::{BookAct, Why};
 use facts::Catalogue;
 use serde::{Deserialize, Serialize};
@@ -119,7 +119,9 @@ impl Building {
                     let worth = one * h.count as f64;
                     houses += h.count;
                     *by_side.entry(streets).or_default() += worth * (falls + (1.0 - falls) * wet);
-                    self.make_good(look, tray, town, h.owner, h.build, Minded::Street(low.what), worth * (1.0 - falls) * wet);
+                    let by = cost::wet_wear(wet);
+                    let row = RowToMend { row: h.row(), work: 0.0, by: [by, by] };
+                    self.make_good(look, tray, town, h.owner, h.build, Minded::Houses(low.what, h.owner), worth * (1.0 - falls) * wet, vec![row]);
                 }
             }
             for low in cost::low_sites(look, f.reach, rise) {
@@ -143,7 +145,7 @@ impl Building {
             *at_bridges.entry(town).or_default() += bill.coin * hurt;
             // What belongs to nobody is seen to by the council, or by nobody.
             let owner = if l.owner == Party::Nobody { links::parish(look, town).map_or(Party::Nobody, |p| p.0) } else { l.owner };
-            if let Some(b) = build { self.make_good(look, tray, town, owner, b, Minded::Link(link), bill.coin * hurt); }
+            if let Some(b) = build { self.make_good(look, tray, town, owner, b, Minded::Link(link), bill.coin * hurt, Vec::new()); }
         }
 
         let built: f64 = by_side.values().sum();
@@ -200,14 +202,14 @@ impl Building {
 
     /// The menders are sent for, and the owner is asked for what it comes to.
     #[allow(clippy::too_many_arguments)]
-    fn make_good(&mut self, look: &Look, tray: &mut Tray, town: TownId, owner: Party, build: BuildId, what: Minded, pounds: f64) {
+    fn make_good(&mut self, look: &Look, tray: &mut Tray, town: TownId, owner: Party, build: BuildId, what: Minded, pounds: f64, rows: Vec<RowToMend>) {
         if pounds <= 0.0 || owner == Party::Nobody { return; }
         let Some(one) = self.wear_of_one(look, town, build, false, owner) else { return };
         let each = links::price_of(look, town, &one);
         if each <= 0.0 { return; }
         let sounder = if matches!(what, Minded::Link(_)) { 1.0 } else { 0.0 };
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, owner, what, &one, pounds / each, 0.0, sounder);
+        self.menders[at].offer(look, tray, owner, what, &one, pounds / each, 0.0, sounder, rows);
     }
 
     fn worth_of_site(&self, look: &Look, town: TownId, site: SiteId) -> Option<f64> {
@@ -332,7 +334,7 @@ impl Building {
             let what = Minded::Wall(i as u32);
             let years = { let b = self.behind.entry(what).or_insert(0.0); *b += 1.0; *b };
             let at = self.menders_of(look, w.at, tray);
-            self.menders[at].offer(look, tray, w.holder, what, &one, w.size * years as f64, years, 0.0);
+            self.menders[at].offer(look, tray, w.holder, what, &one, w.size * years as f64, years, 0.0, Vec::new());
             if years as f64 <= look.given(&given::WALL_ROTS) { continue; }
             self.behind.remove(&what);
             self.walls[i].metres = 0.0;

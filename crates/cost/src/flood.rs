@@ -100,3 +100,7 @@ pub fn bridges(look: &Look, reach: ReachId) -> Vec<(LinkId, f64, Option<BuildId>
 
 /// What a bridge loses of its soundness when the river stands so high.
 pub fn bridge_hurt(look: &Look, rise_m: f64) -> f64 { (rise_m * look.given(&BRIDGE_HURT)).clamp(0.0, 0.8) }
+
+/// How much further gone a house is, in thousandths (`land::Houses::worn`), that has so much of its
+/// cost to be made good. `towns` lets the water at it, and `building` takes that off when it is mended.
+pub fn wet_wear(wet: f64) -> i32 { (wet * 1000.0).round() as i32 }

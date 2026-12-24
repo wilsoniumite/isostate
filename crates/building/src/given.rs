@@ -187,6 +187,8 @@ base::givens! { pub GIVENS:
     NET_PUTS = 0.3, "share", Chosen, "a guess: the works has to run meanwhile";
     /// The least part of a stretch that its owner has himself.
     NET_LEAST = 0.4, "share", Chosen, "a guess: what a lender leaves to whoever digs in other people's streets";
+    /// Years without repair after which a pipe or a wire is none any more.
+    NET_ROTS = 25.0, "years", Chosen, "a guess: joints, then rust; poles go sooner and cast iron much later";
 
     // Trams
     /// How far people walk to a tram.
@@ -226,9 +228,10 @@ base::givens! { pub GIVENS:
     /// How far from a town, or from the fields, the valley of a lake may lie.
     LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
 
+    /// Years for which somebody waits with a plan for a thing that nobody makes yet.
+    ORDER_WAITS = 2.0, "years", Chosen, "a guess: a kiln or a foundry is built in one, once somebody has seen the order";
+
     // Keeping up
-    /// Years without repair after which houses and halls fall down.
-    FALLS_AFTER = 25.0, "years", Chosen, "a guess: roof, then floors, then walls";
     /// Weeks of work the menders of a town like to have before them.
     MENDERS_WEEKS = 8.0, "weeks", Chosen, "a guess";
 }

@@ -265,7 +265,7 @@
 "measure.bank_moves" = "Deposits and loans"
 "tip.measure.bank_moves" = "What lies at the bank and what it has lent, added up: how large a bank it is."
 "measure.bank_own" = "The bank's own"
-"tip.measure.bank_own" = "What would be left to its owners if every loan were paid and every saver had their coin. Losses come out of it first."
+"tip.measure.bank_own" = "What would be left to its owners if every borrower paid what the bank still counts on and every saver had their coin. Losses come out of it first."
 "measure.bank_lost" = "Lost on loans"
 "tip.measure.bank_lost" = "What borrowers failed to pay back, by the year."
 "measure.savings_rate" = "Paid to savers"
@@ -475,6 +475,8 @@
 "news.head.bank_failed.0" = "The bank of {0} breaks"
 "news.head.bank_failed.1" = "Savers lose at {0}"
 "news.head.bank_short.0" = "Long line at the bank of {0}"
+"news.head.bank_lost.0" = "Bad debts at the bank of {0}"
+"news.head.bank_lost.1" = "The bank of {0} counts its losses"
 
 "news.earned.first" = "The first of its kind in the region"
 "news.earned.by_hand" = "Done by you"

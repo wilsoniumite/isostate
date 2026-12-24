@@ -38,8 +38,8 @@
 //!   was left of coin, goods and debts has passed to whoever it was built for. Houses are
 //!   the one thing that is entered by whoever hears it: `towns` puts them in their street.
 //! * The menders come to whoever owns a hall, a station, a quay, a dam, a pipe or a way.
-//!   Landlords mend their houses themselves, works their plants, and councils the roads
-//!   that belong to nobody.
+//!   They come to a landlord's houses when `towns` calls them, and he pays. Works mend their
+//!   plants themselves, and councils the roads that belong to nobody.
 //! * `Call::GivenUp` comes after the coin that was left has gone back.
 //! * A company asks for its first coin with `Call::Stake` and takes it from nobody. It pays
 //!   its owners on their shares.

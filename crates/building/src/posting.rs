@@ -48,6 +48,7 @@ fn blank() -> ProjectLine {
         ready: Day::FIRST,
         share_done: 1.0,
         bill: Coin::NONE,
+        spent: Coin::NONE,
         a_year: Coin::NONE,
         hands: 0.0,
         state: ProjectState::Finished,
@@ -69,6 +70,7 @@ fn of_project(night: &Night, p: &Project) -> ProjectLine {
         ready: night.day + ((p.weeks_left() + waits) * 7.0) as i32,
         share_done: p.share_done() as f32,
         bill: Coin::from_f64(p.bill),
+        spent: p.spent,
         a_year: p.plan.a_year,
         hands: (hours / cost::usual_day(night.givens).max(1.0)) as f32,
         state: p.state(),
@@ -87,6 +89,7 @@ fn of_company(c: &Company) -> ProjectLine {
         // A company that still looks for its coin is a line that is only planned.
         share_done: if c.standing == Standing::Raising { 0.0 } else { 1.0 },
         bill: Coin::from_f64(c.laid_out.max(c.next.as_ref().map_or(0.0, |l| l.cost))),
+        spent: Coin::from_f64(c.laid_out),
         a_year: Coin::NONE,
         hands: 0.0,
         state: match c.standing {

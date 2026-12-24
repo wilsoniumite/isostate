@@ -37,6 +37,7 @@ mod build;
 mod cards;
 mod chores;
 mod council;
+mod estates;
 mod firms;
 mod given;
 mod hall;
@@ -304,6 +305,7 @@ impl Part for State {
         treasury::today(self, look, tray, &force);
         council::today(self, look, tray, &force);
         would::today(self, look);
+        estates::today(look, tray);
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

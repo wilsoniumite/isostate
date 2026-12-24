@@ -429,8 +429,8 @@ impl Building {
             let what = Minded::Net(i as u32);
             let years = { let b = self.behind.entry(what).or_insert(0.0); *b += 1.0; *b };
             let at = self.menders_of(look, town, tray);
-            self.menders[at].offer(look, tray, owner, what, &one, metres * years as f64, years, 0.0);
-            if years as f64 <= look.given(&given::FALLS_AFTER) { continue; }
+            self.menders[at].offer(look, tray, owner, what, &one, metres * years as f64, years, 0.0, Vec::new());
+            if years as f64 <= look.given(&given::NET_ROTS) { continue; }
             self.behind.remove(&what);
             let n = &mut self.nets[i];
             (n.metres, n.homes, n.reach) = (0.0, 0.0, [0.0; 2]);

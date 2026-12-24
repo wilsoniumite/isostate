@@ -294,6 +294,8 @@ pub struct CostLine {
     pub parts: CostParts,
     /// Hours of common work in it when everything is followed to the ground.
     pub hours: f32,
+    /// Could somebody here make it within a season, with what stands here and of what is to be had?
+    pub soon: bool,
 }
 
 /// Pounds for one measure, taken apart. They add up to the cost.
@@ -340,6 +342,8 @@ pub struct GroupLine {
     /// The first of the ten years in which its people were born.
     pub born: i16,
     pub gone: Option<Day>,
+    /// Of one that is no more: the group that it went over into, wherever that is by now.
+    pub heir: Option<GroupId>,
     pub women: u32,
     pub men: u32,
     pub children: u32,
@@ -552,6 +556,9 @@ pub struct ProjectLine {
     pub ready: Day,
     pub share_done: f32,
     pub bill: Coin,
+    /// What has been paid out for it so far: ground, wages, and goods, those in its yard among them.
+    /// The bill goes up and down with today's prices, and this does not.
+    pub spent: Coin,
     /// What the asker reckons will come in for it in a year once it runs, after everything it
     /// takes: what a works or a railway earns, or what a council sets aside. Lenders value it
     /// by this. Nought where nothing comes in, and it is wanted for itself.
@@ -717,12 +724,16 @@ pub struct BankLine {
     pub key: Key,
     pub town: TownId,
     pub till: Coin,
+    /// All that borrowers owe it, and how much of that it does not expect to see again. The
+    /// second is off what it owns already.
     pub lent: Coin,
+    pub doubt: Coin,
     pub to_banks: Coin,
     pub owes_savers: Coin,
     pub own: Coin,
     pub pays: f32,
     pub asks: [f32; 2],
+    /// In the last thirty days.
     pub lost: Coin,
     /// The best plan it had no coin for.
     pub refused: Option<(Party, f32)>,

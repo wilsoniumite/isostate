@@ -90,7 +90,8 @@ impl Year {
             }
         }
         if board.walls.len() != kept.walls {
-            if let Some(w) = board.walls.last() {
+            if board.walls.len() < kept.walls { println!("    {}  a wall is no wall any more; {} stand", written(day), board.walls.len()); }
+            if let Some(w) = board.walls.iter().max_by_key(|w| w.since).filter(|_| board.walls.len() > kept.walls) {
                 let r = &world.land().reaches[w.reach];
                 let m = w.stands.map_or(r.line.length_m() / 2.0, |(m, _)| (m[0] + m[1]) as f64 / 2.0);
                 let near = r.line.at(m).map(|m| m.0).unwrap_or_default();
