@@ -23,6 +23,9 @@ const KINDS: [FarmWork; JOBS] = [
 ];
 const _: () = assert!(JOBS == FARM_WORK);
 
+/// Tracts that one thread takes at a time. Fewer are done before another has woken up.
+const ROWS: usize = 1024;
+
 /// Hectares felled, and made into fields, on one tract in about the last month; and what was last
 /// brought in from each part of its ploughland.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -50,7 +53,7 @@ pub fn heavy(s: &Slot, crop: &CropLay) -> f32 { 0.4 + 0.6 * s.gives / crop.yield
 /// A month is forgotten bit by bit, and what is being brought in today will have left its stubble.
 pub(crate) fn fade(f: &mut Fields) {
     f.lately.resize(f.farms.len(), Lately::default());
-    f.lately.par_iter_mut().zip(&f.slots).for_each(|(l, slots)| {
+    f.lately.par_iter_mut().zip(&f.slots).with_min_len(ROWS).for_each(|(l, slots)| {
         (l.felled, l.cleared) = (l.felled * (1.0 - 1.0 / 30.0), l.cleared * (1.0 - 1.0 / 30.0));
         for (last, s) in l.last.iter_mut().zip(slots) {
             if s.stage == Stage::Ripe { *last = Last { crop: s.crop, reap: s.reap, ha: s.stands.max(s.ha.min(s.stands + s.todo)) }; }
@@ -66,8 +69,14 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     let (sow_days, reap_days) = (night.givens.get(&SOW_DAYS) as f32, night.givens.get(&REAP_DAYS) as f32);
     let day_hours = cost::usual_day(night.givens) as f32;
     let more = 1.0 + night.givens.get(&SMALL_HOURS) as f32;
+    let weekday = night.day.of_week() as usize;
     board.afield.grow_to(ready, AfieldLine::default());
-    board.afield.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
+    board.afield.rows_mut().par_iter_mut().enumerate().take(ready).with_min_len(ROWS).for_each(|(i, line)| {
+        // While nobody ploughs or reaps there one day is like the next: such a tract is written afresh
+        // once a week, a seventh of them each night.
+        let busy = f.slots[i].iter().any(|s| !s.is_free() && matches!(s.stage, Stage::Sowing | Stage::Ripe));
+        let was = line.crops.iter().any(|c| matches!(c.growth, Growth::Sowing | Growth::Ripe));
+        if !busy && !was && i % 7 != weekday { return; }
         line.crops.clear();
         line.left.clear();
         let l = f.lately.get(i).copied().unwrap_or_default();
