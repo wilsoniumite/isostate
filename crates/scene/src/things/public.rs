@@ -63,7 +63,7 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
             // found something: a month or so. One is drawn for a family.
             let came = sight.board.living.get(id).map_or(0.0, |l| l.in_a_year[board::BY_ROAD]) / 12.0;
             let families = (came / 5.0).round().clamp(0.0, 14.0) as usize;
-            if families > 0 { people::about(b, at, 2.6, 4.6, families, PersonState::Waiting, t.key.and(9), None, of); }
+            if families > 0 { people::about(b, at, 3.6, 5.4, families, PersonState::Waiting, t.key.and(9), None, of); }
         }
     }
 }
