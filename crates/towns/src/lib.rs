@@ -22,6 +22,7 @@
 //! | `rooms` | letting homes and shops |
 //! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
+//! | `lofts` | homes in old walls that stand empty |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
 //! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
 //!
@@ -62,6 +63,7 @@ mod halves;
 mod homes;
 mod layout;
 mod life;
+mod lofts;
 mod markets;
 mod memory;
 mod name;
@@ -122,6 +124,8 @@ pub struct Towns {
     called: Vec<Called>,
     /// The largest towns, in order.
     large: Vec<TownId>,
+    /// Works that stand cold, and what is asked for them.
+    old_works: BTreeMap<WorksId, Coin>,
     /// Where the player has ended a town.
     shut: Vec<Spot>,
     /// The day the old country was laid out.
@@ -387,6 +391,7 @@ impl Part for Towns {
         self.after_floods(look, tray);
         self.towns_day(look, &today, tray);
         self.streets_day(look, &today, tray);
+        self.lofts_day(look, &today, tray);
         self.villages_day(look, &today, tray);
         self.tracts_day(look, &today, tray);
         self.onto_the_ways(tray);
@@ -417,6 +422,7 @@ impl Part for Towns {
                 Call::District { tract, to, .. } => {
                     if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
                 }
+                Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}
             }
@@ -455,7 +461,7 @@ impl Part for Towns {
                     what: t.what,
                     people: 0,
                     country: 0,
-                    out: [0.0; 6],
+                    out: [0.0; board::LIVINGS.len()],
                     way_km: 0.0,
                     journeys: 0.0,
                     area_km2: 0.0,
@@ -544,7 +550,7 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         what: f.what,
         people: f.people,
         country: f.country_people,
-        out: [0.0; 6],
+        out: [0.0; board::LIVINGS.len()],
         way_km: 0.0,
         journeys: 0.0,
         area_km2: 0.0,

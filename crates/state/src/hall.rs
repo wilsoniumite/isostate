@@ -68,6 +68,9 @@ pub(crate) struct Chore {
     pub what: Doing,
     /// Hours a day, by trade; measures a month, by good.
     pub hands: Vec<(TradeId, f64)>,
+    /// Those among them without whom nothing of it is done: teachers in a school, nurses in a
+    /// hospital. The rest mind the house.
+    pub needs: Vec<TradeId>,
     pub goods: Vec<(GoodId, f64)>,
     /// What it makes in a month that is sold, and for how little.
     pub gives: Option<(GoodId, f64, f64)>,
@@ -228,10 +231,19 @@ impl Hall {
         });
     }
 
+    /// What came in for something it owns in another town goes into the chest at home.
+    fn send_home(&self, look: &Look, tray: &mut Tray, home: PurseId) {
+        for from in look.books.purses_of(self.who).into_iter().filter(|p| *p != home) {
+            let most = look.books.coin(from);
+            if most.is_some() { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Pay { from, to: home, most, why: Why::Moved }); }
+        }
+    }
+
     /// Goes to the markets that meet today, for hands and for goods.
     pub fn to_market(&mut self, look: &Look, tray: &mut Tray) {
         let (Some(town), Some(purse)) = (self.town, self.purse) else { return };
         let today = look.day.of_week();
+        if look.turn(self.key, 30, "what came in elsewhere") { self.send_home(look, tray, purse); }
         self.still_here(look, today);
         // Nobody is promised a wage that is not in the chest for the next weeks.
         let coin = self.coin(look);
@@ -311,13 +323,17 @@ impl Hall {
         for i in 0..self.chores.len() {
             if self.chores[i].on != today { continue; }
             let c = &self.chores[i];
-            let hands = c.hands.iter().map(|(t, _)| self.filled(*t)).fold(1.0, f64::min);
+            // Without teachers there is no school. Without anybody to sweep it there is half of one.
+            let does = c.needs.iter().map(|t| self.filled(*t)).fold(1.0, f64::min);
+            let minding = c.hands.iter().filter(|h| !c.needs.contains(&h.0)).fold((0.0, 0.0), |(all, filled), (t, h)| (all + h, filled + h * self.filled(*t)));
+            let hands = does * if minding.0 > 0.0 { 0.5 + 0.5 * minding.1 / minding.0 } else { 1.0 };
             let week = |month: f64| month / WEEKS * hands;
             let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
             let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
-            // What is handed over as a good is never more than what went into it. A school
-            // without paper still teaches, half as well.
-            let share = hands * if c.gives.is_some() { fed } else { 0.5 + 0.5 * fed };
+            // What is handed over as a thing is never more than what went into it. A school without
+            // paper still teaches, half as well, and a nurse without linen still sits by the bed.
+            let is_thing = c.gives.is_some_and(|g| look.facts.goods[g.0].travels != facts::Travels::Never);
+            let share = hands * if is_thing { fed } else { 0.5 + 0.5 * fed };
             if let Some(store) = self.store {
                 let takes: Vec<(GoodId, Amount)> =
                     c.goods.iter().map(|(g, m)| (*g, Amount::from_f64(week(*m).min(lies(*g))))).filter(|t| t.1.is_some()).collect();
@@ -328,7 +344,7 @@ impl Hall {
                     tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why });
                 }
                 if let (Some((good, amount, least)), Some(purse)) = (made, self.purse) {
-                    let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least), what: None };
+                    let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), what: None };
                     tray.ask(town, look.facts.find.good_ware[good], ask);
                 }
             }

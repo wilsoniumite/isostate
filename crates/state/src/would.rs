@@ -120,7 +120,7 @@ fn reckon(s: &State, look: &Look, law: LawId, answer: usize) -> [f32; KINDS] {
 fn school_year(s: &State, look: &Look) -> f64 {
     let (mut cost, mut desks) = (0.0, 0.0);
     for c in s.councils.rows().iter().filter(|c| c.stands) {
-        for p in c.hall.places.iter().filter(|p| crate::services::SERVICES[p.service as usize].key == "school") {
+        for p in c.hall.places.iter().filter(|p| crate::services::SERVICES[p.service as usize].key.ends_with("school")) {
             let chore = c.hall.chores.iter().find(|x| x.what == crate::hall::Doing::Place(p.site));
             cost += chore.map_or(0.0, |x| x.cost);
             desks += p.size * look.facts.builds[p.build].rooms;

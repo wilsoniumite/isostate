@@ -216,4 +216,14 @@ base::givens! { pub GIVENS:
     // Ground
     /// Years for which ground under a works is let.
     LEASE_YEARS = 21.0, "years", Unchecked, "leases of 21 years were usual in English mill towns; 99 for whole estates";
+
+    // Old walls
+    /// Years after which a works that stands cold is looked at as walls and nothing else.
+    LEFT_COLD = 1.0, "years", Chosen, "a guess: until then its owner hopes to light it again";
+    /// Of the floor of an old works, the part that goes to stairs and passages beside each flat.
+    STAIRS = 0.25, "share", Unchecked, "from memory of blocks with a passage down the middle";
+    /// Metres to a street to which a door can be made.
+    NEXT_DOOR_M = 400.0, "m", Chosen, "a guess";
+    /// Years that old walls last once people live in them and mend them.
+    OLD_WALLS = 60.0, "years", Chosen, "a guess: as long as anybody reckons";
 }

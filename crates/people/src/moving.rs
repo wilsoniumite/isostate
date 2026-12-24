@@ -55,6 +55,7 @@ fn dearer(g: &Group, here: &Face, there: &Face) -> f64 {
 pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
     let years = (ctx.day - g.looked_round).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
     g.looked_round = ctx.day;
+    if g.kind.lives == LivesOn::Study { return; }
     let Some(here) = ctx.faces.get(town.id.index()).filter(|f| f.bare > 0.0) else { return };
     let homes = g.homes().max(1e-6);
     let owned = g.unearned() / homes;
@@ -128,7 +129,7 @@ pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
         LivesOn::Property | LivesOn::Business => ctx.given(&OWNERS_LEAVE),
         LivesOn::Savings => ctx.given(&OLD_LEAVE),
         LivesOn::Land if g.kind.trade.is_none() => ctx.given(&OWNERS_LEAVE),
-        LivesOn::Land | LivesOn::Shopwork | LivesOn::Office => 1.0,
+        LivesOn::Land | LivesOn::Shopwork | LivesOn::Office | LivesOn::Study => 1.0,
     };
     if let Some((to, pull)) = best {
         let a_year = ctx.given(&MOVES) * pull / (1.0 + 0.5 * pull) * rooted * years;

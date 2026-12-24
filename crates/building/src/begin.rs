@@ -68,13 +68,32 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
         if let Some(p) = &plan.plot { all.add(bill::earth(look, town, &p.work)); }
         let (build, size) = main_part(look, &plan.what)?;
         if let ProjectWhat::Plant { deep_m, .. } = &plan.what { all.add(bill::shaft(look, town, build, size, *deep_m as f64)?); }
-        all.add(bill::built(look, town, build, size, patience)?);
+        let mut built = bill::built(look, town, build, size, patience)?;
+        if let ProjectWhat::Plant { onto: Some(works), .. } = &plan.what { spare_walls(look, town, *works, build, size, &mut built); }
+        all.add(built);
     }
     for a in also {
         all.add(bill::earth(look, town, &a.plot.work));
         all.add(bill::built(look, town, a.build, a.size, patience)?);
     }
     Some(all)
+}
+
+/// What goes into walls that stand empty needs none of its own: their part comes off the bill, as
+/// far as there is floor for it.
+fn spare_walls(look: &Look, town: TownId, works: WorksId, build: BuildId, size: f64, drawn: &mut Drawn) {
+    let (Some(w), b) = (look.board.works.get(works), &look.facts.builds[build]) else { return };
+    let needs = board::indoors_m2(b, size);
+    if w.walls.is_empty() || needs <= 0.0 { return; }
+    let stays = 1.0 - (w.free_m2(look.facts) / needs).min(1.0);
+    for s in drawn.stages.iter_mut().filter(|s| b.parts.iter().any(|p| p.shell && p.name == s.name)) {
+        drawn.coin -= crate::links::price_of(look, town, s) * (1.0 - stays);
+        for x in s.goods.iter_mut().chain(&mut s.wear) { x.1 *= stays; }
+        for x in s.hours.iter_mut().chain(&mut s.by_hand) { x.1 *= stays; }
+        s.weeks = (s.weeks * stays).max(0.5);
+    }
+    drawn.stages.retain(|s| !s.goods.is_empty() && s.goods.iter().any(|g| g.1 >= bill::UNIT) || s.hours.iter().any(|h| h.1 > 0.0));
+    drawn.coin = drawn.coin.max(0.0);
 }
 
 /// Pounds for all of it, ground and owners too, and pounds a year to keep it up. None where
