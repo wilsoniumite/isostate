@@ -41,6 +41,7 @@ the towns.
         let mut kept = Seen::default();
         let rivers = world.land().reaches.iter().filter(|(_, r)| !r.tidal).count();
         println!("{} stretches of river, {:.0} km of them, half of them over {:.1} m wide", rivers, world.land().reaches.iter().map(|(_, r)| r.line.length_m()).sum::<f64>() / 1000.0, middle(world.land().reaches.iter().map(|(_, r)| r.wide_m).collect()));
+        if ice { say_usual(&world); }
         for _ in 0..years {
             let mut year = Year::default();
             let mut months: BTreeMap<LinkId, [[f32; 2]; 12]> = BTreeMap::new();
@@ -50,6 +51,7 @@ the towns.
                 world.day(&changes).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
                 year.look(&world, &mut kept, all);
                 if ice { boats(&world, &mut months); }
+                if ice && day.is_month_end() { say_month(&world); }
                 if day.is_year_end() { break; }
             }
             year.say(&world, rivers);
@@ -136,6 +138,45 @@ fn boats(world: &World, months: &mut BTreeMap<LinkId, [[f32; 2]; 12]>) {
         of[0] += w.today as f32 / 255.0 / days;
         if w.today == 0 { of[1] += 1.0; }
     }
+}
+
+/// How much water there is on which boats go, and in which months of a usual year.
+fn say_usual(world: &World) {
+    let mut kinds: BTreeMap<WayKindId, (f64, [f64; 12])> = BTreeMap::new();
+    for (_, l) in world.ways().links.iter().filter(|(_, l)| l.water.is_some()) {
+        let k = kinds.entry(l.kind).or_default();
+        k.0 += l.length_m / 1000.0;
+        for m in 0..12 { k.1[m] += l.boats[m] as f64 / 2.55 * l.length_m / 1000.0; }
+    }
+    for (k, (km, months)) in kinds { println!("  {:.0} km of {}, on which boats load in 100, January to December: {}", km, world.facts().way_kinds[k].name, months.map(|m| format!("{:.0}", m / km)).join(" ")); }
+}
+
+/// What went by water and by land this month, and what somebody lays in for the weeks to come.
+fn say_month(world: &World) {
+    let (board, facts, ways) = (world.board(), world.facts(), world.ways());
+    let mut by: BTreeMap<WayKindId, [f64; 2]> = BTreeMap::new();
+    for (_, l) in ways.links.iter().filter(|(_, l)| l.closed.is_none()) {
+        let k = by.entry(l.kind).or_default();
+        // Without the carts of the farms, which only go to their own market.
+        k[0] += (l.tonnes[0] + l.tonnes[1] - l.near[0]).max(0.0) as f64 * l.length_m / 1000.0;
+        k[1] += if l.water.is_some_and(|w| w.today == 0) { l.length_m / 1000.0 } else { 0.0 };
+    }
+    let went: Vec<String> = by.iter().filter(|(_, k)| k[0] >= 0.5).map(|(k, x)| format!("{} {:.0} t km a day{}", facts.way_kinds[*k].name, x[0], if x[1] > 0.0 { format!(" ({:.0} km under ice)", x[1]) } else { String::new() })).collect();
+    let detours: usize = board.detours.rows().iter().map(|d| d.loads.iter().filter(|r| r.1.as_ref().is_none_or(|r| !r.links.iter().any(|l| ways.links[l.0].water.is_some()))).count()).sum();
+    let mut lines: Vec<(f64, String)> = board
+        .ahead
+        .iter()
+        .filter_map(|l| {
+            let w = board.wares[(l.town, facts.ware(facts::Ware::Good(l.good)))];
+            let uses = w.used.to_f64().max(w.sold.to_f64()) * 7.0 / 30.0;
+            let price = w.price?.to_f64();
+            let most = l.by_month.iter().copied().fold(0.0, f32::max);
+            (uses > 0.0).then(|| ((most - l.today).max(0.0) as f64 * l.part as f64 * uses, format!("{} in {}: to bring it costs {:.0}% of its price today and {:.0}% in the worst month; {:.0}% of it comes so; {:.1} weeks lie there", facts.goods[l.good].name, board.towns[l.town].name, 100.0 * l.today as f64 / price, 100.0 * most as f64 / price, l.part * 100.0, w.stored.to_f64() / uses)))
+        })
+        .collect();
+    lines.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("  {}  {}; {detours} ways between towns lead round the ice", written(world.today()), went.join(", "));
+    for (_, l) in lines.iter().take(4) { println!("      {l}"); }
 }
 
 fn say_boats(world: &World, months: &BTreeMap<LinkId, [[f32; 2]; 12]>) {

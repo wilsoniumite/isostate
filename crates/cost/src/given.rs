@@ -294,4 +294,9 @@ base::givens! { pub GIVENS:
     /// What a bridge loses to each metre of water over the bank: ice, trees and whole haystacks
     /// come down against its piers.
     BRIDGE_HURT = 0.2, "a metre", Unchecked, "from memory: the flood of 1771 took all but one bridge on the Tyne with some four metres";
+
+    /// What has to be saved on the freight, of what a thing is worth, before anybody lays it in for that.
+    LAYS_IN_FOR = 0.02, "share", Chosen, "a guess: for a penny in four shillings nobody turns his yard over";
+    /// How many times its usual use somebody has brought in a week while he fills his yard for the winter.
+    BEFORE_WINTER = 2.0, "times", Chosen, "a guess: a yard that lasts twelve weeks is filled in twelve";
 }

@@ -277,24 +277,31 @@ pub struct RoutesFrom {
     pub loads: Table<TownId, Option<Route>>,
     /// For a traveller: `tonne` is then pounds for one person, with their time.
     pub people: Table<TownId, Option<Route>>,
-    /// Where it is another way today, or costs something else, because of ice or low water: that one.
-    /// `None` where nobody gets there until the thaw. By town.
-    pub loads_today: Vec<(TownId, Option<Route>)>,
-    pub people_today: Vec<(TownId, Option<Route>)>,
 }
 
-impl RoutesFrom {
-    /// How a load gets there today.
-    pub fn load_today(&self, to: TownId) -> Option<&Route> { today(&self.loads, &self.loads_today, to) }
-    /// How a traveller does.
-    pub fn person_today(&self, to: TownId) -> Option<&Route> { today(&self.people, &self.people_today, to) }
+/// To which towns it is another way today than in the mean of a year, or a dearer or cheaper one,
+/// because of ice or low water, and how that one goes: `None` where nobody gets there until the
+/// thaw. In the order of the towns, for loads and for travellers.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Detours {
+    pub loads: Vec<(TownId, Option<Route>)>,
+    pub people: Vec<(TownId, Option<Route>)>,
 }
 
-fn today<'a>(usual: &'a Table<TownId, Option<Route>>, today: &'a [(TownId, Option<Route>)], to: TownId) -> Option<&'a Route> {
-    match today.binary_search_by_key(&to, |t| t.0) {
-        Ok(i) => today[i].1.as_ref(),
-        Err(_) => usual.get(to).and_then(Option::as_ref),
+impl Detours {
+    /// What is left of today's ways when those are taken out that are the usual ones.
+    pub fn beside(usual: &RoutesFrom, today: &RoutesFrom) -> Detours {
+        let pick = |usual: &Table<TownId, Option<Route>>, today: &Table<TownId, Option<Route>>| {
+            let same = |a: &Option<Route>, b: &Option<Route>| match (a, b) {
+                (Some(a), Some(b)) => a.links == b.links && (a.tonne - b.tonne).abs() <= given::NOTICED.value * b.tonne,
+                (None, None) => true,
+                _ => false,
+            };
+            today.iter().filter(|(to, r)| usual.get(*to).is_none_or(|u| !same(r, u))).map(|(to, r)| (to, r.clone())).collect()
+        };
+        Detours { loads: pick(&usual.loads, &today.loads), people: pick(&usual.people, &today.people) }
     }
+    pub fn is_empty(&self) -> bool { self.loads.is_empty() && self.people.is_empty() }
 }
 
 /// Which market lies nearest to a tract, and which next, by the cost of a tonne.
@@ -312,6 +319,16 @@ pub struct Reaching {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Carted { pub link: LinkId, pub forth: bool, pub tonnes: f32, pub people: f32 }
 
+impl Link {
+    /// What a kilometre feels like in a month of a usual year on the days on which boats go, and which
+    /// part of the month those are. On land every month is alike.
+    pub fn in_month(&self, month: usize) -> (f64, f64) {
+        let Some(w) = &self.water else { return (self.felt as f64, 1.0) };
+        let lies = self.boats_a_year() / w.open_a_year().max(0.05);
+        (self.felt as f64 * lies * 255.0 / (w.loads[month] as f64).max(5.0), w.open[month] as f64 / 255.0)
+    }
+}
+
 impl Ways {
     pub fn new() -> Ways { Ways::default() }
     /// The rivers, lakes and sea lanes that are there without anybody building.
@@ -320,10 +337,10 @@ impl Ways {
     /// Everything that can be reached from a node, and at what cost. An hour of a
     /// traveller's time is worth `hour`. Called for each town on a day of its own.
     /// `towns` is the node of every town in the order of their ids.
-    pub fn routes_from(&self, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, hour: f64, all: &Catalogue) -> RoutesFrom {
-        routes::routes_from(self, from, towns, rates, travels, hour, all)
+    pub fn routes_from(&self, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, hour: f64, when: When, all: &Catalogue) -> RoutesFrom {
+        routes::routes_from(self, from, towns, rates, travels, hour, when, all)
     }
-    /// For loads alone, and at another time of the year than the usual.
+    /// For loads alone.
     pub fn loads_from(&self, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, when: When, all: &Catalogue) -> Table<TownId, Option<Route>> {
         routes::every(self, from, towns, &fares::Fares::for_loads(rates, travels, all).at(when))
     }

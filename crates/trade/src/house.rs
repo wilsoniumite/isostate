@@ -113,6 +113,10 @@ pub(crate) struct Shelf {
     pub under: f64,
     /// Weeks from asking for more until it is here.
     pub lead: f32,
+    /// Of what there ought to be, what is laid in for the weeks in which it would be dear to bring; and
+    /// the town it comes from, where the way has such weeks.
+    pub laid: f32,
+    pub comes: Option<TownId>,
     /// The last day on which anything came or went.
     pub stirred: Day,
 }
@@ -128,6 +132,8 @@ pub(crate) struct Trip {
     pub amount: Amount,
     pub coin: Coin,
     pub comes: Day,
+    /// The water on its way that freezes first.
+    pub ice: Option<LinkId>,
     /// The books have moved it.
     pub left: bool,
 }
@@ -187,6 +193,8 @@ impl Shelf {
             road: 0.0,
             under: 0.0,
             lead: 1.0,
+            laid: 0.0,
+            comes: None,
             stirred: look.day,
         }
     }
@@ -294,6 +302,12 @@ impl House {
             let t = self.trips[at];
             // A load the books never moved is forgotten after a while.
             if t.comes > look.day || (!t.left && t.comes + 7 > look.day) {
+                at += 1;
+                continue;
+            }
+            // The boat lies in the ice with everything that is in it.
+            if t.left && crate::ice::holds(look, t.ice) {
+                self.trips[at].comes = look.day + 1;
                 at += 1;
                 continue;
             }

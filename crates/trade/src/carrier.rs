@@ -92,6 +92,9 @@ pub(crate) struct Work {
     /// Which part of the horses and vehicles for it stands in the yard. Nought: not one of the
     /// vehicles.
     pub sound: f32,
+    /// Tonne-kilometres and kilometres of people a day for which it keeps vehicles. Boats that lie in the
+    /// ice are kept for the spring, though nothing is carried in them.
+    pub yard: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -242,6 +245,9 @@ impl Carrier {
             w.people += (t.people - w.people) / 30.0;
             week.km += t.km;
             week.loads += t.loads;
+            // Where ice has shut a part of its ways, only the rest says how much is carried now.
+            let open = 1.0 - common.rests.get(self.town).and_then(|r| r.get(k)).copied().unwrap_or(0.0);
+            for (yard, now) in w.yard.iter_mut().zip([w.km, w.people]) { *yard = if open >= 1.0 { now } else { (*yard + (now - *yard) / 30.0 * open).max(now) }; }
         }
         self.walks[0] += (self.walks[1] - self.walks[0]) / 30.0;
         self.walks[1] = 0.0;
@@ -316,17 +322,17 @@ impl Carrier {
         let under_way = look.given(&UNDER_WAY);
         let hand = loader(look, common);
         for (k, w) in self.work.iter().enumerate() {
-            if w.km > 0.0 {
+            if w.km > 0.0 || w.yard[0] > 0.0 {
                 if let Some(c) = self.sends(look, k, false) {
-                    n.vehicles(look, c, w.km as f64 / c.carries_t.max(1e-6), under_way);
+                    n.vehicles(look, c, [w.km, w.yard[0].max(w.km)].map(|km| km as f64 / c.carries_t.max(1e-6)), under_way);
                 }
                 if let Some(t) = hand {
                     n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64);
                 }
             }
-            if w.people > 0.0 {
+            if w.people > 0.0 || w.yard[1] > 0.0 {
                 if let Some(c) = self.sends(look, k, true) {
-                    n.vehicles(look, c, w.people as f64 / c.seats.max(1e-6), under_way);
+                    n.vehicles(look, c, [w.people, w.yard[1].max(w.people)].map(|km| km as f64 / c.seats.max(1e-6)), under_way);
                 }
             }
         }
@@ -629,7 +635,8 @@ impl Carrier {
 }
 
 impl Needs {
-    fn vehicles(&mut self, look: &Look, c: &Kind, km: f64, under_way: f64) {
+    /// For so many kilometres of a vehicle in a day, and with a yard that is good for so many.
+    fn vehicles(&mut self, look: &Look, c: &Kind, [km, yard]: [f64; 2], under_way: f64) {
         let speed = c.km_an_hour.max(0.01);
         for (trade, n) in &c.crew {
             self.hours_of(*trade, km * n / speed);
@@ -640,7 +647,7 @@ impl Needs {
             self.good(*good, km * n, stands);
         }
         if let Some(v) = c.vehicle {
-            self.good(v, km / c.life_km.max(1.0), km / (speed * c.hours_a_day.max(0.1) * under_way));
+            self.good(v, km / c.life_km.max(1.0), yard / (speed * c.hours_a_day.max(0.1) * under_way));
         }
     }
     fn hours_of(&mut self, trade: TradeId, hours: f64) {

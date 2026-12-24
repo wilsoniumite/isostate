@@ -2,15 +2,14 @@
 
 use crate::fares::Fares;
 use crate::sweep::{Swept, from_node};
-use crate::{Rates, Route, RoutesFrom, Ways};
+use crate::{Rates, Route, RoutesFrom, Ways, When};
 use base::*;
 use facts::{Catalogue, Travels};
 
-pub(crate) fn routes_from(w: &Ways, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, hour: f64, all: &Catalogue) -> RoutesFrom {
+pub(crate) fn routes_from(w: &Ways, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, hour: f64, when: When, all: &Catalogue) -> RoutesFrom {
     RoutesFrom {
-        loads: every(w, from, towns, &Fares::for_loads(rates, travels, all)),
-        people: every(w, from, towns, &Fares::for_people(rates, hour.max(0.0), all)),
-        ..RoutesFrom::default()
+        loads: every(w, from, towns, &Fares::for_loads(rates, travels, all).at(when)),
+        people: every(w, from, towns, &Fares::for_people(rates, hour.max(0.0), all).at(when)),
     }
 }
 

@@ -62,6 +62,17 @@ pub(crate) struct Common {
     pub crowd: Cross<TownId, GoodId, Crowd>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
+    /// By town and then by town: what a tonne costs by ways that are open all the year, where the usual
+    /// one is not.
+    pub always: Table<TownId, Vec<(TownId, f32)>>,
+    /// By town and kind of way: the part of the usual ways to other towns on which ice stops the boats.
+    pub rests: Table<TownId, Vec<f32>>,
+    /// What each water on which boats go was like when it last made a difference to anybody, and the day
+    /// on which one of them became better than it was.
+    pub waters: Vec<(LinkId, f32)>,
+    pub thaws: Option<Day>,
+    /// Towns whose boats lie in the ice.
+    pub iced: BTreeSet<TownId>,
     /// Days that a load waits in a town, by the kind of way on which it goes.
     pub waits: Table<TownId, Vec<f32>>,
     pub haulers: Table<TownId, Option<Hauler>>,
@@ -167,6 +178,8 @@ impl Common {
         let towns = look.board.towns.len();
         self.crowd.grow_to(towns);
         self.legs.grow_to(towns, Vec::new());
+        self.always.grow_to(towns, Vec::new());
+        self.rests.grow_to(towns, Vec::new());
         self.haulers.grow_to(towns, None);
         self.store_weeks.grow_to(towns, 1.0);
         // A seventh of the towns each day.

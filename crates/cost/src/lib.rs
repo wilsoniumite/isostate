@@ -38,6 +38,7 @@
 //!   bends and does not jump.
 
 mod acres;
+mod ahead;
 mod along;
 mod bill;
 mod dams;
@@ -59,6 +60,7 @@ mod whole;
 mod worth;
 mod year;
 
+pub use ahead::{holds_until, lays_in};
 pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};

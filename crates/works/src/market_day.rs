@@ -222,9 +222,10 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
         // Nobody buys further ahead than a year, and the market meets once a week.
         let lot = if safe > 0.0 { 1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR) } else { 1.0 };
         let has = lies + shelf.drawn + shelf.drawing;
-        if has >= need * (1.0 + safe) + once && shelf.owed <= shelf.need { return; }
+        let laid = laid_in(w, good, usual, look);
+        if has >= need * (1.0 + safe + laid) + once && shelf.owed <= shelf.need { return; }
         let now = (need + once - has).max(0.0);
-        let much = need * (safe + lot) + once + shelf.owed;
+        let much = need * (safe + lot + laid) + once + shelf.owed;
         (now, (much - has - now).max(0.0))
     };
     if now + soon <= 0.0 { return; }
@@ -250,6 +251,16 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let much = (now + soon) * if trusted { hands } else { 1.0 };
     let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, much), spend, days: how, pledge: None };
     tray.bid(w.town, w.shelves[s].ware, bid);
+}
+
+/// Weeks' use of something that ought to lie in the yard before ice or low water stop the boats that bring
+/// it (`Board::ahead`). The merchants lay it in as well, and theirs will be dearer in the winter by what it
+/// cost them to have it lying; whoever waits more cheaply than they do buys in October.
+fn laid_in(w: &Workplace, good: GoodId, usual: f64, look: &Look) -> f64 {
+    let Some(l) = look.board.dear_ahead(w.town, good) else { return 0.0 };
+    // As much dearer as the part of the town's supply is that has to come another way.
+    let by_month = l.by_month.map(|m| m * l.part);
+    cost::lays_in(look, &by_month, (l.today * l.part) as f64, usual, w.mind.patience.max(0.0) / WEEKS_IN_YEAR + lost_in_a_week(&look.facts.goods[good]))
 }
 
 /// Of the work it would like to do in a week, the part for which it has hands in its pay, or coin to hire them ([`hands`]).
