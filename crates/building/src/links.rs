@@ -81,6 +81,11 @@ pub fn hand_link(look: &Look, tray: &mut Tray, who: Party, link: LinkId, to: Par
     for site in ground_of(look, link) { tray.ground(who, tag::OTHER, GroundAct::Hand { site, to }); }
 }
 
+/// What somebody asks on whose line nobody goes: what the sum says would bring most, if that is less than he
+/// asks now. Else the sum is wrong, or it is somebody from further off for whom the line is only a part of
+/// his way; then he asks half, and sees.
+fn asks_less(best: f64, now: Price) -> Price { if best > 0.0 && best < now.to_f64() { Price::from_f64(best) } else { now.times(0.5) } }
+
 /// The toll that such an answer comes to: what was asked before where there is none.
 pub fn best_toll(asks: [Option<Price>; 2], l: &Link) -> [Price; 2] { [0, 1].map(|i| asks[i].unwrap_or(l.toll[i])) }
 
@@ -282,9 +287,7 @@ impl Building {
         let best = traffic::takings(look, &case, own, km, &|p| waits.at(p)).toll;
         [0, 1].map(|i| {
             if !come[i] {
-                // Between these two towns nobody would come at any toll. But somebody from further off may
-                // for whom it is only a part of the way, so he does not ask nothing at once: he asks half.
-                Some(if best[i] > 0.0 { Price::from_f64(best[i]) } else { l.toll[i].times(0.5) })
+                Some(asks_less(best[i], l.toll[i]))
             } else if l.toll[i].0 == 0 && own.pays[i].is_finite() {
                 // A tenth of what the journey costs him, to begin with.
                 Some(Price::from_f64(own.pays[i] / km * 0.1))
@@ -315,12 +318,13 @@ impl Building {
             Some(s) => { let end = ends.iter().copied().min_by(|p, q| p.far(s).total_cmp(&q.far(s))).unwrap_or(s); promote::rest_from([gate, end], look, k, [gate, s]) }
             None => (0.0, [0.0; 2]),
         };
-        let last_km = stop.map_or(1.0, |s| s.far(middle) / 1000.0);
-        let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, 0.0, [None, Some(last_km)]);
-        own.pays[0] += tolls[0];
+        // At the station it is put on a cart, and goes on as whatever comes from there does.
+        let from_there = stop.and_then(|s| look.ways.route(look.land, s, middle, &look.board.rates, facts::Travels::Loose, look.facts)).map_or(0.0, |r| r.tonne);
+        let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, 0.0, [None; 2]);
+        own.pays[0] += tolls[0] + from_there;
         let case = Case { tonnes, people: 0.0, worth_t: coin / tonnes, now: [route.tonne, 0.0], hours: 0.0, hour: 0.0 };
         let best = traffic::takings(look, &case, own, km.max(0.001), &|_| 0.0).toll[0];
-        [Some(if best > 0.0 { Price::from_f64(best) } else { l.toll[0].times(0.5) }), None]
+        [Some(asks_less(best, l.toll[0])), None]
     }
 
     /// Its toll was reckoned when the line was planned, and by the time it opens carting may cost half as
