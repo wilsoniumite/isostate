@@ -464,6 +464,23 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         if tf.sows.get(c).is_some_and(|n| *n > 1.0) { out.push((format!("seeded.{name}"), tf.seeded[c] as f64)); }
         if s.sows.get(c).is_some_and(|n| *n > 1.0) { out.push((format!("small.seeded.{name}"), s.seeded[c] as f64)); }
     }
+    for (way, k, n) in tf.account.told() { out.push((format!("account.{way}.{}", look.facts.goods[lay.goods[k]].name), n)); }
+    for (c, row) in tf.account.turned.iter().enumerate().filter(|r| r.1[0] > 0.0) {
+        for (what, x) in ["ha", "tonnes", "soil", "again", "tended", "sky"].iter().zip(row) { out.push((format!("turned.{what}.{}", look.facts.crops[lay.crops[c].id].name), *x)); }
+    }
+    // And what lies there that no store has: reaped and not threshed, in the lofts, on the way to a barn.
+    let mut lies = vec![0.0f64; lay.goods.len()];
+    for (c, crop) in lay.crops.iter().enumerate() {
+        for (k, n) in &crop.gives { lies[*k as usize] += f64::from((tf.ricks[c] + s.ricks[c]) * n); }
+        if crop.seed.0 != NONE { lies[crop.seed.0 as usize] += f64::from(s.seed[c]); }
+    }
+    let lofts: Vec<f64> = (0..lay.goods.len()).map(|k| lay.crops.iter().zip(&s.seed).filter(|(c, _)| c.seed.0 == k as u16).map(|(_, n)| f64::from(*n)).sum()).collect();
+    for (k, good) in lay.goods.iter().enumerate() {
+        let name = &look.facts.goods[*good].name;
+        let ricks = lies[k] - lofts[k];
+        let own: f64 = s.barn.iter().map(|b| f64::from(b[k])).sum();
+        for (what, n) in [("ricks", ricks), ("lofts", lofts[k]), ("barn.own", own), ("gate", f64::from(tf.gate[k]))] { if n != 0.0 { out.push((format!("lies.{what}.{name}"), n)); } }
+    }
     for (n, w) in s.work.iter().enumerate() {
         out.push((format!("small.work.{n}.pays"), w.0 as f64));
         out.push((format!("small.work.{n}.hours"), w.1 as f64));
@@ -476,6 +493,10 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         if tf.need[job] > 0.0 {
             out.push((format!("need.{name}"), tf.need[job] as f64));
             out.push((format!("got.{name}"), tf.got[job] as f64));
+            // How much of what teams and machines are meant to do of it they do, and the part that is meant.
+            out.push((format!("drawn.{name}"), tf.drawn[job] as f64));
+            for (tool, part) in tf.using(job) { if let Some(h) = lay.helpers.get(tool.helper as usize) { out.push((format!("tool.{name}.{}", look.facts.helpers[h.helper].name), part as f64)); } }
+            out.push((format!("meant.{name}"), tf.using(job).filter_map(|(tool, part)| Some(lay.helpers.get(tool.helper as usize)?.share * part)).sum::<f32>() as f64));
         }
     }
     for (k, good) in lay.goods.iter().enumerate() {

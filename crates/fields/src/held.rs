@@ -23,6 +23,7 @@
 //! leases run out.
 
 use crate::Fields;
+use crate::account::Way;
 use crate::given::*;
 use crate::grow::Side;
 use crate::lay::*;
@@ -236,7 +237,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let year = DAYS as f32;
     (s.need, s.level) = (d.need, d.level);
     s.ripe.clone_from(&d.ripe);
-    crate::seed::rations_of_families(look, lay, &mut s, d);
+    crate::seed::rations_of_families(look, lay, &mut s, d, &mut tf.account);
     let mut from = [vec![0.0f32; lay.goods.len()], vec![0.0f32; lay.goods.len()]];
     let work = |s: &mut Small, job: usize, hours: f32, level: f32| {
         s.need[job] += hours;
@@ -251,6 +252,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     s.bread = 0.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         s.ricks[c] += d.reaped[c];
+        for (k, n) in &crop.gives { tf.account.add(Way::ReapedOwn, *k as usize, d.reaped[c] * n); }
         if s.ricks[c] <= 0.0 { continue; }
         let hours_t = crop.hours[THRESHING] / crop.yields.max(1e-6);
         let done = if hours_t > 0.0 {
@@ -274,6 +276,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             if let Some((_, dry)) = lay.corn.iter().find(|r| r.0 == *k && r.1 > 0.0) {
                 let keeps = (n * look.given(&TAIL_CORN) as f32).min((bin - s.bin).max(0.0) / dry);
                 s.bin += keeps * dry;
+                tf.account.add(Way::Bin, *k as usize, keeps);
                 n -= keeps;
             }
             from[0][*k as usize] += n;
@@ -327,8 +330,12 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
 
     // Milk that nobody drinks on the day is churned at home, and what the kitchen has no salt for is
     // eaten first.
+    for (k, n) in from[1].iter().enumerate() { tf.account.add(Way::HerdsOwn, k, *n); }
+    let fresh = from[1].clone();
     let hours = crate::dairy::at_home(lay, tf, &mut from[1]);
     if hours > 0.0 { work(&mut s, BEASTS, hours, 0.0); }
+    for (k, (n, t)) in from[1].iter().zip(&fresh).enumerate() { tf.account.add(Way::ChurnedOwn, k, n - t); }
+    let churned = from[1].clone();
 
     // Whoever has no field to go to on a morning takes a gun and a dog, or looks to his snares. What
     // lives in nobody's wood is anybody's.
@@ -338,6 +345,8 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         if let Some(k) = lay.ids.meat { from[1][k as usize] += done; }
         if let Some(k) = lay.ids.hides { from[1][k as usize] += done * look.given(&GAME_HIDES) as f32; }
     }
+
+    for (k, (n, t)) in from[1].iter().zip(&churned).enumerate() { tf.account.add(Way::HerdsOwn, k, n - t); }
 
     // Clearing goes on in whatever weeks leave a hand free.
     let clears: f32 = s.held.iter().map(|h| h.clears).sum();

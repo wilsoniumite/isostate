@@ -41,6 +41,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         // Food and fire come before the rest when the purse is thin.
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
         for (g, left) in groups.iter().zip(&mut purses) {
+            if k.eaten && g.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
             if !comes(g.phase, k.phase, week, offer.every) {
                 continue;
             }

@@ -71,6 +71,9 @@ pub struct Side {
     pub sows: Vec<f32>,
     pub sown_ha: f32,
     pub sown_all: f32,
+    /// By crop, of what turned ripe today: hectares, and those times the tonnes that stand on one, that its soil would bear
+    /// in a usual year on clean ground, and what coming again, weeds and the sky have left of that ([`crate::account`]).
+    pub turned: Vec<[f32; 6]>,
 }
 
 impl TownDay {
@@ -107,6 +110,8 @@ impl Side {
         sum(&mut self.harvest, &o.harvest);
         sum(&mut self.seed, &o.seed);
         sum(&mut self.sows, &o.sows);
+        if self.turned.len() < o.turned.len() { self.turned.resize(o.turned.len(), [0.0; 6]); }
+        for (a, b) in self.turned.iter_mut().zip(&o.turned) { a.iter_mut().zip(b).for_each(|(a, b)| *a += b); }
         self.sown_ha += o.sown_ha;
         self.sown_all += o.sown_all;
         self.lacked += o.lacked;
@@ -465,6 +470,14 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     s.sky = served(lay, now.day, i, works[1], s).map_or(1.0, |x| x.sky) as f32;
                     s.todo = s.stands;
                     s.stage = Stage::Ripe;
+                    if yearly {
+                        let tended = 1.0 - r.soil.weeds * (1.0 - s.care as f64 / s.days.max(1) as f64).clamp(0.0, 1.0);
+                        let again = if crop.cover == PLOUGH { 1.0 - r.soil.again * share as f64 } else { 1.0 };
+                        let soil = tonnes / (f64::from(s.sky) * tended * again * f64::from(s.bears)).max(1e-6);
+                        let row = &mut sum.sides[0].turned;
+                        if row.len() <= c { row.resize(c + 1, [0.0; 6]); }
+                        for (a, x) in row[c].iter_mut().zip([1.0, tonnes, soil, again, tended, f64::from(s.sky)]) { *a += (x * f64::from(s.stands)) as f32; }
+                    }
                 }
             }
             Stage::Ripe => {
