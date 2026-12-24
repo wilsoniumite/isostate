@@ -52,6 +52,7 @@ Each of these is asked for from many places in the game. It has one answer, work
 | **Who holds a piece of ground,** since when, and what it would cost to have it | Everything that is built, and the picture |
 | **What belongs to a town:** its people and their purses, its works, stores, ways and debts. When a district comes under another town, all of it goes along | Markets, councils, banks, the books |
 | **What is known here** | Every way of making, building and curing |
+| **How one judges,** where several ask the same question ([23](23-how-people-judge.md)) | Families, farmers, owners, merchants, builders, banks, councils |
 | **What the player has changed** | The world, the undo, the save, the comparison |
 | **What has happened** | Every graph, map, table, news item and card |
 
