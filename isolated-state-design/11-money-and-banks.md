@@ -12,6 +12,21 @@ Whoever builds a mill is paid back over decades, and asks something for the wait
 
 It enters the cost of a thing three times: while the plant rises, while it stands, and while the goods wait to be sold. What an owner really earns, what savers get, who is refused a loan, and every price come out.
 
+## On trust
+
+A shoemaker of 1750 did not buy leather for coin. The tanner let him have it and was paid in some months, and he had his hides from the farmers in the same way. Defoe reckoned in 1726 that two thirds of all the trade of England went so. Of what manufacturers in London owned around 1700, nearly half was money that customers still owed them, and one part in twenty-five was coin (Earle 1989). It bore more than all banks together, and it is the oldest reason why a man with two good hands and no coin can work.
+
+- **Whoever sells to a trade lets a buyer he knows wait,** one to six months by the custom of his house, and never longer than the thing itself lasts. The price for it is higher: the wait, at what he asks for waiting, and what he loses by such buyers in a usual year. Whoever pays today pays less.
+- **He goes by what he has seen.** How often this one paid on the day, how long the shop has stood, how much it works up, what it has beside its debts, and what is told of it at the market. A new shop gets a fifth of what an old one does. Whoever could not pay on some day gets nothing from anybody until that is paid.
+- **He goes by his own purse.** About half of all he has may stand out with customers. When his hands and those he owes himself want coin, he sells to whoever has some.
+- **Whoever buys** keeps his coin for what cannot wait, such as wages, and takes the rest on trust. If his purse is full he pays, since that is cheaper.
+- **A promise can be paid with.** A merchant hands on the word of a known house to somebody he owes himself, or takes it to a bank, which gives coin for it with something off. He puts his name on its back and is good for it. Such bills are short, a sale that is over pays them, and two houses stand for them: that is what a bank of the time liked best to lend on.
+- **Nobody falls alone.** Two months after the day whoever waits goes to the attorney. Somebody who has more than he owes is given a quarter of a year. If he has less, his hands and landlord come first, and those who sold to him share the rest with his other lenders, one share for all ([below](#when-a-loan-fails)). What they lose is missing when their own bills fall due. A sound house can be brought down by a customer, and the News says by whom.
+
+An old country opens with such debts standing between its trades, for the last months' goods. Without them every seller would wait a third of a year for his first coin.
+
+This keeps nobody alive who makes what nobody buys. It moves goods to where hands are, and the bill comes all the same.
+
 ## Why there are banks
 
 "I'm very confident I want banks" (Stella, 22 Dec). A rich farming town has coin in its chests. Two valleys away there is a river, an idea, and nobody with the money for a mill. And a merchant with an empty purse cannot fetch the grain a hungry town would pay for.
@@ -62,6 +77,7 @@ A pound buys less when coin grows faster than goods, and more when goods grow fa
 - A mill's card says whose savings built it.
 - A shop whose owner failed on Monday sells bread on Tuesday.
 - Some games have a crash, and the News can say which loans failed first.
+- A shop's card says whom it owes, who owes it, and how long it lets people wait.
 
 And signs that it does not:
 
@@ -69,6 +85,8 @@ And signs that it does not:
 - A ruined house trades for ever, while all it takes in goes to old debts and its town has no bread.
 
 ## Open
+
+- **Bread, shoes and rent on the slate** until pay day or harvest, by the shop that knows a family, with what follows when it is not paid. Meant, and not built yet.†
 
 - **What a pound is:** the coin of 1750 and no more, a weight of silver with new coin from the region's mines, or an hour of common work by decree. Recommended: coin that grows only when silver is dug.†
 - **How much the owner puts up.** Recommended: what a lender would lose by selling the thing in a hurry, which is less for grain than for a furnace.†
