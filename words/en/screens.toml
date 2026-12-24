@@ -2002,7 +2002,16 @@
 # ------------------------------------------------------------------ what's new
 
 "new.version" = "Version"
-"tip.new.version" = "The first version of the new game."
+"tip.new.version" = "The version in which these came. 0.11 was the first of the new game."
+"new.grows" = "The country grows. It used to lose a fifth of its people in twelve years. In a trial of twenty years 189,000 people have become 253,000, and nearly all of them have eaten."
+"new.founding" = "People no longer starve when a town is founded near them. They used to belong to the new market overnight and leave all their corn in the loft of the old one."
+"new.hall" = "A market needs somebody who pays for a hall, and merchants who say that they will come. Three hundred farmers used to wake up and find that they had one."
+"new.any_year" = "A game can begin in any year up to 2020. The later ones are for looking at: of the works of 1990 nearly nine in ten stand still after three months, some of them for want of something very small."
+"new.quicker" = "A year passes in half the time. Everything in it still happens."
+"new.trust" = "Shops let people have goods now and pay later. Some people had been doing the second part already."
+"new.first_cart" = "The News no longer reports the first cart ever made, in a country that has had carts for centuries."
+"new.wage" = "One town's wage came to buy a hundred times as much as before. In the week in which it was measured nothing had been for sale there for pleasure but one very dear thing. It is measured over a whole year now."
+"new.still_12" = "Still to come: small shops close too easily, the price of firewood can go up a hundredfold in one morning, and many rooms stand empty from the first day. Nobody has moved in to ask why."
 "new.first" = "This is a new game, written from its first line on. What you knew of 0.10 is mostly somewhere else now, and the old version still works for whoever misses it."
 "new.ground" = "Families work ground of their own and eat what it bears. Before, one purse in each town owned every field, and in February it forgot to feed anybody."
 "new.first_day" = "The first day has a plan. An earlier one gave a town a whole street of clog makers and nobody who could make a plough."
