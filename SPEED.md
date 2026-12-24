@@ -2,17 +2,58 @@
 
 Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in; and once more by a second pair of eyes that morning, with lives, harvests and households in as well. The first two parts are for Stella, the rest is for builders.
 
-## Measured on 24 December 2026, by thread time
+## The evening of 24 December 2026: lanes, the plan of the first day, and builds
 
-The first year of the small region (planet 7, `--quick --cut 120,160 --before 0`), one thread, `--stopwatch --work`, five programs of that day side
-by side. All that is done in the act: 21.4 seconds in 0.12.1, 24.6 with the plan of the first day and many benches to a family, 26.0 after ice, ditches and
-buses, 25.8 with a second way for every need, 26.0 with what was left of the ways. So a year costs a fifth more than in the morning.
+Small regions (`--quick --cut 120,160 --before 0`), seconds of work on one thread (`--stopwatch --work`), main of that evening without and
+with the cuts, both built alike and run one after the other:
 
-* **Lanes to the villages** take 11.5 of those 26 seconds, 800 searches of 14 milliseconds each, and took 10.3 in 0.12.1. They are looked for in the first
-  year, one or two a day, on one thread. A lane of a few kilometres does not need the search that lays a railway, and an old country could have its lanes
-  before the first day, on all threads at once.
-* **People** went from 3.4 to 5.1 seconds, for up to eight benches a group.
-* To begin a country takes 28.7 seconds on one thread, 17.8 of them for the plan of the first day.
+| | Planet 7 | Planet 5 |
+|---|---|---|
+| Until the region stands | 30.9 → **22.3** | 54.0 → **40.3** |
+| · the plan of the first day | 21.5 → **11.3** | 39.3 → **21.1** |
+| · roads and lanes of old | in the first week → 3.2 | in the first week → 6.1 |
+| The first year | 38.0 → **23.8** | 59.8 → **31.8** |
+| · lanes to the villages | 11.5 → **1.2** | 21.3 → **1.7** |
+| Beginning and first year together | 67 → **47** | 112 → **74** |
+
+* **Lanes.** 800 to 1,200 searches of 12 to 18 thousandths of a second each. One takes a third of that: a track is looked for no
+  closer than the ground is known, it follows the ground (every hand's breadth between two looks was dug and filled before), and what is still to come is
+  reckoned along the old ways that lie there (`ways/src/line/search.rs`, `bare_ways`), which railways gain by as well. And four in five of them are looked for on the evening
+  on which the country is laid out, on all threads at once, the lanes of one round beside each other (`building/src/old.rs`).
+* **The plan** raised for every good, every month and every household how much of it is left to the same power: once for each town now
+  (`people/src/shelf.rs`, `Wanes`). And what everything costs at nine rents is reckoned from one page.
+* **Builds** were what the processors did most of. See below.
+
+What was tried and left out: reckoning a cost anew only where something it hangs from has sunk (`matter/src/closing.rs`). In nearly every round
+nearly everything sinks, and keeping count cost what it saved.
+
+Lanes lie otherwise, so marks moved with the first and the second of these commits. Held against main at the end of 1751 under four kinds of luck: people 195,100 and 195,100 (planet 7), 303,300 and 303,400
+(planet 5); deaths in 1751 4,959 and 4,928, 7,680 and 7,710; works 284 and 285, 447 and 466; wheat at 1.9 and 1.5 pounds, 1.7 and 1.7, where one kind of luck differs from another by three times;
+lanes 3,200 and 3,110 km, 5,030 and 4,960; and to market it is 34.6 and 32.1 km, 44.5 and 40.3, because roads are there from the first morning on. The other commits changed no history.
+
+### What a build costs
+
+`cargo build` for `iso-run` with six jobs, seconds of the processors in all of the programs that it starts:
+
+| | As it was | Pieces kept (`incremental`) | and nothing optimised across pieces | and the nine lowest crates in one piece each: **the profile now** |
+|---|---|---|---|---|
+| All of ours | 1,760 | 1,965 | under 1,770, with other people's libraries | 1,350 |
+| A number in `ways` | 1,350 | 45 | | 72 |
+| A line in `base` | 1,875 | 61 | | 59 |
+| A number in `building` | 635 | 42 | | |
+| A sum in a rule of `fields` | | 46 | | 22 |
+| A field more in what a farm remembers | | 500 | 271 | 242 |
+| A figure more on the board | | | | 476 |
+| The beginning and first year of planet 7, by that program | 59 | 74 | 75 | 66 |
+
+The mark of the year is the same under all of them, and under `shipped`, which is what the packing builds: 7d8707fd2bd4523b.
+
+* **Compiling the screens and `app` with less care (`opt-level = 1`)** gave nothing: 496 against 512 for the field of a farm.
+* **What takes longest** (seconds of all of ours from the start): `drawn` 175, `world` 110, `planet` 100, `screens` 91, `building` and `fields` 89, `matter` 85, `scene` 83,
+  `facts` and `works` 79, `app` 76, `game` 73. Half of what the compiler has to work through in `world` is writing worlds down and reading them, and
+  walking over two of them side by side (`world/src/differ.rs`): the same code for every type in the game, made three times over.
+* **Why a new field is dear:** everything that is made for a type that holds a farm is made anew, in `world`, `game`, `screens` and `app`. A box round the parts of the world did not help.
+* **Not tried:** building without line tables, and the linker that comes with rustc (`rust-lld`). Linking takes some four seconds of a build.
 
 ## In short
 
@@ -196,4 +237,4 @@ Not mended, because mending them changes history or belongs to somebody else.
 
 - **What a square of ground costs hangs on who asks first** (`ways/src/line/mod.rs`, `Case::price`). Asking at the middle of the square would make it one answer, and the search could then skip all it does in vain.
 - **An edit to a recipe, made after another edit of the same morning,** may be reckoned with the old recipe until the evening (`cost/src/page.rs`, `is_for`). Read in the code, not tried.
-- **Looking for one lane takes 12 thousandths of a second.** In the first January four thousand of them are looked for on one day, which is a stop of six to ten seconds on eight to sixteen threads and the one thing a player still sees stand still.
+- Looking for lanes stopped the first January for some seconds. It does so no more: those of an old country are laid before the first day.
