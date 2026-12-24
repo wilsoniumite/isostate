@@ -402,8 +402,10 @@ pub fn gaps(look: &Look, town: TownId) -> Vec<Gap> {
         let c = &costs[good.index()];
         let (earnest, recipe) = (c.earnest?.to_f64(), c.earnest_by?);
         let w = good_line(look, town, good);
-        let price = w.price.and(w.going).or(w.price)?.to_f64();
         let today = c.cost?.to_f64();
+        // Where nobody sells it, what those would give who asked for it in vain.
+        let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
+        let (price, part) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(today)))))?;
         if today <= price || earnest >= price { return None; }
         plant_for(look, town, recipe).filter(|_| facts.recipes[recipe].main() == good)?;
         let r = &facts.recipes[recipe];
@@ -412,7 +414,7 @@ pub fn gaps(look: &Look, town: TownId) -> Vec<Gap> {
         let cheaper = |(g, much): (GoodId, f64)| Some((g, much / out, much / out * (cost::to_have(look, town, g)? - costs[g.index()].earnest?.to_f64())));
         let made = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g && plant_for(look, town, *r).is_some());
         let (wants, each, _) = r.takes.iter().copied().chain(heat).filter_map(cheaper).filter(|x| x.2 > 0.0 && made(x.0)).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0)))?;
-        Some(Gap { makes: good, recipe, wants, each, price, today, earnest, month: (w.sold.to_f64() + lacking(look, &w, good)).max(0.0) })
+        Some(Gap { makes: good, recipe, wants, each, price, today, earnest, month: w.sold.to_f64() + lacking(look, &w, good) * part })
     };
     facts.goods.ids().filter_map(gap).filter(|g| g.month > 0.0).collect()
 }
@@ -493,6 +495,16 @@ pub fn lacks(look: &Look, town: TownId, recipe: RecipeId, build: BuildId) -> Str
     plant.dedup();
     let list = |what: &str, goods: &[String]| if goods.is_empty() { String::new() } else { format!(" {what} {};", goods.join(", ")) };
     format!("Lacks{}{}", list("for a run", &run), list("for the plant", &plant)).trim_end_matches(';').to_string()
+}
+
+/// What goes into a run and costs most there, with what each of it comes to for a measure of the product and what it would come to in earnest:
+/// for whoever asks why something is so dear.
+pub fn dearest(look: &Look, town: TownId, recipe: RecipeId) -> String {
+    let r = &look.facts.recipes[recipe];
+    let Some(run) = run_of(look, town, recipe, 1.0, r.runs_a_year, None, None, look.given(&WAITING), 0.0, false) else { return String::new() };
+    let mut all: Vec<(f64, f64, GoodId)> = run.takes.iter().filter_map(|(g, much)| { let each = much / r.makes[0].1; Some((each * cost::to_have(look, town, *g)?, each * look.board.costs[(town, *g)].earnest?.to_f64(), *g)) }).collect();
+    all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+    all.iter().take(4).map(|(had, earnest, g)| format!("{} {had:.2} ({earnest:.2})", look.facts.goods[*g].name)).collect::<Vec<_>>().join(", ")
 }
 
 /// One way of being the first in a town to make something: with what along with it, by which way

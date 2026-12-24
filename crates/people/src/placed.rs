@@ -128,6 +128,7 @@ pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
         fact("people.card.out", all, Unit::Pounds, vec![("people.out.shares", out(On::Share)), ("people.out.ventures", out(On::Venture)), ("people.out.safe", out(On::Safe))]),
         fact("people.card.asks_share", asks(On::Share), Unit::ShareAYear, vec![("people.asks.patience", g.temper.patience()), ("people.asks.fear", fears(On::Share))]),
     ];
+    if g.temper.hopes > 0.0 { card.push(fact("people.card.hopes", g.temper.hopes, Unit::Ratio, Vec::new())); }
     if out(On::Safe) + out(On::Venture) > 0.0 { card.push(fact("people.card.loses_loans", fears(On::Venture), Unit::ShareAYear, Vec::new())); }
     card
 }

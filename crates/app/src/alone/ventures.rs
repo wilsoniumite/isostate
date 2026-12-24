@@ -61,10 +61,15 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut stories: BTreeMap<WorksId, Story> = BTreeMap::new();
     let mut was: Vec<Venture> = world.ventures();
     let mut told: BTreeMap<(i32, String), u32> = BTreeMap::new();
+    let mut reasons: Reasons = BTreeMap::new();
     let mut failed: Vec<(Day, Vec<Venture>, f64)> = Vec::new();
     while world.today() < last {
         let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         let day = world.today();
+        for h in paper.happenings.iter().filter(|h| h.what == What::ProjectStopped) {
+            let good = h.because.as_ref().and_then(|b| b.args.iter().find_map(|a| if let Arg::Good(g) = a { Some(*g) } else { None }));
+            if let (Some(p), Some(why)) = (h.of.iter().find_map(|t| if let Thing::Project(p) = t { Some(*p) } else { None }), &h.because) { reasons.insert(p, (why.word.0.to_string(), good)); }
+        }
         for h in paper.happenings.iter().filter(|h| matches!(h.what, What::FirmFailed | What::WorksClosed | What::FirmFounded | What::WorksOpened)) {
             let word = h.said.word.0.to_string();
             let failed_firm = word == "works.firm_failed";
@@ -108,19 +113,19 @@ fn run(args: &mut Args) -> Result<(), String> {
             of.iter().filter(|v| at_work(v)).map(|v| v.earns).sum::<f64>()
         );
     }
-    where_they_are(&world, &was, from);
+    where_they_are(&world, &was, from, &reasons);
     let hopes: Vec<f64> = was.iter().filter_map(|v| v.origin).filter(|o| o.on >= from).map(|o| maths::ln(o.daring.hopes.max(1e-9))).collect();
     if !hopes.is_empty() { println!("Whoever founded something hoped for {:.2} times what his sums said, on the mean", maths::exp(hopes.iter().sum::<f64>() / hopes.len() as f64)); }
     all_hopes(&world);
 
     if list {
-        println!("\n{:<11}{:<22}{:<14}{:>7}{:>10}{:>10}{:>9}{:>9}{:>10}{:>9}  {}", "day", "makes", "in", "hopes", "plain", "outlay", "price", "a run", "earns", "state", "");
+        println!("\n{:<11}{:>6} {:<22}{:<14}{:>7}{:>10}{:>10}{:>9}{:>9}{:>10}{:>9}  {}", "day", "number", "makes", "in", "hopes", "plain", "outlay", "price", "a run", "earns", "state", "");
         for v in was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from && kind(&o) != 0)) {
             let (o, s) = (v.origin.unwrap_or_else(|| unreachable!()), stories.get(&v.works).cloned().unwrap_or_default());
             let [price, each, _] = v.told.unwrap_or_default();
             println!(
-                "{:<11}{:<22}{:<14}{:>7.2}{:>10.0}{:>10.0}{:>9.3}{:>9.3}{:>10.0}{:>9}  {}{}{}{}",
-                super::names::written(o.on), good(v.good), world.board().towns[v.town].name, o.daring.hopes, o.daring.plain, o.outlay, price, each, v.earns, format!("{:?}", v.state), KINDS[kind(&o)],
+                "{:<11}{:>6} {:<22}{:<14}{:>7.2}{:>10.0}{:>10.0}{:>9.3}{:>9.3}{:>10.0}{:>9}  {}{}{}{}",
+                super::names::written(o.on), v.works.0, good(v.good), world.board().towns[v.town].name, o.daring.hopes, o.daring.plain, o.outlay, price, each, v.earns, format!("{:?}", v.state), KINDS[kind(&o)],
                 o.daring.counts_on.map_or(String::new(), |g| format!(" ({})", good(g))), s.failed.first().map_or(String::new(), |d| format!(", ruined {}", d.year())),
                 if v.beside.is_empty() { String::new() } else { format!("; under its roof {}", v.beside.iter().map(|r| facts.recipes[*r].name.as_str()).collect::<Vec<_>>().join(", ")) }
             );
@@ -145,8 +150,11 @@ fn run(args: &mut Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Why a building stopped the last time, and for want of what.
+type Reasons = BTreeMap<ProjectId, (String, Option<GoodId>)>;
+
 /// What became of the plans for works that have never opened: whether the list ever filled, and how the builders are getting on.
-fn where_they_are(world: &World, was: &[Venture], from: Day) {
+fn where_they_are(world: &World, was: &[Venture], from: Day, reasons: &Reasons) {
     let (board, day) = (world.board(), world.today());
     let mut of: BTreeMap<WorksId, Vec<ProjectId>> = BTreeMap::new();
     for (id, p) in board.projects.iter().filter(|(_, p)| matches!(p.what, ProjectWhat::Plant { .. })) {
@@ -158,10 +166,21 @@ fn where_they_are(world: &World, was: &[Venture], from: Day) {
     println!("Of all of them the list never filled for {gone}, and is open for {}; with the builders:", none.count() - gone);
     println!("  {:<12}{:>8}{:>10}{:>12}{:>12}{:>10}", "", "plants", "years", "bill", "spent", "done");
     for state in [ProjectState::Finished, ProjectState::Rising, ProjectState::Waiting, ProjectState::Stopped, ProjectState::GivenUp] {
-        let these: Vec<&board::ProjectLine> = new.iter().filter_map(|v| of.get(&v.works)).flatten().map(|p| &board.projects[*p]).filter(|p| p.state == state).collect();
+        let ids: Vec<ProjectId> = new.iter().filter_map(|v| of.get(&v.works)).flatten().copied().filter(|p| board.projects[*p].state == state).collect();
+        let these: Vec<&board::ProjectLine> = ids.iter().map(|p| &board.projects[*p]).collect();
         if these.is_empty() { continue; }
         let mean = |x: &dyn Fn(&board::ProjectLine) -> f64| these.iter().map(|p| x(p)).sum::<f64>() / these.len() as f64;
         println!("  {:<12}{:>8}{:>10.1}{:>12.0}{:>12.0}{:>10.2}", format!("{state:?}"), these.len(), mean(&|p| (if state == ProjectState::Finished { p.ready } else { day }).years_since(p.since)), mean(&|p| p.bill.to_f64()), mean(&|p| p.spent.to_f64()), mean(&|p| p.share_done as f64));
+        if !matches!(state, ProjectState::Stopped | ProjectState::GivenUp) { continue; }
+        let (mut why, mut goods): (BTreeMap<&str, u32>, BTreeMap<GoodId, u32>) = Default::default();
+        for (word, good) in ids.iter().filter_map(|p| reasons.get(p)) {
+            *why.entry(word).or_default() += 1;
+            if let Some(g) = good { *goods.entry(*g).or_default() += 1; }
+        }
+        let mut goods: Vec<(u32, GoodId)> = goods.into_iter().map(|(g, n)| (n, g)).collect();
+        goods.sort_by(|a, b| b.cmp(a));
+        println!("               {}", why.iter().map(|(w, n)| format!("{w} {n}")).collect::<Vec<_>>().join(", "));
+        println!("               for want of: {}", goods.iter().take(12).map(|(n, g)| format!("{} {n}", world.facts().goods[*g].name)).collect::<Vec<_>>().join(", "));
     }
 }
 

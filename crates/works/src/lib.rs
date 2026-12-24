@@ -207,7 +207,8 @@ impl Works {
                 let steps: Vec<String> = p.before.iter().map(|s| format!("{} of size {:.3}{}", look.facts.builds[s.build].name, s.size, if s.town == town { String::new() } else { format!(" for {} in {}", name(s.good), look.board.towns[s.town].name) })).collect();
                 format!("PAYS: {} of size {:.3}, {:.1} a year at {:.3} for {:.3}, bill {:.0}, back {:.3}, after {:.0} months, {:.0} hands{}", look.facts.builds[p.build].name, p.size, p.makes, p.price_left, p.each, p.outlay(), p.back, p.months, p.hands, if steps.is_empty() { String::new() } else { format!(", and {}", steps.join(", ")) })
             });
-            out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
+            let dear = found::dearest(look, town, t.recipe);
+            out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary, of that {dear}; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
         }
         out
     }
