@@ -216,6 +216,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     c.rate += (wants - c.rate) * moves;
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
+    let had = c.claim;
     c.claim = if of_wish > 0.0 {
         // Out of the taxes, some of it each month; and what lies idle in the chest of the government goes to
         // what the law has ordered before it goes to anything else. Each town has its turn on a day of its
@@ -227,6 +228,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     } else {
         0.0
     };
+    // The next town that meets this month finds so much less lying idle.
+    s.hall.laid_by = (s.hall.laid_by + c.claim - had).max(0.0);
     build::asks_for_less(&mut c.hall, look, c.claim);
     let begins = build::start(&mut c.hall, look, tray, force, &reach, c.claim);
     let me = Party::Council(t);
@@ -240,6 +243,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
             // What is kept for the next house comes in one sum on the day it is begun, and what one that is
             // going up still wants goes to the builders themselves, a part of it each month.
             let held = if begins { std::mem::take(&mut c.claim) } else { 0.0 };
+            s.hall.laid_by = (s.hall.laid_by - held).max(0.0);
             s.slips.pay(tray, look.day, Party::State, [theirs, purse], (c.grant - kept - rest) * month * s.able + held, Why::PublicPay, 0.0);
             if let Some((project, _)) = wanting.filter(|_| rest > 0.0)
                 && let Some(builders) = look.books.purses_of(Party::Project(project)).first()
@@ -288,6 +292,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         c.hall.chores.clear();
         c.rate = 0.0;
         c.grant = 0.0;
+        c.claim = 0.0;
         c.shown = Shown::default();
     }
     tray.tell(board::Happening {

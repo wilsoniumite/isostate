@@ -148,13 +148,16 @@ pub(crate) fn wanting(hall: &Hall, look: &Look) -> Option<(ProjectId, f64)> {
     Some((id, (line.bill.to_f64() - line.spent.to_f64() - has).max(0.0)))
 }
 
-/// Is there enough in the chest to begin, with what the government holds ready for it? Then a place is found
-/// and the work is handed on.
+/// Is there enough in the chest to begin, with what the government holds ready for it (`held`)? Then a place is
+/// found and the work is handed on.
 pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InForce, reach: &Reach, held: f64) -> bool {
     let (Some(town), Some(purse)) = (hall.town, hall.purse) else { return false };
     let Some(wish) = hall.wish.clone().filter(|_| hall.rising.is_none()) else { return false };
-    // What the next weeks need stays in the chest, but for what was laid by for this.
-    let spare = (hall.coin(look) - hall.need / 12.0 * look.given(&IN_HAND) / 2.0).max(hall.laid_by.min(hall.coin(look))).max(0.0) + held;
+    // What the next weeks need stays in the chest, but for what was laid by for this. What the government has
+    // laid by is for the houses that the law has ordered of the towns, and not for one of its own.
+    let weeks = hall.need / 12.0 * look.given(&IN_HAND) / 2.0;
+    let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (hall.coin(look) - weeks).max(hall.laid_by.min(hall.coin(look))) };
+    let spare = there.max(0.0) + held;
     if spare < wish.cost * look.given(&PUT_UP) { return false; }
     let (what, plot, cost, why) = match wish.what {
         Wished::House { service, build, size } => {
@@ -198,7 +201,7 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     })));
     hall.rising = Some((Wish { cost, ..wish }, look.day));
     hall.wish = None;
-    hall.laid_by = 0.0;
+    if hall.who != Party::State { hall.laid_by = 0.0; }
     true
 }
 

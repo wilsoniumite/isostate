@@ -31,8 +31,9 @@ pub(crate) struct Hall {
     pub posts: Vec<Post>,
     pub wish: Option<Wish>,
     pub rising: Option<(Wish, Day)>,
-    /// Pounds in the chest that are laid by for what it wishes for or has rising. Nobody is hired with
-    /// them, and they lower no rate.
+    /// Pounds in the chest that are laid by for what it wishes for or has rising; and of the government, for
+    /// the houses that the law has ordered of the towns ([`crate::council::Council::claim`]). Nobody is hired
+    /// with them, they lower no rate and no tax, and no loan is paid back with them.
     pub laid_by: f64,
     /// What it sold in the last thirty days, gliding.
     pub sold: Vec<(GoodId, f64)>,

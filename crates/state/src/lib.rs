@@ -226,7 +226,7 @@ impl State {
             if let Some(h) = self.hall_of(r.from) {
                 h.spent.add(why, pounds);
                 // What it puts into its own building comes out of what was laid by for that.
-                if why == Why::Founded { h.laid_by = (h.laid_by - pounds).max(0.0); }
+                if why == Why::Founded && r.from != Party::State { h.laid_by = (h.laid_by - pounds).max(0.0); }
             }
         }
     }
