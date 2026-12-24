@@ -430,14 +430,20 @@ impl<'c> Closing<'c> {
         // Hours of common work in a pound's worth of things here, by last week's page. At
         // the very beginning everything is taken to be work, and each week the ground and
         // the waiting in it drop out a step further down the chain.
+        //
+        // A thing brings along as many hours as there are in what was paid for it, and not all that it would take to make
+        // it here: gravel that is had for a tenth of that holds a tenth of the hours. So there are never more hours in a pound's worth of
+        // anything than a pound pays for. Counted by the measure the hours of what is sold far under its cost went into whatever is made
+        // of it, from there into the mean, and from the mean into everything, more each week and without end.
         let (hours, pounds) = facts.goods.ids().fold((0.0, 0.0), |(h, p), g| {
             let (hours, own) = (town.hours_in(g), town.own(g));
             if hours > 0.0 && own.is_finite() && own > 0.0 { (h + hours / own, p + 1.0) } else { (h, p) }
         });
         let a_pound = if pounds > 0.0 { hours / pounds } else { 1.0 / town.sheet.common };
         let hours_in = |good: GoodId| {
-            let known = town.hours_in(good);
-            if known > 0.0 { known } else { self.had[good.index()].each * a_pound }
+            let (known, own, had) = (town.hours_in(good), town.own(good), self.had[good.index()]);
+            let paid = had.each - had.way;
+            if known > 0.0 && own.is_finite() && own > 0.0 { known / own * paid } else { paid * a_pound }
         };
         let soon = town.within_a_season(&|g| self.made[g.index()].is_some());
         let line = |(made, soon): (&Option<Made>, bool)| {
