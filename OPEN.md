@@ -45,6 +45,11 @@ each in the code first: some were done by their owner in the same hour.
   brings, and no law asks for it (`flue_gas_washing`). It belongs to the laws on foul air. (m) Current that a recipe names itself (`electric_kwh`: light, chemistry, but also the
   sorting machines of a post office) still stops everything: without current a post office of 1950 sends nothing. What hands can go on with is what stands as `power_kwh` and the work of
   helpers.
+* **Where the coin lies** (24 December, `law_and_offices`; `iso-run upheld --purses` prints it; small regions of planets 5 and 7, `--cut 120,160 --before 0`). It is why two families in three have nothing to spare for lessons, or for a
+  doctor. On the first day families, farms and landlords hold three quarters of all coin; three years later 28 in 100 on planet 5 and 20 on planet 7, and six to eight families in ten have less in the purse than a month's bread and rent. 44 and 57 in 100 of all coin lie
+  in the purses of things that are being built, and 32 and 26 with merchants and banks. What is being built is houses: some 12,000 rows of sod houses, log cabins, cottages and houses on posts were begun in the first spring on planet 5
+  and 7,000 on planet 7, and most of them have stood still for 500 to 900 days for want of sawn timber, doors and glass, with as much coin in the purse as they still need. The menders' yards hold another £80,000 to £120,000 on planet 5
+  for orders that they cannot work off. So it is not lenders that are lacking (`coin_at_work`) but boards and nails, and somebody who would not begin a house for which nobody sells a door (treaty 79). `own_roof` changes who builds.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
