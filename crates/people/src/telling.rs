@@ -307,10 +307,6 @@ fn alive(ctx: &Ctx, town: &crate::town::Town, id: TownId) -> Vec<Block> {
     let share = |term: &'static str, value: f64| number(term, value, Unit::Share);
     if town.water > 0.0 { blocks.push(share("people.card.water", town.water)); }
     if town.drains > 0.0 { blocks.push(share("people.card.drains", town.drains)); }
-    // What people here have had of everything that heals, and how much it does.
-    let had = crate::cures::reach_in(ctx, &town.groups);
-    let heals: Vec<(Said, f64)> = ctx.kit.heals.iter().zip(&had).filter(|(_, r)| **r > 0.005).map(|(h, r)| (Said::new("people.good").with(Arg::Good(ctx.kit.goods[*h as usize].good)), *r)).collect();
-    if !heals.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.heals"), parts: heals }); }
     for (s, f) in ctx.look.facts.sicknesses.iter().zip(&town.fevers).filter(|(_, f)| f.now > 0.0) {
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.goes_about"),
@@ -327,7 +323,20 @@ fn alive(ctx: &Ctx, town: &crate::town::Town, id: TownId) -> Vec<Block> {
     if !studies.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.students"), parts: studies }); }
     let [_, away] = crate::studies::counted(ctx, id);
     if away > 0 { blocks.push(number("people.card.away", away as f64, Unit::Count)); }
-    if blocks.len() > 1 { blocks } else { Vec::new() }
+    // How many have had each thing that heals. These are no parts of one whole: somebody may have had
+    // all of them, or none.
+    let had = crate::cures::reach_in(ctx, &town.groups);
+    let heals = ctx.kit.heals.iter().zip(&had).filter(|(_, r)| **r > 0.005).map(|(h, r)| {
+        let name = &ctx.look.facts.goods[ctx.kit.goods[*h as usize].good].name;
+        Block::Fact(Fact { term: Word::from(format!("good.{name}")), value: Value::Number(*r, Unit::Share), parts: Vec::new(), measure: None })
+    });
+    let heals: Vec<Block> = heals.collect();
+    if blocks.len() == 1 { blocks.clear(); }
+    if !heals.is_empty() {
+        blocks.push(Block::Heading(Word::new("people.card.heals")));
+        blocks.extend(heals);
+    }
+    blocks
 }
 
 /// A trade in the region: who has it, who learns it, and where it pays.

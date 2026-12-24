@@ -9,12 +9,12 @@
 "people.settlers" = "Settlers land at {0}, about {1} a year"
 # {0} how well one lives here, beside the country they leave
 "people.settlers.because" = "A living here is worth {0} of one at home"
-# {0} the town
+# {0} the town, {1} the sickness
 "people.sickness" = "{1} in {0}"
 # {0} people to a square kilometre of built ground
-"people.sickness.water" = "Foul water, and {0} people crowded together"
-"people.sickness.crowded" = "It came along the road, and {0} people live crowded together"
-"people.sickness.began" = "It began here, where {0} people live crowded together"
+"people.sickness.water" = "Foul water, and people crowded together, {0}"
+"people.sickness.crowded" = "It came along the road, and people live crowded together, {0}"
+"people.sickness.began" = "It began here, where people live crowded together, {0}"
 # {0} the town, {1} people
 "people.hunger" = "Hunger in {0}: {1} people have less than a body needs"
 # {0} the food most bought, {1} its price beside the usual
@@ -167,7 +167,7 @@
 
 "people.lives.study" = "At a university"
 "tip.people.lives.study" = "Young people who live in the town where they study, on what comes from home and what the law adds to it. Afterwards they are engineers, doctors or chemists, and take a place where one pays."
-"people.graduate" = "{0} finish their studies in {2} and are ready to work as {1}"
+"people.graduate" = "{0} {0|student|students} in {2} {0|has|have} finished, for work as {1}"
 "people.graduate.stays" = "They stay in {0}, where they know people"
 "people.graduate.home" = "They go home to {0}"
 "people.graduate.elsewhere" = "They live best in {0}"
