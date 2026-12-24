@@ -190,7 +190,7 @@ impl Part for Banks {
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
 
         // Each bank counts on a weekday of its own, and on that day it asks what is too large for others.
-        let large = if self.banks.rows().iter().any(|b| b.gone.is_none() && b.counts_today(look)) { together::large(look) } else { Vec::new() };
+        let large = if self.banks.rows().iter().any(|b| b.gone.is_none() && b.door == Door::Open && b.counts_today(look)) { together::large(look) } else { Vec::new() };
         let (waiting, hurt) = (&self.waiting, self.hurt.as_slice());
         let late = on_trust::late(look);
         let trays: Vec<Tray> = self
