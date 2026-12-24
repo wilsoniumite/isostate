@@ -6,11 +6,11 @@ Stella, start here. This is the study you asked for on 23 December: the game abo
 >
 > 1. **[Click the sketch](sketch/the-marlows.html)** (one file, open it in a browser). Five minutes.
 > 2. **[What you played](15-what-you-played.md).** The new loop. You see something that pays for nobody else, and with what only your family can do, you make it pay. What you have done by hand, your family learns to do without you.
-> 3. Then whichever you like: [what only you can see](16-what-only-you-can-see.md) (fourteen great gifts, forty smaller ones), [building and owning](17-building-and-owning.md), [habits of the house](18-habits-of-the-house.md), [laws and towns](19-laws-and-towns.md), [every screen](20-every-screen.md), [the others, and how you lose](21-the-others-and-losing.md). They lean on [the people](13-the-people.md) and [getting ahead](14-getting-ahead.md).
+> 3. Then whichever you like: [what only you can see](16-what-only-you-can-see.md) (fourteen great gifts, forty smaller ones), [building and owning](17-building-and-owning.md), [habits of the house](18-habits-of-the-house.md), [laws and towns](19-laws-and-towns.md), [every screen](20-every-screen.md), [the others, and how you lose](21-the-others-and-losing.md), and [the first clicks](22-the-first-clicks.md), which came last, after you had tried the sketch. They lean on [the people](13-the-people.md) and [getting ahead](14-getting-ahead.md).
 >
 > What you said while playing is all in [the notes](notes/stella-at-the-table.md), and [the evening](table/evenings/4-stella.md) is written up.
 >
-> **Everything below, and pages 1 to 12, is the study as it was before that evening.** It is kept as a quarry. Where it differs from pages 13 to 21, those are right.
+> **Everything below, and pages 1 to 12, is the study as it was before that evening.** It is kept as a quarry. Where it differs from pages 13 to 22, those are right.
 
 ## What it is
 

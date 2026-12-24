@@ -163,7 +163,7 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
     let months = calendar::DAYS_IN_YEAR as f64 / 30.0;
     // What grows. A good that no recipe makes can come from nowhere else.
     let mut grown: BTreeSet<GoodId> = all.crops.iter().flat_map(|c| c.1.gives.iter().map(|g| g.0)).collect();
-    grown.extend(all.herds.iter().flat_map(|h| h.1.gives.iter().chain(&h.1.killed).map(|g| g.0).chain([h.1.good])));
+    grown.extend(all.herds.iter().flat_map(|h| h.1.leaves().chain([h.1.good])));
     let from_land = |g: GoodId| grown.contains(&g) || all.find.made_by.get(g).is_none_or(|r| r.is_empty());
 
     // Out of works and into them.

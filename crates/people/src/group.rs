@@ -2,7 +2,8 @@
 //! the same time, with one purse between them. People are counted inside it by sex and by
 //! the year they were born in, so nobody has to be made a year older on any day.
 
-use crate::kit::Kit;
+use crate::cures::Healed;
+use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
 use crate::own::Own;
 use base::*;
@@ -173,11 +174,14 @@ pub(crate) struct Group {
     pub school: f32,
     /// The age to which it means to keep its children at school.
     pub school_to: f32,
-    /// Months of schooling to be bought in a year, and the share that was had lately.
-    pub school_need: f32,
-    pub school_got: f32,
+    /// By level of school: months of it to be bought in a year, and the share that was had lately.
+    pub school_need: [f32; LEVELS],
+    pub school_got: [f32; LEVELS],
     /// Months bought since its people were last counted.
-    pub school_had: f32,
+    pub school_had: [f32; LEVELS],
+    /// Of students: months at a university that are paid for and not yet shared out among them
+    /// ([`crate::studies`]).
+    pub places: f32,
 
     pub purse: Option<PurseId>,
     pub store: Option<StoreId>,
@@ -211,6 +215,8 @@ pub(crate) struct Group {
     pub mouths: f32,
     pub wants: Vec<WantNow>,
     pub slots: Vec<Slot>,
+    /// What it has had of everything that heals, by place in `Kit::heals`.
+    pub healed: Vec<Healed>,
     /// Share of its homes in which each gate is open, by place in `Kit::gates`.
     pub gates: Vec<f32>,
 
@@ -282,9 +288,10 @@ impl Group {
             learnt: [1.0; 2],
             school: 0.0,
             school_to: 0.0,
-            school_need: 0.0,
-            school_got: 0.0,
-            school_had: 0.0,
+            school_need: [0.0; LEVELS],
+            school_got: [0.0; LEVELS],
+            school_had: [0.0; LEVELS],
+            places: 0.0,
             purse: None,
             store: None,
             savings: Vec::new(),
@@ -305,6 +312,7 @@ impl Group {
             mouths: 0.0,
             wants: vec![WantNow::default(); kit.wants.len()],
             slots: vec![Slot::default(); kit.slots.len()],
+            healed: vec![Healed::default(); kit.heals.len()],
             gates: vec![0.0; kit.gates.len()],
             able: Able::default(),
             jobs: Vec::new(),

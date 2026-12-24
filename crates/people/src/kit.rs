@@ -8,6 +8,13 @@ use base::*;
 use board::LivesOn;
 use facts::{Catalogue, RoomKind, Task, Travels, Ware};
 
+/// Levels of school. What a child of six needs a widow can teach in her kitchen; at twelve it takes
+/// somebody who went on himself; and at the last they go away from home.
+pub(crate) const LEVELS: usize = 3;
+pub(crate) const FIRST: usize = 0;
+pub(crate) const HIGH_SCHOOL: usize = 1;
+pub(crate) const STUDY: usize = 2;
+
 /// A place in a list that is not there.
 pub(crate) const NONE: u16 = u16::MAX;
 
@@ -40,7 +47,11 @@ pub(crate) struct Kit {
     pub care: Option<usize>,
     pub pleasure: Option<usize>,
     pub home_things: Option<usize>,
-    pub schooling: Option<u16>,
+    /// What each level of school is sold as, by place in `goods`: the first letters, the high
+    /// school, the university.
+    pub schools: [Option<u16>; LEVELS],
+    /// Places in `goods` of everything that heals: hours of whoever does, and cures.
+    pub heals: Vec<u16>,
     /// Whoever is hired to carry and dig: the work anybody can do.
     pub common: Option<TradeId>,
     /// Work on the land.
@@ -122,6 +133,12 @@ pub(crate) struct HomeGood {
     pub burns: bool,
     pub novelty: bool,
     pub phase: u32,
+    /// For a cure: how much of it is of any use, and who has to give it. It serves no want on the
+    /// shelf ([`crate::cures`]).
+    pub cure: Option<CureKit>,
+    /// Hours of a nurse that one measure of what heals counts for, and its place in [`Kit::heals`].
+    pub heals_by: f64,
+    pub heal: Option<u16>,
     /// Tonnes of one measure on a cart. Nought for what walks, or comes by wire or pipe.
     pub tonnes: f64,
     /// Hours of hands at home before a measure of it can be eaten: corn that has to be ground.
@@ -130,10 +147,15 @@ pub(crate) struct HomeGood {
     pub grown: bool,
 }
 
+/// Measures a year for each person of which anybody has a use, hours of whoever gives it a year
+/// for each, and years for which it holds.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CureKit { pub a_head: f64, pub by: Option<f64>, pub keeps: f64 }
+
 /// What one measure of a good weighs for whoever has to fetch it from town.
 pub(crate) fn on_a_cart(g: &facts::Good) -> f64 {
     match g.travels {
-        facts::Travels::OnFoot | facts::Travels::Never | facts::Travels::Wire | facts::Travels::Pipe => 0.0,
+        facts::Travels::OnFoot | facts::Travels::Never | facts::Travels::Wire | facts::Travels::Pipe | facts::Travels::Signal => 0.0,
         _ => g.weight_t.max(0.0),
     }
 }
@@ -152,6 +174,8 @@ pub(crate) struct TradeKit {
     pub lives: LivesOn,
     pub school: f64,
     pub work: f64,
+    /// Of the years at school, those at a university.
+    pub study: f64,
     pub strength: f64,
     pub at_home: bool,
     /// Learnt in weeks, by anybody.
@@ -193,8 +217,9 @@ impl Kit {
             .collect();
 
         // Whatever serves a want, whatever such a thing uses up or needs first, and schooling.
-        let school = all.good("schooling");
+        let schools = ["schooling", "high_schooling", "study"].map(|name| all.good(name));
         let home_things = all.want("home_things");
+        let care = all.want("care");
         let mut wanted = vec![false; all.goods.len()];
         // Corn that has to be ground is food too, to whoever has a quern and the hours for it. It
         // is seldom worth them while a mill grinds near by, and it is all there is when none does.
@@ -216,7 +241,7 @@ impl Kit {
         for (g, _) in all.crops.iter().flat_map(|(_, c)| &c.gives).chain(all.herds.iter().flat_map(|(_, h)| h.gives.iter().chain(&h.killed))) { grown[g.index()] = true; }
         for (_, h) in all.herds.iter() { grown[h.good.index()] = true; }
         for (id, g) in all.goods.iter() {
-            if g.serves.is_empty() && Some(id) != school && ground[id.index()].is_none() {
+            if g.serves.is_empty() && !schools.contains(&Some(id)) && ground[id.index()].is_none() {
                 continue;
             }
             wanted[id.index()] = true;
@@ -229,13 +254,18 @@ impl Kit {
         }
         let mut at = vec![NONE; all.goods.len()];
         let mut goods: Vec<HomeGood> = Vec::new();
+        let mut heals: Vec<u16> = Vec::new();
         let keeps_from = 1.0 - maths::exp(maths::ln(0.5) / givens.get(&FRESH_DAYS).max(0.1));
         for (id, g) in all.goods.iter().filter(|(id, _)| wanted[id.index()]) {
             at[id.index()] = goods.len() as u16;
-            let (serves, by_hand) = match &ground[id.index()] {
+            let (mut serves, by_hand) = match &ground[id.index()] {
                 Some((serves, hours)) => (serves.clone(), *hours),
                 None => (g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect(), 0.0),
             };
+            let heals_by = g.serves.iter().find(|s| Some(s.0) == care).map_or(0.0, |s| s.1);
+            if g.cure.is_some() { serves.clear(); }
+            let heal = (heals_by > 0.0).then_some(heals.len() as u16);
+            if heal.is_some() { heals.push(goods.len() as u16); }
             // Which of several wants it is bought for shows in what each costs in a town. A
             // first guess: where one measure counts for most beside all that is enough.
             let counts = |&(w, much): &(usize, f64)| much * all.wants[WantId::new(w)].weight / all.wants[WantId::new(w)].enough.max(1e-9);
@@ -262,6 +292,9 @@ impl Kit {
                 burns: g.burns.is_some(),
                 novelty: g.novelty,
                 phase: (g.key.0 >> 17) as u32,
+                cure: g.cure.map(|c| CureKit { a_head: c.a_head, by: c.by.map(|b| b.1), keeps: c.keeps_years.max(0.02) }),
+                heals_by,
+                heal,
                 tonnes: on_a_cart(g),
                 by_hand,
                 grown: grown[id.index()],
@@ -337,6 +370,7 @@ impl Kit {
                 },
                 school: t.school_years,
                 work: t.work_years,
+                study: t.study_years,
                 strength: t.strength,
                 at_home: t.at_home,
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
@@ -365,7 +399,8 @@ impl Kit {
             care: want("care"),
             pleasure: want("pleasure"),
             home_things: want("home_things"),
-            schooling: school.map(|g| at[g.index()]),
+            schools: schools.map(|s| s.map(|g| at[g.index()])),
+            heals,
             wants,
             goods,
             at,
@@ -384,6 +419,8 @@ impl Kit {
         }
     }
 
+    /// Which level of school a good is, if it is one.
+    pub fn level(&self, h: usize) -> Option<usize> { self.schools.iter().position(|s| *s == Some(h as u16)) }
     pub fn place(&self, good: GoodId) -> Option<usize> {
         match self.at.get(good.index()) {
             Some(&h) if h != NONE => Some(h as usize),

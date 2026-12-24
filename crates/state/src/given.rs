@@ -41,6 +41,8 @@ base::givens! { pub GIVENS:
     ENTERS = 0.3, "share", Chosen, "a guess: few go in, which is what it was for";
     /// Where a child's schooling begins.
     SCHOOL_FROM = 6.0, "years", Chosen, "the act of 1870 said five; `people` sends them at six";
+    /// The age from which it takes a high school.
+    HIGH_FROM = 12.0, "years", Chosen, "`people` sends them there from twelve";
     /// Years at a university, and years somebody works afterwards.
     STUDIES = 4.0, "years", Unchecked, "three to seven";
     WORKS_ON = 40.0, "years", Unchecked, "from twenty-two to sixty-two";

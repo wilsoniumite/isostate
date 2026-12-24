@@ -24,6 +24,9 @@ pub(crate) enum PassWhy {
     Rests,
     LivesOnOwn,
     MovedAway,
+    /// To a university, and from there to wherever they take a place.
+    Studies,
+    Graduates,
     /// The land they live on sells in another town now.
     District,
     /// Only things pass: to those who come after.
@@ -175,11 +178,12 @@ struct Like {
     grew: bool,
     since: Day,
     school_to: f32,
-    school_got: f32,
+    school_got: [f32; crate::kit::LEVELS],
     gates: Vec<f32>,
     other: Option<TradeId>,
     wants: Vec<WantNow>,
     heads: f32,
+    healed: Vec<crate::cures::Healed>,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -247,11 +251,13 @@ impl People {
             other: f.other,
             wants: f.wants.clone(),
             heads: f.heads() as f32,
+            healed: f.healed.clone(),
         });
         let Some(g) = self.group_mut(id) else { return id };
         let (old, new) = (g.heads() as f32, p.heads() as f32);
         let part = if old + new > 0.0 { new / (old + new) } else { 1.0 };
         if let Some(like) = like {
+            crate::cures::blend(&mut g.healed, &like.healed, part);
             if old <= 0.0 {
                 (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
                 (g.school_to, g.school_got, g.gates, g.other) = (like.school_to, like.school_got, like.gates, like.other);
@@ -294,7 +300,7 @@ impl People {
         let town = self.towns.get(kind.town.index())?;
         town.groups
             .iter()
-            .filter(|g| g.id != not && g.kind.born > kind.born - GENERATION_DECADES && g.grown_ups() > 0)
+            .filter(|g| g.id != not && g.kind.born > kind.born - GENERATION_DECADES && g.grown_ups() > 0 && g.kind.lives != LivesOn::Study)
             .min_by_key(|g| {
                 let far = (g.kind.born - kind.born).unsigned_abs() as u32;
                 ((g.kind.lives != kind.lives) as u32 * 40 + (g.kind.trade != kind.trade) as u32 * 20 + far, g.id)
@@ -311,14 +317,15 @@ impl People {
             for p in out.passes {
                 self.pass(look, kit, p, tray);
             }
+            for g in out.going {
+                self.go_to_study(look, kit, g, tray);
+            }
             for id in out.folds {
                 self.fold(look, id, tray);
             }
-            for (town, strength) in out.fevers {
+            for (town, which, strength) in out.fevers {
                 let t = &mut self.towns[town.index()];
-                if t.fever <= 0.0 && !t.gone {
-                    t.fever = strength;
-                }
+                if let Some(f) = t.fevers.get_mut(which).filter(|f| f.now <= 0.0 && !t.gone) { f.now = strength; }
             }
         }
     }
@@ -337,7 +344,7 @@ impl People {
         } else {
             self.join(look, kit, &p, tray)
         };
-        if p.why == PassWhy::MovedAway && home != p.to.town {
+        if matches!(p.why, PassWhy::MovedAway | PassWhy::Studies | PassWhy::Graduates) && home != p.to.town {
             let n = p.heads() as f64;
             let (from, into) = (&mut self.towns[home.index()], p.to.town);
             from.counted.add(Turn::Left, n);
@@ -353,7 +360,7 @@ impl People {
         if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
         if to != p.from && (p.coin.is_some() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
             let why = match p.why {
-                PassWhy::Inherits | PassWhy::LeftHome => Why::Inherited,
+                PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
                 _ => Why::Moved,
             };
             self.wills.push(Will { from: p.from, to, coin: p.coin, deals: p.deals, houses: p.houses, homes: p.homes, why });
@@ -426,7 +433,8 @@ impl People {
             let far = (k.born - kind.born).unsigned_abs() as u32 * if k.born >= kind.born { 1 } else { 2 };
             ((k.lives != kind.lives) as u32 * 40 + (k.trade != kind.trade) as u32 * 20 + far, id)
         };
-        let here = self.towns[kind.town.index()].groups.iter().filter(|g| g.id != id).min_by_key(|g| near(g.kind, g.id)).map(|g| g.id);
+        // A family does not move in with students.
+        let here = self.towns[kind.town.index()].groups.iter().filter(|g| g.id != id && g.kind.lives != LivesOn::Study).min_by_key(|g| near(g.kind, g.id)).map(|g| g.id);
         let into = here.or_else(|| {
             // The last of a town. While they live they stay; what they leave goes to
             // somebody of their kind elsewhere.
@@ -458,6 +466,7 @@ impl People {
             ] {
                 blend(mean, new, part);
             }
+            crate::cures::blend(&mut g.healed, &old.healed, part);
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
         }
@@ -481,6 +490,7 @@ impl People {
         g.week.add(&old.week);
         g.last_coin += old.last_coin;
         g.carried_t += old.carried_t;
+        g.places += old.places;
         g.owns |= old.owns;
         g.recount = true;
         g.touched = look.day;
@@ -550,7 +560,7 @@ impl People {
             if from == to || self.towns.get(from.index()).is_none_or(|t| t.gone) || self.towns.get(to.index()).is_none_or(|t| t.gone) {
                 continue;
             }
-            let out = look.board.towns.get(from).map_or([0.0; 6], |t| t.out);
+            let out = look.board.towns.get(from).map_or([0.0; board::LIVINGS.len()], |t| t.out);
             // The board may count the tract with either town already.
             let farms = m.hands / hands[from.index()].max(m.hands).max(1e-9);
             let live_out = |of: &[LivesOn]| -> f64 { self.towns[from.index()].groups.iter().filter(|g| of.contains(&g.kind.lives)).map(|g| g.heads() as f64 * out[g.kind.lives as usize] as f64).sum() };

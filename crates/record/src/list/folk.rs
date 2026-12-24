@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*, WHOLE};
-use board::{GroupLine, LivingLine, LivesOn, Who};
+use board::{GroupLine, LivingLine, Who};
 use books::Why;
 use facts::Ware;
 
@@ -43,6 +43,9 @@ pub(super) const LIST: &[Measure] = &[
     // How well a living here compares with elsewhere: what people move by.
     Measure::new("good_life", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.good_life))),
     Measure::new("hungry", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| (l.hungry > 0).then_some(l.hungry as f64))).nought(),
+    // Students who live in a town, and the children of a town who study elsewhere.
+    Measure::new("students", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.students as f64))).nought(),
+    Measure::new("away", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.away as f64))).nought(),
     Measure::new("schooled", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.schooled as f64))),
     // ------------------------------------------------------------ work
     Measure::new("at_work", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| by_town(s, put, &sum_groups(s, |g| g.at_work as f64))),
@@ -171,7 +174,7 @@ fn idle(looking: Option<f32>, at_work: Option<f32>) -> Option<f32> {
 /// Sums over the groups of a town that live on the same: `of` gives an amount and what it
 /// is to be divided by, or nought if it is a sum.
 fn kinds(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> (f64, f64)) {
-    const KINDS: usize = 6;
+    const KINDS: usize = board::LIVINGS.len();
     let mut sums = vec![(0.0, 0.0, false); s.board.towns.len() * KINDS];
     for (_, g) in alive(s) {
         let Some(sum) = sums.get_mut(g.town.index() * KINDS + g.lives_on as usize) else { continue };
@@ -184,11 +187,11 @@ fn kinds(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> (f64, f64)) {
 }
 
 fn public(s: &Sight, put: Put, counts: impl Fn(&board::PaidLine) -> bool, whose: impl Fn(&board::PaidLine) -> Who) {
-    let mut sums = [0.0f64; 6];
+    let mut sums = [0.0f64; board::LIVINGS.len()];
     for l in s.board.paid.iter().filter(|l| counts(l)) {
         if let Who::People(k) = whose(l) { sums[k as usize] += l.coin.to_f64() * MONTHS_A_YEAR; }
     }
-    for k in [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings] {
+    for k in board::LIVINGS {
         put(At::Living(WHOLE, k as u8), sums[k as usize] as f32);
     }
 }

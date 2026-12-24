@@ -35,6 +35,8 @@ base::givens! { pub GIVENS:
     CUSHION_YEARS = 0.5, "years", Chosen, "a guess: a winter without work";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
+    /// What people ask a year for coin that they put into farmland, beside what they ask of a venture.
+    GROUND_ASKS = 0.45, "ratio", Unchecked, "English land sold for twenty to thirty years' rent while a trader asked ten in a hundred: design page 11, what ten in a hundred does to things that last";
     /// Years over which a purse that is too full or too thin is brought back to what it should be.
     CATCH_UP_YEARS = 1.5, "years", Chosen, "a guess: quick enough to matter, slow enough not to swing";
     /// How much of the way to a new worth of a coin a group goes each time it reckons.
@@ -185,6 +187,12 @@ base::givens! { pub GIVENS:
     TAKES_UP_AT = 14.0, "years", Unchecked, "the usual age of apprentices, from memory";
     /// The age at which school begins.
     SCHOOL_FROM = 6.0, "years", Unchecked, "from memory";
+    /// The age from which somebody has to teach a child who went to a high school himself.
+    HIGH_FROM = 12.0, "years", Unchecked, "from memory: the usual end of the first school, in most countries and centuries";
+    /// How many times as long a learned trade takes beside a master as at a university.
+    BY_A_MASTER = 2.0, "ratio", Chosen, "a guess: surgeons were bound for seven years where a doctor of medicine studied for three or four";
+    /// How much more the town where somebody has studied, or grew up, draws him than any other where he would live as well.
+    KNOWS_PEOPLE = 0.25, "share", Chosen, "a guess: friends, teachers, a first customer";
     /// Months of school in a year.
     SCHOOL_MONTHS = 10.0, "months", Unchecked, "from memory";
     /// The age from which hardly anybody begins a trade that takes more than two years.
@@ -282,12 +290,22 @@ base::givens! { pub GIVENS:
     GROWN_FEEL = 0.45, "share", Chosen, "a guess: they bear both better";
     /// How much of the danger of crowding the old feel, most of whose sicknesses are their own.
     OLD_FEEL = 0.3, "share", Chosen, "a guess";
-    /// The part of it that good water and drains take away.
-    CLEAN_SAVES = 0.8, "share", Chosen, "a guess";
+    /// The part of it that clean water in every house takes away.
+    WATER_SAVES = 0.5, "share", Chosen, "a guess: what goes by the pump is the larger half of it";
+    /// The part that drains under every street take away.
+    DRAINS_SAVES = 0.3, "share", Chosen, "a guess";
+    /// How much of that good comes of water that nobody filters.
+    UNFILTERED = 0.4, "share", Chosen, "a guess: a main from up the river brings less than the pump beside the privy, and London had cholera from it all the same";
     /// The part of all deaths that a nurse and a doctor at hand prevent, beside what ideas do.
     CARE_SAVES = 0.25, "share", Chosen, "a guess; what medicine knows stands with the ideas";
     /// Hours of care a year for each person at which half of that is reached.
     CARE_HOURS = 12.0, "hours", Chosen, "a guess";
+    /// Hours of a doctor or a nurse a year for each person, at home or on a ward, at which nobody is turned away who could be saved by what they know.
+    HEALED_BY_HOURS = 6.0, "hours", Chosen, "from memory: about 2000 each person spent on the mean one day of the year in a hospital bed, with some six hours of nursing, and saw a doctor five times";
+    /// Years over which care that was had still counts.
+    CARE_LASTS = 0.5, "years", Chosen, "a guess: a leg that was set stays set, and next winter's cough is another";
+    /// How many of those who would die of a fever are saved by what cures it.
+    CURED = 0.8, "share", Unchecked, "from memory: one in three died of pneumonia before penicillin, one in twenty after";
     /// Boys among the newborn.
     BOYS = 0.512, "share", Unchecked, "from memory: 105 boys to 100 girls";
     /// Children a couple would like to see grow up, if they cost nothing and life were as it was.
@@ -334,8 +352,6 @@ base::givens! { pub GIVENS:
     FEVER_TRAVELS = 0.35, "a week", Chosen, "a guess";
     /// How much likelier people die while the worst of it lasts.
     FEVER_KILLS = 2.5, "share", Chosen, "a guess: a bad year then has half as many deaths again";
-    /// Years over which a town forgets a fever.
-    IMMUNE_YEARS = 9.0, "years", Chosen, "a guess: until many have been born who never had it";
     /// The part of a town that goes hungry before it is told as news.
     HUNGER_TOLD = 0.08, "share", Chosen, "a guess";
 

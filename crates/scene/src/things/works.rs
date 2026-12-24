@@ -56,6 +56,13 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
     let mut out = Vec::new();
     for wid in here.ix.works_on.get(&id).into_iter().flatten() {
         let w = &sight.board.works[*wid];
+        // What was put into old walls is not seen from outside, but for the light in the windows.
+        if !w.walls.is_empty() {
+            for (build, year, size) in &w.walls {
+                out.push(Wing { build: *build, size: *size as f64, year: *year as i32, state: if w.state == WorksState::Rising { State::Cold } else { state_of(w, here.year) }, recipes: Vec::new(), rising: None, works: Some(w), of: Thing::Works(*wid) });
+            }
+            continue;
+        }
         for (build, year, size) in &w.parts {
             let recipes = w.makes.iter().map(|m| m.recipe).filter(|r| all.recipes.get(*r).is_some_and(|r| r.plant == Some(*build))).collect();
             out.push(Wing { build: *build, size: *size as f64, year: *year as i32, state: state_of(w, here.year), recipes, rising: None, works: Some(w), of: Thing::Works(*wid) });
@@ -63,6 +70,7 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
     }
     for pid in here.ix.rising_on.get(&id).into_iter().flatten() {
         let p = &sight.board.projects[*pid];
+        if out.iter().any(|w| w.works.is_some_and(|w| !w.walls.is_empty())) { continue; }
         if let ProjectWhat::Plant { build, size, recipes, .. } = &p.what {
             out.push(Wing { build: *build, size: *size as f64, year: p.ready.year(), state: State::InUse, recipes: recipes.clone(), rising: Some(seen::done(p.share_done)), works: None, of: Thing::Project(*pid) });
         }

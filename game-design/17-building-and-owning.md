@@ -135,7 +135,7 @@ A great work changes the map for everybody. **It can never become a habit.** Its
 
 The years are my guesses. In the sandbox each comes when its idea does. I count about thirty, your twenty railways among them, and rivals build some.
 
-You click two places and see the line on the ground, with cuttings, locks and bridges, the houses that stand in the way, and the bill. You can pull the line once, through a place you want. No signals, no timetables. **It opens in pieces,** and the first piece earns while the second is dug.
+You click two places and see the line on the ground, with cuttings, locks and bridges, the houses that stand in the way, and the bill. Or you lay it yourself, peg by peg, and watch the viaducts appear with the cost of each stretch ([22](22-the-first-clicks.md)). No signals, no timetables. **It opens in pieces,** and the first piece earns while the second is dug.
 
 In 1770 no box and no lender pays for a whole one. So you dig it in pieces: the first from your box, with one lender if you like, and the next from its tolls. It takes longer, and it is yours to the last lock, tolls and loss. Or the company lays a **list** open for sixty days in the towns along the line. Then it is the company's, and whoever signs owns a part. If too few sign, everybody has their money back, and four towns have laughed at you.
 

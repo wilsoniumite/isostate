@@ -59,12 +59,22 @@ fn new_rounds(s: &mut State, look: &Look) {
     }
 }
 
-/// The students each town would have at a university, if it had one: as many as replace, in
-/// a working life, those who work or are wanted in the learned trades. What is too little
-/// for a university anywhere else goes to the town with most learned people.
+/// The places each town needs at a university. Where there are students that is counted: those who
+/// live there, and those who asked for a place in vain. Beside them stands what a town would have if
+/// it had a university: as many as replace, in a working life, those who work or are wanted in the
+/// learned trades. What is too little for a university anywhere else goes to the town with most
+/// learned people.
 fn students(s: &State, look: &Look) -> Table<TownId, f64> {
     let towns = look.board.towns.len();
     let mut out = Table::filled(towns, 0.0);
+    let place = look.facts.good(crate::services::STUDY).map(|g| look.facts.find.good_ware[g]);
+    for g in look.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == board::LivesOn::Study) {
+        if let Some(n) = out.get_mut(g.town) { *n += (g.women + g.men) as f64; }
+    }
+    if let Some(ware) = place {
+        // Ten months make a year of study, and the board counts by the month.
+        for (t, n) in out.iter_mut() { *n += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64()); }
+    }
     let learned: f64 = s.sums.towns.rows().iter().map(|t| t.learned).sum();
     if learned <= 0.0 { return out; }
     let need = (learned + crate::chores::learned_wanted(look)) * look.given(&STUDIES) / look.given(&WORKS_ON).max(1.0);
@@ -76,10 +86,13 @@ fn students(s: &State, look: &Look) -> Table<TownId, f64> {
         .map(|(t, _)| t)
         .max_by(|a, b| s.sums.town(*a).learned.total_cmp(&s.sums.town(*b).learned).then(b.cmp(a)));
     let Some(first) = first else { return out };
+    let mut would = Table::filled(towns, 0.0);
     for (t, _) in look.board.towns_alive() {
         let here = need * s.sums.town(t).learned / learned;
-        out[if here >= least { t } else { first }] += here;
+        would[if here >= least { t } else { first }] += here;
     }
+    // A town that has students needs no more than they are, and room for one in ten more.
+    for (t, n) in out.iter_mut() { *n = if *n > 0.0 { *n * 1.1 } else { would[t] }; }
     out
 }
 

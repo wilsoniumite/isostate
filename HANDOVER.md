@@ -45,23 +45,25 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: sourced numbers, what only works together, drawn pieces, ground of their own, what the player
-lacks, losses and houses, ways that get built. Their reports are in `.claude/reports/`.
+In: all of the first twelve but water, gas and current. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 01:20 |
+| Piece | Copy | Branch | State at 02:20 |
 |---|---|---|---|
-| the first day | `.claude/worktrees/wf_3f8cbf24-391-1` | `worktree-wf_3f8cbf24-391-1` | second reader |
-| how towns look | `.claude/worktrees/wf_3f8cbf24-391-2` | `worktree-wf_3f8cbf24-391-2` | second reader |
 | water, gas and current | `.claude/worktrees/wf_8456b590-efa-1` | `worktree-wf_8456b590-efa-1` | second reader |
-| what the later centuries bring | `.claude/worktrees/wf_0f7d393b-c64-1` | `worktree-wf_0f7d393b-c64-1` | second reader |
-| land and herds | `.claude/worktrees/wf_2084868e-41c-1` | `worktree-wf_2084868e-41c-1` | second reader |
-| taking up ideas | `.claude/worktrees/wf_f7f2ee84-da3-1` | `worktree-wf_f7f2ee84-da3-1` | builder |
+| taking up ideas | `.claude/worktrees/wf_f7f2ee84-da3-1` | `worktree-wf_f7f2ee84-da3-1` | second reader |
 | work in the fields | `D:/WS/isostate-work/copies/field-work` | `piece/field-work` | builder |
-| money | `D:/WS/isostate-work/copies/money` | `piece/money` | builder |
-| true bills | `D:/WS/isostate-work/copies/true-bills` | `piece/true-bills` | builder |
+| money | `.../copies/money` | `piece/money` | builder |
+| true bills | `.../copies/true-bills` | `piece/true-bills` | builder |
+| the first morning | `.../copies/first-morning` | `piece/first-morning` | builder |
+| a start in a later year | `.../copies/start-later` | `piece/start-later` | builder |
+| harvests | `.../copies/harvests` | `piece/harvests` | builder |
+| lives | `.../copies/lives` | `piece/lives` | builder |
+| households | `.../copies/households` | `piece/households` | builder |
 
-Then, as the pieces they touch come in: `start_later` (after the first day), `harvests` (after land
-and herds), `lives` and `households` (after the first day and later life), `quick`; then the small
-faults in `OPEN.md`, a zoom-out, and `pop_in` last of all. The usual start (twenty unseen years) has to
-be run again once the first day is in: on 24 December it left 87,000 and 118,000 people of 192,700.
+**Release 0.11.0** is prepared by a session of its own (branch `release/0.11.0`, copy
+`D:/WS/isostate-work/copies/release-0.11`). Stella asked for it on 24 December and wants to play. It
+asks her before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old game.
+
+Then: `quick` (speed), row 18 of the roadmap once `start_later` is in, the small faults in `OPEN.md`,
+a zoom-out, and `pop_in` last of all.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.

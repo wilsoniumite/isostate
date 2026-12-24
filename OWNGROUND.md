@@ -49,7 +49,8 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
 - **A move:** those who go leave it to those of the group who stay. When a tract changes market its
   families' part goes with it.
 - **A bad year:** they hire out more; the rent is let down; the hungry sell ground of their own to households
-  with coin and rent it back; who owes for three quarters and has nothing to sell loses a part.
+  with coin and rent it back; who is two quarters behind sells a field (`fields/estates.rs`), to a neighbour
+  who then works it or to somebody in town whose tenant he becomes; who owes for three quarters and has nothing to sell loses a part.
 - **An enclosure:** landlords have seven tenths of the common, the families the rest for their cows.
 - **Free land:** a group with idle hands and food for half a year asks for wild ground (`Call::Claim`).
   `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
