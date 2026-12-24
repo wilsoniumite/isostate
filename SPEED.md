@@ -6,10 +6,10 @@ Measured again on 24 December 2026, with ground of their own, one plan for the f
 
 - **A year of a whole region takes 21 to 29 seconds** on an undisturbed computer, where it took 32 to 60 the same night. That is 1.2 million people in 26 towns. What happens in it is the same to the last bit.
 - **A small region takes 6 to 8 seconds a year** and not 9 to 13. The aim is three, so it is halfway there; a whole region is far from it.
-- **Later years no longer get slower and slower.** The tenth year of a whole region took half as long again as the second. Most of that was one thing: whenever a household died out, every street of the region was asked whose houses stood in it.
+- **Later years no longer get slower and slower.** The tenth year of a whole region took half as long again as the second. Half of that was one thing: whenever a household died out, every street of the region was asked whose houses stood in it.
 - **The wait before a game** is 17 to 22 seconds for a whole region, and was 31. (The making of the planet comes before it, the first time.)
 - **More than sixteen threads help nobody.** The game now takes no more than that for the world. With 47 a year took a quarter longer whenever something else ran on the computer.
-- **What is left** is builders with their twenty thousand plans, then households, then towns.
+- **What is left** is builders with their tens of thousands of plans, then households, then towns.
 
 ## Before and after
 
@@ -49,7 +49,7 @@ It prints what the beginning took, and for each year every step of a day: second
 
 ## Where a year goes now
 
-Whole region, 1751, undisturbed. About 4,000 groups, 900 works, 29,000 tracts, 23,000 plans that are not over, 190,000 promises.
+Whole region, 1751, undisturbed. About 4,000 groups, 900 works, 29,000 tracts, 190,000 promises, and tens of thousands of plans that are not over.
 
 | Step | One thread | before | Eight | before |
 |---|---|---|---|---|
@@ -92,11 +92,11 @@ One commit for each, with its figures. The largest first.
 
 ## What to change, in this order
 
-**1. Builders: twenty thousand plans.** Two fifths of all the work, and three quarters of them only wait for coin. Each adds up its bill twice a week, and again for the loan it asks for. What a plan takes in the next weeks changes only when its stages do: kept with it as two short lists (goods, hours), the bill is one look at the prices for each. *Gives:* by my guess a third of building. Half a day. No history moves. Better still would be to ask why so many plans wait for years; that is for whoever is at money and bills, and not a matter of speed.
+**1. Builders: tens of thousands of plans.** Three tenths of all the work. At the end of 1751 there are 35,500 in a whole region: 5,300 wait to begin, 7,700 rise, and 22,400 stand still. Whether it rises or stands still, each looks every day what is sold today, and adds up its bill once or twice a week, again for the loan it asks for. What a plan takes in the next weeks changes only when its stages do: kept with it as two short lists (goods, hours), the bill is one look at the prices for each. *Gives:* by my guess a third of building. Half a day. No history moves. Why two plans in three stand still is another question, and a larger one than speed.
 
-**2. Share out a town's households.** `people` gives each town to one thread, and the largest has a sixth of the region. The groups of a town look at one shelf and change what stands beside it (`Town::week_of`), so what they share has to be read once and written after them, in batches as `works` does it. *Gives:* a second or two on eight threads and more on sixteen. A day or two, when nobody else is in `people`.
+**2. Share out a town's households.** `people` gives each town to one thread, and towns are of very different size. The groups of a town look at one shelf and change what stands beside it (`Town::week_of`), so what they share has to be read once and written after them, in batches as `works` does it. *Gives:* a second or two on eight threads and more on sixteen. A day or two, when nobody else is in `people`.
 
-**3. Let the land grow a seventh each day,** with a week's weather at once. Growing is a third of `fields`. *Gives:* 2 to 3 seconds of work. Some hours, after `harvests`. Histories move a little, so do it before tuning.
+**3. Let the land grow a seventh each day,** with a week's weather at once. Growing is more than a quarter of `fields`. *Gives:* 2 to 3 seconds of work. Some hours, after `harvests`. Histories move a little, so do it before tuning.
 
 **4. Let what is over leave the lists.** After ten years 28,800 rows for households stand for 4,600, 72,900 for plans for 20,500, and 115,000 for purses for 47,600. Nobody walks through the dead households and plans any more, but the rows are still copied each month, kept each year and written to the disc: 18 MB of a kept year of 164 are the board. After a century it will be ten times that. Promises give their places back (`books::RESTS`); purses, stores and plans could do the same. *Gives:* nothing in 1751, and memory and hitches in a late year. Marks change, because the kept bytes do.
 
@@ -142,4 +142,4 @@ Not mended, because mending them changes history or belongs to somebody else.
 
 - **What a square of ground costs hangs on who asks first** (`ways/src/line/mod.rs`, `Case::price`). Asking at the middle of the square would make it one answer, and the search could then skip all it does in vain.
 - **An edit to a recipe, made after another edit of the same morning,** may be reckoned with the old recipe until the evening (`cost/src/page.rs`, `is_for`). Read in the code, not tried.
-- **Looking for one lane takes 12 thousandths of a second.** In the first January four thousand of them are looked for on one day, which is a stop of six to ten seconds on eight threads and the one thing a player still sees stand still.
+- **Looking for one lane takes 12 thousandths of a second.** In the first January four thousand of them are looked for on one day, which is a stop of six to ten seconds on eight to sixteen threads and the one thing a player still sees stand still.
