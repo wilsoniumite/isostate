@@ -119,9 +119,9 @@ impl Common {
     /// To bring one measure of a good from here to there, by whoever does it best: `worth` is what it fetches there in pounds. None where it
     /// cannot go. Of those who have room today the best, and where nobody has, whoever would be.
     pub fn way(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> Option<Way> {
-        let ways = self.ways(look, from, to, good, worth);
+        let ways = self.by_worth(look, from, to, good, worth);
         let crumb = look.given(&HANDFUL_T) / (self.load_t[good] as f64).max(1e-9);
-        ways.iter().find(|w| w.room >= crumb).or(ways.first()).copied()
+        ways.iter().flatten().find(|w| w.room >= crumb).or(ways[0].as_ref()).copied()
     }
 
     /// Everybody who could take it, the best first.
@@ -129,18 +129,20 @@ impl Common {
     /// Carters of both towns are on that road, and those of the other one go home again, half empty as a rule. So whoever sends
     /// something asks at the inn for them too. On the way home they take a load for less; and where that is
     /// full, or his own carters ask more or have no cart free for weeks, they come for it with an empty one. A letter has to go there first, and a cart to come.
-    pub fn ways(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> Vec<Way> {
+    pub fn ways(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> impl Iterator<Item = Way> { self.by_worth(look, from, to, good, worth).into_iter().flatten() }
+    /// The same as a short row, the empty places last: asked some ten thousand times a day, so it keeps nothing in memory.
+    fn by_worth(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> [Option<Way>; 3] {
         let g = &look.facts.goods[good];
         // What a measure loses in a week on the way or at the inn: whoever has silk there wants it gone sooner than whoever has bricks.
         let loses = worth.max(0.0) * (look.given(&cost::WAITING) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day);
-        let mut all: Vec<Way> = self.way_by(look, from, to, from, good, false, loses).into_iter().collect();
-        if g.travels != Travels::Pipe {
-            all.extend(self.way_by(look, from, to, to, good, true, loses));
-            all.extend(self.way_by(look, from, to, to, good, false, loses));
-        }
+        let theirs = |home: bool| if g.travels == Travels::Pipe { None } else { self.way_by(look, from, to, to, good, home, loses) };
+        let mut all = [self.way_by(look, from, to, from, good, false, loses), theirs(true), theirs(false)];
         let clears = look.given(&CLEARS_DAYS);
         let felt = |w: &Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) + loses * w.weeks + if w.waits > clears { NO_WAY } else { 0.0 };
-        all.sort_by(|a, b| felt(a).total_cmp(&felt(b)));
+        all.sort_by(|a, b| match (a, b) {
+            (Some(a), Some(b)) => felt(a).total_cmp(&felt(b)),
+            (a, b) => b.is_some().cmp(&a.is_some()),
+        });
         all
     }
 
@@ -154,9 +156,10 @@ impl Common {
         let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
         let hauler = self.hauler(by)?;
         let pays = self.pays_t[good] as f64;
-        let inns: Vec<&Inn> = self.inns.get(by).map_or(Vec::new(), |inns| on.iter().filter_map(|on| inns.get(on.0.index())).collect());
+        let said = self.inns.get(by).map_or(&[][..], |inns| inns.as_slice());
+        let inns = || on.iter().filter_map(|on| said.get(on.0.index()));
         // What is asked because carts are short is asked neither of a drover nor for a cart that goes home empty.
-        let dear = inns.iter().fold(1.0, |m: f64, w| m.max(w.dear as f64));
+        let dear = inns().fold(1.0, |m: f64, w| m.max(w.dear as f64));
         let toll = leg.toll as f64;
         if on_foot {
             if home { return None; }
@@ -176,10 +179,10 @@ impl Common {
         // Each place on the cart costs more than the one behind it, and leaves sooner. It waits where most is waiting on its way.
         let (crumb, gives) = (look.given(&HANDFUL_T) / load, places(look));
         let at = |n: usize| {
-            let (wait, room_h) = inns.iter().fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w.wait_days[n] as f64), m.1.min(w.room_h[n] as f64)));
+            let (wait, room_h) = inns().fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w.wait_days[n] as f64), m.1.min(w.room_h[n] as f64)));
             Way { pounds: (tonne * gives[n] + toll) * pays, weeks: (days as f64 + wait + comes) / 7.0, waits: wait, by, home, place: n as u8, room: share * room_h / (hours as f64 * load).max(1e-9), ice: leg.ice }
         };
-        let all: Vec<Way> = (0..PLACES).map(at).collect();
+        let all: [Way; PLACES] = std::array::from_fn(at);
         let felt = |w: &&Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) + loses * w.weeks;
         all.iter().filter(|w| w.room >= crumb).min_by(|a, b| felt(a).total_cmp(&felt(b)).then(a.place.cmp(&b.place))).or(all.last()).copied()
     }

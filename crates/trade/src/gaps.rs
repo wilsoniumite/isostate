@@ -313,7 +313,7 @@ impl House {
             let as_good_as_all = goes.min(b.taken) * look.given(&AS_GOOD_AS_ALL);
             let coin = self.desks[f].open().map_or(0.0, |(purse, _)| look.books.coin(purse).to_f64());
             // What the first has no room for the others may take.
-            let room: f64 = common.ways(look, b.from, b.to, b.good, b.there).iter().filter(|w| w.waits <= look.given(&CLEARS_DAYS) && w.pounds - way.pounds < p.top).map(|w| w.room).sum();
+            let room: f64 = common.ways(look, b.from, b.to, b.good, b.there).filter(|w| w.waits <= look.given(&CLEARS_DAYS) && w.pounds - way.pounds < p.top).map(|w| w.room).sum();
             return if room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };
         }
         if p.top <= costs { return Says::WontLast; }
