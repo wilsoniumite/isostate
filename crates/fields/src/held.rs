@@ -314,8 +314,9 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             }
         }
         s.pens[h] = (s.pens[h] + d.off[h] - d.placed[h]).max(0.0);
-        s.restock[h] = if d.short[h] > 0.0 { (s.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
-        let sold = (s.pens[h] - d.short[h]).max(0.0) * 0.2;
+        let stay = 1.0 - tf.breed[h].sells;
+        s.restock[h] = if d.short[h] > 0.0 { (s.pens[h] * stay / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
+        let sold = (s.pens[h] - d.short[h] * stay).max(0.0) * 0.2;
         s.pens[h] -= sold;
         if tf.kill[h] {
             work(&mut s, BEASTS, sold * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);

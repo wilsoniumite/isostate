@@ -497,6 +497,8 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         out.push((format!("heads.{name}"), heads as f64));
         out.push((format!("heads.{name}.families"), tf.small.heads[h] as f64));
         out.push((format!("rears.{name}"), tf.rears[h] as f64));
+        let b = &tf.breed[h];
+        for (what, x) in [("costs", b.costs), ("hopes", b.hopes), ("worth", b.worth), ("sells", b.sells)] { out.push((format!("breed.{name}.{what}"), x as f64)); }
         // Where most of them stand, in kilometres from the middle, for whoever wants to go and look.
         let on = |i: usize| f.lives[i].herds.iter().filter(|b| b.kind == h as u16).map(|b| b.heads * (1.0 - f.lives[i].away)).sum::<f32>();
         if let Some(i) = (0..f.town_of.len()).filter(|i| f.town_of[*i] == town.0).max_by(|a, b| on(*a).total_cmp(&on(*b)).then(b.cmp(a))).filter(|i| *i < lay.place.len()) {

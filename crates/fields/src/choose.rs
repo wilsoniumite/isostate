@@ -657,7 +657,10 @@ impl Eye<'_> {
         // sold, and the others go to the butcher in their first weeks.
         let rears = gate.tf.rears.get(h).copied().unwrap_or(herd.reared);
         let born = herd.born as f64 * self.look.given(&YOUNG_LIVE) * fit * gate.tf.meat[h] as f64;
-        let sold = gate.sells[herd.good as usize].max(killed);
+        // What a beast will bring that is born this year, and not what one brings today.
+        let (now, breed) = (gate.tf.price(herd.good), gate.tf.breed.get(h).copied().unwrap_or_default());
+        let later = if breed.hopes > 0.0 && now > 0.0 { breed.hopes as f64 / now } else { 1.0 };
+        let sold = (gate.sells[herd.good as usize] * later).max(killed);
         one.gross += born * rears as f64 * sold;
         one.road += born * rears as f64 * gate.way[herd.good as usize];
         one.gross += born * (1.0 - rears as f64) * (dead(&herd.calf) - weight(&herd.calf) * DEAD_WEIGHT * kill).max(0.0);

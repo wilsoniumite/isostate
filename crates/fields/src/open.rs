@@ -393,7 +393,7 @@ impl Country {
                 eaten = (hay * (1.0 - look.given(&STRAW_FED))).min(gives[k as usize]);
                 gives[k as usize] -= eaten;
                 if let Some(s) = straw {
-                    let feeds = lay.rough.iter().find(|f| f.0 == s).map_or(1.0, |f| f.1 as f64);
+                    let feeds = lay.rough.iter().find(|f| lay.goods[f.0 as usize] == s).map_or(1.0, |f| f.1 as f64);
                     used.push((s, hay * look.given(&STRAW_FED) / feeds));
                 }
             }

@@ -1,0 +1,83 @@
+//! To breed or to sell: what a grown young beast is worth in the herd it was born in, and what at the market.
+//!
+//! One sum for every beast, so nothing here names a horse. Whoever has a mare whose foal is grown can keep it, to have more foals of it
+//! in the years to come, or sell it. Kept, it gives what it gives living, and young that are grown after some years; and he
+//! knows that his neighbours are doing the same sum. When a horse costs ten times what it takes to rear one, everybody rears, and by the
+//! time his own foals draw a plough there are many more of them. So he does not count on today's price for them but on what is left of it
+//! by then: what is above the cost of rearing goes as fast as herds can grow. Sold, it brings
+//! today's price today. At a price far above its cost it is sold, and at one that hardly pays the hay it is kept, or not reared.
+//!
+//! What it costs to rear one is hay, corn and hours for the years in which it grows, the wait for them, and the keep of its mother as far as
+//! she does not earn that herself. No two farmers have the same grass and the same patience, so some sell while others keep.
+//!
+//! It used to be asked only how many beasts the grass would feed. Horses paid best at ten times their cost, so everybody meant to
+//! have ten times as many, kept every foal for that, and nobody ever sold one.
+
+use crate::given::*;
+use crate::lay::Lay;
+use crate::prices;
+use crate::town::TownFarm;
+use base::*;
+use board::Look;
+use serde::{Deserialize, Serialize};
+
+/// Pounds for one grown beast of a kind, as the farmers of a town see it. All nought until they have reckoned once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Breed {
+    /// What it costs to have one reared, and what one will bring that is born today.
+    pub costs: f32,
+    pub hopes: f32,
+    /// What one is worth to breed from.
+    pub worth: f32,
+    /// Of those that grow up, the part that is sold though there is grass for more.
+    pub sells: f32,
+}
+
+/// Once a week. `winter` is the part of the year without grass where most beasts stand, and `hay` what the herds would give for a
+/// dry tonne of hay.
+pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64, hay: f64) {
+    let (wage, own, live) = (tf.wage as f64, prices::patience(look, tf.key), look.given(&YOUNG_LIVE));
+    // Hay at no more than the herds would give for it, and grass at what it leaves on the ground.
+    let hay_t = lay.ids.hay.map_or(0.0, |k| tf.price(k)).min(hay.max(0.0));
+    let grass_t = winter * hay_t + (1.0 - winter) * GRASS_IS_HAY * hay_t;
+    let corn_t = lay.corn.iter().map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+    let corn_t = if corn_t.is_finite() { corn_t } else { 0.0 };
+    for (h, herd) in lay.herds.iter().enumerate() {
+        let sum = |list: &[(u16, f32)]| list.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>();
+        let feed = |dry: f64| dry * (herd.grass as f64 * grass_t + (1.0 - herd.grass as f64) * corn_t);
+        let years = look.facts.herds[herd.id].grown_years.max(0.1);
+        let killed = (sum(&herd.killed) - herd.weight as f64 * look.given(&KILL_HOURS) * wage).max(0.0);
+        // Young that are grown in a year for each old one.
+        let born = (herd.born as f64 * live * tf.meat[h] as f64).max(1e-6);
+        let rears = feed((herd.brood / herd.born.max(1e-6) * herd.own) as f64) + herd.hours as f64 * look.given(&REAR_HOURS) * years * wage;
+        let living = sum(&herd.gives) * tf.gives[h] as f64 - herd.hours as f64 * wage - feed(herd.own as f64);
+        let costs = (rears * maths::exp(own * years / 2.0) + (-living).max(0.0) / born).max(killed);
+        let price = prices::now(look, lay, town, tf, herd.good);
+        // How fast herds grow while everybody keeps what is born, and by how much the price falls for that.
+        let falls = (herd.born as f64 * live - 1.0 / herd.life as f64).max(0.0) / look.given(&BEASTS_BEND).max(0.05);
+        let hopes = |after: f64| costs + (price - costs) * maths::exp(-falls * after);
+        // In the herd: what it gives living and its young, and the butcher at the end.
+        let life = herd.life as f64;
+        let (each_year, less_each_year) = (maths::annuity(own, life), maths::annuity(own + falls, life));
+        let grown = maths::exp(-own * years) * (costs * each_year + (price - costs) * maths::exp(-falls * years) * less_each_year) - rears * each_year;
+        let share = if herd.calf.is_empty() { 1.0 } else { tf.rears[h] as f64 };
+        let young = born * (share * grown.max(0.0) + (1.0 - share) * sum(&herd.calf) * each_year);
+        let worth = (living * each_year + young + killed * maths::discount(own, life)).max(killed);
+        let differ = look.given(&BREEDERS_DIFFER);
+        let sells = if price <= 0.0 { 0.0 } else if worth <= 0.0 { 1.0 } else { maths::ease(-differ, differ, maths::ln(price / worth)) };
+        let b = &mut tf.breed[h];
+        let first = b.costs <= 0.0;
+        for (x, now) in [(&mut b.costs, costs), (&mut b.hopes, hopes(years).max(killed)), (&mut b.worth, worth), (&mut b.sells, sells)] {
+            *x = if first { now as f32 } else { *x + (now as f32 - *x) * prices::A_WEEK };
+        }
+    }
+}
+
+/// Grass beside hay of the same weight dry: nobody mows it, but what is eaten there is not made into hay.
+const GRASS_IS_HAY: f64 = 0.3;
+
+/// What is made of a live beast at home: the farmer's own knife. For less than that nobody sells one.
+pub fn under_the_knife(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
+    let killed = |h: &crate::lay::HerdLay| h.killed.iter().map(|(g, n)| tf.price(*g) * *n as f64).sum::<f64>() - h.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
+    lay.herds.iter().filter(|h| h.good == k).map(killed).fold(0.0, f64::max)
+}

@@ -271,6 +271,10 @@ base::givens! { pub GIVENS:
     SHEDS_DIFFER = 0.15, "share", Chosen, "a guess: by so much some farmers feed a pig for less than others";
     /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
+    /// How many times as many beasts are bought when they cost half: at 1 people spend the same on them.
+    BEASTS_BEND = 1.0, "ratio", Chosen, "a guess between bread and cloth: whoever has no horse ploughs with oxen or goes on foot";
+    /// Between which prices beside what a beast is worth in the herd some farmers sell it and others keep it, as a logarithm.
+    BREEDERS_DIFFER = 0.4, "ratio", Chosen, "a guess: half as dear again, and all but a few sell; a third cheaper, and hardly anybody does";
     /// Days in which beasts go to the butcher that eat more than they bring.
     KILLED_OFF_DAYS = 60.0, "days", Chosen, "a guess: a village kills its pigs over a winter and not in a week";
     /// Weeks of corn that lie threshed for the beasts while there is more in the ricks.

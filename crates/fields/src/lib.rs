@@ -26,6 +26,7 @@
 //! | `places` | promises of work, parted when land goes to another market |
 //! | `week` | the town's week: prices, work to come, what to send for |
 //! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
+//! | `breed` | whether a grown young beast stays in the herd or is sold |
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
 //! | `forest` | who holds a wood, and for how long he can wait |
 //! | `dairy` | what is made up at the farm because it would not keep |
@@ -61,6 +62,7 @@
 
 mod almanac;
 mod afield;
+mod breed;
 mod choose;
 mod dairy;
 mod digs;
@@ -241,6 +243,7 @@ impl Fields {
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());
             (tf.rears, tf.churned, tf.land_rent, tf.land_years) = (old.rears.clone(), old.churned.clone(), old.land_rent, old.land_years);
+            tf.breed = old.breed.clone();
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
             // As large a part of its corn as there will stay in the villages here.
             (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);

@@ -613,7 +613,9 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
         let pays = if k.shed { pays } else { pays.min(tf.winters.carries) };
         let want = if !k.shed && pays < 1.0 { h.want * pays } else if pays < 1.0 { (h.want * pays).max(h.want.min(falls / (k.eats * (1.0 - k.grass)).max(1e-3))) } else { h.want };
         let lacks = (want - h.heads).max(0.0);
-        let keep = (born - old).min(lacks / 45.0).max(0.0);
+        // While there is grass for more he keeps his young, as far as they are worth more to breed from than they bring.
+        let sells = tf.breed.get(kind).map_or(0.0, |b| b.sells);
+        let keep = (born - old).min(lacks / 45.0).max(0.0) * (1.0 - sells);
         let restock = |of: &[f32]| of.get(kind).copied().unwrap_or(0.0);
         let [ours, theirs] = [restock(&tf.restock) * (1.0 - cows), restock(&tf.small.restock) * cows];
         let bought = lacks * (ours + theirs);

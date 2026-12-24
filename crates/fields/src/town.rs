@@ -80,6 +80,8 @@ pub struct TownFarm {
     pub kill: Vec<bool>,
     /// By herd: the part of the young that is brought up and not killed in its first weeks.
     pub rears: Vec<f32>,
+    /// By herd: what a grown one is worth in the herd, and which part of the young is sold though there is grass for more.
+    pub breed: Vec<crate::breed::Breed>,
     /// What the herds live on while no grass grows.
     pub winters: crate::winter::Winters,
     /// The part of each thing that would spoil which the farms make up themselves, by its place in
@@ -161,10 +163,9 @@ pub struct TownFarm {
     pub villagers: f32,
     pub heads: Vec<f32>,
     /// Beasts parted with and not yet sold or put to another flock; those that farmers would put on
-    /// their grass and have not got; and pounds that one of them leaves in a year.
+    /// their grass and have not got.
     pub pens: Vec<f32>,
     pub short: Vec<f32>,
-    pub earns: Vec<f32>,
     pub restock: Vec<f32>,
     /// Dry tonnes of what would have spoiled that lie in the troughs.
     pub slops: f32,
@@ -273,6 +274,7 @@ impl TownFarm {
             villagers: 1.0,
             kill: vec![false; lay.herds.len()],
             rears: lay.herds.iter().map(|h| h.reared).collect(),
+            breed: vec![crate::breed::Breed::default(); lay.herds.len()],
             churned: vec![0.0; lay.churns.len()],
             made_worth: vec![0.0; lay.churns.len()],
             fleet: vec![0.0; lay.tool_goods.len()],
@@ -285,7 +287,6 @@ impl TownFarm {
             heads: vec![0.0; lay.herds.len()],
             pens: vec![0.0; lay.herds.len()],
             short: vec![0.0; lay.herds.len()],
-            earns: vec![0.0; lay.herds.len()],
             restock: vec![0.0; lay.herds.len()],
             ripe: vec![0.0; lay.crops.len()],
             ricks: vec![0.0; lay.crops.len()],
@@ -612,13 +613,17 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         // enough.
         let lacks = d.short[h] - tf.pens[h];
         if lacks > 0.0 {
-            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good);
+            // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
+            // the grass the next morning, to be a mare, while the team was sent for again at any price.
+            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize];
             let takes = there.min(lacks).max(0.0);
             eaten.add(good, takes);
             tf.pens[h] += takes;
         }
-        tf.restock[h] = if d.short[h] > 0.0 { (tf.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
-        let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
+        // Some of them are sold though others have grass for them: whoever would breed from one gives less than the market.
+        let stay = 1.0 - tf.breed[h].sells;
+        tf.restock[h] = if d.short[h] > 0.0 { (tf.pens[h] * stay / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
+        let sold = (tf.pens[h] - d.short[h] * stay).max(0.0) * 0.2;
         tf.pens[h] -= sold;
         let sold = sold * tf.meat[h];
         if tf.kill[h] {
@@ -627,6 +632,19 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         } else {
             comes[herd.good as usize] += sold;
         }
+    }
+    // And beasts that stand in the yard for sale and bring less there than under the knife are killed after all. Nobody lets
+    // eight hundred cattle stand there for a year because nobody gives anything for them alive.
+    for (h, herd) in lay.herds.iter().enumerate() {
+        if !tf.kill[h] { continue; }
+        let good = lay.goods[herd.good as usize];
+        if tf.wants.iter().any(|w| w.good == good) { continue; }
+        let spare = (look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize]).max(0.0);
+        let killed = spare / look.given(&KILLED_OFF_DAYS) as f32 * tf.got[BEASTS];
+        if killed <= 0.0 { continue; }
+        eaten.add(good, killed);
+        work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
+        for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }
     }
     if all <= 0.0 { tf.fed = [1.0; 2]; }
     if let Some(k) = lay.ids.manure.filter(|k| tf.price(*k) > tf.road as f64) { comes[k as usize] += d.dung; }
