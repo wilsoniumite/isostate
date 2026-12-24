@@ -7,17 +7,17 @@
 use crate::group::Group;
 use crate::town::Ctx;
 use base::*;
-use board::TrustLine;
+use board::{TrustLine, Tray};
 
 /// Once a week, when a family looks into the books.
-pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
+pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let (Some(b), Some(purse), Some(store)) = (&g.bench, g.purse, g.store) else {
-        g.trust = TrustLine::default();
+        (g.trust, g.bound) = (TrustLine::default(), 0.0);
         return;
     };
     let look = &ctx.look;
     let (a_month, stock) = b.in_trade(ctx, g.kind.town, store);
-    let (line, [_, _, soon, comes]) = cost::stand(look, g.party(), cost::InHand {
+    let (line, [owes, _, _, comes]) = cost::stand(look, g.party(), cost::InHand {
         key: g.key,
         // A shop goes from father to son, and is known for as long as the family is.
         since: if g.trust.since == Day::default() { b.since.min(look.day) } else { g.trust.since },
@@ -29,5 +29,8 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
         patience: look.given(&cost::WAITING),
     });
     g.trust = TrustLine { lets: Coin::NONE, ..line };
-    g.bound = (soon - comes).max(0.0) as f32;
+    // What the finished things bring belongs to whoever sold the stuff, from the first day and not only when he comes for it. Whoever
+    // took it for his own would have eaten it by then.
+    g.bound = (owes - comes).max(0.0) as f32;
+    for act in cost::pays_late(look, g.party(), look.books.can_pay(purse).to_f64() / 2.0) { tray.book(g.party(), 0, act); }
 }

@@ -40,6 +40,7 @@ impl House {
         let me = self.party();
         let mut left = look.books.coin(home).to_f64();
         let mut whole = left;
+        for act in cost::pays_late(look, me, left) { out.tray.book(me, 0, act); }
         // From the desks home first, then from home to the desks that run short.
         let mut short: Vec<(PurseId, f64)> = Vec::new();
         for d in &self.desks[1..] {

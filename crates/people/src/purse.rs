@@ -87,7 +87,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Loan { .. } | Terms::Supply { .. } | Terms::Dues { .. } => {}
         }
     }
-    crate::trust::week(ctx, g);
+    crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
     for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
     for id in books.owes(who) {
@@ -104,7 +104,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     {
         tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight });
     }
-    g.last_coin = books.coin(purse) + g.saved;
+    // Not theirs is what they owe for stuff that is worked up and sold.
+    g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound as f64)).at_least_none();
     // Rents from houses in other towns come into purses there. They are sent home.
     for other in books.purses_of(who) {
         let most = books.coin(other);

@@ -500,12 +500,13 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
     let mut found: Vec<((u32, u32), (u32, u32), cost::OnTrust)> = wants
         .into_par_iter()
         .flat_map_iter(|s| {
+            let good = match look.facts.wares[s.ware] { Ware::Good(good) => good, _ => GoodId(0) };
             let sold = of_ware(of_town(asks, s.town), s.ware);
             let buyer = (!sold.is_empty()).then(|| cost::buyer(look, bid_of(s).who)).flatten();
             sold.iter().enumerate().filter_map(move |(n, a)| {
                 let who = ask_of(a).who;
                 if sold[..n].iter().any(|b| ask_of(b).who == who) { return None; }
-                Some(((s.tray, s.at), (a.tray, a.at), buyer.as_ref()?.trusted_by(look, who)?))
+                Some(((s.tray, s.at), (a.tray, a.at), buyer.as_ref()?.trusted_by(look, who, good)?))
             })
         })
         .collect();

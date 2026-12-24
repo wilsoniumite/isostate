@@ -398,6 +398,13 @@ fn on_trust(world: &World, setup: &Setup) {
         late += n.late.to_f64();
         if n.failed_on.is_some_and(|d| today - d < 365) { failed += 1; }
     }
+    let mut waits: Vec<(f64, String)> = books.deals().filter_map(|(id, d)| match &d.terms {
+        Terms::Trust { owed, good, .. } if d.missed > 0 => Some((owed.to_f64(), format!("D{} {:.2} for {}, since {}, asked for {} times: {} with {:.2} in the purse, to {}", id.0, owed.to_f64(), setup.facts.goods[*good].name, written(d.since), d.missed, super::follow::called(world, setup, d.from), books.can_pay(d.from_purse).to_f64(), super::follow::called(world, setup, d.to)))),
+        _ => None,
+    }).collect();
+    waits.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("    {} promises, {:.2} pounds, were not paid on their day and still stand; the largest:", waits.len(), waits.iter().map(|l| l.0).sum::<f64>());
+    for (_, l) in waits.iter().take(16) { println!("      {l}"); }
     let mut by: BTreeMap<&str, [f64; 5]> = BTreeMap::new();
     for (who, n) in books.names() {
         let s = by.entry(kind(who)).or_default();

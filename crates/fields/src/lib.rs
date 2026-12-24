@@ -333,7 +333,7 @@ impl Part for Fields {
         week::rounds(self, look, tray);
         taking::count(self, look);
         for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, t)| t.alive) { forest::tell(look, TownId(t as u32), &mut tf.kept_ha, tray); }
-        for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, tf)| tf.alive && (tf.key.0 >> 8) % 7 == look.day.of_week() as u64) { sell::stand(look, TownId(t as u32), tf); }
+        for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, tf)| tf.alive && (tf.key.0 >> 8) % 7 == look.day.of_week() as u64) { sell::stand(look, TownId(t as u32), tf, tray); }
         sell::markets(self, look, tray);
     }
 

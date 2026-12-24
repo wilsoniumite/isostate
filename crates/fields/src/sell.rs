@@ -56,7 +56,7 @@ pub(crate) fn markets(f: &Fields, look: &Look, tray: &mut Tray) {
 
 /// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they would buy. They let the tanner have
 /// hides and the clothier wool as others do, as long as their own hands and landlords are paid.
-pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm) {
+pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
     let Some(purse) = tf.purse else { return };
     let quarter: f64 = tf.wants.iter().map(|w| (w.amount * w.worth) as f64).sum();
     let (line, [_, _, soon, comes]) = cost::stand(look, Party::Farms(town), cost::InHand {
@@ -70,6 +70,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm) {
         keeps: 0.0,
         patience: prices::patience(look, tf.key),
     });
+    for act in cost::pays_late(look, Party::Farms(town), look.books.coin(purse).to_f64() / 2.0) { out.book(Party::Farms(town), 0, act); }
     tf.trust = line;
     tf.bound = (soon - comes).max(0.0) as f32;
 }

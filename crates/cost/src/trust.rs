@@ -77,21 +77,34 @@ impl Buyer {
     }
 
     /// How much he would let him have today, beside what he has had already. None: not for anything.
-    pub fn trusted_by(&self, look: &Look, seller: Party) -> Option<OnTrust> {
+    ///
+    /// Nobody waits longer for the price of a thing than the thing itself lasts: a drover has his money at the next fair,
+    /// and a tanner in the summer.
+    pub fn trusted_by(&self, look: &Look, seller: Party, good: GoodId) -> Option<OnTrust> {
         if seller == self.who { return None; }
         let gives = in_trade(look, seller).filter(|l| l.lets.is_some())?;
+        let days = gives.days.min(keeps(look, good));
         let believed = self.believed_by(look, seller);
         let first = look.given(&FIRST_TRUST);
         let has = self.owes.iter().find(|o| o.0 == seller).map_or(0.0, |o| o.1);
         let others = look.given(&TALKED_OF) * (self.all - has);
-        let by_trade = self.line.a_month.to_f64() * gives.days as f64 / 30.0 * maths::lerp(first, 1.0, believed) - has - others;
+        let by_trade = self.line.a_month.to_f64() * days as f64 / 30.0 * maths::lerp(first, 1.0, believed) - has - others;
         // What he owes is off his worth already, and what he bought with it is on it.
         let by_worth = self.line.worth.to_f64() - has - others;
         let most = by_trade.min(by_worth).min(gives.lets.to_f64());
         if most <= 0.0 { return None; }
-        let adds = gives.asks as f64 * gives.days as f64 / 365.0 + risk(look, seller, gives) * (1.5 - believed);
-        Some(OnTrust { most: Coin::from_f64(most), adds, days: gives.days })
+        let adds = gives.asks as f64 * days as f64 / 365.0 + risk(look, seller, gives) * (1.5 - believed);
+        Some(OnTrust { most: Coin::from_f64(most), adds, days })
     }
+}
+
+/// Days for which a thing is worth waiting for: half of it has spoiled by then, or it has eaten its head off. A week at the least,
+/// since nobody comes to market sooner.
+fn keeps(look: &Look, good: GoodId) -> i32 {
+    let Some(g) = look.facts.goods.get(good) else { return 7 };
+    let spoils = if g.spoils_a_day > 0.0 { maths::ln(2.0) / g.spoils_a_day } else { f64::INFINITY };
+    let eats = if g.travels == facts::Travels::OnFoot { look.given(&BEASTS_WAIT) } else { f64::INFINITY };
+    spoils.min(eats).clamp(7.0, 3650.0) as i32
 }
 
 /// Of a pound that somebody lets others have, what he reckons never to see again. He begins with what everybody says,
@@ -200,4 +213,24 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
         lets: Coin::from_f64((all * look.given(&STANDS_OUT) * spares - owed).max(0.0)),
     };
     (line, ways)
+}
+
+/// Whoever could not pay on the day pays as soon as he has the coin, and does not wait to be asked again: of so many pounds
+/// that he can spare, first what has been waited for longest.
+pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct> {
+    let mut late: Vec<(Day, DealId, f64)> = look.books.owes(who).into_iter().filter_map(|id| {
+        let d = look.books.deal(id);
+        match d.terms {
+            Terms::Trust { owed, .. } if d.missed > 0 && owed.is_some() => Some((d.since, id, owed.to_f64())),
+            _ => None,
+        }
+    }).collect();
+    late.sort_unstable_by_key(|l| (l.0, l.1));
+    let mut acts = Vec::new();
+    for (_, deal, owed) in late {
+        if spares < 0.01 { break; }
+        acts.push(books::BookAct::Settle { deal, coin: Coin::from_f64(owed.min(spares) + 1e-6) });
+        spares -= owed;
+    }
+    acts
 }

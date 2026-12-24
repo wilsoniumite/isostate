@@ -340,7 +340,7 @@ impl Works {
                 road::see_to(w, look);
                 week::other_days(w, look);
             }
-            if (w.key.0 % 7) as u8 == today || w.tab.line.days == 0 { trust::week(id, w, look); }
+            if (w.key.0 % 7) as u8 == today || w.tab.line.days == 0 { trust::week(id, w, look, tray); }
             if w.lines.iter().any(|l| l.day == today) { month::still_here(id, w, look); }
             let mut fresh: Vec<(GoodId, f64)> = Vec::new();
             for n in 0..w.lines.len() {

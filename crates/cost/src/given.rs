@@ -39,6 +39,8 @@ base::givens! { pub GIVENS:
     TRUST_DAYS = 120.0, "days", Read, "P. Earle, The Making of the English Middle Class (1989), on London 1660 to 1730: wholesalers normally gave retailers three, four or six months";
     /// Of all that a house has in stock, coin and claims, the part that it lets stand out with its customers.
     STANDS_OUT = 0.47, "share", Read, "the same book: of the assets of manufacturers nearly 47 in 100 were trade credit, of textile wholesalers over half";
+    /// How long whoever sells a live beast waits for his money.
+    BEASTS_WAIT = 30.0, "days", Chosen, "a guess: from one fair to the next; a grazier needs his money to stock his land (P. Earle 1989, p. 135)";
     /// What somebody new is let have, beside a customer whom one has known for ever.
     FIRST_TRUST = 0.2, "share", Chosen, "a guess: about three weeks' goods where others have four months'";
     /// How many promises somebody has to keep until he is believed half as much as anybody ever is.

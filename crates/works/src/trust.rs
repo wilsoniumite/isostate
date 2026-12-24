@@ -14,7 +14,7 @@
 use crate::given::*;
 use crate::memory::*;
 use base::*;
-use board::{Look, TrustLine};
+use board::{Look, TrustLine, Tray};
 use serde::{Deserialize, Serialize};
 
 /// What a works has in its book of debts, by the last look.
@@ -40,7 +40,7 @@ impl Tab {
 }
 
 /// Once a week, on the day on which the master does his writing.
-pub fn week(id: WorksId, w: &mut Workplace, look: &Look) {
+pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let lies = |s: &Shelf| w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64());
     // What it made is reckoned at what the making cost: whether anybody gives more is still to be seen.
     let each = |s: &Shelf| if s.made { w.lines.iter().filter(|l| l.main(look.facts) == s.good).map(|l| l.sum.each).fold(0.0, f64::max).min(s.ask.to_f64()) } else { s.usual };
@@ -57,4 +57,5 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look) {
         patience: w.mind.patience,
     });
     w.tab = Tab { line, owes, owed, soon, comes, stock };
+    for act in cost::pays_late(look, Party::Works(id), w.free(look) - w.wages()) { tray.book(Party::Works(id), 0, act); }
 }
