@@ -103,7 +103,10 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
     // While the walls stand in the grass one still sees that there was a street between them.
     let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
-    if s.houses.is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
+    // Rows that somebody left half built here. The walls stand on plots of their own.
+    let from = look.board.half_built.partition_point(|w| w.street < sid);
+    let walls = &look.board.half_built[from..from + look.board.half_built[from..].partition_point(|w| w.street == sid)];
+    if s.houses.is_empty() && walls.is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
         deed.tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
         return deed;
     }
@@ -120,15 +123,13 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
         slope: under.slope as f64,
         saves,
         shops: shops_at(t, saves),
-        free_m: free_front(look, today, t, sid, s, saves),
+        free_m: free_front(look, today, t, sid, s, walls, saves),
         deep_m: s.deep_m as f64,
         price_m2: t.curve.ground(saves) / typical,
         clears: 0.0,
     };
     let mut full = true;
     if let Some(who) = &who {
-        let from = look.board.half_built.partition_point(|w| w.street < sid);
-        let walls = &look.board.half_built[from..from + look.board.half_built[from..].partition_point(|w| w.street == sid)];
         if let Some(p) = best(look, today, a.town, t, who, &ground, rent, walls, luck) {
             full = false;
             let why = Said::new("towns.build.rooms_wanted").with(Arg::Town(a.town)).with(Arg::Price(Price::from_f64(rent / 12.0)));
@@ -185,12 +186,13 @@ pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town)
 }
 
 /// Metres of front in a street on which another house could stand, both sides together. What
-/// stands and what is rising takes its own; a corner and a church take some as well. Behind the
+/// stands, half built or whole, and what is rising takes its own; a corner and a church take some as well. Behind the
 /// deep plots of the old roads, where ground is dear, courts are built on as if they were front.
-fn free_front(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Street, saves: f64) -> f64 {
+fn free_front(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Street, walls: &[board::HalfLine], saves: f64) -> f64 {
     const CORNERS: f64 = 0.92;
     const COURTS_FROM_M: f32 = 40.0;
-    let used: f64 = s.houses.iter().filter_map(|h| look.facts.builds.get(h.build).filter(|b| !b.within).map(|b| land::plot_of(b).front_m * h.count as f64)).sum();
+    let rows = s.houses.iter().map(|h| (h.build, h.count)).chain(walls.iter().map(|w| (w.build, w.count)));
+    let used: f64 = rows.filter_map(|(build, n)| look.facts.builds.get(build).filter(|b| !b.within).map(|b| land::plot_of(b).front_m * n as f64)).sum();
     // Those that are rising are known by the ground they take.
     let rising = today.on_street.get(&sid).copied().unwrap_or(0.0) / (s.deep_m as f64).max(1.0);
     let whole = s.line.length_m() * s.plan.sides() as f64 * CORNERS;
