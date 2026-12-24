@@ -40,9 +40,14 @@ fn run(args: &mut Args) -> Result<(), String> {
     let years: i32 = args.number("years", 60)?;
     let names = args.text("crops")?.unwrap_or_else(|| "wheat,oats,meadow_hay".to_string());
     let (short, out, dung) = (args.flag("short"), args.text("out")?, args.flag("dung"));
+    if dung {
+        // A field in England lies on no planet.
+        let (facts, given) = (super::setup::work_out(args)?.catalogue, super::setup::givens(args)?);
+        args.done()?;
+        return hoosfield(&facts, &given);
+    }
     let setup = Setup::from(args)?;
     args.done()?;
-    if dung { return hoosfield(&setup); }
     let facts = &*setup.facts;
     let find = |name: &str| facts.crops.iter().find(|(_, c)| c.name == name).map(|(id, _)| id).ok_or(format!("no crop is called \"{name}\""));
     let crops: Vec<(String, CropId)> = names.split(',').map(|n| Ok((n.trim().to_string(), find(n.trim())?))).collect::<Result<_, String>>()?;
@@ -189,12 +194,10 @@ fn months(land: &Land, book: &Almanac, years: i32) {
 
 /// Barley at Rothamsted: one plot dunged every year since 1852, one from 1852 to 1871 and never again,
 /// one never.
-fn hoosfield(setup: &Setup) -> Result<(), String> {
-    let facts = &*setup.facts;
+fn hoosfield(facts: &facts::Catalogue, given: &Givens) -> Result<(), String> {
     let barley = facts.crops.iter().find(|(_, c)| c.name == "barley").map(|(id, _)| id).ok_or("there is no barley")?;
     const DUNG_T_HA: f64 = 35.0;
     let (years, after) = (20usize, 30usize);
-    let given = &setup.givens;
     let always = dunged(facts, given, barley, DUNG_T_HA, years + after, 0);
     let once = dunged(facts, given, barley, DUNG_T_HA, years, after);
     let never = always[0];
