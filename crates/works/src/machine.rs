@@ -5,18 +5,26 @@
 //! there. A plant has only those it has bought. Until the others have come their work is
 //! done by hands, as it was before. So a loom changes a weaver's life on the day it is put
 //! up, and not on the day on which somebody hears of looms.
+//!
+//! **What the work is done with.** Some ways of making name a whole thing under what a run wears out:
+//! the servers of a data hall, the coach of a post office, the camera of a cinema. No hands can do
+//! without. So a first outfit has to be bought before the first run, as many as would be worn out in
+//! the years that one serves, and a hall with half of its servers does half of its work. Only new ones
+//! for old can be put off. What the plant brings along as it is built (the sewing machines of a
+//! clothing factory), and what is used up by weight (salt, tools, the lining of a pot), is bought by
+//! the week as it wears.
 
 use crate::given::*;
 use crate::memory::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::Line;
-use crate::sums::{day_hours, known, reckon};
+use crate::sums::{brings_now, day_hours, known, reckon};
 use crate::{begin::weight, tag, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What};
 use books::{BookAct, Why};
 use cost::RunCost;
-use facts::Helper;
+use facts::{Helper, Measure};
 
 /// The machines in a run as `cost` reckoned it, each with what it does there. How many are
 /// wanted and how many there are is for [`as_it_stands`].
@@ -52,9 +60,33 @@ pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost, but:
         let minding: f64 = minds.iter().map(|(t, n)| n * cost::wage(look, town, *t)).sum();
         let burning: f64 = burns.iter().map(|(g, a)| a * cost::to_have(look, town, *g).unwrap_or(0.0)).sum();
         let saves = does * cost::wage(look, town, trade) - minding - burning;
-        out.push(Help { good: *good, hours, wear: *wear, instead: (trade, does), minds, burns, saves, price, by: 1.0, wants: 0.0, there: 0.0 });
+        out.push(Help { good: *good, hours, wear: *wear, instead: (trade, does), minds, burns, saves, price, by: 1.0, wants: 0.0, there: 0.0, must: false });
     }
     out
+}
+
+/// The whole things with which a recipe is done and that its plant does not bring along, by how much
+/// of one a run wears out and for how many years one serves.
+pub fn kept<'a>(look: &Look<'a>, recipe: RecipeId) -> impl Iterator<Item = (GoodId, f64, f64)> + 'a {
+    let facts = look.facts;
+    let r = &facts.recipes[recipe];
+    let comes_with_it = move |good: GoodId| r.plant.is_some_and(|b| facts.builds[b].parts.iter().flat_map(|p| &p.ways).any(|w| w.goods.iter().any(|g| g.0 == good)));
+    r.wears
+        .iter()
+        .map(|(good, wear)| (*good, *wear, facts.goods[*good].lasts_years))
+        .filter(move |(good, wear, years)| *wear > 0.0 && *years >= 1.0 && facts.goods[*good].measure == Measure::Piece && !comes_with_it(*good))
+}
+
+/// The same as a part of what a run was reckoned to take, beside the machines that spare hands.
+pub fn outfit(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost) -> Vec<Help> {
+    let of_run = |good: GoodId| sum.takes.iter().find(|t| t.0 == good).map_or(0.0, |t| t.1);
+    kept(look, recipe)
+        .filter_map(|(good, _, _)| {
+            let wear = of_run(good);
+            let price = cost::to_have(look, town, good).filter(|p| *p > 0.0 && wear > 0.0)?;
+            Some(Help { good, hours: 0.0, wear, instead: (TradeId(0), 0.0), minds: Vec::new(), burns: Vec::new(), saves: 0.0, price, by: 1.0, wants: 0.0, there: 0.0, must: true })
+        })
+        .collect()
 }
 
 /// Whose work a machine takes in a recipe, and the most hours of it that a run can hold.
@@ -78,6 +110,9 @@ pub fn many(look: &Look, town: TownId, hours: f64) -> f64 { (hours / cost::year_
 /// How many of a kind a plant wants at some pace. Of small shops that are counted together each that
 /// goes by it wants its own, for its own work, and the others want none.
 fn wanted(look: &Look, town: TownId, line: &Line, h: &Help, pace: f64) -> f64 {
+    // As many as this pace would wear out in the years that one serves. A small post office has the
+    // coach on some days of the week.
+    if h.must { return h.wear * pace * look.facts.goods[h.good].lasts_years; }
     let n = line.count.max(1) as f64;
     if n <= 1.0 { return many(look, town, h.hours * pace); }
     let by = h.by.clamp(1e-6, 1.0);
@@ -102,10 +137,10 @@ fn at_work(line: &Line, good: GoodId, look: &Look) -> f64 {
 pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64, sum: &mut RunCost, mut helps: Vec<Help>) -> Vec<Help> {
     for h in &mut helps {
         h.wants = wanted(look, town, line, h, pace);
-        h.there = (at_work(line, h.good, look) / h.wants).clamp(0.0, 1.0);
+        h.there = (at_work(line, h.good, look) / h.wants.max(1e-12)).clamp(0.0, 1.0);
         put(&mut sum.takes, h.good, -h.wear);
         let lacks = 1.0 - h.there;
-        if lacks <= 0.0 { continue; }
+        if lacks <= 0.0 || h.must { continue; }
         put(&mut sum.hands, h.instead.0, h.instead.1 * lacks);
         for (trade, hours) in &h.minds { put(&mut sum.hands, *trade, -hours * lacks); }
         for (good, much) in &h.burns { put(&mut sum.takes, *good, -much * lacks); }
@@ -119,12 +154,27 @@ pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64,
     helps
 }
 
+/// Runs in a week that a plant can do with the things that nobody can do without, and which of them
+/// is lacking most. A plant is planned for a part of what it could do (`USE`), and so is its outfit:
+/// in a good month it does somewhat more with the same.
+pub fn allows(line: &Line, look: &Look) -> Option<(f64, GoodId)> {
+    line.sum
+        .helps
+        .iter()
+        .filter(|h| h.must && h.wear > 0.0)
+        .map(|h| (at_work(line, h.good, look) / (h.wear * look.facts.goods[h.good].lasts_years * WEEKS_IN_YEAR) / look.given(&USE).max(0.1), h.good))
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+}
+
+/// Has it nothing yet to do its work with? Then nobody can say that its wares find no buyers.
+pub fn waits_for_all(line: &Line) -> bool { line.sum.helps.iter().any(|h| h.must && !line.machines.iter().any(|m| m.good == h.good && m.count > 0.0)) }
+
 /// Of the machines that a works means to have, how large a part has come, for each of the ways that
 /// it has taken to. What is still on its way does no work, and until it is there the old
 /// machines go on.
 pub fn has_come(look: &Look, town: TownId, line: &Line, pace: f64, helps: &[Help], idea: IdeaId) -> f64 {
     let brings = |good: GoodId| look.facts.helpers.iter().any(|h| h.good == good && cost::newest(look.facts, &h.knows) == Some(idea));
-    helps.iter().filter(|h| brings(h.good)).map(|h| (at_work(line, h.good, look) / wanted(look, town, line, h, pace)).clamp(0.0, 1.0)).fold(1.0, f64::min)
+    helps.iter().filter(|h| !h.must && brings(h.good)).map(|h| (at_work(line, h.good, look) / wanted(look, town, line, h, pace)).clamp(0.0, 1.0)).fold(1.0, f64::min)
 }
 
 /// What is there and what is meant to be, put together: the first is what a run is done with today,
@@ -148,9 +198,11 @@ pub fn as_meant(look: &Look, town: TownId, line: &Line, pace: f64, there: Vec<He
     meant
 }
 
-/// Pounds for the machines that a plant of some size would buy beside its walls.
+/// Pounds for the machines that a plant of some size would buy beside its walls, those among them
+/// without which it could not begin.
 pub fn outlay(look: &Look, town: TownId, recipe: RecipeId, run: &RunCost, pace: f64, but: &[IdeaId]) -> f64 {
-    in_a_run(look, town, recipe, run, but).iter().map(|h| many(look, town, h.hours * pace) * h.price).sum()
+    let first: f64 = outfit(look, town, recipe, run).iter().map(|h| h.wear * pace * look.facts.goods[h.good].lasts_years * h.price).sum();
+    first + in_a_run(look, town, recipe, run, but).iter().map(|h| many(look, town, h.hours * pace) * h.price).sum::<f64>()
 }
 
 // ---------------------------------------------------------------- buying them
@@ -171,14 +223,15 @@ pub fn lacking(w: &Workplace, good: GoodId, look: &Look) -> f64 {
 }
 
 /// What one is worth to a works: what it saves in a year for as long as it lasts, at its
-/// owner's own patience.
+/// owner's own patience. One without which nothing is done saves all that a run leaves over.
 pub fn worth(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     let mut best = 0.0f64;
     for l in w.lines.iter().filter(|l| l.cold.is_none()) {
         for h in l.sum.helps.iter().filter(|h| h.good == good && h.wants > 0.0) {
             let runs = l.wished.max(l.runs) * WEEKS_IN_YEAR / h.wants;
             let years = (1.0 / (h.wear * runs).max(1e-9)).min(look.given(&HORIZON));
-            best = best.max(h.saves * runs * maths::annuity(w.mind.patience.max(0.01), years));
+            let saves = if h.must { (brings_now(l, w, look) - l.sum.gross).max(0.0) + h.wear * h.price } else { h.saves };
+            best = best.max(saves * runs * maths::annuity(w.mind.patience.max(0.01), years));
         }
     }
     best
@@ -265,7 +318,7 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
 /// So many runs have worn them.
 pub fn wear(line: &mut Line, runs: f64) {
     for h in &line.sum.helps {
-        if let Some(m) = line.machines.iter_mut().find(|m| m.good == h.good) { m.worn = (m.worn + h.wear * h.there * runs).min(m.count); }
+        if let Some(m) = line.machines.iter_mut().find(|m| m.good == h.good) { m.worn = (m.worn + h.wear * if h.must { 1.0 } else { h.there } * runs).min(m.count); }
     }
 }
 

@@ -506,6 +506,7 @@ measure = "piece"
 weight_kg = 2
 bulk_m3 = 0.003
 travels = "boxed"
+lasts_years = 5
 common = 2023
 wikipedia = "Neural processing unit"
 mark = "unchecked"

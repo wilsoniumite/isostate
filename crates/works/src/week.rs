@@ -263,6 +263,13 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         }
     }
 
+    // And what the things allow that the work is done with. A new hall waits for its first servers.
+    if let Some((most, good)) = machine::allows(line, look).filter(|a| a.0 < wish) {
+        fed = fed.min(most / wish);
+        if most < runs { (runs, w.lacks) = (most, Some(good)); }
+    }
+    let line = &w.lines[n];
+
     if crank > 0.0 { runs *= by_the_crank(look, line, crank); }
 
     // How it has gone of late, for its own plans and for whoever counts it as a rival. A week

@@ -213,7 +213,8 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         let mut all: Option<(RunCost, Vec<Help>)> = None;
         for (but, part) in parts {
             let sum = run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true)?;
-            let helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
+            let mut helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
+            helps.extend(machine::outfit(look, w.town, line.recipe, &sum));
             if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
             all = Some(joined(all, (sum, helps), part));
         }
@@ -297,6 +298,7 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
     line.cold.is_none()
         && !w.is_half_done()
+        && !machine::waits_for_all(line)
         && w.shelf(line.main(look.facts)).is_some_and(|s| {
             let shelf = &w.shelves[s];
             shelf.need <= 0.0 && look.day - shelf.last > SILENT_DAYS
@@ -304,7 +306,8 @@ pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
 }
 
 /// Is this something a run cannot go without? What only wears out can be put off for a
-/// while: an old saw still cuts.
+/// while: an old saw still cuts. Whole things that the work is done with stand apart, among the
+/// machines ([`crate::machine::kept`]).
 pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
     let r = &look.facts.recipes[recipe];
     let g = &look.facts.goods[good];

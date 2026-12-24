@@ -470,15 +470,20 @@ pub fn crew_a_year(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 
     look.facts.builds[build].crew.iter().map(|h| h.hours * facts::Grows::Skin.at(size) * cost::wage(look, town, h.trade)).sum()
 }
 
-/// Months that go by before the plant itself can be built, because it wants something that
-/// nobody sells: a loom, an engine. Somebody has to see the order first, and to build a works
+/// Months that go by before the plant itself can be built, or can begin, because it wants something
+/// that nobody sells: a loom, an engine, the servers of a data hall. Somebody has to see the order first, and to build a works
 /// for it. None where nobody in reach knows how such a thing is made.
 fn makers_first(look: &Look, place: &Place, p: &Prospect) -> Option<f64> {
     let facts = look.facts;
     let mut longest = 0.0f64;
-    for (town, build, size) in std::iter::once((place.town, p.build, p.size)).chain(p.before.iter().map(|b| (b.town, b.build, b.size))) {
+    let out = facts.recipes[p.recipe].makes[0].1;
+    let itself = (place.town, p.recipe, p.build, p.size, p.makes / out);
+    let steps = p.before.iter().map(|b| (b.town, b.recipe, b.build, b.size, b.size * facts.recipes[b.recipe].runs_a_year * look.given(&USE)));
+    for (town, recipe, build, size, runs) in std::iter::once(itself).chain(steps) {
         let bill = cost::build_by(look, town, build, size, p.patience)?;
-        for (good, much) in &bill.goods {
+        // With the machines that the work itself is done with, which are bought when the walls stand.
+        let outfit: Vec<(GoodId, f64)> = machine::kept(look, recipe).map(|(good, wear, years)| (good, wear * years * runs)).collect();
+        for (good, much) in bill.goods.iter().chain(&outfit) {
             if to_be_had(look, &place.towns, *good) { continue; }
             if cost::to_have(look, town, *good)? * much < bill.coin * look.given(&WORTH_ASKING) { continue; }
             let ways: Vec<RecipeId> = facts.find.made_by[*good].iter().copied().filter(|r| facts.recipes[*r].main() == *good).collect();
