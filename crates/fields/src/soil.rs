@@ -140,11 +140,7 @@ pub fn holds(look: &Look) -> [[f64; 3]; 3] {
 pub struct Bears {
     /// Tonnes of the main good, seed not taken off.
     pub tonnes: f64,
-    /// The same with all the food it could use.
-    pub at_best: f64,
-    /// Kilograms a hectare it would take at its best, and what one more in the ground
-    /// would add, in tonnes.
-    pub need: [f64; 3],
+    /// What one kilogram more of each food in the ground would add, in tonnes.
     pub more: [f64; 3],
 }
 
@@ -177,5 +173,5 @@ pub fn bears(rules: &SoilRules, lay: &Lay, tract: usize, works: [f64; 3], soil: 
     // hoed, and what stands thick enough to smother them, does not mind.
     let at_best = if c.cover == PLOUGH && !c.rests { at_best * (1.0 - rules.weeds * soil.foul as f64) } else { at_best };
     let (fed, more) = feeds(rules, soil.food.map(|x| x as f64), need);
-    Bears { tonnes: at_best * fed, at_best, need, more: more.map(|m| m * at_best) }
+    Bears { tonnes: at_best * fed, more: more.map(|m| m * at_best) }
 }

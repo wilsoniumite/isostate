@@ -329,6 +329,9 @@ impl Load {
     }
 }
 
+/// Of what nobody bought and would spoil, the part that a pig can still eat.
+const TO_THE_TROUGH: f32 = 0.9;
+
 /// Puts the hands and the machines of each town to its work, the most pressing first, and
 /// finds out what share of each job is done today. The great farm and the families each have
 /// their own work and their own hands. The teams and machines are the great farm's and go to
@@ -528,7 +531,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     for (k, dry) in &lay.slops {
         if tf.meets.get(*k as usize).is_none_or(|m| (*m + 1) % 7 != look.day.of_week() as u8) { continue; }
         let good = lay.goods[*k as usize];
-        let takes = ((d.corn * 7.0 - tf.slops - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * 0.9).max(0.0);
+        let takes = ((d.corn * 7.0 - tf.slops - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * TO_THE_TROUGH).max(0.0);
         eaten.add(good, takes);
         slops += takes * dry;
     }

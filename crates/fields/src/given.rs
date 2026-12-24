@@ -135,6 +135,8 @@ base::givens! { pub GIVENS:
     SEED_SOUGHT_DAYS = 60.0, "days", Chosen, "a guess: two months of market days";
     /// Months of hunger after which a family eats its seed.
     SEED_EATEN_MONTHS = 1.0, "months", Chosen, "a guess: what is next year's bread is touched last, but before anybody starves beside it";
+    /// Of a week's food, so much of the seed they eat in a week.
+    SEED_EATEN = 0.33, "share", Chosen, "a guess: about what somebody lacks who is hungry and not yet starving";
     /// What is given back for lent seed, beside what was lent.
     SEED_LENT = 0.25, "share", Chosen, "a guess: a peck on the bushel at the threshing, for half a year or more and the risk";
     /// Nitrogen in a tonne of fertiliser.

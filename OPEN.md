@@ -323,6 +323,10 @@ well:
   what the flail, the pail and the cart cost and for no more: the farms bring far more than the towns
   buy, and most of the country eats its own. That is why boats hardly go out: a tonne of fish costs
   5 to 7 pounds there, and meat is had for one.
+  (h) Goats crowd out cows, also in a cool country: 180,000 to 250,000 of them in one region after five
+  to twelve years. A goat gives as much milk for an hour's work as a cow and wants no corn; what kept them
+  out of England is in no rule. (i) The young of a herd that could have been grown up by now are not
+  counted by age, so a herd answers a good price in the same year.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what

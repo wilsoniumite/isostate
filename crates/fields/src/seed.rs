@@ -161,13 +161,16 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             }
         }
         // The rest is sent for, half of it in a week, for both of them: the families have no cart.
-        let wants = (lacks[0] + lacks[1]) * 0.5;
+        let wants = (lacks[0] + lacks[1]) * A_WEEK;
         if wants > 1e-3 && worth > 0.0 {
             tf.wants.retain(|w| w.good != good);
             tf.wants.push(Want { good, amount: there + wants, worth, day: 0 });
         }
     }
 }
+
+/// The part of the seed still lacking that is sent for in a week.
+const A_WEEK: f32 = 0.5;
 
 /// Once a week: families who have been hungry for a month eat the seed. They know what they do.
 pub(crate) fn eaten(look: &Look, lay: &Lay, town: TownId, s: &mut Small, out: &mut Tray) {
@@ -180,8 +183,7 @@ pub(crate) fn eaten(look: &Look, lay: &Lay, town: TownId, s: &mut Small, out: &m
         let Some(g) = look.board.groups.get(h.group).filter(|g| g.hungry_months > after) else { continue };
         let Some(store) = look.books.store_at(Party::Group(h.group), town) else { continue };
         let part = h.ha * h.seed / all;
-        // A third of a week's food for each of them, which is about what they lack.
-        let wants = (g.women + g.men + g.children) as f32 * look.given(&cost::EATS) as f32 / 52.0 / 3.0;
+        let wants = (g.women + g.men + g.children) as f32 * (look.given(&cost::EATS) / 52.0 * look.given(&SEED_EATEN)) as f32;
         let share = (wants / (feeds * part)).min(1.0);
         let gives: Vec<(GoodId, Amount)> = lay.crops.iter().enumerate().filter(|(c, _)| s.seed[*c] > 0.0 && lay.feeds[*c] > 0.0).map(|(c, crop)| {
             let n = s.seed[c] * part * share;
