@@ -44,9 +44,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         // Food and fire come before the rest when the purse is thin.
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
         for ((g, left), back) in groups.iter().zip(&mut purses).zip(&mut backs) {
-            if !comes(g.phase, k.phase, week, offer.every) {
-                continue;
-            }
+            if k.eaten && g.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
+            // Of a street some come this week and some another. A house or two come all together, once in so many weeks.
+            let part = if offer.every > 1 && g.homes() >= 2.0 * offer.every as f64 { 1.0 / offer.every as f64 } else if comes(g.phase, k.phase, week, offer.every) { 1.0 } else { continue };
             let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
             // It has not sat down over its purse yet.
             if g.ln_worth == 0.0 {
@@ -72,15 +72,18 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let price = offer.price + offer.haul;
             // Whoever lives in a village bids so much less in town as the way home costs.
             let far = offer.far * out[g.kind.lives as usize] as f64;
-            let take: [f64; 4] = std::array::from_fn(|n| (take[n] + lays[n].min(over / steps.price[n].max(1e-12))) * stay);
+            let take: [f64; 4] = std::array::from_fn(|n| (take[n] + lays[n].min(over / steps.price[n].max(1e-12))) * stay * part);
             // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
-            let first = first || k.eaten && g.starves_for(kit) > 0.0;
+            let starves = k.eaten && g.starves_for(kit) > 0.0;
+            let first = first || starves;
             let keep = if first { 0.0 } else { back };
             let can = (*left - keep).max(0.0);
             // At a dearer price a household spends more on what it needs, but not without end.
             let plan = take[2] * price;
             let stair = UP_TO * haggles(g.phase, k.phase, ctx.day);
-            let dearest = (0..3).map(|n| take[n] * steps.price[n] * stair).fold(plan, f64::max);
+            // Whoever starves takes more home when it is cheap as well.
+            let steps_to_pay = if starves { 4 } else { 3 };
+            let dearest = (0..steps_to_pay).map(|n| take[n] * steps.price[n] * stair).fold(plan, f64::max);
             // A place that the law pays for costs its student less than the smallest coin there is.
             // Whoever has one can have it.
             const SMALLEST: Coin = Coin(1);
@@ -184,6 +187,10 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps,
             *t += much * bends * keep;
         }
     }
+    // Whoever starves does not wait for a better price. What he means to carry home he takes at a dearer one too, for as
+    // much as he has coin. Old people once starved for a whole spring with fourteen pounds in their purse beside
+    // full stalls, because the maize of the week cost a little more than that of the week before.
+    if lacks > 0.0 { for n in 0..2 { take[n] = f64::max(take[n], take[2]); } }
     // More at a lower price, always.
     for n in 1..4 {
         take[n] = f64::max(take[n], take[n - 1]);

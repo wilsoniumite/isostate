@@ -96,6 +96,8 @@ pub struct Lay {
     /// Million kilocalories in a tonne of each crop for whoever eats what he grows; and what an
     /// hour of work on the best of them brings, by tract.
     pub feeds: Vec<f32>,
+    /// By place in `goods`: million kilocalories that a measure comes to in a kitchen.
+    pub eaten: Vec<f32>,
     pub food_hours: Vec<f32>,
 }
 
@@ -294,6 +296,8 @@ impl Lay {
         if self.crops.is_empty() && self.skies.is_empty() {
             self.seasons = season::Rules::of(look.givens);
             self.learn(look);
+            let food = cost::eaten_at_home(look.facts);
+            self.eaten = self.goods.iter().map(|g| food[g.index()] as f32).collect();
             self.feeds = crate::held::feeds(look, self);
         }
         if self.place.len() < look.land.tracts.len() { self.survey(look, water); }
@@ -492,10 +496,13 @@ impl Lay {
         let feed = cost::feed(all, look.givens);
         let ours = |list: &[(GoodId, f64)]| list.iter().filter_map(|(g, dry)| Some((self.good(*g)?, *dry as f32))).collect::<Vec<_>>();
         (self.rough, self.corn) = (ours(&feed.rough), ours(&feed.corn));
-        // By what there is to live on in it, beside the best corn that they are fed.
+        // By what there is to live on in it, beside the corn that they are fed: the middle one of all kinds, for a
+        // groundnut is half fat, and beside that milk would count for little.
         let food = cost::food_in(all);
         let of = |k: u16| food[self.goods[k as usize].index()];
-        let corn = self.corn.iter().map(|(k, dry)| of(*k) / *dry as f64).fold(0.0, f64::max);
+        let mut kinds: Vec<f64> = self.corn.iter().map(|(k, dry)| of(*k) / *dry as f64).filter(|n| *n > 0.0).collect();
+        kinds.sort_by(f64::total_cmp);
+        let corn = kinds.get(kinds.len() / 2).copied().unwrap_or(0.0);
         let comes = self.crops.iter().filter_map(|c| c.gives.first()).chain(self.herds.iter().flat_map(|h| &h.gives)).map(|g| g.0);
         let mut slops: Vec<u16> = comes.filter(|k| corn > 0.0 && of(*k) > 0.0 && all.goods[self.goods[*k as usize]].spoils_a_day >= soon).collect();
         slops.sort_unstable();

@@ -16,7 +16,7 @@
 //! * `hall`: a public purse with its people, stores and houses. The government has one,
 //!   and so has each town.
 //! * `chores`: what a hall has to do this month. `build`: what it has built. `roads`.
-//! * `sums`: what is known of everybody's means. `visits`: taxes, pensions, relief.
+//! * `sums`: what is known of everybody's means. `visits`: taxes, pensions. `relief`: bread for whoever cannot buy it.
 //! * `council`: a town's month. `treasury`: the government's, with the mint.
 //! * `firms`: what the government takes over where the law says so.
 //!
@@ -43,6 +43,7 @@ mod given;
 mod hall;
 mod later;
 mod laws;
+mod relief;
 mod roads;
 mod services;
 mod slips;
@@ -97,6 +98,8 @@ pub struct State {
     /// Rent that belongs to everybody and has not been handed out yet. It lies in the chest.
     pub(crate) pot: Coin,
     pub(crate) councils: Table<TownId, council::Council>,
+    pub(crate) poor: Table<TownId, relief::Poor>,
+    pub(crate) lacked: relief::Lacked,
     pub(crate) slips: slips::Slips,
     pub(crate) people: sums::Round<GroupId>,
     pub(crate) firms: sums::Round<FirmId>,
@@ -376,7 +379,7 @@ impl Part for State {
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());
-        for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), ..c.line() }; }
+        for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line() }; }
         // The churches of its villages stand on a council's list behind its own houses.
         for (build, site, built) in &self.parish {
             let Some(s) = night.land.sites.get(*site).filter(|s| s.gone.is_none()) else { continue };

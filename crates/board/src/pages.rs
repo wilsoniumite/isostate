@@ -1391,8 +1391,9 @@ pub struct TreasuryLine {
 pub struct CouncilLine {
     pub stands: bool,
     pub coin: Coin,
-    /// Of what rooms, farmland and the ground of works are worth in rent.
+    /// Of what rooms, farmland and the ground of works are worth in rent, for all that it does but feeding the poor.
     pub rate: f32,
+    pub poor: PoorLine,
     pub water: f32,
     pub drains: f32,
     pub lamps: Option<GoodId>,
@@ -1410,6 +1411,20 @@ pub struct CouncilLine {
     /// What all that it keeps is worth to those who live there, as a share of a living.
     pub worth: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
+}
+
+/// Those of a town who cannot buy their bread, as the overseers found them this week. Stands also where no council does and where the
+/// law feeds nobody.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PoorLine {
+    /// People who have neither the bread in the house nor the coin for it, and how many of them are given it.
+    pub lacks: f32,
+    pub fed: f32,
+    /// What they are given in this week, and the rate for it, on the same as the other.
+    pub gives: Coin,
+    pub rate: f32,
+    /// What a million kilocalories of the cheapest food cost of which there is enough for them.
+    pub bread: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

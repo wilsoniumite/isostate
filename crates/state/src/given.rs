@@ -37,8 +37,15 @@ base::givens! { pub GIVENS:
     CHILD_EARNS = 0.3, "share", Unchecked, "from memory: a third or less";
 
     // What people get
-    /// Share of those entitled who go into a workhouse to be fed.
-    ENTERS = 0.3, "share", Chosen, "a guess: few go in, which is what it was for";
+    /// Of those who could work and have no bread, the share that goes into a workhouse to be fed at once, and of the others in each
+    /// month of hunger.
+    ENTERS = 0.3, "share", Chosen, "a guess: few go in, which is what it was for. Of all paupers of England 12 to 15 in 100 were in a house from 1851 to 1871 and 26 in 1896 (Boyer, English Poor Laws, eh.net, table 1); the others had their bread at home, most of them old, sick or widowed";
+    /// The age from which the parish brings somebody his bread and asks for no work.
+    OLD_AT = 60.0, "years", ReadBefore, "most of those who had a weekly pension of their parish in the seventeenth century were 60 or older (Boyer, English Poor Laws, eh.net)";
+    /// Weeks of bread that the rate for the poor leaves in every purse.
+    LEFT_WEEKS = 4.0, "weeks", Chosen, "a guess: nobody is made a pauper by feeding the paupers";
+    /// The part of a town that has to live on others before the town talks of it.
+    POOR_TOLD = 0.05, "share", Chosen, "England had 8 in 100 on relief in 1841 and 3 to 5 from 1851 to 1896 (Boyer, English Poor Laws, eh.net, table 1)";
     /// Where a child's schooling begins.
     SCHOOL_FROM = 6.0, "years", Chosen, "the act of 1870 said five; `people` sends them at six";
     /// The age from which it takes a high school.

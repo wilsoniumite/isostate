@@ -756,6 +756,12 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("school_to".into(), g.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
+    // Million kilocalories a year: the least that keeps them, and what they mean to eat.
+    if let Some(food) = look.facts.want("food") {
+        out.push(("food.least".into(), look.facts.wants[food].least * mouths(g)));
+        out.push(("food.plan".into(), g.wants[food.index()].plan as f64));
+        out.push(("food.had".into(), g.wants[food.index()].had as f64));
+    }
     // The hours of a week that go to the bench or could, by what it makes, and those that stand idle for want of
     // stuff or of buyers.
     for (b, first) in g.benches.iter().filter_map(|b| Some((b, b.steps.first()?.gives[0].0))) {

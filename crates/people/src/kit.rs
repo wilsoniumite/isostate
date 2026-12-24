@@ -268,19 +268,10 @@ impl Kit {
         // Corn that has to be ground is food too, to whoever has a quern and the hours for it. It
         // is seldom worth them while a mill grinds near by, and it is all there is when none does.
         // Without this a village would starve beside a barn full of rye.
-        let mut ground: Vec<Option<(Vec<(usize, f64)>, f64)>> = vec![None; all.goods.len()];
-        for (_, r) in all.recipes.iter().filter(|(_, r)| by_hand(r) && r.knows.is_empty() && !r.forbidden && r.digs.is_none() && r.heat_mj <= 0.0 && r.takes.len() == 1) {
-            let ((from, takes), (to, gives)) = (r.takes[0], r.makes[0]);
-            let (raw, made) = (&all.goods[from], &all.goods[to]);
-            let food = all.want("food");
-            // A goat is no corn: whoever kills it has hides and tallow of it too, and is a butcher.
-            let off_a_field = all.crops.iter().any(|(_, c)| c.gives.iter().any(|g| g.0 == from));
-            if !off_a_field || !raw.serves.is_empty() || takes <= 0.0 || made.lasts_years > 0.0 || !made.serves.iter().any(|s| Some(s.0) == food) { continue; }
-            let hours = r.hours.iter().map(|h| h.hours).sum::<f64>() / takes;
-            if ground[from.index()].as_ref().is_none_or(|g| hours < g.1) {
-                ground[from.index()] = Some((made.serves.iter().map(|&(w, n)| (w.index(), n * gives / takes)).collect(), hours));
-            }
-        }
+        let ground: Vec<Option<(Vec<(usize, f64)>, f64)>> = cost::ground_at_home(all).into_iter().map(|by| by.map(|(r, hours)| {
+            let ((_, takes), (to, gives)) = (all.recipes[r].takes[0], all.recipes[r].makes[0]);
+            (all.goods[to].serves.iter().map(|&(w, n)| (w.index(), n * gives / takes)).collect(), hours)
+        })).collect();
         let mut grown = vec![false; all.goods.len()];
         for (g, _) in all.crops.iter().flat_map(|(_, c)| &c.gives).chain(all.herds.iter().flat_map(|(_, h)| h.gives.iter().chain(&h.killed))) { grown[g.index()] = true; }
         for (_, h) in all.herds.iter() { grown[h.good.index()] = true; }

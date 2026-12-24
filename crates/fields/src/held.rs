@@ -23,6 +23,7 @@
 //! leases run out.
 
 use crate::Fields;
+use crate::account::Way;
 use crate::given::*;
 use crate::grow::Side;
 use crate::lay::*;
@@ -83,6 +84,9 @@ pub struct Small {
     pub rough: f32,
     pub bin: f32,
     pub fed: [f32; 2],
+    /// Million kilocalories of corn in their houses and ricks beyond the bread and the seed that they need until there is new
+    /// corn: what a pig may have. Reckoned once a week.
+    pub over: f32,
     pub heads: Vec<f32>,
     pub pens: Vec<f32>,
     pub restock: Vec<f32>,
@@ -238,7 +242,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let year = DAYS as f32;
     (s.need, s.level) = (d.need, d.level);
     s.ripe.clone_from(&d.ripe);
-    crate::seed::rations_of_families(look, lay, &mut s, d);
+    crate::seed::rations_of_families(look, lay, &mut s, d, &mut tf.account);
     let mut from = [vec![0.0f32; lay.goods.len()], vec![0.0f32; lay.goods.len()]];
     let work = |s: &mut Small, job: usize, hours: f32, level: f32| {
         s.need[job] += hours;
@@ -246,13 +250,13 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     };
 
     // Until there is corn again the beasts want so much of it.
-    let until = if s.reaps == NONE { DAYS } else { (s.reaps as i32 - look.day.of_year()).rem_euclid(DAYS) + 30 };
-    let bin = d.corn * until as f32;
+    let bin = d.corn * until_new_corn(look, &s) as f32;
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
     s.bread = 0.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         s.ricks[c] += d.reaped[c];
+        for (k, n) in &crop.gives { tf.account.add(Way::ReapedOwn, *k as usize, d.reaped[c] * n); }
         if s.ricks[c] <= 0.0 { continue; }
         let hours_t = crop.hours[THRESHING] / crop.yields.max(1e-6);
         let done = if hours_t > 0.0 {
@@ -272,10 +276,15 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
                 s.rough += n * dry;
                 continue;
             }
-            // The tail corn is for the pig.
+            // The tail corn is for the pig, when the house has its bread. In a dear spring it goes into the pot, and the pig
+            // lives on scraps and bran or goes to the butcher early.
             if let Some((_, dry)) = lay.corn.iter().find(|r| r.0 == *k && r.1 > 0.0) {
-                let keeps = (n * look.given(&TAIL_CORN) as f32).min((bin - s.bin).max(0.0) / dry);
+                let feeds = lay.eaten[*k as usize];
+                let spare = if feeds > 0.0 { s.over.max(0.0) / feeds } else { f32::INFINITY };
+                let keeps = (n * look.given(&TAIL_CORN) as f32).min((bin - s.bin).max(0.0) / dry).min(spare);
                 s.bin += keeps * dry;
+                s.over -= keeps * feeds;
+                tf.account.add(Way::Bin, *k as usize, keeps);
                 n -= keeps;
             }
             from[0][*k as usize] += n;
@@ -330,8 +339,12 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
 
     // Milk that nobody drinks on the day is churned at home, and what the kitchen has no salt for is
     // eaten first.
+    for (k, n) in from[1].iter().enumerate() { tf.account.add(Way::HerdsOwn, k, *n); }
+    let fresh = from[1].clone();
     let hours = crate::dairy::at_home(lay, tf, &mut from[1]);
     if hours > 0.0 { work(&mut s, BEASTS, hours, 0.0); }
+    for (k, (n, t)) in from[1].iter().zip(&fresh).enumerate() { tf.account.add(Way::ChurnedOwn, k, n - t); }
+    let churned = from[1].clone();
 
     // Whoever has no field to go to on a morning takes a gun and a dog, or looks to his snares. What
     // lives in nobody's wood is anybody's.
@@ -356,6 +369,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             s.owes += hours * s.got[FELLING] * over * look.given(&STUMPAGE) as f32;
         }
     }
+    for (k, (n, t)) in from[1].iter().zip(&churned).enumerate() { tf.account.add(Way::HerdsOwn, k, n - t); }
 
     // Clearing goes on in whatever weeks leave a hand free.
     let clears: f32 = s.held.iter().map(|h| h.clears).sum();
@@ -454,6 +468,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     s.eats = if plough > 0.1 { heads as f32 * look.given(&cost::EATS) as f32 / plough } else { 0.0 };
 
     crate::seed::eaten(look, lay, town, &mut s, out);
+    s.over = over(look, lay, town, &s, heads as f32);
     // From the most pressing work down, in four parts of about the same length.
     for (c, crop) in lay.crops.iter().enumerate() {
         let hours = crop.hours[THRESHING] / crop.yields.max(1e-6) * (1.0 + look.given(&SMALL_HOURS) as f32);
@@ -523,6 +538,19 @@ fn reaps(rows: &crate::week::Rows, list: &[u32], s: &Small, comes: &[u16]) -> u1
     }
     most.1
 }
+
+/// Days until new corn is reaped and threshed.
+fn until_new_corn(look: &Look, s: &Small) -> i32 { if s.reaps == NONE { DAYS } else { (s.reaps as i32 - look.day.of_year()).rem_euclid(DAYS) + 30 } }
+
+/// Million kilocalories of corn that the families of a town have beyond their own bread until there is new corn, and beyond the
+/// seed that still has to go up into the loft. Below nought where they have not enough. `heads` live from the land here.
+fn over(look: &Look, lay: &Lay, town: TownId, s: &Small, heads: f32) -> f32 {
+    let at_home: f32 = s.held.iter().filter_map(|h| look.books.store_at(Party::Group(h.group), town)).map(|store| lay.corn.iter().map(|(k, _)| look.books.has(store, lay.goods[*k as usize]).to_f64() as f32 * lay.eaten[*k as usize]).sum::<f32>()).sum();
+    at_home + in_ricks(lay, s) - heads * look.given(&cost::EATS) as f32 * until_new_corn(look, s) as f32 / DAYS as f32
+}
+
+/// Million kilocalories in their ricks, less what of it is still to go up into the loft for seed.
+pub(crate) fn in_ricks(lay: &Lay, s: &Small) -> f32 { (0..s.ricks.len()).map(|c| (s.ricks[c] - (s.sows[c] - s.seed[c]).max(0.0)).max(0.0) * lay.feeds[c]).sum() }
 
 /// Days within which everybody has heard whose land it is that came from another market.
 const CLAIMED_WITHIN: i32 = 10;
@@ -771,7 +799,7 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
     rich.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut next = 0;
     // Pounds for a million kilocalories of the cheapest corn.
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     let bread = lay.corn.iter().map(|(k, _)| tf.price(*k) / food[lay.goods[*k as usize].index()]).filter(|p| *p > 0.0 && p.is_finite()).fold(f64::INFINITY, f64::min);
     if !bread.is_finite() { return; }
     for h in s.held.iter_mut().filter(|h| h.owned > 0.1) {
@@ -846,6 +874,7 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day
     };
     part(&mut old.rough, &mut new.rough);
     part(&mut old.bin, &mut new.bin);
+    part(&mut old.over, &mut new.over);
     part(&mut old.owes, &mut new.owes);
     let [a, b] = &mut old.barn;
     let [c, d] = &mut new.barn;
@@ -917,7 +946,7 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
 pub(crate) fn food_hour(lay: &Lay, i: usize) -> f32 { best_food(lay, i).first().map_or(0.0, |c| c.0) }
 
 /// Food crops that do well on a tract, the best for an hour's work first.
-fn best_food(lay: &Lay, i: usize) -> Vec<(f32, u16)> {
+pub(crate) fn best_food(lay: &Lay, i: usize) -> Vec<(f32, u16)> {
     let good = 0.35 + 1.1 * lay.place[i].good;
     let mut list: Vec<(f32, u16)> = lay
         .crops
@@ -1002,6 +1031,24 @@ pub(crate) fn eats_first(f: &Fields, i: usize) -> [(u16, f32); FIELDS_KEPT] {
     plan
 }
 
+/// Sows with what feeds best there the part of a field that nobody has a plan for, as far as a field can be sown.
+pub(crate) fn sows_the_rest(f: &Fields, i: usize, plan: &mut [(u16, f32); FIELDS_KEPT]) {
+    let rest = FED_FROM - plan.iter().filter(|p| p.0 != NONE).map(|p| p.1).sum::<f32>();
+    let corn = eats_first(f, i);
+    let all: f32 = corn.iter().map(|c| c.1).sum();
+    if rest <= 0.02 || all <= 0.0 { return; }
+    let mut left = rest;
+    for (c, share) in corn.into_iter().filter(|c| c.0 != NONE) {
+        let Some(p) = plan.iter().position(|p| p.0 == c).or_else(|| plan.iter().position(|p| p.0 == NONE)) else { continue };
+        let more = rest * share / all;
+        plan[p] = (c, more + if plan[p].0 == NONE { 0.0 } else { plan[p].1 });
+        left -= more;
+    }
+    // For what has no field of its own left there is more of the others.
+    let is_food = |c: u16| c != NONE && f.lay.feeds.get(c as usize).is_some_and(|x| *x > 0.0);
+    if left > 0.01 && let Some(p) = plan.iter_mut().filter(|p| is_food(p.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { p.1 += left; }
+}
+
 /// Sees to it that so much of a tract's plan is food as the families on it eat. Whoever lives from
 /// a field sows his bread first and tobacco on what is left: he cannot wait to see what the market
 /// will have for him in March.
@@ -1037,11 +1084,12 @@ pub(crate) fn bread_first(f: &Fields, i: usize, own: f32, eats: f32, plan: &mut 
     }
 }
 /// The most of a field that bears food in a year: the rest has to lie fallow.
-const FED_FROM: f32 = 0.7;
+pub(crate) const FED_FROM: f32 = 0.7;
 
-/// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it.
+/// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it: what a kitchen makes of it, and
+/// nothing that has to go to a press first.
 pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     lay.crops
         .iter()
         .map(|c| {
@@ -1065,8 +1113,7 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);
-        // What lies in the ricks, less what of it is still to go up into the loft for seed.
-        let ricks: f32 = (0..s.ricks.len()).map(|c| (s.ricks[c] - (s.sows[c] - s.seed[c]).max(0.0)).max(0.0) * f.lay.feeds[c]).sum();
+        let ricks = in_ricks(&f.lay, s);
         let kept: f32 = s.held.iter().map(|h| h.ha * h.care * h.sown).sum::<f32>().max(1e-6);
         board.holdings.extend(s.held.iter().map(|h| {
             let mut work = s.work;

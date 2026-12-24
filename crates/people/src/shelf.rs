@@ -702,6 +702,11 @@ impl Shelf {
             if g.cure.is_some() {
                 every = every.min(QUARTER);
             }
+            // Food is fetched by the week, however small a part of the purse goes for it. A house that came for its milk once in
+            // half a year bought it for all those weeks, drank it for one, and stood at no stall when the bread was gone.
+            if g.eaten {
+                every = 1.0;
+            }
             self.offers[h].every = every as u8;
             self.offers[h].gain = 0.0;
         }
