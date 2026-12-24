@@ -69,7 +69,7 @@ I like this list better than anything I could have made up, because it was alrea
 | **You,** from the box | Only what is yours fills the box | Yours. The tolls too, and the loss when the railway comes |
 | **The company** | Three of the five must agree. You see roughly how each one leans, asking costs a dinner, and then the dice fall. Somebody's own plan waits | The company's. Next year's plan is larger, and the five have a say in it |
 | **A lender** | A small favour. One loan from each, three sizes | Yours, and it hangs on the thing itself. Miss a payment and it is Lydia Ashby's, with her name on the gate |
-| **Everybody,** by a law | Two springs, and something for the towns that would lose by it | Nobody's. Every boat goes free, the Vances' too |
+| **Everybody,** by a law | One spring, a dinner, and something for the towns that would lose by it | Nobody's. Every boat goes free, the Vances' too |
 
 So who pays for the canal depends on how long you think it will last. You might build it although the railway will ruin it. Or you might wait. Both must be sensible.
 
@@ -117,6 +117,10 @@ It already lets a player set a works down anywhere, and choose two towns to join
 - **A neighbour's gate.** A works beside a pit pays today for its coal as if it had come by way of the market in town. So *side by side* is not rewarded inside one town's land, only between towns. That one is worth mending for the sandbox's own sake.
 - **Several towns seen as one place.** A small job.
 - **The gift.** Every works has a skill of its own that it could hang on.
+
+## Click it
+
+There is a [sketch of the round](sketch/the-marlows.html): one file, open it in a browser. The map, the trade of the towns you choose, building, who pays, January, and *always*. Nothing in it is simulated, and it says so. But the furnace that pays only where Judith lives is truly in its sums.
 
 ## What I would do next
 
