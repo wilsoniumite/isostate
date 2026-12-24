@@ -523,6 +523,54 @@ wikipedia = "Technological unemployment"
   mark = "chosen"
   source = "Never yet the law anywhere, so the player has to choose it. The list is Claude's: what people ask today to be left to people. Clerking goes with it because it is the work that machines of 1890 to 2050 take most of."
 
+# ---------------------------------------------------------------- lending and owning
+
+[[law]]
+key = "interest"
+wikipedia = "Usury"
+
+  [[law.answers]]
+  key = "five"
+  effects = [{ what = "law.interest_most", to = 0.05 }]
+  mark = "unchecked"
+  source = "From memory: twelve pounds in the hundred were the most from 1545, and step by step less; the act of 1713 set five, in force from Michaelmas 1714. `comparison/reading/banks.md` has the five, with its dates from memory too, and Clark 2001 has bonds at 4.1 to 5.5 from 1740 to 1839."
+
+  [[law.answers]]
+  key = "as_agreed"
+  year = 1854
+  effects = [{ what = "law.interest_most", to = 0.0 }]
+  mark = "unchecked"
+  source = "From memory: the usury laws were struck out in 1854. Bills of up to three months had been let off in 1833."
+
+  [[law.answers]]
+  key = "ten"
+  effects = [{ what = "law.interest_most", to = 0.10 }]
+  mark = "unchecked"
+  source = "From memory: many American states held loans to six, eight or ten in the hundred all through the nineteenth century, and some still do. Britain never went back to it, so the player has to choose it."
+
+[[law]]
+key = "what_owners_owe"
+wikipedia = "Limited liability"
+
+  [[law.answers]]
+  key = "all_they_have"
+  effects = [{ what = "law.owners_owe", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what `README.md` calls it. The old common law of partners: each answers with his last shilling and acre."
+
+  [[law.answers]]
+  key = "their_part"
+  year = 1855
+  effects = [{ what = "law.owners_owe", to = 2.0 }]
+  mark = "unchecked"
+  source = "From memory: the Limited Liability Act of 1855, for any company of enough members from 1856. Banks had to wait until 1858, and most took it up only after the City of Glasgow Bank fell in 1878."
+
+  [[law.answers]]
+  key = "as_much_again"
+  effects = [{ what = "law.owners_owe", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: owners of the national banks of the United States could be called on for as much again as their shares, from 1863 to 1935. Never the law in Britain, so the player has to choose it."
+
 # ---------------------------------------------------------------- power
 
 [[law]]

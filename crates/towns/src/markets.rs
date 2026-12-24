@@ -71,9 +71,27 @@ pub(crate) fn walk_hours_a_km(goes: Goes, g: &Givens) -> f64 { 2.0 * goes.trips 
 /// The same with the carting, before anything has a price.
 fn hours_a_km(goes: Goes, g: &Givens) -> f64 { walk_hours_a_km(goes, g) + goes.tonnes * g.get(&CART_HOURS) }
 
-/// How many goods a full market deals in: all that can be had by what is known there and
-/// that somebody asks for, to live on or to make something of.
-pub(crate) fn goods_traded(all: &Catalogue, knows: &dyn Fn(IdeaId) -> bool) -> usize {
+/// How many trades a full market has a shop or a stall for: the ways of life of those who sell there, and not the
+/// things that lie on their counters. A mercer sold hundreds of goods, and a smith makes nails, hinges and
+/// ploughs. So all goods are gone through that can be had by what is known there and that somebody asks
+/// for, to live on or to make something of; and those that one and the same craft makes in the same sort of
+/// workshop, of the same sort of stuff, are one trade: a nailer is not a locksmith, though both are smiths. What
+/// nobody makes in the town, corn, wool and ore, has a dealer for each sort.
+pub(crate) fn trades_kept(all: &Catalogue, knows: &dyn Fn(IdeaId) -> bool) -> usize {
+    let mut by: Vec<Craft> = vec![None; all.goods.len()];
+    let traded = goods_traded(all, knows, &mut by);
+    let mut trades: Vec<(Craft, &str)> = traded.iter().map(|g| (by[g.index()], all.goods[*g].family.as_str())).collect();
+    trades.sort_unstable();
+    trades.dedup();
+    trades.len()
+}
+
+/// Who has most of the work in a thing, and in what sort of workshop. None for what grows.
+type Craft = Option<(Option<TradeId>, Option<BuildId>)>;
+
+/// All goods that can be had by what is known in a place and that somebody asks for; and into `by` whose craft
+/// each of them is.
+fn goods_traded(all: &Catalogue, knows: &dyn Fn(IdeaId) -> bool, by: &mut [Craft]) -> Vec<GoodId> {
     let known = |ideas: &[IdeaId]| ideas.iter().all(|i| knows(*i));
     // What a field, a herd or a wood gives. Whatever nothing in the facts makes grows by
     // itself.
@@ -95,18 +113,22 @@ pub(crate) fn goods_traded(all: &Catalogue, knows: &dyn Fn(IdeaId) -> bool) -> u
         open.retain(|r| {
             let can = r.takes.iter().all(|t| had[t.0.index()]) && (r.heat_mj <= 0.0 || r.fuels.is_empty() || r.fuels.iter().any(|f| had[f.index()]));
             if !can { return true; }
-            for (g, _) in &r.makes { had[g.index()] = true; }
+            let most = r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade);
+            for (g, _) in &r.makes {
+                had[g.index()] = true;
+                if by[g.index()].is_none() { by[g.index()] = Some((most, r.plant)); }
+            }
             for (g, _) in r.takes.iter().chain(&r.wears) { asked[g.index()] = true; }
             for g in &r.fuels { asked[g.index()] = true; }
             false
         });
         if open.len() == before { break; }
     }
-    had.iter().zip(&asked).filter(|(h, a)| **h && **a).count()
+    all.goods.ids().filter(|g| had[g.index()] && asked[g.index()]).collect()
 }
 
-/// Hands that keep a full market which deals in so many goods.
-pub(crate) fn full_hands(goods: usize, g: &Givens) -> f64 { goods as f64 * g.get(&HANDS_A_GOOD) + g.get(&HALL_HANDS) }
+/// Hands that keep a full market with so many trades.
+pub(crate) fn full_hands(trades: usize, g: &Givens) -> f64 { trades as f64 * g.get(&HANDS_A_TRADE) + g.get(&HALL_HANDS) }
 
 /// Hours a year that a market of a kind costs those who come to it: what its hands could
 /// have done elsewhere, in a `year` of so many. People who have it at their door keep a part of the hands busy

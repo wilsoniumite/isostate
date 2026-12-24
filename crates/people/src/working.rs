@@ -177,7 +177,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             for (much, least) in lots {
                 let (amount, least) = (Amount::from_f64(much), Price::from_f64(least));
                 if amount.is_some() && least.0 > 0 {
-                    tray.ask(town.id, trade.ware, Ask { who: g.party(), purse, store: None, amount, least, what: None });
+                    tray.ask(town.id, trade.ware, Ask { who: g.party(), purse, store: None, amount, least, each: None, what: None });
                 }
             }
         }

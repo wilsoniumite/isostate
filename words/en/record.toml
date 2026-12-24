@@ -280,6 +280,8 @@
 "tip.measure.lent" = "What borrowers owe the bank."
 "measure.bank_moves" = "Deposits and loans"
 "tip.measure.bank_moves" = "What lies at the bank and what it has lent, added up: how large a bank it is."
+"measure.bank_notes" = "Notes of the bank"
+"tip.measure.bank_notes" = "Paper on which the bank promises coin. People pay one another with it, and the bank owes all of it."
 "measure.bank_own" = "The bank's own"
 "tip.measure.bank_own" = "What would be left to its owners if every borrower paid what the bank still counts on and every saver had their coin. Losses come out of it first."
 "measure.bank_lost" = "Lost on loans"

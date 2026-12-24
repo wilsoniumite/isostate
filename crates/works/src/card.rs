@@ -270,7 +270,7 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
 pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
     let Party::Works(id) = who else { return Vec::new() };
     let Some(w) = all.works.get(id) else { return Vec::new() };
-    let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.cost)];
+    let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.made.cost)];
     for t in &w.took {
         let name = &look.facts.ideas[t.idea].name;
         for (k, x) in [("took", t.share), ("pays", t.pays)] { out.push((format!("{name}.{k}"), x as f64)); }

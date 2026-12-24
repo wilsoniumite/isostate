@@ -417,7 +417,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
             let floor = Price::from_f64(o.floor);
             let worth = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
-            o.ask = g.habit.next_ask(worth, floor, weeks, WEEKS_WANTED);
+            o.ask = if seen.raw { g.habit.of_the_day(worth, floor, weeks, WEEKS_WANTED) } else { g.habit.next_ask(worth, floor, weeks, WEEKS_WANTED) };
         }
         if b.steps.is_empty() {
             b.outs.retain(|o| o.stock.is_some());
@@ -739,7 +739,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
                 b.outs[n] = o;
             }
             if amount.is_some() && o.ask.0 > 0 {
-                tray.ask(town.id, ware, Ask { who, purse, store: Some(store), amount, least: o.ask, what: None });
+                tray.ask(town.id, ware, Ask { who, purse, store: Some(store), amount, least: o.ask, each: None, what: None });
             }
         }
     }

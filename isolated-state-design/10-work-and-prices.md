@@ -81,9 +81,9 @@ What a buyer wants is always such a list. An order made at last month's price an
 
 ## When there is not enough
 
-When a good runs short, buyers reach a source further down the list, and the price says so at once. Where there is no further source, the price rises until enough of them go without.
+When corn or coal runs short, buyers reach a source further down the list, and the price of the day says so at once. Where there is no further source, it rises until enough of them go without. A pot or a pump keeps the price on its door until its maker writes a new one, and what tells first is the empty shelf and those who went home without.
 
-- **A shortage looks dear, and reaches whoever could build.** If ten want a pump and three are made, a pump costs what the third buyer gives for it. Founders within reach see that price and the unfilled orders.†
+- **A shortage looks dear, and reaches whoever could build.** If ten want a pump and three are made, the three go to whoever needs one most, seven go without, and the next pumps are dearer. Founders within reach see the unfilled orders at once.†
 - **Supply is what can really be made.** A new office that has no electricity sells nothing, however large it is, so no old shop closes because of it.
 - **Nobody asks for what is made nowhere in reach.** It has no price. When it does come it takes a little of each purse at first, and the old shops keep their trade.
 - **Nobody plans on a price at which nothing is to be had.** A price for fish where there is no fish keeps nobody from buying bread.
@@ -147,7 +147,7 @@ And signs that it does not:
 
 ## Open
 
-- **Who sets a price.** One answer: on market day the sources and the buyers of a good are lined up together, and everybody trades at the cost of the last source needed. The other: each maker posts a price of its own and changes it now and then, up when orders outrun it and down when stock piles up, while merchants price crops and raw goods by stock and season. Recommended: the second, with the first as where prices tend, and as a check.†
-- **Selling out.** Who is served when a maker sells out before it has raised its price? Recommended: whoever comes first, in an order that changes every market day.†
+- **Who sets a price.** Built on 24 December 2026 as recommended below, for all that is made; what is raw keeps the first answer. `crates/market` says why, and `iso-run market` shows both side by side. One answer: on market day the sources and the buyers of a good are lined up together, and everybody trades at the cost of the last source needed. The other: each maker posts a price of its own and changes it now and then, up when orders outrun it and down when stock piles up, while merchants price crops and raw goods by stock and season. Recommended: the second, with the first as where prices tend, and as a check.†
+- **Selling out.** Who is served when a maker sells out before it has raised its price? Built: whoever it matters most to, and among equals luck. The page recommended whoever comes first, in an order that changes every market day. Then leather went to somebody who had some to spare, while a shoemaker stood idle beside him.†
 - **How often a market meets:** weekly or monthly.
 - **Work given out to homes.** In 1750 much yarn and cloth was made in cottages, for merchants who owned the wool. How that is done here has never been designed. Nor has whether a wage falls as readily as it rises.

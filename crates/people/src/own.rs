@@ -215,7 +215,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             for (n, (share, least)) in STAIR.iter().enumerate() {
                 let amount = if n + 1 == STAIR.len() { left } else { sells.share(*share).min(left) };
                 left -= amount;
-                if amount.is_some() { tray.ask(town.id, ware, Ask { who: g.party(), purse, store: Some(store), amount, least: Price::from_f64(price * least).max(Price(1)), what: None }); }
+                if amount.is_some() { tray.ask(town.id, ware, Ask { who: g.party(), purse, store: Some(store), amount, least: Price::from_f64(price * least).max(Price(1)), each: None, what: None }); }
             }
         }
     }
