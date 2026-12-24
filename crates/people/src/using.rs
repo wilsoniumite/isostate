@@ -149,6 +149,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     for (w, now) in g.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }
+    purse::comes_along(ctx, town, g);
     // Each unit of such things gives some hours back, a day; and corn that is ground at home
     // takes some.
     let grinds: f64 = kit.goods.iter().zip(&taken).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();

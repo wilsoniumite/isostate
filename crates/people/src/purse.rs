@@ -353,19 +353,24 @@ fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
             (0.0, 0.0)
         };
     }
-    comes_along(town, g);
+    comes_along(ctx, town, g);
 }
 
 /// What of each want comes with the things that are bought for others, so that nobody buys bread
-/// for what the bacon has filled already. Some times round, since what need not be bought brings nothing
-/// along.
-fn comes_along(town: &Town, g: &mut Group) {
+/// for what the bacon has filled already. Only as far as the bacon really came these last weeks: whoever
+/// means to have some and cannot get it needs his bread all the same. Some times round, since what need
+/// not be bought brings nothing along.
+pub(crate) fn comes_along(ctx: &Ctx, town: &Town, g: &mut Group) {
+    // Somebody who has only just sat down here has had nothing yet, and counts on what he means to buy.
+    const SETTLES: i32 = 60;
+    let new = ctx.day - g.since < SETTLES;
+    let came = |w: &WantNow| if w.plan <= 0.0 || (new && w.had <= 0.0) { 1.0 } else { (w.had / w.plan).min(1.0) };
     g.wants.iter_mut().for_each(|w| w.aside = 0.0);
     for _ in 0..3 {
         let mut aside = [0.0f32; 24];
         for x in &town.shelf.along {
             let w = &g.wants[x.with as usize];
-            aside[(x.of as usize).min(23)] += w.to_buy() as f32 * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked);
+            aside[(x.of as usize).min(23)] += came(w) * w.to_buy() as f32 * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked);
         }
         for (now, n) in g.wants.iter_mut().zip(aside) { now.aside = n; }
     }
