@@ -558,6 +558,8 @@ pub struct Herd {
     pub walks_km: f64,
     /// How it draws beside a horse, if it does.
     pub draught: Option<Draught>,
+    /// Beasts of which other good can be broken to the same work.
+    pub broken_from: Option<GoodId>,
     pub knows: Vec<IdeaId>,
 }
 impl Herd {

@@ -104,6 +104,8 @@ base::givens! { pub GIVENS:
     SHORT_OF_HANDS = 0.2, "share", Chosen, "a guess";
     /// Hands beside what the work wants, beyond which some are let go.
     LAYS_OFF = 1.25, "ratio", Chosen, "a guess: nobody is sent home for one slow week";
+    /// For how long a carrier thinks that freight will stay as dear as it is when carts are short.
+    DEAR_LASTS = 120.0, "days", Chosen, "a guess: a cart is two months in the making, and he who makes it has to hear of it first";
     /// How much more feed or fuel is worth to a carrier who has none of it.
     EMPTY_MANGER = 0.5, "share", Chosen, "a guess";
     /// Seats made ready beside those that were sold in other weeks.

@@ -181,6 +181,8 @@ pub struct HerdLay {
     pub weight: f32,
     pub walks_km: f32,
     pub limits: Limits,
+    /// The good of the beasts that can be broken to the same work: steers for oxen.
+    pub broken: u16,
     /// Gives something by the pail, so a milking machine can help with it.
     pub milked: bool,
     /// Lives mostly on what is brought to it, so it asks for no pasture.
@@ -397,6 +399,7 @@ impl Lay {
             for (g, n) in &h.gives {
                 if Some(*g) == manure { dung = *n as f32; } else { gives.push((put(self, *g), *n as f32)); }
             }
+            let broken = h.broken_from.map_or(NONE, |g| put(self, g));
             let killed = h.killed.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
             let calf = h.calf.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
             let young_eat = look.given(&YOUNG_EAT);
@@ -407,6 +410,7 @@ impl Lay {
                 dung,
                 killed,
                 calf,
+                broken,
                 eats: (h.eats_t * h.mouths(h.reared, young_eat)) as f32,
                 own: h.eats_t as f32,
                 brood: (h.mouths(1.0, young_eat) - 1.0) as f32,

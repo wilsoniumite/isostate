@@ -592,6 +592,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     }
     keep_teams(look, lay, town, tf, yards);
     stock_up(look, lay, tf);
+    crate::breed::yokes(look, lay, town, tf);
 }
 
 /// Sends for beasts to breed from where the farmers have grass for more than their neighbours part

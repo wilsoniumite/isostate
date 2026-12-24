@@ -19,6 +19,8 @@
 #          herd of the usual size of 1750.
 # draught  For a beast that is put before a cart: how much it pulls, how fast it goes and for how long
 #          in a day, each beside a horse. `trade` reckons the hands, the carts and the days from it.
+# broken_from  Beasts of another kind that can be broken to the same work in a winter: any steer makes an ox. So oxen
+#          come out of the drover's cattle wherever they are worth the trouble, and not only out of herds kept for them.
 # limits   Read as in plants.toml. They say where a herd thrives without a warm shed.
 
 [[herd]]
@@ -66,6 +68,7 @@ grown_years = 4.0
 hours_a_year = 60.0
 limits = { coldest_month_c = [-22.0, 28.0], warmest_month_c = [9.0, 35.0], warm_months = 2.0, rain_mm = [300.0, 3500.0], driest_months = 9.0, wetness = [0.05, 0.9], steepest = 0.5 }
 walks_km = 18.0
+broken_from = "cattle"
 draught = { pull = 0.78, pace = 0.67, hours = 0.84 }
 mark = "unchecked"
 source = "Cows kept to breed steers, and the steers broken to the yoke at three. Fewer young than other cattle because half of them are heifers. Nearest kin: beef cattle. From memory. As draught, E. J. T. Collins, The latter-day history of the draught ox in England, Agricultural History Review 58 (2010), pp. 205 and 211 to 212: both pull an eighth of their weight, a horse weighs a quarter to a third more and works one or two hours longer, and an ox goes one to two miles an hour. That a horse with a cart goes half as fast again is from memory"

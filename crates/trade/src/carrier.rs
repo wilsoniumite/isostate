@@ -661,25 +661,29 @@ impl Carrier {
     /// Carts and beasts, of which he lacks some. He tells the wheelwright of all that he lacks and not of what he would like this week, for whoever
     /// thinks of making carts goes by that.
     ///
-    /// What one is worth to him he knows from his own freight ([`Carrier::saves`]): with a cart that is missing he
-    /// earns what the loads give more than they cost. But freight does not stand at three times its cost for as long as a cart lasts. So an empty yard gives half of the
-    /// way by ratio between what it costs to make one and what it would save him at today's freight, a full one what it costs, and the first cart is
-    /// worth more to him than the last. He goes by what it costs to make and never by what the last one went for, or his own bids would drive him.
+    /// What one is worth to him he knows from his own books. While freight stands at what the way costs it is worth what it costs to make. When freight stands at three times
+    /// that, every cart that he has earns him two thirds of what it brings in, and so would one more until there are enough of them again, which takes a season or two
+    /// (`DEAR_LASTS`). The first he gets is worth more to him than the last, and none more than it saves over its life ([`Carrier::saves`]). He goes by
+    /// what one costs to make or has cost for years, and never by what the last one went for, or his own bids would drive him.
     fn fill_yard(&self, look: &Look, common: &Common, (needed, a_day, stands): (GoodId, f64, f64), purse: PurseId, store: StoreId, out: &mut Out) {
         let has = common.manger.lies(needed, |g| look.books.has(store, g).to_f64());
         let should = stands + a_day * 7.0;
         let lacks = should - has;
         if lacks <= 0.0 { return; }
-        let empty = (lacks / should).clamp(0.0, 1.0);
+        // Pounds that each of those in the yard earns until then beyond what the way costs.
+        let uses = |k: usize| self.sends(look, k, false).is_some_and(|c| c.vehicle == Some(needed) || c.burns.iter().any(|b| b.0 == needed));
+        let over: f64 = self.work.iter().zip(&self.fares).enumerate().filter(|(k, _)| uses(*k)).map(|(_, (w, f))| w.km as f64 * f.rate.tonne_km * (1.0 - 1.0 / (w.dear as f64).max(1.0))).sum();
+        let earns = over / has.max(1.0) * look.given(&DEAR_LASTS);
         for (good, times) in common.manger.instead(needed) {
             let ware = look.facts.ware(Ware::Good(good));
             if !look.meets(self.town, ware) { continue; }
             let l = line(look, self.town, ware);
             let made = (self.town.index() < look.board.costs.rows()).then(|| look.board.costs[(self.town, good)].cost).flatten();
-            let Some(costs) = made.or(l.slow).or(l.price).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, good)).filter(|p| *p > 0.0) else { continue };
+            // What one costs to make, or has cost here for years if that is more.
+            let Some(costs) = made.max(l.slow).or(l.price).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, good)).filter(|p| *p > 0.0) else { continue };
             let most = self.saves(look, common, good).min(self.as_good_as_others(look, common, good));
             if most <= 0.0 { continue; }
-            let worth = |part: f64| if most > costs { costs * maths::pow(most / costs, 0.5 * empty * part) } else { most };
+            let worth = |part: f64| (costs + earns / times * part).min(most);
             let quarter = Amount::from_f64(lacks * times / 4.0);
             let steps = [1.0, 0.75, 0.5, 0.25].map(|part| (Price::from_f64(worth(part)), quarter));
             out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
@@ -717,8 +721,7 @@ impl Carrier {
     fn saves(&self, look: &Look, common: &Common, good: GoodId) -> f64 {
         let has = |_: GoodId| false;
         let own = common.manger.beasts.iter().position(|b| b.good == good);
-        // A beast is weighed before a cart of its own, and all else with those that stand there.
-        let drawn = match own { Some(own) => (0..common.manger.beasts.len()).map(|n| f64::from(n == own)).collect(), None => self.drawn(look, common) };
+        let drawn = self.drawn(look, common);
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, &drawn, |sees| {
             let mut most: f64 = 0.0;
             for (k, w) in self.work.iter().enumerate().filter(|(_, w)| w.km > 0.0 || w.people > 0.0) {
@@ -730,7 +733,12 @@ impl Carrier {
                 let haul = |c: &Kind| if loads { 2.0 * c.load_hours_t * sees.hour / sees.haul_km } else { sees.time / c.km_an_hour.max(0.01) };
                 // What a kilometre costs with it at two prices says how much of it there is in one. Both lie high, for below what the
                 // butcher gives a beast costs nothing.
-                let at = |pounds: f64| driven(&Sees { price: &|g| if g == good { Some(pounds) } else { (sees.price)(g) }, ..*sees }, k, place, c);
+                let at = |pounds: f64| {
+                    let price = |g: GoodId| if g == good { Some(pounds) } else { (sees.price)(g) };
+                    let sees = Sees { price: &price, ..*sees };
+                    // A beast is weighed before a cart of its own, and all else with those that stand there.
+                    match own { Some(own) => kilometre(&sees, &common.manger.teams(k, place)[own]), None => driven(&sees, k, place, c) }
+                };
                 let whole = |k: &Kilometre| k.whole() / each(c);
                 // What he would have had for himself goes first.
                 let bare = |k: &Kilometre| (k.whole() - k.keeps) / each(c);

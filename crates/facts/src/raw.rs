@@ -1194,6 +1194,8 @@ pub struct Herd {
     pub walks_km: f64,
     /// How it draws, for a beast that is put before a cart.
     pub draught: Option<Draught>,
+    /// Another living good whose beasts can be broken to the same work in a winter: any steer makes an ox.
+    pub broken_from: String,
     pub knows: Vec<String>,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.

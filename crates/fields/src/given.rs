@@ -275,6 +275,9 @@ base::givens! { pub GIVENS:
     BEASTS_BEND = 1.0, "ratio", Chosen, "a guess between bread and cloth: whoever has no horse ploughs with oxen or goes on foot";
     /// When so large a part of the beasts at a market finds a buyer, as many are driven there next week.
     MOST_GO = 0.8, "share", Chosen, "a guess: some always go home again";
+    /// Days until a steer goes well under the yoke, and hours that it takes.
+    YOKE_DAYS = 120.0, "days", Unchecked, "from memory: begun in autumn, beside an old ox, and at the plough in spring";
+    YOKE_HOURS = 60.0, "hours", Unchecked, "from memory: an hour on most days for some weeks, and then with the others";
     /// Between which prices beside what a beast is worth in the herd some farmers sell it and others keep it, as a logarithm.
     BREEDERS_DIFFER = 0.4, "ratio", Chosen, "a guess: half as dear again, and all but a few sell; a third cheaper, and hardly anybody does";
     /// Days in which beasts go to the butcher that eat more than they bring.

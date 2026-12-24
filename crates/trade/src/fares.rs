@@ -107,8 +107,14 @@ pub(crate) fn driven(sees: &Sees, kind: usize, at: usize, c: &Kind) -> Kilometre
     let all = || teams.iter().map(|t| kilometre(sees, t));
     let work: f64 = sees.drawn.iter().zip(teams).map(|w| w.0).sum();
     if work <= 0.0 { return all().min_by(|a, b| b.sure.cmp(&a.sure).then(a.whole().total_cmp(&b.whole()))).unwrap_or_else(|| kilometre(sees, c)); }
+    // A horse that is past work is followed by whatever does its work for least by then. So it costs no more than the best of the others
+    // would, though a horse should fetch a hundred pounds this week; but the days and the hours are those of the horse.
+    let best = all().filter(|k| k.sure).min_by(|a, b| a.whole().total_cmp(&b.whole()));
     let mut mean = Kilometre { sure: true, ..Kilometre::default() };
-    for (k, part) in all().zip(sees.drawn).filter(|x| *x.1 > 0.0) { mean.add(&k, part / work); }
+    for (k, part) in all().zip(sees.drawn).filter(|x| *x.1 > 0.0) {
+        let k = match best { Some(b) if !k.sure || b.whole() < k.whole() => Kilometre { hands_h: k.hands_h, hours: k.hours, days: k.days, ..b }, _ => k };
+        mean.add(&k, part / work);
+    }
     mean
 }
 

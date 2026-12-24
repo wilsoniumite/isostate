@@ -675,6 +675,7 @@ fn herd(h: &raw::Herd, keys: &Keys) -> Herd {
         hours_a_year: h.hours_a_year,
         limits: h.limits,
         walks_km: h.walks_km,
+        broken_from: keys.goods.get(&h.broken_from).copied(),
         draught: h.draught.filter(|d| d.pull > 0.0 && d.pace > 0.0 && d.hours > 0.0),
         knows: keys.idea_list(&h.knows),
     }

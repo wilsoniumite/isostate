@@ -82,6 +82,8 @@ pub struct TownFarm {
     pub rears: Vec<f32>,
     /// By herd: what a grown one is worth in the herd, and which part of the young is sold though there is grass for more.
     pub breed: Vec<crate::breed::Breed>,
+    /// Steers that are being broken to the yoke.
+    pub yokes: Vec<crate::breed::Yoke>,
     /// What the herds live on while no grass grows.
     pub winters: crate::winter::Winters,
     /// The part of each thing that would spoil which the farms make up themselves, by its place in
@@ -608,7 +610,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.short[h] = d.short[h];
         // A heifer off the hill makes a cow: what one kind of herd parts with can go to another.
         for o in (0..lay.herds.len()).filter(|o| *o != h && lay.herds[*o].good == herd.good) {
-            let takes = (d.short[h] - tf.pens[h]).min(tf.pens[o] - d.short[o]).max(0.0);
+            let takes = (d.short[h] * (1.0 - tf.breed[h].sells) - tf.pens[h]).min(tf.pens[o] - d.short[o] * (1.0 - tf.breed[o].sells)).max(0.0);
             tf.pens[o] -= takes;
             tf.pens[h] += takes;
         }
@@ -627,13 +629,27 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(short) / d.short[h] * 0.1 } else { 0.0 };
         let sold = (tf.pens[h] - short).max(0.0) * 0.2;
         tf.pens[h] -= sold;
-        let sold = sold * tf.meat[h];
+        // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]).
+        let mut sold = sold * tf.meat[h];
+        for y in tf.yokes.iter_mut().filter(|y| y.from == herd.good) {
+            let led = y.wants.min(sold);
+            sold -= led;
+            y.wants -= led;
+            y.learns += led;
+        }
         comes[herd.good as usize] += sold * tf.on_foot[h];
         let killed = sold * (1.0 - tf.on_foot[h]);
         if killed > 0.0 {
             work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
             for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }
         }
+    }
+    for n in 0..tf.yokes.len() {
+        let y = &mut tf.yokes[n];
+        let done = y.learns / look.given(&YOKE_DAYS) as f32;
+        y.learns -= done;
+        comes[y.into as usize] += done;
+        work(tf, BEASTS, done * look.given(&YOKE_HOURS) as f32, 0.0);
     }
     // And beasts that stand in the yard for sale and bring less there than under the knife are killed after all. Nobody lets
     // eight hundred cattle stand there for a year because nobody gives anything for them alive.

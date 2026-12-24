@@ -15,6 +15,7 @@
 
 use crate::given::*;
 use crate::lay::Lay;
+use crate::plot::NONE;
 use crate::prices;
 use crate::town::TownFarm;
 use base::*;
@@ -71,6 +72,32 @@ pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64
         for (x, now) in [(&mut b.costs, costs), (&mut b.hopes, hopes(years).max(killed)), (&mut b.worth, worth), (&mut b.sells, sells)] {
             *x = if first { now as f32 } else { *x + (now as f32 - *x) * prices::A_WEEK };
         }
+    }
+}
+
+/// Steers that learn to go under the yoke, for whatever draws and is not born for it alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Yoke {
+    pub from: u16,
+    pub into: u16,
+    /// How many are learning, and how many more would be put to it this week if there are so many to be had.
+    pub learns: f32,
+    pub wants: f32,
+}
+
+/// Once a week, when the farms know what teams they lack: where an ox fetches more than a steer and the hours it takes to break him, or
+/// where the farms want oxen for themselves, some of the steers that would have been sold are put to it.
+pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
+    for herd in lay.herds.iter().filter(|h| h.broken != NONE) {
+        let good = lay.goods[herd.good as usize];
+        let price = prices::now(look, lay, town, tf, herd.good);
+        let takes = prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / 365.0) + look.given(&YOKE_HOURS) * tf.wage as f64;
+        let own = tf.wants.iter().find(|w| w.good == good).map_or(0.0, |w| if w.worth as f64 > takes { w.amount as f64 - tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) } else { 0.0 });
+        let sold = if price > takes { crate::gather::wanted_a_day(look, town, tf, good, price) * 7.0 } else { 0.0 };
+        let at = tf.yokes.iter().position(|y| y.into == herd.good).unwrap_or_else(|| { tf.yokes.push(Yoke { from: herd.broken, into: herd.good, ..Yoke::default() }); tf.yokes.len() - 1 });
+        let y = &mut tf.yokes[at];
+        // Those that are learning already are for the weeks until then.
+        y.wants = ((own + sold) as f32 - y.learns * 7.0 / look.given(&YOKE_DAYS) as f32).max(0.0);
     }
 }
 
