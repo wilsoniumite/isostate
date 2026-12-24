@@ -3299,14 +3299,14 @@ good = "power_loom"
 task = "tending"
 at = ["weaver"]
 share = 0.88
-does_hours = 1.6
+does_hours = 0.85
 minding = { tending = 0.5 }
 life_hours = 70000
 power_kwh = 0.15
 upkeep_share = 0.6
 knows = ["power_loom"]
 mark = "unchecked"
-source = "The loom below at 35 picks a minute in place of 76 (Allen 2017, pp. 8-9, in comparison/reading/ideas.md), two to a weaver. It hardly does more than its weaver would by hand"
+source = "As in `cotton_cloth.first_power_loom`: a loom of 1833 made five pieces a week at some 105 picks a minute (Baines), so one at 35 (Allen 2017, pp. 8-9, in comparison/reading/ideas.md) not quite two, and a hand weaver two. One weaver minds two, and does as much as 1.7 by hand"
 
 [[helper]]
 key = "power_loom"

@@ -87,7 +87,7 @@ cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin
 making `screw_lathe` `machine_shop` `steam_hammer` `moving_line` `numbered_tools` `industrial_robot` `computer_works` `general_robot`
 chemistry `alkali_works` `ammonia_soda` `lead_chamber_acid` `contact_acid` `gasworks` `coal_tar_dyes` `oil_still` `ammonia_from_air` `oil_from_coal` `plastics` `oil_cracking` `synthetic_rubber` `vulcanising` `dynamite` `photography`
 glass_stone `cement` `sheet_glass` `float_glass` `glass_wool` `paper_machine` `wood_pulp` `plywood`
-fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `satellite_steering` `artificial_fertiliser` `field_drains`
+fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `driving_combine` `satellite_steering` `artificial_fertiliser` `field_drains`
 mines `steam_winder` `safety_lamp` `steam_shovel` `deep_boring` `rock_drill` `coal_cutter` `face_conveyor` `hydraulic_digger` `powered_supports` `strata_reasoning` `seismic_sounding`
 ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicycle` `electric_tram` `motor_vehicle` `electric_locomotive` `lorry` `aeroplane` `motor_ship` `diesel_lorry` `airliner` `jet_airliner` `container` `high_speed_train` `electric_car` `air_tyres` `driverless`
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`

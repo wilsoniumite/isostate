@@ -71,11 +71,11 @@ key = "iron_power_loom"
 branch = "cloth"
 year = 1822
 after = ["power_loom", "machine_shop"]
-in_use = [["power_loom"], ["cast_iron", "wrought_iron"]]
+in_use = [["woollen_cloth", "linen", "cotton_cloth", "silk_cloth"], ["cast_iron", "wrought_iron"]]
 craft = "weaving"
 wikipedia = "Roberts Loom"
 mark = "unchecked"
-source = "From memory: Roberts's iron loom, 1822. Allen 2017, pp. 8-9, has 76 picks a minute after 1822 and 100 in 1836, against 35 in 1802 (comparison/reading/ideas.md). By 1820 looms of the first kind wove a tenth of the cotton cloth, and by 1835 seven tenths came from power looms"
+source = "From memory: Roberts's iron loom, 1822. Allen 2017, pp. 8-9, has 76 picks a minute after 1822 and 100 in 1836, against 35 in 1802 (comparison/reading/ideas.md). By 1820 looms of the first kind wove a tenth of the cotton cloth, and by 1835 seven tenths came from power looms. It waits for cloth and iron and not for looms at work: Cartwright's never paid, and those who bettered it had only seen it"
 
 [[idea]]
 key = "sewing_machine"
