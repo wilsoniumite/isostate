@@ -208,6 +208,9 @@ impl Building {
         told
     }
 
+    /// Why a way was laid, as whoever laid it said.
+    pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.of_link.get(&link).and_then(|p| self.past.get(p)).map(|a| &a.why) }
+
     pub(crate) fn new_id(&mut self) -> ProjectId {
         self.next = self.next.max(1) + 1;
         ProjectId(self.next - 1)

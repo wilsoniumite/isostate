@@ -5,7 +5,9 @@
 //! everybody up, and a motor crawls through what it could have gone round in a tenth of the time. So once a year,
 //! on a day of its own, each town looks at who comes in by one road and goes out by another without
 //! stopping, and what a road from the one to the other round the last houses would save them, and those
-//! as well who then have the street to themselves. It is weighed like any other road and paid for by the same purses.
+//! as well who then have the street to themselves. It is weighed like any other road and paid for by the same purses,
+//! and first of all against the same road laid where the old one goes, between the houses: that is
+//! shorter, and serves those as well who live there.
 //!
 //! Nobody plans a ring. But the next road round the same town may use the last one as far as it goes, and
 //! after some of them have met there is one.
@@ -141,12 +143,13 @@ impl Building {
                 let over = self.over.get(id).map_or(1.5, |o| o.over.max(1.0) as f64);
                 let cost = km * 1000.0 * ways::LinePrices::metre(&seen, *id) * over;
                 let score = saves * years / cost.max(1e-9);
+                let in_place = self.better_through(look, town, p, *id, k, rate, hour, years);
                 if let Some(told) = &mut told {
-                    let end = if score <= off { EndOfIt::BringsTooLittle } else if purse < cost * off { EndOfIt::NoPurse } else { EndOfIt::OthersFirst };
+                    let end = if score <= off || saves * years - cost <= in_place { EndOfIt::BringsTooLittle } else if purse < cost * off { EndOfIt::NoPurse } else { EndOfIt::OthersFirst };
                     let now = [p.pays[0] / p.tonnes.max(1e-9), p.pays[1] / p.people.max(1e-9)];
                     told.push(Thought { kind: *id, towns: [town, town], works: None, km, loads: [p.tonnes, p.people], now, new, brings: saves, cost, bears: purse, end, walked: None });
                 }
-                if saves <= 0.0 || !score.is_finite() || purse < cost * off { continue; }
+                if saves <= 0.0 || !score.is_finite() || purse < cost * off || saves * years - cost <= in_place { continue; }
                 if best.is_none_or(|b| saves * years - cost > b.3) { best = Some((score, n, m, saves * years - cost)); }
             }
         }
@@ -181,6 +184,7 @@ impl Building {
         let new = roads::over(rate, plan.length_m / 1000.0 + goes_on, (plan.climb_m[0] + plan.climb_m[1]) as f64 / 2.0, hour);
         let saves = p.saves(new) + self.relief(look, town, p, hour);
         if saves <= 0.0 || self.is_shut(look, &plan) { return walked; }
+        if saves * years - plan.guess <= self.better_through(look, town, p, *id, &look.facts.way_kinds[*id], rate, hour, years) { return walked; }
         let Some((cost, upkeep, weeks)) = links::whole_cost(look, town, &plan, 1, ends) else { return walked };
         if self.hope(look, town, saves - upkeep, weeks).worth() < cost { return walked; }
         let why = Said::new("building.line.round").with(Arg::WayKind(*id)).with(Arg::Town(town)).with(Arg::Number(p.tonnes / 365.0, Unit::Tonnes)).with(Arg::Number(p.people / 365.0, Unit::Count));
@@ -259,6 +263,29 @@ impl Building {
             all += ((tonnes * 365.0 - p.tonnes).max(0.0) * each[0] + (people * 365.0 - p.people).max(0.0) * each[1]) * (1.0 - then / now);
         }
         all
+    }
+
+    /// Pounds that would be gained in all the years one reckons with, its cost taken off, if such a road were
+    /// laid where the old one goes through the town. Nought where that is as good already.
+    #[allow(clippy::too_many_arguments)]
+    fn better_through(&self, look: &Look, town: TownId, p: &Passes, id: WayKindId, kind: &WayKind, rate: &Rate, hour: f64, years: f64) -> f64 {
+        let mut gains = 0.0;
+        for part in &p.parts {
+            let l = &look.ways.links[part.link];
+            if !kind.betters.contains(&l.kind) { continue; }
+            let (Some(old), Some(was)) = (look.facts.way_kinds.get(l.kind), roads::rate(look, town, l.kind)) else { continue };
+            let slow = |kind: WayKindId, carrier: u8| ways::Ways::slowed(look.ways.full_as(part.link, kind, l.lanes, carrier));
+            let share = part.metres / l.length_m.max(1e-9);
+            let climb = (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0 * share;
+            let new = roads::over(rate, part.metres / 1000.0, climb, hour);
+            let now = part_costs(&was, l, part, hour);
+            let (then, among) = (slow(id, rate.carrier), rate.among(hour));
+            let goes = [(l.tonnes[0] + l.tonnes[1]) as f64 * 365.0, (l.people[0] + l.people[1]) as f64 * 365.0];
+            let saves: f64 = [0, 1].iter().map(|i| goes[*i] * finite(now[*i] - new[*i] * then - among[*i] * part.among / 1000.0)).sum();
+            let Some(cost) = links::surface(look, town, kind, Some(old), part.metres, l.lanes) else { continue };
+            gains += (saves * years - cost).max(0.0);
+        }
+        gains
     }
 
     /// The roads that a road round the town may not follow: those that go in between the houses.

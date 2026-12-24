@@ -525,8 +525,11 @@ fn standing(world: &World, setup: &Setup) {
         };
         let per_day = |x: [f32; 2]| x[0] + x[1];
         let closed = l.closed.map(|d| format!(", closed {}{}", written(d), l.became.map_or(String::new(), |b| format!(" and became L{}", b.0)))).unwrap_or_default();
+        // What is more than a line from town to town says so, and where it is.
+        let names = Plain { board: Some(world.board()), ..setup.names() };
+        let why = world.why_laid(id).filter(|w| w.word != Word::new("building.line.between")).map(|w| { let at = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |s| s.0.km()); format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
         println!(
-            "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}",
+            "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}{why}",
             written(world.today()), id.0, l.length_m / 1000.0, end(l.ends[0]), end(l.ends[1]), super::follow::called(world, setup, l.owner), written(l.opened),
             per_day(l.tonnes), per_day(l.people), l.toll[0].to_f64(), l.toll[1].to_f64(), l.sound, l.lanes, world.ways().full(id, &setup.facts)
         );

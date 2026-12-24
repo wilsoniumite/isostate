@@ -142,10 +142,14 @@ impl Building {
         if since.asked.0 != since.year { since.asked = (since.year, 0); }
         if since.asked.1 < ASKED {
             since.asked.1 += 1;
+            let _step = watch!("ways laid since/lines thought of/what is asked for the old ones");
             if self.ask_anew_of_old(look, tray) { return true; }
             since.asked.1 = ASKED;
         }
-        let legs = self.worth_laying(look, since);
+        let legs = {
+            let _step = watch!("ways laid since/lines thought of/between towns");
+            self.worth_laying(look, since)
+        };
         for (payer, leg) in &legs {
             let owner = match payer {
                 Payer::State => Party::State,
@@ -156,7 +160,10 @@ impl Building {
         }
         if !legs.is_empty() { return true; }
         // Where the roads lie between the towns, somebody thinks of those who only pass through.
-        let rounds = self.rounds_worth_laying(look, since);
+        let rounds = {
+            let _step = watch!("ways laid since/lines thought of/round towns");
+            self.rounds_worth_laying(look, since)
+        };
         if rounds.is_empty() {
             if since.judged != since.year {
                 since.judged = since.year;

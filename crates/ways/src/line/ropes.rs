@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 const ROUND: usize = 24;
 const FAR_M: [f64; 7] = [120.0, 200.0, 320.0, 500.0, 750.0, 1100.0, 1600.0];
 /// A rise that is not worth an engine.
-const LEAST_RISE_M: f64 = 15.0;
+const LEAST_RISE_M: f64 = 30.0;
 /// So many of the best are gone on from with the finder.
 const TRIED: usize = 2;
 /// How closely the ground under the slope is looked at.
@@ -48,6 +48,7 @@ fn whole(ask: &LineAsk, plan: &LinePlan) -> f64 {
 
 /// The best line with a rope at one of its ends, if there is one that is better than the best without.
 pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices, plain: Option<&LinePlan>) -> Option<LinePlan> {
+    let _step = watch!("is there a slope for a rope");
     let kind = all.way_kinds.get(ask.kind)?;
     let rope = kind.rope.filter(|r| ask.known.contains(r))?;
     if !ask.via.is_empty() { return None; }
@@ -56,9 +57,14 @@ pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, p
     let ends = [ask.from, ask.to];
     let highs = ends.map(|e| height_there(w, land, relief, e));
     let far = ends[0].far(ends[1]);
-    // The least that a metre costs, and the least that the rest of the line can come to.
-    let least = |from: Spot, high: f64, to: usize| from.far(ends[to]).max((high - highs[to]).abs() / bill.steepest) * (bill.run + bill.metre * 0.5) + bill.hauled(high - highs[to]);
     let to_beat = plain.map_or(f64::INFINITY, |p| whole(ask, p));
+    // The least that a metre costs, and the least that the rest of the line can come to. Where the line
+    // without a rope goes most of the way over old rails, the other may do so too.
+    let own = plain.is_none_or(|p| p.length_m >= 0.8 * far);
+    let metre = bill.metre * if own { 0.95 } else { 0.1 };
+    let least = |from: Spot, high: f64, to: usize| from.far(ends[to]).max((high - highs[to]).abs() / bill.steepest) * (bill.run + metre) + bill.hauled(high - highs[to]);
+    // In flat country, or where the best line without one is hardly dearer than there, nobody looks.
+    if to_beat - least(ends[0], highs[0], 1) < prices.crossing(rope, FAR_M[0]) { return None; }
 
     let mut slopes: Vec<Slope> = Vec::new();
     for end in 0..2 {
@@ -94,6 +100,7 @@ pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, p
         let long = from.far(s.foot);
         let heading = [(s.foot.x as f64 - from.x as f64) / geo::CM_IN_M / long, (s.foot.y as f64 - from.y as f64) / geo::CM_IN_M / long];
         let on = LineAsk { from: s.foot, to: other, most: ask.most - s.guess, ..ask.clone() };
+        let _step = watch!("a line with a rope");
         let Some(rest) = look_for_from(w, land, all, &on, prices, Some((heading, long))) else { continue };
         // One that begins somewhere else, because an old line leads on, does not meet the rope.
         if rest.line.0.first().is_none_or(|f| f.far(s.foot) > 1.0) { continue; }

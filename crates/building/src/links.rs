@@ -606,7 +606,7 @@ impl Building {
 
 /// Pounds to lay a surface of a kind on so much of a line that is there, less what lies there
 /// of an old one that serves the new as well.
-fn surface(look: &Look, town: TownId, kind: &WayKind, old: Option<&WayKind>, metres: f64, lanes: u8) -> Option<f64> {
+pub fn surface(look: &Look, town: TownId, kind: &WayKind, old: Option<&WayKind>, metres: f64, lanes: u8) -> Option<f64> {
     let mut all = 0.0;
     for (b, n) in &kind.metre {
         let lies = old.and_then(|o| o.metre.iter().find(|m| m.0 == *b)).map_or(0.0, |m| m.1);

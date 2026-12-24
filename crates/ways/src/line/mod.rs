@@ -238,6 +238,7 @@ impl Case<'_> {
 /// The cheapest line that can be had for what may be spent.
 pub(crate) fn find(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices) -> Option<LinePlan> {
     // The search has given up long before this if it could see that nothing would do.
+    let _step = watch!("a line is looked for");
     let plain = look_for_from(w, land, all, ask, prices, None);
     let roped = ropes::with_rope(w, land, all, ask, prices, plain.as_ref());
     roped.or(plain).filter(|plan| !(plan.guess > ask.most))
