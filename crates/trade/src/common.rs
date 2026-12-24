@@ -256,7 +256,7 @@ fn owners(look: &Look) -> Table<TownId, Vec<(GroupId, f64)>> {
     };
     let mut best: Table<TownId, u8> = Table::filled(look.board.towns.len(), u8::MAX);
     let mut found: Table<TownId, Vec<(GroupId, f64)>> = Table::filled(look.board.towns.len(), Vec::new());
-    for (id, g) in look.board.groups.iter() {
+    for (id, g) in look.board.groups_alive() {
         let heads = (g.women + g.men) as f64;
         if g.gone.is_some() || heads <= 0.0 || g.town.index() >= found.len() {
             continue;

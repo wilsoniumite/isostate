@@ -51,7 +51,10 @@ mod due;
 mod index;
 mod notes;
 mod stock;
+mod together;
 pub mod trust;
+
+pub use together::Batch;
 
 pub use notes::Paper;
 pub use trust::{Known, Name};

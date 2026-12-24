@@ -200,11 +200,15 @@ impl World {
     /// Cuts the land, draws the old country, opens every part, and lets the years before
     /// the first day go by. Afterwards [`World::today`] is the day before the first.
     pub fn begin(planet: &planet::Planet, region: &planet::Region, facts: Arc<Catalogue>, beginning: &Beginning, givens: Givens, waiting: &dyn Waiting) -> Result<World, Stopped> {
-        begin::begin(planet, region, facts, beginning, givens, waiting)
+        rayon::scope(|_| begin::begin(planet, region, facts, beginning, givens, waiting))
     }
 
     /// One day, the one after [`World::today`]. `edits` are those that take effect on it.
-    pub fn day(&mut self, edits: &[Edit]) -> Result<DayPaper, Stopped> { self.live(edits) }
+    ///
+    /// All of it on one of the threads that do the sums. From outside, each of the hundred or so
+    /// steps of a day that are split would be handed in and waited for, and the one who waits
+    /// falls asleep each time.
+    pub fn day(&mut self, edits: &[Edit]) -> Result<DayPaper, Stopped> { rayon::scope(|_| self.live(edits)) }
 
     /// Puts something on tomorrow's trays that belongs to none of the parts, looking at the
     /// world as it stands tonight. For trials: whoever wants to see one part at work while

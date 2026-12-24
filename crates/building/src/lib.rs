@@ -117,8 +117,13 @@ pub(crate) const SELF: Party = Party::Project(ProjectId(0));
 pub struct Building {
     /// The next number for a project, a company or a menders' yard.
     next: u32,
-    /// Planned and rising, in the order of their numbers.
-    live: Vec<Project>,
+    /// Planned and rising, in the order of their numbers. Each in a box of its own, or whenever one
+    /// is over all that come after it would have to be moved, a thousand bytes and more of each.
+    live: Vec<Box<Project>>,
+    /// Their numbers, side by side: whoever looks for one would otherwise have to open fifteen boxes.
+    /// Made again each morning if a game was read back.
+    #[serde(skip)]
+    ids: Vec<ProjectId>,
     companies: Vec<Company>,
     menders: Vec<Menders>,
     /// What is over, for cards and for whoever keeps it up.
@@ -202,8 +207,17 @@ impl Building {
         ProjectId(self.next - 1)
     }
 
-    pub(crate) fn project(&self, id: ProjectId) -> Option<&Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &self.live[i]) }
-    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &mut self.live[i]) }
+    /// Where a project lies among the living.
+    fn place_of(&self, id: ProjectId) -> Option<usize> {
+        if self.ids.len() == self.live.len() { self.ids.binary_search(&id).ok() } else { self.live.binary_search_by_key(&id, |p| p.id).ok() }
+    }
+    pub(crate) fn project(&self, id: ProjectId) -> Option<&Project> { self.place_of(id).map(|i| &*self.live[i]) }
+    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.place_of(id).map(|i| &mut *self.live[i]) }
+    /// The numbers go up, so a new one stands behind all others.
+    pub(crate) fn add_project(&mut self, p: Project) {
+        if self.ids.len() == self.live.len() { self.ids.push(p.id); }
+        self.live.push(Box::new(p));
+    }
 
     /// Towns whose day it is look for lines, all at the same time, and what they found is
     /// taken on one after another.
@@ -251,10 +265,11 @@ impl Building {
                 i += 1;
                 continue;
             }
+            if self.ids.len() == self.live.len() { self.ids.remove(i); }
             let p = self.live.remove(i);
             match p.over.clone() {
-                Some(Over::Built) => self.finished(look, p, tray),
-                Some(Over::GivenUp(why)) => self.gave_up(look, p, why, tray),
+                Some(Over::Built) => self.finished(look, *p, tray),
+                Some(Over::GivenUp(why)) => self.gave_up(look, *p, why, tray),
                 None => {}
             }
         }
@@ -271,30 +286,36 @@ impl Part for Building {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.fresh.clear();
+        if self.ids.len() != self.live.len() { self.ids = self.live.iter().map(|p| p.id).collect(); }
         self.live.iter_mut().for_each(|p| p.fresh = false);
         for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
         {
             let _step = watch!("act/building/roads of the old country");
             self.old_roads(look, tray);
         }
-        {
-            let _step = watch!("act/building/lanes to the villages");
-            self.village_lanes(look, tray);
-        }
+        let lanes = self.village_lanes(look);
         if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
+        // Each project looks only at the board and at itself.
+        let today = project::Today::of(look);
+        let live = &mut self.live;
+        let (lanes, trays) = rayon::join(
+            || {
+                let _step = watch!("act/building/lanes to the villages");
+                old::find_lanes(look, &lanes)
+            },
+            || {
+                live.par_chunks_mut(32)
+                    .map(|some| {
+                        let mut t = Tray::new();
+                        some.iter_mut().for_each(|p| p.act(look, &today, &mut t));
+                        t
+                    })
+                    .collect::<Vec<Tray>>()
+            },
+        );
+        for act in lanes { tray.way(SELF, tag::OTHER, act); }
         // Rain and wheels, once a week for all ways together.
         if look.day.of_week() == 3 { tray.way(SELF, tag::OTHER, WayAct::Weather { days: 7 }); }
-
-        // Each project looks only at the board and at itself.
-        let trays: Vec<Tray> = self
-            .live
-            .par_chunks_mut(32)
-            .map(|some| {
-                let mut t = Tray::new();
-                some.iter_mut().for_each(|p| p.act(look, &mut t));
-                t
-            })
-            .collect();
         trays.into_iter().for_each(|t| tray.join(t));
         self.close_ended(look, tray);
 

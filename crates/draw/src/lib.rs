@@ -136,6 +136,9 @@ impl Painter {
     /// the first sum until the card is done, with all shadows drawn anew; and how many triangles
     /// of pieces are in it, and in its shadows.
     pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) { self.inside.pace(frame, wide, high) }
+    /// Paints one picture as a window would show it, without one, and says how many thousandths of a
+    /// second it took to hand the card what is new, to tell it what to draw, and to draw it.
+    pub fn one(&mut self, frame: &Frame, wide: u32, high: u32) -> [f32; 3] { self.inside.one(frame, wide, high) }
     /// Is there anything in the last picture that moves by itself or is still on its way?
     /// If not, the next one is wanted only when something else has changed.
     pub fn wants_more(&self) -> bool { self.inside.is_waiting() || self.inside.moves() }

@@ -132,7 +132,7 @@ impl Inside {
         let Shown::Region { sun, slice, chosen, .. } = &frame.what else { return None };
         let seconds = frame.seconds as f64;
         let light = sun::light(sun);
-        let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.shades.dots));
+        let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.patches.lowest(&view), self.shades.dots));
         let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), &self.quality, seconds, *chosen, self.count);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
 

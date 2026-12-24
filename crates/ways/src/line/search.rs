@@ -15,6 +15,7 @@ use crate::given::*;
 use crate::queue::{FAR, Queue, whole};
 use crate::relief::{BEYOND, CELL_M, Look, Over, WET};
 use base::*;
+use std::cell::Cell;
 
 /// A place on a line that was found.
 #[derive(Clone, Copy, Debug)]
@@ -58,6 +59,22 @@ pub(crate) struct Place {
     beside: [u32; 2],
     /// The line has to come here at just this height.
     fixed: bool,
+    /// What a square metre costs here, once somebody has asked; not a number until then.
+    price: Cell<f64>,
+}
+
+impl Place {
+    /// What ground costs here where the line follows nothing that is there. The square remembers what
+    /// it told whoever asked first; a place comes up again with each of its neighbours, and
+    /// remembers it for itself.
+    fn price(&self, c: &Case) -> f64 {
+        let known = self.price.get();
+        if !known.is_nan() { return known; }
+        let told = c.price(self.x, self.y);
+        // The square writes it down less finely than it tells it the first time.
+        self.price.set(told as f32 as f64);
+        told
+    }
 }
 
 /// The boxes in which the places are strewn, laid along the straight line from end to end.
@@ -179,9 +196,19 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
                 let i = q as usize * WAYS + way;
                 !done[i] && here.cost + least < come[i].cost
             };
-            let by_ferry = || bill.ferry.is_some() && gains(if to.wet { AFLOAT } else { ON });
-            let on_foot = || if b.how == Some(How::There) { gains(ON) } else { heights.iter().any(|h| !h.is_nan() && gains(stands_at(c, *h, to))) };
-            let in_vain = b.long >= 1.0 && (is_too_sharp(c, &here, b) || !on_foot() && !by_ferry());
+            // On land it is the bare way at the least, though there may be a ferry elsewhere. What
+            // is still to come is reckoned in, as it will be when the two are held against each other.
+            let bare_way = b.long * bill.metre + b.long * bill.run;
+            let on_land = |come: &[Come], high: f64, turn: f64| {
+                let i = q as usize * WAYS + stands_at(c, high, to);
+                !done[i] && here.cost + (least + turn) < come[i].cost && here.cost + (bare_way + turn) + left(to, high) < come[i].cost + left(to, come[i].high)
+            };
+            // And a ferry goes only where there is water.
+            let by_ferry = || bill.ferry.is_some() && gains(if to.wet { AFLOAT } else { ON }) && (from.wet || to.wet || c.relief.may_be([from.x, from.y], [to.x, to.y], WET));
+            let on_foot = |turn: f64| if b.how == Some(How::There) { gains(ON) } else { heights.iter().any(|h| !h.is_nan() && on_land(&come, *h, turn)) };
+            // What the corner costs takes a while to say, so it is asked last.
+            let turn = (b.long >= 1.0 && on_foot(0.0)).then(|| turning(c, &here, b));
+            let in_vain = b.long >= 1.0 && (is_too_sharp(c, &here, b) || !turn.flatten().is_some_and(on_foot) && !by_ferry());
             if in_vain && only_asks_prices(c, from, to, last, b) { return; }
             if !look_between(c, from, to, last, b) { return; }
             let mut reach = |come: &mut [Come], way: usize, high: f64, pounds: Pounds| {
@@ -201,7 +228,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
                 if (to.high - here.high).abs() < 1.0 { reach(&mut come, stands, to.high, Pounds::used(0.0)); }
                 return;
             }
-            let Some(turn) = turning(c, &here, b) else { return };
+            let Some(turn) = turn.unwrap_or_else(|| turning(c, &here, b)) else { return };
             if b.how == Some(How::There) {
                 // Its locks are there too.
                 reach(&mut come, ON, to.high, Pounds::used(turn + b.long * bill.run + bill.hauled(to.high - here.high)));
@@ -210,7 +237,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             if stands != AFLOAT {
                 for high in heights.into_iter().filter(|h| !h.is_nan()) {
                     let way = stands_at(c, high, to);
-                    if !(here.cost + (least + turn) < come[q as usize * WAYS + way].cost) { continue; }
+                    if !on_land(&come, high, turn) { continue; }
                     let Some(cost) = hold(c, b, here.high, high, worth) else { continue };
                     reach(&mut come, way, high, Pounds { all: cost.all + turn, ..cost });
                 }
@@ -307,7 +334,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
     for (k, e) in c.ends.iter().enumerate() {
         ends[k] = places.len() as u32;
         let (x, y) = (e.at.x as f64, e.at.y as f64);
-        places.push(Place { x, y, high: e.high, wet: false, on: None, beside: [NONE; 2], fixed: true });
+        places.push(Place { x, y, high: e.high, wet: false, on: None, beside: [NONE; 2], fixed: true, price: Cell::new(f64::NAN) });
         boxes.put(boxes.box_of(x, y)?, ends[k]);
     }
     // From afar the lowest spot of each box: whoever crosses a range looks for the pass, and
@@ -329,7 +356,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
             }
             if let Some((wet, high, x, y)) = best {
                 boxes.put((i, j), places.len() as u32);
-                places.push(Place { x, y, high, wet, on: None, beside: [NONE; 2], fixed: false });
+                places.push(Place { x, y, high, wet, on: None, beside: [NONE; 2], fixed: false, price: Cell::new(f64::NAN) });
             }
         }
     }
@@ -358,7 +385,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
             let id = places.len() as u32;
             let high = level.unwrap_or_else(|| c.relief.high(x, y));
             boxes.put(at, id);
-            places.push(Place { x, y, high, wet: false, on: Some((t as u32, along as f32)), beside: [before, NONE], fixed: track.how == How::There });
+            places.push(Place { x, y, high, wet: false, on: Some((t as u32, along as f32)), beside: [before, NONE], fixed: track.how == How::There, price: Cell::new(f64::NAN) });
             if before != NONE { places[before as usize].beside[1] = id; }
             before = id;
         }
@@ -408,6 +435,9 @@ fn set_out(c: &Case, a: &Place, b: &Place, out: &mut Between) -> bool {
     true
 }
 
+/// What ground costs at a place for a line that follows this, or nothing that is there.
+fn price_at(c: &Case, on: Option<How>, p: &Place) -> f64 { if on.is_none() { p.price(c) } else { c.price_on(on, p.x, p.y) } }
+
 /// What ground costs in a square is what it costs at the spot in it that is asked about first
 /// ([`Case::price`]). So whoever does not look between two places still has to ask what a look
 /// would have asked, or the next one hears another price. True where that is no more than the
@@ -416,7 +446,7 @@ fn only_asks_prices(c: &Case, a: &Place, b: &Place, last: bool, out: &Between) -
     if out.how == Some(How::There) || !How::is_bought(out.how) { return true; }
     let spot = |p: &Place| Spot::new(p.x as i32, p.y as i32);
     if last && (out.how.is_some() || c.walls.near(spot(a), spot(b))) { return false; }
-    let ends = [a, b].map(|p| c.price_on(out.how, p.x, p.y));
+    let ends = [a, b].map(|p| price_at(c, out.how, p));
     !last || ends.iter().all(|p| p.is_finite())
 }
 
@@ -438,7 +468,7 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
     // Seen from afar a yard or a pit is only dear ground: a finer look finds the way round it.
     let dear = 3.0 * (c.bill.metre + c.bill.run) / c.bill.wide;
     let price = |p: &Place| {
-        let price = c.price_on(on, p.x, p.y);
+        let price = price_at(c, on, p);
         if price.is_finite() || last { price } else { dear }
     };
     let ends = [price(a), price(b)];
@@ -540,7 +570,7 @@ fn guessed_worth(c: &Case) -> f64 {
 // ---------------------------------------------------------------- for pulling it straight
 
 fn place_of(m: &Mark) -> Place {
-    Place { x: m.at.x as f64, y: m.at.y as f64, high: m.ground, wet: m.afloat, on: m.on, beside: [NONE; 2], fixed: false }
+    Place { x: m.at.x as f64, y: m.at.y as f64, high: m.ground, wet: m.afloat, on: m.on, beside: [NONE; 2], fixed: false, price: Cell::new(f64::NAN) }
 }
 
 /// Pounds from one mark straight to another, a corner apart. None where no line can go.

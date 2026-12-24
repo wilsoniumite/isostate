@@ -219,6 +219,7 @@ impl Building {
             match into {
                 Some(t) if !matches!(p.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Net { .. }) => {
                     p.town = t;
+                    p.hire_days = 0;
                     p.plan.town = t;
                     tray.book(p.party(), tag::OTHER, BookAct::Rehome { owner: p.party(), home: t });
                 }
@@ -482,7 +483,7 @@ impl Building {
         let key = begin::key_of_plan(look, &plan).and(key_of("by hand").0);
         let mut p = begin::by_hand(look, id, key, plan, also);
         p.go_to_the_ground(look, tray);
-        self.live.push(p);
+        self.add_project(p);
         id
     }
 }

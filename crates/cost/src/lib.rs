@@ -159,7 +159,7 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 /// one; and where nobody anywhere was ever hired for it, a labourer's hour here and what
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
-    with(look, town, |t| t.wage(trade))
+    page::of(look).sheet(look, town).wages[trade.index()]
 }
 
 /// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
@@ -656,6 +656,13 @@ impl Hope {
     /// The yearly return on so much laid out, as a share. Below nought where the outlay
     /// does not come back.
     pub fn earns_on(&self, outlay: f64) -> f64 { self.returns(outlay) }
+    /// The lesser of that and another rate. Closing in on a return takes some fifty sums, and whether
+    /// it is above a rate takes one: what is still to come would be worth more than the outlay
+    /// even to whoever asks that rate.
+    pub fn earns_or(&self, outlay: f64, rate: f64) -> f64 {
+        let hope = Hope { patience: rate * (1.0 + 1.0e-6), ..*self };
+        if rate > 0.0 && rate < 1.0e8 && self.a_year > 0.0 && self.scrap >= 0.0 && hope.worth() > outlay.max(1.0) * (1.0 + 1.0e-9) { rate } else { self.returns(outlay).min(rate) }
+    }
 }
 /// What a thing is worth to a lender: the least of what was paid, what it would cost to
 /// build again as worn as it is, and what it will earn.

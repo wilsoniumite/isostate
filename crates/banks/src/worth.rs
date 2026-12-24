@@ -299,7 +299,7 @@ fn ground(look: &Look, tract: TractId, who: Party) -> f64 {
 /// to plough it pays no debt where nobody is left, however dear bread has become.
 fn tilled(look: &Look, town: TownId) -> f64 {
     let asked: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| t.hands as f64).sum();
-    let there: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
+    let there: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
     if asked > 0.0 { (there / asked).min(1.0) } else { 1.0 }
 }
 
@@ -336,12 +336,14 @@ fn way(look: &Look, link: LinkId) -> f64 {
 }
 
 /// Somebody's houses in one street, by what their rooms let for.
-fn houses(look: &Look, street: StreetId, who: Party) -> f64 {
+fn houses(look: &Look, street: StreetId, who: Party) -> f64 { houses_like(look, street, who, &mut BTreeMap::new()) }
+
+/// The same for several streets of one town, which are built of the same: `kinds` is empty at first.
+fn houses_like(look: &Look, street: StreetId, who: Party, kinds: &mut BTreeMap<BuildId, MadeOf>) -> f64 {
     let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { return 0.0 };
     let rent = line(look, s.town, look.facts.ware(Ware::Room(RoomKind::Home))).and_then(|l| l.slow.or(l.price)).map_or(0.0, Price::to_f64);
     // Every row says of what its walls are. The rest of a house is taken to be of what it would be
     // built of today, which is one answer for all rows of a kind.
-    let mut kinds: BTreeMap<BuildId, MadeOf> = BTreeMap::new();
     s.houses
         .iter()
         .filter(|h| h.owner == who)
@@ -464,7 +466,8 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
         Party::Farms(town) => all.add(farms(look, town), haste(look, &given::HASTE_GROUND)),
         Party::Group(id) => {
             let town = look.board.groups.get(id).map(|g| g.town);
-            let homes: f64 = look.land.streets.iter().filter(|(_, s)| Some(s.town) == town).map(|(id, _)| houses(look, id, who)).sum();
+            let mut kinds = BTreeMap::new();
+            let homes: f64 = look.land.houses_of(who).into_iter().filter(|id| Some(look.land.streets[*id].town) == town).map(|id| houses_like(look, id, who, &mut kinds)).sum();
             all.add(homes, haste(look, &given::HASTE_HOUSES));
         }
         _ => {}

@@ -30,6 +30,7 @@ pub struct Clock {
 
 static CLOCK: OnceLock<Clock> = OnceLock::new();
 static RUNS: AtomicBool = AtomicBool::new(false);
+static APART: AtomicBool = AtomicBool::new(false);
 static STEPS: Mutex<Vec<&'static Step>> = Mutex::new(Vec::new());
 
 /// One step, wherever it stands in the code. Made by [`crate::watch!`].
@@ -55,6 +56,11 @@ struct Begun { step: &'static Step, clock: Clock, nanos: u64, asked: u64 }
 pub fn start(clock: Clock) { RUNS.store(CLOCK.set(clock).is_ok() || CLOCK.get().is_some(), Relaxed); }
 pub fn stop() { RUNS.store(false, Relaxed); }
 pub fn runs() -> bool { RUNS.load(Relaxed) }
+/// Whoever is measured one after another, each with all threads for himself, and not all at once:
+/// what a part then takes by the clock says how well it shares out its work. Nothing comes out
+/// otherwise for it.
+pub fn set_apart(apart: bool) { APART.store(apart, Relaxed); }
+pub fn apart() -> bool { APART.load(Relaxed) }
 
 /// What was measured since this was last asked, by name. The next count begins at nought.
 pub fn take() -> Vec<Taken> {
