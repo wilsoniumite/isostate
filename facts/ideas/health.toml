@@ -183,7 +183,7 @@ key = "serum"
 branch = "health"
 year = 1894
 after = ["germ_theory"]
-in_use = [["horse", "medicines"]]
+in_use = [["horses", "medicines"]]
 craft = "medicines"
 effects = [{ what = "deaths.young", of = "medicines", times = 0.97 }]
 wikipedia = "Diphtheria antitoxin"
