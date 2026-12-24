@@ -10,7 +10,7 @@
 //! whoever sends: the load takes longer and costs more, so fewer are sent, while the
 //! carriers hire more. The two pull against each other and meet.
 
-use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
+use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
 use crate::fares::{first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Out, RUN};
@@ -620,8 +620,13 @@ impl Carrier {
             // it saves: at some price another carrier does the same without it, a pack horse
             // without the cart and a man without the horse. Without that end a price at which
             // nobody sells would be bid up from week to week, by nobody but the bidders. Nor more than what the other
-            // things would come to that do as well and are for sale this week.
-            let others = instead.iter().filter(|f| f.0 != good && at_the_stall(f.0).price.is_some()).filter_map(|(g, times)| Some(usual(*g)? * times)).fold(f64::INFINITY, f64::min);
+            // things would come to that do as well, if so much of them is left over at the market as he lacks. A little straw that somebody had cheap last week
+            // fills no manger: he would give no more for hay than for that, and his horses starved beside ten thousand tonnes of it.
+            let others = instead.iter().filter(|f| f.0 != good).filter_map(|(g, times)| {
+                let l = at_the_stall(*g);
+                let left = (l.offered - l.sold).to_f64() / WEEKS_IN_MONTH;
+                l.next.filter(|_| left >= lacks * times).map(|p| p.to_f64() * times)
+            }).fold(f64::INFINITY, f64::min);
             let most = self.saves(look, common, *needed).min(others);
             let worth = (usual_each * (1.0 + look.given(&EMPTY_MANGER) * (lacks / target).clamp(0.0, 1.0))).min(most);
             if worth <= 0.0 {
@@ -678,10 +683,12 @@ impl Carrier {
             let ware = look.facts.ware(Ware::Good(good));
             if !look.meets(self.town, ware) { continue; }
             let l = line(look, self.town, ware);
+            // For camels he asks where there are camels.
+            if good != needed && l.stored.is_none() && l.offered.is_none() { continue; }
             let made = (self.town.index() < look.board.costs.rows()).then(|| look.board.costs[(self.town, good)].cost).flatten();
             // What one costs to make, or has cost here for years if that is more.
             let Some(costs) = made.max(l.slow).or(l.price).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, good)).filter(|p| *p > 0.0) else { continue };
-            let most = self.saves(look, common, good).min(self.as_good_as_others(look, common, good));
+            let most = self.saves(look, common, good).min(self.as_good_as_others(look, common, good, lacks));
             if most <= 0.0 { continue; }
             let worth = |part: f64| (costs + earns / times * part).min(most);
             let quarter = Amount::from_f64(lacks * times / 4.0);
@@ -690,17 +697,21 @@ impl Carrier {
         }
     }
 
-    /// Pounds for one beast at which a kilometre with such a team costs him as much as with the cheapest of the other beasts that are for
-    /// sale here. A yoke of oxen that costs next to nothing still costs the hours of the man who walks beside it. No end to it for a cart.
-    fn as_good_as_others(&self, look: &Look, common: &Common, good: GoodId) -> f64 {
+    /// Pounds for one beast at which a kilometre with such a team costs him as much as with the cheapest of the other beasts of which there are
+    /// enough left over at the market for the `lacks` horses' work that he lacks. A yoke of oxen that costs next to nothing still costs the hours of the man who
+    /// walks beside it. No end to it for a cart.
+    fn as_good_as_others(&self, look: &Look, common: &Common, good: GoodId, lacks: f64) -> f64 {
         let Some(own) = common.manger.beasts.iter().position(|b| b.good == good) else { return f64::INFINITY };
         let most = self.work.iter().enumerate().filter(|(_, w)| w.km > 0.0).max_by(|a, b| a.1.km.total_cmp(&b.1.km).then(b.0.cmp(&a.0)));
         let Some((k, _)) = most else { return f64::INFINITY };
         let teams = common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
         if own >= teams.len() { return 0.0; }
-        let for_sale = |g: GoodId| { let l = line(look, self.town, look.facts.ware(Ware::Good(g))); l.price.or(l.next).is_some() };
+        let for_sale = |b: &cost::Puller| {
+            let l = line(look, self.town, look.facts.ware(Ware::Good(b.good)));
+            l.next.is_some() && (l.offered - l.sold).to_f64() / WEEKS_IN_MONTH * b.does() >= lacks
+        };
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &|_| false, &[], |sees| {
-            let others = teams.iter().zip(&common.manger.beasts).enumerate().filter(|(n, (_, b))| *n != own && for_sale(b.good));
+            let others = teams.iter().zip(&common.manger.beasts).enumerate().filter(|(n, (_, b))| *n != own && for_sale(b));
             let others = others.map(|(_, (t, _))| kilometre(sees, t)).filter(|x| x.sure).map(|x| x.whole()).fold(f64::INFINITY, f64::min);
             let at = |pounds: f64| kilometre(&Sees { price: &|g| if g == good { Some(pounds) } else { (sees.price)(g) }, ..*sees }, &teams[own]).whole();
             let each = (at(FAR_UP * 2.0) - at(FAR_UP)) / FAR_UP;
