@@ -16,6 +16,7 @@ pub(crate) const VENTURES: Command = Command {
     help: concat!(
         "
 iso-run ventures: lives some years and follows every works that somebody founds, from his sum to its end.
+A works of which only a step stands, the weaving shed of a tailor, counts as rising.
 At the end it says how many were founded because they paid at the prices of the day, how many because their founder
 makes himself what is dear, how many because he counted on others, and how many against all sums; what stands of each,
 what coin was lost, and which works stand that nobody could have founded otherwise. And of the firms that could
@@ -102,12 +103,13 @@ fn run(args: &mut Args) -> Result<(), String> {
     for (k, name) in KINDS.iter().enumerate() {
         let of: Vec<&Venture> = was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from && kind(&o) == k)).collect();
         let story = |v: &Venture| stories.get(&v.works).cloned().unwrap_or_default();
-        let at_work = |v: &Venture| matches!(v.state, WorksState::Running | WorksState::Slack);
+        let runs = |v: &Venture| matches!(v.state, WorksState::Running | WorksState::Slack);
+        let at_work = |v: &Venture| runs(v) && v.whole;
         let count = |f: &dyn Fn(&Venture) -> bool| of.iter().filter(|v| f(v)).count();
         let nothing = |v: &Venture| v.state == WorksState::Gone && story(v).opened.is_none();
         println!(
             "{name:<34}{:>8}{:>9}{:>9}{:>9}{:>9}{:>9}{:>11.0}{:>11.0}{:>10.0}",
-            of.len(), count(&at_work), count(&|v| v.state == WorksState::Rising), count(&|v| !at_work(v) && v.state != WorksState::Rising && !nothing(v)), count(&nothing), count(&|v| !story(v).failed.is_empty()),
+            of.len(), count(&at_work), count(&|v| v.state == WorksState::Rising || runs(v) && !v.whole), count(&|v| !runs(v) && v.state != WorksState::Rising && !nothing(v)), count(&nothing), count(&|v| !story(v).failed.is_empty()),
             of.iter().map(|v| v.origin.map_or(0.0, |o| o.outlay)).sum::<f64>(),
             of.iter().filter(|v| story(v).shut.is_some()).map(|v| story(v).best).sum::<f64>(),
             of.iter().filter(|v| at_work(v)).map(|v| v.earns).sum::<f64>()
