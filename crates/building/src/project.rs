@@ -25,6 +25,7 @@ use books::{BookAct, Pledge, Terms, Why};
 use facts::{LoanKind, Ware};
 use market::Habit;
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
 pub mod tag {
     //! What an answer is an answer to.
@@ -163,12 +164,22 @@ pub struct Project {
     pub fresh: bool,
 }
 
-/// On which projects it falls today to look at what they owe, and to read their plan again. There are
-/// tens of thousands of them.
-pub struct TheirTurns { owes: Turns, reads: Turns }
+/// What is the same today for all projects, of which there are tens of thousands: on whom it falls to
+/// look at what they owe and to read their plan again, and which goods are to be had in a town.
+pub struct Today { owes: Turns, reads: Turns, had: Vec<OnceLock<Vec<bool>>> }
 
-impl TheirTurns {
-    pub fn of(look: &Look) -> TheirTurns { TheirTurns { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again") } }
+impl Today {
+    pub fn of(look: &Look) -> Today {
+        let had = look.board.towns.ids().map(|_| OnceLock::new()).collect();
+        Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had }
+    }
+    /// The answer of [`cost::is_to_be_had`].
+    fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
+        match self.had.get(town.index()) {
+            Some(had) => had.get_or_init(|| look.facts.goods.ids().map(|g| cost::is_to_be_had(look, town, g)).collect())[good.index()],
+            None => cost::is_to_be_had(look, town, good),
+        }
+    }
 }
 
 /// A day of a week: for less work than that nobody comes.
@@ -211,14 +222,15 @@ impl Project {
     }
 
     /// Everything the work asks for in the next weeks: what is laid, and what the machines
-    /// use up.
-    fn needs_soon(&self) -> Vec<Need> {
+    /// use up. Of the goods that `asked` says yes to: whoever goes to market needs to know it of the
+    /// few that are sold there today.
+    fn needs_soon(&self, asked: impl Fn(GoodId) -> bool) -> Vec<Need> {
         let mut out: Vec<Need> = Vec::new();
         for (i, weeks) in WEEKS_AHEAD.iter().enumerate() {
             for (stage, share) in self.stages.iter().zip(self.shares(*weeks)) {
                 if share <= 0.0 { continue; }
                 let all = stage.goods.iter().map(|g| (g, true)).chain(stage.wear.iter().map(|g| (g, false)));
-                for ((g, n), holds_up) in all {
+                for ((g, n), holds_up) in all.filter(|x| asked(x.0.0)) {
                     let at = out.iter().position(|o| o.good == *g).unwrap_or_else(|| {
                         out.push(Need { good: *g, soon: [0.0; 4], whole: *n, weeks_each: stage.weeks / n.max(UNIT), holds_up });
                         out.len() - 1
@@ -336,14 +348,14 @@ impl Project {
     }
 
     /// Everything it does of its own accord on one day.
-    pub fn act(&mut self, look: &Look, turns: &TheirTurns, tray: &mut Tray) {
+    pub fn act(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         if !prices::stands(look, self.town) { return; }
         if self.is_weekday(look.day) {
             let me = self.party();
             self.jobs.retain(|j| stands(look, me, j));
             self.debts = self.debts_a_week(look);
         }
-        if !matches!(self.phase, Phase::Ending(_)) && turns.owes.is(self.key) { self.count_debts(look); }
+        if !matches!(self.phase, Phase::Ending(_)) && today.owes.is(self.key) { self.count_debts(look); }
         match self.phase {
             Phase::Opening => {
                 if self.purse.is_some() && self.yard.is_some() {
@@ -356,15 +368,15 @@ impl Project {
                 if look.day > self.asked { if let Some(why) = self.ground.elsewhere.take() { self.find_elsewhere(look, tray, why); } }
             }
             Phase::Gathering => {
-                if turns.reads.is(self.key) { self.read_again(look, tray); }
-                if self.over.is_none() { self.gather(look, tray); }
+                if today.reads.is(self.key) { self.read_again(look, tray); }
+                if self.over.is_none() { self.gather(look, today, tray); }
             }
             Phase::Court { until } => {
                 if look.day >= until || self.ground.may_force { self.after_the_court(look, tray); }
             }
             Phase::Staking => self.stake_again(look, tray),
             Phase::Rising | Phase::Stopped => {
-                if turns.reads.is(self.key) { self.read_again(look, tray); }
+                if today.reads.is(self.key) { self.read_again(look, tray); }
                 if self.over.is_none() && !self.halted { self.go_on(look, tray); }
             }
             Phase::Ending(step) => self.end_step(look, tray, step),
@@ -372,7 +384,7 @@ impl Project {
     }
 
     /// Coin first. Whoever puts up all of it begins at once.
-    fn gather(&mut self, look: &Look, tray: &mut Tray) {
+    fn gather(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         // What was promised is on its way from the asker's purse on the first days.
         if look.day - self.asked < 2 { return; }
@@ -380,7 +392,7 @@ impl Project {
         if !self.is_weekday(look.day) && !self.is_loan_day(look) { return; }
         // What can be made in one way only, of something that nobody has, is ordered before anybody
         // breaks ground. The walls would stand in the rain until somebody makes it.
-        let nowhere = self.nowhere(look);
+        let nowhere = self.nowhere(look, today);
         if let Some((good, ..)) = nowhere.first() {
             if look.day.years_since(self.since) > look.given(&given::ORDER_WAITS) {
                 self.over = Some(Over::GivenUp(Said::new("building.stopped.no_good").with(Arg::Good(*good))));
@@ -402,13 +414,10 @@ impl Project {
 
     /// Goods without which the work would stop and that nobody here sells, brings or could soon make:
     /// how much of each, and what one would cost.
-    fn nowhere(&self, look: &Look) -> Vec<(GoodId, f64, f64)> {
+    fn nowhere(&self, look: &Look, today: &Today) -> Vec<(GoodId, f64, f64)> {
         let mut out: Vec<(GoodId, f64)> = Vec::new();
-        // The same timber is in the walls and in the roof.
-        let mut there: Vec<GoodId> = Vec::new();
         for (g, n) in self.stages.iter().flat_map(|s| &s.goods) {
-            if there.contains(g) { continue; }
-            if out.iter().any(|o| o.0 == *g) || !cost::is_to_be_had(look, self.town, *g) { put(&mut out, *g, *n); } else { there.push(*g); }
+            if !today.has(look, self.town, *g) { put(&mut out, *g, *n); }
         }
         out.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES))))).collect()
     }
@@ -550,6 +559,11 @@ impl Project {
         }
     }
 
+    /// Does anybody come to be hired today whom the work could use?
+    fn hires_today(&self, look: &Look) -> bool {
+        self.stages.iter().filter(|s| s.done < 1.0).flat_map(|s| s.hours.iter().chain(&s.by_hand)).any(|(t, _)| look.meets(self.town, look.facts.ware(Ware::Hours(*t))))
+    }
+
     fn is_loan_day(&self, look: &Look) -> bool { look.meets(self.town, look.facts.ware(Ware::Loan(self.loan().0))) }
 
     /// A day of the work itself: buying, hiring, borrowing, and once a week building.
@@ -568,11 +582,11 @@ impl Project {
         let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
         let lost = self.week_lost(look) * waited;
 
-        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(), free, lost); }
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(|g| look.meets(self.town, look.facts.ware(Ware::Good(g)))), free, lost); }
         if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
-        let (weeks, _, finishes) = self.yard_allows(look, 1.5);
+        let (weeks, _, finishes) = if free > 0.0 && self.hires_today(look) { self.yard_allows(look, 1.5) } else { (0.0, None, false) };
         // Nobody is taken on for less than a day's work, unless it is all there is left to do of
         // the stage at hand. Were it left undone, nothing after it could begin.
         if weeks > 0.0 && (weeks > LEAST_WEEKS || finishes) && free > 0.0 {
@@ -719,7 +733,7 @@ impl Project {
     /// The good that holds up the work: the one of which least is there.
     pub fn short_of(&self, look: &Look) -> Option<GoodId> {
         let yard = self.yard?;
-        self.needs_soon()
+        self.needs_soon(|_| true)
             .into_iter()
             .filter(|n| n.holds_up && n.soon[0] > UNIT)
             .map(|n| (n.good, look.books.has(yard, n.good).to_f64() / n.soon[0]))

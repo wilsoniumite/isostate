@@ -103,6 +103,11 @@ pub struct Board {
     /// what anybody here knows; and how many ideas that was reckoned with. By the world.
     pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
     pub leaves_by: u32,
+    /// The weekday on which each ware meets in each town, for [`crate::Look::market_day`], which draws
+    /// it itself where there is no row yet. It follows from their names and never changes, so it is
+    /// not kept with a game. By the world.
+    #[serde(skip)]
+    pub weekdays: Arc<Vec<Vec<u8>>>,
 }
 
 impl Board {

@@ -272,13 +272,13 @@ impl Part for Building {
         if look.day.of_week() == 3 { tray.way(SELF, tag::OTHER, WayAct::Weather { days: 7 }); }
 
         // Each project looks only at the board and at itself.
-        let turns = project::TheirTurns::of(look);
+        let today = project::Today::of(look);
         let trays: Vec<Tray> = self
             .live
             .par_chunks_mut(32)
             .map(|some| {
                 let mut t = Tray::new();
-                some.iter_mut().for_each(|p| p.act(look, &turns, &mut t));
+                some.iter_mut().for_each(|p| p.act(look, &today, &mut t));
                 t
             })
             .collect();

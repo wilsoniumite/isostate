@@ -285,5 +285,6 @@ impl World {
         self.bench.crowd.read(&self.board.groups);
         let look = look!(self);
         self.bench.stalls.learn(&look);
+        self.bench.stalls.write(&mut self.board.weekdays);
     }
 }

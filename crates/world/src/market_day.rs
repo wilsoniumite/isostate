@@ -27,6 +27,7 @@ use books::{BookAct, BookDone, Books, Deal, Desk, Leased, Pledge, Terms, Why};
 use facts::{Catalogue, LoanKind, Ware};
 use market::{Ask, Bid};
 use rayon::prelude::*;
+use std::sync::Arc;
 
 // ---------------------------------------------------------------- when what meets
 
@@ -39,6 +40,17 @@ impl Stalls {
     pub fn learn(&mut self, look: &Look) {
         let new: Vec<[Vec<WareId>; 7]> = (self.towns.len()..look.board.towns.len()).into_par_iter().map(|t| week_of(look, TownId::new(t))).collect();
         self.towns.extend(new);
+    }
+
+    /// The same by ware, for whoever asks on which day it is.
+    pub fn write(&self, days: &mut Arc<Vec<Vec<u8>>>) {
+        if days.len() >= self.towns.len() { return; }
+        let days = Arc::make_mut(days);
+        for week in &self.towns[days.len()..] {
+            let mut row = vec![0; week.iter().map(Vec::len).sum()];
+            for (day, wares) in week.iter().enumerate() { for w in wares { row[w.index()] = day as u8; } }
+            days.push(row);
+        }
     }
 
     pub fn on(&self, town: TownId, day: Day) -> &[WareId] {
