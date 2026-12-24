@@ -19,7 +19,7 @@ pub(crate) const SCHOOLING: Command = Command {
 iso-run schooling: lives a region and prints two tables, a line for each month. The first has the
 three levels of school: months of one pupil that were sold in thirty days, that were asked for and not
 to be had, and what one cost. The second has every trade that asks for some years at school: those who
-live by it, those who are learning it, and the hours a day for which it was hired.
+live by it, those of them who are at work, and those who are learning it.
 
   iso-run schooling --quick --number 7 --cut 120,160 --before 0 --years 3
   iso-run schooling --quick --number 7 --cut 120,160 --before 0 --years 8 --every 365 --edits act.toml --towns
@@ -66,7 +66,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let lessons: String = r.lessons.iter().map(|l| format!("{:>20.0}{:>8.0}{:>9}", l[0], l[1], if l[0] > 0.0 { format!("{:.4}", l[2] / l[0]) } else { "-".to_string() })).collect();
         println!("{:<11}{:>8.0} {}{:>9}{:>9}{:>8.2}{:>7.1}", written(r.day), r.people, lessons, r.benches, r.students, r.places, 100.0 * r.read);
     }
-    println!("\nThose who live by a trade that asks for school / those who are learning it / hours a day for which it was hired");
+    println!("\nThose who live by a trade that asks for school / those of them who are at work, for hire or at a bench / those who are learning it");
     println!("{:<11}{}", "", learned.iter().map(|t| format!("{:>21}", facts.trades[*t].name)).collect::<String>());
     for r in &rows {
         println!("{:<11}{}", written(r.day), learned.iter().map(|t| { let x = r.trades.get(t).copied().unwrap_or_default(); format!("{:>21}", format!("{:.0}/{:.0}/{:.0}", x[0], x[1], x[2])) }).collect::<String>());
@@ -109,16 +109,16 @@ impl Row {
                 r.students += l.students;
             }
             r.places += board.councils.get(town).map_or(0.0, |c| c.schools as f64) * heads;
-            if town.index() < board.wares.rows() {
-                for (t, _) in facts.trades.iter() { r.trades.entry(t).or_default()[2] += board.wares[(town, facts.ware(Ware::Hours(t)))].sold.to_f64() * 7.0 / 30.0; }
-            }
         }
         r.read /= r.people.max(1.0);
         r.places /= r.people.max(1.0);
         for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
-            if let Some(t) = g.trade { r.trades.entry(t).or_default()[0] += (g.women + g.men) as f64; }
+            if let Some(t) = g.trade {
+                let row = r.trades.entry(t).or_default();
+                (row[0], row[1]) = (row[0] + (g.women + g.men) as f64, row[1] + g.at_work as f64);
+            }
             for (name, n) in world.thinks(Party::Group(id)) {
-                if let Some(t) = name.strip_prefix("learns.").and_then(|t| facts.trade(t)) { r.trades.entry(t).or_default()[1] += n; }
+                if let Some(t) = name.strip_prefix("learns.").and_then(|t| facts.trade(t)) { r.trades.entry(t).or_default()[2] += n; }
                 r.benches += (name == "makes.schooling") as usize;
             }
         }
