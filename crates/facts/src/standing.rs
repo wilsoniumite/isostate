@@ -264,6 +264,9 @@ fn good(g: &mut raw::Good, names: &Names, lost: &mut Vec<String>) -> Stands {
         g.needs_at_home.retain(|key| names.has("good", key));
         g.uses.retain(|key, _| names.has("good", key));
     }
+    if let Some(build) = g.laid_as.take_if(|b| !names.has("build", b)) {
+        lost.push(format!("what it is led through, for there is no build called {build}"));
+    }
     if let Some(turns) = &mut g.turns
         && let Err(why) = names.any_of("good", &mut turns.feed, "what turns it", lost)
     {

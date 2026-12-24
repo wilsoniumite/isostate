@@ -34,6 +34,8 @@
 
 mod acres;
 mod bill;
+mod dams;
+mod flood;
 mod food;
 pub mod given;
 mod ground;
@@ -48,6 +50,8 @@ mod town;
 mod whole;
 mod worth;
 
+pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
+pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
@@ -588,3 +592,11 @@ impl Hope {
 /// What a thing is worth to a lender: the least of what was paid, what it would cost to
 /// build again as worn as it is, and what it will earn.
 pub fn pledge_worth(paid: f64, again: f64, worn: f64, hope: &Hope) -> f64 { worth::pledge(paid, again, worn, hope) }
+
+/// Of homes that live on so much a year, the share that would give so much a year for being joined
+/// to a pipe or a wire: half of them where it takes the part of an income that is given.
+pub fn would_join(look: &Look, income: f64, charge: f64) -> f64 {
+    if charge <= 0.0 { return 1.0; }
+    let bears = income.max(0.0) * look.given(&given::JOINED_FOR);
+    bears * bears / (bears * bears + charge * charge)
+}

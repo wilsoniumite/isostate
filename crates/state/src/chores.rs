@@ -298,7 +298,7 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
     let works = (hall.at_work(n) / enough).min(1.0);
     match s.net.and_then(|b| look.facts.build(b)) {
         // Water is for the streets that have a main under them.
-        Some(pipes) if reach.streets_m > 0.0 => works.min(hall.net_m(pipes) / reach.streets_m),
+        Some(pipes) => works.min(hall.town.map_or(0.0, |t| crate::build::lies_before(look, t, pipes))),
         _ => works,
     }
 }

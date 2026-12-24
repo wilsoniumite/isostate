@@ -50,6 +50,34 @@ pub fn one_more(look: &Look, reach: ReachId) -> f64 {
     Some(one.min(all - taken)).filter(|kw| *kw > LEAST_KW).unwrap_or(0.0)
 }
 
+/// Is this a wall across a valley, with turbines in it?
+pub fn is_dam(look: &Look, recipe: RecipeId, build: BuildId) -> bool {
+    look.facts.builds[build].kind == BuildKind::Water && look.facts.goods[look.facts.recipes[recipe].main()].measure == Measure::Mwh
+}
+
+/// The best valley for one within reach of a spot, if a megawatt hour leaves so much, and nobody
+/// would build more than so many kilowatts.
+pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> Option<cost::DamSite> {
+    if a_mwh <= 0.0 { return None; }
+    let a_kw = a_mwh * calendar::DAYS_IN_YEAR as f64 * 24.0 / 1000.0 * look.given(&USE);
+    cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw }, Party::Nobody)
+}
+
+/// The valley near a spot that gives most power, whatever that would cost anybody.
+pub fn valley_by_hand(look: &Look, town: TownId, at: Spot) -> Option<cost::DamSite> {
+    const DEAR: f64 = 1.0e6;
+    cost::best_dam(look, town, at, look.given(&PLOT_WITHIN) * 2.0, None, cost::DamFor::Power { a_kw: DEAR, most_kw: f64::INFINITY }, Party::Nobody)
+}
+
+/// The river behind a works that is a dam, and what falls there: its lake evens out the year.
+fn behind(look: &Look, w: &Workplace) -> Option<(ReachId, f64)> {
+    let site = w.site?;
+    let lake = look.land.lakes.iter().find(|(_, l)| l.dam == Some(site)).map(|l| l.1)?;
+    let (reach, _, high) = cost::dam_at(look.land, &look.land.sites.get(site)?.edge, lake.level_m)?;
+    // A valley filled to the brim is a third as deep on the whole as at its wall.
+    Some((reach, cost::dam_kw(look, look.land.reaches.get(reach)?, high, lake.edge.area_m2() * high / 3.0)))
+}
+
 /// The nearest river, and what one more works beside it could have of it.
 pub fn river(look: &Look, at: Spot, within_m: f64) -> Option<(ReachId, f32)> {
     let (reach, far) = look.land.river_from(at)?;
@@ -113,6 +141,8 @@ impl Works {
         let small: BTreeSet<TownId> = by.iter().map(|(_, id)| &self.works[*id]).filter(|w| !w.has_ground()).map(|w| w.town).collect();
         if look.day.of_week() == 0 || small.iter().any(|t| !self.streams.contains_key(t)) { self.streams = village_streams(small, look); }
         for (_, id) in by {
+            // Nobody leads water past a dam: all that falls there is its own.
+            if let Some((reach, kw)) = behind(look, &self.works[id]) { self.works[id].river = Some((reach, kw as f32)); continue; }
             let w = &mut self.works[id];
             let Some((stands_on, _)) = w.river else { continue };
             // Those of the villages go to the best places that are left, one mill to a place.

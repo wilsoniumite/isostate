@@ -184,6 +184,50 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
     Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
 }
 
+/// What lies in the streets of the towns: one line beside the other in each of them.
+pub(crate) fn in_the_streets(asked: &Asked) -> Laid {
+    let sight = asked.sight;
+    // Flame, spark, voice, water, and what comes after it.
+    const INKS: [u32; 6] = [0xd9772b, 0xe2b714, 0x8a5aa5, 0x3f77b5, 0x7a5a3c, 0x2b2724];
+    let mut builds: Vec<BuildId> = sight.board.nets.iter().map(|n| n.build).collect();
+    builds.sort_unstable();
+    builds.dedup();
+    let ink = |build: BuildId| {
+        let good = sight.facts.goods.iter().find(|(_, g)| g.laid_as == Some(build)).map(|g| g.1);
+        let of = match good.map(|g| g.travels) {
+            Some(facts::Travels::Pipe) => 0,
+            Some(facts::Travels::Wire) => 1,
+            Some(_) => 2,
+            // What nobody buys by the home, the council has laid: first what comes, then what goes.
+            None => 3 + builds.iter().filter(|b| !sight.facts.goods.iter().any(|(_, g)| g.laid_as == Some(**b))).position(|b| *b == build).unwrap_or(0).min(2),
+        };
+        colour::hex(INKS[of], 0.95)
+    };
+    let closer = nearness(asked).sqrt();
+    let mut key = key::bare(asked);
+    let mut lines = Vec::new();
+    for (n, build) in builds.iter().enumerate() {
+        for net in sight.board.nets.iter().filter(|l| l.build == *build) {
+            for id in &net.streets {
+                let Some(s) = sight.land.streets.get(*id) else { continue };
+                // Each a little beside the others, so that all can be seen where all lie.
+                let aside = (n as f64 - (builds.len() - 1) as f64 / 2.0) * 2.5 * asked.metres_a_point;
+                let line: Vec<Spot> = s.line.0.iter().enumerate().map(|(i, p)| {
+                    let (a, b) = (s.line.0[i.saturating_sub(1)], s.line.0[(i + 1).min(s.line.0.len() - 1)]);
+                    if a == b { return *p; }
+                    p.step(maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64) + maths::PI / 2.0, aside)
+                }).collect();
+                let w = 1.6 * closer;
+                lines.push(FlowLine { line, wide: [w, w], colour: ink(*build), moving: false, arc: false, of: Some(Thing::Street(*id)) });
+            }
+        }
+        key.kinds.push((Said::new("view.streets.of").with(Arg::Build(*build)), ink(*build)));
+    }
+    if lines.is_empty() { return Laid::nothing(asked); }
+    key.unit = Unit::Kilometres;
+    Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
+}
+
 pub(crate) fn says_way(asked: &Asked, at: Spot) -> Option<Said> {
     let (id, l) = link_at(asked, at)?;
     let kind = asked.sight.ways.kind_on(id, asked.day).unwrap_or(l.kind);
