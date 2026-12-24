@@ -102,7 +102,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         ]),
         pair(
             term(st.w("begin.after_today"), TextLook::Body, tip("begin.after_today").number(after, Unit::Ratio)),
-            body(if after <= 0.0 { st.w("begin.after_today.none") } else { st.say(&Said::new("begin.after_today.times").with(Arg::Number(after, Unit::Ratio))) }),
+            body(if after <= 0.0 { st.w("begin.after_today.none") } else if after == 1.0 { st.w("begin.after_today.usual") } else { st.say(&Said::new("begin.after_today.times").with(Arg::Number(after, Unit::Ratio))) }),
         ),
         // In quarters, up to three times as fast; the mark shows the guess of the facts.
         El::Slider { id: id("begin.after_today"), lo: 0.0, hi: 3.0, at: after, ticks: vec![(1.0, inks::gold())], act: |to| Act::BeginSetting(AFTER_TODAY.to_string(), (to * 4.0).round() / 4.0) },
