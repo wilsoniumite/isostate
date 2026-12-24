@@ -47,7 +47,7 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, and merchants who close a gap. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, merchants who close a gap, and a roof of one's own. Their reports are in `.claude/reports/`.
 
 | Piece | Copy | Branch | State at 18:50 |
 |---|---|---|---|
@@ -55,7 +55,6 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 | carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
 | less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | builder, from 18:15; its commits may come in one by one |
 | laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
-| a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 | who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
 | one rule for what is kept | `.../copies/one-store` | `piece/one-store` | builder, on top of `piece/learned-losses` and the mended dinner |
 | whoever loses learns, and the home of judgements | `.../copies/learned-losses` | `piece/learned-losses` | builder |
