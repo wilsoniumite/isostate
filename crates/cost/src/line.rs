@@ -5,7 +5,7 @@
 
 use crate::Bill;
 use crate::bill::{Ladder, bill, months};
-use crate::given::{BRIDGE_M, DEEP_BY_WIDTH, HILLS_RISE, LOCK_M, PIER_WET_HOURS, PLOT_DEEP, ROOM, SHAFT_DEEP, SHAFT_TAKES, SHAFTS_M, WAITING};
+use crate::given::{BRIDGE_M, DEEP_BY_WIDTH, HILLS_RISE, LOCK_M, PIER_WET_HOURS, PLOT_DEEP, ROOM, ROPE_M, SHAFT_DEEP, SHAFT_TAKES, SHAFTS_M, WAITING};
 use crate::ground::{clearing, dig_m3, field, fill_m3, houses, ready, site};
 use crate::page::{self, Page};
 use crate::sum::{NEVER, Size};
@@ -61,6 +61,7 @@ pub(crate) fn way(town: &Town, plan: &LinePlan) -> Option<Bill> {
             }
             PieceWhat::Lock => bill(town, kind.lock?, locks(&town.look, kind.lock?, high), 1.0, &town.waiting)?,
             PieceWhat::Ferry => bill(town, kind.ferry?, ways::Ways::ferries(metres), 1.0, &town.waiting)?,
+            PieceWhat::Rope => bill(town, kind.rope?, slopes(&town.look, kind.rope?, metres), 1.0, &town.waiting)?,
         };
         longest = longest.max(one.months);
         all.add(&one);
@@ -177,13 +178,23 @@ fn locks(look: &Look, lock: BuildId, high: f64) -> f64 {
     (high / one.max(0.1)).max(0.4)
 }
 
+/// How large an incline with a rope is that is so many metres long.
+pub fn slopes(look: &Look, rope: BuildId, metres: f64) -> f64 {
+    let least = look.facts.builds.get(rope).map_or(0.0, |b| b.sizes[0]);
+    (metres / look.given(&ROPE_M)).max(least)
+}
+
+/// Lengths for which the price of one is worked out. Between them it is read off a straight line.
+const ROPES_M: [f64; 5] = [100.0, 300.0, 600.0, 1000.0, 2000.0];
+
 // ---------------------------------------------------------------- prices for the finder
 
 /// Prices for the line finder, as somebody in this town sees them. What cannot be had here
 /// costs without end (`f64::INFINITY`): no line goes that way.
 ///
 /// A crossing is priced by the metre, but for two things that are counted by the one: a
-/// lock, which is asked for by the metres it raises, and a ferry with its two landings.
+/// lock, which is asked for by the metres it raises, and a ferry with its two landings. A slope with a rope
+/// is asked for by its length, and told as a whole.
 pub struct Prices<'a> {
     pub look: Look<'a>,
     pub town: TownId,
@@ -207,6 +218,8 @@ enum Over {
     /// Pounds for a lock of size 1.
     Lock(f64),
     One(f64),
+    /// Pounds for a slope with a rope, at each of [`ROPES_M`].
+    Rope([f64; 5]),
 }
 
 impl<'a> Prices<'a> {
@@ -245,6 +258,13 @@ impl<'a> Prices<'a> {
                 }
                 if let Some(lock) = kind.lock {
                     over.insert(lock, Over::Lock(each(lock)));
+                }
+                if let Some(rope) = kind.rope {
+                    over.entry(rope).or_insert_with(|| {
+                        let known = facts.builds.get(rope).is_some_and(|b| t.knows(&b.knows));
+                        let raised = t.raised(rope).filter(|_| known);
+                        Over::Rope(ROPES_M.map(|m| raised.map_or(NEVER, |r| r.coin(&Size::new(slopes(&look, rope, m))))))
+                    });
                 }
                 if let Some(ferry) = kind.ferry {
                     over.insert(ferry, Over::One(each(ferry)));
@@ -313,6 +333,10 @@ impl LinePrices for Prices<'_> {
             }
             Some(Over::Lock(each)) => each * locks(&self.look, build, high_m),
             Some(Over::One(each)) => *each,
+            Some(Over::Rope(at)) => {
+                let k = ROPES_M.partition_point(|m| *m <= high_m).clamp(1, ROPES_M.len() - 1);
+                maths::lerp(at[k - 1], at[k], (high_m - ROPES_M[k - 1]) / (ROPES_M[k] - ROPES_M[k - 1]))
+            }
         }
     }
 

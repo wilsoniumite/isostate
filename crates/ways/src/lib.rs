@@ -166,6 +166,9 @@ pub struct Link {
     /// mean of a usual year, `now` with the water of today: [`SHUT`] while ice stops the boats.
     pub felt: f32,
     pub now: f32,
+    /// Where it runs between houses, in metres from its first end. No motor goes there as it does
+    /// between the fields, and what that costs is in [`Rate`]. Told by [`WayAct::Among`].
+    pub among: Vec<[f32; 2]>,
     /// What took its place when it was closed. Acts that still name it are done to that.
     pub became: Option<LinkId>,
     /// Kinds it has been, and the day on which each of them ended.
@@ -233,7 +236,11 @@ pub struct Piece {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum PieceWhat { Level, Cutting, Bank, Bridge, Viaduct, Tunnel, Lock, Ford, Ferry }
+pub enum PieceWhat {
+    Level, Cutting, Bank, Bridge, Viaduct, Tunnel, Lock, Ford, Ferry,
+    /// Wagons are wound up it on a rope, by an engine at its top; `high_m` is how much they rise.
+    Rope,
+}
 
 // ---------------------------------------------------------------- carriage
 
@@ -260,11 +267,18 @@ pub struct Rate {
     /// How many times as much an hour on it counts for as one in a seat: nought or 1 for whoever is
     /// carried, more for whoever goes on his own feet.
     pub weary: f64,
+    /// What a kilometre between houses costs beyond one between fields, for a tonne and for a seat, and
+    /// how many hours more it takes: nothing for whoever goes no faster than a street lets him.
+    pub tonne_among: f64,
+    pub person_among: f64,
+    pub hours_among: f64,
 }
 
 impl Rate {
     /// Pounds for a traveller's kilometre, to whom an hour in a seat is worth `hour`.
     pub fn person(&self, hour: f64) -> f64 { self.person_km + self.hours_km * self.weary.max(1.0) * hour }
+    /// Pounds more for each kilometre of it that runs between houses, for a tonne and for a traveller.
+    pub fn among(&self, hour: f64) -> [f64; 2] { [self.tonne_among, self.person_among + self.hours_among * self.weary.max(1.0) * hour] }
 }
 
 /// How to get from one place to another, by the cheapest way for a kind of load.
@@ -331,6 +345,13 @@ pub struct Carted { pub link: LinkId, pub forth: bool, pub tonnes: f32, pub peop
 impl Link {
     /// Tonnes and people a day, both ways, over the last year.
     pub fn a_day(&self) -> [f64; 2] { [self.year[0] as f64, self.year[1] as f64] }
+    /// So much goes on it, as if it had been so for a year: told by whoever puts a country there that has
+    /// stood for long.
+    pub fn carries(&mut self, tonnes: [f32; 2], people: [f32; 2]) {
+        (self.tonnes, self.people, self.near) = (tonnes, people, [0.0; 2]);
+        self.year = [tonnes[0] + tonnes[1], people[0] + people[1], 0.0, 0.0];
+        self.counted = calendar::DAYS_IN_YEAR as u16;
+    }
     /// The same without the carts and the people that only go to their own market.
     pub fn through_a_day(&self) -> [f64; 2] { [0, 1].map(|i| (self.year[i] - self.year[2 + i]).max(0.0) as f64) }
 
@@ -477,6 +498,9 @@ pub struct LineAsk {
     /// That of a track which wheels have worn is not: whose fields it runs over stands in the
     /// plan's `work.clears`, as for a new line.
     pub reuse: bool,
+    /// Links that it may not follow, though they lie there: whoever wants a road round a town does not
+    /// want the one that goes through it.
+    pub shuns: Vec<LinkId>,
     /// The most it may cost to build, in pounds, by `prices`: what [`LinePlan::guess`] will
     /// say. The search stops when no line can be had for that. `f64::INFINITY` for whoever
     /// only wants to know.
@@ -495,7 +519,8 @@ pub trait LinePrices {
     fn metre(&self, kind: WayKindId) -> f64;
     /// A metre of a crossing, so high or so deep: a tunnel under so much of a hill is another
     /// thing than one with a shaft every furlong. Two are not counted by the metre: a lock,
-    /// which raises a boat by `high_m`, and a ferry with its two landings ([`Ways::ferries`]).
+    /// which raises a boat by `high_m`, and a ferry with its two landings ([`Ways::ferries`]). Of a slope
+    /// with a rope `high_m` says how long it is, and what is told is the whole of it.
     fn crossing(&self, build: BuildId, high_m: f64) -> f64;
     /// To buy and clear a square metre at a spot. None where it cannot be had: then the line
     /// goes round, as it does round yards and houses that nobody will sell. Ways that lie
@@ -547,10 +572,15 @@ pub enum WayAct {
     /// A day's wear on everything; what nobody uses or mends grows over.
     Weather { days: i32 },
     Close { link: LinkId },
+    /// Nobody keeps it any more. Its rails go or its gates rot, and what is left is what feet and wheels
+    /// make of its bed: a path along a dead line or a dead canal, an earth road where a better one lay.
+    Leave { link: LinkId },
     /// Which of its carriers goes on each kind of way now, by the number that
     /// [`Rate::carrier`] gives. Decides how much a lane passes. Whoever posts the rates tells
     /// it when one of them changes.
     Carriers { on: Vec<(WayKindId, u8)> },
+    /// Between which of its metres a road runs among houses.
+    Among { link: LinkId, parts: Vec<[f32; 2]> },
     /// A reservoir or a new ditch brings so much more water to the top of a canal.
     Feed { link: LinkId, m3_s: f32 },
 }

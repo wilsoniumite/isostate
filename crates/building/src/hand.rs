@@ -71,7 +71,7 @@ fn line_through(look: &Look, town: TownId, kind: WayKindId, points: &[Spot], use
     let find = |points: &[Spot]| {
         let [from, via @ .., to] = points else { return None };
         // Whoever draws a line wants it there, and not along the old road beside it.
-        let ask = LineAsk { kind, from: *from, via: via.to_vec(), to: *to, use_km, use_m_up, reuse: false, most: f64::INFINITY, known: known.clone() };
+        let ask = LineAsk { shuns: Vec::new(), kind, from: *from, via: via.to_vec(), to: *to, use_km, use_m_up, reuse: false, most: f64::INFINITY, known: known.clone() };
         look.ways.find_line(look.land, look.facts, &ask, &seen)
     };
     if let Some(line) = find(points) { return Some(line); }

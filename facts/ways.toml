@@ -1129,7 +1129,7 @@ wide_m = 10
 steepest = 0.025
 tightest_m = 250
 metre = { track_metre = 1 }
-crossings = { bridge = "iron_bridge_metre", wider_bridge = "rail_bridge_metre", great_bridge = "great_bridge_metre", viaduct = "viaduct_metre", tunnel = "tunnel_metre" }
+crossings = { bridge = "iron_bridge_metre", wider_bridge = "rail_bridge_metre", great_bridge = "great_bridge_metre", viaduct = "viaduct_metre", tunnel = "tunnel_metre", rope = "rope_incline" }
 deepest_cut_m = 14
 fades_years = 150
 knows = ["steam_railway"]
@@ -1252,7 +1252,7 @@ wide_m = 12
 steepest = 0.035
 tightest_m = 300
 metre = { track_metre = 1, electric_wires_metre = 1 }
-crossings = { bridge = "steel_bridge_metre", wider_bridge = "rail_bridge_metre", great_bridge = "great_bridge_metre", viaduct = "girder_viaduct_metre", tunnel = "tunnel_metre" }
+crossings = { bridge = "steel_bridge_metre", wider_bridge = "rail_bridge_metre", great_bridge = "great_bridge_metre", viaduct = "girder_viaduct_metre", tunnel = "tunnel_metre", rope = "rope_incline" }
 deepest_cut_m = 20
 fades_years = 150
 betters = ["railway"]

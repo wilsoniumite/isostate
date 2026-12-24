@@ -248,7 +248,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
 // ---------------------------------------------------------------- ways
 
 /// What a way is laid on where it cannot lie on the ground, and its words.
-pub(crate) const PIECES: [(ways::PieceWhat, &str); 8] = [(ways::PieceWhat::Bridge, "ways.piece.bridge"), (ways::PieceWhat::Viaduct, "ways.piece.viaduct"), (ways::PieceWhat::Tunnel, "ways.piece.tunnel"), (ways::PieceWhat::Lock, "ways.piece.lock"), (ways::PieceWhat::Cutting, "ways.piece.cutting"), (ways::PieceWhat::Bank, "ways.piece.bank"), (ways::PieceWhat::Ferry, "ways.piece.ferry"), (ways::PieceWhat::Ford, "ways.piece.ford")];
+pub(crate) const PIECES: [(ways::PieceWhat, &str); 9] = [(ways::PieceWhat::Rope, "ways.piece.rope"), (ways::PieceWhat::Bridge, "ways.piece.bridge"), (ways::PieceWhat::Viaduct, "ways.piece.viaduct"), (ways::PieceWhat::Tunnel, "ways.piece.tunnel"), (ways::PieceWhat::Lock, "ways.piece.lock"), (ways::PieceWhat::Cutting, "ways.piece.cutting"), (ways::PieceWhat::Bank, "ways.piece.bank"), (ways::PieceWhat::Ferry, "ways.piece.ferry"), (ways::PieceWhat::Ford, "ways.piece.ford")];
 
 /// A road from town to town as one thing, and under it the stretch that was clicked. A lane that no
 /// trade between towns goes by has only itself to tell of.

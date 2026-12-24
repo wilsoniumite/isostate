@@ -69,12 +69,13 @@ impl Building {
     }
 
     /// The nearest spot on a road, if it is a good deal nearer than any node.
-    fn nearest_on_road(&self, look: &Look, at: Spot, node_far: f64) -> Option<Place> { self.roads_near(look, at, node_far).first().copied() }
+    fn nearest_on_road(&self, look: &Look, at: Spot, node_far: f64) -> Option<Place> { self.roads_near(look, at, node_far, false).first().copied() }
 
-    /// The nearest spot on each road round about, the nearest road first.
-    fn roads_near(&self, look: &Look, at: Spot, node_far: f64) -> Vec<Place> {
+    /// The nearest spot on each road round about, the nearest road first. Where that is one of its ends
+    /// it is left out, or with `ends` the node there is told.
+    fn roads_near(&self, look: &Look, at: Spot, node_far: f64, ends: bool) -> Vec<Place> {
         let around = Bounds::of(&[at]).grown(node_far.min(4000.0) * 0.7);
-        let mut all: Vec<(f64, LinkId, Spot)> = look
+        let mut all: Vec<(f64, LinkId, Place)> = look
             .ways
             .links_in(&around, look.day)
             .into_iter()
@@ -83,12 +84,18 @@ impl Building {
                 let kind = look.facts.way_kinds.get(l.kind)?;
                 if kind.medium != Medium::Road || roads::is_fenced(kind) || l.closed.is_some() { return None; }
                 let (spot, along, far) = l.line.nearest(at)?;
-                // Not beside its ends: those are nodes already.
-                (along > 50.0 && l.length_m - along > 50.0 && far < node_far * 0.7).then_some((far, id, spot))
+                if far >= node_far * 0.7 { return None; }
+                if along > 50.0 && l.length_m - along > 50.0 { return Some((far, id, Place::On(id, spot))); }
+                // Beside its ends there are nodes already.
+                let end = l.ends[usize::from(along > l.length_m / 2.0)];
+                ends.then(|| (look.ways.nodes[end].at.far(at), id, Place::Node(end)))
             })
             .collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        all.into_iter().map(|(_, id, spot)| Place::On(id, spot)).collect()
+        // In a town ten roads end at one crossing.
+        let mut out: Vec<Place> = Vec::with_capacity(all.len());
+        for (_, _, p) in all { if !out.contains(&p) { out.push(p); } }
+        out
     }
 
     /// Carries every join a step further.
@@ -124,8 +131,12 @@ impl Building {
             // that a cart gets to.
             const ROADS_TRIED: usize = 8;
             let from = look.ways.nodes[ends[0]].at;
-            let near = self.roads_near(look, from, 4000.0);
-            let gets_there = |p: &Place| matches!(p, Place::On(_, spot) if self::track(look, from, *spot).is_some());
+            let near = self.roads_near(look, from, 4000.0, true);
+            let gets_there = |p: &Place| match p {
+                Place::On(_, spot) => self::track(look, from, *spot).is_some(),
+                Place::Node(n) => *n != ends[0] && look.ways.nodes.get(*n).is_some_and(|n| self::track(look, from, n.at).is_some()),
+                _ => false,
+            };
             let Some(to) = near.iter().take(ROADS_TRIED).copied().find(gets_there) else { continue };
             self.join(day, Place::Node(ends[0]), to, *climbs);
             if let Some(j) = self.joins.last_mut() { j.tries = TO_A_ROAD; }
@@ -187,7 +198,7 @@ pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     // free however far it led, and the track to the next town went ten times round the bay by
     // boat.
     const GOES_KM: f64 = 1000.0;
-    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
+    let ask = LineAsk { shuns: Vec::new(), kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
     look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))
 }
@@ -199,7 +210,7 @@ fn bridge(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     // So many go there every day that a metre further round, or an hour at a ford, is worse than any
     // arch: that is why it was built.
     const BUSY_KM: f64 = 1.0e6;
-    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: BUSY_KM, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+    let ask = LineAsk { shuns: Vec::new(), kind, from, via: Vec::new(), to, use_km: BUSY_KM, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
     let plan = look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))?;
     let arches = plan.pieces.iter().any(|p| matches!(p.what, ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct));
     (arches && plan.length_m < 1.5 * from.far(to) + 10.0).then_some(plan)
@@ -213,6 +224,9 @@ struct ByFoot<'a> {
     /// Whatever has walls round about, looked up once: what lies within these bounds need not
     /// be asked of the whole country for every square a short track might cross.
     known: Option<(Bounds, Vec<(Bounds, SiteId)>, Vec<(Bounds, StreetId)>)>,
+    /// The yards that belong to the station or the quay at one of his ends. A goods yard is there for carts,
+    /// and he drives in at its gate and out again.
+    own: Vec<SiteId>,
 }
 
 impl ByFoot<'_> {
@@ -225,7 +239,14 @@ impl ByFoot<'_> {
             let streets = look.land.streets_in(&around, look.day).into_iter().filter(|s| !look.land.streets[*s].houses.is_empty()).map(|s| (Bounds::of(&look.land.streets[s].line.0).grown(PLOTS_M), s)).collect();
             (around, sites, streets)
         });
-        ByFoot { land: look.land, day: look.day, known }
+        let mut own = Vec::new();
+        for end in [from, to] {
+            let near = |m: f64| look.land.sites_in(&Bounds::of(&[end]).grown(m), look.day);
+            let is_stop = |s: &land::Site| matches!(s.what, SiteUse::Station | SiteUse::Harbour);
+            let Some(stop) = near(50.0).into_iter().map(|s| &look.land.sites[s]).find(|s| is_stop(s) && s.gate.far(end) < 5.0) else { continue };
+            own.extend(near(crate::begin::BESIDE_M).into_iter().filter(|s| { let s = &look.land.sites[*s]; is_stop(s) && s.holder == stop.holder }));
+        }
+        ByFoot { land: look.land, day: look.day, known, own }
     }
 }
 
@@ -248,7 +269,7 @@ impl ways::LinePrices for ByFoot<'_> {
         const FIELD: f64 = 0.02;
         const GARDENS: f64 = 10.0;
         let here = Bounds { lo: at, hi: at };
-        let in_a_yard = |id: &SiteId| { let s = &self.land.sites[*id]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) };
+        let in_a_yard = |id: &SiteId| { let s = &self.land.sites[*id]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) && !self.own.contains(id) };
         let known = self.known.as_ref().filter(|k| k.0.holds(at));
         let yard = match known {
             Some((_, sites, _)) => sites.iter().any(|(b, s)| b.holds(at) && in_a_yard(s)),

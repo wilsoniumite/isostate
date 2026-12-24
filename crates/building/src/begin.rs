@@ -6,7 +6,7 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, prices, roads, stretch, water};
+use crate::{Building, given, prices, promote, roads, round, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::{Build, BuildKind, Medium};
@@ -378,7 +378,8 @@ pub const SHUNS_M: f64 = 300.0;
 /// where it was tried in vain.
 fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool {
     let named = Named::of(look.facts);
-    let is_canal = matches!(&p.plan.what, ProjectWhat::Way { line, .. } if look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Canal));
+    let medium = match &p.plan.what { ProjectWhat::Way { line, .. } => look.facts.way_kinds.get(line.kind).map(|k| k.medium), _ => None };
+    let is_canal = medium == Some(Medium::Canal);
     // First whatever stands beside it, since rails end at the gate of their station.
     let luck = look.luck(p.key, "which plot for a station").nth(tries);
     let beside = p.plan.plot.as_ref().map(|m| m.gate);
@@ -394,7 +395,9 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             let water = named.is_harbour(a.build) && !is_canal;
             let near = first.or(beside).unwrap_or(a.plot.edge.middle());
             let within = if first.is_some() { BESIDE_M } else { 1500.0 };
-            let all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
+            let mut all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
+            // Nobody drives over a runway, wherever it comes to lie.
+            if medium == Some(Medium::Air) { all.retain(|(_, p)| !promote::is_crossed(look, &p.edge)); }
             let new = all.iter().filter(|(_, p)| !shuns.iter().any(|s| s.far(p.gate) < SHUNS_M)).cloned().collect::<Vec<_>>();
             match cheapest(if new.is_empty() { all } else { new }) {
                 Some(plot) => a.plot = plot,
@@ -415,7 +418,13 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
         let ends = [gates[0].unwrap_or(ends[0]), gates[1].unwrap_or(ends[1])];
         let brings = p.plan.a_year.to_f64() * maths::annuity(p.patience(), look.given(&given::RECKONS));
         let km = (line.length_m / 1000.0).max(0.1);
+        // A road that was to keep clear of the houses does so wherever else it lies. Else the shortest way
+        // to go round a town would be the old one through it.
+        let clear = medium == Some(Medium::Road) && round::houses_along(look, &line.line, line.length_m).is_empty();
+        let around = line.line.bounds().grown(1000.0);
+        let shuns = if clear { look.ways.links_in(&around, look.day).into_iter().filter(|l| !look.ways.links[*l].among.is_empty()).collect() } else { Vec::new() };
         let ask = LineAsk {
+            shuns,
             kind: line.kind,
             from: ends[0],
             via: line.via.clone(),
@@ -423,7 +432,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             use_km: brings / km,
             use_m_up: brings / km / 25.0,
             // As it was looked for the first time: along the old track where there is one.
-            reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Road),
+            reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail)),
             // What nobody expects to bring anything is wanted for itself.
             most: if brings > 0.0 { brings } else { f64::INFINITY },
             known: roads::known_builds(look, p.town),

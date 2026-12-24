@@ -19,6 +19,7 @@
 //! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
+//! | `round` | roads round a town for all that only passes through |
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
 //! | `stretch` | a road from town to town, though gates have cut it into many links |
 //! | `water` | dams and lakes |
@@ -73,6 +74,7 @@ mod project;
 mod promote;
 mod review;
 mod roads;
+mod round;
 mod ruins;
 mod since;
 mod stretch;
@@ -87,7 +89,8 @@ mod wells;
 pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
-pub use promote::{EndOfIt, Thought};
+pub use round::among_houses;
+pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
 pub use traffic::Pair;
 pub use usual::usual;
@@ -166,6 +169,8 @@ pub struct Building {
     looked: BTreeMap<Looking, Looked>,
     /// What a metre of each kind has come to beside its bare surface, in lines looked for.
     over: BTreeMap<WayKindId, Beside>,
+    /// When somebody last walked a road round a town, and what it had been hoped to bring beside its cost.
+    rounds: BTreeMap<TownId, (Day, f32)>,
     tolling: BTreeMap<LinkId, Tolling>,
     costs_a_year: BTreeMap<LinkId, f32>,
     /// Years without repair.
@@ -208,8 +213,12 @@ impl Building {
     pub fn thoughts(&self, look: &Look, town: TownId) -> Vec<Thought> {
         let mut told = Vec::new();
         self.promote(look, town, Some(&mut told));
+        self.round(look, town, round::Asks::Today, Some(&mut told));
         told
     }
+
+    /// Why a way was laid, as whoever laid it said.
+    pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.of_link.get(&link).and_then(|p| self.past.get(p)).map(|a| &a.why) }
 
     pub(crate) fn new_id(&mut self) -> ProjectId {
         self.next = self.next.max(1) + 1;
@@ -370,6 +379,7 @@ impl Part for Building {
 
         let _step = watch!("act/building/lines worth laying");
         self.look_for_lines(look, tray);
+        self.look_round(look, tray);
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "the parish looks round")).map(|t| t.0).collect();
         for town in today { self.parish_round(look, tray, town); }
     }

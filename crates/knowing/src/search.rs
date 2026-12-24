@@ -6,7 +6,12 @@
 //!
 //! What keeps this from becoming a stampede: owners think of it on different days, holes
 //! already going down for the same ore lower what one more is worth to anybody, and each
-//! find puts years of digging back in sight.
+//! find puts years of digging back in sight. Every hole is remembered, and a dry one speaks
+//! against the ground round about it ([`crate::below::Below::unbored`]).
+//!
+//! Nobody bores for what shows. Ore whose bed comes up to the grass is seen by whoever walks there
+//! (`below::notice`), so a hole is hoped to find only what begins deeper than that; and peat, which
+//! never does, is not bored for at all.
 
 use crate::{Knowing, below::Boring, given::*};
 use base::*;
@@ -118,6 +123,10 @@ fn reached(f: &Formed, deep: f64) -> f64 {
     if to > from { ((deep - from) / (to - from)).clamp(0.0, 1.0) } else if deep >= from { 1.0 } else { 0.0 }
 }
 
+/// Of what lies in reach of a hole, only that which begins deeper than this has not been seen by whoever
+/// ploughs, ditches and digs wells there. What of a planet's beds shows is settled by the same depth.
+fn seen_to(ore: &facts::Ore) -> f64 { if ore.shows { land::SHOWS_TO_M } else { 0.0 } }
+
 struct Hole { net: f64, ore: OreId, deep: f64, likely: f64, cost: f64, a_year: f64 }
 
 fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Option<f64>)>) -> Option<(Plan, Boring)> {
@@ -156,6 +165,7 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         .below
         .hidden_under(look.land, at, limit)
         .into_iter()
+        .filter(|b| !look.land.beds[*b].bed.shows)
         .filter_map(|b| Some((look.land.beds[b].bed.ore, look.land.lode_top_m(b, at)?)))
         .collect();
     // Owners differ in what they ask for waiting, each the same for life and in whatever he does.
@@ -173,8 +183,17 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         let others: f64 = k.below.boring.iter().filter(|b| b.ore == w.ore).map(|b| b.likely as f64).sum();
         for part in [1.0 / 3.0, 2.0 / 3.0, 1.0] {
             let deep = deepest * part;
-            let chances = |f: &Formed| f.share * reached(f, deep);
-            let prior = (ore.formed.iter().map(chances).sum::<f64>() * field).clamp(0.0, 0.99);
+            let seen = seen_to(ore);
+            let chances = |f: &Formed| f.share * (reached(f, deep) - reached(f, seen)).max(0.0);
+            let before = (ore.formed.iter().map(chances).sum::<f64>() * field).clamp(0.0, 0.99);
+            if before <= 0.0 { continue; }
+            // What the holes round about have not gone into, of each way it could lie here.
+            let unbored = |f: &Formed| {
+                let across = (f.across_km2[0] + f.across_km2[1]) / 2.0 * 1.0e6;
+                chances(f) * k.below.unbored(at, w.ore, across, seen.max(f.depth_m[0]), deep.min(f.depth_m[1]))
+            };
+            let left = ore.formed.iter().map(unbored).sum::<f64>() / ore.formed.iter().map(chances).sum::<f64>();
+            let prior = before * left / (1.0 - before * (1.0 - left));
             let Some(usual) = ore.formed.iter().max_by(|a, b| chances(a).total_cmp(&chances(b))) else { continue };
             if prior <= 0.0 { continue; }
             // The ground looks promising or it does not. Where ore lies it does so more

@@ -260,7 +260,7 @@ fn spans(pieces: &[Piece], long: f64) -> Vec<Span> {
             PieceWhat::Bridge => banks_m(((b - a) - 2.0 * ABUT_M).max(2.0)),
             PieceWhat::Ford | PieceWhat::Ferry => banks_m(b - a),
             PieceWhat::Viaduct | PieceWhat::Tunnel => 0.0,
-            PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock => continue,
+            PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock | PieceWhat::Rope => continue,
         };
         let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long) };
         match out.last_mut() {

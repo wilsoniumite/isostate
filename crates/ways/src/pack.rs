@@ -43,6 +43,8 @@ pub(crate) struct Weight {
     pub felt: [f32; 3],
     pub up: f32,
     pub down: f32,
+    /// Kilometres of it between houses.
+    pub among: f32,
     /// Pounds for a tonne and for a traveller.
     pub toll: [f32; 2],
 }
@@ -83,6 +85,7 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
     let waits: f64 = l.pieces.iter().map(|p| match p.what {
         PieceWhat::Ferry => FERRY_KM.value,
         PieceWhat::Ford => FORD_KM.value,
+        PieceWhat::Rope => ROPE_KM.value,
         _ => 0.0,
     }).sum();
     let (up, down) = if forth { (l.climb_m[0], l.climb_m[1]) } else { (l.climb_m[1], l.climb_m[0]) };
@@ -92,6 +95,7 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
         felt: [l.felt, l.now, always].map(|f| (km * f as f64 + waits) as f32),
         up,
         down,
+        among: l.among_km() as f32,
         toll: [(l.toll[0].to_f64() * km) as f32, (l.toll[1].to_f64() * km) as f32],
     }
 }
@@ -102,19 +106,20 @@ impl Weight {
         for i in 0..3 { self.felt[i] += o.felt[i]; }
         self.up += o.up;
         self.down += o.down;
+        self.among += o.among;
         for i in 0..2 { self.toll[i] += o.toll[i]; }
     }
     /// This part of a way that is the same all along.
     pub fn times(self, share: f64) -> Weight {
         let s = share as f32;
-        Weight { km: self.km * s, felt: self.felt.map(|f| f * s), up: self.up * s, down: self.down * s, toll: self.toll.map(|t| t * s) }
+        Weight { km: self.km * s, felt: self.felt.map(|f| f * s), up: self.up * s, down: self.down * s, among: self.among * s, toll: self.toll.map(|t| t * s) }
     }
     /// The same way gone back.
     pub fn back(self) -> Weight { Weight { up: self.down, down: self.up, ..self } }
     /// Over open ground, in metres.
     pub fn walk(along: f64, up: f64, down: f64) -> Weight {
         let km = (along / 1000.0) as f32;
-        Weight { km, felt: [km; 3], up: up as f32, down: down as f32, toll: [0.0; 2] }
+        Weight { km, felt: [km; 3], up: up as f32, down: down as f32, among: 0.0, toll: [0.0; 2] }
     }
 }
 

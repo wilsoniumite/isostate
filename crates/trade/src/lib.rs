@@ -72,6 +72,8 @@ pub struct Trade {
     carriers: Vec<Carrier>,
     common: Common,
     flows: Flows,
+    /// Who goes from each town to which others in a month, as it was last reckoned.
+    travels: Table<TownId, Vec<(TownId, f32)>>,
     /// Who means to keep a stall in which village, once its market opens.
     meant: Vec<(VillageId, MerchantId)>,
     /// Markets that have opened, and how many people came to them from which town.
@@ -126,9 +128,10 @@ impl Trade {
 
     /// What goes over each way in a day by the plan of the first day, tonnes and people each way, for a
     /// year in which so many times as much went from town to town.
-    pub fn usual_passing(&self, look: &Look, year: &[board::TownYear], scale: f64) -> Vec<(LinkId, [f32; 2], [f32; 2])> {
+    pub fn usual_passing(&mut self, look: &Look, year: &[board::TownYear], scale: f64) -> Vec<(LinkId, [f32; 2], [f32; 2])> {
         let mut out: std::collections::BTreeMap<LinkId, ([f32; 2], [f32; 2])> = Default::default();
         let days = base::calendar::DAYS_IN_YEAR as f64;
+        self.travels = Table::filled(look.board.towns.len(), Vec::new());
         let route = |a: TownId, b: TownId, loads: bool| look.board.routes.get(a).and_then(|r| if loads { r.loads.get(b) } else { r.people.get(b) }).and_then(|r| r.as_ref());
         for (t, y) in year.iter().enumerate() {
             let to = TownId::new(t);
@@ -145,6 +148,7 @@ impl Trade {
             for (there, a_km) in legs::journeys(look, &self.common, to) {
                 let Some(r) = route(to, there, false) else { continue };
                 let people = (km * a_km / days * scale) as f32;
+                self.travels[to].push((there, people * 30.0));
                 for (id, _) in &r.links { let p = &mut out.entry(*id).or_default().1; (p[0], p[1]) = (p[0] + people, p[1] + people); }
             }
         }
@@ -466,8 +470,9 @@ impl Trade {
     /// Whoever goes from one town to another on his own feet buys nothing of anybody, so no trade
     /// tells of him. But the roads bear him, the inns see him, and whoever thinks of a coach or a
     /// railway counts him: he is who would ride. One town in seven each day, for its week.
-    fn on_foot(&self, look: &Look, weekday: u32, passing: &mut Passing) {
-        let rides: Vec<(TownId, f64)> = self.carriers.iter().filter(|c| c.sold > 0.0 && c.pace > 0.0).map(|c| (c.town, c.sold as f64 / c.pace as f64)).collect();
+    fn on_foot(&mut self, look: &Look, weekday: u32, passing: &mut Passing) {
+        let rides: Vec<(TownId, f64, f64)> = self.carriers.iter().filter(|c| c.sold > 0.0 && c.pace > 0.0).map(|c| (c.town, c.sold as f64 / c.pace as f64, c.sold as f64)).collect();
+        self.travels.grow_to(look.board.towns.len(), Vec::new());
         for (town, _) in look.board.towns_alive().filter(|(t, _)| t.0 % 7 == weekday) {
             let ridden = rides.iter().filter(|r| r.0 == town).map(|r| r.1).sum::<f64>();
             let free = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
@@ -475,8 +480,11 @@ impl Trade {
             // does not go again on foot.
             let hours = (common::heads(look, town) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
             let km = hours * look.given(&cost::WALKS_KMH);
+            let sold = rides.iter().filter(|r| r.0 == town).map(|r| r.2).sum::<f64>();
+            self.travels[town].clear();
             for (there, a_km) in legs::journeys(look, &self.common, town) {
                 let Some(route) = look.board.person_goes(town, there) else { continue };
+                self.travels[town].push((there, ((km + sold) * a_km * 30.0 / 7.0) as f32));
                 // Where the best way is by rail or by water he has to buy a seat.
                 let walks = |id: &LinkId| look.ways.links.get(*id).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road);
                 if !route.links.iter().all(|(id, _)| walks(id)) { continue; }
@@ -669,6 +677,8 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
+        board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
+        board.travels.sort_by_key(|t| (t.from, t.to));
         board.carters.grow_to(board.towns.len(), CarterLine::default());
         board.carters.rows_mut().fill(CarterLine::default());
         for c in self.carriers.iter().filter(|c| c.stands()) {
