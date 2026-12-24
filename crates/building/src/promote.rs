@@ -247,6 +247,8 @@ impl Building {
                 }
                 let (case, waits) = if by_line {
                     Waiting::for_line(look, &self.traffic, town, to.town, k.medium, &case)
+                } else if k.medium == Medium::Air {
+                    (traffic::case_by_air(look, &self.traffic, town, to.town, case), Waiting::nothing(case.now[0]))
                 } else if waits_for {
                     (case, Waiting::between(look, town, to.town, k.medium, case.now[0]))
                 } else {
@@ -255,7 +257,7 @@ impl Building {
                 let carts = [Some(1.0), to.works.is_none().then_some(1.0)];
                 let new = traffic::with_ends(look, town, rate, k.medium, km, km * 2.0, case.hour, carts);
                 let mut t = traffic::takings(look, &case, new, km, &|c| waits.at(c));
-                if !by_line {
+                if !by_line && k.medium != Medium::Air {
                     for (km, hop) in hops {
                         let new = traffic::with_ends(look, town, rate, k.medium, *km, km * 2.0, hop.hour, [Some(1.0); 2]);
                         t.add(&traffic::takings(look, hop, new, *km, &|_| 0.0));
@@ -314,8 +316,9 @@ impl Building {
         for idea in &ideas {
             if walked == WALKED { break; }
             let Some(payer) = self.payer(look, town, idea.of) else { continue };
-            // A long line goes by the towns on its way, and is laid one piece after another.
-            let mut stops = if idea.to.works.is_some() { Vec::new() } else { via(look, here, idea.to, &near) };
+            // A long line goes by the towns on its way, and is laid one piece after another. Nobody lands at
+            // each of them.
+            let mut stops = if idea.to.works.is_some() || idea.of.medium == Medium::Air { Vec::new() } else { via(look, here, idea.to, &near) };
             stops.insert(0, here);
             stops.push(idea.to);
             // Nobody lays a piece of it beside somebody who is at the same piece.
@@ -855,6 +858,7 @@ impl Building {
     fn case_of_old(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(Case, Waiting)> {
         let medium = look.facts.way_kinds.get(kind)?.medium;
         let case = traffic::case(look, &self.traffic, towns[0], towns[1])?;
+        if medium == Medium::Air { return Some((traffic::case_by_air(look, &self.traffic, towns[0], towns[1], case), Waiting::nothing(case.now[0]))); }
         Some(if matches!(medium, Medium::Pipe | Medium::Wire) { Waiting::for_line(look, &self.traffic, towns[0], towns[1], medium, &case) } else { (case, Waiting::between(look, towns[0], towns[1], medium, case.now[0])) })
     }
 

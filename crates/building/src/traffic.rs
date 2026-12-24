@@ -124,6 +124,16 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
     (now_t > 0.0 || now_p > 0.0).then_some(Case { tonnes, people, worth_t, now: [now_t, now_p], hours, hour })
 }
 
+/// The same for somebody who thinks of an airfield at both ends. On a road most of those who pass get off at
+/// the next town, and nobody gets off an aeroplane on the way: so only those count who go from the one town
+/// to the other.
+pub fn case_by_air(look: &Look, traffic: &Traffic, a: TownId, b: TownId, by_road: Case) -> Case {
+    let all = &look.board.travels;
+    let goes = |from: TownId, to: TownId| all.binary_search_by_key(&(from, to), |t| (t.from, t.to)).map_or(0.0, |i| all[i].a_month as f64);
+    // Whoever goes there comes home again.
+    Case { tonnes: between(&traffic.pairs, a, b).tonnes as f64, people: (goes(a, b) + goes(b, a)) * 2.0 * 12.0, ..by_road }
+}
+
 impl Case {
     /// What goes only a part of the way, where so much goes all of it. On the road both pass by.
     pub fn less(&self, whole: &Case) -> Case { Case { tonnes: (self.tonnes - whole.tonnes).max(0.0), people: (self.people - whole.people).max(0.0), ..*self } }
