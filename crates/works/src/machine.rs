@@ -52,7 +52,7 @@ pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost, but:
         let minding: f64 = minds.iter().map(|(t, n)| n * cost::wage(look, town, *t)).sum();
         let burning: f64 = burns.iter().map(|(g, a)| a * cost::to_have(look, town, *g).unwrap_or(0.0)).sum();
         let saves = does * cost::wage(look, town, trade) - minding - burning;
-        out.push(Help { good: *good, hours, wear: *wear, instead: (trade, does), minds, burns, saves, price, wants: 0.0, there: 0.0 });
+        out.push(Help { good: *good, hours, wear: *wear, instead: (trade, does), minds, burns, saves, price, by: 1.0, wants: 0.0, there: 0.0 });
     }
     out
 }
@@ -75,6 +75,15 @@ pub fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f6
 /// bought whole.
 pub fn many(look: &Look, hours: f64) -> f64 { (hours / look.given(&YEAR_HOURS).max(1.0) - 1e-9).ceil().max(1.0) }
 
+/// How many of a kind a plant wants at some pace. Of small shops that are counted together each that
+/// goes by it wants its own, for its own work, and the others want none.
+fn wanted(look: &Look, line: &Line, h: &Help, pace: f64) -> f64 {
+    let n = line.count.max(1) as f64;
+    if n <= 1.0 { return many(look, h.hours * pace); }
+    let by = h.by.clamp(1e-6, 1.0);
+    many(look, h.hours * pace / n / by) * n * by
+}
+
 /// Machines of a kind that can do a full day's work. Of a hall full some are always worn; only
 /// when most of them are does the work go slower.
 fn at_work(line: &Line, good: GoodId, look: &Look) -> f64 {
@@ -91,9 +100,8 @@ fn at_work(line: &Line, good: GoodId, look: &Look) -> f64 {
 /// machines is not bought with the week's goods but a machine at a time, so it leaves the
 /// list of what a run takes and stays in what it costs.
 pub fn as_it_stands(look: &Look, line: &Line, pace: f64, out: f64, sum: &mut RunCost, mut helps: Vec<Help>) -> Vec<Help> {
-    let n = line.count.max(1) as f64;
     for h in &mut helps {
-        h.wants = many(look, h.hours * pace / n) * n;
+        h.wants = wanted(look, line, h, pace);
         h.there = (at_work(line, h.good, look) / h.wants).clamp(0.0, 1.0);
         put(&mut sum.takes, h.good, -h.wear);
         let lacks = 1.0 - h.there;
@@ -115,17 +123,15 @@ pub fn as_it_stands(look: &Look, line: &Line, pace: f64, out: f64, sum: &mut Run
 /// it has taken to. What is still on its way does no work, and until it is there the old
 /// machines go on.
 pub fn has_come(look: &Look, line: &Line, pace: f64, helps: &[Help], idea: IdeaId) -> f64 {
-    let n = line.count.max(1) as f64;
     let brings = |good: GoodId| look.facts.helpers.iter().any(|h| h.good == good && cost::newest(look.facts, &h.knows) == Some(idea));
-    helps.iter().filter(|h| brings(h.good)).map(|h| (at_work(line, h.good, look) / (many(look, h.hours * pace / n) * n)).clamp(0.0, 1.0)).fold(1.0, f64::min)
+    helps.iter().filter(|h| brings(h.good)).map(|h| (at_work(line, h.good, look) / wanted(look, line, h, pace)).clamp(0.0, 1.0)).fold(1.0, f64::min)
 }
 
 /// What is there and what is meant to be, put together: the first is what a run is done with today,
 /// and the second is what is sent for. Old machines that nobody would buy again stay for as long
 /// as they have work.
 pub fn as_meant(look: &Look, line: &Line, pace: f64, there: Vec<Help>, mut meant: Vec<Help>) -> Vec<Help> {
-    let n = line.count.max(1) as f64;
-    for h in &mut meant { h.wants = many(look, h.hours * pace / n) * n; }
+    for h in &mut meant { h.wants = wanted(look, line, h, pace); }
     for mut h in there {
         let done = h.wear * h.there;
         match meant.iter_mut().find(|m| m.good == h.good) {

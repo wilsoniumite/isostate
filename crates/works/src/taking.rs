@@ -375,7 +375,8 @@ impl Works {
                     let h = &facts.helpers[*h];
                     // Machines that a newer kind has taken the place of are not missed.
                     let there = w.lines.iter().filter(|l| l.cold.is_none()).filter_map(|l| l.sum.helps.iter().find(|x| x.good == h.good)).map(|x| x.there).fold(0.0, f64::max);
-                    enter(&h.knows, &|_| if meant > 0.0 { there.min(1.0) } else { 0.0 }, why);
+                    // Of the part that is meant to go by it, as much as has come.
+                    enter(&h.knows, &|_| meant * there.min(1.0), why);
                 }
             }
             for (idea, share, why) in each {

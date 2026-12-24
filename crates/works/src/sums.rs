@@ -178,6 +178,7 @@ fn joined(all: Option<(RunCost, Vec<Help>)>, one: (RunCost, Vec<Help>), part: f6
         h.wear *= part;
         h.instead.1 *= part;
         h.saves *= part;
+        h.by *= part;
         for m in &mut h.minds { m.1 *= part; }
         for b in &mut h.burns { b.1 *= part; }
         match helps.iter_mut().find(|x| x.good == h.good && x.instead.0 == h.instead.0) {
@@ -186,6 +187,7 @@ fn joined(all: Option<(RunCost, Vec<Help>)>, one: (RunCost, Vec<Help>), part: f6
                 x.wear += h.wear;
                 x.instead.1 += h.instead.1;
                 x.saves += h.saves;
+                x.by += h.by;
                 for (t, n) in h.minds { put(&mut x.minds, t, n); }
                 for (g, n) in h.burns { put(&mut x.burns, g, n); }
             }

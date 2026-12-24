@@ -174,6 +174,9 @@ pub struct Help {
     pub saves: f64,
     /// What one costs here.
     pub price: f64,
+    /// The part of the work, and so of the small shops that are counted together, that is meant to go by
+    /// it.
+    pub by: f64,
     /// How many the pace of the plant asks for, and which part of the work those that are
     /// there can do.
     pub wants: f64,
