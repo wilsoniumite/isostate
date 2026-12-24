@@ -27,6 +27,9 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File packing\windows.ps1 -Planets
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
+      # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
+      - run: target/shipped/iso-run.exe check --all
+      - run: target/shipped/iso-run.exe run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf
 
   macos:
     runs-on: macos-latest
@@ -37,6 +40,9 @@ jobs:
       - run: sh packing/macos.sh ${{ inputs.planets && '--planets' || '' }}
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
+      # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
+      - run: target/packed/iso-run check --all
+      - run: target/packed/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf
 
   linux:
     # The oldest there is, so that the program runs on most.
@@ -49,3 +55,6 @@ jobs:
       - run: sh packing/linux.sh ${{ inputs.planets && '--planets' || '' }}
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: target/packed/*.tar.gz, if-no-files-found: error, retention-days: 14 }
+      # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
+      - run: target/shipped/iso-run check --all
+      - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf
