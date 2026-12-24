@@ -57,11 +57,12 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 | learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. Nothing after it
-has been pushed: every push still needs Stella's word. A 0.12 to be packed on her disk is meant to follow once
-the hunger of founded towns is mended.
+has been pushed: every push still needs Stella's word. **0.12.0** is packed for her alone, in
+`D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
+its notes are `packing/notes-0.12.0.md`, and the page What's new has its lines. Put it on GitHub only when she says so.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_masters` after `leaves_its_plan`, `schooling`, `gaps_close`,
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_roof` (nobody in new country has a roof), `own_masters` after `leaves_its_plan`, `schooling`, `gaps_close`,
 `every_need`, `water_rest`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
