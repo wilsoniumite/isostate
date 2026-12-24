@@ -66,8 +66,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // Whoever lives in a village bids so much less in town as the way home costs.
             let far = offer.far * out[g.kind.lives as usize] as f64;
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
-            // For what is to lie in the house there is the coin that need not lie in the drawer.
-            let over = (*left - (g.drawer as f64).max(keeps_back(ctx, town, g))).max(0.0);
+            // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
+            // as good as that.
+            let over = (*left - (g.drawer as f64 - g.saved.to_f64()).max(keeps_back(ctx, town, g))).max(0.0);
             let take: [f64; 4] = std::array::from_fn(|n| (take[n] + lays[n].min(over / steps.price[n].max(1e-12))) * stay);
             // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
             let first = first || k.eaten && g.starves_for(kit) > 0.0;
