@@ -236,10 +236,11 @@ impl Building {
             for (id, k, rate) in &kinds {
                 let by_line = matches!(k.medium, Medium::Pipe | Medium::Wire);
                 let km = here.spot.far(to.spot) / 1000.0 * look.given(&given::WINDS);
-                if km < 0.5 || by_line && to.works.is_some() { continue; }
+                // Nobody flies to a pit.
+                if km < 0.5 || to.works.is_some() && (by_line || k.medium == Medium::Air) { continue; }
                 let mut thought = Thought { kind: *id, towns: [town, to.town], works: to.works, km, loads: [case.tonnes, case.people], now: case.now, new: [0.0; 2], brings: 0.0, cost: 0.0, bears: 0.0, end: EndOfIt::ThereAlready, walked: None };
                 let there = self.is_served(look, *id, here, to);
-                if there || self.is_planned(k.medium, here, to) {
+                if there || self.is_planned(look, k.medium, here, to) {
                     if !there { thought.end = EndOfIt::UnderWay; }
                     if let Some(told) = &mut told { told.push(thought); }
                     continue;
@@ -318,7 +319,7 @@ impl Building {
             stops.insert(0, here);
             stops.push(idea.to);
             // Nobody lays a piece of it beside somebody who is at the same piece.
-            if stops.len() > 2 && stops.windows(2).any(|p| self.is_planned(idea.of.medium, p[0], p[1])) {
+            if stops.len() > 2 && stops.windows(2).any(|p| self.is_planned(look, idea.of.medium, p[0], p[1])) {
                 end(idea, EndOfIt::UnderWay, None, None);
                 continue;
             }
@@ -466,8 +467,8 @@ impl Building {
     fn is_served(&self, look: &Look, kind: WayKindId, a: End, b: End) -> bool {
         let medium = look.facts.way_kinds.get(kind).map(|k| k.medium);
         if b.works.is_some() && medium != Some(Medium::Road) { return self.stops.iter().any(|s| Some(s.medium) == medium && s.spot.far(b.spot) < 800.0); }
-        // No cart goes through a pipe or along a wire, so the ways that loads take say nothing of them.
-        if matches!(medium, Some(Medium::Pipe | Medium::Wire)) {
+        // No cart goes through a pipe or along a wire or flies, so the ways that loads take say nothing of them.
+        if matches!(medium, Some(Medium::Pipe | Medium::Wire | Medium::Air)) {
             let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);
             return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
         }
@@ -475,7 +476,7 @@ impl Building {
     }
 
     /// Is somebody at it already, or about to be?
-    fn is_planned(&self, medium: Medium, a: End, b: End) -> bool {
+    fn is_planned(&self, look: &Look, medium: Medium, a: End, b: End) -> bool {
         let both = |t: &[TownId; 2]| b.works.is_none() && t.contains(&a.town) && t.contains(&b.town);
         let near = |spot: &Spot| b.works.is_some() && spot.far(b.spot) < 800.0;
         self.companies
@@ -483,6 +484,8 @@ impl Building {
             .filter(|c| c.medium == medium)
             .any(|c| c.later.iter().any(both) || c.next.as_ref().is_some_and(|l| both(&l.towns) || l.ends.iter().any(near)) || c.under_way.and_then(|p| self.leg_towns.get(&p)).is_some_and(both))
             || self.live.iter().any(|p| matches!(&p.plan.what, ProjectWhat::Way { ends, .. } if ends.iter().any(near)))
+            // What the county lays is nobody's company.
+            || self.live.iter().any(|p| self.leg_towns.get(&p.id).is_some_and(both) && matches!(&p.plan.what, ProjectWhat::Way { line, .. } if !line.in_place && look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == medium)))
     }
 
     /// Was it walked in the last years, and has it not become much better by the pencil since,
@@ -729,7 +732,10 @@ impl Building {
         let cart = roads::cart_kind(look).and_then(|k| roads::rate(look, end.town, k)).unwrap_or_default();
         let hour = roads::travellers_hour(look, end.town);
         let far_costs = (cart.tonne_km * tonnes + cart.person(hour) * people) * years / 1000.0;
-        let within = begin::radius_m(look, end.town) + 1200.0;
+        // An airfield is as large as a town, and wants ground as flat as a table: one looks for it for miles
+        // round. What the way there costs everybody is in the sum.
+        const AIRFIELD_M: f64 = 15_000.0;
+        let within = begin::radius_m(look, end.town) + if kind.medium == Medium::Air { AIRFIELD_M } else { 1200.0 };
         let key = look.board.towns.get(end.town)?.key;
         let mut out: Vec<Also> = Vec::new();
         let mut near = end.spot;

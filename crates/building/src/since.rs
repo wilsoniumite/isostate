@@ -179,7 +179,10 @@ impl Building {
     fn give_up_of_old(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) {
         const LOOKS: u8 = 2;
         let year = Day::of(since.year - STEP, Month(0), 1);
-        let owned: Vec<LinkId> = look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.opened < year && matches!(l.owner, Party::Project(_))).map(|l| l.0).collect();
+        // What goes by pipe is told by nobody in these years.
+        let medium = |l: &ways::Link| look.facts.way_kinds.get(l.kind).map(|k| k.medium);
+        let owned: Vec<LinkId> = look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.opened < year && matches!(l.owner, Party::Project(_)) && matches!(medium(l), Some(Medium::Road | Medium::Rail | Medium::Canal))).map(|l| l.0).collect();
+        let county = since.of_year(&since.roads) == Some(2);
         for id in owned {
             let line = links::line_of(look, id);
             if line.iter().min() != Some(&id) { continue; }
@@ -189,6 +192,17 @@ impl Building {
             *lean = if brings < costs { lean.saturating_add(1) } else { 0 };
             if *lean < LOOKS { continue; }
             since.lean.remove(&id);
+            // A road goes back to those who live along it, without its gates.
+            if medium(&look.ways.links[id]) == Some(Medium::Road) {
+                let Some(town) = look.ways.links[id].line.0.first().and_then(|s| links::town_near(look, *s)) else { continue };
+                let to = if county { Party::State } else { Party::Council(town) };
+                for x in line {
+                    self.forget_link(x);
+                    links::hand_link(look, tray, SELF, x, to);
+                    tray.way(SELF, tag::OTHER, WayAct::Toll { link: x, toll: [Price(0); 2] });
+                }
+                continue;
+            }
             self.close_line(look, tray, &line, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))), true);
         }
     }

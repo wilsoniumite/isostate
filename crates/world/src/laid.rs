@@ -69,6 +69,19 @@ impl World {
         self.parts.building.settle_since(&look!(self), &since, &opening.towns, &mut trays[last]);
         self.quiet_evening(trays, since.year, &mut news);
         self.before = news;
+        self.overgrown();
+    }
+
+    /// A path along a dead line stays for as long as somebody goes there. The weather has had years to
+    /// close the others.
+    fn overgrown(&mut self) {
+        let first = Day::of(calendar::FIRST_YEAR, Month(0), 1);
+        let gone = |l: &ways::Link| {
+            let Some(k) = self.facts.way_kinds.get(l.kind).filter(|k| k.worn) else { return false };
+            l.closed.is_none() && l.opened >= first && self.day.years_since(l.opened) > k.fades_years / 2.0 && l.tonnes[0] + l.tonnes[1] + (l.people[0] + l.people[1]) * 0.1 < 0.05
+        };
+        let all: Vec<LinkId> = self.ways.links.iter().filter(|(_, l)| gone(l)).map(|l| l.0).collect();
+        for link in all { let _ = self.ways.act(ways::WayAct::Close { link }, self.day); }
     }
 
     /// Something that is another when a way was laid, bettered or closed.
@@ -95,6 +108,7 @@ impl World {
         let links = self.ways.links.len();
         let sites = self.land.sites.len();
         let was: Vec<usize> = self.ways.links.iter().map(|(_, l)| l.was.len()).collect();
+        let stood: Vec<bool> = self.ways.links.iter().map(|(_, l)| l.closed.is_none()).collect();
         let mut tomorrow = Vec::new();
         take_calls(&mut trays, &mut tomorrow);
         let day = Day::of(year, Month(0), 1) + Chance::new(self.seed).why("the day on which a way was opened").nth(links as i64).below(calendar::DAYS_IN_YEAR as u64) as i32;
@@ -103,9 +117,13 @@ impl World {
         trays.iter_mut().for_each(|t| told(t, news));
         let mut done = Done { calls: std::mem::take(&mut self.calls), ..Done::default() };
         self.carry_out(&mut trays, &mut done);
+        let closes = self.ways.links.iter().enumerate().any(|(n, (_, l))| l.closed == Some(self.day) && l.became.is_none() && stood.get(n).is_some_and(|s| *s));
         for (n, (_, l)) in self.ways.links.iter_mut().enumerate() {
             let worn = self.facts.way_kinds.get(l.kind).is_some_and(|k| k.worn);
-            if n >= links && l.opened == self.day { l.opened = if worn { Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1 } else { day }; }
+            // Carts have worn the roads of old, and feet the path along a line that was given up.
+            let of_old = worn && !closes;
+            if n >= links && l.opened == self.day { l.opened = if of_old { Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1 } else { day }; }
+            if l.closed == Some(self.day) && stood.get(n).is_some_and(|s| *s) { l.closed = Some(day); }
             if l.was.len() > was.get(n).copied().unwrap_or(0) && let Some(last) = l.was.last_mut() && last.0 == self.day { last.0 = day; }
         }
         for (_, s) in self.land.sites.iter_mut().skip(sites) { if s.since == self.day && matches!(s.what, SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir | SiteUse::Way(_)) { s.since = day; } }
