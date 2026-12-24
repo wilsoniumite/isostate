@@ -205,17 +205,22 @@ impl Hearing {
         }
     }
 
-    /// What was said of a ware in a town on a day or in the week before it.
-    fn quote(&self, town: TownId, ware: WareId, day: Day) -> WareLine {
-        let Some(sheets) = self.sheets.get(town) else { return WareLine::default() };
+    /// What was said of a ware in a town at its last market up to a day. `meets` is the day of the week on which it is held.
+    /// Where it was not there then it is not sold any more.
+    fn quote(&self, town: TownId, ware: WareId, until: Day, meets: Option<u8>) -> WareLine {
+        let Some(sheets) = self.sheets.get(town).filter(|s| !s.is_empty()) else { return WareLine::default() };
         let find = |s: &Sheet| s.wares.binary_search_by_key(&ware, |w| w.0).ok().map(|n| s.wares[n].1.line(s.day));
-        let until = sheets.partition_point(|s| s.day <= day);
-        if until == 0 {
-            // Older than the game: things stood as on its first day.
-            return sheets.first().filter(|s| s.day <= self.began()).and_then(|s| find(s)).unwrap_or_default();
+        // The first sheet of an old town has everything on it, and stands for the years before.
+        let old = |day: Day| (day <= self.began() && sheets[0].day <= self.began()).then(|| find(&sheets[0])).flatten().unwrap_or_default();
+        if let Some(meets) = meets {
+            let day = until - (until.of_week() - meets as i32).rem_euclid(7);
+            if day <= self.began() { return old(day); }
+            return sheets.binary_search_by_key(&day, |s| s.day).ok().and_then(|n| find(&sheets[n])).unwrap_or_default();
         }
-        // Every ware meets once a week. What was not there at its last market is not sold any more.
-        sheets[..until].iter().rev().take_while(|s| day - s.day < 7 || s.day <= self.began()).find_map(|s| find(s)).unwrap_or_default()
+        // Nobody has written down the weekday: one day after another, back through the week.
+        let to = sheets.partition_point(|s| s.day <= until);
+        if to == 0 { return old(until); }
+        sheets[..to].iter().rev().take_while(|s| until - s.day < 7 || s.day <= self.began()).find_map(|s| find(s)).unwrap_or_default()
     }
 }
 
@@ -249,7 +254,8 @@ impl Board {
         if here == there {
             return if here.index() < self.wares.rows() && ware.index() < self.wares.columns() { self.wares[(here, ware)] } else { WareLine::default() };
         }
-        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.hearing.quote(there, ware, day))
+        let meets = self.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.hearing.quote(there, ware, day, meets))
     }
 
     /// Is a bed of ore known to somebody of this living here? The rush begins next door.
