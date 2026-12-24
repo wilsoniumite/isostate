@@ -7,7 +7,7 @@ use super::Command;
 use super::args::Args;
 use super::figures::short;
 use super::names::{ware_name, written};
-use super::run::{begin, why_stopped};
+use super::run::{begin, land, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
 use facts::Ware;
@@ -28,6 +28,7 @@ can bring, and which prices have left their first value.
 
   --days LIST         after how many days it looks (default 0,1,7,14,30)
   --all               every trade and good, and not only the largest
+  --land              what the land is used for each time: crops, beasts, and grass for them
   --plan              first the plan of the first day: who lives by what, what a head uses in a
                       year, who makes it and where, and whether hours wanted and hours had meet
 ",
@@ -43,7 +44,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         None => vec![0, 1, 7, 14, 30],
     };
     let all = args.flag("all");
-    let shows_plan = args.flag("plan");
+    let (shows_plan, shows_land) = (args.flag("plan"), args.flag("land"));
     args.done()?;
     let mut world = begin(&setup)?;
     if shows_plan { plan(&world, &setup, all); }
@@ -55,6 +56,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         }
         tell(&world, &setup, &first, all);
         holds(&world, &setup, day, all);
+        if shows_land { land(&world, &setup); }
     }
     Ok(())
 }
@@ -211,7 +213,8 @@ fn plan(world: &World, setup: &Setup, all: bool) {
                     let coin = n * much * pounds(*g, t);
                     let good = &facts.goods[*g];
                     let counts = |s: &(WantId, f64)| s.1 * facts.wants[s.0].weight / facts.wants[s.0].enough;
-                    let want = good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map_or("else".to_string(), |s| facts.wants[s.0].name.clone());
+                    let first = good.bought_for.or_else(|| good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map(|s| s.0));
+                    let want = first.map_or("else".to_string(), |w| facts.wants[w].name.clone());
                     *wants.entry(want).or_default() += coin;
                     *goods.entry(*g).or_default() += coin;
                 }

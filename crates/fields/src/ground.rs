@@ -11,6 +11,7 @@ use crate::choose::{self, Verdict};
 use crate::given::*;
 use crate::lay::Lay;
 use crate::plot::*;
+use crate::tools::PLOUGHING;
 use crate::town::*;
 use base::*;
 use board::{Call, Look, Tray};
@@ -94,7 +95,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         t.won += won;
     }
     let rears = f.towns.get(holds.index()).map_or(&[][..], |t| &t.rears);
-    herds(&mut f.lives[i], &v.herds, &f.lay, rears);
+    herds(&mut f.lives[i], &v.herds, &f.lay, rears, v.pays);
     standing(f, i, &v);
     // What he said last year is over.
     f.thirst.remove(&(i as u32));
@@ -187,8 +188,12 @@ fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
 ///
 /// Nobody drives his sheep to the butcher because cows would pay better, and then looks at an empty
 /// pasture until a cow is for sale. The old ones go as the new ones come: of a kind that he would
-/// rather not have he keeps as many as the grass feeds that the others do not eat yet.
-fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &[f32]) {
+/// rather not have he keeps as many as the grass feeds that the others do not eat yet, and breeds more
+/// of them as long as they pay (`pays`, a bit for each kind). It was once a fifth fewer each year, and
+/// since what pays best is another beast in every second year, and nobody had those for sale, half of
+/// the grass of a country stood empty. Only where a better kind waits for a place does the
+/// smallest of the others make room for it.
+fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &[f32], pays: u32) {
     let eats = |kind: u16| { let k = &lay.herds[kind as usize]; k.eats_with(rears.get(kind as usize).copied().unwrap_or(k.reared)) * k.grass };
     for h in &mut live.herds { h.want = 0.0; }
     let (mut meant, mut there) = (0.0f32, 0.0f32);
@@ -205,11 +210,14 @@ fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &
         h.want = if h.heads <= 0.0 { heads * 0.4 } else { h.heads + (heads - h.heads) * 0.6 };
     }
     let mut left = (meant - there).max(0.0);
-    for h in live.herds.iter_mut().filter(|h| h.kind != NONE && h.want <= 0.0 && !lay.herds[h.kind as usize].shed) {
-        // A few less each year all the same, or the last ewe would keep a cow from her stall.
-        h.want = (left / eats(h.kind).max(1e-3)).min(h.heads * 0.8);
+    let waits = wants.iter().any(|w| w.0 != NONE && w.1 > 0.05 && !live.herds.iter().any(|h| h.kind == w.0));
+    let other = |h: &Beasts| h.kind != NONE && h.want <= 0.0 && !lay.herds[h.kind as usize].shed;
+    let least = (0..BEASTS_KEPT).filter(|n| waits && other(&live.herds[*n])).min_by(|a, b| { let of = |n: usize| live.herds[n].heads * eats(live.herds[n].kind); of(*a).total_cmp(&of(*b)) });
+    for (n, h) in live.herds.iter_mut().enumerate().filter(|(_, h)| other(h)) {
+        let fills = left / eats(h.kind).max(1e-3);
+        h.want = if least == Some(n) || pays & (1 << h.kind) == 0 { fills.min(h.heads * 0.8) } else if fills > h.heads { h.heads + (fills - h.heads) * 0.6 } else { fills };
         if h.want < 0.5 { h.want = 0.0; }
-        left -= h.want * eats(h.kind);
+        left = (left - h.want * eats(h.kind)).max(0.0);
     }
 }
 
@@ -268,10 +276,18 @@ pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
         let ha = ground[i][PLOUGH];
         if ha <= 0.0 && slots[..FIELDS_KEPT].iter().all(Slot::is_free) { return; }
         let plan = &farms[i].plan;
+        let parts = [1.0 - farms[i].own, farms[i].own];
+        // Ground that was opened for a crop which gets less of it now is open for whatever comes there.
+        let mut open = [0.0f32; 2];
         for s in slots[..FIELDS_KEPT].iter_mut().filter(|s| !s.is_free()) {
             let share = plan.iter().find(|p| p.0 == s.crop).map_or(0.0, |p| p.1);
             if s.stage == Stage::Bare {
                 s.ha = share * ha;
+                for n in 0..2 {
+                    let over = (s.opened[n] - s.ha * parts[n]).max(0.0);
+                    s.opened[n] -= over;
+                    open[n] += over;
+                }
                 if share <= 0.0 { *s = Slot::default(); }
             }
         }
@@ -280,6 +296,14 @@ pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
             let Some(s) = slots[..FIELDS_KEPT].iter_mut().find(|s| s.is_free()) else { continue };
             let (_, [sow, reap]) = lay.crop_at(i, *crop as usize);
             *s = Slot { crop: *crop, sow, reap, ha: share * ha, ..Slot::default() };
+        }
+        if open[0] + open[1] <= 0.0 { return; }
+        for s in slots[..FIELDS_KEPT].iter_mut().filter(|s| !s.is_free() && s.stage == Stage::Bare && lay.crops[s.crop as usize].hours[PLOUGHING] > 0.0) {
+            for n in 0..2 {
+                let takes = open[n].min((s.ha * parts[n] - s.opened[n]).max(0.0));
+                s.opened[n] += takes;
+                open[n] -= takes;
+            }
         }
     });
 }
@@ -378,7 +402,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         f.town_of[k] = f.town_of[i];
         f.ground[k] = f.ground[i].map(|ha| ha * part);
         f.soils[k] = f.soils[i];
-        f.slots[k] = f.slots[i].map(|s| Slot { ha: s.ha * part, todo: s.todo * part, stands: s.stands * part, ..s });
+        f.slots[k] = f.slots[i].map(|s| Slot { ha: s.ha * part, todo: s.todo * part, stands: s.stands * part, opened: s.opened.map(|ha| ha * part), ..s });
         let mut live = f.lives[i];
         for h in &mut live.herds { (h.heads, h.want) = (h.heads * part, h.want * part); }
         live.fish *= part;
@@ -575,7 +599,7 @@ pub(crate) fn new_rows(f: &mut Fields, look: &Look) {
         // Wild ground is as full of food as it gets: what comes in and what is lost are even.
         let good = 0.35 + 1.1 * p.good as f64;
         let pool = |back: &Given, lost: &Given| (look.given(back) * good / look.given(lost) * district) as f32;
-        f.soils.push(Soil { food: [pool(&BACK_N, &LOST_N), pool(&BACK_P, &LOST_P), pool(&BACK_K, &LOST_K)], sweet: if p.limy { 1.0 } else { 0.6 } });
+        f.soils.push(Soil { food: [pool(&BACK_N, &LOST_N), pool(&BACK_P, &LOST_P), pool(&BACK_K, &LOST_K)], mould: 0.0, foul: 0.0, stirred: 1.0, sweet: if p.limy { 1.0 } else { 0.6 } });
         f.slots.push([Slot::default(); SLOTS]);
         f.lives.push(Live { turf: 0.9, wild: 1.0, fish: p.fish * 0.8, ..Live::default() });
         // A wild wood has trees of every age, and most of them old.

@@ -15,7 +15,9 @@
 //! |---|---|
 //! | `plot` | what is remembered of a tract |
 //! | `lay` | what never changes about it: climate, slope, which crop suits |
-//! | `sky`, `soil`, `grow` | the weather of a day; plant food; a day on every tract |
+//! | `sky`, `season` | the weather of each month; what a season makes of a crop |
+//! | `soil`, `grow` | plant food; a day on every tract |
+//! | `seed` | the corn that is kept back for the next sowing, bought, lent or eaten |
 //! | `choose` | the farmer's year: every use of the ground asked what it would leave |
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
@@ -30,6 +32,7 @@
 //! | `estates` | farmland that is sold and mortgaged |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
+//! | `almanac` | years of weather and harvests worked out without anybody living there |
 //! | `afield` | who is at work where today, for the picture |
 //!
 //! # A day here
@@ -55,6 +58,7 @@
 //! grow no faster than they breed; a field hires only as long as the hand brings in more than
 //! the wage; no two promises of work run out together.
 
+mod almanac;
 mod afield;
 mod choose;
 mod dairy;
@@ -73,6 +77,8 @@ mod plot;
 mod prices;
 mod range;
 mod rivers;
+mod season;
+mod seed;
 mod sell;
 mod show;
 mod sky;
@@ -84,6 +90,7 @@ mod week;
 mod winter;
 mod yards;
 
+pub use almanac::{Almanac, Harvest, dunged};
 pub use given::GIVENS;
 pub use open::Country;
 
@@ -324,15 +331,15 @@ impl Part for Fields {
         rivers::let_down(self, look);
         ground::look_again(self, look, tray);
         afield::fade(self);
-        let sky = sky::today(look, self.lay.skies.len());
         town::hands(self, look, tray);
         {
             let _step = watch!("act/fields/rivers");
-            rivers::day(self, look, &sky, tray);
+            rivers::day(self, look, tray);
         }
-        let sums = grow::day(self, look, &sky);
+        let sums = grow::day(self, look);
         town::barns(self, look, sums, tray);
         ground::turns(self, look, tray);
+        seed::sow_others(self, look);
         ground::fields_round(self, look);
         week::rounds(self, look, tray, false);
         taking::count(self, look);
@@ -447,7 +454,7 @@ impl Part for Fields {
             EditWhat::Soil { edge, times } => {
                 let times = times.max(0.0);
                 for t in look.land.tracts_in(edge) {
-                    if let Some(s) = self.soils.get_mut(t.index()) { s.food = s.food.map(|x| x * times); }
+                    if let Some(s) = self.soils.get_mut(t.index()) { (s.food, s.mould) = (s.food.map(|x| x * times), s.mould * times); }
                 }
                 by_hand(tray, Vec::new(), "fields.hand.soil");
                 true
@@ -475,7 +482,7 @@ impl Part for Fields {
         }
         if !out.is_empty() { return out; }
         for i in 0..rows {
-            let sound = self.ground[i].iter().chain(&self.soils[i].food).chain(&self.woods[i].ages).chain(&self.woods[i].rows).all(|x| x.is_finite() && *x >= -0.01)
+            let sound = self.ground[i].iter().chain(&self.soils[i].food).chain([&self.soils[i].mould, &self.soils[i].foul, &self.soils[i].stirred]).chain(&self.woods[i].ages).chain(&self.woods[i].rows).all(|x| x.is_finite() && *x >= -0.01)
                 && self.lives[i].herds.iter().all(|h| h.heads.is_finite() && h.heads >= 0.0)
                 && self.slots[i].iter().all(|s| s.stands.is_finite() && s.gives.is_finite());
             if !sound { out.push(format!("fields: tract {i} holds a number that is none")); }

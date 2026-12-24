@@ -4,7 +4,7 @@
 
 pub use crate::load::Lies;
 pub use crate::raw::{
-    BuildKind, Does, Effect, FarmWork, FieldWork, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Task, Travels,
+    BuildKind, Does, Effect, FarmWork, FieldWork, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Strays, Task, Travels,
     TurnsBy, Worked,
 };
 use base::*;
@@ -123,6 +123,10 @@ pub struct Good {
     pub spoils_a_day: f64,
     pub travels: Travels,
     pub serves: Vec<(WantId, f64)>,
+    /// The most of a want that can come of it, as a share. 1 for nearly everything.
+    pub at_most: f64,
+    /// The want it is bought for, if that does not hang on what things cost.
+    pub bought_for: Option<WantId>,
     /// Of what carries people, from door to door.
     pub km_an_hour: f64,
     pub lasts_years: f64,
@@ -368,6 +372,7 @@ pub struct Want {
     pub order: u32,
     pub least: f64,
     pub enough: f64,
+    pub by_work: f64,
     pub sates: f64,
     pub weight: f64,
     pub by_cold: f64,
@@ -460,13 +465,48 @@ pub struct Crop {
     pub gives: Vec<(GoodId, f64)>,
     pub limits: Limits,
     pub yields_t_ha: f64,
-    pub seed: f64,
+    /// Tonnes that are sown on a hectare, by the good.
+    pub seed_t_ha: Vec<(GoodId, f64)>,
+    pub fears: Vec<Fear>,
     pub hours: Vec<(FieldWork, f64)>,
     pub sown: Month,
     pub reaped: Month,
     pub takes_npk: [f64; 3],
     pub waits_years: f64,
     pub knows: Vec<IdeaId>,
+}
+
+/// A way in which a season harms a crop. The months are counted from where the crop's own year
+/// begins or ends: on from the month in which it is sown, or back from the one in which it is reaped,
+/// whichever is nearer. So they go with it where it is sown or reaped at another time.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fear {
+    pub side: Strays,
+    pub from: Anchor,
+    /// How many months.
+    pub months: u8,
+    /// The share of the crop that is lost when half of the usual rain falls in them, or half as
+    /// much again, or when they are two degrees colder or warmer than usual.
+    pub costs: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Anchor {
+    /// The first of its months is so many after the sowing.
+    Sown(u8),
+    /// The last of its months is so many before the reaping.
+    Reaped(u8),
+}
+
+impl Crop {
+    /// What a hectare leaves that bears so many tonnes of the main good, when the seed for the
+    /// next one is taken off it.
+    pub fn leaves(&self, tonnes: f64) -> Vec<(GoodId, f64)> {
+        self.gives.iter().map(|(good, each)| {
+            let seed = self.seed_t_ha.iter().find(|s| s.0 == *good).map_or(0.0, |s| s.1);
+            (*good, (tonnes * each - seed).max(0.0))
+        }).collect()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

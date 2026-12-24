@@ -43,12 +43,7 @@ pub(crate) fn reap(closing: &mut Closing) {
             sum += hands(closing, on_farm(*work, crop, straw, heavy), *hours);
         }
         let harvest = crop.yields_t_ha * effects.times(Some(town.id), "crop.yield", Some(&crop.name));
-        let gives: Vec<(GoodId, f64)> = crop
-            .gives
-            .iter()
-            .enumerate()
-            .map(|(n, (good, each))| (*good, harvest * each * if n == 0 { (1.0 - crop.seed).max(0.0) } else { 1.0 }))
-            .collect();
+        let gives: Vec<(GoodId, f64)> = crop.leaves(harvest).into_iter().filter(|g| g.1 > 0.0).collect();
         if !gives.is_empty() {
             closing.offer(&gives, true, waits(sum, crop.waits_years + 0.5), None);
         }

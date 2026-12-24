@@ -12,7 +12,7 @@ use super::{fold, hands, lodes};
 use crate::burning;
 use base::*;
 use facts::{
-    Animal, Build, BuildPart, Burns, Carrier, Catalogue, Crop, Cure, FieldWork, Good, Helper, Herd, Here, Hours, Idea, Law, LawAnswer,
+    Anchor, Animal, Build, BuildPart, Burns, Carrier, Catalogue, Crop, Cure, Fear, FieldWork, Good, Helper, Herd, Here, Hours, Idea, Law, LawAnswer,
     Material, Medium, Ore, PartWay, Plant, Recipe, Rock, Sickness, Task, Trade, Turns, Want, WayKind, load, raw,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -218,6 +218,8 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         spoils_a_day,
         travels: g.travels,
         serves: g.serves.iter().filter(|(_, n)| **n > 0.0).filter_map(|(w, n)| Some((*keys.wants.get(w)?, *n))).collect(),
+        at_most: g.at_most.unwrap_or(1.0).clamp(0.0, 1.0),
+        bought_for: g.bought_for.as_ref().and_then(|w| keys.wants.get(w).copied()),
         lasts_years: g.lasts_years,
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),
@@ -487,6 +489,7 @@ fn want(w: &raw::Want) -> Want {
         order: w.order,
         least: w.least,
         enough: w.enough,
+        by_work: w.by_work,
         sates: w.sates,
         weight: w.weight,
         by_cold: w.by_cold,
@@ -619,7 +622,8 @@ fn crop(c: &raw::Crop, keys: &Keys) -> Crop {
         gives: main_first(keys.goods(&c.gives), keys.goods.get(&c.key).copied()),
         limits: c.limits,
         yields_t_ha: c.yields_t_ha,
-        seed: c.seed,
+        seed_t_ha: keys.goods(&c.seed_t_ha),
+        fears: c.fears.iter().map(|f| fear(f, c)).collect(),
         hours: WORKS.iter().filter_map(|w| Some((*w, c.hours.get(w).copied().filter(|h| *h > 0.0)?))).collect(),
         sown: month(c.sown),
         reaped: month(c.reaped),
@@ -627,6 +631,14 @@ fn crop(c: &raw::Crop, keys: &Keys) -> Crop {
         waits_years: c.waits_years,
         knows: keys.idea_list(&c.knows),
     }
+}
+
+/// The loader has seen to it that the months follow one another.
+fn fear(f: &raw::Fear, c: &raw::Crop) -> Fear {
+    let after = |from: u8, to: u8| (to + 12 - from) % 12;
+    let (first, last) = (f.months.first().copied().unwrap_or(c.reaped), f.months.last().copied().unwrap_or(c.reaped));
+    let (since, until) = (after(c.sown, first), after(last, c.reaped));
+    Fear { side: f.side, from: if since < until { Anchor::Sown(since) } else { Anchor::Reaped(until) }, months: f.months.len() as u8, costs: f.costs }
 }
 
 fn herd(h: &raw::Herd, keys: &Keys) -> Herd {

@@ -91,7 +91,7 @@ impl Fair {
         // Costs move slowly. Once in five years is often enough.
         if year < self.year + 5 { return; }
         self.year = year;
-        let terms = matter::Terms { learning: look.given(&cost::LEARNING), patience: look.given(&cost::WAITING), year_hours: look.given(&cost::YEAR_HOURS), ..Default::default() };
+        let terms = matter::Terms { learning: look.given(&cost::LEARNING), patience: look.given(&cost::WAITING), year_hours: cost::usual_day(look.givens, look.board) * cost::WORK_DAYS, ..Default::default() };
         let hours = matter::costs_in_hours(look.facts, &|i| look.facts.ideas.get(i).is_some_and(|i| i.year <= year), &terms);
         // And what its own weight costs on a cart from where it is made.
         let carted = |id: GoodId| look.facts.goods[id].weight_t * CARTED_KM * CART_HOURS;

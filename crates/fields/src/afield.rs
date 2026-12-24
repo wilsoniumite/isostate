@@ -49,6 +49,13 @@ impl Default for Teams { fn default() -> Self { Self { helper: NONE, part: 0.0 }
 /// Hectares that are made ready and sown in a day: a quarter quicker than it has to be, so that a
 /// wet week can be made up.
 pub fn sows_a_day(s: &Slot, sow_days: f32) -> f32 { ((s.todo + s.stands) / sow_days * 1.25).min(s.todo) }
+/// The same by who does it, the farm that hires and the families on their own ground, each as far as
+/// the seed reaches. Nobody ploughs what he cannot sow.
+pub fn sown_by(s: &Slot, tf: &TownFarm, sow_days: f32, own: f32) -> [f32; 2] {
+    let pace = sows_a_day(s, sow_days);
+    let seeded = [tf.seeded.get(s.crop as usize), tf.small.seeded.get(s.crop as usize)].map(|x| x.copied().unwrap_or(1.0));
+    [pace * (1.0 - own) * seeded[0], pace * own * seeded[1]]
+}
 /// Hectares that are brought in in a day.
 pub fn reaps_a_day(s: &Slot, reap_days: f32) -> f32 { (s.stands / reap_days).min(s.todo) }
 /// A thin crop is sooner cut, and asks for fewer hands.
@@ -71,7 +78,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     let (sow_days, reap_days) = (night.givens.get(&SOW_DAYS) as f32, night.givens.get(&REAP_DAYS) as f32);
-    let day_hours = cost::usual_day(night.givens) as f32;
+    let day_hours = cost::usual_day(night.givens, board) as f32;
     let more = 1.0 + night.givens.get(&SMALL_HOURS) as f32;
     let weekday = night.day.of_week() as usize;
     board.afield.grow_to(ready, AfieldLine::default());
@@ -90,7 +97,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         let tf = f.towns.get(f.town_of[i] as usize).filter(|t| t.alive);
         let level = lay.place[i].level;
         let own = f.farms[i].own;
-        line.crops.extend(f.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01).map(|(n, s)| standing(lay, tf, level, [if n == COPPICE { 0.0 } else { own }, more], (n, s), sow_days, reap_days, day_hours)));
+        line.crops.extend(f.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01).map(|(n, s)| standing(lay, tf, level, [if n == COPPICE { 0.0 } else if s.stage == Stage::Sowing { own } else { s.families(n < FIELDS_KEPT, own) }, more], (n, s), sow_days, reap_days, day_hours)));
     });
 
     board.yards.grow_to(f.towns.len(), YardLine::default());
@@ -143,8 +150,8 @@ fn standing(lay: &Lay, tf: Option<&TownFarm>, level: f32, [own, more]: [f32; 2],
         match s.stage {
             Stage::Bare => [None; 2],
             Stage::Sowing => {
-                let ha = sows_a_day(s, sow_days);
-                [PLOUGHING, SOWING].map(|job| at(job, crop.hours[job] * ha))
+                let sown = sown_by(s, tf, sow_days, own);
+                [(PLOUGHING, s.to_open(sown)), (SOWING, sown)].map(|(job, [ours, theirs])| at_work(lay, tf, job, [crop.hours[job] * ours, crop.hours[job] * theirs * more], level, day_hours))
             }
             Stage::Growing => {
                 let long = days_between(s.sow, s.reap) as f32;

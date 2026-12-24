@@ -158,7 +158,11 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
     for ((now, want), aisle) in g.wants.iter_mut().zip(&ctx.kit.wants).zip(&town.shelf.aisles) {
         now.heads = ((young * want.young + grown + old * want.old) * aisle.cold) as f32;
+        now.least = (want.least * now.heads as f64) as f32;
     }
+    // Whoever works with his back eats more before he has enough.
+    let strength = ctx.kit.strength_of(g.kind.lives, g.kind.trade);
+    for (now, want) in g.wants.iter_mut().zip(&ctx.kit.wants) { now.hard = (1.0 + want.by_work * strength) as f32; }
     // A house of twelve rooms wants more hands than one of three.
     if let Some(w) = ctx.kit.home_things {
         g.wants[w].heads *= g.large_house(ctx.given(&HOUSE_ROOMS)) as f32;
@@ -178,7 +182,7 @@ pub(crate) fn units(want: &WantKit, now: &WantNow, ln_worth: f64, poor: bool, ne
     if poor && want.least > 0.0 && !needed {
         return (0.0, 0.0);
     }
-    let all = want.enough * heads * want.share(ln_worth + ln_more + want.scale);
+    let all = want.enough * heads * now.hard as f64 * want.share(ln_worth + ln_more + want.scale);
     if poor && need > 0.0 {
         // Not enough for the least of everything: as much as was set aside for this buys.
         return ((now.coin as f64 / least.max(1e-12)).min(need), 0.0);
@@ -215,7 +219,9 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let spend = spend.max(bare.min(coming + 2.0 * kept)).max(0.0);
     let price = |level: usize| ctx.kit.schools[level].map_or(0.0, |h| town.shelf.price(h as usize).unwrap_or(0.0));
     let school: f64 = (0..LEVELS).map(|n| price(n) * (g.school_need[n] * g.school_got[n]) as f64).sum();
-    set_worth(ctx, town, g, (spend - school - crate::servants::cost(g)).max(0.0));
+    let has = (spend - school - crate::servants::cost(g)).max(0.0);
+    g.spends = has as f32;
+    set_worth(ctx, town, g, has);
 
     // How well it lives. Lives in two centuries are compared by it.
     if let Some(life) = town.living.buys(spend, mouths(g)) {
@@ -235,6 +241,51 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// Grown people it takes to eat as much as this group.
 pub(crate) fn mouths(g: &Group) -> f64 {
     (g.mouths as f64).max(1e-6)
+}
+
+/// What a purse goes on: pounds a year for what is bought for each want, and what is put by.
+pub(crate) struct LaidOut { pub wants: Vec<f64>, pub put_by: f64 }
+
+/// How a group would lay out so many pounds a year if it had them to spend and its habits had caught
+/// up. Bacon that is bought for the table is counted there with its whole price, whatever it fills.
+pub(crate) fn lays_out(ctx: &Ctx, town: &Town, g: &Group, spend: f64) -> LaidOut {
+    let mut g = g.clone();
+    // The rooms are paid first. How many it would have follows from what a coin is worth to it, and that
+    // from what is left when they are paid.
+    for _ in 0..8 {
+        g.ln_worth = 0.0;
+        set_worth(ctx, town, &mut g, spend);
+        if let Some(r) = ctx.kit.room { g.rent = 0.5 * (g.rent + g.wants[r].plan * town.shelf.aisles[r].more as f32); }
+    }
+    let wants = bill(ctx, town, &g);
+    let put_by = (spend - wants.iter().sum::<f64>()).max(0.0);
+    LaidOut { wants, put_by }
+}
+
+/// Pounds a year for what a group means to buy, want by want, by its plan as it stands. What comes along
+/// with bacon is in the price of the bacon, as far as it does come, and need not be bought as bread.
+fn bill(ctx: &Ctx, town: &Town, g: &Group) -> Vec<f64> {
+    let shelf = &town.shelf;
+    let more = |of: u8| shelf.aisles[of as usize].more;
+    (0..ctx.kit.wants.len())
+        .map(|w| {
+            let (now, a) = (&g.wants[w], &shelf.aisles[w]);
+            let came = came(ctx, g, w);
+            let along = shelf.along.iter().filter(|x| x.with as usize == w).fold([0.0; 2], |s, x| [s[0] + came * x.liked as f64 * more(x.of), s[1] + came * x.plain as f64 * more(x.of)]);
+            let (base, plan) = (now.base as f64, now.plan as f64);
+            let bought = if Some(w) == ctx.kit.room { 1.0 } else { now.to_buy(ctx.kit) };
+            bought * (base * (a.least + along[1]) * now.dear.max(1.0) as f64 + (plan - base).max(0.0) * (a.more + along[0]) * now.dear as f64)
+        })
+        .collect()
+}
+
+/// What the last tenth of a purse went for, and what a tenth more would: pounds by want, and what of
+/// it is put by.
+pub(crate) fn last_and_next(ctx: &Ctx, town: &Town, g: &Group, spend: f64) -> [LaidOut; 2] {
+    const STEP: f64 = 0.1;
+    let [less, now, more] = [1.0 - STEP, 1.0, 1.0 + STEP].map(|x| lays_out(ctx, town, g, spend * x));
+    let beyond = |a: &LaidOut, b: &LaidOut| LaidOut { wants: a.wants.iter().zip(&b.wants).map(|(a, b)| (b - a).max(0.0)).collect(), put_by: (b.put_by - a.put_by).max(0.0) };
+    [beyond(&less, &now), beyond(&now, &more)]
 }
 
 /// Finds the worth of a coin at which so many pounds a year are just spent, and the plan
@@ -265,47 +316,103 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
         }
         top + 2.0 * maths::ln(least / left.max(least * 0.1))
     } else {
-        let cost = |ln_worth: f64| -> f64 {
+        let cost = |g: &Group, ln_worth: f64| -> f64 {
             (0..kit.wants.len())
                 .filter(|&w| open(w))
                 .map(|w| {
                     let (a, now) = (&shelf.aisles[w], &g.wants[w]);
                     let (u, more) = units(&kit.wants[w], now, ln_worth, false, shelf.needs(kit, w, a.least), a.least, a.ln_more + ln_dear(now));
-                    u * a.least * now.dear.max(1.0) as f64 + more * a.more * now.dear as f64
+                    // What comes for nothing need not be bought. What comes along with something else
+                    // is in the price of that.
+                    u * a.least * now.dear.max(1.0) as f64 + (more - now.instead(kit, more)) * a.more * now.dear as f64
                 })
                 .sum()
         };
         // Spending falls as a coin is worth more, so halving finds the place.
-        let (mut lo, mut hi) = (top - 30.0, top + 30.0);
-        for _ in 0..26 {
+        // It is seldom far from where it was a month ago.
+        let near = (g.ln_worth - 2.0, g.ln_worth + 2.0);
+        let (mut lo, mut hi, halves) = if g.ln_worth != 0.0 && cost(g, near.0) > left && cost(g, near.1) <= left { (near.0, near.1, 17) } else { (top - 30.0, top + 30.0, 26) };
+        for _ in 0..halves {
             let middle = 0.5 * (lo + hi);
-            if cost(middle) > left { lo = middle } else { hi = middle }
+            if cost(g, middle) > left { lo = middle } else { hi = middle }
+        }
+        // That took bread to be spared at the price at which people like it, and what bacon fills spares
+        // the cheapest; and where more comes along with one thing than anybody wants of it, that is in the
+        // price all the same. So the bill of the whole plan is held against the purse. Spending goes about
+        // by this power of a coin's worth, which only says how large a step to take.
+        const ANSWERS: f64 = 1.3;
+        for _ in 0..4 {
+            plan(ctx, town, g, hi);
+            let all: f64 = bill(ctx, town, g).iter().enumerate().filter(|c| Some(c.0) != kit.room).map(|c| c.1).sum();
+            // Whoever has nothing left when the rent is paid, where nothing is sold that keeps him alive, has no
+            // purse to hold it against.
+            if left <= 0.0 || all <= 0.0 || (all / left - 1.0).abs() < 0.005 { break; }
+            hi += ANSWERS * maths::ln(all / left);
         }
         hi
     };
     let target = f64::max(target, put_by(ctx, town, g));
     let step = if g.ln_worth == 0.0 { 1.0 } else { ctx.given(&LEARNS_WORTH) };
     g.ln_worth += step * (target - g.ln_worth);
-    for w in 0..kit.wants.len() {
+    plan(ctx, town, g, g.ln_worth);
+}
+
+/// What a group means to have of each want when a coin is worth so much to it, and what of that comes
+/// along with something else.
+fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
+    let (kit, shelf) = (ctx.kit, &town.shelf);
+    let poor = g.poor;
+    for (w, now) in g.wants.iter_mut().enumerate() {
         let a = &shelf.aisles[w];
-        let now = &mut g.wants[w];
-        now.plan = if a.open() {
-            let (u, more) = units(&kit.wants[w], now, g.ln_worth, g.poor && Some(w) != kit.room, shelf.needs(kit, w, a.least), a.least * now.dear.max(1.0) as f64, a.ln_more + ln_dear(now));
-            (u + more) as f32
+        (now.base, now.plan) = if a.open() {
+            let ln_dear = maths::ln((now.dear as f64).max(1e-6));
+            let (u, more) = units(&kit.wants[w], now, ln_worth, poor && Some(w) != kit.room, shelf.needs(kit, w, a.least), a.least * now.dear.max(1.0) as f64, a.ln_more + ln_dear);
+            (u as f32, (u + more) as f32)
         } else {
-            0.0
+            (0.0, 0.0)
         };
     }
+    comes_along(ctx, town, g);
+}
+
+/// What of each want comes with the things that are bought for others, so that nobody buys bread
+/// for what the bacon has filled already. Only as far as the bacon really came these last weeks: whoever
+/// means to have some and cannot get it needs his bread all the same. Some times round, since what need
+/// not be bought brings nothing along.
+pub(crate) fn comes_along(ctx: &Ctx, town: &Town, g: &mut Group) {
+    g.wants.iter_mut().for_each(|w| w.aside = 0.0);
+    for _ in 0..3 {
+        let mut aside = vec![0.0f32; g.wants.len()];
+        for x in &town.shelf.along {
+            let w = &g.wants[x.with as usize];
+            aside[x.of as usize] += (came(ctx, g, x.with as usize) * w.to_buy(ctx.kit)) as f32 * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked);
+        }
+        for (now, n) in g.wants.iter_mut().zip(aside) { now.aside = n; }
+    }
+}
+
+/// How much of what it means to have of a want has really come to a group these last weeks, 0 to 1.
+/// Somebody who has only just sat down here has had nothing yet, and counts on what he means to buy.
+fn came(ctx: &Ctx, g: &Group, w: usize) -> f64 {
+    let now = &g.wants[w];
+    let new = ((ctx.day - g.since) as f64) < ctx.given(&SITS_DOWN_DAYS);
+    if now.plan <= 0.0 || (new && now.had <= 0.0) { 1.0 } else { ((now.had / now.plan) as f64).min(1.0) }
 }
 
 /// What a coin is worth that is not spent: the rest it will buy some day. A wage kept is an
 /// hour that need not be worked later, and the more hours have been put by, the less one
 /// more is worth. This is why people work and save where there is little to buy, and why
 /// the rich do not spend their last pound on a tenth dinner.
+///
+/// What is put by beyond a purse for bad weeks is for the years when the strength is gone, and those are
+/// far off. An hour is worth what comes in in one. Whoever has the rents of a village buys an hour of his own
+/// with a hundred of the hired man's, so a pound put by is worth little to him, and he spends.
 fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    let hour = working::common_hour(ctx, town);
+    let own = g.net() / (g.grown_ups().max(1) as f64 * working::year(town).max(1.0));
+    let hour = f64::max(working::common_hour(ctx, town), own);
     let years = g.last_coin.to_f64().max(0.0) / g.net().max(1e-6);
-    maths::ln(ctx.given(&REST) / (hour * ctx.given(&LATER))) - maths::ln(1.0 + years)
+    let far = maths::pow(1.0 + ctx.given(&cost::WAITING), -ctx.given(&LATER));
+    maths::ln(town.times.rest * ctx.given(&TOIL) * far / hour) - maths::ln(1.0 + years)
 }
 
 /// Coin beyond some weeks' needs goes to the bank, and comes back when the purse is thin.

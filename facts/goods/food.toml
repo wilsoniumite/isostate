@@ -21,18 +21,24 @@
 #           it. Works that anybody may found are of kind `plant`.
 # salt pans are of kind `mine`, because they need their "ore" at the gate: the sea.
 #
-# WHAT FOOD IS WORTH. `serves.food` is in million kilocalories, as people/wants.toml asks:
-# what is in the food as sold, times 1 for bread and up to 1.5 for what people like better.
+# WHAT FOOD IS WORTH. `serves.food` is what is in the food as sold, in million kilocalories, and
+# nothing is added for taste. What people like in it stands under `serves.table`, by the hundred
+# kilograms of meat on the bone (people/wants.toml). Meat in a shop of 1750 cost three times what
+# the bread cost that fills as well, butter twice, sugar four times, and the liking is set by about
+# what was paid beyond the filling; from memory of prices in pence: bread 1.3 a pound, beef 4,
+# bacon 6, butter 6, cheese 4, sugar 8, lard and oil 7 to 10. Of what is only spread, fried or stirred in nobody makes a
+# whole dinner (`at_most`).
 # Wheat and rye serve nobody until they are ground. Barley and oats are boiled whole, and a
 # quarter of them is husk.
 #
-#              Mkcal a tonne  liked              Mkcal a tonne  liked
-#   flour          3.4        1       butter, cheese    5.0      1.4
-#   bread          2.5        1       eggs              1.45     1.5
-#   potatoes       0.75       1       fish, whole       0.75     1.5
-#   vegetables     0.27       1.5     sugar             3.9      1.4
-#   fruit          0.5        1.5     oil               8.8      1.1
-#   meat, on bone  2.3        1.5     milk              0.65     1.3
+#              Mkcal a tonne  table              Mkcal a tonne  table
+#   flour          3.4        0       butter, cheese    5.0      12
+#   bread          2.5        0.6     eggs              1.45     8
+#   potatoes       0.75       0       fish, whole       0.75     6
+#   vegetables     0.27       1.5     sugar             3.9      15
+#   fruit          0.5        3       oil               8.8      14
+#   meat, on bone  2.3        10      milk              0.65     1
+#   bacon, ham     3.3        13      suet, lard        4.4      8 (half is fit for the table)
 
 # ================================================================ grain
 
@@ -356,10 +362,10 @@ weight_kg = 1000
 bulk_m3 = 3.5
 half_spoiled_days = 7
 travels = "boxed"
-serves = { food = 2.5 }
+serves = { food = 2.5, table = 0.6, home_things = 50 }
 wikipedia = "Bread"
 mark = "unchecked"
-source = "2,500 kcal a kilogram, four tenths of it water"
+source = "2,500 kcal a kilogram, four tenths of it water. Whoever buys a loaf need not knead and fire: 170 hours a tonne by bread.hearth, at some three hours to a useful thing (people, HOURS_BACK)"
 
 [[recipe]]
 key = "bread.hearth"
@@ -466,7 +472,8 @@ weight_kg = 1000
 bulk_m3 = 3.0
 half_spoiled_days = 20
 travels = "boxed"
-serves = { food = 0.4 }
+serves = { food = 0.27, table = 1.5 }
+bought_for = "table"
 wikipedia = "Vegetable"
 mark = "unchecked"
 source = "270 kcal a kilogram, between lettuce and carrots; onions keep a winter, peas two days"
@@ -478,7 +485,8 @@ weight_kg = 1000
 bulk_m3 = 2.5
 half_spoiled_days = 40
 travels = "boxed"
-serves = { food = 0.75 }
+serves = { food = 0.5, table = 3 }
+bought_for = "table"
 wikipedia = "Fruit"
 mark = "unchecked"
 source = "500 kcal a kilogram; apples keep to spring, berries a day; dates and raisins are fruit that has dried"
@@ -680,7 +688,8 @@ weight_kg = 1000
 bulk_m3 = 1.5
 half_spoiled_days = 5
 travels = "boxed"
-serves = { food = 3.4 }
+serves = { food = 2.3, table = 10 }
+bought_for = "table"
 wikipedia = "Meat"
 mark = "unchecked"
 source = "on the bone, 2,300 kcal a kilogram; two days in summer, two weeks in frost"
@@ -703,7 +712,9 @@ weight_kg = 1000
 bulk_m3 = 1.2
 half_spoiled_days = 700
 travels = "boxed"
-serves = { food = 4.4 }
+serves = { food = 4.4, table = 8 }
+bought_for = "table"
+at_most = 0.25
 wikipedia = "Tallow"
 mark = "unchecked"
 source = "suet, lard and dripping, rendered; 8,800 kcal a kilogram, and half of it fit for the table"
@@ -961,7 +972,8 @@ weight_kg = 1000
 bulk_m3 = 1.1
 half_spoiled_days = 2
 travels = "tank"
-serves = { food = 0.85 }
+serves = { food = 0.65, table = 1 }
+bought_for = "table"
 wikipedia = "Milk"
 mark = "unchecked"
 source = "650 kcal a litre; sour in two days without cold"
@@ -973,7 +985,8 @@ weight_kg = 1000
 bulk_m3 = 2.2
 half_spoiled_days = 35
 travels = "boxed"
-serves = { food = 2.2 }
+serves = { food = 1.45, table = 8 }
+bought_for = "table"
 wikipedia = "Egg as food"
 mark = "unchecked"
 source = "19,000 eggs of 53 grams, 1,450 kcal a kilogram"
@@ -985,7 +998,8 @@ weight_kg = 1000
 bulk_m3 = 1.1
 half_spoiled_days = 300
 travels = "boxed"
-serves = { food = 7.0 }
+serves = { food = 5.0, table = 12 }
+bought_for = "table"
 wikipedia = "Cheese"
 mark = "unchecked"
 source = "salt butter 7,300 kcal and hard cheese 4,000, a third of the one to two of the other"
@@ -1053,7 +1067,8 @@ weight_kg = 1000
 bulk_m3 = 1.4
 half_spoiled_days = 2
 travels = "boxed"
-serves = { food = 1.1 }
+serves = { food = 0.75, table = 6 }
+bought_for = "table"
 wikipedia = "Fish as food"
 mark = "unchecked"
 source = "as landed; six tenths of it is eaten, 750 kcal a kilogram of the whole"
@@ -1292,7 +1307,8 @@ weight_kg = 1000
 bulk_m3 = 1.3
 half_spoiled_days = 500
 travels = "boxed"
-serves = { food = 4.6 }
+serves = { food = 3.3, table = 13 }
+bought_for = "table"
 wikipedia = "Curing (food preservation)"
 mark = "unchecked"
 source = "bacon, ham, salt beef, stockfish and salt herring: 3,300 kcal a kilogram, less for the fish"
@@ -1370,7 +1386,8 @@ weight_kg = 1000
 bulk_m3 = 1.3
 half_spoiled_days = 3000
 travels = "boxed"
-serves = { food = 1.3 }
+serves = { food = 0.9, table = 5 }
+bought_for = "table"
 common = 1880
 wikipedia = "Canning"
 mark = "unchecked"
@@ -1471,7 +1488,8 @@ weight_kg = 1000
 bulk_m3 = 2.0
 half_spoiled_days = 500
 travels = "boxed"
-serves = { food = 1.5 }
+serves = { food = 1.0, table = 6 }
+bought_for = "table"
 needs_at_home = ["refrigerator"]
 common = 1960
 wikipedia = "Frozen food"
@@ -1544,7 +1562,9 @@ family = "food"
 weight_kg = 1000
 bulk_m3 = 1.2
 travels = "sacks"
-serves = { food = 5.4 }
+serves = { food = 3.9, table = 15 }
+bought_for = "table"
+at_most = 0.3
 wikipedia = "Sugar"
 mark = "unchecked"
 source = "3,900 kcal a kilogram; honey is counted here by the sugar in it"
@@ -1670,7 +1690,9 @@ weight_kg = 1000
 bulk_m3 = 1.25
 half_spoiled_days = 700
 travels = "tank"
-serves = { food = 9.6 }
+serves = { food = 8.8, table = 14 }
+bought_for = "table"
+at_most = 0.25
 wikipedia = "Vegetable oil"
 mark = "unchecked"
 source = "8,800 kcal a kilogram"

@@ -480,7 +480,7 @@ impl House {
     /// does it live by it?
     pub fn stock_taking(&self, look: &Look, common: &Common, out: &mut Out) {
         // What feeds one family for a year at common work.
-        let living = |town: TownId| wage(look, common, town, common.labourer) * look.given(&cost::given::YEAR_HOURS);
+        let living = |town: TownId| wage(look, common, town, common.labourer) * cost::year_hours(look, town);
         let margin = self.habit.margin.max(0.0);
         let brings = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
         let young = look.day.years_since(self.since) < 2.0;

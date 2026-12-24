@@ -71,6 +71,10 @@ pub struct Board {
     /// Hands on the farms who have a part of their wage in corn, by [`DealId`]: pounds an hour that
     /// come on top of what the promise says.
     pub board_wages: Vec<(DealId, f32)>,
+    /// By town, pounds for the work without which a measure of what comes off the land would not be at
+    /// the market: the flail, the pail, the knife and the cart. Nobody sells it for less: he leaves it
+    /// in the rick, or feeds it. By `fields`, sorted by good.
+    pub brought_for: Table<TownId, Vec<(GoodId, f32)>>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
@@ -581,9 +585,37 @@ pub struct HoldLine {
     pub due: f32,
 }
 
+impl Board {
+    /// What a measure of something off the land has to fetch in a town before anybody brings it.
+    pub fn least(&self, town: TownId, good: GoodId) -> f64 {
+        let list = self.brought_for.get(town).map_or(&[][..], |l| l);
+        list.binary_search_by_key(&good, |x| x.0).map_or(0.0, |n| list[n].1 as f64)
+    }
+}
+
 impl HoldLine {
     /// Hours a working day that all of it asks for.
     pub fn asks(&self) -> f32 { self.work.iter().map(|w| w.1).sum() }
+}
+
+/// The year of work by the custom of a town: hours of a day that is worked, and the days off beside the
+/// Sundays, by what they are kept for. Asked of `cost::year`, which puts the law on top.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct YearOfWork {
+    pub hours: f32,
+    /// Holy days, Saint Mondays, Saturdays (an afternoon is half of one), and holidays.
+    pub church: f32,
+    pub mondays: f32,
+    pub saturdays: f32,
+    pub holidays: f32,
+}
+
+impl YearOfWork {
+    pub fn off(&self) -> f64 { (self.church + self.mondays + self.saturdays + self.holidays) as f64 }
+    /// Days that are worked.
+    pub fn days(&self) -> f64 { (books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0 - self.off()).max(0.0) }
+    /// Hours of the whole year.
+    pub fn all(&self) -> f64 { self.days() * self.hours as f64 }
 }
 
 /// How many figures [`LivingLine::in_a_year`] has.
@@ -626,6 +658,9 @@ pub struct HomesLine {
 /// The people of a town all together.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LivingLine {
+    /// Their year of work, by custom; and as it is with the law on top.
+    pub year: YearOfWork,
+    pub works: YearOfWork,
     pub born: f32,
     pub died: f32,
     pub came: f32,

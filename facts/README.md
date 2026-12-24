@@ -79,7 +79,10 @@ a key that stands twice.
 A pair of two noughts in `limits` says nothing, and is no limit.
 
 What one unit of each want is, by which every good says how much it `serves`, stands at the
-head of `people/wants.toml`.
+head of `people/wants.toml`. A good that can give only a part of a want, however cheap it is, says
+so with `at_most`: shoes are a quarter of what somebody wears, and no coat. One that serves several is
+bought for whichever would cost more to have another way, unless `bought_for` says which: bacon fills,
+and is bought because it is liked.
 
 ## Where things stand
 
@@ -158,7 +161,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |
 | `law.common` (1 open), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
 | `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |
-| `law.day_hours`, `law.wife_purse` (1 her own) | | people |
+| `law.day_hours` (the longest day), `law.free_days` (days a year that everybody has free), `law.wife_purse` (1 her own), `law.women_pay` (1 a man's pay for a man's work) | | `cost::year` asks the first two for all, people |
 | `law.pension_age`, `law.pension` (share of a labourer's pay), `law.care_paid` | | state |
 | `law.kept_work` (1 kept for people: no machine may take it) | a trade or a task | cost, trade |
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
