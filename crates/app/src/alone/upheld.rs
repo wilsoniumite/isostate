@@ -236,6 +236,10 @@ fn fullest(world: &World, setup: &Setup) {
     println!("{many} things are being built. They hold {holds:.0} and still want {wants:.0} by their bills");
     let banks: f64 = all.iter().filter(|x| matches!(x.1, Party::Bank(_))).map(|x| x.0.to_f64()).sum();
     println!("The banks hold {banks:.0}");
+    for (id, b) in board.banks.iter().filter(|(_, b)| b.gone.is_none()) {
+        let there: Vec<String> = world.books().purses_of(Party::Bank(id)).into_iter().map(|p| world.books().purse(p)).filter(|p| p.home != b.town).map(|p| format!("{} {:.0}", board.towns[p.home].name, p.coin.to_f64())).collect();
+        println!("  bank in {} {}: own {:.0}, lent {:.0}, till {:.0}, notes {:.0}, owes savers {:.0}; asks {:.3} and {:.3}; with somebody in {}", board.towns[b.town].name, if b.serves() { "open" } else { "shut" }, b.own.to_f64(), b.lent.to_f64(), b.till.to_f64(), b.notes.to_f64(), b.owes_savers.to_f64(), b.asks[0], b.asks[1], there.join(", "));
+    }
     // Families with ground of their own: how many hectares, how many of them went hungry lately, what they have in the purse a head,
     // and who has borrowed on what.
     let own = |g: GroupId| board.holds(g).map_or(0.0, |h| h.owned.max(0.0) as f64);
