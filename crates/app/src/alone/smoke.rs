@@ -42,6 +42,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
+    Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
@@ -387,6 +388,31 @@ fn on_trust() -> Result<String, String> {
     if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
     let (still, now) = owed(&world);
     Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
+}
+
+/// Where a market takes far fewer hands than it does, one pays in many a village. Then somebody of the town
+/// pays for a hall, merchants say that they will come, and before all of it stands a post opens.
+fn a_market_hall() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 10, &setup)?;
+    let had = world.board().towns.len();
+    let day = world.today() + 1;
+    let eased = |key: &str, value: f64| Edit { day, what: EditWhat::Given { key: key.to_string(), value }, off: false };
+    world.day(&[eased("towns::given::HANDS_A_TRADE", 0.5), eased("towns::given::OPENS_AT", 0.02)]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    for n in 1..=12 {
+        live(&mut world, 30, &setup)?;
+        let board = world.board();
+        let halls = board.projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))).count();
+        let Some((id, t)) = board.towns.iter().find(|(id, t)| id.index() >= had && t.gone.is_none()) else { continue };
+        if halls == 0 { return Err(format!("{} has a market and nobody has paid for a hall", t.name)); }
+        live(&mut world, 10, &setup)?;
+        let stalls = world.books().stores().filter(|(_, s)| s.town == id && matches!(s.owner, Party::Merchant(_))).count();
+        if stalls < 2 { return Err(format!("nobody but the carrier keeps a store in {}", world.board().towns[id].name)); }
+        return Ok(format!("{halls} halls in {} months; {} has a market with {stalls} merchants", n, world.board().towns[id].name));
+    }
+    let halls = world.board().projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))).count();
+    Err(format!("within a year nobody opened a market; {halls} halls were begun"))
 }
 
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.
