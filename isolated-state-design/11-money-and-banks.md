@@ -10,7 +10,23 @@ Each group of households, firm, merchant, bank and council has a purse, and so h
 
 Whoever builds a mill is paid back over decades, and asks something for the wait: "It's just like what we want in return, how patient we're willing to be." It is given, the same in every town and century, "fixed at about 10% because I think that's something to do with human patience" (both Stella, 19 Dec).
 
+Beside it stands the fear of not seeing the coin again, and that is learnt ([below](#what-is-given-and-what-is-learnt)).
+
 It enters the cost of a thing three times: while the plant rises, while it stands, and while the goods wait to be sold. What an owner really earns, what savers get, who is refused a loan, and every price come out.
+
+## What is given and what is learnt
+
+"Fixed patience plus learned fear. That makes a lot of sense to me" (Stella, 24 Dec). She wanted it tried and not just built, so this says what is there and what was seen.
+
+- **Patience is given,** and drawn once for each person. It never changes.
+- **Fear is what he reckons to lose of a pound in a year.** He begins with what is told: attorneys say four in a thousand on a farm or a row of houses, and one in a hundred on what has yet to be built. Of a share he believes what he is promised. Then he goes by his own purse: what he had out, for how long, and what never came back. What was told him counts for as much as having had all he owns out for ten years, so twenty pounds lost frighten a widow and not a banker. What he has lived through fades over some ten years.
+- **He asks for both together,** and that is his interest. Banks, neighbours who lend, buyers of shares, families that found a works, and firms that open another all reckon so, each by his own losses ([23](23-how-people-judge.md)). What others lost they do not hear yet ([22](22-who-hears-whom.md)).
+
+@@SEEN@@
+
+**Is patience a fear as well?** Everybody might be born expecting that something goes badly wrong once in so many years, though nothing ever has. That one number would be the patience in interest (I may never see this again) and the least that anybody keeps in the larder (I may run short). **They stay two things.** Four reasons, the strongest first:
+
+@@FEAR@@
 
 ## On trust
 
