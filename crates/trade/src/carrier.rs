@@ -279,8 +279,12 @@ impl Carrier {
             // too far: oats in a dear spring, or hands at harvest.
             // And while more is brought to him than his carts can take he asks more from week to week, until those
             // stay at home whom it would hardly pay; and less again when they stand idle.
-            for w in &mut self.work {
-                let weeks = w.wait_days as f64 / 7.0;
+            // One answer for all roads and one for all waters, for it is the same horses that are lacking: with a price for
+            // each, loads would go over to the path on the backs of five horses because there is no second for the cart.
+            let medium = |k: usize| look.facts.way_kinds.rows()[k].medium;
+            let waits: Vec<f64> = (0..self.work.len()).map(|k| self.work.iter().enumerate().filter(|(o, w)| medium(*o) == medium(k) && w.km > 0.5).map(|(_, w)| w.wait_days as f64).fold(0.0, f64::max)).collect();
+            for (w, days) in self.work.iter_mut().zip(waits) {
+                let weeks = days / 7.0;
                 w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(1.0))).max(1.0) as f32;
             }
             let now = self.fares_now(look, common);
