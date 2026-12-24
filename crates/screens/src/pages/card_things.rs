@@ -133,7 +133,7 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
         Some(row(8.0, vec![
             wide(130.0, pictured::filled(c, Thing::Want(w), 17.0, El::Term { text: c.thing(Thing::Want(w)), look, tip: tip(format!("want.{}", want.name)).figure(c.figure(&["want_met"], At::GroupWant(id, w))), act: Some(Act::Choose(Thing::Want(w))) })),
             fill(gauge(met, if met < 0.5 { inks::falls() } else { inks::part(2) }, 8.0)),
-            wide(40.0, small(c.num(met, Unit::Share))),
+            wide(54.0, small(c.num(met, Unit::Share))),
         ]))
     }));
 }

@@ -52,7 +52,7 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
 }
 
 /// What the head of a card has said already from the board. A fact is told in one place.
-const TOLD: [&str; 16] = [
+const TOLD: [&str; 18] = [
     "works.hands",
     "works.busy",
     "works.owners",
@@ -60,6 +60,8 @@ const TOLD: [&str; 16] = [
     "knowing.idea.state",
     "towns.card.town",
     "towns.card.by_kind",
+    "towns.card.laid",
+    "towns.card.landlords",
     "towns.card.founded",
     "towns.card.why",
     "towns.card.people",

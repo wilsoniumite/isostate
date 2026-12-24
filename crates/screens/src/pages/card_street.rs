@@ -24,7 +24,8 @@ use crate::act::Act;
 /// A street with its rooms, and who has them.
 pub(crate) struct Lets {
     street: StreetId,
-    /// Pounds a month for a room there.
+    /// Pounds a month for a room there, as the ground under it makes it dearer or cheaper than the mean of
+    /// the town. Only the order of the streets is read from it.
     rent: f64,
     rooms: f64,
     empty: f64,
@@ -111,12 +112,11 @@ pub(crate) fn card(c: &Ctx, id: StreetId, out: &mut Vec<El<Act>>) {
     let all = of_street(c, id, s);
     let mine = all.iter().find(|l| l.street == id);
     if let Some(l) = mine {
-        let mean = all.iter().map(|x| x.rent * x.rooms).sum::<f64>() / all.iter().map(|x| x.rooms).sum::<f64>().max(1e-9);
-        out.push(pair(term(c.w("street.rooms"), TextLook::Body, tip("street.rooms").part("street.empty", l.empty.round(), Unit::Count)), El::Text { text: c.num(l.rooms.round(), Unit::Count), look: TextLook::Number }));
+        // How many rooms there are and what is asked for one its landlords say further down.
         let place = all.iter().position(|x| x.street == id).unwrap_or(0) + 1;
         out.push(pair(
-            term(c.w("street.rent"), TextLook::Body, tip("street.rent").part("street.rent.mean", mean, Unit::Pounds)),
-            row(8.0, vec![El::Text { text: c.num(l.rent, Unit::Pounds), look: TextLook::Number }, faint(c.say(&Said::new("street.rank").with(Arg::Number(place as f64, Unit::Count)).with(Arg::Number(all.len() as f64, Unit::Count))))]),
+            term(c.w("street.rent"), TextLook::Body, tip("street.rent")),
+            small(c.say(&Said::new("street.rank").with(Arg::Number(place as f64, Unit::Count)).with(Arg::Number(all.len() as f64, Unit::Count)))),
         ));
         // Who rents there, and whether they are the rich or the poor of the town.
         let people = |g: GroupId, rooms: f64| b.groups.get(g).map_or(0.0, |x| f64::from(x.women + x.men + x.children) * rooms / f64::from(x.rooms).max(1e-6));
