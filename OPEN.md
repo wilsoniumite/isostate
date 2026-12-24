@@ -113,7 +113,8 @@ What each mender said of their own work, before anything had been run. Check in 
   A pipeline takes about half a year from the first spade, a canal or a railway one to three. With true bills the trial of a
   railway opened two lines in each of two builds, four to five years after the first day, and with posted prices one within
   seventeen months. A canal is thought of there only with 2,000 tonnes a day (`--tonnes 2000`), since the councils have bettered
-  the roads first; it stood at 75 of 100 after three years of work and was not seen open.
+  the roads first; it was thought to cost 507,365 pounds, met four troubles, opened after four years of work for 470,453 and
+  carries 860 to 930 tonnes a day.
 * **A canal once stood still for good** (planet 7, `--trial canal`, an earlier build): 63 of 100 done, "no lime to be had" for
   three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
   and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
