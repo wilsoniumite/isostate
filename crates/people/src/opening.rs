@@ -255,7 +255,7 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
         // Servants sleep where they serve.
         let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { ctx.kit.serves.map_or(0.0, |k| year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() * year.folk.iter().map(|f| f.share).sum::<f64>().recip() / (year.wanted[k.index()] / heads_of(town)).max(1e-9)) } else { 0.0 };
         // What is their own they need not rent.
-        let rooms = (folk.rooms * heads * (1.0 - live_in.min(1.0)) - g.roofs.rooms() as f64).max(0.0);
+        let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0)) * crate::roofs::tenants(g);
         wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
         line.push((g, rooms, part));
     }

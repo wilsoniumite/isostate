@@ -105,6 +105,9 @@ impl Group {
     pub fn roofed(&self) -> f64 { 1.0 - (self.roofs.out as f64 / (self.heads() as f64).max(1.0)).clamp(0.0, 1.0) }
 }
 
+/// Of the hearths of a group, the part that has no house of its own.
+pub(crate) fn tenants(g: &Group) -> f64 { (1.0 - (g.roofs.farm[1] + g.roofs.street[1]) as f64 / g.hearths().max(1e-6)).max(0.0) }
+
 /// Hearths that need a roof of their own: servants sleep where they serve.
 fn homes(ctx: &Ctx, g: &Group) -> f64 { g.hearths() * (1.0 - crate::servants::live_in(ctx, g)) }
 

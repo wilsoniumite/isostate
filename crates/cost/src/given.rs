@@ -301,4 +301,13 @@ base::givens! { pub GIVENS:
     /// What a bridge loses to each metre of water over the bank: ice, trees and whole haystacks
     /// come down against its piers.
     BRIDGE_HURT = 0.2, "a metre", Unchecked, "from memory: the flood of 1771 took all but one bridge on the Tyne with some four metres";
+
+    // Whose the houses of the first day are
+    /// Of the houses of the first day in its streets and lanes, those in which the owner lives himself, by what
+    /// he lives from: work on the land for hire; work in a shop; a desk; a business; savings.
+    OWN_LAND = 0.12, "share", Chosen, "from memory: Gregory King counted some 180,000 families of freeholders among 1.36 million in 1688, most of them farmers; of cottagers some had their house free or by copy, or had put it up on the waste overnight";
+    OWN_SHOP = 0.15, "share", Chosen, "the same, for smiths and weavers";
+    OWN_DESK = 0.25, "share", Chosen, "a guess";
+    OWN_BUSINESS = 0.5, "share", Chosen, "a guess: a master lives over his shop, and half of them bought or built it";
+    OWN_OLD = 0.25, "share", Chosen, "a guess: who has savings has mostly put some of them into his roof";
 }

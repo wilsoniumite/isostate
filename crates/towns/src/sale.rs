@@ -22,21 +22,15 @@ use board::{Board, HouseLine, LivesOn, Look, Night, Tray};
 use land::{GroundAct, Houses, Row};
 use std::collections::BTreeMap;
 
-/// The part of the houses of one kind of people in which they live as their owners, on the first day.
+/// The part of a group that has a house of its own in a street on the first day. Farmers have theirs on the farm.
 fn owns_first(look: &Look, g: &board::GroupLine) -> f64 {
-    match g.lives_on {
-        // Farmers have theirs on the farm.
-        LivesOn::Land if g.trade.is_none() => 0.0,
-        LivesOn::Land => look.given(&OWN_LAND),
-        LivesOn::Shopwork => look.given(&OWN_SHOP),
-        LivesOn::Office => look.given(&OWN_DESK),
-        LivesOn::Business => look.given(&OWN_BUSINESS),
-        LivesOn::Savings => look.given(&OWN_OLD),
-        // Whoever lives from the rent of houses pays none.
-        LivesOn::Property => 1.0,
-        LivesOn::Study => 0.0,
-    }
+    let farms = g.lives_on == LivesOn::Land && g.trade.is_none();
+    if farms { 0.0 } else { cost::owns_first(look.givens, g.lives_on, false) }
 }
+
+/// Rooms of a landowner's house (design page 9), and of the usual one.
+const LANDLORDS_ROOMS: f64 = 12.0;
+const USUAL_ROOMS: f64 = 3.0;
 
 /// Families of the first day who still have a house of their own to come to them.
 #[derive(Default)]
@@ -48,8 +42,11 @@ impl Dwellers {
         let (share, who) = self.of.entry(town).or_insert_with(|| {
             let all: Vec<(GroupId, f64, f64)> = today.groups_of(town).map(|g| { let l = &look.board.groups[g]; (g, l.hearths as f64, owns_first(look, l)) }).filter(|x| x.2 > 0.0).collect();
             let homes: f64 = all.iter().map(|x| x.1).sum();
-            let own: f64 = all.iter().map(|x| x.1 * x.2).sum();
-            (own / homes.max(1.0), all.into_iter().map(|x| (x.0, x.1 * x.2)).collect())
+            // Houses that they have between them, in houses of the usual size: a landlord's is as large as some of
+            // those that he lets.
+            let has = |x: &(GroupId, f64, f64)| x.1 * x.2 * if look.board.groups[x.0].lives_on == LivesOn::Property { LANDLORDS_ROOMS / USUAL_ROOMS } else { 1.0 };
+            let own: f64 = all.iter().map(has).sum();
+            (own / homes.max(1.0), all.iter().map(|x| (x.0, has(x))).collect())
         });
         if !luck.why("his own").happens(*share) { return None; }
         let weights: Vec<f64> = who.iter().map(|w| w.1).collect();

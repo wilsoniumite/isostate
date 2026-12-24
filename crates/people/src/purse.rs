@@ -344,7 +344,6 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
         // the cheapest; and where more comes along with one thing than anybody wants of it, that is in the
         // price all the same. So the bill of the whole plan is held against the purse. Spending goes about
         // by this power of a coin's worth, which only says how large a step to take.
-        const ANSWERS: f64 = 1.3;
         for _ in 0..4 {
             plan(ctx, town, g, hi);
             let all: f64 = bill(ctx, town, g).iter().enumerate().filter(|c| Some(c.0) != kit.room).map(|c| c.1).sum();
@@ -361,9 +360,13 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
     plan(ctx, town, g, g.ln_worth);
 }
 
+/// Spending goes about by this power of a coin's worth. It only says how large a step to take when the bill of a
+/// plan is held against the purse.
+pub(crate) const ANSWERS: f64 = 1.3;
+
 /// What a group means to have of each want when a coin is worth so much to it, and what of that comes
 /// along with something else.
-fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
+pub(crate) fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let poor = g.poor;
     for (w, now) in g.wants.iter_mut().enumerate() {

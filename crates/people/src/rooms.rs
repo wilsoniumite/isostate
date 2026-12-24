@@ -48,8 +48,9 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     (g.rooms, g.lasting) = (all as f32, lasting as f32);
     // Far more rooms than it would rent today: the dearest are given up, a part at a time.
     if let (Some(room), Some((id, _, rooms))) = (ctx.kit.room, dearest) {
-        let wish = g.wants[room].plan as f64;
-        if lasting - rooms > wish * 1.1 && ctx.luck(g.key, "give up rooms").happens(1.0 / 13.0) {
+        // A family lives under one roof: those who have a house of their own rent nothing beside it.
+        let wish = g.wants[room].plan as f64 * crate::roofs::tenants(g);
+        if lasting - own - rooms > wish * 1.1 && ctx.luck(g.key, "give up rooms").happens(1.0 / 13.0) {
             tray.book(g.party(), TAG_ROOMS, BookAct::End { deal: id });
             g.leases.retain(|l| *l != id);
             g.rooms -= rooms as f32;
@@ -73,20 +74,27 @@ pub(crate) fn look_for(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         let now = &g.wants[room];
         let stair = UP_TO * haggles(g.phase, kit.rooms.0, ctx.day);
         let least = want.least * now.heads as f64;
-        // What it will still have in a month. The rest it has to agree on anew.
-        let have = g.lasting as f64;
+        // Whoever has a house of his own lives in it, and rents nothing beside it. What the others will still
+        // have in a month; the rest they have to agree on anew.
+        let part = crate::roofs::tenants(g);
+        let (own, wish) = (g.roofs.rooms() as f64, now.plan as f64);
+        // A house of theirs that stands empty comes first.
+        let more = wish * (1.0 - part) - own;
+        let lacks = if more > 0.0 { more } else { wish - g.lasting as f64 };
+        let moves = if lacks > 0.0 { crate::roofs::into_his_own(ctx, town.id, g, lacks, tray) } else { 0.0 };
+        if part <= 0.0 { continue; }
+        let least = least * part;
+        let have = (g.lasting as f64 - own + moves).max(0.0);
         // Those without a roof look every week, the others about once in two months.
         if have >= least && !ctx.luck(g.key, "look for rooms").happens(1.0 / 8.0) {
             continue;
         }
-        // A house of his own that stands empty comes first.
-        let have = have + if have < now.plan as f64 { crate::roofs::into_his_own(ctx, town.id, g, now.plan as f64 - have, tray) } else { 0.0 };
         let mut steps = [(Price::default(), Amount::NONE); 4];
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {
             let price = rent * rung;
             let (u, more) = units(want, now, g.ln_worth, false, shelf.needs(kit, room, price * 12.0), price * 12.0, maths::ln(price * 12.0));
-            let gap = (u + more - have).max(0.0);
+            let gap = ((u + more) * part - have).max(0.0);
             // Whoever has a roof fills half of the gap and looks again. A tenth of a room is
             // not worth moving for.
             let take = if have >= least { gap * 0.5 } else { (least - have) + (gap - (least - have)).max(0.0) * 0.5 };

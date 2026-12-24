@@ -468,6 +468,24 @@ pub fn stands_unmended(look: &Look, build: BuildId, material: Option<MaterialId>
     let roof = roof.or_else(|| b.parts.iter().filter(|p| p.name.contains("roof")).map(years).reduce(f64::min)).or_else(|| b.parts.first().map(years)).unwrap_or(0.0);
     roof * look.given(&given::UNMENDED) + look.given(&given::OPEN_YEARS)
 }
+/// The part of those who live in one way who have the house they live in for their own on the first day: `farms`
+/// says that they live from ground they hold, and not from hire.
+pub fn owns_first(givens: &Givens, lives: board::LivesOn, farms: bool) -> f64 {
+    use board::LivesOn::*;
+    match lives {
+        // The house goes with the ground, whoever has that: nobody pays for it by itself.
+        Land if farms => 1.0,
+        Land => givens.get(&given::OWN_LAND),
+        Shopwork => givens.get(&given::OWN_SHOP),
+        Office => givens.get(&given::OWN_DESK),
+        Business => givens.get(&given::OWN_BUSINESS),
+        Savings => givens.get(&given::OWN_OLD),
+        // Whoever lives from the rent of houses pays none.
+        Property => 1.0,
+        Study => 0.0,
+    }
+}
+
 /// Rooms in one house of a kind that was built so many storeys high. The facts give a house at
 /// its usual height, the middle of its storeys, and more storeys are more of the same.
 pub fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {

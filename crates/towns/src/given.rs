@@ -201,14 +201,6 @@ base::givens! { pub GIVENS:
     LARGE_FARMHOUSES = 0.25, "share", Chosen, "so many that there are four rooms to a farmer's household of five, which is from memory";
     /// The oldest farmhouses that stand on the first day.
     FARMHOUSE_YEARS = 160.0, "years", Unchecked, "from memory: most of rural England was built anew between 1570 and 1700";
-    /// Of the houses of the first day in its streets and lanes, those in which the owner lives himself, by what
-    /// he lives from: work on the land for hire; work in a shop; a desk; a business; savings.
-    OWN_LAND = 0.12, "share", Chosen, "from memory: Gregory King counted some 180,000 families of freeholders among 1.36 million in 1688, most of them farmers; of cottagers some had their house free or by copy, or had put it up on the waste overnight";
-    OWN_SHOP = 0.15, "share", Chosen, "the same, for smiths and weavers";
-    OWN_DESK = 0.25, "share", Chosen, "a guess";
-    OWN_BUSINESS = 0.5, "share", Chosen, "a guess: a master lives over his shop, and half of them bought or built it";
-    OWN_OLD = 0.25, "share", Chosen, "a guess: who has savings has mostly put some of them into his roof";
-
     /// Of the houses that are let or stand empty, those that their landlord would sell in some quarter of a year.
     SELLS_A_QUARTER = 0.05, "share", Chosen, "a guess: a house changes hands once in some ten to twenty years, when somebody dies or needs the coin";
 
