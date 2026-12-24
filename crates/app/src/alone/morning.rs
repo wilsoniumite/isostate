@@ -95,6 +95,7 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
             }
         }
     }
+    concern(world, setup, first);
     let sum = |f: fn(&Hands) -> f64| trades.values().map(f).sum::<f64>();
     let (heads, work, looking, open) = (sum(|r| r.heads), sum(|r| r.work), sum(|r| r.looking), sum(|r| r.open));
     println!("\n{}  {} people; at work {}, looking {} ({:.0} in 100); posts open {}", written(world.today()), n(heads), n(work), n(looking), 100.0 * looking / (work + looking).max(1.0), n(open));
@@ -259,6 +260,44 @@ fn plan(world: &World, setup: &Setup, all: bool) {
             if comes[k] > 0.0 { format!("; {:.0}% brought", 100.0 * comes[k] / uses[k]) } else { String::new() },
             if makes[k] < 0.98 * uses[k] { format!("; ONLY {:.0}% THERE", 100.0 * makes[k] / uses[k]) } else if makes[k] > 1.1 * uses[k] { format!("; {:.1} times as much there", makes[k] / uses[k]) } else { String::new() });
     }
+}
+
+/// What stands of a going concern: whose hands work for whom, who lives where, what lies in purses and on
+/// shelves, what is owed.
+fn concern(world: &World, setup: &Setup, first: &First) {
+    let (books, board, facts) = (world.books(), world.board(), &setup.facts);
+    let kind = |p: Party| match p {
+        Party::Group(_) => "households",
+        Party::Works(_) => "works",
+        Party::Firm(_) => "firms",
+        Party::Farms(_) => "farms",
+        Party::Merchant(_) => "merchants, carriers",
+        Party::Council(_) => "councils",
+        Party::State => "the government",
+        Party::Bank(_) => "banks",
+        Party::Project(_) => "builders",
+        _ => "others",
+    };
+    // Hours a day hired, coin, stock at first prices, debts and rents a year.
+    let mut rows: BTreeMap<&str, [f64; 5]> = BTreeMap::new();
+    for (_, p) in books.purses() { rows.entry(kind(p.owner)).or_default()[1] += p.coin.to_f64(); }
+    for (_, s) in books.stores() {
+        let worth: f64 = s.goods.iter().map(|(g, n)| n.to_f64() * first.price.get(s.town.index()).map_or(0.0, |p| p[facts.ware(Ware::Good(*g)).index()])).sum();
+        rows.entry(kind(s.owner)).or_default()[2] += worth;
+    }
+    for (_, d) in books.deals() {
+        let row = rows.entry(kind(d.from)).or_default();
+        match &d.terms {
+            books::Terms::Job { hours_a_day, .. } => row[0] += hours_a_day.to_f64(),
+            books::Terms::Loan { owed, .. } => row[3] += owed.to_f64(),
+            books::Terms::Lease { a_month, .. } => row[4] += a_month.to_f64() * 12.0,
+            _ => {}
+        }
+    }
+    let rooms = board.towns.iter().fold([0.0; 2], |s, (_, t)| [s[0] + f64::from(t.rooms), s[1] + f64::from(t.rooms_empty)]);
+    println!("\n{}  rooms {}, empty {} ({:.0} in 100); projects under way {}", written(world.today()), n(rooms[0]), n(rooms[1]), 100.0 * rooms[1] / rooms[0].max(1.0), board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)).count());
+    println!("  {:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "hands", "coin", "stock", "owe", "rent a year");
+    for (who, r) in rows { println!("  {who:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", n(r[0] / world.usual_day()), n(r[1]), n(r[2]), n(r[3]), n(r[4])); }
 }
 
 /// The plan as a sum: hours that are there and hours that somebody has a use for, by season; and where

@@ -418,7 +418,10 @@ impl Part for People {
         let kit = self.kit(look);
         let ages = Ages::new(look.givens);
         let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
-        for (town, year) in self.towns.iter_mut().zip(&opening.year) { opening::for_hire(&ctx, town, year, tray); }
+        for (town, year) in self.towns.iter_mut().zip(&opening.year) {
+            opening::roofs(&ctx, town, year, tray);
+            opening::for_hire(&ctx, town, year, tray);
+        }
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

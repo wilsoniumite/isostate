@@ -216,6 +216,28 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
     }
 }
 
+/// The rooms that everybody in a town has lived in for years, on the evening on which the country is laid
+/// out: as many as the plan gives a household like theirs. Those whose work is in the town stand first in
+/// line, and farm people last, who live out where their fields are.
+pub(crate) fn roofs(ctx: &Ctx, town: &Town, year: &TownYear, tray: &mut Tray) {
+    let rent = Price::from_f64(ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0);
+    let out = |g: &Group| match g.kind.lives { LivesOn::Property => 0, LivesOn::Business => 1, LivesOn::Office | LivesOn::Study => 2, LivesOn::Shopwork => 3, LivesOn::Savings => 4, LivesOn::Land => 5 };
+    let mut order: Vec<usize> = (0..town.groups.len()).collect();
+    order.sort_by_key(|n| (out(&town.groups[*n]), *n));
+    for g in order.into_iter().map(|n| &town.groups[n]) {
+        let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) else { continue };
+        // Servants sleep where they serve.
+        let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { ctx.kit.serves.map_or(0.0, |k| year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() * year.folk.iter().map(|f| f.share).sum::<f64>().recip() / (year.wanted[k.index()] / heads_of(town)).max(1e-9)) } else { 0.0 };
+        let (rooms, Some(purse)) = (Amount::from_f64(folk.rooms * g.heads() as f64 * (1.0 - live_in.min(1.0))), g.purse) else { continue };
+        if !rooms.is_some() { continue; }
+        let none = (Price::default(), Amount::NONE);
+        let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
+        tray.bid(town.id, ctx.kit.rooms, market::Bid { who: g.party(), purse, store: None, steps: [(rent, rooms), none, none, none], spend: Coin::NONE, days, pledge: None });
+    }
+}
+
+fn heads_of(town: &Town) -> f64 { town.groups.iter().map(|g| g.heads() as f64).sum::<f64>().max(1.0) }
+
 /// Work that the plan leaves to be done at home.
 struct AtHome {
     recipe: RecipeId,

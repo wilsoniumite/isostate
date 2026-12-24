@@ -439,6 +439,8 @@ impl World {
         // The purses are open now. What everybody puts into them, and the houses and yards that
         // were asked for when the streets lay there, is carried out on the same evening.
         self.once_more(&mut news);
+        // Then it is known who lives from property, and the houses that belong to them go up.
+        self.once_more(&mut news);
         self.standing_jobs(opening, &mut news);
         self.before = news;
     }
