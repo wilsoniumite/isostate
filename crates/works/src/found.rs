@@ -9,7 +9,7 @@ use crate::Works;
 use crate::demand::*;
 use crate::given::*;
 use crate::memory::of;
-use crate::mine;
+use crate::{mine, taking};
 use crate::prospect::*;
 use crate::sums::*;
 use base::*;
@@ -135,7 +135,13 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     let mind = mind(look, founder.key);
     let luck = look.chance.who(founder.key).why("looks about");
     let asks = matches!(founder.whose, Whose::Group(_));
-    let eye = Eye { all, look, mind, coin: could_raise(look, &founder, all), asks, luck, but: None };
+    // A firm that has looms in one works does not have to hear of them again.
+    let has = |i: &IdeaId| if let Whose::Firm(id) = founder.whose { all.firms[id].works.iter().any(|w| all.works[*w].took.iter().any(|t| t.idea == *i && t.share > 0.0)) } else { false };
+    // A firm looks about every year and does not forget what it has once thought of. Out of a group
+    // somebody else comes each time.
+    let who = match founder.whose { Whose::Firm(id) => look.chance.who(all.firms[id].key), Whose::Group(_) => luck };
+    let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, who).into_iter().filter(|i| !has(i)).collect();
+    let eye = Eye { all, look, mind, coin: could_raise(look, &founder, all), asks, luck, but: None, unheard };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
@@ -286,6 +292,7 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
             .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b)))
             .collect(),
     };
+    taking::in_mind(look, &mut ways, &eye.unheard);
     // The cheapest one everybody talks about, and some others that this one has heard of.
     let talked_of = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].recipe).flatten();
     eye.luck.why("which way").shuffle(&mut ways, |w| look.facts.recipes[w.0].key);
@@ -297,7 +304,7 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
         let b = &look.facts.builds[build];
         let room = buyers.room(best * 0.9).max(0.0) * 12.0;
         let size = (room / (r.runs_a_year * r.makes[0].1)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-        let Some(run) = run_of(look, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false) else { continue };
+        let Some(run) = run_but(look, &eye.unheard, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false) else { continue };
         let each = run.each + place.cart * load_each(look, place.town, place.at, recipe);
         let gain = (best - each) * room.min(r.runs_a_year * r.makes[0].1 * size);
         if gain > 0.0 { out.push((gain, place.clone(), buyers.clone(), recipe, build)); }
@@ -343,7 +350,7 @@ pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First>
     let Some(home) = Place::town(look, town) else { return Vec::new() };
     let key = look.board.towns[town].key;
     let mind = mind(look, key);
-    let eye = Eye { all, look, mind, coin: town_puts_in(look, town), asks: true, luck: look.luck(key, "who would be the first"), but: None };
+    let eye = Eye { all, look, mind, coin: town_puts_in(look, town), asks: true, luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new() };
     let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
     let mut out = Vec::new();
     for buyers in who_would(all, look, &mind, &home.towns, good) {

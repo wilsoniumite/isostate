@@ -12,10 +12,10 @@ pub(crate) struct Heard {
     pub by_hand: bool,
 }
 
-/// Skill in an idea that was old when the game began.
-pub(crate) fn of_old(look: &Look, year: i32) -> f64 {
+/// Skill in an idea that a town had known for some years when the game began.
+pub(crate) fn of_old(look: &Look, years: f64) -> f64 {
     let young = look.given(&YOUNG_IN_1750);
-    let age = (calendar::FIRST_YEAR - year).max(0) as f64 / look.given(&OLD_AFTER).max(1.0);
+    let age = years.max(0.0) / look.given(&OLD_AFTER).max(1.0);
     young + (1.0 - young) * age.min(1.0)
 }
 
@@ -39,7 +39,7 @@ pub(crate) fn learn(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, id
     // Three shares that a player can change; together no more than all there is to know.
     let skill = limit::hold("knowing.begins", skill, 0.0, 1.0);
     let first = k.ideas[idea].first.is_none();
-    k.set(look.day, t, idea, Known { skill: skill as f32, since: look.day, from: heard.from });
+    k.set(look.day, t, idea, Known { skill: skill as f32, since: look.day, from: heard.from, ..k.known[(t, idea)] });
     k.done[(t, idea)] = look.day;
     if first { k.ideas[idea].first = Some((look.day, t)); }
     tray.call(Call::Learnt { town: t, idea, from: heard.from });
@@ -70,7 +70,8 @@ pub(crate) fn learn(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, id
 /// Nobody in the town can do it any more.
 pub(crate) fn forget(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, idea: IdeaId, by_hand: bool) {
     if k.skill(t, idea) <= 0.0 { return; }
-    k.set(look.day, t, idea, Known::default());
+    k.set(look.day, t, idea, Known { skill: 0.0, from: None, ..k.known[(t, idea)] });
+    k.used[(t, idea)] = 0.0;
     let nowhere = k.ideas[idea].towns == 0;
     tray.tell(Happening {
         day: look.day,
@@ -83,9 +84,12 @@ pub(crate) fn forget(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, i
     });
 }
 
-/// A thirtieth of all works each day: what a works does, its town learns by doing. The
-/// gap to mastery closes by the same share for each year of somebody's work, so it does
-/// not matter in which order the works are looked at, or how many share the work.
+/// A thirtieth of all works each day: what a works does, its town learns by doing.
+///
+/// Works of one town differ. What is known in the town follows the better of them, by the hands that
+/// work there: whoever begins goes to look at those and not at the bungler. So a trade gets better in
+/// two ways. Each works learns, and gets a little ahead of the others, who come after; and those that
+/// are badly run close (`works::year`).
 pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     let at = look.day.0.rem_euclid(ROUND) as usize;
     let years = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
@@ -111,7 +115,10 @@ pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
                     let because = Some(Said::new("knowing.because.works").with(Arg::Recipe(m.recipe)));
                     learn(k, look, tray, w.town, *idea, Heard { from: None, because, by_hand: false });
                 } else {
-                    let skill = now.skill as f64 + (1.0 - now.skill as f64) * closes;
+                    // A few are better than the recipe says, and no town is as a whole. Nobody forgets a
+                    // trade by looking on while it is done badly.
+                    let better = ((m.skill as f64).min(1.0) - now.skill as f64).max(0.0);
+                    let skill = now.skill as f64 + better * closes;
                     k.set(look.day, w.town, *idea, Known { skill: skill as f32, ..now });
                     k.done[(w.town, *idea)] = look.day;
                 }

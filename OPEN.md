@@ -239,6 +239,32 @@ well:
 * The region of planet 7 that was looked at has no frost. Snow on roofs and slush in the streets
   were looked at before the last merge only.
 
+## What is new, and who goes by it
+
+* **trade, building, towns, state** use what their town knows from the first day on: a carrier takes the
+  first lorry as soon as it pays, builders hire every machine there is, houses and schools are built in the
+  newest way known. The rule they could ask stands in `cost` (`pace`, `takes_to_it`), and the board has a
+  kind for their users to be added to (`board::Users`).
+* **people**: what has to have a wire or a pipe comes at a pace of its own (`JOINS_YEARS`), and founders
+  reckon with `FILLS`. Both are straight lines over years and could follow the same S.
+* **works**: a machine does as much in one works as in the next (`cost::Sheet::does` goes by the town),
+  while hands differ (`Workplace::knack`).
+* **fields**: a farm of a hundred hectares and one of a thousand are one size, and all farms under the plough
+  of families are taken to have ten hectares (`USUAL_SMALL`).
+* **Machines go by their good.** A works that has looms of the first kind has iron ones on the day on which it
+  takes to them, for nothing, and so with a reaper that binds or a tractor on air tyres. Only the pulled combine
+  is a good of its own.
+* **Hands at a bench** are never asked whether a machine would pay them: the card says that it would not.
+* **What an idea would bring a town** (`knowing/gain.rs`) is reckoned for a shop that runs a machine all year.
+  So the iron loom paid 3 to 88 times over in eleven towns, sellers went there at full speed, and no shop in
+  them was large enough to have one.
+* **Farms of the old country** begin without the drills that some of them are taken to have, and few are made:
+  of the sowing between a tenth and a fifth was done by drill, up and down for fifty years, and no S.
+* **Large before small** shows in the trial alone. In the region works, farms and tracts of all sizes stood
+  within a few hundredths of each other.
+* No region has lived long enough to show a whole S of a machine. `iso-run taking` shows the rule alone beside
+  what was counted, and `iso-run run --ideas` who goes by what in a region.
+
 ## Numbers to look up or fit when tuning begins
 
 * **The land** (planet, 23 December 2026). The causes are real, the sizes were chosen by trying
@@ -288,6 +314,15 @@ well:
   300 kg of fruit and 500 of sugar beet before seed was counted by the hectare; one tenth more on the
   price of potatoes sends people elsewhere (`CHOOSES` 6). (e) Hides are wanted three times over in
   the plan and cost next to nothing, because `wanted_over` leaves out what any recipe makes.
+  (f) The plan ploughs three to six times what it sows, for that is how `LaidOut::ploughed` finds more
+  hay; what lies bare is turned to pasture in the first years, quicker than beasts can be bred for it.
+  Laying it to grass in the plan itself gave half as many beasts again and starved 25,000 people of
+  region 48,20 in the first year, who live there from what is sown on that bare ground in spring, while
+  the plan has them live on fruit that is not there. So it was taken back (commits c0ca458 and d2ba2ee of
+  `piece/harvests`); it wants a plan that feeds people first. (g) Corn and milk in many towns sell at
+  what the flail, the pail and the cart cost and for no more: the farms bring far more than the towns
+  buy, and most of the country eats its own. That is why boats hardly go out: a tonne of fish costs
+  5 to 7 pounds there, and meat is had for one.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what

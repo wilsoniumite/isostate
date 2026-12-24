@@ -65,6 +65,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.beside = v.beside;
     farm.own = v.own;
     for k in 0..3 { farm.feeds[k] = v.feeds[k]; }
+    (farm.took, farm.dear) = (v.took, v.dear);
     if v.marl > 0.0 {
         let s = &mut f.soils[i];
         s.sweet += (1.0 - s.sweet) * v.marl;
@@ -90,7 +91,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         t.won += won;
     }
     let rears = f.towns.get(holds.index()).map_or(&[][..], |t| &t.rears);
-    herds(&mut f.lives[i], &v.herds, &f.lay, rears);
+    herds(&mut f.lives[i], &v.herds, &f.lay, rears, v.pays);
     standing(f, i, &v);
     // What he said last year is over.
     f.thirst.remove(&(i as u32));
@@ -183,8 +184,12 @@ fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
 ///
 /// Nobody drives his sheep to the butcher because cows would pay better, and then looks at an empty
 /// pasture until a cow is for sale. The old ones go as the new ones come: of a kind that he would
-/// rather not have he keeps as many as the grass feeds that the others do not eat yet.
-fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &[f32]) {
+/// rather not have he keeps as many as the grass feeds that the others do not eat yet, and breeds more
+/// of them as long as they pay (`pays`, a bit for each kind). It was once a fifth fewer each year, and
+/// since what pays best is another beast in every second year, and nobody had those for sale, half of
+/// the grass of a country stood empty. Only where a better kind waits for a place does the
+/// smallest of the others make room for it.
+fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &[f32], pays: u32) {
     let eats = |kind: u16| { let k = &lay.herds[kind as usize]; k.eats_with(rears.get(kind as usize).copied().unwrap_or(k.reared)) * k.grass };
     for h in &mut live.herds { h.want = 0.0; }
     let (mut meant, mut there) = (0.0f32, 0.0f32);
@@ -201,11 +206,14 @@ fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &
         h.want = if h.heads <= 0.0 { heads * 0.4 } else { h.heads + (heads - h.heads) * 0.6 };
     }
     let mut left = (meant - there).max(0.0);
-    for h in live.herds.iter_mut().filter(|h| h.kind != NONE && h.want <= 0.0 && !lay.herds[h.kind as usize].shed) {
-        // A few less each year all the same, or the last ewe would keep a cow from her stall.
-        h.want = (left / eats(h.kind).max(1e-3)).min(h.heads * 0.8);
+    let waits = wants.iter().any(|w| w.0 != NONE && w.1 > 0.05 && !live.herds.iter().any(|h| h.kind == w.0));
+    let other = |h: &Beasts| h.kind != NONE && h.want <= 0.0 && !lay.herds[h.kind as usize].shed;
+    let least = (0..BEASTS_KEPT).filter(|n| waits && other(&live.herds[*n])).min_by(|a, b| { let of = |n: usize| live.herds[n].heads * eats(live.herds[n].kind); of(*a).total_cmp(&of(*b)) });
+    for (n, h) in live.herds.iter_mut().enumerate().filter(|(_, h)| other(h)) {
+        let fills = left / eats(h.kind).max(1e-3);
+        h.want = if least == Some(n) || pays & (1 << h.kind) == 0 { fills.min(h.heads * 0.8) } else if fills > h.heads { h.heads + (fills - h.heads) * 0.6 } else { fills };
         if h.want < 0.5 { h.want = 0.0; }
-        left -= h.want * eats(h.kind);
+        left = (left - h.want * eats(h.kind)).max(0.0);
     }
 }
 

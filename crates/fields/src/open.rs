@@ -75,8 +75,6 @@ pub struct Country {
     /// How much more is ploughed than one farmer by himself would plough at these prices: over the
     /// centuries as much as all of them together found buyers for.
     wide: f64,
-    /// How much of what could be ploughed is ([`LaidOut::tilled`]).
-    tilled: f64,
     yields: Vec<(CropId, f64)>,
 }
 
@@ -93,15 +91,11 @@ struct Taken {
     trees: f64,
     trees_wanted: f64,
     dearer: Vec<(GoodId, f64)>,
-    /// How much of what could be ploughed was, when this was counted; and hectares that would have to be
-    /// sown for the families on the land to have their bread from their own part of it.
-    tilled: f64,
-    bread: f64,
 }
 
 impl Taken {
     /// How many times the ground that there is would be wanted: the fields, or all of it.
-    fn crowded(&self) -> f64 { (self.fields * self.tilled / self.may.max(1e-9)).max(self.wanted / self.there.max(1e-9)).clamp(0.05, 20.0) }
+    fn crowded(&self) -> f64 { (self.fields / self.may.max(1e-9)).max(self.wanted / self.there.max(1e-9)).clamp(0.05, 20.0) }
 }
 
 /// One tract in so many is asked when a whole country is.
@@ -121,7 +115,6 @@ impl Country {
             let key = look.board.towns.get(TownId(t as u32)).map_or_else(|| key_of(&first.name), |l| l.key);
             let mut tf = TownFarm::new(key, &f.lay);
             tf.let_share = look.given(&LET_SHARE) as f32;
-            tf.on_land = first.country_people as f32;
             // What the villages eat and burn of theirs never goes to town.
             tf.villagers = (first.country_people as f64 / (first.people + first.country_people).max(1) as f64) as f32;
             f.towns.push(tf);
@@ -129,6 +122,7 @@ impl Country {
                 if i >= f.farms.len() || f.farms[i].gone || f.lay.place[i].water { continue; }
                 let km = f.lay.place[i].at.far(first.at) / 1000.0 * look.given(&CROW_BENDS);
                 f.town_of[i] = t as u32;
+                f.farms[i].took = crate::taking::at_first(look, &f.lay, f.farms[i].key, TownId(t as u32));
                 f.farms[i].road = Road { tonne: (km * cart) as f32, km: km as f32 };
                 tracts.push(i);
             }
@@ -143,7 +137,7 @@ impl Country {
         // Where the search for what old fields hold sets out.
         let worn = look.given(&OLD_FIELDS) as f32;
         for i in &tracts { for x in &mut f.soils[*i].food { *x *= worn; } }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, crowded: 1.0, ground: Taken::default(), mown: opening.laid_out.mown, planted: opening.laid_out.planted, wide: opening.laid_out.ploughed, tilled: opening.laid_out.tilled, yields: Vec::new() }
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, crowded: 1.0, ground: Taken::default(), mown: opening.laid_out.mown, planted: opening.laid_out.planted, wide: opening.laid_out.ploughed, yields: Vec::new() }
     }
 
     /// Every town's farms read the board.
@@ -246,7 +240,7 @@ impl Country {
     pub fn crowded(&self) -> f64 { self.crowded }
 
     /// How the ground lies now.
-    pub fn laid_out(&self) -> LaidOut { LaidOut { ploughed: self.wide, mown: self.mown, planted: self.planted, tilled: self.tilled } }
+    pub fn laid_out(&self) -> LaidOut { LaidOut { ploughed: self.wide, mown: self.mown, planted: self.planted } }
 
     /// Before it is asked again: more of the waste is broken up, or some of it left to the sheep, as
     /// far as that goes to where there is as much ploughland as is wanted.
@@ -386,9 +380,6 @@ impl Country {
             let want = wanted[self.f.lay.goods[k as usize].index()];
             let times = ((want + eaten) / (has + eaten).max(1e-9)).clamp(0.05, 20.0);
             if want > 0.0 {
-                // Hay that nobody can have is dear, or the country would reckon with horses that have
-                // nothing to eat in the towns.
-                self.ground.dearer.push((self.f.lay.goods[k as usize], times.clamp(0.1, 10.0) / EASES));
                 self.mown = (self.mown * times.clamp(0.5, 2.0)).clamp(0.2, 20.0);
                 self.ground.wanted += self.ground.mown * times;
                 self.ground.there += self.ground.mown;
@@ -449,12 +440,6 @@ impl Country {
         for ((i, _), ground) in ploughs.iter().zip(before) { f.ground[*i] = ground; }
         // Next time so much more or less is planted.
         if ground.trees_wanted > 0.0 { self.planted = (self.planted * (ground.trees_wanted / ground.trees.max(1e-9)).clamp(0.25, 4.0)).clamp(1e-4, 1.0); }
-        // Nobody keeps under the plough what he never sows: next time the rest is grass, and what is
-        // lacking is broken up again. A country with twice the ploughland that it sows would see its
-        // farmers lay it down to pasture in the first years, and have no beasts for that.
-        let mut ground = ground;
-        ground.tilled = self.tilled;
-        if ground.may > 0.0 { self.tilled = (self.tilled * maths::pow((ground.fields.max(ground.bread) / ground.may).clamp(0.1, 10.0), 0.7)).clamp(0.02, 1.0); }
         self.ground = ground;
         self.yields = bears;
         let f = &mut self.f;
@@ -596,15 +581,6 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         gives(herd).into_iter().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0)))
     }).collect();
     let out_of = |k: &(u16, f32), tonnes: f64| (k.0 as usize, tonnes * k.1 as f64);
-    // Whoever lives from a field sows his bread first (`held::bread_first`), whatever the country as a
-    // whole reckons to live on. For that there has to be field enough.
-    let bread = {
-        let best = |y: &[f64]| (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH).map(|c| y[c] * lay.feeds[c] as f64).fold(0.0, f64::max);
-        let (mut feeds, mut own, mut all) = (0.0, 0.0, 0.0);
-        for (v, y) in minds.iter().zip(&yields) { (feeds, own, all) = (feeds + best(y) * ha(v), own + v.would as f64 * ha(v), all + ha(v)); }
-        let on_land = f.towns.iter().map(|t| t.on_land as f64).sum::<f64>() / each;
-        if feeds > 0.0 && own > 0.0 { on_land * look.given(&cost::EATS) / (feeds / all) / (own / all) } else { 0.0 }
-    };
     let mut taken = Taken::default();
     for round in 0..FITTED {
         // What all of it comes to now.
@@ -674,7 +650,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             let fields: f64 = minds.iter().map(sown).sum();
             let of = |cover: usize| minds.iter().map(|v| f.ground[v.tract][cover] as f64).sum::<f64>();
             let trees = of(ORCHARD);
-            taken = Taken { may, fields, there: may + there + trees, wanted: fields + eaten + trees_wanted, mown: of(MEADOW), trees, trees_wanted, dearer, tilled: 1.0, bread };
+            taken = Taken { may, fields, there: may + there + trees, wanted: fields + eaten + trees_wanted, mown: of(MEADOW), trees, trees_wanted, dearer };
             break;
         }
         for v in minds.iter_mut() {
@@ -795,7 +771,7 @@ fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32) {
     // Nobody in an old country digs his fields with a spade or carries his corn home. The teams
     // are there already, so only their feed and their wear count.
     let fleet = vec![1.0; lay.tool_goods.len()];
-    for job in [PLOUGHING, CARTING] { tf.tools[job] = tools::choose(look, lay, town, job, wage as f64, look.given(&cost::WAITING), None, &fleet, &|_, _| 0.0); }
+    for job in [PLOUGHING, CARTING] { tf.tools[job] = tools::choose(look, lay, town, job, wage as f64, look.given(&cost::WAITING), None, &fleet, &|_, _| 0.0, &|_| false); tf.olds[job] = tf.tools[job]; }
 }
 
 /// Hectares of a tract that are something else than wild, when so large a share of it is
@@ -812,8 +788,6 @@ fn covers(f: &Fields, i: usize, plough: f64, laid: LaidOut, bears_trees: bool) -
     let grass = (p.grass as f64 / 3.0).min(1.0);
     let meadow = rest * near * grass * maths::ease(0.15, 0.6, p.wet as f64) * 0.45;
     let (common, pasture) = (rest * near * 0.30, rest * near * grass * 0.30);
-    // What could be ploughed and is not bears grass, and better grass than the hill beside it.
-    let (plough, pasture) = (plough * laid.tilled, pasture + plough * (1.0 - laid.tilled));
     let more = ((laid.mown - 1.0) * meadow).min(0.7 * (common + pasture) * grass);
     let stays = 1.0 - more / (common + pasture).max(1e-9);
     let (meadow, common, pasture) = (meadow + more, common * stays, pasture * stays);
