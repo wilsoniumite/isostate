@@ -52,7 +52,44 @@ impl Trade {
                 trade.houses[id].first_coin = Coin::from_f64(people * look.given(&FIRST_COIN) * share);
             }
         }
+        for at in 0..opening.year.len() { trade.old_custom(look, opening, at, tray); }
         trade
+    }
+
+    /// What comes to a town in a usual year from others is brought by a merchant of the town who deals in
+    /// such things. He has a desk where he buys it, some weeks of it on the shelf at home, and what he
+    /// bought last week at the other end.
+    fn old_custom(&mut self, look: &Look, opening: &Opening, at: usize, tray: &mut Tray) {
+        let to = TownId::new(at);
+        self.common.crowd.grow_to(opening.towns.len());
+        let weeks = 2.0 + look.given(&SAFETY);
+        for (good, from, a_year) in &opening.year[at].comes {
+            let (good, from, a_week) = (*good, *from, a_year / WEEKS_IN_YEAR);
+            let price = |t: TownId| look.board.wares.row(t)[look.facts.ware(facts::Ware::Good(good)).index()].price.map_or(0.0, Price::to_f64);
+            let (fetches, costs) = (price(to), price(from));
+            // What would not pay for the waybill goes with somebody's cousin.
+            if fetches <= 0.0 || a_week * fetches * weeks < look.given(&LOT_HOURS) * cost::wage(look, to, self.common.labourer.unwrap_or(TradeId(0))) || !self.common.stirs[good] { continue; }
+            let Some(family) = self.common.families.iter().position(|f| f.goods.contains(&good)) else { continue };
+            let Some(h) = self.houses.iter_mut().find(|h| h.home() == to && h.families.contains(&(family as u8))) else { continue };
+            let far = opening.towns[at].at.far(opening.towns[from.index()].at) / 1000.0;
+            let mut events = Vec::new();
+            let there = h.desk_for(look, &self.common, from, tray);
+            let buys = h.shelf_for(look, good, there as u8, &mut events);
+            h.shelves[buys].buys = true;
+            let sells = h.shelf_for(look, good, 0, &mut events);
+            let s = &mut h.shelves[sells];
+            s.sells += a_week as f32;
+            s.worth = fetches as f32;
+            s.want = s.sells * weeks as f32;
+            s.lead = (far / look.given(&A_DAY_KM) + 1.0) as f32 / 7.0;
+            s.paid = fetches.min(costs.max(fetches * 0.5)) as f32;
+            h.desks[there].outlay += (a_week * fetches) as f32;
+            h.first_stock.push((0, good, Amount::from_f64(a_week * weeks)));
+            h.first_stock.push((there as u8, good, Amount::from_f64(a_week)));
+            for e in events {
+                if let Event::Shelf { town, good, by } = e { let c = self.common.crowd_mut(town, good); c.shelves = (c.shelves as i32 + by).max(0) as u16; }
+            }
+        }
     }
 
     fn habit(look: &Look, key: Key) -> Habit { Habit::draw(look.givens, look.chance.who(key).why("habit"), look.given(&cost::WAITING), look.given(&DIFFER)) }
@@ -95,6 +132,9 @@ impl Trade {
                     let coin = std::mem::take(&mut h.first_coin);
                     tray.book(me, 0, BookAct::Coin { purse, coin });
                 }
+                let stock: Vec<(GoodId, Amount)> = h.first_stock.iter().filter(|s| s.0 as usize == d && s.2.is_some()).map(|s| (s.1, s.2)).collect();
+                h.first_stock.retain(|s| s.0 as usize != d);
+                if !stock.is_empty() { tray.book(me, 0, BookAct::Run { store, takes: Vec::new(), gives: stock, why: Why::ByHand }); }
                 // Only in its first days: a desk opened later is its own affair.
                 if look.day - h.since > 7 {
                     h.from = None;

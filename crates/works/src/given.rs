@@ -23,9 +23,9 @@ base::givens! { pub GIVENS:
     /// From so many hands on a place has a name and a building of its own on the map.
     SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026. The least that historians count as a factory is 16 (J. Atack, F. Bateman and R. Margo 2008, pp. 185-187, after Sokoloff)";
 
-    /// What no more trades than this can use has no market of its own: whoever makes it has nobody
-    /// to sell it to but the works next door.
-    FEW_USERS = 2.0, "trades", Chosen, "a guess: with three, one of them is always short of it";
+    /// If one kind of making takes all of a thing but for this share, the thing has no market of its own:
+    /// whoever makes it has nobody to sell it to but the works next door.
+    FEW_OTHERS = 0.1, "share", Chosen, "a guess: a cartload now and then to somebody else keeps no market";
 
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";

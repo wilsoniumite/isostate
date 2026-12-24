@@ -157,6 +157,14 @@ impl Bench {
         let between = if self.steps.iter().skip(1).any(|s| s.gives.iter().any(|g| g.0 == good)) { there } else { 0.0 };
         (out + stuff + between).min(there)
     }
+    /// Of so much that was bought today of something that spoils within days, the part that is stuff for
+    /// the bench until the next market: the cook's meat, and not her family's dinner. `before` lay
+    /// there already.
+    pub fn keeps_fresh(&self, good: GoodId, before: f64, bought: f64) -> f64 {
+        let runs = if self.run_hours > 0.0 { self.hours.max(self.lot) / self.run_hours } else { 0.0 };
+        let week = self.needs.iter().find(|n| n.0 == good).map_or(0.0, |n| n.1 * runs * LAY_IN_FRESH);
+        (week - before).clamp(0.0, bought)
+    }
     /// Adds up a week: what was sold, less the stuff that was worked up.
     pub fn weigh(&mut self, sold: Coin) {
         let used = std::mem::take(&mut self.used);
@@ -165,6 +173,11 @@ impl Bench {
     /// Pounds that the stuff for one run of the first step costs in the town now.
     fn stuff(&self, ctx: &Ctx, town: &Town) -> f64 {
         self.needs.iter().map(|&(good, much)| much * price_of(ctx, town.id, good).unwrap_or(0.0)).sum()
+    }
+    /// Measures of each stuff that it takes in a month at its pace.
+    pub fn uses_a_month(&self) -> impl Iterator<Item = (GoodId, f64)> + '_ {
+        let runs = if self.run_hours > 0.0 { self.hours.max(self.lot) / self.run_hours } else { 0.0 };
+        self.needs.iter().map(move |n| (n.0, n.1 * runs * 365.0 / 7.0 / 12.0))
     }
     /// Pounds of stuff that it takes in a month at its pace, and what stuff and finished things lie there now.
     pub fn in_trade(&self, ctx: &Ctx, town: TownId, store: StoreId) -> (f64, f64) {
@@ -186,6 +199,8 @@ impl Bench {
 
 /// Weeks of stuff kept beside the bench: until the next market day and a little over.
 const LAY_IN: f64 = 2.5;
+/// The same of what spoils within days: a week of it and what goes bad meanwhile.
+const LAY_IN_FRESH: f64 = 1.5;
 /// Days in which a new bench cannot be judged yet: four months, as many market days as it
 /// takes to be known.
 const NEW_BENCH: i32 = 120;
@@ -723,7 +738,8 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
                 continue;
             }
             let Some(price) = price_of(ctx, town.id, good) else { continue };
-            let want = per * runs * LAY_IN - ctx.look.books.has(store, good).to_f64();
+            let fresh = ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh);
+            let want = per * runs * if fresh { LAY_IN_FRESH } else { LAY_IN } - ctx.look.books.has(store, good).to_f64();
             if want <= 0.0 {
                 continue;
             }

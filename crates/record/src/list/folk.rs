@@ -22,7 +22,7 @@ pub(super) const LIST: &[Measure] = &[
         let all = sum_groups(s, |g| heads(g));
         living(s, put, |t, l| {
             let people = all[t.index()];
-            let [born, died, came, left, from_sea, _] = l.in_a_year;
+            let [born, died, came, left, from_sea, ..] = l.in_a_year;
             (people > 0.0).then(|| (born + came + from_sea - died - left) as f64 / people)
         });
     }),
@@ -34,6 +34,22 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[4] as f64))),
     // Those among the departures who left the region by ship for want of a living.
     Measure::new("emigrants", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[5] as f64))),
+    // Among those who came: back to the town they or their parents had left, and hungry and on foot.
+    Measure::new("came_home", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[6] as f64))),
+    Measure::new("by_road", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[7] as f64))),
+    // Couples who set up a home.
+    Measure::new("weddings", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[8] as f64))),
+    // Of the women from twenty to forty-five, those who live with a man, and the age at which they
+    // set up a home with him. Children to a woman if every year were like the last.
+    Measure::new("couples", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.wed))),
+    Measure::new("wed_at", Unit::Years, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.wed_at))).grain(Steps(0.1)),
+    Measure::new("born_to", Unit::Ratio, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.born))).grain(Steps(0.05)),
+    Measure::new("families_planned", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.homes.plans as f64))).nought(),
+    // What people died of in the last year: want of food, what goes about, and the town itself with
+    // its crowds, its water and its smoke.
+    Measure::new("died_hungry", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["thin", "hunger", "cold"]))),
+    Measure::new("died_of_fever", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["fever"]))),
+    Measure::new("died_of_town", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["crowd", "water", "smoke"]))),
     // Under fifteen, and sixty-five or more.
     Measure::new("children", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 0, 3))),
     Measure::new("old", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 13, 20))),
@@ -158,6 +174,9 @@ fn living(s: &Sight, put: Put, of: impl Fn(TownId, &LivingLine) -> Option<f64>) 
 }
 
 /// The share of people between two of the twenty steps of five years.
+/// How many died of some of [`board::DIES_OF`] in the last year.
+fn died_of(l: &LivingLine, of: &[&str]) -> Option<f64> { Some(board::DIES_OF.iter().zip(l.dead_of).filter(|(d, _)| of.contains(d)).map(|(_, n)| n as f64).sum()) }
+
 fn ages(l: &LivingLine, from: usize, to: usize) -> Option<f64> {
     let of = |steps: &[[u32; 2]]| steps.iter().map(|n| (n[0] + n[1]) as f64).sum::<f64>();
     let all = of(&l.ages);

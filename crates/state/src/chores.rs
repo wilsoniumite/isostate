@@ -233,8 +233,11 @@ pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach,
         look.given(&CLERKS) * reach.people / 1000.0 * a_day * look.board.effects.times(Some(town), "office.hours", None)
     };
     // Whoever has no desk writes on his knee.
-    let clerks = clerks * (1.0 + look.given(&NO_DESK) * (1.0 - met(look, hall, "hall", force, reach)));
-    if let Some(t) = services::usual(look.facts, Task::Clerking) { list.push(simple(Doing::Clerks, vec![(t, clerks)], 0.0, weekday(-1))); }
+    let clerking = services::usual(look.facts, Task::Clerking);
+    // Before anybody sits there no desk is wanting.
+    let desks = if clerking.is_some_and(|t| hall.hired(t) > 0.0) { met(look, hall, "hall", force, reach) } else { 1.0 };
+    let clerks = clerks * (1.0 + look.given(&NO_DESK) * (1.0 - desks));
+    if let Some(t) = clerking { list.push(simple(Doing::Clerks, vec![(t, clerks)], 0.0, weekday(-1))); }
     if !government {
         let watch = look.given(&CONSTABLES) * reach.people / 1000.0 * a_day;
         if let Some(t) = services::usual(look.facts, Task::BeingThere) { list.push(simple(Doing::Watch, vec![(t, watch)], 0.0, weekday(-2))); }
@@ -303,9 +306,9 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
     }
 }
 
-/// Dues that all taxes and payments of the day make in a year.
-pub(crate) fn dues(look: &Look, sums: &sums::Sums, force: &InForce) -> f64 {
+/// Dues that all taxes and payments of the day make in a year among so many people.
+pub(crate) fn dues(look: &Look, heads: f64, force: &InForce) -> f64 {
     let taxes = [force.tax_pay, force.tax_rent, force.tax_sales, force.rent_to_all, force.pension, force.care_paid];
     let kinds = taxes.iter().filter(|t| **t > 0.0).count() + usize::from(force.relief_to == 3);
-    sums.heads() / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR) * kinds as f64
+    heads / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR) * kinds as f64
 }

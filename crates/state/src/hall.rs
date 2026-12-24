@@ -239,6 +239,30 @@ impl Hall {
         }
     }
 
+    /// As it stands when an old country is laid out: coin for the months that it keeps in hand, paper
+    /// and fuel for two weeks, a year of wages and bills behind it, and its people at their posts.
+    /// Tells how much coin that is.
+    pub fn as_ever(&mut self, look: &Look, tray: &mut Tray) -> f64 {
+        let (Some(town), Some(purse)) = (self.town, self.purse) else { return 0.0 };
+        self.reckon_wants(look);
+        let chest = (self.need + self.mending(look)) / 12.0 * look.given(&IN_HAND);
+        tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });
+        let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / WEEKS * 2.0))).filter(|g| g.1.is_some()).collect();
+        if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
+        let none = (Price::default(), Amount::NONE);
+        let mut wages = 0.0;
+        for want in &self.hands {
+            let (wage, hours) = (cost::wage(look, town, want.trade), Amount::from_f64(want.hours - self.hired(want.trade)));
+            if !hours.is_some() { continue; }
+            wages += want.hours * wage * cost::WORK_DAYS;
+            let steps = [(Price::from_f64(wage), hours), none, none, none];
+            tray.bid(town, look.facts.find.trade_ware[want.trade], Bid { who: self.who, purse, store: None, steps, spend: Coin::from_f64(chest), days: look.given(&POST_DAYS) as i32, pledge: None });
+        }
+        self.spent.add(Why::Wages, wages);
+        for g in &self.goods { if let Some(p) = price(look, town, g.good) { self.spent.add(Why::Bought(look.facts.find.good_ware[g.good]), g.month * 12.0 * p); } }
+        chest
+    }
+
     /// Goes to the markets that meet today, for hands and for goods.
     pub fn to_market(&mut self, look: &Look, tray: &mut Tray) {
         let (Some(town), Some(purse)) = (self.town, self.purse) else { return };

@@ -54,6 +54,20 @@ pub(crate) fn markets(f: &Fields, look: &Look, tray: &mut Tray) {
     for t in trays { tray.join(t); }
 }
 
+/// What the farms sell in a usual month, on the evening on which a country is laid out: for whoever writes down who owes them for it.
+pub(crate) fn trades(f: &Fields, look: &Look, opening: &board::Opening, tray: &mut Tray) {
+    for (t, (tf, year)) in f.towns.iter().zip(&opening.year).enumerate().filter(|(_, (tf, _))| tf.alive) {
+        let town = TownId(t as u32);
+        let (Some(purse), Some(store)) = (tf.purse, tf.store) else { continue };
+        for (good, a_year) in &year.land {
+            let ware = look.facts.ware(Ware::Good(*good));
+            let Some(price) = look.board.wares[(town, ware)].price else { continue };
+            let amount = Amount::from_f64(a_year / 12.0);
+            if amount.is_some() { tray.ask(town, ware, Ask { who: Party::Farms(town), purse, store: Some(store), amount, least: price, each: None, what: None }); }
+        }
+    }
+}
+
 /// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they would buy. They let the tanner have
 /// hides and the clothier wool as others do, as long as their own hands and landlords are paid.
 pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
@@ -180,6 +194,27 @@ fn hires(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, ou
         for (steps, days) in [(long, year), (short, season)] {
             if steps.iter().all(|s| s.1.is_none()) { continue; }
             out.bid(town, ware, Bid { who: Party::Farms(town), purse, store: None, steps, spend: a_day, days: days as i32, pledge: None });
+        }
+    }
+}
+
+/// The hands of a farm in an old country, on the evening on which it is laid out: as many as there is
+/// work for in these weeks at the wage that is paid, those with work all the year round hired by the
+/// year. The families' own hands are not among them.
+pub(crate) fn keeps(f: &Fields, look: &Look, out: &mut Tray) {
+    for (t, tf) in f.towns.iter().enumerate() {
+        let town = TownId(t as u32);
+        let Some(purse) = tf.purse.filter(|_| tf.alive) else { continue };
+        for h in &tf.hire {
+            let wage = cost::wage(look, town, h.trade) as f32;
+            let whole: f32 = h.steps.iter().filter(|s| s.0 >= wage * 0.98).map(|s| s.1).sum();
+            let steady = h.steady.min(whole);
+            for (hours, days) in [(steady, calendar::DAYS_IN_YEAR as f64), (whole - steady, look.given(&SEASON_JOB_DAYS))] {
+                let (hours, none) = (Amount::from_f64(hours as f64), (Price::default(), Amount::NONE));
+                if hours.is_none() { continue; }
+                let steps = [(Price::from_f64(wage as f64), hours), none, none, none];
+                out.bid(town, look.facts.ware(Ware::Hours(h.trade)), Bid { who: Party::Farms(town), purse, store: None, steps, spend: look.books.coin(purse), days: days as i32, pledge: None });
+            }
         }
     }
 }

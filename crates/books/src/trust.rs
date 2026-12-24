@@ -110,6 +110,12 @@ impl Names {
         self.pairs.retain(|(_, buyer), _| *buyer != who);
     }
 
+    pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) {
+        let known = self.pairs.entry((seller, buyer)).or_insert(Known { since, ..Known::default() });
+        known.kept = known.kept.max(kept);
+        if let Some(name) = self.names.get_mut(&buyer) { name.kept += much.times(kept as f64); }
+    }
+
     /// Whoever is no more is forgotten.
     pub fn forget(&mut self, who: Party) {
         self.names.remove(&who);
@@ -124,7 +130,7 @@ pub(crate) fn open_bill(b: &Books, deal: &Deal, day: Day) -> Option<DealId> {
     b.index.of(deal.from)?.owes.iter().copied().find(|id| {
         let d = &b.deals[*id];
         let plain = matches!(&d.terms, Terms::Trust { backs, .. } if backs.is_empty());
-        plain && d.to == deal.to && d.from_purse == deal.from_purse && d.to_purse == deal.to_purse && day - d.since < ONE_BILL && d.until.is_some_and(|u| u > day + ONE_BILL / 2) && d.behind.is_none()
+        plain && d.to == deal.to && d.from_purse == deal.from_purse && d.to_purse == deal.to_purse && (deal.since - d.since).abs() < ONE_BILL && d.until.is_some_and(|u| u > day + ONE_BILL / 2) && d.behind.is_none()
     })
 }
 

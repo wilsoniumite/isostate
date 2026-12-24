@@ -393,6 +393,9 @@ impl Books {
     pub fn has(&self, id: StoreId, good: GoodId) -> Amount { self.stores.get(id).map_or(Amount::NONE, |s| stock::has(&s.goods, good)) }
     /// What people say of how somebody pays for what he has on trust. None of whoever never had anything so.
     pub fn name(&self, who: Party) -> Option<&Name> { self.trust.name(who) }
+    /// On the first day of an old country: these two have done business for years. So many promises were kept, each as large as this one,
+    /// that was given on that day.
+    pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) { self.trust.old_custom(seller, buyer, kept, much, since); }
     /// Everybody of whom anything is said, in the order of their names.
     pub fn names(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.trust.all() }
     /// What a seller has seen of a buyer himself.

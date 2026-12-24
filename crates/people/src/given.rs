@@ -132,7 +132,7 @@ base::givens! { pub GIVENS:
     /// in it or to their servants.
     HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
     /// The same for each child under six.
-    CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth";
+    CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth; mothers of eleven western countries gave 54 minutes a day to the care of children in 1965 and 104 in 2012 (comparison/reading/children.md)";
     /// The part of all this that nothing takes away.
     HOUSE_LEAST = 0.3, "share", Unchecked, "from memory: some fifteen to twenty hours a week are left about 2000";
     /// The part of a child's strength that the house has of it while it is at school.
@@ -143,6 +143,15 @@ base::givens! { pub GIVENS:
     HOURS_BACK = 3.0, "hours", Chosen, "facts/goods/house.toml counts about half of the hours a machine saves, at some 0.6 hours a unit; a guess at what that means for a home that did it all by hand";
     /// The part of the hours a wife could hire out that stays at home when her pay is her husband's.
     WIFE_STAYS = 0.35, "share", Chosen, "a guess";
+
+    // Servants
+    /// Rooms of a house for each servant that it has work for.
+    ROOMS_A_SERVANT = 1.5, "rooms", Chosen, "design page 9: a landowner's twelve rooms and eight servants";
+    /// The part of its income that a household gives for servants who live in: wages, and their board
+    /// at the family's table, which is paid here with the wage.
+    SERVANTS_COST = 0.21, "share", Unchecked, "wages of 7 in 100 of an income of 150 to 700 pounds, 1888 to 1905 (comparison/reading/spending.md, checked), and twice as much again for their keep, from memory";
+    /// Of the day of one servant, so much has to be wanted and paid for before a household takes on any.
+    TAKES_ON = 0.5, "share", Chosen, "a guess: two houses may share a girl";
 
     // At one's own bench
     /// What an hour at home is reckoned at beside a labourer's hour for hire.
@@ -159,8 +168,8 @@ base::givens! { pub GIVENS:
     THICK_WOOD = 200.0, "m3/ha", Unchecked, "a grown natural wood has 200 to 400";
     /// What such ground bears beside the fields of the same tract, which were taken first.
     LEFT_OVER = 0.7, "share", Chosen, "a guess: the best ground goes first";
-    /// How much likelier a child is born where free land offers it a place.
-    LAND_CALLS = 0.25, "share", Chosen, "a guess; design page 14: people marry younger while there is free land";
+    /// How much more readily people marry, and how many more children they would like, where free land offers a place.
+    LAND_CALLS = 0.35, "share", ReadBefore, "before births fell about four children to a woman lived to grow up in the countries of settlers, against three in Europe (J. J. Sánchez-Barricarte 2018, p. 56): four over three, less what they lived better";
 
     // Ground of one's own
     /// Weeks of idle hands after which a family looks for ground to clear.
@@ -248,13 +257,15 @@ base::givens! { pub GIVENS:
 
     // Being born and dying
     /// Likelihood of dying in a year at birth, in the best conditions of 1750, over that at any age.
-    YOUNG_DIE = 0.13, "a year", Unchecked, "from memory of English parish registers: a sixth or more died in their first year, in the usual conditions";
+    YOUNG_DIE = 0.095, "a year", WorkedOut, "with NEWBORN_DIE and CROWDING_KILLS, fitted by hand to babies dead of 1,000 born in England before 1750: under 100 in the remotest parishes, 209 to 270 in market towns, 300 to 450 in London (R. Davenport 2020; comparison/reading/deaths.md)";
     /// Years in which that falls to about a third.
     YOUNG_FADES = 1.7, "years", Unchecked, "the same: most of those who died young died before they were five";
-    /// How much sooner hunger kills the smallest than the grown.
-    WEAK = 2.0, "ratio", Chosen, "a guess";
+    /// How much sooner hunger kills a newborn than somebody of twenty-five. It falls evenly to 1 at twenty-two.
+    WEAK = 2.4, "ratio", ReadBefore, "Sweden's hungry year 1773 beside 1766 to 1770: 29 more of 1,000 babies died, and 12 of those of twenty-five (Our World in Data from the Human Mortality Database)";
+    /// How that grows with each year of age past twenty-five.
+    WEAK_GROWS = 0.04, "a year", WorkedOut, "the same year: 23 more of 1,000 at forty-five, 56 at sixty-five and 109 at eighty; this gives 27, 59 and 108";
     /// Newborn who die within a week, in the best conditions of 1750.
-    NEWBORN_DIE = 0.045, "share", Unchecked, "from memory";
+    NEWBORN_DIE = 0.033, "share", WorkedOut, "with YOUNG_DIE, from the same parishes";
     /// Likelihood of dying in a year at any age.
     GROWN_DIE = 0.0058, "a year", Unchecked, "from memory: about eight in a thousand at twenty-five in the usual conditions of 1750";
     /// Likelihood of dying in a year of age, at sixty, in the best conditions of 1750.
@@ -265,8 +276,12 @@ base::givens! { pub GIVENS:
     WELL_FED = 1.7, "ratio", Chosen, "about 3,500 kilocalories a day of plain food";
     /// How much likelier people die who have no more than the least.
     THIN = 0.6, "share", Chosen, "a guess: sickness finds the thin";
-    /// How fast people die with nothing at all to eat. It grows by the power one and a half of what they lack.
-    HUNGER_KILLS = 3.0, "a year", Chosen, "a guess: at half of the least about two in three die within a year";
+    /// How much of that the grown feel, beside children.
+    THIN_GROWN = 0.45, "share", Chosen, "a guess: they bear it better";
+    /// How fast hunger itself, and what it does to a body, kills somebody of twenty-five who has nothing at all to eat.
+    HUNGER_KILLS = 4.3, "a year", Unchecked, "half of what fits three hungers, with HUNGER_BITES: at half of the least two in three die within a year (a guess); in Ireland in 1847 some 4 or 5 in 100 died who had about 0.85 of it; in Sweden in 1773 12 more of 1,000 at twenty-five with about 0.9 (what was eaten is from memory). The other half die of the fevers that hunger breeds: so it was in Ireland (J. Mokyr and C. Ó Gráda 1999, table 5; comparison/reading/deaths.md)";
+    /// How that grows with what they lack: its power.
+    HUNGER_BITES = 3.0, "power", Unchecked, "the same three hungers. It was 1.5, by which a tenth too little killed one in ten grown people in a year; bodies that are a little short burn less and hold out (36 men on 0.75 of the least for half a year, Minnesota 1944, from memory: none died)";
     /// Food beside the least under which people are said to go hungry. One who is a hair under it
     /// may live to be old, and is nobody's hungry man.
     HUNGRY_UNDER = 0.93, "share", Unchecked, "from memory: hunger is reported where people have under 1,900 kilocalories a day for long; the least of wants.toml is 2,050";
@@ -274,26 +289,37 @@ base::givens! { pub GIVENS:
     BODY_WEEKS = 8.0, "weeks", Chosen, "a guess: two months of fat";
     /// How much likelier the young and the old die without any fire.
     COLD_KILLS = 0.3, "share", Chosen, "a guess";
-    /// How much likelier people die in a crowded town with foul water, beside open country.
-    CROWDING_KILLS = 1.1, "share", Chosen, "a guess: in 1850 the large English towns lost twice as many children as the shires";
+    /// How much likelier small children die in the most crowded streets with foul water, under the coal smoke of the 1850s, beside open country.
+    CROWDING_KILLS = 2.0, "share", WorkedOut, "fitted to deaths by age in English districts of the 1860s: 1.4 in the larger towns, 1.8 in the densest, 2.3 in Manchester, 3.1 in Liverpool, some of it poverty (W. Farr 1885, p. 177; comparison/reading/deaths.md, which takes 1.5 to 3)";
+    /// The part of that which comes of foul water, and goes when there are mains and drains.
+    WATER_PART = 0.38, "share", WorkedOut, "clean water and sewers together took 23 in 100 of the deaths under five near Boston, 1880 to 1920 (M. Alsan and C. Goldin 2019), and some six in ten of a town child's deaths come of the town; of the extra deaths in dense English districts 36 in 100 were of the bowels (A. Hinde and B. Harris 2019)";
+    /// The part of it that comes of coal smoke.
+    SMOKE_PART = 0.33, "share", ReadBefore, "industrial coal did a third of the towns' extra deaths in England and Wales, 1851 to 1860 (B. Beach and W. W. Hanlon 2018, abstract)";
+    /// Tonnes of raw coal burnt in a year on a square kilometre of a town's built ground at which smoke does half of the harm it can.
+    SMOKE_USUAL = 40000.0, "t/km2 a year", Unchecked, "from memory: London about 1860 burnt some five million tonnes on some 120 square kilometres";
     /// People to a square kilometre of built ground at which half of that is felt.
     CROWDED = 12000.0, "people a km2", Unchecked, "from memory: a market town had some 10,000, the worst quarters 100,000";
     /// How much of that somebody meets who works on the land.
     COUNTRY_MEETS = 0.15, "share", Chosen, "a guess: on market days";
     /// What several to a room do beside what a crowded street does.
-    ROOM_CROWDS = 0.5, "share", Chosen, "a guess: the lodging house beside the alley";
-    /// How much of the dangers of thin food and of crowding the grown feel beside children.
-    GROWN_FEEL = 0.45, "share", Chosen, "a guess: they bear both better";
-    /// How much of the danger of crowding the old feel, most of whose sicknesses are their own.
-    OLD_FEEL = 0.3, "share", Chosen, "a guess";
-    /// The part of it that clean water in every house takes away.
-    WATER_SAVES = 0.5, "share", Chosen, "a guess: what goes by the pump is the larger half of it";
-    /// The part that drains under every street take away.
-    DRAINS_SAVES = 0.3, "share", Chosen, "a guess";
+    ROOM_CROWDS = 0.5, "share", Chosen, "a guess, kept as it was. It is not small: children under five in one room died nearly four times as often as in four rooms, Dundee in the 1880s, part of it poverty (T. Carnelley and others 1887)";
+    /// How much of the dangers of a town the grown feel beside children.
+    GROWN_FEEL = 0.3, "share", WorkedOut, "0.2 to 0.35 in six groups of English districts of the 1860s, 0.1 in London (W. Farr 1885, p. 177)";
+    /// How much of them the old feel, most of whose sicknesses are their own.
+    OLD_FEEL = 0.4, "share", WorkedOut, "0.3 to 0.5 in the four densest groups of the same table";
     /// How much of that good comes of water that nobody filters.
     UNFILTERED = 0.4, "share", Chosen, "a guess: a main from up the river brings less than the pump beside the privy, and London had cholera from it all the same";
-    /// The part of all deaths that a nurse and a doctor at hand prevent, beside what ideas do.
-    CARE_SAVES = 0.25, "share", Chosen, "a guess; what medicine knows stands with the ideas";
+    /// The part of all deaths that a nurse and a doctor at hand prevent by what people of 1750 know, beside what stands with the ideas. Ideas raise it (`care.saves`).
+    CARE_SAVES = 0.02, "share", Chosen, "next to nothing; a good hospital between the wars saved one in ten of the babies who would have died (A. Hollingsworth and others 2022), and the ideas bring it to that";
+    // Work and tobacco
+    /// Killed at work in a year, of a thousand at work, in trades that say nothing of their own.
+    WORK_KILLS = 0.00026, "share a year", ReadBefore, "0.26 of 1,000 workers in Britain in 1900, all trades together (S. Roberts and others 2021)";
+    /// How much likelier the grown and the old die who have smoked a kilogram a year each, a generation ago.
+    TOBACCO_KILLS = 0.1, "for 1 kg a year", Unchecked, "19 in 100 deaths of men and 14 of women in England and Wales about 2008 were due to smoking (L. Stoeldraijer and others 2015); thirty years before they smoked some two kilograms each (from memory)";
+    /// Years from smoking to dying of it.
+    TOBACCO_YEARS = 30.0, "years", Unchecked, "from memory: deaths of the lungs followed cigarettes by some thirty years";
+    /// How much of a pipe's smoke goes to the lungs, beside a cigarette's.
+    PIPES_INHALED = 0.2, "share", Unchecked, "from memory: pipe smokers of 1950 who had never smoked cigarettes died hardly oftener than others";
     /// Hours of care a year for each person at which half of that is reached.
     CARE_HOURS = 12.0, "hours", Chosen, "a guess";
     /// Hours of a doctor or a nurse a year for each person, at home or on a ward, at which nobody is turned away who could be saved by what they know.
@@ -304,38 +330,54 @@ base::givens! { pub GIVENS:
     CURED = 0.8, "share", Unchecked, "from memory: one in three died of pneumonia before penicillin, one in twenty after";
     /// Boys among the newborn.
     BOYS = 0.512, "share", Unchecked, "from memory: 105 boys to 100 girls";
+    /// Births a year of a woman who lives with a man are spread over her age by a curve (`town::Ages`), which gives so many from twenty to forty-five.
+    BORN_IN_MARRIAGE = 7.6, "children", ReadBefore, "born to a woman married from 20 to 44 in England, 17th century; France 9.0, Germany 8.1 (M. W. Flinn 1981 in G. Clark, table 3)";
+    /// How soon the unmarried marry in the ordinary run of things, at the age at which most do.
+    WEDS = 0.13, "a year", WorkedOut, "with the curve of ages: women then marry at 25.2 on the mean and 13.6 in 100 never do. England had 25.4 from 1700 to 1749, and 13.5 in 100 on the mean of all generations (E. A. Wrigley and R. S. Schofield 1983; A. Reid 2024). Half as easy again to set up a home, and it gives 23.9 years, 5 in 100, and 5.5 children to a woman where it was 4.6: about what England had in 1820";
+    /// The same for a young widow.
+    WEDS_AGAIN = 0.15, "a year", Unchecked, "from memory: about half of the widows under forty found another man within some five years, and few past fifty";
+    /// The mean age at which women marry, where nobody has lately.
+    WED_AT = 25.0, "years", ReadBefore, "25.4 from 1700 to 1749 and 24.0 from 1750 to 1799 in thirteen English parishes (E. A. Wrigley and R. S. Schofield 1983)";
+    /// Births of a woman without a man, beside those of one of her age who has one.
+    ALONE_BEARS = 0.05, "share", Unchecked, "from memory: some 5 in 100 births in England about 1800 were outside marriage";
+    /// Mothers who die of a birth in 1750.
+    CHILDBED = 0.012, "share", ReadBefore, "12 of 1,000 births in England before 1800, 5 in the 19th century and until about 1935 (Cambridge Group 2024)";
+    /// How strongly children wait for better days in a year in which one lives worse than of late.
+    YEAR_BENDS = 0.4, "power", ReadBefore, "births inside marriage followed the pay of that year so, England 1540 to 1850: 7 in 100 more for pay 17 in 100 higher (F. Cinnirella, M. Klemp and J. Weisdorf 2017; disputed, comparison/reading/children.md)";
+    /// Years over which people forget how they lived before.
+    USUAL_YEARS = 3.0, "years", Chosen, "a guess";
+    /// Years in which two in three of the children come that a hungry or a bad year has put off.
+    BACK_YEARS = 0.7, "years", WorkedOut, "births in the starved cities of the Netherlands stood at 162 in 100 of before in the year after the hunger and at 121 where nobody had starved: more came back than were lost (comparison/reading/children.md)";
+    /// Years after which such a child is not wanted or not possible any more.
+    TOO_LATE_YEARS = 10.0, "years", Chosen, "a guess: half of a bearing life";
+    /// Of the couples of a town that has just heard of it, those who plan their family.
+    FIRST_PLANNERS = 0.02, "share", Chosen, "a guess";
+    /// How fast planning goes from couple to couple where nobody wants another child. Where people want as many as come it does not spread.
+    PLANS_SPREAD = 0.12, "a year", WorkedOut, "about one couple in seven planned in England in 1900, two in five in 1930 and all of them in 2000 (by the hand sum of comparison/reading/children.md), which is 0.05 a year where some 0.4 of the children were not wanted";
     /// Children a couple would like to see grow up, if they cost nothing and life were as it was.
     CHILDREN_WISHED = 4.2, "children", Chosen, "a guess at human nature; what each costs takes most of it away";
     /// What a child may cost of a couple's income before the wish falls to about a third.
-    CHILD_WEIGHS = 0.42, "share", Chosen, "a guess";
-    /// What a child has of the living of a grown person in its home.
-    CHILD_LIVES = 0.6, "share", Chosen, "a guess: smaller plates, older clothes";
+    CHILD_WEIGHS = 0.42, "share", Chosen, "a guess; American laws and Prussian schools say births answer more strongly (comparison/reading/children.md)";
+    /// What a child has of the living of a grown person in its home, food, clothes and all, without its bed and its school.
+    CHILD_LIVES = 0.48, "share", WorkedOut, "0.8 of what it eats beside a grown person, which is 0.6: from the 0.64 to 0.70 of American families of 2015, less their part of the home, school and care (USDA 2017; comparison/reading/children.md). It was counted twice, once here and once as a smaller mouth";
     /// The part of a room that it takes beside what one of the wants counts for a child.
     CHILD_ROOM = 0.5, "share", Chosen, "a guess: children share beds";
-    /// The part of a childhood in which it holds its mother from work for pay.
-    CHILD_HOLDS = 0.4, "share", Chosen, "a guess: the first eight years of twenty";
-    /// What it is paid beside a grown labourer, over the years in which it works for its parents.
-    CHILD_EARNS = 0.45, "share", Chosen, "a guess: little at ten and nearly all at eighteen";
-    /// How much fewer children people have where nobody finds work.
-    IDLE_WEIGHS = 0.5, "share", Chosen, "a guess";
-    /// How many more they have where every tenth room stands empty.
-    ROOMS_CALL = 0.2, "share", Chosen, "a guess";
-    /// Food beside the least at which hardly a child is conceived.
-    BARREN = 0.55, "ratio", Unchecked, "from memory of the Dutch winter of 1944: at half of the least, births fell by half and more";
-    /// Food beside the least from which as many are as ever.
-    FERTILE = 1.15, "ratio", Chosen, "a guess: a little over the least";
-    /// Children a woman bears who begins young and never stops.
-    CHILDREN_AT_MOST = 9.0, "children", Unchecked, "from memory: the Hutterites had about nine";
-    /// How much the wish follows from living better or worse than as a child.
-    HOPE_BENDS = 0.5, "power", Chosen, "Stella, 19 Dec 2026: births follow the feeling of opportunity; how strongly is a guess";
+    /// What a child takes of its mother's pay over the years in which it grows up, where she works for hire away from the house and the field. There it is beside her.
+    CHILD_HOLDS = 0.1, "share", WorkedOut, "a third of her work lost in Britain today for two children through half of a working life is a twelfth for each, and it was more about 1960 (H. Kleven and others 2024); on farms next to nothing before 1911";
+    /// How many fewer children people would like where nobody finds work.
+    IDLE_WEIGHS = 0.8, "share", ReadBefore, "each point of unemployment took 0.8 in 100 off the births of that year, United States 1975 to 2010 (J. Currie and H. Schwandt 2015)";
+    /// Food beside the least from which as many children are conceived as ever. With half of that it is half as many, and with nothing none.
+    FERTILE = 0.9, "ratio", WorkedOut, "the starved cities of the Netherlands had under 0.4 to about 0.55 of the least in the winter of 1944 and conceived 56 in 100 of before; at 0.88 before that winter births had not fallen (comparison/reading/children.md)";
+    /// How much the wish for children, and the readiness to marry, follow from living better or worse than as a child.
+    HOPE_BENDS = 0.5, "power", ReadBefore, "Stella, 19 Dec 2026: births follow the feeling of opportunity. The American coal towns of the 1970s give 0.5 (D. Black and others, in Currie and Schwandt 2015); of 44 studies of living beside one's youth 30 found it at work (D. Macunovich 1998)";
     /// Years over which parents come to see that children live.
-    GENERATION = 25.0, "years", Chosen, "design page 9: a generation";
+    GENERATION = 18.0, "years", ReadBefore, "births inside marriage fell 18.5 years after deaths of the young, on the mean of the countries with both dates (J. J. Sánchez-Barricarte 2018, table 2)";
     /// The part of the children that parents of 1750 expect to live.
     LIVED_BEFORE = 0.62, "share", Unchecked, "from memory of English parish registers";
-    /// The part of a man's pay on which a young woman reckons when she leaves to marry.
-    MARRIES_ON = 0.8, "share", Chosen, "a guess: most lived on two people's work";
-    /// How readily a child leaves home whose pay would just feed and house it.
-    LEAVES_HOME = 0.45, "a year", Chosen, "a guess";
+    /// The part of a man's pay for which a girl goes into service, bed and board counted.
+    IN_SERVICE = 0.8, "share", Chosen, "a guess: girls left home before boys did, though they were paid half as much";
+    /// How readily somebody of twenty leaves home to live by his own work, where that would just feed and house him: half as readily as where it would do so many times over.
+    LEAVES_HOME = 0.5, "a year", WorkedOut, "with its curve of ages and those who leave to marry, people then leave at 19.1 on the mean; men did at 19.2 and women at 17.8 in England in 1851 (J. Day 2020, table 2)";
     /// What somebody alone wants to live on, beside the least.
     PLAIN_LIVING = 1.3, "ratio", Chosen, "a guess";
     /// The part of its share of the family's coin that a child takes along.
@@ -344,6 +386,22 @@ base::givens! { pub GIVENS:
     // Fevers
     /// Fevers that begin in a year among ten thousand people who live crowded with foul water.
     FEVERS = 0.12, "a year", Chosen, "a guess: one in a generation in a market town, by itself";
+    /// Fevers of hunger that begin in a year among a thousand people who starve, in a town or out in its country.
+    HUNGER_BREEDS = 1.0, "a year", Chosen, "a guess: hardly a district of Ireland that starved was spared";
+    /// How much faster it goes from town to town where everybody starves, for people wander.
+    HUNGER_SPREADS = 10.0, "ratio", Chosen, "a guess";
+    /// The part of a town that starves at which such a fever does not burn out.
+    HUNGER_HOLDS = 0.5, "share", Chosen, "a guess: it ended in Ireland when the hunger did";
+    /// How hard such a fever strikes somebody who is fed, beside a fever that strikes all alike.
+    FED_FALL_ILL = 0.25, "share", Chosen, "a guess: doctors and priests died of it too, but few";
+    /// How much harder it strikes somebody with nothing to eat than somebody who is fed.
+    HUNGER_WEAKENS = 5.0, "ratio", WorkedOut, "so that somebody who lacks a seventh of what he needs dies of the fever as readily as of the hunger: in Ireland about half of the dead died of such fevers (J. Mokyr and C. Ó Gráda 1999, table 5)";
+    /// How likely one who comes on the road out of a town full of such a fever brings it along.
+    CARRY_IT = 0.05, "share", Chosen, "a guess: lice in one coat of twenty";
+    /// Of those who come from beyond the sea, the ones who have not met what goes about here.
+    FRESH_BY_SEA = 0.5, "share", Chosen, "a guess: half of them are from villages";
+    /// Years in which two in three of those who come from the country have met what goes about in a town.
+    SEASONING_YEARS = 5.0, "years", Chosen, "a guess: a fifth of London's dead of smallpox were young grown people from the country until about 1770 (comparison/reading/deaths.md)";
     /// How likely a fever is to reach a town next door in a week.
     FEVER_TRAVELS = 0.35, "a week", Chosen, "a guess";
     /// How much likelier people die while the worst of it lasts.
@@ -362,8 +420,10 @@ base::givens! { pub GIVENS:
     HOME_ROOMS = 1.5, "rooms", Chosen, "a guess";
     /// How far people err about a town they have only heard of.
     HEARSAY = 0.1, "share", Chosen, "a guess";
-    /// Hours on the road at which a town is heard of half as often as one next door.
+    /// Hours on the road at which a town is heard of a good deal less than one next door.
     HEARD_HOURS = 6.0, "hours", Chosen, "a guess: a day on foot";
+    /// How fast it is heard of less with each hour beyond that: the power.
+    FAR_FADES = 1.5, "power", ReadBefore, "men who went to Paris before the railways fell off by 1.25 to 1.75 with distance and women by 2.4 to 3 (M. Kelly and C. Ó Gráda 2018, p. 4); 1.0 in England with kin held still";
     /// Years over which those who pack spread what the move costs.
     PACKS_YEARS = 8.0, "years", Chosen, "a guess";
     /// How many still come where no room stands empty.
@@ -382,12 +442,40 @@ base::givens! { pub GIVENS:
     LATE_LEAVE = 0.12, "share", Chosen, "a guess";
     /// The part of the living abroad under which the hungry take ship.
     HOPELESS = 0.6, "share", Chosen, "a guess";
-    /// The part of the young who go in a year to a town they know where they would live twice as well.
-    MOVES = 0.22, "a year", Chosen, "a guess";
+    /// The part of the young who go in a year to a town they know where they would live twice as well, when they have a home of their own already.
+    MOVES = 0.05, "a year", WorkedOut, "half of the 0.10 that gives England's flow of 0.8 in 100 of everybody a year between counties at a gain of a third (J. Long and J. Ferrie 2002; G. Boyer and T. Hatton 1997; comparison/reading/moving.md). The other half goes on the day they leave home";
+    /// The part of those who leave home that goes there on that day, by the same sum.
+    SETS_OUT = 0.75, "share", WorkedOut, "0.05 a year over the fifteen years from twenty to thirty-five: most people moved once, on leaving home (J. Day 2020)";
+    /// Of those who came from elsewhere, the part that goes home again in a year, for no gain.
+    TURNS_BACK = 0.025, "a year", WorkedOut, "about half of the later moves of American women went home (J. Kennan and J. Walker 2010), and every stream had a counter-stream: with three in ten from elsewhere this is 0.75 in 100 of everybody, where the page guesses 0.5";
+    /// The part of the young who sail in a year where they have half of what one could still hope with, of those who can pay.
+    HUNGRY_LEAVE = 0.07, "a year", WorkedOut, "Ireland at its worst lost 3 to 4 in 100 of everybody in a year (comparison/reading/moving.md)";
+    /// The part of the young who cannot pay and take to the roads in a year where they have half of what a body needs.
+    TAKE_THE_ROAD = 0.2, "a year", Unchecked, "100,000 were on the roads in the Finnish famine of the 1860s (M. Voutilainen 2016, p. 183), which is one in eighteen of all Finns; with some four in ten of them hungry, at about 0.6 of what a body needs (both from memory), that is this";
+    /// Months of a labourer's living that the cheapest passage over the sea costs.
+    PASSAGE_MONTHS = 5.0, "months", ReadBefore, "4 to 6 months of an unskilled man's pay from Ireland in the 1840s (C. Ó Gráda and K. O'Rourke 1997, p. 4)";
+    /// Weeks without work after which somebody looks for some in another town.
+    IDLE_BEFORE_AWAY = 2.0, "weeks", Chosen, "a guess: for less nobody packs his bag";
+    /// Of the hands of a household kind that stands idle, the part that would go away for a season.
+    GOES_AWAY = 0.34, "share", ReadBefore, "34 in 100 households of Rangpur in Bangladesh sent somebody away to work in the hungry months of 2008 (A. M. Mobarak and others 2011)";
+    /// The part of a wage away from home that people give up to stay.
+    WORTH_OF_HOME = 0.35, "share", ReadBefore, "35 in 100 of the pay, western India, 2009 to 2010 (C. Imbert and J. Papp 2020)";
+    /// Hours on the road beyond which nobody goes for a season.
+    WALKS_TO_WORK = 40.0, "hours", Chosen, "a guess: four or five days on foot";
+    /// Hungry people who come to a town on foot within a month, beside those who live there, from which it is news.
+    ROAD_TOLD = 0.002, "share", Chosen, "a guess: one for every hundred homes";
+    /// Hours on the road beyond which nobody walks for bread.
+    WALKS_FOR = 80.0, "hours", Chosen, "a guess: a week or two on foot";
+    /// Of those who sailed and have not grown roots there, the part that comes home in a year.
+    SEA_BACK = 0.05, "a year", WorkedOut, "with SEA_ROOTS: 42 in 100 of those who left the United Kingdom from 1871 to 1913 came back (T. Hatton 2019, p. 8)";
+    /// Years in which two in three of them have grown roots there, or died.
+    SEA_ROOTS = 14.0, "years", WorkedOut, "the same: 0.05 / (0.05 + 1/14) is 0.41";
     /// How readily people go where they know nobody, beside where many of theirs live.
-    STRANGER = 0.35, "share", Chosen, "a guess";
-    /// People from home in a town at which it is half as good as home.
-    KIN_ENOUGH = 40.0, "people", Chosen, "a guess";
+    STRANGER = 0.35, "share", Chosen, "a guess, kept by comparison/reading/moving.md";
+    /// People from home in a town, beside all at home, from which it is no stranger than a town can be. A quarter of that is half as good.
+    KIN_ENOUGH = 0.05, "share", Chosen, "a guess. That it goes by the root is read: four times the people from home brought twice the migrants to six English regions, 1861 to 1901 (G. Boyer and T. Hatton 1997, p. 17)";
+    /// Years for which the children of those who went still count as kin at home.
+    KIN_YEARS = 30.0, "years", Chosen, "a guess: a generation";
     /// Weeks of living that it takes to settle in a new place.
     SETTLING_WEEKS = 10.0, "weeks", Chosen, "a guess";
     /// Bare livings of 1750 that people have in the country beyond the sea in that year.
@@ -397,7 +485,7 @@ base::givens! { pub GIVENS:
     /// Settlers a year that a port draws where nobody has gone before.
     SEA_FEW = 150.0, "people a year", Chosen, "a guess: a ship";
     /// Settlers a year for each who came before.
-    SEA_KIN = 0.04, "a year", Chosen, "a guess: kin follow";
+    SEA_KIN = 0.08, "a year", ReadBefore, "a thousand Britons abroad drew 30 to 33 more in the next year and a thousand Irish 41, 1872 to 1913 (T. Hatton 2019, table 1); the rule multiplies this by something under one";
     /// Years for which news of hunger keeps settlers away.
     NEWS_YEARS = 3.0, "years", Chosen, "design page 9: some years";
     /// Months of a plain living that settlers bring in coin.
@@ -405,6 +493,8 @@ base::givens! { pub GIVENS:
 
     /// The part of the settlers from beyond the sea who are grown.
     SETTLERS_GROWN = 0.75, "share", Chosen, "a guess: young couples with a child";
+    /// Of the women among them, those who have a man, or find one on the quay.
+    SETTLERS_WED = 0.9, "share", Chosen, "a guess: most of the men come alone";
     /// How well settlers know the work they come for.
     SETTLERS_KNOW = 0.7, "share", Chosen, "a guess";
 

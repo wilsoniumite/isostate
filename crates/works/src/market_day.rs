@@ -314,6 +314,38 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
     }
 }
 
+/// The hands of a works that has long stood, on the evening on which its country is laid out: as many
+/// as the work of its weeks takes.
+pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
+    let Some(purse) = w.purse else { return };
+    let none = (Price::default(), Amount::NONE);
+    for p in &w.posts {
+        let hours = Amount::from_f64(p.want - p.have);
+        if p.want - p.have < 0.05 || !hours.is_some() { continue; }
+        let steps = [(Price::from_f64(p.usual), hours), none, none, none];
+        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.coin(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
+    }
+}
+
+/// What a works that has long stood buys and sells in a usual month, on the same evening: for whoever writes down what it owes and is
+/// owed (`cost::Buyer`).
+pub fn trades(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
+    let (Some(purse), Some(store), true) = (w.purse, w.store, w.stands()) else { return };
+    let who = Party::Works(id);
+    let none = (Price::default(), Amount::NONE);
+    for s in &w.shelves {
+        let price = Price::from_f64(if s.made { ware_line(look.board, w.town, s.ware).price.map_or(s.usual, Price::to_f64) } else { s.usual });
+        let makes: f64 = w.lines.iter().map(|l| l.wished * of(&look.facts.recipes[l.recipe].makes, s.good)).sum();
+        let amount = Amount::from_f64(if s.made { makes } else { s.need } * WEEKS_IN_MONTH);
+        if !amount.is_some() || price.0 <= 0 { continue; }
+        if s.made {
+            tray.ask(w.town, s.ware, Ask { who, purse, store: Some(store), amount, least: price, each: None, what: None });
+        } else {
+            tray.bid(w.town, s.ware, Bid { who, purse, store: Some(store), steps: [(price, amount), none, none, none], spend: price.of(amount), days: market::TRUST_FIRST, pledge: None });
+        }
+    }
+}
+
 /// So many hours a day of a trade fewer. Whoever came last goes first.
 pub fn let_go(id: WorksId, w: &mut Workplace, trade: TradeId, mut hours: f64, tray: &mut Tray, look: &Look) {
     use books::{BookAct, Terms};

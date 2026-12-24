@@ -133,6 +133,9 @@ base::givens! { pub GIVENS:
     GIVEN_DAYS = 60.0, "days", Chosen, "until every town has people with a purse and every house has reckoned once";
     /// Coin that merchants and carriers begin with, for each person living round a town.
     FIRST_COIN = 0.5, "pounds", Chosen, "a guess: some 15 million pounds of coin for 6 million people in 1750, a fifth of it in trade";
+    /// How far a load goes in a day on the roads of the old country.
+    A_DAY_KM = 30.0, "km", Unchecked, "a loaded waggon went some twenty miles in a day";
+    /// Coin that the carriers of an old country begin with, for each head.
     FIRST_CARRIER_COIN = 0.1, "pounds", Chosen, "a guess: a fifth of the merchants'";
     /// And between a town and its villages, for each head out there. Horses and carts for both stand in the yard.
     FIRST_ROUNDS = 7.5, "t km a year", WorkedOut, "0.3 t a head over 25 km (TOY.md: 0.6 t a head, half of it corn that farmers cart themselves)";

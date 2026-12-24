@@ -45,6 +45,8 @@ pub(crate) struct House {
     pub reckons: u8,
     /// Coin that a region begins with, put in when the purse is open.
     pub first_coin: Coin,
+    /// What lies on its shelves when a region begins, by desk: put in when each store is open.
+    pub first_stock: Vec<(u8, GoodId, Amount)>,
     /// The house it came out of, until it has got its share.
     pub from: Option<MerchantId>,
     /// How it stands in trade, as it says on the board; and what it owes for goods, and others owe it.
@@ -207,6 +209,7 @@ impl House {
             loans: Vec::new(),
             reckons: (key.0 % 7) as u8,
             first_coin: Coin::NONE,
+            first_stock: Vec::new(),
             from: None,
             // In an old country nobody remembers when most houses began.
             trust: TrustLine { since: if look.day.0 < 0 { look.day + -(look.chance.who(key).why("how long it has stood").between(0.0, 30.0) * 365.0) as i32 } else { look.day }, ..TrustLine::default() },
@@ -223,6 +226,26 @@ impl House {
     pub fn party(&self) -> Party { Party::Merchant(self.id) }
     pub fn home(&self) -> TownId { self.desks[0].town }
     pub fn desk_in(&self, town: TownId) -> Option<usize> { self.desks.iter().position(|d| d.town == town) }
+
+    /// What it buys and sells in a usual month when a country is laid out, for whoever writes down what it owes and is owed.
+    pub fn trades(&self, look: &Look, tray: &mut Tray) {
+        let none = (Price::default(), Amount::NONE);
+        for s in &self.shelves {
+            let desk = &self.desks[s.desk as usize];
+            let Some((purse, store)) = desk.open() else { continue };
+            let ware = look.facts.ware(Ware::Good(s.good));
+            let Some(price) = crate::common::line(look, desk.town, ware).price else { continue };
+            // What is bought here for a shelf at home is sold there.
+            let a_week = if s.buys { self.of(s.good).map(|i| self.shelves[i].sells as f64).sum::<f64>() } else { s.sells as f64 };
+            let amount = Amount::from_f64(a_week * crate::common::WEEKS_IN_MONTH);
+            if !amount.is_some() { continue; }
+            if s.buys {
+                tray.bid(desk.town, ware, market::Bid { who: self.party(), purse, store: Some(store), steps: [(price, amount), none, none, none], spend: price.of(amount), days: market::TRUST_FIRST, pledge: None });
+            } else {
+                tray.ask(desk.town, ware, market::Ask { who: self.party(), purse, store: Some(store), amount, least: price, each: None, what: None });
+            }
+        }
+    }
 
     /// The desk in a town, opened if there is none. It can be used some days later.
     pub fn desk_for(&mut self, look: &Look, common: &Common, town: TownId, tray: &mut Tray) -> usize {

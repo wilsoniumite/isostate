@@ -13,7 +13,10 @@ use crate::shelf::cube;
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
-use board::{Basket, HandHours, Households, LivesOn, Look, Opening};
+use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start};
+
+/// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
+const HEADS_A_HOME: f64 = 3.2;
 
 /// People in the middling crowd that is asked instead of a town's own.
 const CROWD: i64 = 20_000;
@@ -22,6 +25,8 @@ pub struct Folk {
     kit: Kit,
     ages: Ages,
     towns: Vec<Town>,
+    /// Nobody has lived there before, and everybody has brought food for the first winter.
+    new_land: bool,
 }
 
 impl Folk {
@@ -44,7 +49,7 @@ impl Folk {
                 })
                 .collect()
         };
-        Folk { kit, ages, towns }
+        Folk { kit, ages, towns, new_land: opening.beginning.start == Start::NewLand }
     }
 
     /// A crowd of people of all ages who live in one way, with their children.
@@ -62,9 +67,10 @@ impl Folk {
             }
             let mut n2 = [0u32; 2];
             (n2[WOMEN], n2[MEN]) = (((n - stay) / 2) as u32, ((n - stay) - (n - stay) / 2) as u32);
-            g.grown.push(Cell { born, n: n2 });
+            g.grown.push(Cell { born, n: n2, ..Cell::default() });
         }
         g.tidy();
+        crate::couples::as_ever(ctx, &mut g, |age| maths::ease(14.0, 27.0, age));
         g.school = school as f32;
         g.school_to = (ctx.given(&SCHOOL_FROM) + school * ctx.given(&AS_PARENTS)) as f32;
         g.learnt = knows(ctx, town, trade);
@@ -173,11 +179,18 @@ impl Households for Folk {
         HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each, house: g.able.house as f64 * each }
     }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
-    fn farmers(&self, look: &Look) -> f64 { look.given(&FIRST_FARMERS) }
+    fn farmers(&self, look: &Look) -> f64 {
+        // Whoever has come to new land has come for a farm. Nobody there has had time to be anybody's hand.
+        if self.new_land { 1.0 } else { look.given(&FIRST_FARMERS) }
+    }
     fn lives(&self, trade: TradeId) -> (LivesOn, f64) {
         let t = self.kit.trade(trade);
         // Farm people could spell out a page; whoever learnt a trade in a town mostly read and wrote.
         (t.lives, if Some(trade) == self.kit.field { 0.8 } else { f64::max(t.school, 1.0) })
+    }
+    fn servants(&self, look: &Look, town: TownId, lives: LivesOn, pounds: f64, rooms: f64) -> Option<(TradeId, f64)> {
+        let trade = self.kit.serves?;
+        Some((trade, crate::servants::kept(look, town, trade, lives, pounds * HEADS_A_HOME, rooms * HEADS_A_HOME) / HEADS_A_HOME * cost::WORK_DAYS))
     }
     fn quick(&self, trade: TradeId) -> bool { self.kit.trade(trade).quick }
     fn slowness(&self, trade: TradeId) -> Option<f64> {
@@ -186,11 +199,12 @@ impl Households for Folk {
     }
     fn at_a_bench(&self, recipe: RecipeId) -> bool { self.kit.crafts.binary_search(&recipe).is_ok() }
     fn larder(&self, look: &Look, town: TownId) -> Vec<(GoodId, f64)> {
+        if !self.new_land { return Vec::new(); }
         // A head eats somewhat less than a grown one: there are many children.
         const EATS: f64 = 0.8;
         opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, look.given(&FIRST_FOOD_WEEKS)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
     }
-    fn laid_in(&self, look: &Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, uses) }
+    fn laid_in(&self, look: &Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, uses, self.new_land) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {
         // Landlords everywhere, masters where there is a town to sell in.

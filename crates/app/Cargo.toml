@@ -13,6 +13,7 @@ land = { workspace = true }
 ways = { workspace = true }
 board = { workspace = true }
 market = { workspace = true }
+books = { workspace = true }
 record = { workspace = true }
 world = { workspace = true }
 game = { workspace = true }

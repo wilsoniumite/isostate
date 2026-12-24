@@ -35,6 +35,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let who = g.party();
     g.jobs.clear();
     g.leases.clear();
+    g.servants.clear();
     g.savings.clear();
     g.lets.clear();
     (g.saved, g.lends, g.lent, g.owns) = (Coin::NONE, 0.0, Coin::NONE, false);
@@ -94,6 +95,9 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         let deal = books.deal(id);
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {
             g.leases.push(id);
+        }
+        if let (None, Terms::Job { trade, hours_a_day, wage }) = (deal.ended, &deal.terms) && hours_a_day.is_some() {
+            g.servants.push(Held { deal: id, trade: *trade, hours: hours_a_day.to_f64() as f32, wage: wage.to_f64() as f32 });
         }
     }
     // The carrier comes round once a week, and is paid for what he brought and took.
@@ -163,6 +167,8 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     if let Some(w) = ctx.kit.home_things {
         g.wants[w].heads *= g.large_house(ctx.given(&HOUSE_ROOMS)) as f32;
     }
+    // Servants sleep where they serve.
+    if let Some(w) = ctx.kit.room { g.wants[w].heads *= (1.0 - crate::servants::live_in(ctx, g)) as f32; }
     let (child, aged) = ctx.kit.food.map_or((1.0, 1.0), |w| (ctx.kit.wants[w].young, ctx.kit.wants[w].old));
     g.mouths = (young * child + grown + old * aged) as f32;
 }
@@ -213,7 +219,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let spend = spend.max(bare.min(coming + 2.0 * kept)).max(0.0);
     let price = |level: usize| ctx.kit.schools[level].map_or(0.0, |h| town.shelf.price(h as usize).unwrap_or(0.0));
     let school: f64 = (0..LEVELS).map(|n| price(n) * (g.school_need[n] * g.school_got[n]) as f64).sum();
-    set_worth(ctx, town, g, (spend - school).max(0.0));
+    set_worth(ctx, town, g, (spend - school - crate::servants::cost(g)).max(0.0));
 
     // How well it lives. Lives in two centuries are compared by it.
     if let Some(life) = town.living.buys(spend, mouths(g)) {

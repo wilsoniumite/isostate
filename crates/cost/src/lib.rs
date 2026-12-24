@@ -64,8 +64,8 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
-pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, in_trade, pays_late, stand, takes_word};
-pub use taking::{Gain, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
+pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
+pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, in_trade, pays_late, stand, takes_word, waits};
 
 use base::*;
 use board::{CostLine, CostParts, Look};

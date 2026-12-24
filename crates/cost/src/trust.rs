@@ -98,6 +98,12 @@ impl Buyer {
     }
 }
 
+/// How long a house lets people wait: it has kept to that since anybody can remember.
+fn custom(look: &Look, key: Key) -> i32 { (look.given(&TRUST_DAYS) * look.chance.who(key).why("how long it lets people wait").between(0.5, 1.5)) as i32 }
+
+/// The same for one good, for whoever writes down the old debts of a country.
+pub fn waits(look: &Look, key: Key, good: GoodId) -> i32 { custom(look, key).min(keeps(look, good)) }
+
 /// Days for which a thing is worth waiting for: half of it has spoiled by then, or it has eaten its head off. A week at the least,
 /// since nobody comes to market sooner.
 fn keeps(look: &Look, good: GoodId) -> i32 {
@@ -203,12 +209,12 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
     let needs = month + (soon - comes).max(0.0) + has.keeps;
     let spares = if needs > 0.0 { (has.coin / needs).clamp(0.0, 1.0) } else { 1.0 };
     let all = has.coin + has.stock + owed;
-    let days = look.given(&TRUST_DAYS) * look.chance.who(has.key).why("how long it lets people wait").between(0.5, 1.5);
+    let days = custom(look, has.key);
     let line = TrustLine {
         since: has.since,
         a_month: Coin::from_f64(has.a_month.max(0.0)),
         worth: Coin::from_f64((all + has.plant - owes - debts).max(0.0)),
-        days: days as i32,
+        days,
         asks: has.patience.max(0.0) as f32,
         lets: Coin::from_f64((all * look.given(&STANDS_OUT) * spares - owed).max(0.0)),
     };

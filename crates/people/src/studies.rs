@@ -147,7 +147,7 @@ impl People {
         let coin = Coin::from_f64(each * n / 4.0).min(home.last_coin.at_least_none());
         let to = Kind { town: g.to.town, lives: LivesOn::Study, trade: None, born: decade(g.born) };
         let mut p = Pass::from(home, to, PassWhy::Studies);
-        (p.grown, p.skill, p.learnt, p.school, p.childhood, p.coin) = (vec![Cell { born: g.born, n: g.n }], 0.0, [0.0; 2], g.school, g.childhood, coin);
+        (p.grown, p.skill, p.learnt, p.school, p.childhood, p.coin) = (vec![Cell { born: g.born, n: g.n, ..Cell::default() }], 0.0, [0.0; 2], g.school, g.childhood, coin);
         p.income[crate::group::RELIEF] = (each * n) as f32;
         if let Some(home) = self.group_mut(g.home) { home.last_coin -= coin; }
         self.pass(look, kit, p, tray);
@@ -240,6 +240,7 @@ impl People {
         let before = g.heads().max(1);
         let mut n = [0u32; 2];
         if let Some(c) = g.grown.iter_mut().find(|c| c.born == s.born) {
+            // Nobody marries before he has finished.
             for sex in [WOMEN, MEN] {
                 n[sex] = s.n[sex].min(c.n[sex]);
                 c.n[sex] -= n[sex];
@@ -253,7 +254,7 @@ impl People {
         let mut p = Pass::from(g, Kind { town: to, lives: kit.lives(trade), trade, born: decade(s.born) }, PassWhy::Graduates);
         g.recount = true;
         g.tidy();
-        p.grown = vec![Cell { born: s.born, n }];
+        p.grown = vec![Cell { born: s.born, n, ..Cell::default() }];
         (p.skill, p.learnt, p.school, p.coin) = (0.0, if learnt { [1.0; 2] } else { [0.0; 2] }, s.school + s.had.min(s.needs), coin);
         // They reckon with what their work is said to pay beginners.
         p.income[WAGES] = ((n[WOMEN] as f64 * pay[WOMEN] + n[MEN] as f64 * pay[MEN]) * look.given(&LEARNER)) as f32;

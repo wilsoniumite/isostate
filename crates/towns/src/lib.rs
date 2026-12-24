@@ -128,8 +128,11 @@ pub struct Towns {
     old_works: BTreeMap<WorksId, Coin>,
     /// Where the player has ended a town.
     shut: Vec<Spot>,
-    /// The day the old country was laid out.
+    /// The day the old country was laid out, and evenings since then on which its houses have not yet all
+    /// had their owners and their tenants.
     began: Day,
+    #[serde(skip)]
+    laid: Option<u8>,
 }
 
 /// What one town does on one day, reckoned beside all the others.
@@ -427,7 +430,18 @@ impl Part for Towns {
                 _ => {}
             }
         }
+        self.laid = match self.laid.take() {
+            // The streets lie. By the second evening it stands on the board who lives from property,
+            // and the houses along them are theirs; on the third they stand.
+            Some(1) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(2) }
+            // And on the fourth it is known who lives in them.
+            Some(3) => { first::count_rooms(self, look, tray); None }
+            Some(n) => Some(n + 1),
+            None => None,
+        };
     }
+
+    fn engage(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { first::lets(self, look, tray); }
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);

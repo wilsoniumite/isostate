@@ -73,7 +73,17 @@ pub fn changes_land(idea: &facts::Idea) -> bool { idea.effects.iter().any(|e| ["
 
 /// Does an effect come in something that has to be bought, as a cure does? Then it holds for those who
 /// have had that, home by home (`people`), and not by how many have heard of it.
-pub fn comes_in_a_good(facts: &facts::Catalogue, idea: &facts::Idea, effect: &facts::Effect) -> bool { !changes_land(idea) && effect.of.as_ref().is_some_and(|of| facts.good(of).is_some()) }
+/// How much people like a thing is no such effect, though it names the thing.
+pub fn comes_in_a_good(facts: &facts::Catalogue, idea: &facts::Idea, effect: &facts::Effect) -> bool { !changes_land(idea) && effect.what != LIKED && effect.of.as_ref().is_some_and(|of| facts.good(of).is_some()) }
+
+/// The effect that says how much people like a good beside others that serve the same want.
+pub const LIKED: &str = "good.liked";
+/// The effect that says that somebody here knows how a family is planned. How many do it each group
+/// of people says for itself (`people::couples`): it goes from couple to couple where people have more
+/// children than they want, and at no pace of its own.
+pub const PLANNED: &str = "births.planned";
+/// Do homes say themselves how many of them go by all that an idea changes?
+pub fn homes_say(facts: &facts::Catalogue, idea: &facts::Idea) -> bool { idea.effects.iter().all(|e| e.what == PLANNED || comes_in_a_good(facts, idea, e)) }
 
 /// How steep the S was for what was new before the game began. On the land it was as flat as any
 /// that was counted: turnips and clover took from 1700 to 1836 to get about in Norfolk, which had

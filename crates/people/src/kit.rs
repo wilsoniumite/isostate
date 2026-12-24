@@ -59,6 +59,13 @@ pub(crate) struct Kit {
     pub common: Option<TradeId>,
     /// Work on the land.
     pub field: Option<TradeId>,
+    /// The ideas by which somebody knows how a family is planned.
+    pub plans: Vec<IdeaId>,
+    /// Whoever is hired to be there: servants in a house. What they do is this good, so many
+    /// measures an hour.
+    pub serves: Option<TradeId>,
+    pub service: Option<u16>,
+    pub service_an_hour: f64,
     pub rooms: WareId,
 }
 
@@ -147,6 +154,8 @@ pub(crate) struct HomeGood {
     pub by_hand: f64,
     /// It grows on the land.
     pub grown: bool,
+    /// Kilograms of one measure that go up in smoke, and into somebody's lungs.
+    pub smoked: f64,
     /// Of what carries people: kilometres in an hour. Nought for a seat, which goes as fast as whoever
     /// sells it (`seat`), and for all that carries nobody.
     pub kmh: f64,
@@ -186,6 +195,8 @@ pub(crate) struct TradeKit {
     /// Of the years at school, those at a university.
     pub study: f64,
     pub strength: f64,
+    /// Killed at it in a year, as a share. None: as many as in most work.
+    pub killed: Option<f64>,
     pub at_home: bool,
     /// Learnt in weeks, by anybody.
     pub quick: bool,
@@ -317,6 +328,7 @@ impl Kit {
                 tonnes: on_a_cart(g),
                 by_hand,
                 grown: grown[id.index()],
+                smoked: if g.smoked { g.weight_t * 1000.0 } else { 0.0 },
                 kmh: if about { g.km_an_hour } else { 0.0 },
                 seat: about && g.km_an_hour <= 0.0,
             });
@@ -393,10 +405,21 @@ impl Kit {
                 work: t.work_years,
                 study: t.study_years,
                 strength: t.strength,
+                killed: t.killed.map(|n| n / 1000.0),
                 at_home: t.at_home,
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
             })
             .collect();
+        let serves = all.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::BeingThere)).map(|(id, _)| id);
+        // What a servant does with nothing but her hands and what stands in the house, and gives most
+        // of what a home wants done.
+        let done = |r: &facts::Recipe| -> Option<(u16, f64)> {
+            let (good, n) = *r.makes.first()?;
+            let things = all.want("home_things")?;
+            (by_hand(r) && r.digs.is_none() && r.takes.is_empty() && serves.is_some() && r.hours.iter().all(|h| Some(h.trade) == serves) && all.goods[good].serves.first().is_some_and(|s| s.0 == things) && at[good.index()] != NONE)
+                .then(|| (at[good.index()], n / r.hours.iter().map(|h| h.hours).sum::<f64>()))
+        };
+        let service = all.recipes.iter().filter_map(|(_, r)| done(r)).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect();
         let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
@@ -425,6 +448,10 @@ impl Kit {
             digs,
             common,
             field,
+            plans: all.ideas.iter().filter(|(_, i)| i.effects.iter().any(|e| e.what == cost::PLANNED)).map(|(id, _)| id).collect(),
+            serves,
+            service: service.map(|s| s.0),
+            service_an_hour: service.map_or(0.0, |s| s.1),
             rooms: all.ware(Ware::Room(RoomKind::Home)),
         }
     }
