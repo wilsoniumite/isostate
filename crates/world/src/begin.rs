@@ -228,7 +228,7 @@ impl World {
     ///
     /// What nobody can have in this country, because it does not grow in its climate or lies in no
     /// hill of it, has no price, and nobody asks for it (design page 10).
-    fn think_out(&mut self, opening: &Opening, rounds: usize, bar: [f32; 2], told: &Told) -> Result<(Vec<board::TownYear>, Vec<(TractId, [f32; 4])>), Stopped> {
+    fn think_out(&mut self, opening: &Opening, rounds: usize, bar: [f32; 2], told: &Told) -> Result<(Vec<board::TownYear>, Vec<(TractId, [f32; 5])>), Stopped> {
         told.laying(Said::new("world.begin.prices"), bar[0])?;
         let goods = self.facts.goods.len();
         // Every sum of a day goes by one sheet of prices (`cost`). Here they are tried one after
@@ -301,9 +301,11 @@ impl World {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
                 if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }
+                // And wood that stands in anybody's way no less than the axe.
+                let axe = asks.land.first().and_then(|l| l.felled.iter().find(|f| f.0 == g)).map_or(0.0, |f| f.1);
                 let least = at_the_pit[g.index()].max(alone[g.index()]);
                 (lacks, worth) = (lacks + now * wanted[g.index()] * maths::ln(over.max(1.0)).min(1.0), worth + now * wanted[g.index()]);
-                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > least); }
+                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
             }
             // A beast is worth no less than its meat and its hide.
             let mean = |g: GoodId| (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;

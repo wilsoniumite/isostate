@@ -327,7 +327,7 @@ pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
 }
 
 /// Tonnes in a cubic metre of wood, dry enough to burn.
-const WOOD_T_M3: f32 = 0.6;
+pub(crate) const WOOD_T_M3: f32 = 0.6;
 
 /// Where this part of the beasts would not live through the winter, hay is worth all that they would
 /// leave.

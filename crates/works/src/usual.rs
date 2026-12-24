@@ -181,7 +181,12 @@ impl OldYear {
         let made = |g: usize| self.make.iter().any(|t| t[g] > 0.0);
         // Nobody lands what nobody buys, so of fish it is asked what the water would give.
         for (g, n) in caught { there[g.index()] = *n; }
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).collect()
+        // Of the woods it is asked together how much of what grows is felled for beams and for the fire.
+        let grows: f64 = asks.land.iter().map(|l| l.grows_m3).sum();
+        let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
+        let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
+        let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
     }
 
     /// Measures a year of each good that come about in the whole country, by whatever way.

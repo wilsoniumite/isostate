@@ -388,7 +388,6 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
             sit(n, w, hours, &mut groups, &mut spare);
         }
     }
-    if std::env::var("SHOW").is_ok() { for w in open.iter().filter(|w| w.hours > 20.0) { eprintln!("not seated in {}: {} {:.0} h, trade {:?}; set up by first: {:?}", town.id.0, ctx.look.facts.recipes[w.recipe].name, w.hours, w.trade.map(|t| &ctx.look.facts.trades[t].name), groups.iter().map(|g| (making::hours_of(ctx, g, w.recipe).is_some(), making::as_ever(ctx, town, g, w.recipe, 10.0).is_some())).take(6).collect::<Vec<_>>()); } }
     town.groups = groups;
 }
 

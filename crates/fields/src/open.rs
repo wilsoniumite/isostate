@@ -118,11 +118,11 @@ impl Country {
         // Where the search for what old fields hold sets out: from what the plan has found, if there is one. A
         // field that is sown every year and one that mostly rests both come to a rest of their own, so
         // whoever began the search anew came to another country than the one that was planned.
-        let mut found: Vec<Vec<(usize, [f32; 4])>> = vec![Vec::new(); f.towns.len()];
+        let mut found: Vec<Vec<(usize, [f32; 5])>> = vec![Vec::new(); f.towns.len()];
         for (t, holds) in &opening.holds {
             let i = t.index();
             let food = f.soils[i].food;
-            let was = [food[0], food[1], food[2], food[0]];
+            let was = [food[0], food[1], food[2], food[0], 1.0];
             if let Some(town) = found.get_mut(f.town_of[i] as usize) { town.push((i, std::array::from_fn(|j| holds[j] / was[j].max(1e-3)))); }
         }
         let worn = look.given(&OLD_FIELDS) as f32;
@@ -131,21 +131,21 @@ impl Country {
             let (p, q) = (&f.lay.place[a], &f.lay.place[b]);
             (p.good - q.good).abs() * 4.0 + (p.slope - q.slope).abs() * 4.0 + (p.wet - q.wet).abs() * 2.0 + (f.farms[a].road.km - f.farms[b].road.km).abs() / 10.0
         };
-        let old: Vec<[f32; 4]> = tracts
+        let old: Vec<[f32; 5]> = tracts
             .par_iter()
             .map(|i| {
                 let was = f.soils[*i].food;
                 let like = found[f.town_of[*i] as usize].iter().min_by(|a, b| unlike(*i, a.0).total_cmp(&unlike(*i, b.0)).then(a.0.cmp(&b.0)));
-                like.map_or([was[0] * worn, was[1] * worn, was[2] * worn, f.soils[*i].mould], |(_, x)| [was[0] * x[0], was[1] * x[1], was[2] * x[2], was[0] * x[3]])
+                like.map_or([was[0] * worn, was[1] * worn, was[2] * worn, f.soils[*i].mould, f.soils[*i].sweet], |(_, x)| [was[0] * x[0], was[1] * x[1], was[2] * x[2], was[0] * x[3], if f.lay.place[*i].limy { 1.0 } else { x[4] }])
             })
             .collect();
-        for (i, [a, b, c, mould]) in tracts.iter().zip(old) { (f.soils[*i].food, f.soils[*i].mould) = ([a, b, c], mould); }
+        for (i, [a, b, c, mould, sweet]) in tracts.iter().zip(old) { (f.soils[*i].food, f.soils[*i].mould, f.soils[*i].sweet) = ([a, b, c], mould, sweet); }
         Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land }
     }
 
     /// What the ground of the tracts that were asked has come to hold ([`Opening::holds`]).
-    pub fn holds(&self) -> Vec<(TractId, [f32; 4])> {
-        let mut out: Vec<(TractId, [f32; 4])> = self.tracts.iter().step_by(ASKED).map(|i| { let s = &self.f.soils[*i]; (TractId(*i as u32), [s.food[0], s.food[1], s.food[2], s.mould]) }).collect();
+    pub fn holds(&self) -> Vec<(TractId, [f32; 5])> {
+        let mut out: Vec<(TractId, [f32; 5])> = self.tracts.iter().step_by(ASKED).map(|i| { let s = &self.f.soils[*i]; (TractId(*i as u32), [s.food[0], s.food[1], s.food[2], s.mould, s.sweet]) }).collect();
         out.sort_unstable_by_key(|h| h.0);
         out
     }
@@ -345,6 +345,8 @@ impl Country {
                     }
                 }
             }
+            // Marl for the sour fields.
+            jobs[tools::OTHER] += v.marl_hours as f64;
             // And what rests is ploughed against its weeds while they grow.
             let stirs = look.given(&FALLOW_HOURS) * g[PLOUGH] as f64 * (1.0 - v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64).sum::<f64>()).max(0.0);
             jobs[PLOUGHING] += stirs;
@@ -423,19 +425,29 @@ impl Country {
             out[town].rent += rent * every as f64;
         }
         let felled = [(lay.ids.timber, look.given(&FELL_HOURS)), (lay.ids.firewood, look.given(&CORD_HOURS)), (lay.ids.bark, look.given(&CORD_HOURS))];
+        // What grows on the waste and in the woods, whether or not anybody fells it.
+        let mut grows = vec![0.0f64; out.len()];
+        for i in &self.tracts {
+            let (p, g) = (&lay.place[*i], &self.f.ground[*i]);
+            let Some(Some((m3, years))) = lay.kinds.get(p.kind as usize) else { continue };
+            // As it is before anything is ploughed; the fields are a small part of it wherever wood is no trouble.
+            grows[self.f.town_of[*i] as usize] += g[WILD] as f64 * p.trees as f64 * *m3 as f64 / (*years as f64).max(1.0);
+        }
         let catch = self.catch(look);
         let yards: Vec<Vec<(RecipeId, f64)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, catch[t] / (y.gives[0].1 as f64).max(1e-6))).collect()).collect();
-        for ((((year, (gives, used, hands)), yards), own), tf) in out.iter_mut().zip(sums).zip(yards).zip(fields).zip(&self.f.towns) {
+        for (((((year, (gives, used, hands)), yards), own), tf), grows) in out.iter_mut().zip(sums).zip(yards).zip(fields).zip(&self.f.towns).zip(grows) {
             year.gives = gives.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(k, n)| (lay.goods[k], n)).collect();
             year.takes = Takes {
                 goods: used.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(g, n)| (GoodId::new(g), n)).collect(),
                 hours: farmhand.map(|t| (t, hands)).into_iter().collect(),
             };
             year.yards = yards;
+            year.grows_m3 = grows;
             year.own = own[1] / own[0].max(1e-9);
             // Laid out as in life: of what families hold so large a part is let to them ([`crate::held`]).
             year.owned = year.rent * year.own * (1.0 - tf.let_share as f64);
             year.felled = felled.iter().filter_map(|(k, hours)| Some((lay.goods[(*k)? as usize], *hours))).collect();
+            year.wood_m3 = [(lay.ids.timber, 1.0), (lay.ids.firewood, 1.0 / choose::WOOD_T_M3 as f64)].iter().filter_map(|(k, m3)| Some((lay.goods[(*k)? as usize], *m3))).collect();
         }
         out
     }
@@ -471,6 +483,7 @@ impl Country {
                 let soil = &mut f.soils[i];
                 for (x, old) in soil.food.iter_mut().zip(holds.food) { *x += (old - *x) * 0.5; }
                 soil.mould += (holds.mould - soil.mould) * 0.5;
+                soil.sweet = holds.sweet;
                 told
             })
             .collect()
@@ -776,6 +789,11 @@ fn old_ground(f: &Fields, look: &Look, rules: &SoilRules, v: &choose::Verdict) -
             let rests = comes[j] / (rules.lost[j] + takes[j] / pool).max(0.01);
             soil.food[j] = (0.5 * (pool + rests)) as f32;
         }
+    }
+    // They have marled or limed for as long as anybody remembers, wherever it pays, and it has washed out again.
+    if !lay.place[i].limy {
+        let (gets, loses) = ((v.marl + if v.feeds[0] > 0.0 { 1.0 / look.given(&COURSE_YEARS) as f32 } else { 0.0 }), 1.0 / look.given(&SOURS_YEARS) as f32);
+        for _ in 0..4 { soil.sweet += (1.0 - soil.sweet) * gets - soil.sweet * loses; }
     }
     soil
 }

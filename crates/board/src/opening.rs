@@ -64,8 +64,9 @@ pub struct Opening {
     /// out once, before anybody opens.
     pub year: Vec<TownYear>,
     /// What the old fields hold for that year to come back every year: of some tracts, kilograms a hectare
-    /// of the three foods of plants and of slow dung. The tracts between them are like them.
-    pub holds: Vec<(TractId, [f32; 4])>,
+    /// of the three foods of plants and of slow dung, and how sweet they are. The tracts between them are like
+    /// them.
+    pub holds: Vec<(TractId, [f32; 5])>,
     /// What came about in the years before it, for a game that opens later than the calendar begins.
     pub past: Past,
 }
@@ -124,6 +125,10 @@ pub struct LandYear {
     /// Hours that felling a measure of each good of the woods takes. They grow whether or not
     /// anybody fells them, so what is felled is what is wanted.
     pub felled: Vec<(GoodId, f64)>,
+    /// Cubic metres of wood in a measure of each of those, and cubic metres that grow in a year on its waste and in
+    /// its woods.
+    pub wood_m3: Vec<(GoodId, f64)>,
+    pub grows_m3: f64,
     /// How it lies, and when it asks for hands.
     pub lies: LiesYear,
     /// What can be made in a yard of its farms, and for how many runs a year nature gives enough: no

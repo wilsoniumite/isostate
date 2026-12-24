@@ -248,8 +248,9 @@ base::givens! { pub GIVENS:
     SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
     /// Feed that falls off a hectare of ploughland for pigs and hens.
     SCRAPS_T = 0.05, "t/ha", Unchecked, "gleanings, whey, peelings, acorns";
-    /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
+    /// How far apart the costs of pigs and hens lie from yard to yard, on either side of the middle one.
     SHEDS_DIFFER = 0.15, "share", Chosen, "a guess: by so much some farmers feed a pig for less than others";
+    /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
     /// Days in which beasts go to the butcher that eat more than they bring.
     KILLED_OFF_DAYS = 60.0, "days", Chosen, "a guess: a village kills its pigs over a winter and not in a week";
