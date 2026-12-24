@@ -1,13 +1,13 @@
 # Speed: where a year goes, and what to change next
 
-Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in. The first two parts are for Stella, the rest is for builders.
+Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in; and once more by a second pair of eyes that morning, with lives, harvests and households in as well. The first two parts are for Stella, the rest is for builders.
 
 ## In short
 
-- **A year of a whole region takes 20 to 30 seconds** on eight threads that nobody disturbs, where it took 32 to 60 the same night. That is 1.2 million people in 26 towns. What happens in it is the same to the last bit.
-- **A small region takes 6 to 8 seconds a year** and not 9 to 13. The aim is three, so it is halfway there; a whole region is far from it.
+- **A year of a whole region takes 14 to 20 seconds** on eight threads that nobody disturbs, and 23 to 37 without the cuts of this night. That is 1.2 million people in 26 towns. What happens in it is the same to the last bit.
+- **A small region takes 5 to 7 seconds a year** and not 7 to 9. The aim is three, so it is halfway there; a whole region is far from it. Where others are at work on the computer all of it takes up to twice as long, and the cuts give a quarter to a third and not nearly half.
 - **Later years no longer get slower and slower.** The tenth year of a whole region took half as long again as the second. Half of that was one thing: whenever a household died out, every street of the region was asked whose houses stood in it.
-- **The wait before a game** is 17 to 22 seconds for a whole region, and was 31. (The making of the planet comes before it, the first time.)
+- **The wait before a game** is some 18 seconds for a whole region, and was 31. (The making of the planet comes before it, the first time.)
 - **More than sixteen threads help nobody.** The game now takes no more than that for the world. With 47 a year took a quarter longer whenever something else ran on the computer.
 - **What is left** is builders with their tens of thousands of plans, then households, then towns.
 
@@ -25,7 +25,16 @@ Seconds a year on a coarse planet (`--quick --number 7 --before 0`), the same ga
 | | 1752 | 9.0 → **6.7** | 27.6 → **19.8** |
 | | 1759 | 10.9 → **8.2** | 28.9 → **22.6** |
 
-All ten years of both regions have the same mark before and after. Three small cuts came after this table (the dead left out of the lists, plans found by their number, the weekday of each good): with them the first three years of the whole region took 22.6, 19.1 and 26.7 seconds on eight threads. The program holds 1.7 GB for the whole region after ten years, 2.2 at the most, and 0.5 for the small one.
+All ten years of both regions have the same mark before and after. The program holds 1.7 GB for the whole region after ten years, 2.2 at the most, and 0.5 for the small one.
+
+Three small cuts came after this table (the dead left out of the lists, plans found by their number, the weekday of each good), and `lives`, `harvests` and `households` came in. Main of that hour without and with all the cuts, eight threads let go before those of other programs, one run after the other:
+
+| Region | The beginning | 1750 | 1751 | 1752 |
+|---|---|---|---|---|
+| Whole | 30.6 → **17.8** | 36.8 → **19.1** | 22.9 → **14.4** | 28.7 → **16.4** |
+| Small | 6.4 → **4.2** | 9.4 → **6.8** | 6.6 → **4.6** | 6.8 → **5.1** |
+
+The marks were held against main's on other ground too: planets 3, 12 and 21, a settled start and a start on new land, four to six years each; planet 12 with ten edits on the way (ore laid and taken, a town founded, people sent away, land raised); and `iso-run follow`, which writes the books one by one. All the same.
 
 ---
 
@@ -108,7 +117,7 @@ One commit for each, with its figures. The largest first.
 
 ## The beginning
 
-A whole region on eight threads, 17 to 22 seconds. Nothing of it is unseen years; it is this:
+A whole region on eight threads, some 18 seconds. Nothing of it is unseen years; it is this:
 
 | | Seconds | |
 |---|---|---|
@@ -120,29 +129,50 @@ A whole region on eight threads, 17 to 22 seconds. Nothing of it is unseen years
 
 Next to go would be the cutting (`land/src/pieces.rs`, `drain.rs`), and the same bill reckoned in each of the forty rounds for things whose price has not moved. A packed copy could bring its ready planets with the region already begun: then there is no wait at all.
 
+### What unseen years would give
+
+Since the first day has a plan, none are lived unless `--before` asks for them. Is the country another one if they are? Small regions (`--cut 120,160`) of three planets at the end of 1750, with no year, one and two lived before it:
+
+| | Planet 7 | Planet 3 | Planet 12 |
+|---|---|---|---|
+| People, thousands | 192, 195, 198 | 376, 383, 388 | 252, 257, 260 |
+| Works | 334, 227, 186 | 411, 302, 260 | 319, 232, 213 |
+| Lent by banks, thousand pounds | 38, 53, 72 | 51, 75, 63 | 27, 37, 52 |
+| Building in hand, thousand pounds | 480, 990, 1,030 | 610, 950, 720 | 580, 750, 760 |
+| Without work, of a hundred people | 14, 15, 16 | 17, 13, 14 | 13, 12, 16 |
+| A measure of wheat, pounds | 0.6, 1.1, 0.4 | 3.4, 3.8, 1.2 | 2.2, 2.7, 3.9 |
+| Seconds until the region stands | 7, 20, 26 | 11, 24, 41 | 9, 23, 28 |
+
+Nobody has built a made road in any of them. So a year or two do not settle the country. They only let it go further down the way it goes anyhow: small works die out (`ROADMAP.md`, row B2), coin is lent for the first time, and prices jump about as they do later. There is nothing in them that a player should wait for.
+
 ## The picture
 
-`iso-run view --flight` over the largest town of June 1750, 1600 by 900, best quality, while others used the same card. Thousandths of a second for a picture:
+`iso-run view --flight` over the largest town of June 1750, 1600 by 900, best quality, while others used the same computer. Thousandths of a second for a picture, the same flight before and after the cuts in the shadows:
 
 | | In the middle | One in twenty | Worst |
 |---|---|---|---|
-| What is to be seen | 0.3 | 1.1 | 4 |
-| Names on the map | 1.3 | 2.7 | 4 |
-| New land handed to the card | 1.3 | 12 | 27 |
-| The card told what to draw | 8.6 | 14 | 18 |
-| Drawn | 13 | 26 | 38 |
+| What is to be seen | 0.3 | 0.7 | 2.3 |
+| Names on the map | 1.2 | 1.4 | 1.7 |
+| New land handed to the card | 1.0 | 4.8 | 12 |
+| The card told what to draw | 8.6 → **5.7** | 14 → **11** | 18 → **15** |
+| Drawn | 13 → **5.9** | 26 → **13** | 38 → **14** |
+| All of it | 25 → **15** | 45 → **27** | → **32** |
 
-The names took 3.8 before. **Shadows** were out of all proportion: the pieces in view have half a million triangles, and eighteen million were drawn into the four sheets of shadow. A thing near the eye was put into every sheet that covers it, though each spot of the land asks only the smallest. Now a wider sheet leaves out what a smaller one serves. Five views, dot by dot the same picture:
+A third of the 360 pictures take longer than a sixtieth of a second, and two thirds did. The names took 3.8 before. **Shadows** were out of all proportion: the pieces in view have half a million triangles, and eighteen million were drawn into the four sheets of shadow. Two things were drawn in vain. A thing near the eye was put into every sheet that covers it, though each spot of the land asks only the smallest: now a wider sheet leaves out what a smaller one serves. And whatever stands beyond one side of the view, with its shadow going away from that side, darkens nothing one sees (`View::sees_shadow`).
 
 | Largest town, from | Millions of triangles in the shadows | One picture, thousandths of a second |
 |---|---|---|
-| 900 m | 6.3 → **4.9** | 5.2 → 4.5 |
-| 1,500 m, at dusk | 8.4 → **6.2** | 6.9 → 5.2 |
-| 2,500 m | 17.6 → **11.6** | 11.6 → 11.5 |
-| 9,000 m | 30.6 → **14.2** | 25.0 → **10.5** |
-| 40,000 m | 11.5 → **4.3** | 8.7 → **5.6** |
+| 900 m | 3.9 → **2.1** | 4.3 → 3.4 |
+| 1,500 m, at dusk | 8.9 → **5.1** | 7.2 → 5.3 |
+| 2,500 m | 12.0 → **6.0** | 8.1 → 4.8 |
+| 9,000 m | 23.3 → **9.3** | 15.7 → 14.0 |
+| 40,000 m | 13.9 → **3.9** | 9.9 → 5.6 |
 
-(The table of the flight above was made before that.) What is left could be halved again by a coarser shape: a tree whose shadow is six dots wide is still the tree that is drawn from afar. **Telling the card** takes too long as well: things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth to a fortieth of a second: it is handed over patch by patch, and a large patch is not cut in two.
+(Single times are off by a half when others use the card; the triangles are exact.) **A picture taken from a standing start flatters:** the land behind the eye is not there yet. After one turn round the place the view from 9,000 m has 25 million triangles in its shadows and takes 19.5.
+
+Whoever changes what goes into a sheet: hold the pictures against each other with a low sun and a flat view (`--tip 12 --hour 16.5 --season 0.5`), all the way round. A sheet ends along the light as well as across it. The first of the two cuts had forgotten that, and five pictures from above did not show it.
+
+What is left could be halved again by a coarser shape: a tree whose shadow is six dots wide is still the tree that is drawn from afar. **Telling the card** takes too long as well: things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth of a second: it is handed over patch by patch, and a large patch is not cut in two.
 
 A town of 1950 has not been measured: no game begins so late yet.
 

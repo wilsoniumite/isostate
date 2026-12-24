@@ -564,7 +564,7 @@ well:
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
 * **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
   first day, and what is left is the making of the planet, the first time only (one and a half to three
-  minutes), and one plan for the region (17 to 22 seconds for a million people on eight threads that are not
+  minutes), and one plan for the region (some 18 seconds for a million people on eight threads that are not
   disturbed). What would help most: a packed copy brings each ready planet with a region already
   begun, kept as a game of 1 January 1750.
 * With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
