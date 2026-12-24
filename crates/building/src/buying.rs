@@ -149,6 +149,9 @@ pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64, f
 pub fn coin(look: &Look, tray: &mut Tray, by: &Buyer, kind: LoanKind, pledge: Pledge, soon: [f64; 3], top: f64, days: i32) -> bool {
     let ware = look.facts.ware(Ware::Loan(kind));
     if soon[0] < 1.0 || top <= 0.0 || !look.meets(by.town, ware) { return false; }
+    // And not for a sum that is not worth a lender's papers: whoever builds takes it for longer ahead.
+    let least = cost::least_loan(look, by.town, kind);
+    let soon = [soon[0].max(least), soon[1], soon[2]];
     let second = (soon[1] - soon[0]).max(0.0);
     let third = (soon[2] - soon[1].max(soon[0])).max(0.0);
     let steps = [

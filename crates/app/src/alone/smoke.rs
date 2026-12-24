@@ -32,6 +32,7 @@ pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, Strin
 pub static ALL: &[Smoke] = &[
     Smoke { name: "every way of making gives what goes in and has somebody who could run it, and every thing its picture", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
+    Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
@@ -52,6 +53,70 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// Three banks, one of which shuts its doors, and twenty people in four towns who pay one another at random,
+/// save, draw, borrow and bring notes for coin. No world and no reasons: only the books. After every round
+/// all coin and all paper have to be somewhere, and to be of somebody.
+fn notes_go_round() -> Result<String, String> {
+    use world::books::{BookAct, BookDone, Books, Deal, Pledge, Terms, Why};
+    const ROUNDS: i32 = 4000;
+    let facts = &work_out(&mut Args::new(Vec::new()))?.catalogue;
+    let mut b = Books::new(facts);
+    let luck = Chance::new(NUMBER).why("notes go round");
+    let day = |n: i32| Day(n);
+    let banks: Vec<(BankId, PurseId)> = (0..3u32).map(|n| (BankId(n), b.open_purse(Party::Bank(BankId(n)), TownId(n)))).collect();
+    let people: Vec<(Party, PurseId)> = (0..20u32).map(|n| (Party::Group(GroupId(n)), b.open_purse(Party::Group(GroupId(n)), TownId(n % 4)))).collect();
+    for (n, (_, purse)) in banks.iter().enumerate() { b.act(BookAct::Coin { purse: *purse, coin: Coin((n as i64 + 1) * 1000 * ONE) }, day(0)); }
+    for (_, purse) in &people { b.act(BookAct::Coin { purse: *purse, coin: Coin(100 * ONE + 7) }, day(0)); }
+    let coin: i64 = b.purses().map(|(_, p)| p.coin.0).sum();
+    // The third bank's paper is taken in the fourth town too, which has none.
+    let passes = |n: usize| if n == 2 { vec![TownId(2), TownId(3)] } else { vec![TownId(n as u32)] };
+    let (mut most, mut turned) = (Coin::NONE, 0);
+    let mut deals: Vec<DealId> = Vec::new();
+    for round in 1..=ROUNDS {
+        let luck = luck.nth(round as i64);
+        let some = |what: &str, of: usize| luck.why(what).below(of as u64) as usize;
+        let much = Coin((some("much", 90 * ONE as usize) + 1) as i64);
+        let ((who, purse), (_, other)) = (people[some("who", people.len())], people[some("whom", people.len())]);
+        let (bank, till) = banks[some("bank", banks.len())];
+        let today = day(round);
+        if round % 50 == 1 {
+            for (n, (bank, till)) in banks.iter().enumerate() { b.act(BookAct::Paper { bank: *bank, till: *till, most: Coin(2500 * ONE), passes: passes(n) }, today); }
+        }
+        let deal = |terms: Terms| Deal { key: Key(round as u64), from: if matches!(terms, Terms::Loan { .. }) { who } else { Party::Bank(bank) }, from_purse: if matches!(terms, Terms::Loan { .. }) { purse } else { till }, to: if matches!(terms, Terms::Loan { .. }) { Party::Bank(bank) } else { who }, to_purse: if matches!(terms, Terms::Loan { .. }) { till } else { purse }, terms, since: today, until: None, every: 30, behind: Coin::NONE, missed: 0, ended: None };
+        let act = match some("does", 8) {
+            0..=2 => BookAct::Pay { from: purse, to: other, most: much, why: Why::Sold },
+            3 => BookAct::Agree(deal(Terms::Savings { owed: much })),
+            4 => BookAct::Agree(deal(Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin::NONE, owed: Coin::NONE, rate: Price(ONE / 20), days: 300, against: Pledge::Taxes })),
+            5 if !deals.is_empty() => BookAct::Settle { deal: deals[some("which", deals.len())], coin: if some("back", 2) == 0 { much } else { -much } },
+            6 => BookAct::Cash { purse, of: if some("of one", 2) == 0 { Some(bank) } else { None }, most: much },
+            _ => BookAct::Pay { from: till, to: purse, most: much, why: Why::Interest },
+        };
+        match b.act(act, today) {
+            BookDone::Agreed(id) => if !deals.contains(&id) { deals.push(id) },
+            BookDone::Refused => turned += 1,
+            _ => {}
+        }
+        if round == ROUNDS / 2 { b.act(BookAct::Shut { bank: banks[1].0 }, today); }
+        if round == ROUNDS * 3 / 4 {
+            for id in b.owes(Party::Bank(banks[1].0)) { b.act(BookAct::PayOut { deal: id, coin: much }, today); }
+            b.act(BookAct::Unshut { bank: banks[1].0 }, today);
+        }
+        if round == ROUNDS * 7 / 8 { b.act(BookAct::PassOn { from: Party::Bank(banks[0].0), to: Party::Bank(banks[2].0), home: TownId(2) }, today); }
+        // The mornings, on which savings that were asked for in vain are tried again.
+        b.fall_due(today);
+        most = most.max(b.all_paper());
+        let there: i64 = b.purses().map(|(_, p)| p.metal().0).sum();
+        if there != coin { return Err(format!("in round {round} there is {there} of coin, and there was {coin}")); }
+        // Going through all of the books takes longer than changing them.
+        if round % 40 != 0 && round != ROUNDS { continue; }
+        // What was put in on the first day is counted as added since: the books were not begun by a world.
+        let wrong: Vec<String> = b.check(facts).into_iter().filter(|f| f.what != "books.fault.coin_out_of_nowhere").map(|f| format!("{} {:?} {}", f.what, f.who, f.by)).collect();
+        if !wrong.is_empty() { return Err(format!("in round {round}: {}", wrong.join("; "))); }
+    }
+    if !most.is_some() { return Err("no bank ever wrote a note".to_string()); }
+    Ok(format!("{:.0} pounds of paper at the most beside {:.0} of coin, in {ROUNDS} rounds, of which {turned} were refused", most.to_f64(), Coin(coin).to_f64()))
+}
 
 /// The drawings came from another game and were asked for other sizes there. One that stops
 /// halfway takes the picture with it, so all of them are made: what is on the showroom's sheets,

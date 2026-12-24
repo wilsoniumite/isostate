@@ -106,7 +106,7 @@ impl Works {
                 let ware = look.facts.find.good_ware[*good];
                 if !look.meets(s.town, ware) { continue; }
                 let least = Price::from_f64(cost::to_have(look, s.town, *good).unwrap_or(0.0) * look.given(&SOLD_OFF)).max(Price(1));
-                tray.ask(s.town, ware, Ask { who, purse, store: Some(store), amount: *amount, least, what: None });
+                tray.ask(s.town, ware, Ask { who, purse, store: Some(store), amount: *amount, least, each: None, what: None });
             }
         }
         let Some(home) = f.purse else { return };

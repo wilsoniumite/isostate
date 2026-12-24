@@ -5,7 +5,6 @@ follows was asked of a crate in the very last round, when nobody was left to do 
 each in the code first: some were done by their owner in the same hour.
 
 * **building**: a lane that a parish paid for is counted by the measure (`Use::Way`). Where a made road takes its place the ground is given back, however many links it had; where a lane only grows over, those metres stay `Use::Way` for good.
-* **cost** (seen by whoever checked the losses, 24 December): `town.rs` `price` and `had` take the mark of the last market for the price of a good, however little was sold there. Where somebody gave a fortune for the last kilogram, everybody plans with that as if it were the price of a load: on planet 7 a farmyard still stands at 235 million pounds and a planner of houses hopes for 1.6 million a year. `building` reckons its bills by the slow price now, in which every market counts for what was sold on it. The page of costs, the founders' sums (`works`) and the rents that `towns` plans with should do the same, or weigh the last mark by its amount.
 * **works** (the same): `roofs::host` and `roofs::firm_of` never act. In three whole regions (0.8 to 1.2 million people) not one step shares a roof or a firm on the first day: the first day has one or two works of twenty hands, cloth both times, and all others are rows of small ones, which the rule leaves out. Whoever writes the plan for the first day decides whether rows can share a roof too.
 * **towns** (asked by books, market and banks): homes.rs:46 and streets.rs:252: `keep` is the bill's upkeep, which already contains the walls anew every so many years, and the same sum also ends when the walls are through. This is the double count of Z1.7, for houses. It needs one decision for all parts, see still_weak.
 * **works** (asked by cost, knowing and state): `works/src/page.rs:40-41` has its own copy of the old rule (`law.min(usual)`), so `WorksLine::hands` on the board now disagrees with `works::page::hands` and everything else that asks `cost::day_hours`. Under the eight-hour law the board would show about a fifth too few hands. Replace both lines by `let full = cost::day_by_law(night.givens, board.effects.to(Some(w.town), "law.day_hours", None));`.
@@ -21,8 +20,37 @@ each in the code first: some were done by their owner in the same hour.
 ## Known to be weak
 
 * **Seen on whole regions while 0.11.0 was made ready (24 December).** For `first_morning`: towns lose up to half of their
-  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750). For `money`: a bank with next to
-  nothing of its own breaks when it is a millionth of a pound short.
+  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750).
+* **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
+  six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
+  to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
+  pounds, and an hour of a clerk costs more, since nobody goes to school (row A of `ROADMAP.md`). Nothing is worse done for want of
+  them, though a bank whose ledgers nobody keeps should lose by it. And they lend less every year (£100,600 in 1754, £22,000 in 1763, with £325,000 in
+  one till), since thirty hours of a clerk at that wage are more than five in a hundred of a small loan. (b) An attorney opened a bank by himself in January 1755, in a run with
+  a law of ten in a hundred; under the law of five none was seen to. (c) Savings can be put only into the bank of one's own town, though its
+  notes pass in towns round about. (d) Only families, merchants and works bring notes back when a bank is talked about; farms,
+  councils, builders and the government keep them until the doors are shut. (e) Whoever is called on for the debts of what
+  he owned pays out of his purse, month by month for six years. His houses and his land are not sold for it. (f) Where the
+  law lets lenders ask owners for as much again as they put in, what was put into a firm is guessed (`Called`, half of what was
+  lost), since nobody writes it down; for banks it is known. (g) A maker looks at the mean price of his town, not at each of his rivals'
+  doors, so in a town with two very unlike sellers the dear one learns slowly. (h) A house that opens its doors again
+  has little of its own and may shut them within weeks (seen once, 35 days). With one bank in a region it has nobody to keep
+  a balance with, and most of the region's coin comes to lie in its till: £64,000 of £150,000 that it had in one run. (i) One price that
+  farmers cannot get rid of: oats at some £1,700 a tonne were seen in one town for months before raw goods answered the heap
+  (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off. (j) An attorney has next to nothing to do
+  where he is the only one: in June 1753 four of the five that were looked at in the small region minded no loan at all, and Figcote's minded five of 54 pounds together, while 41,000 a month
+  were asked for there and nothing offered. A family lends only what it has beyond half a year of its income. Landlords there take in 3,700 pounds a year and have
+  540 to 750 in the purse, so none of them ever has any to lend. What neighbours lend one another (17,000 pounds in the region) they lend in the two towns with a bank.
+  Who saves, and how much, is for `households`. (k) Where no other bank has the coin for its ledger a dead bank is wound up for as long as its borrowers pay:
+  one that shut in May 1755 was still not done at the end of 1763.
+* **Small works end faster than they did** (24 December, from the new prices, and not solved). In the
+  middle of planet 7 (`--cut 80,100 --before 0`) works go from 254 at the end of 1750 to 186, 162, 145 and 112 at the end of the next four years, and then stay between 76 and 145 until 1763; with the
+  program before they went from 285 to 252 and then up to 342. Tried one by one, one run each, to the end of 1751 (180 with all of it): nobody gives up for reasons of his own
+  211, prices on the door that change every week 181, the old weights 185, a margin of three tenths 168, a bank in every town 186. It is not that a price on the door does not
+  pay for idle hours. Of the small shops of fourteen years, counted once a year each, 1,680 stood idle for more than nine tenths of their time; 1,086 had none of the goods they work up, 835 had less than a quarter of the coin they mean to keep (many had
+  neither), and for 76 a run did not pay. The old line-up paid whoever had anything to sell what the most hurried buyer would give, and that was the coin
+  with which a shop bought its next hides. Now it has to come from somewhere else. A shop without coin has nothing to pledge, its firm helps it by what it spends, which is nothing, and nobody orders
+  a pair of shoes and pays half of it beforehand. That last one is how it was done, and what I would try first.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
@@ -163,8 +191,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * A station and an exchange were founded for homes in trials where every founder looks at something
   new (`works::given::CURIOUS=1`; it is one in four otherwise). Neither was built within the year. The
   founders had put 387 and 280 pounds into the building; the station's builders then asked for loans of
-  5,000 to 27,000 pounds, the exchange's for 11,000 to 46,000. A bank lent on the exchange every week
-  and took nearly all of it back the next morning, when it had read the plan (`banks/papers.rs`): the
+  5,000 to 27,000 pounds, the exchange's for 11,000 to 46,000. Lenders read a plan before
+  they lend on it now (`banks::read`) and would give them little: the
   plan keeps what it was to earn on the day it was made, while its bill follows the prices.
 * What a founder reckons with is what homes would give *today*. In a town that has just had coin
   given to it by an edit prices run away within weeks, and a plan that paid in February pays no

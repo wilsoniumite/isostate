@@ -261,6 +261,10 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
         let coin = Coin::from_f64(sail as f64 * each.max(fare)).min(g.last_coin.at_least_none().share((2.0 * sail as f64 / heads as f64).min(1.0)));
         if let (Some(purse), true) = (g.purse, coin.is_some()) {
             g.last_coin -= coin;
+            // No bank's paper passes over the sea: what is lacking in silver is fetched for it first.
+            let has = ctx.look.books.purse(purse);
+            let lacks = (coin - has.metal()).min(has.coin - has.metal());
+            if lacks.is_some() { out.tray.book(g.party(), TAG_KIN, BookAct::Cash { purse, of: None, most: lacks }); }
             out.tray.book(g.party(), TAG_KIN, BookAct::Coin { purse, coin: -coin });
         }
     }

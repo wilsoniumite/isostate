@@ -110,16 +110,14 @@ pub struct Board {
 }
 
 impl Board {
-    pub fn seen(&self, town: TownId, ware: WareId) -> Seen {
-        let w = &self.wares[(town, ware)];
-        Seen { last: w.price, slow: w.slow, year_ago: w.year_ago }
-    }
+    pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
     pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
     /// The ground of its own that a group lives from, if it has any.
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
-    pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// Of a town that was founded today nobody has written down anything yet.
+    pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { town.index() < self.known.rows() && self.known[(town, idea)].skill > 0.0 }
     /// Who uses an idea in a town and who could, one line for each kind of user.
     pub fn uses_of(&self, town: TownId, idea: IdeaId) -> &[UseLine] {
         let Some(lines) = self.uses.get(town) else { return &[] };
@@ -279,6 +277,14 @@ impl VillageLine {
 pub struct WareLine {
     /// What it cost at the last market. None: nobody sells it here.
     pub price: Option<Price>,
+    /// What it goes for these weeks, every market of the last month weighed by what was sold there; and
+    /// where less was sold in it than is usual, the slow price for the rest. So a crumb at a mad
+    /// price says next to nothing, and half as much sold at twice the price says half of it. Whoever adds up a cost, a
+    /// bill or a plan takes this one. None where nothing has been sold for a month.
+    pub going: Option<Price>,
+    /// What the last market says to whoever has to guess at the next one: its price, and where less was sold there
+    /// than on a usual day, the going price for the rest. None where nobody sold any.
+    pub told: Option<Price>,
     /// The mean of three years, and the price in this week a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
@@ -301,9 +307,14 @@ pub struct WareLine {
     pub next: Option<Price>,
     pub turned_away: Option<Price>,
     pub met: Day,
+    /// From fields, herds, woods, waters and pits (`facts::Find::raw`): it has a new price at every
+    /// market. All other goods stand on shelves with their price on them.
+    pub raw: bool,
 }
 
 impl WareLine {
+    /// What can be seen of its price here, by whoever has to guess at the next one.
+    pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
     /// all that was asked for where nobody did. Whoever asks whether more is wanted here
     /// asks this.
@@ -941,11 +952,30 @@ pub struct CarterLine {
     pub rides: Option<PurseId>,
 }
 
+/// How far a banking house has come, or how far it is gone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Door {
+    /// An attorney or a notary: he knows who has coin to spare and who wants some, writes the papers
+    /// and minds them. He takes in no savings and lends nothing himself.
+    #[default]
+    Notary,
+    /// A bank: it takes in savings, lends, and writes notes.
+    Open,
+    /// It owed more than it had. What it is owed is called in and shared out, over years.
+    Shut,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BankLine {
     pub key: Key,
     pub town: TownId,
+    /// Is it a bank already, or still an attorney who brings lenders and borrowers together; or has it shut its
+    /// doors for good?
+    pub door: Door,
+    /// Coin and the notes of other banks.
     pub till: Coin,
+    /// Its own notes that go from hand to hand, and that it owes to whoever has them.
+    pub notes: Coin,
     /// All that borrowers owe it, and how much of that it does not expect to see again. The
     /// second is off what it owns already.
     pub lent: Coin,
@@ -955,12 +985,22 @@ pub struct BankLine {
     pub own: Coin,
     pub pays: f32,
     pub asks: [f32; 2],
+    /// How much it lends on a thing beside the usual. Less than 1 where a law caps interest below what the risk
+    /// is worth, or where it has lost much on such loans; nought where it lends on none of them.
+    pub lends: [f32; 2],
+    /// The smallest loan of each kind for which it writes papers, in pounds.
+    pub least: [f32; 2],
     /// In the last thirty days.
     pub lost: Coin,
     /// The best plan it had no coin for.
     pub refused: Option<(Party, f32)>,
     pub stopped: bool,
     pub gone: Option<Day>,
+}
+
+impl BankLine {
+    /// Can somebody go there today with their savings, or for a loan?
+    pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

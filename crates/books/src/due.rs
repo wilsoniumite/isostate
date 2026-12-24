@@ -9,7 +9,8 @@
 //! What a saver draws in this way is a claim on the bank like any other: it ranks behind
 //! the bank's own wages and rent, and shares the till fairly when the till is short.
 
-use crate::act::{finish, hand, owe, owed, savings_into, shift, wait_for_wages};
+use crate::act::{finish, owe, owed, savings_into, shift, wait_for_wages};
+use crate::notes::{hand, means};
 use crate::{Books, Kept, Rank, Terms, Through, deal};
 use base::*;
 use rayon::prelude::*;
@@ -60,7 +61,7 @@ fn count_afresh(b: &mut Books, day: Day) {
             b.tally.goods[*good].at_start += *amount;
         }
     }
-    b.tally.coin_at_start = b.purses.iter().map(|(_, p)| p.coin).sum();
+    b.tally.coin_at_start = b.purses.iter().map(|(_, p)| p.metal()).sum();
     b.tally.coin_added = Coin::NONE;
     b.tally.since = day;
 }
@@ -82,7 +83,7 @@ fn pay_all(b: &mut Books, on: Day, mut deals: Vec<DealId>, kept: &mut Vec<Kept>)
         // Banks draw on nobody here, so none of them waits for another.
         for purse in owing.chunk_by_mut(|x, y| x.purse == y.purse) {
             if purse.iter().any(|o| o.for_purse.is_some()) {
-                serve(b.purses[purse[0].purse].coin.0, purse);
+                serve(means(b, purse[0].purse), purse);
                 fetched.extend(purse.iter().filter_map(|o| Some((o.for_purse?, o.paid))));
             }
         }
@@ -95,7 +96,7 @@ fn pay_all(b: &mut Books, on: Day, mut deals: Vec<DealId>, kept: &mut Vec<Kept>)
         let id = purse[0].purse;
         let from = fetched.partition_point(|f| f.0 < id);
         let more: i64 = fetched[from..].iter().take_while(|f| f.0 == id).map(|f| f.1).sum();
-        serve(b.purses[id].coin.0 + more, purse);
+        serve(means(b, id) + more, purse);
     }
 
     // All is decided; now it is carried out. Savings first, so that no purse is below
@@ -143,7 +144,7 @@ fn falls_due(b: &Books, id: DealId, on: Day) -> Option<Owing> {
                 }
             }
         }
-        Terms::Savings { owed } => d.behind.0.min(owed.0),
+        Terms::Savings { owed } => if crate::act::shut(b, id) { 0 } else { d.behind.0.min(owed.0) },
         Terms::Supply { good, .. } => supply(b, id).map_or(0, |(from, _, price)| price.of(d.brings(days).min(b.has(from, good))).0),
         _ => d.behind.0 + d.asks(days),
     };
@@ -163,7 +164,7 @@ fn draws(b: &Books, owing: &[Owing]) -> Vec<Owing> {
     let mut out = Vec::new();
     for purse in owing.chunk_by(|x, y| x.purse == y.purse) {
         let due: i64 = purse.iter().map(|o| o.due).sum();
-        let mut short = due - b.purses[purse[0].purse].coin.0;
+        let mut short = due - means(b, purse[0].purse);
         if short <= 0 {
             continue;
         }

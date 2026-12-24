@@ -397,6 +397,25 @@ pub(crate) fn index(all: &mut Catalogue) {
         }
     }
 
+    find.raw = Table::filled(goods, false);
+    for good in all.crops.rows().iter().flat_map(|c| &c.gives).map(|g| g.0) { find.raw[good] = true; }
+    for herd in all.herds.rows() {
+        find.raw[herd.good] = true;
+        for (good, _) in herd.gives.iter().chain(&herd.killed) { find.raw[*good] = true; }
+    }
+    for recipe in all.recipes.rows() {
+        // Dug out of the ground; worked up on the farm itself; or caught and cut by whoever goes out
+        // for it: food for which nobody had to buy anything first.
+        let on_the_farm = recipe.plant.is_some_and(|b| all.builds[b].kind == crate::raw::BuildKind::Farm);
+        let caught = recipe.takes.is_empty() && recipe.makes.first().is_some_and(|m| all.goods[m.0].family == "food");
+        if recipe.digs.is_some() || on_the_farm || caught {
+            for (good, _) in &recipe.makes { find.raw[*good] = true; }
+        }
+    }
+    for (id, good) in all.goods.iter() {
+        if good.left_of.is_some() || good.name == TIMBER { find.raw[id] = true; }
+    }
+
     // Rooms, grounds and loans stand at the end, where `Catalogue::ware` looks for them.
     let mut wares: Vec<Ware> = Vec::with_capacity(goods + all.trades.len() + 8);
     find.good_ware = Table::from_vec((0..goods).map(WareId::new).collect());

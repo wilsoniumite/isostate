@@ -18,16 +18,18 @@ It enters the cost of a thing three times: while the plant rises, while it stand
 
 ## What a bank does
 
-Every town has one from the first day.† In 1750 it is an attorney or a merchant with a strongbox, later a building full of clerks.
+In 1750 nearly every town has an attorney and no bank. He knows who has coin to spare and who wants some, writes the papers for the two and minds them. England had a dozen banks outside London then, and seven hundred in 1812. An attorney who minds many such loans opens a bank with partners, where that would feed one.
 
 - **It takes in savings.** Households and landlords bring what they do not need soon, and can ask for it back.
-- **It lends coin that it holds,** against a thing: the goods on a shelf, a cargo on its way, a machine, a building, a piece of land. A town or the state borrows against its taxes. The loan is paid back as the thing earns: goods as they sell, a machine as it wears, land out of its rent.
-- **It lends no more on a thing than was paid for it or it would now fetch, whichever is less.** The owner puts up the rest.
+- **It lends its own notes,** promises of coin that people pay one another with as long as they believe them. It keeps a little coin for those who bring a note, and a balance with a larger bank. What people buy elsewhere is paid in silver, and draws that coin out of the till.
+- **It lends** against a thing: the goods on a shelf, a cargo on its way, a machine, a building, a piece of land. A town or the state borrows against its taxes. The loan is paid back as the thing earns: goods as they sell, a machine as it wears, land out of its rent.
+- **It lends no more on a thing than was paid for it or it would now fetch, whichever is less.** What it would fetch depends on what it is: bar iron goes to anybody, half-made cloth to a few, and a furnace to whoever wants one just there. The owner puts up the rest.
+- **It obeys the law on interest.** Until 1854 nobody may take more than five in a hundred. A bank then lends less on each thing, until even that rate pays for the risk, and chooses whom to refuse.
 - **It serves in order:** savers who ask for their money, merchants, plants already rising, then new plans, the best first.† At one fixed rate more plans are worth starting than there is coin for, so somebody is refused.
 - **It pays its savers** the interest that borrowers paid, less its clerks' wages. That is little where many save and few build.
 - **It sends idle coin where it earns more,** to a bank in another town, which then owes it. This is how a farming district builds a mill town, and the best reason to have banks.
 
-One sum holds at every moment: **the coin in its till and what others owe it are what it owes.** Others are its borrowers and the banks it has lent to. It owes its savers, and the landlords whose money it began with.
+One sum holds at every moment: **the coin in its till and what others owe it are what it owes.** Others are its borrowers and the banks it has lent to. It owes its savers, whoever has its notes in a purse, and the partners whose money it began with. All the purses together hold the coin there is and the paper of banks, to the penny.
 
 ## A building that takes ten years
 
@@ -35,13 +37,13 @@ Works can take long, "up to and hopefully including one day having 10 year nucle
 
 ## When a loan fails
 
-A borrower who pays on time is left alone, even when cheaper machines make the old ones worth less than the debt. A borrower fails who has missed what is due *and* owes more than everything they have is worth.† Then wages come first, rent and taxes next, then lenders, and owners last.†
+A borrower who pays on time is left alone, even when cheaper machines make the old ones worth less than the debt. A borrower fails who has missed what is due *and* owes more than everything they have is worth.† Then wages come first, rent and taxes next, then lenders, and owners last.† What the thing did not bring is asked of those who owned it, with all they have, month after month for some years. A law of limited companies ends that in 1855.
 
 A failure changes the owner and leaves the thing. A shop opens the next day, a works worth running goes on, and one that nobody needs stands cold.
 
 ## When a bank fails
 
-A bank that has lost on its loans owes its savers less from that day: first the landlords, whose money it began with, then everybody by one share.† Its doors stay open, but its till may be empty for a year or two. Savers wait for their money, nothing new is lent, plants stand half built, and builders and brickmakers lose their work.
+A bank that owes more than it has asks its partners first, and they put in what is lacking for as long as they can. When they cannot, or when it has had no coin for its customers for some weeks, it shuts its doors. Its notes are waste paper from that morning, and a claim like a savings book. Nobody draws. What borrowers pay and what its partners are called on for is shared out from time to time, to everybody by one share, and after some six years the rest is sold and the house is gone. One that was only short of coin may open again. Meanwhile plants stand half built, builders and brickmakers lose their work, and whoever had a hundred pounds there has nothing to pay the harvesters with.
 
 In good years plans look good, much is lent and much is built. No rule is written for a boom or a crash, and both can come out.
 
@@ -52,8 +54,7 @@ A pound buys less when coin grows faster than goods, and more when goods grow fa
 ## Later
 
 - **Shares** that anybody can buy, with a price of their own, and companies that grow by buying others.
-- **Bank notes.** Every pound is then a coin or somebody's debt. Notes make no bricks. They let more plans bid for the same ones, so a bank needs a reason to keep coin back.
-- **Runs on a bank, insured savings, a central bank.**
+- **Insured savings, a central bank.**
 
 ## Signs that it works
 
@@ -73,4 +74,4 @@ And signs that it does not:
 - **How much the owner puts up.** Recommended: what a lender would lose by selling the thing in a hurry, which is less for grain than for a furnace.†
 - **What ten in a hundred does to things that last.** From 1750 to 1900 safe loans in Britain paid three to five, and railways about four. At ten, few canals, long tunnels, solid houses or planted woods earn their cost, and history was full of them. One answer: ten is what people ask who risk their own money, and a safe loan asks less.†
 - **Ten in coin, or in what coin buys.** If coin hardly grows while goods grow a hundredfold, prices fall by one or two in a hundred each year, and the two are far apart. Recommended: in what it buys.†
-- **Who bears the rest of a loss.** Recommended: savers can lose, and owners owe no more than they put in, until a law says otherwise ([12](12-government.md)).†
+- **Who bears the rest of a loss.** Settled on 24 December 2026, after the sources (`comparison/reading/banks.md`): it was the other way about. Owners answer with all they have until a law says otherwise ([12](12-government.md)), and savers lose what is then still lacking.
