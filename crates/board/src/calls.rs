@@ -82,6 +82,11 @@ pub enum Call {
     /// So large a part of what one group holds of its town's fields goes to another: to those who
     /// come after, or to a household that takes the last of them in.
     Ground { from: GroupId, to: GroupId, share: f32 },
+    /// So large a part of a group has come under another town with the land it lives on, and is this
+    /// group there from now on: the same people in the same houses. Called on the evening on which
+    /// they hear of their new market. Whoever keeps something by group gives them their part of it:
+    /// `fields` the ground they hold, and their places on the farms, which have come along as well.
+    Along { from: GroupId, to: GroupId, town: TownId, share: f32 },
     /// Families with idle hands mean to clear free ground and live from it: as much as so many
     /// hours a year can keep. `fields` finds the place, in the country round this town.
     Claim { by: GroupId, town: TownId, hours: f32 },

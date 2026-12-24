@@ -12,6 +12,7 @@ mod counts;
 mod edits;
 mod figures;
 mod follow;
+mod founding;
 mod harvests;
 mod landscapes;
 mod made_ways;
@@ -50,7 +51,7 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 24] = [
+static COMMANDS: [Command; 25] = [
     planet::MAKE,
     planet::LOOK,
     planet::READY,
@@ -58,6 +59,7 @@ static COMMANDS: [Command; 24] = [
     run::CHECK,
     morning::MORNING,
     follow::FOLLOW,
+    founding::FOUNDING,
     harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,

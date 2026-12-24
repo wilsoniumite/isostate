@@ -219,6 +219,9 @@ pub(crate) struct Group {
     pub given: Vec<(GoodId, Amount)>,
     /// The day on which its first coin arrives. It does not reckon before that.
     pub coin_comes: Option<Day>,
+    /// The day on which its things come over from the group that its people were part of, when their
+    /// land has gone to another market ([`crate::along`]). Until then it goes on as before.
+    pub unpacks: Option<Day>,
     pub last_coin: Coin,
     /// Tonnes that the carrier brought out to its people in the villages or took to town for
     /// them, and has not been paid for yet.
@@ -344,6 +347,7 @@ impl Group {
             fed_first: false,
             given: Vec::new(),
             coin_comes: None,
+            unpacks: None,
             last_coin: Coin::NONE,
             carried_t: 0.0,
             week: Week::default(),

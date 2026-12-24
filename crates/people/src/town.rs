@@ -525,7 +525,7 @@ impl Town {
             if ctx.look.board.holds(g.id).is_some() {
                 own::fresh(ctx, g, &mut out.tray);
             }
-            if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 {
+            if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 && g.unpacks.is_none_or(|d| ctx.day > d) {
                 self.week_of(ctx, g, &mut out);
             }
         }

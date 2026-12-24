@@ -43,6 +43,9 @@ pub struct Small {
     pub shared: bool,
     /// Hectares of theirs that nobody holds just now, and how many of them come free of rent.
     pub open: [f32; 2],
+    /// What families hold on land that has come from another market, and since when: by the group
+    /// that they were part of there, until it is known which one they are here.
+    pub comes: Vec<(Day, Held)>,
     /// Hectares of a fenced common that are still to be hedged and are theirs then, for the cows
     /// they had on it.
     pub awards: f32,
@@ -151,7 +154,19 @@ impl Small {
         };
         &mut self.held[at]
     }
-    pub fn owned(&self) -> f32 { self.held.iter().map(|h| h.owned).sum::<f32>() + self.open[1] }
+    pub fn owned(&self) -> f32 { self.held.iter().chain(self.comes.iter().map(|c| &c.1)).map(|h| h.owned).sum::<f32>() + self.open[1] }
+    /// Somebody takes up what a row says, beside what he has.
+    fn enters(&mut self, group: GroupId, more: &Held) {
+        let had = self.held.binary_search_by_key(&group, |h| h.group).is_ok();
+        let h = self.row(group);
+        if !had {
+            *h = Held { group, ..*more };
+            return;
+        }
+        let part = if h.ha + more.ha > 0.0 { more.ha / (h.ha + more.ha) } else { 0.0 };
+        for (mine, theirs) in [(&mut h.care, more.care), (&mut h.seed, more.seed), (&mut h.sown, more.sown)] { *mine += (theirs - *mine) * part; }
+        for (mine, theirs) in [(&mut h.ha, more.ha), (&mut h.owned, more.owned), (&mut h.clears, more.clears), (&mut h.brings, more.brings)] { *mine += theirs; }
+    }
     /// So many hours of work on the ground itself fall to all of them, by what each holds.
     pub fn falls_to(&mut self, hours: f32) {
         let ha = self.holds().max(1e-6);
@@ -354,6 +369,8 @@ fn home(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, 
     let soon = look.given(&CARRIED_SOON);
     let goes: Vec<bool> = lay.goods.iter().map(|g| round || look.facts.goods[*g].spoils_a_day > soon).collect();
     if !s.barn.iter().any(|b| b.iter().zip(&goes).any(|(n, g)| *g && *n > 0.0)) { return; }
+    // Whose it is shows in a day or two.
+    if s.held.is_empty() && !s.comes.is_empty() { return; }
     let stores: Vec<Option<StoreId>> = s.held.iter().map(|h| look.books.store_at(Party::Group(h.group), town)).collect();
     let parts = |h: &Held| [h.ha * h.care * h.sown, h.beasts * h.care];
     let mut all = [0.0f32; 2];
@@ -478,6 +495,9 @@ fn reaps(rows: &crate::week::Rows, list: &[u32], s: &Small, comes: &[u16]) -> u1
     most.1
 }
 
+/// Days within which everybody has heard whose land it is that came from another market.
+const CLAIMED_WITHIN: i32 = 10;
+
 /// Who holds what: brings the list in line with the ground there is, gives what is free to those
 /// with idle hands, and takes what somebody cannot keep.
 fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
@@ -487,8 +507,20 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
     let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f32;
     let age = |g: &board::GroupLine| calendar::FIRST_YEAR as f64 + look.day.0 as f64 / DAYS as f64 - g.born as f64 - 5.0;
 
-    // Whoever is no longer here has left it to whoever is.
+    // Families who have come along with their land work what they worked. What nobody has claimed by
+    // now is free.
     let (mut left, mut left_own) = (0.0f32, 0.0f32);
+    for (since, row) in std::mem::take(&mut s.comes) {
+        if here.binary_search_by_key(&row.group, |x| x.0).is_ok() {
+            s.enters(row.group, &row);
+        } else if look.day - since > CLAIMED_WITHIN {
+            (left, left_own) = (left + row.ha, left_own + row.owned);
+        } else {
+            s.comes.push((since, row));
+        }
+    }
+
+    // Whoever is no longer here has left it to whoever is.
     s.held.retain(|h| {
         let stays = here.binary_search_by_key(&h.group, |x| x.0).is_ok();
         if !stays { (left, left_own) = (left + h.ha, left_own + h.owned); }
@@ -497,7 +529,8 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
     s.open = [s.open[0] + left, s.open[1] + left_own];
 
     // A street, a pit or another market has some of it now, or the great farm has given up more.
-    let there = s.holds() + s.open[0];
+    let coming: f32 = s.comes.iter().map(|c| c.1.ha).sum();
+    let there = s.holds() + coming + s.open[0];
     if s.ha >= there {
         s.open[0] += s.ha - there;
         let own = s.awards.min(s.ha - there);
@@ -509,8 +542,8 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
         let of_open = less.min(s.open[0]);
         if s.open[0] > 0.0 { s.open[1] *= 1.0 - of_open / s.open[0]; }
         s.open[0] -= of_open;
-        let by = 1.0 - (less - of_open) / s.holds().max(1e-6);
-        for h in &mut s.held { (h.ha, h.owned) = (h.ha * by, h.owned * by); }
+        let by = (1.0 - (less - of_open) / (s.holds() + coming).max(1e-6)).max(0.0);
+        for h in s.held.iter_mut().chain(s.comes.iter_mut().map(|c| &mut c.1)) { (h.ha, h.owned) = (h.ha * by, h.owned * by); }
     }
 
     // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
@@ -739,6 +772,8 @@ pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
     let share = share.clamp(0.0, 1.0);
     for t in f.towns.iter_mut().filter(|t| t.alive) {
         let s = &mut t.small;
+        // Theirs too that has not been claimed yet on land that went elsewhere.
+        if share >= 1.0 { for (_, h) in s.comes.iter_mut().filter(|c| c.1.group == from) { h.group = to; } }
         let Ok(at) = s.held.binary_search_by_key(&from, |h| h.group) else { continue };
         let old = &mut s.held[at];
         let (ha, owned, clears) = (old.ha * share, old.owned * share, old.clears * share);
@@ -754,18 +789,22 @@ pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
 }
 
 /// So large a part of what the families of one town have goes to another town with their land:
-/// ground, ricks and stacks. Who takes it up there shows in the next week.
-pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32) {
+/// ground, ricks and stacks. The same families work it as before ([`along`]).
+pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day) {
     let share = share.clamp(0.0, 1.0);
     if share <= 0.0 { return; }
-    let (mut ha, mut owned) = (0.0, 0.0);
     for h in &mut old.held {
-        (ha, owned) = (ha + h.ha * share, owned + h.owned * share);
-        (h.ha, h.owned) = (h.ha * (1.0 - share), h.owned * (1.0 - share));
+        let goes = Held { ha: h.ha * share, owned: h.owned * share, clears: h.clears * share, brings: h.brings * share, gives: 0.0, ..*h };
+        (h.ha, h.owned, h.clears, h.brings) = (h.ha - goes.ha, h.owned - goes.owned, h.clears - goes.clears, h.brings - goes.brings);
+        if goes.ha <= 0.0 && goes.clears <= 0.0 { continue; }
+        match new.comes.iter_mut().find(|c| c.1.group == h.group) {
+            Some((_, c)) => (c.ha, c.owned, c.clears, c.brings) = (c.ha + goes.ha, c.owned + goes.owned, c.clears + goes.clears, c.brings + goes.brings),
+            None => new.comes.push((today, goes)),
+        }
     }
     let open = old.open.map(|x| x * share);
     old.open = [old.open[0] - open[0], old.open[1] - open[1]];
-    new.open = [new.open[0] + ha + open[0], new.open[1] + owned + open[1]];
+    new.open = [new.open[0] + open[0], new.open[1] + open[1]];
     new.shared |= old.shared;
     new.ha += old.ha * share;
     old.ha *= 1.0 - share;
@@ -784,6 +823,16 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32) {
     for (from, to) in [(&mut old.ricks, &mut new.ricks), (&mut old.seed, &mut new.seed), (&mut old.pens, &mut new.pens), (a, c), (b, d)] {
         for (x, y) in from.iter_mut().zip(to.iter_mut()) { part(x, y); }
     }
+}
+
+/// Those of a group who have come along with their land are this group here: what they worked is
+/// theirs.
+pub(crate) fn along(f: &mut Fields, from: GroupId, to: GroupId, town: TownId) {
+    let Some(s) = f.towns.get_mut(town.index()).filter(|t| t.alive).map(|t| &mut t.small) else { return };
+    let (theirs, others) = std::mem::take(&mut s.comes).into_iter().partition(|c: &(Day, Held)| c.1.group == from);
+    s.comes = others;
+    let theirs: Vec<(Day, Held)> = theirs;
+    for (_, row) in &theirs { s.enters(to, row); }
 }
 
 // ---------------------------------------------------------------- free ground
@@ -1007,7 +1056,7 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
 /// Every number of it is one, and nobody holds more than there is.
 pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     let s = &tf.small;
-    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.seed, h.sown, h.clears, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour]).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.seed, h.sown, h.clears, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour]).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
     if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
     if let Some(h) = s.held.iter().find(|h| h.owned > h.ha * 1.001 + 0.01) { out.push(format!("fields: group {} of town {t} owns {} ha of the {} it holds", h.group.0, h.owned, h.ha)); }

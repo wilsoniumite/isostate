@@ -48,6 +48,8 @@ pub(crate) struct Pass {
     pub school: f32,
     pub childhood: f32,
     pub coin: Coin,
+    /// What they carry with them, out of the house and off the bench.
+    pub goods: Vec<(GoodId, Amount)>,
     pub deals: Vec<DealId>,
     pub houses: Vec<SomeHouses>,
     /// Agreements for the rooms they live in, where these come under another town with them.
@@ -95,6 +97,7 @@ impl Pass {
             school: g.school,
             childhood: g.childhood,
             coin: Coin::NONE,
+            goods: Vec::new(),
             deals: Vec::new(),
             houses: Vec::new(),
             homes: Vec::new(),
@@ -115,9 +118,12 @@ pub(crate) struct Will {
     pub from: GroupId,
     pub to: GroupId,
     pub coin: Coin,
+    pub goods: Vec<(GoodId, Amount)>,
     pub deals: Vec<DealId>,
     pub houses: Vec<SomeHouses>,
     pub homes: Vec<DealId>,
+    /// They live where they lived, and it is the market of their land that has changed.
+    pub with_their_land: bool,
     pub why: Why,
 }
 
@@ -380,7 +386,8 @@ impl People {
         }
     }
 
-    pub(crate) fn pass(&mut self, look: &Look, kit: &Kit, mut p: Pass, tray: &mut Tray) {
+    /// Gives the group they are in now, if there is one.
+    pub(crate) fn pass(&mut self, look: &Look, kit: &Kit, mut p: Pass, tray: &mut Tray) -> Option<GroupId> {
         let home = self.places.get(p.from).map_or(p.to.town, |x| x.town);
         // A town that is gone by now takes nobody in.
         if self.towns.get(p.to.town.index()).is_none_or(|t| t.gone) {
@@ -389,7 +396,7 @@ impl People {
         let to = if p.why == PassWhy::Inherits {
             match self.heir(p.to, p.from) {
                 Some(id) => id,
-                None => return,
+                None => return None,
             }
         } else {
             self.join(look, kit, &p, tray)
@@ -424,13 +431,14 @@ impl People {
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
         if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
-        if to != p.from && (p.coin.is_some() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
+        if to != p.from && (p.why == PassWhy::District || p.coin.is_some() || !p.goods.is_empty() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
             let why = match p.why {
                 PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
                 _ => Why::Moved,
             };
-            self.wills.push(Will { from: p.from, to, coin: p.coin, deals: p.deals, houses: p.houses, homes: p.homes, why });
+            self.wills.push(Will { from: p.from, to, coin: p.coin, goods: p.goods, deals: p.deals, houses: p.houses, homes: p.homes, with_their_land: p.why == PassWhy::District, why });
         }
+        Some(to)
     }
 
     /// Hands over coin and promises between groups whose purses are both open.
@@ -439,6 +447,7 @@ impl People {
         for mut w in wills {
             (w.from, w.to) = (self.now(w.from), self.now(w.to));
             if w.from == w.to {
+                if let Some(g) = self.group_mut(w.to) { g.unpacks = None; }
                 continue;
             }
             let purses = (self.group(w.from).and_then(|g| g.purse), self.group(w.to).and_then(|g| g.purse));
@@ -449,6 +458,9 @@ impl People {
             if w.coin.is_some() {
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
             }
+            crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
+            crate::along::follow_their_work(look, &w, to, tray);
+            if let Some(g) = self.group_mut(w.to).filter(|g| g.unpacks.is_some_and(|d| d > look.day)) { g.unpacks = Some(look.day); }
             for h in w.houses {
                 let act = GroundAct::HandHouses { street: h.street, build: h.build, built: h.built, count: h.count, from: Party::Group(w.from), to: Party::Group(w.to) };
                 tray.ground(Party::Group(w.from), TAG_PASS, act);
@@ -614,79 +626,6 @@ impl People {
         t.wishes.clear();
     }
 
-    /// Land sells in another town now, and whoever lives on it goes along: those who work it,
-    /// and the smiths and weavers of its villages, each kind in the measure in which it lives
-    /// out there. As many go as the board says live on it ([`board::Board::live`]), so a new
-    /// market has the people it was founded for. They keep their homes: what they agreed for
-    /// rooms in a street that comes along stands. Landlords and masters stay with what is theirs.
-    pub(crate) fn districts(&mut self, look: &Look, kit: &Kit, moved: &[Moved], tray: &mut Tray) {
-        let mut hands = vec![0.0f64; self.towns.len()];
-        for (_, t) in look.board.tracts.iter() {
-            if let Some(m) = t.market
-                && let Some(h) = hands.get_mut(m.index())
-            {
-                *h += t.hands as f64;
-            }
-        }
-        const COME_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
-        for m in moved {
-            let (from, to) = (m.from, m.to);
-            if from == to || self.towns.get(from.index()).is_none_or(|t| t.gone) || self.towns.get(to.index()).is_none_or(|t| t.gone) {
-                continue;
-            }
-            let out = look.board.towns.get(from).map_or([0.0; board::LIVINGS.len()], |t| t.out);
-            // The board may count the tract with either town already.
-            let farms = m.hands / hands[from.index()].max(m.hands).max(1e-9);
-            let live_out = |of: &[LivesOn]| -> f64 { self.towns[from.index()].groups.iter().filter(|g| of.contains(&g.kind.lives)).map(|g| g.heads() as f64 * out[g.kind.lives as usize] as f64).sum() };
-            let others = ((m.people - live_out(&[LivesOn::Land]) * farms) / live_out(&COME_ALONG).max(1.0)).clamp(0.0, 1.0);
-            let mut passes = Vec::new();
-            for g in self.towns[from.index()].groups.iter_mut() {
-                let part = match g.kind.lives {
-                    LivesOn::Land => farms,
-                    kind if COME_ALONG.contains(&kind) => others * out[kind as usize] as f64,
-                    _ => continue,
-                };
-                if part <= 0.0 {
-                    continue;
-                }
-                let all = g.grown_ups().max(1);
-                let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
-                if grown.is_empty() {
-                    continue;
-                }
-                let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
-                let coin = g.last_coin.at_least_none().share(share);
-                g.last_coin -= coin;
-                // Fewer live here from tonight, and the board has to say so: those who came are
-                // on it already in the other town.
-                g.touched = look.day;
-                let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
-                let street_of = |id: &DealId| if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = look.books.deal(*id).terms { look.land.streets.get(street) } else { None };
-                let homes: Vec<DealId> = g.leases.iter().copied().filter(|id| street_of(id).is_some_and(|s| s.town == to)).collect();
-                passes.push(Pass { grown, kids, coin, homes, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) });
-            }
-            // The town they leave adds up its people once a week, and the new one tomorrow. Until then
-            // they would stand on both lines.
-            let old = &mut self.towns[from.index()];
-            old.touched = look.day;
-            // What happened to them within the year goes along.
-            let (go, stay) = (passes.iter().map(|p| p.heads() as f64).sum::<f64>(), old.groups.iter().map(|g| g.heads() as f64).sum::<f64>());
-            let mut year = std::mem::take(&mut old.counted);
-            let part = go / (go + stay).max(1.0);
-            self.towns[to.index()].counted.take_from(&mut year, part);
-            let old = &mut self.towns[from.index()];
-            old.counted = year;
-            for n in old.line.in_a_year.iter_mut().chain(&mut old.line.dead_of) { *n *= 1.0 - part as f32; }
-            for (born, n) in passes.iter().flat_map(|p| p.grown.iter().map(|c| (c.born, c.n)).chain(p.kids.iter().map(|k| (k.born, k.n)))) {
-                let step = crate::town::step_of(look.day, born);
-                for (all, n) in old.line.ages[step].iter_mut().zip(n) { *all = all.saturating_sub(n); }
-            }
-            for p in passes {
-                self.pass(look, kit, p, tray);
-            }
-        }
-    }
-
     /// Newcomers from outside the region: young, with some children, and a little coin.
     pub(crate) fn newcomers(&mut self, look: &Look, kit: &Kit, town: TownId, people: u32, trade: Option<TradeId>, coin_each: f64, tray: &mut Tray) {
         let year = crate::town::year_of(look.day).floor() as i16;
@@ -738,6 +677,7 @@ impl People {
                 school: 0.5,
                 childhood,
                 coin: Coin::NONE,
+                goods: Vec::new(),
                 deals: Vec::new(),
                 houses: Vec::new(),
                 homes: Vec::new(),

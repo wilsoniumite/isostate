@@ -143,6 +143,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
                 school: k.school,
                 childhood: g.life,
                 coin,
+                goods: Vec::new(),
                 deals: Vec::new(),
                 houses: Vec::new(),
                 homes: Vec::new(),

@@ -23,6 +23,7 @@
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
 //! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
+//! | `places` | promises of work, parted when land goes to another market |
 //! | `week` | the town's week: prices, work to come, what to send for |
 //! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
@@ -73,6 +74,7 @@ mod held;
 mod lay;
 mod open;
 mod owners;
+mod places;
 mod plot;
 mod prices;
 mod range;
@@ -148,6 +150,10 @@ pub struct Fields {
     pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
     pub(crate) again: Vec<u32>,
+    /// Hands whose land has come under another town, and whose promises follow; and what the farms of
+    /// a town had promised to whom on its last evening.
+    pub(crate) places: Vec<places::Places>,
+    pub(crate) left: Vec<(Day, GroupId, DealId, Key)>,
     /// What was felled and cleared lately, by tract, for whoever draws it.
     pub(crate) lately: Vec<afield::Lately>,
     /// Who does what of the new things in each town, counted once a month, and the day of that.
@@ -229,6 +235,8 @@ impl Fields {
             // As large a part of its corn as there will stay in the villages here.
             (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
             (tf.tools, tf.olds, tf.parts, tf.newer) = (old.tools, old.olds, old.parts, old.newer.clone());
+            // The same farms do the same work with the same teams, as well as they did it yesterday.
+            (tf.drawn, tf.got, tf.fed, tf.kept) = (old.drawn, old.got, old.fed, old.kept);
         } else {
             prices::look_round(look, &self.lay, town, &mut tf, true);
         }
@@ -274,6 +282,7 @@ impl Fields {
 
     fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
         if town.index() >= self.towns.len() { return; }
+        places::leave(self, look, town);
         // Each tract goes to whatever market is nearest to it now; those that have none in
         // reach go with the town.
         let theirs: Vec<usize> = (0..self.town_of.len()).filter(|i| self.town_of[*i] == town.0).collect();
@@ -304,11 +313,12 @@ impl Fields {
         for (to, ha) in goes.iter().filter(|g| g.1 > 0.0) {
             let Some(new) = self.towns.get_mut(to.index()) else { continue };
             ground::pass_on(look, town, &old, new, (ha / whole) as f64, tray);
-            ground::hand_over(&mut old, new, (ha / left).min(1.0), *ha);
+            ground::hand_over(&mut old, new, [(ha / left).min(1.0); 2], *ha, look.day);
             left -= ha;
         }
         old.alive = false;
         old.first = None;
+        let in_corn = std::mem::take(&mut old.board);
         self.towns[town.index()] = old;
         // Nobody farms for a town that is not there, not even until tomorrow. `towns` names the land
         // it knew to be the town's, and that comes to the same. But a farmer may have chosen this
@@ -316,6 +326,7 @@ impl Fields {
         for (tract, to) in moves { ground::district(self, look, tract, to, tray); }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
         if let Some(to) = heir {
+            if let Some(new) = self.towns.get_mut(to.index()) { new.board.extend(in_corn); }
             tray.book(Party::Farms(town), TAG_DEAL, BookAct::PassOn { from: Party::Farms(town), to: Party::Farms(to), home: to });
             tray.ground(Party::Farms(town), TAG_DEAL, GroundAct::PassOn { from: Party::Farms(town), to: Party::Farms(to) });
         }
@@ -330,6 +341,7 @@ impl Part for Fields {
         self.wake(look);
         rivers::let_down(self, look);
         ground::look_again(self, look, tray);
+        places::hand_over(self, look, tray);
         afield::fade(self);
         town::hands(self, look, tray);
         {
@@ -408,6 +420,10 @@ impl Part for Fields {
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),
+                Call::Along { from, to, town, share } => {
+                    held::along(self, *from, *to, *town);
+                    places::come(self, look, *from, *to, *town, *share);
+                }
                 Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
