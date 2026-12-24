@@ -406,6 +406,8 @@ impl Project {
     }
 
     fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {
+        // Nobody reckons how much and at what rate on a day on which there is nobody to ask.
+        if !self.is_loan_day(look) { return; }
         let Some(by) = self.buyer() else { return };
         let has = look.books.can_pay(by.purse).to_f64();
         let ahead = |weeks: f64| (self.takes(look, weeks) - has).max(0.0);
@@ -550,7 +552,7 @@ impl Project {
         let wages = self.wages_a_week();
         // Wages for a fortnight and debts for a month are spoken for. But whoever can finish with what
         // he has does so before he pays his lender, who gets nothing from a line that is not open.
-        let lender = if has >= self.still_to_pay(look) * 0.99 { 0.0 } else { 4.0 * self.debts };
+        let lender = if self.debts <= 0.0 || has >= self.still_to_pay(look) * 0.99 { 0.0 } else { 4.0 * self.debts };
         let free = (has - 2.0 * wages - lender).max(0.0);
         // A week of standing still costs so much, and whoever has waited long in vain has to expect
         // to wait as long again. So a price that has risen for good is refused for some weeks and

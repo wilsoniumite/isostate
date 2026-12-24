@@ -285,7 +285,7 @@ impl Building {
     fn go_on_laying(&mut self, look: &Look, tray: &mut Tray, town: TownId, build: BuildId, goods: &[GoodId], fronts: &[Front]) {
         let Some((seller, gate)) = self.source(look, town, goods) else { return };
         let rising = |p: &Project| p.town == town && matches!(p.plan.what, ProjectWhat::Net { build: b, .. } if b == build);
-        if self.live.iter().any(rising) { return; }
+        if self.live.iter().any(|p| rising(p)) { return; }
         let there = self.nets.iter().position(|n| n.town == town && n.build == build);
         // Whoever sells here now takes what an owner who is no more has left in the ground.
         if let Some(n) = there.map(|i| &mut self.nets[i]) && n.owner != seller && (n.metres <= 0.0 || !still_sells(look, n.owner, town)) { n.owner = seller; }

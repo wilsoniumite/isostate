@@ -476,7 +476,7 @@ impl Building {
         let key = begin::key_of_plan(look, &plan).and(key_of("by hand").0);
         let mut p = begin::by_hand(look, id, key, plan, also);
         p.go_to_the_ground(look, tray);
-        self.live.push(p);
+        self.live.push(Box::new(p));
         id
     }
 }

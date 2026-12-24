@@ -112,8 +112,9 @@ pub(crate) const SELF: Party = Party::Project(ProjectId(0));
 pub struct Building {
     /// The next number for a project, a company or a menders' yard.
     next: u32,
-    /// Planned and rising, in the order of their numbers.
-    live: Vec<Project>,
+    /// Planned and rising, in the order of their numbers. Each in a box of its own, or whenever one
+    /// is over all that come after it would have to be moved, a thousand bytes and more of each.
+    live: Vec<Box<Project>>,
     companies: Vec<Company>,
     menders: Vec<Menders>,
     /// What is over, for cards and for whoever keeps it up.
@@ -191,8 +192,8 @@ impl Building {
         ProjectId(self.next - 1)
     }
 
-    pub(crate) fn project(&self, id: ProjectId) -> Option<&Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &self.live[i]) }
-    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &mut self.live[i]) }
+    pub(crate) fn project(&self, id: ProjectId) -> Option<&Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &*self.live[i]) }
+    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &mut *self.live[i]) }
 
     /// Towns whose day it is look for lines, all at the same time, and what they found is
     /// taken on one after another.
@@ -242,8 +243,8 @@ impl Building {
             }
             let p = self.live.remove(i);
             match p.over.clone() {
-                Some(Over::Built) => self.finished(look, p, tray),
-                Some(Over::GivenUp(why)) => self.gave_up(look, p, why, tray),
+                Some(Over::Built) => self.finished(look, *p, tray),
+                Some(Over::GivenUp(why)) => self.gave_up(look, *p, why, tray),
                 None => {}
             }
         }

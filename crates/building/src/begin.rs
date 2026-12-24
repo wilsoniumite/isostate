@@ -474,7 +474,7 @@ impl Building {
             Ok(mut p) => {
                 if let Some(at) = ruin { self.take_on(look, &mut p, at, tray); }
                 p.ask_for_purse(look.day, tray);
-                self.live.push(p);
+                self.live.push(Box::new(p));
                 Some(id)
             }
             Err(because) => {
