@@ -90,7 +90,8 @@ pub(crate) fn settle(c: &Case, mut marks: Vec<Mark>, step: f64) -> Vec<Mark> {
                 if beyond(c.relief, at.x as f64, at.y as f64) { continue; }
                 let ground = c.relief.high_at(at);
                 // It keeps its height, or lies on the ground there if it did here.
-                for high in [old.high, if on_ground || c.bill.drapes { ground } else { old.high }] {
+                let on_it = (on_ground || c.bill.drapes).then_some(ground).filter(|g| *g != old.high);
+                for high in [Some(old.high), on_it].into_iter().flatten() {
                     let moved = Mark { at, high, ground, ..old };
                     let Some(cost) = around(c, &marks, i, Some(moved), &mut between) else { continue };
                     if cost.all < best.all && better(&cost, &best, spare) {

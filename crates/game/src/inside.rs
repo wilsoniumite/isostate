@@ -121,17 +121,22 @@ impl Bell {
     }
 }
 
-/// The threads that worlds do their sums on. The played history gets all but one of what
-/// the computer has, and that one is for the picture. A second, smaller lot is for the
+/// The threads that worlds do their sums on. The played history gets as many as are of use to it
+/// ([`MOST`]), and one is always left for the picture. A second, smaller lot is for the
 /// histories beside it, so that they never stand in its way.
 pub(crate) struct Hands { world: Option<ThreadPool>, spare: Option<ThreadPool> }
+
+/// No world gets quicker by more threads than this: a year of a whole region takes as long on 47 as on
+/// 16, and where others are at work on the computer a quarter longer (SPEED.md). What is over is for the
+/// picture and for the histories beside.
+const MOST: usize = 16;
 
 impl Hands {
     pub fn new() -> Hands {
         // As many as the computer has, or as RAYON_NUM_THREADS allows where others are at work too.
         let all = rayon::current_num_threads();
         let lot = |many: usize, name: &'static str| ThreadPoolBuilder::new().num_threads(many.max(1)).thread_name(move |i| format!("{name} {i}")).build().ok();
-        Hands { world: lot(all - 1, "world"), spare: lot(all / 4, "beside") }
+        Hands { world: lot((all - 1).min(MOST), "world"), spare: lot(all / 4, "beside") }
     }
     pub fn world<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R { on(&self.world, work) }
     pub fn spare<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R { on(&self.spare, work) }

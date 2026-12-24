@@ -160,6 +160,9 @@ pub(crate) struct Near {
     pub shaped: Arc<Cells<u32>>,
     /// Who may hold something in which tract. Whoever held it once may still stand here.
     pub who: Arc<BTreeSet<(Party, TractId)>>,
+    /// The same of sites, and of houses by their street.
+    pub yards: Arc<BTreeSet<(Party, SiteId)>>,
+    pub houses: Arc<BTreeSet<(Party, StreetId)>>,
 }
 
 /// How far from an outline a bank or a cutting can reach, in metres.
@@ -184,13 +187,21 @@ impl Near {
         for h in &tract.held { self.put_holder(h.holder, id); }
     }
     pub fn put_holder(&mut self, who: Party, id: TractId) {
-        if who != Party::Nobody && !self.who.contains(&(who, id)) {
-            Arc::make_mut(&mut self.who).insert((who, id));
-        }
+        note(&mut self.who, who, id);
+    }
+    pub fn put_yard(&mut self, who: Party, id: SiteId) { note(&mut self.yards, who, id); }
+    pub fn put_houses(&mut self, who: Party, id: StreetId) { note(&mut self.houses, who, id); }
+    /// Whatever somebody may have of a kind, in the order of the ids.
+    pub fn all_of<T: Id + Ord>(list: &BTreeSet<(Party, T)>, who: Party) -> Vec<T> {
+        list.range((who, T::new(0))..=(who, T::new(u32::MAX as usize))).map(|x| x.1).collect()
     }
     pub fn held_by(&self, who: Party) -> Vec<TractId> {
         self.who.range((who, TractId(0))..=(who, TractId(u32::MAX))).map(|w| w.1).collect()
     }
+}
+
+fn note<T: Ord + Copy>(list: &mut Arc<BTreeSet<(Party, T)>>, who: Party, id: T) {
+    if who != Party::Nobody && !list.contains(&(who, id)) { Arc::make_mut(list).insert((who, id)); }
 }
 
 /// Fills every drawer from what the land holds.
@@ -241,8 +252,14 @@ pub(crate) fn wake(land: &mut Land) {
         ponds: Arc::new(ponds),
         shaped: Arc::new(Cells::over(&area, 1_000.0)),
         who: Arc::default(),
+        yards: Arc::default(),
+        houses: Arc::default(),
     };
-    for (id, s) in land.sites.iter() { land.near.put_site(id, s.what, &s.edge); }
+    for (id, s) in land.sites.iter() {
+        land.near.put_site(id, s.what, &s.edge);
+        if s.gone.is_none() { land.near.put_yard(s.holder, id); }
+    }
+    for (id, s) in land.streets.iter().filter(|(_, s)| s.gone.is_none()) { for h in &s.houses { land.near.put_houses(h.owner, id); } }
     for (i, s) in land.shaped.iter().enumerate() { land.near.put_shape(i as u32, &s.edge); }
     for (id, t) in land.tracts.iter().filter(|(_, t)| t.into.is_empty()) { land.near.put_holders(id, t); }
 }

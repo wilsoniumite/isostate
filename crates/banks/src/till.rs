@@ -236,7 +236,7 @@ impl Bank {
         use board::LivesOn::{Business, Office, Property};
         for lives in [Office, Business, Property] {
             let (mut people, mut weights) = (Vec::new(), Vec::new());
-            for (id, g) in look.board.groups.iter().filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0) {
+            for (id, g) in look.board.groups_alive().filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0) {
                 people.push(id);
                 weights.push((g.women + g.men) as f64);
             }
@@ -284,7 +284,7 @@ impl Bank {
     fn first_owners(&self, look: &Look, me: BankId, purse: PurseId, tray: &mut Tray) {
         use board::LivesOn::{Business, Property};
         let here = |lives: board::LivesOn| -> Vec<(GroupId, f64)> {
-            look.board.groups.iter()
+            look.board.groups_alive()
                 .filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0)
                 .map(|(id, g)| (id, 1.0 + g.coin.to_f64().max(0.0)))
                 .collect()

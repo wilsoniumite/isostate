@@ -114,6 +114,24 @@ pub struct Board {
     /// what anybody here knows; and how many ideas that was reckoned with. By the world.
     pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
     pub leaves_by: u32,
+    /// The weekday on which each ware meets in each town, for [`crate::Look::market_day`], which draws
+    /// it itself where there is no row yet. It follows from their names and never changes, so it is
+    /// not kept with a game. By the world.
+    #[serde(skip)]
+    pub weekdays: Arc<Vec<Vec<u8>>>,
+    #[serde(skip)]
+    pub standing: StillThere,
+}
+
+/// The households that are still there and the plans that are not over, by their numbers. A row never
+/// leaves its list, and after ten years there are six of the dead for each of the living: whoever wants
+/// the living goes by this ([`Board::groups_alive`], [`Board::projects_alive`]). It follows from the
+/// rest, and the world brings it up to date every night.
+#[derive(Clone, Debug, Default)]
+pub struct StillThere { groups: Vec<GroupId>, projects: Vec<ProjectId>, seen: [usize; 2] }
+
+impl ProjectLine {
+    pub fn is_over(&self) -> bool { matches!(self.state, ProjectState::Finished | ProjectState::GivenUp) }
 }
 
 impl Board {
@@ -193,6 +211,26 @@ impl Board {
     }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
+    }
+    /// In the order of their numbers, like the whole list. What came since last night is looked for in
+    /// the list itself.
+    pub fn groups_alive(&self) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
+        let new = (self.standing.seen[0]..self.groups.len()).map(GroupId::new);
+        self.standing.groups.iter().copied().chain(new).map(|id| (id, &self.groups[id])).filter(|(_, g)| g.gone.is_none())
+    }
+    pub fn projects_alive(&self) -> impl Iterator<Item = (ProjectId, &ProjectLine)> + '_ {
+        let new = (self.standing.seen[1]..self.projects.len()).map(ProjectId::new);
+        self.standing.projects.iter().copied().chain(new).map(|id| (id, &self.projects[id])).filter(|(_, p)| !p.is_over())
+    }
+    /// Strikes out whoever has gone and adds whoever has come. Nobody comes back.
+    pub fn count_standing(&mut self) {
+        let mut s = std::mem::take(&mut self.standing);
+        s.groups.retain(|id| self.groups[*id].gone.is_none());
+        s.groups.extend((s.seen[0]..self.groups.len()).map(GroupId::new).filter(|id| self.groups[*id].gone.is_none()));
+        s.projects.retain(|id| !self.projects[*id].is_over());
+        s.projects.extend((s.seen[1]..self.projects.len()).map(ProjectId::new).filter(|id| !self.projects[*id].is_over()));
+        s.seen = [self.groups.len(), self.projects.len()];
+        self.standing = s;
     }
 }
 

@@ -25,7 +25,7 @@ pub(crate) fn take(look: &Look, town: TownId) -> f64 {
 pub(crate) fn look_for_hungry(look: &Look, common: &mut Common) {
     if look.day.0 % 7 != 0 && !common.hungry.is_empty() { return; }
     let mut list: Table<TownId, Vec<(GroupId, f64)>> = Table::filled(look.board.towns.len(), Vec::new());
-    for (id, g) in look.board.groups.iter() {
+    for (id, g) in look.board.groups_alive() {
         let heads = (g.women + g.men) as f64;
         if g.gone.is_some() || heads <= 0.0 { continue; }
         // Few of those who have enough steal at all.

@@ -48,6 +48,9 @@ mod due;
 mod index;
 mod notes;
 mod stock;
+mod together;
+
+pub use together::Batch;
 
 pub use notes::Paper;
 

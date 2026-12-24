@@ -583,17 +583,20 @@ well:
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
 * **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
   first day, and what is left is the making of the planet, the first time only (one and a half to three
-  minutes), and one plan for the region (half a minute to a minute for a million people; both on ten
-  threads or fewer of a crowded computer). What would help most: a packed copy brings each ready planet with a region already
+  minutes), and one plan for the region (some 18 seconds for a million people on eight threads that are not
+  disturbed). What would help most: a packed copy brings each ready planet with a region already
   begun, kept as a game of 1 January 1750.
 * With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
   had nobody left on 1 January 1750 on the 24th of December, before the plan of the first day was in.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
   September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
   looked into: `iso-run run --number 21 --days 1`.
-* A world gets no quicker beyond eight threads (15 seconds for a year of 120 by 160 km on 8, 16 on 47),
-  and takes up to four times as long on 47 when others are at work on the computer. The game still
-  takes all but one (`game/src/inside.rs`).
+* A world gets no quicker beyond sixteen threads, and the game gives it no more (`game/src/inside.rs`,
+  `MOST`). What holds them up is in SPEED.md: a few long chains in `building`, `towns` and `fields`, and
+  what one thread alone writes and sorts.
+* On the day in January 1750 on which the lanes to the villages are laid a whole region stands still for some
+  seconds: four thousand lanes are looked for at once. They could come a hundred a day, but then the carts
+  of the first months find other roads, so it is another history.
 * What happens hangs on what towns are called: `people`, `banks`, `trade` and `fields` draw their luck
   by a key made of a town's name (`key_of(&first.name)`). Another word in the list of names is another
   history. A key made of the place would not be.
