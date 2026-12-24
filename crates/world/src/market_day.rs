@@ -514,7 +514,9 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
         .flat_map_iter(|s| {
             let good = match look.facts.wares[s.ware] { Ware::Good(good) => good, _ => GoodId(0) };
             let sold = of_ware(of_town(asks, s.town), s.ware);
-            let buyer = (!sold.is_empty()).then(|| cost::buyer(look, bid_of(s).who)).flatten();
+            // Most of what is sold is sold by somebody who lets nobody wait.
+            let gives = sold.iter().any(|a| cost::in_trade(look, ask_of(a).who).is_some_and(|l| l.lets.is_some()));
+            let buyer = gives.then(|| cost::buyer(look, bid_of(s).who)).flatten();
             sold.iter().enumerate().filter_map(move |(n, a)| {
                 let who = ask_of(a).who;
                 if sold[..n].iter().any(|b| ask_of(b).who == who) { return None; }
