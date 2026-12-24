@@ -34,6 +34,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 
 | | Gap | Brief | State |
 |---|---|---|---|
+| 0 | Most of what is meant to be sown is not: three hectares in ten of the spring crops in 1750, half in the years after (seen by drawing it). Hands, teams, seed, or a plan that asks too much: nobody knows yet | with `harvests` and `first_morning`, which read it in `OPEN.md`; if neither has it, the next piece of all | open |
 | A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | next |
 | B | Markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | next |
 | C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | to be mended by whoever merges `money` | next |
@@ -81,7 +82,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | in (24 Dec): cures that work through their good, four sicknesses, students, three levels of school, works in old walls, work by wire. Not one student with the real learning times yet: row 18 |
 | 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | in (24 Dec): herds, winter, dairies, woods with a keeper, land bought and sold, hunters and herders. The grass is stocked now (`harvests`): 2 to 2.7 t of it are eaten on a hectare after five to twelve years, where it was 0.8 |
 | 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | in (24 Dec). A first game still takes minutes to begin: row 15 |
-| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | being built |
+| 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | in (24 Dec): what is drawn is what the farms' books say, week by week |
 | 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | in (24 Dec): 32 real things within three times. Goods still weigh too little against wages: with `true_bills` |
 | 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | being built (`quick`) |
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | being built (`start_later`) |
