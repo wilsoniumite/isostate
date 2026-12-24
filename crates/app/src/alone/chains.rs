@@ -53,7 +53,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         Some(list) => list.split(',').map(|n| facts.goods.iter().find(|(_, g)| g.name == n.trim()).map(|(id, _)| id).ok_or(format!("no good is called \"{n}\""))).collect::<Result<_, _>>()?,
         None => made_foods(&world, &facts, &food),
     };
-    let mut whole = Sums::default();
+    let mut whole = (Sums::default(), Hours::default());
     println!("\nPopulation {}; all that follows is a head and year", heads(&world));
     ground(&world, &facts);
     while world.today() + 1 < to {
@@ -70,10 +70,12 @@ fn run(args: &mut Args) -> Result<(), String> {
         for g in &watched { chain(&world, &facts, *g, first[g.index()]); }
         hours.tell(&world);
         ground(&world, &facts);
-        whole.add(month);
+        whole.0.add(month);
+        whole.1.add(&hours);
     }
     println!("\n==== the whole time");
-    whole.table(&world, &facts, &food, all);
+    whole.0.table(&world, &facts, &food, all);
+    whole.1.tell(&world);
     Ok(())
 }
 
@@ -264,6 +266,11 @@ fn chain(world: &World, facts: &Catalogue, good: GoodId, first: f64) {
 struct Hours { days: f64, jobs: BTreeMap<String, [f64; 4]>, teams: [f64; 3] }
 
 impl Hours {
+    fn add(&mut self, o: &Hours) {
+        self.days += o.days;
+        for (job, row) in &o.jobs { for (a, b) in self.jobs.entry(job.clone()).or_default().iter_mut().zip(row) { *a += b; } }
+        for (a, b) in self.teams.iter_mut().zip(o.teams) { *a += b; }
+    }
     fn day(&mut self, world: &World) {
         self.days += 1.0;
         for (t, _) in world.board().towns_alive() {
