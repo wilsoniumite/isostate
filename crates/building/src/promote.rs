@@ -317,6 +317,11 @@ impl Building {
             let mut stops = if idea.to.works.is_some() { Vec::new() } else { via(look, here, idea.to, &near) };
             stops.insert(0, here);
             stops.push(idea.to);
+            // Nobody lays a piece of it beside somebody who is at the same piece.
+            if stops.len() > 2 && stops.windows(2).any(|p| self.is_planned(idea.of.medium, p[0], p[1])) {
+                end(idea, EndOfIt::UnderWay, None, None);
+                continue;
+            }
             // The purse first: one piece at a time has to be paid for, and not all at once.
             let bears = self.bears(look, town, idea.of.medium, &payer, &savings, &stops.iter().map(|s| s.town).collect::<Vec<_>>());
             if bears < idea.cost * pencil_off / (stops.len() - 1) as f64 {
