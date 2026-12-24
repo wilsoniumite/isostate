@@ -127,9 +127,11 @@ fn keeps(look: &Look, good: GoodId) -> i32 {
 fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
     let [gave, lost] = look.books.with_such(seller, buyer);
     let told = line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN);
-    let lost = judging::expects_to_lose(look.given(&BAD_DEBTS), told, gave.to_f64(), lost.to_f64()).min(1.0);
-    // What he has not seen yet himself: a country without a court, or one that has just lost it.
-    1.0 - (1.0 - lost) * crate::by_court(look)
+    let lost = judging::expects_to_lose(look.given(&BAD_DEBTS), told, gave.to_f64(), lost.to_f64());
+    // Most debts are paid, court or none. Of the few that are not a judge gets back the greater part, and without him more
+    // of each is gone. So he reckons with as many bad debts as before, and with so much more lost by each.
+    let back = look.given(&GOT_BACK);
+    (lost * (1.0 - back * crate::by_court(look)) / (1.0 - back).max(1e-6)).min(1.0)
 }
 
 /// Would somebody take a promise that others have made, in place of coin? Says what he takes off for a year of waiting. He does when he
