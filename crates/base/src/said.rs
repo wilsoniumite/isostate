@@ -68,6 +68,7 @@ pub enum Unit {
     CubicMetresASecond,
     Degrees,
     Millimetres,
+    Days,
     Weeks,
     Years,
     Year,

@@ -16,15 +16,17 @@ use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
 use crate::{about, buying, couples, cures, dying, lends, life, making, own, purse, rooms, season, sickness, stakes, using, working};
 use base::*;
-use board::{LivingLine, Look, Tray, WishLine, YearOfWork};
+use board::{LivesOn, LivingLine, Look, Stood, Tray, WishLine, YearOfWork};
 use serde::{Deserialize, Serialize};
 
 /// Everything a group may look at on a day.
 pub(crate) struct Ctx<'a> {
     pub look: Look<'a>,
     pub kit: &'a Kit,
-    /// Every town as it looks from the next one.
+    /// Every town as it looks today to those who live there.
     pub faces: &'a [Face],
+    /// And as it looked in the last weeks, for whoever hears of it later ([`Ctx::heard`]).
+    pub old: &'a [Stood<Face>],
     /// Free ground, by the town its crops would sell in.
     pub free: &'a [Free],
     pub ages: &'a Ages,
@@ -44,6 +46,7 @@ impl<'a> Ctx<'a> {
             look,
             kit,
             faces,
+            old: &[],
             free,
             ages,
             day: look.day,
@@ -53,6 +56,15 @@ impl<'a> Ctx<'a> {
         }
     }
     pub fn with(self, studies: &'a Studies) -> Ctx<'a> { Ctx { studies, ..self } }
+    pub fn with_old(self, old: &'a [Stood<Face>]) -> Ctx<'a> { Ctx { old, ..self } }
+    /// A town as somebody of this living has heard of it here: as it was when the news left. None where he has not
+    /// heard of it, or it is no more.
+    pub fn heard(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<&'a Face> {
+        let now = self.faces.get(there.index()).filter(|f| f.alive)?;
+        if here == there { return Some(now); }
+        let board = self.look.board;
+        self.old.get(there.index())?.on(board.heard_until(here, lives, there)?, board.hearing.began()).filter(|f| f.alive)
+    }
     pub fn given(&self, given: &Given) -> f64 {
         self.look.given(given)
     }
@@ -410,6 +422,8 @@ pub(crate) struct Town {
     pub roots: Vec<(TownId, f64)>,
     /// Towns that people here have heard of.
     pub heard: Vec<crate::moving::Heard>,
+    /// Letters and papers that were bought here ([`crate::news`]).
+    pub told: crate::news::Told,
     /// How likely a woman and a man find a match here ([`couples::matches`]).
     pub matches: [f64; 2],
     /// Couples married within a year or so, their wives' years added up, and the mean age that
@@ -505,6 +519,7 @@ impl Town {
             kin: Vec::new(),
             roots: Vec::new(),
             heard: Vec::new(),
+            told: crate::news::Told::default(),
             matches: [1.0; 2],
             weddings: [0.0; 2],
             wed_at: ctx.given(&WED_AT),
@@ -752,6 +767,7 @@ impl Town {
     /// The town's own lines: for the board, and for people elsewhere.
     fn add_up(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         let mut ages = [[0u32; 2]; 20];
+        let mut lives = [0.0f32; board::LIVINGS.len()];
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
         let (mut coin, mut asks) = (0.0, 0.0);
         for g in groups.iter() {
@@ -764,6 +780,7 @@ impl Town {
             g.kids.iter().for_each(|k| add(k.born, k.n));
             let (n, ups) = (g.heads(), g.grown_ups() as f64);
             heads += n as f64;
+            lives[g.kind.lives as usize] += n as f32;
             life += g.life as f64 * n as f64;
             grown += ups;
             // Four years at school make somebody who reads; most of it is learnt in two.
@@ -824,6 +841,9 @@ impl Town {
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
                 self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
             },
+            kin: crate::news::kin(self),
+            lives,
+            news: self.told.week(ctx, groups, &lives),
             goes_to: crate::journeys::told(self, groups),
             about: about::of(ctx, self, groups, &ages),
             joined: joined(ctx, groups),

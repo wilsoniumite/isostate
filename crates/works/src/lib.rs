@@ -118,6 +118,11 @@ pub(crate) mod tag {
 /// How many works are looked after by one thread at a time.
 const BATCH: usize = 256;
 
+/// A plant that somebody builds who is no works of ours: what it will make, as much of its size as will come in a
+/// year, and the day on which it was begun, for elsewhere they hear of it later.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Rising { pub town: TownId, pub recipe: RecipeId, pub size: f64, pub since: Day }
+
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Works {
@@ -132,10 +137,10 @@ pub struct Works {
     /// Whoever took a firm over from owners who failed, until the shares are written.
     pub(crate) owned_by: Vec<(FirmId, Party)>,
     /// How far the list of projects has been read, plants on it that are not ours and still
-    /// rising, and the same by town, recipe and as much of the size as will come in a year.
+    /// rising, and the same by town and recipe.
     pub(crate) read_to: u32,
     pub(crate) others_open: Vec<ProjectId>,
-    pub(crate) others_rising: Vec<(TownId, RecipeId, f64)>,
+    pub(crate) others_rising: Vec<Rising>,
     /// Pits where the villages of a town dig for themselves.
     pub(crate) commons: Vec<commons::Common>,
     /// Streams of the villages of each town that has small mills. Looked for once a week.
@@ -289,7 +294,7 @@ impl Works {
         for id in &self.others_open {
             if let ProjectWhat::Plant { size, recipes, .. } = &lines[*id].what {
                 let comes = *size as f64 * demand::within_a_year(look, *id);
-                for r in recipes { self.others_rising.push((lines[*id].town, *r, comes)); }
+                for r in recipes { self.others_rising.push(Rising { town: lines[*id].town, recipe: *r, size: comes, since: lines[*id].since }); }
             }
         }
         // Steps that wait for the ground they will share.

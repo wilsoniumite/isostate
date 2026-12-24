@@ -245,7 +245,7 @@ impl Trade {
             // At home the new house has the desks of the old one in the same towns; a desk
             // that stands alone keeps one where it came from, to buy there.
             let d = child.desk_for(look, common, towns[s.desk as usize], tray) as u8;
-            let shelf = Shelf { desk: d, road: 0.0, under: 0.0, sold: 0.0, stirred: look.day, ..s };
+            let shelf = Shelf { desk: d, road: 0.0, under: 0.0, sold: 0.0, stirred: look.day, sent: 0.0, asked: 0.0, letters: Default::default(), ..s };
             if let Err(i) = child.find(s.good, d) {
                 child.shelves.insert(i, shelf);
             }

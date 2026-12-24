@@ -35,10 +35,9 @@ year = 1814
 after = ["rotary_engine", "paper_machine"]
 in_use = [["printing_press"], ["books_newspapers"]]
 craft = "printing"
-effects = [{ what = "idea.spread", times = 1.1 }]
 wikipedia = "Printing press"
-mark = "chosen"
-source = "From memory: Koenig's press for The Times, 1814. Effect a guess."
+mark = "unchecked"
+source = "From memory: Koenig's press for The Times, 1814."
 
 [[idea]]
 key = "research_laboratory"

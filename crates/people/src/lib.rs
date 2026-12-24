@@ -26,6 +26,7 @@
 //! | `season` | hours for hire in another town, for some weeks |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving` | what becomes of people |
+//! | `news` | what they hear by what they have bought |
 //! | `couples` | who lives with whom, and how many children they have |
 //! | `dying`, `cures`, `sickness` | what they die of, what keeps them alive, and what goes about from town to town |
 //! | `studies`, `patrons` | going away to a university, and where they settle afterwards; a scholar in a rich house |
@@ -61,6 +62,7 @@ mod life;
 mod living;
 mod making;
 mod moving;
+mod news;
 mod opening;
 mod own;
 mod passing;
@@ -148,8 +150,9 @@ pub struct People {
     towns: Vec<Town>,
     /// Every group there ever was.
     places: Table<GroupId, Place>,
-    /// Every town as it looks from the next one.
+    /// Every town as it looks today, and as it looked in the last weeks: elsewhere they hear of it later.
     faces: Vec<Face>,
+    stood: Vec<board::Stood<Face>>,
     wills: Vec<Will>,
     /// Ground that nobody uses, and what a farm there would bring.
     free: Survey,
@@ -288,7 +291,7 @@ fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
 #[allow(clippy::too_many_arguments)]
 fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
-    let Town { id, groups, trades: work, shelf, .. } = town;
+    let Town { id, groups, trades: work, shelf, told, .. } = town;
     for (who, flow) in flows {
         let Some(n) = place_of(groups, *who) else { continue };
         let g = &mut groups[n];
@@ -354,7 +357,10 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             let g = &mut groups[n];
             match ware {
                 Ware::Good(good) => {
-                    if let Some(h) = kit.place(good) { g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32; }
+                    if let Some(h) = kit.place(good) {
+                        g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32;
+                        told.bought(kit, h, g.kind.lives, t.amount.to_f64());
+                    }
                     if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.benches.iter().any(|b| b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
                 }
                 // The first month is paid when it is over; the promise is in the books.
@@ -472,7 +478,7 @@ impl Part for People {
         self.free.day(look, &kit, &self.towns);
         self.studies.look_about(look, &kit, &self.faces);
         let outs = {
-            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies);
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies).with_old(&self.stood);
             // Towns do not touch one another, so each can have a thread of its own. What
             // they leave to be done is joined in the order of the towns.
             self.towns.par_iter_mut().map(|t| t.day(&ctx)).collect::<Vec<_>>()
@@ -480,9 +486,16 @@ impl Part for People {
         self.settle(look, &kit, outs, tray);
         self.study(look, &kit, tray);
         self.sea(look, &kit, tray);
-        for (face, town) in self.faces.iter_mut().zip(&self.towns) {
+        self.stood.resize_with(self.towns.len(), Default::default);
+        let still_told = look.day - (look.board.hearing.oldest().ceil() as i32 + 8);
+        for ((face, stood), town) in self.faces.iter_mut().zip(&mut self.stood).zip(&self.towns) {
             if town.touched == look.day {
                 face.clone_from(&town.face);
+                stood.forget_before(still_told);
+                // What an old town is like when it is first added up it has been for years.
+                let began = look.board.hearing.began();
+                let old = stood.is_empty() && look.board.towns.get(town.id).is_some_and(|t| t.founded <= began);
+                stood.write(if old { look.day.min(began) } else { look.day }, face.clone());
             }
             face.alive &= !town.gone;
         }

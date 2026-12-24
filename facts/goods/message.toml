@@ -11,6 +11,13 @@
 # spoiled ones. Runs a year are 10,000 divided by that area. Hours are those of cutting,
 # mounting and testing; the plant's own hands stand in its crew.
 #
+# WHAT EACH TELLS (`tells`, design page 22). How many hours of others' voices a set gives is its
+# `serves` for the want for news. Of those, the share that tells of other towns is a guess. For telephones:
+# from memory, about nine calls in ten were within the town where there was one price for all of them, and one in six
+# or seven once calls to elsewhere became cheap. For wireless and television as for a newspaper: about a third of it
+# of the rest of the country. For the net a half: from memory, about half of the friends whom people in the United
+# States have there live more than eighty kilometres away.
+#
 # MAGNETS of telephones and loudspeakers are asked for as shares of `magnet_motor`, which
 # holds 2 joules in its gap: a telephone wants a two hundredth of that, a loudspeaker a quarter.
 
@@ -69,6 +76,7 @@ weight_kg = 2
 bulk_m3 = 0.008
 travels = "boxed"
 serves = { news_company = 5, home_things = 2 }
+tells = { afar = 0.15, by_wire = true, both = true }
 lasts_years = 15
 uses = { telephone_net = 12 }
 novelty = true
@@ -678,6 +686,7 @@ weight_kg = 10
 bulk_m3 = 0.05
 travels = "boxed"
 serves = { news_company = 8, pleasure = 25 }
+tells = { afar = 0.3, to_all = true, waits_days = 0.5, by_wire = true }
 lasts_years = 12
 uses = { broadcasting = 12, electricity = 0.06 }
 novelty = true
@@ -708,6 +717,7 @@ weight_kg = 0.8
 bulk_m3 = 0.004
 travels = "boxed"
 serves = { news_company = 9, pleasure = 25 }
+tells = { afar = 0.3, to_all = true, waits_days = 0.5, by_wire = true }
 lasts_years = 9
 uses = { broadcasting = 12, electricity = 0.003 }
 novelty = true
@@ -737,6 +747,7 @@ weight_kg = 27
 bulk_m3 = 0.2
 travels = "boxed"
 serves = { news_company = 9, pleasure = 75 }
+tells = { afar = 0.3, to_all = true, waits_days = 0.5, by_wire = true }
 lasts_years = 9
 uses = { broadcasting = 36, electricity = 0.25 }
 novelty = true
@@ -768,6 +779,7 @@ weight_kg = 34
 bulk_m3 = 0.22
 travels = "boxed"
 serves = { news_company = 10, pleasure = 110 }
+tells = { afar = 0.3, to_all = true, waits_days = 0.5, by_wire = true }
 lasts_years = 11
 uses = { broadcasting = 40, electricity = 0.2 }
 novelty = true
@@ -813,6 +825,7 @@ weight_kg = 15
 bulk_m3 = 0.1
 travels = "boxed"
 serves = { news_company = 10, pleasure = 125 }
+tells = { afar = 0.3, to_all = true, waits_days = 0.5, by_wire = true }
 lasts_years = 9
 uses = { broadcasting = 40, electricity = 0.1 }
 novelty = true
@@ -906,6 +919,7 @@ weight_kg = 14
 bulk_m3 = 0.09
 travels = "boxed"
 serves = { pleasure = 40, news_company = 5, home_things = 6 }
+tells = { afar = 0.5, to_all = true, by_wire = true }
 lasts_years = 6
 uses = { electricity = 0.2, telephone_net = 6 }
 novelty = true
@@ -974,6 +988,7 @@ weight_kg = 1.8
 bulk_m3 = 0.006
 travels = "boxed"
 serves = { pleasure = 55, news_company = 9, home_things = 8 }
+tells = { afar = 0.5, to_all = true, by_wire = true }
 lasts_years = 6
 uses = { electricity = 0.05, telephone_net = 6 }
 novelty = true
@@ -1003,6 +1018,7 @@ weight_kg = 0.12
 bulk_m3 = 0.0005
 travels = "boxed"
 serves = { news_company = 11, home_things = 4 }
+tells = { afar = 0.2, by_wire = true, both = true }
 lasts_years = 4
 uses = { telephone_net = 12, electricity = 0.002 }
 novelty = true
@@ -1045,6 +1061,7 @@ weight_kg = 0.19
 bulk_m3 = 0.0005
 travels = "boxed"
 serves = { news_company = 20, pleasure = 95, home_things = 14 }
+tells = { afar = 0.5, to_all = true, by_wire = true }
 lasts_years = 4
 uses = { telephone_net = 14, electricity = 0.005 }
 novelty = true

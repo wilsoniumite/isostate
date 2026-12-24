@@ -241,7 +241,8 @@ base::givens! { pub GIVENS:
 
     // How a new way is taken up by those who know of it (`taking`)
     /// How steep the S of those who use a new way is in the usual case, before there were
-    /// newspapers and trade schools to carry it (what those add is in `idea.spread`).
+    /// newspapers and trade schools to carry it. What people read and hear adds is in `Board::word`, and what
+    /// schools add in `idea.spread`.
     TAKES_UP = 0.2, "a year", ReadBefore, "the middle of six counts before 1900 is 0.19: Newcomen's engine 0.055 in the middle county, threshing machines on German farms of one size 0.10, mule and power loom 0.19, Watt's engine 0.21, mowing machines 0.22. After 1900 the middle of seven is 0.46 (comparison/reading/ideas.md)";
     /// Where the counts end, on both sides.
     SLOWEST = 0.05, "a year", ReadBefore, "Newcomen's engine in the middle county of Britain, 0.055: Nuvolari, Verspagen and von Tunzelmann 2003, table 2";

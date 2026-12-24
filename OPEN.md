@@ -20,6 +20,32 @@ each in the code first: some were done by their owner in the same hour.
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
+  (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
+  asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) Founders elsewhere do not know of a mill that was begun since
+  the news left, and count one that has gone cold since; one that was pulled down or came to another town's market since is gone for them at once.
+  (c) That somebody could not pay is heard elsewhere as late as other news, but only the last time counts for that (`cost::trust`, `believed_by`), and that he
+  is behind today everybody sees at once. So are a university's fees seen, and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`).
+  (d) A telephone or a telegram needs a set or an office at both ends and no line between the towns: nobody pays for one but by the wear of the wire. No office was
+  founded in six years from 1838 (wire works stopped for want of nails and boards); a country that opens in 1845 has some, and the others follow within weeks.
+  (e) Homes of 1900 hardly buy telegrams (0.01 a head in a year, where Britain sent two), so news is older there (3 days between two towns) than in the
+  region of 1850 (under a day), where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`, `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND`, and `afar` in
+  the facts. (g) Works, offices and merchants buy letters or none, and no telegrams: what a merchant hears by wire he has from his family's own. (h) New ideas take a tenth
+  to two fifths longer from town to town than by the factors that are gone: half of the towns 4.9 years after the first where it was 4.6 (1800 to 1849), 2.4 where it was 1.8 (1900 to 1949).
+  Watt's engine took 3 and Newcomen's 8. (i) The moods of two towns do not rise and fall together in 2000 any more than in 1750 when a made-up fright asks the page
+  (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
+  middle one, but each town's own frights still weigh most. Whoever builds fear says whether that is enough. (j) A harvest that failed in the largest town of a region of 1850
+  moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
+  A second pair of eyes added: (k) still known everywhere on the same day: how many merchants have a shelf in a town and what is on the road to it (`Common::crowd`), what each market
+  in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
+  (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
+  other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
+  spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.
+* **A lane that nobody uses for some weeks is closed for good** (24 December, seen in a run of the whole region of planet 7, `trade/carrier.rs`). A yard reckons the hours that its boats
+  and carts could do (`look_over`, `could_h`) as what it did of late times the part of its needs that stands there. When less is sent that falls with it, the last loads on the quay then wait longer, `way`
+  says so to whoever asks, and past `CLEARS_DAYS` nobody sends anything any more: 94 hours of loads stood in town 16 in July 1752 while its boats were said to do three seconds' work a day.
+  Until 1765 ten towns told a merchant who asked that his load would wait for more than 10^7 days, one of them without end. What a yard could do should come from the vehicles that stand in it. Whoever mends it looks at
+  the queues of the piece on carts and horses first, which reckons with the same figure.
 * **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Eleven guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
   `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each) gave way to one sum and eleven givens of
   its own: four of what one has heard of shortages in general, five of a hunger and how it is remembered, and `IN_A_HURRY` and `ENOUGH`. So there is one rule now, but no fewer guesses. Main of the afternoon with people really eating,
