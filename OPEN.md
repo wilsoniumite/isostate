@@ -304,7 +304,8 @@ well:
   a month 39 and 42, now 26 and 29; at the end of March 26 and 29, now 28 and 27. So the opening gives the
   country its first two months, and what the rules make of it by April is what they made of it before. What
   is asked for in vain by then is two thirds of all, where it was seven tenths. The causes are in the rules
-  of the days and not in the plan.
+  of the days and not in the plan. With `--before 20` it is the same: of 192,700 people 139,100 and 131,300
+  live after twenty unseen years without the first evening, 132,500 and 138,400 with it.
   **What moves in the first quarter** (the same command says it good by good; its first figure for what is
   sold is the plan's own month, which nobody has lived yet): after a month 19 to 23 of a
   hundred prices have left their first value more than threefold, at the end of March 56 to 67. Services go
