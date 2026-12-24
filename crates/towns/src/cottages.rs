@@ -13,6 +13,7 @@
 
 use crate::Towns;
 use crate::given::*;
+use crate::layout;
 use crate::memory::*;
 use crate::streets::{self, Row};
 use crate::today::{self, Today};
@@ -57,7 +58,11 @@ impl Towns {
         let purse = today::purse_in(look, who, n.town)?;
         let builder = streets::as_builder(look, today, n.town, who, look.books.can_pay(purse).to_f64())?;
         let why = Said::new("towns.build.cottages").with(Arg::Works(n.works)).with(Arg::Number(near_m / 1000.0, Unit::Kilometres));
-        let row = Row { at: site.gate, near_m, hands: n.lacks as f64, walk: n.all.max(n.lacks) as f64, who: builder, why };
+        // Out of the gate and away from the yard, straight on or to one side.
+        let yard = site.edge.bounds();
+        let away = layout::angle_to(yard.lo.toward(yard.hi, 0.5), site.gate);
+        let ways = [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5].map(|turn| away + turn).to_vec();
+        let row = Row { at: site.gate, ways, near_m, hands: n.lacks as f64, walk: n.all.max(n.lacks) as f64, who: builder, why };
         streets::row_out_there(look, today, n.town, t, &row, look.luck(site.key, "a row of cottages"))
     }
 

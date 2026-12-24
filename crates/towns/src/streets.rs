@@ -493,13 +493,16 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     let luck = look.luck(land.tracts[tract].key, "a lane among the fields");
     let who = builder(look, today, town, t, luck)?;
     let why = Said::new("towns.build.near_the_fields").with(Arg::Number(near / 1000.0, Unit::Kilometres));
-    row_out_there(look, today, town, t, &Row { at, near_m: near, hands, walk: hands, who, why }, luck)
+    let ways = vec![luck.why("which way it runs").between(0.0, maths::TAU)];
+    row_out_there(look, today, town, t, &Row { at, ways, near_m: near, hands, walk: hands, who, why }, luck)
 }
 
 /// Houses somebody would put up out in the country, for so many hands who have so far to go to the
 /// nearest room.
 pub(crate) struct Row {
     pub at: Spot,
+    /// Which way the lane may run from there, the best first.
+    pub ways: Vec<f64>,
     pub near_m: f64,
     pub hands: f64,
     /// Hands whose way every room is worth to whoever builds: to a landlord those who will live there, and
@@ -532,11 +535,11 @@ pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, 
     p = Pick { home: p.home, count, outlay: p.outlay * share, a_year: p.a_year * share, worth: p.worth * share };
     let deep_m = p.home.deep_m();
     let long_m = (count as f64 * p.home.front_m() / 2.0).clamp(g.get(&STREET_LEAST_M), g.get(&STREET_MOST_M));
-    let line = layout::road(land, at, luck.why("which way it runs").between(0.0, maths::TAU), long_m, long_m * 0.8, luck)?;
     let laid: Vec<Laid> = round.iter().map(|s| Laid::of(&land.streets[*s])).collect();
     let plan = StreetPlan::Lane;
     let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
-    let line = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &[], near: None }.may_lie(None, line, &wanted)?.line;
+    let room = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &[], near: None };
+    let line = r.ways.iter().find_map(|way| room.may_lie(None, layout::road(land, at, *way, long_m, long_m * 0.8, luck)?, &wanted))?.line;
     let ground = layout::ground_under(land, &line, plan.half_m() as f64, deep_m, plan.sides());
     let w = wish(who, &p, count as f64 * p.home.plot_m2 as f64 * fields, true, r.why.clone());
     let new = NewStreet { town, plan, half_m: plan.half_m(), deep_m: deep_m as f32, belongs: Belongs::Fields, saves: 0.0, first: Vec::new(), ground, price_m2: fields, wish: Some(w) };
