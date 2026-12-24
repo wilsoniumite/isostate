@@ -407,6 +407,12 @@ What each mender said of their own work, before anything had been run. Check in 
   | spread, butter and cheese | 0.07, 0.07, 0.07 | 0.14, 0.10, 0.07 | 0.14, 0.13, 0.07 | 0.12, 0.17, 0.15 | 0.23, 0.19, 0.24 |
   | spread, firewood | 0.73, 0.57, 0.59 | 0.90, 0.40, 0.34 | 0.61, 0.42, 0.38 | 0.67, 0.39, 0.46 | 0.65, 0.41, 0.43 |
 
+  **Like with like, by a second pair of eyes** (25 December). The table sets a program with `own_roof` in it beside one without. Beside main of the same evening (with who hears whom), two kinds of luck, main first
+  and the piece after it: tonne-kilometres a day by road on planet 7 3021, 3171 | 3016, 3026 | 2518, 3418 | 2194, 4064 | 2298, 4432, and on planet 5 5958, 5642 | 5893, 5532 | 6492, 6982 | 8852, 7294 | 8237, 7538 (1750 to 1754).
+  So it was `own_roof` and not the piece that took trade away. What a tonne-kilometre is asked for, in hundredths of a pound: 0.7, 0.9 | 0.9, 2.0 | 1.2, 2.8 | 1.8, 2.1 | 2.1, 2.0 on planet 7 and 0.8, 1.4 | 1.7, 2.2 | 2.9, 3.2 |
+  2.9, 3.6 | 2.6, 2.4 on planet 5: dearer for four years and as dear in the fifth. That freight comes down to its cost is in good part because the cost has gone up, by four to nine tenths by 1754. Slower beasts are some of that,
+  and nobody has taken the rest apart. Hay at 48 pounds a tonne in 1753 and at 423 in 1754 and rice at thousands are in main as well.
+
   Cattle lie much closer. Corn does not, beyond the noise, though carts are there and freight comes down to its cost: the want of room on the carts kept 12 to 37 in 100 of the worth of all gaps
   from moving before and 0 to 25 after, and what is left is held by merchants who have as much on the road as they can sell or think that it would not pay. In 1750 and 1751 freight is dearer than before, since every carrier now asks for all that he lacks and farmers bring more to be carted. Rice at hundreds to thousands of
   pounds a tonne is most of the pounds in every list of gaps. **And it is the crop that makes dung dear** on planet 5: in 1750 and 1751 a tonne of dung was worth 1.3
