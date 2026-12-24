@@ -1015,7 +1015,10 @@ impl Carrier {
             };
             let all: f64 = usual.iter().zip(&same).filter(|u| *u.1 == same[k]).map(|u| u.0).sum();
             self.work[k].sound = part.min(1.0) as f32;
-            self.work[k].could_h = if part.is_finite() { (part * all).min(1e9) as f32 } else { 0.0 };
+            // What the family itself can drive goes on any day, with a neighbour's cart or boat if need be. Whoever had no barge at all handed his loads to
+            // the next town's, and whoever had a last plank of one kept them: forty sacks a day waited in a river port for fourteen years.
+            let family = look.given(&FAMILY_HOURS) * look.given(&UNDER_WAY);
+            self.work[k].could_h = if part.is_finite() { (part * all).max(family).min(1e9) as f32 } else { 0.0 };
         }
     }
 
