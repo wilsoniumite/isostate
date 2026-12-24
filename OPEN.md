@@ -299,7 +299,14 @@ well:
   small region stood at 33 after a month until main with `taking up` was merged, and at 26 after it.
   Rent as the plan finds it is 246, 395 and 617 hours a hectare on the same three grounds; England paid some
   280 in 1750 (Clark 2002, reckoned here from pounds an acre). Two of the three are far too dear.
-  **What moves in the first quarter** (the same command says it good by good): after a month 19 to 23 of a
+  **How far a true opening reaches** (small region, two lucks, main of 02:49 on 24 December beside the first
+  evening of treaty 102): looking for work on the first morning 79 and 79 in 100 before, 56 and 58 now; after
+  a month 39 and 42, now 26 and 29; at the end of March 26 and 29, now 28 and 27. So the opening gives the
+  country its first two months, and what the rules make of it by April is what they made of it before. What
+  is asked for in vain by then is two thirds of all, where it was seven tenths. The causes are in the rules
+  of the days and not in the plan.
+  **What moves in the first quarter** (the same command says it good by good; its first figure for what is
+  sold is the plan's own month, which nobody has lived yet): after a month 19 to 23 of a
   hundred prices have left their first value more than threefold, at the end of March 56 to 67. Services go
   first (coaches, post, lodging, shows): a group keeps to one bench, a town has few groups for two hundred
   things, and whoever changes his bench leaves a service with nobody. Then flour, since corn gets cheap and
