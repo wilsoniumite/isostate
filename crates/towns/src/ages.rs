@@ -15,6 +15,7 @@ use crate::feeds;
 use crate::given::*;
 use crate::homes::{self, Home, Sky};
 use crate::layout::{self, Drawer, Laid, Room, Wanted};
+use crate::premises::{self, Premises};
 use crate::streets::plan_for;
 use crate::worth::Curve;
 use base::*;
@@ -100,7 +101,8 @@ pub(crate) fn steps(from: i32, to: i32) -> Vec<i32> {
 
 /// `spent_m` is the least depth of plots for which no street could leave it any more: there is less
 /// room from one age to the next, and nobody asks the same twice.
-struct Row { plan: StreetPlan, front_m: f64, used_m: f64, saves: f64, houses: Vec<Houses>, spent_m: f64, laid: i32, slope: f64 }
+/// `way_m` is how far it is from its middle to the market, in metres walked.
+struct Row { plan: StreetPlan, front_m: f64, used_m: f64, saves: f64, houses: Vec<Houses>, spent_m: f64, laid: i32, slope: f64, way_m: f64 }
 
 impl Row {
     /// Metres of front, of the street and of the courts behind it where ground is dear.
@@ -113,7 +115,7 @@ impl Row {
 
 /// What became of a place.
 /// Its yards stand with their place on the list that was asked for.
-pub(crate) struct Grown { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub reach_m: f64 }
+pub(crate) struct Grown { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub premises: Vec<Premises>, pub bridges: Vec<Line>, pub reach_m: f64 }
 
 struct Town<'a> {
     a: &'a Ages<'a>,
@@ -123,25 +125,35 @@ struct Town<'a> {
     rows: Vec<Row>,
     shut: Vec<Ring>,
     kept: Vec<(usize, OldYard)>,
+    /// Shops and offices with a house of their own, and the outline of each among `shut`.
+    premises: Vec<Premises>,
+    /// Where the town itself has gone over a river or a railway, and the bridges for it.
+    crossed: Vec<Spot>,
+    bridges: Vec<Line>,
     /// The roads out of it, how far along each of them houses stand, and whether carts go there
     /// already, over every river on the way.
     roads: Vec<(Line, f64, bool)>,
     tract: TractId,
     sky: Sky,
+    /// What a metre along one of the roads out costs beside one through the lanes.
+    ride: f64,
 }
 
 impl Ages<'_> {
-    pub fn grow(&self, heart: &Heart, past: &Past, yards: &[Yard]) -> Grown {
-        let empty = Grown { streets: Vec::new(), kept: Vec::new(), reach_m: 0.0 };
+    pub fn grow(&self, heart: &Heart, past: &Past, yards: &[Yard]) -> Grown { self.grow_with(heart, past, yards, None) }
+
+    /// The same with shops and offices that have a house of their own.
+    pub fn grow_with(&self, heart: &Heart, past: &Past, yards: &[Yard], wanted: Option<&premises::Wanted>) -> Grown {
+        let empty = Grown { streets: Vec::new(), kept: Vec::new(), premises: Vec::new(), bridges: Vec::new(), reach_m: 0.0 };
         let Some(tract) = self.land.tract_at(heart.at) else { return empty };
-        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), roads: Vec::new(), tract, sky: Sky::of(&self.land.tracts[tract]) };
+        let mut t = Town { a: self, heart, laid: Vec::new(), near: Drawer::default(), rows: Vec::new(), shut: heart.kept.clone(), kept: Vec::new(), premises: Vec::new(), crossed: Vec::new(), bridges: Vec::new(), roads: Vec::new(), tract, ride: 1.0, sky: Sky::of(&self.land.tracts[tract]) };
         let mut yards: Vec<(usize, Yard)> = yards.iter().copied().enumerate().collect();
         yards.sort_by_key(|y| (y.1.year, y.0));
         let mut yards = yards.into_iter().peekable();
         let mut before = past.from;
         t.begin(past);
         for year in steps(past.from, past.to) {
-            t.age(past, before, year);
+            t.age(past, before, year, wanted);
             while let Some((n, y)) = yards.next_if(|y| y.1.year <= year) { t.stake(n, &y); }
             before = year;
         }
@@ -155,13 +167,21 @@ impl Ages<'_> {
             .filter(|(l, r)| !r.houses.is_empty() || r.plan == StreetPlan::Market || (r.plan == StreetPlan::OldRoad && l.around.lo.far(self_at) < reach_m))
             .map(|(l, r)| FirstStreet { line: l.line, plan: r.plan, half_m: l.half_m as f32, deep_m: l.deep_m as f32, saves: r.saves as f32, laid: r.laid, houses: r.houses })
             .collect();
-        Grown { streets, kept: t.kept, reach_m }
+        // Nobody keeps up a bridge to where no house was built after all.
+        const BESIDE_IT_M: f64 = 40.0;
+        let streets: Vec<FirstStreet> = streets;
+        let leads = |b: &Line| b.0.last().is_some_and(|to| streets.iter().any(|s| s.line.nearest_within(*to, BESIDE_IT_M).is_some()));
+        let bridges = t.bridges.iter().filter(|b| leads(b)).cloned().collect();
+        Grown { bridges, streets, kept: t.kept, premises: t.premises, reach_m }
     }
 
     fn homes(&self, year: i32, tract: TractId, sky: &Sky, close: bool) -> Vec<Home> {
         self.known.at(year).map_or_else(Vec::new, |(y, hours)| homes::of_old(self.all, hours, *y, &self.land.tracts[tract], sky, close, self.g))
     }
 }
+
+/// The middle of a street.
+fn heart_of(l: &Laid) -> Spot { l.line.at(l.line.length_m() / 2.0).map_or(l.around.lo, |m| m.0) }
 
 /// Which way two directions lie apart, 0 to PI.
 fn apart(a: f64, b: f64) -> f64 { let d = (a - b).rem_euclid(maths::TAU); d.min(maths::TAU - d) }
@@ -171,7 +191,6 @@ impl Town<'_> {
     fn rooms(&self) -> f64 { self.rows.iter().flat_map(|r| &r.houses).map(|h| homes::rooms_in(self.a.all, h.build, h.storeys) * h.count as f64).sum() }
     fn slope(&self, at: Spot) -> f64 { self.a.land.under(at).map_or(0.0, |u| u.slope as f64) }
 
-    /// So far from the middle that this share of its rooms lies nearer.
     /// How far it would reach if its plots, streets and yards lay in a round about its middle, two
     /// parts of every three taken.
     fn round_m(&self) -> f64 {
@@ -180,6 +199,18 @@ impl Town<'_> {
         maths::sqrt(1.5 * (streets + yards) / maths::PI)
     }
 
+    /// How far it is to the market, in metres walked. A town that rides goes along its main roads
+    /// faster than through its lanes: horse buses, trams and later the buses run there. So ground
+    /// near such a road is nearer than it looks on a map, and the town reaches out along it.
+    fn way_m(&self, at: Spot) -> f64 {
+        let middle = self.heart.at;
+        let straight = at.far(middle);
+        if self.ride >= 0.999 { return straight; }
+        let by_road = |l: &Line| l.nearest_within(at, straight).map(|(_, along, off)| off + self.ride * (l.0[0].far(middle) + along));
+        self.roads.iter().filter_map(|r| by_road(&r.0)).fold(straight, f64::min)
+    }
+
+    /// So far from the middle that this share of its rooms lies nearer.
     fn reach_m(&self, share: f64) -> f64 {
         let mut all: Vec<(f64, f64)> = self
             .laid
@@ -200,9 +231,10 @@ impl Town<'_> {
     fn enter(&mut self, line: Line, plan: StreetPlan, half_m: f64, deep_m: f64, front_m: f64, year: i32) {
         let slope = line.at(line.length_m() / 2.0).map_or(0.0, |m| self.slope(m.0));
         let laid = Laid::new(line, half_m, deep_m);
+        let way_m = self.way_m(heart_of(&laid));
         self.near.put(&laid, self.laid.len());
         self.laid.push(laid);
-        self.rows.push(Row { plan, front_m, used_m: 0.0, saves: 0.0, houses: Vec::new(), spent_m: f64::INFINITY, laid: year, slope });
+        self.rows.push(Row { plan, front_m, used_m: 0.0, saves: 0.0, houses: Vec::new(), spent_m: f64::INFINITY, laid: year, slope, way_m });
     }
 
     // ------------------------------------------------------------ the first streets
@@ -308,26 +340,82 @@ impl Town<'_> {
         true
     }
 
+    /// A town that has come to the bank of a river, or to a railway, goes on beyond it: a street that
+    /// ends near by is led across, and becomes a road on the other side with houses along it. False
+    /// if there is no place for it, or no need of another.
+    fn go_across(&mut self, reach_m: f64, people: f64, year: i32, luck: Chance) -> bool {
+        /// No street is led further than this to the bank.
+        const FROM_M: f64 = 240.0;
+        let g = self.a.g;
+        let (apart_m, widest_m) = (g.get(&BRIDGES_APART_M), g.get(&BRIDGE_MOST_M));
+        if people < g.get(&BRIDGE_PEOPLE) { return false; }
+        let (land, middle) = (self.a.land, self.heart.at);
+        let wet = |s: Spot| land.under(s).is_none_or(|u| u.wet != land::Wet::Dry || u.slope > 0.16);
+        // A street, where on it, which way across, the near edge of what is crossed and the far one.
+        let mut best: Option<(f64, usize, Spot, f64, Spot, Spot, bool)> = None;
+        for (i, l) in self.laid.iter().enumerate() {
+            let long = l.line.length_m();
+            for m in [0.0, long * 0.5, long] {
+                let Some((s, _)) = l.line.at(m) else { continue };
+                if s.far(middle) > reach_m { continue; }
+                let river = land.river_from(s).filter(|r| r.1 < FROM_M).map(|r| (&land.reaches[r.0].line, land.reaches[r.0].bed_m() as f64 / 2.0, true)).filter(|r| r.1 * 2.0 <= widest_m);
+                let rails = self.heart.barriers.iter().map(|b| (&b.line, b.half_m, false));
+                for (line, half, by_bridge) in river.into_iter().chain(rails) {
+                    let Some((on, _, far)) = line.nearest_within(s, FROM_M + half) else { continue };
+                    if far < half + 4.0 || self.crossed.iter().any(|c| c.far(on) < apart_m) { continue; }
+                    let way = layout::angle_to(s, on);
+                    let (near, beyond) = (on.step(way, -half - 5.0), on.step(way, half + if by_bridge { 14.0 } else { 6.0 }));
+                    if [0.0, 40.0, 90.0, 140.0].iter().any(|m| wet(beyond.step(way, *m))) { continue; }
+                    let worth = beyond.far(middle) + far * 1.5 + luck.why("where to go across").nth(i as i64).between(0.0, 60.0);
+                    if best.as_ref().is_none_or(|b| worth < b.0) && self.room().may_lie(Some(i), Line(vec![s, near]), &Wanted { plan: StreetPlan::OldRoad, long_m: s.far(near), half_m: StreetPlan::OldRoad.half_m() as f64, deep_m: 30.0, front_m: 0.0 }).is_none_or(|f| f.line.length_m() > s.far(near) - 16.0) {
+                        best = Some((worth, i, s, way, near, beyond, by_bridge));
+                    }
+                }
+            }
+        }
+        let Some((_, i, s, way, near, beyond, by_bridge)) = best else { return false };
+        let far_m = 300.0 + reach_m;
+        let Some(road) = layout::road(land, beyond, way, far_m, STREET_LEAST_M.value, luck.why("the road beyond")) else { self.crossed.push(near); return true };
+        let plan = StreetPlan::OldRoad;
+        let wanted = Wanted { plan, long_m: s.far(near), half_m: plan.half_m() as f64, deep_m: 30.0, front_m: 0.0 };
+        if s.far(near) > STREET_LEAST_M.value * 0.8 {
+            if let Some(f) = self.room().may_lie(Some(i), Line(vec![s, near]), &wanted) { self.enter(f.line, plan, wanted.half_m, 30.0, f.front_m, year); }
+        }
+        self.crossed.push(near);
+        if by_bridge { self.bridges.push(Line(vec![if s.far(near) < 45.0 { s } else { near.step(way, -12.0) }, beyond.step(way, 12.0)])); }
+        // Its first houses stand there at once, however far the arms of the town reach by now.
+        self.roads.push((road, 0.0, false));
+        let n = self.roads.len() - 1;
+        self.along_the_road(n, 1.0, year);
+        true
+    }
+
     // ------------------------------------------------------------ one age
 
-    fn age(&mut self, past: &Past, before: i32, year: i32) {
+    fn age(&mut self, past: &Past, before: i32, year: i32, wanted: Option<&premises::Wanted>) {
         let g = self.a.g;
         let village = !self.heart.market;
         let homes = self.a.homes(year - (past.behind)(year) as i32, self.tract, &self.sky, !village);
         if homes.is_empty() { return; }
         let rate = g.get(&cost::WAITING);
         let a_head = (past.rooms_a_head)(year);
-        let wanted = (past.people)(year) * a_head * (1.0 + g.get(&EMPTY_USUAL));
+        let rooms_wanted = (past.people)(year) * a_head * (1.0 + g.get(&EMPTY_USUAL));
         // An hour is worth an hour here: nothing has a price.
         let a_km = if self.heart.market { g.get(&TOWN_TRIPS) * 2.0 * g.get(&HOUR_WORTH) / g.get(&WALKS_KMH) / a_head * (past.pace)(year) } else { 0.0 };
-        let round_km = (maths::sqrt(wanted / g.get(&ROOMS_A_HA) / 100.0 / maths::PI)).max(self.reach_m(0.9) / 1000.0);
+        let round_km = (maths::sqrt(rooms_wanted / g.get(&ROOMS_A_HA) / 100.0 / maths::PI)).max(self.reach_m(0.9) / 1000.0);
         let far = a_km * round_km * g.get(&WINDS);
         let curve = Curve::of(&homes, rate, far, g.get(&FIELD_HOURS), g);
         let middle = self.heart.at;
         let custom = if village { 0.0 } else { g.get(&CUSTOM_HOURS) * maths::sqrt((past.people)(year)) };
-        let saves = |at: Spot| (far - a_km * at.far(middle) / 1000.0 * g.get(&WINDS)).max(0.0);
-        for (l, r) in self.laid.iter().zip(&mut self.rows) {
-            r.saves = l.line.at(l.line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
+        /// On the main roads of a town that rides, a metre costs so much of what one through its lanes
+        /// does, at the least.
+        const RIDE_LEAST: f64 = 0.68;
+        self.ride = if village { 1.0 } else { maths::pow((past.pace)(year), 0.6).max(RIDE_LEAST) };
+        let ways: Vec<f64> = self.laid.iter().map(|l| self.way_m(heart_of(l))).collect();
+        let saves = |way_m: f64| (far - a_km * way_m / 1000.0 * g.get(&WINDS)).max(0.0);
+        for (r, way_m) in self.rows.iter_mut().zip(ways) {
+            r.way_m = way_m;
+            r.saves = saves(way_m);
             // Whoever goes by there buys: shops pay for the ground in the middle, along the roads
             // most of all.
             let along = if matches!(r.plan, StreetPlan::Market | StreetPlan::OldRoad | StreetPlan::Quay) { 1.0 } else { 0.55 };
@@ -335,9 +423,10 @@ impl Town<'_> {
         }
         let luck = self.a.luck.why("an age").nth(year as i64);
         self.pull_down(&homes, &curve, rate, before, year, luck);
+        if let Some(w) = wanted { self.set_up(w, &homes, &curve, rate, before, year, luck); }
 
         let at_once = (past.at_once)(year).max(1.0);
-        let mut left = wanted - self.rooms();
+        let mut left = rooms_wanted - self.rooms();
         // Free plots from the middle outward.
         let mut order: Vec<usize> = (0..self.rows.len()).collect();
         order.sort_by(|a, b| self.rows[*b].saves.total_cmp(&self.rows[*a].saves).then(a.cmp(b)));
@@ -345,6 +434,7 @@ impl Town<'_> {
             if left <= 0.0 { break; }
             left -= self.build(i, &homes, &curve, far, rate, at_once, before, year, left, luck);
         }
+        if !village { for _ in 0..3 { if !self.go_across(1000.0 * round_km + 250.0, (past.people)(year), year, luck) { break; } } }
         // Then new streets, until everybody has a room.
         let mut tries = 0i64;
         // Streets that send out no other in this age: what would be built there is too deep.
@@ -359,12 +449,12 @@ impl Town<'_> {
             // But no arm of houses reaches out much further than the town would if all its ground lay
             // round its middle, or it would be nothing but arms.
             let reach = if village { 1600.0 * round_km } else { (1100.0 * round_km + 260.0).min(round_now + 10.0) };
-            let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| s.0.far(middle)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| self.way_m(s.0)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((_, i)) = next.filter(|n| n.0 < reach) {
                 if self.along_the_road(i, if village { 0.7 } else { 1.0 }, year) {
                     shut.push(false);
                     let n = self.rows.len() - 1;
-                    self.rows[n].saves = self.laid[n].line.at(40.0).map_or(0.0, |m| saves(m.0));
+                    self.rows[n].saves = self.laid[n].line.at(40.0).map_or(0.0, |m| saves(self.way_m(m.0)));
                     left -= self.build(n, &homes, &curve, far, rate, at_once, before, year, left, luck);
                 }
                 continue;
@@ -372,13 +462,10 @@ impl Town<'_> {
             // Off the street nearest to the middle that has room beside it.
             /// No plot is shallower than this.
             const LEAST_DEEP_M: f64 = 25.0;
-            let Some(parent) = (0..self.rows.len()).filter(|i| self.rows[*i].spent_m > LEAST_DEEP_M + 0.1 && !shut[*i]).min_by(|a, b| {
-                let far = |i: usize| self.laid[i].around.lo.toward(self.laid[i].around.hi, 0.5).far(middle);
-                far(*a).total_cmp(&far(*b)).then(a.cmp(b))
-            }) else { break };
+            let Some(parent) = (0..self.rows.len()).filter(|i| self.rows[*i].spent_m > LEAST_DEEP_M + 0.1 && !shut[*i]).min_by(|a, b| self.rows[*a].way_m.total_cmp(&self.rows[*b].way_m).then(a.cmp(b))) else { break };
             let of_parent = self.a.luck.why("an estate").nth(parent as i64 * 1000 + year as i64);
             let edge = self.laid[parent].line.at(self.laid[parent].line.length_m() / 2.0).map_or(middle, |m| m.0);
-            let Some(home) = likely(&homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, g) else { break };
+            let Some(home) = likely(&homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, self.a.luck.why("the way of the town"), g) else { break };
             let count = (left / home.rooms as f64).clamp(2.0, (at_once * 1.5).max(2.0)) as u32;
             let wheels = (past.pace)(year) < 1.0 / g.get(&WHEELED);
             let plan = if village { StreetPlan::Lane } else { plan_for(g, wheels, &home, count, self.slope(edge), self.a.surveyed, of_parent) };
@@ -393,13 +480,13 @@ impl Town<'_> {
             let deep = home.deep_m().min(75.0);
             if deep >= self.rows[parent].spent_m { shut[parent] = true; continue; }
             let w = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m: deep, front_m: home.front_m() };
-            let near = |at: Spot| -at.far(middle);
+            let near = |at: Spot| -self.way_m(at);
             match self.room().branch(parent, &w, &near, 1500.0, luck) {
                 Some((_, f)) => {
                     self.enter(f.line, plan, w.half_m, deep, f.front_m, year);
                     shut.push(false);
                     let n = self.rows.len() - 1;
-                    self.rows[n].saves = self.laid[n].line.at(self.laid[n].line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
+                    self.rows[n].saves = saves(self.rows[n].way_m);
                     let own = if plan == StreetPlan::Lane { luck } else { of_parent };
                     left -= self.build_of(n, Some(home).filter(|_| plan != StreetPlan::Lane), &homes, &curve, far, rate, at_once, before, year, left, own);
                 }
@@ -420,6 +507,7 @@ impl Town<'_> {
         let all = self.a.all;
         let years = (year - before).max(1) as f64;
         let latest = self.a.day.year();
+        let habit = self.a.luck.why("the way of the town");
         for (i, r) in self.rows.iter_mut().enumerate() {
             let luck = luck.why("what goes").nth(i as i64);
             let room = (curve.edge_room as f64 + r.saves) * let_out;
@@ -442,7 +530,7 @@ impl Town<'_> {
             r.houses.retain(|h| h.count > 0);
             if ground <= 0.0 { continue; }
             let luck = luck.why("a whole piece of the street");
-            let Some(new) = likely(homes, curve, r.saves, r.slope, rate, luck, g) else { continue };
+            let Some(new) = likely(homes, curve, r.saves, r.slope, rate, luck, habit, g) else { continue };
             let (is, was) = ((room - new.a_year(rate)) * new.rooms as f64 / new.plot_m2 as f64, (brings / ground).max(1e-6));
             if is <= was { continue; }
             let pieces = ANEW * years * (is / was).min(4.0) * r.front_m / new.front_m();
@@ -460,7 +548,7 @@ impl Town<'_> {
                 if freed < new.front_m() * 0.8 { break; }
                 let built = (year - (luck.why("in which year").nth(k).unit() * years) as i32).min(latest);
                 r.used_m += new.front_m();
-                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, owner: Party::Nobody });
+                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, owner: Party::Nobody, worn: [0; 2] });
             }
         }
     }
@@ -476,12 +564,13 @@ impl Town<'_> {
         let holds = self.rows[i].holds(far, self.laid[i].deep_m);
         let (saves, slope, deep) = (self.rows[i].saves, self.rows[i].slope, self.laid[i].deep_m);
         let luck = luck.why("the houses of a street").nth(i as i64);
+        let habit = self.a.luck.why("the way of the town");
         let mut put = 0.0;
         for k in 0..200i64 {
             let free = holds - self.rows[i].used_m;
             if put >= left { break; }
             let luck = luck.nth(k);
-            let Some(home) = alike.or_else(|| likely(homes, curve, saves, slope, rate, luck, g)) else { break };
+            let Some(home) = alike.or_else(|| likely(homes, curve, saves, slope, rate, luck, habit, g)) else { break };
             // A street laid out for cottages has no room behind them for a block of flats.
             let home = if home.plot_m2 as f64 / home.front_m() > deep * 1.6 { homes.iter().filter(|h| h.plot_m2 as f64 / h.front_m() <= deep * 1.6).min_by(|a, b| (a.a_year(rate)).total_cmp(&b.a_year(rate))).copied().unwrap_or(home) } else { home };
             let fits = (free / home.front_m()).floor();
@@ -490,7 +579,7 @@ impl Town<'_> {
             let n = go.round().max(1.0).min(fits).min(((left - put) / home.rooms as f64).ceil());
             if n < 1.0 { break; }
             let built = (year - (luck.why("in which year").unit() * (year - before) as f64) as i32).min(self.a.day.year());
-            let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: n as u32, empty: 0, owner: Party::Nobody };
+            let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: n as u32, empty: 0, owner: Party::Nobody, worn: [0; 2] };
             let row = &mut self.rows[i];
             row.used_m += n * home.front_m();
             match row.houses.iter_mut().find(|h| h.build == houses.build && h.built == built && h.storeys == houses.storeys && h.material == houses.material) {
@@ -560,7 +649,14 @@ impl Town<'_> {
             if best.is_some() { break; }
         }
         let Some((_, edge, gate)) = best else { return };
-        for (i, m) in self.room().takes_front(&edge) {
+        self.clear(&edge);
+        self.shut.push(edge.clone());
+        self.kept.push((n, OldYard { what: y.what, built: y.year, edge, gate }));
+    }
+
+    /// Takes away the houses that stood where an outline is staked, and with them their front.
+    fn clear(&mut self, edge: &Ring) {
+        for (i, m) in self.room().takes_front(edge) {
             let r = &mut self.rows[i];
             r.front_m = (r.front_m - m).max(0.0);
             // Whoever lived there has gone. The newest come down last.
@@ -571,23 +667,121 @@ impl Town<'_> {
                 if h.count == 0 { r.houses.remove(0); }
             }
         }
-        self.shut.push(edge.clone());
-        self.kept.push((n, OldYard { what: y.what, built: y.year, edge, gate }));
+    }
+
+    // ------------------------------------------------------------ shops and offices
+
+    /// Houses for clerks and counters go up where the ground is worth most, until there is floor
+    /// for all of them. The next age finds the dearest corners taken and goes a little further out,
+    /// and now and then puts something larger in the place of what its grandfathers built.
+    #[allow(clippy::too_many_arguments)]
+    fn set_up(&mut self, w: &premises::Wanted, homes: &[Home], curve: &Curve, rate: f64, before: i32, year: i32, luck: Chance) {
+        /// Years after which such a house is as good as worn out for its trade.
+        const SERVES_YEARS: f64 = 85.0;
+        /// Of the places along a street that would do, those that nobody would sell.
+        const NOT_FOR_SALE: f64 = 0.22;
+        /// Metres of its foot, each way, for each storey.
+        const FOOT_M: f64 = 2.5;
+        /// No deeper than daylight and the plots of a block allow, in metres.
+        const DEEPEST_M: f64 = 46.0;
+        let g = self.a.g;
+        let known_by = year - (w.behind)(year) as i32;
+        let Some((_, hours)) = self.a.known.at(known_by) else { return };
+        let kinds = premises::known(self.a.all, hours, known_by, rate, g);
+        let (floor, at_once) = ((w.floor)(year), (w.at_once)(year));
+        let is_shop = |all: &Catalogue, b: BuildId| all.builds.get(b).is_some_and(|b| b.kind == facts::BuildKind::Shop);
+        let luck = luck.why("shops and offices");
+        let when = |luck: Chance| (year - (luck.why("in which year").unit() * (year - before) as f64) as i32).min(self.a.day.year());
+        // What the best house of flats would leave for the ground there. Whoever wants it for desks has
+        // to give more.
+        let let_out = 1.0 - g.get(&EMPTY_USUAL);
+        let ground = |saves: f64| homes.iter().map(|h| ((curve.edge_room as f64 + saves) * let_out - h.a_year(rate)) * h.rooms as f64 / h.plot_m2 as f64).fold(curve.edge(), f64::max);
+        let saves_at = |t: &Self, at: Spot| t.laid.iter().zip(&t.rows).filter(|(l, _)| l.around.grown(80.0).holds(at)).map(|(_, r)| r.saves).fold(0.0, f64::max);
+        for k in 0..self.premises.len() {
+            let p = &self.premises[k];
+            let luck = luck.why("anew").nth(k as i64);
+            if !luck.happens(((year - before) as f64 / SERVES_YEARS * maths::ease(25.0, 90.0, (year - p.built) as f64)).min(1.0)) { continue; }
+            let Some(kind) = premises::best(&kinds, is_shop(self.a.all, p.what), ground(saves_at(self, p.gate)), luck, g) else { continue };
+            let new = p.edge.area_m2() / kind.plot_m2(1.0);
+            // Nobody pulls down what holds as much as the new one would.
+            if new < p.floor_m2 * 1.25 { continue; }
+            let built = when(luck);
+            let p = &mut self.premises[k];
+            (p.what, p.built, p.storeys, p.floor_m2) = (kind.build, built, kind.storeys.min(255) as u8, new);
+        }
+        let mut order: Vec<usize> = (0..self.rows.len()).filter(|i| self.rows[*i].plan != StreetPlan::Quay).collect();
+        order.sort_by(|a, b| self.rows[*b].saves.total_cmp(&self.rows[*a].saves).then(a.cmp(b)));
+        // Shops first: whoever sells to those who go by gives more for the corner than a clerk.
+        for shop in [true, false] {
+            let n = shop as usize;
+            let mut left = floor[n] - self.premises.iter().filter(|p| is_shop(self.a.all, p.what) == shop).map(|p| p.floor_m2).sum::<f64>();
+            let mut count = 0i64;
+            'streets: for i in order.iter().copied() {
+                let long = self.laid[i].line.length_m();
+                let rent = ground(self.rows[i].saves);
+                let mut m = 4.0;
+                while m < long - 8.0 {
+                    let mut step = 14.0f64;
+                    for side in [1.0, -1.0] {
+                        if left <= at_once[n] * 0.2 { break 'streets; }
+                        let luck = luck.nth(i as i64 * 4096 + count + if shop { 1 << 40 } else { 0 });
+                        count += 1;
+                        if luck.why("not for sale").happens(NOT_FOR_SALE) { continue; }
+                        let Some(kind) = premises::best(&kinds, shop, rent, luck, g) else { break 'streets };
+                        // What goes up high needs a foot as broad: frames, stairs and lifts for a few
+                        // rooms on each floor are not worth their cost.
+                        let foot = maths::pow(FOOT_M * kind.storeys as f64, 2.0);
+                        let mut m2 = kind.plot_m2((at_once[n] * luck.why("how large").around(1.0, 0.6)).min(left * 1.2)).max(foot);
+                        // Where there is no room for all of it, for as much as there is.
+                        for _ in 0..4 {
+                            let deep = maths::sqrt(m2 * 0.9).clamp(14.0, DEEPEST_M);
+                            if m2 < foot * 0.5 { break; }
+                            let along = (m2 / deep).clamp(20.0, 95.0);
+                            let at = m + along / 2.0;
+                            if at + along / 2.0 < long - 3.0 {
+                                if let Some((edge, gate)) = self.room().beside(i, at, side, along, deep) {
+                                    let floor = along * deep / kind.plot_m2(1.0);
+                                    self.clear(&edge);
+                                    self.shut.push(edge.clone());
+                                    self.premises.push(Premises { what: kind.build, built: when(luck), edge, gate, storeys: kind.storeys.min(255) as u8, floor_m2: floor });
+                                    left -= floor;
+                                    step = step.max(along + 3.0);
+                                    break;
+                                }
+                            }
+                            m2 *= 0.7;
+                        }
+                    }
+                    m += step;
+                }
+            }
+        }
     }
 }
 
 /// The house that somebody would most likely have built there.
-fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, g: &Givens) -> Option<Home> {
+#[allow(clippy::too_many_arguments)]
+fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, habit: Chance, g: &Givens) -> Option<Home> {
     let let_out = 1.0 - g.get(&EMPTY_USUAL);
     let room = (curve.edge_room as f64 + saves) * let_out;
-    let mut best: Option<(f64, Home)> = None;
-    for (i, h) in homes.iter().enumerate() {
-        // Whoever built it reckoned a little differently from the next.
-        let a_year = h.a_year(rate) * luck.why("how they reckoned").nth(i as i64).around(1.0, g.get(&DIFFER));
+    let worth = |h: &Home, times: f64| {
         let steep = if slope > h.steepest as f64 { 0.3 * room } else { 0.0 };
-        let leaves = (room - a_year - steep) * h.rooms as f64 / h.plot_m2 as f64;
+        let gain = room - h.a_year(rate) * times - steep;
         // Where nothing is left over anywhere, what costs least is built.
-        let worth = if leaves > 0.0 { leaves } else { (room - a_year - steep) * 1.0e-3 };
+        if gain > 0.0 { gain * h.rooms as f64 / h.plot_m2 as f64 } else { gain * 1.0e-3 }
+    };
+    // A town has a way of building: its masons have their hand in with brick, or its carpenters with
+    // frames, and to have anything else put up costs more than the sum says. So whoever built it
+    // reckoned mostly like his neighbours, about the kind of house, and one of planks does not
+    // stand by itself among a thousand of brick. How many storeys it got was the ground's to say:
+    // chance alone would set a house of four storeys among the cottages at the last field.
+    let differ = |of: Chance, kind: BuildId, share: f64| of.why("how they reckoned").nth(kind.index() as i64).around(1.0, g.get(&DIFFER) * share);
+    let mut best: Option<(f64, Home)> = None;
+    for of_a_kind in homes.chunk_by(|a, b| a.build == b.build) {
+        let Some(h) = of_a_kind.iter().max_by(|a, b| worth(a, 1.0).total_cmp(&worth(b, 1.0))) else { continue };
+        // A company keeps to no custom of the town.
+        let custom = if h.rooms as f64 >= g.get(&COMPANY_ROOMS) { 1.0 } else { differ(habit, h.build, g.get(&TOWNS_WAY)) };
+        let worth = worth(h, custom * differ(luck, h.build, g.get(&OWN_WAY)));
         if best.is_none_or(|b| worth > b.0) { best = Some((worth, *h)); }
     }
     best.map(|b| b.1)

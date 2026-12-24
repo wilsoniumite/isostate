@@ -15,7 +15,7 @@
 //! * Stopping one wall short: what turns out dearer is shared by the lender and by whoever
 //!   it is built for.
 
-use crate::bill::{self, Stage, UNIT, put};
+use crate::bill::{self, CRUMB, Stage, UNIT, put};
 use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
 use crate::ground::{Ground, Stake};
 use crate::{given, prices};
@@ -118,6 +118,9 @@ pub struct Project {
     pub rested: Vec<(TradeId, f64)>,
     pub jobs: Vec<Job>,
     pub made_of: Vec<(String, Option<MaterialId>)>,
+    /// What parts of it would rather be of, how much, and what one is worth to it. Nobody has
+    /// that for sale, so it goes up without; but it asks for it.
+    pub rather: Vec<(GoodId, f64, f64)>,
 
     pub ground: Ground,
     pub stakes: Vec<Stake>,
@@ -159,6 +162,9 @@ pub struct Project {
     /// Its line on the board has to be written again tonight.
     pub fresh: bool,
 }
+
+/// A day of a week: for less work than that nobody comes.
+const LEAST_WEEKS: f64 = 0.2;
 
 impl Project {
     pub fn party(&self) -> Party { Party::Project(self.id) }
@@ -206,10 +212,11 @@ impl Project {
                 let all = stage.goods.iter().map(|g| (g, true)).chain(stage.wear.iter().map(|g| (g, false)));
                 for ((g, n), holds_up) in all {
                     let at = out.iter().position(|o| o.good == *g).unwrap_or_else(|| {
-                        out.push(Need { good: *g, soon: [0.0; 4], holds_up });
+                        out.push(Need { good: *g, soon: [0.0; 4], whole: *n, weeks_each: stage.weeks / n.max(UNIT), holds_up });
                         out.len() - 1
                     });
                     out[at].soon[i] += n * share;
+                    out[at].whole = out[at].whole.min(*n);
                     out[at].holds_up |= holds_up;
                 }
             }
@@ -256,7 +263,7 @@ impl Project {
     /// Everything still to be paid, whatever has been spent already.
     pub fn still_to_pay(&self, look: &Look) -> f64 {
         let ground = if self.ground.is_had { 0.0 } else { self.ground.pays };
-        ground + self.takes(look, f64::MAX)
+        ground + self.takes(look, f64::MAX) + self.arrears(look)
     }
 
     /// The yearly return on what is still to be paid. The nearer the end, the more of it:
@@ -340,15 +347,15 @@ impl Project {
                     self.ask_for_purse(look.day, tray);
                 }
             }
+            Phase::Gathering if self.ground.elsewhere.is_some() => {
+                if look.day > self.asked { if let Some(why) = self.ground.elsewhere.take() { self.find_elsewhere(look, tray, why); } }
+            }
             Phase::Gathering => {
                 if look.turn(self.key, 365, "read the plan again") { self.read_again(look, tray); }
                 if self.over.is_none() { self.gather(look, tray); }
             }
             Phase::Court { until } => {
-                if look.day >= until || self.ground.may_force {
-                    self.ground.forced = true;
-                    self.go_to_the_ground(look, tray);
-                }
+                if look.day >= until || self.ground.may_force { self.after_the_court(look, tray); }
             }
             Phase::Staking => self.stake_again(look, tray),
             Phase::Rising | Phase::Stopped => {
@@ -366,12 +373,36 @@ impl Project {
         if look.day - self.asked < 2 { return; }
         // It adds up its bill on the days on which it could do something about it.
         if !self.is_weekday(look.day) && !self.is_loan_day(look) { return; }
+        // What can be made in one way only, of something that nobody has, is ordered before anybody
+        // breaks ground. The walls would stand in the rain until somebody makes it.
+        let nowhere = self.nowhere(look);
+        if let Some((good, ..)) = nowhere.first() {
+            if look.day.years_since(self.since) > look.given(&given::ORDER_WAITS) {
+                self.over = Some(Over::GivenUp(Said::new("building.stopped.no_good").with(Arg::Good(*good))));
+                return;
+            }
+            self.why = Some(Said::new("building.stopped.no_good").with(Arg::Good(*good)));
+            let coin = look.books.can_pay(purse).to_f64();
+            if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
+            return;
+        }
+        self.why = None;
         let needs = self.to_begin(look);
         if look.books.can_pay(purse).to_f64() >= needs * 0.99 {
             self.go_to_the_ground(look, tray);
         } else {
             self.borrow(look, tray, needs - look.books.can_pay(purse).to_f64());
         }
+    }
+
+    /// Goods without which the work would stop and that nobody here sells, brings or could soon make:
+    /// how much of each, and what one would cost.
+    fn nowhere(&self, look: &Look) -> Vec<(GoodId, f64, f64)> {
+        let mut out: Vec<(GoodId, f64)> = Vec::new();
+        for (g, n) in self.stages.iter().flat_map(|s| &s.goods) {
+            if !cost::is_to_be_had(look, self.town, *g) { put(&mut out, *g, *n); }
+        }
+        out.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES))))).collect()
     }
 
     fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {
@@ -381,8 +412,23 @@ impl Project {
         let covered = look.given(&given::COVERED);
         let soon = [now.max(ahead(covered * 0.5)), now.max(ahead(covered)), now.max(ahead(covered * 2.0))];
         let (kind, pledge) = self.loan();
-        let top = self.bears_a_year(look);
-        buying::coin(look, tray, &by, kind, pledge, soon, top, self.pays_back_in(look));
+        let days = self.pays_back_in(look);
+        let top = self.bears_a_year(look).min(self.gives_for_coin(look, kind, soon[1], days));
+        buying::coin(look, tray, &by, kind, pledge, soon, top, days);
+    }
+
+    /// The dearest loan it would take, which is another thing than the dearest it could bear.
+    /// Whoever builds asks round what others lend at, and gives that, a little more for not having
+    /// to haggle, and what a week of standing still would cost, spread over the years of the
+    /// loan. By next week some other lender may have coin.
+    fn gives_for_coin(&self, look: &Look, kind: LoanKind, coin: f64, days: i32) -> f64 {
+        let ware = look.facts.ware(Ware::Loan(kind));
+        let others = cost::lends_at(look, self.town, kind);
+        let seen = self.habit.expects(&look.board.seen(self.town, ware), others.map(Price::from_f64)).map(Price::to_f64);
+        // Where nobody lends and nobody ever did, what people ask for waiting.
+        let usual = seen.into_iter().chain(others).reduce(f64::min).unwrap_or_else(|| self.patience());
+        let years = (days as f64 / 365.0).max(1.0);
+        usual * (1.0 + look.given(&given::HAGGLES)) + self.week_lost(look) / (coin.max(1.0) * years)
     }
 
     /// Days until it could have paid back all of it: the building and the years in which
@@ -411,6 +457,11 @@ impl Project {
     pub(crate) fn debts(&self, look: &Look) -> f64 {
         look.books.owes(self.party()).into_iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum()
     }
+
+    /// What it owes its lenders since the last days on which they were to be paid. The books take
+    /// that out of its purse before it can buy a nail, so whoever gives coin to go on has to give
+    /// this too.
+    fn arrears(&self, look: &Look) -> f64 { look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d).behind.to_f64()).sum() }
 
     /// Interest and repayment, by the promises that stand.
     fn debts_a_week(&self, look: &Look) -> f64 {
@@ -452,9 +503,11 @@ impl Project {
     }
 
     /// Weeks of work that the goods in the yard allow, up to so many: through the stages in
-    /// their order, as far as the first good that gives out.
-    fn yard_allows(&self, look: &Look, weeks: f64) -> f64 {
-        let Some(yard) = self.yard else { return 0.0 };
+    /// their order, as far as the first good that gives out. Which one that is, and whether the
+    /// stage at hand can be finished before it does.
+    fn yard_allows(&self, look: &Look, weeks: f64) -> (f64, Option<GoodId>, bool) {
+        let Some(yard) = self.yard else { return (0.0, None, false) };
+        let (mut gives_out, mut finishes, mut first) = (None, false, true);
         let mut has: Vec<(GoodId, f64)> = Vec::new();
         let mut allows = 0.0;
         for stage in self.stages.iter().filter(|s| !s.is_done()) {
@@ -463,14 +516,15 @@ impl Project {
             for (g, n) in &stage.goods {
                 if !has.iter().any(|h| h.0 == *g) { has.push((*g, look.books.has(yard, *g).to_f64())); }
                 // Less than can be sold is nobody's reason to stand still.
-                let there = has.iter().find(|h| h.0 == *g).map_or(0.0, |h| h.1.max(0.0)) + UNIT;
-                share = share.min(there / (n * rest));
+                let there = has.iter().find(|h| h.0 == *g).map_or(0.0, |h| h.1.max(0.0)) + UNIT.max(n * CRUMB);
+                if there / (n * rest) < share { (share, gives_out) = (there / (n * rest), Some(*g)); }
             }
             for (g, n) in &stage.goods { put(&mut has, *g, -n * rest * share); }
             allows += stage.weeks * rest * share;
+            if std::mem::take(&mut first) { finishes = share >= 1.0; }
             if share < 1.0 || allows >= weeks { break; }
         }
-        allows.min(weeks)
+        (allows.min(weeks), gives_out, finishes)
     }
 
     /// The kind of loan it can ask for, and against what.
@@ -494,20 +548,30 @@ impl Project {
         if self.is_weekday(look.day) { self.look_at_machines(look); }
         let has = look.books.can_pay(purse).to_f64();
         let wages = self.wages_a_week();
-        // Wages for a fortnight and debts for a month are spoken for.
-        let free = (has - 2.0 * wages - 4.0 * self.debts).max(0.0);
-        let lost = self.week_lost(look);
+        // Wages for a fortnight and debts for a month are spoken for. But whoever can finish with what
+        // he has does so before he pays his lender, who gets nothing from a line that is not open.
+        let lender = if has >= self.still_to_pay(look) * 0.99 { 0.0 } else { 4.0 * self.debts };
+        let free = (has - 2.0 * wages - lender).max(0.0);
+        // A week of standing still costs so much, and whoever has waited long in vain has to expect
+        // to wait as long again. So a price that has risen for good is refused for some weeks and
+        // then paid.
+        let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
+        let lost = self.week_lost(look) * waited;
 
         if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(), free, lost); }
+        if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
-        let weeks = self.yard_allows(look, 1.5);
-        if weeks > 0.2 && free > 0.0 {
+        let (weeks, _, finishes) = self.yard_allows(look, 1.5);
+        // Nobody is taken on for less than a day's work, unless it is all there is left to do of
+        // the stage at hand. Were it left undone, nothing after it could begin.
+        if weeks > 0.0 && (weeks > LEAST_WEEKS || finishes) && free > 0.0 {
             let hours = prices::WEEK_DAYS;
-            let mut wants: Vec<(TradeId, f64)> = Vec::new();
+            let mut wants: Vec<(TradeId, f64, f64)> = Vec::new();
             for (t, h) in self.hours_soon(weeks) {
                 let hired: f64 = self.jobs.iter().filter(|j| j.trade == t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * hours;
-                wants.push((t, (h / weeks.max(1.0) - hired).max(0.0)));
+                let week = h / weeks.max(1.0);
+                wants.push((t, (week - hired).max(0.0), week));
             }
             self.make_shift(look, &mut wants);
             if let Some(by) = self.buyer() { buying::hands(look, tray, &by, &wants, free, lost, look.luck(self.key, "how long hired")); }
@@ -515,7 +579,7 @@ impl Project {
 
         let borrows = self.is_loan_day(look);
         if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
-            let short = self.takes(look, look.given(&given::RUNS_LOW)) - has;
+            let short = self.takes(look, look.given(&given::RUNS_LOW)) + self.arrears(look) - has;
             if short <= 0.0 { self.low_since = None; }
             if short > 0.0 && borrows { self.borrow(look, tray, short); }
             if short > 0.0 && self.is_weekday(look.day) { self.ask_the_owner(look, tray, purse, has); }
@@ -536,7 +600,9 @@ impl Project {
         if look.day - since < FORTNIGHT || self.plan.purse == purse { return; }
         let wanting = (self.still_to_pay(look) - has).max(0.0);
         let theirs = look.books.can_pay(self.plan.purse).share(look.given(&given::OWNER_SPARES));
-        let most = Coin::from_f64(wanting * look.given(&given::OWNERS_PUT)).min(theirs);
+        // The last crumb no lender troubles with, and half of a crumb every fortnight never ends.
+        let crumb = wanting <= self.bill * look.given(&given::DEARER);
+        let most = Coin::from_f64(wanting * if crumb { 1.0 } else { look.given(&given::OWNERS_PUT) }).min(theirs);
         if !most.is_some() { return; }
         tray.book(self.party(), tag::OWN, BookAct::Pay { from: self.plan.purse, to: purse, most, why: Why::Founded });
         self.low_since = Some(look.day + FORTNIGHT);
@@ -544,12 +610,12 @@ impl Project {
 
     /// Where a trade is not to be had, the hands that are most at hand do its work too, and
     /// need longer for it.
-    fn make_shift(&self, look: &Look, wants: &mut [(TradeId, f64)]) {
+    fn make_shift(&self, look: &Look, wants: &mut [(TradeId, f64, f64)]) {
         let there = |t: TradeId| prices::line(look, self.town, look.facts.ware(Ware::Hours(t))).is_some_and(|w| w.offered.is_some());
         let missing: f64 = wants.iter().filter(|w| !there(w.0)).map(|w| w.1).sum();
         if missing <= 0.0 { return; }
         let shift = look.given(&given::MAKESHIFT).max(0.05);
-        if let Some(w) = wants.iter_mut().filter(|w| there(w.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { w.1 += missing / shift; }
+        if let Some(w) = wants.iter_mut().filter(|w| there(w.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { (w.1, w.2) = (w.1 + missing / shift, w.2 + missing / shift); }
     }
 
     /// The week's work: as much of the stage at hand as goods and hours allow, and the
@@ -568,7 +634,7 @@ impl Project {
             for (g, n) in &stage.goods {
                 if !left.iter().any(|l| l.0 == *g) { left.push((*g, look.books.has(yard, *g).to_f64())); }
                 // The last half gram cannot be bought, and is not missed.
-                let there = left.iter().find(|l| l.0 == *g).map_or(0.0, |l| l.1.max(0.0)) + UNIT;
+                let there = left.iter().find(|l| l.0 == *g).map_or(0.0, |l| l.1.max(0.0)) + UNIT.max(n * CRUMB);
                 share = share.min(there / n);
             }
             let needs = stage.hours_now();
@@ -632,7 +698,7 @@ impl Project {
         let coin = self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
         let why = if coin < self.takes(look, 2.0) {
             Said::new("building.stopped.no_coin")
-        } else if let Some(g) = self.short_of(look) {
+        } else if let Some(g) = self.short_of(look).or_else(|| Some(self.yard_allows(look, 1.5)).filter(|a| a.0 <= LEAST_WEEKS).and_then(|a| a.1)) {
             Said::new("building.stopped.no_good").with(Arg::Good(g))
         } else {
             Said::new("building.stopped.no_hands")
@@ -673,16 +739,40 @@ impl Project {
     }
 
     /// Draws up again what is still to do, at the prices of today: what was begun in brick
-    /// may go on in stone.
+    /// may go on in stone. But not in what is no more to be had than the brick, and not in what
+    /// would cost more than the whole is worth: where a roof waits for timber and nobody within
+    /// reach has any, the only stuff that somebody sells may be gold. Then it waits.
     pub fn draw_again(&mut self, look: &Look) {
         let Some(drawn) = self.draw(look) else { return };
         if drawn.stages.len() != self.stages.len() { return; }
-        for (old, new) in self.stages.iter_mut().zip(drawn.stages) {
+        let (was, was_of) = (self.stages.clone(), self.made_of.clone());
+        self.made_of = drawn.made_of;
+        let mut others: Vec<usize> = Vec::new();
+        for (i, new) in drawn.stages.into_iter().enumerate() {
+            let old = &mut self.stages[i];
             if old.is_done() || old.name != new.name { continue; }
+            if new.goods.iter().any(|(g, _)| !old.goods.iter().any(|o| o.0 == *g)) { others.push(i); }
             *old = Stage { done: old.done, lacks: old.lacks, ..new };
         }
-        self.made_of = drawn.made_of;
+        let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth(look);
+        for i in others {
+            let had = |g: &GoodId| cost::is_to_be_had(look, self.town, *g);
+            if !too_dear && self.stages[i].goods.iter().all(|(g, _)| had(g)) { continue; }
+            let of = |list: &[(String, Option<MaterialId>)], name: &str| list.iter().find(|m| m.0 == name).map(|m| m.1);
+            if let Some(material) = of(&was_of, &was[i].name)
+                && let Some(m) = self.made_of.iter_mut().find(|m| m.0 == was[i].name) { m.1 = material; }
+            self.stages[i] = was[i].clone();
+        }
+        self.rather = drawn.rather;
         self.fresh = true;
+    }
+
+    /// Asks at the market for what it would rather be built of and nobody here sells. If somebody
+    /// has it after all, the rest of the plan is drawn up again with that.
+    fn ask_round(&mut self, look: &Look, tray: &mut Tray, free: f64) {
+        if self.rather.is_empty() || self.share_done() > 0.5 { return; }
+        if self.is_weekday(look.day) && self.rather.iter().any(|r| cost::is_to_be_had(look, self.town, r.0)) { return self.draw_again(look); }
+        if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &self.rather, free); }
     }
 
     /// Its whole bill as things stand today.

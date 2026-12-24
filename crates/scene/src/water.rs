@@ -15,6 +15,11 @@ use land::{Land, Reach, ReachEnd};
 /// How far below its banks a river stands, in metres.
 const FREEBOARD_M: f64 = 0.5;
 
+/// So high above the sea or a lake the land has to be for a river in it to be all its own.
+pub(crate) const SHELVES_M: f64 = 4.0;
+/// A river keeps its mouth open to this depth at the least.
+const BAR_M: f64 = 1.1;
+
 /// By the size of a patch: the least width of a river worth drawing in it; half the width
 /// that every river has there at least, or it would be too thin to see; and how fine the
 /// ground beside it has to be, so that a corner of it lies in the water at every turn.
@@ -30,8 +35,11 @@ pub(crate) struct Course {
     /// How high the water stands at each spot of the line.
     pub level: Vec<f64>,
     deep: f64,
-    /// The level of the lake or sea it runs into.
+    /// The level of the lake or sea it runs into, and whether that is a lake.
     pub into: Option<f64>,
+    pub into_lake: bool,
+    /// It lies out in that water from its first turn on, and none of it is a river's any more.
+    pub out_there: bool,
 }
 
 /// What a spot is to the nearest river.
@@ -55,8 +63,8 @@ pub(crate) fn half_m(r: &Reach, size: u8) -> f64 {
     (r.bed_m() as f64 / 2.0).max(LEAST_HALF_M[size.min(7) as usize])
 }
 
-/// Is it wide enough to be drawn in a patch of a size?
-pub(crate) fn is_drawn(r: &Reach, size: u8) -> bool { r.wide_m >= LEAST_WIDE_M[size.min(7) as usize] }
+/// Is it seen at all in a patch of a size?
+pub(crate) fn is_drawn(r: &Reach, size: u8) -> bool { r.wide_m >= LEAST_WIDE_M[size.min(7) as usize] && r.line.0.len() >= 2 }
 
 impl Courses {
     /// The rivers that come within `reach_m` of a box.
@@ -66,7 +74,7 @@ impl Courses {
         for (i, b) in relief.rivers.iter().enumerate() {
             let id = ReachId::new(i);
             let Some(r) = land.reaches.get(id) else { continue };
-            if !is_drawn(r, size) || r.line.0.len() < 2 || !b.meets(&wanted) { continue; }
+            if !is_drawn(r, size) || !b.meets(&wanted) { continue; }
             list.push(course(land, id, r, size));
         }
         let mut stretches = Vec::new();
@@ -106,12 +114,17 @@ impl Courses {
         const BANKS_M: f64 = 60.0;
         let Some(b) = self.bank(at).filter(|b| b.off < BANKS_M) else { return natural };
         let c = &self.list[b.course];
-        // Beyond its mouth the bed of the lake is as it was.
-        if c.into.is_some_and(|l| natural < l) { return natural; }
         if b.off <= 0.0 {
             let toward_middle = (-b.off / c.half).min(1.0);
-            return natural.min(b.level - 0.1 - c.deep * maths::sqrt(toward_middle));
+            // Inland its banks are steep under the water. Out in the bay it runs in a shallow bowl, or
+            // one would see the line of its bank go on across the sea.
+            let inland = c.into.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
+            return natural.min(b.level - maths::lerp(BAR_M, 0.1, inland) - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
         }
+        // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
+        // through the old shore, and none of that is left before it.
+        // But for the bar that would lie just under the water on either side, with surf on it.
+        if let Some(l) = c.into.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (c.half * 0.7 + 15.0)).max(0.0)); }
         let wide = 0.02 * b.off * b.off;
         natural.clamp(b.level + 0.2 - 0.12 * b.off - wide, b.level + 0.35 + 0.45 * b.off + wide)
     }
@@ -131,13 +144,11 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         basin(land, t as u32).filter(|b| high < b.level).map_or(high - FREEBOARD_M, |b| b.level)
     };
     let mut level: Vec<f64> = line.iter().map(|p| stands(*p)).collect();
-    let into = match r.ends {
-        ReachEnd::Sea => Some(0.0),
-        ReachEnd::Lake(l) => land.lakes.get(l).map(|l| l.level_m as f64),
-        _ => None,
-    };
-    let first = level.first().copied().unwrap_or(0.0);
-    let last = into.unwrap_or_else(|| level.last().copied().unwrap_or(0.0));
+    let into = into(land, r);
+    let last = into.map_or_else(|| level.last().copied().unwrap_or(0.0), |i| i.0);
+    // Out there it is as high as what it lies in from the start, or one would look under its edge.
+    let out_there = into.is_some_and(|i| lies_under(land, r, i.0));
+    let first = if out_there { last } else { level.first().copied().unwrap_or(0.0) };
     // It never climbs, and begins and ends as high as the stretches above and below it.
     let (lo, hi) = (last.min(first), first.max(last));
     let mut lowest = hi;
@@ -146,8 +157,27 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         *l = lowest;
     }
     if let Some(l) = level.last_mut() { *l = last; }
-    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into }
+    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
 }
+
+/// The level of the sea or the lake that a stretch runs into, and whether it is a lake. One that is
+/// followed by a stretch which lies under the water from its first turn on has come to its mouth, though the
+/// books say that it ends in a river.
+fn into(land: &Land, r: &Reach) -> Option<(f64, bool)> {
+    match r.ends {
+        ReachEnd::Sea => Some((0.0, false)),
+        ReachEnd::Lake(l) => land.lakes.get(l).map(|l| (l.level_m as f64, true)),
+        ReachEnd::River => {
+            let next = land.reaches.get(r.down?)?;
+            let (level, lake) = into(land, next)?;
+            lies_under(land, next, level).then_some((level, lake))
+        }
+        _ => None,
+    }
+}
+
+/// Whether a stretch lies under the water of a sea or a lake from its first turn on.
+fn lies_under(land: &Land, r: &Reach, level: f64) -> bool { r.line.0.iter().skip(1).all(|s| land.terrain.height_at(*s).is_some_and(|h| h < level)) }
 
 /// Every corner taken off once.
 fn rounder(line: &[[f64; 2]]) -> Vec<[f64; 2]> {

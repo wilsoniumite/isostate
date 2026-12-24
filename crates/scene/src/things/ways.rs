@@ -26,6 +26,9 @@ const WALLED_M: f64 = 46.0;
 /// How far beyond a patch a way is looked at: its banks and cuttings reach over the edge.
 pub(super) const REACH_M: f64 = 90.0;
 
+/// Of the half of a railway's ground, what its ballast takes.
+const BED: f64 = 0.76;
+
 /// Less sound than this, and grass has it.
 pub(super) const GROWN_OVER: f32 = 0.22;
 
@@ -60,6 +63,9 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     }
 }
 
+/// Half the width that a railway has at least in a patch of a size.
+pub(super) fn least_half_m(size: u8) -> f64 { if size < 3 { 0.0 } else { crate::ground::side_m(size) / 700.0 } }
+
 fn how(b: &Bench, here: &Here, id: LinkId) -> Laid {
     let sight = here.sight;
     let l = &sight.ways.links[id];
@@ -70,7 +76,7 @@ fn how(b: &Bench, here: &Here, id: LinkId) -> Laid {
     let mut half = half_way(sight, id);
     // From afar a line has to be told from a hedge.
     let side = (b.bounds.hi.x as f64 - b.bounds.lo.x as f64) / geo::CM_IN_M;
-    if b.detail == Detail::Far { half = half.max(side / if k.medium == Medium::Road { 900.0 } else { 700.0 }); }
+    if b.detail == Detail::Far { half = half.max(if k.medium == Medium::Road { side / 900.0 } else { least_half_m(b.size) }); }
     let near = b.detail == Detail::Near;
     Laid {
         ink,
@@ -138,6 +144,8 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
             let lies = b.detail == Detail::Far || (laid.medium != Medium::Canal && before.off.abs() < given::LIES_M.value as f32 && now.off.abs() < given::LIES_M.value as f32);
             if held || lock {
                 flat(b, laid, &mut run);
+                // What is laid on the land goes on over a bridge, as wide and in the same bend.
+                if matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct)) && laid.medium != Medium::Canal && b.detail != Detail::Far { decked(b, laid, &before, &now, course.steps_up(middle)); }
             } else if lies {
                 if run.is_empty() { run.push(before); }
                 run.push(now);
@@ -151,10 +159,28 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
     flat(b, laid, &mut run);
 }
 
+/// The bed of a way on its bridge, `over` the line of the way by as much as the bays stand out of it.
+fn decked(b: &mut Bench, laid: &Laid, from: &Section, to: &Section, over: f32) {
+    if !touches(b, &[from.at, to.at]) { return; }
+    let edge = |s: &Section, by: f64| s.at.step(s.angle + QUARTER, by);
+    let half = from.half.min(to.half) * 0.93;
+    let (la, lb) = (from.level + 0.12 + over, to.level + 0.12 + over);
+    let quad = [at_level(b, edge(from, half), la), at_level(b, edge(to, half), lb), at_level(b, edge(to, -half), lb), at_level(b, edge(from, -half), la)];
+    face(&mut b.shaped, &quad, laid.ink, u32::MAX, Vec3::Y);
+    let (start, whole) = (from.at, from.at.far(to.at).max(0.1));
+    on_top(b, laid, from, to, move |_, s| la + (lb - la) * (start.far(s) / whole).min(1.0) as f32 + 0.08);
+}
+
 /// A stretch that lies on the land: an outline, and what is painted or bolted on it.
 fn flat(b: &mut Bench, laid: &Laid, run: &mut Vec<Section>) {
     if run.len() > 1 {
-        b.taken.push((strip(run, |s| (s.half, -s.half)), laid.ink));
+        // A bed of broken stone has a paler shoulder of what the frost and the wheels have spread.
+        if laid.rails > 0 {
+            b.taken.push((strip(run, |s| (s.half, -s.half)), GroundInk::Gravel));
+            b.taken.push((strip(run, |s| (s.half * BED, -s.half * BED)), laid.ink));
+        } else {
+            b.taken.push((strip(run, |s| (s.half, -s.half)), laid.ink));
+        }
         if laid.parted { b.taken.push((strip(run, |s| (s.half * 0.09, -s.half * 0.09)), GroundInk::Grass)); }
         for w in run.windows(2) { on_top(b, laid, &w[0], &w[1], |b, s| b.sight.land.height(s) + 0.1); }
     }
@@ -197,7 +223,8 @@ fn raised(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, from: &Secti
         band(b, -half * 0.09, -half, lift, laid.ink);
         band(b, half * 0.09, -half * 0.09, lift, GroundInk::Grass);
     } else {
-        band(b, half, -half, lift, laid.ink);
+        band(b, half, -half, lift, if laid.rails > 0 { GroundInk::Gravel } else { laid.ink });
+        if laid.rails > 0 { band(b, half * BED, -half * BED, lift + 0.03, laid.ink); }
     }
     // The slopes on either side, or the walls that stand for them.
     let up = if laid.medium == Medium::Canal { 0.55 } else { lift };
@@ -243,7 +270,7 @@ fn on_top(b: &mut Bench, laid: &Laid, from: &Section, to: &Section, height: impl
     const GAUGE_M: f64 = 1.435 * LARGE;
     for t in 0..laid.rails {
         let middle = track(laid.half, laid.rails, t);
-        for side in [-0.5, 0.5] { ribbon(middle + side * GAUGE_M, 0.42, 0.0, 1.0, GroundInk::Rock2); }
+        for side in [-0.5, 0.5] { ribbon(middle + side * GAUGE_M, 0.42, 0.0, 1.0, GroundInk::Concrete); }
     }
 }
 
@@ -265,7 +292,7 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
         let ProjectWhat::Way { line: plan, lanes, .. } = &p.what else { continue };
         if !plan.line.bounds().meets(&reach) { continue; }
         // One that is bettered where it lies goes on being used; nothing new is dug.
-        if plan.on.iter().any(|l| sight.ways.links.get(*l).is_some_and(|l| l.closed.is_none() && l.line == plan.line)) { continue; }
+        if plan.in_place { continue; }
         let Some(kind) = sight.facts.way_kinds.get(plan.kind) else { continue };
         let Some(course) = Course::planned(sight, plan) else { continue };
         let of = Thing::Project(*pid);

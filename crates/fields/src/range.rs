@@ -47,7 +47,7 @@ fn best(f: &Fields, look: &Look, feeds: &[f64], i: usize) -> Option<Range> {
     lay.herds
         .iter()
         .enumerate()
-        .filter(|(h, k)| feeds[*h] > 0.0 && !k.shed && crate::choose::thrives(p, k) > 0.4)
+        .filter(|(h, k)| feeds[*h] > 0.0 && !k.shed && crate::choose::suits(p, k))
         .map(|(h, k)| {
             // On what grows by itself, and in winter on what is left of it.
             let year = p.grass as f64 * look.given(&GRASS_EATEN) * (1.0 - p.winter as f64 * (1.0 - look.given(&FOGGAGE)));

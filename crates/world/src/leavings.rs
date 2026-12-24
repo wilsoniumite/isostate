@@ -118,7 +118,11 @@ pub(crate) fn pulled_down(world: &World, trays: &[Tray]) -> Tray {
         tray.book(who, NOBODY_ASKS, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Scrapped });
     };
     for (who, _, act) in trays.iter().flat_map(|t| &t.ground) {
-        let GroundAct::Unhouse { street, build, built, count } = act else { continue };
+        let (street, build, built, count) = match act {
+            GroundAct::Unhouse { street, build, built, count } => (street, build, built, count),
+            GroundAct::Fall { street, row, count } => (street, &row.build, &row.built, count),
+            _ => continue,
+        };
         let Some(s) = world.land.streets.get(*street) else { continue };
         let Some(h) = s.houses.iter().find(|h| h.build == *build && h.built == *built) else { continue };
         let who = if matches!(who, Party::Nobody) { h.owner } else { *who };

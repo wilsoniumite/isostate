@@ -9,6 +9,7 @@ use board::{Look, ProjectLine, ProjectState, ProjectWhat, WareLine, WorksState};
 use books::{Pledge, Terms, Why};
 use cost::Hope;
 use facts::{BuildPart, RoomKind, Ware};
+use land::Use;
 use std::collections::BTreeMap;
 
 pub(crate) fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'a WareLine> {
@@ -26,15 +27,19 @@ fn price(look: &Look, town: TownId, good: GoodId) -> f64 {
     }
 }
 
-/// Everything in a store, less what will have spoiled by the time it is sold.
+/// Everything in a store, less what will have spoiled by the time it is sold. And no more of
+/// anything than the town will take off a lender's hands: the last bale of yarn that somebody bought
+/// at a fancy price says nothing of what a barn full of it would bring where hardly anybody is left.
 pub(crate) fn goods(look: &Look, store: StoreId) -> f64 {
     let Some(s) = look.books.get_store(store) else { return 0.0 };
     let days = look.given(&given::SELLING_DAYS);
     s.goods
         .iter()
         .map(|(good, amount)| {
+            let line = look.facts.find.good_ware.get(*good).and_then(|w| line(look, s.town, *w));
+            let takes = line.map_or(0.0, |l| l.sold.to_f64()) * 12.0 * look.given(&given::TAKES_YEARS);
             let keeps = maths::pow((1.0 - look.facts.goods[*good].spoils_a_day).clamp(0.0, 1.0), days);
-            amount.to_f64() * price(look, s.town, *good) * keeps
+            amount.to_f64().min(takes) * price(look, s.town, *good) * keeps
         })
         .sum()
 }
@@ -63,20 +68,111 @@ fn life(look: &Look, build: BuildId, made_of: &[(String, Option<MaterialId>)], w
     (years / b.parts.len().max(1) as f64).max(1.0)
 }
 
-/// How long what a plan would build lasts, of the materials that whoever it is for chooses.
-pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
+/// What a plan would build, if it is a building.
+pub(crate) fn build_of(line: &ProjectLine) -> Option<BuildId> {
     match &line.what {
         ProjectWhat::Plant { build, .. }
         | ProjectWhat::Homes { build, .. }
         | ProjectWhat::Public { build, .. }
         | ProjectWhat::Ground { build, .. }
         | ProjectWhat::Dam { build, .. }
-        | ProjectWhat::Net { build, .. } => life(look, *build, &made_of(look, line.town, *build, cost::patience_of(look, line.for_whom)), None),
+        | ProjectWhat::Net { build, .. } => Some(*build),
+        ProjectWhat::Way { .. } | ProjectWhat::Bore { .. } => None,
+    }
+}
+
+/// How long what a plan would build lasts, of the materials that whoever it is for chooses.
+pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
+    if let Some(build) = build_of(line) { return life(look, build, &made_of(look, line.town, build, cost::patience_of(look, line.for_whom)), None); }
+    match &line.what {
         // What it brings in a year is told after its upkeep, and the upkeep lays new rails,
         // sleepers and ballast as the old ones wear out. To let it end with its first rails
         // would count the wear twice.
         ProjectWhat::Way { .. } => FOR_EVER,
-        ProjectWhat::Bore { .. } => 1.0,
+        _ => 1.0,
+    }
+}
+
+/// Pounds a year that the usual room of a town brings its landlord: what rooms are let for, and as
+/// many of them as are let. Where every second one stands empty, half.
+fn rent_of_a_room(look: &Look, town: TownId) -> Option<f64> {
+    let rent = line(look, town, look.facts.ware(Ware::Room(RoomKind::Home))).and_then(|l| l.slow.or(l.price))?.to_f64() * 12.0;
+    let t = look.board.towns.get(town)?;
+    let let_out = if t.rooms > 0 { 1.0 - (t.rooms_empty as f64 / t.rooms as f64).min(1.0) } else { 1.0 };
+    Some(rent * let_out)
+}
+
+/// How good custom is for what a plan would build: of a mill how much is sold in a month, in all
+/// towns together, of what it is to make. None where nobody can say, as with a thing that was never
+/// sold before.
+pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
+    match &line.what {
+        ProjectWhat::Plant { recipes, .. } => {
+            let makes = look.facts.recipes.get(*recipes.first()?)?.main();
+            let ware = *look.facts.find.good_ware.get(makes)?;
+            Some(look.board.towns_alive().filter_map(|(t, _)| self::line(look, t, ware)).map(|l| l.sold.to_f64()).sum())
+        }
+        _ => None,
+    }
+}
+
+/// What a plan will bring in a year, as a lender sees it today. The asker wrote it down on the
+/// day he asked, and building takes a year.
+///
+/// What rooms let for in the town and how many stand empty everybody can see. So of houses that are
+/// to be built no more is expected than of those that stand (`houses`), whatever their builder hopes.
+/// What a mill will earn its owner knows better than any bank, as long as things stay as they are;
+/// but whether anybody still buys flour can be seen as well, and less is expected in the measure in
+/// which custom has fallen off since the papers were read.
+pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 {
+    let said = line.a_year.to_f64();
+    if let ProjectWhat::Homes { build, count, storeys, .. } = &line.what {
+        let rooms = cost::rooms_in(look.facts, *build, *storeys) * *count as f64;
+        return rent_of_a_room(look, line.town).map_or(said, |rent| said.min(rent * rooms * (1.0 - look.given(&given::KEEP_UP))));
+    }
+    match then {
+        Some(then) if then > 0.0 => said * (custom(look, line).unwrap_or(then) / then).min(1.0),
+        _ => said,
+    }
+}
+
+/// What a lender would see again of something half built: the coin and the goods that lie there,
+/// and of the walls no more than whoever finishes them would give, which is what the finished thing
+/// is worth less what is still to be paid. If it stands still somebody has first to be found
+/// for it. Where nobody would finish it, it is worth its bricks. And in no case more than was paid
+/// for them: when nails have become a hundred times as dear, the walls that stand have not. `years` is
+/// how long the finished thing would last (`life_of`).
+pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, years: f64, patience: f64) -> f64 {
+    let who = Party::Project(id);
+    let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
+    let yard: f64 = look.books.stores_of(who).into_iter().map(|s| goods(look, s)).sum();
+    let bill = line.bill.to_f64();
+    let done = bill * (line.share_done as f64).clamp(0.0, 1.0);
+    let laid = done.min((line.spent.to_f64() - yard).max(0.0));
+    let hope = Hope {
+        a_year: brings(look, line, then),
+        grows: 0.0,
+        years,
+        wait: (line.ready - look.day).max(0) as f64 / 365.0,
+        scrap: 0.0,
+        patience,
+    };
+    let stands = (hope.worth() - (bill - done)).max(laid * look.given(&given::SCRAP)).min(laid);
+    let lost = match line.state {
+        ProjectState::Stopped => haste(look, if matches!(line.what, ProjectWhat::Homes { .. }) { &given::HASTE_HOUSES } else { &given::HASTE_PLANT }),
+        _ => 0.0,
+    };
+    coin + yard * (1.0 - haste(look, &given::HASTE_GOODS)) + stands * (1.0 - lost)
+}
+
+/// Is what a loan stands on at work, so that it can bring in what is due on it?
+pub(crate) fn at_work(look: &Look, against: Pledge, who: Party) -> bool {
+    match against {
+        Pledge::Works(id) => look.board.works.get(id).is_some_and(|w| matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Rising)),
+        Pledge::Houses(street) => look.land.streets.get(street).is_some_and(|s| s.gone.is_none() && s.houses.iter().any(|h| h.owner == who && h.empty < h.count)),
+        Pledge::Link(link) => way(look, link) > 0.0,
+        Pledge::Project(id) => look.board.projects.get(id).is_some_and(|p| p.state == ProjectState::Finished),
+        Pledge::Goods(_) | Pledge::Ground(_) | Pledge::Taxes => true,
     }
 }
 
@@ -117,19 +213,57 @@ const FOR_EVER: f64 = 100.0;
 /// Pounds a year that all somebody holds of a tract lets for: fields, meadows and pasture.
 fn ground_rent(look: &Look, tract: TractId, who: Party) -> f64 {
     let (Some(land), Some(line)) = (look.land.tracts.get(tract), look.board.tracts.get(tract)) else { return 0.0 };
-    let m2: i64 = land.held.iter().filter(|h| h.holder == who).map(|h| h.m2).sum();
-    line.rent.max(0.0) as f64 * m2 as f64 / 10_000.0
+    // What lies idle brings nothing, whatever it might bring. A third of the ploughland rests in turn
+    // and is in use all the same.
+    let sown: f64 = line.crops.iter().map(|c| c.1 as f64).sum::<f64>() * 10_000.0 * 1.5;
+    let fields: i64 = [Use::Plough, Use::Meadow, Use::Orchard].iter().map(|u| land.m2_of(*u)).sum();
+    let grazed = line.herds.iter().any(|h| h.1 > 0.0);
+    let in_use = |what: Use| match what {
+        Use::Plough | Use::Meadow | Use::Orchard => (sown / fields.max(1) as f64).min(1.0),
+        Use::Pasture | Use::Common => if grazed { 1.0 } else { 0.0 },
+        Use::Wood | Use::Planted => 1.0,
+        _ => 0.0,
+    };
+    let m2: f64 = land.held.iter().filter(|h| h.holder == who).map(|h| h.m2 as f64 * in_use(h.what)).sum();
+    line.rent.max(0.0) as f64 * m2 / 10_000.0
 }
 
 /// What somebody holds of a tract, at what it lets for.
-fn ground(look: &Look, tract: TractId, who: Party) -> f64 { by_rent(look, ground_rent(look, tract, who), FOR_EVER) }
+fn ground(look: &Look, tract: TractId, who: Party) -> f64 {
+    let town = look.board.tracts.get(tract).and_then(|t| t.market);
+    by_rent(look, ground_rent(look, tract, who) * town.map_or(0.0, |t| tilled(look, t)), FOR_EVER)
+}
+
+/// The part of the land of a town for which there are hands. What a field would bring with somebody
+/// to plough it pays no debt where nobody is left, however dear bread has become.
+fn tilled(look: &Look, town: TownId) -> f64 {
+    let asked: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| t.hands as f64).sum();
+    let there: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
+    if asked > 0.0 { (there / asked).min(1.0) } else { 1.0 }
+}
 
 /// The land of all the farms of a town. What goes to landlords is not theirs to pledge.
 fn farms(look: &Look, town: TownId) -> f64 {
     let who = Party::Farms(town);
     let bears: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(id, _)| ground_rent(look, id, who)).sum();
     let lets: f64 = look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Lease { .. })).map(|d| d.a_year()).sum();
+    // Nor more than there are buyers for. At the price of a famine every field looks like a gold
+    // mine, and those who are left could not buy a hundredth of what it would bear.
+    let bears = (bears * tilled(look, town)).min(harvest_sold(look, town) * look.given(&given::RENT_OF_HARVEST));
     by_rent(look, (bears - lets).max(0.0), FOR_EVER)
+}
+
+/// Pounds a year that a town pays at its market for what fields, herds and woods give, at the pace
+/// of the last month.
+fn harvest_sold(look: &Look, town: TownId) -> f64 {
+    let facts = look.facts;
+    let mut goods: Vec<GoodId> = facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))).map(|g| g.0).collect();
+    goods.extend(facts.herds.rows().iter().map(|h| h.good));
+    goods.extend(facts.good(facts::load::TIMBER));
+    goods.sort_unstable();
+    goods.dedup();
+    let sold = |g: &GoodId| look.facts.find.good_ware.get(*g).and_then(|w| line(look, town, *w)).map_or(0.0, |l| l.sold.to_f64());
+    goods.iter().map(|g| sold(g) * 12.0 * price(look, town, *g)).sum()
 }
 
 /// A way, by its tolls.
@@ -152,8 +286,10 @@ fn houses(look: &Look, street: StreetId, who: Party) -> f64 {
         .filter(|h| h.owner == who)
         .map(|h| {
             let rest = kinds.entry(h.build).or_insert_with(|| made_of(look, s.town, h.build, cost::patience_of(look, who)));
-            let rooms = look.facts.builds.get(h.build).map_or(0.0, |b| b.rooms) * h.count.saturating_sub(h.empty) as f64;
+            let rooms = cost::rooms_in(look.facts, h.build, h.storeys) * h.count.saturating_sub(h.empty) as f64;
             let left = life(look, h.build, rest, h.material) - (look.day.year() - h.built).max(0) as f64;
+            // Of a house that nobody mended there are fewer years left.
+            let left = left * (1.0 - (h.worn[0] as f64 / 1000.0).min(1.0));
             by_rent(look, rooms * rent * 12.0 * (1.0 - look.given(&given::KEEP_UP)), left.max(1.0))
         })
         .sum()
@@ -191,7 +327,10 @@ pub(crate) fn pledge(look: &Look, against: Pledge, who: Party, paid: Option<f64>
         Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_PLANT)),
         Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_HOUSES)),
         Pledge::Taxes => (taxes(look, who), 0.0),
-        Pledge::Project(_) => (paid.unwrap_or(0.0), haste(look, &given::HASTE_PLANT)),
+        // Finished, and of a kind that is no works, street or way: worth what was paid. What was
+        // given up half built stands in the rain, and nobody lends on it.
+        Pledge::Project(_) if at_work(look, against, who) => (paid.unwrap_or(0.0), haste(look, &given::HASTE_PLANT)),
+        Pledge::Project(_) => (0.0, 0.0),
     }
 }
 
@@ -255,12 +394,6 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
             let town = look.board.groups.get(id).map(|g| g.town);
             let homes: f64 = look.land.streets.iter().filter(|(_, s)| Some(s.town) == town).map(|(id, _)| houses(look, id, who)).sum();
             all.add(homes, haste(look, &given::HASTE_HOUSES));
-        }
-        // Half a building, to somebody who would finish it. It fetches no less in a hurry.
-        Party::Project(id) => {
-            if let Some(p) = look.board.projects.get(id).filter(|p| matches!(p.state, ProjectState::Rising | ProjectState::Stopped)) {
-                all.add(p.bill.to_f64() * p.share_done as f64 * (1.0 - plant), 0.0);
-            }
         }
         _ => {}
     }

@@ -5,7 +5,7 @@
 
 use crate::Bill;
 use crate::bill::{Ladder, bill, months};
-use crate::given::{BRIDGE_M, LOCK_M, PLOT_DEEP, ROOM};
+use crate::given::{BRIDGE_M, HILLS_RISE, LOCK_M, PLOT_DEEP, ROOM, SHAFT_DEEP, SHAFT_TAKES, SHAFTS_M, WAITING};
 use crate::ground::{clearing, dig_m3, field, fill_m3, houses, ready, site};
 use crate::page::{self, Page};
 use crate::sum::{NEVER, Size};
@@ -46,9 +46,14 @@ pub(crate) fn way(town: &Town, plan: &LinePlan) -> Option<Bill> {
             PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Ford => continue,
             PieceWhat::Bridge => over(kind.bridge.or(kind.viaduct))?,
             PieceWhat::Viaduct => over(kind.viaduct.or(kind.bridge))?,
-            PieceWhat::Tunnel => over(kind.tunnel)?,
+            PieceWhat::Tunnel => {
+                let dug = Dug::of(&town.look, metres, high);
+                let mut one = Ladder::of(town, kind.tunnel?).bill(high, metres + dug.shafts, town)?;
+                one.months = dug.months(&town.look, kind.tunnel?, &one, metres + dug.shafts);
+                one
+            }
             PieceWhat::Lock => bill(town, kind.lock?, locks(&town.look, kind.lock?, high), 1.0, &town.waiting)?,
-            PieceWhat::Ferry => bill(town, kind.ferry?, 1.0, 1.0, &town.waiting)?,
+            PieceWhat::Ferry => bill(town, kind.ferry?, ways::Ways::ferries(metres), 1.0, &town.waiting)?,
         };
         longest = longest.max(one.months);
         all.add(&one);
@@ -59,10 +64,62 @@ pub(crate) fn way(town: &Town, plan: &LinePlan) -> Option<Bill> {
     let hours: f64 = all.hours.iter().map(|h| h.1).sum();
     all.months = months(town, hours, plan.length_m / town.look.given(&ROOM).max(1.0)).max(longest);
 
-    let land = clearing(town, &plan.work, Party::Nobody, may_force(&town.look, town.id))?;
+    // Whether everybody there will sell is asked by whoever means to buy (`clearing_for`). Here it
+    // is only what they would get, if need be by a court.
+    let land = clearing(town, &plan.work, Party::Nobody, may_force(&town.look, town.id)).or_else(|| clearing(town, &plan.work, Party::Nobody, true)).unwrap_or(0.0);
     all.coin += land;
     all.parts.ground += land as f32;
     Some(all)
+}
+
+/// How a tunnel is dug: from its two mouths, and from the foot of every shaft both ways, all of
+/// them at once. So it takes as long as the longest stretch between two shafts, however long it
+/// is; and under a mountain, where nobody can sink one, that stretch is most of it.
+#[derive(Clone, Copy, Debug)]
+struct Dug {
+    /// Metres of the longest stretch that is dug from its two ends alone.
+    longest: f64,
+    /// All shafts together, as metres of tunnel.
+    shafts: f64,
+}
+
+impl Dug {
+    /// So many metres under a hill that is so high above it in the middle and rises evenly to
+    /// there from both sides.
+    fn of(look: &Look, metres: f64, deep: f64) -> Dug {
+        let (apart, deepest) = (look.given(&SHAFTS_M).max(1.0), look.given(&SHAFT_DEEP));
+        let too_deep = if deep > deepest { metres * (1.0 - deepest / deep) } else { 0.0 };
+        let with_shafts = metres - too_deep;
+        let many = (with_shafts / apart - 1.0).max(0.0);
+        Dug { longest: too_deep.max(metres.min(apart)), shafts: many * deep.min(deepest) / 2.0 * look.given(&SHAFT_TAKES) }
+    }
+
+    /// At one place in a tunnel: the nearest shaft is as far off as the hill needs to come down
+    /// to where one can be sunk.
+    fn under(look: &Look, deep: f64) -> Dug {
+        let (apart, deepest) = (look.given(&SHAFTS_M).max(1.0), look.given(&SHAFT_DEEP));
+        let far = 2.0 * (deep - deepest).max(0.0) / look.given(&HILLS_RISE).max(0.01);
+        let shafts = if deep > deepest { 0.0 } else { deep / apart * look.given(&SHAFT_TAKES) };
+        Dug { longest: apart + far, shafts }
+    }
+
+    /// The entry of a tunnel says how long a metre takes where one gang digs. Machines that take
+    /// some of its hours take as much of its time.
+    fn months(&self, look: &Look, tunnel: BuildId, bill: &Bill, metres: f64) -> f64 {
+        let Some(b) = look.facts.builds.get(tunnel) else { return bill.months };
+        let hands: f64 = bill.hours.iter().map(|h| h.1).sum();
+        let by_hand = b.hours.iter().map(|h| h.hours).sum::<f64>() * metres;
+        // Without powder there are more of them, and with drills and engines fewer.
+        let slower = if by_hand > 0.0 { hands / by_hand } else { 1.0 };
+        b.months * self.longest / 2.0 * slower
+    }
+}
+
+/// How many times as much something comes to if it lies idle while it is dug, laid out evenly
+/// over so many months by somebody who asks so much a year for waiting.
+fn waited(rate: f64, months: f64) -> f64 {
+    let x = maths::ln(1.0 + rate.max(0.0)) * months.max(0.0) / 12.0;
+    if x < 1.0e-6 { 1.0 } else { ((maths::exp(x.min(60.0)) - 1.0) / x).max(1.0) }
 }
 
 /// How large a lock, or a flight of them, raises a boat so far. The least that is built
@@ -95,6 +152,8 @@ pub struct Prices<'a> {
 
 enum Over {
     Metre(Ladder),
+    /// Pounds for a metre, and months that one gang takes for it.
+    Tunnel(f64, f64),
     /// Pounds for a lock of size 1.
     Lock(f64),
     One(f64),
@@ -118,8 +177,16 @@ impl<'a> Prices<'a> {
                 .collect();
             let mut over = BTreeMap::new();
             for kind in facts.way_kinds.rows() {
-                for build in [kind.bridge, kind.viaduct, kind.tunnel].into_iter().flatten() {
+                for build in [kind.bridge, kind.viaduct].into_iter().flatten() {
                     over.entry(build).or_insert_with(|| Over::Metre(Ladder::of(t, build)));
+                }
+                if let Some(tunnel) = kind.tunnel {
+                    over.entry(tunnel).or_insert_with(|| {
+                        let metre = Ladder::of(t, tunnel).at(0.0);
+                        let one = if metre.is_finite() { bill(t, tunnel, 1.0, 1.0, &t.waiting) } else { None };
+                        let months = one.map_or(0.0, |one| Dug { longest: 2.0, shafts: 0.0 }.months(&look, tunnel, &one, 1.0));
+                        Over::Tunnel(metre, months)
+                    });
                 }
                 if let Some(lock) = kind.lock {
                     over.insert(lock, Over::Lock(each(lock)));
@@ -144,6 +211,10 @@ impl<'a> Prices<'a> {
             sites: RefCell::default(),
         }
     }
+
+    /// The same for a hand that need not ask: whoever stands there gets what a court would give
+    /// him, whatever he says.
+    pub fn unasked(self) -> Self { Prices { forced: true, ..self } }
 
     /// Looks a price up, or works it out the first time.
     fn once<I: Id>(&self, list: &RefCell<BTreeMap<I, Option<f64>>>, id: I, work_out: impl FnOnce(&Town) -> Option<f64>) -> Option<f64> {
@@ -173,6 +244,12 @@ impl LinePrices for Prices<'_> {
         match self.over.get(&build) {
             None => NEVER,
             Some(Over::Metre(ladder)) => ladder.at(if high_m > 0.0 { high_m } else { self.look.given(&BRIDGE_M) }),
+            // Whoever is still digging under the mountain waits for the whole line, so a long
+            // stretch without a shaft is dear by its time and not by its hours.
+            Some(Over::Tunnel(metre, months)) => {
+                let dug = Dug::under(&self.look, high_m.max(0.0));
+                metre * (1.0 + dug.shafts) * waited(self.look.given(&WAITING), months * dug.longest / 2.0)
+            }
             Some(Over::Lock(each)) => each * locks(&self.look, build, high_m),
             Some(Over::One(each)) => *each,
         }

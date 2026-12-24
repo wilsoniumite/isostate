@@ -1,0 +1,58 @@
+//! Who is paid by all in a usual year of the old country: for the plan of its first day
+//! ([`board::TownYear`]). The same numbers by which the halls later write their lists.
+
+use crate::given::*;
+use crate::services::{self, SERVICES, Size};
+use base::*;
+use board::{Look, Market, Opening, Start, Takes};
+use facts::{Grows, Task};
+
+/// Hours a year of clerks, watchmen, clergy, professors and whoever minds a hall, in each town.
+pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
+    let all = look.facts;
+    let year = cost::usual_day(look.givens) * cost::WORK_DAYS;
+    let seat = crate::seat_of(opening);
+    let schools = crate::old_universities(look, opening);
+    let whole: f64 = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();
+    opening
+        .towns
+        .iter()
+        .enumerate()
+        .map(|(n, first)| {
+            let mut out = Takes::default();
+            let mut put = |trade: Option<TradeId>, hours: f64| {
+                let Some(trade) = trade.filter(|_| hours > 0.0) else { return };
+                match out.hours.iter_mut().find(|h| h.0 == trade) {
+                    Some(h) => h.1 += hours,
+                    None => out.hours.push((trade, hours)),
+                }
+            };
+            if opening.beginning.start == Start::NewLand || first.what != Market::Town { return out; }
+            let people = first.people as f64;
+            put(services::usual(all, Task::Clerking), look.given(&CLERKS) * people / 1000.0 * year);
+            put(services::usual(all, Task::BeingThere), look.given(&CONSTABLES) * people / 1000.0 * year);
+            let house = |build: BuildId, size: f64, put: &mut dyn FnMut(Option<TradeId>, f64)| {
+                let b = &all.builds[build];
+                for h in &b.crew { put(Some(h.trade), h.hours * Grows::Skin.at(size)); }
+                if let Some((trade, each)) = SERVICES.iter().find(|s| all.build(s.build) == Some(build)).and_then(|s| s.staff) { put(all.trade(trade), look.given(each) * b.rooms.max(1.0) * size); }
+            };
+            for k in &first.kept {
+                let b = &all.builds[k.what];
+                house(k.what, (k.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0])), &mut put);
+            }
+            let of_size = |key: &str, rooms: f64, put: &mut dyn FnMut(Option<TradeId>, f64)| {
+                let Some(build) = SERVICES.iter().find(|s| s.key == key).and_then(|s| all.build(s.build)) else { return };
+                let b = &all.builds[build];
+                house(build, (rooms / b.rooms.max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0])), put);
+            };
+            if schools.contains(&n) { of_size("university", look.given(&UNIVERSITY_FOR) / 1000.0, &mut put); }
+            if seat == Some(n) {
+                // The court, and the clerks who write down the taxes.
+                if let Some(Size::Heads(seats)) = SERVICES.iter().find(|s| s.key == "court").map(|s| s.size) { of_size("court", look.given(seats) * whole / 1000.0, &mut put); }
+                let dues = whole / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR);
+                put(services::usual(all, Task::Clerking), dues * look.given(&HOURS_A_DUE));
+            }
+            out
+        })
+        .collect()
+}

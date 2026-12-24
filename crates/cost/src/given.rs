@@ -19,6 +19,26 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
+    // Banks, as whoever has something there sees them
+    /// Of what a bank owns, the part that one month has to take before anybody comes for his
+    /// savings because of it. When it takes all of it everybody comes.
+    FEARS_FROM = 0.5, "share", Chosen, "a guess: another such month, and savers lose";
+
+    // Shafts
+    /// Of what the shafts and roads of a mine are lined with, and of the hands that build it all, the
+    /// part that goes into the shafts.
+    SHAFT_SHARE = 0.43, "share", WorkedOut, "the shaft mine of the facts: two shafts of 100 m at 130 hours a metre (SINK in matter) are 26,000 of its 60,200 hours";
+    /// Of what a rope can bear, the part that its own weight may take up. With more there is
+    /// little left to lift, and it wears out before it has earned what it cost.
+    ROPE_BEARS = 0.5, "share", Unchecked, "from memory: round ropes of hemp were given up near 500 to 600 m, and beyond that a rope was made to taper; the strengths in the facts have a margin off already";
+
+    // What nobody mends
+    /// How long a roof keeps the rain out when nobody goes up after a storm, beside one that is
+    /// looked after.
+    UNMENDED = 0.35, "share", Unchecked, "from memory of farms left empty: thatch lets water in after some eight years, tiles after twenty";
+    /// Years that a house stands once its roof lets the rain in.
+    OPEN_YEARS = 12.0, "years", Unchecked, "from memory of the same: rafters rot and fall within ten to fifteen years, and the tops of the walls after them";
+
     // People
     /// Food grown for each head in a year, with drink, seed for the garden and feed for the
     /// working beasts.
@@ -128,6 +148,16 @@ base::givens! { pub GIVENS:
     BRIDGE_M = 8.0, "m", Chosen, "over a river with room for boats";
     /// The power of its height by which a pier grows.
     PIERS_GROW = 1.9, "power", ReadBefore, "fitted to the masonry of seven viaducts of 29 to 78 metres, Ouse Valley to Goltzsch, 10.7 cubic metres a metre taken off for the deck (their pages in Wikipedia). Design page 8 has the same: 17 tonnes a metre at ten metres, 3,000 at a hundred and fifty";
+
+    /// How far apart the shafts of a tunnel stand. It is dug from the foot of each, both ways.
+    SHAFTS_M = 250.0, "m", Unchecked, "from memory: Kilsby had 18 in 2,200 m, Box 8 in 2,900 m";
+    /// Deeper than this nobody sinks a shaft only to dig a tunnel from it. What lies under more
+    /// of a hill is dug from the last ones on either side.
+    SHAFT_DEEP = 180.0, "m", Unchecked, "from memory: the deepest at Woodhead, 1845";
+    /// A metre of shaft beside a metre of tunnel.
+    SHAFT_TAKES = 0.25, "share", Chosen, "a guess: an eighth of the ground, and all of it wound up";
+    /// How steeply hills rise over a tunnel.
+    HILLS_RISE = 0.2, "ratio", Chosen, "a guess, for telling from its depth how far a place lies from the nearest shaft";
 
     // What stands there already
     /// What an owner asks above what a thing is worth to them, when nobody forces them.

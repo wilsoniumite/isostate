@@ -57,6 +57,7 @@ fn matters(what: What) -> (f32, f32) {
         WayClosed => (0.6, 0.0),
         PublicOpened => (0.6, 1.8),
         HousesBuilt => (0.3, 0.0),
+        HousesFell => (0.2, 0.0),
         // Something that was not built changes nothing one could see. Only the largest, such as a
         // tunnel given up half way, is a piece of news.
         ProjectStopped => (0.15, 0.0),
@@ -72,6 +73,7 @@ fn matters(what: What) -> (f32, f32) {
         FirmFailed => (0.7, 0.0),
         BankFailed => (1.0, 1.0),
         BankShort => (0.6, 0.0),
+        BankLost => (0.8, 0.0),
         LawChanged => (1.1, 0.0),
         TreasuryShort => (0.8, 0.0),
         ByHand => (1.0, 0.0),
@@ -195,6 +197,7 @@ fn heads(what: What) -> Option<(&'static str, u64)> {
         GoodFirst => ("news.head.good_first", 2),
         BankFailed => ("news.head.bank_failed", 2),
         BankShort => ("news.head.bank_short", 1),
+        BankLost => ("news.head.bank_lost", 2),
         _ => return None,
     })
 }
@@ -232,7 +235,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
     use What::*;
     let first = |is: fn(&Thing) -> bool| h.of.iter().find(|t| is(t)).and_then(|t| arg_of(*t));
     Some(match h.what {
-        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | BankFailed | BankShort => vec![town(h)?],
+        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | BankFailed | BankShort | BankLost => vec![town(h)?],
         WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | MineSpent => vec![first(|t| matches!(t, Thing::Works(_)))?, town(h)?],
         MineSunk => vec![good(h)?, town(h)?],
         GoodFirst => vec![good(h)?, town(h)?],

@@ -155,6 +155,14 @@ base::givens! { pub GIVENS:
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
     /// How differently people reckon the same bill, and how differently patient they are.
     DIFFER = 0.15, "spread", Chosen, "a guess: two in three within a seventh";
+    /// Of that, what a whole town shares: its masons have their hand in with brick, or its carpenters
+    /// with frames, and anything else is dearer there than the sum says.
+    TOWNS_WAY = 0.9, "share", Chosen, "by eye: most old towns are mostly of one kind of house";
+    /// And what is left to each builder in it.
+    OWN_WAY = 0.4, "share", Chosen, "by eye: a few of another kind stand among them";
+    /// From so many rooms on a house is put up by a company with an architect, which reckons and has no
+    /// custom to keep to.
+    COMPANY_ROOMS = 40.0, "rooms", Chosen, "a guess: a block for ten families or more is beyond a master mason and his savings";
     /// How differently patient people are.
     PATIENCE_DIFFERS = 0.3, "spread", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess";
     /// Hours to take down a house, for each square metre of its floors.
@@ -199,6 +207,13 @@ base::givens! { pub GIVENS:
     STILL_WALKED = 0.12, "share", Unchecked, "five minutes to the stop on a way that would take forty";
     /// Times as fast as walking at which streets are laid out for wheels.
     WHEELED = 2.5, "ratio", Chosen, "faster than a tram and slower than a car";
+
+    /// People who bridge a river for a street of their own.
+    BRIDGE_PEOPLE = 5000.0, "people", Chosen, "a guess: one bridge was the pride of a county town, and smaller ones kept to their bank";
+    /// From one bridge in a town to the next.
+    BRIDGES_APART_M = 520.0, "m", Chosen, "a guess: six minutes on foot";
+    /// Wider than this from bank to bank a river is a ferry's business.
+    BRIDGE_MOST_M = 170.0, "m", Unchecked, "from memory: few old town bridges were longer; London's, of nineteen arches, had some 280 m";
 
     // Ground
     /// Years for which ground under a works is let.

@@ -15,6 +15,10 @@ base::givens! { pub GIVENS:
     /// From so many hands on a place has a name and a building of its own on the map.
     SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026. The least that historians count as a factory is 16 (J. Atack, F. Bateman and R. Margo 2008, pp. 185-187, after Sokoloff)";
 
+    /// What no more trades than this can use has no market of its own: whoever makes it has nobody
+    /// to sell it to but the works next door.
+    FEW_USERS = 2.0, "trades", Chosen, "a guess: with three, one of them is always short of it";
+
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";
     /// Weeks in which a shelf that is too full or too empty is put right. Slowly, because
@@ -137,6 +141,8 @@ base::givens! { pub GIVENS:
     LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
     FIRST_STOCK = 8.0, "weeks", Chosen, "the same as is kept in the purse later";
+    /// What it made lies on its shelf on the first day of the old country.
+    FIRST_SHELF = 2.0, "weeks", Chosen, "a guess: made last week and the week before";
     /// A machine or a part that nobody sells yet needs a maker first, and before that
     /// somebody who sees the order.
     ORDER_SEEN = 3.0, "months", Chosen, "a guess: a founder looks about, finds coin and calls the builders";
@@ -201,12 +207,23 @@ base::givens! { pub GIVENS:
     FIRST_BUDGET = 1000.0, "hours a year", Unchecked, "facts/people/wants.toml: 1,100 for a grown person's share";
     /// Hours of a carter and his horse for a tonne and a kilometre, before there is a rate.
     FIRST_CART = 1.0, "hours a tonne and kilometre", WorkedOut, "TOY.md: a tonne costs a carter some 22 hours over 22 kilometres";
+    /// A good goes to the next town of the old country where the cart costs no more than so much of
+    /// its price.
+    SENT_FOR = 0.5, "share", Chosen, "a guess: for a gap of half the price somebody loads a cart, and nobody has twice the price of his neighbour for long";
+    /// How much longer the road from town to town is than the flight of a crow.
+    WINDS = 1.25, "ratio", Unchecked, "usual for country roads; `towns` goes by the same";
+    /// How sharply the makers of an old country choose between two ways: at 7 of one that costs a tenth
+    /// more there is half as much. No two of them reckon alike, and no two have the same mill-stream or
+    /// the same corn at the door.
+    SHARPLY = 7.0, "power", Chosen, "a guess";
+    /// Under this part beside the cheapest a way is no way of the country.
+    HARDLY = 0.05, "share", Chosen, "a guess";
+    /// How a master's household lives beside a landlord's.
+    MASTERS_LIVE = 0.5, "share", Unchecked, "from memory of Massie's table of 1759: gentlemen some 300 pounds a year, master manufacturers and merchants 100 to 200";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.
     OLD_TAKEN = 0.3, "share", Chosen, "a guess: what was nearly spent had been given up";
-    /// How far firewood is carted on the first day.
-    WOODS_KM = 5.0, "kilometres", Chosen, "a guess: from the nearest wood that is not yet cut down";
     /// How large a trade is laid out beside what the first guess asks for.
     FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
 

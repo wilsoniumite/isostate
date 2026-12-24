@@ -126,6 +126,9 @@ impl Place {
     }
 }
 
+/// A metal that nobody trusts above this warmth, in degrees, flows at that of the air.
+const FLOWS_BELOW_C: f64 = 120.0;
+
 /// The named numbers of an ask.
 struct Size<'a>(&'a BTreeMap<String, f64>);
 
@@ -293,6 +296,11 @@ impl Stuff<'_> {
 
 /// Is a material of the kind that can be asked at all? How much of it is another question.
 fn fits(does: Does, stuff: &Stuff, size: &Size) -> bool {
+    // Lead and tin are so near their melting on a summer's day that they flow, slowly, under any
+    // load that lies on them for years: the lead on old roofs has crept down to the gutter. They
+    // cover and line, and carry nothing.
+    let carries = matches!(does, Does::Wall | Does::Beam | Does::Roof | Does::Arch | Does::Pier);
+    if carries && stuff.can(&["cast"]) && stuff.serves_to < FLOWS_BELOW_C { return false; }
     match does {
         Does::Wall => stuff.crush > 0.0 && stuff.can(&["laid", "sawn", "poured", "rolled", "split"]),
         // A course of bricks is no beam. A log, a slab or a casting is. Sheet is one only if

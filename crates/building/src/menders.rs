@@ -1,5 +1,5 @@
 //! Keeping up what stands. Every town has a menders' yard. Once a year the owner of a
-//! hall, a station or a stretch of road pays it for a year's wear; the yard buys the slates
+//! hall, a station, a stretch of road or a row of houses pays it for a year's wear; the yard buys the slates
 //! and hires the hands in the town's own markets, and works its orders off, the oldest
 //! first. An owner who cannot pay falls behind, and what is long behind falls down.
 //!
@@ -12,20 +12,23 @@ use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
 use crate::project::{Job, share_by_hours, spend_hours, stands, tag};
 use crate::{Building, SELF, given, prices};
 use base::*;
-use board::{Look, Tray};
+use board::{HousesToMend, Look, RowToMend, Tray};
 use books::{BookAct, Terms, Why};
 use facts::Ware;
+use land::GroundAct;
 use market::Habit;
 use serde::{Deserialize, Serialize};
 use ways::WayAct;
 
 /// Something that somebody keeps up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Minded { Link(LinkId), Site(SiteId), Net(u32) }
+pub enum Minded { Link(LinkId), Site(SiteId), Net(u32), Houses(StreetId, Party) }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Order {
     pub tag: u32,
+    /// The day it was put to the owner.
+    pub asked: Day,
     pub what: Minded,
     pub goods: Vec<(GoodId, f64)>,
     pub hours: Vec<(TradeId, f64)>,
@@ -33,6 +36,8 @@ pub struct Order {
     pub price: f64,
     pub years: f32,
     pub sounder: f32,
+    /// Of houses, which of them, and how much less far gone they are when it is done.
+    pub rows: Vec<RowToMend>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -74,7 +79,7 @@ impl Menders {
 
     /// Offers to make good so many years of wear, and asks the owner to pay.
     #[allow(clippy::too_many_arguments)]
-    pub fn offer(&mut self, look: &Look, tray: &mut Tray, payer: Party, what: Minded, needs: &Stage, times: f64, years: f32, sounder: f32) {
+    pub fn offer(&mut self, look: &Look, tray: &mut Tray, payer: Party, what: Minded, needs: &Stage, times: f64, years: f32, sounder: f32, rows: Vec<RowToMend>) {
         let Some(purse) = self.purse else { return };
         let Some(from) = prices::purse_of(look.books, payer, self.town) else { return };
         let mut goods = Vec::new();
@@ -95,7 +100,7 @@ impl Menders {
         let most = Coin::from_f64(price);
         if most.is_none() { return; }
         self.serial = (self.serial + 1) % 50_000;
-        let order = Order { tag: FIRST_ORDER + self.serial, what, goods, hours, price, years, sounder };
+        let order = Order { tag: FIRST_ORDER + self.serial, asked: look.day, what, goods, hours, price, years, sounder, rows };
         tray.book(self.party(), order.tag, BookAct::Pay { from, to: purse, most, why: mending(look) });
         self.offers.push(order);
     }
@@ -111,6 +116,10 @@ impl Menders {
         o.price *= share;
         o.years *= share as f32;
         o.sounder *= share as f32;
+        for r in &mut o.rows {
+            r.work *= share;
+            r.by = r.by.map(|b| (b as f64 * share).round() as i32);
+        }
         o.goods.iter().for_each(|(g, n)| put(&mut self.goods, *g, *n));
         o.hours.iter().for_each(|(t, h)| put(&mut self.hours, *t, *h));
         self.a_year += o.price;
@@ -121,8 +130,9 @@ impl Menders {
     pub fn act(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
         let mut done = Vec::new();
         if !prices::stands(look, self.town) { return done; }
-        // Every offer had its answer on the evening it was made.
-        self.offers.clear();
+        // Every offer had its answer on the evening of the day it was made, or of the next if it
+        // was made in the evening, when somebody had called for the menders.
+        self.offers.retain(|o| look.day - o.asked < 2);
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else {
             if look.day - self.asked > 4 {
                 tray.book(self.party(), tag::OPEN, BookAct::Open { owner: self.party(), town: self.town });
@@ -143,16 +153,16 @@ impl Menders {
         let free = (look.books.coin(purse).to_f64() - spoken).max(0.0);
         if free <= 0.0 { return done; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
-        let needs: Vec<Need> = self.goods.iter().filter(|g| g.1 > 1e-6).map(|(g, n)| Need { good: *g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), holds_up: false }).collect();
+        let needs: Vec<Need> = self.goods.iter().filter(|g| g.1 > 1e-6).map(|(g, n)| Need { good: *g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: *n, weeks_each: 0.0, holds_up: false }).collect();
         let by = Buyer { party: self.party(), town: self.town, purse, yard, habit: &self.habit };
         // A leaking roof can wait a week: nothing is lost by a dear one.
         buying::goods(look, tray, &by, &needs, free, 0.0);
-        let wants: Vec<(TradeId, f64)> = self
+        let wants: Vec<(TradeId, f64, f64)> = self
             .hours
             .iter()
             .map(|(t, h)| {
                 let hired: f64 = self.jobs.iter().filter(|j| j.trade == *t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * week;
-                (*t, (h / all_in - hired).max(0.0))
+                (*t, (h / all_in - hired).max(0.0), h / all_in)
             })
             .collect();
         buying::hands(look, tray, &by, &wants, free, 0.0, look.luck(self.key, "how long hired"));
@@ -209,6 +219,11 @@ impl Menders {
             finished += 1;
             done.push((o.what, o.years));
             if let Minded::Link(link) = o.what { tray.way(SELF, tag::OTHER, WayAct::Mend { link, by: o.sounder }); }
+            if let Minded::Houses(street, _) = o.what {
+                // If they have passed to somebody else meanwhile nobody finds them under this name,
+                // and it was the new landlord's luck.
+                for r in &o.rows { tray.ground(SELF, tag::OTHER, GroundAct::Wear { street, row: r.row, by: r.by.map(|b| -b) }); }
+            }
         }
         self.orders.drain(..finished);
         if self.orders.is_empty() {
@@ -261,6 +276,19 @@ impl Building {
         });
         self.fresh.push(id);
         self.menders.len() - 1
+    }
+
+    /// A landlord has looked at his houses in a street and wants them mended.
+    pub(crate) fn mend_houses(&mut self, look: &Look, tray: &mut Tray, m: &HousesToMend) {
+        if !prices::stands(look, m.town) { return; }
+        let mut all = Stage { name: "upkeep".to_string(), weeks: 52.0, ..Stage::default() };
+        for r in &m.rows {
+            let Some(one) = self.wear_of_one(look, m.town, r.row.build, true, m.owner) else { continue };
+            one.goods.iter().for_each(|(g, n)| put(&mut all.goods, *g, n * r.work));
+            one.hours.iter().for_each(|(t, h)| put(&mut all.hours, *t, h * r.work));
+        }
+        let at = self.menders_of(look, m.town, tray);
+        self.menders[at].offer(look, tray, m.owner, Minded::Houses(m.street, m.owner), &all, 1.0, 0.0, 0.0, m.rows.clone());
     }
 
     /// What one of a thing wears in a year in a town. Reckoned anew every few months, since

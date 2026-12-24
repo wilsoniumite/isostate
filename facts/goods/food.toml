@@ -631,10 +631,10 @@ bulk_m3 = 5.0
 travels = "on_foot"
 serves = { getting_about = 3.0 }
 lasts_years = 15
-uses = { straw = 1.2 }
+uses = { hay = 1.5, straw = 1.5 }
 wikipedia = "Camel"
 mark = "unchecked"
-source = "carries 200 kg some 30 km a day, and finds most of its own food"
+source = "carries 200 kg some 30 km a day, and finds most of its own food. In a stable it eats the three tonnes a year that living/herds.toml says; 1.2 of straw stood here before, two fifths of its keep"
 
 [[good]]
 key = "reindeer"
