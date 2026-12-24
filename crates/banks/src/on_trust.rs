@@ -60,9 +60,10 @@ pub(crate) fn stands_for(look: &Look, id: DealId) -> (Party, PurseId) {
         .unwrap_or((d.to, d.to_purse))
 }
 
-/// Of those who failed it in the last years, the one that cost somebody most, if it was a good part of what is now lacking.
-pub(crate) fn taken_along<'h>(hurt: &'h [Hurt], who: Party, lacking: f64) -> Option<&'h Hurt> {
-    hurt.iter().filter(|h| h.who == who && h.coin.to_f64() > lacking / 4.0).max_by_key(|h| (h.coin, std::cmp::Reverse(h.by)))
+/// Of those who failed it in the last years, the one that cost somebody most, if it was a good part of what is now lacking and no trifle
+/// beside all he owes.
+pub(crate) fn taken_along<'h>(hurt: &'h [Hurt], who: Party, lacking: f64, owes: f64) -> Option<&'h Hurt> {
+    hurt.iter().filter(|h| h.who == who && h.coin.to_f64() > (lacking / 4.0).max(owes / 20.0)).max_by_key(|h| (h.coin, std::cmp::Reverse(h.by)))
 }
 
 pub(crate) fn remember(hurt: &mut Vec<Hurt>, look: &Look, who: Party, by: Party, coin: Coin) {

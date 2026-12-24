@@ -306,7 +306,7 @@ impl Bank {
             _ => who,
         };
         tray.call(Call::Failed { who, to, pledge: against });
-        let along = on_trust::taken_along(hurt, who, first + owed - has.kept);
+        let along = on_trust::taken_along(hurt, who, first + owed - has.kept, first + owed);
         if against.is_none() {
             let waited: Vec<Party> = loans.iter().filter(|l| matches!(look.books.deal(l.0).terms, Terms::Trust { .. })).map(|l| on_trust::stands_for(look, l.0).0).collect();
             let lost: f64 = loans.iter().map(|l| l.1.to_f64()).sum::<f64>() * (1.0 - bears);
@@ -372,8 +372,8 @@ impl Bank {
             at: look.board.towns.get(self.town).map(|t| t.middle),
             said: Said::new("banks.failed.on_trust").with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Number(waited.len() as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(lost))),
             because: Some(if again && along.is_none() { Said::new("banks.failed.had_time").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes))) } else { because(has, owes, along) }),
-            // By how many are hurt, and by what is gone beside a shilling a head of the town and its land.
-            weight: (0.2 * waited.len() as f64 + lost / (people * 0.05)).min(10.0) as f32,
+            // Ordinary news is what costs the town and its land fivepence a head, and more so where many lose by it.
+            weight: (lost / (people * 0.02) * (1.0 + 0.2 * waited.len() as f64)).min(10.0) as f32,
         });
     }
 
