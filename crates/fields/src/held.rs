@@ -59,6 +59,8 @@ pub struct Small {
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
     pub got: [f32; JOBS],
+    /// Hours of the threshing among them that cannot wait ([`TownFarm::bread`]).
+    pub bread: f32,
     /// Hours that all of them give to it on a working day, and hours of hands that the last days
     /// have asked for, on the fields and with the beasts. A family looks at the field in the
     /// morning and not at a plan of the month.
@@ -246,6 +248,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let bin = d.corn * until as f32;
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
+    s.bread = 0.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         s.ricks[c] += d.reaped[c];
         if s.ricks[c] <= 0.0 { continue; }
@@ -253,6 +256,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         let done = if hours_t > 0.0 {
             let pace = (s.ricks[c] / thresh_days + 0.01f32.min(s.ricks[c])).min(s.ricks[c]);
             work(&mut s, THRESHING, pace * hours_t * more, 1.0);
+            s.bread += s.ricks[c] / crate::town::until_new(&tf.comes, crop.gives[0].0, look.day) * hours_t * more;
             pace * s.got[THRESHING]
         } else {
             s.ricks[c]
@@ -453,8 +457,9 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     let mut steps = [(0.0f32, 0.0f32); 5];
     let mut n = 0;
     // What the month brings says what an hour bears; how many are wanted this week the last days
-    // have shown.
-    let now = if whole > 0.0 { s.asks[0] / whole } else { 0.0 };
+    // have shown. On the evening on which an old country is laid out there were no last days, and the month
+    // itself has to say it: else no family would lift a hand on its own fields until the second week.
+    let now = if whole <= 0.0 { 0.0 } else if s.asks == [0.0; 2] { 1.0 } else { s.asks[0] / whole };
     for (pays, hours) in &coming {
         steps[n].0 = if steps[n].1 == 0.0 { *pays } else { steps[n].0.min(*pays) };
         steps[n].1 += hours * now / WORKING;

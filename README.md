@@ -35,11 +35,13 @@ Early, and open about it. A planet forms before your eyes, a region opens within
 towns, land, houses, markets, works, banks, laws and ways are all there to be looked into. What is
 not right yet:
 
-- **The country shrinks,** by a fifth in the first twelve years and two fifths in seventeen, and half
-  of the hands have no work. So the first decades are the ones to play now. No number has been fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
-- **Nobody has played through to the later centuries yet.** Railways, current and motorways are
-  written and were looked at one by one.
-- **It is slow.** A year of a whole region takes about a minute at full speed, and one of a smaller
+- **People eat what nobody took out of a larder.** Of the food that is eaten in 0.12.1 only about four tenths leaves a
+  shelf, so its country grows on bread that was never baked. With that mended it starves, and why it does is what is
+  being worked on now. Until then the game says nothing true about hunger, the price of corn or how many can be fed.
+- **Small shops close too easily, and prices of single goods leap.** Two in five hands have no paid work after twenty years. No number has been fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
+- **The later centuries are for looking at.** A game can begin in any year up to 2020, but most works of 1990 stand still
+  after three months. Nobody has played from 1750 through to them yet.
+- **It is slow.** A year of a whole region takes about half a minute at full speed, and one of a smaller
   region several times less.
 - **Every sound is put together by rules,** and nobody has listened to all of them.
 

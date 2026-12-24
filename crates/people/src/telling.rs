@@ -110,7 +110,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
         rooms: g.rooms,
         farm_rooms: g.roofs.farm[0],
         own_rooms: g.roofs.rooms(),
-        hearths: g.hearths() as f32,
+        hearths: g.hearths() as f32 * (1.0 - g.roofs.serves),
         roofless: (g.roofs.out.round() as u32).min(women + men + children),
         roofless_since: g.roofs.since,
         income: g.income.map(|x| x / heads),
@@ -194,7 +194,7 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         let [own, other] = g.at_work();
         hired += (own + other) as f64;
         ground += g.on_ground().iter().sum::<f64>();
-        bench += g.bench.as_ref().map_or(0.0, |b| b.hours) / books::WORKING_DAYS as f64;
+        bench += g.at_benches() / books::WORKING_DAYS as f64;
         idle += g.idle();
         // What their ground has brought stands among what they sold.
         let brings = ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings as f64).min(g.income[SALES] as f64);
@@ -358,7 +358,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks.push(Block::Heading(Word::new("people.card.work")));
     let days = |hours: f32| hours as f64 / town.times.day_hours.max(1.0);
     let [own, other] = g.at_work();
-    let bench = g.bench.as_ref().map_or(0.0, |b| b.hours as f32 / books::WORKING_DAYS as f32);
+    let bench = g.at_benches() as f32 / books::WORKING_DAYS as f32;
     blocks.push(Block::Shares {
         term: Word::new("people.card.hours"),
         parts: vec![
@@ -371,12 +371,13 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             (Said::new("people.hours.idle"), days(g.idle() as f32)),
         ],
     });
-    if let Some(b) = &g.bench
-        && let Some(first) = b.steps.first()
-    {
+    // What most of them make first.
+    let mut benches: Vec<&crate::making::Bench> = g.benches.iter().filter(|b| b.hours > 0.0 || b.seats > 0.0).collect();
+    benches.sort_by(|a, b| b.hours.total_cmp(&a.hours));
+    for (b, first) in benches.into_iter().filter_map(|b| Some((b, b.steps.first()?))) {
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.bench"),
-            value: Value::Said(Said::new("people.bench.makes").with(Arg::Good(first.gives[0].0)).with(Arg::Number(b.steps.len() as f64, Unit::Count))),
+            value: Value::Said(if b.steps.len() == 1 { Said::new("people.bench.one").with(Arg::Good(first.gives[0].0)) } else { Said::new("people.bench.makes").with(Arg::Good(first.gives[0].0)).with(Arg::Number(b.steps.len() as f64, Unit::Count)) }),
             parts: vec![(Word::new("people.bench.an_hour"), b.an_hour())],
             measure: None,
         }));
@@ -717,8 +718,10 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("own.asks".into(), look.board.holds(g.id).map_or(0.0, |h| h.asks() as f64)),
         ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
         ("rest".into(), crate::working::rest(town.times.rest, g)),
-        ("bench.hours".into(), g.bench.as_ref().map_or(0.0, |b| b.hours)),
+        ("rests".into(), g.rests as f64),
+        ("bench.hours".into(), g.at_benches()),
         ("bench.an_hour".into(), g.bench_hour as f64),
+        ("bench.spare".into(), crate::making::spare_hours(g)),
         ("bare".into(), town.shelf.bare * mouths(g)),
         ("wed".into(), g.wed() as f64 / (g.women() as f64).max(1.0)),
         ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
@@ -737,6 +740,19 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("school_to".into(), g.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
+    // The hours of a week that go to the bench or could, by what it makes, and those that stand idle for want of
+    // stuff or of buyers.
+    for (b, first) in g.benches.iter().filter_map(|b| Some((b, b.steps.first()?.gives[0].0))) {
+        let name = |g: GoodId| &look.facts.goods[g].name;
+        out.push((format!("bench.seats.{}", name(first)), b.seats));
+        out.push((format!("bench.at.{}", name(first)), b.hours));
+        if let Some(l) = b.lacks { out.push((format!("bench.lacks.{}.{}", name(first), name(l)), b.held_up as f64)); }
+    }
+    // What it makes to sell: how much lies there, how much goes in a week, what it asks and what it costs it.
+    for o in g.benches.iter().flat_map(|b| &b.outs) {
+        let name = &look.facts.goods[o.good].name;
+        for (what, x) in [("stock", o.stock.to_f64()), ("pace", o.pace), ("ask", o.ask.to_f64()), ("floor", o.floor)] { out.push((format!("bench.{name}.{what}"), x)); }
+    }
     for (t, trade) in look.facts.trades.iter() {
         let learns: u32 = g.kids.iter().filter(|k| k.trade == Some(t)).map(|k| k.n[0] + k.n[1]).sum();
         if learns > 0 { out.push((format!("learns.{}", trade.name), learns as f64)); }
@@ -755,7 +771,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
             out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
         }
     }
-    for b in g.bench.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }
+    for b in g.benches.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }
     for (w, now) in g.wants.iter().enumerate() {
         let name = &look.facts.wants[WantId::new(w)].name;
         out.push((format!("plan.{name}"), now.plan as f64));

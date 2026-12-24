@@ -483,6 +483,10 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         let [ricks, ripe] = tf.to_come(lay, k as u16);
         if ricks > 0.0 { out.push((format!("ricks.{name}"), ricks)); }
         if ripe > 0.0 { out.push((format!("ripe.{name}"), ripe)); }
+        // What families have of it, in their barns and in their own ricks.
+        let stacks: f32 = lay.crops.iter().zip(&s.ricks).map(|(c, n)| c.gives.iter().filter(|g| g.0 == k as u16).map(|g| g.1 * n).sum::<f32>()).sum();
+        let theirs = s.barn.iter().map(|b| b[k]).sum::<f32>() + stacks;
+        if theirs > 0.0 { out.push((format!("small.has.{name}"), theirs as f64)); }
     }
     // The herds of the great farm and of the families, and what one beast of each kind would bring and cost in a year on the tract that
     // has most grass.

@@ -57,6 +57,8 @@ pub(crate) struct Roofs {
     pub put_in: f32,
     /// Since when a mason and a joiner are at work on one for them.
     pub ordered: Option<Day>,
+    /// The part of its people who sleep in the house that they serve in.
+    pub serves: f32,
     /// People who sleep in a corner of somebody else's house, those who have no roof at all, and since
     /// when some of them have had none.
     pub lodged: f32,
@@ -190,6 +192,7 @@ fn asked(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
 /// is putting up, and whether it would have another.
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let farmer = g.kind.lives == LivesOn::Land;
+    g.roofs.serves = crate::servants::live_in(ctx, g) as f32;
     let homes = homes(ctx, g);
     let takes = |g: &mut Group, rooms: f32, houses: f32| {
         g.roofs.farm = [g.roofs.farm[0] + rooms, g.roofs.farm[1] + houses];
