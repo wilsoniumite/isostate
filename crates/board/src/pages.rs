@@ -628,6 +628,26 @@ impl HoldLine {
     pub fn asks(&self) -> f32 { self.work.iter().map(|w| w.1).sum() }
 }
 
+/// The year of work by the custom of a town: hours of a day that is worked, and the days off beside the
+/// Sundays, by what they are kept for. Asked of `cost::year`, which puts the law on top.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct YearOfWork {
+    pub hours: f32,
+    /// Holy days, Saint Mondays, Saturdays (an afternoon is half of one), and holidays.
+    pub church: f32,
+    pub mondays: f32,
+    pub saturdays: f32,
+    pub holidays: f32,
+}
+
+impl YearOfWork {
+    pub fn off(&self) -> f64 { (self.church + self.mondays + self.saturdays + self.holidays) as f64 }
+    /// Days that are worked.
+    pub fn days(&self) -> f64 { (books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0 - self.off()).max(0.0) }
+    /// Hours of the whole year.
+    pub fn all(&self) -> f64 { self.days() * self.hours as f64 }
+}
+
 /// How many figures [`LivingLine::in_a_year`] has.
 pub const TURNS: usize = 9;
 /// Of those, the places of the ones who came home again, of those who came hungry and on foot, and of
@@ -668,6 +688,9 @@ pub struct HomesLine {
 /// The people of a town all together.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LivingLine {
+    /// Their year of work, by custom; and as it is with the law on top.
+    pub year: YearOfWork,
+    pub works: YearOfWork,
     pub born: f32,
     pub died: f32,
     pub came: f32,

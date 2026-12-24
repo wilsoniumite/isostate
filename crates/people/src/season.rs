@@ -72,10 +72,10 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
     let gives_up = ctx.given(&WORTH_OF_HOME);
     let free = g.free();
     let mut best: Option<(Away, f64)> = None;
-    for (t, hours) in [(g.kind.trade, free[0]), (g.other, free[1])] {
+    for (t, hours) in [(g.kind.trade, free[0]), (g.other, free[1] - g.free_hers())] {
         let Some(t) = t.filter(|_| hours as f64 >= town.times.day_hours) else { continue };
         // What an hour of theirs brings at home, on the field or at the bench, or in rest.
-        let here = f64::max(working::rest(ctx.look.givens, g), g.own.hour as f64);
+        let here = f64::max(working::rest(town.times.rest, g), g.own.hour as f64);
         for h in &town.heard {
             let (id, Some(walks), Some(f)) = (h.town, h.walks.map(f64::from), ctx.faces.get(h.town.index())) else { continue };
             let (short, pays) = (f.short.get(t.index()).copied().unwrap_or(0.0), f.hour.get(t.index()).copied().unwrap_or(0.0));

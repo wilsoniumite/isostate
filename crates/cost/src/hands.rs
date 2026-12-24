@@ -23,7 +23,6 @@
 //! brings a patience of their own, so they do not all cross that line in one month.
 
 use crate::Hired;
-use crate::given::YEAR_HOURS;
 use crate::power::Wheels;
 use crate::run::Practice;
 use crate::sum::{Sum, gather};
@@ -57,7 +56,7 @@ fn machine_at(by: &Reckon, n: u16, does: f64, work: f64, wheels: Option<&Wheels>
     if !price.is_finite() || does <= 0.0 || h.life_hours <= 0.0 {
         return None;
     }
-    let year = by.town.look.given(&YEAR_HOURS).max(1.0);
+    let year = by.town.year;
     // Hours that each of the machines runs in a year, and machines for an hour of work.
     let (runs, machines) = if work.is_finite() {
         let hours = work / does;

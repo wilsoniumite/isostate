@@ -43,6 +43,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     }
     let weekday = night.day.of_week() as usize;
     let rules = SoilRules::of(night.givens);
+    let day = cost::usual_day(night.givens, board);
     board.tracts.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
         if f.farms[i].gone {
             if line.market.is_some() || !line.crops.is_empty() || line.timber_m3 > 0.0 { *line = TractLine::default(); }
@@ -54,11 +55,12 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         // Where it sells is told on the same night, and with it who works there: people go
         // along with their land.
         let sells = (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i]));
-        if i % 7 == weekday || line.market != sells { write(f, lay, night, &rules, i, line); }
+        if i % 7 == weekday || line.market != sells { write(f, lay, (night, day), &rules, i, line); }
     });
 }
 
-fn write(f: &Fields, lay: &Lay, night: &Night, rules: &SoilRules, i: usize, line: &mut TractLine) {
+/// `day` is the hours of a mean day of work.
+fn write(f: &Fields, lay: &Lay, (night, day): (&Night, f64), rules: &SoilRules, i: usize, line: &mut TractLine) {
     let given = night.givens;
     let (farm, g, soil, live, p) = (&f.farms[i], &f.ground[i], &f.soils[i], &f.lives[i], &lay.place[i]);
     let town = f.town_of[i];
@@ -97,18 +99,18 @@ fn write(f: &Fields, lay: &Lay, night: &Night, rules: &SoilRules, i: usize, line
         + live.herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].hours).sum::<f32>();
     let tf = f.towns.get(town as usize);
     let by_machine = tf.map_or(0.0, |t| machines_do(lay, t, p.level));
-    line.hands = year * (1.0 - by_machine * 0.8) / given.get(&cost::given::YEAR_HOURS) as f32;
+    line.hands = year * (1.0 - by_machine * 0.8) / (day * cost::WORK_DAYS) as f32;
     line.machines = by_machine;
     line.carts = tf.filter(|t| t.farmed_ha > 0.05).map_or(0.0, |t| t.carted * DAYS as f32 * farmed(g) / t.farmed_ha);
-    let wants = if farmed(g) > 0.05 { one_field(lay, given, &f.slots[i], tf, p) as f32 } else { 0.0 };
+    let wants = if farmed(g) > 0.05 { one_field(lay, given.get(&FIELD_DAYS) * day, &f.slots[i], tf, p) as f32 } else { 0.0 };
     // Hedges are older than the machines that work between them.
     line.field_ha = if line.field_ha <= 0.0 || wants <= 0.0 { wants } else { line.field_ha + (wants - line.field_ha) * (7.0 / DAYS as f64 / given.get(&FIELD_YEARS).max(1.0)) as f32 };
 }
 
-/// How large one field is, in hectares: as much as keeps one team busy at the plough for some
+/// How large one field is, in hectares, where there are so many hours in a season: as much as keeps one team busy at the plough for some
 /// weeks. With a spade that is a garden, with two oxen a few acres and with a tractor a
 /// good part of a tract. A hillside where no team can go is worked by hand and stays small.
-fn one_field(lay: &Lay, given: &Givens, slots: &[Slot; SLOTS], tf: Option<&crate::town::TownFarm>, p: &Place) -> f64 {
+fn one_field(lay: &Lay, season: f64, slots: &[Slot; SLOTS], tf: Option<&crate::town::TownFarm>, p: &Place) -> f64 {
     let hours = |c: &CropLay| c.hours[PLOUGHING] as f64;
     let (mut sum, mut ha) = (0.0, 0.0);
     for s in slots[..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.ha > 0.01) {
@@ -128,7 +130,7 @@ fn one_field(lay: &Lay, given: &Givens, slots: &[Slot; SLOTS], tf: Option<&crate
         }
         None => by_hand,
     };
-    given.get(&FIELD_DAYS) * cost::usual_day(given) / hectare.max(0.1)
+    season / hectare.max(0.1)
 }
 
 /// Share of field work on the plain that teams and machines take, weighed by how much of a

@@ -2,6 +2,16 @@
 # How these entries are meant is written at the top of `power.toml`.
 
 [[idea]]
+key = "narrow_fireplace"
+branch = "house"
+year = 1796
+in_use = [["coal", "firewood"], ["bricks", "building_stone"]]
+craft = "household"
+wikipedia = "Rumford fireplace"
+mark = "read_before"
+source = "Count Rumford's fourth essay, Of Chimney Fireplaces, 1796 (Essays, pp. 308-321, as read for goods/fuel.toml)."
+
+[[idea]]
 key = "canning"
 branch = "house"
 year = 1810

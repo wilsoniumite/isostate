@@ -16,7 +16,7 @@ use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
 use crate::{about, buying, couples, cures, dying, lends, life, making, own, purse, rooms, season, sickness, stakes, using, working};
 use base::*;
-use board::{LivingLine, Look, Tray, WishLine};
+use board::{LivingLine, Look, Tray, WishLine, YearOfWork};
 use serde::{Deserialize, Serialize};
 
 /// Everything a group may look at on a day.
@@ -95,8 +95,9 @@ pub(crate) struct Ages {
     /// Of the women of an age, how many have a man and how many have outlived theirs, where people have
     /// always married so.
     pub lived: Vec<[f64; 2]>,
-    /// The share of a full day's work somebody can do.
-    pub works: Vec<f64>,
+    /// The share of a full day's work somebody can do that is all strength, and one that asks for none.
+    pub strong: Vec<f64>,
+    pub handy: Vec<f64>,
     /// How much sooner hunger kills at an age than at twenty-five.
     pub weak: Vec<f64>,
 }
@@ -136,7 +137,8 @@ impl Ages {
             weds,
             weds_again,
             lived,
-            works: each(&|a| maths::ease(8.0, 22.0, a) * (1.0 - maths::ease(58.0, 80.0, a))),
+            strong: each(&crate::hours::strong),
+            handy: each(&crate::hours::handy),
             // Of those who died beyond the usual in a hungry year: the small and the old.
             weak: each(&|a| if a < 22.0 { maths::lerp(g(&WEAK), 1.0, a / 22.0) } else { maths::exp(g(&WEAK_GROWS) * (a - 25.0).max(0.0)) }),
         }
@@ -168,12 +170,16 @@ pub(crate) struct Times {
     /// Hours for hire on each of the six working days of a week, by custom and by law. The
     /// books pay by them, so days on which nobody works are counted in.
     pub day_hours: f64,
+    /// What an hour more of rest is worth to somebody who works such a year.
+    pub rest: f64,
     pub work_from: f64,
     pub school_to: f64,
     pub trade_open: bool,
     /// Unions of workers: 0 forbidden, 1 allowed, 2 only members are hired.
     pub union: f64,
     pub own_purse: bool,
+    /// A woman has a man's pay for a man's work, by law.
+    pub equal_pay: bool,
     pub pension_age: Option<f64>,
 }
 
@@ -195,11 +201,13 @@ impl Times {
             planned: ctx.kit.plans.iter().any(|i| town.index() < ctx.look.board.known.rows() && ctx.look.board.knows(town, *i)),
             house: times("home.hours"),
             day_hours: cost::day_hours(&ctx.look, town),
+            rest: crate::hours::rest_worth(ctx, cost::year_hours(&ctx.look, town)),
             work_from: law("law.work_from_age").unwrap_or(0.0),
             school_to: law("law.school_to_age").unwrap_or(0.0),
             trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
             union: law("law.union").unwrap_or(0.0),
             own_purse: law("law.wife_purse").unwrap_or(0.0) > 0.5,
+            equal_pay: law("law.women_pay").unwrap_or(0.0) > 0.5,
             pension_age: law("law.pension_age").filter(|a| *a > 0.0 && law("law.pension").unwrap_or(0.0) > 0.0),
         }
     }
@@ -344,6 +352,13 @@ pub(crate) struct Town {
     pub shelf: Shelf,
     pub warmth: [f32; 12],
     pub times: Times,
+    /// The year of work as people here keep it, before the law.
+    pub custom: YearOfWork,
+    /// That it is what an old country has come to by its own rule, and not what stood in 1750.
+    pub settled: bool,
+    /// How far women have the places and the pay that men have for the same work, 0 to 1. It follows the law on
+    /// that over a generation.
+    pub open: f32,
     pub trades: Vec<TradeNow>,
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
     pub hand: Vec<HandWay>,
@@ -444,6 +459,9 @@ impl Town {
             shelf: Shelf::default(),
             warmth,
             times: Times::read(ctx, id),
+            custom: cost::usual_year(ctx.look.givens),
+            settled: false,
+            open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
             hand: Vec::new(),
             crafts: Vec::new(),
@@ -490,6 +508,7 @@ impl Town {
     /// same measure, and parents expect of their children's lives what they have seen there.
     pub fn follow(&mut self, old: &Town) {
         self.living = old.living.clone();
+        (self.custom, self.settled, self.open) = (old.custom, old.settled, old.open);
         (self.expected_to_live, self.risk, self.wed_at) = (old.expected_to_live, old.risk, old.wed_at);
     }
 
@@ -552,6 +571,9 @@ impl Town {
 
     /// A group sits down over its own affairs, once a week.
     fn week_of(&mut self, ctx: &Ctx, g: &mut Group, out: &mut Out) {
+        // Out in the fields the days are longer or shorter with every month.
+        let month = g.kind.lives == board::LivesOn::Land && ctx.day.date().day <= 7;
+        if month { working::hands(ctx, self, g); }
         if g.recount {
             g.recount = false;
             working::hands(ctx, self, g);
@@ -607,6 +629,9 @@ impl Town {
     /// What everybody in the town knows is added up once a week.
     fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         self.times = Times::read(ctx, self.id);
+        if !self.settled { crate::hours::settle(ctx, self, groups); }
+        self.custom = crate::hours::custom(ctx, self, groups);
+        Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
         let board = ctx.look.board;
         let line = &board.towns[self.id];
         self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };
@@ -722,6 +747,8 @@ impl Town {
         let year = self.counted.in_a_year(ctx.day);
         let homes = couples::told(ctx, self, groups);
         self.line = LivingLine {
+            year: self.custom,
+            works: cost::year(&ctx.look, self.id),
             born,
             died,
             came,

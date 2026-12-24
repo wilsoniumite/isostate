@@ -166,7 +166,7 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
 /// it does its work as before, so it stands among those who wait and is nobody to look at yet.
 fn by_machine(lay: &Lay, look: &Look, town: TownId, tf: &TownFarm) -> Vec<UseLine> {
     let (sizes, usual) = (tf.land_by_size(look), usual_ha(look));
-    let year = look.given(&cost::YEAR_HOURS).max(1.0);
+    let year = cost::year_hours(look, town);
     let knows = |h: &HelperLay| &look.facts.helpers[h.helper].knows;
     let took = |h: &HelperLay| cost::newest(look.facts, knows(h)).map(|i| tf.newer.iter().find(|t| t.idea == i));
     // What everybody has always had nobody has to take to.

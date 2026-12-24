@@ -453,10 +453,11 @@ impl Bank {
 
     // ------------------------------------------------------------ clerks
 
-    /// Hours of ledgers in a year: so many for each saver and each loan.
+    /// Hours of ledgers in a year: a clerk at the counter all the year however little there is to do, since the banker himself
+    /// is paid by what is left over, and so many for each saver and each loan.
     fn ledgers(&self, look: &Look) -> f64 {
         let c = &self.counted;
-        (look.given(&given::HOUSE_HOURS)
+        (cost::year_hours(look, self.town)
             + c.heads * look.given(&given::HOURS_A_SAVER)
             + c.loans[0] as f64 * look.given(&given::HOURS_SAFE)
             + c.loans[1] as f64 * look.given(&given::HOURS_VENTURE))

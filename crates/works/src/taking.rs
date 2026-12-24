@@ -292,7 +292,7 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     let (mut price, mut machines, mut first) = (0.0, 0.0, 0.0);
     let mut kinds = Vec::new();
     for h in helps.iter().filter(more) {
-        let many = machine::many(look, h.hours * a_year / n);
+        let many = machine::many(look, w.town, h.hours * a_year / n);
         let years = (1.0 / (h.wear * a_year / n / many).max(1e-9)).min(look.given(&HORIZON));
         // Its own wear stands in the run already.
         machines += many;

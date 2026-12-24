@@ -15,9 +15,6 @@ base::givens! { pub GIVENS:
     FIRST_BANKS = 500000.0, "people to a bank", ReadBefore, "comparison/reading/banks.md: 12 country banks were at work outside London in 1750 (Hodgson 2021), for some six million people, from memory; 119 in 1784, 280 in 1793 and 707 in 1812";
     /// What the owners of such a bank have in it on the first day.
     FIRST_OWN = 10000.0, "pounds", ReadBefore, "comparison/reading/banks.md: a usual country bank's own money, 10,000 or less, about 1800 (Gent, p. 256, from Pressnell)";
-    /// Hours of a clerk that a banking house takes in a year however little it does: somebody has to stand at
-    /// the counter.
-    HOUSE_HOURS = 2576.0, "hours a year", Chosen, "one pair of hands (facts::YEAR_HOURS); the banker himself is paid by what is left over";
     /// How long people are given to make up their minds about putting coin into a bank.
     ASKS_DAYS = 60.0, "days", Chosen, "a guess: subscriptions for a country bank or a turnpike lay open for a month or two";
     /// With this share of what was asked for a bank opens. With less everybody gets theirs back.
