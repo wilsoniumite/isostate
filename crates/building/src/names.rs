@@ -27,6 +27,12 @@ pub fn of_ways(all: &Catalogue, build: BuildId) -> bool {
     Named::of(all).all().contains(&Some(build)) || named.into_iter().any(|b| b == build || cost::heights(all, b).contains(&build))
 }
 
+/// Or something that is laid in the streets for whoever sells by it (`nets`), a bank along a river
+/// (`walls`), or the well of a village (`wells`)?
+pub fn of_places(all: &Catalogue, build: BuildId) -> bool {
+    all.goods.iter().any(|(_, g)| g.laid_as == Some(build)) || [crate::walls::bank(all), crate::wells::shaft(all)].contains(&Some(build))
+}
+
 impl Named {
     pub fn of(all: &Catalogue) -> Named {
         Named {

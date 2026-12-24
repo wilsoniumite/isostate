@@ -47,6 +47,8 @@ pub fn keeps(look: &Look, opening: &Opening) -> Vec<(Vec<PublicHouse>, Vec<(Buil
                 students: if students.contains(&n) { look.given(&UNIVERSITY_FOR) / 1000.0 } else { 0.0 },
                 // In a usual year one in fifty has nothing.
                 paupers: people * look.given(&POOR_SHARE),
+                // Nobody has bought anything yet.
+                cars: 0.0,
                 streets_m: people * look.given(&STREET_A_HEAD),
                 dues: 0.0,
                 know_why: 1.0 - look.board.effects.times(Some(t), "deaths.crowding", None).clamp(0.0, 1.0),

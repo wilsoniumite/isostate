@@ -170,7 +170,10 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // Each unit of such things gives some hours back, a day; and corn that is ground at home
     // takes some.
     let grinds: f64 = kit.goods.iter().zip(&taken).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
-    Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0, 6.0);
+    // Where the village has no well, somebody goes to the brook.
+    let out = ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+    let fetches = town.no_well * out * g.homes() * ctx.given(&cost::FETCHES_HOURS);
+    Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0 - fetches, 6.0);
     // What of it came off their own ground they live on as on a wage. Corn that was a wage stands
     // among the wages already ([`crate::purse::promises`]).
     if g.own.food > 0.0 && ctx.look.board.holds(g.id).is_some() {

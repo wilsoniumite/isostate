@@ -169,3 +169,4 @@
 "building.flood.remembered" = "{0} floods, {1} a year"
 "building.card.wall" = "River wall, high"
 "tip.building.card.wall" = "A bank of earth between the river and the low streets. A flood that stands higher than this comes over it"
+"building.well.saves" = "A well for {0}, so that {1} houses need not fetch their water from the brook"

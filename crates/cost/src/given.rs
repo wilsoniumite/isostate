@@ -303,4 +303,6 @@ base::givens! { pub GIVENS:
     DEEP_BY_WIDTH = 0.077, "m", WorkedOut, "from memory of Leopold and Maddock, 1953: width goes with the root of the flow and depth with its 0.4; 4.8 and 0.27 metres at one cubic metre a second. Three metres at a hundred wide, seven at three hundred";
     /// Hours that a pier takes for standing in water, for each metre of depth and each metre again.
     PIER_WET_HOURS = 400.0, "h/m2", Chosen, "a guess, far under the great bridges of London: Blackfriars, 1769, cost some five hundred pounds a metre with nine arches in five metres of water, and most of it lay there";
+    /// Hours a day by which it takes a home longer to fetch its water where the village has no well.
+    FETCHES_HOURS = 0.7, "h a day", Unchecked, "from memory of African villages: a round of half a mile with two pails, and two or three rounds a day";
 }

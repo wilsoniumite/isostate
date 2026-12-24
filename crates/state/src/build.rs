@@ -66,7 +66,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
         // Somebody pays for pupils only where the law says so.
         if enough <= 0.0 || (paid <= 0.0 && s.worth.is_none()) { continue; }
         let why = if s.healthy { 1.0 + look.given(&KNOWS_WHY) * reach.know_why } else { 1.0 };
-        let whole_worth = s.worth.map_or(0.0, |w| look.given(w)) * reach.income * why;
+        let whole_worth = s.is_worth(look, town, reach) * why;
 
         // Pipes first, where the works could feed more streets than it reaches.
         let pipes = s.net.and_then(|p| look.facts.build(p)).filter(|p| known(look, town, *p));

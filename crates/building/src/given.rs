@@ -252,4 +252,10 @@ base::givens! { pub GIVENS:
     // Keeping up
     /// Weeks of work the menders of a town like to have before them.
     MENDERS_WEEKS = 8.0, "weeks", Chosen, "a guess";
+
+    /// People in one house of a village, and houses that draw from one well.
+    IN_A_HOUSE = 4.75, "people", ReadBefore, "England, seventeenth to nineteenth century (P. Laslett)";
+    HOUSES_A_WELL = 25.0, "houses", Chosen, "a guess: a pail every three minutes on a morning of an hour and a half";
+    /// What an hour at home is worth beside one of common pay.
+    HOUR_AT_HOME = 0.4, "share", Chosen, "a guess: most of those who fetch water would find no other work that day";
 }

@@ -30,6 +30,8 @@ pub(crate) struct Reach {
     pub older: f64,
     pub students: f64,
     pub paupers: f64,
+    /// Cars that belong to people of the town itself.
+    pub cars: f64,
     pub streets_m: f64,
     /// Dues asked for and paid out in a year. Only the government's clerks see to those.
     pub dues: f64,
@@ -44,6 +46,7 @@ pub(crate) fn enough(look: &Look, hall: &Hall, s: &Service, force: &InForce, rea
     let one = if build.rooms > 0.0 { build.rooms } else { 1.0 };
     match s.size {
         Size::Heads(each) => look.given(each) * reach.people / 1000.0 / one,
+        Size::Cars(part) => look.given(part) * reach.cars / 100.0,
         Size::Streets(each) => look.given(each) * reach.streets_m / 1000.0,
         Size::Clerks => services::usual(look.facts, Task::Clerking).map_or(0.0, |t| hall.hired(t)) / cost::usual_day(look.givens, look.board) / one,
         Size::Pupils => reach.pupils * force.school_paid.clamp(0.0, 1.0) / one,

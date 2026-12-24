@@ -82,6 +82,8 @@ pub struct Board {
     pub ice: Vec<f32>,
     /// Rivers that stand over their banks, and those that did until this week. By `fields`.
     pub floods: Vec<FloodLine>,
+    /// Villages with a well of their own, in the order of their ids. By `building`; None until it has looked.
+    pub wells: Option<Vec<VillageId>>,
     /// Walls along rivers, and lakes that keep water for the fields below, by `building`.
     pub walls: Vec<WallLine>,
     pub dams: Vec<DamLine>,

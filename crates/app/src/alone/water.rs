@@ -68,6 +68,10 @@ the towns.
 fn dug(world: &World) {
     let farms: Vec<Vec<(String, f64)>> = world.board().towns_alive().map(|(t, _)| world.thinks(Party::Farms(t))).collect();
     let of = |what: &str| farms.iter().flatten().filter(|t| t.0 == what).map(|t| t.1).sum::<f64>();
+    let board = world.board();
+    let villages = board.villages_alive().filter(|(_, v)| v.people > 0).count();
+    let without = board.villages_alive().filter(|(_, v)| v.people > 0).filter(|(id, _)| board.wells.as_ref().is_some_and(|w| w.binary_search(id).is_err())).count();
+    println!("  {}  {villages} villages, {without} of them without a well", written(world.today()));
     println!(
         "  {}  {:.0} ha ploughed; {:.0} ha drained, of {:.0} that are wet; {:.0} of them behind banks, of {:.0} lower than the river, {:.0} with pumps; {:.0} ha watered, {:.0} of them far from the river; {:.0} ha of terraces",
         written(world.today()), of("ground.ploughed"), of("ground.drained"), of("ground.wet"), of("ground.low_drained"), of("ground.low"), of("ground.pumped"), of("ground.watered"), of("ground.led_far"), of("ground.stepped")

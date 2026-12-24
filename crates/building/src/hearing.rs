@@ -268,6 +268,7 @@ impl Building {
         }
         self.laid(look, &p, tray);
         self.wall_built(look, &p, true, tray);
+        self.well_sunk(p.id, true);
         self.dam_built(p.id, p.site());
         self.reach_the_gate(look, &p);
 
@@ -355,6 +356,7 @@ impl Building {
     pub(crate) fn gave_up(&mut self, look: &Look, mut p: Project, why: Said, tray: &mut Tray) {
         self.leave_standing(look, &mut p, why.clone(), tray);
         self.wall_built(look, &p, false, tray);
+        self.well_sunk(p.id, false);
         self.dam_built(p.id, None);
         self.closing.push(p.id);
         self.fresh.push(p.id);

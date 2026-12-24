@@ -89,6 +89,10 @@ base::givens! { pub GIVENS:
     WORTH_HALL = 0.002, "share", Chosen, "a guess";
     WORTH_PARK = 0.0015, "share", Chosen, "a guess";
     WORTH_LIBRARY = 0.001, "share", Unchecked, "the act of 1850 allowed a halfpenny in the pound of rates";
+    /// Hours of common pay a year that somebody with a car would give for finding a place for it in town.
+    WORTH_PARKING = 25.0, "h a year", Chosen, "a guess: five minutes on each of three hundred journeys";
+    /// Of the cars of a town, those that stand in its streets at the busiest hour of a market day, and want a place.
+    STAND_IN_TOWN = 0.2, "share", Unchecked, "from memory of town plans of the 1950s and 1960s: a place in the middle for every four to six cars";
     WORTH_CHURCH = 0.004, "share", Chosen, "a guess, far under the tithe";
     WORTH_COURT = 0.002, "share", Chosen, "a guess";
     WORTH_STUDY = 0.003, "share", Chosen, "a guess: what students and their teachers spend in the town";
