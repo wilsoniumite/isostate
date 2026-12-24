@@ -10,6 +10,7 @@
 //! (`TownFarm::got`). Too few at harvest, and the corn stands and sheds.
 
 use crate::Fields;
+use crate::afield::{heavy, reaps_a_day, sows_a_day};
 use crate::given::*;
 use crate::lay::*;
 use crate::plot::*;
@@ -309,7 +310,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
             Stage::Sowing => {
                 let since = (now.day - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
                 // A quarter quicker than it has to be, so that a wet week can be made up.
-                let pace = ((s.todo + s.stands) / r.sow_days as f32 * 1.25).min(s.todo);
+                let pace = sows_a_day(s, r.sow_days as f32);
                 sum.work(PLOUGHING, crop.hours[PLOUGHING] * pace, p.level);
                 sum.work(SOWING, crop.hours[SOWING] * pace, p.level);
                 let ploughs = crop.hours[PLOUGHING] > 0.0;
@@ -344,9 +345,9 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
             }
             Stage::Ripe => {
                 let since = (now.day - s.reap as i32).rem_euclid(DAYS);
-                let pace = (s.stands / r.reap_days).min(s.todo);
+                let pace = reaps_a_day(s, r.reap_days);
                 // A thin crop is sooner cut, and asks for fewer hands.
-                let heavy = 0.4 + 0.6 * s.gives / crop.yields.max(0.001);
+                let heavy = heavy(s, crop);
                 let mut got = 1.0f32;
                 for job in [REAPING, LIFTING, PICKING, HAYING] {
                     if crop.hours[job] <= 0.0 { continue; }

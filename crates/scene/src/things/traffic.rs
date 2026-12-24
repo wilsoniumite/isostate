@@ -148,7 +148,7 @@ fn pace(v: VehicleWhat) -> f64 {
         VehicleWhat::Sailer | VehicleWhat::Trawler | VehicleWhat::Tug => 5.0,
         VehicleWhat::Steamer | VehicleWhat::Ferry => 7.0,
         VehicleWhat::MotorShip | VehicleWhat::Tanker | VehicleWhat::ContainerShip => 9.0,
-        VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine => 4.0,
+        VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine | VehicleWhat::OxPlough | VehicleWhat::Drill | VehicleWhat::HarvestWagon | VehicleWhat::Thresher | VehicleWhat::Sprayer => 4.0,
         // They are seen on the ground only.
         VehicleWhat::Aeroplane => 5.0,
     }
@@ -189,7 +189,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
             let line = path(b, course, from, to, off);
             let pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, of: Thing::Link(id) });
+            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), of: Thing::Link(id) });
         }
         return;
     }
@@ -221,7 +221,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
                 if !seen_from_afar(own.nth(p as i64)) { continue; }
                 let pieces = pieces(b, here, s, way, own);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, of: Thing::Link(id) });
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), of: Thing::Link(id) });
             }
         }
     }

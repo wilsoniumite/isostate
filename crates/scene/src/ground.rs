@@ -210,11 +210,14 @@ fn in_order(rings: Vec<TakenRing>) -> Vec<TakenRing> {
 }
 
 impl Taken {
-    pub fn new(list: &[(Ring, GroundInk)], from: [f64; 2], side: f64) -> Taken {
+    pub fn new(list: &[(Ring, GroundInk)], from: [f64; 2], side: f64) -> Taken { Taken::over(list, from, [0.0, -side, side, 0.0]) }
+    /// The same over another area than that of a patch.
+    pub fn over(list: &[(Ring, GroundInk)], from: [f64; 2], area: Box4) -> Taken {
+        let side = area[2] - area[0];
         let rings: Vec<TakenRing> = list.iter().filter(|r| r.0.0.len() >= 3).map(|(r, ink)| TakenRing::of(r, *ink, from)).collect();
         let rings = in_order(rings);
         let near = (!rings.is_empty()).then(|| {
-            let mut near = Near::over([0.0, -side, side, 0.0], 32.0f64.max(side / 48.0));
+            let mut near = Near::over(area, 32.0f64.max(side / 48.0));
             for (i, r) in rings.iter().enumerate() {
                 // By its sides and what lies between them, and not by its box, for a road goes
                 // a long way.

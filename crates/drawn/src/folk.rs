@@ -77,7 +77,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let t = l.tall;
     let k = t / 1.7;
     // How far one bends over the work.
-    let bend = match state { Digging => 0.42, Reaping => 0.26, Barrow => 0.2, Working => 0.3, _ => 0.02 };
+    let bend = match state { Hoeing => 0.36, Felling => 0.2, Flailing => 0.16, Digging => 0.42, Reaping => 0.26, Barrow => 0.2, Working => 0.3, _ => 0.02 };
     let hip = t * 0.5;
     let up = t * 0.33;
     let (s, c) = (f32::sin(bend), f32::cos(bend));
@@ -86,7 +86,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let n = h.by(7, 5, 4);
 
     // ---- below the waist
-    let stride = match state { Walking | Barrow | Playing => 0.24, Digging | Reaping => 0.2, Working => 0.14, Carrying => 0.16, _ => 0.04 } * k * if turn % 4 < 2 { 1.0 } else { -1.0 };
+    let stride = match state { Walking | Barrow | Playing | Sowing => 0.24, Digging | Reaping | Hoeing | Felling | Flailing => 0.2, Working => 0.14, Carrying => 0.16, _ => 0.04 } * k * if turn % 4 < 2 { 1.0 } else { -1.0 };
     if does.is_none() {
         for m in [-1.0f32, 1.0] { limb(h, &[[m * 0.08 * k, hip, 0.0], [m * 0.1 * k, hip - 0.02, 0.38 * k]], 0.085 * k, l.below); limb(h, &[[m * 0.1 * k, hip - 0.02, 0.38 * k], [m * 0.1 * k, hip - 0.42 * k, 0.46 * k]], 0.065 * k, l.below); h.block([m * 0.1 * k, hip - 0.5 * k, 0.5 * k], [0.1 * k, 0.25 * k, 0.09 * k], l.shoe); }
     } else if l.skirt {
@@ -230,6 +230,56 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
             }
             h.turned([0.9, 0.0, 0.55], &[[0.17, 0.0], [0.1, 0.3], [0.24, 0.72], [0.0, 0.76]], n, straw);
             h.turned([1.16, 0.0, 0.3], &[[0.17, 0.0], [0.1, 0.3], [0.22, 0.7], [0.0, 0.74]], n, shade(straw, 0.92));
+        }
+        Sowing => {
+            // One arm round the basket, the other flung out with a handful of seed.
+            let q = on(-0.12, 0.3, 0.26 * k);
+            arm(h, -1.0, [-0.34 * k, hip + up * 0.45, 0.1], on(-0.3, 0.3, 0.3 * k));
+            h.drum([q[0], q[1] - 0.1, q[2]], 0.19, 0.26, 0.2, n, straw, Some(shade(straw, 1.15)));
+            h.bar(on(-0.2, 0.95, 0.12), [q[0] - 0.12, q[1] + 0.1, q[2]], 0.03, l.shoe);
+            arm(h, 1.0, [0.42 * k, hip + up * 0.85, 0.12], [0.62 * k, hip + up * 1.02, 0.34]);
+            if h.near() { for i in 0..5 { let a = 0.2 + 0.28 * i as f32; h.block([0.72 * k + a.sin() * 0.5, hip * (1.1 - 0.12 * i as f32), 0.5 + a.cos() * 0.35], [0.03, 0.03, 0.03], straw); } }
+        }
+        Hoeing => {
+            let (a, b) = (on(0.1, 0.72, 0.3 * k), on(-0.04, 0.3, 0.5 * k));
+            arm(h, 1.0, on(0.32, 0.6, 0.1 * k), a);
+            arm(h, -1.0, on(-0.28, 0.45, 0.2 * k), b);
+            let tip = [-0.06, 0.05, 1.28];
+            h.bar([a[0] + 0.03, a[1] + 0.12, a[2] - 0.12], tip, 0.04, wood);
+            h.block([tip[0], 0.0, tip[2] - 0.05], [0.2, 0.05, 0.17], iron);
+        }
+        Flailing => {
+            // The staff in both hands over the shoulder, and the club that comes down on the sheaves.
+            let (a, b) = (on(0.14, 1.15, 0.26 * k), on(-0.06, 0.85, 0.34 * k));
+            arm(h, 1.0, on(0.34, 1.0, 0.14 * k), a);
+            arm(h, -1.0, on(-0.32, 0.75, 0.2 * k), b);
+            let top = [a[0] + 0.05, a[1] + 0.62, a[2] + 0.42];
+            h.bar(b, top, 0.045, wood);
+            h.bar(top, [top[0] - 0.08, top[1] - 0.22, top[2] + 0.72], 0.075, wood);
+            for (x, z) in [(-0.25f32, 1.35f32), (0.2, 1.5), (0.0, 1.15)] { h.soft([x, 0.0, z], [0.95, 0.42, 0.16], 0.05, straw); }
+        }
+        Herding => {
+            // Leaning on a crook, with the dog at his foot.
+            let q = [0.34 * k, hip + up * 0.7, 0.3];
+            arm(h, 1.0, [0.34 * k, hip + up * 0.5, 0.06], q);
+            arm(h, -1.0, [-0.28 * k, hip + up * 0.42, 0.02], [-0.2 * k, hip + up * 0.1, 0.16]);
+            h.bar([q[0], 0.0, q[2] + 0.04], [q[0], t + 0.12, q[2]], 0.04, wood);
+            h.bar([q[0], t + 0.12, q[2]], [q[0], t + 0.2, q[2] + 0.16], 0.04, wood);
+            let c = [shade(l.shoe, 0.8), *h.pal.vehicles.horse][usize::from(turn / 2) % 2];
+            h.soft([-0.62, 0.24, 0.3], [0.2, 0.62, 0.24], 0.07, c);
+            h.soft([-0.62, 0.42, 0.68], [0.17, 0.26, 0.19], 0.05, l.white);
+            for (x, z) in [(-0.7f32, 0.08f32), (-0.54, 0.08), (-0.7, 0.52), (-0.54, 0.52)] { h.bar([x, 0.0, z], [x, 0.28, z], 0.05, c); }
+        }
+        Felling => {
+            let (a, b) = (on(0.3, 0.75, 0.3 * k), on(0.06, 0.6, 0.38 * k));
+            arm(h, 1.0, on(0.36, 0.75, 0.08 * k), a);
+            arm(h, -1.0, on(-0.24, 0.6, 0.2 * k), b);
+            let head = [-0.3, 0.72, 1.02];
+            h.bar([a[0] + 0.12, a[1] + 0.06, a[2] - 0.06], head, 0.045, wood);
+            h.block([head[0], head[1] - 0.09, head[2]], [0.07, 0.24, 0.18], iron);
+            // The trunk it goes into, and the chips.
+            h.drum([-0.45, 0.0, 1.2], 0.24, 0.2, 1.0, h.by(9, 7, 5), *h.pal.timber.headframe, Some(*h.pal.timber.planks));
+            if h.near() { for i in 0..4 { let a = i as f32 * 1.7; h.block([-0.4 + a.cos() * 0.4, 0.0, 0.95 + a.sin() * 0.2], [0.12, 0.09, 0.03], *h.pal.timber.planks); } }
         }
         Selling if does.is_none() => {
             for m in [-1.0f32, 1.0] { arm(h, m, [m * 0.28 * k, hip + up * 0.42, 0.12], [m * 0.12 * k, hip + up * 0.34, 0.42 * k]); if h.near() { h.bar([m * 0.12 * k, hip + up * 0.34, 0.42 * k], [m * 0.3, hip - 0.25, 1.5], 0.025, l.shoe); } }

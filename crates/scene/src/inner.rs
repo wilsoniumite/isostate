@@ -2,6 +2,7 @@
 //! `woods`, `wild` and `slice` hold the patches, the land and what grows on it, and the cut;
 //! `things` puts up whatever people have built and whatever moves.
 
+use crate::fields::work::Stead;
 use crate::water::Courses;
 use crate::{GroundInk, GroundMesh, Mover, Patch, Placed, Smoke, When};
 use base::geo::Bounds;
@@ -37,6 +38,8 @@ pub(crate) struct Bench<'a> {
     /// Trees in gardens and along streets. `woods` plants them, for they have leaves only while
     /// the others have.
     pub trees: Vec<Tree>,
+    /// Farmsteads, for `fields::work`, which knows what goes on in their yards in this week.
+    pub steads: Vec<Stead>,
 }
 
 /// A tree that somebody planted by his house.

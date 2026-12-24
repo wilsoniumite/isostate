@@ -98,8 +98,9 @@ pub struct TownFarm {
     // From day to day
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
-    /// Share of each job that is done.
+    /// Share of each job that is done, and what teams and machines did of it.
     pub got: [f32; JOBS],
+    pub teams: [crate::afield::Teams; JOBS],
     /// Hours a working day that are hired, and the share of them there was no work for.
     pub hands: f32,
     pub idle: f32,
@@ -290,7 +291,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 let others = lay.tools_for[job].iter().filter(|k| **k != tool.helper).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
                 let level = tf.level[job].min(need);
-                let (mut done, mut minds) = (0.0, 0.0);
+                let (mut done, mut minds, mut most) = (0.0, 0.0, 0.0);
+                tf.teams[job] = crate::afield::Teams::default();
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
                 for (h, does) in mean.into_iter().chain(others.map(|h| (h, h.does))) {
                     let whole = level * h.share / does;
@@ -313,6 +315,11 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     machines[h.good as usize] -= hours;
                     done += hours * does;
                     minds += hours * h.mind;
+                    if hours * does > most {
+                        most = hours * does;
+                        tf.teams[job].helper = lay.helpers.iter().position(|k| k.helper == h.helper).map_or(crate::plot::NONE, |k| k as u16);
+                    }
+                    tf.teams[job].part = (done / (level * h.share).max(1e-6)).min(1.0);
                     runs.push((h, hours));
                     if done >= level * h.share * 0.999 { break; }
                 }

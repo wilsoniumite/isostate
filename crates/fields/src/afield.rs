@@ -1,0 +1,144 @@
+//! What is seen of a day's work: the page [`board::AfieldLine`], for the picture.
+//!
+//! Nothing is reckoned here that was not reckoned when the work was done. A crop asked for so many
+//! hours for the hectares that were gone over today (`grow`), the town's teams took their share of
+//! them and its hands the rest (`town::hands`). Here the same hours are divided by the length of a
+//! day, and what comes out are people and teams.
+
+use crate::Fields;
+use crate::given::*;
+use crate::lay::*;
+use crate::plot::*;
+use crate::tools::*;
+use crate::town::TownFarm;
+use board::{AfieldLine, AtWork, Board, FARM_WORK, Growth, Night, Standing, YardLine};
+use facts::FarmWork;
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// The kinds of work by their places among a farm's jobs.
+const KINDS: [FarmWork; JOBS] = [
+    FarmWork::Plough, FarmWork::Sow, FarmWork::Weed, FarmWork::Water, FarmWork::Reap, FarmWork::Lift, FarmWork::Pick, FarmWork::Hay,
+    FarmWork::Thresh, FarmWork::Beasts, FarmWork::Fell, FarmWork::Cart, FarmWork::Other,
+];
+const _: () = assert!(JOBS == FARM_WORK);
+
+/// Hectares felled, and made into fields, on one tract in about the last month.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Lately { pub felled: f32, pub cleared: f32 }
+
+/// What a team did of a kind of work today: which helper did most, and the part of what could be
+/// done by one that was.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Teams { pub helper: u16, pub part: f32 }
+impl Default for Teams { fn default() -> Self { Self { helper: NONE, part: 0.0 } } }
+
+/// Hectares that are made ready and sown in a day: a quarter quicker than it has to be, so that a
+/// wet week can be made up.
+pub fn sows_a_day(s: &Slot, sow_days: f32) -> f32 { ((s.todo + s.stands) / sow_days * 1.25).min(s.todo) }
+/// Hectares that are brought in in a day.
+pub fn reaps_a_day(s: &Slot, reap_days: f32) -> f32 { (s.stands / reap_days).min(s.todo) }
+/// A thin crop is sooner cut, and asks for fewer hands.
+pub fn heavy(s: &Slot, crop: &CropLay) -> f32 { 0.4 + 0.6 * s.gives / crop.yields.max(0.001) }
+
+/// A month is forgotten bit by bit.
+pub(crate) fn fade(f: &mut Fields) {
+    f.lately.resize(f.farms.len(), Lately::default());
+    f.lately.par_iter_mut().for_each(|l| (l.felled, l.cleared) = (l.felled * (1.0 - 1.0 / 30.0), l.cleared * (1.0 - 1.0 / 30.0)));
+}
+pub(crate) fn felled(f: &mut Fields, tract: u32, ha: f32) { if let Some(l) = f.lately.get_mut(tract as usize) { l.felled += ha; } }
+pub(crate) fn cleared(f: &mut Fields, tract: usize, ha: f32) { if let Some(l) = f.lately.get_mut(tract) { l.cleared += ha; } }
+
+pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
+    let lay = &f.lay;
+    let ready = lay.place.len().min(f.farms.len());
+    let (sow_days, reap_days) = (night.givens.get(&SOW_DAYS) as f32, night.givens.get(&REAP_DAYS) as f32);
+    let day_hours = cost::usual_day(night.givens) as f32;
+    board.afield.grow_to(ready, AfieldLine::default());
+    board.afield.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
+        line.crops.clear();
+        let l = f.lately.get(i).copied().unwrap_or_default();
+        (line.felled, line.cleared) = (l.felled, l.cleared);
+        if f.farms[i].gone { return; }
+        let tf = f.towns.get(f.town_of[i] as usize).filter(|t| t.alive);
+        let level = lay.place[i].level;
+        line.crops.extend(f.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01).map(|s| standing(lay, tf, level, s, sow_days, reap_days, day_hours)));
+    });
+
+    board.yards.grow_to(f.towns.len(), YardLine::default());
+    for (tf, line) in f.towns.iter().zip(board.yards.rows_mut()) {
+        if !tf.alive {
+            if line.farmed_ha > 0.0 { *line = YardLine::default(); }
+            continue;
+        }
+        yard(night, lay, tf, day_hours, line);
+    }
+    let mut sums = vec![[0.0f32; 2]; f.towns.len()];
+    for (i, t) in f.town_of.iter().enumerate() {
+        let Some(sum) = sums.get_mut(*t as usize) else { continue };
+        sum[0] += f.ground[i][PLOUGH];
+        sum[1] += f.lately.get(i).map_or(0.0, |l| l.felled);
+    }
+    for (sum, line) in sums.into_iter().zip(board.yards.rows_mut()) { [line.tilled_ha, line.felled_ha] = sum; }
+}
+
+/// So many hours of a job, as if all of them were done by hand, in people and teams.
+fn at_work(lay: &Lay, tf: &TownFarm, job: usize, hours: f32, level: f32, day_hours: f32) -> Option<AtWork> {
+    let hours = hours * tf.got[job];
+    if hours <= 1.0e-3 { return None; }
+    let t = tf.teams[job];
+    let (mut hands, mut teams) = (hours, 0.0);
+    if let Some(h) = lay.helpers.get(t.helper as usize) {
+        let by_team = hours * level * h.share * t.part;
+        // As well as they know it here.
+        let does = if tf.tools[job].helper == t.helper { tf.tools[job].does } else { h.does };
+        teams = by_team / does.max(1.0e-3);
+        hands = hours - by_team + teams * h.mind;
+    }
+    Some(AtWork { kind: KINDS[job], hands: hands / day_hours, teams: teams / day_hours })
+}
+
+fn standing(lay: &Lay, tf: Option<&TownFarm>, level: f32, s: &Slot, sow_days: f32, reap_days: f32, day_hours: f32) -> Standing {
+    let crop = &lay.crops[s.crop as usize];
+    let whole = (s.stands + s.todo).max(1.0e-3);
+    let (growth, done) = match s.stage {
+        Stage::Bare => (Growth::Bare, 0.0),
+        Stage::Sowing => (Growth::Sowing, s.stands / whole),
+        Stage::Growing => (Growth::Growing, 1.0),
+        Stage::Ripe => (Growth::Ripe, 1.0 - s.todo / s.stands.max(1.0e-3)),
+    };
+    let work = tf.map_or([None; 2], |tf| {
+        let at = |job: usize, hours: f32| at_work(lay, tf, job, hours, level, day_hours);
+        match s.stage {
+            Stage::Bare => [None; 2],
+            Stage::Sowing => {
+                let ha = sows_a_day(s, sow_days);
+                [PLOUGHING, SOWING].map(|job| at(job, crop.hours[job] * ha))
+            }
+            Stage::Growing => {
+                let long = days_between(s.sow, s.reap) as f32;
+                [WEEDING, WATERING].map(|job| at(job, crop.hours[job] / long * s.stands))
+            }
+            Stage::Ripe => {
+                let ha = reaps_a_day(s, reap_days) * heavy(s, crop);
+                let most = [REAPING, LIFTING, PICKING, HAYING].into_iter().filter(|job| crop.hours[*job] > 0.0).max_by(|a, b| crop.hours[*a].total_cmp(&crop.hours[*b]));
+                [most.and_then(|job| at(job, crop.hours[job] * ha)), None]
+            }
+        }
+    });
+    Standing { crop: crop.id, ha: s.ha.max(s.stands), growth, done: done.clamp(0.0, 1.0), season: s.season(), sow: s.sow, reap: s.reap, work }
+}
+
+fn yard(night: &Night, lay: &Lay, tf: &TownFarm, day_hours: f32, line: &mut YardLine) {
+    for (job, with) in line.with.iter_mut().enumerate() {
+        *with = lay.helpers.get(tf.teams[job].helper as usize).filter(|_| tf.teams[job].part > 0.0).map(|h| h.helper as u16);
+    }
+    line.ricks_t = tf.ricks.iter().sum();
+    let hay = lay.ids.hay.map(|k| lay.goods[k as usize]);
+    line.hay_t = match (tf.store, hay) { (Some(s), Some(g)) => night.books.has(s, g).to_f64() as f32, _ => 0.0 };
+    line.farmed_ha = tf.farmed_ha;
+    let at = |job: usize, kind: FarmWork| at_work(lay, tf, job, tf.need[job], if tf.need[job] > 0.0 { tf.level[job] / tf.need[job] } else { 0.0 }, day_hours).unwrap_or(AtWork { kind, ..AtWork::default() });
+    line.threshing = at(THRESHING, FarmWork::Thresh);
+    line.beasts = at(BEASTS, FarmWork::Beasts);
+    line.felling = at(FELLING, FarmWork::Fell);
+}

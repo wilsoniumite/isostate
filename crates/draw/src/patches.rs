@@ -145,7 +145,7 @@ impl Patches {
         };
         for g in &mut r.groups { g.row = self.rows.get(g.row as usize).map_or(u32::MAX, |p| pieces.row(p)); }
         for m in &mut r.movers {
-            for row in &mut m.rows { *row = self.rows.get(*row as usize).map_or(u32::MAX, |p| pieces.row(p)); }
+            for row in m.rows.iter_mut().chain(&mut m.home) { *row = self.rows.get(*row as usize).map_or(u32::MAX, |p| pieces.row(p)); }
         }
         self.on_card.push(OnCard {
             points: card.buffer("ground", bytemuck::cast_slice(&r.points), wgpu::BufferUsages::VERTEX),

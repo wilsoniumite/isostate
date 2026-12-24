@@ -20,6 +20,7 @@
 //! month by month; map views, graphs and cards read either. A figure that is not on
 //! the board does not exist.
 
+pub mod afield;
 pub mod calls;
 pub mod cards;
 pub mod edits;
@@ -27,6 +28,7 @@ pub mod happenings;
 pub mod opening;
 pub mod pages;
 
+pub use afield::*;
 pub use calls::*;
 pub use cards::*;
 pub use edits::*;

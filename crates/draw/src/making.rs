@@ -31,6 +31,8 @@ pub(crate) struct Group {
 /// Something that moves, with the sums that say where it is.
 pub(crate) struct Going {
     pub rows: Vec<u32>,
+    /// What each of them is on its way back, or nothing.
+    pub home: Vec<u32>,
     longs: Vec<f32>,
     line: Arc<Vec<[f32; 3]>>,
     /// Metres along the line at each of its points.
@@ -89,7 +91,7 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
 /// Which of the stage's pieces stand or move in this patch.
 fn used(patch: &Patch, rows: usize) -> Vec<(usize, bool)> {
     let mut out: Vec<(usize, bool)> = (0..rows).map(|n| (n, false)).collect();
-    for n in patch.placed.iter().map(|p| p.piece).chain(patch.movers.iter().flat_map(|m| m.pieces.iter().copied())) {
+    for n in patch.placed.iter().map(|p| p.piece).chain(patch.movers.iter().flat_map(|m| m.pieces.iter().chain(&m.home).copied())) {
         if let Some(o) = out.get_mut(n as usize) { o.1 = true; }
     }
     out
@@ -167,6 +169,7 @@ impl Going {
         let [snow, dry] = sky(weather, m.line[m.line.len() / 2], wide);
         Some(Going {
             longs: used.iter().map(|r| sizes[*r as usize].long * LARGER * m.larger).collect(),
+            home: if m.home.len() == used.len() && m.home.iter().all(|r| (*r as usize) < rows.len()) { m.home.clone() } else { Vec::new() },
             rows: used,
             line: m.line.clone(),
             sums,
@@ -219,6 +222,7 @@ impl Going {
             let mut to = nose - tail;
             if to.x.abs() + to.z.abs() < 1e-3 { to = Vec3::X; }
             let level = (to.x * to.x + to.z * to.z).sqrt();
+            let row = if way == ahead { row } else { self.home.get(n).unwrap_or(row) };
             each(n, *row, Thing {
                 at: ((nose + tail) * 0.5).to_array(),
                 // Its front looks toward -z, a quarter further round than its x.

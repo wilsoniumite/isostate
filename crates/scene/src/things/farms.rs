@@ -14,6 +14,7 @@ use super::yard::Yard;
 use super::{given, inks, people, places, seen};
 use crate::GroundInk;
 use crate::fields::plan::field_ha;
+use crate::fields::work::Stead;
 use crate::inner::Bench;
 use base::geo::Bounds;
 use base::*;
@@ -189,11 +190,26 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     if b.detail == Detail::Far { return; }
     // Later ages put their own beside what stands.
     let beasts = line.herds.iter().map(|h| seen::steps(h.1 as f64)).sum::<f64>() / many as f64;
-    if tilled > 5.0 && machines < 0.55 && year < 1945 {
-        // Corn and hay in ricks, threshed and fed through the winter; some always stand.
-        let ricks = (tilled / many as f64 / 18.0).ceil().min(4.0) as usize;
-        for i in 0..ricks { stands(b, PieceWhat::Farm(FarmPart::Rick), yard.u1 - 8.0, yard.v0 + 8.0 + 11.5 * i as f64, f.angle + maths::PI, 5 + i as i64); }
+    // Corn and hay lie in ricks behind the barn, threshed and fed through the winter. How many stand
+    // there in this week, and who threshes, is `fields::work`'s to say.
+    let mut stead = Stead { tract: id, town: line.market, key, many, at, ricks: Vec::new(), floor: b.place(f.spot(2.0 * larger, (yard.v1 - 26.0) * larger), 0.05), turn: (front - QUARTER) as f32, lane: None };
+    if tilled + grazed > 5.0 && larger <= 1.0 {
+        let around = Around::of(here, &Bounds::of(&[at]).grown(150.0));
+        const EACH: [f64; 2] = [23.0, 14.5];
+        let rows = if farm_ha > 45.0 { 4 } else { 3 };
+        let wide = [EACH[0] * 2.0 + 3.0, EACH[1] * rows as f64 + 3.0];
+        // On whichever side nothing is in the way.
+        let sides = [[yard.u1 + wide[0] / 2.0 + 1.0, 2.0], [yard.u0 - wide[0] / 2.0 - 1.0, 2.0], [0.0, yard.v1 + wide[1] / 2.0 + 1.0]];
+        if let Some([u, v]) = sides.into_iter().find(|[u, v]| around.is_free_ring(sight, &f.ring(Oblong::about(*u, *v, wide[0], wide[1])), &all_of)) {
+            b.taken.push((f.ring(Oblong::about(u, v, wide[0], wide[1])), GroundInk::Dirt));
+            for i in 0..2 * rows {
+                let (column, row) = (i / rows, i % rows);
+                let spot = f.spot(u + (column as f64 - 0.5) * EACH[0], v + (row as f64 - (rows - 1) as f64 / 2.0) * EACH[1]);
+                stead.ricks.push((b.place(spot, 0.0), f.angle as f32));
+            }
+        }
     }
+    if larger <= 1.0 { b.steads.push(stead); }
     // They stand outside the old yard, wherever no road or stream is in the way.
     let mut wanted: Vec<(FarmPart, [f64; 2], [f64; 2], f64)> = Vec::new();
     if (1885..1985).contains(&year) && farm_ha > 15.0 && !range { wanted.push((FarmPart::DutchBarn, [yard.u1 - 12.0, yard.v1 + 13.0], [48.0, 24.0], front)); }

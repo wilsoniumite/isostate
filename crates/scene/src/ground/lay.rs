@@ -28,9 +28,10 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Cloth {
     Plain(GroundInk),
-    /// Ploughland with this place among the crops of its tract, in 65535ths.
-    Plough { tract: TractId, place: u16 },
-    Meadow { tract: TractId },
+    /// Ploughland and meadow with this place in the order of its tract, in 65535ths, so far through
+    /// its field, in 255ths: the plough and the scythe have come so far or not.
+    Plough { tract: TractId, place: u16, within: u8 },
+    Meadow { tract: TractId, place: u16, within: u8 },
     /// Water that may freeze or dry up, under the sky of a tract.
     River { reach: ReachId, tract: TractId },
     Lake { tract: TractId },
@@ -38,6 +39,9 @@ pub(crate) enum Cloth {
 }
 
 pub(crate) const NO_TRACT: TractId = TractId(u32::MAX);
+
+/// Metres from one band of a field to the next, near by.
+pub(crate) const BAND_M: f64 = 17.0;
 
 /// A stretch on which a fence stands, in the patch's own metres east and north.
 pub(crate) struct Run { pub a: [f64; 2], pub b: [f64; 2], pub up: [f64; 2], pub fence: Fence, pub tract: TractId }
@@ -50,6 +54,14 @@ pub(crate) struct Laid {
     pub ground_cloth: Vec<u32>,
     pub water_cloth: Vec<u32>,
     pub cloths: Vec<Cloth>,
+    /// By point of the ground: 1 where it goes up as the corn does, 0 where it stays.
+    pub lifts: Vec<u8>,
+    /// The fields of each tract in the order in which they are worked, those fields of which this
+    /// patch shows the hands, and the farmsteads.
+    pub order: BTreeMap<TractId, [crate::fields::crops::Order; 2]>,
+    pub acres: Vec<crate::fields::work::Acre>,
+    pub steads: Vec<crate::fields::work::Stead>,
+    pub posts: Vec<crate::fields::work::Post>,
     cloth_of: BTreeMap<Cloth, u32>,
     pub pieces: Vec<Costume>,
     piece_of: BTreeMap<Costume, u32>,
@@ -83,6 +95,11 @@ impl Laid {
             ground_cloth: Vec::new(),
             water_cloth: Vec::new(),
             cloths: Vec::new(),
+            lifts: Vec::new(),
+            order: BTreeMap::new(),
+            acres: Vec::new(),
+            steads: Vec::new(),
+            posts: Vec::new(),
             cloth_of: BTreeMap::new(),
             pieces: Vec::new(),
             piece_of: BTreeMap::new(),
@@ -122,7 +139,9 @@ impl Laid {
         mesh.tract.push(tract.0);
         mesh.tone.push(tone);
         cloths.push(cloth);
-        mesh.points.len() as u32 - 1
+        let n = mesh.points.len() as u32 - 1;
+        if matches!(on, Sheet::Ground) { self.lifts.push(0); }
+        n
     }
     /// Ground of its own height, put up by `things`.
     fn join(&mut self, mesh: &GroundMesh) {
@@ -529,10 +548,11 @@ impl Cutting<'_, '_> {
             let share = share(sight.land.tracts.get(id)?, &FARMS);
             (share > 0.08 && self.scope.line(id).is_some_and(|l| !l.crops.is_empty())).then_some((id, share))
         });
-        let Some((tract, farmed)) = farm else { return Cloth::Meadow { tract: self.tract } };
-        let ploughed = share(&sight.land.tracts[tract], &[Use::Plough]) / farmed;
         let square = self.facet.square;
-        if unit(square, 6) < ploughed as f64 { Cloth::Plough { tract, place: (unit(square, 7) * 65535.0) as u16 } } else { Cloth::Meadow { tract } }
+        let place = (unit(square, 7) * 65535.0) as u16;
+        let Some((tract, farmed)) = farm else { return Cloth::Meadow { tract: self.tract, place, within: 128 } };
+        let ploughed = share(&sight.land.tracts[tract], &[Use::Plough]) / farmed;
+        if unit(square, 6) < ploughed as f64 { Cloth::Plough { tract, place, within: 128 } } else { Cloth::Meadow { tract, place, within: 128 } }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -559,9 +579,9 @@ impl Cutting<'_, '_> {
             Use::Plough => match lot.strips {
                 // From further off the strips run together into the field they are parts of.
                 Some([from, wide]) if size <= 2 => self.strips(p, plan, lot, v, from, wide, out),
-                _ => self.put(&p, Cloth::Plough { tract, place: (lot.place * 65535.0) as u16 }, tract, out),
+                _ => self.bands(p, lot, v, tract, out),
             },
-            Use::Meadow => self.put(&p, Cloth::Meadow { tract }, tract, out),
+            Use::Meadow => self.bands(p, lot, v, tract, out),
             Use::Orchard => self.put(&p, Cloth::Plain(GroundInk::Meadow), tract, out),
             // Seedlings are set in grass, and it is years before they shade it out.
             Use::Planted => {
@@ -603,7 +623,48 @@ impl Cutting<'_, '_> {
                 s = r;
             }
             let place = if unit(key, 1) < 0.14 { unit(key, 2) } else { lot.place };
-            self.put(&s, Cloth::Plough { tract: plan.tract, place: (place * 65535.0) as u16 }, plan.tract, out);
+            let within = (lot.within(from + (k as f64 + 0.5) * wide) * 255.0) as u8;
+            self.stand(&s, Cloth::Plough { tract: plan.tract, place: (place * 65535.0) as u16, within }, plan.tract, out);
+        }
+    }
+
+    /// A field in bands across its rows, for the plough goes over it band by band, and so does the
+    /// scythe. While nothing is being done to it they all look alike.
+    fn bands(&self, piece: Poly, lot: &Lot, v: &Lean, tract: TractId, out: &mut Laid) {
+        let place = lot.at();
+        let cloth = |v: f64| { let within = (lot.within(v) * 255.0) as u8; if lot.what == Use::Meadow { Cloth::Meadow { tract, place, within } } else { Cloth::Plough { tract, place, within } } };
+        let n = match self.scope.size { 0 | 1 => lot.bands(BAND_M), 2 => lot.bands(BAND_M * 2.5), _ => 1 };
+        let (from, wide) = (lot.reach[1], (lot.reach[3] - lot.reach[1]) / n as f64);
+        let mut left = Some(piece);
+        for k in 1..n {
+            let Some(p) = left else { return };
+            let (more, band) = p.cut(&v.plus(-(from + k as f64 * wide)), Side::Zone);
+            left = more;
+            if let Some(b) = band { self.stand(&b, cloth(from + (k as f64 - 0.5) * wide), tract, out); }
+        }
+        if let Some(b) = left { self.stand(&b, cloth(from + (n as f64 - 0.5) * wide), tract, out); }
+    }
+
+    /// Ground on which something may stand high. Near by it goes up with it, and where it ends it has
+    /// a side: one sees how tall the corn is where it has been cut.
+    fn stand(&self, piece: &Poly, cloth: Cloth, tract: TractId, out: &mut Laid) {
+        let first = out.lifts.len();
+        self.put(piece, cloth, tract, out);
+        if self.scope.size > 1 { return; }
+        for l in &mut out.lifts[first..] { *l = 1; }
+        let cloth = out.cloth(cloth);
+        let tone = out.tone;
+        for (a, b, made) in piece.edges() {
+            if matches!(made, Side::Net | Side::Patch | Side::Region) { continue; }
+            let looks = outward(a, b);
+            let (ua, ub) = (self.up.at(a), self.up.at(b));
+            let at = |out: &mut Laid, p: [f64; 2], up: f64, lift: u8| {
+                let n = out.corner(Sheet::Ground, [p[0] as f32, up as f32, -p[1] as f32], looks, cloth, tone, tract);
+                out.lifts[n as usize] = lift;
+                n
+            };
+            let c = [at(out, a, ua, 1), at(out, a, ua, 0), at(out, b, ub, 0), at(out, b, ub, 1)];
+            out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
         }
     }
 

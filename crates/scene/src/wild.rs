@@ -61,7 +61,7 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
             p = [p[0] + maths::cos(angle) * 9.0, p[1] + maths::sin(angle) * 9.0];
         }
         if line.len() > 1 {
-            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, of: b.of };
+            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, home: Vec::new(), of: b.of };
             return out.roaming.push((mover, if b.kept { On::Out { tract: b.tract } } else { On::Always }));
         }
     }
@@ -82,6 +82,8 @@ fn kept(scope: &Scope, out: &mut Laid) {
         let on: &[Use] = if grass(&[Use::Pasture, Use::Common]) > 2000.0 { &[Use::Pasture, Use::Common] } else { &[Use::Meadow] };
         let whole = grass(on);
         if whole < 1000.0 { continue; }
+        // Some of them are out on the ploughland that rests (`fields::work`).
+        let rests = crate::fields::work::REST_GRASS * crate::fields::work::resting_m2(scope.sight, *id);
         for lot in plan.lots.iter().filter(|l| on.contains(&l.what)) {
             for (h, (herd, heads)) in line.herds.iter().enumerate() {
                 let Some(kind) = all.herds.get(*herd) else { continue };
@@ -90,7 +92,8 @@ fn kept(scope: &Scope, out: &mut Laid) {
                 if weight < 0.01 || kind.grass < 0.4 { continue; }
                 let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
                 let key = lot.key.and(700 + h as u64);
-                let many = *heads as f64 * lot.m2 / whole / stands_for;
+                let elsewhere = if weight > 0.2 { 0.0 } else { rests };
+                let many = *heads as f64 * lot.m2 / (whole + elsewhere) / stands_for;
                 let n = (many.floor() + (unit(key, 0) < many.fract()) as i32 as f64).min(14.0) as u64;
                 herd_of(scope, *id, plan, lot.key, lot.middle, maths::sqrt(lot.m2) * 0.33, n, kind.key, key, out);
             }
@@ -222,7 +225,7 @@ fn overhead(scope: &Scope, out: &mut Laid) {
                 let turn = (unit(own, 1) * 8.0) as u8;
                 let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Animal { key: a.key, male: false, state: AnimalState::Flying }, turn }));
                 let behind = rank as f64 * 2.6 * ALOFT * LARGER as f64 / (maths::TAU * far);
-                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, of: Thing::Animal(id) };
+                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, home: Vec::new(), of: Thing::Animal(id) };
                 out.roaming.push((mover, On::Always));
             }
         }

@@ -213,7 +213,7 @@ fn numbered(rows: &mut BTreeMap<Piece, u32>, pieces: &mut Vec<Piece>, made: Made
         .collect();
     let number = |n: &mut u32| *n = numbers.get(*n as usize).copied().unwrap_or(u32::MAX);
     for p in &mut patch.placed { number(&mut p.piece); }
-    for m in &mut patch.movers { m.pieces.iter_mut().for_each(number); }
+    for m in &mut patch.movers { m.pieces.iter_mut().chain(&mut m.home).for_each(number); }
     patch
 }
 
@@ -374,6 +374,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         taken: Vec::new(),
         shaped: GroundMesh::default(),
         trees: Vec::new(),
+        steads: Vec::new(),
     };
     things::put_up(&mut bench);
     scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
@@ -386,7 +387,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
     out.patch.smoke.append(&mut bench.smoke);
     let runs = lay(&scope, &bench, &mut out);
     fields::fences(&scope, kit, &runs, &mut out);
-    fields::harvest(&scope, &mut out);
+    fields::work::survey(&scope, &bench.taken, std::mem::take(&mut bench.steads), &mut out);
     woods::plant(&scope, &bench.trees, &mut out);
     wild::animals(&scope, &mut out);
     out.tracts = std::mem::take(&mut scope.tracts);

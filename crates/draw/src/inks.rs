@@ -13,7 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use kit::{Dye, Ink};
 use scene::GroundInk;
 
-pub(crate) const GROUND_INKS: usize = 48;
+pub(crate) const GROUND_INKS: usize = 64;
 pub(crate) const PIECE_INKS: usize = 56;
 
 /// Winter, spring, summer, autumn; in a drought; how well snow lies on it; and for pieces
@@ -48,6 +48,20 @@ fn ground(ink: GroundInk) -> Shades {
         Green => alive(0xA6BC74, 0xA0CB70, 0x9DC66B, 0xA8BE70, 0xC3C27C),
         Ripe => bare(0xDEC776, 1.0),
         Stubble => bare(0xDDCB90, 1.0),
+        // More weeks of a field. Weeds and thin grass on ground at rest; corn that lets the soil through
+        // and corn that begins to turn; dark leaves in rows; and hay.
+        Furrow => bare(0xA47A5C, 0.85),
+        Fallow => alive(0xB3A578, 0xAEB273, 0xB4B472, 0xBBAC74, 0xCDBB83),
+        Blades => alive(0xB0AE76, 0xA9C274, 0xA3C56E, 0xB2B577, 0xC3BC7C),
+        Turning => bare(0xC9CB74, 1.0),
+        Roots => alive(0x8CA765, 0x7FAE5B, 0x78A856, 0x8FA35C, 0xA5A867),
+        Bloom => bare(0x9FB4D6, 1.0),
+        Clover => alive(0x9DB26F, 0x8FC069, 0x94BC72, 0xA2B26F, 0xBDB87A),
+        Paddy => bare(0x8FBFA6, 0.8),
+        Cotton => bare(0xD9D8BE, 1.0),
+        HayGrass => alive(0x9DB676, 0xA2C76C, 0xAEC26A, 0xAABB6E, 0xC7BE77),
+        Swath => bare(0xD2CB80, 1.0),
+        Mown => alive(0xB0BA7A, 0xB5CB7B, 0xBBCB7C, 0xB4BD78, 0xCFC582),
         Meadow => alive(0x9DB676, 0x97CB6C, 0x92C567, 0xA0BA6E, 0xC4BF7A),
         Garden => alive(0x95AC6A, 0x86C05E, 0x7FB858, 0x98AE61, 0xB2B26E),
         Yard => bare(0xD5C6A7, 0.8),
@@ -145,12 +159,13 @@ fn piece(ink: Ink) -> Shades {
     }
 }
 
-const GROUND: [GroundInk; 48] = {
+const GROUND: [GroundInk; 60] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
         Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh, Roofs,
+        Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown,
     ]
 };
 const PIECES: [Ink; 52] = {

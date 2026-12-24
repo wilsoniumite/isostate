@@ -75,6 +75,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     }
     if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
+    if won > 0.0 { crate::afield::cleared(f, i, won); }
     if let Some(t) = f.towns.get_mut(holds.index()) {
         let all = t.backlog + v.hours;
         if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * v.hours) / all; }

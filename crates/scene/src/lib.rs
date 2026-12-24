@@ -184,6 +184,11 @@ pub enum GroundInk {
     HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
     /// A town from so high up that no house can be told from the next.
     Roofs,
+    /// A field in more of its weeks. Fresh behind the plough; at rest, with weeds that sheep graze;
+    /// the first blades of corn; corn that begins to turn; potatoes and turnips; flax in flower;
+    /// clover; rice under water; cotton when it is ripe. Hay before it is mown, in rows, and the
+    /// meadow after it.
+    Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown,
 }
 
 /// One piece standing somewhere.
@@ -219,6 +224,9 @@ pub struct Mover {
     pub back: bool,
     /// How many times as large as from near by: a train seen from afar stands for several.
     pub larger: f32,
+    /// What it is on its way back, where that is something else: a wagon that went out loaded comes
+    /// home empty. As many as `pieces`, or none.
+    pub home: Vec<u32>,
     pub of: Thing,
 }
 

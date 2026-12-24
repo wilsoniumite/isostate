@@ -80,6 +80,9 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --sound           writes beside the picture what is heard there, twenty seconds of it as a
                     wav file, and prints of how much of each thing it is mixed
   --pace            tells how long one picture of the view takes once everything is there
+  --through DAYS,STEP
+                    the same pictures again every STEP days, for so many DAYS: a valley through its
+                    year. Each has its day in its name. For pictures of the land only
   --cameras FILE    many pictures of one game: a line for each, its name and then the words
                     above from --at to --pace. --out is then a folder
 ",
@@ -146,6 +149,12 @@ fn run(args: &mut Args) -> Result<(), String> {
     let size = args.numbers("size")?.unwrap_or(vec![1600.0, 900.0]);
     let [wide, high] = size[..] else { return Err("--size wants WIDE,HIGH".to_string()) };
     let out = args.text("out")?;
+    let through = args.numbers("through")?;
+    let (days, step) = match through.as_deref() {
+        None => (0, 1),
+        Some([days, step]) if *step >= 1.0 => (*days as i32, *step as i32),
+        Some(_) => return Err("--through wants DAYS,STEP".to_string()),
+    };
     let mut cameras = match args.text("cameras")? {
         None => vec![Camera::from(String::new(), args)?],
         Some(file) => cameras(Path::new(&file))?,
@@ -154,7 +163,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (asked, site, luck) = (args.text("town")?, args.text("site")?, args.number("town-luck", 1)?);
     let a_town = asked.map(|t| a_town::Asked::from(&t, site, luck)).transpose()?;
     let size = [wide as u32, high as u32];
-    let many = cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\')) || cameras.iter().any(|c| c.script.is_some());
+    let many = days > 0 || cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\')) || cameras.iter().any(|c| c.script.is_some());
     let file_of = |name: &str| match (&out, many) {
         (Some(folder), true) if !name.is_empty() => PathBuf::from(folder).join(format!("{name}.png")),
         (Some(folder), true) => PathBuf::from(folder).join("view.png"),
@@ -197,8 +206,14 @@ fn run(args: &mut Args) -> Result<(), String> {
     // The screens take the game over for good, so theirs come last.
     let (of_pages, of_the_land): (Vec<&Camera>, Vec<&Camera>) = cameras.iter().partition(|c| c.is_of_pages());
     let mut stage = Stage::usual();
-    for camera in of_the_land {
-        let file = file_of(&camera.name);
+    let first = sight.day;
+    for (n, camera) in (0..=days / step).flat_map(|n| of_the_land.iter().map(move |c| (n, *c))) {
+        let day = first + n * step;
+        if sight.day < day {
+            run_to(&player, day)?;
+            sight = wait(&player, "the day", |p| p.sight().filter(|s| s.day >= day))?;
+        }
+        let file = if days == 0 { file_of(&camera.name) } else { file_of(&format!("{}-{}", if camera.name.is_empty() { "view" } else { &camera.name }, written(sight.day))) };
         save(&file, &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?;
         if camera.sound { super::sounds::at_a_view(&stage.heard(&sight, &eye_of(&sight, camera, size)?), &sight.facts, &file.with_extension("wav"))?; }
     }

@@ -46,6 +46,10 @@ pub struct Board {
     pub projects: Table<ProjectId, ProjectLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
+    /// What is being done on the land today, and what the farms of each town have in their yards.
+    /// For the picture.
+    pub afield: Table<TractId, crate::AfieldLine>,
+    pub yards: Table<TownId, crate::YardLine>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
