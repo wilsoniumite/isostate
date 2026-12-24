@@ -25,7 +25,18 @@ use crate::worth;
 use base::*;
 use board::{Happening, Look, ProjectState, Thing, Tray, What};
 use books::{Deal, Pledge, Terms};
+use facts::LoanKind;
 use std::collections::BTreeMap;
+
+/// Whatever a bank is owed by borrowers, by kind and how much: its loans, and promises for goods that it bought, which are as good as
+/// loans on goods.
+pub(crate) fn lent_as(deal: &Deal) -> Option<(LoanKind, Coin)> {
+    match deal.terms {
+        Terms::Loan { kind, owed, .. } => Some((kind, owed)),
+        Terms::Trust { owed, .. } => Some((LoanKind::Safe, owed)),
+        _ => None,
+    }
+}
 
 /// What the banker has found out this evening. A firm with nine loans is looked into once.
 #[derive(Default)]
@@ -48,7 +59,7 @@ impl Bank {
         let ids: Vec<DealId> = self.loans.keys().copied().collect();
         for id in ids {
             let deal = look.books.deal(id);
-            let Terms::Loan { kind, owed, .. } = deal.terms else { continue };
+            let Some((kind, owed)) = lent_as(deal) else { continue };
             if deal.ended.is_some() || deal.to != Party::Bank(me) || self.loans[&id].key != deal.key { continue; }
             let good = Coin::from_f64(owed.to_f64() * self.good_for(look, id, deal, &mut asked)).min(owed);
             let Some(note) = self.loans.get_mut(&id) else { continue };
@@ -67,7 +78,7 @@ impl Bank {
         let mut doubt = [Coin::NONE; 2];
         for (id, note) in &self.loans {
             let deal = look.books.deal(*id);
-            if let Terms::Loan { kind, owed, .. } = deal.terms
+            if let Some((kind, owed)) = lent_as(deal)
                 && !note.minded
                 && deal.ended.is_none()
                 && deal.key == note.key
@@ -80,7 +91,11 @@ impl Bank {
 
     /// Of every pound that is owed on a loan, how much will come: from nought to 1.
     fn good_for(&self, look: &Look, id: DealId, deal: &Deal, asked: &mut Asked) -> f64 {
-        let Terms::Loan { owed, against, .. } = deal.terms else { return 0.0 };
+        let (owed, against) = match deal.terms {
+            Terms::Loan { owed, against, .. } => (owed, against),
+            Terms::Trust { owed, .. } => (owed, Pledge::Promise(id)),
+            _ => return 0.0,
+        };
         if owed.is_none() { return 1.0; }
         let project = match deal.from {
             Party::Project(p) => look.board.projects.get(p).filter(|l| !matches!(l.state, ProjectState::Finished | ProjectState::GivenUp)).map(|l| (p, l)),

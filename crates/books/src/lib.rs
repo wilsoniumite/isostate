@@ -219,7 +219,12 @@ pub enum Leased { Rooms { street: StreetId, rooms: u32 }, Site(SiteId), Farm { t
 
 /// What a lender can take if a loan is not paid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Pledge { Goods(StoreId), Works(WorksId), Ground(TractId), Link(LinkId), Houses(StreetId), Taxes, Project(ProjectId) }
+pub enum Pledge {
+    Goods(StoreId), Works(WorksId), Ground(TractId), Link(LinkId), Houses(StreetId), Taxes, Project(ProjectId),
+    /// What others owe him for goods. No loan comes of it: whoever lends on it has that promise from then on, and gives less for
+    /// it than will be paid on its day.
+    Promise(DealId),
+}
 
 /// Who comes first when a purse cannot pay all it owes on one day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -305,6 +310,9 @@ pub enum BookAct {
     /// is good for it from then on. What he gets for it is an act of its own. If it is the word of that same
     /// owner, it is kept with that. Tells which promise the other has now. Refused for one that is behind.
     HandOn { deal: DealId, purse: PurseId, much: Coin },
+    /// Pays what was had on trust with a promise of others, or as much of it as is needed: each pound of that is taken for `worth`, since
+    /// it is paid later. Tells how much of the debt is gone. Refused if whoever is to take it is not the one who is owed.
+    PayWith { debt: DealId, with: DealId, worth: Price },
     /// Whoever has such a promise goes back with it to the last who passed it on, and has his word for it from
     /// now on; that one has the claim on the debtor again. Happens by itself a month after a day on which nobody paid.
     GoesBack { deal: DealId },

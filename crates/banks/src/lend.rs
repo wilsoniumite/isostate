@@ -103,6 +103,7 @@ pub struct Read {
 /// had little coin that was a small matter. A bank that writes notes would lend a whole town's plans on
 /// Tuesday and have them back on Wednesday, every week.
 pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pledge, asks: f64) -> Read {
+    if let Pledge::Promise(deal) = against { return promise(look, town, who, deal); }
     let patience = look.given(&cost::WAITING);
     // How much less the bank of the town lends on a thing because of a law on interest.
     let less = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves()).map_or(1.0, |(_, b)| b.lends[at(kind)] as f64);
@@ -140,6 +141,21 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
     let most = (bears - first - owed).max(0.0);
     let likes = if waits { 0.0 } else { bears / (bears + first + owed + asks.min(most)).max(1e-9) };
     Read { most, likes }
+}
+
+/// Somebody comes with a promise that others made him for goods, and wants coin for it today. That is the safest thing that a banker of 1750
+/// could put his coin into: it runs for some months, a trade that is over already pays it, and two houses are good for it, the one who signed it and the
+/// one who brings it. So nobody asks what lies on the shelves of either, only whether they are known to pay.
+fn promise(look: &Look, town: TownId, who: Party, id: DealId) -> Read {
+    let bank = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves());
+    let lender = bank.map_or(Party::Nobody, |b| Party::Bank(b.0));
+    let Some(deal) = look.books.get_deal(id).filter(|d| d.to == who) else { return Read::default() };
+    let (Terms::Trust { owed, .. }, Some(until)) = (&deal.terms, deal.until) else { return Read::default() };
+    if cost::takes_word(look, lender, id).is_none() { return Read::default(); }
+    // What is taken off is the wait at what the lender asks. Which of them he finds is not known yet, so it is reckoned at the bank's.
+    let asks = bank.map_or(look.given(&cost::WAITING), |(_, b)| b.asks[at(LoanKind::Safe)] as f64);
+    let most = owed.to_f64() * (1.0 - asks * (until - look.day).max(0) as f64 / 365.0);
+    Read { most: most.max(0.0), likes: 1.0 }
 }
 
 impl Bank {

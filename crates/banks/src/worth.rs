@@ -233,7 +233,7 @@ pub(crate) fn at_work(look: &Look, against: Pledge, who: Party) -> bool {
         Pledge::Houses(street) => look.land.streets.get(street).is_some_and(|s| s.gone.is_none() && s.houses.iter().any(|h| h.owner == who && h.empty < h.count)),
         Pledge::Link(link) => way(look, link) > 0.0,
         Pledge::Project(id) => look.board.projects.get(id).is_some_and(|p| p.state == ProjectState::Finished),
-        Pledge::Goods(_) | Pledge::Ground(_) | Pledge::Taxes => true,
+        Pledge::Goods(_) | Pledge::Ground(_) | Pledge::Taxes | Pledge::Promise(_) => true,
     }
 }
 
@@ -391,6 +391,7 @@ pub(crate) fn pledge(look: &Look, against: Pledge, who: Party, paid: Option<f64>
         Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_WAY)),
         Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_HOUSES)),
         Pledge::Taxes => (taxes(look, who), 0.0),
+        Pledge::Promise(id) => (look.books.get_deal(id).map_or(0.0, |d| if let Terms::Trust { owed, .. } = d.terms { owed.to_f64() } else { 0.0 }), 0.0),
         // Finished, and of a kind that is no works, street or way: worth what was paid. What was
         // given up half built stands in the rain, and nobody lends on it.
         Pledge::Project(id) if at_work(look, against, who) => (paid.unwrap_or(0.0), look.board.projects.get(id).map_or(1.0, |l| plan_haste(look, l))),

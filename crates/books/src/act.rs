@@ -85,6 +85,7 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
         }
         BookAct::WriteOff { deal, coin } => write_off(b, deal, coin, day),
         BookAct::HandOn { deal, purse, much } => crate::trust::hand_on(b, deal, purse, much, day).map_or(BookDone::Refused, BookDone::Agreed),
+        BookAct::PayWith { debt, with, worth } => crate::trust::pay_with(b, debt, with, worth, day).map_or(BookDone::Refused, BookDone::Paid),
         BookAct::GoesBack { deal } => {
             if !deal_stands(b, deal) { return BookDone::Refused; }
             crate::trust::send_back(b, deal, day);

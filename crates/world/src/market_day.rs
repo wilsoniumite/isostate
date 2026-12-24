@@ -454,6 +454,14 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
     })
 }
 
+/// How much of a promise somebody gets for so many pounds of coin, at so much a year for the wait.
+fn face(books: &Books, id: DealId, coin: Coin, rate: Price, day: Day) -> Coin {
+    let days = books.get_deal(id).and_then(|d| d.until).map_or(0, |u| (u - day).max(0));
+    let year = ONE as i128 * base::calendar::DAYS_IN_YEAR as i128;
+    let with = year + rate.0.max(0) as i128 * days as i128;
+    Coin(((coin.0.max(0) as i128 * with + year - 1) / year) as i64)
+}
+
 fn loan(kind: LoanKind, lent: Coin, rate: Price, days: i32, against: Pledge) -> Terms {
     Terms::Loan { kind, lent, owed: lent, rate, days, against }
 }
@@ -463,8 +471,12 @@ fn write_down(hall: &mut Hall, books: &mut Books, day: Day, board: &Board) {
     let Hall { promised, trades, .. } = hall;
     for p in promised.drain(..) {
         let ware = trades[p.trade].ware;
-        let deal = deal_of(&p, ware, day, board);
-        match deal.map(|d| books.act(BookAct::Agree(d), day)) {
+        // Whoever brought a promise that others made to him has passed it on, and owes nothing for what he got for it.
+        let done = match (p.ware, p.bid.pledge) {
+            (Ware::Loan(_), Some(Pledge::Promise(id))) => Some(books.act(BookAct::HandOn { deal: id, purse: p.ask.purse, much: face(books, id, Coin(p.amount.0), p.price, day) }, day)),
+            _ => deal_of(&p, ware, day, board).map(|d| books.act(BookAct::Agree(d), day)),
+        };
+        match done {
             Some(BookDone::Agreed(id)) => trades[p.trade].deal = Some(id),
             _ => {
                 if matches!(p.ware, Ware::Loan(_)) {

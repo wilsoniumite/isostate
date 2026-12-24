@@ -222,21 +222,71 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
 }
 
 /// Whoever could not pay on the day pays as soon as he has the coin, and does not wait to be asked again: of so many pounds
-/// that he can spare, first what has been waited for longest.
+/// that he can spare, first what has been waited for longest. And what falls due in the next two weeks and is not in his purse he pays
+/// with what others have promised him, if whoever is to take that believes them.
 pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct> {
-    let mut late: Vec<(Day, DealId, f64)> = look.books.owes(who).into_iter().filter_map(|id| {
+    let mut due: Vec<(bool, Day, DealId, f64)> = look.books.owes(who).into_iter().filter_map(|id| {
         let d = look.books.deal(id);
         match d.terms {
-            Terms::Trust { owed, .. } if d.missed > 0 && owed.is_some() => Some((d.since, id, owed.to_f64())),
+            Terms::Trust { owed, .. } if owed.is_some() && (d.missed > 0 || d.until.is_some_and(|u| u - look.day <= 14)) => Some((d.missed == 0, d.since, id, owed.to_f64())),
             _ => None,
         }
     }).collect();
-    late.sort_unstable_by_key(|l| (l.0, l.1));
+    if due.is_empty() { return Vec::new(); }
+    due.sort_unstable_by_key(|l| (l.0, l.1, l.2));
     let mut acts = Vec::new();
-    for (_, deal, owed) in late {
-        if spares < 0.01 { break; }
-        acts.push(books::BookAct::Settle { deal, coin: Coin::from_f64(owed.min(spares) + 1e-6) });
+    let mut has: Option<Vec<(Day, DealId, f64)>> = None;
+    for (in_time, _, deal, owed) in due {
+        // What is not due yet waits in the purse until it is.
+        let coin = owed.min(spares.max(0.0));
+        if !in_time && coin >= 0.01 { acts.push(books::BookAct::Settle { deal, coin: Coin::from_f64(coin + 1e-6) }); }
         spares -= owed;
+        let mut lacks = owed - coin;
+        if lacks < 0.01 { continue; }
+        let to = look.books.deal(deal).to;
+        let has = has.get_or_insert_with(|| {
+            let mut all: Vec<(Day, DealId, f64)> = look.books.is_owed(who).into_iter().filter_map(|id| {
+                let d = look.books.deal(id);
+                match d.terms {
+                    Terms::Trust { owed, .. } if d.behind.is_none() && owed.is_some() => Some((d.until?, id, owed.to_f64())),
+                    _ => None,
+                }
+            }).collect();
+            all.sort_unstable_by_key(|p| (p.0, p.1));
+            all
+        });
+        for p in has.iter_mut().filter(|p| p.2 > 0.0) {
+            if lacks < 0.01 { break; }
+            let Some(asks) = takes_word(look, to, p.1) else { continue };
+            let worth = (1.0 - asks * (p.0 - look.day).max(0) as f64 / 365.0).clamp(0.0, 1.0);
+            acts.push(books::BookAct::PayWith { debt: deal, with: p.1, worth: Price::from_f64(worth) });
+            let takes = p.2.min(lacks / worth.max(1e-6));
+            p.2 -= takes;
+            lacks -= takes * worth;
+        }
     }
     acts
+}
+
+/// Somebody lacks so many pounds today, and others have promised him some in a month or three. Which of those promises would the bank or
+/// the attorney of the town give him coin for? The largest that is not more than he can use: whose promise, how many pounds of coin he would ask on it.
+pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lacks: f64) -> Option<(DealId, f64)> {
+    let bank = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves());
+    let lender = bank.map_or(Party::Nobody, |b| Party::Bank(b.0));
+    let asks = bank.map_or(look.given(&WAITING), |(_, b)| b.asks[0] as f64);
+    if bank.is_some() && asks <= 0.0 { return None; }
+    let least = crate::least_loan(look, town, facts::LoanKind::Safe);
+    look.books
+        .is_owed(who)
+        .into_iter()
+        .filter_map(|id| {
+            let d = look.books.deal(id);
+            let (Terms::Trust { owed, .. }, Some(until)) = (&d.terms, d.until) else { return None };
+            // What is paid next week is not worth the walk.
+            if d.to_purse != purse || d.behind.is_some() || until - look.day < 14 { return None; }
+            takes_word(look, lender, id)?;
+            let brings = owed.to_f64() * (1.0 - asks * (until - look.day) as f64 / 365.0);
+            (brings >= least).then_some((id, brings.min(lacks.max(least))))
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
 }

@@ -202,6 +202,14 @@ impl House {
             }
             if d == 0 && days[LOANS] == today && self.borrows >= 1.0 {
                 if let Some(ware) = common.safe_loan {
+                    // First with what others have promised him: a bank gives coin for the word of a known house, and he owes nobody for it.
+                    if let Some((deal, amount)) = cost::turns_to_coin(look, me, town, purse, self.borrows as f64) {
+                        let rate = Price::from_f64(self.habit.patience.max(0.0) * 1.5);
+                        let none = (Price(0), Amount::NONE);
+                        out.tray.bid(town, ware, Bid { who: me, purse, store: Some(store), steps: [(rate, Amount::from_f64(amount)), none, none, none], spend: Coin::from_f64(amount), days: 90, pledge: Some(Pledge::Promise(deal)) });
+                        self.borrows = 0.0;
+                        continue;
+                    }
                     // It would pay as much as the goods bring in while the loan runs: what a pound
                     // brings that works in the house, whoever it belongs to. By what is its own
                     // alone a house that trades with other people's coin would seem to double it

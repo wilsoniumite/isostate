@@ -76,9 +76,9 @@ impl Banks {
         let Some(deal) = look.books.get_deal(id) else { return };
         let Party::Bank(lender) = deal.to else { return };
         let Some(bank) = self.banks.get_mut(lender) else { return };
-        match deal.terms {
+        match crate::ledger::lent_as(deal) {
             // A part of it may have been given up for lost before.
-            Terms::Loan { kind, owed, .. } => {
+            Some((kind, owed)) => {
                 let good = |owed: Coin| bank.loans.get(&id).filter(|n| n.key == deal.key).map_or(owed, |n| n.good(owed));
                 let coin = (good(owed + *lost) - good(owed)).to_f64();
                 bank.loses_on(kind, coin);
@@ -628,7 +628,7 @@ impl Bank {
             None => {
                 // Nobody is left who would take over a debtor. They are let off.
                 for id in look.books.is_owed(who) {
-                    if let Terms::Loan { owed, .. } | Terms::Savings { owed } = look.books.deal(id).terms { tray.book(who, 0, BookAct::WriteOff { deal: id, coin: owed }); }
+                    if let Terms::Loan { owed, .. } | Terms::Savings { owed } | Terms::Trust { owed, .. } = look.books.deal(id).terms { tray.book(who, 0, BookAct::WriteOff { deal: id, coin: owed }); }
                 }
             }
         }

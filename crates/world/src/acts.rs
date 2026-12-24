@@ -258,7 +258,7 @@ impl Clerk<'_> {
                 Some(owner) => Watch::Mints { by: who, owner, purse: *purse },
                 None => Watch::Nothing,
             },
-            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::TakeOver { .. } | BookAct::WriteOff { .. } | BookAct::HandOn { .. } | BookAct::GoesBack { .. } | BookAct::Anew { .. } => Watch::Nothing,
+            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::TakeOver { .. } | BookAct::WriteOff { .. } | BookAct::HandOn { .. } | BookAct::PayWith { .. } | BookAct::GoesBack { .. } | BookAct::Anew { .. } => Watch::Nothing,
             // Notes for coin, and doors that open and shut: nobody is richer or poorer for it.
             BookAct::Paper { .. } | BookAct::Cash { .. } | BookAct::Shut { .. } | BookAct::Unshut { .. } | BookAct::WoundUp { .. } => Watch::Nothing,
         }

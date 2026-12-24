@@ -387,8 +387,16 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if !w.stands() || w.lines.iter().all(|l| l.cold.is_some()) { return; }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
     if !look.meets(w.town, ware) { return; }
-    let lacks = w.keeps(look) * 0.5 - w.free(look);
+    let lacks = w.keeps(look) * 0.5 - w.spare(look);
     if lacks < 1.0 { return; }
+    // What others owe him for goods is as good as coin to whoever knows them, and costs less than a loan on his shelves.
+    if let Some((deal, amount)) = cost::turns_to_coin(look, Party::Works(id), w.town, purse, lacks) {
+        let usual = ware_line(look.board, w.town, ware).price.map_or(w.mind.patience * 0.5, Price::to_f64);
+        let steps = list(look, w.mind.patience * 1.5, usual.min(w.mind.patience), amount);
+        let spend: Coin = steps.iter().map(|(p, a)| p.of(*a)).sum();
+        tray.bid(w.town, ware, Bid { who: Party::Works(id), purse, store: None, steps, spend, days: 90, pledge: Some(Pledge::Promise(deal)) });
+        return;
+    }
     let stock: f64 = look.books.store(store).goods.iter().map(|(g, a)| a.to_f64() * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
     let owed: f64 = w.loans.iter().map(|d| owed(look, *d)).sum();
     let could = stock * look.given(&ON_STOCK) - owed;

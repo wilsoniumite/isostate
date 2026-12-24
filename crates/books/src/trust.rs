@@ -182,6 +182,25 @@ pub(crate) fn send_back(b: &mut Books, id: DealId, on: Day) {
     crate::act::write(b, deal, on);
 }
 
+/// Pays a debt with somebody else's promise. The two have to be between the same people: he who owes the one has the other.
+pub(crate) fn pay_with(b: &mut Books, debt: DealId, with: DealId, worth: Price, day: Day) -> Option<Coin> {
+    let stands = |id: DealId| b.deals.get(id).filter(|d| d.ended.is_none());
+    let (owes, has) = (stands(debt)?, stands(with)?);
+    let (Terms::Trust { owed: due, .. }, Terms::Trust { owed: there, .. }) = (&owes.terms, &has.terms) else { return None };
+    if debt == with || owes.from != has.to || has.behind.is_some() || worth.0 <= 0 || worth.0 > ONE { return None; }
+    let (due, purse) = (*due, owes.to_purse);
+    // As many pounds of the promise as make up the debt, in whole coins; whoever takes it gives nothing for the rounding.
+    let needs = Coin(((due.0 as i128 * ONE as i128 + worth.0 as i128 - 1) / worth.0 as i128) as i64);
+    let much = needs.min(*there);
+    let off = Coin((much.0 as i128 * worth.0 as i128 / ONE as i128) as i64).min(due);
+    if !off.is_some() { return None; }
+    hand_on(b, with, purse, much, day)?;
+    crate::act::owe(b, debt, -off.0);
+    paid_before(b, debt, off, day);
+    if crate::act::owed(&b.deals[debt]) == 0 { finish(b, debt, day); }
+    Some(off)
+}
+
 /// Passes a promise on, or so much of it. The rest stays with whoever has it. Tells which promise the other has now.
 pub(crate) fn hand_on(b: &mut Books, id: DealId, purse: PurseId, much: Coin, day: Day) -> Option<DealId> {
     let to = b.purses.get(purse).filter(|p| !p.closed)?.owner;

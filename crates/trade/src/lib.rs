@@ -351,7 +351,7 @@ impl Trade {
                             None => h.bought(look, t.town, good, t.amount, t.coin),
                         }
                     }
-                    (Some(Seat::House(at)), Ware::Loan(_), Some(deal)) => self.houses[at as usize].loans.push(deal),
+                    (Some(Seat::House(at)), Ware::Loan(_), Some(deal)) if matches!(look.books.deal(deal).terms, books::Terms::Loan { .. }) => self.houses[at as usize].loans.push(deal),
                     (Some(Seat::House(at)), Ware::Room(_), Some(deal)) => {
                         let h = &mut self.houses[at as usize];
                         if let Some(d) = h.desk_in(t.town) {

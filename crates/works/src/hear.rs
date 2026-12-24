@@ -206,7 +206,8 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     w.posts[p].vain = 0;
                 }
             }
-            Ware::Loan(_) => w.loans.extend(t.deal),
+            // For a promise of others that he passed on he owes nothing.
+            Ware::Loan(_) => w.loans.extend(t.deal.filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. }))),
             Ware::Room(_) | Ware::Ground(_) => {}
         }
     }
