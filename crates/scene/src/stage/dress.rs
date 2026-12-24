@@ -138,7 +138,13 @@ pub(crate) fn clothes(laid: &Laid, sight: &Sight, when: When) -> Clothes {
         years.entry(t).or_insert_with(|| Year::of(sight, t, when, laid.order.get(&t)));
     }
     let fields: Vec<crops::Field> = laid.cloths.iter().map(|c| ink_of(sight, c, when, &years)).collect();
-    let (inks, highs): (Vec<GroundInk>, Vec<f32>) = fields.into_iter().map(|f| (f.ink, f.high * CORN_TALLER)).unzip();
+    // Short blades lie under the snow, and only what is tall looks out.
+    let mut white: BTreeMap<TractId, bool> = BTreeMap::new();
+    let mut under_snow = |c: &Cloth| match c {
+        Cloth::Plough { tract, .. } | Cloth::Meadow { tract, .. } => *white.entry(*tract).or_insert_with(|| sight.land.tracts.get(*tract).is_some_and(|t| snow(sight, *tract, t, when) > 0.3)),
+        _ => false,
+    };
+    let (inks, highs): (Vec<GroundInk>, Vec<f32>) = fields.into_iter().zip(&laid.cloths).map(|(f, c)| (f.ink, if f.high < 0.45 && under_snow(c) { 0.0 } else { f.high * CORN_TALLER })).unzip();
     let pieces: Vec<Piece> = laid.pieces.iter().map(|c| c.on(sight, when)).collect();
     let seasonal = all_out(sight, laid.seasonal.iter().map(|s| s.on), when);
     let roaming = all_out(sight, laid.roaming.iter().map(|r| r.1), when);

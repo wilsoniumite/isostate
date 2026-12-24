@@ -82,6 +82,10 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --out FILE        (default view.png)
   --sound           writes beside the picture what is heard there, twenty seconds of it as a
                     wav file, and prints of how much of each thing it is mixed
+  --as-if YEAR,HELPER,...
+                    the same land in another year, as if its farms had these helpers of the facts:
+                    1890,self_binder,threshing_steam. For looking at machines that no game has come
+                    to yet. Nothing else about the land is as it would be then
   --fields          prints what the farms say of the land there today: each crop, how far it is, who
                     was at work on it, and what lies in the yards
   --pace            tells how long one picture of the view takes once everything is there
@@ -98,7 +102,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, as_if: Option<String>, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -141,6 +145,7 @@ impl Camera {
             check: args.flag("check"),
             pace: args.flag("pace"),
             fields: args.flag("fields"),
+            as_if: args.text("as-if")?,
             sound: args.flag("sound"),
             cut: Self::cut_open(args)?,
         })
@@ -333,6 +338,8 @@ pub(crate) fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Op
 fn eye_of(sight: &Sight, camera: &Camera, size: [u32; 2]) -> Result<Eye, String> { walk::eye_at(sight, camera.at.as_deref(), camera.far, camera.turn, camera.tip, size) }
 
 pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Record, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
+    let changed = camera.as_if.as_deref().map(|to| as_if(sight, to)).transpose()?;
+    let sight = changed.as_ref().unwrap_or(sight);
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: camera.hour };
 
@@ -393,6 +400,32 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
         eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
     }
     Ok(picture)
+}
+
+/// The land as it stands, in another year and with other things in the yards of its farms.
+fn as_if(sight: &Arc<Sight>, to: &str) -> Result<Arc<Sight>, String> {
+    let mut words = to.split(',');
+    let year: i32 = words.next().and_then(|y| y.trim().parse().ok()).ok_or("--as-if begins with a year")?;
+    let all = &sight.facts;
+    let mut board = (*sight.board).clone();
+    for name in words {
+        let n = all.helpers.iter().position(|h| h.name == name.trim()).ok_or_else(|| unknown("helper", name, all.helpers.iter().filter(|h| !h.does.is_empty()).map(|h| h.name.clone())))?;
+        let h = &all.helpers[n];
+        let minds: f64 = h.minding.iter().map(|m| m.hours).sum();
+        // The hours that hands have put in, done by such machines.
+        let turned = |w: &mut board::AtWork| {
+            if !h.does.contains(&w.kind) { return; }
+            w.teams = (w.hands / h.does_hours as f32).max(0.3);
+            w.hands = w.hands * (1.0 - h.share as f32) + w.teams * minds as f32;
+        };
+        for y in board.yards.rows_mut() {
+            for w in &h.does { y.with[*w as usize] = Some(n as u16); }
+            for w in [&mut y.threshing, &mut y.beasts, &mut y.felling] { turned(w); }
+        }
+        for l in board.afield.rows_mut() { for w in l.crops.iter_mut().flat_map(|s| s.work.iter_mut().flatten()) { turned(w); } }
+    }
+    let day = Day::of(year, sight.day.month(), sight.day.date().day);
+    Ok(Arc::new(Sight { day, board: Arc::new(board), ..(**sight).clone() }))
 }
 
 /// How many people, beasts and vehicles are drawn, and where the nearest of each kind of them is that
