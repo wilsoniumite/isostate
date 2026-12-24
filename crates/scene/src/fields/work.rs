@@ -34,7 +34,7 @@ use std::sync::Arc;
 type At = [f32; 3];
 
 /// The largest patches in which anybody is drawn.
-const SEEN: u8 = 1;
+pub(crate) const SEEN: u8 = 1;
 /// Tonnes of threshed corn or of hay in one rick.
 const A_RICK_T: f64 = 5.5;
 /// Years for which the stumps of a new field are still in it.
@@ -52,9 +52,8 @@ pub(crate) struct Acre {
     place: u16,
     key: Key,
     m2: f64,
-    /// Lines along its rows, from the side where the work begins to the other, each with how far
-    /// through the field it lies. In the patch's own metres.
-    rows: Vec<(f64, Vec<At>)>,
+    /// Lines along its rows, from the side where the work begins to the other.
+    rows: Vec<Row>,
     /// Between which two of them the ground is somebody else's strip, with another crop.
     odd: Vec<bool>,
     /// By which way a wagon goes from here to the nearest farmstead.
@@ -62,6 +61,23 @@ pub(crate) struct Acre {
     /// The last ground that was won here, since when, and where its stumps stand.
     won: Option<Day>,
     stumps: Vec<At>,
+}
+
+/// A line along the rows of a field, so far through it. Its points stand on the same grid as those of
+/// the next, and `first` says at which it begins, for no field is quite a square. In the patch's own
+/// metres.
+struct Row { within: f64, first: usize, points: Vec<At> }
+
+impl Acre {
+    fn bands(&self) -> usize { self.rows.len() - 1 }
+    /// The two lines on either side of a band, as far as they run side by side.
+    fn band(&self, n: usize) -> (&[At], &[At]) {
+        let (a, b) = (&self.rows[n], &self.rows[n + 1]);
+        let from = a.first.max(b.first);
+        let to = (a.first + a.points.len()).min(b.first + b.points.len());
+        (&a.points[from - a.first..to - a.first], &b.points[from - b.first..to - b.first])
+    }
+    fn middle(&self, n: usize) -> f64 { (self.rows[n].within + self.rows[n + 1].within) / 2.0 }
 }
 
 /// A farmstead and what goes on in its yard.
@@ -76,9 +92,13 @@ pub(crate) struct Stead {
     pub stacks: Spot,
     /// Places for ricks, and the way they lie.
     pub ricks: Vec<(At, f32)>,
-    /// Before the barn door: where they thresh.
+    /// Before the barn door, where they thresh by hand, and beside the ricks, where a machine stands
+    /// when it has come.
     pub floor: At,
+    pub beside: At,
     pub turn: f32,
+    /// Where a cart is left standing, or whatever else the farm has.
+    pub cart: At,
     /// By which way the cows go out to grass and home to be milked.
     pub lane: Option<Arc<Vec<At>>>,
 }
@@ -138,7 +158,7 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
 }
 
 /// The lines along the rows of a field on which one can walk.
-fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> bool) -> (Vec<(f64, Vec<At>)>, Vec<bool>) {
+fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> bool) -> (Vec<Row>, Vec<bool>) {
     let natural = |p: [f64; 2]| scope.natural(p).map_or(0.0, |n| n.1);
     let [u0, v0, u1, v1] = lot.reach;
     let step = if scope.size == 0 { 9.0 } else { 14.0 };
@@ -151,23 +171,26 @@ fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> b
         None => (0..=n).map(|k| maths::lerp(v0, v1, k as f64 / n as f64)).collect(),
     };
     if lot.within(v0) > 0.5 { cuts.reverse(); }
-    let (mut out, mut at): (Vec<(f64, Vec<At>)>, Vec<f64>) = (Vec::with_capacity(cuts.len()), Vec::new());
+    let (mut out, mut at): (Vec<Row>, Vec<f64>) = (Vec::with_capacity(cuts.len()), Vec::new());
     for v in cuts {
         let (within, line) = (lot.within(v), v);
         // Not on the hedge.
         let v = v.clamp(v0 + 3.0, (v1 - 3.0).max(v0 + 3.0));
-        let (mut best, mut run): (Vec<At>, Vec<At>) = (Vec::new(), Vec::new());
+        let (mut best, mut run): ((usize, Vec<At>), Vec<At>) = ((0, Vec::new()), Vec::new());
         let many = (((u1 - u0) / step).ceil() as usize).clamp(2, 60);
         for i in 0..=many {
             let uv = [maths::lerp(u0 + 4.0, u1 - 4.0, i as f64 / many as f64), v];
             let at = plan.sheet(uv, natural);
             if plan.lot(uv).is_some_and(|l| l.key == lot.key) && free(at, 3.0) { run.push(scope.stand(at, 0.0)); continue; }
-            if run.len() > best.len() { best = std::mem::take(&mut run); }
+            if run.len() > best.1.len() { best = (i - run.len(), std::mem::take(&mut run)); }
             run.clear();
         }
-        if run.len() > best.len() { best = run; }
-        if best.len() >= 2 {
-            out.push((within, best));
+        if run.len() > best.1.len() { best = (many + 1 - run.len(), run); }
+        let (first, points) = best;
+        // Two that do not lie side by side leave no band between them.
+        let beside = out.last().is_none_or(|l: &Row| l.first.max(first) + 2 <= (l.first + l.points.len()).min(first + points.len()));
+        if points.len() >= 2 && beside {
+            out.push(Row { within, first, points });
             at.push(line);
         }
     }
@@ -294,8 +317,7 @@ impl Crew<'_> {
 
     /// Round and round between two lines of a field, there on one side and back on the other.
     fn lane(acre: &Acre, band: usize, from: f32, to: f32) -> Arc<Vec<At>> {
-        let band = band.min(acre.rows.len() - 2);
-        let (a, b) = (&acre.rows[band].1, &acre.rows[band + 1].1);
+        let (a, b) = acre.band(band.min(acre.bands() - 1));
         let n = a.len().max(b.len()).clamp(3, 24);
         let at = |i: usize, t: f32| { let s = i as f32 / (n - 1) as f32; lerp(along(a, s), along(b, s), t) };
         let mut line: Vec<At> = (0..n).map(|i| at(i, from)).collect();
@@ -324,10 +346,10 @@ impl Crew<'_> {
         let of = Thing::Tract(acre.tract);
         let with = |kind: FarmWork| yard.and_then(|y| y.with[kind as usize]);
         let key = acre.key.and(0xf1e1d).and(here.crop as u64);
-        let bands = acre.rows.len() - 1;
+        let bands = acre.bands();
         let is_on = (0.0..1.0).contains(&here.gone);
         // The band that the work has come to.
-        let band = acre.rows.iter().rposition(|r| r.0 <= here.gone).unwrap_or(0).min(bands - 1);
+        let band = acre.rows.iter().rposition(|r| r.within <= here.gone).unwrap_or(0).min(bands - 1);
         let gangs = here.gangs as f32;
         match here.growth {
             Growth::Sowing if is_on => {
@@ -381,18 +403,17 @@ impl Crew<'_> {
 
     /// Side by side across a band, each with ground of his own before him.
     fn abreast(&mut self, acre: &Acre, band: usize, state: PersonState, many: usize, key: Key, of: Thing) {
-        let band = band.min(acre.rows.len() - 2);
-        let (a, b) = (acre.rows[band].1.clone(), acre.rows[band + 1].1.clone());
+        let (a, b) = acre.band(band.min(acre.bands() - 1));
         // They look across the rows, to where nothing is done yet.
-        let angle = way_of(&[along(&a, 0.5), along(&b, 0.5)]) - std::f32::consts::FRAC_PI_2;
+        let angle = way_of(&[along(a, 0.5), along(b, 0.5)]) - std::f32::consts::FRAC_PI_2;
         let what = self.person(state);
         let begins = 0.1 + 0.4 * unit(key, 6) as f32;
-        let apart = (7.0 / Self::long(&a) as f32).min(0.8 / many.max(1) as f32);
+        let apart = (7.0 / Self::long(a) as f32).min(0.8 / many.max(1) as f32);
         for i in 0..many {
             if !self.seen(i) { continue; }
             let own = key.and(40 + i as u64);
             let s = begins + i as f32 * apart;
-            let at = lerp(along(&a, s), along(&b, s), 0.35 + 0.3 * unit(own, 1) as f32);
+            let at = lerp(along(a, s), along(b, s), 0.35 + 0.3 * unit(own, 1) as f32);
             self.put(what.clone(), (unit(own, 2) * 8.0) as u8, at, angle + 0.3 * (unit(own, 3) as f32 - 0.5), of);
         }
     }
@@ -403,7 +424,7 @@ impl Crew<'_> {
     fn bring_in(&mut self, acre: &Acre, here: &Here, w: AtWork, team: Option<VehicleWhat>, band: usize, key: Key, of: Thing) {
         let gangs = here.gangs as f32;
         // They walk where it has just been cut, along what is still standing.
-        let middle = (acre.rows[band].0 + acre.rows[band + 1].0) / 2.0;
+        let middle = acre.middle(band);
         let begun = band > 0 || here.gone >= middle;
         let edge = if here.gone >= middle { band } else { band.saturating_sub(1) };
         let along_it = if begun { [0.7, 0.93] } else { [0.0, 0.12] };
@@ -452,19 +473,26 @@ impl Crew<'_> {
             _ => (FieldPart::Stook, 0.3..8.0, 15.0),
         };
         let apart = if self.size == 0 { apart } else { apart * 2.0 };
-        for (j, pair) in acre.rows.windows(2).enumerate() {
-            let middle = (pair[0].0 + pair[1].0) / 2.0;
+        for j in 0..acre.bands() {
+            let middle = acre.middle(j);
             let since = (here.gone - middle) * here.days;
             if here.gone < middle || !days.contains(&since) || acre.odd[j] { continue; }
             self.mark(j as u64 ^ 0x700);
-            let (a, b) = (&pair[0].1, &pair[1].1);
+            let (a, b) = acre.band(j);
             let long = Self::long(a);
             let n = (long / apart).floor() as usize;
             for i in 0..n {
                 let own = key.and(900 + j as u64).and(i as u64);
                 let s = ((i as f64 + 0.35 + 0.3 * unit(own, 1)) / n as f64) as f32;
                 let at = lerp(along(a, s), along(b, s), 0.4 + 0.2 * unit(own, 2) as f32);
-                self.put(PieceWhat::Field(part.clone()), (unit(own, 3) * 8.0) as u8, at, (unit(own, 4) * 6.28) as f32, of);
+                let turn = match part {
+                    // Square ones, then round ones, and hay in white wrapping.
+                    FieldPart::Bale if self.year < 1972 => 0,
+                    FieldPart::Bale if self.year >= 1988 && kind == FarmWork::Hay => 3,
+                    FieldPart::Bale => 1,
+                    _ => (unit(own, 3) * 8.0) as u8,
+                };
+                self.put(PieceWhat::Field(part.clone()), turn, at, (unit(own, 4) * 6.28) as f32, of);
             }
         }
     }
@@ -499,9 +527,10 @@ impl Crew<'_> {
         for i in 0..many {
             if !self.seen(i) { continue; }
             let own = acre.key.and(0x5ee9).and(i as u64);
-            let band = (unit(own, 1) * (acre.rows.len() - 1) as f64) as usize;
+            let band = (unit(own, 1) * acre.bands() as f64) as usize;
+            let (a, b) = acre.band(band);
             let s = (0.5 + (unit(acre.key, 77) - 0.5) * 0.4 + (unit(own, 2) - 0.5) * 0.5) as f32;
-            let at = lerp(along(&acre.rows[band].1, s), along(&acre.rows[band + 1].1, s), unit(own, 3) as f32);
+            let at = lerp(along(a, s), along(b, s), unit(own, 3) as f32);
             let state = if unit(own, 4) < 0.7 { AnimalState::Grazing } else { AnimalState::Standing };
             self.put(PieceWhat::Animal { key: herd, male: false, state }, (unit(own, 5) * 8.0) as u8, at, (unit(own, 6) * 6.28) as f32, of);
         }
@@ -530,23 +559,32 @@ impl Crew<'_> {
             }
             n = n.max(s.ricks.len() / 2).min(s.ricks.len());
         }
+        // Of the machines of a town each farm has its share, one farm in twelve a reaper.
+        let has = |good: &str| yard.owns.iter().find(|o| self.all.goods[o.0].name == good).is_some_and(|o| unit(s.key, key_of(good).0) < o.1 as f64 * mine);
+        let left = [("combine", VehicleWhat::Combine), ("tractor", VehicleWhat::Tractor), ("reaper", VehicleWhat::Reaper), ("seed_drill", VehicleWhat::Drill)].into_iter().find(|m| has(m.0)).map_or(VehicleWhat::Cart, |m| m.1);
+        self.mark(left as u64);
+        let loaded = left == VehicleWhat::Cart && unit(s.key, 62) < 0.4;
+        let left = self.vehicle(left, if loaded { Load::Sacks } else { Load::Empty });
+        self.put(left, (unit(s.key, 63) * 8.0) as u8, s.cart, s.turn + std::f32::consts::FRAC_PI_2, of);
+
         // Threshing goes on in one barn this week and in another the next.
         let week = s.key.and(0x7e5).and(day.0.div_euclid(7) as u64);
         let t = yard.threshing;
         let engine = self.team(yard.with[FarmWork::Thresh as usize], FarmWork::Thresh);
-        let step = |a: f32, along: f32, out: f32| [s.floor[0] + a.cos() * along - a.sin() * out, s.floor[1], s.floor[2] - a.sin() * along - a.cos() * out];
+        let step = |a: f32, along: f32, out: f32| [s.beside[0] + a.cos() * along - a.sin() * out, s.beside[1], s.beside[2] - a.sin() * along - a.cos() * out];
         match engine {
             Some(VehicleWhat::Thresher) => if count((t.teams as f64 * mine * 4.0) as f32, unit(week, 1), 1) > 0 {
                 self.mark(week.0);
                 let machine = self.vehicle(VehicleWhat::Thresher, Load::Empty);
-                self.put(machine, 0, step(s.turn, 0.0, 0.0), s.turn, of);
+                // Its nose, where the strap goes round, is to the engine.
+                self.put(machine, 0, step(s.turn, -10.0, 0.0), s.turn - std::f32::consts::FRAC_PI_2, of);
                 let steam = yard.with[FarmWork::Thresh as usize].and_then(|h| self.all.helpers.get(h as usize)).is_some_and(|h| h.power_kwh > 0.0);
                 if steam {
-                    let (engine, at) = (self.vehicle(VehicleWhat::PortableEngine, Load::Empty), step(s.turn, 24.0, 0.0));
-                    self.put(engine, 0, at, s.turn, of);
+                    let (engine, at) = (self.vehicle(VehicleWhat::PortableEngine, Load::Empty), step(s.turn, 17.0, 0.0));
+                    self.put(engine, 0, at, s.turn + std::f32::consts::FRAC_PI_2, of);
                     self.out.smoke.push(Smoke { at: [at[0], at[1] + 3.6 * LARGER / 1.6, at[2]], ink: Ink::Smoke, much: 0.45, larger: 1.0 });
                 }
-                for i in 0..4 { let what = self.person(if i % 2 == 0 { PersonState::Reaping } else { PersonState::Carrying }); self.put(what, (i * 2 + 1) as u8, step(s.turn, -8.0 + 5.0 * i as f32, if i % 2 == 0 { 8.0 } else { -8.0 }), s.turn + i as f32 * 1.6, of); }
+                for i in 0..4 { let what = self.person(if i % 2 == 0 { PersonState::Reaping } else { PersonState::Carrying }); self.put(what, (i * 2 + 1) as u8, step(s.turn, -17.0 + 5.0 * i as f32, if i % 2 == 0 { 6.0 } else { -6.0 }), s.turn + i as f32 * 1.6, of); }
             },
             Some(_) => {}
             None => {

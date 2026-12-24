@@ -420,6 +420,8 @@ fn as_if(sight: &Arc<Sight>, to: &str) -> Result<Arc<Sight>, String> {
         };
         for y in board.yards.rows_mut() {
             for w in &h.does { y.with[*w as usize] = Some(n as u16); }
+            // One for every three farms or so.
+            y.owns.push((h.good, y.tilled_ha / 90.0));
             for w in [&mut y.threshing, &mut y.beasts, &mut y.felling] { turned(w); }
         }
         for l in board.afield.rows_mut() { for w in l.crops.iter_mut().flat_map(|s| s.work.iter_mut().flatten()) { turned(w); } }

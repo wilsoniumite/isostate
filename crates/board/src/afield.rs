@@ -85,6 +85,8 @@ pub struct YardLine {
     /// With what most of each kind of work was done today: a place among the helpers of the facts.
     /// None where it was done by hand. In the order of [`FarmWork`].
     pub with: [Option<u16>; FARM_WORK],
+    /// Ploughs, reapers, tractors and all else of that kind that the farms have between them.
+    pub owns: Vec<(GoodId, f32)>,
     /// Tonnes of corn that are reaped and not yet threshed, and of hay in the barns.
     pub ricks_t: f32,
     pub hay_t: f32,

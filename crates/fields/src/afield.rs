@@ -151,6 +151,8 @@ fn yard(night: &Night, lay: &Lay, tf: &TownFarm, day_hours: f32, line: &mut Yard
     for (job, with) in line.with.iter_mut().enumerate() {
         *with = lay.helpers.get(tf.teams[job].helper as usize).filter(|_| tf.teams[job].part > 0.0).map(|h| h.helper as u16);
     }
+    line.owns.clear();
+    line.owns.extend(lay.tool_goods.iter().zip(&tf.fleet).filter(|(_, n)| **n >= 0.05).map(|(g, n)| (*g, *n)));
     line.ricks_t = tf.ricks.iter().chain(&tf.small.ricks).sum();
     let hay = lay.ids.hay.map(|k| lay.goods[k as usize]);
     line.hay_t = match (tf.store, hay) { (Some(s), Some(g)) => night.books.has(s, g).to_f64() as f32, _ => 0.0 } + tf.small.rough;
