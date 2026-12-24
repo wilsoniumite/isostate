@@ -9,6 +9,7 @@ mod a_town;
 mod args;
 mod compare;
 mod counts;
+mod earlier;
 mod edits;
 mod figures;
 mod follow;

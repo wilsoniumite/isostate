@@ -96,6 +96,8 @@ pub(crate) enum Placing {
     Way { kind: WayKindId, points: Vec<Spot> },
     /// Painted over the ground: ores, woods, soil and its height, and nothing else.
     Brush { stroke: Stroke, wide_m: f64, points: Vec<Spot> },
+    /// A line round a piece of country, that changes nothing: it is to be a place with its sums.
+    Area { points: Vec<Spot> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

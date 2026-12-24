@@ -41,10 +41,10 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 | B | Every town that is founded goes hungry within weeks, which outweighs everything else in a run. And markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | being built |
 | B2 | Small works die out. Goods on trust are in (24 Dec) and hold hunger down, but do not keep small shops alive: a shop hires every hand by the week like a mill, and nobody is master in his own | `own_masters` | after `leaves_its_plan`, which has the same files |
 | C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | with `harvests`, which already sets the work of threshing and carting under it (`Board::least`); what it is worth if it is kept: OPEN.md | in with `harvests` (24 Dec): nobody sells off the land for less than the work, or than it is worth at home |
-| D | An earlier day is not told truly: card, tooltip and line give three figures for one town on one day. Thin cards, news by weight, areas, renaming | `told_truly` | being built |
+| D | An earlier day is not told truly: card, tooltip and line give three figures for one town on one day. Thin cards, news by weight, areas, renaming | `told_truly` | in (24 Dec): a month that is looked back on is lived again and shown whole. Open: the paper tells the largest town anew each time two of them swap places |
 | E | One ore ends a region's light: bones, vessels without stainless steel, ovens without fireclay, chains whose ores lie under two towns, machines that need never exist, chips and panels by generations | `every_need` | being built |
 | F | Ice and dry months, old ditches, pumped land, won ground, bridges by their span, wells, buses, fish | `water_rest` | being built |
-| G | Roads round a town, sidings, inclines, dry holes, dead lines | `ways_rest` | |
+| G | Roads round a town, sidings, inclines, dry holes, dead lines | `ways_rest` | being built |
 | H | Laws without anybody to uphold them, who pays and who gets, offices and courts that nobody buys from, a family that borrows, foul ground | `law_and_offices` | |
 
 Rows 17 to 19 of the table below stay open, and `start_later`, `first_morning` and `quick` with them.

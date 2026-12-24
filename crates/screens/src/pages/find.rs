@@ -39,7 +39,7 @@ fn hits(c: &Ctx, sought: &str) -> Vec<Hit> {
     for lie in &land.names().all {
         let Some(at) = lie.at.get(lie.at.len() / 2).copied() else { continue };
         let to = if lie.kind == land::name::LieKind::River { land.river_from(at).map(|r| Thing::Reach(r.0)) } else { None };
-        if let Some(to) = to.or_else(|| land.tract_at(at).map(Thing::Tract)) { add(lie.name.clone(), lie.km, lie.kind.word(), Act::GoTo(to), &|| super::card_places::lie_tip(c, lie)); }
+        if let Some(to) = to.or_else(|| land.tract_at(at).map(Thing::Tract)) { add(c.names.lie(&lie.name), lie.km, lie.kind.word(), Act::GoTo(to), &|| super::card_places::lie_tip(c, lie)); }
     }
     // Works and firms by their names, once two letters are there: there are many of them.
     if sought.chars().count() > 1 {

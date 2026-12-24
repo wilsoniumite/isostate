@@ -7,7 +7,9 @@ use crate::today::Today;
 use base::*;
 use crate::ground;
 use crate::villages;
+use crate::memory::{Along, Town};
 use board::{Block, Card, Fact, Look, Market, Thing, Value};
+use books::{Leased, Terms};
 use land::{SiteUse, StreetPlan};
 use std::collections::BTreeMap;
 
@@ -254,11 +256,56 @@ fn plan_word(plan: StreetPlan) -> &'static str {
     }
 }
 
+/// Who rents in a street, and whether they are the rich or the poor of the town. Every lease in the books
+/// names its tenant, the street and the rent; a group has leases in many streets, and so many of its
+/// people are taken to live in each as it has rooms there.
+fn tenants(me: &Towns, look: &Look, id: StreetId, a: &Along, t: &Town) -> Vec<Block> {
+    let groups = &look.board.groups;
+    let heads = |g: &board::GroupLine| f64::from(g.women + g.men + g.children);
+    let income = |g: &board::GroupLine| g.income.iter().map(|x| f64::from(*x)).sum::<f64>();
+    // Rooms and pounds a month, street by street, and who has those of this one.
+    let mut paid: BTreeMap<StreetId, (f64, f64)> = BTreeMap::new();
+    let mut here: BTreeMap<Party, f64> = BTreeMap::new();
+    for l in &t.lets {
+        let deal = look.books.deal(l.deal);
+        let Terms::Lease { what: Leased::Rooms { street, .. }, a_month } = &deal.terms else { continue };
+        if deal.ended.is_some() || *street != l.street || l.shop { continue; }
+        let sum = paid.entry(l.street).or_default();
+        (sum.0, sum.1) = (sum.0 + f64::from(l.rooms), sum.1 + a_month.to_f64());
+        if l.street == id { *here.entry(deal.from).or_default() += f64::from(l.rooms); }
+    }
+    if here.is_empty() { return Vec::new(); }
+    let of_group = |who: &Party| if let Party::Group(g) = who { groups.get(*g).filter(|g| g.gone.is_none()) } else { None };
+    let mut who: Vec<(Party, f64, f64)> = here.into_iter().map(|(who, rooms)| (who, rooms, of_group(&who).map_or(0.0, |g| heads(g) * (rooms / f64::from(g.rooms).max(1e-6)).min(1.0)))).collect();
+    who.sort_by(|x, y| y.2.total_cmp(&x.2).then(y.1.total_cmp(&x.1)).then(x.0.cmp(&y.0)));
+    let mean = |list: &mut dyn Iterator<Item = (f64, f64)>| { let (sum, n) = list.fold((0.0, 0.0), |s, (n, v)| (s.0 + n * v, s.1 + n)); if n > 0.0 { sum / n } else { 0.0 } };
+    let mine = mean(&mut who.iter().filter_map(|w| Some((w.2, income(of_group(&w.0)?)))));
+    let all = mean(&mut groups.rows().iter().filter(|g| g.town == a.town && g.gone.is_none()).map(|g| (heads(g), income(g))));
+    let people: f64 = who.iter().map(|w| w.2).sum();
+
+    let mut out = vec![Block::Heading("towns.card.who".into()), number("towns.card.tenants", people.round(), Unit::Count)];
+    out.push(Block::Fact(Fact { term: "towns.card.tenants_have".into(), value: Value::Number(mine, Unit::PoundsAYear), parts: vec![("towns.card.tenants_have.town".into(), all)], measure: None }));
+    // What a room really costs those who have one, beside the other streets of the town, or the other lanes.
+    let each = |p: &(f64, f64)| p.1 / p.0.max(1e-6);
+    let like: Vec<(StreetId, f64)> = paid.iter().filter(|(s, _)| me.streets.get(**s).and_then(|x| x.as_ref()).is_some_and(|x| x.village.is_some() == a.village.is_some())).map(|(s, p)| (*s, each(p))).collect();
+    if let Some(rent) = paid.get(&id).map(each) {
+        out.push(number("towns.card.rent_paid", rent * 12.0, Unit::PoundsAYear));
+        let place = 1 + like.iter().filter(|(s, r)| *r > rent || (*r == rent && *s < id)).count();
+        out.push(fact("towns.card.rank", Value::Said(Said::new("towns.card.rank_of").with(Arg::Number(place as f64, Unit::Count)).with(Arg::Number(like.len() as f64, Unit::Count)))));
+    }
+    out.push(Block::Links {
+        term: "towns.card.tenants_are".into(),
+        to: who.iter().filter_map(|w| Some((thing_of(w.0)?, Some(if w.2 > 0.0 { Said::new("towns.card.tenant").with(Arg::Number(w.2.round(), Unit::Count)).with(Arg::Number(w.1.round(), Unit::Count)) } else { rooms_said(w.1) })))).collect(),
+    });
+    out
+}
+
 fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
     let s = look.land.streets.get(id)?;
     let a = me.streets.get(id)?.as_ref()?;
     let t = me.towns.get(a.town)?;
-    let mut out = vec![Block::Heading("towns.card.street".into())];
+    let mut out = tenants(me, look, id, a, t);
+    out.push(Block::Heading("towns.card.street".into()));
     if let Some(v) = a.village { out.push(fact("towns.card.of_village", Value::Thing(Thing::Village(v)))); }
     out.push(fact("towns.card.town", Value::Thing(Thing::Town(a.town))));
     out.push(fact("towns.card.plan", Value::Said(Said::new(plan_word(s.plan)))));

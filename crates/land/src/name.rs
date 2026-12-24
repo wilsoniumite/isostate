@@ -89,6 +89,12 @@ impl Named {
     /// The range, moor, wood or vale a piece of land belongs to.
     pub fn country(&self, land: &Land, tract: TractId) -> Option<&Lie> { self.one(&self.countries, first(land, tract).index()) }
     pub fn island(&self, land: &Land, tract: TractId) -> Option<&Lie> { self.one(&self.islands, first(land, tract).index()) }
+    /// The summit or the headland that stands on a piece of land.
+    pub fn point(&self, land: &Land, tract: TractId) -> Option<&Lie> {
+        let edge = &land.tracts.get(tract)?.edge;
+        let bounds = edge.bounds();
+        self.all.iter().filter(|l| matches!(l.kind, LieKind::Summit | LieKind::Head)).find(|l| l.at.first().is_some_and(|at| bounds.holds(*at) && edge.holds(*at)))
+    }
     fn one(&self, of: &[Option<u32>], i: usize) -> Option<&Lie> { of.get(i).copied().flatten().and_then(|n| self.all.get(n as usize)) }
 }
 

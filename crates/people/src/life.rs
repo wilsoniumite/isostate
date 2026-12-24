@@ -102,6 +102,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
         town.counted.add(Turn::Wed, wed as f64);
         town.married(wed as f64, wed as f64 * age);
         let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.income, grown, luck.nth(100 + i));
+        g.sent_out(trade, n);
         // Whoever goes away for good goes on this day more than on any other.
         let far = trade.and_then(|t| {
             let found = match elsewhere.iter().find(|e| e.0 == t) {

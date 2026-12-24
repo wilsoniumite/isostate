@@ -6,7 +6,9 @@
 //! a mark is found again on the card of the good or the town it is about, and the news of
 //! 1890 reads the same in 1900 and in 2050, when the months of 1890 are long gone.
 
+use crate::causes;
 use crate::told::mark;
+use crate::turns::{Bend, Step, Way};
 use crate::{At, Figure, MeasureId, Page, Record, Sight, WHOLE, ask};
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
@@ -24,6 +26,8 @@ const TOWN_FROM: f64 = 10_000.0;
 const REGION_FROM: f64 = 100_000.0;
 
 pub(crate) fn look(r: &mut Record, s: &Sight) {
+    price_of_a_town(r, s);
+    harvest_of_a_town(r, s);
     let mut new = Vec::new();
     prices(r, s, &mut new);
     gone(r, s, &mut new);
@@ -33,6 +37,30 @@ pub(crate) fn look(r: &mut Record, s: &Sight) {
     heat(r, s, &mut new);
     wage(r, s, &mut new);
     r.told.add(new);
+}
+
+/// What the country had when the game began, noticed on the first page: ways of every kind that lay
+/// there, public buildings, ores that were dug, goods that its old towns have always known how to make.
+/// What comes to be on new land is the first of its kind there, and is told as such.
+pub(crate) fn of_old(r: &mut Record, s: &Sight) {
+    let mut had: Vec<(What, u64)> = Vec::new();
+    // The first page may be that of the first evening, or of the end of the first month.
+    let first = Day::of_month_count(s.day.month_count());
+    had.extend(s.ways.links.iter().filter(|(_, l)| l.opened <= first).map(|(_, l)| (What::WayOpened, l.kind.0 as u64)));
+    for (_, c) in s.board.councils.iter() { had.extend(c.public.iter().filter(|p| i32::from(p.2) < first.year()).map(|p| (What::PublicOpened, p.0.0 as u64))); }
+    // Its `since` is only that of how it stands now, so its age is that of what was sunk.
+    for w in s.board.works.rows().iter().filter(|w| w.lode.is_some() && w.parts.iter().any(|p| i32::from(p.1) < first.year())) {
+        had.extend(w.makes.iter().filter_map(|o| s.facts.recipes.get(o.recipe)).map(|x| (What::MineSunk, x.main().0 as u64)));
+    }
+    // A thing is of old if one of the towns that stood long before knew all that a way of making it takes,
+    // though nobody may have made any on that day.
+    let old: Vec<TownId> = s.board.towns.iter().filter(|(t, l)| l.founded < first - DAYS_IN_YEAR && t.index() < s.board.known.rows()).map(|t| t.0).collect();
+    let could = |t: TownId, r: &facts::Recipe| r.knows.iter().all(|i| { let k = &s.board.known[(t, *i)]; k.skill > 0.0 && k.since < first });
+    let of_old = |g: GoodId| s.facts.find.made_by.get(g).is_some_and(|all| all.iter().filter_map(|r| s.facts.recipes.get(*r)).any(|r| old.iter().any(|t| could(*t, r))));
+    had.extend(s.facts.goods.ids().filter(|g| of_old(*g)).map(|g| (What::GoodFirst, g.0 as u64)));
+    had.sort_unstable();
+    had.dedup();
+    r.told.of_old(had);
 }
 
 /// A figure of every ware for the whole region, by their numbers.
@@ -61,9 +89,69 @@ fn tell(s: &Sight, what: What, of: Vec<Thing>, at: Option<Spot>, said: Said, bec
     Happening { day: s.day, what, of, at, said, because, weight }
 }
 
-/// What share of all that is sold each ware is, by value.
-fn shares(r: &Record, page: &Page, many: usize) -> Vec<f32> {
-    let (sold, price) = (row(r, page, "sold", many), row(r, page, "price", many));
+/// How much it matters that a price has run: how far, and how much of what people buy it is. Bread that
+/// costs twice as much is news. A telescope that does is not.
+fn price_matters(times: f32, share: f32) -> f32 {
+    let far = (maths::ln(times as f64).abs() / maths::ln(FAR as f64)) as f32;
+    far * (share.max(0.0) * 100.0).sqrt()
+}
+
+/// The world tells of a price that has run away in one town by how far it ran, and somebody who asked
+/// eighty thousand pounds for a horse that nobody bought would be the news of the decade. So it is
+/// weighed by what is spent on the good in that town in a usual month, out of all that is spent there.
+fn price_of_a_town(r: &mut Record, s: &Sight) {
+    let Some(before) = r.months.len().checked_sub(2).map(|n| r.months[n].day) else { return };
+    let told = r.told.between(before, s.day).iter().any(|h| h.what == What::PriceRan && matches!(h.of.first(), Some(Thing::Good(_))));
+    if !told { return; }
+    let (Some(sold), Some(price)) = (MeasureId::of("sold"), MeasureId::of("price")) else { return };
+    let page = &r.months[r.months.len() - 1];
+    let spent = |t: TownId, good: GoodId, usual: f32| -> f32 {
+        let ware = s.facts.find.good_ware[good];
+        let prices: std::collections::BTreeMap<At, f32> = ask::every(r, page, price, At::Town(t)).into_iter().collect();
+        let (mut all, mut mine) = (0.0f32, 0.0f32);
+        for (at, much) in ask::every(r, page, sold, At::Town(t)) {
+            let At::TownWare(_, w) = at else { continue };
+            let v = much * if w == ware { usual } else { prices.get(&at).copied().unwrap_or(0.0) };
+            all += v;
+            if w == ware { mine = v; }
+        }
+        if all > 0.0 { mine / all } else { 0.0 }
+    };
+    let weights: Vec<(Day, GoodId, TownId, f32)> = r
+        .told
+        .between(before, s.day)
+        .iter()
+        .filter(|h| h.what == What::PriceRan)
+        .filter_map(|h| {
+            let good = h.of.iter().find_map(|t| if let Thing::Good(g) = t { Some(*g) } else { None })?;
+            let town = h.of.iter().find_map(|t| if let Thing::Town(t) = t { Some(*t) } else { None })?;
+            let mut told = h.said.args.iter().filter_map(|a| if let Arg::Price(p) = a { Some(p.to_f64() as f32) } else { None });
+            let (now, usual) = (told.next()?, told.next().filter(|u| *u > 0.0)?);
+            Some((h.day, good, town, price_matters(now / usual, spent(town, good, usual))))
+        })
+        .collect();
+    r.told.weigh(before, |h| weights.iter().find(|w| h.what == What::PriceRan && w.0 == h.day && h.of.contains(&Thing::Good(w.1)) && h.of.contains(&Thing::Town(w.2))).map(|w| w.3));
+}
+
+/// Farmers tell of a harvest by how far it is from the usual. Round a city that is more bread than round a
+/// post in the hills, so it is weighed by who eats from it: ordinary is one that leaves two thousand
+/// people without their year's bread, or gives it to them.
+fn harvest_of_a_town(r: &mut Record, s: &Sight) {
+    const ORDINARY: f64 = 2000.0;
+    let before = r.months.len().checked_sub(2).map_or(Day(i32::MIN), |n| r.months[n].day);
+    let eat = |h: &Happening| {
+        if !matches!(h.what, What::HarvestPoor | What::HarvestGood) || !h.said.word.0.starts_with("fields.harvest.") { return None; }
+        let town = h.of.iter().find_map(|t| if let Thing::Town(t) = t { s.board.towns.get(*t) } else { None })?;
+        let share = h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Share) = a { Some(*n) } else { None })?;
+        Some((town.everybody() as f64 * (1.0 - share).abs() / ORDINARY) as f32)
+    };
+    r.told.weigh(before, eat);
+}
+
+/// What share of all that is sold each ware is, by value, at its price of that month or at another.
+fn shares(r: &Record, page: &Page, many: usize, usual: Option<&[f32]>) -> Vec<f32> {
+    let (sold, mut price) = (row(r, page, "sold", many), row(r, page, "price", many));
+    for (p, u) in price.iter_mut().zip(usual.unwrap_or(&[])) { if !u.is_nan() { *p = *u; } }
     let value: Vec<f32> = sold.iter().zip(&price).map(|(a, p)| if (a * p).is_nan() { 0.0 } else { a * p }).collect();
     let all: f32 = value.iter().sum::<f32>().max(1.0);
     value.into_iter().map(|v| v / all).collect()
@@ -76,14 +164,13 @@ fn prices(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     let (now, before) = (&r.months[n - 1], &r.months[(n - 1).saturating_sub(USUAL)..n - 1 - TOO_LATE]);
     let rows: Vec<Vec<f32>> = before.iter().map(|p| row(r, p, "price", many)).collect();
     let (price, usual) = (row(r, now, "price", many), mean(&rows, many, USUAL / 3));
-    let share = shares(r, now, many);
+    // At its usual price: one that has gone mad would else be all that anybody buys.
+    let share = shares(r, now, many, Some(&usual));
     for (w, ware) in s.facts.wares.iter() {
         let Ware::Good(good) = *ware else { continue };
         let (p, u) = (price[w.index()], usual[w.index()]);
         if p.is_nan() || u.is_nan() || u <= 0.0 || p <= 0.0 || (p / u < FAR && u / p < FAR) { continue; }
-        // Bread that costs twice as much is news. A telescope that does is not.
-        let far = (maths::ln((p / u) as f64).abs() / maths::ln(FAR as f64)) as f32;
-        let weight = far * (share[w.index()] * 100.0).sqrt();
+        let weight = price_matters(p / u, share[w.index()]);
         if weight < 0.5 { continue; }
         let word = if p > u { "record.price_up" } else { "record.price_down" };
         // That it ran away in one town the world has told, week by week. Here it is the whole
@@ -130,7 +217,7 @@ fn gone(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     let many = s.facts.wares.len();
     let made: Vec<Vec<f32>> = r.months[n - USUAL..].iter().map(|p| row(r, p, "made", many)).collect();
     let (old, year) = made.split_at(USUAL - 12);
-    let share = shares(r, &r.months[n - 13], many);
+    let share = shares(r, &r.months[n - 13], many, None);
     for (w, ware) in s.facts.wares.iter() {
         let Ware::Good(good) = *ware else { continue };
         let i = w.index();
@@ -207,7 +294,7 @@ fn fallen(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
             if once(r, What::TownOvertook, &said) { new.push(tell(s, What::TownOvertook, vec![Thing::Town(t)], Some(line.middle), said, because, weight)); }
         };
         if let Some(mark) = sunk_below(was as f64, is as f64, TOWN_FROM) {
-            tell_of(Said::new("record.once.town_falls").with(Arg::Town(t)).with(Arg::Number(mark, Unit::Count)), maths::log10(mark / 1000.0) as f32, why_fewer(r, t, s.day), new);
+            tell_of(Said::new("record.once.town_falls").with(Arg::Town(t)).with(Arg::Number(mark, Unit::Count)), maths::log10(mark / 1000.0) as f32, why_fewer(r, s, t), new);
         }
         let Some(figure) = Figure::of("people", At::Town(t)) else { continue };
         let most = r.line(figure).into_iter().filter_map(|(d, v)| Some((v?, d.year()))).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
@@ -215,10 +302,11 @@ fn fallen(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         for (share, word) in [(0.25, "record.once.town_fourth"), (0.5, "record.once.town_half")] {
             // A town that sinks by itself is told of once; the lower mark says more.
             if was > most * share && is <= most * share {
+                let word = if line.seat { if share < 0.4 { "record.once.seat_fourth" } else { "record.once.seat_half" } } else { word };
                 let said = Said::new(word).with(Arg::Town(t)).with(Arg::Number(most as f64, Unit::Count)).with(Arg::Year(year)).with(Arg::Number(is as f64, Unit::Count));
                 // The numbers in it differ from time to time, so it is looked for by its words.
                 let told = r.told.about(Thing::Town(t)).iter().any(|h| h.said.word.0 == word);
-                if !told { new.push(tell(s, What::TownOvertook, vec![Thing::Town(t)], Some(line.middle), said, why_fewer(r, t, s.day), 0.8 + maths::log10(most as f64 / 400.0) as f32)); }
+                if !told { new.push(tell(s, What::TownOvertook, vec![Thing::Town(t)], Some(line.middle), said, why_fewer(r, s, t), 0.8 + maths::log10(most as f64 / 400.0) as f32)); }
                 break;
             }
         }
@@ -230,10 +318,16 @@ fn fallen(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     }
 }
 
-/// Hunger or fever, if either was told of in the town in the three years before.
-fn why_fewer(r: &Record, t: TownId, day: Day) -> Option<Said> {
+/// Hunger or fever, if either was told of in the town in the three years before; or else whatever
+/// changed most in the last year, as its story would tell it.
+fn why_fewer(r: &Record, s: &Sight, t: TownId) -> Option<Said> {
     let about = r.told.about(Thing::Town(t));
-    let last = about.iter().rev().find(|h| matches!(h.what, What::Hunger | What::Sickness) && day - h.day < 3 * DAYS_IN_YEAR)?;
+    let last = about.iter().rev().find(|h| matches!(h.what, What::Hunger | What::Sickness) && s.day - h.day < 3 * DAYS_IN_YEAR);
+    let Some(last) = last else {
+        let half = s.day - DAYS_IN_YEAR / 2;
+        let bend = Bend { day: half, value: 0.0, way: Way::Falls, up: false, since: s.day - DAYS_IN_YEAR, until: s.day, by: Step::Month };
+        return causes::town(r, s, t, &bend).into_iter().next();
+    };
     Some(Said::new("story.why.told_then").with(Arg::Year(last.day.year())).with(Arg::Phrase(Word::new(if last.what == What::Hunger { "story.word.hunger" } else { "story.word.fever" }))))
 }
 
@@ -344,8 +438,11 @@ fn heat(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
 
 /// What a day's work buys, beside the first year.
 fn wage(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
-    let [.., before, now] = &r.months[..] else { return };
-    let (Some(f), Some(year)) = (Figure::of("real_wage", At::Region), r.years.first()) else { return };
+    // Year against year: a wage goes up and down with every harvest, and one good month is not a better
+    // life.
+    if !s.day.is_year_end() { return; }
+    let [year, .., before, now] = &r.years[..] else { return };
+    let Some(f) = Figure::of("real_wage", At::Region) else { return };
     let (began, was, is) = (ask::on_page(r, f, year), ask::on_page(r, f, before), ask::on_page(r, f, now));
     if began.is_nan() || began <= 0.0 || was.is_nan() || is.is_nan() { return; }
     let mut times = 2.0;

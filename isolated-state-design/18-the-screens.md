@@ -136,6 +136,8 @@ The date shows year, month and week. The speed is one word with slower and faste
 
 Pulling the timeline back shows an earlier year at once, with its map, cards and prices. Letting go returns to the present. The player can also stay, and let the years run on as they did or change something.
 
+What a card says of an earlier day is what the line, the map and the tooltip say of it. Every figure is that of its month. Two steps lead there. At once the region is told from the end of that year, with what was written down of the month put back. Whoever stays has the month lived again behind the picture, out of the year that was kept before it, and some seconds later all of it is there: who worked where, what each group had, what each purse held. A line over the panel says which of the two one is reading.
+
 The season can be held still, or set with a slider, while the years go on. The land then keeps the light of one June.
 
 ## Changing the world

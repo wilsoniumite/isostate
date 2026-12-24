@@ -37,16 +37,20 @@ macro_rules! steps_help {
     lock                stays until the tooltip is locked, so that the pointer can go into it
     click WHERE         and `twice`, `other` for the other button
     drag X,Y X,Y        with the left button; `pull` with the other
+    draw X,Y X,Y X,Y ...  with the left button held, from one to the next
     wheel NOTCHES       where the pointer is
     key KEY             space, escape, up, shift+right, ctrl+f, m
     type \"TEXT\"         where the pointer was last put to type
     wait SECONDS        of the screen's own time
     live DATE           the game goes on to that day
     look DATE           turns back to an earlier day; `look now` returns
+    glance DATE         the same, and goes on as soon as it is on show, while its month is
+                        still told from what was written down
     size WIDE,HIGH      of the window
     text TIMES          size of all text, 1 to 2
     shot NAME           a picture, once everything on the page is there; `snap NAME` at once
-    words               prints all that is written on the screen
+    film                takes a film of the town that is chosen, and waits until it is done
+    words [NAME]        prints all that is written on the screen, under this name
     check               prints what is plainly wrong with it: texts cut or on one another,
                         keys in place of words, whatever is wider than its panel
 "
@@ -68,7 +72,7 @@ const PAGES: [(&str, Page); 9] = [
     ("rules", Page::Rules),
 ];
 /// What the panel holds beside the pages of the rail.
-const SIDES: [&str; 8] = ["story", "chronicle", "making", "graphs", "compare", "notes", "find", "surprise"];
+const SIDES: [&str; 9] = ["area", "story", "chronicle", "making", "graphs", "compare", "notes", "find", "surprise"];
 
 pub(crate) fn is_outside(page: &str) -> bool { OUTSIDE.contains(&page) }
 
@@ -200,6 +204,22 @@ impl<'a> Walk<'a> {
                     self.pass(0.1);
                 }
             }
+            "draw" => {
+                let points: Vec<[f32; 2]> = step[1..].iter().map(|w| point(&w.0)).collect::<Result<_, _>>()?;
+                let first = *points.first().ok_or("wants X,Y and more of them after it")?;
+                self.screens.hear(Doing::Move(first));
+                self.pass(0.05);
+                self.screens.hear(Doing::Press(Button::Left));
+                for w in points.windows(2) {
+                    for n in 1..=6 {
+                        let t = n as f32 / 6.0;
+                        self.screens.hear(Doing::Move([w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]));
+                        self.pass(0.05);
+                    }
+                }
+                self.screens.hear(Doing::Release(Button::Left));
+                self.settle_soon()?;
+            }
             "wheel" => {
                 let by = number(1, "notches")?;
                 self.screens.hear(Doing::Wheel(by));
@@ -227,6 +247,19 @@ impl<'a> Walk<'a> {
                 self.screens.act(Act::ChooseDay(to));
                 self.settle()?;
             }
+            "film" => {
+                self.screens.act(Act::Film);
+                let begun = now();
+                self.until("the film", |s| !s.takes_pictures() || begun.elapsed() > Duration::from_secs(900))?;
+            }
+            "glance" => {
+                let to = day(want(1, "a date")?)?;
+                self.screens.act(Act::ChooseDay(Some(to)));
+                let begun = now();
+                self.until(&written(to), |s| s.sight().is_some_and(|s| s.day == to) || begun.elapsed() > Duration::from_secs(60))?;
+                if self.screens.sight().is_none_or(|s| s.day != to) { return Err(format!("{} is not on show after a minute", written(to))); }
+                self.pass(0.1);
+            }
             "size" => {
                 let [w, h] = point(want(1, "WIDE,HIGH")?)?;
                 self.size = [w as u32, h as u32];
@@ -245,6 +278,7 @@ impl<'a> Walk<'a> {
             "snap" => self.shot(want(1, "a name")?)?,
             "words" => {
                 self.pass(0.05);
+                if let Some(name) = word(1) { println!("== {name}"); }
                 for w in self.screens.ui().written() { println!("{:5.0},{:<5.0} {:?}  {}", w.at.x, w.at.y, w.look, w.text); }
             }
             "check" => {
@@ -303,6 +337,7 @@ impl<'a> Walk<'a> {
             "notes" => Side::Notes,
             "find" => Side::Find,
             "surprise" => Side::Surprise,
+            "area" => Side::Area,
             page => Side::Page(PAGES.iter().find(|p| p.0 == page).map_or(Page::Goods, |p| p.1)),
         };
         self.screens.act(Act::Show(side));
@@ -516,7 +551,8 @@ fn thing(text: &str, sight: &Sight) -> Result<Thing, String> {
         "site" => Thing::Site(match number { Some(n) => SiteId(n), None => best(l.sites.iter().map(|(i, x)| (i, x.town, f64::from(i.0))), &within)?.ok_or_else(|| none("site"))? }),
         "link" => Thing::Link(match number {
             Some(n) => LinkId(n),
-            // The busiest way of all.
+            // The busiest of a kind, by the kind's name in the facts, or of all.
+            None if let Some(kind) = f.find.way_kind.get(name) => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none() && x.kind == *kind).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).map(|x| x.0).ok_or_else(|| none("way"))?,
             None => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none()).max_by(|a, b| (a.1.tonnes[0] + a.1.tonnes[1]).total_cmp(&(b.1.tonnes[0] + b.1.tonnes[1]))).map(|x| x.0).ok_or_else(|| none("way"))?,
         }),
         "bed" => Thing::Bed(BedId(match number { Some(n) => n, None => by_name(name, &mut l.beds.iter().map(|(i, x)| (i.0, f.ores[x.bed.ore].name.clone())), "bed of ore")? })),

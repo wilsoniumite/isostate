@@ -159,10 +159,11 @@ impl Lines {
         read.insert((history, figure), (last, clock, line.clone()));
         line
     }
-    /// What a figure was at the end of the month before a day.
+    /// What a figure was in the month a day lies in: the month whose figures cards and maps show on
+    /// that day as well.
     pub fn value(&self, history: u32, record: &Record, figure: Figure, day: Day) -> Option<f32> {
-        // The first of the month: every day of it asks for the same page.
-        let day = Day::of_month_count(day.month_count()) - 1;
+        // Its last day: every day of it asks for the same page.
+        let day = Day::of_month_count(day.month_count() + 1) - 1;
         if let Some(v) = self.values.borrow().get(&(history, figure, day)) { return *v; }
         let v = record.value(figure, day);
         let mut values = self.values.borrow_mut();

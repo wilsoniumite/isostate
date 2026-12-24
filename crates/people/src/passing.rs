@@ -570,6 +570,7 @@ impl People {
         for (now, was) in g.wants.iter_mut().zip(&old.wants) {
             (now.plan, now.had, now.fresh, now.coin) = (now.plan + was.plan, now.had + was.had, now.fresh + was.fresh, now.coin + was.coin);
         }
+        for (trade, n) in &old.sent { g.sent_out(*trade, *n); }
         g.week.add(&old.week);
         g.last_coin += old.last_coin;
         g.carried_t += old.carried_t;

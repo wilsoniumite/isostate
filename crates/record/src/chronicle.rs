@@ -32,14 +32,15 @@ const ASKED: [&str; 14] = [
 ];
 
 impl Record {
-    /// The region's story on one page. None until a first year is over.
+    /// The region's story on one page: its first year beside its last, or, until two years are over,
+    /// its first month beside its last. None before there are two.
     pub fn chronicle(&self, sight: &Sight) -> Option<Chronicle> {
         let (from, to) = (self.first()?, self.last()?);
-        self.years.first()?;
+        if to - from < 28 { return None; }
+        let by_months = self.years.len() < 2;
         let ends = |f: Figure| {
-            let line = self.yearly(f);
-            let first = line.first().and_then(|y| y.1);
-            let last = line.last().and_then(|y| y.1);
+            let line: Vec<Option<f32>> = if by_months { self.line(f).into_iter().map(|p| p.1).collect() } else { self.yearly(f).into_iter().map(|y| y.1).collect() };
+            let (first, last) = (line.first().copied().flatten(), line.last().copied().flatten());
             Beside { measure: f.measure, at: f.at, first, last }
         };
         let asked = ASKED.iter().filter_map(|key| Figure::of(key, At::Region));
