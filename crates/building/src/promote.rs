@@ -413,7 +413,9 @@ impl Building {
             years: look.given(&given::RECKONS),
             wait: weeks / 52.0,
             scrap: 0.0,
-            patience: part * own + (1.0 - part) * lent,
+            // Where a lender asks more for a pound than its owner, nobody borrows it: then they put up all of
+            // it themselves, if they have it (`Building::undertake`).
+            patience: part * own + (1.0 - part) * lent.min(own),
         }
     }
 
@@ -599,7 +601,7 @@ impl Building {
             let plan = Plan {
                 for_whom: Party::Nobody,
                 purse: PurseId(0),
-                town,
+                town: if matches!(payer, Payer::Company) { company::builds_in(look, [ends[0].town, ends[1].town]) } else { town },
                 what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: spots },
                 plot: None,
                 cost: Coin::NONE,

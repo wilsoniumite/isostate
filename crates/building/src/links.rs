@@ -434,6 +434,9 @@ impl Building {
     pub(crate) fn pay_for_road(&mut self, look: &Look, tray: &mut Tray, town: TownId, line: LinePlan, lanes: u8, ends: [Spot; 2], saves: f64, instead_of: Option<LinkId>, owner: Party, toll: [Price; 2], why: Said) -> bool {
         if matches!(owner, Party::Project(_) | Party::Firm(_)) { return self.pay_as_owner_for(look, tray, town, line, lanes, ends, saves, instead_of, owner, toll, why); }
         for (who, purse) in payers(look, town) {
+            // One after another. A council that puts a part into each of ten roads and waits for ten
+            // lenders has ten plans and no road.
+            if self.live.iter().any(|p| p.plan.for_whom == who && p.wants_coin()) { continue; }
             let what = ProjectWhat::Way { line: Box::new(line.clone()), lanes, ends };
             let mut plan = Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: why.clone() };
             let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };

@@ -332,6 +332,7 @@ impl Project {
         // What the player puts there needs no work.
         self.phase = if self.stages.is_empty() { Phase::Ending(0) } else { Phase::Rising };
         self.draw_hidden(look);
+        self.low_since = None;
         self.moved = look.day;
         self.fresh = true;
     }

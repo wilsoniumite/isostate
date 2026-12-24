@@ -70,10 +70,18 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
         if let ProjectWhat::Plant { deep_m, .. } = &plan.what { all.add(bill::shaft(look, town, build, size, *deep_m as f64)?); }
         all.add(bill::built(look, town, build, size, patience)?);
     }
-    for a in also {
+    for (n, a) in also.iter().enumerate() {
+        let from = all.stages.len();
         all.add(bill::earth(look, town, &a.plot.work));
         all.add(bill::built(look, town, a.build, a.size, patience)?);
+        // The station rises while the rails are laid, and not when the last of them lies.
+        all.stages[from..].iter_mut().for_each(|s| s.place = n as u8 + 1);
     }
+    // What it is thought to cost is what whoever builds it will say it costs on the day he adds up what he
+    // needs: each good at what it has usually gone for, each hour at its wage. With the bill at one price
+    // and the purse at another every line lacked a tenth of its coin before the first spade, and waited
+    // for years for somebody to lend that.
+    all.coin = all.stages.iter().map(|s| s.coin(look, town)).sum();
     Some(all)
 }
 
@@ -83,7 +91,7 @@ pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, 
     let (_, _, works) = lay_out(look, plan, also)?;
     let drawn = draw(look, plan.town, plan, also)?;
     let (pays, _) = asks(look, plan, &works)?;
-    let weeks: f64 = drawn.stages.iter().map(|s| s.weeks).sum();
+    let weeks = bill::weeks_left(&drawn.stages);
     Some((drawn.coin + pays, drawn.upkeep, weeks))
 }
 

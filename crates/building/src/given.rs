@@ -99,6 +99,8 @@ base::givens! { pub GIVENS:
     MILLS_SURER = 0.5, "share", Chosen, "a guess: nothing was read of mills";
     /// How likely something above the ground is to go wrong, beside what lies in it.
     SEEN_ABOVE = 0.4, "share", Chosen, "a guess: rails and walls can be counted, and a hill cannot be looked into";
+    /// One that was given up half built counts as if it had come to so much more of its bill.
+    LOST_COUNTS = 1.0, "times", Chosen, "a guess: whoever put coin into it has nothing, as if it had cost him twice as much";
     /// Years for which people talk of what the last ones came to.
     TALKED_OF = 8.0, "years", Chosen, "a guess: the lines of 1836 came to twice their bills, and in 1844 the lists were full again";
 

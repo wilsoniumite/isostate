@@ -161,7 +161,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     // With their share of what is on no gang's list: sheds, overseers, and the waiting.
     let sum = parts.iter().sum::<f64>();
     let parts = parts.map(|c| if sum > 0.0 { c * drawn.coin / sum } else { 0.0 });
-    let weeks: f64 = drawn.stages.iter().map(|s| s.weeks).sum();
+    let weeks = crate::bill::weeks_left(&drawn.stages);
     let layer = match me.payer(look, town, k) { Some(Payer::Company) => Layer::Company, Some(Payer::State) => Layer::County, None => Layer::Nobody };
     let brings = if layer == Layer::County { takings.saves } else { takings.tolls };
     let worth = me.hope(look, town, brings - drawn.upkeep, weeks).worth();

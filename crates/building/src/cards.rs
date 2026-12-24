@@ -99,7 +99,7 @@ impl Building {
         if let Some(g) = p.short_of(look) { out.push(fact("building.card.short_of", Value::Thing(Thing::Good(g)))); }
         // The whole work as one bar, in weeks: what is done of each part, and the rest.
         let mut bar: Vec<(Said, f64)> = p.stages.iter().filter(|s| s.done > 0.0).map(|s| (stage_name(&s.name), s.weeks * s.done)).collect();
-        bar.push((Said::new("building.stage.still_to_do"), p.weeks_left()));
+        bar.push((Said::new("building.stage.still_to_do"), p.stages.iter().map(|s| s.weeks * (1.0 - s.done).max(0.0)).sum()));
         out.push(Block::Shares { term: Word::new("building.card.stages"), parts: bar });
         let mut left: Vec<(GoodId, f64)> = Vec::new();
         for s in &p.stages { s.goods.iter().for_each(|(g, n)| crate::bill::put(&mut left, *g, n * (1.0 - s.done))); }

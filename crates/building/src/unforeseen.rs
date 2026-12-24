@@ -82,7 +82,8 @@ pub struct Unforeseen {
 /// What is told of one sort of work, by how often it went how wrong.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct Memory {
-    /// Added up over all that ended, and fading: what they came to beyond their bills, and how many.
+    /// Added up over all that ended, and fading: what they came to beyond their bills, and how many,
+    /// a large one for more than one ([`Project::weight`]).
     over: f64,
     of: f64,
     day: Day,
@@ -102,15 +103,19 @@ impl Memory {
     }
 }
 
+/// The weight of what one pair of hands is at for a year. Below that a pit is a hole in a field, and a
+/// road the way to a gate.
+const A_YEARS_WORK: f64 = 0.316;
+
 /// Of which sort is this, if it is one whose bill can go far wrong?
 pub fn sort_of(look: &Look, what: &ProjectWhat, weight: f64) -> Option<WorkSort> {
     let large = weight >= 1.0;
     match what {
         // Where it lies already everybody has seen the ground.
-        ProjectWhat::Way { line, .. } => (!line.in_place).then_some(WorkSort::Way(line.kind)),
+        ProjectWhat::Way { line, .. } => (!line.in_place && weight >= A_YEARS_WORK).then_some(WorkSort::Way(line.kind)),
         ProjectWhat::Plant { build, deep_m, onto, .. } => {
             let is_mine = look.facts.builds.get(*build).is_some_and(|b| b.kind == BuildKind::Mine);
-            if is_mine && onto.is_none() && (large || *deep_m > 0.0) { Some(WorkSort::Mine) } else { large.then_some(WorkSort::Works) }
+            if is_mine && onto.is_none() && (large || *deep_m > 0.0 && weight >= A_YEARS_WORK) { Some(WorkSort::Mine) } else { large.then_some(WorkSort::Works) }
         }
         ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => large.then_some(WorkSort::Works),
         ProjectWhat::Homes { .. } | ProjectWhat::Ground { .. } | ProjectWhat::Net { .. } | ProjectWhat::Bore { .. } => None,
@@ -153,16 +158,27 @@ impl Building {
         practised * known * sort
     }
 
-    /// It has ended, one way or the other, and people talk of what it came to.
+    /// It has ended, one way or the other, and people talk of what it came to: of how much more there
+    /// was to do than anybody had thought. That bricks have become dearer meanwhile everybody knows
+    /// without it. Of a large one they talk more than of a small one.
     pub(crate) fn talked_of(&mut self, look: &Look, p: &Project, finished: bool) {
         let u = &p.unforeseen;
         if u.unsure <= 0.0 || u.thought <= 0.0 { return; }
         let Some(sort) = sort_of(look, &p.plan.what, 1.0) else { return };
-        let all = p.spent.to_f64() + if finished { 0.0 } else { p.still_to_pay(look) };
+        let (mut came, mut drawn) = (0.0, 0.0);
+        for s in &p.stages {
+            let coin = s.coin(look, p.town);
+            came += coin;
+            drawn += coin / (1.0 + s.more);
+        }
+        let mut times = if drawn > 0.0 { came / drawn } else { 1.0 };
+        // Whoever owned a part of it has lost all he put in.
+        if !finished { times += look.given(&given::LOST_COUNTS); }
+        let much = p.weight(look) as f64;
         let m = self.memory.entry(sort).or_insert(Memory { day: look.day, ..Memory::default() });
         m.fade(look);
-        m.over += (all / u.thought - 1.0).max(0.0);
-        m.of += 1.0;
+        m.over += (times - 1.0).max(0.0) * much;
+        m.of += much;
         if finished { m.built += 1; }
     }
 

@@ -61,21 +61,6 @@ impl Town {
     }
 }
 
-/// Which part of all the fields of a town is a group's: its own, and its share in the great farm.
-fn part_of_the_ground(ctx: &Ctx, town: TownId, g: &Group) -> f64 {
-    let board = ctx.look.board;
-    let tilled = |t: &board::TractLine| t.crops.iter().map(|c| c.1 as f64).sum::<f64>();
-    let of_the_farm: f64 = board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| tilled(t) * (1.0 - t.own as f64)).sum();
-    let of_families: f64 = board.holdings.iter().filter(|h| h.town == town).map(|h| h.owned as f64).sum();
-    let all = of_the_farm + of_families;
-    if all <= 0.0 { return 0.0; }
-    let owners = ctx.look.books.owners(Party::Farms(town));
-    let parts: f64 = owners.iter().map(|o| o.3 as f64).sum();
-    let theirs: f64 = owners.iter().filter(|o| o.1 == g.party()).map(|o| o.3 as f64).sum();
-    let own = board.holds(g.id).filter(|h| h.town == town).map_or(0.0, |h| h.owned as f64);
-    ((own + if parts > 0.0 { of_the_farm * theirs / parts } else { 0.0 }) / all).clamp(0.0, 1.0)
-}
-
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     if town.askers.is_empty() {
@@ -85,7 +70,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let mut spare = g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
-    let ground = if town.askers.iter().any(|a| a.along > 0.0) { part_of_the_ground(ctx, town.id, g) } else { 0.0 };
+    let ground = if town.askers.iter().any(|a| a.along > 0.0) { cost::Ground::of(&ctx.look, town.id).part(&ctx.look, g.id) } else { 0.0 };
     for (n, a) in town.askers.iter_mut().enumerate() {
         if spare <= 0.0 || !has.is_some() {
             return;
