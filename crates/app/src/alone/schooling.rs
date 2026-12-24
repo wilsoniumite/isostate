@@ -27,7 +27,8 @@ live by it, those of them who are at work, and those who are learning it.
   --years N           lives so many years (default 3)
   --every N           a line for every so many days (default 30)
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
-  --towns             at the end: every town, and who gives lessons there
+  --towns             at the end: every town, and who gives lessons there; and every works that would keep
+                      an engineer
   --trade NAME        with each line: every group that lives by this trade, and what it does
   --news X            tells what happened, from this weight up, on the way
 ",
@@ -170,5 +171,13 @@ fn by_town(world: &World, facts: &Catalogue) {
             }
         }
         println!();
+    }
+    println!("\nWorks that would keep somebody to study their work: hours a day that they want and have");
+    for (id, w) in board.works.iter().filter(|(_, w)| w.hands > 0.0) {
+        let thinks = world.thinks(Party::Works(id));
+        let of = |name: &str| thinks.iter().find(|x| x.0 == name).map(|x| x.1);
+        let Some(wants) = of("studies.wants") else { continue };
+        let makes = w.makes.first().map_or("", |m| facts.recipes[m.recipe].name.as_str());
+        println!("  W{} {} in {}, {:.0} hands, {makes}: {wants:.1} and {:.1}", id.0, w.name, board.towns.get(w.town).map_or("", |t| t.name.as_str()), w.hands, of("studies.has").unwrap_or(0.0));
     }
 }

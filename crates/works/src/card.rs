@@ -53,7 +53,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     }
 
     if let Some((trade, wants)) = w.studies {
-        let has: f64 = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().min(wants);
+        let has: f64 = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().clamp(0.0, wants);
         out.push(Block::Fact(Fact {
             term: Word::new("works.studies"),
             value: Value::Thing(Thing::Trade(trade)),
@@ -286,7 +286,7 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
     let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.made.cost)];
     if let Some((trade, wants)) = w.studies {
         out.push(("studies.wants".to_string(), wants));
-        out.push(("studies.has".to_string(), w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().min(wants)));
+        out.push(("studies.has".to_string(), w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().clamp(0.0, wants)));
     }
     for t in &w.took {
         let name = &look.facts.ideas[t.idea].name;

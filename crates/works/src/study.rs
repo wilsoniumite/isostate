@@ -65,7 +65,7 @@ pub fn keeps(w: &Workplace, look: &Look) -> Option<(TradeId, f64)> {
 /// Of all that study can do for a works, the part that those do whom it has: nought to one.
 pub fn does(w: &Workplace, look: &Look) -> f64 {
     let Some((trade, wants)) = w.studies else { return 0.0 };
-    let has = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().min(wants);
+    let has = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().clamp(0.0, wants);
     let n = has / cost::day_hours(look, w.town).max(1e-9);
     if n > 0.0 { n / (n + reached(w, look)) } else { 0.0 }
 }
