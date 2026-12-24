@@ -154,7 +154,8 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
     let mut come = vec![NOT_YET; places.len() * WAYS];
     let mut done = vec![false; come.len()];
     let mut queue: Queue<u32> = Queue::new();
-    come[start as usize * WAYS + ON] = Come { cost: 0.0, high: places[start as usize].high, ..NOT_YET };
+    let (heading, long) = c.came.unwrap_or_default();
+    come[start as usize * WAYS + ON] = Come { cost: 0.0, high: places[start as usize].high, heading, long, ..NOT_YET };
     queue.put(whole(left(&places[start as usize], places[start as usize].high)), (start as usize * WAYS + ON) as u32);
     let mut b = Between::default();
     let end = loop {

@@ -78,6 +78,9 @@ pub(crate) struct Case<'a> {
     pub far: f64,
     /// Where the line has to go by. A corner there is rounded and not shifted.
     pub via: Vec<Spot>,
+    /// How the leg before this one came to where they meet, and over how many metres. Nothing on
+    /// rails turns round there: it goes on and round in a curve.
+    pub came: Option<([f64; 2], f64)>,
     pub tracks: Vec<Track>,
     /// Lakes that people have made. The sheet does not know them.
     made: Vec<(Bounds, LakeId)>,
@@ -265,6 +268,7 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         ends: [ask.from, ask.to].map(|at| End { at, high: height_there(w, land, relief, at) }),
         far,
         via: points[1..points.len() - 1].to_vec(),
+        came: None,
         tracks: tracks::near(w, land, all, ask, &bill, &around),
         walls: Walls::of(land, &around),
         made: land.lakes.iter().filter(|(_, p)| p.dam.is_some()).map(|(id, p)| (p.edge.bounds(), id)).filter(|(b, _)| b.meets(&around)).collect(),
@@ -281,8 +285,12 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         c.ends = [leg[0], leg[1]].map(|at| End { at, high: height_there(w, land, relief, at) });
         c.far = *far;
         c.priced.borrow_mut().clear();
-        let one;
-        (one, step) = closer_and_closer(&c, finest)?;
+        c.came = heading_at_end(&found, 4.0 * c.bill.tightest);
+        // Where there is no room to go round, on the tip of a headland, it turns as it can.
+        let mut one = closer_and_closer(&c, finest);
+        if one.is_none() && c.came.take().is_some() { one = closer_and_closer(&c, finest); }
+        let (one, fine) = one?;
+        step = fine;
         found.extend(one.into_iter().skip(usize::from(!found.is_empty())));
     }
     c.ends = [ask.from, ask.to].map(|at| End { at, high: height_there(w, land, relief, at) });
@@ -312,6 +320,14 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         if !cuts { break; }
     }
     best
+}
+
+/// Which way a line goes at its end, looked at over so many metres.
+fn heading_at_end(found: &[search::Mark], over_m: f64) -> Option<([f64; 2], f64)> {
+    let last = found.last()?.at;
+    let from = found.iter().rev().map(|m| m.at).find(|s| s.far(last) >= over_m).unwrap_or(found[0].at);
+    let long = from.far(last);
+    (long >= 1.0).then(|| ([(last.x as f64 - from.x as f64) / geo::CM_IN_M / long, (last.y as f64 - from.y as f64) / geo::CM_IN_M / long], long))
 }
 
 /// The search over the country between the two ends of a leg, and then again and again near the
