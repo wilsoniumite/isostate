@@ -257,29 +257,34 @@ fn lane(course: &Course, kind: &WayKind, half: f64, tracks: usize, one_track: bo
     }
 }
 
+/// A spot on a way or beside it, so many metres along, as high as whoever goes there is drawn.
+pub(super) fn stands(b: &Bench, course: &Course, m: f64, at: Spot) -> [f32; 3] {
+    let land = &b.sight.land;
+    let level = course.level(m);
+    let up = match course.medium {
+        // Water is as high as it is drawn, and a boat floats on it.
+        Medium::Canal => level,
+        Medium::Sea => level.max(0.0),
+        // The ways know the height of the banks; the water stands a little below it.
+        Medium::River => (level - 0.45).max(0.0),
+        Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
+        _ => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.12 } else { level + 0.1 },
+    };
+    at_level(b, at, up)
+}
+
 /// The line a vehicle takes. It lies on the way's own height, over bridges and through
 /// tunnels, and on a road that follows the land it lies on the land.
 fn path(b: &Bench, course: &Course, from: f64, to: f64, off_m: f64) -> Arc<Vec<[f32; 3]>> {
     let step = if course.medium == Medium::Sea { 300.0 } else { 16.0 };
     let n = (((to - from).abs() / step).ceil() as usize).clamp(1, 600);
-    let land = &b.sight.land;
     Arc::new(
         (0..=n)
             .map(|k| {
                 let m = from + (to - from) * k as f64 / n as f64;
                 let (at, angle) = course.at(m);
                 let at = at.step(angle + QUARTER, off_m);
-                let level = course.level(m);
-                let up = match course.medium {
-                    // Water is as high as it is drawn, and a boat floats on it.
-                    Medium::Canal => level,
-                    Medium::Sea => level.max(0.0),
-                    // The ways know the height of the banks; the water stands a little below it.
-                    Medium::River => (level - 0.45).max(0.0),
-                    Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
-                    _ => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.12 } else { level + 0.1 },
-                };
-                at_level(b, at, up)
+                stands(b, course, m, at)
             })
             .collect(),
     )

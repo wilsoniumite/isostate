@@ -3,17 +3,20 @@
 //! is going up, and children on the way to school.
 //!
 //! How many there are follows from what the board says of the hands of each works, of each building
-//! that rises, and from what a harbour town takes in. They are seen from near by only, and one drawn
-//! figure stands for several.
+//! that rises, from the size of a school, and for the quays from the size of their town, as the boats
+//! that lie there do (`quays`). They are seen from near by only, and one drawn figure stands for
+//! several.
 
+use super::course::Course;
 use super::index::Here;
 use super::people::{self, dress};
 use super::put::*;
-use super::seen;
+use super::{seen, traffic};
 use crate::Mover;
 use crate::inner::Bench;
 use base::*;
 use board::{ProjectState, Thing};
+use facts::Medium;
 use kit::{Detail, PersonState, Piece, PieceWhat};
 use land::{SiteUse, StreetPlan, Wet};
 use std::sync::Arc;
@@ -23,7 +26,7 @@ const HANDS_EACH: f64 = 14.0;
 const SHIFT: usize = 9;
 /// Metres a second, as drawn: larger than life they take larger steps.
 const WALKS: f64 = 2.1;
-/// No further than this from the gate is the street from which they come.
+/// No further than this from the gate is the street or the road from which they come.
 const NEAR_M: f64 = 240.0;
 
 pub(super) fn put(b: &mut Bench, here: &Here) {
@@ -62,35 +65,58 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     porters(b, here);
 }
 
-/// One behind the other from the nearest street to a gate and back.
+/// The street or the road by which people come to a gate: how near it is, where it is nearest and how far
+/// along that is, how long all of it is, and how far from its middle one walks.
+struct Comes { far: f64, at: Spot, along: f64, long: f64, side: f64, by: By }
+enum By { Street(StreetId), Road(Course) }
+
+impl Comes {
+    /// A pit lies out on the land, where there is a road and no street.
+    fn to(here: &Here, gate: Spot) -> Option<Comes> {
+        let (land, ways, day) = (&here.sight.land, &here.sight.ways, here.sight.day);
+        let around = base::geo::Bounds::of(&[gate]).grown(NEAR_M);
+        let street = land.streets_in(&around, day).into_iter().filter_map(|s| land.streets[s].line.nearest_within(gate, NEAR_M).map(|n| (n, s))).min_by(|a, b| a.0.2.total_cmp(&b.0.2));
+        if let Some(((at, along, far), s)) = street {
+            let of = &land.streets[s];
+            return Some(Comes { far, at, along, long: of.line.length_m(), side: of.half_m as f64 - 1.2, by: By::Street(s) });
+        }
+        let wide = |l: LinkId| here.sight.facts.way_kinds.get(ways.links[l].kind).filter(|k| k.medium == Medium::Road && k.wide_m <= 20.0).map(|k| k.wide_m);
+        let road = ways.links_in(&around, day).into_iter().filter_map(|l| Some((ways.links[l].line.nearest_within(gate, NEAR_M)?, l, wide(l)?))).min_by(|a, b| a.0.2.total_cmp(&b.0.2));
+        let ((at, along, far), l, wide) = road?;
+        let course = Course::of(here.sight, l)?;
+        Some(Comes { far, at, along, long: course.long, side: (wide * 0.22).clamp(1.2, 3.3), by: By::Road(course) })
+    }
+    /// So many metres along it, at the side on which they walk.
+    fn beside(&self, b: &Bench, here: &Here, m: f64, side: f64) -> Option<(Spot, [f32; 3])> {
+        let m = m.clamp(0.0, self.long);
+        match &self.by {
+            By::Street(s) => here.sight.land.streets[*s].line.at(m).map(|(p, a)| { let p = p.step(a + QUARTER * side, self.side); (p, b.place(p, 0.06)) }),
+            By::Road(course) => { let (p, a) = course.at(m); let p = p.step(a + QUARTER * side, self.side); Some((p, traffic::stands(b, course, m, p))) }
+        }
+    }
+}
+
+/// One behind the other from the nearest street or road to a gate and back.
 #[allow(clippy::too_many_arguments)]
 fn file(b: &mut Bench, here: &Here, gate: Spot, many: usize, state: PersonState, apart: f64, key: Key, of: Thing) {
     if many == 0 { return; }
     let land = &here.sight.land;
-    let near = land
-        .streets_in(&base::geo::Bounds::of(&[gate]).grown(NEAR_M), here.sight.day)
-        .into_iter()
-        .filter_map(|s| land.streets[s].line.nearest(gate).map(|(at, along, far)| (far, s, at, along)))
-        .min_by(|a, b| a.0.total_cmp(&b.0));
-    let Some((far, street, at, along)) = near.filter(|n| n.0 < NEAR_M) else { return };
-    let s = &land.streets[street];
+    let Some(from) = Comes::to(here, gate) else { return };
     let own = luck(key, "on the way there");
-    // Some way along the street, then across to the gate, if nobody's yard or water lies between.
-    let long = s.line.length_m();
-    let on = if along > long / 2.0 { -1.0 } else { 1.0 };
-    let reach = (long * 0.8).min(150.0);
-    let side = s.half_m as f64 - 1.2;
-    let beside = |m: f64| s.line.at(m.clamp(0.0, long)).map(|(p, a)| p.step(a + QUARTER * if own.why("which side").happens(0.5) { 1.0 } else { -1.0 }, side));
-    let mut path: Vec<Spot> = (0..=10).rev().filter_map(|k| beside(along + on * reach * k as f64 / 10.0)).collect();
-    let steps = (far / 12.0).ceil().max(1.0) as usize;
-    path.extend((1..=steps).map(|k| at.toward(gate, k as f64 / steps as f64)));
-    let blocked = path.iter().any(|p| {
+    // Some way along it, then across to the gate, if nobody's yard or water lies between.
+    let on = if from.along > from.long / 2.0 { -1.0 } else { 1.0 };
+    let reach = (from.long * 0.8).min(150.0);
+    let side = if own.why("which side").happens(0.5) { 1.0 } else { -1.0 };
+    let mut path: Vec<(Spot, [f32; 3])> = (0..=10).rev().filter_map(|k| from.beside(b, here, from.along + on * reach * k as f64 / 10.0, side)).collect();
+    let steps = (from.far / 12.0).ceil().max(1.0) as usize;
+    path.extend((1..=steps).map(|k| from.at.toward(gate, k as f64 / steps as f64)).map(|p| (p, b.place(p, 0.06))));
+    let blocked = path.iter().any(|(p, _)| {
         land.under(*p).is_none_or(|u| u.wet != Wet::Dry)
             || land.sites_in(&base::geo::Bounds::of(&[*p]), here.sight.day).into_iter().any(|i| { let i = &land.sites[i]; !matches!(i.what, SiteUse::Way(_)) && i.gate != gate && i.edge.holds(*p) })
     });
     if blocked || path.len() < 2 { return; }
-    let line: Arc<Vec<[f32; 3]>> = Arc::new(path.iter().map(|p| b.place(*p, 0.06)).collect());
-    let whole: f64 = path.windows(2).map(|w| w[0].far(w[1])).sum::<f64>().max(1.0);
+    let line: Arc<Vec<[f32; 3]>> = Arc::new(path.iter().map(|p| p.1).collect());
+    let whole: f64 = path.windows(2).map(|w| w[0].0.far(w[1].0)).sum::<f64>().max(1.0);
     let begins = own.why("where they are").unit();
     let dress = dress(seen::year(&b.bounds, b.when.day));
     for i in 0..many {
@@ -110,7 +136,7 @@ fn porters(b: &mut Bench, here: &Here) {
     for id in land.streets_in(&b.bounds, sight.day) {
         let s = &land.streets[id];
         if s.plan != StreetPlan::Quay { continue; }
-        let Some(town) = sight.board.towns.get(s.town) else { continue };
+        let Some(town) = here.face(s.town) else { continue };
         let long = s.line.length_m();
         let many = ((town.people as f64 / 700.0).sqrt() * 3.0 * (long / 160.0).min(1.5)).round().clamp(2.0, 14.0) as usize;
         let dress = dress(seen::year(&b.bounds, b.when.day));
