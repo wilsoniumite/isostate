@@ -656,7 +656,7 @@
 # ------------------------------------------------------------------ herds
 
 "herd.dairy_cows" = "Dairy cows"
-"tip.herd.dairy_cows" = "Kept near the towns until milk could travel by rail."
+"tip.herd.dairy_cows" = "Close to a town their milk is sold sweet. Farther out it is made into butter and cheese at the farm, because those keep."
 "herd.beef_cattle" = "Beef cattle"
 "tip.herd.beef_cattle" = "They live out on hills and far ranges, and walk to market."
 "herd.oxen" = "Oxen"

@@ -40,7 +40,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 6 | The picture after 1900; stations, ships, bridges, public buildings, people, icons | scene, towns, kit, drawn | in (24 Dec) |
 | 7 | Water: floods, river walls, dams, ice that stops boats, gas and current by street, trams | building, towns, fields, ways | built, with its second reader |
 | 8 | University, medicine that needs its good, mills made into flats, services by wire | state, people, works | built, with its second reader |
-| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | built, with its second reader |
+| 9 | Cattle; land bought, sold and mortgaged; hunters, herders, cabins; woods whose owner can wait; boats that never go out to fish | fields, towns, banks | in (24 Dec): herds, winter, dairies, woods with a keeper, land bought and sold, hunters and herders. Far too few beasts for the grass: OPEN.md |
 | 10 | Names of rivers and hills, planets ready made, night as a switch, pictures of saves, packing for three systems | screens, app, game | in (24 Dec). A first game still takes minutes to begin: row 15 |
 | 11 | Work in the fields to be seen: plough teams, reapers, hands at harvest | scene | being built |
 | 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | in (24 Dec): 32 real things within three times. Goods still weigh too little against wages: with `true_bills` |

@@ -210,7 +210,7 @@ fn can_be_made(all: &Catalogue, ores: &Table<OreId, bool>) -> Table<GoodId, bool
         }
     }
     let grown = all.crops.rows().iter().flat_map(|c| c.gives.iter().map(|g| g.0));
-    let kept = all.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed).map(|g| g.0).chain([h.good]));
+    let kept = all.herds.rows().iter().flat_map(|h| h.leaves().chain([h.good]));
     for good in grown.chain(kept).chain(all.good(facts::load::TIMBER)) {
         can[good] = true;
     }
