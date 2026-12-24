@@ -1,0 +1,184 @@
+//! What becomes of those who found something: who dared how much, what stands of it, who could not pay and of what.
+
+use super::Command;
+use super::args::Args;
+use super::run::{begin, why_stopped};
+use super::setup::{Setup, setup_help};
+use base::*;
+use board::{Thing, What, WorksState};
+use std::collections::BTreeMap;
+use world::World;
+use world::works::{Origin, Venture};
+
+pub(crate) const VENTURES: Command = Command {
+    name: "ventures",
+    short: "what was founded and by what hopes, what came of it, and what firms fail of",
+    help: concat!(
+        "
+iso-run ventures: lives some years and follows every works that somebody founds, from his sum to its end.
+At the end it says how many were founded because they paid at the prices of the day, how many because their founder
+makes himself what is dear, how many because he counted on others, and how many against all sums; what stands of each,
+what coin was lost, and which works stand that nobody could have founded otherwise. And of the firms that could
+not pay: how old they were, what they owed and to whom, and what their works lacked in that week.
+
+  iso-run ventures --quick --number 5 --cut 120,160 --before 0 --years 10 --luck 2
+
+  --years N        lives so many (default 10)
+  --after N        counts only what happened after so many years (default 0)
+  --list           every works that was founded against the sums or by somebody who saw far, one line each
+  --failed         every firm that could not pay, one line each
+
+To switch one of them off: --given works.MAKES_ITSELF=0, --given judging.HOPES_DIFFER=0, --given works.SEES_FAR=0;
+and the memory of what was lost: --given judging.REMEMBERS=0.1
+",
+        setup_help!()
+    ),
+    run,
+};
+
+const KINDS: [&str; 4] = ["at the prices of the day", "and makes himself what is dear", "counts on others", "against the sums"];
+
+fn kind(o: &Origin) -> usize {
+    let d = o.daring;
+    if d.counts_on.is_some() { 2 } else if d.against_the_sums() { 3 } else if d.makes_itself > 0 { 1 } else { 0 }
+}
+
+#[derive(Clone, Default)]
+struct Story { opened: Option<Day>, shut: Option<Day>, failed: Option<Day>, lost: f64, best: f64 }
+
+fn run(args: &mut Args) -> Result<(), String> {
+    let setup = Setup::from(args)?;
+    let years: i32 = args.number("years", 10)?;
+    let after: i32 = args.number("after", 0)?;
+    let (list, each_failed) = (args.flag("list"), args.flag("failed"));
+    args.done()?;
+    let mut world = begin(&setup)?;
+    let first = world.today();
+    let last = first + years * calendar::DAYS_IN_YEAR;
+    let from = first + after * calendar::DAYS_IN_YEAR;
+    let mut stories: BTreeMap<WorksId, Story> = BTreeMap::new();
+    let mut was: Vec<Venture> = world.ventures();
+    let mut told: BTreeMap<(i32, String), u32> = BTreeMap::new();
+    let mut failed: Vec<(Day, Vec<Venture>, f64)> = Vec::new();
+    while world.today() < last {
+        let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        let day = world.today();
+        for h in paper.happenings.iter().filter(|h| matches!(h.what, What::FirmFailed | What::WorksClosed | What::FirmFounded | What::WorksOpened)) {
+            let word = h.said.word.0.to_string();
+            let failed_firm = word == "works.firm_failed";
+            *told.entry((day.year(), word)).or_default() += 1;
+            if !failed_firm { continue; }
+            // As they stood at the end of last week: today they are written down already.
+            let works: Vec<Venture> = h.of.iter().filter_map(|t| if let Thing::Works(w) = t { was.get(w.index()).cloned() } else { None }).collect();
+            for w in &works { let s = stories.entry(w.works).or_default(); s.failed.get_or_insert(day); }
+            let firm = h.of.iter().find_map(|t| if let Thing::Firm(f) = t { Some(*f) } else { None });
+            let age = firm.and_then(|f| world.board().firms.get(f)).map_or(0.0, |f| day.years_since(f.founded));
+            failed.push((day, works, age));
+        }
+        if day.0 % 7 != 0 { continue; }
+        was = world.ventures();
+        for v in &was {
+            let s = stories.entry(v.works).or_default();
+            match v.state {
+                WorksState::Running | WorksState::Slack => { s.opened.get_or_insert(day); s.shut = None; }
+                WorksState::Cold | WorksState::Derelict | WorksState::Gone => { if s.shut.is_none() { s.shut = Some(day); } }
+                _ => {}
+            }
+            s.best = s.best.max(v.standing);
+        }
+    }
+
+    let facts = world.facts().clone();
+    let good = |g: GoodId| facts.goods[g].name.as_str();
+    println!("\nWhat was founded from {} on, by why its founder thought that it would pay", from.year());
+    println!("{:<34}{:>8}{:>9}{:>9}{:>9}{:>9}{:>9}{:>11}{:>11}{:>10}", "", "founded", "at work", "rising", "shut", "nothing", "ruined", "outlay", "gone cold", "earns now");
+    for (k, name) in KINDS.iter().enumerate() {
+        let of: Vec<&Venture> = was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from && kind(&o) == k)).collect();
+        let story = |v: &Venture| stories.get(&v.works).cloned().unwrap_or_default();
+        let at_work = |v: &Venture| matches!(v.state, WorksState::Running | WorksState::Slack);
+        let count = |f: &dyn Fn(&Venture) -> bool| of.iter().filter(|v| f(v)).count();
+        let nothing = |v: &Venture| v.state == WorksState::Gone && story(v).opened.is_none();
+        println!(
+            "{name:<34}{:>8}{:>9}{:>9}{:>9}{:>9}{:>9}{:>11.0}{:>11.0}{:>10.0}",
+            of.len(), count(&at_work), count(&|v| v.state == WorksState::Rising), count(&|v| !at_work(v) && v.state != WorksState::Rising && !nothing(v)), count(&nothing), count(&|v| story(v).failed.is_some()),
+            of.iter().map(|v| v.origin.map_or(0.0, |o| o.outlay)).sum::<f64>(),
+            of.iter().filter(|v| story(v).shut.is_some()).map(|v| story(v).best).sum::<f64>(),
+            of.iter().filter(|v| at_work(v)).map(|v| v.earns).sum::<f64>()
+        );
+    }
+    let hopes: Vec<f64> = was.iter().filter_map(|v| v.origin).filter(|o| o.on >= from).map(|o| maths::ln(o.daring.hopes.max(1e-9))).collect();
+    if !hopes.is_empty() { println!("Whoever founded something hoped for {:.2} times what his sums said, on the mean", maths::exp(hopes.iter().sum::<f64>() / hopes.len() as f64)); }
+    all_hopes(&world);
+
+    if list {
+        println!("\n{:<11}{:<22}{:<14}{:>7}{:>10}{:>10}{:>9}{:>9}{:>10}{:>9}  {}", "day", "makes", "in", "hopes", "plain", "outlay", "price", "a run", "earns", "state", "");
+        for v in was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from && kind(&o) != 0)) {
+            let (o, s) = (v.origin.unwrap_or_else(|| unreachable!()), stories.get(&v.works).cloned().unwrap_or_default());
+            let [price, each, _] = v.told.unwrap_or_default();
+            println!(
+                "{:<11}{:<22}{:<14}{:>7.2}{:>10.0}{:>10.0}{:>9.3}{:>9.3}{:>10.0}{:>9}  {}{}{}",
+                super::names::written(o.on), good(v.good), world.board().towns[v.town].name, o.daring.hopes, o.daring.plain, o.outlay, price, each, v.earns, format!("{:?}", v.state), KINDS[kind(&o)],
+                o.daring.counts_on.map_or(String::new(), |g| format!(" ({})", good(g))), s.failed.map_or(String::new(), |d| format!(", ruined {}", d.year()))
+            );
+        }
+    }
+
+    println!("\nWhat the papers told, by year");
+    let words: std::collections::BTreeSet<String> = told.keys().map(|k| k.1.clone()).collect();
+    println!("{:<34}{}", "", (first.year() + 1..=last.year()).map(|y| format!("{y:>7}")).collect::<String>());
+    for w in words { println!("{w:<34}{}", (first.year() + 1..=last.year()).map(|y| format!("{:>7}", told.get(&(y, w.clone())).copied().unwrap_or(0))).collect::<String>()); }
+    of_what(&failed.into_iter().filter(|f| f.0 >= from).collect::<Vec<_>>(), each_failed, &world);
+    Ok(())
+}
+
+/// How much families hope: all of them, by heads, and those whose coin is out in shares.
+fn all_hopes(world: &World) {
+    let (mut all, mut owners, mut n, mut coin) = (0.0, 0.0, 0.0, 0.0);
+    for (_, g) in world.board().groups_alive().filter(|(_, g)| g.gone.is_none() && g.temper.hopes > 0.0) {
+        let (h, heads, shares) = (maths::ln(g.temper.hopes), (g.women + g.men) as f64, g.income[3].max(0.0) as f64 * (g.women + g.men) as f64);
+        (all, n) = (all + h * heads, n + heads);
+        (owners, coin) = (owners + h * shares, coin + shares);
+    }
+    println!("All grown people hope for {:.3} times what the sums say, and those who own works, by what these pay them, for {:.3}", maths::exp(all / f64::max(n, 1.0)), maths::exp(owners / f64::max(coin, 1e-9)));
+}
+
+/// What firms that could not pay lacked, and whom they owed.
+fn of_what(failed: &[(Day, Vec<Venture>, f64)], each: bool, world: &World) {
+    let facts = world.facts();
+    const LACKED: [&str; 6] = ["its plant still rising", "a price that pays a run", "stuff to work up", "orders", "coin", "nothing of these"];
+    let lacks = |v: &Venture| {
+        if v.rising && !matches!(v.state, WorksState::Running | WorksState::Slack) { 0 } else if v.each > 0.0 && v.brings < v.each { 1 } else if v.fed < 0.5 && v.wants { 2 } else if !v.wants || v.busy < 0.2 && v.able > 0.8 { 3 } else if v.coin < 0.15 * v.keeps { 4 } else { 5 }
+    };
+    println!("\n{} times a firm of works could not pay", failed.len());
+    let ages = [("in its first year", 0.0, 1.0), ("in the second", 1.0, 2.0), ("to the fifth", 2.0, 5.0), ("later", 5.0, 1e9)];
+    let since = |f: &(Day, Vec<Venture>, f64)| f.1.iter().any(|v| v.origin.is_some());
+    println!("  {:<26}{:>12}{:>18}", "", "of old", "founded since");
+    for (name, lo, hi) in ages {
+        let n = |new: bool| failed.iter().filter(|f| since(f) == new && f.2 >= lo && f.2 < hi).count();
+        println!("  {name:<26}{:>12}{:>18}", n(false), n(true));
+    }
+    println!("  {:<26}{:>12}{:>18}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}", "its largest works lacked", "of old", "founded since", "loans", "trust", "wages", "coin", "standing", "sales");
+    let largest = |f: &(Day, Vec<Venture>, f64)| f.1.iter().max_by(|a, b| a.paid.total_cmp(&b.paid)).cloned();
+    for (k, name) in LACKED.iter().enumerate() {
+        let of: Vec<Venture> = failed.iter().filter_map(largest).filter(|v| lacks(v) == k).collect();
+        let mean = |x: &dyn Fn(&Venture) -> f64| of.iter().map(x).sum::<f64>() / of.len().max(1) as f64;
+        let n = |new: bool| of.iter().filter(|v| v.origin.is_some() == new).count();
+        println!("  {name:<26}{:>12}{:>18}{:>10.0}{:>10.0}{:>10.0}{:>10.0}{:>10.0}{:>10.0}", n(false), n(true), mean(&|v| v.owes[0]), mean(&|v| v.owes[1]), mean(&|v| v.owes[2]), mean(&|v| v.coin), mean(&|v| v.standing), mean(&|v| v.sales));
+    }
+    let mut goods: BTreeMap<GoodId, u32> = BTreeMap::new();
+    for v in failed.iter().filter_map(largest) { *goods.entry(v.good).or_default() += 1; }
+    let mut goods: Vec<(u32, GoodId)> = goods.into_iter().map(|(g, n)| (n, g)).collect();
+    goods.sort_by(|a, b| b.cmp(a));
+    println!("  they made: {}", goods.iter().take(16).map(|(n, g)| format!("{} {n}", facts.goods[*g].name)).collect::<Vec<_>>().join(", "));
+    if !each { return; }
+    println!("\n{:<11}{:<20}{:>6}{:>7}{:>8}{:>8}{:>8}{:>8}{:>6}{:>6}{:>6}{:>9}{:>9}{:>9}{:>9}{:>9}{:>9}", "day", "makes", "small", "years", "price", "a run", "thought", "a run", "busy", "able", "fed", "coin", "loans", "trust", "wages", "stands", "sales");
+    for (day, works, age) in failed {
+        for v in works {
+            let [price, run, _] = v.told.unwrap_or_default();
+            println!(
+                "{:<11}{:<20}{:>6}{:>7.1}{:>8.3}{:>8.3}{price:>8.3}{run:>8.3}{:>6.2}{:>6.2}{:>6.2}{:>9.1}{:>9.0}{:>9.1}{:>9.1}{:>9.0}{:>9.0} {}",
+                super::names::written(*day), facts.goods[v.good].name, if v.small { "yes" } else { "" }, age, v.brings, v.each, v.busy, v.able, v.fed, v.coin, v.owes[0], v.owes[1], v.owes[2], v.standing, v.sales, LACKED[lacks(v)]
+            );
+        }
+    }
+}

@@ -121,18 +121,15 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
             closing.go_through(*id);
         }
     }
-    let mut at = 0;
-    while at < closing.later.len() {
-        let id = closing.later[at];
-        at += 1;
-        closing.queued[id.index()] = false;
-        closing.go_through(id);
-        if at > ROUNDS * packed.recipes.len().max(1) {
-            limit::hold("cost.whole.rounds", at as f64, 0.0, 0.0);
-            break;
-        }
+    closing.settle();
+    let mut lines = closing.lines();
+    closing.in_earnest();
+    for (line, made) in lines.iter_mut().zip(&closing.made) {
+        let Some(made) = made else { continue };
+        line.earnest = Some(Price::from_f64(made.cost)).map(|e| line.cost.map_or(e, |c| c.min(e)));
+        line.earnest_by = made.recipe;
     }
-    closing.lines()
+    lines
 }
 
 impl<'c> Closing<'c> {
@@ -168,6 +165,46 @@ impl<'c> Closing<'c> {
             queued: vec![false; facts.recipes.len()],
             later: Vec::new(),
         }
+    }
+
+    /// Goes through all recipes again of which something has got cheaper, until nothing does.
+    fn settle(&mut self) {
+        let mut at = 0;
+        while at < self.later.len() {
+            let id = self.later[at];
+            at += 1;
+            self.queued[id.index()] = false;
+            self.go_through(id);
+            if at > ROUNDS * self.town.packed.recipes.len().max(1) {
+                limit::hold("cost.whole.rounds", at as f64, 0.0, 0.0);
+                break;
+            }
+        }
+        self.later.clear();
+    }
+
+    /// The same once more for whoever does not take the prices of today as given: what is sold here for more than
+    /// a proper plant would ask goes in at what that would ask, and so does an ore that a little is sold of near by.
+    /// What only falls off beside something else is left at its price: nobody can make more of it
+    /// without the rest.
+    fn in_earnest(&mut self) {
+        let facts = self.town.facts();
+        for good in facts.goods.ids() {
+            let at = good.index();
+            let own = match &self.made[at] {
+                Some(m) if m.recipe.is_some_and(|r| facts.recipes[r].main() == good) => Had::here(m.cost),
+                _ => Had::NEVER,
+            };
+            let dug = self.town.dug_in_earnest(good);
+            let least = if dug.each < own.each { dug } else { own };
+            let before = self.had[at].each;
+            if !least.can() || least.each >= before * (1.0 - STILL) { continue; }
+            self.had[at] = least;
+            self.sold[at] = false;
+            self.lately[at] = NEVER;
+            if self.read[at].get() { self.tell(good); }
+        }
+        self.settle();
     }
 
     /// An hour of a kind of work where there is so much of it in a year.
@@ -401,6 +438,7 @@ impl<'c> Closing<'c> {
                 parts: m.sum.parts(),
                 hours: (goods + bought + m.sum.wages / town.sheet.common) as f32,
                 soon,
+                ..CostLine::default()
             }
         };
         self.made.iter().zip(soon).map(line).collect()

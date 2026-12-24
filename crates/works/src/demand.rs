@@ -123,9 +123,38 @@ pub struct Buyers {
     pub for_the_sake: Option<(GoodId, f64)>,
     bends: f64,
     others_bend: f64,
+    /// How many times as much they would give as they do, in the eyes of whoever looks. Nought: he sees them as they are.
+    seen: f64,
 }
 
 impl Buyers {
+    /// The same people as somebody sees them who thinks better of such things than the market does, or worse:
+    /// they would give so many times as much (`judging::Temper::hopes_of`). What others make he sees as it is.
+    pub fn hoped(mut self, times: f64) -> Buyers {
+        self.seen = self.hopes() * times;
+        for o in &mut self.outlets {
+            o.price *= times;
+            o.at *= times;
+            for step in o.wishes.iter_mut().flat_map(|c| &mut c.0) { step.0 *= times; }
+        }
+        self
+    }
+
+    /// Buyers who are not there yet, and who will come when it is to be had for less: so many measures a month in one town
+    /// at a price. They come one after another, as to anything new.
+    pub fn waits_for(&mut self, town: TownId, price: f64, way: f64, month: f64, look: &Look) {
+        let coin: f64 = self.outlets.iter().map(|o| o.at * o.wants).sum();
+        self.waits = look.given(&FILLS) * 12.0 / 2.0 * price * month / (price * month + coin).max(1e-12);
+        match self.outlets.iter_mut().find(|o| o.town == town) {
+            Some(o) => {
+                o.price = o.price.max(price);
+                o.wishes.push(Curve(vec![(price, month)]));
+            }
+            None => self.outlets.push(Outlet { town, price, way, wants: 0.0, at: price, all: 0.0, makers: Vec::new(), others: 0.0, wishes: vec![Curve(vec![(price, month)])] }),
+        }
+    }
+    pub fn hopes(&self) -> f64 { if self.seen > 0.0 { self.seen } else { 1.0 } }
+
     /// The best that is paid now, less the way there.
     pub fn best(&self) -> f64 {
         self.outlets.iter().filter(|o| o.wants > 0.0 || !o.wishes.is_empty()).map(|o| o.price - o.way).fold(0.0, f64::max)

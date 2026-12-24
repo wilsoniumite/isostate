@@ -726,6 +726,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
         ("patience".into(), g.temper.patience()),
         ("bold".into(), g.temper.bold),
+        ("hopes".into(), g.temper.hopes),
         ("out".into(), g.placed.iter().map(|p| p.coin.to_f64()).sum()),
         ("out.shares".into(), g.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| p.coin.to_f64()).sum()),
         ("lost.shares".into(), g.lived.lost(look.givens, look.day, judging::On::Share)),

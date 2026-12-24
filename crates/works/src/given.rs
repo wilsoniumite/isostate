@@ -189,6 +189,12 @@ base::givens! { pub GIVENS:
     PLACES_SEEN = 2.0, "places", Chosen, "design page 10: a few";
     /// How many of the nearest towns a maker thinks of as buyers.
     BUYERS_SEEN = 6.0, "towns", Chosen, "a guess: all that lie round about, and theirs again on one side (TOY.md)";
+    /// Of the things that go into what he means to make, so many a founder thinks of making for himself where they are to be
+    /// bought: those that cost him most.
+    MAKES_ITSELF = 2.0, "things", Chosen, "Stella, 24 Dec 2026: 'the one or two things that cost him most'";
+    /// How often a founder does not take the prices of today as given, and reckons with what a thing would cost if somebody made it in
+    /// earnest.
+    SEES_FAR = 0.02, "share of looks", Chosen, "a guess, and meant to be rare: some handful a year in a region, for finding such gaps is what a player is to do";
     /// How often a founder also looks at something that nobody makes yet.
     CURIOUS = 0.25, "share of looks", Chosen, "a guess";
     /// How much less people buy when a thing gets dearer: 1 keeps the spending even.

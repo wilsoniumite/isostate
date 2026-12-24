@@ -306,7 +306,7 @@ impl<'t> Town<'t> {
         let (each, way) = self.sheet.dug.get(good.index(), || {
             let mut best = Had::NEVER;
             if let (Some(t), Some(routes)) = (paid_t(&self.look, good), self.routes) {
-                for (town, cost) in self.page.diggers(&self.look, good).iter().filter(|d| d.0 != self.id) {
+                for (town, cost, _) in self.page.diggers(&self.look, good).iter().filter(|d| d.0 != self.id && !d.2) {
                     let Some(Some(route)) = routes.loads.get(*town) else { continue };
                     let way = route.tonne * t;
                     if cost + way < best.each { best = Had { each: cost + way, way }; }
@@ -315,6 +315,19 @@ impl<'t> Town<'t> {
             (best.each, best.way)
         });
         Had { each, way }
+    }
+
+    /// The same whether or not somebody sells a little of it there: what it would cost to have it from a pit of one's own under
+    /// another town. For whoever reckons what a thing would cost if it were made in earnest.
+    pub fn dug_in_earnest(&self, good: GoodId) -> Had {
+        let mut best = Had::NEVER;
+        let (Some(t), Some(routes)) = (paid_t(&self.look, good), self.routes) else { return best };
+        for (town, cost, _) in self.page.diggers(&self.look, good).iter().filter(|d| d.0 != self.id) {
+            let Some(Some(route)) = routes.loads.get(*town) else { continue };
+            let way = route.tonne * t;
+            if cost + way < best.each { best = Had { each: cost + way, way }; }
+        }
+        best
     }
 
     /// What somebody gets for a measure here: its price, or what another town pays less the

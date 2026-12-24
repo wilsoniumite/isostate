@@ -44,6 +44,8 @@ base::givens! { pub GIVENS:
     /// How far people differ in what they carry for life: how patient and how bold they are, and what they go by when they
     /// reckon with a price.
     UNLIKE = 0.3, "spread by ratio", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess: two in three within a third of the middle";
+    /// How far what somebody hopes for lies from what his sums say of a thing that is not there yet.
+    HOPES_DIFFER = 0.15, "spread by ratio", Chosen, "a guess: two in three within a seventh of the sum";
     /// How long somebody goes by what he has lost. Afterwards a third of it is left.
     REMEMBERS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year; and Stella, 24 Dec 2026: 'low in the past, like, I don't know, 10 years'";
 }

@@ -108,6 +108,7 @@ pub use hands::Hands;
 pub use kept::{FORM, Ground};
 pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use trade::{Between, Kind as PriceKind, Says, Yard};
+pub use works;
 pub use works::{Usual, of_an_age};
 /// The rule by which a new way is taken up, for whoever tries it alone (`iso-run taking`).
 pub mod taking {
@@ -250,6 +251,8 @@ impl World {
     /// What somebody in a town would come to who thought of being the first to make a good there.
     /// How works stand and what they ended of, for `iso-run run --works`.
     pub fn how_works_stand(&self) -> Vec<String> { self.parts.works.how_they_stand(&look!(self)) }
+    /// Every works that ever was, beside the sum of whoever founded it, for `iso-run ventures`.
+    pub fn ventures(&self) -> Vec<works::Venture> { self.parts.works.ventures(&look!(self)) }
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// How people who live from a trade in a town would lay out purses of so many pounds a head and year
     /// at today's prices ([`people::Folk::purse`]).

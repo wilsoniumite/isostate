@@ -22,6 +22,8 @@
 # ------------------------------------------------------------------ why
 
 "works.why.founded" = "{0} would fetch {2} in {1} with everything open that is being built, and cost {3}"
+"works.why.against" = "At the prices of the day {0} does not pay in {1}. Whoever founds it hopes that it will fetch {2}, and it costs {3}"
+"works.why.far" = "{0} would pay in {1} if somebody made {4} in earnest: it would fetch {2} then and cost {3}"
 "works.why.wished" = "{4} homes would have {0} in {1}, where nobody sells any: it would fetch {2} and cost {3}"
 "works.why.whole" = "{4} homes would have {5} if there were {0} in {1}: that would fetch {2} and cost {3}"
 "works.why.whole_works" = "Works in {1} would have {5} to turn their wheels if there were {0}: that would fetch {2} and cost {3}"

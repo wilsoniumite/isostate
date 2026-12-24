@@ -42,6 +42,7 @@ mod streams;
 mod lives;
 mod taking;
 mod towns;
+mod ventures;
 mod view;
 mod walk;
 mod water;
@@ -76,6 +77,7 @@ static COMMANDS: &[Command] = &[
     lives::LIVES,
     schooling::SCHOOLING,
     loans::LOANS,
+    ventures::VENTURES,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

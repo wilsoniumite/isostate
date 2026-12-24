@@ -254,7 +254,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w) };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), temper: all.firms[w.firm].temper, itself: 0, far: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -277,7 +277,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     // More of it. Only a works that is busy thinks of it; the sum then counts its own
     // plants as rivals like anybody's.
     if could > 0.0 && makes > look.given(&BUSY) * could {
-        let buyers = buyers(all, look, &w.mind, &place.towns, w.good, None);
+        let buyers = buyers(all, look, &w.mind, &place.towns, w.good, None).hoped(eye.hopes(w.good));
         for (recipe, build) in some_ways(look, &luck, &ways, w) {
             if let Some(p) = weigh(&eye, &place, &buyers, recipe, build) { found.push((p, false)); }
         }
@@ -355,12 +355,12 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let firm = &all.firms[w.firm];
     let (theirs, asks) = town_puts_in(look, firm.home);
     let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + theirs;
-    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w) };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), temper: firm.temper, itself: 0, far: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };
     place.lode = Some(lode);
-    let buyers = buyers(all, look, &w.mind, &place.towns, w.good, Some(id));
+    let buyers = buyers(all, look, &w.mind, &place.towns, w.good, Some(id)).hoped(eye.hopes(w.good));
     let best = mine::ways_to_dig(look, w.town, &lode)
         .into_iter()
         .filter_map(|(recipe, build)| weigh(&eye, &place, &buyers, recipe, build))
@@ -398,7 +398,7 @@ fn step_after(eye: &Eye, place: &Place, w: &Workplace, luck: &Chance, unheard: &
     if way.is_empty() { return None; }
     let good = look.facts.recipes[recipe].main();
     if w.lines.iter().any(|l| l.main(look.facts) == good) { return None; }
-    let buyers = buyers(eye.all, look, &w.mind, &place.towns, good, None);
+    let buyers = buyers(eye.all, look, &w.mind, &place.towns, good, None).hoped(eye.hopes(good));
     let inside = Place { lode: None, ..place.clone() };
     weigh(eye, &inside, &buyers, recipe, build)
 }

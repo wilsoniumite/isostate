@@ -73,7 +73,7 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
         for part in [1.0, 0.5, 0.25] {
             let size = most * part;
             if size < lo { break; }
-            let Some(mut p) = at_size(eye, place, buyers, recipe, build, size, 0.0) else { continue };
+            let Some(mut p) = at_size(eye, place, buyers, recipe, build, size, 0.0, &[]) else { continue };
             // The walls are paid for with what is asked for them, ground and all, and with the days
             // it takes to carry out what stands in them.
             let clearing = m2 * look.given(&CLEARS_OUT) * cost::wage(look, place.town, look.facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Hauling))?.0);

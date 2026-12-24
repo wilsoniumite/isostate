@@ -90,6 +90,7 @@ impl Works {
     /// so at the notary's, and goes home.
     pub(crate) fn begin(&mut self, found: Found, look: &Look, tray: &mut Tray) {
         let Found { founder, temper, mut best, next } = found;
+        best.by = match founder.whose { Whose::Group(id) => Party::Group(id), Whose::Firm(id) => Party::Firm(id) };
         if self.begun.iter().any(|b| b.since == look.day && b.prospect.good == best.good && b.prospect.town == best.town) { return; }
         let needs = best.own(look).max(if best.buys.is_some() { best.outlay() } else { 0.0 });
         // Two plans of one firm on one day would count the same coin. What people would put in
@@ -134,6 +135,7 @@ impl Works {
         if new_works {
             w.lode = p.lode;
             w.told = Some(Box::new(told(&p, next.as_ref(), look)));
+            w.origin = Some(Origin { on: look.day, by: p.by, outlay: p.outlay(), daring: p.daring() });
             if w.has_ground() { w.road = road::look_up(look, p.at, p.town, p.good); }
         }
         // The founder counted on the river, so the works has it: one of the many small mills of
@@ -560,6 +562,7 @@ impl Works {
             held_to: None,
             gift: None,
             told: None,
+            origin: None,
             lacks: None,
             old: Vec::new(),
             short: 0,

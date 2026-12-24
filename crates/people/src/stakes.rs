@@ -10,7 +10,8 @@
 //!
 //! It is told what the thing should earn, and believes it, but for what such promises have cost it so far:
 //! that comes on top of what it asks for waiting ([`judging::asks`], [`crate::placed`]). So after calm
-//! years any mill finds its coin, and after a crash not even a good one.
+//! years any mill finds its coin, and after a crash not even a good one. And some always believe more than they are told, and
+//! some less (`judging::Temper::hopes`), so a folly finds its owners among those who think well of everything.
 //!
 //! A line is another matter for whoever holds ground beside it. His corn is cheaper to cart and his
 //! field worth more once it is there, and so he puts coin into a road that nobody else would touch:
@@ -78,6 +79,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
     let ground = if town.askers.iter().any(|a| a.along > 0.0) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
+    let hopes = if g.temper.hopes > 0.0 { g.temper.hopes } else { 1.0 };
     for (n, a) in town.askers.iter_mut().enumerate() {
         if spare <= 0.0 || !has.is_some() {
             return;
@@ -86,17 +88,19 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
         // Ground is as safe as anything there is.
         let asks = if a.m2 > 0 { waits * ctx.given(&GROUND_ASKS) } else { judging::asks(waits, fears) };
-        if !theirs || a.parts == 0 || a.by == g.party() || (a.earns <= asks && ground * a.along <= 0.0) {
+        // What a field brings anybody can see.
+        let earns = if a.m2 > 0 { a.earns } else { a.earns * hopes };
+        if !theirs || a.parts == 0 || a.by == g.party() || (earns <= asks && ground * a.along <= 0.0) {
             continue;
         }
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
-        let for_its_shares = if a.earns > asks { spare * into_one * (1.0 - asks / a.earns) * likes } else { 0.0 };
+        let for_its_shares = if earns > asks { spare * into_one * (1.0 - asks / earns) * likes } else { 0.0 };
         let for_its_road = if ground * a.along > 0.0 {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
             let gave = has as f64 * a.coin.to_f64() / a.parts as f64;
-            (cost::would_put_in(ground * a.along, a.earns, asks).min(a.coin.to_f64() * ground + gave) - gave).clamp(0.0, spare)
+            (cost::would_put_in(ground * a.along, earns, asks).min(a.coin.to_f64() * ground + gave) - gave).clamp(0.0, spare)
         } else {
             0.0
         };

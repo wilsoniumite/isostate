@@ -80,13 +80,16 @@ mod sums;
 mod taking;
 mod trust;
 mod usual;
+mod ventures;
 mod water;
 mod week;
 mod year;
 
 pub use given::GIVENS;
 pub use open::{Usual, among_the_houses, of_an_age};
+pub use memory::{Daring, Origin};
 pub use usual::OldYear;
+pub use ventures::Venture;
 
 use base::keep::Unreadable;
 use base::*;
@@ -321,10 +324,15 @@ impl Works {
                 // Its own plant is counted among those that rise, so the price is the one
                 // that will be left with it. One that stands still is counted by nobody, and
                 // has to be added.
-                let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 });
+                // Whoever began it because he hopes more of such things than others goes on hoping.
+                let hopes = self.firms[w.firm].temper.hopes_of(look.givens, key_of(&look.facts.goods[r.main()].family));
+                let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 }) * hopes;
                 if price <= 0.0 { continue; }
                 let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;
-                let earns = (price - run.each - cart) * a_year * r.makes[0].1;
+                // And whoever counts on others to dig counts on them until it stands.
+                let counts_on = w.origin.is_some_and(|o| o.daring.counts_on.is_some_and(|g| run.takes.iter().any(|t| t.0 == g)));
+                let cheaper: f64 = if counts_on { run.takes.iter().filter_map(|(g, much)| Some((cost::to_have(look, w.town, *g)? - look.board.costs[(w.town, *g)].earnest?.to_f64()).max(0.0) * much)).sum::<f64>() / r.makes[0].1 } else { 0.0 };
+                let earns = (price - run.each + cheaper - cart) * a_year * r.makes[0].1;
                 let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
                 let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));
                 let (word, how) = if worth < still && !stands {
