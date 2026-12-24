@@ -31,6 +31,7 @@
 "banks.shut" = "The bank of {0} shuts its doors. It owes {1} to savers and to whoever has its notes, and {2} of that is not there"
 "banks.shut.lost_on_loans" = "It owed {0} more than it had, after losing {1} in a month on loans and at other banks"
 "banks.shut.no_coin" = "People came for {0} and there were {1} in the till"
+"banks.partners_pay" = "The partners of the bank of {0} put {1} into it, for it owed more than it had"
 "banks.opens_again" = "The bank of {0} opens its doors again"
 "banks.first_dividend" = "The bank of {0}, whose doors are shut, pays {1} of what it owes"
 "banks.wound_up" = "The bank of {0} is wound up. Its creditors have had {1} of what it owed them"

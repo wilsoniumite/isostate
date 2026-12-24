@@ -616,6 +616,8 @@
 "tip.kind.firm" = "Owns works, borrows, and shares out what is left over."
 "kind.group" = "People"
 "tip.kind.group" = "People of one town who live in the same way and were born in the same ten years."
+"kind.attorney" = "Attorney"
+"tip.kind.attorney" = "Knows who has coin to spare and who wants some, and writes the papers for both. Banks grew out of such offices."
 "kind.bank" = "Bank"
 "tip.kind.bank" = "Takes savings and lends them out. It earns the difference and carries the losses."
 "kind.project" = "Being built"

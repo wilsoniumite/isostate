@@ -326,6 +326,9 @@ pub fn let_all_go(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
 
 // ---------------------------------------------------------------- coin
 
+/// Of a loan that it asks for, the part that it wants at the rate of the day; the rest only if coin is cheap.
+const FIRST_STEPS: f64 = 0.7;
+
 /// Borrows against what lies in its store when the purse is light: grain has to be paid
 /// for in autumn and flour is sold all year.
 pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
@@ -338,11 +341,13 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let stock: f64 = look.books.store(store).goods.iter().map(|(g, a)| a.to_f64() * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
     let owed: f64 = w.loans.iter().map(|d| owed(look, *d)).sum();
     let could = stock * look.given(&ON_STOCK) - owed;
-    let amount = lacks.min(could);
-    if amount < 1.0 { return; }
+    // Nobody writes papers for a week's flour. He asks for as much as they are written for, or does without.
+    let least = cost::least_loan(look, w.town, LoanKind::Safe);
+    let amount = lacks.max(least / FIRST_STEPS).min(could);
+    if amount * FIRST_STEPS < least { return; }
     let usual = ware_line(look.board, w.town, ware).price.map_or(w.mind.patience * 0.5, Price::to_f64);
     // Nobody who asks a tenth for waiting borrows at more, except to stay open.
-    let steps = list(look, w.mind.patience * 1.5, usual.min(w.mind.patience), amount * 0.7);
+    let steps = list(look, w.mind.patience * 1.5, usual.min(w.mind.patience), amount * FIRST_STEPS);
     let spend: Coin = steps.iter().map(|(p, a)| p.of(*a)).sum();
     let bid = Bid { who: Party::Works(id), purse, store: None, steps, spend, days: 365, pledge: Some(Pledge::Goods(store)) };
     tray.bid(w.town, ware, bid);

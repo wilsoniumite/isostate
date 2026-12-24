@@ -391,7 +391,11 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, law:
             let wishes: i64 = bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0, |s, x| s.saturating_add(x.1.0));
             let more = within(wishes - got, coin, price);
             if wishes <= got || more <= 0 { break; }
-            let most = asks[ask as usize].each.map_or(i64::MAX, |e| e.0);
+            let [least, most] = asks[ask as usize].each.map_or([0, i64::MAX], |e| [e[0].0, e[1].0]);
+            if more < least {
+                door += 1;
+                continue;
+            }
             let mut amount = more.min(slate.left[door]).min(most);
             if costs(amount, price) > coin { amount = buys(coin, price).min(amount); }
             if amount <= 0 {

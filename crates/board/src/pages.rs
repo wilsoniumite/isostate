@@ -670,6 +670,8 @@ pub struct BankLine {
     /// How much it lends on a thing beside the usual. Less than 1 where a law caps interest below what the risk
     /// is worth, or where it has lost much on such loans; nought where it lends on none of them.
     pub lends: [f32; 2],
+    /// The smallest loan of each kind for which it writes papers, in pounds.
+    pub least: [f32; 2],
     /// In the last thirty days.
     pub lost: Coin,
     /// The best plan it had no coin for.

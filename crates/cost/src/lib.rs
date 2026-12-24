@@ -49,7 +49,7 @@ mod whole;
 mod worth;
 
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;
@@ -489,6 +489,13 @@ pub fn owners_owe(look: &Look) -> OwnersOwe {
         1 => OwnersOwe::AsMuchAgain,
         _ => OwnersOwe::TheirPart,
     }
+}
+
+/// The smallest loan for which anybody in a town writes papers: the bank's, or where there is none a neighbour's.
+pub fn least_loan(look: &Look, town: TownId, kind: facts::LoanKind) -> f64 {
+    let kind = facts::Ware::LOANS.iter().position(|k| *k == kind).unwrap_or(0);
+    let bank = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves() && b.lends[kind] > 0.0);
+    bank.map_or(0.0, |(_, b)| b.least[kind] as f64).max(look.given(&LEAST_LOAN))
 }
 
 /// How many of those who have savings at a bank, or its notes, would come for them this week, from what

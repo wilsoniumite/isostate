@@ -32,6 +32,7 @@ fn line(b: &Bank) -> BankLine {
         pays: b.pays as f32,
         asks: [b.asks[0] as f32, b.asks[1] as f32],
         lends: [b.lends[0] as f32, b.lends[1] as f32],
+        least: [b.least[0] as f32, b.least[1] as f32],
         lost: Coin::from_f64(b.lost_month),
         refused: b.refused,
         stopped: c.claims.is_some(),

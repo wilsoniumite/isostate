@@ -35,9 +35,8 @@ base::givens! { pub GIVENS:
     CUSHION_YEARS = 0.5, "years", Chosen, "a guess: a winter without work";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
-    /// How often a family that has something over goes to the attorney with it, and the least it lends at one time.
+    /// How often a family that has something over goes to the attorney with it.
     LENDS_OFTEN = 6.0, "times a year", Chosen, "a guess: when rents and harvests have come in, and now and then in between";
-    LEAST_LENT = 5.0, "pounds", Chosen, "a guess: two months of a labourer's pay; for less nobody writes a deed";
     /// What people ask a year for coin that they put into farmland, beside what they ask of a venture.
     GROUND_ASKS = 0.45, "ratio", Unchecked, "English land sold for twenty to thirty years' rent while a trader asked ten in a hundred: design page 11, what ten in a hundred does to things that last";
     /// Years over which a purse that is too full or too thin is brought back to what it should be.

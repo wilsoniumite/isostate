@@ -43,13 +43,13 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let coin = look.books.coin(purse).to_f64();
             let spare = coin.min(g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS));
             let some = Coin::from_f64(spare * ctx.given(&INTO_ONE));
-            if some.to_f64() < ctx.given(&LEAST_LENT) { continue; }
+            if some.to_f64() < ctx.given(&cost::LEAST_LOAN) { continue; }
             // Of all they have, what would be out of reach.
             let has = (g.last_coin + g.lent).to_f64().max(1.0);
             let tied = ((g.lent + some).to_f64() / has).clamp(0.0, 1.0);
             let easy = (ctx.given(&cost::SAVERS_ASK) * g.habit.patience / ctx.given(&cost::WAITING)).max(pays);
             let asks = maths::lerp(easy, g.habit.patience.max(easy), tied) + loses;
-            tray.ask(town.id, ware, Ask { who: g.party(), purse, store: None, amount: Amount(some.0), least: Price::from_f64(asks), each: None, what: None });
+            tray.ask(town.id, ware, Ask { who: g.party(), purse, store: None, amount: Amount(some.0), least: Price::from_f64(asks), each: Some([Amount::from_f64(ctx.given(&cost::LEAST_LOAN)), Amount(some.0)]), what: None });
         }
     }
 }

@@ -166,14 +166,6 @@ impl Bank {
         let owners = (self.patience * geared).max(savers);
 
         let i = at(kind);
-        let loans = self.counted.loans[i] as f64;
-        let usual = if loans > 0.0 { self.counted.lent[i].to_f64() / loans } else { look.given(&given::LOAN_USUAL) };
-        let hours = match kind {
-            LoanKind::Safe => look.given(&given::HOURS_SAFE),
-            LoanKind::Venture => look.given(&given::HOURS_VENTURE),
-        };
-        let wage = look.facts.trade("clerk").map_or(0.0, |clerk| cost::wage(look, self.town, clerk));
-
         // How likely it is that more is asked for in a month than is ready, if what is asked
         // for is spread like the usual bell. 1.7 fits this curve to that one.
         let left = self.ready() - (more - in_notes);
@@ -183,9 +175,25 @@ impl Bank {
             savers: savers * (1.0 - part),
             owners: owners * part,
             losses: self.loses[i] * part / at_risk(look, kind).max(1e-9),
-            clerks: hours * wage / usual.max(1.0),
+            clerks: self.papers(look, kind) / look.given(&given::LOAN_USUAL).max(1.0),
             empty_till: caught * look.given(&given::SHORT_COSTS),
         })
+    }
+
+    /// Pounds a year for the clerk who minds one loan, however large it is.
+    fn papers(&self, look: &Look, kind: LoanKind) -> f64 {
+        let hours = match kind {
+            LoanKind::Safe => look.given(&given::HOURS_SAFE),
+            LoanKind::Venture => look.given(&given::HOURS_VENTURE),
+        };
+        hours * look.facts.trade("clerk").map_or(0.0, |clerk| cost::wage(look, self.town, clerk))
+    }
+
+    /// The smallest loan of a kind that is worth its papers, where no more than so much can be asked for it. Whoever
+    /// wants less goes to a neighbour.
+    fn least(&self, look: &Look, kind: LoanKind, rate: Rate, most: f64) -> f64 {
+        let over = most - (rate.whole() - rate.clerks);
+        if over > 0.0 && most.is_finite() { self.papers(look, kind) / over } else { look.given(&given::LOAN_USUAL) }
     }
 
     /// How much it lends on a thing, beside the usual, so that a loan pays for itself
@@ -235,10 +243,15 @@ impl Bank {
             self.lends[at(kind)] = self.at_that_rate(look, kind, first.to_f64(), notes(first), most).unwrap_or(0.0);
             for i in 1..=PARTS {
                 let lent = Coin(part * i);
-                // Where not even the safest loan pays for itself at that, it says what it would have to ask, and lends to nobody.
-                let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
+                let lends = self.lends[at(kind)];
+                // Where not even the safest loan would pay for itself at that, it lends to nobody and asks nothing.
+                if lends <= 0.0 { self.asks[at(kind)] = 0.0; break; }
                 let Some(rate) = self.rate(look, kind, lent.to_f64(), notes(lent), lends) else { break };
-                if i == 1 { self.asks[at(kind)] = rate.whole(); }
+                if i == 1 {
+                    self.asks[at(kind)] = rate.whole();
+                    self.least[at(kind)] = self.least(look, kind, rate, most);
+                }
+                let least = self.least[at(kind)];
                 if rate.whole() > most + 1e-9 { break; }
                 tray.ask(self.town, ware, Ask {
                     who: Party::Bank(me),
@@ -248,7 +261,7 @@ impl Bank {
                     amount: Amount(part),
                     least: Price::from_f64(rate.whole()),
                     // One name is good for so much and no more, over all four parts.
-                    each: Some(Amount(Coin::from_f64(self.counted.own().to_f64() * look.given(&given::ONE_NAME)).0 / PARTS)),
+                    each: Some([Amount::from_f64(least), Amount(Coin::from_f64(self.counted.own().to_f64() * look.given(&given::ONE_NAME)).0 / PARTS)]),
                     what: None,
                 });
             }

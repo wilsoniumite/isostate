@@ -185,8 +185,9 @@ pub struct Ask {
     pub store: Option<StoreId>,
     pub amount: Amount,
     pub least: Price,
-    /// No more than so much of it to any one buyer. A lender spreads what he lends.
-    pub each: Option<Amount>,
+    /// No less than the first and no more than the second to any one buyer. A lender writes no papers for five
+    /// pounds, and spreads what he lends.
+    pub each: Option<[Amount; 2]>,
     /// What is being let, lent or hired out, for those wares.
     pub what: Option<books::Leased>,
 }

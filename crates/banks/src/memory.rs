@@ -58,6 +58,8 @@ pub(crate) struct Bank {
     pub unrest: f64,
     /// What it expects to lose in a year, as a share of what is lent, by kind.
     pub loses: [f64; 2],
+    /// How much it has seen of loans of each kind: so many pounds lent for a year, the older the less.
+    pub seen: [f64; 2],
     /// Pounds lost since the month was last closed, by kind, and at other banks. What comes back of
     /// a debt that was given up for lost is taken off, so it can be below nothing. And pounds
     /// lost in the last thirty days, gliding.
@@ -78,6 +80,8 @@ pub(crate) struct Bank {
     /// How much it lends on a thing beside the usual, where at the most that it can ask, by law or by good sense, the
     /// usual would not pay for the risk. The less it lends on it the less it can lose, and so a loan at the lawful rate may pay it after all.
     pub lends: [f64; 2],
+    /// The smallest loan of each kind that it writes, in pounds.
+    pub least: [f64; 2],
     /// Profits of its owners that are still to be paid out. They come before new loans.
     pub owners_wait: Coin,
     /// What had been brought back of its notes for coin at the last count (`books::Paper::cashed`).
@@ -128,6 +132,8 @@ impl Bank {
             owners_got: patience,
             asks: [0.0; 2],
             lends: [1.0; 2],
+            least: [0.0; 2],
+            seen: [0.0; 2],
             owners_wait: Coin::NONE,
             cashed: Coin::NONE,
             refused_notes: Coin::NONE,

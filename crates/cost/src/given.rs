@@ -27,6 +27,8 @@ base::givens! { pub GIVENS:
     QUEUES = 0.03, "share a week", ReadBefore, "comparison/reading/banks.md: 6 to 7 in a hundred accounts were closed in 19 days of a run in 1854, 12 in a month in 1857 (O Grada and White 2003, pp. 219-227)";
     /// What people ask for coin they can have back on any day: the patience of savers.
     SAVERS_ASK = 0.03, "a year", Unchecked, "comparison/reading/banks.md: savings banks paid 3 to 4 before 1861, the Post Office 2.5 after, London bankers nothing on current accounts; three lies in the middle and nothing read is good enough to move it";
+    /// For less than this nobody writes a deed.
+    LEAST_LOAN = 5.0, "pounds", Chosen, "a guess: two months of a labourer's pay";
     /// What a lender expects to lose on safe loans in a year, before he has learnt better.
     LOSES_SAFE = 0.004, "a year", ReadBefore, "comparison/reading/banks.md: between London bankers who lent on pledges, about 0.2 in a hundred, and those who bought bills, 0.6 (Gent, pp. 143 and 147)";
     /// And on loans for something that has yet to be built and to earn.

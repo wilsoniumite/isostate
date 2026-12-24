@@ -107,8 +107,9 @@ base::givens! { pub GIVENS:
     HOURS_SAFE = 30.0, "hours a year", WorkedOut, "comparison/reading/banks.md: a country bank spent 0.6 in a hundred of its bills in 1786-91 and 2.35 later, London banks under 0.85 on pledges (Gent, sums); six hours came to 0.06, and five times that is still at the low end";
     /// Clerks' hours for a venture loan in a year.
     HOURS_VENTURE = 150.0, "hours a year", WorkedOut, "the same page: five times the thirty hours of before come to 1.6 in a hundred of a loan of 100 pounds, where London banks spent 1.4 on bills and all of finance some 2 (Philippon 2015)";
-    /// A usual loan, for a bank that has none yet to go by.
-    LOAN_USUAL = 100.0, "pounds", Chosen, "a guess; its own loans take over as soon as there are any";
+    /// The loan for which a bank reckons what it asks. The clerk has as much to do with a small one, so on that it earns
+    /// less, and there is a smallest that it still writes.
+    LOAN_USUAL = 100.0, "pounds", Chosen, "a guess: bills and mortgages of country banks ran from some tens to some hundreds of pounds";
     /// For how long a bank hires a clerk.
     JOB_DAYS = 180.0, "days", Chosen, "half a year, spread by chance so that no two leave on one day";
 

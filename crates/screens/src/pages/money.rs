@@ -144,7 +144,8 @@ fn banks(c: &Ctx) -> El<Act> {
         head(c, "bank.asks", 46.0, true, Some(Act::Sort(table, 4))),
         spare(head(c, "bank.asks_venture", 54.0, true, Some(Act::Sort(table, 5))), 3),
     ];
-    let share = |n: f32| small(c.st.words.short(f64::from(n), Unit::Share));
+    // Nought: it pays nothing, or lends to nobody.
+    let share = |n: f32| if n > 0.0 { small(c.st.words.short(f64::from(n), Unit::Share)) } else { faint("–".to_string()) };
     let rows = rows
         .into_iter()
         .map(|((id, x), moved)| TableRow {
