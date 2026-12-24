@@ -252,6 +252,12 @@ pub fn costs_beside(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Ter
     closing::close(all, known, terms, set).goods
 }
 
+/// The same where a hectare is let for each of these many hours in turn, and not for what `terms` say. For whoever
+/// looks for the rent that belongs to a country: all but the ground is written out once for all of them.
+pub fn costs_at_rents(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, rents: &[f64], set: &[(GoodId, f64)]) -> Vec<Table<GoodId, Option<f64>>> {
+    closing::close_at(all, known, terms, rents, set)
+}
+
 /// The same for every way of making something: the hours in one of its main product, that way.
 /// None for a way that nobody knows, or that takes what cannot be had.
 pub fn ways_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Table<RecipeId, Option<f64>> {
