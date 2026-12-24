@@ -472,15 +472,13 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
             let floor = Price::from_f64(o.floor);
             let usual = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
-            // The more of those who come for it go home without, the more it is worth what those would give, and
-            // the less what it costs her to make: a widow who teaches for next to nothing, and sends nine of
-            // ten away, leaves everybody else thinking that there is nothing to be had by it.
+            // The more of those who come for it go home without, the less it matters what it costs her to make: she
+            // begins from what she asked last, and goes up from there like any maker whose shelf is empty. A widow
+            // who teaches for next to nothing, and sends nine of ten away, leaves everybody else
+            // thinking that there is nothing to be had by it.
             let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
             let (sold, vain) = (line.sold.to_f64(), line.lacking().to_f64());
-            let worth = match would_pay(line) {
-                Some((pays, _)) if vain > 0.0 => Price::from_f64(maths::exp(maths::lerp(maths::ln(usual.to_f64().max(1e-9)), maths::ln(pays), vain / (vain + sold)))),
-                _ => usual,
-            };
+            let worth = if vain > 0.0 && o.ask > usual { usual.times(maths::exp(maths::ln(o.ask.to_f64() / usual.to_f64().max(1e-9)) * vain / (vain + sold))) } else { usual };
             o.ask = if seen.raw { g.habit.of_the_day(worth, floor, weeks, WEEKS_WANTED) } else { g.habit.next_ask(worth, floor, weeks, WEEKS_WANTED) };
         }
         if b.steps.is_empty() {
