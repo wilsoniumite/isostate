@@ -990,7 +990,8 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
         let mut rests = g[PLOUGH];
         for s in f.slots[i].iter().filter(|s| !s.is_free()) {
             let crop = &lay.crops[s.crop as usize];
-            // The share of the last harvest that has not been eaten yet.
+            // The share of the last harvest that has not been eaten yet: what is wanted until the next. The weeks
+            // until that is threshed too are covered by what lies in shops and larders.
             let to_come = days_between(look.day.of_year() as u16, s.reap);
             let left = to_come as f32 / DAYS as f32;
             for job in with_teams(look) { yearly[*job] += s.ha * crop.hours[*job] * lay.place[i].level; }
@@ -1002,9 +1003,9 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
                 // Nor has it gone bad since.
                 let good = lay.goods[k as usize];
                 let sound = maths::exp(-look.facts.goods[good].spoils_a_day * (DAYS - to_come) as f64) as f32;
-                let there = n as f32 * left * 0.8 * sound;
+                let there = n as f32 * left * sound;
                 // Of that so much is threshed.
-                let in_ricks = if crop.hours[THRESHING] > 0.0 { (maths::exp(-((DAYS - to_come) as f32 / threshes) as f64) as f32 / (left * 0.8 * sound)).min(1.0) } else { 0.0 };
+                let in_ricks = if crop.hours[THRESHING] > 0.0 { (maths::exp(-((DAYS - to_come) as f32 / threshes) as f64) as f32 / (left * sound)).min(1.0) } else { 0.0 };
                 if k == crop.gives[0].0 && in_ricks > 0.0 {
                     // Ricks are counted in tonnes of the crop, whatever part of it the corn is.
                     let lies = there / crop.gives[0].1 * in_ricks;
