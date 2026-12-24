@@ -75,6 +75,8 @@ base::givens! { pub GIVENS:
     HOUR_RIDING = 0.45, "share", ReadBefore, "0.46 of what is taken home, used for the railways of 1865 and 1912 and taken over from British transport studies of today (Leunig 2005, tables 10 and 13, in comparison/reading/ways.md)";
     /// The same on foot: nobody can sew or sleep meanwhile, and the shoes wear.
     HOUR_WALKING = 0.9, "share", ReadBefore, "0.92 in the same tables";
+    /// Beyond this nobody goes to market and home again.
+    FAR_KM = 60.0, "km", Chosen, "TOY.md: two days with a cart";
     /// How fast somebody goes who has to use his feet.
     WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
     /// The part of all working days on which a vehicle and its crew are really under way. The

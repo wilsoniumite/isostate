@@ -7,7 +7,7 @@ decides; where code disagrees with it, the code is wrong. New entries go at the 
 | # | Matter | Settled |
 |---|---|---|
 | 1 | **A finished house** | `towns` enters it in its street (`GroundAct::House`) when it hears `Call::Built` with `ProjectWhat::Homes`, and tells `HousesBuilt`. `building` does neither |
-| 2 | **Which market a tract sells in** | `fields` decides for every tract that is farmed, felled or grazed and sends `Call::District`. `towns` sends it only for tracts nobody works, and for all tracts of a town that begins or ends |
+| 2 | **Which market a tract sells in** | `fields` decides for every tract that is farmed, felled or grazed and sends `Call::District`. Where the land sells its people buy, so what their way there costs them comes off what the land would bring, and no market counts that lies beyond `cost::given::FAR_KM` while another is nearer: what goes further goes with merchants. `towns` sends it only for tracts nobody works, and for all tracts of a town that begins or ends |
 | 3 | **What owners get** | Whoever pays its owners does it by `BookAct::Settle { deal, coin }` on each `Terms::Owned` deal, never by a plain `Pay`. The books enter it as `Why::Share` |
 | 4 | **How short a thing is** | `WareLine::short` (what was lacking at the old cost) and not `unmet`, which is nearly nought once the price has climbed. Founders, merchants, councils and searchers read `short` |
 | 5 | **Who paid me, and why** | `Done::received`: coin by purse, payer and reason. `people` tells dividends, relief, pensions and gifts apart by it, and guesses nothing |

@@ -1,6 +1,6 @@
 //! What is given about towns, streets and houses and does not follow from anything else.
 
-pub use cost::given::TOWN_TRIPS;
+pub use cost::given::{FAR_KM, TOWN_TRIPS};
 
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a
@@ -42,10 +42,9 @@ base::givens! { pub GIVENS:
     PLAIN_HOURS = 30.0, "h/t", Chosen, "used on the first day only, when nothing has a price";
     /// How much longer a road is than the flight of a crow.
     WINDS = 1.25, "ratio", Unchecked, "usual for country roads";
-    /// Beyond this nobody goes to market and home again.
-    FAR_KM = 60.0, "km", Chosen, "TOY.md: two days with a cart";
-    /// Of that, how near a better market has to be before a post gives way to it. What was
-    /// founded because nobody could reach another is not given up for a bend less in the road.
+    /// Of the way beyond which nobody goes to market (`FAR_KM`), how near a better one has to be before
+    /// a post gives way to it. What was founded because nobody could reach another is not given up for
+    /// a bend less in the road.
     GIVES_WAY = 0.9, "share", Chosen, "roads to one place differ by about a tenth in length, and from year to year another of them is the cheapest";
     /// What an hour of one's own at the hearth or the well is worth, beside an hour's pay. What an
     /// hour on the way is worth stands in `cost`.

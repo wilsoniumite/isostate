@@ -179,11 +179,7 @@ What each mender said of their own work, before anything had been run. Check in 
   much by cheaper coal and carting, are not asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
-* **More markets on the first day** (24 December 2026). An hour's walk counts for 0.9 of an hour's pay now, as was read, and not
-  for 0.4. So a market saves more: the whole region of planet 7 begins with 18 towns and 4 posts where it had 16 and 2, and the
-  mean way to market is 24.0 km and not 26.8. With the smaller markets that `money` brought (415 hands to a full one and not
-  619) it is 22 and 4, and 21.6 km. Whoever takes up `few_markets` begins there.
-* **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
+@@MARKETS@@* **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
@@ -493,14 +489,6 @@ well:
   no place, so nobody is seen at those either.
 * Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
   the country are gold and then stubble at once. In life hill and valley are some weeks apart.
-* **Every town that is founded goes hungry** one to eight weeks later, on main with the money piece as with the
-  harvests. Seen in all 22 foundings that were looked at, 10 of them on main (planet 7, region 48,20,120,160, lucks 1 to 5, the first
-  two years, `--news 0.2`). With a founding before the harvest some 13,000 to 28,000 die in 1750 (luck 5 on main:
-  22,419 hungry in Hollyhurst four weeks after it began, 22,700 dead in the year), without one some 6,000. The
-  news says that half to all of the workers there have no work. Ricks, seed and stacks do go over with the land
-  (`ground::hand_over`). It is not that the families have to wait for their fields: letting them share out the
-  ground as on the first day (`Small::shared`) changed nothing, and was taken back. Nobody has yet looked at
-  larders, purses and the promises of work of those who live there on that day.
 * Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
   left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
   1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
