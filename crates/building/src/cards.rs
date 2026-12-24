@@ -211,9 +211,14 @@ impl Building {
 /// nobody had known.
 fn thought_and_true(thought: f64, comes_to: f64, came_out: &[CameOut]) -> Vec<Block> {
     if thought <= 0.0 { return Vec::new(); }
+    let more: f64 = came_out.iter().map(|c| c.coin.to_f64()).sum();
     let mut out = vec![Block::Sum {
         term: Word::new("building.card.thought_and_true"),
-        lines: vec![(Word::new("building.card.thought"), thought), (Word::new("building.card.more_than_thought"), comes_to - thought)],
+        lines: vec![
+            (Word::new("building.card.thought"), thought),
+            (Word::new("building.card.more_than_thought"), more),
+            (Word::new("building.card.dearer"), comes_to - thought - more),
+        ],
         beside: None,
         unit: Unit::Pounds,
     }];

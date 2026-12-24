@@ -30,6 +30,9 @@ pub struct Hidden {
     pub at: f64,
     /// By how much of the stage as it was drawn the work grows.
     pub more: f64,
+    /// Pounds for that at the prices on the day it was drawn, so that it can be held beside what the
+    /// whole was thought to cost.
+    pub coin: f64,
     pub what: Trouble,
 }
 
@@ -220,6 +223,7 @@ impl Project {
                     stage: i as u32,
                     at: (n as f64 + luck.nth(20 + n).between(0.1, 0.95)) / many as f64,
                     more: more * part / sum,
+                    coin: more * part / sum * c,
                     what: can[luck.nth(30 + n).below(can.len() as u64) as usize],
                 });
             }
@@ -233,14 +237,14 @@ impl Project {
             let Some(s) = self.stages.get_mut(h.stage as usize) else { i += 1; continue };
             if s.done * (1.0 + s.more) < h.at && !s.is_done() { i += 1; continue; }
             self.unforeseen.hidden.remove(i);
-            let costs = s.coin(look, self.town) / (1.0 + s.more) * h.more;
+            let today = s.coin(look, self.town) / (1.0 + s.more) * h.more;
             s.grow(h.more);
-            self.bill += costs;
+            self.bill += today;
             self.fresh = true;
-            let coin = Coin::from_f64(costs);
+            let coin = Coin::from_f64(h.coin);
             self.unforeseen.came_out.push(CameOut { day: look.day, what: h.what, coin });
             // What is hardly to be seen in the bill is no news.
-            let part = costs / self.unforeseen.thought.max(1.0);
+            let part = h.coin / self.unforeseen.thought.max(1.0);
             if part < 0.03 { continue; }
             let mut of = vec![Thing::Project(self.id), Thing::Town(self.town)];
             if let Party::Project(c) = self.plan.for_whom { of.push(Thing::Project(c)); }
