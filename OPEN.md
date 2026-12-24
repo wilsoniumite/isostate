@@ -526,37 +526,45 @@ well:
 * How far old walls, students and work by wire slow a year down has not been measured against a program without them.
 * `iso-run view --edits` does not live the same history twice; without edits it does.
 
-**A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1800, 1850, 1900, 1950
-and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
-* The world does not stop and the books balance, but its works do. Since the first evening 243,000 are at work when 1950
-  opens, and 320,000 after a month; after three months 230,000. Of the works 6 in 100 do less than a tenth of what they
-  could on the first day, 10 after a month, and after three months a third in 1800 and 1850, three quarters in 1900
-  and more than nine tenths in 1950 and 1990 (in 1750 four in ten). The later the year, the more a works needs from
-  others, and one that lacks one thing leaves the next without.
+**A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
+1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
+* The world does not stop and the books balance, but its works do. Of 695,700 people of 1950 280,000 are at work on the
+  first day, 385,000 after a month and 302,000 after three. Works that do less than a tenth of what they could: about
+  one in ten or fewer on the first day and after a month, and after three months a third in 1750, 1800 and 1850,
+  three quarters in 1900 and more than nine tenths in 1950 and 1990. The later the year, the more a works needs from
+  others, and one that lacks one thing leaves the next without. By then the bakers and millers of 1950 and 1990 stand
+  still as well, some people go hungry and some take ship: 6 and 8 in a thousand are gone after the quarter.
 * Seen in 1950: five post offices with petrol, paper and hands did nothing for three months, because each wanted
   five megawatt hours at 0.011 pounds and the power station asked 0.024. That is a tenth of a pound against 180 that
   the post would have brought. A works offers for each thing by its weight in the bill (treaty 31), so it stands still for
   the smallest of them. And the power station asks four times the price of the plan as long as it runs at a quarter.
-* Those who own live for 85 to 94 of 100 pounds of their income in rooms of their own houses (`people/usual.rs`, the rent
-  of owners). That calls for no work, so the plan of a rich country leaves many hands idle.
-* Loans, the banks' own coin and the purses of councils and the state are those of 1750 or nothing. Companies that
-  laid a railway in 1870 have shares and no debts.
+* Those that stand still from the first day (sulphuric acid, manganese, fluorite, pyrolusite, cement) are too large for what is
+  asked of them. The plan gives nearly every town a plant of its own, and the smallest there is could make fifty times what a
+  town of 1950 uses: 0.4 kg of acid a head and year. So each asks half as much again as the plan reckoned,
+  and sells nothing. `works/usual.rs`, `made_of`, leaves out a town only as long as another one is left that is busier.
+  That the country uses so little acid and cement is another question.
+* Owners live for 84 to 89 of 100 pounds of their income in rooms of their own houses in 1750, 1950 and 1990, and for 40 in
+  the years between (`people/usual.rs`, the rent of owners). That calls for no work, so the plan of a rich country leaves
+  many hands idle.
+* No debts stand, and banks open by a sum a head that is meant for 1750. Companies that laid a railway in 1870 have
+  shares and no debts. The treasury and the councils have three months of what they pay in their chests; that of 1950 is
+  empty again after three months, since those who should pay taxes are out of work.
 * The years between are gone through for the country as one place. No town of it has shrunk, no pit has closed, no
-  works has a story, and no street is older than its houses.
-* Few railways were laid on this ground of eight towns: 33 km by 1850, 100 to 150 km with electric ones and trams by
-  1900. Prices of the first day are used for all years before, so what was dear in 1840 and is cheap now looks as if
-  it had been worth building then.
-* No line is closed before the first day. On the morning of 1950 all loads go by free roads and nothing by rail; a year
-  later, when the companies have lowered their tolls, 300 tonnes a day go over each of the three railways. The five
-  tramways from town to town that lie there in 1990 (235 km) have nothing to carry then either, and are left to the rule by which
-  any line closes that does not pay for its repair (`building/links.rs`).
+  works has a story, and no street is older than its houses. And not all of it follows from what is known here: how many people
+  study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
+  goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
+* What lies there on the first day differs a good deal from one year of opening to the next, because each has its own plan:
+  on this ground one railway of 32 km in 1850, none in 1900 (189 km on the whole region), five and three canals in 1950, two and two
+  canals in 1990. Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
+  cheap now looks as if it had been worth building then. What it goes with is of its year.
+* No line is closed before the first day. On the morning of 1950 all loads go by free roads and nothing by rail or canal, and it is
+  left to the rule by which any line closes that does not pay for its repair (`building/links.rs`). Now and then a
+  station stands where no road gets to.
 * Dirt roads of the old country run through the middle of a town of 1990 in the colour of dirt, between paved streets.
 * Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
   of that year reaches down.
-* Before anything lives, `world` writes the last month of the old country twice: `standing.rs` for all goods (treaty 112) and
-  `a_month_of_old` in `laid.rs` only where that has said nothing (118). The second can go once somebody has seen that.
-* To begin in 1900 takes 70 seconds on this ground and three to four minutes on a whole region of 25 towns, in 1990
-  100 seconds: half of it for the plan, which is made twice, half for the ways.
-* New land opens in a later year as it does in 1750, with whatever the plan of one town by itself needs: 125 works
-  for 4,000 people in 1900 (14 in 1750), and in 1950 a power station with a cooling tower. Whoever lands then
+* To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
+  three, in 1990 a minute and a half and four: half of it for the plan, which is made twice, half for the ways.
+* New land opens in a later year as it does in 1750, with whatever the plan of one town by itself needs: 158 works
+  for 4,000 people in 1950, among them a power station with a cooling tower, and 14 in 1750. Whoever lands then
   would bring most of it by ship for years.
