@@ -25,12 +25,8 @@ base::givens! { pub GIVENS:
     FEW_OWNERS = 3.0, "people", Chosen, "a guess: two homes";
 
     // The purse
-    /// Pounds in the purse beside a year's income that a group likes to have at hand.
-    PURSE_YEARS = 0.115, "years", Chosen, "six weeks, a guess";
     /// Years of income a group with plenty would like to have put by when it is sixty.
     SAVES_YEARS = 3.0, "years", Chosen, "a guess; what it can spare decides how much of it comes about";
-    /// Years of income that a group keeps within reach before it puts coin into anything of somebody else's.
-    CUSHION_YEARS = 0.5, "years", Chosen, "a guess: a winter without work";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
     /// How often a family that has something over goes to the attorney with it.
@@ -70,12 +66,6 @@ base::givens! { pub GIVENS:
     A_LIFE = 40.0, "years", Chosen, "Stella, 24 Dec 2026: whoever went hungry as a child remembers it for life; and a grown life is some forty years";
     /// So much of what parents ran short of their children have in mind who set up for themselves.
     TOLD_AT_HOME = 0.5, "share", Chosen, "a guess: the children were there for half of it, and heard of the rest";
-    /// Weeks of food and fuel in the house, of what keeps.
-    LARDER_WEEKS = 3.0, "weeks", Chosen, "a guess";
-    /// Weeks more that are laid in when it is cheap, by those who can.
-    HOARD_WEEKS = 20.0, "weeks", Chosen, "a guess: from one harvest to the next spring";
-    /// Spoiling in a week at which only half as much is kept.
-    SPOILS_A_WEEK = 0.02, "share", Chosen, "a guess";
     /// Days after which one in three still asks for a good that is no longer to be had.
     FORGETS_DAYS = 60.0, "days", Chosen, "a guess: a season";
     /// Years over which those who would like to own something come round to buying it.

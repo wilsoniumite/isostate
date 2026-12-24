@@ -790,7 +790,7 @@ impl<'a> Plan<'a> {
                     if let Some(k) = w.trade { had[k.index()] += w.share * w.offers.own * self.people[t]; }
                 }
                 let mut larder = self.asks.folk.larder(self.look, id);
-                for f in &folk { for (g, n) in self.asks.folk.laid_in(self.look, &f.uses) { put(&mut larder, g, n * f.share); } }
+                for f in &folk { for (g, n) in self.asks.folk.laid_in(self.look, id, &f.uses) { put(&mut larder, g, n * f.share); } }
                 TownYear {
                     new_land: self.new_land,
                     folk,

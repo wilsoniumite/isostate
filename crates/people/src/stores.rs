@@ -27,9 +27,11 @@
 
 use crate::given::*;
 use crate::group::Group;
+use crate::kit::Kit;
 use crate::purse;
 use crate::town::{Ctx, Town};
 use base::*;
+use board::Look;
 use judging::{Costs, Lacks, Need, Of, divides, keeps_at};
 
 const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
@@ -44,14 +46,25 @@ impl Stands {
 }
 
 /// What people have heard of running short before they have lived through it. Of a hunger their parents have told them.
-fn heard(ctx: &Ctx, of: Of) -> Lacks {
+fn heard(givens: &Givens, kit: &Kit, of: Of) -> Lacks {
     match of {
-        Of::Want(w) if Some(w.index()) == ctx.kit.food => Lacks { times: 1.0 / ctx.given(&HUNGER_EVERY).max(0.1), weeks: ctx.given(&HUNGER_WEEKS), dear: ctx.given(&HUNGER_DEAR) },
-        _ => Lacks::of_anything(ctx.look.givens),
+        Of::Want(w) if Some(w.index()) == kit.food => Lacks { times: 1.0 / givens.get(&HUNGER_EVERY).max(0.1), weeks: givens.get(&HUNGER_WEEKS), dear: givens.get(&HUNGER_DEAR) },
+        _ => Lacks::of_anything(givens),
     }
 }
 
-pub(crate) fn lacks(ctx: &Ctx, g: &Group, of: Of) -> Lacks { g.lived.reckons(ctx.look.givens, of, &heard(ctx, of)) }
+pub(crate) fn lacks(ctx: &Ctx, g: &Group, of: Of) -> Lacks { g.lived.reckons(ctx.look.givens, of, &heard(ctx.look.givens, ctx.kit, of)) }
+
+/// What a week's use of a want is worth to somebody for whom it takes so large a `part` of the purse, when it costs so many
+/// times the usual.
+fn hurts(kit: &Kit, w: usize, part: f64, dear: f64) -> f64 { maths::pow(dear.max(1.0), (1.0 + (kit.wants[w].sates - 1.0) * part.clamp(0.0, 1.0)).max(0.0)) }
+
+/// Weeks' use of a good for a want that lie in a house on the first day, where people have only heard of shortages, and
+/// have what they would keep.
+pub(crate) fn at_first(look: &Look, kit: &Kit, town: TownId, good: GoodId, w: usize, part: f64, price: f64) -> f64 {
+    let lacks = heard(look.givens, kit, Of::Want(WantId::new(w)));
+    keeps_at(&lacks, hurts(kit, w, part, lacks.dear), Costs { waits: look.given(&cost::WAITING), wastes: cost::wastes(look, town, good, price) }, 1.0)
+}
 
 /// Is there anything for this want that is used up and can lie in the house?
 fn is_kept(ctx: &Ctx, w: usize) -> bool { Some(w) != ctx.kit.room && ctx.kit.wants[w].goods.iter().any(|h| { let k = &ctx.kit.goods[*h as usize]; k.lasts <= 0.0 && !k.fresh }) }
@@ -112,8 +125,7 @@ pub(crate) fn lived(ctx: &Ctx, town: &Town, g: &mut Group) {
 pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
     let bills = purse::bill(ctx, town, g);
     let all = bills.iter().sum::<f64>().max(1e-9);
-    let part = |w: usize| (bills[w] / all).clamp(0.0, 1.0);
-    let hurts = |w: usize, dear: f64| maths::pow(dear.max(1.0), (1.0 + (ctx.kit.wants[w].sates - 1.0) * part(w)).max(0.0));
+    let hurts = |w: usize, dear: f64| hurts(ctx.kit, w, bills[w] / all, dear);
     let patience = g.temper.patience().max(0.0);
     let mut needs: Vec<Need> = Vec::with_capacity(8);
     // A week without coin is a week with so much less of everything, and bread is what is missed most.
