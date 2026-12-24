@@ -37,6 +37,8 @@ type At = [f32; 3];
 pub(crate) const SEEN: u8 = 1;
 /// Tonnes of threshed corn or of hay in one rick.
 const A_RICK_T: f64 = 5.5;
+/// With fewer hectares cleared in a month nobody sees a fire.
+pub(crate) const CLEARS_HA: f32 = 0.05;
 /// Metres from the middle of a clearing to its edge.
 const CLEARING_M: f64 = 19.0;
 /// Hours that go into one drawn stump before it is out of the ground. It stands for several.
@@ -112,7 +114,10 @@ pub(crate) enum Post { Felling { tract: TractId, at: At, key: Key }, Flock { tra
 /// Gives back the clearings that the woodcutters have made, on which no tree is to be planted.
 pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut steads: Vec<Stead>, out: &mut Laid) -> Vec<Ring> {
     let mut clearings = Vec::new();
-    for (id, plan) in &scope.plans { out.order.insert(*id, plan.order()); }
+    for (id, plan) in &scope.plans {
+        out.order.insert(*id, plan.order());
+        if let Some(l) = plan.lots.iter().find(|l| l.newest && l.what == Use::Plough) { out.newest.insert(*id, l.at()); }
+    }
     if scope.size > SEEN { return clearings; }
     let side = crate::ground::side_m(scope.size);
     // Fields reach over the edge of the patch, so what stands there is looked up as well.
@@ -521,7 +526,7 @@ impl Crew<'_> {
             if !self.seen(i) { continue; }
             self.put(PieceWhat::Tree { key: Key(0), shape: facts::PlantShape::Conifer, tall: 180, hard: false, state: TreeState::Stump }, (i % 8) as u8, *at, i as f32, of);
         }
-        if cleared < 0.05 { return; }
+        if cleared < CLEARS_HA { return; }
         self.mark(0xf12e);
         // Whoever cleared a hectare in the last month was at it for all of the month.
         for (i, at) in acre.stumps.iter().rev().take((cleared * 2.0).ceil().clamp(1.0, 4.0) as usize).enumerate() {

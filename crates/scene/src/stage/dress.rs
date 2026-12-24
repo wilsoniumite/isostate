@@ -135,7 +135,7 @@ fn weather(laid: &Laid, sight: &Sight, when: When) -> Weather {
 pub(crate) fn clothes(laid: &Laid, sight: &Sight, when: When) -> Clothes {
     let mut years: Years = BTreeMap::new();
     for t in laid.cloths.iter().filter_map(|c| match c { Cloth::Plough { tract, .. } | Cloth::Meadow { tract, .. } => Some(*tract), _ => None }).chain(laid.acres.iter().map(|a| a.tract)) {
-        years.entry(t).or_insert_with(|| Year::of(sight, t, when, laid.order.get(&t)));
+        years.entry(t).or_insert_with(|| Year::of(sight, t, when, laid.order.get(&t)).map(|y| y.won(laid.newest.get(&t).copied())));
     }
     let fields: Vec<crops::Field> = laid.cloths.iter().map(|c| ink_of(sight, c, when, &years)).collect();
     // Short blades lie under the snow, and only what is tall looks out.

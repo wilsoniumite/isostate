@@ -56,9 +56,11 @@ pub(crate) struct Laid {
     pub cloths: Vec<Cloth>,
     /// By point of the ground: 1 where it goes up as the corn does, 0 where it stays.
     pub lifts: Vec<u8>,
-    /// The fields of each tract in the order in which they are worked, those fields of which this
+    /// The fields of each tract in the order in which they are worked, and the last of them that was
+    /// won from the wild; those fields of which this
     /// patch shows the hands, and the farmsteads.
     pub order: BTreeMap<TractId, [crate::fields::crops::Order; 2]>,
+    pub newest: BTreeMap<TractId, u16>,
     pub acres: Vec<crate::fields::work::Acre>,
     pub steads: Vec<crate::fields::work::Stead>,
     pub posts: Vec<crate::fields::work::Post>,
@@ -97,6 +99,7 @@ impl Laid {
             cloths: Vec::new(),
             lifts: Vec::new(),
             order: BTreeMap::new(),
+            newest: BTreeMap::new(),
             acres: Vec::new(),
             steads: Vec::new(),
             posts: Vec::new(),

@@ -125,6 +125,8 @@ pub(crate) struct Year<'a> {
     left: Vec<Left>,
     /// The part of the ploughland that is sown.
     sown: f64,
+    /// A field that is only now being cleared: nothing stands on it yet.
+    raw: Option<u16>,
 }
 
 /// What stood somewhere before, and the day of the year from which on it was brought in.
@@ -267,14 +269,18 @@ impl<'a> Year<'a> {
                 Some(crop)
             })
             .collect();
-        Some(Year { line, day, began, crops, now, has, last, left, sown: sown / there })
+        Some(Year { line, day, began, crops, now, has, last, left, sown: sown / there, raw: None })
     }
+
+    /// Tells which field was won last. While its trees are being burnt it bears nothing.
+    pub fn won(self, place: Option<u16>) -> Year<'a> { Year { raw: place.filter(|_| self.line.cleared >= super::work::CLEARS_HA), ..self } }
 
     /// One of the crops of its line as it stands on the day that is drawn.
     pub fn state(&self, crop: usize) -> Option<&Standing> { self.crops.get(crop)?.as_ref().map(|c| &c.of) }
 
     /// Where the work stands on a field under the plough.
     pub fn plough(&self, place: u16) -> Option<Here> {
+        if self.raw == Some(place) { return None; }
         let i = self.has[self.now.at(place)?].0?;
         self.crops[i].as_ref().map(|c| c.here(i, place))
     }
@@ -286,6 +292,7 @@ impl<'a> Year<'a> {
     /// What it looks like so far across it (0 to 1, the way the work goes).
     pub fn ploughland(&self, place: u16, within: f64) -> Field {
         let at = place as f64 / 65535.0;
+        if self.raw == Some(place) { return Field::flat(GroundInk::Fallow); }
         let Some((here, c)) = self.plough(place).and_then(|h| Some((h, self.crops[h.crop].as_ref()?))) else {
             // It rests this year. What nobody means to sow at all has grass on it before long.
             let kept = (at * 13.7).rem_euclid(1.0) * (1.0 - self.sown);
