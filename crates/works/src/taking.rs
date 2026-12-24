@@ -405,6 +405,17 @@ pub fn gone_over(look: &Look, town: TownId, ideas: &[IdeaId], old: Option<f64>, 
     cost::share_after(look.givens, cost::pace(look, Some(town), &look.facts.ideas[idea].branch, gain), years)
 }
 
+/// Of some shops of the old country that are counted together, or of a works by itself, the share that
+/// has taken to a kind of machine by the first day.
+pub fn at_first(look: &Look, town: TownId, who: Key, shops: u32, idea: IdeaId) -> f64 {
+    let Some(years) = cost::had_for(look, idea, town) else { return 0.0 };
+    let i = &look.facts.ideas[idea];
+    let share = cost::share_after(look.givens, cost::usual_pace(look, Some(town), &i.branch), years);
+    let n = shops.max(1) as f64;
+    let luck = look.chance.who(who).why("has a machine on the first day").who(i.key).unit();
+    ((share * n + luck).floor() / n).min(1.0)
+}
+
 // ---------------------------------------------------------------- founders
 
 /// What a founder has not given a thought, of all that is new in his town. He has no plant that
