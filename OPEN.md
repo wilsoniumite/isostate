@@ -445,9 +445,14 @@ well:
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1800, 1850, 1900, 1950
 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
-* Nothing stops and the books balance. After a month a tenth of the works stand still, after three months a third
-  in 1800 and two thirds in 1990, and three to four asks in five are in vain. In 1750 it is a third as well. Nobody
-  is hired on the first evening, and what works make for other works waits for these to begin.
+* The world does not stop and the books balance, but its works do. After a month a tenth of them do less than a
+  tenth of what they could; after three months four in ten in 1800 and 1850, seven in ten in 1900 and nine in ten in
+  1950 and 1990 (in 1750 more than a third). Nobody is hired on the first evening, and what works make for other works
+  waits for these to begin. The later the year, the more a works needs from others.
+* Seen in 1950: five post offices with petrol, paper and hands did nothing for three months, because each wanted
+  five megawatt hours at 0.011 pounds and the power station asked 0.024. That is a tenth of a pound against 180 that
+  the post would have brought. A works offers for each thing by its weight in the bill (treaty 31), so it stands still for
+  the smallest of them. And the power station asks four times the price of the plan as long as it runs at a quarter.
 * Those who own live for 85 to 94 of 100 pounds of their income in rooms of their own houses (`people/usual.rs`, the rent
   of owners). That calls for no work, so the plan of a rich country leaves many hands idle.
 * Loans, the banks' own coin and the purses of councils and the state are those of 1750 or nothing. Companies that
