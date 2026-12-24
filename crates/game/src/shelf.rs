@@ -178,7 +178,7 @@ impl Shelf {
             sheet.played = sheet.histories.first().map(|h| h.id).ok_or_else(|| Unreadable("it has no first history".to_string()))?;
             sheet.left.clear();
             sheet.compared_since = None;
-            (front.day, front.people) = (Day::FIRST, 0);
+            (front.day, front.people) = (sheet.beginning.first_day(), 0);
             body = to_bytes(&sheet);
         }
         let to = self.room_for(&front.name);

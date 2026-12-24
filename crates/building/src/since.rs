@@ -23,14 +23,14 @@ use books::BookAct;
 use facts::Medium;
 use market::Habit;
 use rayon::prelude::*;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 /// Years between two looks.
 const STEP: i32 = 10;
 /// So many rounds of asking and answering a way may take until it lies there.
 const PATIENT: usize = 14;
 /// Lines that are drawn up in one round.
-const DRAWN: usize = 12;
+const DRAWN: usize = 8;
 
 /// What is known of the years before, and how far they have been gone through.
 pub struct Since {
@@ -50,14 +50,15 @@ pub struct Since {
     pub year: i32,
     until: i32,
     waited: usize,
-    /// What was drawn up in this step and found not to be worth it.
-    tried: BTreeSet<(TownId, TownId, WayKindId)>,
+    /// What was drawn up and found not to be worth it, and what it had been hoped to bring by the pencil.
+    /// It is drawn again when that has become a good deal more.
+    tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
     done: bool,
 }
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeSet::new(), done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), done: false }
     }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
@@ -65,7 +66,6 @@ impl Since {
     fn knew(&self, ideas: &[IdeaId]) -> bool { ideas.iter().all(|i| self.ideas.get(*i).copied().flatten().is_some_and(|y| y <= self.year)) }
     /// Goes on to the next step. False when there is none.
     fn next(&mut self) -> bool {
-        self.tried.clear();
         self.waited = 0;
         if self.year >= self.until { return false; }
         self.year = (self.year + STEP).min(self.until);
@@ -134,23 +134,22 @@ impl Building {
             .near
             .iter()
             .flat_map(|(a, b)| kinds.iter().map(move |k| (*a, *b, *k)))
-            .filter(|x| !since.tried.contains(x))
             .filter_map(|(a, b, k)| Some((a, b, k, payer(k)?)))
             .filter(|(a, b, k, _)| roads::known_kinds(look, *a).iter().any(|x| x.0 == *k) && !self.has_one(look, *k, *a, *b))
             .collect();
         // First with a pencil, and the best of those are drawn up.
         let mut scored: Vec<(f64, usize)> = ideas.par_iter().enumerate().map(|(n, (a, b, k, payer))| (self.pencilled(look, *k, [*a, *b], payer), n)).collect();
         let least = look.given(&given::PENCIL);
-        for (score, n) in &scored { if *score <= least { since.tried.insert((ideas[*n].0, ideas[*n].1, ideas[*n].2)); } }
-        scored.retain(|s| s.0 > least);
+        let key = |n: usize| (ideas[n].0, ideas[n].1, ideas[n].2);
+        scored.retain(|(score, n)| *score > least && since.tried.get(&key(*n)).is_none_or(|hoped| *score > hoped * look.given(&given::MORE_GOES)));
         scored.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
         scored.truncate(DRAWN);
         let drawn: Vec<(usize, Option<(f64, Leg)>)> = scored.par_iter().with_max_len(1).map(|(_, n)| { let (a, b, k, payer) = &ideas[*n]; (*n, leg_of_old(self, look, *k, [*a, *b], payer)) }).collect();
         let mut out: Vec<(f64, Payer, Leg)> = Vec::new();
-        for (n, leg) in drawn {
+        for ((n, leg), (score, _)) in drawn.into_iter().zip(&scored) {
             match leg {
                 Some((gain, leg)) => out.push((gain, ideas[n].3, leg)),
-                None => { since.tried.insert((ideas[n].0, ideas[n].1, ideas[n].2)); }
+                None => { since.tried.insert(key(n), *score); }
             }
         }
         out.sort_by(|x, y| y.0.total_cmp(&x.0));
@@ -160,6 +159,8 @@ impl Building {
         for (_, payer, leg) in out {
             if leg.towns.iter().any(|t| busy.contains(t)) { continue; }
             busy.extend(leg.towns);
+            // Whether it comes to lie there or not, nobody lays the same twice.
+            since.tried.insert((leg.towns[0], leg.towns[1], leg.line.kind), f64::INFINITY);
             lays.push((payer, leg));
         }
         lays

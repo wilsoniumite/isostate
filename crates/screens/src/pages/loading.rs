@@ -149,7 +149,10 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let name = if coming.name.is_empty() { st.w("loading.game") } else { coming.name.clone() };
     let mut kids = vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)];
     // A new game takes some minutes to be ready, and whoever waits wants to know for what.
-    if coming.plays { kids.push(faint(st.say(&Said::new("loading.why").with(Arg::Number(f64::from(board::Beginning::default().years_before), Unit::Count))))); }
+    if coming.plays {
+        let begins = coming.run.as_ref().map(|r| r.game.beginning.clone()).unwrap_or_default();
+        kids.push(faint(st.say(&if begins.is_later() { Said::new("loading.why.later").with(Arg::Year(begins.year)) } else { Said::new("loading.why").with(Arg::Number(f64::from(begins.years_before), Unit::Count)) })));
+    }
     let k = st.settings.text.max(1.0);
     let mut at = st.middle(460.0 * k.sqrt(), (if coming.plays { 148.0 } else { 104.0 }) * k);
     at.y = st.size[1] - at.h - 24.0;

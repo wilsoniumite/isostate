@@ -170,15 +170,15 @@ impl Cellar {
     }
 
     /// The latest state on the way of a history that is not later than a day, with the
-    /// record that belongs to it. None if the history has to be begun from the beginning.
-    pub fn start(&self, root: u64, history: &History, by: Day, told: &[Told]) -> Option<Start> {
+    /// record that belongs to it. `first` is the first day of the game. None if the history has to be begun from the beginning.
+    pub fn start(&self, root: u64, first: Day, history: &History, by: Day, told: &[Told]) -> Option<Start> {
         self.settle();
         let mut labels: Vec<Label> = self.heap.labels();
         labels.retain(|l| l.what != What::Record && l.lived <= by && l.course == history.course(root, l.lived));
         labels.sort_by_key(|l| Reverse((l.lived, l.what)));
         labels.dedup_by_key(|l| l.lived);
         let found = labels.iter().find_map(|l| {
-            let record = self.record(root, l, told)?;
+            let record = self.record(root, first, l, told)?;
             let world = self.world(l).ok()?;
             Some(Start { world, record, lived: l.lived })
         });
@@ -197,8 +197,8 @@ impl Cellar {
 
     /// What had happened until a state: cut from the record of any history that passed
     /// through it, at hand or on disc.
-    fn record(&self, root: u64, state: &Label, told: &[Told]) -> Option<Record> {
-        if state.lived < Day::FIRST { return Some(Record::default()); }
+    fn record(&self, root: u64, first: Day, state: &Label, told: &[Told]) -> Option<Record> {
+        if state.lived < first { return Some(Record::default()); }
         let passes = |h: &History| h.course(root, state.lived) == state.course;
         if let Some(t) = told.iter().find(|t| t.until >= state.lived && passes(&t.history)) { return Some(t.record.until(state.lived)); }
         let labels = self.heap.labels();

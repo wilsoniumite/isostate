@@ -17,7 +17,7 @@ use ui::{El, Place, TextLook};
 /// The first game somebody has, in its first years.
 pub(crate) fn shown(c: &Ctx) -> bool {
     const YEARS: i32 = 6;
-    let first = c.st.games.len() <= 1 && c.day() - Day::FIRST < YEARS * calendar::DAYS_IN_YEAR;
+    let first = c.st.games.len() <= 1 && c.day() - c.run.game.beginning.first_day() < YEARS * calendar::DAYS_IN_YEAR;
     first && c.run.side.is_none() && c.run.surprise.is_none() && c.st.put("questions") != "closed"
 }
 

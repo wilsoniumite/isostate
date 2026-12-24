@@ -153,6 +153,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     told.next(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
     if beginning.is_later() {
+        world.date_the_fields(&opening);
         told.next(Said::new("world.begin.ways"), OPENING + (LIVING - OPENING) * 0.4)?;
         world.lay_ways_since(&opening);
     }
@@ -402,6 +403,17 @@ impl World {
         let each = self.givens.get(&cost::YEAR_HOURS) / self.givens.get(&towns::HEADS_A_HAND);
         let digs = |y: &board::TownYear| y.work.iter().filter(|w| matches!(w.place, board::WorkPlace::Pit { .. })).map(|w| w.runs * w.hours.iter().map(|h| h.1).sum::<f64>()).sum::<f64>() / each.max(1.0);
         (1.0 - country, opening.year.iter().map(digs).collect())
+    }
+
+    /// Fields, meadows and woods have been held since somebody took them up, and not since last night.
+    fn date_the_fields(&mut self, opening: &Opening) {
+        let mut since: Vec<Option<Day>> = vec![None; self.land.tracts.len()];
+        for t in &opening.old_country { since[t.index()] = Some(Day::FIRST - 1); }
+        for (t, year) in &opening.past.settled { since[t.index()] = Some(Day::of(*year, Month(3), 1)); }
+        for (id, t) in self.land.tracts.iter_mut() {
+            let Some(day) = since[id.index()] else { continue };
+            for h in t.held.iter_mut().filter(|h| h.since == self.day && matches!(h.what, land::Use::Plough | land::Use::Meadow | land::Use::Pasture | land::Use::Orchard | land::Use::Wood | land::Use::Common)) { h.since = day; }
+        }
     }
 
     /// What each town keeps for everybody, and its streets with the ground for that among them.

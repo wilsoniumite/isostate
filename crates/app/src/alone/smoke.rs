@@ -36,6 +36,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "a region begins in 1900 and lives", run: later },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
@@ -265,6 +266,27 @@ fn lives(start: Start) -> Result<String, String> {
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// A country of a later year: its ideas, towns and ways are reckoned and not lived, and it goes on
+/// from there like any other. What was made for a day after its first is put away and goes on the same.
+fn later() -> Result<String, String> {
+    const YEAR: i32 = 1900;
+    let mut setup = common()?.starting(Start::HalfSettled);
+    setup.beginning.year = YEAR;
+    let mut world = begun(&setup)?;
+    if world.today() + 1 != Day::of(YEAR, Month(0), 1) { return Err(format!("it stands on {}", written(world.today()))); }
+    let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
+    if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
+    if let Some((_, i)) = setup.facts.ideas.iter().find(|(id, i)| i.year > YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))) { return Err(format!("{} of {} is known", i.name, i.year)); }
+    let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
+    let ideas = known(&world);
+    live(&mut world, DAYS / 3, &setup)?;
+    let mut again = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
+    live(&mut world, 3, &setup)?;
+    live(&mut again, 3, &setup)?;
+    alike(&world, &again)?;
+    Ok(format!("{} towns, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 fn ways_by_hand() -> Result<String, String> {

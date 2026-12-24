@@ -79,6 +79,8 @@ pub struct Past {
     pub ages: Vec<f64>,
     /// The part of the children that parents expect to live.
     pub lives: f64,
+    /// Land beyond the old country that was taken up since, and in which year.
+    pub settled: Vec<(TractId, i32)>,
     /// Years at school of the grown, by the laws under which they were children.
     pub schooled: f64,
     /// Beds of ore that show nowhere and were bored into, and the year of it.

@@ -19,7 +19,7 @@ use ui::{El, Graph, GraphLine, Place, Shade, TextLook, Tick};
 pub(crate) fn foot(c: &Ctx, at: Rect) -> Place<Act> {
     let run = c.run;
     let present = run.standing.day;
-    let first = c.record.first().unwrap_or(Day::FIRST).min(Day::FIRST);
+    let first = c.record.first().unwrap_or(run.game.beginning.first_day()).min(run.game.beginning.first_day());
     // Nothing assumes a last day: a game that goes on after 2050 gets more line.
     let last = super::last_day().max(present + 10 * calendar::DAYS_IN_YEAR);
     let shown = run.pulled.unwrap_or_else(|| year_of(run.day()));

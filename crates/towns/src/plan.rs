@@ -332,7 +332,9 @@ pub(crate) fn later(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, op
     let chance = chance.why("the old country");
     let full = opening.beginning.full.max(0.05);
     let far = (opening.beginning.as_of() - calendar::FIRST_YEAR) as f64 * g.get(&FRONTIER_KM);
-    let mut new: Vec<TractId> = beyond(land, opening).into_iter().take_while(|b| b.1 as f64 <= far).map(|b| b.0).collect();
+    let taken: Vec<(TractId, f32)> = beyond(land, opening).into_iter().take_while(|b| b.1 as f64 <= far).collect();
+    opening.past.settled = taken.iter().map(|(t, km)| (*t, calendar::FIRST_YEAR + (*km as f64 / g.get(&FRONTIER_KM).max(1e-6)).ceil() as i32)).collect();
+    let mut new: Vec<TractId> = taken.into_iter().map(|b| b.0).collect();
     if new.is_empty() { return; }
     new.sort_unstable();
     // They found markets by the same sum as those who came before them.

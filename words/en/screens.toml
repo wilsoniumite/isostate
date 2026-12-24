@@ -52,6 +52,7 @@
 
 "loading.begins" = "Opening the region"
 "loading.why" = "{0} years are lived before the first day, so that barns are filled, debts are old and people know their trades. It takes some minutes, and only once."
+"loading.why.later" = "The years before {0} are reckoned and not lived, so this country is a guess. It takes some minutes, and only once."
 "loading.down" = "Down to the ground"
 "loading.game" = "A game"
 
@@ -376,6 +377,10 @@
 "begin.new_land" = "New land"
 "begin.new_land.short" = "One landing, and settlers"
 "tip.begin.new_land" = "Nobody lives here yet but a few at the landing. More come by sea."
+"begin.year" = "Begins in"
+"tip.begin.year" = "The first of January of any year from 1750 to 2020. A later country has its ideas, towns, works, railways and laws as the rules of the game would have brought them about by then."
+"begin.year.first" = "The years from here on are lived one after another."
+"begin.year.guess" = "Nobody has lived the years before this one: how the country stands is a guess, and the honest history is the one you live from here."
 "begin.full" = "People"
 "tip.begin.full" = "How full of people the settled part is, beside England in 1750. The mark is England."
 "begin.settlers" = "Settlers by sea"
@@ -392,7 +397,7 @@
 "begin.rules.own" = "The game's own"
 "begin.rules.changed" = "{0} changed"
 "begin.go" = "Begin"
-"tip.begin.go" = "The region lives some years unseen, until prices and stores have settled. Then it is 1750."
+"tip.begin.go" = "The region lives some years unseen, until prices and stores have settled. Then your first day comes. A later country than that of 1750 begins at once."
 
 # ------------------------------------------------------------------ surprise me
 
