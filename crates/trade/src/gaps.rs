@@ -19,8 +19,10 @@ use market::Habit;
 pub enum Says {
     /// He has some lying where it is cheap, and it goes on the next cart; or a cart went lately.
     Sends,
-    /// He would begin to deal in it when he next looks round.
+    /// He would begin to deal in it when he next looks round, or to fetch it from there as well.
     Begins,
+    /// He sells some there already, and would send more from when he next looks round.
+    Grows,
     /// He has three better things to begin.
     Busy,
     /// He has as much there, or on the road, as he sells there in some weeks.
@@ -223,25 +225,26 @@ impl House {
         let ware = look.facts.ware(Ware::Good(b.good));
         let (here, there) = (line(look, b.from, ware), line(look, b.to, ware));
         let shelf = |d: Option<usize>| d.and_then(|d| self.find(b.good, d as u8).ok());
-        let Some(sells) = shelf(to).filter(|s| self.shelves[*s].sells > 0.0) else {
-            // He does not bring it there yet.
+        let looks = || match self.gap(look, common, b.good, b.from, &here, b.to, &there) {
+            Err(why) => Err(why),
+            Ok(g) => {
+                let (worth, coin) = self.first_weeks(&g, self.lays_out(look) / look.given(&STARTS).max(1.0), look, common);
+                Err(if worth >= 1.0 && coin < 0.1 { Says::NoCoin } else if worth * coin < 1.0 { Says::TooLittle } else { return Ok(()) })
+            }
+        };
+        let dealing = shelf(to).filter(|s| self.shelves[*s].sells > 0.0).zip(shelf(from).filter(|s| self.shelves[*s].buys));
+        let Some((sells, buys)) = dealing else {
+            // He does not bring it from there yet.
             if !self.families.iter().any(|f| common.families.get(*f as usize).is_some_and(|f| f.goods.contains(&b.good))) { return Says::OtherTrade; }
             if !neighbours(common, look, home).contains(&other) { return Says::LooksElsewhere; }
-            return match self.gap(look, common, b.good, b.from, &here, b.to, &there) {
-                Err(why) => why,
-                Ok(g) => {
-                    let (worth, coin) = self.first_weeks(&g, look, common);
-                    if worth >= 1.0 && coin < 0.1 { Says::NoCoin } else if worth * coin < 1.0 { Says::TooLittle } else { Says::Begins }
-                }
-            };
+            return looks().map_or_else(|why| why, |_| Says::Begins);
         };
         let (Some(f), Some(t)) = (from, to) else { return Says::NoDesk };
         if self.desks[f].open().is_none() || self.desks[t].open().is_none() { return Says::NoDesk }
         let Some(way) = common.way(look, b.from, b.to, b.good) else { return Says::NoWay };
         if way.waits > look.given(&CLEARS_DAYS) { return Says::WaitsForCarter; }
         let Some(p) = self.pull(sells, b.from, look, common) else { return Says::NoWay };
-        if p.lacks <= 0.5 * p.lot || p.lacks <= 0.0 { return Says::ShelfFull; }
-        let Some(buys) = shelf(from) else { return Says::NoDesk };
+        if p.lacks <= 0.5 * p.lot || p.lacks <= 0.0 { return looks().map_or_else(|why| if why == Says::OthersAtIt { why } else { Says::ShelfFull }, |_| Says::Grows); }
         let s = &self.shelves[buys];
         let Some(costs) = here.price.or(here.next).map(Price::to_f64) else { return Says::NoneOffered };
         if self.lies(look, buys) > 0.0 && p.top > 0.0 { return Says::Sends; }

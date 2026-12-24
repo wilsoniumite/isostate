@@ -45,7 +45,7 @@ up which answer keeps the most worth from moving.
 };
 
 /// In words, and in the order in which they are printed.
-const SAYS: [(Says, &str); 17] = [
+const SAYS: [(Says, &str); 18] = [
     (Says::OtherTrade, "nobody with a desk there deals in it"),
     (Says::LooksElsewhere, "whoever deals in it does not look at that town"),
     (Says::ShelfFull, "has as much there or on the road as he sells there"),
@@ -54,7 +54,8 @@ const SAYS: [(Says, &str); 17] = [
     (Says::WaitsForCarter, "waits for a carter"),
     (Says::Outbid, "bids for it and gets none"),
     (Says::Sends, "is sending some"),
-    (Says::Begins, "will begin when he next looks round"),
+    (Says::Begins, "will begin to fetch it there when he next looks round"),
+    (Says::Grows, "will send more when he next looks round"),
     (Says::Busy, "has better things to begin"),
     (Says::OthersAtIt, "others have enough on the road"),
     (Says::TooLittle, "his part would not pay for the waybill"),
