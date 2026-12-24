@@ -308,13 +308,18 @@ What each mender said of their own work, before anything had been run. Check in 
 * Merchants mean to lay in 5 to 13 weeks before a winter, and what really lies on their shelves hardly follows it: more
   than that lies there unsold in most towns all the year. Families and farms lay nothing in.
 * Lakes and the sea freeze by the weather for boats, and by a monthly rule in the picture.
-* The one who looks for a line does not know what piers in deep water add, so a line may cross where another place would
-  have been cheaper. The bridge is chosen afterwards.
+* Whoever looks for a line reckons with the depth of the water under a bridge and not with how wide it is, since he does
+  not know that before he is across. Over a deep bay he may still lay a bridge of miles: on planet 7, region 48,20, the
+  state has a road of 8.5 kilometres in 1930 of which 5.8 hang over the sea beside the coast (it would have paid, by the
+  loads of the first day).
 * A ditch that nobody scours and a mill that nobody minds cost hours, and where the hours are lacking no harvest suffers.
 * The fuel of a pump house is that of a farm's engine for the same hours, which is too little.
-* A village has a well or has none. It does not run dry, and how many houses draw from it is asked once.
+* A village has a well or has none. It does not run dry, and how many houses draw from it is asked once. On new land one
+  takes three years or more to be finished, for want of stone, rope and hands like everything that is built there.
 * What springs give a town (`WELLS_M3_S`) is the same everywhere, in a desert and on chalk.
-* A lake of a town lets down the same all through the dry months and is never found empty.
+* A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
+  one by itself: from 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
+  saved for the school first that the law asks for. The rules have run by hand (smoke test).
 * Buses are not drawn in the streets. A car park is wanted by the number of cars that homes own: in 1970, in the small region of
   planet 7, that was less than one in the whole country (people start without any, and none is for sale), so none is laid.
 * A town's bus lines come and go with the month in which they are counted, and nobody mourns them.

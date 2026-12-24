@@ -43,17 +43,16 @@ pub(crate) fn way(town: &Town, plan: &LinePlan) -> Option<Bill> {
         let high = piece.high_m.max(0.0) as f64;
         let over = |build: Option<BuildId>| Ladder::of(town, build?).bill(high, metres, town);
         let one = match piece.what {
-            PieceWhat::Bridge if piece.by.is_some() || !kind.wider.is_empty() => {
+            PieceWhat::Bridge if piece.by.or(kind.bridge).is_some() => {
                 let by = piece.by.or_else(|| spans(town, kind, metres, high)).or(kind.bridge)?;
                 let mut one = over(Some(by))?;
-                let wet = piers_in_water(town, by, metres);
+                let wet = piers_in_water(town, by, metres, high);
                 one.coin += wet;
                 if let Some(labourer) = town.facts().trade("labourer") { let hour = town.wage(labourer); if hour > 0.0 { one.hours.push((labourer, wet / hour)); } }
                 one
             }
             PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Ford => continue,
-            PieceWhat::Bridge => over(kind.bridge.or(kind.viaduct))?,
-            PieceWhat::Viaduct => over(kind.viaduct.or(kind.bridge))?,
+            PieceWhat::Bridge | PieceWhat::Viaduct => over(kind.viaduct.or(kind.bridge))?,
             PieceWhat::Tunnel => {
                 let dug = Dug::of(&town.look, metres, high);
                 let mut one = Ladder::of(town, kind.tunnel?).bill(high, metres + dug.shafts, town)?;
@@ -94,22 +93,31 @@ fn spans(town: &Town, kind: &facts::WayKind, metres: f64, high_m: f64) -> Option
         .filter(|b| town.knows(&all[*b].knows) && (Some(*b) == kind.bridge || metres >= all[*b].sizes[0]))
         .filter_map(|b| {
             let bill = Ladder::of(town, b).bill(high_m, metres, town)?;
-            Some((bill.coin + piers_in_water(town, b, metres), b))
+            Some((bill.coin + piers_in_water(town, b, metres, high_m), b))
         })
         .filter(|b| b.0.is_finite())
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|b| b.1)
 }
 
-/// Pounds for what the piers of a bridge take because they stand in water: dams of clay and piles round each
-/// of them, and pumps by day and night while its foot is laid. By how deep a river so wide is.
-fn piers_in_water(town: &Town, bridge: BuildId, metres: f64) -> f64 {
-    let look = &town.look;
+/// Metres of water under a bridge so long and so high over the bed. A river is as deep as rivers of its width
+/// are. In a lake or a sea the bed lies as deep as it lies, and the bridge has to come up from there.
+fn deep_under(look: &Look, metres: f64, high_m: f64) -> f64 {
+    let river = look.given(&DEEP_BY_WIDTH) * maths::pow(metres.max(1.0), 0.8);
+    river.min(high_m.max(1.0)).max(high_m - look.given(&BRIDGE_M))
+}
+
+/// The same for all the piers of a bridge.
+fn piers_in_water(town: &Town, bridge: BuildId, metres: f64, high_m: f64) -> f64 {
     let span = town.facts().builds[bridge].span_m;
-    if span <= 0.0 { return 0.0; }
-    let deep = look.given(&DEEP_BY_WIDTH) * maths::pow(metres.max(1.0), 0.8);
-    let piers = (metres / span - 1.0).max(0.0);
-    piers * look.given(&PIER_WET_HOURS) * deep * deep * town.facts().trade("labourer").map_or(0.0, |t| town.wage(t))
+    if span > 0.0 { (metres / span - 1.0).max(0.0) * pier_in_water(town, bridge, deep_under(&town.look, metres, high_m)) } else { 0.0 }
+}
+
+/// Pounds for what a pier of a bridge takes because it stands in water: a dam of clay and piles round it, and
+/// pumps by day and night while its foot is laid.
+fn pier_in_water(town: &Town, bridge: BuildId, deep: f64) -> f64 {
+    if town.facts().builds[bridge].span_m <= 0.0 { return 0.0; }
+    town.look.given(&PIER_WET_HOURS) * deep * deep * town.facts().trade("labourer").map_or(0.0, |t| town.wage(t))
 }
 
 /// How a tunnel is dug: from its two mouths, and from the foot of every shaft both ways, all of
@@ -192,6 +200,8 @@ pub struct Prices<'a> {
 
 enum Over {
     Metre(Ladder),
+    /// The bridges that serve, and pounds for a metre of each with its piers in a metre of water.
+    Bridge(Vec<(Ladder, f64)>),
     /// Pounds for a metre, and months that one gang takes for it.
     Tunnel(f64, f64),
     /// Pounds for a lock of size 1.
@@ -217,14 +227,13 @@ impl<'a> Prices<'a> {
                 .collect();
             let mut over = BTreeMap::new();
             for kind in facts.way_kinds.rows() {
-                for build in [kind.bridge, kind.viaduct].into_iter().flatten() {
-                    over.entry(build).or_insert_with(|| Over::Metre(Ladder::of(t, build)));
-                }
-                // Where nobody can build the usual one yet, a longer one may do.
-                if let Some(usual) = kind.bridge.filter(|b| !t.knows(&facts.builds[*b].knows))
-                    && let Some(other) = kind.wider.iter().find(|b| t.knows(&facts.builds[**b].knows))
-                {
-                    over.insert(usual, Over::Metre(Ladder::of(t, *other)));
+                if let Some(v) = kind.viaduct { over.entry(v).or_insert_with(|| Over::Metre(Ladder::of(t, v))); }
+                // How wide the water is nobody knows before the line is found, but how deep it is under it. Over
+                // a deep bay the great bridges are the cheapest, and it is mostly cheaper still to go round.
+                if let Some(usual) = kind.bridge {
+                    let serve = [usual].into_iter().chain(kind.wider.iter().copied()).filter(|b| t.knows(&facts.builds[*b].knows));
+                    let all = serve.map(|b| (Ladder::of(t, b), pier_in_water(t, b, 1.0) / facts.builds[b].span_m.max(1.0)));
+                    match over.entry(usual).or_insert_with(|| Over::Bridge(Vec::new())) { Over::Bridge(list) => list.extend(all), other => *other = Over::Bridge(all.collect()) }
                 }
                 if let Some(tunnel) = kind.tunnel {
                     over.entry(tunnel).or_insert_with(|| {
@@ -290,6 +299,12 @@ impl LinePrices for Prices<'_> {
         match self.over.get(&build) {
             None => NEVER,
             Some(Over::Metre(ladder)) => ladder.at(if high_m > 0.0 { high_m } else { self.look.given(&BRIDGE_M) }),
+            Some(Over::Bridge(list)) => {
+                let usual = self.look.given(&BRIDGE_M);
+                let high = if high_m > 0.0 { high_m } else { usual };
+                let deep = (high - usual).max(0.0);
+                list.iter().map(|(ladder, wet)| ladder.at(high) + wet * deep * deep).fold(NEVER, f64::min)
+            }
             // Whoever is still digging under the mountain waits for the whole line, so a long
             // stretch without a shaft is dear by its time and not by its hours.
             Some(Over::Tunnel(metre, months)) => {
