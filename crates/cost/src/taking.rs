@@ -35,9 +35,12 @@ impl Gain {
 }
 
 /// How steep the S is, a year: from a tenth of the users to nine tenths takes 4.4 years divided by
-/// this. Nought where it does not pay. `branch` is that of the idea: print, posts and schools carry
-/// some kinds of news faster than others.
-pub fn pace(look: &Look, town: Option<TownId>, branch: &str, gain: Gain) -> f64 { pace_with(look.givens, look.board.effects.times(town, "idea.spread", Some(branch)), gain) }
+/// this. Nought where it does not pay. It goes by how fast word gets about in the town (`Board::word`):
+/// by letters, papers and whatever else people hear one another with. `branch` is that of the idea: schools
+/// carry some kinds of it further than others.
+pub fn pace(look: &Look, town: Option<TownId>, branch: &str, gain: Gain) -> f64 { pace_with(look.givens, news(look, town, branch), gain) }
+
+fn news(look: &Look, town: Option<TownId>, branch: &str) -> f64 { look.board.word(town) * look.board.effects.times(town, "idea.spread", Some(branch)) }
 
 /// The same by the rule alone, for whoever has no board: `news` is how much faster word gets about
 /// than in 1750.
@@ -54,7 +57,7 @@ pub fn pace_with(givens: &Givens, news: f64, gain: Gain) -> f64 {
 }
 
 /// The same where nobody can say what there is to gain: a cure, a way of keeping books.
-pub fn usual_pace(look: &Look, town: Option<TownId>, branch: &str) -> f64 { look.given(&TAKES_UP) * look.board.effects.times(town, "idea.spread", Some(branch)) }
+pub fn usual_pace(look: &Look, town: Option<TownId>, branch: &str) -> f64 { look.given(&TAKES_UP) * news(look, town, branch) }
 
 /// Has somebody who is not bound to any old plant given an idea a thought by now, of those that his
 /// town knows? He has had all the years since the first there had it. `who` is his luck for life:

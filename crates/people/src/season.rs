@@ -77,7 +77,7 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
         // What an hour of theirs brings at home, on the field or at the bench, or in rest.
         let here = f64::max(working::rest(town.times.rest, g), g.own.hour as f64);
         for h in &town.heard {
-            let (id, Some(walks), Some(f)) = (h.town, h.walks.map(f64::from), ctx.faces.get(h.town.index())) else { continue };
+            let (id, Some(walks), Some(f)) = (h.town, h.walks.map(f64::from), ctx.heard(town.id, g.kind.lives, h.town)) else { continue };
             let (short, pays) = (f.short.get(t.index()).copied().unwrap_or(0.0), f.hour.get(t.index()).copied().unwrap_or(0.0));
             if !f.alive || short < town.times.day_hours || walks > ctx.given(&WALKS_TO_WORK) { continue; }
             let gain = pays * (1.0 - gives_up) - here;

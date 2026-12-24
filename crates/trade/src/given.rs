@@ -17,8 +17,8 @@ base::givens! { pub GIVENS:
     /// spending even. Below the truth for most goods, on purpose of the merchant and not of
     /// the game: a cart on the road cannot be called back, and the rest can go next week.
     BEND = 0.5, "ratio", Chosen, "a guess between bread (Davenant 1699: a tenth less grain, three tenths dearer) and cloth";
-    /// Weeks of sales kept on a shelf against surprises.
-    SAFETY = 2.0, "weeks", Chosen, "a guess; ideas such as the telegraph lower it (`stores.weeks`)";
+    /// Weeks of sales kept on a shelf against surprises, beside those until a letter is there and a cart has come.
+    SAFETY = 2.0, "weeks", Chosen, "a guess; ways of keeping stock such as the bar code lower it (`stores.weeks`)";
     /// Hours of writing, weighing and waiting that each consignment takes, however small.
     LOT_HOURS = 3.0, "hours", Chosen, "a guess: a waybill, a letter, an entry at both ends, an hour at the gate";
     /// Cubic metres of goods that go into one room.

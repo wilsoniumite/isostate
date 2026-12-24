@@ -186,6 +186,19 @@ fn pace(facts: &Catalogue, g: &Givens, past: &Past, year: i32) -> f64 {
     rides.fold(g.get(&ON_FOOT), f64::max)
 }
 
+/// Hours a year in which somebody heard others by letters, papers and sets.
+const NEWS_THEN: [(i32, f64); 6] = [(1750, 10.0), (1850, 80.0), (1900, 400.0), (1950, 750.0), (2000, 1200.0), (2020, 2200.0)];
+
+/// From memory of Britain, turned into hours as the facts have them (three for a letter, thirty for a kilogram of paper to read):
+/// a letter a head or less in 1750, thirteen in 1850 and sixty in 1900; a pound or two of newspapers in 1850 and seven
+/// kilograms in 1900; then wireless, television and the net. Between those years by ratio.
+fn news_then(year: i32) -> f64 {
+    let n = NEWS_THEN.iter().rposition(|x| x.0 <= year).unwrap_or(0);
+    let Some(next) = NEWS_THEN.get(n + 1) else { return NEWS_THEN[n].1 };
+    let (from, much) = NEWS_THEN[n];
+    much * maths::pow(next.1 / much, (year - from).max(0) as f64 / (next.0 - from) as f64)
+}
+
 impl Knowing {
     /// Which town knows what, and how well: each idea begins in one of them, and the others hear of it
     /// from those that know it.
@@ -197,6 +210,7 @@ impl Knowing {
         let luck = look.chance.why("how ideas went about");
         // Those who live in a town and round it, as a share of what they came to in the end.
         let heads: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).collect();
+        let everybody: f64 = heads.iter().sum();
         let last = opening.past.people.last().copied().unwrap_or(1.0).max(1.0);
         let grown = |year: i32| opening.past.people.get((year - calendar::FIRST_YEAR).max(0) as usize).map_or(1.0, |p| p / last);
         let mut came: Vec<Vec<Option<(i32, Option<usize>)>>> = vec![vec![None; facts.ideas.len()]; towns];
@@ -208,7 +222,12 @@ impl Knowing {
                 .map(|a| {
                     let road: Vec<f64> = (0..towns).map(|b| if a == b { 0.0 } else { near(a, b) }).collect();
                     let all: f64 = road.iter().sum::<f64>().max(1e-9);
-                    road.iter().map(|r| g.get(&TALK_ROAD) * r + g.get(&TALK_TRADE) * g.get(&TRADE_BEYOND) * r / all).collect()
+                    // What was read and heard told of each by as many as lived there. And who hears more from afar
+                    // hears less from next door (`hearing::whom`).
+                    let told = g.get(&NEWS_AFAR) * news_then(year) / g.get(&TALK_HOURS).max(1e-6);
+                    let talk: Vec<f64> = road.iter().enumerate().map(|(b, r)| g.get(&TALK_ROAD) * r + g.get(&TALK_TRADE) * g.get(&TRADE_BEYOND) * r / all + if a == b { 0.0 } else { told * heads[b] / (everybody - heads[a]).max(1e-9) }).collect();
+                    let whole = 1.0 + talk.iter().sum::<f64>() / g.get(&TALK_HOME).max(1e-6);
+                    talk.iter().map(|t| t / whole).collect()
                 })
                 .collect();
             let read = maths::lerp(g.get(&READ_AT_FIRST), 1.0, ((year - calendar::FIRST_YEAR) as f64 / g.get(&READ_BY_ALL).max(1.0)).min(1.0));

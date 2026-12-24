@@ -2,8 +2,8 @@
 //!
 //! The land holds every bed from the first day. Here stands which of them somebody has
 //! seen: because it shows and people live or pass there, because a shaft or a cutting laid
-//! it bare, or because somebody bored for it ([`crate::search`]). A find is soon known to
-//! the whole region, so it is written down once and not town by town.
+//! it bare, or because somebody bored for it ([`crate::search`]). Of a find is written down when it was made and in
+//! which town. Who has heard of it since says the board (`Board::has_heard_of_bed`).
 
 use crate::{Knowing, given::*, seen::ROUND};
 use base::geo::Bounds;
@@ -188,7 +188,7 @@ pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
     }
 }
 
-/// Somebody has seen it. From tomorrow the region knows.
+/// Somebody has seen it. From tomorrow it is told in that town, and later in the others.
 pub(crate) fn find(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId, by: Option<TownId>, at: Option<Spot>, because: Said) {
     if k.below.is_known(bed) || look.land.beds.get(bed).is_none() { return; }
     k.below.keep_up(look.land);

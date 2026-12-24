@@ -27,8 +27,9 @@ machine is thought of in one of them. Prices are in hours of common work.
   --lasts X        years (default 20)
   --part X         of the hands' hours in a works, those that it could do (default 0.5)
   --wages X        by how much hands get dearer beside the machine in a year (default 0.005)
-  --news X         by how much news travels faster in a year (default 0.004: twice as fast by 1995,
-                   as the ideas in the facts make it together)
+  --news X         by how much word gets about faster in a year (default 0.004: 1.6 times as fast after
+                   150 years and 1.8 after 200, where a region that opens in 1900 has 1.5 and one of 1950 has
+                   2.0, by its letters and papers: `Board::word`)
   --luck N         another run of luck
   --given KEY=VALUE  changes a given number, such as cost::given::TAKES_UP
 ",
@@ -61,6 +62,7 @@ fn try_it(args: &mut Args) -> Result<(), String> {
     let all = world::all_givens();
     let given = |key: &str| all.iter().find(|g| g.key == key).map_or(0.0, |g| givens.get(g));
     let waiting = given("cost::given::WAITING");
+    let at_home = given("knowing::given::TALK_HOME").max(1e-6);
     let (passes, trade, road, visit, slow) = (given("knowing::given::PASSES"), given("knowing::given::TALK_TRADE"), given("knowing::given::TALK_ROAD"), given("knowing::given::VISIT_HOURS"), given("knowing::given::UNSCHOOLED"));
 
     let counties = WIDE * TALL;
@@ -69,7 +71,7 @@ fn try_it(args: &mut Args) -> Result<(), String> {
         maths::sqrt(x * x + y * y) * APART_KM
     };
     // A cart goes four kilometres in an hour.
-    let near = |a: usize, b: usize| if a == b { 1.0 } else { maths::exp(-km(a, b) / 4.0 / visit) };
+    let near = |a: usize, b: usize| maths::exp(-km(a, b) / 4.0 / visit);
     let mut works: Vec<Works> = (0..counties * many)
         .map(|n| {
             let hands = luck.who(key_of("works").and(n as u64)).why("hands").around(12.0, 1.3).clamp(1.0, 2000.0);
@@ -100,7 +102,11 @@ fn try_it(args: &mut Args) -> Result<(), String> {
             .filter(|c| {
                 let trades: Vec<f64> = (0..counties).map(|o| if o == *c { 0.0 } else { maths::exp(-km(*c, o) / 90.0) }).collect();
                 let whole: f64 = trades.iter().sum();
-                let talk: f64 = (0..counties).filter(|o| *o != *c && knows[*o]).map(|o| trade * 0.4 * trades[o] / whole + road * near(*c, o)).sum();
+                let talk = |o: usize| trade * 0.4 * trades[o] / whole + road * near(*c, o);
+                let others = (0..counties).filter(|o| *o != *c);
+                // Whoever hears more from afar hears less from next door (`knowing::hearing`).
+                let all: f64 = others.clone().map(talk).sum();
+                let talk = others.filter(|o| knows[*o]).map(talk).sum::<f64>() / (1.0 + all / at_home);
                 let a_year = passes * draws(&givens, Some(best[*c])) * talk * maths::lerp(slow, 1.0, 0.5) * news;
                 luck.who(key_of("county").and(*c as u64)).why("hears").nth(year as i64).happens(1.0 - maths::exp(-a_year))
             })
@@ -112,10 +118,13 @@ fn try_it(args: &mut Args) -> Result<(), String> {
             let weights: Vec<f64> = here.iter().map(|n| maths::sqrt(works[*n].hands)).collect();
             if let Some(k) = luck.who(key_of("first").and(c as u64)).pick(&weights) { works[here[k]].uses = true; }
         }
+        // Of all of whom one hears, those at home count as much as all their talk, and the others by theirs.
+        let hears = |a: usize, b: usize| if a == b { at_home } else { trade * 0.4 * maths::exp(-km(a, b) / 90.0) / (0..counties).filter(|o| *o != a).map(|o| maths::exp(-km(a, o) / 90.0)).sum::<f64>() + road * near(a, b) };
+        let of: Vec<Vec<f64>> = (0..counties).map(|a| (0..counties).map(|b| hears(a, b)).collect()).collect();
         let seen: Vec<f64> = (0..counties)
             .map(|c| {
                 let (does, could) = works.iter().filter(|w| knows[w.county]).fold((0.0, 0.0), |a, w| {
-                    let n = near(c, w.county) * w.hands;
+                    let n = of[c][w.county] * w.hands;
                     (a.0 + if w.uses { n } else { 0.0 }, a.1 + n)
                 });
                 if could > 0.0 { does / could } else { 0.0 }

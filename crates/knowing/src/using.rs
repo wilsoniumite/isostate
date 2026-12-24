@@ -4,12 +4,12 @@
 //! nobody buys a machine for: a cure, a rotation, a savings bank. They get about among people as
 //! everything does, slowly while few have seen it and then faster (`cost::pace`).
 //!
-//! From all of it comes what people have before their eyes: of the work in the town and a day's
-//! travel round about that could be done by a thing, the share that is.
+//! From all of it comes what people have before their eyes: of the work in the town, and in those of which
+//! they hear, that could be done by a thing, the share that is.
 
-use crate::{Knowing, given::*, seen::ROUND};
+use crate::{Knowing, seen::ROUND};
 use base::*;
-use board::{Look, UseLine, Users, WhyNot};
+use board::{LivesOn, Look, UseLine, Users, WhyNot};
 
 /// Of those in a town who could go by an idea, the share that does, for what it changes beside ways
 /// of making. Farmers say for themselves how much of their land lies in turnips.
@@ -44,23 +44,27 @@ pub(crate) fn month(k: &mut Knowing, look: &Look, t: TownId) {
 /// Is it nobody's trade: no way of making, no plant? Then only people at large can go by it.
 fn by_itself(idea: &facts::Idea) -> bool { idea.opens_recipes.is_empty() && idea.opens_builds.is_empty() && !idea.effects.is_empty() }
 
+/// Of all whom somebody here hears and who could go by an idea, the share that does. A farmer hears
+/// of a drill from farmers and a master of an engine from masters, most of them at home (`hearing`).
 fn before_their_eyes(k: &mut Knowing, look: &Look, t: TownId) {
     let ideas = k.known.columns();
     let (mut could, mut does) = (vec![0.0f64; ideas], vec![0.0f64; ideas]);
-    let routes = look.board.routes.get(t);
-    for (s, _) in look.board.towns_alive() {
-        let near = if s == t {
-            1.0
-        } else {
-            let hours = routes.and_then(|r| r.people.get(s)).and_then(|r| r.as_ref()).map(|r| r.hours as f64);
-            hours.map_or(0.0, |h| maths::exp(-h / look.given(&VISIT_HOURS).max(1e-6)))
-        };
-        if near < 0.01 { continue; }
+    let line = look.board.hearing.towns.get(t);
+    let mut hear = |s: TownId, share: &dyn Fn(LivesOn) -> f64| {
+        let people = look.board.towns.get(s).map_or(0.0, |l| l.everybody() as f64);
+        if people <= 0.0 { return; }
+        let of = [Users::Works, Users::Farms, Users::Homes, Users::All].map(|who| share(match who {
+            Users::Works => LivesOn::Business,
+            Users::Farms => LivesOn::Land,
+            Users::Homes | Users::All => LivesOn::Shopwork,
+        }) / people);
         for l in look.board.uses.get(s).into_iter().flatten().filter(|l| l.idea.index() < ideas) {
-            could[l.idea.index()] += near * l.could();
-            does[l.idea.index()] += near * l.does();
+            could[l.idea.index()] += of[l.who as usize] * l.could();
+            does[l.idea.index()] += of[l.who as usize] * l.does();
         }
-    }
+    };
+    hear(t, &|lives| line.map_or(1.0, |l| l.at_home(lives)));
+    for e in line.into_iter().flat_map(|l| &l.from) { hear(e.town, &|lives| e.share[lives as usize] as f64); }
     let mut moved = false;
     for (n, k) in k.known.row_mut(t).iter_mut().enumerate() {
         let seen = if could[n] > 0.0 { (does[n] / could[n]) as f32 } else { 0.0 };

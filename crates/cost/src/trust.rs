@@ -29,6 +29,8 @@ pub struct Buyer {
     /// Months of his usual trade that he has paid for on the day, and that he has not, with anybody.
     kept: f64,
     late: f64,
+    /// The last day on which he could not pay. Elsewhere they hear of it later.
+    failed_on: Option<Day>,
 }
 
 /// What one seller would let one buyer have.
@@ -64,7 +66,7 @@ pub fn buyer(look: &Look, who: Party) -> Option<Buyer> {
         }
     }
     let name = look.books.name(who).copied().unwrap_or_default();
-    Some(Buyer { who, line, owes, all, kept: name.kept.to_f64() / a_month, late: name.late.to_f64() / a_month })
+    Some(Buyer { who, line, owes, all, kept: name.kept.to_f64() / a_month, late: name.late.to_f64() / a_month, failed_on: name.failed_on })
 }
 
 impl Buyer {
@@ -74,7 +76,9 @@ impl Buyer {
         let talk = look.given(&TALKED_OF);
         let years = look.day.years_since(self.line.since).max(0.0);
         let good = known.kept as f64 + talk * (self.kept + years);
-        let bad = known.late as f64 + talk * self.late;
+        // A bad name goes as far as one is known, and no faster than other news.
+        let told = |on: Day| in_trade(look, seller).is_none_or(|s| look.board.has_heard(s.town, board::LivesOn::Business, self.line.town, on));
+        let bad = known.late as f64 + if self.failed_on.is_none_or(told) { talk * self.late } else { 0.0 };
         good / (good + look.given(&NEW_FACE) * (1.0 + bad))
     }
 

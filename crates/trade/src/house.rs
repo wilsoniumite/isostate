@@ -124,6 +124,39 @@ pub(crate) struct Shelf {
     pub comes: Option<TownId>,
     /// The last day on which anything came or went.
     pub stirred: Day,
+    /// All that was ever sent here, and all that was ever added at home to what there ought to be; and what the man at this
+    /// desk has written home on the last market days, the newest anywhere among them.
+    pub sent: f64,
+    pub asked: f64,
+    pub letters: [Letter; LETTERS_KEPT],
+}
+
+/// What the man at a desk writes home on a market day of one good: what a sack fetches there, how much there ought to be,
+/// what lies there or is on its way, and how much had been sent when he wrote. It is read when it has come.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Letter { pub day: Option<Day>, pub worth: f32, pub want: f32, pub laid: f32, pub sells: f32, pub lot: f32, pub has: f32, pub sent: f64, pub asked: f64 }
+
+/// So many weeks of letters. No news takes longer that anybody would send a cart by.
+pub(crate) const LETTERS_KEPT: usize = 6;
+
+impl Shelf {
+    /// What is known of this shelf at home, where they have read whatever was written here up to a day: the last of those letters.
+    /// In the first weeks of a game there is none, and the first one speaks for the years before.
+    pub fn as_told(&self, today: Day, read: Day) -> Letter {
+        let come = self.letters.iter().filter(|l| l.day.is_some_and(|d| d <= read)).max_by_key(|l| l.day);
+        let first = || self.letters.iter().filter(|l| l.day.is_some()).min_by_key(|l| l.day);
+        come.or_else(first).copied().unwrap_or(Letter { has: 0.0, sent: 0.0, ..self.letter(today, 0.0) })
+    }
+    fn letter(&self, on: Day, has: f64) -> Letter { Letter { day: Some(on), worth: self.worth, want: self.want, laid: self.laid, sells: self.sells, lot: self.lot, has: has as f32, sent: self.sent, asked: self.asked } }
+    /// Whoever begins something at a desk far from home knows what he meant it to be, and waits for no letter.
+    pub fn is_meant(&mut self, today: Day) {
+        if self.letters.iter().all(|l| l.day.is_none()) { self.letters[0] = self.letter(today - calendar::DAYS_IN_YEAR, 0.0); }
+    }
+    /// The oldest one is no longer needed.
+    pub fn writes(&mut self, today: Day, has: f64) {
+        let letter = self.letter(today, has);
+        if let Some(l) = self.letters.iter_mut().min_by_key(|l| l.day) { *l = letter; }
+    }
 }
 
 /// Goods on the road. The books have them in the store they are going to; nobody can sell
@@ -206,6 +239,9 @@ impl Shelf {
             laid: 0.0,
             comes: None,
             stirred: look.day,
+            sent: 0.0,
+            asked: 0.0,
+            letters: Default::default(),
         }
     }
 }
