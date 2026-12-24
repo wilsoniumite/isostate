@@ -141,7 +141,7 @@ pub(crate) fn brought(look: &board::Look, from: &[Fever], into: &mut Town, n: f6
 }
 
 fn news(ctx: &Ctx, town: &Town, s: &facts::Sickness, now: f64, people: f64, came: bool) -> Happening {
-    let why = if s.by_hunger > 0.5 && town.face.hungry > 0.0 { "people.sickness.hunger" } else if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if !came { "people.sickness.began" } else if town.crowd > ctx.given(&CROWDED) { "people.sickness.crowded" } else { "people.sickness.road" };
+    let why = if s.by_hunger > 0.5 && came { "people.sickness.brought" } else if s.by_hunger > 0.5 { "people.sickness.hunger" } else if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if !came { "people.sickness.began" } else if town.crowd > ctx.given(&CROWDED) { "people.sickness.crowded" } else { "people.sickness.road" };
     Happening {
         day: ctx.day,
         what: What::Sickness,
