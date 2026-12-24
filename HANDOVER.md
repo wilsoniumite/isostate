@@ -45,14 +45,13 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills and the first morning. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning and lives. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 06:00 |
+| Piece | Copy | Branch | State at 06:05 |
 |---|---|---|---|
 | goods on credit | `.../copies/on-credit` | `piece/on-credit` | builder |
 | a start in a later year | `.../copies/start-later` | `piece/start-later` | builder |
 | harvests | `.../copies/harvests` | `piece/harvests` | second reader |
-| lives | `.../copies/lives` | `piece/lives` | second reader |
 | households | `.../copies/households` | `piece/households` | builder |
 | speed | `.../copies/quick` | `piece/quick` | builder |
 
