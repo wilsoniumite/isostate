@@ -54,6 +54,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
+    Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
@@ -793,6 +794,24 @@ fn a_frost() -> Result<String, String> {
         }
     }
     Err(format!("{} waters are still under ice on {}", waters(&world, true), written(world.today())))
+}
+
+/// What people have dug in centuries lies there on the first evening, and those who fish find buyers.
+fn old_waters() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let dug = |w: &World, what: &str| w.board().towns_alive().map(|(t, _)| w.thinks(Party::Farms(t)).iter().filter(|x| x.0 == what).map(|x| x.1).sum::<f64>()).sum::<f64>();
+    let (dry, wet) = (dug(&world, "ground.drained"), dug(&world, "ground.watered"));
+    if dry + wet <= 0.0 { return Err("nobody has ever dug a ditch".to_string()); }
+    live(&mut world, 60, &setup)?;
+    let board = world.board();
+    let villages: Vec<VillageId> = board.villages_alive().map(|v| v.0).collect();
+    let wells = board.wells.as_ref().ok_or("nobody has looked for wells")?.len();
+    if wells == 0 && !villages.is_empty() { return Err(format!("{} old villages, and none has a well", villages.len())); }
+    let fish = setup.facts.good("fish").map(|g| setup.facts.ware(facts::Ware::Good(g))).ok_or("there is no fish")?;
+    let sold: Vec<(TownId, f64)> = board.towns_alive().map(|(t, _)| (t, &board.wares[(t, fish)])).filter(|l| l.1.going.is_some()).map(|(t, l)| (t, l.sold.to_f64())).filter(|l| l.1 > 0.0).collect();
+    if sold.is_empty() { return Err("no fish is sold in any town".to_string()); }
+    Ok(format!("{dry:.0} ha drained and {wet:.0} watered; {wells} wells for {} villages; {:.0} t of fish sold in a month in {} towns", villages.len(), sold.iter().map(|s| s.1).sum::<f64>(), sold.len()))
 }
 
 fn a_flood() -> Result<String, String> {
