@@ -486,7 +486,7 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     }
     let stock: f64 = look.books.store(store).goods.iter().map(|(g, a)| a.to_f64() * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
     let owed: f64 = w.loans.iter().map(|d| owed(look, *d)).sum();
-    let could = stock * look.given(&ON_STOCK) - owed;
+    let could = stock * look.given(&judging::IN_A_HURRY) - owed;
     // Nobody writes papers for a week's flour. He asks for as much as they are written for, or does without.
     let least = cost::least_loan(look, w.town, LoanKind::Safe);
     let amount = lacks.max(least / FIRST_STEPS).min(could);

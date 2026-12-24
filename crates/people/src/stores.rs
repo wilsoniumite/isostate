@@ -164,7 +164,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
         }
     }
     for b in &g.benches { b.asks_for(ctx, town, g, |good, a_week, hurt, wastes| needs.push(Need { lacks: lacks(ctx, g, Of::Good(good)), hurt, wastes, a_week })); }
-    let (tight, drawer) = divides(&needs, patience, has);
+    let (tight, drawer) = divides(ctx.look.givens, &needs, patience, has);
     (g.tight, g.drawer) = (tight as f32, drawer as f32);
 }
 

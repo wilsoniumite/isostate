@@ -81,7 +81,7 @@ pub fn reckon(w: &mut Workplace, look: &Look) {
         needs.push(Need { lacks: how.lacks, hurt: how.hurt, wastes: how.costs.wastes, a_week: need * s.usual });
         has += w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64()) * s.usual;
     }
-    let (tight, coin) = divides(&needs, w.mind.patience.max(0.0), has);
+    let (tight, coin) = divides(look.givens, &needs, w.mind.patience.max(0.0), has);
     (w.tight, w.purse_weeks) = (tight, coin / outlay);
 }
 

@@ -76,8 +76,6 @@ base::givens! { pub GIVENS:
     HELPED_FROM = 0.25, "share", Chosen, "a guess: two weeks are left";
     HELPED_TO = 0.6, "share", Chosen, "a guess";
     HELPS_WITH = 0.5, "share", Chosen, "a guess: the other works may need it next";
-    /// Share of the worth of its stocks on which a works would borrow.
-    ON_STOCK = 0.6, "share", Unchecked, "what a lender would lose by selling in a hurry, from memory";
 
     /// How long somebody is hired for. The agreement is renewed while the work lasts.
     HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
