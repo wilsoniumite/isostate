@@ -107,17 +107,21 @@ impl Parts {
 
     /// All at once, each on a tray of its own. There have to be [`MANY`] trays.
     pub(crate) fn act(&mut self, look: &Look, trays: &mut [Tray]) {
-        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&ACT).with_max_len(1).for_each(|((part, tray), step)| {
+        let one = |((part, tray), step): ((&mut dyn Part, &mut Tray), &'static Step)| {
             let _step = step.begin();
             part.act(look, tray);
-        });
+        };
+        if base::watch::apart() { return self.each().into_iter().zip(trays.iter_mut()).zip(&ACT).for_each(one); }
+        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&ACT).with_max_len(1).for_each(one);
     }
 
     pub(crate) fn hear(&mut self, look: &Look, done: &Done, trays: &mut [Tray]) {
-        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&HEAR).with_max_len(1).for_each(|((part, tray), step)| {
+        let one = |((part, tray), step): ((&mut dyn Part, &mut Tray), &'static Step)| {
             let _step = step.begin();
             part.hear(look, done, tray);
-        });
+        };
+        if base::watch::apart() { return self.each().into_iter().zip(trays.iter_mut()).zip(&HEAR).for_each(one); }
+        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&HEAR).with_max_len(1).for_each(one);
     }
 
     /// Everybody's pages, one after another, because they share one board. Laws and ideas
