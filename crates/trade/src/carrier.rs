@@ -255,12 +255,16 @@ impl Carrier {
         for (w, able) in self.work.iter_mut().zip(able) {
             // With no boat of his own a carrier hands the load to a boat of the next town.
             let could = if w.sound > 0.0 && w.could_h > 0.0 { w.could_h as f64 } else { f64::INFINITY };
+            // Hands go where the loads are. So he can promise what all of them do in those days less all that waits, and
+            // no more than the boats or carts for this way take less what waits for them; and as much where hardly
+            // anything waits as where nothing does. By the few hands that a last sack on the quay
+            // has today a port would never again take a load for its ships.
+            w.room_h = (able * clears - whole).min(could * clears - w.waits_h as f64).max(0.0) as f32;
             if w.waits_h <= 0.0 {
-                (w.wait_days, w.room_h) = (0.0, ((able - whole / clears).max(0.0).min(could) * clears) as f32);
+                w.wait_days = 0.0;
                 continue;
             }
             let days = (whole / able).max(w.waits_h as f64 / could);
-            w.room_h = (w.waits_h as f64 / days.max(1e-9) * (clears - days).max(0.0)) as f32;
             w.waits_h = (w.waits_h as f64 * (1.0 - (1.0 / days.max(1e-9)).min(1.0))) as f32;
             w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
         }
