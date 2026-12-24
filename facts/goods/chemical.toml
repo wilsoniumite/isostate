@@ -567,7 +567,7 @@ source = "parings, ears and tails steeped in lime for some weeks, washed, boiled
 
 [[recipe]]
 key = "glue.bones"
-makes = { glue = 1.0, fertiliser = 3.2 }
+makes = { glue = 1.0 }
 takes = { bones = 5.6 }
 hours = { hauling = 16.0, tending = 80.0, judging = 5.0 }
 moves = [{ tonnes = 12, along_m = 40, up_m = 3 }]
@@ -579,7 +579,7 @@ runs_a_year = 150
 water_m3 = 15
 days = 12
 mark = "unchecked"
-source = "bones broken, boiled free of fat and then steamed in a closed pot, as Papin had done by 1681. Dense bones give 15 in 100 of dry glue and open ones 20 to 25, and boiling gets 4 to 5 in 100 of fat out of them (Brannt 1905, as for the good bones, read 24 December 2026); that fat greases carts and is left out here. What stays in the pot is ground, 27 in 100 of it phosphoric acid: more than half of the bones by weight, and food for fields. The hours are a guess"
+source = "bones broken, boiled free of fat and then steamed in a closed pot, as Papin had done by 1681. Dense bones give 15 in 100 of dry glue and open ones 20 to 25, and boiling gets 4 to 5 in 100 of fat out of them (Brannt 1905, as for the good bones, read 24 December 2026); that fat greases carts and is left out here. What stays in the pot, more than half of the bones by weight and 27 in 100 of it phosphoric acid, was ground for the fields; it goes on the heap here, or a country would reckon with as much of it as its fields could use. The hours are a guess"
 
 [[recipe]]
 key = "matches.dipped"
