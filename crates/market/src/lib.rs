@@ -352,7 +352,7 @@ pub fn steps(worth: Price, amount: Amount, bends: f64) -> [(Price, Amount); 4] {
 
 /// What somebody expects a price to be, mixed from the few things they can see. Each
 /// keeps a mixture of its own for life, so they never all move together.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Habit {
     /// How they weigh what they see of something made, and of something raw.
     pub made: Weights,

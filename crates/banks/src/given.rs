@@ -1,14 +1,9 @@
 //! What is given about banks and about those who save and borrow. The rates themselves are
 //! not given: they come out of these, of what a bank holds, and of what it has lost.
 
-pub use cost::{LOSES_SAFE, LOSES_VENTURE, SAVERS_ASK};
+pub use cost::SAVERS_ASK;
 
 base::givens! { pub GIVENS:
-    // Patience
-    /// How unlike the people who run banks are. The middle of what they ask for their own coin
-    /// is what everybody asks, `cost::WAITING`.
-    UNLIKE = 0.25, "spread by ratio", Chosen, "a guess: two in three within a quarter of the middle";
-
     // Beginning
     /// People to one bank on the first day. Everywhere else an attorney brings lenders and borrowers
     /// together.
@@ -38,8 +33,6 @@ base::givens! { pub GIVENS:
     /// What a bank asks more for a loan in a town [`NEAR_KM`] away, where it sends somebody with coin for a part of a large plan.
     /// Twice as far is twice as much.
     RIDES_THERE = 0.005, "a year", Chosen, "a guess: some days on horseback for a loan of some hundreds, and nobody of its own to look at the walls";
-    /// How many years of its own books a banker goes by.
-    LEARNS_YEARS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year";
 
     /// Of what a bank owns, what it has to lose in one month before the town hears of it.
     TOLD_FROM = 0.1, "share", Chosen, "a guess: a tenth is talked about at the market";

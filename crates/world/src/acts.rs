@@ -175,7 +175,7 @@ impl World {
                             return (*who, *tag, done.clone());
                         }
                         let (who, tag, act) = lift(&mut books, turn, nothing());
-                        let copy = clerk.ear.filter(|e| e.to(who) || matches!(act, BookAct::Run { .. })).map(|_| act.clone());
+                        let copy = clerk.ear.filter(|e| e.to(who) || matches!(act, BookAct::Run { .. } | BookAct::WriteOff { .. })).map(|_| act.clone());
                         let done = clerk.enter(who, act);
                         if let Some(act) = copy {
                             clerk.heard.sum(who, &act, &done);

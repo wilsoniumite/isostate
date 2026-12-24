@@ -6,9 +6,10 @@ use crate::cures::Healed;
 use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
 use crate::own::Own;
+use crate::placed::{Placed, PutIn};
 use base::*;
 use board::LivesOn;
-use market::Habit;
+use judging::{Lived, Temper};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const WOMEN: usize = 0;
@@ -214,7 +215,12 @@ pub(crate) struct Group {
     pub kind: Kind,
     /// Drawn once: which day of the week is theirs, and in which weeks they shop.
     pub phase: u32,
-    pub habit: Habit,
+    /// What its people are like, drawn once.
+    pub temper: Temper,
+    /// What they have lost of coin that was out with others, and what is out now ([`crate::placed`]).
+    pub lived: Lived,
+    pub placed: Vec<Placed>,
+    pub put_in: Vec<PutIn>,
 
     pub grown: Vec<Cell>,
     pub kids: Vec<Kid>,
@@ -368,8 +374,8 @@ pub(crate) struct Group {
 }
 
 impl Group {
-    /// Nobody in it yet. `since` is the day it is made on. How patient it is and how it judges a
-    /// price is drawn round what is given in this game.
+    /// Nobody in it yet. `since` is the day it is made on. What it is like is drawn round what is given in
+    /// this game.
     pub fn new(id: GroupId, kind: Kind, key: Key, chance: Chance, since: Day, givens: &Givens, kit: &Kit) -> Group {
         let who = chance.who(key);
         Group {
@@ -377,7 +383,10 @@ impl Group {
             key,
             kind,
             phase: who.why("days of its own").draw() as u32,
-            habit: Habit::draw(givens, who.why("habit"), givens.get(&cost::WAITING), givens.get(&crate::given::DIFFER_PATIENCE)),
+            temper: Temper::draw(givens, who, givens.get(&cost::WAITING)),
+            lived: Lived::default(),
+            placed: Vec::new(),
+            put_in: Vec::new(),
             grown: Vec::new(),
             kids: Vec::new(),
             sent: Vec::new(),

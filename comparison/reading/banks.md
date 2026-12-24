@@ -25,7 +25,7 @@ Read on 23 December 2026, and checked against the sources the same day by a seco
 - `LOSES_SAFE`, 0.4 in a hundred. It lies between London bankers who lent on pledges (about 0.2, sum) and those who bought bills (0.6).
 - `HASTE_HOUSES`, 0.3. Foreclosed houses in Massachusetts sold 27 below others.
 - `AT_RISK_SAFE`, 0.1, as a country bank's share, but see the first shape below.
-- `LEARNS_YEARS`, 10. *(Reason corrected.)* From 1800 to 1866 a crisis came about every ten years, so a banker with ten years of books has mostly seen one. Then came seventy years without. That long quiet is what makes a banker forget.
+- `LEARNS_YEARS`, 10 (since 24 December 2026 `judging::REMEMBERS`, and not for bankers alone). *(Reason corrected.)* From 1800 to 1866 a crisis came about every ten years, so a banker with ten years of books has mostly seen one. Then came seventy years without. That long quiet is what makes a banker forget.
 
 **How often a bank should fail.** Two in a hundred a year in England from 1790 to 1826, 0.8 in America from 1863 to 1934. With 15 banks that is one in three to eight years, and in a panic one or two at once.
 
@@ -93,6 +93,7 @@ Opened: **S** the source itself, **Q** another work that quotes it, **A** an abs
 | Repairs of houses | 43 | 96 cases | % of rent | England, 1813 to 1837 | the same, p. 15 | S | checked, new |
 | Repairs and running of toll roads | 63 / 85 / 67 / 68 / 69 / 62 | mending alone 55 in 1834 | % of takings | England and Wales, 1820 / 29 / 34 / 38 / 42 / 45 | Bogart 2016, tables 3 and 4, [Irvine](https://sites.socsci.uci.edu/~dbogart/justprofits_sept192016_web.pdf); sum | S | checked, new |
 | Bonds and mortgages | 4.1 to 5.5 | written down by charities 4.3 to 4.8; law's cap 5 | % a year | England, 1740 to 1839 | Clark 2001, tables 6 (reckoned) and 2 | S | checked |
+| The safest loan there was, what prices did taken off | 9.1 / 6.1 / 4.6 / 3.5 / 1.3 | 21.9 in 1472, -8.5 in 1917; it was never defaulted on in 707 years | % a year, means of the 15th, 16th, 17th, 18th and 21st century | Italian cities, Spain, Holland, British consols from 1703, German and American bonds since 1908 | Schmelzing 2020, pp. 18, 24 and 40, [Bank of England paper 845](https://www.bankofengland.co.uk/working-paper/2020/eight-centuries-of-global-real-interest-rates-r-g-and-the-suprasecular-decline-1311-2018) | S | read on 24 December 2026, by one reader |
 | House mortgages | 4.65 / 5.40 / 5.72 / 11.64 / 5.41 | 2.84 to 15.02 | % a year | UK, 1853-1913 / to 1945 / to 1970 / to 1992 / to 2016 | Bank of England, [FRED](https://fred.stlouisfed.org/data/CMRAUKA); sum | S | checked |
 | Farm mortgages | 5.5 north-east, 7.6 Iowa, 8.65 Kansas | 1880: Iowa 8.6, Kansas 10, Dakotas 12.7 | % a year | USA, 1890 | Solender, [thesis](https://sites.asit.columbia.edu/wp-content/uploads/sites/29/2016/06/Solender_Thesis.pdf), pp. 11, 41-42, from the census | Q | checked |
 | Loans in a trading province | from firms 6.8, from persons 16.8; 8.6 by size of loan | 3.3 to 18 | % a year | Shanxi, China, 67 papers, mostly 19th century | Lowenstein, table 3, [Hoover](https://www.hoover.org/sites/default/files/2025-01/Loans%20and%20Lenders.pdf). 464 more loans went by the month and are not in it | S | checked, new |
@@ -133,6 +134,8 @@ Opened: **S** the source itself, **Q** another work that quotes it, **A** an abs
 6. **Small banks lose more.** A loan book of one valley fails with the valley. From 1926 to 1930 the smallest American banks lost three times as much on each pound as the largest, with every size between in its place.
 7. **What is lent follows what can be sold on.** Houses 80, land 50 to 67, ways and power stations 25 to 60, mills 40, and ordinary firms little before 1945.
 8. **Interest falls with nearness and age.** *(Corrected.)* In 1890 Iowa paid two points and Kansas three more than the north-east. The page said three to seven, but that set the Dakotas of 1880 against the north-east of 1890. In Kansas the rate fell by 1.35 in ten years.
+9. **The safest interest fell for five centuries and never came near nothing by experience alone.** Nobody ever lost by the loans of the first line above, and people asked 3.5 in a hundred for them in the century of the consols. So what is asked for waiting is not only the fear of a loss that one has seen. But neither was it one number for all time: it fell from 9 to 1 (Schmelzing 2020).
+10. **Hardly any corn was kept from one harvest to the next.** Very little in Kent and next to none in Cornwall from 1600 to 1750 (Brunt and Cannon 2026, *Explorations in Economic History* 102; only the abstract was seen), though keeping it cost little (the same two, *Economic History Review* 2022, abstract). Whoever would have one inborn fear stand behind both interest and larders has to explain the two together: `comparison/toys/one-inborn-fear.py`.
 
 ## Where the game asks the wrong question
 

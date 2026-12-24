@@ -251,7 +251,7 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for r in &done.received {
         match (r.to, r.why) {
             (Party::Firm(id), Why::Founded) if all.firms.get(id).is_some() => if !all.bought_in(id, r.coin, tray) { all.paid_in(id, r.from, r.coin, look, tray) },
-            (Party::Firm(id), Why::Share) => {
+            (Party::Firm(id), Why::Share | Why::WoundUp) => {
                 if let Some(f) = all.firms.get_mut(id) { f.quarter += r.coin.to_f64(); }
             }
             (Party::Project(_), Why::Founded) => {
@@ -315,7 +315,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         // What was entered as sold brought nothing after all.
-        Call::NotPaid { to: Party::Works(id), lost, .. } => {
+        Call::NotPaid { to: Party::Works(id), lost, lent: None, .. } => {
             if let Some(w) = all.works.get_mut(*id) { w.accounts.month.dues += lost.to_f64(); }
         }
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),

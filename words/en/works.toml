@@ -184,6 +184,8 @@
 "tip.works.back" = "What the whole outlay should earn in a year. It is worth building when this is more than the founder asks for waiting."
 "works.patience" = "Asks for waiting"
 "tip.works.patience" = "What this owner wants for a year's wait on a pound laid out. About ten in a hundred, and different for everybody."
+"works.firm.fears" = "Fears to lose"
+"tip.works.firm.fears" = "Of every pound that it puts into a works for a year. It has learnt that from works of its own that stand cold, and it fades over some ten years. A new plan has to earn it on top of what it asks for waiting."
 
 # ------------------------------------------------------------------ the page of a firm
 

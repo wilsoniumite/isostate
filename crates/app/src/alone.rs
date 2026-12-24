@@ -18,6 +18,7 @@ mod gaps;
 mod roofs;
 mod harvests;
 mod landscapes;
+mod loans;
 mod made_ways;
 mod market;
 mod matter;
@@ -76,6 +77,7 @@ static COMMANDS: &[Command] = &[
     lives::LIVES,
     schooling::SCHOOLING,
     upheld::UPHELD,
+    loans::LOANS,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

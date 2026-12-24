@@ -264,7 +264,10 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     // What stands with its works stands on their cards.
     out.extend(cost::card_on_trust(look, Party::Firm(id)));
     if f.saving > 1.0 { out.push(number("works.firm.saving", f.saving, Unit::Pounds)); }
-    out.push(number("works.patience", f.patience, Unit::ShareAYear));
+    out.push(number("works.patience", f.temper.patience(), Unit::ShareAYear));
+    // What its works that stand cold have taught it.
+    let fears = f.fears(look);
+    if fears > 0.0005 { out.push(number("works.firm.fears", fears, Unit::ShareAYear)); }
     let running: Vec<(Thing, Option<Said>)> = f
         .works
         .iter()

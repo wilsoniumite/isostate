@@ -253,7 +253,7 @@ pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, s
     let loan = today.loan(look, town);
     let patient = match (who, loan) {
         (Party::Council(_) | Party::State, Some(l)) => l,
-        _ => today::patience(look, who),
+        _ => today::temper(look, who).patience(),
     };
     let (rate, own_share) = loan.map_or((patient, 1.0), |l| (own * patient + (1.0 - own) * l, own));
     let spare = spare.min(look.books.coin(purse).to_f64());

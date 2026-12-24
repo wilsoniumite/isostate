@@ -40,7 +40,7 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
         let owes = ctx.look.books.owes(g.party()).into_iter().any(|d| matches!(ctx.look.books.deal(d).terms, Terms::Loan { .. }));
         if owes { continue; }
         // The hungry do not haggle, and what they cannot have at a neighbour's price they take at another's.
-        let step = |times: f64, share: f64| (Price::from_f64(g.habit.patience.max(0.01) * times), Amount::from_f64(lacks * share));
+        let step = |times: f64, share: f64| (Price::from_f64(g.temper.patience().max(0.01) * times), Amount::from_f64(lacks * share));
         tray.bid(town.id, ware, Bid {
             who: g.party(),
             purse,

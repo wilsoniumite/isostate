@@ -14,6 +14,7 @@ use crate::prospect::*;
 use crate::sums::*;
 use base::*;
 use board::{LivesOn, Look};
+use judging::{On, Temper};
 use market::Habit;
 use rayon::prelude::*;
 
@@ -32,17 +33,33 @@ pub struct Founder {
 /// What somebody has decided on, and the next best that they weighed beside it.
 pub struct Found {
     pub founder: Founder,
-    pub mind: Habit,
+    pub temper: Temper,
     pub best: Prospect,
     pub next: Option<Prospect>,
 }
 
-/// How the mind of somebody works, drawn once: the habits, and the patience apart from them.
-pub fn mind(look: &Look, who: Key) -> Habit {
-    let luck = look.chance.who(who);
-    let mut habit = Habit::draw(look.givens, luck.why("how a maker reckons"), look.given(&WAITING), look.given(&HABIT_SPREAD));
-    habit.patience = luck.why("patience").around(look.given(&WAITING), look.given(&PATIENCE_SPREAD));
-    habit
+/// What somebody is like of whom nothing is known but a name: whoever owned a works on the first day, or
+/// has one put there by the player.
+pub fn temper(look: &Look, who: Key) -> Temper { Temper::draw(look.givens, look.chance.who(who), look.given(&WAITING)) }
+
+impl Founder {
+    /// The one temper of whoever looks about: a family has it when it lends and when it lets rooms, and a firm goes
+    /// on with that of its founder.
+    fn temper(&self, all: &Works, look: &Look) -> Temper {
+        match self.whose {
+            Whose::Group(id) => look.board.groups[id].temper,
+            Whose::Firm(id) => all.firms[id].temper,
+        }
+    }
+    /// What he reckons to lose in a year of every pound that he puts into a works. His sums say what it
+    /// would earn if all went as he thinks. What came of such sums before he knows from his own
+    /// purse: a family by the shares it had, a firm by its works that stand cold.
+    fn fears(&self, all: &Works, look: &Look) -> f64 {
+        match self.whose {
+            Whose::Group(id) => look.board.groups[id].loses[On::Share as usize] as f64,
+            Whose::Firm(id) => all.firms[id].fears(look),
+        }
+    }
 }
 
 /// Everybody who looks about today: in every town as many as its people make likely, the
@@ -108,40 +125,47 @@ pub fn saved(look: &Look, group: GroupId) -> f64 {
 }
 
 /// What a founder supposes could be put up at the very most: a firm its own coin, and anybody
-/// else what the town would put in. Whether it does is for the town to say when it is asked.
-pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> f64 {
+/// else what the town would put in; and what those who are asked for it want for a year. Whether they
+/// join is for the town to say when it is asked.
+pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> (f64, Option<f64>) {
     match founder.whose {
-        Whose::Firm(id) => all.firms[id].free(look),
-        Whose::Group(_) => town_puts_in(look, founder.town),
+        Whose::Firm(id) => (all.firms[id].free(look), None),
+        Whose::Group(_) => {
+            let (coin, asks) = town_puts_in(look, founder.town);
+            (coin, Some(asks))
+        }
     }
 }
 
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
-/// the call, so everybody counts who has something saved.
-pub fn town_puts_in(look: &Look, town: TownId) -> f64 {
+/// the call, so everybody counts who has something saved, the bold for more than the others. And what they ask for a year of a
+/// pound in it.
+pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
     let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
-    here.map(|(id, _)| saved(look, id)).sum::<f64>() * look.given(&VENTURE)
+    (here.map(|(id, g)| saved(look, id) * g.temper.bold).sum::<f64>() * look.given(&VENTURE), cost::partners_ask(look, town))
 }
 
 /// How much of that comes in for a plan that earns so much a year. People weigh what a thing
-/// earns against what they ask for waiting: for little more than that they put in next to
+/// earns against what they ask: for little more than that they put in next to
 /// nothing, and for twice as much half of what they would at most. A founder who forgot it
 /// would lay out lists that nobody fills, and the next one the same list again.
-pub fn joins(look: &Look, back: f64) -> f64 { (1.0 - look.given(&WAITING) / back.max(1e-9)).clamp(0.0, 1.0) }
+pub fn joins(asks: f64, back: f64) -> f64 { (1.0 - asks / back.max(1e-9)).clamp(0.0, 1.0) }
 
 /// One founder's day: what catches the eye, a few ways and places for each, the sum for the
 /// likeliest, and the best of them if it pays.
 pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
-    let mind = mind(look, founder.key);
+    let temper = founder.temper(all, look);
+    // He has to earn back what he may lose, beside what he asks for waiting.
+    let mind = Habit { patience: judging::asks(temper.patience(), founder.fears(all, look)), ..temper.habit };
     let luck = look.chance.who(founder.key).why("looks about");
-    let asks = matches!(founder.whose, Whose::Group(_));
+    let (coin, asks) = could_raise(look, &founder, all);
     // A firm that has looms in one works does not have to hear of them again.
     let has = |i: &IdeaId| if let Whose::Firm(id) = founder.whose { all.firms[id].works.iter().any(|w| all.works[*w].took.iter().any(|t| t.idea == *i && t.share > 0.0)) } else { false };
     // A firm looks about every year and does not forget what it has once thought of. Out of a group
     // somebody else comes each time.
     let who = match founder.whose { Whose::Firm(id) => look.chance.who(all.firms[id].key), Whose::Group(_) => luck };
     let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, who).into_iter().filter(|i| !has(i)).collect();
-    let eye = Eye { all, look, mind, coin: could_raise(look, &founder, all), asks, luck, but: None, unheard };
+    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
@@ -207,7 +231,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         // Beside it on the card: the same good in another place, or whatever came next.
         let rest: Vec<Prospect> = sums.collect();
         let next = rest.iter().find(|p| p.good == best.good && p.town != best.town).or(rest.first()).cloned();
-        return Some(Found { founder, mind, best, next });
+        return Some(Found { founder, temper, best, next });
     }
     None
 }
@@ -232,7 +256,7 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
                 let w = good_line(look, town, good);
                 let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
                 let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
-                let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| w.would_pay(Some(cost)))) else { return 0.0 };
+                let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(cost))))) else { return 0.0 };
                 (price - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * part)
             };
             let mut coin = gain(home.town, 0.0);
@@ -389,8 +413,9 @@ pub struct First {
 pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First> {
     let Some(home) = Place::town(look, town) else { return Vec::new() };
     let key = look.board.towns[town].key;
-    let mind = mind(look, key);
-    let eye = Eye { all, look, mind, coin: town_puts_in(look, town), asks: true, luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new() };
+    let mind = temper(look, key).habit;
+    let (coin, asks) = town_puts_in(look, town);
+    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new() };
     let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
     let mut out = Vec::new();
     for buyers in who_would(all, look, &mind, &home.towns, good) {

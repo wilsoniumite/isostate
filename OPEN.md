@@ -216,6 +216,15 @@ What each mender said of their own work, before anything had been run. Check in 
 * The two findings pull against each other. For plants (works/src/prospect.rs:246), homes, quays and field works, a_year is also told after `bill.upkeep`, which renews every part, so by the reasoning of Z1.7 those should not end with their materials either. I carried out Z4.6 because `building` and `towns` reckon the same way, so lender and asker now agree, but for such plans it values poor stuff somewhat lower than the reasoning of Z1.7 would. It is plainly right for finished houses, where KEEP_UP is a flat share whatever they are built of. My view: write a treaty that upkeep renews all parts, and let every plan whose a_year is after upkeep be valued over one common horizon in banks, building, works and towns.
 * For a standing works the material is a guess from today's prices. If timber has become dear since it was built, a timber shed is valued as brick. A material on WorksLine would settle it.
 
+**judging, and what is learnt of losses** (24 December, by whoever built it; `iso-run loans` prints interest beside losses)
+* **Under a law on interest a banker's memory hardly shows.** It cannot show in the rate, which stands at the 5 in 100 that is allowed. It should show in how much he lends on a thing (`Bank::lends`), and that never goes below nine tenths of the usual for a safe loan: `banks/lend.rs` takes it that nothing can be lost of a loan that is a tenth smaller (`AT_RISK_SAFE`, what is lost of a safe loan in a bad year). In the runs from 1750 banks lost some 2 to 17 of every 100 pounds owed on safe loans in a year, and went on lending at 5. How much is lost *of a loan that fails* is a second figure to learn, by the same sum: (lost on those that failed) / (owed on them). Then that tenth is only what is believed at first.
+* Nobody writes down what a share promised, so a share that pays four where twelve were promised teaches nobody anything. Only coin that never came back counts.
+* `iso-run loans` counts a debt as lost on the day on which it is let go, also where the lender has the ground or the house for it. People and banks do not (`fields::estates::taken`, `banks::paid_in`).
+* With the memory more firms cannot pay than without it (200 a year against 142 in the mean of four kinds of luck, planet 5 from 1855 to 1859). Nobody has looked why.
+* Savers whose bank failed, merchants and landlords remember no loss. Promoters of lines (`building/company.rs`) reckon with the usual patience and not with what the town asks (`cost::partners_ask`).
+* Four crates still draw a patience of their own for people who are not families: trade, building, fields and banks. The spread is given once now (`judging::UNLIKE`), but trade (0.25), building (0.2) and fields (0.25) keep theirs. `said_once`.
+* Floods are remembered by a sum of their own (`building/walls.rs`).
+
 **cost, knowing and state**
 * A hall looks at the posts of a trade once a week, on that trade's market day. Until then it still counts people who left or cut their hours during the week.
 
@@ -224,7 +233,6 @@ What each mender said of their own work, before anything had been run. Check in 
 * Interest is entered evenly week by week from the promise, while the coin comes each quarter. In the quarter in which the state first fails to pay, up to three months of interest have been counted that did not come. The slow mean corrects it over about a quarter.
 
 **works**
-* `joins` uses the mean patience (WAITING). The groups of a small town can differ from it, so some lists will still close too thin, above all for plans that earn little more than waiting costs.
 * VENTURE and INTO_ONE are one guess written in two crates, because `works` may not read the givens of `people`.
 * If the price of an input and of the product move apart between two monthly reckonings, the plan of the week (`pays` in week.rs) still compares today's income with a cost up to a month old. That was so before.
 

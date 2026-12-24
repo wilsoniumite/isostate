@@ -27,10 +27,11 @@ pub struct Eye<'a> {
     pub all: &'a Works,
     pub look: &'a Look<'a>,
     pub mind: Habit,
-    /// Coin they could put up, in pounds. Where others are asked for it (`asks`) this is the
-    /// most that would come in, and how much of it does depends on what the plan earns.
+    /// Coin they could put up, in pounds. Where others are asked for it this is the
+    /// most that would come in, and how much of it does depends on what the plan earns, and on what
+    /// those ask for a year (`asks`).
     pub coin: f64,
-    pub asks: bool,
+    pub asks: Option<f64>,
     pub luck: Chance,
     /// The works that asks, which is not its own rival.
     pub but: Option<WorksId>,
@@ -40,10 +41,10 @@ pub struct Eye<'a> {
 
 impl Eye<'_> {
     /// Coin there would be for a plan that earns so much a year on what is laid out.
-    pub(crate) fn could_pay(&self, back: f64) -> f64 { if self.asks { self.coin * joins(self.look, back) } else { self.coin } }
+    pub(crate) fn could_pay(&self, back: f64) -> f64 { self.asks.map_or(self.coin, |asks| self.coin * joins(asks, back)) }
     /// The part of what a plan needs with which it is begun: all of one's own, and of what
     /// others are asked for the part with which a list is full enough.
-    fn begins_with(&self) -> f64 { if self.asks { self.look.given(&PROMISED) } else { 1.0 } }
+    fn begins_with(&self) -> f64 { if self.asks.is_some() { self.look.given(&PROMISED) } else { 1.0 } }
 }
 
 /// A place they think of.
