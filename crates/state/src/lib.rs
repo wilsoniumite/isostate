@@ -99,6 +99,7 @@ pub struct State {
     pub(crate) pot: Coin,
     pub(crate) councils: Table<TownId, council::Council>,
     pub(crate) poor: Table<TownId, relief::Poor>,
+    pub(crate) lacked: relief::Lacked,
     pub(crate) slips: slips::Slips,
     pub(crate) people: sums::Round<GroupId>,
     pub(crate) firms: sums::Round<FirmId>,

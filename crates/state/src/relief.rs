@@ -17,7 +17,7 @@
 //! the months of hunger go by. Whoever finds no bed there is fed at the door, for only a house can keep anybody off. Where the law feeds nobody the overseers do not go round. Then there are kin (`people`), the road to
 //! another town, and begging, and the News says how many.
 
-use crate::{State, council, given::*, laws::InForce, sums};
+use crate::{State, council, given::*, laws::InForce, services::KINDS, sums};
 use base::*;
 use board::{Happening, Look, PoorLine, Thing, Tray, What};
 use books::{Terms, Why};
@@ -37,12 +37,17 @@ pub(crate) struct Poor {
 enum Talk { Fed, Short, StayOut, ByHead, Nobody }
 const TALKS: usize = 5;
 
+/// What was wanting to the bread of all who live in one way, in pounds of the last year: all of it, as a parish makes it up, and what a
+/// workhouse would have given of it. Whoever asks what another law would have done asks this (`would`).
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Lacked { pub all: [f64; KINDS], pub in_house: [f64; KINDS] }
+
 const WEEK: i32 = 7;
 const WEEKS: f64 = 52.0;
 
 /// Somebody who cannot buy his bread this week: his purse, how many they are, pounds that are wanting, and how much of that the law
-/// gives him.
-struct Lacks { purse: PurseId, heads: f64, pounds: f64, given: f64 }
+/// gives him; what he lives on, and how much a workhouse would give him.
+struct Lacks { purse: PurseId, heads: f64, pounds: f64, given: f64, lives: usize, in_house: f64 }
 /// Somebody who pays: his purse, what he has is worth in rent by the year, and how much he can spare.
 struct Pays { purse: PurseId, worth: f64, spare: f64 }
 
@@ -51,6 +56,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     s.poor.grow_to(towns, Poor::default());
     // Whose market is given up is counted with the town that he sells in now.
     for (t, p) in s.poor.iter_mut() { if look.board.towns.get(t).is_none_or(|l| l.gone.is_some()) { *p = Poor::default(); } }
+    for n in s.lacked.all.iter_mut().chain(&mut s.lacked.in_house) { *n *= 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64; }
     let turns: Vec<bool> = (0..towns).map(|t| look.board.towns.get(TownId::new(t)).is_some_and(|l| l.gone.is_none() && look.turn(l.key, WEEK, "the overseers go round"))).collect();
     if !turns.contains(&true) { return; }
     let mut there: Vec<Vec<GroupId>> = vec![Vec::new(); towns];
@@ -81,6 +87,10 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
     let bread = costs(&offered, first.lack).unwrap_or(cheapest);
     let round = if bread > cheapest { asks(look, force, t, groups, &there, beds, bread, on_table) } else { first };
     let list = round.poor;
+    for l in &list {
+        s.lacked.all[l.lives] += l.pounds;
+        s.lacked.in_house[l.lives] += l.pounds * l.in_house;
+    }
     let need: f64 = list.iter().map(|l| l.pounds * l.given).sum();
     let mut line = PoorLine { bread: bread as f32, lacks: list.iter().map(|l| l.heads).sum::<f64>() as f32, ..PoorLine::default() };
     let chest = s.councils.get(t).filter(|c| c.stands).and_then(|c| c.hall.purse);
@@ -130,7 +140,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         let at_home = if lacks > 0.0 { larder(look, *id, on_table).min(eats) } else { 0.0 };
         if lacks > at_home * bread {
             out.lack += eats - at_home;
-            out.poor.push(Lacks { purse, heads: sums::heads(g), pounds: lacks - at_home * bread, given: given(look, g, force.relief_to, beds) });
+            out.poor.push(Lacks { purse, heads: sums::heads(g), pounds: lacks - at_home * bread, given: given(look, g, force.relief_to, beds), lives: g.lives_on as usize, in_house: given(look, g, 2, 1.0) });
         } else if !hungry {
             // The collector passes by a door behind which people starve.
             out.pays.push(Pays { purse, worth: g.rooms.max(0.0) as f64 * there.room, spare: coin - eats * bread * look.given(&LEFT_WEEKS) });
