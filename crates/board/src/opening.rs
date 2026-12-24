@@ -63,8 +63,9 @@ pub struct Opening {
     /// What a usual year of the old country takes and gives, in the order of the towns. Worked
     /// out once, before anybody opens.
     pub year: Vec<TownYear>,
-    /// How the ground lies for that.
-    pub laid_out: LaidOut,
+    /// What the old fields hold for that year to come back every year: of some tracts, kilograms a hectare
+    /// of the three foods of plants and of slow dung. The tracts between them are like them.
+    pub holds: Vec<(TractId, [f32; 4])>,
     /// What came about in the years before it, for a game that opens later than the calendar begins.
     pub past: Past,
 }
@@ -103,20 +104,6 @@ impl Past {
     pub fn grown(&self) -> f64 { match (self.people.first(), self.people.last()) { (Some(a), Some(b)) if *a > 0.0 => b / a, _ => 1.0 } }
 }
 
-/// How far the plough has gone in the old country, how much of its grass is mown and how much of it is
-/// orchards, beside what one farmer by himself would do at the first prices: as much as there were
-/// buyers for. Found with the plan, and `fields` lays the ground out by it.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct LaidOut {
-    pub ploughed: f64,
-    pub mown: f64,
-    /// Of ground that is settled as closely as can be and is not under the plough, so large a part
-    /// bears trees, vines or cane, where any that are asked for grow.
-    pub planted: f64,
-}
-
-impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0, planted: 0.02 } } }
-
 /// So much of each good and so many hours of each trade, in a year.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Takes { pub goods: Vec<(GoodId, f64)>, pub hours: Vec<(TradeId, f64)> }
@@ -127,8 +114,10 @@ pub struct LandYear {
     /// Seed and what its own beasts eat of it taken off.
     pub gives: Vec<(GoodId, f64)>,
     pub takes: Takes,
-    /// Pounds that it leaves whoever holds it.
+    /// Pounds that it leaves whoever holds it, and those of them that stay with families who own the
+    /// ground that they work.
     pub rent: f64,
+    pub owned: f64,
     /// Which part of its fields, and so of their work and of what they bear, is in the hands of
     /// families.
     pub own: f64,

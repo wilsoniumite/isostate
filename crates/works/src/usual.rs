@@ -11,8 +11,9 @@
 //!    those hours, and are paid for them;
 //! 4. whoever owns the ground and the plants has what is over, and buys too.
 //!
-//! Of every pound that is paid in the end somebody has the pay and somebody the rent, so when all
-//! hands have work the ring is closed. And where a town has more hands than its land asks for, more is made there for
+//! Of every pound that is paid in the end somebody has the pay and somebody the rent. So as long as everybody spends what
+//! he has there is work for all hands, and everybody can be thought to be paid for all of his hours.
+//! Where the plan leaves hands idle somebody keeps what he has, or asks for something that is not there. And where a town has more hands than its land asks for, more is made there for
 //! others: so spinning and smithing come to stand where the fields are few, and not by lot.
 //!
 //! Nothing of it is a target. It is what these rules, prices and facts say an old country is, and
@@ -168,16 +169,16 @@ impl OldYear {
     }
 
     /// Of what only falls off beside something else, or lies in few places: how many times what there
-    /// is of it is wanted in the whole country. `beside` are the goods of the land that nobody can
-    /// have more of by sowing more of them, and `caught` those of which the water has only so many.
-    pub fn wanted_over(&self, asks: &YearAsks, beside: &[GoodId], caught: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
+    /// is of it is wanted in the whole country. `ground` are the goods of the land of which there is what the
+    /// ground bears for them, and `caught` those of which the water has only so many.
+    pub fn wanted_over(&self, asks: &YearAsks, ground: &[GoodId], caught: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
         let mut there = self.there(asks);
         let need = |g: usize| self.need.iter().map(|t| t[g]).sum::<f64>();
         let dug = |g: usize| self.digs.get(g).is_some_and(|d| !d.is_empty());
         let made = |g: usize| self.make.iter().any(|t| t[g] > 0.0);
         // Nobody lands what nobody buys, so of fish it is asked what the water would give.
         for (g, n) in caught { there[g.index()] = *n; }
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || beside.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).collect()
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).collect()
     }
 
     /// Measures a year of each good that come about in the whole country, by whatever way.
@@ -294,17 +295,18 @@ impl<'a> Plan<'a> {
         for _ in 0..STEPS { self.step_down(&wanted); }
         let hours = self.hours();
         // Of every pound that is paid for something in the end, so much went to those who worked
-        // for it. The rest is rent, and what is asked for waiting. If all hands have work it is as
-        // much beside their pay as it is beside the pay of those who are at work now.
+        // for it. The rest is rent, and what is asked for waiting.
         let paid = |rows: [&Vec<f64>; 2]| rows.iter().map(|r| r.iter().zip(&self.wages).map(|(h, w)| h * w).sum::<f64>()).sum::<f64>();
         let kept: f64 = self.asks.upkeep.iter().enumerate().map(|(t, k)| k.goods.iter().map(|(g, n)| n * self.price(t, *g)).sum::<f64>() + k.hours.iter().map(|(k, h)| h * self.wages[k.index()]).sum::<f64>()).sum();
         let wages: f64 = hours.iter().map(|[a, b]| paid([a, b])).sum();
         let sums = self.share_out(&hours);
         let earn: f64 = self.y.folk.iter().zip(&self.people).map(|(f, n)| f.iter().map(|w| w.share * (w.income[0] + w.income[1])).sum::<f64>() * n).sum();
         let over = (sold + kept) / wages.max(1e-9) - 1.0;
-        // Halls and houses are kept up out of it. Those who find no work this year pay no rent for it.
+        // Halls and houses are kept up out of it, and families who work ground of their own have its rent.
+        // Those who find no work this year pay no rent for it.
+        let owned: f64 = self.asks.land.iter().map(|l| l.owned).sum();
         let at_work = (wages / earn.max(1e-9)).min(1.0);
-        let owners = (earn * at_work * over.clamp(0.05, 1.5) - kept).max(0.02 * earn);
+        let owners = (earn * at_work * over.clamp(0.05, 1.5) - kept - owned).max(0.02 * earn);
         self.y.owners += (owners - self.y.owners) * TOWARDS;
         // Hands that are left over in the whole country, beside all there are.
         let all: f64 = self.people.iter().sum();
@@ -334,7 +336,7 @@ impl<'a> Plan<'a> {
                 let mut row = vec![0.0; look.facts.goods.len()];
                 let mut sold = 0.0;
                 for w in folk.iter_mut().filter(|w| w.share > 0.0) {
-                    if w.trade.is_none() { w.income = [0.0, 0.0, each * rich(look, w.lives)]; }
+                    if w.trade.is_none() { w.income[2] = each * rich(look, w.lives); }
                     let (basket, keeps) = lives_on(look, asks, id, w);
                     w.keeps = keeps;
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
@@ -634,9 +636,6 @@ impl<'a> Plan<'a> {
                 let share = if w.hours.own > 0.0 { wants / w.hours.own / n } else { 0.0 };
                 w.share = share;
                 sum += share;
-                let at_home = if hire[k.index()] + own_bench[k.index()] > 0.0 { own_bench[k.index()] / (hire[k.index()] + own_bench[k.index()]) } else { 0.0 };
-                let own = w.hours.own * self.wages[k.index()];
-                w.income = [own * (1.0 - at_home) + w.hours.other * called * common, own * at_home + w.hours.kitchen * busy * common * home, 0.0];
             }
             // In a town with more work than hands everybody has a part of what they would do. Hands
             // that are left over have no trade that would feed them: they are the villagers with too
@@ -652,6 +651,7 @@ impl<'a> Plan<'a> {
             for w in folk.iter_mut() {
                 let h = w.hours;
                 let mut out = SpentHours { house: h.house, bench: h.kitchen * busy, hire: h.other * called, ..SpentHours::default() };
+                let mut income = [h.other * called * common, h.kitchen * busy * common * home, w.income[2]];
                 if let Some(k) = w.trade {
                     let there = (w.share * h.own * n).max(1e-9);
                     let wants = [hire[k.index()], own_bench[k.index()]].map(|x| x * if asks.folk.quick(k) { 1.0 - by_others } else { 1.0 });
@@ -659,7 +659,13 @@ impl<'a> Plan<'a> {
                     let [away, home] = wants.map(|x| x * less / there * h.own);
                     if self.field == Some(k) { out.land += away } else { out.hire += away }
                     out.bench += home;
+                    // What their own ground leaves is theirs.
+                    let left = if self.field == Some(k) { asks.land[t].owned / (w.share * n).max(1e-9) } else { 0.0 };
+                    let at_home = if away + home > 0.0 { home / (away + home) } else { 0.0 };
+                    let own = h.own * self.wages[k.index()];
+                    income = [income[0] + own * (1.0 - at_home), income[1] + own * at_home, left];
                 }
+                w.income = income;
                 out.left = (h.own + h.other + h.kitchen + h.house - out.house - out.bench - out.hire - out.land).max(0.0);
                 w.spent = out;
             }
@@ -681,7 +687,9 @@ impl<'a> Plan<'a> {
         let others = (w.spent.land - theirs * part) / (1.0 - part).max(1e-9);
         (farmers.spent.land, farmers.spent.left) = (theirs, all - theirs);
         (hands.spent.land, hands.spent.left) = (others, all - others);
-        farmers.income = [0.0, w.income.iter().sum(), 0.0];
+        // The rent of ground of their own is the farmers', and the hire of others is not.
+        farmers.income = [0.0, w.income[0] + w.income[1] + w.income[2] / part.max(1e-9), 0.0];
+        hands.income[2] = 0.0;
         [farmers, hands].into_iter().filter(|w| w.share > 0.0).collect()
     }
 
