@@ -567,9 +567,16 @@ fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: Goo
     let mut better = |price: f64, month: f64| {
         if price > 0.0 && month > 0.0 && best.is_none_or(|b| price * month > b.0 * b.1) { best = Some((price, month)); }
     };
-    for recipe in facts.find.used_by[good].iter().take(12) {
-        let Some(_) = plant_for(look, town, *recipe) else { continue };
+    // A dozen things that it goes into, one after another by name. Of each way of making them that
+    // is written with this and without that only the first that can be reckoned.
+    let mut told: Option<&str> = None;
+    let mut reckoned = 0;
+    for recipe in &facts.find.used_by[good] {
         let r = &facts.recipes[*recipe];
+        let way = facts::load::plain_name(&r.name);
+        if told == Some(way) { continue; }
+        if reckoned >= 12 { break; }
+        let Some(_) = plant_for(look, town, *recipe) else { continue };
         let amount = of(&r.takes, good);
         if amount <= 0.0 { continue; }
         let main = r.main();
@@ -581,6 +588,7 @@ fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: Goo
             },
         };
         let Some(run) = run_of(look, town, *recipe, 1.0, r.runs_a_year, None, None, mind.patience, 0.0, false) else { continue };
+        (told, reckoned) = (Some(way), reckoned + 1);
         let own = cost::to_have(look, town, good).unwrap_or(0.0) * amount;
         let could = (price * r.makes[0].1 - (run.whole - own)) / amount;
         better(could, month * amount / r.makes[0].1);

@@ -61,6 +61,7 @@ pub(crate) struct Sheet {
     /// Pounds a square metre a year, in the order of `Ware::GROUNDS`.
     pub rents: [f64; 3],
     brought: Slots,
+    dug: Slots,
     fetched: Slots,
     hired: Slots,
     wheels: OnceLock<Option<Wheels>>,
@@ -72,6 +73,12 @@ pub(crate) struct Sheet {
 fn row<'a, R: Id, C: Id, T: Clone + Default>(table: &'a Cross<R, C, T>, at: R) -> &'a [T] {
     // A town founded today has no line on some pages until tomorrow.
     if (at.index() + 1) * table.columns() <= table.cells().len() { table.row(at) } else { &[] }
+}
+
+/// What each good costs to make in a town, as it was last reckoned.
+pub(crate) fn costs<'a>(look: &Look<'a>, town: TownId) -> &'a [CostLine] {
+    let board = look.board;
+    row(&board.costs, town)
 }
 
 pub(crate) fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'a WareLine> {
@@ -170,6 +177,7 @@ impl Sheet {
             does: facts.helpers.iter().map(does).collect(),
             rents,
             brought: Slots::new(facts.goods.len()),
+            dug: Slots::new(facts.goods.len()),
             fetched: Slots::new(facts.goods.len()),
             hired: Slots::new(page.packed.kinds.len()),
             wheels: OnceLock::new(),
@@ -283,6 +291,27 @@ impl<'t> Town<'t> {
                     best = Had { each: price + way, way };
                 }
             });
+            (best.each, best.way)
+        });
+        Had { each, way }
+    }
+
+    /// An ore that is known of under another town within reach, where nobody has begun to dig it for
+    /// sale: what a measure would cost there, and the way from there. Whoever wants it can open the
+    /// pit, or have it opened (`works::prospect`). Without this a thing that takes two ores from
+    /// under two towns had no cost in either, and nobody could ever begin it.
+    ///
+    /// It is a cost and no offer: nobody can send for it tomorrow ([`Town::soon`]).
+    pub fn dug_elsewhere(&self, good: GoodId) -> Had {
+        let (each, way) = self.sheet.dug.get(good.index(), || {
+            let mut best = Had::NEVER;
+            if let (Some(t), Some(routes)) = (paid_t(&self.look, good), self.routes) {
+                for (town, cost) in self.page.diggers(&self.look, good).iter().filter(|d| d.0 != self.id) {
+                    let Some(Some(route)) = routes.loads.get(*town) else { continue };
+                    let way = route.tonne * t;
+                    if cost + way < best.each { best = Had { each: cost + way, way }; }
+                }
+            }
             (best.each, best.way)
         });
         Had { each, way }
@@ -428,8 +457,8 @@ impl<'t> Town<'t> {
 }
 
 impl Shelf for Town<'_> {
-    /// Its price here; or else the lesser of what it costs to make here and what it costs to
-    /// fetch, and no more than usual if it is only sold out. That holds as well where it is made nowhere
+    /// Its price here; or else the least of what it costs to make here, what it costs to fetch and
+    /// what it would cost to dig in the next town, and no more than usual if it is only sold out. That holds as well where it is made nowhere
     /// near and no other town has a price for it this week: a power station does not give up its gas
     /// for petrol because the pipe was empty on one market day.
     fn had(&self, good: GoodId) -> Had {
@@ -438,7 +467,9 @@ impl Shelf for Town<'_> {
         }
         let own = self.own(good);
         let brought = self.brought(good);
-        let least = if own <= brought.each { Had::here(own) } else { brought };
+        let dug = self.dug_elsewhere(good);
+        let from_there = if brought.each <= dug.each { brought } else { dug };
+        let least = if own <= from_there.each { Had::here(own) } else { from_there };
         let least = match self.offered(good) {
             Some(asked) if asked < least.each => Had::here(asked),
             _ => least,

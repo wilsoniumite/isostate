@@ -350,6 +350,27 @@ fn something_new(eye: &Eye, home: &Place) -> Vec<GoodId> {
     std::iter::once(any).chain(wished.filter(|w| *w != any)).collect()
 }
 
+/// What is not to be had in a town for a way of making something: what goes into a run at no price
+/// at all, and of each part of the plant what the nearest way of building it would want within a
+/// season. For whoever asks why nothing is begun there.
+pub fn lacks(look: &Look, town: TownId, recipe: RecipeId, build: BuildId) -> String {
+    let facts = look.facts;
+    let r = &facts.recipes[recipe];
+    let name = |g: GoodId| facts.goods[g].name.clone();
+    let run: Vec<String> = r.takes.iter().chain(&r.wears).map(|x| x.0).filter(|g| cost::to_have(look, town, *g).is_none()).map(name).collect();
+    let mut plant: Vec<String> = facts.builds[build]
+        .parts
+        .iter()
+        .filter_map(|p| p.ways.iter().filter(|w| known(look, town, &w.knows)).map(|w| w.goods.iter().map(|g| g.0).filter(|g| cost::to_have(look, town, *g).is_none() || !cost::is_to_be_had(look, town, *g)).collect::<Vec<_>>()).min_by_key(Vec::len))
+        .flatten()
+        .map(name)
+        .collect();
+    plant.sort();
+    plant.dedup();
+    let list = |what: &str, goods: &[String]| if goods.is_empty() { String::new() } else { format!(" {what} {};", goods.join(", ")) };
+    format!("Lacks{}{}", list("for a run", &run), list("for the plant", &plant)).trim_end_matches(';').to_string()
+}
+
 /// One way of being the first in a town to make something: with what along with it, by which way
 /// of making, what a measure would cost in a plant of the smallest and of an ordinary size, and the
 /// whole sum where it pays.

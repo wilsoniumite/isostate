@@ -164,13 +164,25 @@ impl Works {
     pub fn first(&self, look: &Look, town: TownId, good: GoodId) -> Vec<String> {
         let name = |g: GoodId| look.facts.goods[g].name.as_str();
         let mut out = Vec::new();
-        for t in found::first(self, look, town, good) {
+        let all = found::first(self, look, town, good);
+        if all.is_empty() {
+            // Nobody would have it as things are. What it would cost is worth knowing all the same.
+            for recipe in &look.facts.find.made_by[good] {
+                let r = &look.facts.recipes[*recipe];
+                let Some(build) = sums::plant_for(look, town, *recipe).filter(|_| r.digs.is_none() && r.main() == good) else { continue };
+                let each = sums::run_of(look, town, *recipe, 1.0, r.runs_a_year, None, None, look.given(&given::WAITING), 0.0, false).map(|x| x.each);
+                let say = each.map_or_else(|| found::lacks(look, town, *recipe, build), |x| format!("would cost {x:.4}, and nobody would give anything for it"));
+                out.push(format!("{:<34} {say}", r.name));
+            }
+        }
+        for t in all {
             let b = &t.buyers;
             let sake = b.for_the_sake.map_or(String::new(), |(g, homes)| format!(", for the sake of {} in {homes:.0} homes", name(g)));
             let with = b.with.map_or(String::new(), |(g, n)| format!(", with {n:.3} of {} made along", name(g)));
             let least = t.each.iter().flatten().fold(f64::INFINITY, |a, x| a.min(*x));
-            let plan = t.plan.map_or_else(|why| format!("{why:?}"), |p| {
-                let steps: Vec<String> = p.before.iter().map(|s| format!("{} of size {:.3}", look.facts.builds[s.build].name, s.size)).collect();
+            let build = look.facts.recipes[t.recipe].plant;
+            let plan = t.plan.map_or_else(|why| match build { Some(b) if why == prospect::Not::Lacks => found::lacks(look, town, t.recipe, b), _ => format!("{why:?}") }, |p| {
+                let steps: Vec<String> = p.before.iter().map(|s| format!("{} of size {:.3}{}", look.facts.builds[s.build].name, s.size, if s.town == town { String::new() } else { format!(" for {} in {}", name(s.good), look.board.towns[s.town].name) })).collect();
                 format!("PAYS: {} of size {:.3}, {:.1} a year at {:.3} for {:.3}, bill {:.0}, back {:.3}, after {:.0} months, {:.0} hands{}", look.facts.builds[p.build].name, p.size, p.makes, p.price_left, p.each, p.outlay(), p.back, p.months, p.hands, if steps.is_empty() { String::new() } else { format!(", and {}", steps.join(", ")) })
             });
             out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
