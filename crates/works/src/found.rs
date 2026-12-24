@@ -4,6 +4,9 @@
 //! and a few places, and choose among those. They differ in what catches their eye, in how
 //! patient they are and in what they have saved; so of ten who look on ten days no two do
 //! the same sum. Now and then one of them looks at something that nobody makes yet.
+//!
+//! Of other towns they know what is told at home, some days or weeks after it was so. Whoever thinks of a
+//! place elsewhere goes there before he lays out his coin, and reckons with what he finds and what is told there.
 
 use crate::Works;
 use crate::demand::*;
@@ -229,7 +232,7 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
             if ways.is_empty() { return 0.0; }
             let own_cost = costs.and_then(|c| c[good.index()].cost).map(Price::to_f64);
             let gain = |town: TownId, way: f64| {
-                let w = good_line(look, town, good);
+                let w = heard_line(look, home.town, town, good);
                 let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
                 let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
                 let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| w.would_pay(Some(cost)))) else { return 0.0 };
@@ -276,7 +279,7 @@ fn places(eye: &Eye, home: &Place, good: GoodId) -> Vec<Place> {
             let main = look.facts.find.made_by[good].iter().filter_map(|r| look.facts.recipes[*r].takes.first()).map(|t| t.0).next();
             let mut near: Vec<TownId> = home.towns[1..].to_vec();
             luck.shuffle(&mut near, |t| look.board.towns[*t].key);
-            near.sort_by_key(|t| main.is_some_and(|m| good_line(look, *t, m).price.is_none()));
+            near.sort_by_key(|t| main.is_some_and(|m| heard_line(look, home.town, *t, m).price.is_none()));
             out.extend(near.into_iter().take(few).filter_map(|t| Place::town(look, t)));
         }
     }
