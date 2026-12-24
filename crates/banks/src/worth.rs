@@ -2,6 +2,23 @@
 //!
 //! The sum itself is `cost::pledge_worth`: the least of what was paid, what it would cost
 //! to build again as worn as it is, and what it will earn. Here stands what goes into it.
+//!
+//! # What a thing fetches in a hurry
+//!
+//! That depends on who else could use it, and so on what it is ([`goods`], [`broken_up`]):
+//!
+//! | Thing | Who would take it |
+//! |---|---|
+//! | corn, coal, bar iron, cloth by the bale | anybody who deals in it |
+//! | what stands finished in a shop | any household, a little cheaper |
+//! | yarn, dough, hides in the pit | the few who work such stuff up |
+//! | a loom, an engine, a cart | any works that has a use for one, after a journey |
+//! | walls, a furnace, a shaft | somebody who wants just that, just there |
+//! | a works that runs | somebody who goes on with it: more than all its pieces |
+//!
+//! Lender and loser look at it from two sides. Whoever lends on a mill does not know whether it will be
+//! taken on or taken to pieces, and lends on the mean of both ([`lent_on`]). When it has failed
+//! that is known.
 
 use crate::given;
 use base::*;
@@ -27,21 +44,64 @@ fn price(look: &Look, town: TownId, good: GoodId) -> f64 {
     }
 }
 
-/// Everything in a store, less what will have spoiled by the time it is sold. And no more of
+/// Lost on a good that is sold in a hurry.
+fn haste_on(look: &Look, good: GoodId) -> f64 {
+    let g = &look.facts.goods[good];
+    let of = if !g.serves.is_empty() || g.lasts_years > 0.0 {
+        &given::HASTE_WARES
+    } else if matches!(g.family.as_str(), "machine" | "vehicle") {
+        &given::HASTE_MACHINES
+    } else if look.facts.find.raw[good] || look.facts.find.used_by[good].len() as f64 > look.given(&given::SEVERAL) {
+        // Corn and coal, and iron: many trades have a use for it.
+        &given::HASTE_STUFF
+    } else {
+        &given::HASTE_HALF_MADE
+    };
+    haste(look, of)
+}
+
+/// Everything in a store, less what will have spoiled by the time it is sold: at its price, and what
+/// it would fetch in a hurry. And no more of
 /// anything than the town will take off a lender's hands: the last bale of yarn that somebody bought
 /// at a fancy price says nothing of what a barn full of it would bring where hardly anybody is left.
-pub(crate) fn goods(look: &Look, store: StoreId) -> f64 {
-    let Some(s) = look.books.get_store(store) else { return 0.0 };
+pub(crate) fn goods(look: &Look, store: StoreId) -> Has {
+    let mut all = Has::default();
+    let Some(s) = look.books.get_store(store) else { return all };
     let days = look.given(&given::SELLING_DAYS);
-    s.goods
-        .iter()
-        .map(|(good, amount)| {
-            let line = look.facts.find.good_ware.get(*good).and_then(|w| line(look, s.town, *w));
-            let takes = line.map_or(0.0, |l| l.sold.to_f64()) * 12.0 * look.given(&given::TAKES_YEARS);
-            let keeps = maths::pow((1.0 - look.facts.goods[*good].spoils_a_day).clamp(0.0, 1.0), days);
-            amount.to_f64().min(takes) * price(look, s.town, *good) * keeps
-        })
-        .sum()
+    for (good, amount) in &s.goods {
+        let line = look.facts.find.good_ware.get(*good).and_then(|w| line(look, s.town, *w));
+        let takes = line.map_or(0.0, |l| l.sold.to_f64()) * 12.0 * look.given(&given::TAKES_YEARS);
+        let keeps = maths::pow((1.0 - look.facts.goods[*good].spoils_a_day).clamp(0.0, 1.0), days);
+        all.add(amount.to_f64().min(takes) * price(look, s.town, *good) * keeps, haste_on(look, *good));
+    }
+    all
+}
+
+/// Lost on a plant that is taken to pieces: little on its machines, which go to whoever has a use for
+/// them, and most on its walls.
+pub(crate) fn broken_up(look: &Look, town: TownId, build: BuildId) -> f64 {
+    let bill = cost::build(look, town, build, 1.0);
+    let moves = bill.filter(|b| b.coin > 0.0).map_or(0.0, |b| {
+        let machines = b.goods.iter().filter(|(g, _)| matches!(look.facts.goods[*g].family.as_str(), "machine" | "vehicle"));
+        machines.map(|(g, much)| much * cost::to_have(look, town, *g).unwrap_or(0.0)).sum::<f64>() / b.coin
+    });
+    maths::lerp(haste(look, &given::HASTE_FIXED), haste(look, &given::HASTE_MACHINES), moves.clamp(0.0, 1.0))
+}
+
+/// Lost on it as whoever lends has to reckon: half on its going on, and half on its being broken up.
+pub(crate) fn lent_on(look: &Look, town: TownId, build: Option<BuildId>) -> f64 {
+    let pieces = build.map_or_else(|| haste(look, &given::HASTE_FIXED), |b| broken_up(look, town, b));
+    (haste(look, &given::HASTE_GOING) + pieces) / 2.0
+}
+
+/// The same for what is planned or rising: a house, a way or a plant.
+pub(crate) fn plan_haste(look: &Look, line: &ProjectLine) -> f64 {
+    match &line.what {
+        ProjectWhat::Homes { .. } => haste(look, &given::HASTE_HOUSES),
+        ProjectWhat::Way { .. } => haste(look, &given::HASTE_WAY),
+        ProjectWhat::Ground { .. } => haste(look, &given::HASTE_GROUND),
+        _ => lent_on(look, line.town, build_of(line)),
+    }
 }
 
 /// Which material each part of a build is of, by the part's name, as a bill says it.
@@ -145,10 +205,11 @@ pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 
 pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, years: f64, patience: f64) -> f64 {
     let who = Party::Project(id);
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
-    let yard: f64 = look.books.stores_of(who).into_iter().map(|s| goods(look, s)).sum();
+    let mut yard = Has::default();
+    for s in look.books.stores_of(who) { yard.join(goods(look, s)); }
     let bill = line.bill.to_f64();
     let done = bill * (line.share_done as f64).clamp(0.0, 1.0);
-    let laid = done.min((line.spent.to_f64() - yard).max(0.0));
+    let laid = done.min((line.spent.to_f64() - yard.kept).max(0.0));
     let hope = Hope {
         a_year: brings(look, line, then),
         grows: 0.0,
@@ -159,10 +220,10 @@ pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: O
     };
     let stands = (hope.worth() - (bill - done)).max(laid * look.given(&given::SCRAP)).min(laid);
     let lost = match line.state {
-        ProjectState::Stopped => haste(look, if matches!(line.what, ProjectWhat::Homes { .. }) { &given::HASTE_HOUSES } else { &given::HASTE_PLANT }),
+        ProjectState::Stopped => plan_haste(look, line),
         _ => 0.0,
     };
-    coin + yard * (1.0 - haste(look, &given::HASTE_GOODS)) + stands * (1.0 - lost)
+    coin + yard.hurried + stands * (1.0 - lost)
 }
 
 /// Is what a loan stands on at work, so that it can bring in what is due on it?
@@ -271,7 +332,7 @@ fn way(look: &Look, link: LinkId) -> f64 {
     let Some(l) = look.ways.links.get(link).filter(|l| l.closed.is_none()) else { return 0.0 };
     let tolls = (l.tonnes[0] + l.tonnes[1]) as f64 * l.toll[0].to_f64() + (l.people[0] + l.people[1]) as f64 * l.toll[1].to_f64();
     let years = look.facts.way_kinds.get(l.kind).and_then(|k| k.metre.first()).map_or(1.0, |m| life(look, m.0, &[], None));
-    by_rent(look, tolls * l.length_m / 1000.0 * 365.0 * (1.0 - look.given(&given::KEEP_UP)), years)
+    by_rent(look, tolls * l.length_m / 1000.0 * 365.0 * (1.0 - look.given(&given::KEEP_UP_ROAD)), years)
 }
 
 /// Somebody's houses in one street, by what their rooms let for.
@@ -323,15 +384,18 @@ pub(crate) fn haste(look: &Look, of: &Given) -> f64 { 1.0 - (1.0 - look.given(of
 /// selling it in a hurry. Something still rising is valued by its plan, not here.
 pub(crate) fn pledge(look: &Look, against: Pledge, who: Party, paid: Option<f64>, patience: f64) -> (f64, f64) {
     match against {
-        Pledge::Goods(store) => (goods(look, store), haste(look, &given::HASTE_GOODS)),
-        Pledge::Works(id) => (works(look, id, paid, patience), haste(look, &given::HASTE_PLANT)),
+        Pledge::Goods(store) => {
+            let all = goods(look, store);
+            (all.kept, if all.kept > 0.0 { 1.0 - all.hurried / all.kept } else { haste(look, &given::HASTE_STUFF) })
+        }
+        Pledge::Works(id) => (works(look, id, paid, patience), look.board.works.get(id).map_or(1.0, |w| lent_on(look, w.town, w.plant))),
         Pledge::Ground(tract) => (ground(look, tract, who), haste(look, &given::HASTE_GROUND)),
-        Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_PLANT)),
+        Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_WAY)),
         Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_HOUSES)),
         Pledge::Taxes => (taxes(look, who), 0.0),
         // Finished, and of a kind that is no works, street or way: worth what was paid. What was
         // given up half built stands in the rain, and nobody lends on it.
-        Pledge::Project(_) if at_work(look, against, who) => (paid.unwrap_or(0.0), haste(look, &given::HASTE_PLANT)),
+        Pledge::Project(id) if at_work(look, against, who) => (paid.unwrap_or(0.0), look.board.projects.get(id).map_or(1.0, |l| plan_haste(look, l))),
         Pledge::Project(_) => (0.0, 0.0),
     }
 }
@@ -379,17 +443,22 @@ impl Has {
 /// Everything somebody has.
 pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
-    let stock: f64 = look.books.stores_of(who).into_iter().map(|s| goods(look, s)).sum();
     let claims: f64 = look.books.is_owed(who).into_iter().map(|d| match look.books.deal(d).terms {
-        Terms::Loan { owed, .. } | Terms::Savings { owed } => owed.to_f64(),
+        Terms::Loan { owed, .. } => owed.to_f64(),
+        // What lies at a house that is shut comes back in part, some day.
+        Terms::Savings { owed } => if matches!(look.books.deal(d).from, Party::Bank(b) if look.books.is_shut(b)) { 0.0 } else { owed.to_f64() },
         _ => 0.0,
     }).sum();
-    let plant = haste(look, &given::HASTE_PLANT);
     let mut all = Has::default();
     all.add(coin + claims, 0.0);
-    all.add(stock, haste(look, &given::HASTE_GOODS));
+    for s in look.books.stores_of(who) { all.join(goods(look, s)); }
     match who {
-        Party::Works(id) => all.add(works(look, id, None, patience), plant),
+        // One that runs is taken on as it stands. One that is cold goes in pieces.
+        Party::Works(id) => {
+            let runs = at_work(look, Pledge::Works(id), who);
+            let lost = if runs { haste(look, &given::HASTE_GOING) } else { look.board.works.get(id).and_then(|w| Some(broken_up(look, w.town, w.plant?))).unwrap_or(1.0) };
+            all.add(works(look, id, None, patience), lost);
+        }
         Party::Council(_) | Party::State => all.add(taxes(look, who), 0.0),
         Party::Farms(town) => all.add(farms(look, town), haste(look, &given::HASTE_GROUND)),
         Party::Group(id) => {
@@ -407,7 +476,7 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
         }
         _ => 0.0,
     };
-    all.add(ways, plant);
+    all.add(ways, haste(look, &given::HASTE_WAY));
     all
 }
 

@@ -1,7 +1,8 @@
 //! The one door through which coin, goods and promises change. Every act looks first
 //! whether it can be done and only then does it, so nothing is left half done.
 
-use crate::{BookAct, BookDone, Books, Deal, Pledge, Purse, Store, Terms, deal, index, stock};
+use crate::notes::{self, hand, means};
+use crate::{BookAct, BookDone, Books, Deal, Paper, Pledge, Purse, Store, Terms, deal, index, stock};
 use base::*;
 
 pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
@@ -35,11 +36,52 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
         }
         BookAct::Coin { purse, coin } => {
             if !stands(b, purse) { return BookDone::Refused; }
-            // What a player takes away can only be what is there.
-            let coin = Coin(coin.0.max(-b.purses[purse].coin.0));
+            // What a player takes away can only be what is there, and coin and not paper.
+            let coin = Coin(coin.0.max(-b.purses[purse].metal().0));
             b.purses[purse].coin += coin;
             b.tally.coin_added += coin;
             BookDone::Paid(coin)
+        }
+        BookAct::Paper { bank, till, most, passes } => {
+            if !stands(b, till) || b.purses[till].owner != Party::Bank(bank) || b.is_shut(bank) { return BookDone::Refused; }
+            b.paper.grow_to(bank.index() + 1, Paper::default());
+            let paper = &mut b.paper[bank];
+            (paper.till, paper.most, paper.passes) = (Some(till), Coin(most.0.max(0)), passes);
+            BookDone::Done
+        }
+        BookAct::Cash { purse, of, most } => {
+            if !stands(b, purse) { return BookDone::Refused; }
+            let got = notes::cash(b, purse, of, most.0);
+            let mut left = most.0 - got;
+            for (bank, there) in b.purses[purse].paper.clone() {
+                if of.is_some_and(|only| only != bank) { continue; }
+                let sent_away = left.min(there.0).max(0);
+                b.paper[bank].refused.0 += sent_away;
+                left -= sent_away;
+            }
+            BookDone::Paid(Coin(got))
+        }
+        BookAct::Shut { bank } => {
+            // One that never wrote a note can shut its doors as well.
+            if b.paper.get(bank).is_none_or(|p| p.till.is_none()) {
+                let Some(till) = b.purses_of(Party::Bank(bank)).first().copied() else { return BookDone::Refused };
+                b.paper.grow_to(bank.index() + 1, Paper::default());
+                b.paper[bank].till = Some(till);
+            }
+            notes::shut(b, bank, day).map_or(BookDone::Refused, BookDone::Paid)
+        }
+        BookAct::Unshut { bank } => match b.paper.get_mut(bank).filter(|p| p.shut) {
+            Some(paper) => {
+                paper.shut = false;
+                BookDone::Done
+            }
+            None => BookDone::Refused,
+        },
+        BookAct::PayOut { deal, coin } => pay_out(b, deal, coin),
+        BookAct::WoundUp { bank } => {
+            if !b.is_shut(bank) { return BookDone::Refused; }
+            notes::wound_up(b, bank, day);
+            BookDone::Done
         }
         BookAct::WriteOff { deal, coin } => write_off(b, deal, coin, day),
         BookAct::TakeOver { deal, by, purse } => if take_over(b, deal, by, purse) { BookDone::Done } else { BookDone::Refused },
@@ -56,7 +98,7 @@ pub(crate) fn open_purse(b: &mut Books, owner: Party, home: TownId) -> PurseId {
     if let Some(id) = b.purse_at(owner, home) {
         return id;
     }
-    let id = b.purses.add(Purse { owner, home, coin: Coin::NONE, closed: false });
+    let id = b.purses.add(Purse { owner, home, coin: Coin::NONE, paper: Vec::new(), closed: false });
     index::put_in(&mut b.index.of_mut(owner).purses, id);
     id
 }
@@ -125,6 +167,8 @@ pub(crate) fn pass_on(b: &mut Books, from: Party, to: Party, home: TownId, day: 
     // keeps their coin, and not into a new purse that nobody would fill.
     let theirs = b.purse_at(to, home).or_else(|| b.purses_of(to).first().copied());
     let purse = theirs.unwrap_or_else(|| open_purse(b, to, home));
+    // And a bank's word is now that of whoever took the bank over.
+    if let (Party::Bank(old), Party::Bank(new)) = (from, to) { notes::take_over(b, old, new); }
     for id in b.purses_of(from) {
         let coin = b.purses[id].coin;
         hand(b, id, purse, coin.0);
@@ -193,27 +237,36 @@ fn take_over(b: &mut Books, id: DealId, by: Party, purse: PurseId) -> bool {
 
 // ---------------------------------------------------------------- coin and goods
 
-/// Coin from one purse to another, already known to be there.
-pub(crate) fn hand(b: &mut Books, from: PurseId, to: PurseId, coin: i64) {
-    b.purses[from].coin.0 -= coin;
-    b.purses[to].coin.0 += coin;
-}
-
 /// Savings that are paid out into this purse. A bank's own coin at other banks is not
 /// among them: it asks for that itself, because whoever has to be paid today should not
-/// empty the till of a bank three valleys away.
+/// empty the till of a bank three valleys away. Nor are those at a house with its doors shut.
 pub(crate) fn savings_into(b: &Books, purse: PurseId) -> impl Iterator<Item = DealId> + '_ {
     let owner = b.purses[purse].owner;
     let list = if matches!(owner, Party::Bank(_)) { None } else { b.index.of(owner) };
     list.into_iter()
         .flat_map(|of| of.saves.iter().copied())
-        .filter(move |id| matches!(b.deals[*id].terms, Terms::Savings { .. }) && b.deals[*id].to_purse == purse)
+        .filter(move |id| matches!(b.deals[*id].terms, Terms::Savings { .. }) && b.deals[*id].to_purse == purse && !shut(b, *id))
+}
+
+/// Is this a claim on a house whose doors are shut?
+pub(crate) fn shut(b: &Books, id: DealId) -> bool {
+    matches!((&b.deals[id].terms, b.deals[id].from), (Terms::Savings { .. }, Party::Bank(bank)) if b.is_shut(bank))
+}
+
+/// What a house that is shut pays on a claim.
+fn pay_out(b: &mut Books, id: DealId, coin: Coin) -> BookDone {
+    if !deal_stands(b, id) || !shut(b, id) { return BookDone::Refused; }
+    let (from, to) = (b.deals[id].from_purse, b.deals[id].to_purse);
+    let paid = coin.0.min(owed(&b.deals[id])).min(b.purses[from].coin.0).max(0);
+    hand(b, from, to, paid);
+    owe(b, id, -paid);
+    BookDone::Paid(Coin(paid))
 }
 
 pub(crate) fn can_pay(b: &Books, purse: PurseId) -> Coin {
-    let Some(p) = b.purses.get(purse) else { return Coin::NONE };
-    let drawn: i64 = savings_into(b, purse).map(|id| owed(&b.deals[id]).min(b.purses[b.deals[id].from_purse].coin.0)).sum();
-    Coin(p.coin.0 + drawn)
+    if b.purses.get(purse).is_none() { return Coin::NONE; }
+    let drawn: i64 = savings_into(b, purse).map(|id| owed(&b.deals[id]).min(means(b, b.deals[id].from_purse))).sum();
+    Coin(means(b, purse) + drawn)
 }
 
 /// Fetches up to so much from savings into the purse they belong to.
@@ -224,7 +277,7 @@ fn draw(b: &mut Books, purse: PurseId, mut need: i64) {
     let books: Vec<DealId> = savings_into(b, purse).collect();
     for id in books {
         let bank = b.deals[id].from_purse;
-        let coin = need.min(owed(&b.deals[id])).min(b.purses[bank].coin.0);
+        let coin = need.min(owed(&b.deals[id])).min(means(b, bank));
         if coin <= 0 {
             continue;
         }
@@ -239,11 +292,9 @@ pub(crate) fn pay(b: &mut Books, from: PurseId, to: PurseId, most: Coin) -> Coin
     if most.0 <= 0 {
         return Coin::NONE;
     }
-    if b.purses[from].coin < most {
-        let short = most.0 - b.purses[from].coin.0;
-        draw(b, from, short);
-    }
-    let coin = most.min(b.purses[from].coin);
+    let short = most.0 - means(b, from);
+    if short > 0 { draw(b, from, short); }
+    let coin = most.min(Coin(means(b, from)));
     hand(b, from, to, coin.0);
     coin
 }
@@ -359,7 +410,7 @@ pub(crate) fn wait_for_wages(deal: &mut Deal) -> bool {
 }
 
 /// The book or the shares that would make this one a second of the same.
-fn same(b: &Books, deal: &Deal, but: Option<DealId>) -> Option<DealId> {
+pub(crate) fn same(b: &Books, deal: &Deal, but: Option<DealId>) -> Option<DealId> {
     // Of nothing else can two be one, and whoever lets rooms has a thousand promises to look through.
     let list = match deal.terms {
         Terms::Savings { .. } => &b.index.of(deal.to)?.saves,
@@ -555,9 +606,9 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
             // owed for years.
             let all = owed.0 + deal::interest(owed.0, rate, run);
             let most = if coin >= owed { all } else { coin.0 };
-            let short = most - b.purses[from].coin.0;
+            let short = most - means(b, from);
             draw(b, from, short);
-            let can = most.min(b.purses[from].coin.0);
+            let can = most.min(means(b, from));
             let back = if can >= all { owed.0 } else { deal::without_interest(can, rate, run).min(owed.0) };
             let paid = pay(b, from, to, Coin(back + deal::interest(back, rate, run)));
             paid_off(b, id, back);
@@ -569,7 +620,7 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
         // And coin that goes out in between is entered for less by the interest it has not
         // earned yet.
         Terms::Loan { rate, .. } => {
-            let paid = Coin(-coin.0).min(b.purses[to].coin);
+            let paid = Coin(-coin.0).min(Coin(means(b, to)));
             // Never more than the coin itself: nobody owes less for having borrowed.
             let not_yet = deal::interest(paid.0, rate, deal.days_run(day)).min(paid.0);
             hand(b, to, from, paid.0);
@@ -577,6 +628,8 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
             if let Terms::Loan { lent, .. } = &mut b.deals[id].terms { *lent += paid; }
             paid
         }
+        // Nobody gets in or out while the doors are shut.
+        Terms::Savings { .. } if shut(b, id) => Coin::NONE,
         Terms::Savings { .. } if coin.0 >= 0 => {
             let paid = coin.min(b.purses[to].coin);
             hand(b, to, from, paid.0);
@@ -587,7 +640,7 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
         }
         Terms::Savings { owed } => {
             let asked = Coin(-coin.0).min(owed);
-            let paid = asked.min(b.purses[from].coin);
+            let paid = asked.min(Coin(means(b, from)));
             hand(b, from, to, paid.0);
             owe(b, id, -paid.0);
             // The newest wish counts and not the sum of all: an order that was not filled

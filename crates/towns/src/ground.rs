@@ -107,7 +107,7 @@ pub(crate) fn offer(me: &Towns, look: &Look, id: TownId, works: bool, ware: Ware
             let purse = *purses.entry(h.holder).or_insert_with(|| today::purse_in(look, h.holder, id));
             let Some(purse) = purse else { continue };
             let least = Price::from_f64(least).max(Price(1));
-            tray.ask(id, ware, Ask { who: h.holder, purse, store: None, amount: Amount::from_f64(h.m2 as f64), least, what: Some(Leased::Farm { tract: *tract, m2: h.m2 }) });
+            tray.ask(id, ware, Ask { who: h.holder, purse, store: None, amount: Amount::from_f64(h.m2 as f64), least, each: None, what: Some(Leased::Farm { tract: *tract, m2: h.m2 }) });
         }
     }
 }
@@ -371,5 +371,5 @@ pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId) -> D
 /// Hands of a full market that deals in all the goods known in a town.
 pub(crate) fn full_hands(look: &Look, town: TownId) -> f64 {
     let known = |i: IdeaId| if town.index() < look.board.known.rows() { look.board.knows(town, i) } else { look.facts.ideas[i].year <= calendar::FIRST_YEAR };
-    markets::full_hands(markets::goods_traded(look.facts, &known), look.givens)
+    markets::full_hands(markets::trades_kept(look.facts, &known), look.givens)
 }

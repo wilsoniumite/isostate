@@ -32,6 +32,10 @@
 //!   nought there, and it cannot be taken up again.
 //! * **An id that leads nowhere** stops nobody: an act on it is [`BookDone::Refused`], and
 //!   [`Books::get_deal`] and its like answer None.
+//! * **What lies in a purse may be paper.** A bank can pay with notes of its own, and they go on from
+//!   hand to hand ([`Paper`]). Whoever asks what somebody has ([`Books::coin`]) hears of both together, and that is
+//!   right for all but banks and mints. A bank's own till can pay more than lies in it, by
+//!   the notes it may still write ([`Books::can_pay`]).
 //! * **A promise that has ended keeps its place for [`RESTS`] days** and then gives it to
 //!   a new one. A region makes some hundred thousand promises a year, and nobody asks in
 //!   1950 about a job of 1812. Its `key` tells it from the one that comes after.
@@ -42,10 +46,13 @@ mod deal;
 mod desk;
 mod due;
 mod index;
+mod notes;
 mod stock;
 mod together;
 
 pub use together::Batch;
+
+pub use notes::Paper;
 
 use base::*;
 use facts::Catalogue;
@@ -70,6 +77,8 @@ pub struct Books {
     pub(crate) purses: Table<PurseId, Purse>,
     pub(crate) stores: Table<StoreId, Store>,
     pub(crate) deals: Table<DealId, Deal>,
+    /// The notes of each bank.
+    pub(crate) paper: Table<BankId, Paper>,
     pub(crate) tally: Tally,
     /// The last day on which anything was entered.
     pub(crate) morning: Day,
@@ -84,6 +93,7 @@ struct Written {
     purses: Table<PurseId, Purse>,
     stores: Table<StoreId, Store>,
     deals: Table<DealId, Deal>,
+    paper: Table<BankId, Paper>,
     tally: Tally,
     morning: Day,
 }
@@ -91,15 +101,19 @@ struct Written {
 impl From<Written> for Books {
     fn from(w: Written) -> Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, tally: w.tally, morning: w.morning, index }
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, tally: w.tally, morning: w.morning, index }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Purse {
     pub owner: Party,
     pub home: TownId,
+    /// All that lies in it and can be paid with: coin, and the notes of banks.
     pub coin: Coin,
+    /// The part of it that is notes: whose, and how many pounds of each. In the order of the
+    /// banks, and never nought (`notes`).
+    pub paper: Vec<(BankId, Coin)>,
     pub closed: bool,
 }
 
@@ -133,6 +147,8 @@ pub enum Why {
     // Coin
     Bought(WareId), Wages, Rent, Interest, Repaid, Lent, Saved, Drawn, Share, Tax, Relief, Pension, PublicPay,
     Toll, Freight, Compensation, Inherited, Moved, Founded, WoundUp, ByHand,
+    /// Whoever owned a thing that failed is called on for what it could not pay.
+    Called,
     // Goods. `Built` is also said of coin that was spent on building and mending, where
     // somebody adds up what they spent.
     Grown, Dug, Made, UsedUp, Eaten, Burnt, Built, Spoiled, Lost, Shipped, Sold, Scrapped,
@@ -276,6 +292,22 @@ pub enum BookAct {
     TakeOver { deal: DealId, by: Party, purse: PurseId },
     /// By the player, or silver from a mine to the mint. Counted apart.
     Coin { purse: PurseId, coin: Coin },
+    /// A bank says from which purse its notes are paid, how much it means to have out of them, and in
+    /// which towns people take them. Refused for a purse that is not its own, and while its doors are shut.
+    Paper { bank: BankId, till: PurseId, most: Coin, passes: Vec<TownId> },
+    /// Takes the notes in a purse to the banks that wrote them, and brings home coin for them, up to so
+    /// much and as far as those banks have any. Or only those of one bank: whoever has heard bad things of
+    /// one house does not empty the till of another.
+    Cash { purse: PurseId, of: Option<BankId>, most: Coin },
+    /// A bank shuts its doors. Its notes pass nowhere any more: each becomes a claim of whoever has it,
+    /// beside those of the savers. Nobody can draw or put in. Tells how much of its paper was out.
+    Shut { bank: BankId },
+    /// It opens them again. Those with claims have savings there as before.
+    Unshut { bank: BankId },
+    /// A house whose doors are shut pays out so much on one of the claims on it.
+    PayOut { deal: DealId, coin: Coin },
+    /// It is wound up. What is still owed to whoever had a claim is lost, and the claims end.
+    WoundUp { bank: BankId },
     /// Lets go of so much that is owed on a loan or on savings. No coin moves: it is a
     /// loss, and it lands on whoever was owed. As an amount to take off, and not as a new
     /// sum, so that a payment on the same day is not undone.
@@ -366,6 +398,13 @@ impl Books {
             }
         }).collect()
     }
+    /// Silver, copper and gold in a purse, without the notes that lie beside it.
+    pub fn metal(&self, id: PurseId) -> Coin { self.purses.get(id).map_or(Coin::NONE, Purse::metal) }
+    /// What a bank has put its name to. Nothing for one that never wrote a note.
+    pub fn paper(&self, bank: BankId) -> Option<&Paper> { self.paper.get(bank) }
+    pub fn is_shut(&self, bank: BankId) -> bool { self.paper.get(bank).is_some_and(|p| p.shut) }
+    /// All paper that goes from hand to hand.
+    pub fn all_paper(&self) -> Coin { self.paper.rows().iter().map(|p| p.out).sum() }
     /// What a purse can pay: its coin, and savings it can draw today.
     pub fn can_pay(&self, purse: PurseId) -> Coin { act::can_pay(self, purse) }
 
@@ -404,6 +443,9 @@ pub struct Desk<'a> {
     pub(crate) stores: Vec<(StoreId, &'a mut Store)>,
     /// Savings books at the bank of this town, by the purse of the saver.
     pub(crate) savings: Vec<(PurseId, &'a mut Deal)>,
+    /// The notes of banks that have their till in this town, and the banks whose notes pass here.
+    pub(crate) paper: Vec<(BankId, &'a mut Paper)>,
+    pub(crate) passes: Vec<BankId>,
 }
 
 impl Desk<'_> {

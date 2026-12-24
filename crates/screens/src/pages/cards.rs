@@ -44,7 +44,8 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
     line.push(fill(title(c.thing(t))));
     if c.run.place_of(t).is_some() { line.push(mark(c.icon("goto"), 18.0, Act::GoTo(t), tip("card.go"))); }
     if let Thing::Town(_) = t { line.push(mark(c.icon("pin"), 18.0, Act::Pin(t), tip("graph.pin"))); }
-    let kind = super::frame::kind_word(t);
+    let attorney = matches!(t, Thing::Bank(b) if c.board().banks.get(b).is_some_and(|b| b.door == board::Door::Notary));
+    let kind = if attorney { "kind.attorney" } else { super::frame::kind_word(t) };
     let mut second = vec![term(c.w(kind), TextLook::Small, tip(kind))];
     second.extend(under);
     column(2.0, vec![row(8.0, line), row(8.0, second)])

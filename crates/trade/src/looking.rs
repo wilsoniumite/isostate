@@ -71,7 +71,7 @@ impl House {
         // It has to be for sale here, not only quoted. Where nobody has bought any yet it can
         // be had for what the first who sells it asks.
         let costs = here.price.or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some())?.to_f64();
-        let fetches = there.price.or(there.turned_away)?.to_f64();
+        let fetches = there.price.and(there.going).or(there.price).or(there.turned_away)?.to_f64();
         if fetches <= costs || costs <= 0.0 {
             return None;
         }

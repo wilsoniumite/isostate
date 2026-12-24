@@ -190,6 +190,8 @@ pub(crate) struct Group {
     pub saved: Coin,
     /// Pounds of interest a year on what others owe it: stock of the state, above all.
     pub lends: f32,
+    /// What others owe it in all, if they pay.
+    pub lent: Coin,
     /// Coin and goods it is to be given when its purse opens. Only on the first day.
     pub first: Option<Coin>,
     pub fed_first: bool,
@@ -295,6 +297,7 @@ impl Group {
             savings: Vec::new(),
             saved: Coin::NONE,
             lends: 0.0,
+            lent: Coin::NONE,
             first: None,
             fed_first: false,
             given: Vec::new(),

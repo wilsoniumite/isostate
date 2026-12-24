@@ -180,11 +180,12 @@ impl Today {
         self.loan(look, town).map_or(own, |l| (own + l) / 2.0)
     }
 
-    /// What a new room lets for in a year: the slow mean of the last years and the last
-    /// price, half and half, so that one dear month starts no building.
+    /// What a new room lets for in a year: the slow mean of the last years and what rooms have gone for
+    /// this month, half and half, so that one dear month starts no building, and one dear room not even that.
     pub fn room_year(&self, look: &Look, town: TownId, ware: WareId) -> Option<f64> {
         let s = seen(look, town, ware);
-        let month = match (s.last, s.slow) {
+        let going = if posted(look, town) { look.board.wares[(town, ware)].going } else { None };
+        let month = match (going.or(s.last), s.slow) {
             (Some(a), Some(b)) => (a.to_f64() + b.to_f64()) / 2.0,
             (a, b) => a.or(b)?.to_f64(),
         };

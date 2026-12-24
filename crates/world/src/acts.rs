@@ -285,7 +285,7 @@ enum Watch {
     /// Coin from nowhere, or back there.
     Mints { by: Party, owner: Party, purse: PurseId },
     /// Savings paid in with a new agreement: the answer does not say how much.
-    PaysIn { saver: Party, bank: Party, till: PurseId, had: Coin },
+    PaysIn { saver: Party, bank: Party, till: PurseId, purse: PurseId, had: Coin },
     PassesOn { from: Party, to: Party, home: TownId, coin: Coin },
     Runs(TownId),
     Ships { from: TownId, to: TownId, good: GoodId },
@@ -326,12 +326,13 @@ impl Clerk<'_> {
             }
             BookAct::Agree(deal) => match deal.terms {
                 Terms::Savings { owed } if owed.is_some() && self.owner(deal.from_purse).is_some() => {
-                    Watch::PaysIn { saver: deal.to, bank: deal.from, till: deal.from_purse, had: self.books.coin(deal.from_purse) }
+                    // By what is gone from the purse: notes that come home to their bank add nothing to its till.
+                    Watch::PaysIn { saver: deal.to, bank: deal.from, till: deal.from_purse, purse: deal.to_purse, had: self.books.coin(deal.to_purse) }
                 }
                 _ => Watch::Nothing,
             },
             BookAct::Settle { deal, coin } => Watch::PaysOn { deal: *deal, asked: Some(*coin) },
-            BookAct::End { deal } => Watch::PaysOn { deal: *deal, asked: None },
+            BookAct::End { deal } | BookAct::PayOut { deal, .. } => Watch::PaysOn { deal: *deal, asked: None },
             BookAct::PassOn { from, to, home } if from != to => {
                 let coin: Coin = self.books.purses_of(*from).into_iter().map(|p| self.books.coin(p)).sum();
                 Watch::PassesOn { from: *from, to: *to, home: *home, coin }
@@ -341,6 +342,8 @@ impl Clerk<'_> {
                 None => Watch::Nothing,
             },
             BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::TakeOver { .. } | BookAct::WriteOff { .. } => Watch::Nothing,
+            // Notes for coin, and doors that open and shut: nobody is richer or poorer for it.
+            BookAct::Paper { .. } | BookAct::Cash { .. } | BookAct::Shut { .. } | BookAct::Unshut { .. } | BookAct::WoundUp { .. } => Watch::Nothing,
         }
     }
 
@@ -368,8 +371,8 @@ impl Clerk<'_> {
                     self.note(hand, owner, purse, why, *coin);
                 }
             }
-            (Watch::PaysIn { saver, bank, till, had }, BookDone::Agreed(_)) => {
-                let coin = self.books.coin(till) - had;
+            (Watch::PaysIn { saver, bank, till, purse, had }, BookDone::Agreed(_)) => {
+                let coin = had - self.books.coin(purse);
                 self.note(saver, bank, till, Why::Saved, coin);
             }
             (Watch::PassesOn { from, to, home, coin }, BookDone::Done) => {

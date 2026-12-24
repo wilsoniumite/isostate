@@ -541,6 +541,8 @@ palerock = "#c4bba8"
 "law.learning_a_trade" = "person sky"
 "law.wives_pay" = "ring"
 "law.kept_work" = "key"
+"law.interest" = "ledger"
+"law.what_owners_owe" = "scroll"
 "law.no_rival" = "crown"
 "law.voice" = "ballot"
 # ------------------------------------------------------------------ ways
