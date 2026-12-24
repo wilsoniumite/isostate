@@ -129,7 +129,7 @@ A whole region on eight threads, some 18 seconds. Nothing of it is unseen years;
 
 Next to go would be the cutting (`land/src/pieces.rs`, `drain.rs`), and the same bill reckoned in each of the forty rounds for things whose price has not moved. A packed copy could bring its ready planets with the region already begun: then there is no wait at all.
 
-**A beginning in a later year** takes much longer, and most of it for one thing. The small region of planet 7 stands after 4 seconds in 1750, after some 18 in 1850 and after 42 in 1950, and 26 of these 42 go to the ways that were laid since: 167 rounds, one after another, in each of which every two neighbouring towns are asked anew which line would have paid (`building/src/since.rs`, `lay_since`). The first day is thought out twice, 11 seconds. Years from there on take 11 seconds in 1850 and 16 to 19 in 1950, against 15 and 21 to 23 without the cuts, on a computer on which others were at work. The marks are the same.
+**A beginning in a later year** takes much longer, and most of it for one thing. The small region of planet 7 stands after 4 seconds in 1750, after some 18 in 1850 and after 42 in 1950, and 26 of these 42 go to the ways that were laid since: 167 rounds, one after another, in each of which every two neighbouring towns are asked anew which line would have paid (`building/src/since.rs`, `lay_since`). The first day is thought out twice, 11 seconds. Years from there on take 11 seconds in 1850 and 16 to 19 in 1950, against 13 to 15 and 21 to 23 without the cuts, on a computer on which others were at work. The marks are the same.
 
 ### What unseen years would give
 
