@@ -395,7 +395,7 @@ fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, 
             let room = pairs[n].most.0.min(lets[*ask as usize]);
             let amount = lacks.min(would - *gets).min(left[at]);
             let amount = within(amount.max(0), room, dear);
-            if amount <= 0 { continue; }
+            if amount <= 0 || costs(amount, dear) < crate::LEAST_BILL.0 { continue; }
             trades.push(Trade { ask: *ask as usize, bid: *bid as usize, amount: Amount(amount), price: Price(dear), later: true });
             lets[*ask as usize] -= costs(amount, dear);
             left[at] -= amount;
@@ -523,8 +523,8 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
                         let dear = trust.pairs[n].price(price);
                         let room = slate.trusts[n].min(slate.lets[ask as usize]);
                         let amount = if dear <= -keen { within(rest, room, dear) } else { 0 };
-                        if amount <= 0 { continue; }
                         let owes = costs(amount, dear);
+                        if amount <= 0 || owes < crate::LEAST_BILL.0 { continue; }
                         slate.trusts[n] -= owes;
                         slate.lets[ask as usize] -= owes;
                         buys_here(amount, dear, true, &mut slate.left[door], &mut here);

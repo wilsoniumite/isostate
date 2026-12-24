@@ -318,7 +318,10 @@ pub fn card_on_trust(look: &Look, who: Party) -> Vec<Block> {
             if !backs.is_empty() { second += owed; }
             let other = if of { d.from } else { d.to };
             match by.iter_mut().find(|b| b.0 == other) {
-                Some(b) => (b.1, b.2) = (b.1 + owed, b.2.min(until)),
+                Some(b) => {
+                    b.1 += owed;
+                    if until < b.2 { (b.2, b.3) = (until, *good); }
+                }
                 None => by.push((other, owed, until, *good)),
             }
         }

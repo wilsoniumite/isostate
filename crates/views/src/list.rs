@@ -122,6 +122,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("looking", F::Work, D::Ground).of("idle").ink(2).even().whole(drawn!(folk::looking)),
     view("power", F::Work, D::Ground).of("power").ink(5).by_ratio().empty("view.empty.no_power"),
     view("lending", F::Work, D::Discs).of("deposits_loans").ink(3).whole(drawn!(folk::lending)).says(folk::says_lending).empty("view.empty.no_banks"),
+    view("on_trust", F::Work, D::Discs).of("on_trust").ink(2).empty("view.empty.nobody_owes"),
     // Ways.
     view("traffic", F::Ways, D::Flows).of("traffic").may(GOOD_OR_WAY).whole(drawn!(roads::traffic)).says(roads::says_way).empty("view.empty.no_traffic"),
     view("trade", F::Ways, D::Arcs).may(GOOD_OR_TOWN).whole(drawn!(roads::trade)).empty("view.empty.no_trade"),
@@ -177,7 +178,8 @@ const ALSO: &[(&str, &[&str])] = &[
     ("output_head", &["output"]),
     ("works", &["works_makes", "works_hands", "works_count", "busy", "earns"]),
     ("looking", &["without_work", "hours_wanted", "at_work"]),
-    ("lending", &["deposits", "lent", "on_trust", "on_trust_late", "savings_rate", "loan_rate", "venture_rate"]),
+    ("on_trust", &["on_trust", "on_trust_late"]),
+    ("lending", &["deposits", "lent", "savings_rate", "loan_rate", "venture_rate"]),
     ("traffic", &["traffic_forth", "traffic_back", "travellers"]),
     ("trade", &["trade", "sent_value"]),
     ("way_kinds", &["way_km", "toll"]),

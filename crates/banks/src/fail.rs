@@ -310,7 +310,7 @@ impl Bank {
         if against.is_none() {
             let waited: Vec<Party> = loans.iter().filter(|l| matches!(look.books.deal(l.0).terms, Terms::Trust { .. })).map(|l| on_trust::stands_for(look, l.0).0).collect();
             let lost: f64 = loans.iter().map(|l| l.1.to_f64()).sum::<f64>() * (1.0 - bears);
-            return self.tell_not_paid(look, me, who, [has.kept, first + owed, lost], waited, along, tray);
+            return self.tell_not_paid(look, me, who, [if again { has.hurried } else { has.kept }, first + owed, lost], waited, (along, again), tray);
         }
         self.tell_failed(look, me, who, has.kept, first + owed, lost_here, along, tray);
     }
@@ -359,7 +359,7 @@ impl Bank {
     /// Somebody failed who owed for goods. It is the town's news and not the bank's: who waited, and whether he himself was
     /// taken along by another.
     #[allow(clippy::too_many_arguments)]
-    fn tell_not_paid(&self, look: &Look, me: BankId, who: Party, [has, owes, lost]: [f64; 3], mut waited: Vec<Party>, along: Option<&Hurt>, tray: &mut Tray) {
+    fn tell_not_paid(&self, look: &Look, me: BankId, who: Party, [has, owes, lost]: [f64; 3], mut waited: Vec<Party>, (along, again): (Option<&Hurt>, bool), tray: &mut Tray) {
         waited.sort_unstable();
         waited.dedup();
         let mut of = vec![Thing::Bank(me), Thing::Town(self.town)];
@@ -371,7 +371,7 @@ impl Bank {
             of,
             at: look.board.towns.get(self.town).map(|t| t.middle),
             said: Said::new("banks.failed.on_trust").with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Number(waited.len() as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(lost))),
-            because: Some(because(has, owes, along)),
+            because: Some(if again && along.is_none() { Said::new("banks.failed.had_time").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes))) } else { because(has, owes, along) }),
             // By how many are hurt, and by what is gone beside a shilling a head of the town and its land.
             weight: (0.2 * waited.len() as f64 + lost / (people * 0.05)).min(10.0) as f32,
         });

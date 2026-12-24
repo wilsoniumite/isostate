@@ -247,6 +247,9 @@ pub struct Trusted {
     pub adds: Price,
 }
 
+/// Nobody writes a bill for less than this, some two pence. Whoever wants a farthing's worth of glue pays for it or goes without.
+pub const LEAST_BILL: Coin = Coin(ONE / 100);
+
 impl Trusted {
     /// What a measure costs somebody who pays later.
     fn price(&self, price: i64) -> i64 { ((price as i128 * (ONE + self.adds.0.max(0)) as i128 + ONE as i128 - 1) / ONE as i128).min(i64::MAX as i128 / 4) as i64 }
