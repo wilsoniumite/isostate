@@ -18,6 +18,7 @@
 //! * One tract in 365 decides on any day, on prices of which three years are a part.
 
 use crate::Fields;
+use crate::forest::{self, Keeper};
 use crate::given::*;
 use crate::held;
 use crate::lay::*;
@@ -27,6 +28,7 @@ use crate::soil::{self, SoilRules};
 use crate::taking;
 use crate::tools::*;
 use crate::town::TownFarm;
+use crate::winter;
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat};
 use facts::Travels;
@@ -65,12 +67,23 @@ pub struct Reckon {
     pub plant: Option<u16>,
     /// Grazing herds, the share of the grass each gets, and heads on a hectare.
     pub herds: Vec<(u16, f64, f64)>,
+    /// Pounds a year from a hectare of grass by what those herds give living, and by the young that are
+    /// sold or killed.
+    pub beasts_bring: Vec<(u16, [f64; 2])>,
     /// The best beast for the yard: kind, what one leaves on bought feed and on scraps, and
     /// what it costs.
     pub shed: Option<(u16, f64, f64, f64)>,
+    /// What the herds would give for a dry tonne of hay rather than do without it, and dry tonnes
+    /// of hay from a hectare of meadow.
+    pub hay_bears: f64,
+    pub hay_ha: f64,
     /// Pounds that a kilogram of plant food is worth in the ground.
     pub food: [f64; 3],
+    /// Pounds for a cubic metre on the stump, as timber and as firewood; and from which age on
+    /// whoever holds the wood fells what grew by itself and what he planted.
     pub stump: f64,
+    pub cords: f64,
+    pub fells: [u8; 2],
     /// Pounds a year from the whole tract as it is used now.
     pub worth: f64,
 }
@@ -100,6 +113,10 @@ pub struct Verdict {
     pub rent: f32,
     pub parts: [f32; 4],
     pub beside: Option<(TownId, f32)>,
+    pub keeper: Keeper,
+    pub fells: [u8; 2],
+    /// Hectares of nobody's woods that the state takes into keeping.
+    pub kept: f32,
     pub build: Option<Box<Plan>>,
     pub takes_water: f32,
     /// What of the new things it does, and what would not pay.
@@ -127,6 +144,8 @@ struct Eye<'a> {
     woods: Vec<(u16, f64, f64)>,
     /// Which of the new things on the land he reckons with ([`crate::taking`]).
     took: Cell<u32>,
+    /// Who holds the wood here.
+    keeper: Keeper,
 }
 
 /// Prices as one farmer sees them at his own gate.
@@ -141,6 +160,23 @@ struct Gate<'a> {
     hour: [f64; JOBS],
     hay_t: f64,
     corn_t: f64,
+}
+
+/// One grown beast of a kind in the course of a year, in pounds: what it brings with its young, and
+/// what it costs. Its keep is counted by itself, as the hay is what there may be too little of.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Beast {
+    pub all: Claim,
+    /// Pounds by what it gives living, and by its young, sold or killed.
+    pub brings: [f64; 2],
+    pub hay: f64,
+    pub corn: f64,
+    pub waits: f64,
+    /// Dry tonnes it eats with its young, and those of hay among them that come from the barn.
+    pub eats: f64,
+    pub hay_t: f64,
+    /// How well it thrives here.
+    pub fit: f64,
 }
 
 /// Everything a tract decides, without changing anything. None for water, for what was cut
@@ -163,6 +199,7 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
         habit: prices::habit(look, farm.key, patience),
         woods: Vec::new(),
         took: Cell::new(farm.took),
+        keeper: keeper(f, look, i),
     };
     eye.woods = eye.good_trees();
 
@@ -189,6 +226,29 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
     Some(Verdict { took, dear, ..eye.settle(&r, beside) })
 }
 
+/// Who holds the wood on a tract. In the old country the timber on a let farm is the landlord's,
+/// and so is the wood beside it; where nobody takes a rent it is the farmers'.
+fn keeper(f: &Fields, look: &Look, i: usize) -> Keeper {
+    match f.woods[i].keeper {
+        Keeper::Unasked => {
+            let let_share = f.towns.get(f.town_of[i] as usize).map_or(0.0, |t| t.let_share as f64);
+            if look.chance.who(f.farms[i].key).why("whose wood").happens(let_share) { Keeper::Estate } else { Keeper::Farmers }
+        }
+        k => k,
+    }
+}
+
+/// What one beast of each kind that lives here would bring and cost on a tract, at the market where
+/// it sells now: the sum behind [`Verdict::herds`], for whoever wants to see it.
+pub(crate) fn beasts(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Beast)> {
+    let (p, farm, town) = (&f.lay.place[i], &f.farms[i], f.town_of[i]);
+    if p.water || farm.gone || !f.towns.get(town as usize).is_some_and(|t| t.alive) { return Vec::new(); }
+    let patience = prices::patience(look, farm.key);
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took), keeper: f.woods[i].keeper };
+    let gate = eye.gate(town as usize, farm.road);
+    (0..f.lay.herds.len()).filter_map(|h| Some((h, eye.beast(&gate, h, 0.0)?))).collect()
+}
+
 /// How much of a tract was ploughed in the course of centuries, as a share of it: as far into it
 /// as corn leaves more than grass, each further hectare being worse than the last
 /// ([`GROUND_SPREAD`]). The same weighing by which a farmer turns a field over to something
@@ -199,7 +259,7 @@ pub(crate) fn ploughs(f: &Fields, look: &Look, i: usize) -> f64 {
     let town = f.town_of[i];
     if p.water || farm.gone || town == NOWHERE { return 0.0; }
     let patience = prices::patience(look, farm.key);
-    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took) };
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(), took: Cell::new(farm.took), keeper: f.woods[i].keeper };
     let r = eye.reckon(town as usize, farm.road, farm.works(0.0));
     let (corn, grass) = (&r.uses[PLOUGH], r.uses[PASTURE].leaves().max(0.0));
     if corn.gross <= 0.0 { return 0.0; }
@@ -243,6 +303,13 @@ pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
     let rate = if open.tonne_km > 0.0 { open.tonne_km } else { f.lay.cart_hours * wage };
     Road { tonne: (km * rate + open.tonne_load * 2.0) as f32, km: km as f32 }
 }
+
+/// Tonnes in a cubic metre of wood, dry enough to burn.
+const WOOD_T_M3: f32 = 0.6;
+
+/// Where this part of the beasts would not live through the winter, hay is worth all that they would
+/// leave.
+const HAY_PRESSES: f64 = 0.3;
 
 /// How often crops and the worth of plant food are weighed against each other, and how much of
 /// the way the worth goes each time.
@@ -294,8 +361,7 @@ impl Eye<'_> {
             let price = maths::sqrt(town_says.max(0.0) * own) * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
             let (net, off) = match g.travels {
                 Travels::OnFoot => {
-                    let walks = lay.herds.iter().find(|h| h.good as usize == k).map_or(15.0, |h| h.walks_km as f64).max(5.0);
-                    let days = road.km as f64 / walks;
+                    let days = (road.km / lay.walks[k]) as f64;
                     let drover = days * day_hours * wage * g.weight_t / self.look.given(&DROVE_T);
                     // Each day takes its part of what the day before has left.
                     let thin = price * (1.0 - maths::exp(-days * self.look.given(&WALK_THINS)));
@@ -314,14 +380,26 @@ impl Eye<'_> {
             sells.push(net.max(0.0));
             way.push(off.min(price).max(0.0));
         }
+        // What would not keep until it is in town is made up at the farm, if it leaves more so.
+        for c in &lay.churns {
+            let made = crate::dairy::worth(self.look, id, c, &|k| sells[k as usize], wage);
+            let from = c.from as usize;
+            if let Some(made) = made.filter(|w| *w > sells[from]) {
+                sells[from] = made;
+                way[from] = c.gives.iter().map(|(k, n)| way[*k as usize] * *n as f64).sum::<f64>() / c.each.max(1e-6) as f64;
+            }
+        }
         let busy = tf.harvest_wage.max(1e-5) as f64;
         let mut hour = [0.0; JOBS];
         for (job, h) in hour.iter_mut().enumerate() {
             let pay = if matches!(job, REAPING | LIFTING | PICKING | HAYING) { busy } else { wage };
             *h = tf.hour(lay, job, pay, if matches!(job, THRESHING | BEASTS) { 1.0 } else { self.p.level as f64 });
         }
-        // What fodder is worth to whoever has beasts: what it would fetch, by the dry tonne.
-        let least = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+        // What fodder costs whoever has beasts, by the dry tonne: what it would leave him if he sold
+        // it, for he is a cart's way from the town and hay is all bulk. Where that is next to
+        // nothing it costs him the work of making it, as long as nobody in town has it for less.
+        let costs = |k: u16| sells[k as usize].max(tf.price(k).min(lay.hours_in[k as usize] as f64 * wage));
+        let least = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| costs(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
         let or = |p: f64, hours: f64| if p.is_finite() { p } else { hours * wage };
         let (hay_t, corn_t) = (or(least(&lay.rough), 40.0), or(least(&lay.corn), 200.0));
         Gate { tf, town: id, road, sells, way, hour, hay_t, corn_t }
@@ -457,6 +535,7 @@ impl Eye<'_> {
             if place.is_none() || claim.leaves() > r.uses[cover].leaves() {
                 *place = Some(c as u16);
                 r.uses[cover] = claim;
+                if cover == MEADOW { r.hay_ha = b.tonnes * lay.rough.iter().filter(|k| k.0 == lay.crops[c].gives[0].0).map(|k| k.1 as f64).sum::<f64>(); }
             }
         }
 
@@ -464,19 +543,29 @@ impl Eye<'_> {
         // a piece at a time so that it lasts.
         let at = |k: Option<u16>| k.map_or(0.0, |k| gate.sells[k as usize]);
         r.stump = at(lay.ids.timber) + self.look.given(&BRANCHES_T) * at(lay.ids.firewood) - self.look.given(&FELL_HOURS) * gate.hour[FELLING];
-        let standing = r.stump.max(0.0);
+        let weight = lay.ids.timber.map_or(0.0, |k| self.look.facts.goods[lay.goods[k as usize]].weight_t);
+        r.cords = (at(lay.ids.firewood) - self.look.given(&CORD_HOURS) * gate.hour[FELLING]) * weight;
+        let asks = forest::asks(self.look.givens, self.keeper, self.patience);
+        let thins = self.look.given(&THINNED);
+        let grows = gate.tf.grows.max(0.1) as f64;
+        // What comes up again by itself, felled at the age that whoever holds it can wait for.
         if let Some(Some((m3, years))) = lay.kinds.get(self.p.kind as usize) {
-            r.uses[WOOD].gross = standing * *m3 as f64 / *years as f64 * self.p.trees as f64 * gate.tf.grows as f64 * 0.7;
+            let stand = forest::Stand { m3: *m3 as f64 * self.p.trees as f64, years: *years as f64 / grows, timber: r.stump, cords: r.cords, planting: 0.0 };
+            if let Some(w) = forest::woodman(&stand, asks, thins) {
+                r.uses[WOOD].gross = w.leaves;
+                r.fells[0] = w.fells;
+            }
         }
         // Planting: paid now, and felled when somebody else is old.
         let planting = self.look.given(&PLANT_HOURS) * gate.hour[OTHER];
         for (kind, m3, years) in &self.woods {
-            let late = maths::discount(self.patience, years / gate.tf.grows.max(0.1) as f64);
-            let yearly = self.patience / (1.0 - late).max(1e-6);
-            let claim = Claim { gross: m3 * standing * late * yearly, cost: planting * yearly, work: planting * yearly, road: 0.0 };
-            if claim.leaves() > 0.0 && (r.coppice.is_none() && r.plant.is_none() || claim.leaves() > r.uses[PLANTED].leaves()) {
+            let stand = forest::Stand { m3: *m3, years: years / grows, timber: r.stump, cords: r.cords, planting };
+            let Some(w) = forest::woodman(&stand, asks, thins) else { continue };
+            let claim = Claim { gross: w.leaves, ..Claim::default() };
+            if r.coppice.is_none() && r.plant.is_none() || claim.leaves() > r.uses[PLANTED].leaves() {
                 r.plant = Some(*kind);
                 r.uses[PLANTED] = claim;
+                r.fells[1] = w.fells;
             }
         }
         if r.plant.is_some() { r.coppice = None; }
@@ -491,55 +580,85 @@ impl Eye<'_> {
         r
     }
 
+    /// One grown beast of a kind in the course of a year on this tract, with the young it has.
+    /// `dung_t` is what a tonne of its dung is worth on the fields. None where nobody knows how to
+    /// keep it or it would not live.
+    fn beast(&self, gate: &Gate, h: usize, dung_t: f64) -> Option<Beast> {
+        let lay = &self.f.lay;
+        let (p, herd) = (self.p, &lay.herds[h]);
+        if !gate.tf.herds[h] { return None; }
+        let fit = thrives(p, herd);
+        // A shed keeps out some of the weather.
+        let fit = if herd.shed { fit.max(0.5) } else { fit };
+        if fit < 0.1 { return None; }
+        let gives = gate.tf.gives[h] as f64 * fit;
+        let mut one = Claim::default();
+        for (k, n) in &herd.gives {
+            one.gross += *n as f64 * gives * gate.sells[*k as usize];
+            one.road += *n as f64 * gives * gate.way[*k as usize];
+        }
+        let living = one.gross;
+        let weight = |list: &[(u16, f32)]| list.iter().map(|(k, n)| *n as f64 * self.look.facts.goods[lay.goods[*k as usize]].weight_t).sum::<f64>();
+        let dead = |list: &[(u16, f32)]| list.iter().map(|(k, n)| *n as f64 * gate.sells[*k as usize]).sum::<f64>();
+        let kill = self.look.given(&KILL_HOURS) * gate.hour[OTHER];
+        let killed = dead(&herd.killed) - herd.weight as f64 * kill;
+        // Of the young that live some are brought up, to take the place of the old ones or to be
+        // sold, and the others go to the butcher in their first weeks.
+        let rears = gate.tf.rears.get(h).copied().unwrap_or(herd.reared);
+        let born = herd.born as f64 * self.look.given(&YOUNG_LIVE) * fit * gate.tf.meat[h] as f64;
+        let sold = gate.sells[herd.good as usize].max(killed);
+        one.gross += born * rears as f64 * sold;
+        one.road += born * rears as f64 * gate.way[herd.good as usize];
+        one.gross += born * (1.0 - rears as f64) * (dead(&herd.calf) - weight(&herd.calf) * DEAD_WEIGHT * kill).max(0.0);
+        let young = one.gross - living;
+        one.gross += herd.dung as f64 * dung_t;
+        // Machines help with the milking and with nothing else in a byre.
+        let hour = gate.tf.hour(lay, BEASTS, gate.tf.wage.max(1e-5) as f64, if herd.milked { 1.0 } else { 0.0 });
+        one.work = herd.hours as f64 * hour;
+        let (eats, grass) = (herd.eats_with(rears) as f64, herd.grass as f64);
+        let hay_t = eats * grass * p.winter as f64 * (1.0 - self.look.given(&FOGGAGE)) * (1.0 - gate.tf.winters.moves());
+        let (hay, corn) = (hay_t * gate.hay_t, eats * (1.0 - grass) * gate.corn_t);
+        let waits = self.patience * gate.tf.price(herd.good) * (1.0 + 0.5 * herd.born as f64 * rears as f64);
+        one.cost = one.work + hay + corn + waits;
+        Some(Beast { all: one, brings: [living, young], hay, corn, waits, eats, hay_t, fit })
+    }
+
     fn graze(&self, gate: &Gate, r: &mut Reckon) {
         let lay = &self.f.lay;
         let p = self.p;
         let dung = soil::holds(self.look)[2];
-        let dung_t: f64 = (0..3).map(|j| r.food[j] * dung[j]).sum::<f64>() * self.look.given(&DUNG_KEPT);
         let on_fields = tilled(self.ground) > 0.5;
+        let dung_t: f64 = if on_fields { (0..3).map(|j| r.food[j] * dung[j]).sum::<f64>() * self.look.given(&DUNG_KEPT) } else { 0.0 };
         let mut list: Vec<(u16, Claim, f64)> = Vec::new();
+        // For a hectare: what they would give for hay, and dry tonnes of it.
+        let mut hay: Vec<[f64; 2]> = Vec::new();
+        let mut brings: Vec<[f64; 2]> = Vec::new();
         for (h, herd) in lay.herds.iter().enumerate() {
-            if !gate.tf.herds[h] { continue; }
-            let fit = climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64);
-            // A shed keeps out some of the weather.
-            let fit = if herd.shed { fit.max(0.5) } else { fit };
-            if fit < 0.1 { continue; }
-            let gives = gate.tf.gives[h] as f64 * fit;
-            let mut one = Claim::default();
-            for (k, n) in &herd.gives {
-                one.gross += *n as f64 * gives * gate.sells[*k as usize];
-                one.road += *n as f64 * gives * gate.way[*k as usize];
-            }
-            let killed: f64 = herd.killed.iter().map(|(k, n)| *n as f64 * gate.sells[*k as usize]).sum::<f64>()
-                - herd.weight as f64 * self.look.given(&KILL_HOURS) * gate.hour[OTHER];
-            let born = herd.young as f64 * self.look.given(&YOUNG_LIVE) * fit;
-            let sold = gate.sells[herd.good as usize].max(killed);
-            one.gross += born * sold;
-            one.road += born * gate.way[herd.good as usize];
-            if on_fields { one.gross += herd.dung as f64 * dung_t; }
-            // Machines help with the milking and with nothing else in a byre.
-            let hour = gate.tf.hour(lay, BEASTS, gate.tf.wage.max(1e-5) as f64, if herd.milked { 1.0 } else { 0.0 });
-            one.work = herd.hours as f64 * hour;
-            let (eats, grass) = (herd.eats as f64, herd.grass as f64);
-            let hay = eats * grass * p.winter as f64 * gate.hay_t;
-            let corn = eats * (1.0 - grass) * gate.corn_t;
-            let stock = self.patience * gate.tf.price(herd.good) * (1.0 + 0.5 * herd.young as f64);
-            one.cost = one.work + hay + corn + stock;
+            let Some(beast) = self.beast(gate, h, dung_t) else { continue };
+            let one = beast.all;
             if herd.shed {
                 let paid = one.gross - one.cost;
-                let free = paid + corn;
+                let free = paid + beast.corn;
                 if r.shed.is_none_or(|s| paid.max(free * 0.2) > s.1.max(s.2 * 0.2)) { r.shed = Some((h as u16, paid, free, one.cost)); }
                 continue;
             }
+            let (eats, grass) = (beast.eats, herd.grass as f64);
             let summer = (1.0 - p.winter as f64).max(0.1);
             let heads = p.grass as f64 * self.look.given(&GRASS_EATEN) / (eats * grass * summer).max(1e-6);
             let mut claim = Claim::default();
             claim.add(&one, heads, 1.0);
-            // Fences, once in some years.
-            let fence = self.look.given(&FENCE_HOURS) * gate.hour[OTHER];
+            // Fences, once in some years. Where a hectare feeds next to nothing nobody fences it, and
+            // the herder keeps them together: that is a range, and farther in "the fences get
+            // tighter" (Stella, 22 Dec).
+            let feeds = heads * eats * grass / self.look.given(&FENCED_FROM_T);
+            let fence = self.look.given(&FENCE_HOURS) * feeds.min(1.0) * gate.hour[OTHER];
             claim.cost += fence;
             claim.work += fence;
-            if claim.leaves() > 0.0 || self.f.lives[self.i].herds.iter().any(|b| b.kind == h as u16) { list.push((h as u16, claim, heads)); }
+            if claim.leaves() > 0.0 || self.f.lives[self.i].herds.iter().any(|b| b.kind == h as u16) {
+                list.push((h as u16, claim, heads));
+                hay.push([heads * (one.gross - one.cost + beast.hay), heads * beast.hay_t]);
+                brings.push(beast.brings.map(|x| heads * x));
+            }
         }
         let bend = self.look.given(&SAME_BEASTS);
         let claims: Vec<(f64, f64)> = list.iter().map(|l| (l.1.gross, l.1.cost)).collect();
@@ -559,7 +678,10 @@ impl Eye<'_> {
             let s = s / sum;
             whole.add(&list[n].1, s, 1.0 - bend * s);
             r.herds.push((list[n].0, s, list[n].2));
+            r.beasts_bring.push((list[n].0, brings[n].map(|x| x * s * (1.0 - bend * s))));
         }
+        let (gives, eaten) = shares.iter().zip(&hay).fold((0.0, 0.0), |a, (s, h)| (a.0 + s * h[0], a.1 + s * h[1]));
+        r.hay_bears = if eaten > 1e-9 { (gives / eaten).max(0.0) } else { 0.0 };
         r.uses[PASTURE] = whole;
     }
 
@@ -569,12 +691,22 @@ impl Eye<'_> {
         let lay = &self.f.lay;
         let ha = |u: usize| self.ground[u] as f64;
         let whole: f64 = (0..COVERS).map(|u| ha(u) * r.uses[u].cost).sum();
-        let brings = [ha(PLOUGH) * r.uses[PLOUGH].gross, (ha(PASTURE) + ha(COMMON)) * r.uses[PASTURE].gross, (ha(WOOD) + ha(PLANTED)) * r.uses[WOOD].gross.max(r.uses[PLANTED].gross)];
+        let brings = [ha(PLOUGH) * r.uses[PLOUGH].gross, (ha(WOOD) + ha(PLANTED)) * r.uses[WOOD].gross.max(r.uses[PLANTED].gross)];
+        let grass = ha(PASTURE) + ha(COMMON);
+        let herds: Vec<(&str, [f64; 2])> = r
+            .beasts_bring
+            .iter()
+            .map(|(h, [living, young])| {
+                // Whoever breeds for the plough does not breed for meat (`prices::learn`).
+                let young = if lay.draws[*h as usize] { 0.0 } else { *young };
+                (self.look.facts.herds[lay.herds[*h as usize].id].name.as_str(), [living * grass, young * grass])
+            })
+            .collect();
         let crops: Vec<(&str, f64)> = r.plan.iter().map(|(c, s)| (self.look.facts.crops[lay.crops[*c as usize].id].name.as_str(), *s)).collect();
         let town = TownId(r.town as u32);
         taking::goes_over(self.look, lay, self.farm, town, whole, |n, took| {
             let id = lay.new[n];
-            let more = taking::would_bring(self.look, &self.look.facts.ideas[id], self.look.board.known[(town, id)].skill as f64, brings, &crops);
+            let more = taking::would_bring(self.look, &self.look.facts.ideas[id], self.look.board.known[(town, id)].skill as f64, brings, &crops, &herds);
             if !lay.new_crop.contains(&Some(n as u8)) { return Some(more); }
             self.took.set(took | (1 << n));
             let with = self.reckon(r.town, r.road, self.farm.works(tilled(self.ground)));
@@ -592,10 +724,12 @@ impl Eye<'_> {
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
         held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);
-        self.move_ground(&gate, r, &mut v, &mut g);
+        self.move_ground(&gate, &self.with_hay(&gate, r), &mut v, &mut g);
         self.stock(&gate, r, &mut v, &g);
         self.feed(&gate, r, &mut v, &g);
         self.dig(&gate, r, &mut v, &g);
+        (v.keeper, v.fells) = (self.keeper, r.fells);
+        self.keeps_a_wood(&gate, &mut v, &g);
 
         let area = g.iter().sum::<f32>().max(0.1) as f64;
         let spread = self.look.given(&GROUND_SPREAD);
@@ -617,6 +751,31 @@ impl Eye<'_> {
             v.own = held::drifts(self.look, gate.tf, self.farm.own, v.would as f64);
         }
         v
+    }
+
+    /// The part of the beasts that the grass of so much ground would feed in summer which its own hay
+    /// and what the neighbours can spare feed in winter.
+    fn carries(&self, gate: &Gate, r: &Reckon, g: &Ground, crowd: f64) -> f64 {
+        let grazing = winter::grazing(g, self.f.lives[self.i].turf, crowd);
+        let wants = winter::wants(self.look, self.p, gate.tf, grazing);
+        if wants <= 0.0 { return 1.0; }
+        let has = winter::brings(self.look, &self.rules, &self.f.lay, gate.tf, self.i, self.farm.works(tilled(self.ground)), self.soil, g, r.plan.iter().copied(), r.hay);
+        winter::carried(wants, has, gate.tf.winters.lent as f64)
+    }
+
+    /// The same uses of the ground as this farmer weighs them who has beasts to bring through a
+    /// winter. Where the barn does not carry all that the pasture would feed, some of the pasture is
+    /// wasted on him, and a hectare more of hay is worth what those beasts would leave that it keeps
+    /// alive. So meadow and pasture come to stand in the proportion that the winter asks for.
+    fn with_hay(&self, gate: &Gate, r: &Reckon) -> Reckon {
+        let mut r = r.clone();
+        let carries = self.carries(gate, &r, self.ground, 1.0);
+        if carries >= 1.0 || r.herds.is_empty() { return r; }
+        r.uses[PASTURE].gross *= carries;
+        r.uses[PASTURE].cost *= carries;
+        let lacks = ((1.0 - carries) / HAY_PRESSES).min(1.0);
+        r.uses[MEADOW].gross = r.uses[MEADOW].gross.max(r.hay_ha * r.hay_bears * lacks);
+        r
     }
 
     /// Pounds a year that teams and machines cost on the fields of a tract, of all that is paid for
@@ -669,6 +828,8 @@ impl Eye<'_> {
                     if from == to || g[from] < 0.05 || done.contains(&(from, to)) { continue; }
                     let wild = matches!(from, WILD | IDLE | WOOD);
                     if to == IDLE && wild { continue; }
+                    // Nobody clears what the state's foresters keep.
+                    if matches!(from, WOOD | PLANTED) && self.keeper == Keeper::State { continue; }
                     // The law keeps a common open, and a man with no hands leaves a wood alone.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
                     if wild && busy { continue; }
@@ -715,6 +876,9 @@ impl Eye<'_> {
     fn work_to_turn(&self, from: usize, to: usize, thick: f64) -> f64 {
         let g = |x: &Given| self.look.given(x);
         let open = match from {
+            // Beasts are driven onto wild grass as it is, once the trees are down. Only the plough has to
+            // turn the sod.
+            WILD | IDLE if to == PASTURE => (held::clears(self.look, thick as f32)[0] - held::clears(self.look, 0.0)[0]).max(0.0) as f64,
             WILD | IDLE | WOOD if to != IDLE => held::clears(self.look, thick as f32)[0] as f64,
             // Hedges and ditches round what was open to all.
             COMMON => g(&HEDGE_HOURS),
@@ -733,8 +897,8 @@ impl Eye<'_> {
         // On the rest of a common the beasts are counted, and each belongs to a holding.
         let claim = &r.uses[PASTURE];
         let crowd = if gate.tf.common_open { 1.0 + self.look.given(&WASTE) * ((2.0 * (1.0 - claim.cost / claim.gross.max(1e-6))).clamp(1.0, 2.0) - 1.0) } else { 1.0 };
-        let turf = (0.35 + 0.65 * live.turf) as f64;
-        let ha = (g[PASTURE] as f64 + g[COMMON] as f64 * crowd + 0.2 * g[PLOUGH] as f64 + 0.3 * g[MEADOW] as f64) * turf;
+        // And as many as the hay will carry, for a beast has to live through the winter as well.
+        let ha = winter::grazing(g, live.turf, crowd) * self.carries(gate, r, g, crowd);
         let mut n = 0;
         for (kind, share, heads) in &r.herds {
             v.herds[n] = (*kind, (ha * share * heads) as f32);
@@ -750,6 +914,30 @@ impl Eye<'_> {
         let more = (has.max(few * 0.5) - few).max(0.0) * (1.0 + self.look.given(&SHED_PACE) * eager);
         let begins = if paid > 0.0 && farmed(g) > 5.0 { farmed(g) as f64 * 0.02 / herd.weight.max(0.01) as f64 * eager } else { 0.0 };
         v.herds[BEASTS_KEPT - 1] = (kind, (few + more.max(begins)) as f32);
+    }
+
+    /// Should the state's foresters take a wood of nobody's into keeping? Where they know how, and a
+    /// year's timber out of it is worth more than the forester who walks it. That is where people
+    /// come to fell already, for farther out the stem is worth nothing. And only until as much grows
+    /// in their forests as the town fells: the rest is there for whoever wants to clear a farm.
+    fn keeps_a_wood(&self, gate: &Gate, v: &mut Verdict, g: &Ground) {
+        let wild = g[WILD] as f64;
+        let forestry = gate.tf.grows > 1.0;
+        if !forestry || self.p.trees < 0.3 || wild < self.look.given(&FOREST_HA) || g[WOOD] + g[PLANTED] > 1.0 { return; }
+        if self.look.books.purses_of(Party::State).is_empty() { return; }
+        let Some(Some((m3, years))) = self.f.lay.kinds.get(self.p.kind as usize) else { return };
+        let at = |k: Option<u16>| k.map_or(0.0, |k| gate.sells[k as usize]);
+        let ids = &self.f.lay.ids;
+        let timber = at(ids.timber) + self.look.given(&BRANCHES_T) * at(ids.firewood) - self.look.given(&FELL_HOURS) * gate.hour[FELLING];
+        let stand = forest::Stand { m3: *m3 as f64 * self.p.trees as f64, years: *years as f64 / gate.tf.grows as f64, timber, cords: 0.0, planting: 0.0 };
+        let Some(w) = forest::woodman(&stand, 0.0, 0.0) else { return };
+        if w.leaves <= self.look.given(&FORESTER_HOURS) * gate.hour[OTHER] { return; }
+        let a_year = (gate.tf.felling + gate.tf.cords / WOOD_T_M3) as f64 * DAYS as f64;
+        if (gate.tf.forest_ha as f64) * stand.m3 / stand.years.max(1.0) >= a_year { return; }
+        // Not what a farmer would clear next year.
+        v.kept = (wild * 0.8) as f32;
+        v.keeper = Keeper::State;
+        v.fells = [w.fells, 0];
     }
 
     /// Lime, dung and fertiliser, as far as each pays.
@@ -884,10 +1072,13 @@ impl Eye<'_> {
     }
 }
 
-/// Does a herd thrive here, in this weather and on this ground?
-pub fn suits(p: &Place, herd: &HerdLay) -> bool {
-    climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64) > 0.4
+/// How well a herd thrives in this weather and on this ground: 0 not at all, 1 as well as anywhere.
+pub fn thrives(p: &Place, herd: &HerdLay) -> f64 {
+    climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64)
 }
+
+/// Would it be kept here?
+pub fn suits(p: &Place, herd: &HerdLay) -> bool { thrives(p, herd) > 0.4 }
 
 /// Shares out a piece of ground among claims so that the last hectare of each leaves the
 /// same. Each claim is what a hectare brings and costs; it brings less the more there is

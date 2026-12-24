@@ -48,21 +48,29 @@ pub fn now(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u16) -> f64 {
     }
 }
 
-/// What people pay for whatever serves the same want, for as much of the want as one
-/// measure of this gives.
+/// What people pay for whatever serves the same want, for as much of the want as one measure of
+/// this gives: on the average, over all that they buy of it. The cheapest of them is what the
+/// poorest live on; whoever brings something else to the table is paid as the others are.
 fn like(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     let all = look.facts;
     let mut best: Option<f64> = None;
     for (want, per) in &all.goods[good].serves {
+        let (mut paid, mut units) = (0.0f64, 0.0f64);
         for other in &all.find.serves[*want] {
             let o = &all.goods[*other];
             // A thing to keep for years is paid for otherwise.
             if o.lasts_years > 0.0 || *other == good { continue; }
-            let Some(price) = line(look, town, all.ware(Ware::Good(*other))).and_then(|l| l.price) else { continue };
-            let Some((_, gives)) = o.serves.iter().find(|s| s.0 == *want) else { continue };
-            let worth = price.to_f64() / gives.max(1e-9) * per;
-            if best.is_none_or(|b| worth < b) { best = Some(worth); }
+            let Some(l) = line(look, town, all.ware(Ware::Good(*other))) else { continue };
+            let (Some(price), Some((_, gives))) = (l.price, o.serves.iter().find(|s| s.0 == *want)) else { continue };
+            // A little of what has only just come to market counts as well.
+            let sold = l.sold.to_f64() + 1e-6;
+            paid += price.to_f64() * sold;
+            units += gives * sold;
         }
+        if units <= 0.0 { continue; }
+        let worth = paid / units * per;
+        // It is bought for the want in which it is worth most.
+        if best.is_none_or(|b| worth > b) { best = Some(worth); }
     }
     best
 }
@@ -95,6 +103,11 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         let what = seen(look, town, ware);
         let known = what.last.is_some() || what.slow.is_some() || what.year_ago.is_some();
         let price = if known { habit.expects(&what, Some(Price::from_f64(work))).map(Price::to_f64) } else { None };
+        // Nobody brought any last week, and people stood there and offered so much for it in vain.
+        // That says more than a price of two years ago. Otherwise a boat would never put out where
+        // fish was once a little cheaper than it costs to catch.
+        let in_vain = here.filter(|l| l.price.is_none() && l.lacking().is_some()).and_then(|l| l.turned_away).map(Price::to_f64);
+        let price = price.map(|p| in_vain.map_or(p, |v| p.max(v)));
         let price = price.or_else(|| here.and_then(|l| l.turned_away).map(Price::to_f64)).or_else(|| like(look, town, good)).unwrap_or(work);
         // What lies unsold beside him tells a farmer more than last week's price.
         let free = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - tf.hold[k] as f64;
@@ -135,6 +148,8 @@ pub fn learn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         let facts = &all.herds[herd.id];
         tf.herds[h] = knows(look, town, &facts.knows);
         tf.gives[h] = effects.times(here, "herd.gives", Some(&facts.name)) as f32;
+        // Of an ox or a horse nobody buys the weight.
+        tf.meat[h] = if lay.draws[h] { 1.0 } else { effects.times(here, "herd.meat", Some(&facts.name)) as f32 };
     }
     tf.rest = effects.times(here, "soil.rest", None) as f32;
     tf.back = effects.times(here, "soil.back", None) as f32;

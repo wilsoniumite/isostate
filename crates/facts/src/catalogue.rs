@@ -432,6 +432,10 @@ pub struct Herd {
     pub good: GoodId,
     pub gives: Vec<(GoodId, f64)>,
     pub killed: Vec<(GoodId, f64)>,
+    /// What one of the young gives that is killed in its first weeks, and the share of them that
+    /// is brought up.
+    pub calf: Vec<(GoodId, f64)>,
+    pub reared: f64,
     pub eats_t: f64,
     pub grass: f64,
     pub young_a_year: f64,
@@ -440,6 +444,15 @@ pub struct Herd {
     pub limits: Limits,
     pub walks_km: f64,
     pub knows: Vec<IdeaId>,
+}
+impl Herd {
+    /// Mouths for each grown one, itself among them, when this share of the young is brought up. A
+    /// growing beast eats `young_eat` of what a grown one does. Whoever keeps a grown beast keeps
+    /// its young until they are grown, and what goes to the butcher in its first weeks lives on its
+    /// mother's milk, which is already taken off what she gives.
+    pub fn mouths(&self, reared: f64, young_eat: f64) -> f64 { 1.0 + self.young_a_year * reared * self.grown_years * young_eat }
+    /// Everything that one of them ever leaves behind, alive or dead.
+    pub fn leaves(&self) -> impl Iterator<Item = GoodId> + '_ { self.gives.iter().chain(&self.killed).chain(&self.calf).map(|g| g.0) }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

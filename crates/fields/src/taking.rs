@@ -81,20 +81,22 @@ pub fn goes_over(look: &Look, lay: &Lay, farm: &Farm, town: TownId, whole: f64, 
 }
 
 /// Pounds a year that an idea would bring a tract which changes what is there and brings no new crop:
-/// what its fields, its beasts and its woods bring in (`[f64; 3]`), and how much more that would be
-/// in the hands of people who know it so well.
-pub fn would_bring(look: &Look, idea: &facts::Idea, skill: f64, brings: [f64; 3], crops: &[(&str, f64)]) -> f64 {
+/// what its fields and its woods bring in, and each of its herds by what it gives living and by its
+/// young; and how much more that would be in the hands of people who know it so well.
+pub fn would_bring(look: &Look, idea: &facts::Idea, skill: f64, [fields, woods]: [f64; 2], crops: &[(&str, f64)], herds: &[(&str, [f64; 2])]) -> f64 {
     let rest = look.given(&REST_SHARE);
     let more = idea.effects.iter().map(|e| {
         let times = 1.0 + (e.times.unwrap_or(1.0) - 1.0) * skill;
+        let beasts = |k: usize| herds.iter().filter(|h| e.of.as_ref().is_none_or(|of| h.0 == of)).map(|h| h.1[k]).sum::<f64>();
         match e.what.as_str() {
-            "crop.yield" => brings[0] * (times - 1.0) * e.of.as_ref().map_or(1.0, |of| crops.iter().filter(|c| c.0 == of).map(|c| c.1).sum()),
+            "crop.yield" => fields * (times - 1.0) * e.of.as_ref().map_or(1.0, |of| crops.iter().filter(|c| c.0 == of).map(|c| c.1).sum()),
             // So much less of the ploughland lies fallow, beside what bears.
-            "soil.rest" => brings[0] * rest * (1.0 - times) / (1.0 - rest).max(0.1),
+            "soil.rest" => fields * rest * (1.0 - times) / (1.0 - rest).max(0.1),
             // What comes back by itself is about a fifth of what a crop lives by.
-            "soil.back" => brings[0] * (times - 1.0) * 0.2,
-            "herd.gives" => brings[1] * (times - 1.0),
-            "wood.grows" => brings[2] * (times - 1.0),
+            "soil.back" => fields * (times - 1.0) * 0.2,
+            "herd.gives" => beasts(0) * (times - 1.0),
+            "herd.meat" => beasts(1) * (times - 1.0),
+            "wood.grows" => woods * (times - 1.0),
             _ => 0.0,
         }
     });

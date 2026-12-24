@@ -471,7 +471,16 @@ impl Part for People {
                         && coin.is_some()
                         && *parts > 0
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, parts: *parts, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, parts: *parts, m2: 0, heard: look.day, until: *until });
+                    }
+                }
+                Call::GroundForSale { by, purse, town, m2, coin, a_year, until, .. } => {
+                    // In parts of a hundredth of a hectare or so: nobody buys a field by the pound.
+                    let parts = (m2 / 100).clamp(1, 100_000) as u32;
+                    if let Some(t) = self.towns.get_mut(town.index())
+                        && coin.is_some()
+                    {
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), parts, m2: *m2, heard: look.day, until: *until });
                     }
                 }
                 Call::TownFounded { town } => {
