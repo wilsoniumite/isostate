@@ -408,3 +408,24 @@ well:
 * Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
 * How far old walls, students and work by wire slow a year down has not been measured against a program without them.
 * `iso-run view --edits` does not live the same history twice; without edits it does.
+
+**A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1800, 1850, 1900, 1950
+and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
+* Nothing stops and the books balance. After a month a tenth of the works stand still, after three months a third
+  in 1800 and two thirds in 1990, and three to four asks in five are in vain. In 1750 it is a third as well. Nobody
+  is hired on the first evening, and what works make for other works waits for these to begin.
+* Those who own live for 85 to 94 of 100 pounds of their income in rooms of their own houses (`people/usual.rs`, the rent
+  of owners). That calls for no work, so the plan of a rich country leaves many hands idle.
+* Loans, the banks' own coin and the purses of councils and the state are those of 1750 or nothing. Companies that
+  laid a railway in 1870 have shares and no debts.
+* The years between are gone through for the country as one place. No town of it has shrunk, no pit has closed, no
+  works has a story, and no street is older than its houses.
+* No steam railway was laid on this ground, which has no black coal: canals and stone roads came first, and electric
+  railways after 1890. Prices of the first day are used for all years before, so what was dear in 1840 and is cheap
+  now looks as if it had been worth building then.
+* Dirt roads of the old country run through the middle of a town of 1990 in the colour of dirt, between paved streets.
+* Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
+  of that year reaches down.
+* To begin in 1900 takes 70 seconds on this ground and three to four minutes on a whole region of 25 towns, in 1990
+  100 seconds: half of it for the plan, which is made twice, half for the ways.
+* On new land a later year brings what is known and nothing that stands, by intent.
