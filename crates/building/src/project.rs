@@ -284,17 +284,14 @@ impl Project {
     /// what the house earns on all of that, and what may be added to it before it is more than
     /// the house will be worth. For the lender adds his interest to the debt, month by month and
     /// interest on interest, until the house stands, and since nobody knows how long that will
-    /// be, a year of it is reckoned at least.
-    fn bears_a_year(&self, look: &Look) -> f64 {
+    /// be, a year of it is reckoned at least. And never more than `gives`, which is what he would
+    /// give for coin if he could bear anything.
+    fn bears_a_year(&self, look: &Look, gives: f64) -> f64 {
         let all = (self.debts(look) + self.still_to_pay(look)).max(1.0);
-        let earns = if self.plan.a_year.is_some() {
-            self.hope().earns_on(all)
-        } else {
-            look.given(&cost::WAITING) * (self.bill / all).max(1.0)
-        };
         let months = 12.0 * (self.weeks_left() / 52.0).max(1.0);
         let grows_to_worth = 12.0 * (maths::pow((self.worth(look) / all).max(1.0), 1.0 / months) - 1.0);
-        earns.min(grows_to_worth)
+        let most = grows_to_worth.min(gives);
+        if self.plan.a_year.is_some() { self.hope().earns_or(all, most) } else { (look.given(&cost::WAITING) * (self.bill / all).max(1.0)).min(most) }
     }
 
     fn hope(&self) -> cost::Hope {
@@ -399,8 +396,11 @@ impl Project {
     /// how much of each, and what one would cost.
     fn nowhere(&self, look: &Look) -> Vec<(GoodId, f64, f64)> {
         let mut out: Vec<(GoodId, f64)> = Vec::new();
+        // The same timber is in the walls and in the roof.
+        let mut there: Vec<GoodId> = Vec::new();
         for (g, n) in self.stages.iter().flat_map(|s| &s.goods) {
-            if !cost::is_to_be_had(look, self.town, *g) { put(&mut out, *g, *n); }
+            if there.contains(g) { continue; }
+            if out.iter().any(|o| o.0 == *g) || !cost::is_to_be_had(look, self.town, *g) { put(&mut out, *g, *n); } else { there.push(*g); }
         }
         out.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES))))).collect()
     }
@@ -415,7 +415,7 @@ impl Project {
         let soon = [now.max(ahead(covered * 0.5)), now.max(ahead(covered)), now.max(ahead(covered * 2.0))];
         let (kind, pledge) = self.loan();
         let days = self.pays_back_in(look);
-        let top = self.bears_a_year(look).min(self.gives_for_coin(look, kind, soon[1], days));
+        let top = self.bears_a_year(look, self.gives_for_coin(look, kind, soon[1], days));
         buying::coin(look, tray, &by, kind, pledge, soon, top, days);
     }
 
