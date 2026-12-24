@@ -101,13 +101,14 @@ pub(crate) fn use_of(what: SiteUse) -> Use {
     }
 }
 
-/// How much of what somebody holds of a tract for a use lies in standing outlines.
+/// How much of what somebody holds of a tract for a use lies in standing outlines. By what each of them
+/// is counted for and not by where it lies, as in `split`: a few metres that were wanting in one tract
+/// are found in the next, and whoever lies on the bed of an old way takes over a part of it in every
+/// tract that it came through. Looked up by place those were forgotten, and turned into a field.
 pub(crate) fn staked_m2(land: &Land, tract: TractId, what: Use, holder: Party) -> i64 {
-    land.near
-        .sites
-        .meeting(&land.tracts[tract].edge.bounds())
-        .into_iter()
-        .map(|id| &land.sites[id])
+    land.sites
+        .iter()
+        .map(|(_, s)| s)
         .filter(|s| s.gone.is_none() && s.holder == holder && use_of(s.what) == what)
         .flat_map(|s| s.on.iter())
         .filter(|o| o.0 == tract)
