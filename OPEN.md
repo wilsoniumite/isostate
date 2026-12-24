@@ -71,25 +71,26 @@ each in the code first: some were done by their owner in the same hour.
   clothing at the end of 1750 as the plan has, at twelve times its price, beside 40,000 hands who look for work. A bench is
   looked at four times a year, and by a whole group at once. (b) The
   weights of the wants follow from budgets that were read, but at prices of a unit of which only those of food were
-  read; the rest are from memory. The shares in a game follow what things cost there: drink is a sixteenth of its true
-  price in work and takes one in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
+  read; the rest are from memory. The shares in a game follow what things cost there: drink costs a sixth of its true
+  price in work and takes one to three in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
   memory of Fogel, and it makes hunger worse: whoever eats too little earns less. (d) The split of the gap in women's
   pay between strength and closed doors (`WEAKER`, `KEPT_DOWN`) is half and half by choice. (e) The women of a group fall back
   on a trade of their own now (`Group::hers`) and crowd into those that ask for little strength; that this presses the pay there has not been
   looked at over years, nor how much of `KEPT_DOWN` it makes needless. (f) What a clean house does for health
   (`CLEAN_SAVES`), a hot dinner for the table (`HOT_DINNERS`) and a good table for the sick (`TABLE_HELPS`) are guesses; no run has
-  been long enough to show them. (g) No stove but those three takes a fuel of its own; peat and brown coal have only the open fire. (h) **More people go hungry in the first
-  winter than before** on the whole of planet 7: 65,000 of 1.18 million on the mean of five kinds of luck, where main had 37,000 (from 9,000 to
-  57,000), and 56,000 deaths in the year where it had 51,000, with 40,000 births for 34,000. It is
-  the measure of food: what is liked no longer counts for up to half as much again in filling somebody. With the old numbers in the
-  facts and all else as it is now 34,000 are hungry on the same five. So the hunger was there and was not counted. Most of them sit in a few markets that
-  began that year, among fields that bore enough, where a sack costs up to a thousand times its price and next to nobody offers one.
-  All of this was before the first evening came in; with it 1,500 are hungry in the small region at the end of 1750 and 11,000 after five years.
-  (i) **Ground is dear in the plan of the first day**: 1,150 hours of common work a hectare farmed on the whole of planet 7, where it was 300 and England
-  paid some 280. People want meat, meat takes ground, and its hands ask for little beside the wage, so the rent takes what the price of food has to
-  come to. A million kilocalories costs 720 hours by it, and cost 650 in England; owners have 67 pounds a head for it, and had 39.
-  (j) The year of work has been watched through three centuries on its own
-  (`iso-run purse --hours`) and in a region for five years.
+  been long enough to show them. (g) No stove but those three takes a fuel of its own; peat and brown coal have only the open fire. (h) **Beer is drunk less than before**, and
+  not more: the plan of the first day has 9 kilograms a head where it had 47 without this piece, since the table and the coat take the coin. In June 1750
+  the largest group of the small region meant to give half of its purse to drink, because tea was the only one on sale: a want that is soon met
+  (`sates` 2 for drink) takes more of a purse the dearer it is, and nothing says that it can be done without. (i) **Nearly half of the rooms stand empty on the first
+  morning**, 474,000 of 1.12 million on the whole of planet 7, where it was 1 in 100. `towns` lays out nine rooms to ten people (`ROOMS_A_HEAD`), and people want six, at
+  200 hours of work a room (`FIRST_ROOM_HOURS`, from memory). At 85 hours they want as many as stand, for 7 in 100 of a labourer's purse, which is what
+  the page has. The plan finds the rent of a field and not that of a room: it should. (j) **The year of work shortens from the first month on**, by some eighteen hours a year in the
+  small region (2,668 to 2,577 in five), and Mondays off grow from 32 to 40, where the sources have them go until 1800. An hour's pay buys about as much worth as an hour of
+  rest there, and people go out for it at 1.7 times that (`TOIL`). (k) **What the ground leaves is dear in the plan and reaches nobody.** It is 1,070 hours of common work a hectare farmed on the
+  whole of planet 7, 240 without this piece, and England paid some 280: people want meat, and meat takes ground. But those who own stand at the least that the plan allows them
+  (`works/usual.rs`, two in a hundred of what the others earn), at four pounds a head; it was 75 before the harvests came in, and is 10 without this piece. (l) A purse that does not reach
+  for the least is planned to half as much again as it holds: bread for all of the coin set aside for it, and bacon beside it. (m) More than half of the clothes in the plan are of skins.
+  (n) The year of work has been watched through three centuries on its own only (`iso-run purse --hours`), and in a region for five years.
 * **who marries, what people die of, who moves** (`people`: couples.rs, dying.rs, moving.rs, season.rs; 24 December;
   `iso-run lives` prints all of it by the year). (a) A couple belongs to one group, and a group to ten years of birth. So
   a husband five years older than his wife stands in her group or has none: the counts are right for a town and rough
@@ -433,8 +434,7 @@ well:
   have the engineer's, and nobody hires one in 1750; the plan has a parson for each church of a
   town (`PARSON_A_SEAT`) and does not count those of the villages (`state::usual`). The first weeks of the menders' yards go into an order
   that mends nothing (`Menders::as_ever`): what those weeks should have mended is not known.
-  Weak besides: of what those who earn have, 56 in 100 go to food and the table in the plan of the whole of planet 7, as the sources have it, and
-  about 38 in the small region, where land is plenty and meat cheap. Trees are what the whole country lacks most, and not each town. Swine eat
+  Weak besides: of what those who earn have, 56 in 100 go to food and the table in the plan, as the sources have it. Trees are what the whole country lacks most, and not each town. Swine eat
   half as much corn as people. Idle hands make what is asked for in vain (people, making.rs) only where nothing at all
   that is made in the town would pay them, and that is hardly ever so.
 * **Harvests** (fields): (a) The likeness of two districts is one number for a whole region, however far
