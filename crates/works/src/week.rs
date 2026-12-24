@@ -353,8 +353,11 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     line.runs += (runs - line.runs) * look.given(&NOTICE);
     line.wear(busy, look.given(&IDLE_WEAR));
     machine::wear(line, runs);
-    // Learning by doing: what is still to be learnt shrinks with every week at work.
-    line.skill += (1.0 - line.skill) * (busy / WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
+    // Learning by doing: what is still to be learnt shrinks with every week at work. But one works
+    // does not learn a new trade to its end alone: it gets a little ahead of the others in its
+    // town, and goes on when they have come after (`knowing::skill`).
+    let ahead = town_skill(look, w.town, line.recipe) + look.given(&AHEAD);
+    line.skill += (ahead.min(1.0) as f32 - line.skill).max(0.0) * (busy / WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
     if recipe.days >= 7.0 && runs > 0.0 {
         line.ripening.push((look.day + recipe.days as i32, runs));
     }

@@ -141,6 +141,15 @@ impl Works {
             w.river = if w.has_ground() { water::river(look, p.at, look.given(&LEAT)) } else { water::streams_of(look, p.town, 1) };
         }
         w.touched = look.day;
+        if new_works {
+            // A new works is built as its founder has it in mind, with every machine he has heard
+            // of. The rest of its life it comes to new things as others do.
+            let new: Vec<IdeaId> = look.facts.helpers.iter().filter(|h| crate::sums::known(look, p.town, &h.knows)).filter_map(|h| cost::newest(look.facts, &h.knows)).filter(|i| !p.without.contains(i)).collect();
+            for idea in new { w.takes_up(look, idea, 1.0); }
+        }
+        for (recipe, build) in p.before.iter().map(|b| (b.recipe, b.build)).chain([(p.recipe, p.build)]) {
+            if let Some(idea) = cost::newest(look.facts, &crate::taking::ideas_of(look, recipe, Some(build))) { if w.takes_to(look, &[idea]) <= 0.0 { w.takes_up(look, idea, 1.0); } }
+        }
         if p.buys.is_none() || p.refits {
             // From this evening on everybody who looks about counts it.
             w.coming.push(Coming { recipe: p.recipe, build: p.build, size: p.size, since: look.day, project: None, edge: p.plot.as_ref().map(|x| x.edge.clone()), change, halted: false });
@@ -517,6 +526,10 @@ impl Works {
             cover: luck.why("how full a shelf").around(look.given(&COVER), look.given(&HABIT_SPREAD)),
             lean: None,
             coming: Vec::new(),
+            took: Vec::new(),
+            would_have: Vec::new(),
+            // Of many small ones that are counted together the good and the bad are one.
+            knack: if small { 0.0 } else { (luck.why("how good it is at its trade").bell() * look.given(&KNACKS)) as f32 },
             later: Vec::new(),
             mends: Vec::new(),
             pledged: Coin::NONE,

@@ -27,6 +27,14 @@ pub struct Board {
     pub costs: Cross<TownId, GoodId, CostLine>,
     /// By `knowing`.
     pub known: Cross<TownId, IdeaId, Known>,
+    /// Who takes up what is known, and why the rest do not: town by town, in the order of the ideas
+    /// and then of [`Users`]. By whoever has the users: `works`, `fields`, `people`, and `knowing` for
+    /// what everybody has about them.
+    pub uses: Table<TownId, Vec<UseLine>>,
+    /// Machines that would pay those in a town who have not got them yet, most of whom have never
+    /// thought of one. Whoever thinks of making such a thing where nobody sells it reads this. By
+    /// `works` and `fields`.
+    pub would_have: Table<TownId, Vec<WouldHave>>,
     pub lodes: Table<BedId, LodeLine>,
     /// By `people`.
     pub groups: Table<GroupId, GroupLine>,
@@ -105,6 +113,19 @@ impl Board {
     /// The ground of its own that a group lives from, if it has any.
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// Who uses an idea in a town and who could, one line for each kind of user.
+    pub fn uses_of(&self, town: TownId, idea: IdeaId) -> &[UseLine] {
+        let Some(lines) = self.uses.get(town) else { return &[] };
+        let from = lines.partition_point(|l| l.idea < idea);
+        let to = lines.partition_point(|l| l.idea <= idea);
+        &lines[from..to]
+    }
+    /// Of the work here that could be done by an idea, the share that is. None where nobody has any
+    /// such work.
+    pub fn used(&self, town: TownId, idea: IdeaId) -> Option<f64> {
+        let (could, does) = self.uses_of(town, idea).iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
+        (could > 0.0).then(|| does / could)
+    }
     /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
     pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
         let mut out: Vec<(GoodId, f64)> = Vec::new();
@@ -327,6 +348,127 @@ pub struct Known {
     pub since: Day,
     /// The town it came from.
     pub from: Option<TownId>,
+    /// Of all the work here and round about that could be done by it, the share that is: what
+    /// people have before their eyes. What a town a day's travel off does counts for a third.
+    pub seen: f32,
+    /// How many times over it would pay for itself here, as it was last reckoned: 1 only just, less
+    /// than 1 not at all. None where that cannot be said, as with a cure. Also of what nobody here
+    /// has heard of, since whoever sells it reckons it before he sets out.
+    pub pays: Option<f32>,
+}
+
+/// Whose work an idea changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Users {
+    #[default]
+    Works,
+    Farms,
+    /// Hands at home, with a wheel or a bench.
+    Homes,
+    /// Everybody: a cure, a way of keeping books.
+    All,
+}
+impl Users {
+    pub const EACH: [Users; 4] = [Users::Works, Users::Farms, Users::Homes, Users::All];
+}
+
+/// Small, middling and large users. Works go by their hands: under twenty, which are counted
+/// together and have no gate of their own, up to a hundred, and more.
+/// Farms go by their hectares: under twenty, up to a hundred, and more, as the census of Germany
+/// had them.
+pub const SIZES: usize = 3;
+pub const SIZE_HANDS: [f64; SIZES - 1] = [20.0, 100.0];
+pub const SIZE_HA: [f64; SIZES - 1] = [20.0, 100.0];
+/// Which of the three somebody is.
+pub fn size_of(much: f64, bounds: [f64; SIZES - 1]) -> usize { bounds.iter().filter(|b| much >= **b).count() }
+
+/// Why somebody who could use an idea does not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum WhyNot {
+    /// Has not given it a thought yet.
+    #[default]
+    NotThought,
+    /// It would not pay for somebody of that size.
+    TooDear,
+    /// It would pay whoever is good at it, and nobody here is yet.
+    Unskilled,
+    /// It would pay if the old plant were not still good.
+    OldStands,
+    /// Wants it, and saves for it or waits for it to come.
+    Waits,
+    /// A law keeps the work for people.
+    Law,
+}
+impl WhyNot {
+    pub const EACH: [WhyNot; 6] = [WhyNot::NotThought, WhyNot::TooDear, WhyNot::Unskilled, WhyNot::OldStands, WhyNot::Waits, WhyNot::Law];
+}
+
+/// The users of one kind that one idea has in a town, by size. All in hands: how many people's
+/// work it could change, and how many it has. So a spinning mill counts for as much as all the
+/// wheels it stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UseLine {
+    pub idea: IdeaId,
+    pub who: Users,
+    pub could: [f32; SIZES],
+    pub does: [f32; SIZES],
+    /// How many works or farms those are, and how many of them use it for anything at all.
+    pub many: [f32; SIZES],
+    pub takers: [f32; SIZES],
+    /// What keeps the rest, in hands, in the order of [`WhyNot::EACH`].
+    pub not: [f32; WhyNot::EACH.len()],
+}
+
+impl UseLine {
+    pub fn new(idea: IdeaId, who: Users) -> Self { Self { idea, who, could: [0.0; SIZES], does: [0.0; SIZES], many: [0.0; SIZES], takers: [0.0; SIZES], not: [0.0; WhyNot::EACH.len()] } }
+    pub fn could(&self) -> f64 { self.could.iter().map(|x| *x as f64).sum() }
+    pub fn does(&self) -> f64 { self.does.iter().map(|x| *x as f64).sum() }
+    /// Enters `many` users of a size with so many hands between them, who do so large a share of
+    /// their work by it.
+    pub fn enter(&mut self, size: usize, many: f64, hands: f64, share: f64, why: WhyNot) {
+        let share = share.clamp(0.0, 1.0);
+        self.could[size] += hands as f32;
+        self.does[size] += (hands * share) as f32;
+        self.many[size] += many as f32;
+        // One who uses it for a part of his work uses it. Of many that are counted together it is as many
+        // as the share says.
+        self.takers[size] += (many * if many == 1.0 && share > 0.0 { 1.0 } else { share }) as f32;
+        self.not[why as usize] += (hands * (1.0 - share)) as f32;
+    }
+}
+
+/// So many of a machine would pay one kind of user in a town, at this price and less.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WouldHave { pub good: GoodId, pub who: Users, pub many: f32, pub pounds: f32 }
+
+/// Puts one part's lines about a town in place of those it had there.
+pub fn put_would_have(all: &mut Table<TownId, Vec<WouldHave>>, town: TownId, who: Users, lines: impl Iterator<Item = (GoodId, f64, f64)>) {
+    all.grow_to(town.index() + 1, Vec::new());
+    let here = &mut all[town];
+    here.retain(|l| l.who != who);
+    here.extend(lines.filter(|l| l.1 > 0.0).map(|(good, many, pounds)| WouldHave { good, who, many: many as f32, pounds: pounds as f32 }));
+    here.sort_by_key(|l| (l.good, l.who));
+}
+
+/// Adds so many at a price to a list of machines that somebody would have: the price is the mean.
+pub fn add_would_have(list: &mut Vec<(GoodId, f64, f64)>, good: GoodId, many: f64, pounds: f64) {
+    if many <= 0.0 || pounds <= 0.0 { return; }
+    match list.iter_mut().find(|l| l.0 == good) {
+        Some(l) => {
+            l.2 = (l.1 * l.2 + many * pounds) / (l.1 + many);
+            l.1 += many;
+        }
+        None => list.push((good, many, pounds)),
+    }
+}
+
+/// Puts one part's lines about a town in place of those it had there.
+pub fn put_uses(uses: &mut Table<TownId, Vec<UseLine>>, town: TownId, who: Users, lines: &[UseLine]) {
+    uses.grow_to(town.index() + 1, Vec::new());
+    let here = &mut uses[town];
+    here.retain(|l| l.who != who);
+    here.extend_from_slice(lines);
+    here.sort_by_key(|l| (l.idea, l.who));
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -557,7 +699,13 @@ pub fn indoors_m2(b: &facts::Build, size: f64) -> f64 { b.floor_m2 * size * (b.s
 
 /// One recipe of a works and what it makes of it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Output { pub recipe: RecipeId, pub a_month: f32, pub sent: SentBy }
+pub struct Output {
+    pub recipe: RecipeId,
+    pub a_month: f32,
+    pub sent: SentBy,
+    /// How well it is done there, 1 being as well as the recipe says. A few do it better.
+    pub skill: f32,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SentBy { #[default] Cart, Boat, Rail, Lorry, Pipe }

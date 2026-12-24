@@ -2,6 +2,7 @@
 
 use crate::begin::Later;
 use crate::given::*;
+use crate::taking::Took;
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{CostParts, Look, Power, SentBy, WorksState};
@@ -56,6 +57,13 @@ pub struct Workplace {
     pub lean: Option<Lean>,
     /// Plants on their way.
     pub coming: Vec<Coming>,
+    /// How far it is with each new way that is known in its town and that it could go by.
+    pub took: Vec<Took>,
+    /// Machines that would pay it and that it has not got, and what one would be worth to it.
+    pub would_have: Vec<(GoodId, f64, f64)>,
+    /// How much better or worse it is at its trade than others with the same practice, for life:
+    /// added to its skill. What a master sees and another does not.
+    pub knack: f32,
     /// Steps that will be built on its ground once that is staked.
     pub later: Vec<Later>,
     pub mends: Vec<Mend>,
@@ -179,6 +187,9 @@ pub struct Help {
     pub saves: f64,
     /// What one costs here.
     pub price: f64,
+    /// The part of the work, and so of the small shops that are counted together, that is meant to go by
+    /// it.
+    pub by: f64,
     /// How many the pace of the plant asks for, and which part of the work those that are
     /// there can do.
     pub wants: f64,
@@ -481,6 +492,8 @@ impl Line {
 }
 
 impl Workplace {
+    /// How well one of its plants is run: what has been learnt there, and what it has a gift for.
+    pub fn skill_of(&self, line: &Line) -> f64 { (line.skill + self.knack).max(0.0) as f64 }
     pub fn shelf(&self, good: GoodId) -> Option<usize> { self.shelves.binary_search_by_key(&good, |s| s.good).ok() }
     pub fn post(&self, trade: TradeId) -> Option<usize> { self.posts.binary_search_by_key(&trade, |p| p.trade).ok() }
 

@@ -176,13 +176,13 @@ pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], ne
 
 /// Dry tonnes of hay and straw that the teams of a town's farms eat in a year.
 fn teams_eat(lay: &Lay, tf: &TownFarm) -> f64 {
-    let of = |(job, tool): (usize, &crate::tools::Tool)| {
+    let of = |(job, tool, part): (usize, crate::tools::Tool, f32)| {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { return 0.0 };
-        let hours = tf.yearly[job] * h.share / tool.does.max(1e-6);
+        let hours = tf.yearly[job] * part * h.share / tool.does.max(1e-6);
         let dry = |g: GoodId| lay.good(g).and_then(|k| lay.rough.iter().find(|r| r.0 == k)).map_or(0.0, |r| r.1);
         h.burns.iter().map(|(g, n)| (hours * n * dry(*g)) as f64).sum::<f64>()
     };
-    tf.tools.iter().enumerate().map(of).sum()
+    (0..crate::tools::JOBS).flat_map(|job| tf.using(job).map(move |(tool, part)| (job, tool, part))).map(of).sum()
 }
 
 /// So many beasts killed before a winter that a town talks of it, when it is clear how many, and not

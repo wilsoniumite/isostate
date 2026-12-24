@@ -33,6 +33,13 @@ pub(super) const LIST: &[Measure] = &[
     .grain(Whole),
     // One for each town that can: in how many towns an idea is known.
     Measure::new("towns_that_know", Unit::Count, TownIdeas, Scale::Even, Last, Add, |s, put| known(s, |t, i, _| put(At::TownIdea(t, i), 1.0))).grain(Whole).nought(),
+    // Of the work that an idea could change, in hands, how much there is where it is known, and how
+    // much of it is done by it. Both add up, so that a region is weighed by its work and not by its
+    // towns; how much of all there could be follows from the towns that know (`screens`).
+    Measure::new("idea_could", Unit::Count, TownIdeas, Scale::Ratio, Mean, Add, |s, put| uses(s, |t, i, could, _| put(At::TownIdea(t, i), could as f32))).nought(),
+    Measure::new("idea_does", Unit::Count, TownIdeas, Scale::Ratio, Mean, Add, |s, put| uses(s, |t, i, _, does| put(At::TownIdea(t, i), does as f32))).nought(),
+    // Of that work in one town, the share that is done by it.
+    Measure::new("idea_use", Unit::Share, TownIdeas, Scale::Even, Mean, WeighedBy("idea_could"), |s, put| uses(s, |t, i, could, does| put(At::TownIdea(t, i), (does / could) as f32))).grain(Steps(0.004)),
     Measure::new("ideas_known", Unit::Count, Towns, Scale::Even, Last, Mean, |s, put| {
         let mut many = vec![0.0; s.board.towns.len()];
         known(s, |t, _, _| many[t.index()] += 1.0);
@@ -72,6 +79,17 @@ fn known(s: &Sight, mut each: impl FnMut(TownId, IdeaId, &board::Known)) {
     let rows = s.board.known.rows();
     for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {
         for (i, k) in s.board.known.row(t).iter().enumerate().filter(|k| k.1.skill > 0.0) { each(t, IdeaId::new(i), k); }
+    }
+}
+
+fn uses(s: &Sight, mut each: impl FnMut(TownId, IdeaId, f64, f64)) {
+    for (t, _) in s.board.towns_alive() {
+        let Some(lines) = s.board.uses.get(t) else { continue };
+        // The lines of one idea lie beside one another.
+        for of in lines.chunk_by(|a, b| a.idea == b.idea) {
+            let (could, does) = of.iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
+            if could > 0.0 { each(t, of[0].idea, could, does); }
+        }
     }
 }
 
