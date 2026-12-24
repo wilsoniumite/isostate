@@ -152,16 +152,25 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
     let (mut fields, mut bare) = (0.0f32, 0.0f32);
     for (c, crop) in lay.crops.iter().enumerate() {
         let (seed, k) = (crop.seed.1, crop.seed.0);
-        if seed <= light || k == NONE { continue; }
+        if seed <= 0.0 || k == NONE { continue; }
         // What a tonne of it brings in the ground, when the work that is still to come is paid.
         let i = most[c].map_or_else(|| list.first().map_or(0, |i| *i as usize), |m| m.1);
         let ground = &rows.ground[i];
         let tonnes = crate::soil::bears(&rules, lay, i, rows.farms[i].works(tilled(ground)), &rows.soils[i], c, tf.yields[c] as f64).tonnes;
-        let brings: f64 = crop.gives.iter().map(|(k, n)| tonnes * *n as f64 * week::net(look, lay, tf, *k, tf.road)).sum();
+        let fetches = crop.gives.iter().map(|(k, n)| *n as f64 * week::net(look, lay, tf, *k, tf.road)).sum::<f64>() as f32;
+        let reaped = lay.crop_at(i, c).1[1] as i32;
+        // It is new corn that he will have to sell, so he goes by what new corn brought when there last was
+        // any. Going by the price of today, seed that was dear in March made next year's corn look dear, and
+        // for that he gave more for seed: barley went from 6 pounds a tonne to 847 in four weeks.
+        let new = &mut tf.new_corn[c];
+        if *new <= 0.0 { *new = fetches; } else if (today - reaped).rem_euclid(DAYS) < NEW_CORN_DAYS { *new += (fetches - *new) * crate::prices::A_WEEK; }
+        let brings = tonnes * *new as f64;
         let hours: f32 = (0..JOBS).filter(|j| !matches!(*j, PLOUGHING)).map(|j| crop.hours[j] * week::by_hand(lay, tf, j, lay.place[i].level)).sum();
         let worth = ((brings - (hours * tf.wage) as f64) / seed as f64).max(0.0) as f32;
         let price = tf.prices[k as usize];
         tf.seed_at[k as usize] = tf.seed_at[k as usize].max(worth).max(price);
+        // Of what weighs next to nothing there is always some to be had.
+        if seed <= light { continue; }
 
         let good = lay.goods[k as usize];
         let there = look.books.has(store, good).to_f64() as f32;
@@ -246,6 +255,8 @@ fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, ba
     });
 }
 
+/// So long after the reaping its price is that of new corn: it is threshed and carted until then.
+const NEW_CORN_DAYS: i32 = 60;
 /// The part of the seed still lacking that is sent for in a week.
 const A_WEEK: f32 = 0.5;
 

@@ -69,6 +69,8 @@ pub struct TownFarm {
     pub sows: Vec<f32>,
     pub seeded: Vec<f32>,
     pub seed_at: Vec<f32>,
+    /// By crop: pounds that a tonne of it left here when there last was new corn.
+    pub new_corn: Vec<f32>,
     /// By good: pounds a measure below which they do not bring it to market.
     pub least: Vec<f32>,
     pub lent: f32,
@@ -257,6 +259,7 @@ impl TownFarm {
             sows: vec![0.0; lay.crops.len()],
             seeded: vec![1.0; lay.crops.len()],
             seed_at: vec![0.0; lay.goods.len()],
+            new_corn: vec![0.0; lay.crops.len()],
             pays: vec![1.0; lay.herds.len()],
             comes: vec![u16::MAX; lay.goods.len()],
             gate: vec![0.0; lay.goods.len()],
