@@ -22,8 +22,8 @@ each in the code first: some were done by their owner in the same hour.
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
 * **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
   (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
-  asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) A pit or a mill that was closed since
-  the news left is not counted as standing any more by founders elsewhere, though they cannot know: only what was begun since is hidden from them.
+  asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) Founders elsewhere do not know of a mill that was begun since
+  the news left, and count one that has gone cold since; one that was pulled down or came to another town's market since is gone for them at once.
   (c) That somebody could not pay is heard elsewhere as late as other news, but only the last time counts for that (`cost::trust`, `believed_by`), and that he
   is behind today everybody sees at once. So are a university's fees seen, and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`).
   (d) A telephone or a telegram needs a set or an office at both ends and no line between the towns: nobody pays for one but by the wear of the wire. No office was

@@ -476,7 +476,7 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
             let amount = of(&facts.recipes[l.recipe].makes, good);
             if amount <= 0.0 { continue; }
             // Not its size, but what its inputs, its hands and its coin have let it do of late.
-            let most = l.most(facts) * amount * WEEKS_IN_MONTH * use_ * l.able * lit_again(look, w, l);
+            let most = l.most(facts) * amount * WEEKS_IN_MONTH * use_ * l.able * lit_again(look, w, l, until);
             let own = inside.min(most);
             inside -= own;
             // Whoever makes it beside something else makes it whatever it fetches, but no
@@ -484,7 +484,7 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
             let main = l.main(facts) == good;
             let could = if main { most - own } else { l.runs * amount * WEEKS_IN_MONTH };
             // A plant that stands cold is lit again a little later than another stops.
-            let cost = if !main { 0.0 } else { l.sum.each * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 } };
+            let cost = if !main { 0.0 } else { l.sum.each * if l.cold.is_some_and(|d| d <= until) { look.given(&LIGHT_AGAIN) } else { 1.0 } };
             if could > 0.0 { out.push((cost, could)); }
         }
         for c in w.coming.iter().filter(|c| c.since <= until) {
@@ -513,10 +513,11 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
 /// How much of a rival a cold plant still is. Its owner may light it any year, but the hands
 /// have gone and the coin with them, and every year it is less likely. One that the player
 /// has closed is none.
-fn lit_again(look: &Look, w: &Workplace, l: &Line) -> f64 {
+fn lit_again(look: &Look, w: &Workplace, l: &Line, until: Day) -> f64 {
     // Nor is one that the law has stopped.
     if !may_run(look, w.town, l.recipe) { return 0.0; }
-    match l.cold {
+    // Of one that has gone cold since the news left, elsewhere they still think that it is at work.
+    match l.cold.filter(|d| *d <= until) {
         None => 1.0,
         Some(_) if w.shut => 0.0,
         Some(since) => (1.0 - look.day.years_since(since) / look.given(&RUIN_YEARS).max(1.0)).clamp(0.0, 1.0),
