@@ -1,0 +1,166 @@
+//! The bargains that an old country opens with (design page 15; `TREATIES.md`, 87).
+//!
+//! On the first morning of a country that has stood for centuries nobody goes from door to door for
+//! work: a farm has its servants by the year and its threshers for the winter, a mill its miller's
+//! men, a hall its clerk. How many hours each trade is hired for is in the plan of the first day.
+//! Whoever keeps hands says how many the plan gives him ([`board::Part::engage`]), whoever goes out
+//! to work says what he has, and here they are brought together, once.
+//!
+//! It is no market. Nobody haggles: the wage is the one that the plan was made with. Where there are
+//! more hands than places everybody has as large a part of his hours at work as the next one, since
+//! in every village some are hired and some wait; where there are fewer each place has so much less.
+//! The bargains were struck on all the days of the year before, so they run out on as many, and
+//! wages are paid on different weekdays.
+
+use crate::World;
+use crate::market_day::in_order;
+use crate::paid::key_of;
+use crate::parts::{MANY, take_calls};
+use crate::wares::Met;
+use base::*;
+use board::{Done, Happening, Opening, TradeDone};
+use books::{BookAct, BookDone, Deal, Terms};
+use facts::Ware;
+use market::{Ask, Bid};
+use std::collections::BTreeMap;
+
+/// Days between two paydays.
+const WEEK: i32 = 7;
+
+/// What stands at one stall: whoever hires, with hours a day, and whoever has some.
+struct Stall { town: TownId, ware: WareId, places: Vec<(Bid, i64)>, hands: Vec<(Ask, i64)> }
+
+/// A bargain that has stood for a while.
+struct Struck { ware: WareId, town: TownId, bid: Bid, ask: Ask, hours: Amount, wage: Price }
+
+impl World {
+    /// One more round of the evening on which a country is laid out: what everybody wanted done
+    /// about it is done, and heard.
+    pub(crate) fn once_more(&mut self, news: &mut Vec<Happening>) {
+        let mut trays = std::mem::take(&mut self.carried);
+        let mut done = Done::default();
+        done.calls.append(&mut self.calls);
+        let mut tomorrow = Vec::new();
+        take_calls(&mut trays, &mut tomorrow);
+        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
+        self.carry_out(&mut trays, &mut done);
+        self.evening(done, tomorrow, news, true);
+    }
+
+    /// Everybody has the hands in his pay that the plan gives him.
+    pub(crate) fn standing_jobs(&mut self, opening: &Opening, news: &mut Vec<Happening>) {
+        let mut trays: Vec<board::Tray> = (0..MANY).map(|_| board::Tray::new()).collect();
+        {
+            let look = look!(self);
+            cost::make_ready(&look);
+            self.parts.engage(&look, opening, &mut trays);
+        }
+        let stalls = self.stalls(&trays);
+        let luck = Chance::new(self.seed).on(self.day).why("who works for whom");
+        let mut trades = Vec::new();
+        for s in stalls {
+            let Ware::Hours(trade) = self.facts.wares[s.ware] else { continue };
+            let wage = {
+                let look = look!(self);
+                Price::from_f64(cost::wage(&look, s.town, trade)).max(Price(1))
+            };
+            let (struck, met) = bring_together(&s, wage, luck.who(self.board.towns[s.town].key).who(self.facts.ware_key(s.ware)));
+            for one in struck {
+                if let Some(done) = self.write_job(one, trade, luck) { trades.push(done); }
+            }
+            let line = &mut self.board.wares[(s.town, s.ware)];
+            self.figures.stands(line, s.town, s.ware, &met, self.day);
+        }
+        let mut done = Done::default();
+        done.calls.append(&mut self.calls);
+        in_order(&trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
+        let mut trays = std::mem::take(&mut self.carried);
+        let mut tomorrow = Vec::new();
+        take_calls(&mut trays, &mut tomorrow);
+        self.carry_out(&mut trays, &mut done);
+        self.evening(done, tomorrow, news, true);
+    }
+
+    /// All that was put on the trays about hours, by town and trade.
+    fn stalls(&self, trays: &[board::Tray]) -> Vec<Stall> {
+        let mut out: BTreeMap<(TownId, WareId), Stall> = BTreeMap::new();
+        let hours = |town: TownId, ware: WareId| matches!(self.facts.wares.get(ware), Some(Ware::Hours(_))) && self.board.towns.get(town).is_some();
+        let new = |town, ware| Stall { town, ware, places: Vec::new(), hands: Vec::new() };
+        for (town, ware, bid) in trays.iter().flat_map(|t| &t.bids).filter(|b| hours(b.0, b.1)) {
+            let much: i64 = bid.steps.iter().map(|s| s.1.0.max(0)).sum();
+            if much > 0 { out.entry((*town, *ware)).or_insert_with(|| new(*town, *ware)).places.push((*bid, much)); }
+        }
+        for (town, ware, ask) in trays.iter().flat_map(|t| &t.asks).filter(|a| hours(a.0, a.1) && a.2.amount.is_some()) {
+            out.entry((*town, *ware)).or_insert_with(|| new(*town, *ware)).hands.push((*ask, ask.amount.0));
+        }
+        out.into_values().collect()
+    }
+
+    /// Enters a bargain in the books as if it had stood for some weeks.
+    fn write_job(&mut self, one: Struck, trade: TradeId, luck: Chance) -> Option<TradeDone> {
+        let key = key_of(&self.board, one.bid.who).and(key_of(&self.board, one.ask.who).0).and(one.ware.0 as u64).and(one.bid.days as u64);
+        let luck = luck.who(key);
+        let deal = Deal {
+            key,
+            from: one.bid.who,
+            from_purse: one.bid.purse,
+            to: one.ask.who,
+            to_purse: one.ask.purse,
+            terms: Terms::Job { trade, hours_a_day: one.hours, wage: one.wage },
+            since: self.day - luck.why("payday").below(WEEK as u64) as i32,
+            // Of bargains that are struck anew as they run out as many end on one day as on another.
+            until: (one.bid.days > 0).then(|| self.day + 1 + (luck.why("how long it still runs").unit() * one.bid.days as f64) as i32),
+            every: WEEK,
+            behind: Coin::NONE,
+            missed: 0,
+            ended: None,
+        };
+        let BookDone::Agreed(id) = self.books.act(BookAct::Agree(deal), self.day) else { return None };
+        Some(TradeDone { town: one.town, ware: one.ware, buyer: one.bid.who, seller: one.ask.who, amount: one.hours, coin: one.wage.of(one.hours), deal: Some(id) })
+    }
+}
+
+/// Who works for whom at one stall, and what a usual month there looks like.
+fn bring_together(s: &Stall, wage: Price, luck: Chance) -> (Vec<Struck>, Met) {
+    let (wanted, there): (i64, i64) = (s.places.iter().map(|p| p.1).sum(), s.hands.iter().map(|h| h.1).sum());
+    let mut struck = Vec::new();
+    let sold = wanted.min(there);
+    let part = |n: i64, all: i64| if all > 0 { (n as i128 * sold as i128 / all as i128) as i64 } else { 0 };
+    // Everybody in an order of luck, and each takes on whoever is next with hours left: so most have
+    // few masters and most masters few bargains.
+    let mut places: Vec<(u64, usize)> = s.places.iter().enumerate().map(|(n, p)| (luck.who(books::key_of_party(p.0.who)).why("place").nth(n as i64).draw(), n)).collect();
+    let mut hands: Vec<(u64, usize)> = s.hands.iter().enumerate().map(|(n, h)| (luck.who(books::key_of_party(h.0.who)).why("hand").nth(n as i64).draw(), n)).collect();
+    places.sort_unstable();
+    hands.sort_unstable();
+    let mut hands = hands.into_iter().map(|(_, n)| (n, part(s.hands[n].1, there))).filter(|h| h.1 > 0);
+    let mut hand = hands.next();
+    // What comes round again each week: a bargain that has run out is struck anew.
+    let mut again = 0.0;
+    for (_, p) in places {
+        let (bid, hours) = &s.places[p];
+        let mut open = part(*hours, wanted);
+        while open > 0 && let Some((n, left)) = &mut hand {
+            let ask = s.hands[*n].0;
+            let hours = open.min(*left);
+            // A quarter of an hour a day is nobody's bargain.
+            if ask.who != bid.who && hours > ONE / 4 {
+                struck.push(Struck { ware: s.ware, town: s.town, bid: *bid, ask, hours: Amount(hours), wage });
+                again += hours as f64 * WEEK as f64 / bid.days.max(WEEK) as f64;
+            }
+            open -= hours;
+            *left -= hours;
+            if *left <= 0 { hand = hands.next(); }
+        }
+    }
+    let again = again as i64;
+    let met = Met {
+        price: Some(wage),
+        sold: Amount(again),
+        unmet: Amount((wanted - sold).max(0)),
+        short: Amount((wanted - sold).max(0)),
+        offered: Amount(there - sold + again),
+        next: None,
+        turned_away: None,
+    };
+    (struck, met)
+}

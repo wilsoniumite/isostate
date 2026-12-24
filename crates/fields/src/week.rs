@@ -35,11 +35,14 @@ pub(crate) struct Rows<'a> {
     pub lay: &'a Lay,
 }
 
-pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray) {
+/// The week's look of the towns whose day it is; or of all of them, and the month's, on the evening
+/// on which an old country is laid out.
+pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray, all: bool) {
     let day = look.day.0;
     // 0 not today, 1 the week's look, 2 the month's as well.
     let turn = |tf: &TownFarm| -> u8 {
         let own = tf.key.0;
+        if tf.alive && all { return 2; }
         if !tf.alive || (day + (own % 7) as i32).rem_euclid(7) != 0 { return 0; }
         if (day.div_euclid(7) + ((own >> 16) % 4) as i32).rem_euclid(4) == 0 { 2 } else { 1 }
     };

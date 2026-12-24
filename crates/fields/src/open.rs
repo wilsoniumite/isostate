@@ -19,7 +19,7 @@ use crate::plot::*;
 use crate::prices;
 use crate::lay::{HerdLay, Lends, YardLay};
 use crate::soil::{self, SoilRules};
-use crate::tools::{self, CARTING, JOBS, PLOUGHING};
+use crate::tools::{self, CARTING, JOBS, PLOUGHING, THRESHING};
 use crate::town::*;
 use base::*;
 use board::{LaidOut, LandYear, Look, Opening, Takes, TownYear, Tray, WorkPlace};
@@ -51,6 +51,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     // And all of them together grow what is wanted.
     if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, &wanted, 1.0); }
     for v in thoughts { plant(&mut f, look, v.tract, v); }
+    f.laid = Some(0);
     for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].at, opening.towns[t].people + opening.towns[t].country_people, opening.year.get(t)); }
     f
 }
@@ -814,6 +815,10 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     let on_common = crate::held::on_common(look, &f.towns[town]);
     let (mut theirs, mut mouths) = (0.0f32, 0.0f32);
     let (mut ha, mut plough) = (0.0f32, 0.0f32);
+    // Threshing is the work of the winter: as much of the last harvest still lies in the ricks as the
+    // pace of the flails has left there. It is as good as corn in the barn, and somebody has to do it.
+    let mut ricks = vec![0.0f32; lay.crops.len()];
+    let threshes = look.given(&THRESH_DAYS) as f32 / 2.0;
     let mut yearly = [0.0f32; JOBS];
     for i in (0..f.farms.len()).filter(|i| f.town_of[*i] == town as u32) {
         let g = &f.ground[i];
@@ -833,6 +838,13 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
                 let good = lay.goods[*k as usize];
                 let sound = maths::exp(-look.facts.goods[good].spoils_a_day * (DAYS - to_come) as f64) as f32;
                 let there = gave * n * left * 0.8 * sound;
+                // Of that so much is threshed.
+                let in_ricks = if crop.hours[THRESHING] > 0.0 { (maths::exp(-((DAYS - to_come) as f32 / threshes) as f64) as f32 / (left * 0.8 * sound)).min(1.0) } else { 0.0 };
+                if *k == crop.gives[0].0 && in_ricks > 0.0 {
+                    ricks[s.crop as usize] += there / n * in_ricks * (1.0 - f.farms[i].own);
+                    small.ricks[s.crop as usize] += there / n * in_ricks * f.farms[i].own;
+                }
+                let there = there * (1.0 - in_ricks);
                 let own = there * f.farms[i].own;
                 stores.add(good, there - own);
                 match lay.rough.iter().find(|r| r.0 == *k) {
@@ -909,6 +921,9 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
 
     let tf = &mut f.towns[town];
     tf.yearly = yearly;
+    tf.ricks = ricks;
+    // They have sold here for as long as anybody remembers, and know what a month brings.
+    tf.began = Some(look.day - DAYS);
     tf.heads = heads;
     tf.small = small;
     tf.farmed_ha = ha;

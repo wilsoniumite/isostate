@@ -118,6 +118,10 @@ pub struct Fields {
     /// The same for a world that was fetched only to be looked at and has not lived a day.
     #[serde(skip)]
     pub(crate) looked: OnceLock<lay::Lay>,
+    /// Evenings since an old country was laid out on which its farms have not yet sat down over their
+    /// week: on the second of them, when purse and barn are full, all of them do.
+    #[serde(skip)]
+    pub(crate) laid: Option<u8>,
     /// Plant food in a tonne of what is spread.
     #[serde(skip)]
     pub(crate) holds: [[f32; 3]; 3],
@@ -291,7 +295,7 @@ impl Part for Fields {
         town::barns(self, look, sums, tray);
         ground::turns(self, look, tray);
         ground::fields_round(self, look);
-        week::rounds(self, look, tray);
+        week::rounds(self, look, tray, false);
         sell::markets(self, look, tray);
     }
 
@@ -354,7 +358,15 @@ impl Part for Fields {
                 _ => {}
             }
         }
+        // In an old country the farms have always had tenants, owners and a plan for the week.
+        self.laid = match self.laid.take() {
+            Some(0) => Some(1),
+            Some(_) => { week::rounds(self, look, tray, true); None }
+            None => None,
+        };
     }
+
+    fn engage(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { sell::keeps(self, look, tray); }
 
     fn post(&self, night: &Night, board: &mut Board) { show::post(self, night, board); }
 

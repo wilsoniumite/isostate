@@ -176,6 +176,43 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
     seat(ctx, year, town, &left);
 }
 
+/// The hours that everybody in a town has for hire on the evening on which the country is laid out:
+/// those of their trade that they do not sit at a bench of their own, and those of sons, wives and
+/// whoever has not learnt it, for work that anybody can do. Farmers give what their own ground asks for
+/// first. What the others can do goes to the trades that want more of it than live by it.
+pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray) {
+    let quick: Vec<usize> = (0..ctx.kit.trades.len()).filter(|t| ctx.kit.trades[*t].quick).collect();
+    let mut open: Vec<f64> = quick.iter().map(|t| year.wanted.get(*t).copied().unwrap_or(0.0) / cost::WORK_DAYS).collect();
+    let bench = |g: &Group| crate::working::at_bench(g).0;
+    let ground = |g: &Group| -> f64 {
+        if g.kind.lives != LivesOn::Land || g.kind.trade.is_some() { return 0.0; }
+        let hours = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.land) * g.heads() as f64 / cost::WORK_DAYS;
+        (hours - g.able.kitchen as f64).max(0.0)
+    };
+    // Those who live by such work are there already.
+    for g in &town.groups {
+        if let Some(n) = quick.iter().position(|t| g.kind.trade == Some(TradeId::new(*t))) { open[n] -= g.able.own as f64; }
+    }
+    for g in &mut town.groups {
+        // Where most is still wanted; where nothing is, where most of it is.
+        let most = |n: &usize| (open[*n].max(0.0), year.wanted.get(quick[*n]).copied().unwrap_or(0.0));
+        if let Some(n) = (0..quick.len()).max_by(|a, b| { let (a2, b2) = (most(a), most(b)); a2.0.total_cmp(&b2.0).then(a2.1.total_cmp(&b2.1)).then(b.cmp(a)) }) {
+            g.other = Some(TradeId::new(quick[n]));
+            open[n] -= g.able.other as f64;
+        }
+        let Some(purse) = g.purse else { continue };
+        let taken = bench(g) + ground(g);
+        let (own, other) = (g.able.own as f64, g.able.other as f64);
+        let stays = 1.0 - (taken / (own + other).max(1e-9)).min(1.0);
+        for (trade, hours) in [(g.kind.trade, own * stays), (g.other, other * stays)] {
+            let (Some(trade), amount) = (trade, Amount::from_f64(hours)) else { continue };
+            if hours < 1.0 { continue; }
+            let least = Price::from_f64(cost::wage(&ctx.look, town.id, trade));
+            tray.ask(town.id, ctx.kit.trade(trade).ware, market::Ask { who: g.party(), purse, store: None, amount, least, what: None });
+        }
+    }
+}
+
 /// Work that the plan leaves to be done at home.
 struct AtHome {
     recipe: RecipeId,

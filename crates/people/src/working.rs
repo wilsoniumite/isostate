@@ -199,7 +199,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// How many of the hours a day that it could hire out a group spends at its bench instead, and
 /// whether the bench takes all it is given. The hours between children and meals go there
 /// first, since nobody pays for those.
-fn at_bench(g: &Group) -> (f64, bool) {
+pub(crate) fn at_bench(g: &Group) -> (f64, bool) {
     let Some(b) = &g.bench else { return (0.0, false) };
     let [own, other] = g.free();
     // What one's own ground wants comes first: a bench can wait for a wet day.

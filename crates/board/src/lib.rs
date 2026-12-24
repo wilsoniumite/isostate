@@ -207,6 +207,15 @@ pub trait Part: Send + Sync {
     /// no [`Look`] here; everything else that a look holds is in [`Night`].
     fn post(&self, night: &Night, board: &mut Board);
 
+    /// On the evening on which an old country is laid out, when everybody's purse is open. A country
+    /// that has stood for centuries is a going concern, and its people were taken on long ago: whoever
+    /// keeps hands puts a bid on the tray for the hours that the plan of the first day gives him, with
+    /// the usual length of such a bargain, and whoever goes out to work an ask for the hours that he
+    /// has for hire. Nothing else is looked for on the tray. The wage is the one that stands on the
+    /// board, the bargains are of all ages, and everybody hears of them as of any other day's
+    /// (`TREATIES.md`, 87).
+    fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) { let _ = (look, opening, tray); }
+
     /// A change by the player. True if it was this part's to make.
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { let _ = (look, edit, tray); false }
     /// All there is to say about one of its things, for the panel. Only what the board

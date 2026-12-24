@@ -178,6 +178,18 @@ impl Figures {
         cell.silent = THREE_YEARS - GUESS_HOLDS;
     }
 
+    /// On the first day: what a month has looked like at this stall for as long as anybody remembers,
+    /// when every market of it was like `m`.
+    pub fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Met, day: Day) {
+        let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
+        (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
+        (line.price, line.slow, line.met) = (m.price, m.price, day);
+        let Some(price) = m.price else { return };
+        self.guess(town, ware, price);
+        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        (cell.markets, cell.silent, cell.usual) = (THREE_YEARS, 0, m.sold.to_f64() as f32);
+    }
+
     /// Nobody goes by any price for it after all: it is not to be had here.
     pub fn forget(&mut self, town: TownId, ware: WareId) { self.towns[town.index()].cells[ware.index()] = Default::default(); }
 

@@ -261,6 +261,19 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
     }
 }
 
+/// The hands of a works that has long stood, on the evening on which its country is laid out: as many
+/// as the work of its weeks takes.
+pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
+    let Some(purse) = w.purse else { return };
+    let none = (Price::default(), Amount::NONE);
+    for p in &w.posts {
+        let hours = Amount::from_f64(p.want - p.have);
+        if p.want - p.have < 0.05 || !hours.is_some() { continue; }
+        let steps = [(Price::from_f64(p.usual), hours), none, none, none];
+        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.coin(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
+    }
+}
+
 /// So many hours a day of a trade fewer. Whoever came last goes first.
 pub fn let_go(id: WorksId, w: &mut Workplace, trade: TradeId, mut hours: f64, tray: &mut Tray, look: &Look) {
     use books::{BookAct, Terms};

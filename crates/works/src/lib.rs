@@ -306,6 +306,10 @@ impl Part for Works {
     fn name(&self) -> &'static str { "works" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
+    fn engage(&mut self, look: &Look, _opening: &board::Opening, tray: &mut Tray) {
+        for (id, w) in self.works.iter() { market_day::keeps(id, w, look, tray); }
+    }
+
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
