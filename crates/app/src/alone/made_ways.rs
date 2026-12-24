@@ -149,19 +149,25 @@ fn run(args: &mut Args) -> Result<(), String> {
 /// What goes from town to town, what it costs, and by what it goes.
 fn loads(world: &World, setup: &Setup) {
     let board = world.board();
-    println!("\nWhat went from town to town in the last month, and what a tonne costs on the way with its tolls");
-    println!("{:<16}{:<16}{:>12}{:>9}{:>8}  by", "from", "to", "t a month", "pounds", "km");
+    println!("\nWhat went from town to town in the last month, and what a tonne costs on the way with its tolls; and who went, and what that costs him with his hours");
+    println!("{:<16}{:<16}{:>12}{:>9}{:>8}  {:<58}{:>10}{:>9}  by", "from", "to", "t a month", "pounds", "km", "by", "people", "pounds");
     for (a, from) in board.towns_alive() {
         for (b, to) in board.towns_alive().filter(|t| t.0 != a) {
             let Some(route) = board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
             let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum::<f64>().max(0.0);
-            let mut by: Vec<(WayKindId, f64)> = Vec::new();
-            for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
-                match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
-            }
-            by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-            let by: Vec<String> = by.iter().take(3).map(|(k, m)| format!("{} {:.0} km", setup.facts.way_kinds[*k].name, m / 1000.0)).collect();
-            println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {}", from.name, to.name, route.tonne, route.km, if by.is_empty() { "open ground".to_string() } else { by.join(", ") });
+            let by = |route: &ways::Route| {
+                let mut by: Vec<(WayKindId, f64)> = Vec::new();
+                for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
+                    match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
+                }
+                by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                let by: Vec<String> = by.iter().take(3).map(|(k, m)| format!("{} {:.0} km", setup.facts.way_kinds[*k].name, m / 1000.0)).collect();
+                if by.is_empty() { "open ground".to_string() } else { by.join(", ") }
+            };
+            // Those who set out from the one for the other. They come home by the same way.
+            let people: f32 = board.travels.iter().filter(|t| t.from == a && t.to == b).map(|t| t.a_month).sum();
+            let goes = board.routes.get(a).and_then(|r| r.people.get(b)).and_then(Option::as_ref);
+            println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {:<58}{people:>10.1}{:>9.3}  {}", from.name, to.name, route.tonne, route.km, by(route), goes.map_or(0.0, |r| r.tonne), goes.map_or(String::new(), by));
         }
     }
 }
@@ -504,14 +510,15 @@ pub(crate) fn made<'a>(world: &'a World) -> impl Iterator<Item = (LinkId, &'a wa
 /// The whole net, by kind: links and kilometres, and how many links are of each length.
 fn lie(world: &World, setup: &Setup) {
     const UP_TO: [f64; 6] = [50.0, 200.0, 1000.0, 5000.0, 20_000.0, f64::INFINITY];
-    let mut by: BTreeMap<WayKindId, (usize, f64, [usize; 6])> = BTreeMap::new();
+    let mut by: BTreeMap<WayKindId, (usize, f64, [usize; 6], f64)> = BTreeMap::new();
     for (_, l) in world.ways().links.iter().filter(|(_, l)| l.closed.is_none()) {
         let row = by.entry(l.kind).or_default();
         (row.0, row.1) = (row.0 + 1, row.1 + l.length_m / 1000.0);
         row.2[UP_TO.iter().position(|m| l.length_m <= *m).unwrap_or(5)] += 1;
+        row.3 += l.among_km();
     }
-    println!("\nEvery way that lies there on {}, by length: up to 50 m, 200 m, 1 km, 5 km, 20 km, and longer", written(world.today()));
-    for (kind, (many, km, lengths)) in by { println!("  {:<16} {many:>6} links {km:>8.0} km   {lengths:?}", setup.facts.way_kinds[kind].name); }
+    println!("\nEvery way that lies there on {}, by length: up to 50 m, 200 m, 1 km, 5 km, 20 km, and longer; and how much of it runs between houses", written(world.today()));
+    for (kind, (many, km, lengths, among)) in by { println!("  {:<16} {many:>6} links {km:>8.0} km   {lengths:?} {among:>6.1} km", setup.facts.way_kinds[kind].name); }
 }
 
 fn standing(world: &World, setup: &Setup) {
