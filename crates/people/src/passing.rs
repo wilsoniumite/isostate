@@ -152,7 +152,7 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     let luck = ctx.luck(g.key, "inherit");
     let deals: Vec<DealId> = owned.into_iter().enumerate().filter(|(i, _)| luck.nth(*i as i64).happens(died)).map(|(_, id)| id).collect();
     let coin = g.last_coin.at_least_none().share(died);
-    let houses = some_houses(ctx, g, died, luck);
+    let houses = some_houses(ctx, g, [died; 2], luck);
     let ground = if ctx.look.board.holds(g.id).is_some() { died as f32 } else { 0.0 };
     if coin.is_none() && deals.is_empty() && houses.is_empty() && ground <= 0.0 {
         return;
@@ -161,14 +161,19 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     out.passes.push(Pass { coin, deals, houses, ground, ..Pass::from(g, heirs, PassWhy::Inherits) });
 }
 
-/// So large a part of the houses a group owns, each whole. They are found by the rooms let in
-/// them; one that stands empty waits for its tenant.
-pub(crate) fn some_houses(ctx: &Ctx, g: &Group, part: f64, luck: Chance) -> Vec<SomeHouses> {
+/// So large a part of the houses a group owns, each whole: of those it lets, and of those in which it lives itself.
+/// The first are found by the rooms let in them; one that stands empty waits for its tenant.
+pub(crate) fn some_houses(ctx: &Ctx, g: &Group, [part, lived_in]: [f64; 2], luck: Chance) -> Vec<SomeHouses> {
     let mut houses = Vec::new();
-    for &street in &g.lets {
+    let mut streets = g.lets.clone();
+    if g.roofs.street[1] > 0.0 && lived_in > 0.0 {
+        let own = |s: &StreetId| ctx.look.land.streets.get(*s).is_some_and(|s| s.houses.iter().any(|h| h.own > 0 && h.owner == g.party()));
+        for street in ctx.look.land.houses_of(g.party()).into_iter().filter(own) { if !streets.contains(&street) { streets.push(street); } }
+    }
+    for street in streets {
         let Some(s) = ctx.look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
         for (n, h) in s.houses.iter().enumerate().filter(|(_, h)| h.owner == g.party()) {
-            let count = whole(h.count as f64 * part, luck.nth(1000 * (street.0 as i64 + 1) + n as i64)).min(h.count);
+            let count = whole(h.for_others() as f64 * part + h.own.min(h.count) as f64 * lived_in, luck.nth(1000 * (street.0 as i64 + 1) + n as i64)).min(h.count);
             if count > 0 {
                 houses.push(SomeHouses { street, build: h.build, built: h.built, count });
             }
