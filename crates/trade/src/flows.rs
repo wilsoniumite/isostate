@@ -78,9 +78,11 @@ impl Flows {
     }
 }
 
-/// What passed today, link by link: tonnes and people, each way.
+/// What passed today, link by link: tonnes and people, each way. `near` says of all of it that it
+/// went no further than its own market.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Passing {
+    pub near: bool,
     by_link: Vec<[f32; 4]>,
     touched: Vec<LinkId>,
 }
@@ -110,7 +112,7 @@ impl Passing {
             for (back, forth) in [(0, true), (1, false)] {
                 let (tonnes, people) = (p[back], p[2 + back]);
                 if tonnes > 0.0 || people > 0.0 {
-                    act(WayAct::Pass { link, forth, tonnes, people });
+                    act(WayAct::Pass { link, forth, tonnes, people, near: self.near });
                 }
             }
         }

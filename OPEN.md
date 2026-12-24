@@ -4,24 +4,18 @@
 follows was asked of a crate in the very last round, when nobody was left to do it. Check
 each in the code first: some were done by their owner in the same hour.
 
-* **building** (asked by planet, land and ways): begin.rs `find_place_again` (line 359) asks with `reuse: false`, so after one refusal a road is looked for as if no old track or road were there. It should ask as promote.rs `leg` does: `reuse: kind.medium == Medium::Road`. It matters less now, since the first line already goes round yards, but a yard built between plan and staking still leads there.
-* **building** (asked by planet, land and ways): begin.rs `asks` grants a right of way (paid, no say) only where a plan betters one single link. A road along several old tracks goes through `ground::price` and `cost::way`, where the holder of a field may refuse (cost FIELD_WILL_NOT, 3 in 100 for each use of a tract, until a court may force a sale). The finder therefore leaves the old track in such a tract, and finds nothing if the tract at the end of the line is one of them. If carts' old ground is to give nobody a say, building and cost have to allow it for every stretch on a worn track, and `LinePrices::ground` would have to tell the finder the court's price there.
-* **building** (asked by planet, land and ways): A lane that a parish paid for is counted by the measure (ground.rs `pay_for_ground` turns fields into `Use::Way`). ending.rs gives that ground back through `lay_open_track` only where a plan betters one single link. Where a road takes the place of several lanes, or a lane grows over, those metres stay `Use::Way` for good, though the new road takes its own ground from the fields beside them.
-* **building** (asked by books, market and banks): links.rs:337-346, `best_better`: when a full way gets another lane or track, `saves` and `tolls` are sent on without the upkeep of that lane, while the betterment above it (lines 333-335) takes `keeps` off. That figure becomes `plan.a_year` through `pay_as_owner_for`, `pay_for_road` or `undertake`, although the board says a_year is after everything it takes. Banks now value a way over 100 years, so this counts for a little more than before. Take one lane's `bill::wear` off both figures.
+* **building**: a lane that a parish paid for is counted by the measure (`Use::Way`). Where a made road takes its place the ground is given back, however many links it had; where a lane only grows over, those metres stay `Use::Way` for good.
 * **cost** (seen by whoever checked the losses, 24 December): `town.rs` `price` and `had` take the mark of the last market for the price of a good, however little was sold there. Where somebody gave a fortune for the last kilogram, everybody plans with that as if it were the price of a load: on planet 7 a farmyard still stands at 235 million pounds and a planner of houses hopes for 1.6 million a year. `building` reckons its bills by the slow price now, in which every market counts for what was sold on it. The page of costs, the founders' sums (`works`) and the rents that `towns` plans with should do the same, or weigh the last mark by its amount.
 * **works** (the same): `roofs::host` and `roofs::firm_of` never act. In three whole regions (0.8 to 1.2 million people) not one step shares a roof or a firm on the first day: the first day has one or two works of twenty hands, cloth both times, and all others are rows of small ones, which the rule leaves out. Whoever writes the plan for the first day decides whether rows can share a roof too.
 * **towns** (asked by books, market and banks): homes.rs:46 and streets.rs:252: `keep` is the bill's upkeep, which already contains the walls anew every so many years, and the same sum also ends when the walls are through. This is the double count of Z1.7, for houses. It needs one decision for all parts, see still_weak.
 * **works** (asked by cost, knowing and state): `works/src/page.rs:40-41` has its own copy of the old rule (`law.min(usual)`), so `WorksLine::hands` on the board now disagrees with `works::page::hands` and everything else that asks `cost::day_hours`. Under the eight-hour law the board would show about a fifth too few hands. Replace both lines by `let full = cost::day_by_law(night.givens, board.effects.to(Some(w.town), "law.day_hours", None));`.
-* **building** (asked by cost, knowing and state): `building/src/posting.rs:65` divides by `cost::usual_day(night.givens)`, while `project.rs:678` divides by `cost::day_hours`. Under the eight-hour law `ProjectLine::hands` is about a quarter too low. `write_lines` has the board: hand the law from `board.effects` to `line_of` and divide by `cost::day_by_law`.
 * **people** (asked by cost, knowing and state): `people/src/telling.rs:255` and `:270` show `cost::usual_day` as the day on a trade's card, whatever the law says. It should follow the law, for instance by `cost::day_by_law` with the region's `law.day_hours`.
 * **fields** (asked by cost, knowing and state): `fields/src/tools.rs:132` and `show.rs:86` reckon the days of a farm's machines with `cost::usual_day`, while `town.rs:242` and `week.rs:402` use `cost::day_hours`. With the law now biting, the first two count on about a third more machine hours a day than the last two allow under the eight-hour law. One of the two should be chosen for all four.
 * **cost** (asked by works): A wish, not a fault: a public function for what a helper does in an hour in a town (`Sheet::does`). works/src/machine.rs has to repeat the power of NOVICE by hand, and would go wrong again if `Practice` changes.
 * **people** (asked by works): INTO_ONE (0.3) and the form of `gives` in stakes.rs are now mirrored by works::VENTURE and `found::joins`. Whoever changes one has to change the other. A word beside INTO_ONE would help.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
-* **building** (asked by works): src/posting.rs:65 divides hours by `cost::usual_day`, while project.rs:678 divides by `cost::day_hours`. Under a law on the day the board and the card show different numbers of hands. `cost::day_by_law` with the board's effects would serve both.
 * **cost** (asked by fields and trade): Wish, not a break: a door such as `pub fn does(look, town, helper: usize) -> f64` that hands out `Sheet::does`. The formula for practice with a machine now stands twice, in cost/src/town.rs and fields/src/tools.rs, and works, building and screens need it too (see also_found). With that door, `does_here` in fields becomes one call.
 * **works** (asked by ui, views, screens and app): works/src/machine.rs:41 reckons the hands' hours a machine saves as wear * life / (1 + upkeep) * h.does_hours, the full rate. The wear comes from `cost::run`, which since D4 divides does_hours by the town's practice (cost/src/hands.rs, `Crew::set`). So where the idea is young, `does`, `instead` and `saves` come out too large, by up to NOVICE (2.5) times and bounded only by `most`, and a works would buy machines that do not pay. It should use the practised rate, as fields/src/tools.rs `does_here` does. Read in the code, not run.
-* **building** (asked by ui, views, screens and app): building/src/bill.rs:106 (`by_hand`) divides the minding by the full h.does_hours, while the hired machine on the bill was reckoned at the practised rate. Where the idea is young the extra hours for hands come out somewhat too many. Small. Read in the code, not run.
 * **cost** (asked by ui, views, screens and app): A wish, not a fault: a public `cost::does(look, town, helper) -> f64` would give one answer for what a machine does in an hour in a town. cost and fields each have the sum, works and building lack it, and screens now has a third copy because it has no Look.
 
 ## Known to be weak
@@ -68,8 +62,33 @@ What each mender said of their own work, before anything had been run. Check in 
 * Cost and the farms now agree on what a machine does in an hour, but not on the waiting for it: cost reckons whole machines on a farm of fixed size, fields spreads the waiting over the hours of the season and halves it where the machine already stands in the yard. So the posted cost of corn and the farmers' own sum can still differ somewhat.
 
 **building and towns**
+
+* **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
+  country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for.
+  A pipeline takes about half a year from the first spade, a canal or a railway one to three.
+* **A canal once stood still for good** (planet 7, `--trial canal`, an earlier build): 63 of 100 done, "no lime to be had" for
+  three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
+  and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
+  twice its remembered price is refused for some two months before it is paid (`project::go_on`, `waited`): begin there.
+* Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
+* A railway between towns has a station at both ends. Roads to a works are laid; a branch of rails into its yard is planned
+  (`promote::pits`) and none was seen laid.
+* A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
+  canal or a railway was not watched so long.
+* Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
+  What turns off to a third town on the way is still counted as going all the way.
+* While a line waits for its last stage its coin lies idle, and one that is refused its first place starts with what was
+  gathered for the first bill: such lines take two years where one would do.
+* A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
+* A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
+* Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
+* A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose
+  half as much again as it costs elsewhere.
+* A way drawn by hand that nobody knows yet is priced by its hours, as if everybody knew it. Goods that are bought today keep
+  their price of today.
 * least_own guesses at the bank from outside: the usual patience, the pencil's weeks, the life of the first metre-build. A bank much less patient than usual still lends less than the owners count on. The margins (DEARER, and OWNERS_PUT above the least) cover a line that such a bank finds worth about 0.15 of its bill less.
-* A line under way that runs short soon after its owners were last asked still waits until ASKS_AGAIN (1 year) is over. The finding named this as well. I left the given alone, because the larger first asking should make it rare.
+* A line under way that runs short soon after its owners were last asked waits until ASKS_AGAIN (1 year) is over, unless what is wanting is a crumb (DEARER of its bill): that is asked for at once.
 * Lines that only just pay now need 0.55 to 0.65 of their cost from owners, so in poor regions fewer of them will be founded. That follows from what banks lend and is not a fault of the sum, but it will show in the histories.
 * On a bettered track the few metres in front of a works' gate are left out of the road's ground as well, since they lie within the margin of its yard.
 

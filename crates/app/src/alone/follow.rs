@@ -212,9 +212,8 @@ pub(crate) fn called(world: &World, setup: &Setup, who: Party) -> String {
         Party::Bank(id) => format!("B{} the bank of {}", id.0, board.banks.get(id).map_or("?".to_string(), |b| town(b.town))),
         Party::Merchant(id) => format!("M{} merchant", id.0),
         Party::Firm(id) => board.firms.get(id).map_or(format!("F{}", id.0), |f| format!("F{} {}", id.0, f.name)),
-        // A company that builds a road is its own master.
-        Party::Project(id) if board.projects.get(id).is_some_and(|p| p.for_whom == who) => format!("P{} for itself {:?}", id.0, board.projects[id].state),
-        Party::Project(id) => board.projects.get(id).map_or(format!("P{}", id.0), |p| format!("P{} for {} {:?}", id.0, called(world, setup, p.for_whom), p.state)),
+        // A company stands on the board as a project of its own.
+        Party::Project(id) => board.projects.get(id).map_or(format!("P{}", id.0), |p| if p.for_whom == who { format!("the company P{} of {}", id.0, town(p.town)) } else { format!("P{} for {} {:?}", id.0, called(world, setup, p.for_whom), p.state) }),
         other => format!("{other:?}").to_lowercase(),
     }
 }
@@ -335,7 +334,7 @@ fn tell(world: &World, setup: &Setup, who: Party, notes: &Notes, asked: &Asked) 
 }
 
 /// What a ware did at its stall today, if it met.
-fn stall(world: &World, setup: &Setup, town: TownId, ware: WareId) {
+pub(crate) fn stall(world: &World, setup: &Setup, town: TownId, ware: WareId) {
     let l = &world.board().wares[(town, ware)];
     if l.met != world.today() { return; }
     let heard = world.heard();

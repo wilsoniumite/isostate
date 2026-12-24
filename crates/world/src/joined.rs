@@ -336,7 +336,7 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
             }
         }
         // A link that is gone since this morning refuses, and nothing is lost by it.
-        let _ = ways.act(WayAct::Pass { link: id, forth: (flow > 0.0) == to_root, tonnes: flow.abs() as f32, people: 0.0 }, day);
+        let _ = ways.act(WayAct::Pass { link: id, forth: (flow > 0.0) == to_root, tonnes: flow.abs() as f32, people: 0.0, near: false }, day);
     }
 
     let all: f64 = sales.iter().map(|s| s.2.to_f64()).sum();

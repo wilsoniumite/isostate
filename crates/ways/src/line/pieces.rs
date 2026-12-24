@@ -30,6 +30,48 @@ pub(super) const NOW: Day = Day(i32::MAX);
 #[derive(Clone, Copy)]
 struct Run { what: PieceWhat, from: f64, to: f64, high: f64 }
 
+/// Earth on its way from the cuttings to the banks: whatever is dug before it is wanted is carried
+/// on, and what a bank lacks comes from the next cutting. But nobody wheels it for miles. Where
+/// the next bank is too far off it is thrown out beside the cutting, and that bank is dug out of
+/// the fields along its foot; for so many metres both together cost less.
+#[derive(Default)]
+struct Haul {
+    /// Heaps that wait for a bank, or banks that wait for a heap (below nought), the last one last.
+    waits: std::collections::VecDeque<(f64, f64)>,
+    /// Cubic metres times metres.
+    carried: f64,
+    tipped: f64,
+    brought: f64,
+}
+
+impl Haul {
+    /// Comes to a place where so many cubic metres are over, or lacking.
+    fn at(&mut self, along: f64, over: f64) {
+        while let Some((_, m3)) = self.waits.front().copied().filter(|w| along - w.0 > HAUL_M.value) {
+            self.leave(m3);
+            self.waits.pop_front();
+        }
+        let mut left = over;
+        while let Some(last) = self.waits.back_mut().filter(|w| w.1 * left < 0.0) {
+            let moved = last.1.abs().min(left.abs());
+            self.carried += moved * (along - last.0);
+            left -= moved * left.signum();
+            last.1 -= moved * last.1.signum();
+            if last.1.abs() < 1e-6 { self.waits.pop_back(); }
+            if left.abs() < 1e-6 { return; }
+        }
+        if left != 0.0 { self.waits.push_back((along, left)); }
+    }
+
+    fn leave(&mut self, m3: f64) { if m3 > 0.0 { self.tipped += m3 } else { self.brought -= m3 } }
+
+    /// Cubic metres left beside the line, and brought from there.
+    fn end(&mut self) -> (f64, f64) {
+        while let Some((_, m3)) = self.waits.pop_front() { self.leave(m3); }
+        (self.tipped, self.brought)
+    }
+}
+
 pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) -> LinePlan {
     let bill = &c.bill;
     let long = course.long();
@@ -41,7 +83,8 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     // Earth, and what it is laid for
     let mut work = GroundWork::default();
     let mut cut: BTreeMap<RockId, f64> = BTreeMap::new();
-    let (mut dug, mut carried, mut heap) = (0.0f64, 0.0f64, 0.0f64);
+    let mut dug = 0.0f64;
+    let mut haul = Haul::default();
     let mut pounds = 0.0;
     let mut takes: Vec<f64> = vec![0.0; n];
     for (i, s) in st.iter().enumerate() {
@@ -52,7 +95,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         if held[i] != Held::Earth {
             let x = bill.choices(offs[i], s.side, &s.look, if s.land.is_finite() { s.land } else { 0.0 });
             if x.built.is_finite() { pounds += part * x.built; }
-            if held[i] == Held::Over { takes[i] = bill.wide * part; }
+            if held[i] == Held::Over { takes[i] = bill.buys * part; }
             continue;
         }
         let e = bill.earth(offs[i], s.side, s.look.cover);
@@ -61,9 +104,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         }
         dug += (e.soft + e.hard) * part;
         work.fill_m3 += e.bank * part;
-        // Whatever is dug before it is wanted is carried on, and the other way about.
-        heap += (e.soft + e.hard - e.bank) * part;
-        carried += heap.abs() * part;
+        haul.at(s.along, (e.soft + e.hard - e.bank) * part);
         if e.wall > 0.0 {
             let high = e.wall.round().max(1.0);
             match work.walls_m.iter_mut().find(|w| w.0 == high) {
@@ -72,17 +113,18 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
             }
         }
         if s.look.what & MARSH != 0 { work.drained_m2 += e.wide * part; }
-        takes[i] = e.wide * part;
+        takes[i] = if bill.drapes { bill.buys } else { e.wide } * part;
         pounds += part * bill.earth_price(&e, s.look.rock, 0.0) + takes[i] * if s.land.is_finite() { s.land } else { 0.0 };
     }
     work.walls_m.sort_by(|a, b| a.0.total_cmp(&b.0));
     work.cut_m3 = cut.into_iter().collect();
     let laid = dug.min(work.fill_m3);
-    work.carried_m = if laid > 0.0 { carried / laid } else { 0.0 };
-    work.over_t = (dug - work.fill_m3).abs() * land::FILL_T_M3.value;
+    let (tipped, brought) = haul.end();
+    work.carried_m = if laid > 0.0 { haul.carried / laid } else { 0.0 };
+    work.over_t = (tipped + brought) * land::FILL_T_M3.value;
     work.level_m = (levels.iter().sum::<f64>() / n as f64) as f32;
     // A bank that no cutting feeds is brought.
-    if bill.fill.is_finite() { pounds += (work.fill_m3 - dug).max(0.0) * bill.fill; }
+    if bill.fill.is_finite() { pounds += brought * bill.fill; }
     work.clears = clears(c, st, &held, &takes);
 
     // The pieces: first what holds it up all along, then what crosses its path
@@ -104,7 +146,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         // What waiting costs those who cross is no part of the bill.
         pounds += match what {
             PieceWhat::Bridge => cost,
-            PieceWhat::Ferry => bill.ferry.unwrap_or(0.0),
+            PieceWhat::Ferry => bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(r.wide),
             _ => 0.0,
         };
     }
@@ -112,7 +154,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = b.1; true } else { false });
     for (from, to) in ferries {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
-        pounds += bill.ferry.unwrap_or(0.0);
+        pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
     }
 
     // The course with a height at each of its spots, and a spot at each station
@@ -152,6 +194,8 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         climb_m: climb.map(|x| x as f32),
         work,
         on,
+        in_place: false,
+        via: c.via.clone(),
         guess: pounds,
     }
 }
@@ -185,7 +229,7 @@ fn held_by(c: &Case, st: &[Station], offs: &[f64]) -> Vec<Held> {
         let metre = match ALL[of] {
             Held::Earth => 0.0,
             Held::Over => c.bill.viaduct.map_or(0.0, |v| v.at(offs[at].abs())),
-            Held::Under => c.bill.tunnel.unwrap_or(0.0),
+            Held::Under => c.bill.tunnel.map_or(0.0, |t| t.at(-offs[at])),
         };
         metre * PORTAL_M.value / 2.0
     };
@@ -289,6 +333,8 @@ fn with_stations(course: &Course, st: &[Station], levels: &[f64]) -> Strip {
 /// railway and a motorway pass over whatever is more than a lane, and a road is taken over
 /// a railway. Whoever comes later pays.
 fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) -> f64 {
+    // A wire hangs over all of them and a pipe lies under them.
+    if c.bill.drapes { return 0.0; }
     let w = c.ways;
     let line = Line(strip.line.clone());
     let along = strip.alongs();

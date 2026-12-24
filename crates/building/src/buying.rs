@@ -104,7 +104,8 @@ pub fn wishes(look: &Look, tray: &mut Tray, by: &Buyer, rather: &[(GoodId, f64, 
 /// on top of it what it costs to stand still for as long as the work would for want of it
 /// (`weeks_each`). Whoever has all but the last load of timber goes on with what lies in the yard,
 /// and only a day or two hang on that load. And for all that is wanting nobody gives more than a week
-/// of standing still, since next week there is another market.
+/// of standing still, since next week there is another market. Whoever has waited in vain for longer has
+/// learnt that there is not: he counts each week he has waited (`delay` holds that already).
 fn most_for(look: &Look, usual: f64, delay: f64, weeks_each: f64, wanting: f64) -> f64 {
     let easy = usual * (1.0 + look.given(&given::HAGGLES));
     if wanting > 0.0 { easy + delay * weeks_each.min(1.0 / wanting.max(UNIT)) } else { easy }

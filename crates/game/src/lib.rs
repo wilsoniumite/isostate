@@ -59,7 +59,7 @@ mod pieces;
 mod player;
 mod scribe;
 /// Every given of every part, for the page of rules.
-pub use world::all_givens;
+pub use world::{Layer, Sketch, all_givens};
 
 pub mod shelf;
 pub use shelf::{Fits, KeptGame, KeptPlanet, Shelf};
@@ -198,6 +198,15 @@ impl Player {
     /// moment; None until then. Ask again for every picture: when a month has passed the
     /// old card stands until the new one is there.
     pub fn card(&self, of: board::Thing) -> Option<Arc<board::Card>> { player::card(&self.inside, of) }
+    /// What a way through these spots would be, from the first to the last, by a region as it was
+    /// shown: its line, its cost and what it would be good for. Takes from a tenth of a second to
+    /// some seconds, so it is for a thread of the asker's own. None where no such way can go.
+    pub fn sketch(game: &Game, sight: &Sight, kind: WayKindId, points: &[Spot]) -> Option<Sketch> {
+        let mut givens = game.givens.clone();
+        let played = game.histories.iter().flat_map(|h| &h.edits).filter(|e| !e.off && e.day <= sight.day);
+        for e in played { if let EditWhat::Given { key, value } = &e.what { givens.set(key, *value); } }
+        world::sketch(&world::Seen { day: sight.day, facts: &sight.facts, givens: &givens, board: &sight.board, land: &sight.land, ways: &sight.ways, seed: game.beginning.seed }, kind, points)
+    }
     pub fn game(&self) -> Arc<Game> { inside::lock(&self.inside.game).clone() }
     /// Days that would have to be lived again if an edit of the played history were taken
     /// back or switched, by its place in the list; None asks for the last. For the question

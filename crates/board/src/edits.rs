@@ -39,7 +39,9 @@ pub enum EditWhat {
     Soil { edge: Ring, times: f32 },
     Clear { site: SiteId, what: SiteUse },
     // Ways
-    Way { kind: WayKindId, from: Spot, to: Spot },
+    /// From one spot to another, by whatever others lie between. Laid by the hand itself, or
+    /// `offered`: put before whoever would lay such a way for what it brings.
+    Way { kind: WayKindId, from: Spot, via: Vec<Spot>, to: Spot, offered: bool },
     // The whole region
     Forbid { good: Option<GoodId>, recipe: Option<RecipeId>, forbid: bool },
     /// Changes how much of a good a recipe takes, for this game alone.

@@ -36,6 +36,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -266,6 +267,13 @@ fn lives(start: Start) -> Result<String, String> {
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
+fn ways_by_hand() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 3, setup)?;
+    super::made_ways::one_of_each(&mut world, &setup.facts)
+}
+
 /// Tells the largest town all that history knew by some year.
 fn taught(world: &mut World, year: i32, setup: &Setup) -> Result<TownId, String> {
     let town = world.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0).ok_or("no town stands")?;
@@ -398,7 +406,7 @@ fn pictures() -> Result<String, String> {
     let camera = |words: &str| Camera::from(String::new(), &mut Args::new(words.split(' ').map(str::to_string).collect()));
 
     let mut stage = Stage::usual();
-    let land = photograph(&mut painter, &mut stage, &player, &sight, &camera("--at largest")?, size)?;
+    let land = photograph(&mut painter, &mut stage, &player.record(), &sight, &camera("--at largest")?, size)?;
     let land = filled(land, "land.png")?;
     // The land comes in patches, the smaller the nearer. From this near the largest ones would
     // be a bare map without a tree on it, and still have colours enough.
