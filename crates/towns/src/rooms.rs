@@ -210,7 +210,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
 #[allow(clippy::too_many_arguments)]
 fn put(tray: &mut Tray, town: TownId, ware: WareId, who: Party, purse: PurseId, street: StreetId, rooms: f64, least: Price) {
     let what = Some(Leased::Rooms { street, rooms: rooms as u32 });
-    tray.ask(town, ware, Ask { who, purse, store: None, amount: Amount::from_f64(rooms), least, what });
+    tray.ask(town, ware, Ask { who, purse, store: None, amount: Amount::from_f64(rooms), least, each: None, what });
 }
 
 impl Towns {

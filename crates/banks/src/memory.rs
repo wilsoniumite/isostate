@@ -8,6 +8,7 @@
 //! counts on (`Note::counts`). The rest it has lost already, though the borrower owes it as before.
 
 use base::*;
+use board::Door;
 use books::Pledge;
 use facts::LoanKind;
 use serde::{Deserialize, Serialize};
@@ -27,12 +28,20 @@ pub(crate) struct Bank {
     pub town: TownId,
     pub since: Day,
     pub gone: Option<Day>,
+    /// An attorney still, a bank, or a bank that has shut its doors for good.
+    pub door: Door,
+    pub winding: Option<Winding>,
     /// The bank that took over what it held and owed.
     pub into: Option<BankId>,
     pub purse: Option<PurseId>,
     /// Coin that its owners have put in, and coin that is still to come into its purse when
     /// the old country is laid out.
     pub put_in: Coin,
+    /// What a law that lets lenders ask owners for as much again as they put in still lets anybody ask of them. It
+    /// grows with what they put in of their own will, and is used up by what they pay when they are called on.
+    pub good_for: Coin,
+    /// Coin that partners who were called on are bringing. It is no new money put in of their own will.
+    pub called_for: Coin,
     pub to_come: Coin,
     /// What it means to own before it stops asking people for more, and the day until which it
     /// has asked them.
@@ -54,6 +63,8 @@ pub(crate) struct Bank {
     pub unrest: f64,
     /// What it expects to lose in a year, as a share of what is lent, by kind.
     pub loses: [f64; 2],
+    /// How much it has seen of loans of each kind: so many pounds lent for a year, the older the less.
+    pub seen: [f64; 2],
     /// Pounds lost since the month was last closed, by kind, and at other banks. What comes back of
     /// a debt that was given up for lost is taken off, so it can be below nothing. And pounds
     /// lost in the last thirty days, gliding.
@@ -71,6 +82,18 @@ pub(crate) struct Bank {
     pub owners_got: f64,
     /// What it asks for the next pound of each kind.
     pub asks: [f64; 2],
+    /// How much it lends on a thing beside the usual, where at the most that it can ask, by law or by good sense, the
+    /// usual would not pay for the risk. The less it lends on it the less it can lose, and so a loan at the lawful rate may pay it after all.
+    pub lends: [f64; 2],
+    /// The smallest loan of each kind that it writes, in pounds.
+    pub least: [f64; 2],
+    /// Profits of its owners that are still to be paid out. They come before new loans.
+    pub owners_wait: Coin,
+    /// What had been brought back of its notes for coin at the last count (`books::Paper::cashed`).
+    pub cashed: Coin,
+    pub refused_notes: Coin,
+    /// Whoever owned something that failed and is still called on for what it could not pay.
+    pub called: Vec<Called>,
     /// What idle coin would earn at the best other bank it knows, all costs taken off.
     pub elsewhere: f64,
     /// The best plan without a lender, and its yearly return.
@@ -87,9 +110,13 @@ impl Bank {
             town,
             since,
             gone: None,
+            door: Door::Notary,
+            winding: None,
             into: None,
             purse: None,
             put_in: Coin::NONE,
+            good_for: Coin::NONE,
+            called_for: Coin::NONE,
             to_come: Coin::NONE,
             wants: Coin::NONE,
             asks_until: None,
@@ -111,6 +138,13 @@ impl Bank {
             // Until it has a year to show, what whoever runs it hopes for.
             owners_got: patience,
             asks: [0.0; 2],
+            lends: [1.0; 2],
+            least: [0.0; 2],
+            seen: [0.0; 2],
+            owners_wait: Coin::NONE,
+            cashed: Coin::NONE,
+            refused_notes: Coin::NONE,
+            called: Vec::new(),
             elsewhere: 0.0,
             refused: None,
             short_since: None,
@@ -125,11 +159,37 @@ impl Bank {
     }
 }
 
+/// A debt that a firm could not pay, and whoever owned it has to.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Called {
+    pub since: Day,
+    pub left: Coin,
+    /// Who owned it, in how many parts, and how much each may still be asked for: all of it, or by
+    /// some laws no more than they once put in.
+    pub owners: Vec<(Party, u32, Option<Coin>)>,
+    /// Into which purses it is paid, and what part of it into each.
+    pub lenders: Vec<(PurseId, f64)>,
+}
+
+/// How far the winding up of a bank has come.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Winding {
+    pub since: Day,
+    /// What it owed on that day to savers, other banks and whoever had its notes; and what of that has been
+    /// paid since.
+    pub claims: Coin,
+    pub paid: Coin,
+    /// What its owners have been called on for so far, and have paid.
+    pub called: Coin,
+}
+
 /// One count of the till and the ledgers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Counted {
     pub day: Day,
+    /// Coin and the notes of other banks; and its own notes in other people's purses, which it owes.
     pub till: Coin,
+    pub notes: Coin,
     /// Owed by borrowers, by kind, how much of that the bank no longer counts on, and how many
     /// loans that is.
     pub lent: [Coin; 2],
@@ -147,6 +207,8 @@ pub(crate) struct Counted {
     /// Clerks' hours a working day, and their pay in a year.
     pub hired: Amount,
     pub wages: f64,
+    /// Interest in a year on all that it still counts on in full.
+    pub brings: f64,
 }
 
 impl Counted {
@@ -156,14 +218,22 @@ impl Counted {
     pub fn good(&self, kind: LoanKind) -> Coin { self.lent[at(kind)] - self.doubt[at(kind)] }
     /// What would be left for its owners if everybody paid as much as the bank counts on, and
     /// everybody were paid. It can be below nothing, and then the bank has failed.
-    pub fn own(&self) -> Coin { self.till + self.all_lent() - self.all_doubt() + self.to_banks - self.savers }
+    pub fn own(&self) -> Coin { self.till + self.all_lent() - self.all_doubt() + self.to_banks - self.savers - self.notes }
+    /// All that anybody can come for tomorrow.
+    pub fn on_demand(&self) -> Coin { self.savers + self.notes }
     /// Coin that is nobody's yet: savers who ask come first, then plants already rising.
     pub fn free(&self) -> Coin { (self.till - self.claims - self.soon).at_least_none() }
 }
 
-/// What a bank wrote down about one loan.
+/// What a bank wrote down about one loan, or an attorney about one between two others that he minds.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Note {
+    /// It is somebody else's coin, and he only minds the papers.
+    pub minded: bool,
+    /// What would be lost of the thing by selling it in a hurry, when the papers were read.
+    pub haste: f64,
+    /// At the last yearly reading the building stood still.
+    pub stood: bool,
     /// Tells this loan from another that later gets its number.
     pub key: Key,
     /// The papers have been read, and what the pledge does not bear was sent back.

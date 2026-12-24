@@ -403,12 +403,25 @@ fn debts(world: &World, setup: &Setup) {
     println!("\n  The largest of {} debts, in pounds", loans.len());
     for (_, line) in loans.iter().take(24) { println!("    {line}"); }
 
-    println!("\n  The banks: till, owed by borrowers, given up for lost of that, at other banks, owed to savers, own, asks");
-    for (id, b) in board.banks.iter().filter(|(_, b)| b.gone.is_none()) {
+    println!("\n  Coin in all purses {:.2}, and notes of banks beside it {:.2}", books.purses().map(|(_, p)| p.metal().to_f64()).sum::<f64>(), books.all_paper().to_f64());
+    // Who has lent to whom, and at what: neighbours through an attorney, and banks.
+    let mut lenders: BTreeMap<String, (usize, f64, f64)> = BTreeMap::new();
+    for (_, d) in books.deals() {
+        if let Terms::Loan { owed, rate, kind, .. } = d.terms {
+            let l = lenders.entry(format!("{} {kind:?}", format!("{:?}", d.to).split('(').next().unwrap_or(""))).or_default();
+            *l = (l.0 + 1, l.1 + owed.to_f64(), l.2 + owed.to_f64() * rate.to_f64());
+        }
+    }
+    println!("  Who has lent: loans, pounds owed, at what on the mean");
+    for (who, (many, owed, by)) in lenders { println!("    {many:>7} {owed:>14.2} {:>6.2}%  {who}", 100.0 * by / owed.max(1e-9)); }
+    let attorneys = board.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door == board::Door::Notary).count();
+    println!("\n  {attorneys} attorneys, and the banks: coin and others' notes, of that coin, own notes out, owed by borrowers, given up for lost of that, at other banks, owed to savers, own, asks");
+    for (id, b) in board.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door != board::Door::Notary) {
+        let metal = books.purses_of(Party::Bank(id)).first().map_or(0.0, |p| books.metal(*p).to_f64());
         println!(
-            "    {:>12.2} {:>14.2} {:>14.2} {:>12.2} {:>12.2} {:>14.2}  {:>6.1}% {:>6.1}%  {}{}",
-            b.till.to_f64(), b.lent.to_f64(), b.doubt.to_f64(), b.to_banks.to_f64(), b.owes_savers.to_f64(), b.own.to_f64(), b.asks[0] * 100.0, b.asks[1] * 100.0,
-            super::follow::called(world, setup, Party::Bank(id)), if b.stopped { ", savers wait" } else { "" }
+            "    {:>12.2} {:>12.2} {:>12.2} {:>14.2} {:>14.2} {:>12.2} {:>12.2} {:>14.2}  {:>6.1}% {:>6.1}%  {}{}",
+            b.till.to_f64(), metal, b.notes.to_f64(), b.lent.to_f64(), b.doubt.to_f64(), b.to_banks.to_f64(), b.owes_savers.to_f64(), b.own.to_f64(), b.asks[0] * 100.0, b.asks[1] * 100.0,
+            super::follow::called(world, setup, Party::Bank(id)), if b.door == board::Door::Shut { ", its doors are shut" } else if b.stopped { ", savers wait" } else { "" }
         );
     }
 

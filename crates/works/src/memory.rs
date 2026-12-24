@@ -16,6 +16,9 @@ pub const WEEKS_IN_MONTH: f64 = WEEKS_IN_YEAR / 12.0;
 pub const DAYS: f64 = books::WORKING_DAYS as f64;
 /// Days without a single sale after which a maker reckons that nobody wants it: half a year.
 pub const SILENT_DAYS: i32 = DAYS_IN_YEAR / 2;
+/// Days since the last sale for which a price on the door is still one at which people buy: a month
+/// of markets.
+pub const TAKEN_LATELY: i32 = 30;
 
 /// One works, or all the small ones that make one good in one town, counted together.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -238,7 +241,13 @@ pub struct Shelf {
     pub ware: WareId,
     pub weekday: u8,
     pub made: bool,
+    /// What its maker would ask today, and the price that is written on the door. The first moves with the
+    /// shelf and with what it costs him, and the second follows when it is some way off
+    /// (`market::Habit::tag`).
     pub ask: Price,
+    pub tag: Price,
+    /// What a measure cost in full when he last thought about it, plant and all.
+    pub cost: f64,
     /// Measures asked for in a usual week.
     pub flow: f64,
     /// Measures its own plants would use in a week.
@@ -375,6 +384,10 @@ pub struct Told {
     pub beside: Option<(TownId, GoodId, Vec<f64>)>,
 }
 
+/// A part of a firm that is for sale: whose, how many parts there were in all before, until when it is offered.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sells { pub deal: DealId, pub to: PurseId, pub whole: u32, pub until: Day }
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Firm {
     pub key: Key,
@@ -393,6 +406,8 @@ pub struct Firm {
     /// Handed up by its works, this quarter and in the last year, gliding.
     pub quarter: f64,
     pub earned: f64,
+    /// One of its owners hands on his part, and people of the town are asked to buy it.
+    pub sells: Option<Sells>,
     /// Whoever owned it when it was last looked up, in parts of a thousand.
     pub owners: Vec<(Party, u32)>,
     pub worth: f64,

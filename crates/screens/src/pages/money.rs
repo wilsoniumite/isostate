@@ -120,7 +120,8 @@ fn banks(c: &Ctx) -> El<Act> {
     let ranked = b
         .banks
         .iter()
-        .filter(|(_, x)| x.gone.is_none())
+        // Every town has an attorney. The list is of those who take savings, and those who still owe them.
+        .filter(|(_, x)| x.gone.is_none() && x.door != board::Door::Notary)
         .map(|(id, x)| {
             let v = match by.0 {
                 0 => f64::from(x.town.0),
@@ -143,13 +144,14 @@ fn banks(c: &Ctx) -> El<Act> {
         head(c, "bank.asks", 46.0, true, Some(Act::Sort(table, 4))),
         spare(head(c, "bank.asks_venture", 54.0, true, Some(Act::Sort(table, 5))), 3),
     ];
-    let share = |n: f32| small(c.st.words.short(f64::from(n), Unit::Share));
+    // Nought: it pays nothing, or lends to nobody.
+    let share = |n: f32| if n > 0.0 { small(c.st.words.short(f64::from(n), Unit::Share)) } else { faint("–".to_string()) };
     let rows = rows
         .into_iter()
         .map(|((id, x), moved)| TableRow {
             key: x.key,
             cells: vec![
-                El::Text { text: c.thing(Thing::Town(x.town)), look: if x.stopped { TextLook::Bad } else { TextLook::Body } },
+                El::Text { text: c.thing(Thing::Town(x.town)), look: if x.serves() { TextLook::Body } else { TextLook::Bad } },
                 body(c.st.words.short(x.lent.to_f64(), Unit::Pounds)),
                 small(c.st.words.short(x.owes_savers.to_f64(), Unit::Pounds)),
                 share(x.pays),
@@ -157,12 +159,15 @@ fn banks(c: &Ctx) -> El<Act> {
                 share(x.asks[1]),
             ],
             act: Some(Act::Choose(Thing::Bank(id))),
-            grey: x.stopped,
+            grey: !x.serves(),
             moved,
             chosen: c.run.choice.place == Some(Thing::Bank(id)),
         })
         .collect();
     let mut out = Vec::new();
+    // How much of what people pay with is paper.
+    let notes: Coin = b.banks.rows().iter().filter(|x| x.gone.is_none()).map(|x| x.notes).sum();
+    out.push(super::card_things::fact(c, "money.notes", notes.to_f64(), Unit::Pounds));
     // What waiting earns, over the years: to savers, and from those who borrow.
     let mut lines = Vec::new();
     for (i, (k, w)) in [("savings_rate", "bank.pays"), ("loan_rate", "bank.asks"), ("venture_rate", "bank.asks_venture")].iter().enumerate() {

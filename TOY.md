@@ -18,11 +18,12 @@ All figures are sums made outside the game. † is a guess.
 No rule says so. The draft makes 110 because it says a market needs 24 hands: an inn, a smith, a baker.
 That is a village.
 
-**The cause.** A price needs two people who compete for the sale. So a full market has two
-dealers in every good that is made and wanted, with a boy between them: three hands† a good.
-In 1750 those are some 175 goods. Seventy hands† more keep the weights, council, court, bank,
-post and inns. Together that is **600 hands**. A town stands where such a market saves the
-country round it more hours of walking and carting than those 600 hands cost.
+**The cause.** A full market has somebody in every trade, and where so many people come there are two of
+each who compete for the sale, with a hand beside each and a boy between them: five hands to a
+trade (`comparison/reading/markets.md`; it was three hands to each *good* before, but a mercer sold hundreds
+of goods). In 1750 those are 69 trades, by craft and workshop (Cirencester had 70 in 1791). Seventy hands† more keep
+the weights, council, court, bank, post and inns. Together that is some **415 hands**. A town stands where such a market saves the
+country round it more hours of walking and carting than those hands cost.
 
 | Hands a market needs | 400 | 500 | **600** | 700 | 900 |
 |---|---|---|---|---|---|
@@ -73,7 +74,7 @@ In `towns/given.rs`:
 
 | Name | Was | Is | Reason |
 |---|---|---|---|
-| `HANDS_A_GOOD` | – | 3 | Two rivals and a boy |
+| `HANDS_A_TRADE` | – | 5 | Two rivals with a hand each, and a boy |
 | `HALL_HANDS` | – | 70 | Weights, council, court, bank, post, inns |
 | `FIRST_HANDS` | `MARKET_HANDS` 24 | 24 | The same number, now only where no market is within `FAR_KM` |
 | `FEEDS_A_MARKET` | – | 15,000 people | They keep a full market busy: 600 hands at 25 heads to a hand. From memory: a shop to some 40 people in 1759, two hands each. It stays the same later, when people buy more kinds of things and more of each |

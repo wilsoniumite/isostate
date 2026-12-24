@@ -64,7 +64,10 @@ impl Named for Names<'_> {
                 let firm = self.sight?.board.firms.get(*x)?;
                 if firm.name.is_empty() { self.say(Said::new("name.firm").with(Arg::Town(firm.home))) } else { firm.name.clone() }
             }
-            Arg::Bank(b) => self.say(Said::new("name.bank").with(Arg::Town(self.sight?.board.banks.get(*b)?.town))),
+            Arg::Bank(b) => {
+                let line = self.sight?.board.banks.get(*b)?;
+                self.say(Said::new(if line.door == board::Door::Notary { "name.attorney" } else { "name.bank" }).with(Arg::Town(line.town)))
+            }
             Arg::Project(p) => self.project(*p)?,
             Arg::Coin(c) => self.words.number(c.to_f64(), Unit::Pounds),
             Arg::Price(p) => self.words.number(p.to_f64(), Unit::PoundsEach),

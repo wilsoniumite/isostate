@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 
 /// Hands of a full market in the first year.
 fn first_full(all: &Catalogue, g: &Givens) -> f64 {
-    markets::full_hands(markets::goods_traded(all, &|i| all.ideas[i].year <= calendar::FIRST_YEAR), g)
+    markets::full_hands(markets::trades_kept(all, &|i| all.ideas[i].year <= calendar::FIRST_YEAR), g)
 }
 
 pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginning, chance: Chance) -> Opening {

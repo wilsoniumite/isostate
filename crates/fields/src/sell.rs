@@ -65,7 +65,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         let facts = &look.facts.goods[*good];
         let ware = look.facts.ware(Ware::Good(*good));
         let mut offer = |amount: Amount, least: f64| {
-            if amount.is_some() { out.ask(town, ware, Ask { who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), what: None }); }
+            if amount.is_some() { out.ask(town, ware, Ask { who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), each: None, what: None }); }
         };
         // The seed first, then the beasts.
         let seed = Amount::from_f64(crate::seed::in_barn(lay, tf, k as u16) as f64).min(*there);
