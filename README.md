@@ -72,6 +72,7 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `market` | The market alone: three made-up towns and one good |
 | `lines` | The line finder alone: a road, a railway or a canal over ten small made-up landscapes |
 | `same` | Lives a region twice at once (put away and taken up again, or on one thread and on eight) and says on which day, in which part and in which figure the two first differ |
+| `loans` | What loans cost and what was lost on them, month by month and town by town, and what was founded: a sheet for a graph of interest beside losses |
 | `towns` | How many towns, posts and villages there are, and how far it is to market |
 | `mine` | One mine from year to year |
 | `matter` | What the facts come to: every good, and what cannot be made |

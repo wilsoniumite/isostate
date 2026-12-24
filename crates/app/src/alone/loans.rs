@@ -22,12 +22,14 @@ iso-run loans: lives some years and writes a sheet with a row for each town and 
 the whole region (its town is called \"all\"): what is owed on loans to banks and to neighbours, what
 was newly lent and at what rate, and what was given up for lost, each for safe loans and for ventures;
 and beside it the coin that people put into works, banks and lines, how many works opened and closed,
-the bills of all plants that were begun, and what families reckon to lose of a pound in a year, the mean by
+the bills of all plants that were begun, how much banks lend on a thing beside the usual, and what families reckon to lose of a pound in a year, the mean by
 the coin they have. For a graph of interest beside losses.
 
   iso-run loans --number 7 --quick --cut 120,160 --years 10 --luck 2 --out loans_2.csv
 
   --years N           lives so many (default 10)
+  --families N        at the end: the families with most coin out with others, how patient and how bold
+                      they are, and what they have learnt to fear; and all families together
   --out FILE          the sheet (default: printed)
 ",
         setup_help!()
@@ -84,6 +86,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let years: i32 = args.number("years", 10)?;
     let out = args.text("out")?;
+    let many: usize = args.number("families", 0)?;
     args.done()?;
     let mut world = begin(&setup)?;
     world.listen(Some(world::Ear::default()));
@@ -91,9 +94,9 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut sheet = String::from("year,month,town,people");
     for kind in ["safe", "venture"] {
         for by in ["bank", "people"] { for what in ["owed", "new", "rate", "lost"] { let _ = write!(sheet, ",{kind}_{by}_{what}"); } }
-        let _ = write!(sheet, ",{kind}_asked");
+        let _ = write!(sheet, ",{kind}_asked,{kind}_lends");
     }
-    sheet.push_str(",opened,closed,failed,begun,bills,staked,dividends,called,hands,fears_safe,fears_venture,fears_share\n");
+    sheet.push_str(",opened,closed,failed,begun,bills,staked,own_building,given_back,dividends,called,hands,fears_safe,fears_venture,fears_share\n");
 
     let mut stood = Stood::new();
     let mut works: Vec<(WorksState, u32)> = Vec::new();
@@ -154,15 +157,23 @@ fn run(args: &mut Args) -> Result<(), String> {
         let mut all = Sums::default();
         for row in &rows { all.add(row); }
         let paid = |who: &dyn Fn(&board::PaidLine) -> bool| board.paid.iter().filter(|p| who(p)).map(|p| p.coin.to_f64()).sum::<f64>();
-        let into = |w: Who| matches!(w, Who::Works | Who::Banks | Who::Projects | Who::Merchants);
+        // A line begins as a project, and so does a house that a family builds for itself: the two cannot be told apart here.
+        let into = |w: Who| matches!(w, Who::Works | Who::Banks | Who::Merchants);
         let whole = [
             paid(&|p| p.why == Why::Founded && matches!(p.from, Who::People(_)) && into(p.to)),
+            paid(&|p| p.why == Why::Founded && matches!(p.from, Who::People(_)) && p.to == Who::Projects),
+            paid(&|p| p.why == Why::Founded && matches!(p.to, Who::People(_)) && into(p.from)),
             paid(&|p| p.why == Why::Share && matches!(p.to, Who::People(_))),
             paid(&|p| p.why == Why::Called && matches!(p.from, Who::People(_))),
         ];
         let asked = |town: Option<TownId>, kind: usize| {
             let rates: Vec<f64> = board.banks.iter().filter(|(_, b)| b.serves() && town.is_none_or(|t| b.town == t)).map(|(_, b)| b.asks[kind] as f64).filter(|r| *r > 0.0).collect();
             if rates.is_empty() { String::new() } else { format!("{:.4}", rates.iter().sum::<f64>() / rates.len() as f64) }
+        };
+        // How much of a thing a bank lends on beside the usual, where the lawful rate does not pay for the risk.
+        let lends = |town: Option<TownId>, kind: usize| {
+            let parts: Vec<f64> = board.banks.iter().filter(|(_, b)| b.serves() && town.is_none_or(|t| b.town == t)).map(|(_, b)| b.lends[kind] as f64).collect();
+            if parts.is_empty() { String::new() } else { format!("{:.3}", parts.iter().sum::<f64>() / parts.len() as f64) }
         };
         let hands = |town: Option<TownId>| board.works.rows().iter().filter(|w| town.is_none_or(|t| w.town == t)).map(|w| w.hands as f64).sum::<f64>();
         // What families reckon to lose, those with much coin before the others.
@@ -184,10 +195,10 @@ fn run(args: &mut Args) -> Result<(), String> {
                     let rate = if m.new[k][l] > 0.0 { format!("{:.4}", m.rated[k][l] / m.new[k][l]) } else { String::new() };
                     let _ = write!(sheet, ",{:.0},{:.0},{rate},{:.1}", m.owed[k][l], m.new[k][l], m.lost[k][l]);
                 }
-                let _ = write!(sheet, ",{}", asked(town, k));
+                let _ = write!(sheet, ",{},{}", asked(town, k), lends(town, k));
             }
             let _ = write!(sheet, ",{},{},{},{},{:.0}", m.opened, m.closed, m.failed, m.begun, m.bills);
-            if town.is_none() { let _ = write!(sheet, ",{:.0},{:.0},{:.0}", whole[0], whole[1], whole[2]); } else { sheet.push_str(",,,"); }
+            if town.is_none() { for coin in whole { let _ = write!(sheet, ",{coin:.0}"); } } else { sheet.push_str(",,,,,"); }
             let _ = write!(sheet, ",{:.0}", hands(town));
             for fears in feared(town) { let _ = write!(sheet, ",{fears:.5}"); }
             sheet.push('\n');
@@ -199,8 +210,31 @@ fn run(args: &mut Args) -> Result<(), String> {
             eprintln!("  {}: {:.0} owed on safe loans, {:.0} on ventures; {:.0} people", day.year(), rate(0), rate(1), board.towns_alive().map(|(t, _)| people(t)).sum::<f64>());
         }
     }
+    if many > 0 { families(&world, many); }
     match out {
         Some(file) => std::fs::write(&file, sheet).map_err(|e| format!("{file}: {e}")),
         None => { print!("{sheet}"); Ok(()) }
     }
+}
+
+/// What families carry: a temper, coin that is out with others, and what they have lost of it.
+fn families(world: &World, many: usize) {
+    const WORDS: [&str; 9] = ["patience", "bold", "out", "fears.safe", "fears.venture", "fears.share", "income", "out.shares", "lost.shares"];
+    let board = world.board();
+    let mut rows: Vec<(GroupId, f64, [f64; WORDS.len()])> = board
+        .groups_alive()
+        .filter(|(_, g)| g.gone.is_none())
+        .map(|(id, g)| {
+            let thinks = world.thinks(Party::Group(id));
+            (id, g.coin.to_f64(), WORDS.map(|w| thinks.iter().find(|t| t.0 == w).map_or(0.0, |t| t.1)))
+        })
+        .collect();
+    rows.sort_by(|a, b| b.2[2].total_cmp(&a.2[2]).then(a.0.cmp(&b.0)));
+    println!("\n{:<14}{:<10}{:>8}{:>10}{:>10}{:>10}{:>10}{:>9}{:>6}{:>9}{:>9}{:>9}", "town", "live on", "people", "coin", "out", "shares", "lost", "patience", "bold", "safe", "venture", "share");
+    for (id, coin, w) in rows.iter().take(many) {
+        let g = &board.groups[*id];
+        println!("{:<14}{:<10}{:>8}{coin:>10.0}{:>10.0}{:>10.0}{:>10.0}{:>9.1}{:>6.2}{:>9.2}{:>9.2}{:>9.2}", board.towns[g.town].name, format!("{:?}", g.lives_on), g.women + g.men + g.children, w[2], w[7], w[8], 100.0 * w[0], w[1], 100.0 * w[3], 100.0 * w[4], 100.0 * w[5]);
+    }
+    let all = |of: &dyn Fn(&(GroupId, f64, [f64; WORDS.len()])) -> f64| rows.iter().map(of).sum::<f64>();
+    println!("all {} families of a kind: {:.0} pounds of coin, {:.0} out with others, {:.0} of that in shares; {:.0} lost by shares and still remembered", rows.len(), all(&|r| r.1), all(&|r| r.2[2]), all(&|r| r.2[7]), all(&|r| r.2[8]));
 }
