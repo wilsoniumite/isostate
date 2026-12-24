@@ -241,12 +241,10 @@ impl World {
             let last = if tried == 0 { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             let hour = self.givens.get(&cost::FIRST_WAGE);
-            // Meat is worth what a pig eats, where the grass does not feed enough other beasts.
-            let dearer = country.dearer();
-            for (g, over) in year.wanted_over(&asks.with(), &country.beside(), &caught).into_iter().chain(dearer.iter().copied()) {
+            for (g, over) in year.wanted_over(&asks.with(), &country.beside(), &caught) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
-                if fetch[g.index()].is_none() && caught.iter().chain(&dearer).any(|c| c.0 == g) { alone[g.index()] = now; }
+                if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }
                 let least = at_the_pit[g.index()].max(alone[g.index()]);
                 if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > least); }
             }

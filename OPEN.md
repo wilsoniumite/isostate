@@ -426,15 +426,15 @@ well:
   fears is sourced for hay, wheat, barley, oats and rye; for the other thirty it is from memory. Blight is
   not in: potatoes only fear a wet August like anything else. (c) New ground begins without mould. The
   black earth of a prairie holds more than a dunged field, and bore for decades without any; no figure
-  was looked for. (d) **The plan of the first day stands on a knife's edge, and in a cool country it falls on the side of fruit.**
-  Region 48,20 of planet 7 reckons to live on 850 to 950 kg of fruit a head (four lucks), of which three quarters are
-  there, and sows 0.08 to 0.1 hectares a head; main without the harvests has 500 to 640 kg and sows 0.12 to 0.24. A
-  tonne of fruit is 76 hours of work in the facts and hardly anything but ground, so where less corn is grown for pigs ground is cheap, fruit
-  with it, and a price a third lower brings nine times as many buyers (`CHOOSES` 6). Nobody asks what people live on
-  from January to the next apples. It costs lives: over seven lucks 20,700 die there in 1750 and 1751, 14,100 on main; in 1752 and
-  1753 it is the other way, 11,800 and 14,200. In the warm region there is no such difference. A rule that was to make
-  fruit dear where there is no room for trees did the opposite, for it held the price where it had once been, and was
-  taken out (warm region: 621 and 798 kg with it, 175 and 424 without). (e) Hides are wanted three times over in
+  was looked for. (d) The plan of the first day stands on a
+  knife's edge between corn and fruit. A tonne of fruit is 76 hours of work in the facts and hardly anything but ground; where
+  less corn is grown ground is cheap, fruit with it, and a price a third lower brings nine times as many buyers
+  (`CHOOSES` 6). Nobody asks what people live on from January to the next apples. Region 48,20 of planet 7 reckons with 300 to
+  385 kg a head (four lucks; 500 to 640 without the harvests). Two rules of this piece pushed it over the edge and were taken out again: one
+  that priced meat by the corn a pig eats, and one that was to make fruit dear where there is no room for trees. With
+  them it was 850 to 1040 kg, of which three quarters were there, a tenth of a hectare sown a head, and 20,700 dead in 1750
+  and 1751 over seven lucks, where it is 13,600 now and 14,100 without the harvests. What the first of them was for is open again:
+  the plan feeds 80 to 290 kg of beans and corn a head to pigs which lose money, for 55 to 90 kg of meat. (e) Hides are wanted three times over in
   the plan and cost next to nothing, because `wanted_over` leaves out what any recipe makes.
   (f) The plan ploughs three to six times what it sows, for that is how `LaidOut::ploughed` finds more
   hay; what lies bare is turned to pasture in the first years, quicker than beasts can be bred for it.
