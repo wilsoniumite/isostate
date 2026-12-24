@@ -244,20 +244,43 @@ What each mender said of their own work, before anything had been run. Check in 
   `people/journeys.rs`, 800 and 1,500 m in `towns/cottages.rs`, 600 m in `towns/founders.rs`, 400 m in `building/ruins.rs`. (o) Everything
   that was counted over five and twenty years is one run of luck.
 * **Gaps in prices between towns, what is left of `gaps_close`** (24 December 2026; `iso-run gaps` finds them and says what each merchant answers).
-  The cause was neither blindness nor coin: every carrier of the small region was without a pound within a few months of 1750, for
-  he paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8, and a yard without coin never carried again. Four kinds of
-  luck over five years, by the same program with and without the mends, are in the table under this entry. What is weak:
+  Two causes held most of it back. The carriers were ruined: of the five yards of the small region four had no coin left between April 1750 and April 1751
+  and never carried again, and the fifth lay still for half a year, for they paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8 to 20. And a merchant who sold a little of a thing somewhere
+  never asked again whether more of it would sell there, or whether it lay cheaper in another town. Four kinds of
+  luck over five years, with and without the mends, are in the table under this entry. What is weak:
   (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
   a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
   half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,
-  and the towns stay as far apart in corn as before. (b) **Freight is reckoned at the inn and not by the hurry of the good:** all
+  and the towns lie only a little nearer to one another in corn than before. (b) **Freight is reckoned at the inn and not by the hurry of the good:** all
   loads pay one fare, and a load of silk waits behind bricks. (c) Oxen eat and pull like horses: two for one, and no slower.
   (d) **Merchants' own bids** are still in `WareLine::short` for everybody else. Whoever would found a cart works reads there what forty houses asked for that
   mean to sell to one another. (e) A house stands for all merchants of a town in one kind of goods, so it is large and there is one; that two compete is
   seen only between towns. (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
-  (h) Dung goes for 40 to 60 pounds a tonne and potatoes for up to 30 in some months, beside maize at one to three: whoever wants them in the ground wants them at any price
+  (h) Dung goes for 40 to 60 pounds a tonne and potatoes were seen at 30 to 40, beside maize at one to three: whoever wants them in the ground wants them at any price
   (`fields`, `people`). (i) Farmers cart by what carriers ask, shortage and all, and not by what their own team costs them. (j) The map of prices shows what a crumb went for.
+  Small region of planet 7, mean of four kinds of luck, before the mends and after them, by the program of that afternoon (`iso-run gaps`). What goes from town
+  to town is worth 3,100 to 4,000 pounds a week in every year; before, it fell from 2,800 in 1750 to 700 from 1752 on. The spread is that of the
+  logarithm of the price in five towns, so 0.5 is a dearest town at some three to five times the cheapest:
+
+  | | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | maize | 0.19, 0.15 | 0.40, 0.39 | 0.50, 0.43 | 0.57, 0.53 | 0.58, 0.51 |
+  | wheat | 0.22, 0.17 | 0.49, 0.29 | 0.50, 0.37 | 0.47, 0.42 | 0.52, 0.35 |
+  | rye | 0.53, 0.33 | 0.57, 0.55 | 0.72, 0.67 | 0.80, 0.60 | 0.85, 0.66 |
+  | oats | 0.41, 0.32 | 0.64, 0.47 | 0.71, 0.37 | 0.72, 0.39 | 0.93, 0.55 |
+  | cattle | 0.74, 0.40 | 1.03, 0.51 | 0.59, 0.42 | 0.38, 0.29 | 0.41, 0.39 |
+  | meat | 0.26, 0.22 | 0.59, 0.52 | 0.52, 0.38 | 0.32, 0.29 | 0.37, 0.30 |
+  | milk | 0.32, 0.31 | 0.27, 0.27 | 0.20, 0.22 | 0.25, 0.27 | 0.26, 0.29 |
+  | butter and cheese | 0.10, 0.12 | 0.14, 0.26 | 0.36, 0.26 | 0.30, 0.23 | 0.34, 0.28 |
+  | firewood | 0.80, 0.70 | 1.05, 0.81 | 0.75, 0.56 | 0.64, 0.46 | 0.67, 0.57 |
+
+  Wool, the tenth, is left out: from 1753 on too few towns sell any.
+
+  `comparison/reading/markets.md` has no figure for how far prices lay apart between towns, and one is wanted before this is fitted. What it has fits half: tonnes fall by 1.2 to 1.5
+  in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 is more than it cost
+  where it was bought, and the shop is not in that; in the America of 1869 shop, wholesale and carriage together kept 32 to 33, and the shop 23 of them. So the way and the merchant take two to
+  three times too large a part, as (a) says and as things cost too little beside wages.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
