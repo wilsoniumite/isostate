@@ -294,7 +294,14 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
     let word = maths::sqrt((beyond + bought) / beyond) as f32;
     let had = look.board.hearing.towns.get(t).and_then(|l| l.wired);
     let comes = ways.iter().zip(&parts).any(|((hours, w), parts)| w.tells.by_wire && !w.tells.to_all && hours.iter().any(|h| *h > 0.0) && parts.iter().any(|p| *p > 0.0));
-    (HearLine { day: Some(look.day), from: ears, wired: had.or(comes.then_some(look.day)), word }, late)
+    (HearLine { day: Some(look.day), from: ears, wired: had.or(comes.then_some(look.day)), word, knew: knew(look, t) }, late)
+}
+
+/// What is known here of each town on this day, whatever becomes of the way there from now on. Whoever lived in a town that is no
+/// more lives in the others by now, and all that was known there is known here.
+fn knew(look: &Look, t: TownId) -> Vec<[Day; LIVES]> {
+    let of = |s: TownId, line: &board::TownLine| LIVINGS.map(|lives| if line.gone.is_some() { look.board.day } else { look.board.heard_until(t, lives, s).unwrap_or(board::NEVER) });
+    look.board.towns.iter().map(|(s, line)| of(s, line)).collect()
 }
 
 /// From market to market: a town is heard of as soon as anybody on the way has it and tells it on. And

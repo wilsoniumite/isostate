@@ -17,6 +17,9 @@
 //!   goes through everybody they hear, their own town and their own kind most, and weighs what each of them
 //!   says. It is a mean and not a sum, so what goes from town to town gets fainter by itself.
 //!
+//! **Nobody forgets what he has heard.** When a way is cut or the ice comes news takes longer from that day, or does not come
+//! at all, and what was heard before stays known: it only grows older ([`HearLine::knew`]).
+//!
 //! **Attention is one whole.** The shares of all whom somebody hears, his own town among them, come to 1. Who hears
 //! more from afar hears less from next door.
 
@@ -70,9 +73,16 @@ pub struct HearLine {
     pub wired: Option<Day>,
     /// How many times as fast word gets about here, from one to another, as in the country of 1750.
     pub word: f32,
+    /// By town, those that are no more among them, and by way of living: the day up to which things there were known here when
+    /// this was reckoned. News may take longer now than it did, but nobody forgets.
+    pub knew: Vec<[Day; LIVINGS.len()]>,
 }
 
+/// Nothing has ever been heard from there.
+pub const NEVER: Day = Day(i32::MIN);
+
 impl HearLine {
+    fn knew(&self, there: TownId, lives: LivesOn) -> Option<Day> { self.knew.get(there.index()).map(|k| k[lives as usize]).filter(|d| *d != NEVER) }
     pub fn ear(&self, there: TownId) -> Option<&Ear> { self.from.iter().find(|e| e.town == there) }
     /// Of all that somebody of this living hears, the share that comes from his own town.
     pub fn at_home(&self, lives: LivesOn) -> f64 { 1.0 - self.from.iter().map(|e| e.share[lives as usize] as f64).sum::<f64>() }
@@ -243,8 +253,12 @@ impl Board {
     }
 
     /// The last day of which somebody of this living knows here how things stood there. Of his own town he
-    /// knows last night.
-    pub fn heard_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<Day> { Some(self.day - self.news_takes(here, lives, there)?.round() as i32) }
+    /// knows last night. None where nobody has ever heard of it.
+    pub fn heard_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<Day> {
+        let comes = self.news_takes(here, lives, there).map(|days| self.day - days.round() as i32);
+        // None is less than any day.
+        comes.max(self.hearing.towns.get(here).and_then(|l| l.knew(there, lives)))
+    }
 
     /// Has somebody of this living heard here of what happened there on that day? What is older than the game
     /// everybody has.
@@ -290,8 +304,8 @@ impl Board {
         };
         hear(here, line.at_home(lives), self.day);
         for e in &line.from {
-            let days = e.days[lives as usize];
-            if days.is_finite() { hear(e.town, e.share[lives as usize] as f64, self.day - days.round() as i32); }
+            if !e.days[lives as usize].is_finite() { continue; }
+            if let Some(until) = self.heard_until(here, lives, e.town) { hear(e.town, e.share[lives as usize] as f64, until); }
         }
         (all > 0.0).then(|| sum / all)
     }

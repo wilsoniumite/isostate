@@ -20,7 +20,7 @@
 //! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
 //!   seldom and by the cartload.
 
-use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, letter_weeks, line, price_of, wage};
+use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, letter_weeks, letters_until, line, price_of, wage};
 use crate::given::*;
 use crate::house::{House, Out};
 use crate::seasons::lasting;
@@ -110,7 +110,7 @@ impl House {
     pub fn pull(&self, i: usize, from: TownId, look: &Look, common: &Common) -> Option<Pull> {
         let shelf = &self.shelves[i];
         let town = self.desks[shelf.desk as usize].town;
-        let s = shelf.as_told(look.day, letter_weeks(look, town, from));
+        let s = shelf.as_told(look.day, letters_until(look, town, from));
         if s.want <= 0.0 || s.worth <= 0.0 { return None; }
         let good = shelf.good;
         let way = common.way(look, from, town, good)?;

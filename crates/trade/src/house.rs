@@ -140,10 +140,9 @@ pub(crate) struct Letter { pub day: Option<Day>, pub worth: f32, pub want: f32, 
 pub(crate) const LETTERS_KEPT: usize = 6;
 
 impl Shelf {
-    /// What is known of this shelf at home, whither news from here takes so many weeks: the last letter that has come. In the
-    /// first weeks of a game none has, and the first one speaks for the years before.
-    pub fn as_told(&self, today: Day, weeks: f64) -> Letter {
-        let read = today - (weeks * 7.0).round() as i32;
+    /// What is known of this shelf at home, where they have read whatever was written here up to a day: the last of those letters.
+    /// In the first weeks of a game there is none, and the first one speaks for the years before.
+    pub fn as_told(&self, today: Day, read: Day) -> Letter {
         let come = self.letters.iter().filter(|l| l.day.is_some_and(|d| d <= read)).max_by_key(|l| l.day);
         let first = || self.letters.iter().filter(|l| l.day.is_some()).min_by_key(|l| l.day);
         come.or_else(first).copied().unwrap_or(Letter { has: 0.0, sent: 0.0, ..self.letter(today, 0.0) })
