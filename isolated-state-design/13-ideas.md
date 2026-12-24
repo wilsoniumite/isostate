@@ -48,7 +48,7 @@ An idea is found somewhere: "maybe the discovery could be localized to a town th
 
 At first the town knows it only in part. **Learning by doing** gives the rest. The first works of a new kind are slow and wasteful. They get better with all they make, until the recipe is as good as it can be. A new recipe starts with part of the skill of the one it grew from, so a region good at iron learns steel sooner. After that only the next generation helps.
 
-From there the idea spreads with trade and with people who move, quickly along a busy road and slowly over a mountain range. It takes hold sooner where something similar is already made and where people have been to school.† The map can show it ([19](19-the-map-views.md)).
+From there the idea spreads with trade and with people who move, quickly along a busy road and slowly over a mountain range. It takes hold sooner where something similar is already made and where people have been to school.† The map can show it ([19](19-the-map-views.md)). Prices, finds and moods go the same ways ([22](22-who-hears-whom.md)).
 
 It does not travel blind. Whoever sells engines goes first where an engine would bring most, and nobody carries an idea to a town where it would not pay.†
 
