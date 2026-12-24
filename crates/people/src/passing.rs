@@ -79,6 +79,8 @@ pub(crate) struct SomeHouses {
     pub build: BuildId,
     pub built: i32,
     pub count: u32,
+    /// They live in these themselves, and so do those who get them.
+    pub home: Option<land::Row>,
 }
 
 /// Income that goes where its people go. Rents and shares stay with whoever owns something.
@@ -152,7 +154,7 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     let luck = ctx.luck(g.key, "inherit");
     let deals: Vec<DealId> = owned.into_iter().enumerate().filter(|(i, _)| luck.nth(*i as i64).happens(died)).map(|(_, id)| id).collect();
     let coin = g.last_coin.at_least_none().share(died);
-    let houses = some_houses(ctx, g, died, luck);
+    let houses = some_houses(ctx, g, [died; 2], luck);
     let ground = if ctx.look.board.holds(g.id).is_some() { died as f32 } else { 0.0 };
     if coin.is_none() && deals.is_empty() && houses.is_empty() && ground <= 0.0 {
         return;
@@ -161,17 +163,24 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     out.passes.push(Pass { coin, deals, houses, ground, ..Pass::from(g, heirs, PassWhy::Inherits) });
 }
 
-/// So large a part of the houses a group owns, each whole. They are found by the rooms let in
-/// them; one that stands empty waits for its tenant.
-pub(crate) fn some_houses(ctx: &Ctx, g: &Group, part: f64, luck: Chance) -> Vec<SomeHouses> {
+/// So large a part of the houses a group owns, each whole: of those it lets, and of those in which it lives itself.
+/// The first are found by the rooms let in them; one that stands empty waits for its tenant.
+pub(crate) fn some_houses(ctx: &Ctx, g: &Group, [part, lived_in]: [f64; 2], luck: Chance) -> Vec<SomeHouses> {
     let mut houses = Vec::new();
-    for &street in &g.lets {
+    let mut streets = g.lets.clone();
+    if g.roofs.street[1] > 0.0 && lived_in > 0.0 {
+        let own = |s: &StreetId| ctx.look.land.streets.get(*s).is_some_and(|s| s.houses.iter().any(|h| h.own > 0 && h.owner == g.party()));
+        for street in ctx.look.land.houses_of(g.party()).into_iter().filter(own) { if !streets.contains(&street) { streets.push(street); } }
+    }
+    for street in streets {
         let Some(s) = ctx.look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
         for (n, h) in s.houses.iter().enumerate().filter(|(_, h)| h.owner == g.party()) {
-            let count = whole(h.count as f64 * part, luck.nth(1000 * (street.0 as i64 + 1) + n as i64)).min(h.count);
-            if count > 0 {
-                houses.push(SomeHouses { street, build: h.build, built: h.built, count });
-            }
+            let luck = luck.nth(1000 * (street.0 as i64 + 1) + n as i64);
+            let some = SomeHouses { street, build: h.build, built: h.built, count: 0, home: None };
+            let let_out = whole(h.for_others() as f64 * part, luck).min(h.for_others());
+            let theirs = whole(h.own as f64 * lived_in, luck.why("their own")).min(h.own);
+            if theirs > 0 { houses.push(SomeHouses { count: theirs, home: Some(h.row()), ..some }); }
+            if let_out > 0 { houses.push(SomeHouses { count: let_out, ..some }); }
         }
     }
     houses
@@ -432,7 +441,18 @@ impl People {
             crate::sickness::brought(look, &fevers, to_town, n, country, luck);
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
-        if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
+        if to != p.from && p.ground > 0.0 {
+            tray.call(Call::Ground { from: p.from, to, share: p.ground });
+            // And of the houses that stand on it.
+            if let Some(g) = self.group_mut(p.from) {
+                let goes = g.roofs.farm_goes(p.ground);
+                (g.rooms, g.lasting) = ((g.rooms - goes[0]).max(0.0), (g.lasting - goes[0]).max(0.0));
+                if let Some(h) = self.group_mut(to) {
+                    h.roofs.farm = [h.roofs.farm[0] + goes[0], h.roofs.farm[1] + goes[1]];
+                    (h.rooms, h.lasting) = (h.rooms + goes[0], h.lasting + goes[0]);
+                }
+            }
+        }
         if to != p.from && (p.why == PassWhy::District || p.coin.is_some() || !p.goods.is_empty() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
             let why = match p.why {
                 PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
@@ -464,7 +484,11 @@ impl People {
             crate::along::follow_their_work(look, &w, to, tray);
             if let Some(g) = self.group_mut(w.to).filter(|g| g.unpacks.is_some_and(|d| d > look.day)) { g.unpacks = Some(look.day); }
             for h in w.houses {
-                let act = GroundAct::HandHouses { street: h.street, build: h.build, built: h.built, count: h.count, from: Party::Group(w.from), to: Party::Group(w.to) };
+                let [from, to] = [w.from, w.to].map(Party::Group);
+                let act = match h.home {
+                    Some(row) => GroundAct::HomesPass { street: h.street, row: land::Row { owner: from, ..row }, count: h.count, to },
+                    None => GroundAct::HandHouses { street: h.street, build: h.build, built: h.built, count: h.count, from, to },
+                };
                 tray.ground(Party::Group(w.from), TAG_PASS, act);
             }
             for id in w.deals {
@@ -554,6 +578,7 @@ impl People {
             }
             crate::cures::blend(&mut g.healed, &old.healed, part);
             for (mine, theirs) in g.smoked.iter_mut().zip(old.smoked) { blend(mine, theirs, part); }
+            blend(&mut g.roofs.froze, old.roofs.froze, part);
             g.smokes += old.smokes;
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
@@ -572,6 +597,7 @@ impl People {
         }
         (g.rent, g.taken) = (g.rent + old.rent, g.taken + old.taken);
         (g.rooms, g.lasting) = (g.rooms + old.rooms, g.lasting + old.lasting);
+        g.roofs.adds(&old.roofs);
         for (now, was) in g.wants.iter_mut().zip(&old.wants) {
             (now.plan, now.had, now.fresh, now.coin) = (now.plan + was.plan, now.had + was.had, now.fresh + was.fresh, now.coin + was.coin);
         }
@@ -762,7 +788,7 @@ impl People {
             let a_year = (look.given(&SEA_FEW) + look.given(&SEA_KIN) * kin) * pull / (1.0 + pull) * (1.0 - self.sea.news);
             let town = TownId::new(t);
             let luck = look.luck(self.towns[t].key, "settlers");
-            let n = crate::group::whole(a_year * 7.0 / 365.0, luck);
+            let n = crate::group::whole(a_year * crate::roofs::sails(look, &self.towns[t], f.empty) * 7.0 / 365.0, luck);
             self.sea.came[t] = kin * (1.0 - 7.0 / (365.0 * 20.0)) + n as f64;
             if n == 0 {
                 continue;

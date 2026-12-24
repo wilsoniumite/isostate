@@ -18,6 +18,7 @@
 //! | `shelf` | the town's prices, as a household compares them |
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
+//! | `roofs` | a house of one's own, put up or bought, and those who have no roof |
 //! | `using` | eating, burning, wearing out |
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
@@ -65,6 +66,7 @@ mod opening;
 mod own;
 mod passing;
 mod purse;
+mod roofs;
 mod rooms;
 mod season;
 mod shelf;
@@ -481,6 +483,7 @@ impl Part for People {
         let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
         for ((town, year), first) in self.towns.iter_mut().zip(&opening.year).zip(&opening.towns) {
             town.as_ever(&ctx);
+            roofs::as_ever(&ctx, first, town);
             opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
             let mut groups = std::mem::take(&mut town.groups);
@@ -554,6 +557,10 @@ impl Part for People {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
                 Call::TownGone { town, into } => ended.push((*town, *into)),
+                Call::Built { for_whom: Party::Group(id), what, .. } | Call::GivenUp { for_whom: Party::Group(id), what, .. } => {
+                    let id = self.now(*id);
+                    if let Some(g) = self.group_mut(id) { roofs::built(look, g, what, matches!(call, Call::Built { .. })); }
+                }
                 Call::District { tract, from: Some(from), to } => {
                     let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
                     let people = look.board.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64);

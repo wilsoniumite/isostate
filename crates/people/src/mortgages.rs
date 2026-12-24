@@ -6,7 +6,8 @@
 //! smallholders came through a bad spring, and how a second bad year made labourers of them: whoever lent has as much of the
 //! field as the debt was short by (`banks`, `Call::GroundTaken`), and they work it on as his tenants (`fields`).
 //!
-//! Whoever still has something in his purse does not go to a lender, and nobody has two such loans at once.
+//! Whoever still has something in his purse does not go to a lender, and nobody has two such loans at once. Whoever has a house of his
+//! own in a street borrows on that ([`crate::roofs::borrow_on_them`]).
 
 use crate::given::*;
 use crate::group::{Group, WAGES};
@@ -25,7 +26,7 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
     let Some(tract) = ctx.look.board.towns.get(town.id).and_then(|l| ctx.look.land.tract_at(l.middle)) else { return };
     for g in groups.iter().filter(|g| g.kind.lives != LivesOn::Study) {
         let (Some(purse), Some(h)) = (g.purse, ctx.look.board.holds(g.id)) else { continue };
-        if h.owned <= 0.0 { continue; }
+        if h.owned <= 0.0 || g.roofs.street[1] >= 1.0 { continue; }
         // Until there is new corn, or for half a year where nobody can say when that is.
         let left = if h.reaps == u16::MAX { 0.5 } else { (h.reaps as i32 - ctx.day.of_year() as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 / calendar::DAYS_IN_YEAR as f64 };
         let needs = town.shelf.bare * crate::purse::mouths(g) * left;

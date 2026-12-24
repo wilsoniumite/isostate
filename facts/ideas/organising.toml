@@ -12,6 +12,16 @@ mark = "unchecked"
 source = "From memory: The first trusts of private people, 1706. The law that lets toll companies have the roads waits for it: where nobody has heard how neighbours borrow against a toll there are none, whatever the law says."
 
 [[idea]]
+key = "building_society"
+branch = "organising"
+year = 1775
+craft = "money"
+effects = [{ what = "home.down", to = 0.2 }, { what = "home.years", to = 20.0 }]
+wikipedia = "Building society"
+mark = "unchecked"
+source = "From memory: Richard Ketley's at the Golden Cross in Birmingham, 1775. Its members paid in by the month and drew lots for who had his house first. That a fifth of the price was enough, over twenty years, is the custom of the permanent societies after 1845."
+
+[[idea]]
 key = "savings_bank"
 branch = "organising"
 year = 1810

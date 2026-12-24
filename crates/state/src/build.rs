@@ -426,7 +426,7 @@ pub(crate) fn of_old(state: &mut State, look: &Look, tray: &mut Tray, old: &OfOl
     }
 }
 
-/// A church in every village of the old country where some hundreds live. They have stood for
+/// A church in every village of the old country to which some hundreds belong, those on the farms round it among them. They have stood for
 /// centuries and belong to the council, who is the parish as well: the menders ask it for their
 /// keep. They are no part of what it plans for the town.
 pub(crate) fn village_churches(state: &mut State, look: &Look, tray: &mut Tray) {
@@ -437,13 +437,13 @@ pub(crate) fn village_churches(state: &mut State, look: &Look, tray: &mut Tray) 
     let villages: Vec<(TownId, &board::VillageLine)> = look
         .board
         .villages_alive()
-        .filter(|(_, v)| v.people as f64 >= from)
+        .filter(|(_, v)| v.everybody() as f64 >= from)
         .filter_map(|(_, v)| Some((v.town.filter(|t| look.board.towns.get(*t).is_some_and(|t| t.is_town()))?, v)))
         .collect();
     let plots: Vec<Option<Plot>> = villages
         .par_iter()
         .map(|(town, v)| {
-            let size = (look.given(seats) * v.people as f64 / 1000.0 / b.rooms.max(1.0)).clamp(b.sizes[0], b.sizes[1]);
+            let size = (look.given(seats) * v.everybody() as f64 / 1000.0 / b.rooms.max(1.0)).clamp(b.sizes[0], b.sizes[1]);
             let want = plot_want(b, size, look.given(&LOOKS_WITHIN) / 2.0, Party::Council(*town));
             let plots = plots_near(look, v.at, &want, look.luck(v.key, "where the church stands"));
             plots.into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))

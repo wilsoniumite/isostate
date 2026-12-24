@@ -353,7 +353,8 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
     let guarded = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0);
     let let_out = 1.0 - look.given(&EMPTY_USUAL);
     let mut best_one: Option<(f64, Clearing)> = None;
-    for h in &s.houses {
+    // Nobody pulls the house down in which its owner lives.
+    for h in s.houses.iter().filter(|h| h.own == 0) {
         let age = look.day.year() - h.built;
         if guarded.is_some_and(|years| age as f64 >= years) { continue; }
         let Some(b) = look.facts.builds.get(h.build) else { continue };

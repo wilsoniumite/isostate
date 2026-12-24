@@ -76,6 +76,8 @@ a key that stands twice.
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
 | a build | `within` | it is put into walls that stand, and has none of its own: flats in an old mill |
+| a build | `own_hands` | a family can put it up by itself, out of what lies on its ground. What is raw in it is fetched there, and what is made (a door, nails) is bought or done without |
+| a build | `for_oneself` | nobody builds it for others to live in |
 | a build | `high_m` | how high a bridge stands or a lock lifts |
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
@@ -179,5 +181,6 @@ this list does nothing: add it here together with the rule that reads it.
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
 | `law.interest_most` (the most a year that a lender may take; 0 no limit), `law.owners_owe` (0 all they have, 1 as much again as they put in, 2 no more than their part) | | banks, cost |
 | `law.old_buildings` (protected from so many years on; 0 none is), `law.force_sale` (1 a court may) | | towns, building |
+| `home.down` (the part of a house's price that is paid on the day), `home.years` (over which the rest is paid off); `law.home_down`, `law.home_years` the same by law | | people |
 | `law.roads` (0 nobody's, 1 toll companies', 2 the county's) | | building, state |
 | `law.voice` (0 landowners, 1 ratepayers, 2 householders, 3 every adult) | | state |

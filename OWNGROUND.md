@@ -45,7 +45,7 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
 
 ## What happens at
 
-- **A death:** that part goes to the generation thirty years younger (`Call::Ground`).
+- **A death:** that part goes to the generation thirty years younger (`Call::Ground`), and the house on it.
 - **A move:** those who go leave it to those of the group who stay. When a tract changes market its
   families' part goes with it, and stays with the same families.
 - **A bad year:** they hire out more; the rent is let down; the hungry sell ground of their own to households
@@ -55,7 +55,9 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
 - **Free land:** a group with idle hands and food for half a year asks for wild ground (`Call::Claim`).
   `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
   now and 450 for the stumps nine years on, one of grass 130. It is theirs, and while there is enough of
-  it nobody pays more rent than that work is worth. Houses follow, and in time a post.
+  it nobody pays more rent than that work is worth. They put up a cabin there with their own hands, out of logs, turf,
+  clay or loose stones, whichever lies there (`people/roofs.rs`), and nobody goes out so late in the year that it
+  would not stand by the frost. In time there is a post.
 
 ## Farms that need hands, and hands that need work
 

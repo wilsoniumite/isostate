@@ -130,7 +130,11 @@ pub(crate) struct Village {
     pub raised: u8,
     /// Its lanes, in the order of their ids. While it holds a market they are the town's.
     pub streets: Vec<StreetId>,
+    /// Those who live in its lanes; those in houses on the farms round it; and those out there who have
+    /// no roof.
     pub people: u32,
+    pub on_farms: u32,
+    pub roofless: u32,
     /// What a market here would save and what it would take, in hours a year, as it was found
     /// when the village last asked itself; and whether carts have a place to stop here yet.
     pub saves: f32,
@@ -143,6 +147,8 @@ pub(crate) struct Village {
 impl Village {
     /// Is it a village today, neither a market nor a ruin?
     pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
+    /// All who belong to it: in its lanes, on the farms round it, and those out there without a roof.
+    pub fn everybody(&self) -> u32 { self.people + self.on_farms + self.roofless }
 }
 
 /// Whose a new street is to be.

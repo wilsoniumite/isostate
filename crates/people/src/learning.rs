@@ -448,7 +448,9 @@ fn into_trade(ctx: &Ctx, town: &Town, g: &mut Group, t: TradeId, knows_it: f64, 
     g.last_coin -= coin;
     let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
     let to = Kind { lives: ctx.kit.lives(trade), trade, ..g.kind };
-    out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, trade), coin, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
+    // Nobody leaves his own house because he works at something else.
+    let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house").nth(t.0 as i64));
+    out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, trade), coin, houses, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
 }
 
 /// Those of a group who read best and are asked to grow into a trade that nobody left here has learnt
@@ -502,7 +504,9 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     (income[WAGES], income[SALES]) = (0.0, 0.0);
     let rent = g.rent * share as f32;
     let to = Kind { lives: LivesOn::Savings, trade: None, ..g.kind };
-    out.passes.push(Pass { grown, kids, skill: 0.0, learnt: [0.0; 2], coin, income, rent, ..Pass::from(g, to, PassWhy::Rests) });
+    // Whoever has a house of his own in the street grows old in it.
+    let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house"));
+    out.passes.push(Pass { grown, kids, skill: 0.0, learnt: [0.0; 2], coin, houses, income, rent, ..Pass::from(g, to, PassWhy::Rests) });
 }
 
 /// Those whose shares, ground or houses would keep a home well by themselves stop hiring
@@ -530,11 +534,12 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
         }
     }
     let luck = ctx.luck(g.key, "live on their own");
-    let houses = some_houses(ctx, g, 1.0, luck);
+    let part = homes / g.homes();
+    // Those who stay keep the roof over them.
+    let houses = some_houses(ctx, g, [1.0, part], luck);
     if deals.is_empty() && houses.is_empty() {
         return false;
     }
-    let part = homes / g.homes();
     let (grown, kids) = g.take(ctx.now, |_| part, true, luck);
     if grown.is_empty() {
         return false;

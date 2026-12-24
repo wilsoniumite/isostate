@@ -284,6 +284,12 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
         let (much, from, to) = above(look, seen, sets("law.interest_most"));
         moves += pass(&mut pays, much, &from, &to);
     }
+    if about("law.home_down") && sets("law.home_down") < 1.0 {
+        // The state stands behind what is lent on the houses in which people live themselves: what goes wrong with it is lost to
+        // everybody who pays taxes, and no more to whoever lent.
+        let (much, to) = on_homes(look, seen);
+        moves += pass(&mut pays, much * look.given(&cost::given::LOSES_SAFE), bears, &to);
+    }
     if about("law.owners_owe") {
         // What owners were called on for, or would have been where the law lets them go.
         let (called, lost): (f64, f64) = (s.passed.called.iter().sum(), s.passed.lost.iter().sum());
@@ -361,6 +367,22 @@ fn above(look: &Look, seen: &Seen, most: f64) -> (f64, [f64; KINDS], [f64; KINDS
         put(&mut to, d.to, much);
     }
     (all, from, to)
+}
+
+/// What families owe on the houses that they live in, and by way of living who has lent it.
+fn on_homes(look: &Look, seen: &Seen) -> (f64, [f64; KINDS]) {
+    let owns = parts(&seen.owns);
+    let (mut all, mut to) = (0.0, [0.0; KINDS]);
+    for (_, d) in look.books.deals() {
+        let (Terms::Loan { owed, against: books::Pledge::Houses(_), .. }, Party::Group(_)) = (&d.terms, d.from) else { continue };
+        let much = owed.to_f64();
+        all += much;
+        match d.to {
+            Party::Group(g) => if let Some(g) = look.board.groups.get(g) { to[g.lives_on as usize] += much; },
+            _ => for k in 0..KINDS { to[k] += much * owns[k]; },
+        }
+    }
+    (all, to)
 }
 
 /// What machines did last year of the trades and tasks that a law would keep for people: what hands would have been paid for it, what

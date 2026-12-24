@@ -68,6 +68,8 @@ pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
         let hits = s.hits.map(|n| maths::lerp(n, n.max(s.hits[0]), fresh));
         // A fever of the hungry strikes the hungry.
         let weak = 1.0 - s.by_hunger + s.by_hunger * (ctx.given(&FED_FALL_ILL) + ctx.given(&HUNGER_WEAKENS) * short);
+        // And any fever those who lie in the wet.
+        let weak = weak * (1.0 + (1.0 - g.roofed()) * (ctx.given(&WET_WEAKENS) - 1.0));
         for (all, hits) in out.iter_mut().zip(hits) { *all += ctx.given(&FEVER_KILLS) * f.now * hits * left * weak; }
     }
     out

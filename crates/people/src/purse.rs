@@ -91,8 +91,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
     for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
+    g.roofs.pays_off = 0.0;
     for id in books.owes(who) {
         let deal = books.deal(id);
+        if deal.ended.is_none() && matches!(deal.terms, Terms::Loan { .. }) { g.roofs.pays_off += (deal.a_year() + deal.behind.to_f64()) as f32; }
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {
             g.leases.push(id);
         }
@@ -139,7 +141,8 @@ pub(crate) fn accounts(ctx: &Ctx, g: &mut Group) {
     }
     // Who has laid in more than he sold this quarter has earned nothing by it yet.
     g.income[SALES] = g.income[SALES].max(0.0);
-    Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS, slow);
+    // What falls due on a loan is laid by whether it was paid this month or not.
+    Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS + g.roofs.pays_off as f64, slow);
     Group::glide(&mut g.rent, week.rent.to_f64() * WEEKS, slow);
     // What an hour at its benches has brought, by the hours that went into each.
     g.benches.iter_mut().for_each(|b| b.weigh());
@@ -346,16 +349,15 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
         }
         // That took bread to be spared at the price at which people like it, and what bacon fills spares
         // the cheapest; and where more comes along with one thing than anybody wants of it, that is in the
-        // price all the same. So the bill of the whole plan is held against the purse. Spending goes about
-        // by this power of a coin's worth, which only says how large a step to take.
-        const ANSWERS: f64 = 1.3;
+        // price all the same. So the bill of the whole plan is held against the purse.
+        let mut seeks = Seeks::default();
         for _ in 0..4 {
             plan(ctx, town, g, hi);
             let all: f64 = bill(ctx, town, g).iter().enumerate().filter(|c| Some(c.0) != kit.room).map(|c| c.1).sum();
             // Whoever has nothing left when the rent is paid, where nothing is sold that keeps him alive, has no
             // purse to hold it against.
             if left <= 0.0 || all <= 0.0 || (all / left - 1.0).abs() < 0.005 { break; }
-            hi += ANSWERS * maths::ln(all / left);
+            hi = seeks.next(hi, maths::ln(all / left));
         }
         hi
     };
@@ -365,9 +367,38 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
     plan(ctx, town, g, g.ln_worth);
 }
 
+/// Looks for the worth of a coin at which the bill of a whole plan comes to what there is, from the bills
+/// written so far.
+///
+/// Spending goes about by some power of that worth, which says how large a first step to take. Where a want answers
+/// more strongly than that a step goes past the place, and the next one further still. So as soon as one worth
+/// spends too much and another too little the next lies between them.
+#[derive(Default)]
+pub(crate) struct Seeks {
+    /// The last worth that spent too much and the last that spent too little, each with the logarithm of how much.
+    ends: [Option<(f64, f64)>; 2],
+    last: Option<usize>,
+}
+
+impl Seeks {
+    /// The next worth to try, where `ln_worth` has spent `ln_over` too much.
+    pub(crate) fn next(&mut self, ln_worth: f64, ln_over: f64) -> f64 {
+        const ANSWERS: f64 = 1.3;
+        let side = (ln_over < 0.0) as usize;
+        self.ends[side] = Some((ln_worth, ln_over));
+        // An end that stays while the other comes nearer counts for less each time, or they would creep.
+        if self.last == Some(side) { if let Some(stays) = &mut self.ends[1 - side] { stays.1 *= 0.5; } }
+        self.last = Some(side);
+        match self.ends {
+            [Some(much), Some(little)] => much.0 + (little.0 - much.0) * much.1 / (much.1 - little.1),
+            _ => ln_worth + ANSWERS * ln_over,
+        }
+    }
+}
+
 /// What a group means to have of each want when a coin is worth so much to it, and what of that comes
 /// along with something else.
-fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
+pub(crate) fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let poor = g.poor;
     for (w, now) in g.wants.iter_mut().enumerate() {
@@ -428,7 +459,7 @@ fn came(ctx: &Ctx, g: &Group, w: usize) -> f64 {
 /// far off. An hour is worth what comes in in one. Whoever has the rents of a village buys an hour of his own
 /// with a hundred of the hired man's, so a pound put by is worth little to him, and he spends. And as far as
 /// it comes in without his working it goes on when he is old ([`stops`]).
-fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+pub(crate) fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let own = g.net() / (g.grown_ups().max(1) as f64 * working::year(town).max(1.0));
     let hour = f64::max(working::common_hour(ctx, town), own);
     let years = g.last_coin.to_f64().max(0.0) / g.net().max(1e-6);

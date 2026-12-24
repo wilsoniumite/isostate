@@ -23,6 +23,7 @@ use crate::place::{self, Cause};
 use crate::today::Today;
 use base::*;
 use board::{Call, Happening, LivesOn, Look, Market, Thing, Tray, What};
+use books::{Leased, Terms};
 use land::StreetPlan;
 use std::collections::BTreeMap;
 use ways::{NodeWhat, WayAct};
@@ -43,7 +44,7 @@ pub(crate) enum VillageWish { Asked { saves: f64, keep: f64, raised: bool }, Gon
 /// have their turn today are through, one after the other, so that two know of each other.
 pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<VillageWish> {
     let v = &me.villages[id];
-    if v.people == 0 && v.streets.is_empty() && look.day.years_since(v.began) > look.given(&GROWN_OVER) { return Some(VillageWish::Gone); }
+    if v.everybody() == 0 && v.streets.is_empty() && look.day.years_since(v.began) > look.given(&GROWN_OVER) { return Some(VillageWish::Gone); }
     let r = reckon(me, look, today, id)?;
     Some(VillageWish::Asked { saves: r.draws.saved, keep: r.keep, raised: r.pays() })
 }
@@ -96,7 +97,7 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
     for (o, v) in me.villages.iter() {
         let far = v.at.far(at);
         // A market is given to people. Where everybody has left there is nobody to keep it.
-        if !v.stands() || v.people == 0 || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
+        if !v.stands() || v.everybody() == 0 || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
         let t = &land.tracts[v.tract];
         let mut p = today.offers(look, v.tract);
         if t.by_sea { p.harbour = place::harbour(land, v.at); }
@@ -114,51 +115,82 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
     Some(Site { village, what, cause, comes: d.comes })
 }
 
-/// Of the people who live in each way, the share who live in the villages, and how many live in
-/// each village.
-pub(crate) struct Housed { pub out: [f32; board::LIVINGS.len()], pub villages: Vec<(VillageId, u32)> }
+/// Of the people who live in each way, the share who live out in the country, and for each village how many
+/// live in its lanes, how many on the farms round it and how many out there have no roof.
+pub(crate) struct Housed { pub out: [f32; board::LIVINGS.len()], pub villages: Vec<(VillageId, [u32; 3])> }
 
-/// By the rooms they rent. Somebody without a room yet is taken to live where such people
-/// do: farm people in the villages, the others in the town or out of it as before. Whoever has
-/// come under another town since and still has rooms here is counted there and not here.
+/// By where their rooms are: on a farm of their own, in a house of their own in a street or a lane, or let to
+/// them there. Never more in a room than can lie in one: `people` say who of each group has no roof
+/// (`GroupLine::roofless`), and those are out where the ground is that they mean to live from. Whoever has
+/// come under another town since and still has rooms here is counted in the lane where he lives, and among the
+/// country people of his own town.
 pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &[Let]) -> Housed {
     let t = &me.towns[id];
     let ours = |g: GroupId| look.board.groups.get(g).is_some_and(|l| l.town == id && l.gone.is_none());
-    let tenant = |l: &Let| if l.shop { None } else if let Party::Group(g) = look.books.deal(l.deal).from { Some(g).filter(|g| ours(*g)) } else { None };
-    let tenants: Vec<Option<GroupId>> = lets.iter().map(tenant).collect();
-    let mut rooms: BTreeMap<GroupId, f64> = BTreeMap::new();
-    for (l, g) in lets.iter().zip(&tenants) { if let Some(g) = g { *rooms.entry(*g).or_default() += l.rooms as f64; } }
+    let lane = |s: StreetId| me.streets.get(s).and_then(|a| a.as_ref()).and_then(|a| a.village);
+    let mut lanes: BTreeMap<VillageId, f64> = BTreeMap::new();
+    let a_room = |l: &board::GroupLine, least: f64| (l.women + l.men + l.children).saturating_sub(l.roofless) as f64 / (l.rooms as f64).max(least).max(1e-9);
+    // Rooms in the streets by whoever lives in them: let to them, and their own.
+    let mut rooms: BTreeMap<GroupId, Vec<(Option<VillageId>, f64)>> = BTreeMap::new();
+    for l in lets.iter().filter(|l| !l.shop) {
+        let Party::Group(g) = look.books.deal(l.deal).from else { continue };
+        if ours(g) { rooms.entry(g).or_default().push((lane(l.street), l.rooms as f64)); continue; }
+        // Their land sells elsewhere by now, and they still live in this lane.
+        let (Some(v), Some(l_)) = (lane(l.street), look.board.groups.get(g).filter(|g| g.gone.is_none())) else { continue };
+        *lanes.entry(v).or_default() += l.rooms as f64 * a_room(l_, l.rooms as f64);
+    }
+    for s in &t.streets {
+        let Some(street) = look.land.streets.get(*s).filter(|s| s.gone.is_none()) else { continue };
+        for h in street.houses.iter().filter(|h| h.own > 0) {
+            if let Party::Group(g) = h.owner && ours(g) { rooms.entry(g).or_default().push((lane(*s), crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.own as f64)); }
+        }
+    }
 
-    let heads = |g: GroupId| look.board.groups.get(g).map_or(0.0, |l| (l.women + l.men + l.children) as f64);
-    let kind = |g: GroupId| look.board.groups[g].lives_on as usize;
     // Everybody of each kind, and those of them who live out there.
     let (mut all, mut outside) = ([0.0f64; board::LIVINGS.len()], [0.0f64; board::LIVINGS.len()]);
-    let mut out: BTreeMap<VillageId, f64> = BTreeMap::new();
-    for (l, g) in lets.iter().zip(tenants) {
-        let Some(g) = g else { continue };
-        let Some(v) = me.streets.get(l.street).and_then(|a| a.as_ref()).and_then(|a| a.village) else { continue };
-        let n = heads(g) * l.rooms as f64 / rooms[&g].max(1.0e-9);
-        *out.entry(v).or_default() += n;
-        outside[kind(g)] += n;
-    }
+    let (mut on_farms, mut roofless) = (0.0, 0.0);
     let before = today.out.get(id.index()).copied().unwrap_or(t.out);
-    let mut roofless = 0.0;
     for g in today.groups_of(id) {
-        let (n, k) = (heads(g), kind(g));
+        let l = &look.board.groups[g];
+        let (n, k) = ((l.women + l.men + l.children) as f64, l.lives_on as usize);
         all[k] += n;
-        if rooms.contains_key(&g) { continue; }
-        let share = if k == LivesOn::Land as usize { 1.0 } else { before[k] as f64 };
-        outside[k] += n * share;
-        roofless += n * share;
+        let none = (l.roofless as f64).min(n);
+        // Farm people camp by their fields, and the others wherever they were.
+        let out = if k == LivesOn::Land as usize { 1.0 } else { before[k] as f64 };
+        outside[k] += none * out;
+        roofless += none * out;
+        let there = rooms.get(&g).map_or(&[][..], |r| r);
+        let in_streets: f64 = there.iter().map(|r| r.1).sum();
+        let farm = l.farm_rooms as f64;
+        // In the lanes of a neighbour, from before their land came to this town.
+        let elsewhere: f64 = look.books.owes(Party::Group(g)).into_iter().filter_map(|d| match look.books.deal(d).terms {
+            Terms::Lease { what: Leased::Rooms { street, rooms }, .. } if look.land.streets.get(street).is_some_and(|s| s.town != id) => Some(rooms as f64),
+            _ => None,
+        }).sum();
+        let sum = in_streets + farm + elsewhere;
+        // Whoever has a roof and no rooms of his own lodges with others who live as he does.
+        if sum <= 0.0 {
+            outside[k] += (n - none) * out;
+            on_farms += (n - none) * out * (k == LivesOn::Land as usize) as u8 as f64;
+            continue;
+        }
+        let a_room = (n - none) / sum;
+        on_farms += farm * a_room;
+        outside[k] += (farm + elsewhere) * a_room;
+        for (v, r) in there {
+            let Some(v) = v else { continue };
+            *lanes.entry(*v).or_default() += r * a_room;
+            outside[k] += r * a_room;
+        }
     }
     let here: Vec<VillageId> = me.villages_of(id).collect();
-    if roofless > 0.0 {
-        let known: f64 = here.iter().map(|v| me.villages[*v].people as f64 + 1.0).sum();
-        for v in &here { *out.entry(*v).or_default() += roofless * (me.villages[*v].people as f64 + 1.0) / known.max(1.0); }
-    }
-    let villages = here.into_iter().map(|v| (v, out.get(&v).copied().unwrap_or(0.0).round() as u32)).collect();
+    let farms = crate::farmsteads::by_village(me, look, id, &here);
+    let known: f64 = farms.values().sum();
+    // Whoever has no roof is where the farms are, and where there are none yet by whatever village is near.
+    let part = |v: &VillageId| if known > 0.0 { farms.get(v).copied().unwrap_or(0.0) / known } else { 1.0 / here.len().max(1) as f64 };
+    let villages = here.iter().map(|v| (*v, [lanes.get(v).copied().unwrap_or(0.0), on_farms * part(v), roofless * part(v)].map(|n| n.round() as u32))).collect();
     let mut shares = before;
-    for k in 0..6 { if all[k] > 0.0 { shares[k] = (outside[k] / all[k]).min(1.0) as f32; } }
+    for k in 0..board::LIVINGS.len() { if all[k] > 0.0 { shares[k] = (outside[k] / all[k]).min(1.0) as f32; } }
     Housed { out: shares, villages }
 }
 
@@ -186,7 +218,7 @@ impl Towns {
         let tract = look.land.tract_at(at)?;
         let key = key_of_village(look.land.tracts[tract].key, at);
         let name = name::name(look.land, at, &|n| self.villages.iter().any(|(_, v)| v.name == n), look.chance.who(key));
-        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }))
+        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0, on_farms: 0, roofless: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }))
     }
 
     /// The village that a new street out in the fields belongs to: the nearest, or one that

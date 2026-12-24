@@ -285,6 +285,23 @@ without = [{ what = "law.old_buildings", to = 0.0 }]
   mark = "chosen"
   source = "Year from memory: the Town and Country Planning Act of 1947. From a hundred years on: what most countries protect is older than living memory."
 
+[[law]]
+key = "own_home"
+wikipedia = "Home-ownership in the United Kingdom"
+
+  [[law.answers]]
+  key = "left_to_lenders"
+  effects = [{ what = "law.home_down", to = 1.0 }, { what = "law.home_years", to = 0.0 }]
+  mark = "worked_out"
+  source = "The law says nothing, and what lenders ask stands."
+
+  [[law.answers]]
+  key = "state_stands_behind"
+  year = 1934
+  effects = [{ what = "law.home_down", to = 0.08 }, { what = "law.home_years", to = 28.0 }]
+  mark = "unchecked"
+  source = "From memory: the Federal Housing Administration of 1934 stood behind loans of 80 and later 93 in 100 of the price of a small house, over twenty to thirty years; Britain lent through its councils from 1899 and 1923."
+
 # ---------------------------------------------------------------- children and schools
 
 [[law]]

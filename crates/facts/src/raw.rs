@@ -712,6 +712,11 @@ pub struct Build {
     pub leaks_warmth: f64,
     /// It is put into walls that stand, and has none of its own.
     pub within: bool,
+    /// A family can put it up by itself, out of what lies on its ground. What of it is made in a shop
+    /// (a pane, some nails) it buys, or does without.
+    pub own_hands: bool,
+    /// Nobody builds it for others to live in: whoever wants one makes it himself.
+    pub for_oneself: bool,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
