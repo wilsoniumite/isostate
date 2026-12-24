@@ -330,6 +330,16 @@ pub(crate) fn sweep(look: &Look, common: &Common) -> (Arc<Table<TractId, Reachin
         let [brought, walk] = each[town.index()].map(|x| x * live);
         Some((town, [line.carts as f64 / year, brought, walk]))
     };
-    let (reach, carted) = look.ways.reaching(look.land, &towns, &common.rates, look.facts, &sends);
+    // Whoever sells his own corn goes with it, in his own cart, and has to be home again. By the sack no
+    // skipper takes it for less than that cart; what goes by the shipload is a merchant's.
+    let kinds = look.facts.way_kinds.rows();
+    let cart = kinds.iter().zip(common.rates.by_kind.rows()).filter(|(k, _)| k.worn && k.medium == Medium::Road).map(|(_, r)| *r).filter(|r| r.tonne_km < NO_WAY).min_by(|a, b| a.tonne_km.total_cmp(&b.tonne_km));
+    let mut rates = common.rates.clone();
+    if let Some(cart) = cart {
+        for (r, k) in rates.by_kind.rows_mut().iter_mut().zip(kinds) {
+            if matches!(k.medium, Medium::Sea | Medium::River | Medium::Canal) { (r.tonne_km, r.tonne_load) = (r.tonne_km.max(cart.tonne_km), r.tonne_load.max(cart.tonne_load)); }
+        }
+    }
+    let (reach, carted) = look.ways.reaching(look.land, &towns, &rates, look.facts, &sends);
     (Arc::new(reach), carted)
 }

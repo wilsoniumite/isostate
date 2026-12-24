@@ -23,7 +23,7 @@ pub enum Says {
     Begins,
     /// He sells some there already, and would send more from when he next looks round.
     Grows,
-    /// He has three better things to begin.
+    /// He has better things to begin, as many as he can see to in a month.
     Busy,
     /// He has as much there, or on the road, as he sells there in some weeks.
     ShelfFull,
@@ -139,12 +139,18 @@ impl Trade {
         let mut out = Vec::new();
         let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
         let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
+        // What each would take in hand if it looked round today.
+        let will: Vec<Vec<(GoodId, TownId, TownId)>> = self.houses.iter().map(|h| h.will_take(look, &self.common)).collect();
         for good in look.facts.goods.ids().filter(|g| self.common.deals_in(*g)) {
             for &from in &towns {
                 for to in neighbours(&self.common, look, from) {
                     let Some(mut b) = between(look, &self.common, &usual, good, from, to) else { continue };
                     if b.left <= least * b.there { continue; }
-                    b.says = self.houses.iter().filter(|h| h.gone.is_none()).filter_map(|h| h.says(look, &self.common, &b)).collect();
+                    b.says = self.houses.iter().zip(&will).filter(|(h, _)| h.gone.is_none()).filter_map(|(h, will)| {
+                        let mut s = h.says(look, &self.common, &b)?;
+                        if matches!(s.2, Says::Begins | Says::Grows) && !will.contains(&(b.good, b.from, b.to)) { s.2 = Says::Busy; }
+                        Some(s)
+                    }).collect();
                     out.push(b);
                 }
             }
@@ -213,6 +219,13 @@ fn between(look: &Look, common: &Common, usual: &Habit, good: GoodId, from: Town
 }
 
 impl House {
+    fn will_take(&self, look: &Look, common: &Common) -> Vec<(GoodId, TownId, TownId)> {
+        if self.gone.is_some() { return Vec::new(); }
+        let mut found = self.finds(look, common, &neighbours(common, look, self.home()));
+        found.truncate(self.starts(look, common));
+        found.into_iter().map(|g| (g.good, g.from, g.to)).collect()
+    }
+
     /// What this house says to a gap. None if it has no desk in either town.
     fn says(&self, look: &Look, common: &Common, b: &Between) -> Option<(MerchantId, TownId, Says, f64)> {
         let (from, to) = (self.desk_in(b.from), self.desk_in(b.to));

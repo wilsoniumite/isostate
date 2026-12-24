@@ -13,8 +13,8 @@
 //! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
 //! country begins stand for all the merchants of a town in one kind of goods.
 
-use crate::common::{Common, WEEKS_IN_MONTH, alive, goes_for, line, price_of};
-use crate::gaps::Says;
+use crate::common::{Common, WEEKS_IN_MONTH, goes_for, line, price_of};
+use crate::gaps::{Says, neighbours};
 use crate::given::*;
 use crate::house::{Desk, House, Out};
 use crate::sack::{counter, keeping};
@@ -54,33 +54,11 @@ impl House {
     pub fn look_round(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.clear_shelves(look, out);
         let home = self.home();
-        let near: Vec<TownId> = common.legs.get(home).map_or(Vec::new(), |l| {
-            let mut t: Vec<TownId> = l.iter().map(|l| TownId(l.to)).filter(|t| alive(look, *t)).collect();
-            t.sort();
-            t.dedup();
-            t
-        });
-        let mut found: Vec<Gap> = Vec::new();
-        for f in self.families.clone() {
-            let Some(family) = common.families.get(f as usize) else { continue };
-            for &good in &family.goods {
-                if !common.stirs[good] || common.is_forbidden(home, good) {
-                    continue;
-                }
-                self.keep_for_season(look, common, good, out);
-                let ware = look.facts.ware(Ware::Good(good));
-                let here = line(look, home, ware);
-                for &there in &near {
-                    if common.is_forbidden(there, good) {
-                        continue;
-                    }
-                    let away = line(look, there, ware);
-                    found.extend(self.gap(look, common, good, home, &here, there, &away).ok());
-                    found.extend(self.gap(look, common, good, there, &away, home, &here).ok());
-                }
-            }
+        let near = neighbours(common, look, home);
+        for good in self.trades_in(common) {
+            if common.stirs[good] && !common.is_forbidden(home, good) { self.keep_for_season(look, common, good, out); }
         }
-        found.sort_by(|a, b| b.gains.total_cmp(&a.gains).then((a.good, a.from, a.to).cmp(&(b.good, b.from, b.to))));
+        let mut found = self.finds(look, common, &near);
         found.truncate(self.starts(look, common));
         // The best of them first, each with a part of what there is to lay out.
         let mut coin = self.lays_out(look);
@@ -88,6 +66,32 @@ impl House {
             coin -= self.begin(c, coin / look.given(&STARTS).max(1.0), look, common, out);
         }
         self.try_something(look, common, &near, out);
+    }
+
+    /// The goods it knows about.
+    fn trades_in(&self, common: &Common) -> Vec<GoodId> { self.families.iter().filter_map(|f| common.families.get(*f as usize)).flat_map(|f| f.goods.iter().copied()).collect() }
+
+    /// Every gap between home and one of the towns near by that would pay it, the best first.
+    pub fn finds(&self, look: &Look, common: &Common, near: &[TownId]) -> Vec<Gap> {
+        let home = self.home();
+        let mut found: Vec<Gap> = Vec::new();
+        for good in self.trades_in(common) {
+            if !common.stirs[good] || common.is_forbidden(home, good) {
+                continue;
+            }
+            let ware = look.facts.ware(Ware::Good(good));
+            let here = line(look, home, ware);
+            for &there in near {
+                if common.is_forbidden(there, good) {
+                    continue;
+                }
+                let away = line(look, there, ware);
+                found.extend(self.gap(look, common, good, home, &here, there, &away).ok());
+                found.extend(self.gap(look, common, good, there, &away, home, &here).ok());
+            }
+        }
+        found.sort_by(|a, b| b.gains.total_cmp(&a.gains).then((a.good, a.from, a.to).cmp(&(b.good, b.from, b.to))));
+        found
     }
 
     /// Is a good so much dearer there than here that it pays to carry it, and how much of it? Or what
