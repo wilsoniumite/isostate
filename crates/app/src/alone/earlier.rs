@@ -38,6 +38,7 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
     let early = walk.screens.standing().and_then(|s| s.earlier).ok_or("nobody says what the day is told from")?;
     if early.month != Day::of(1750, Month(3), 30) { return Err(format!("the figures of 15 April are said to be of the month that ends on day {}", early.month.0)); }
     let first = places(&mut walk, town)?;
+    board_and_record(&walk).map_err(|why| format!("as it was written down: {why}"))?;
     walk.settle()?;
     let late = walk.screens.standing().and_then(|s| s.earlier).ok_or("nobody says what the day is told from")?;
     if late.state != late.month { return Err(format!("the month was not lived again: it is still told from day {}, and at first it was from day {}", late.state.0, early.state.0)); }

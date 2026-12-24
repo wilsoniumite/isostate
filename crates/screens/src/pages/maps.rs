@@ -253,9 +253,18 @@ fn with_all(c: &Ctx) -> El<Act> {
     let run = c.run;
     let name = c.st.typed("set.name").to_string();
     let mut beside = vec![(c.w("maps.beside.none"), Act::Compare2(None), run.beside.is_none())];
-    if let Some(d) = run.choice.day.filter(|d| *d != run.day()).or(Some(run.standing.day - 30 * calendar::DAYS_IN_YEAR)).filter(|d| c.record.first().is_some_and(|f| *d > f)) {
-        beside.push((d.year().to_string(), Act::Compare2(Some(d)), run.beside == Some(Beside::Year(d))));
-    }
+    // Looking back, the present lies beside it. Otherwise a day that was picked, or a year so long ago
+    // that much has changed, or the first one there is.
+    let first = c.record.first();
+    let there = |d: &Day| first.is_some_and(|f| *d > f) && (*d - run.day()).abs() > 31;
+    let ago = |years: i32| run.standing.day - years * calendar::DAYS_IN_YEAR;
+    let mut days: Vec<Day> = Vec::new();
+    if run.standing.looking_at.is_some() { days.extend(c.record.last()); }
+    days.extend(run.choice.day.or([30, 10, 3].map(ago).into_iter().find(|d| there(d))).or(first.map(|f| f + 1)));
+    if let Some(Beside::Year(d)) = run.beside { days.insert(0, d); }
+    days.retain(|d| there(d));
+    days.dedup();
+    for d in days.into_iter().take(2) { beside.push((c.month(d), Act::Compare2(Some(d)), run.beside == Some(Beside::Year(d)))); }
     // The good that was chosen before this one.
     let last_good = run.before.iter().rev().filter_map(|b| b.1.good).find(|g| Some(*g) != run.choice.good);
     if let Some(g) = last_good { beside.push((c.thing(Thing::Good(g)), Act::BesideGood(g), run.beside == Some(Beside::Good(g)))); }
@@ -296,7 +305,23 @@ fn pointed(c: &Ctx) -> Option<Spot> {
     c.sight.land.tract_at(at).map(|_| at)
 }
 
+/// Is the pointer beyond the line between two maps, and what lies there?
+fn beyond(c: &Ctx) -> Option<Beside> { c.run.beside.filter(|_| c.st.share(c.st.mouse.at)[0] > c.run.parted) }
+
+/// The views as they lie under the pointer: beyond the line they may be about another good.
+fn views_there(c: &Ctx) -> Vec<Chosen> {
+    let other = match beyond(c) { Some(Beside::Good(g)) => Some(c.facts().find.good_ware[g]), _ => None };
+    c.run.views.iter().map(|v| Chosen { ware: other.filter(|_| v.ware.is_some()).or(v.ware), ..v.clone() }).collect()
+}
+
+/// What is asked of the map under the pointer: of the day and the history that lie there.
 fn asked<'b>(c: &'b Ctx, chosen: &'b Chosen) -> Asked<'b> {
+    let metres_a_point = c.run.camera.now.far / 1000.0;
+    match (beyond(c), c.other()) {
+        (Some(Beside::Year(day)), other) => return Asked { chosen, sight: c.run.sight_beyond().unwrap_or(c.sight), record: c.record, other: other.map(|o| (&*o.sight, &*o.record)), day, metres_a_point },
+        (Some(Beside::History), Some(o)) => return Asked { chosen, sight: &o.sight, record: &o.record, other: Some((c.sight, c.record)), day: c.day().min(o.sight.day), metres_a_point },
+        _ => {}
+    }
     Asked { chosen, sight: c.sight, record: c.record, other: c.other().map(|o| (&*o.sight, &*o.record)), day: c.day(), metres_a_point: c.run.camera.now.far / 1000.0 }
 }
 
@@ -307,8 +332,10 @@ pub(crate) fn pointer(c: &Ctx) -> Option<Place<Act>> {
     // each place where the pointer comes to rest, and not on the way there.
     if c.st.clock - c.st.mouse.still < 0.06 || c.run.camera.now != c.run.camera.to { return None; }
     let at = pointed(c)?;
-    let asked_at = c.run.views.iter().fold(key_of("pointed").and(at.x as u32 as u64).and(at.y as u32 as u64), |k, v| k.and(key_of(&format!("{v:?}")).0)).0;
-    let says = c.run.worked.pointed.get(c.number, asked_at, || c.run.views.iter().filter_map(|v| views::says(&asked(c, v), at)).map(|s| c.say(&s)).collect());
+    let views = views_there(c);
+    let side = beyond(c).map_or(0, |b| key_of(&format!("{b:?}")).0);
+    let asked_at = views.iter().fold(key_of("pointed").and(side).and(at.x as u32 as u64).and(at.y as u32 as u64), |k, v| k.and(key_of(&format!("{v:?}")).0)).0;
+    let says = c.run.worked.pointed.get(c.number, asked_at, || views.iter().filter_map(|v| views::says(&asked(c, v), at)).map(|s| c.say(&s)).collect());
     if says.is_empty() { return None; }
     let k = c.st.settings.text.max(1.0);
     let long = says.iter().map(|s| c.st.ruler.wide(s, TextLook::Small)).fold(0.0, f32::max);
@@ -321,9 +348,11 @@ pub(crate) fn pointer(c: &Ctx) -> Option<Place<Act>> {
 /// The past of the place under the pointer, once it lies still, for the graph.
 pub(crate) fn past_under_pointer(c: &Ctx) -> Option<(String, Figure)> {
     if c.st.clock - c.st.mouse.still < 0.35 { return None; }
+    // The line would be of this history, in which another town may have that number.
+    if beyond(c) == Some(Beside::History) { return None; }
     let at = pointed(c)?;
-    let v = c.run.views.first()?;
-    let (figure, _) = views::under(&asked(c, v), at)?;
+    let views = views_there(c);
+    let (figure, _) = views::under(&asked(c, views.first()?), at)?;
     let name = match figure.at { record::At::Town(t) | record::At::TownWare(t, _) => c.thing(Thing::Town(t)), _ => c.w("graph.here") };
     Some((name, figure))
 }

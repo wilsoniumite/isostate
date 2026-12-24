@@ -250,6 +250,8 @@ impl Past<'_> {
         };
         if there || self.in_vain == Some(month) || self.inside.end_of(id).is_none_or(|last| end > last) { return Next::Nothing; }
         let Some(history) = self.inside.history(id) else { return Next::Nothing };
+        // The played history is on its way through years of its own, and somebody waits for that.
+        if lock(&self.inside.heading).is_some() { return Next::Rest(REST); }
         // One that is nearly there goes on at once.
         let near = self.is_on_the_way(&history, end) && self.again.as_ref().is_some_and(|a| end - a.lived <= A_MONTH);
         let rested = self.since.elapsed();

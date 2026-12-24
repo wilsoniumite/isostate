@@ -400,6 +400,9 @@ impl Running {
 
     // ---------------------------------------------------------------- maps
 
+    /// The region that lies beyond the line, where that is another year.
+    pub fn sight_beyond(&self) -> Option<&Sight> { self.beyond_year.as_ref().map(|b| &*b.1) }
+
     /// The region in another year for the map beyond the line: the present with everything put back
     /// that is written down of that year. It takes a moment, and until then nothing lies there that
     /// would be of another day.
