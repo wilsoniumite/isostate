@@ -51,6 +51,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
     Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
+    Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
@@ -688,6 +689,36 @@ fn a_tram() -> Result<String, String> {
 
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
 /// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
+/// A cold corner of the same planet, with a river that carries boats.
+const COLD: (f64, f64) = (50.0, 80.0);
+
+fn a_frost() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    setup.region = Region::rectangle(planet::LatLon { lat: COLD.0, lon: COLD.1 }, SMALL.0, SMALL.1);
+    let mut world = begun(&setup)?;
+    let waters = |w: &World, shut: bool| w.ways().links.iter().filter(|(_, l)| l.closed.is_none() && l.water.is_some_and(|w| (w.today == 0) == shut)).count();
+    let (mut most, mut round, mut dear) = (0, 0, 0);
+    for month in 0..8 {
+        live(&mut world, 30, &setup)?;
+        let (board, ways) = (world.board(), world.ways());
+        // Nobody sends anything over ice, a week after it came.
+        let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).collect();
+        for (a, b) in towns.iter().flat_map(|a| towns.iter().map(move |b| (*a, *b))) {
+            let Some(route) = board.load_goes(a, b) else { continue };
+            if route.links.iter().any(|(l, _)| ways.links[*l].water.is_some_and(|w| w.shut.is_some_and(|d| world.today() - d > 7))) { return Err(format!("on {} the way from {} to {} leads over ice", written(world.today()), board.towns[a].name, board.towns[b].name)); }
+        }
+        most = most.max(waters(&world, true));
+        round = round.max(board.detours.rows().iter().map(|d| d.loads.len()).sum::<usize>());
+        dear = dear.max(board.ahead.len());
+        if month > 2 && waters(&world, true) == 0 {
+            if most == 0 { return Err("nothing froze in a cold country".to_string()); }
+            if round == 0 { return Err(format!("{most} waters froze, and everybody went as ever")); }
+            return Ok(format!("{most} waters shut, {round} ways from town to town that were not the usual ones, {dear} goods dear in some months; open again by {}", written(world.today())));
+        }
+    }
+    Err(format!("{} waters are still under ice on {}", waters(&world, true), written(world.today())))
+}
+
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
     for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.2), ("cost::given::HOUSE_WET", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }

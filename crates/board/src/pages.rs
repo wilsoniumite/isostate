@@ -78,6 +78,8 @@ pub struct Board {
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
+    /// Centimetres of ice on each stretch of river. By [`ReachId`], by `fields`.
+    pub ice: Vec<f32>,
     /// Rivers that stand over their banks, and those that did until this week. By `fields`.
     pub floods: Vec<FloodLine>,
     /// Walls along rivers, and lakes that keep water for the fields below, by `building`.

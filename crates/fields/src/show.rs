@@ -30,6 +30,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     }
     held::post(f, board);
     board.floods.clone_from(&f.floods);
+    board.ice = f.river_frost.iter().map(|c| c.map_or(0.0, |c| c.0.min(0.0).abs())).collect();
     board.thirst = crate::rivers::thirst(f, night.givens);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());

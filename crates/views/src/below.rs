@@ -40,7 +40,9 @@ pub(crate) fn rivers(asked: &Asked) -> Laid {
         .collect();
     // Where boats go lies over it, darker the more of their load they can carry now.
     let shades = Shades::new(Inks::Amount(1), (0.0, 1.0), false);
-    let boats = |l: &ways::Link| l.boats[month] as f32 / 255.0;
+    // What they can load today, with the ice of this winter; on another day what they usually can.
+    let today = asked.day == sight.day;
+    let boats = |l: &ways::Link| l.water.filter(|_| today).map_or(l.boats[month], |w| w.today) as f32 / 255.0;
     for (id, l) in sight.ways.links.iter() {
         if l.closed.is_some_and(|c| c <= asked.day) || l.opened > asked.day { continue; }
         if sight.facts.way_kinds.get(l.kind).is_none_or(|k| k.medium != Medium::River) { continue; }

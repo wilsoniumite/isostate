@@ -40,6 +40,9 @@ fn snow(sight: &Sight, id: TractId, t: &Tract, when: When) -> f32 {
     ((1.0 - warm) / 4.5).clamp(0.0, 1.0) * (wet / 25.0).clamp(0.0, 1.0)
 }
 
+/// So much ice is seen from afar, though a boat may still break it.
+const WHITE_CM: f32 = 2.0;
+
 /// How bleached the grass is, 0 to 1: rain of the last weeks beside what the sun takes.
 fn drought(t: &Tract, when: When) -> f32 {
     let month = when.season * 12.0;
@@ -75,7 +78,11 @@ fn plain(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
         Cloth::Plain(ink) => ink,
         Cloth::Plough { .. } | Cloth::Meadow { .. } => GroundInk::Meadow,
         Cloth::River { reach, tract } => match sight.land.reaches.get(reach) {
-            Some(r) if frozen(warmth(tract), r.wide_m, false) => GroundInk::Ice,
+            // The ice that stops the boats, on its own day; in a season held still, what a usual year has.
+            Some(r) if match sight.board.ice.get(reach.index()).filter(|_| is_today(sight, when)) {
+                Some(cm) => *cm >= WHITE_CM,
+                None => frozen(warmth(tract), r.wide_m, false),
+            } => GroundInk::Ice,
             Some(r) if dry(r, when.season * 12.0) => GroundInk::Sand,
             _ => GroundInk::River,
         },

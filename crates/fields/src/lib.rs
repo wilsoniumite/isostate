@@ -142,8 +142,9 @@ pub struct Fields {
     /// days together; and which of them stand over their banks.
     #[serde(default)]
     pub(crate) runs: Vec<f32>,
-    /// How cold the water is on which boats go, by link.
+    /// How cold the water is on which boats go, by link, and that of every river, by reach.
     pub(crate) frost: Vec<Option<ways::Cold>>,
+    pub(crate) river_frost: Vec<Option<ways::Cold>>,
     /// By tract: hectares and pounds a year that are lost for want of water in summer.
     #[serde(default)]
     pub(crate) thirst: std::collections::BTreeMap<u32, (f32, f32)>,

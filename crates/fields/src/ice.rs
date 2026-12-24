@@ -16,16 +16,17 @@ use board::{Look, Tray};
 use rayon::prelude::*;
 use ways::{Cold, Link, WayAct, Water};
 
-/// Where the frost of a stretch of water is told by the sky: the tract at its middle, and for a lane
-/// from shore to shore the colder of its two ends, where it is shallow.
-fn under(look: &Look, lay: &Lay, l: &Link, w: &Water) -> u32 {
+/// Where the frost of a lake, a canal or a lane at sea is told by the sky: the tract at its middle, and for
+/// a lane from shore to shore the colder of its two ends, where it is shallow.
+fn under(look: &Look, lay: &Lay, l: &Link) -> u32 {
     let line = &l.line.0;
-    let over = |line: &[Spot]| ways::sky_over(look.land, line).map(|t| t.0).filter(|t| (*t as usize) < lay.place.len());
+    let over = |line: &[Spot]| tract_over(look, lay, line);
     let ends = [line.first(), line.last()].into_iter().flatten().filter_map(|s| over(&[*s]));
     let colder = |a: &u32, b: &u32| lay.place[*a as usize].coldest.total_cmp(&lay.place[*b as usize].coldest).then(a.cmp(b));
-    let ends = if w.reach.is_some() { None } else { ends.min_by(colder) };
-    ends.or_else(|| over(line)).unwrap_or(u32::MAX)
+    ends.min_by(colder).or_else(|| over(line)).unwrap_or(u32::MAX)
 }
+
+fn tract_over(look: &Look, lay: &Lay, line: &[Spot]) -> Option<u32> { ways::sky_over(look.land, line).map(|t| t.0).filter(|t| (*t as usize) < lay.place.len()) }
 
 /// How much warmer or colder than its month a week is over each district.
 fn spells(look: &Look, districts: usize) -> Vec<f64> {
@@ -38,14 +39,30 @@ fn spells(look: &Look, districts: usize) -> Vec<f64> {
 /// After the rivers have run for the day.
 pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let links = look.ways.links.rows();
+    let reaches = look.land.reaches.rows();
+    if f.lay.river_sky.len() != reaches.len() {
+        f.lay.river_sky = reaches.par_iter().map(|r| tract_over(look, &f.lay, &r.line.0).unwrap_or(u32::MAX)).collect();
+    }
     for (i, l) in links.iter().enumerate().skip(f.lay.waters_to) {
-        if let Some(w) = &l.water { let at = under(look, &f.lay, l, w); f.lay.boats_on.push((i as u32, at)); }
+        if l.water.is_some() { let at = under(look, &f.lay, l); f.lay.boats_on.push((i as u32, at)); }
     }
     f.lay.waters_to = links.len();
     f.frost.resize(links.len(), None);
+    f.river_frost.resize(reaches.len(), None);
     let today = sky::Today::of(look.day);
     let spells = spells(look, f.lay.skies.len());
-    let (lay, runs, frost, drains) = (&f.lay, &f.runs, &f.frost, &f.lay.drains);
+    let (lay, runs, drains) = (&f.lay, &f.runs, &f.lay.drains);
+    let after = |tract: u32, was: Option<Cold>, deep_m: f64, salt: bool| -> Cold {
+        let k = tract as usize;
+        let Some(p) = lay.place.get(k) else { return Cold(1.0) };
+        let spell = maths::lerp(spells[p.under[0] as usize], spells[p.under[1] as usize], p.mix as f64);
+        let air = (today.of_month(&lay.warmth[k]) + today.over(&lay.sky, p).1) as f64 + spell;
+        // Whoever comes to a water in the middle of a winter finds what the usual weeks before have left.
+        was.unwrap_or_else(|| usual_until(look.day, &lay.warmth[k], deep_m, salt)).after(air, deep_m, salt)
+    };
+    // Every river, also where no boat goes: somebody looks at them.
+    f.river_frost.par_iter_mut().with_min_len(256).enumerate().for_each(|(i, cold)| *cold = Some(after(lay.river_sky[i], *cold, reaches[i].deep_m as f64, reaches[i].salt)));
+    let (river_frost, frost) = (&f.river_frost, &f.frost);
     let new: Vec<(u32, Cold, u8)> = lay
         .boats_on
         .par_iter()
@@ -53,16 +70,9 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
         .filter_map(|(i, tract)| {
             let l = &links[*i as usize];
             let w = l.water.as_ref().filter(|_| l.closed.is_none())?;
-            let k = *tract as usize;
-            if *tract == u32::MAX { return None; }
-            let p = &lay.place[k];
-            let spell = maths::lerp(spells[p.under[0] as usize], spells[p.under[1] as usize], p.mix as f64);
-            let air = (today.of_month(&lay.warmth[k]) + today.over(&lay.sky, p).1) as f64 + spell;
-            // Whoever comes to a water in the middle of a winter finds what the usual weeks before have left.
-            let was = frost[*i as usize].unwrap_or_else(|| usual_until(look.day, &lay.warmth[k], w));
-            let cold = was.after(air, w.deep_m as f64, w.salt);
-            let river = w.reach.and_then(|id| Some((look.land.reaches.get(id)?, id.index(), *runs.get(id.index())?)));
-            let loads = river.map_or(255, |(r, at, runs)| Water::loads_at(r, drains.flow(r, at, runs, &today)));
+            let river = w.reach.and_then(|id| Some((reaches.get(id.index())?, id.index())));
+            let cold = river.and_then(|r| river_frost[r.1]).unwrap_or_else(|| after(*tract, frost[*i as usize], w.deep_m as f64, w.salt));
+            let loads = river.map_or(255, |(r, at)| Water::loads_at(r, drains.flow(r, at, runs.get(at).copied().unwrap_or(1.0), &today)));
             Some((*i, cold, if cold.stops() { 0 } else { loads.max(1) }))
         })
         .collect();
@@ -78,9 +88,9 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
 }
 
 /// How cold the water is on a day of a usual year.
-fn usual_until(day: Day, warmth_c: &[f32; 12], w: &Water) -> Cold {
+fn usual_until(day: Day, warmth_c: &[f32; 12], deep_m: f64, salt: bool) -> Cold {
     const BEFORE: i32 = 240;
     let mut cold = Cold(warmth_c.iter().copied().fold(0.0, f32::max));
-    for d in (1..=BEFORE).rev() { cold = cold.after(sky::Today::of(day - d).of_month(warmth_c) as f64, w.deep_m as f64, w.salt); }
+    for d in (1..=BEFORE).rev() { cold = cold.after(sky::Today::of(day - d).of_month(warmth_c) as f64, deep_m, salt); }
     cold
 }
