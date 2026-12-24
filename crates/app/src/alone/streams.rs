@@ -105,6 +105,23 @@ pub(super) fn of_hands(world: &World) {
     hands(world, &heads);
 }
 
+/// What goes from town to town, in pounds a head and year at the first prices of the town that it comes to: in the plan, and
+/// in the last month as the merchants' books have it.
+pub(super) fn between(world: &World, setup: &Setup, first: &[Vec<f64>]) {
+    let facts = &setup.facts;
+    let heads: f64 = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).sum();
+    let price = |t: usize, g: GoodId| first.get(t).map_or(0.0, |p| p[facts.ware(Ware::Good(g)).index()]);
+    let mut rows: BTreeMap<GoodId, [f64; 2]> = BTreeMap::new();
+    for (t, y) in world.planned().iter().enumerate() {
+        for (g, _, much) in &y.comes { rows.entry(*g).or_default()[0] += much * price(t, *g) / heads; }
+    }
+    for f in &world.board().flows { rows.entry(f.good).or_default()[1] += f.a_month.to_f64() * 12.0 * price(f.to.index(), f.good) / heads; }
+    let mut rows: Vec<(GoodId, [f64; 2])> = rows.into_iter().collect();
+    rows.sort_by(|a, b| b.1[0].max(b.1[1]).total_cmp(&a.1[0].max(a.1[1])).then(a.0.cmp(&b.0)));
+    let sum = |n: usize| rows.iter().map(|r| r.1[n]).sum::<f64>();
+    println!("  from town to town, pounds a head and year, plan>now: {:.2}>{:.2}; {}", sum(0), sum(1), rows.iter().take(30).map(|(g, [a, b])| format!("{} {a:.2}>{b:.2}", facts.goods[*g].name)).collect::<Vec<_>>().join("; "));
+}
+
 /// What those who live in one way or another pay for, in pounds a head and year: in the plan at the first prices,
 /// and in the last month at those of the time. Those who live from the land are left out, since the board enters
 /// what their farms buy with what they buy themselves.

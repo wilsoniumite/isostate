@@ -65,6 +65,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if streams {
             super::streams::of_hands(&world);
             super::streams::purses(&world, &setup, &first.price);
+            super::streams::between(&world, &setup, &first.price);
             super::streams::houses(&world, &setup, &first.price);
         }
         if streams && day > told { super::streams::tell(&mut world, &setup, &first.price, f64::from(day - told), all); }
@@ -85,7 +86,7 @@ impl First {
 }
 
 #[derive(Default)]
-struct Hands { heads: f64, work: f64, looking: f64, open: f64, offered: f64, ratio: (f64, f64) }
+struct Hands { heads: f64, work: f64, looking: f64, open: f64, offered: f64, ratio: (f64, f64), coin: f64 }
 
 fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     let (board, facts) = (world.board(), &setup.facts);
@@ -97,6 +98,7 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
         row.heads += f64::from(g.women + g.men + g.children);
         row.work += f64::from(g.at_work);
         row.looking += f64::from(g.looking);
+        row.coin += g.coin.to_f64();
     }
     for (id, t) in facts.trades.iter() {
         let ware = facts.ware(Ware::Hours(id));
@@ -115,12 +117,12 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     let sum = |f: fn(&Hands) -> f64| trades.values().map(f).sum::<f64>();
     let (heads, work, looking, open) = (sum(|r| r.heads), sum(|r| r.work), sum(|r| r.looking), sum(|r| r.open));
     println!("\n{}  {} people; at work {}, looking {} ({:.0} in 100); posts open {}", written(world.today()), n(heads), n(work), n(looking), 100.0 * looking / (work + looking).max(1.0), n(open));
-    println!("  {:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  wage x", "lives by", "heads", "at work", "looking", "open", "offered");
+    println!("  {:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  wage x   pounds a head in the purse", "lives by", "heads", "at work", "looking", "open", "offered");
     let mut rows: Vec<_> = trades.iter().filter(|r| r.1.heads > 0.0 || r.1.open > 0.5).collect();
     rows.sort_by(|a, b| (b.1.looking + b.1.open).total_cmp(&(a.1.looking + a.1.open)).then(a.0.cmp(b.0)));
     for (name, r) in rows.iter().take(if all { usize::MAX } else { 32 }) {
         let wage = if r.ratio.1 > 0.0 { format!("{:.2}", maths::exp(r.ratio.0 / r.ratio.1)) } else { "-".to_string() };
-        println!("  {name:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  {wage}", n(r.heads), n(r.work), n(r.looking), n(r.open), n(r.offered));
+        println!("  {name:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  {wage:<7}  {:.2}", n(r.heads), n(r.work), n(r.looking), n(r.open), n(r.offered), r.coin / r.heads.max(1.0));
     }
 
     // Works: which stand still or nearly so, by what they make.

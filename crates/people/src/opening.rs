@@ -338,9 +338,14 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
         .collect();
     open.sort_by(|a, b| b.hours.total_cmp(&a.hours).then(a.recipe.cmp(&b.recipe)));
     let mut groups = std::mem::take(&mut town.groups);
-    // Hours a week that each has for it: as many as the plan gives him, and those that he would rather rest
-    // stay his own. A landlord's wife does not spin for a weaver.
-    let mut spare: Vec<f64> = groups.iter().map(|g| year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.bench * g.heads() as f64 / weeks)).collect();
+    // Hours a week that each has for it: that part of all its hours which the plan gives to those who live like it, and
+    // what they would rather rest stays their own. By heads a family with many small children would have had more to do
+    // there than hours in the day. A landlord's wife does not spin for a weaver.
+    let part = |g: &Group| {
+        let Some(h) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map(|f| f.hours) else { return 0.0 };
+        h.bench / (h.land + h.hire + h.bench + h.left).max(1e-9)
+    };
+    let mut spare: Vec<f64> = groups.iter().map(|g| part(g) * (g.able.own + g.able.other + g.able.kitchen) as f64 * cost::WORK_DAYS / weeks).collect();
     let slow = |g: &Group, w: &AtHome| making::hours_of(ctx, g, w.recipe).map(|h| h / w.practised);
     // Sits down for no more than so many hours of practised hands.
     let sit = |n: usize, w: &mut AtHome, most: f64, groups: &mut [Group], spare: &mut [f64]| -> bool {
