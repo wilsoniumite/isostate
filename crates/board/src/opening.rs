@@ -191,6 +191,8 @@ pub struct YearAsks<'a> {
 pub struct TownYear {
     /// Who lives how, and on what.
     pub folk: Vec<FolkYear>,
+    /// Nobody has lived here before: everybody has brought what a first year takes.
+    pub new_land: bool,
     /// What is made by whom.
     pub work: Vec<WorkYear>,
     /// By [`TradeId`]: hours that are wanted here in a year, hours for hire of those who live by

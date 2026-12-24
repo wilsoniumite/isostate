@@ -159,9 +159,13 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
         // What it lives on until it has seen a few weeks of its own.
         for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (if kind.lives == LivesOn::Property { RENTS } else { SHARES }, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
         g.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
-        g.fed_first = true;
+        let new_land = year.new_land;
+        g.fed_first = new_land;
+        // No two larders are equally full, or everybody would be back at the market in the same week.
+        let differ = ctx.given(&LARDERS_DIFFER);
+        let full = ctx.look.chance.who(key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
         g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
-        g.given.extend(laid_in(&ctx.look, ctx.kit, &way.folk.uses).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()));
+        g.given.extend(laid_in(&ctx.look, ctx.kit, &way.folk.uses, new_land).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
         let ago = |why: &str, every: f64| ctx.day - (ctx.look.chance.who(key).why(why).unit() * every) as i32;
         g.counted = ago("first count", ctx.given(&COUNTS_DAYS));
@@ -361,17 +365,18 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     out
 }
 
-/// What lies in the house on the first day of what is used up and is no food, by what is used in a
-/// year: the woodpile for the rest of the winter, and of soap, candles and shoes what a household
-/// lays in at other times.
-pub(crate) fn laid_in(look: &Look, kit: &Kit, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
+/// What lies in the house on the first day of what is used up, by what is used in a year: as many weeks
+/// of flour, wood, soap and candles as a household lays in at other times, for it has gone to market last
+/// week as well. If every larder were full to the spring nobody would buy corn all winter, and it would
+/// be worth nothing by February. What is eaten within days is bought when it is wanted. Those who begin
+/// on new land have their food with them ([`larder`]).
+pub(crate) fn laid_in(look: &Look, kit: &Kit, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, f64)> {
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
     let one = |(good, a_year): &(GoodId, f64)| {
         let k = &kit.goods[kit.place(*good)?];
-        let serves = |w: Option<usize>| w.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
-        if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || serves(kit.food) { return None; }
-        let lies = if serves(kit.warmth) { look.given(&FIRST_FOOD_WEEKS) } else { look.given(&LARDER_WEEKS) };
-        Some((*good, a_year * lies / weeks))
+        let food = kit.food.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
+        if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || food && new_land { return None; }
+        Some((*good, a_year * look.given(&LARDER_WEEKS) / weeks))
     };
     uses.iter().filter_map(one).collect()
 }

@@ -13,7 +13,7 @@ use crate::shelf::cube;
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
-use board::{Basket, HandHours, Households, LivesOn, Look, Opening};
+use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start};
 
 /// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
 const HEADS_A_HOME: f64 = 3.2;
@@ -25,6 +25,8 @@ pub struct Folk {
     kit: Kit,
     ages: Ages,
     towns: Vec<Town>,
+    /// Nobody has lived there before, and everybody has brought food for the first winter.
+    new_land: bool,
 }
 
 impl Folk {
@@ -47,7 +49,7 @@ impl Folk {
                 })
                 .collect()
         };
-        Folk { kit, ages, towns }
+        Folk { kit, ages, towns, new_land: opening.beginning.start == Start::NewLand }
     }
 
     /// A crowd of people of all ages who live in one way, with their children.
@@ -193,11 +195,12 @@ impl Households for Folk {
     }
     fn at_a_bench(&self, recipe: RecipeId) -> bool { self.kit.crafts.binary_search(&recipe).is_ok() }
     fn larder(&self, look: &Look, town: TownId) -> Vec<(GoodId, f64)> {
+        if !self.new_land { return Vec::new(); }
         // A head eats somewhat less than a grown one: there are many children.
         const EATS: f64 = 0.8;
         opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, look.given(&FIRST_FOOD_WEEKS)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
     }
-    fn laid_in(&self, look: &Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, uses) }
+    fn laid_in(&self, look: &Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, uses, self.new_land) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {
         // Landlords everywhere, masters where there is a town to sell in.

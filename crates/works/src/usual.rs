@@ -114,6 +114,7 @@ struct Plan<'a> {
     wages: Vec<f64>,
     common: Option<TradeId>,
     field: Option<TradeId>,
+    new_land: bool,
 
     /// What is found out.
     y: &'a mut OldYear,
@@ -264,6 +265,7 @@ impl<'a> Plan<'a> {
             wages: facts.trades.ids().map(|k| cost::wage(look, TownId(0), k)).collect(),
             common: facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|(id, _)| id),
             field: facts.trade(FIELD),
+            new_land: opening.beginning.start == board::Start::NewLand,
             y,
         }
     }
@@ -725,6 +727,7 @@ impl<'a> Plan<'a> {
                 let mut larder = self.asks.folk.larder(self.look, id);
                 for f in &folk { for (g, n) in self.asks.folk.laid_in(self.look, &f.uses) { put(&mut larder, g, n * f.share); } }
                 TownYear {
+                    new_land: self.new_land,
                     folk,
                     work,
                     wanted,
