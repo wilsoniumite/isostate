@@ -44,12 +44,19 @@ pub(crate) fn look(r: &mut Record, s: &Sight) {
 /// What comes to be on new land is the first of its kind there, and is told as such.
 pub(crate) fn of_old(r: &mut Record, s: &Sight) {
     let mut had: Vec<(What, u64)> = Vec::new();
-    had.extend(s.ways.links.iter().filter(|(_, l)| l.opened <= Day::FIRST).map(|(_, l)| (What::WayOpened, l.kind.0 as u64)));
-    for (_, c) in s.board.councils.iter() { had.extend(c.public.iter().filter(|p| i32::from(p.2) < calendar::FIRST_YEAR).map(|p| (What::PublicOpened, p.0.0 as u64))); }
-    for w in s.board.works.rows().iter().filter(|w| w.since <= Day::FIRST && w.lode.is_some()) {
+    // The first page may be that of the first evening, or of the end of the first month.
+    let first = Day::of_month_count(s.day.month_count());
+    had.extend(s.ways.links.iter().filter(|(_, l)| l.opened <= first).map(|(_, l)| (What::WayOpened, l.kind.0 as u64)));
+    for (_, c) in s.board.councils.iter() { had.extend(c.public.iter().filter(|p| i32::from(p.2) < first.year()).map(|p| (What::PublicOpened, p.0.0 as u64))); }
+    for w in s.board.works.rows().iter().filter(|w| w.since <= first && w.lode.is_some()) {
         had.extend(w.makes.iter().filter_map(|o| s.facts.recipes.get(o.recipe)).map(|x| (What::MineSunk, x.main().0 as u64)));
     }
-    had.extend(s.facts.goods.ids().filter(|g| s.board.of_old(&s.facts, *g)).map(|g| (What::GoodFirst, g.0 as u64)));
+    // A thing is of old if one of the towns that stood long before knew all that a way of making it takes,
+    // though nobody may have made any on that day.
+    let old: Vec<TownId> = s.board.towns.iter().filter(|(t, l)| l.founded < first - DAYS_IN_YEAR && t.index() < s.board.known.rows()).map(|t| t.0).collect();
+    let could = |t: TownId, r: &facts::Recipe| r.knows.iter().all(|i| { let k = &s.board.known[(t, *i)]; k.skill > 0.0 && k.since < first });
+    let of_old = |g: GoodId| s.facts.find.made_by.get(g).is_some_and(|all| all.iter().filter_map(|r| s.facts.recipes.get(*r)).any(|r| old.iter().any(|t| could(*t, r))));
+    had.extend(s.facts.goods.ids().filter(|g| of_old(*g)).map(|g| (What::GoodFirst, g.0 as u64)));
     had.sort_unstable();
     had.dedup();
     r.told.of_old(had);

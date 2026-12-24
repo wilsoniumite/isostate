@@ -20,6 +20,8 @@
 //!
 //! | File | Holds |
 //! |---|---|
+//! | `laid` | the ways that such a country has laid since |
+//! | `between` | what came about before a game that opens later than the calendar begins |
 //! | `begin` | cutting a region, opening the parts, the years before the first day |
 //! | `standing` | the bargains that an old country opens with: whose hands work for whom |
 //! | `day` | the order above, and nothing else |
@@ -72,6 +74,7 @@ macro_rules! look {
 mod acts;
 pub mod almanac;
 mod begin;
+mod between;
 mod cards;
 mod check;
 mod day;
@@ -84,6 +87,7 @@ mod given;
 mod hands;
 mod joined;
 mod kept;
+mod laid;
 mod leavings;
 mod market_day;
 mod paid;

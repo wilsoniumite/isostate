@@ -33,12 +33,12 @@ pub(crate) fn by_the_year(look: &Look, bill: f64) -> f64 {
 }
 
 /// What something costs to build, of the materials that a public body would choose.
-fn bill(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<cost::Bill> {
+pub(crate) fn bill(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<cost::Bill> {
     cost::build_by(look, town, build, size, look.given(&cost::PUBLIC_WAITS))
 }
 
 /// Pounds a year for the crew of a house of this size.
-fn crew_cost(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
+pub(crate) fn crew_cost(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
     let hours = look.facts.builds[build].crew.iter();
     hours.map(|h| h.hours * facts::Grows::Skin.at(size) * cost::wage(look, town, h.trade)).sum()
 }

@@ -43,6 +43,7 @@
 
 mod about;
 mod buying;
+mod cohorts;
 mod couples;
 mod cures;
 mod dying;
@@ -81,6 +82,7 @@ use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing
 use books::{BookAct, BookDone, Why};
 use facts::Ware;
 use frontier::Survey;
+pub use cohorts::{Cohorts, Times};
 pub use given::GIVENS;
 use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use kit::Kit;
@@ -371,8 +373,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     }
                     if bench.trial && bench.steps.first().is_some_and(|s| s.gives[0].0 == good) {
                         bench.trial = false;
-                        // What old towns have always known how to make is no first.
-                        if !look.board.of_old(look.facts, good) { tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t)); }
+                        tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t));
                     }
                 }
                 // Rooms and ground are let by the month; loans are the bank's affair.

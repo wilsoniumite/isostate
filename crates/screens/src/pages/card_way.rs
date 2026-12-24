@@ -57,7 +57,7 @@ fn works(c: &Ctx, t: &Through) -> Vec<Work> {
     let mut out: Vec<Work> = Vec::new();
     for (link, _) in &t.run {
         let Some(l) = links.get(*link) else { continue };
-        let days = l.was.iter().map(|w| w.0).chain([l.opened]).filter(|d| *d > Day::FIRST);
+        let days = l.was.iter().map(|w| w.0).chain([l.opened]).filter(|d| *d > c.run.game.beginning.first_day());
         let mut told: Vec<&board::Happening> = so_far.about(Thing::Link(*link));
         for day in days { told.extend(so_far.between(day - 1, day)); }
         for h in told.into_iter().filter(|h| matches!(h.what, What::WayOpened | What::WayBettered)) {
@@ -89,7 +89,7 @@ pub(crate) fn whole(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) -> bool {
     out.extend(kinds.iter().take(4).map(|(k, km)| pair(thing_link(c, Thing::WayKind(*k)), small(c.num(*km, Unit::Kilometres)))));
 
     // When, by whom and for how much.
-    let old: f64 = links.iter().filter(|l| l.2.opened <= Day::FIRST).map(|l| l.2.length_m / 1000.0).sum();
+    let old: f64 = links.iter().filter(|l| l.2.opened <= c.run.game.beginning.first_day()).map(|l| l.2.length_m / 1000.0).sum();
     let (first, last) = (links.iter().map(|l| l.2.opened).min().unwrap_or_default(), links.iter().map(|l| l.2.opened).max().unwrap_or_default());
     let years = if first.year() == last.year() { first.year().to_string() } else { c.say(&Said::new("way.from_to").with(Arg::Year(first.year())).with(Arg::Year(last.year()))) };
     out.push(pair(term(c.w("way.opened"), TextLook::Body, tip("way.opened")), body(if old >= t.km * 0.999 { c.w("way.of_old") } else { years })));

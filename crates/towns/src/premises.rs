@@ -37,9 +37,9 @@ const BESIDE: f64 = 0.12;
 
 /// Which are known in a year, and at which heights. What needs an idea of its own to be run is not
 /// built before that is known: a shop as large as a street wants somebody to have thought of it.
-pub(crate) fn known(all: &Catalogue, hours: &[f64], year: i32, rate: f64, g: &Givens) -> Vec<Kind> {
-    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
-    let great = all.ideas.iter().any(|(_, i)| i.name == "department_store" && i.year <= year);
+pub(crate) fn known(all: &Catalogue, hours: &[f64], knew: &dyn Fn(IdeaId) -> bool, rate: f64, g: &Givens) -> Vec<Kind> {
+    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| knew(*i));
+    let great = all.ideas.iter().any(|(id, i)| i.name == "department_store" && knew(id));
     let of = |good: GoodId, n: f64| hours[good.index()] * n;
     let mut out = Vec::new();
     for (id, b) in all.builds.iter() {

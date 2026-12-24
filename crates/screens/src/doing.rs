@@ -181,6 +181,7 @@ impl State {
             Act::BeginSetting(what, to) => match what.as_str() {
                 "start" => self.begin.start = [Start::HalfSettled, Start::Settled, Start::NewLand][(to as usize).min(2)],
                 "full" => self.begin.full = to.clamp(0.1, 3.0),
+                "year" => self.begin.year = (to.round() as i32).clamp(calendar::FIRST_YEAR, board::Beginning::LAST_YEAR),
                 "settlers" => self.begin.settlers = Some(to > 0.5),
                 given => self.begin.givens.set(given, to),
             },

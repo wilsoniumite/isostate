@@ -155,7 +155,9 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let mut kids = vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)];
     // A new game takes a while to be ready, and whoever waits wants to know for what.
     if coming.plays {
+        let begins = coming.run.as_ref().map(|r| r.game.beginning.clone()).unwrap_or_default();
         kids.push(faint(match coming.years_before {
+            _ if begins.is_later() => st.say(&Said::new("loading.why.later").with(Arg::Year(begins.year))),
             ..1 => st.w("loading.why"),
             years => st.say(&Said::new("loading.why.years").with(Arg::Number(f64::from(years), Unit::Count))),
         }));

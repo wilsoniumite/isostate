@@ -726,7 +726,7 @@ impl Running {
         others
             .map(|h| {
                 let met = way(h.0).into_iter().find_map(|(id, day)| mine.get(&id).map(|m| day.min(*m)));
-                (h.0, met.unwrap_or(Day::FIRST).max(Day::FIRST).min(h.2), h.2)
+                (h.0, met.unwrap_or(self.game.beginning.first_day()).max(self.game.beginning.first_day()).min(h.2), h.2)
             })
             .collect()
     }

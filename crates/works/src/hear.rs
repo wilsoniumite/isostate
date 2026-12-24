@@ -130,8 +130,6 @@ fn first_time(all: &mut Works, id: WorksId, good: GoodId, look: &Look, tray: &mu
     all.made[good] = true;
     // On the day the old country was laid out nothing was new.
     if look.day.0 < 0 { return; }
-    // Nor is what its towns have always known how to make, though nobody made any that day.
-    if look.board.of_old(look.facts, good) { return; }
     let w = &all.works[id];
     tray.tell(Happening {
         day: look.day,

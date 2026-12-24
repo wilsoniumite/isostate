@@ -58,7 +58,7 @@ impl Life {
                 if begun && self.again.is_some_and(|a| a.turns && a.to == day) { return; }
                 // It has come there, while whoever asks still saw the old one.
                 let there = begun && self.again.is_none() && !self.looks_back();
-                if !there && day < self.inside.end_of(self.inside.on_show()).unwrap_or(Day::FIRST) {
+                if !there && day < self.inside.end_of(self.inside.on_show()).unwrap_or(self.inside.first_day()) {
                     self.part(day);
                     self.doing = Doing::Rest;
                     self.resume = None;
@@ -116,7 +116,7 @@ impl Life {
 
     fn edit(&mut self, on: Option<Day>, what: EditWhat) {
         let looking = lock(&self.inside.looking).day;
-        let day = on.or(looking.map(|d| d + 1)).unwrap_or(self.present() + 1).max(Day::FIRST);
+        let day = on.or(looking.map(|d| d + 1)).unwrap_or(self.present() + 1).max(self.inside.first_day());
         if day <= self.present() {
             self.part(day - 1);
             self.resume = None;
@@ -193,7 +193,7 @@ impl Life {
         let base = self.inside.on_show();
         let Some(old) = self.inside.history(base) else { return };
         self.keep_the_old();
-        let new = old.part(course::next_id(&self.inside.game()), last.max(Day::FIRST - 1), HistoryWhat::Played);
+        let new = old.part(course::next_id(&self.inside.game()), last.max(self.inside.first_day() - 1), HistoryWhat::Played);
         let compared = lock(&self.inside.standing).compared_since;
         if compared.is_some_and(|since| last < since) { self.stop_comparing(); }
         self.inside.change_game(|g| g.histories.push(new.clone()));
@@ -224,7 +224,7 @@ impl Life {
     /// Takes up another played history where it was left.
     fn change_to(&mut self, id: HistoryId) {
         let Some(history) = self.inside.history(id) else { return };
-        let end = self.inside.end_of(id).unwrap_or(Day::FIRST);
+        let end = self.inside.end_of(id).unwrap_or(self.inside.first_day());
         self.doing = Doing::Rest;
         self.resume = None;
         lock(&self.inside.standing).played = id;
@@ -246,7 +246,7 @@ impl Life {
     fn compare(&mut self, since: Day, coins: u32) {
         self.stop_comparing();
         let Some(played) = self.inside.history(self.inside.played()) else { return };
-        let since = since.max(Day::FIRST).min(self.present() + 1);
+        let since = since.max(self.inside.first_day()).min(self.present() + 1);
         let game = self.inside.game();
         let first = course::next_id(&game).0;
         let without = played.without_since(HistoryId(first), since);

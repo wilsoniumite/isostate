@@ -143,7 +143,7 @@ impl Common {
             };
             c.families[at].goods.push(id);
             c.family_of[id] = at as u8;
-            c.families[at].early |= early(all, id);
+            c.families[at].early |= early(look, id);
         }
         // How much of a purse each family is after, as far as the wants tell.
         for (want, w) in all.wants.iter() {
@@ -214,11 +214,13 @@ fn keeps_a_night(good: &facts::Good) -> bool {
     !matches!(good.travels, Travels::Never | Travels::Wire | Travels::Pipe | Travels::Signal) && good.spoils_a_day < 0.4999
 }
 
-/// Can some of it be had without anybody finding anything out?
-fn early(all: &Catalogue, good: GoodId) -> bool {
-    all.find.made_by.get(good).is_some_and(|r| r.iter().any(|r| all.recipes[*r].knows.is_empty()))
-        || all.crops.iter().any(|(_, c)| c.knows.is_empty() && c.gives.iter().any(|g| g.0 == good))
-        || all.herds.iter().any(|(_, h)| h.knows.is_empty() && (h.good == good || h.gives.iter().chain(&h.killed).any(|g| g.0 == good)))
+/// Can some of it be had with what is known on the first day?
+fn early(look: &Look, good: GoodId) -> bool {
+    let all = look.facts;
+    let known = |ideas: &[IdeaId]| ideas.iter().all(|i| look.board.known.rows() > 0 && look.board.knows(TownId(0), *i));
+    all.find.made_by.get(good).is_some_and(|r| r.iter().any(|r| known(&all.recipes[*r].knows)))
+        || all.crops.iter().any(|(_, c)| known(&c.knows) && c.gives.iter().any(|g| g.0 == good))
+        || all.herds.iter().any(|(_, h)| known(&h.knows) && (h.good == good || h.gives.iter().chain(&h.killed).any(|g| g.0 == good)))
 }
 
 /// The trade that does a task where nobody else is named.

@@ -111,7 +111,12 @@ iso-run showroom --out showroom.svg
 iso-run check
 iso-run towns --quick --number 7 --years 1 --all
 iso-run run --to 1800 --books --limits --out a.csv
+iso-run run --quick --number 7 --cut 120,160 --from 1900 --days 90 --towns
+iso-run morning --quick --number 7 --cut 120,160 --from 1950 --plan --days 0,90
 ```
+
+`--from YEAR` opens a region in a later year than 1750, for every command that lives one or takes a
+picture of one. `morning --plan` then says first what came about in the years between.
 
 Planets and games made by `iso-run` lie in `saves/trials/`, apart from the player's own. Those are
 kept in `Isolated State` under the computer's folder for programs (on Windows

@@ -117,19 +117,22 @@ pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 {
 }
 
 /// The government of an old country on the evening on which it is laid out: its taxes are as high as they
-/// have to be, and its clerks and judges are at their desks.
+/// have to be, its clerks and judges are at their desks, and in its chest lies coin for the months that it
+/// keeps in hand, for pensions and relief as well as for its own house.
 pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     if !s.stands { return; }
     s.hall.forget_ruins(look);
     let reach = reach(s, look, force);
     let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
     chores::plan(&mut s.hall, look, force, &reach, &Mending::default(), could);
-    s.hall.as_ever(look, tray);
+    let has = s.hall.as_ever(look, tray);
     let laid = sums::laid(&s.sums, force, &s.wide);
     let needs = needs(s, look, force);
     s.level = sums::level(look, &laid, needs);
     s.able = if needs > 0.0 { (could / needs).min(1.0) } else { 1.0 };
     s.hall.took.add(Why::Tax, needs.min(could));
+    let more = Coin::from_f64(needs.min(could) / 12.0 * look.given(&IN_HAND) - has);
+    if let (Some(purse), true) = (s.hall.purse, more.is_some()) { tray.book(Party::State, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: more }); }
 }
 
 fn set_taxes(s: &mut State, look: &Look, force: &InForce) {

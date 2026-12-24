@@ -71,6 +71,26 @@ base::givens! { pub GIVENS:
     /// How much slower for each forerunner nobody in town has heard of.
     UNFOUNDED = 0.25, "share", Chosen, "a guess: they hear it and understand a quarter";
 
+    // The years before a game that opens later (`past`): what a lived year would have told
+    /// People of a thousand who studied in 1800, and by how much more there were each year.
+    STUDIED_1800 = 1.0, "in a thousand", Unchecked, "from memory, as for STUDY_DOUBLES: Britain had about one engineer, chemist or doctor in a thousand in 1800";
+    STUDIED_GROWS = 0.017, "a year", WorkedOut, "from one in a thousand in 1800 to thirty in 2000";
+    /// The part of the people that could read when the calendar began, and years until all could.
+    READ_AT_FIRST = 0.4, "share", Unchecked, "from memory of marks and names in English parish registers about 1750: three men in five and two women in five could sign, and fewer read with ease";
+    READ_BY_ALL = 150.0, "years", Unchecked, "from memory: nearly everybody could in Britain by 1900";
+    /// Of all that a town buys and sells, the part that comes from other towns or goes there.
+    TRADE_BEYOND = 0.35, "share", Chosen, "a guess; the plan of the first day has about so much";
+    /// How fast somebody goes from town to town on foot, and how much longer the road is than the
+    /// crow's.
+    ON_FOOT = 4.5, "km/h", Unchecked, "a walker with a pack";
+    WINDING = 1.3, "ratio", Unchecked, "from memory: country roads are a quarter to a half longer than the straight line";
+    /// Years after it was first had until a carrier goes to every town.
+    GOES_EVERYWHERE = 25.0, "years", Chosen, "a guess: the railways of Britain reached every town of any size between 1830 and 1855";
+    /// Of those whom a cure or a doctor could help, the part that has any.
+    HEALS_SO_MANY = 0.75, "share", Chosen, "a guess: whoever lives far from a town or has no coin does without";
+    /// How often in a year a hidden bed that the borers of the time reach is found, where the signs
+    /// can be read perfectly.
+    BORED_A_YEAR = 0.04, "a year", Chosen, "a guess: most of the coal that could be reached was known a generation after borers went so deep";
     /// Hours in a year that a machine for the fields has work, for whoever reckons what one would bring.
     FIELD_SEASON = 300.0, "hours a year", Chosen, "a guess: reapers have three weeks and threshing sets a winter";
 

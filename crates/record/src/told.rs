@@ -66,6 +66,7 @@ impl Told {
     }
 
     pub fn add(&mut self, mut new: Vec<Happening>) {
+        new.retain(|h| !self.is_stale(h));
         if new.is_empty() { return; }
         new.sort_by_key(|h| h.day);
         if self.all.last().is_some_and(|l| new[0].day < l.day) {
@@ -95,7 +96,14 @@ impl Told {
     pub fn of_old(&mut self, had: impl IntoIterator<Item = First>) {
         let firsts = Arc::make_mut(&mut self.firsts);
         for first in had { firsts.insert(first, OF_OLD); }
+        // What was told in the first days is gone through once more.
+        let all = self.all.to_vec();
+        self.cut(0);
+        self.add(all);
     }
+
+    /// Is somebody proud of being the first to make what everybody has made for ever?
+    fn is_stale(&self, h: &Happening) -> bool { h.what == What::GoodFirst && first_of_what(h).is_some_and(|f| self.firsts.get(&f) == Some(&OF_OLD)) }
 
     /// Gives what was told after a day another size, where whoever asks knows better than the one who
     /// told it. Only in the year that is not over: the largest of the others are chosen already.

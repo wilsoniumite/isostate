@@ -148,7 +148,8 @@ fn on<R: Send>(lot: &Option<ThreadPool>, work: impl FnOnce() -> R + Send) -> R {
 impl Inside {
     pub(crate) fn new(cellar: Arc<Cellar>, game: Game, played: HistoryId, ends: BTreeMap<HistoryId, Day>, compared_since: Option<Day>) -> Inside {
         let root = crate::course::root_of(&game);
-        let day = ends.get(&played).copied().unwrap_or(Day::FIRST);
+        let first = game.beginning.first_day();
+        let day = ends.get(&played).copied().unwrap_or(first);
         let standing = Standing {
             day,
             looking_at: None,
@@ -157,7 +158,7 @@ impl Inside {
             seconds_a_year: 0.0,
             busy: None,
             stopped: None,
-            histories: game.histories.iter().map(|h| (h.id, h.what, ends.get(&h.id).copied().unwrap_or(Day::FIRST))).collect(),
+            histories: game.histories.iter().map(|h| (h.id, h.what, ends.get(&h.id).copied().unwrap_or(first))).collect(),
             played,
             shown: played,
             compared_since,
@@ -194,6 +195,8 @@ impl Inside {
     // ------------------------------------------------------------ the game and its histories
 
     pub(crate) fn game(&self) -> Arc<Game> { lock(&self.game).clone() }
+    /// The first day that is lived in it: of whatever year it opens in.
+    pub(crate) fn first_day(&self) -> Day { lock(&self.game).beginning.first_day() }
     /// Changes the game. Whoever holds the old one keeps it as it was.
     pub(crate) fn change_game(&self, change: impl FnOnce(&mut Game)) { change(Arc::make_mut(&mut *lock(&self.game))); }
     pub(crate) fn history(&self, id: HistoryId) -> Option<History> { lock(&self.game).history(id).cloned() }
@@ -213,7 +216,7 @@ impl Inside {
         let mut s = lock(&self.standing);
         let old = std::mem::take(&mut s.histories);
         let end = |id: HistoryId, from: Day| old.iter().find(|h| h.0 == id).map_or(from, |h| h.2);
-        s.histories = game.histories.iter().map(|h| (h.id, h.what, end(h.id, h.from.map_or(Day::FIRST, |f| f.1)))).collect();
+        s.histories = game.histories.iter().map(|h| (h.id, h.what, end(h.id, h.from.map_or(game.beginning.first_day(), |f| f.1)))).collect();
     }
     pub(crate) fn busy(&self, with: Option<(Said, f32)>) { lock(&self.standing).busy = with; }
 
@@ -250,8 +253,8 @@ impl Inside {
     /// as of that day follows when it has been fetched.
     pub(crate) fn look_at(&self, day: Option<Day>) {
         let on_show = self.on_show();
-        let end = self.end_of(on_show).unwrap_or(Day::FIRST);
-        let day = day.map(|d| d.max(Day::FIRST)).filter(|d| *d < end);
+        let end = self.end_of(on_show).unwrap_or(self.first_day());
+        let day = day.map(|d| d.max(self.first_day())).filter(|d| *d < end);
         lock(&self.standing).looking_at = day;
         let left: Vec<Arc<Sight>> = {
             let mut looking = lock(&self.looking);
