@@ -391,6 +391,8 @@ impl Part for State {
         }
     }
 
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { cards::thinks(self, look, who) }
+
     fn check(&self, look: &Look) -> Vec<String> {
         let mut out: Vec<String> = build::unknown(look).iter().map(|k| format!("{k} is not in the facts any more")).collect();
         let odd = |x: f64| !x.is_finite() || x < 0.0;
