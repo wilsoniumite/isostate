@@ -129,6 +129,9 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     ((sold * MORE + lacking) / a_month).clamp(LEAST, 1.0)
 }
 
+/// Is a good of what the recipe is made of? What else a run takes is burnt for its heat or its power.
+fn takes_itself(r: &facts::Recipe, good: GoodId) -> bool { r.takes.iter().any(|t| t.0 == good) }
+
 /// What there is to do in one house, and what a year of it costs.
 pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
     let s = &SERVICES[p.service as usize];
@@ -154,7 +157,11 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
         for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
-        for (g, a) in &run.takes { add(&mut goods, *g, a * runs); }
+        // Where the only fuel to be had costs more than all who work there, children keep their coats on. One town paid 340,000
+        // pounds a year for the lessons of a thousand when somebody asked 1,289 for a tonne of coal.
+        let paid: f64 = run.hands.iter().map(|(t, h)| h * runs * 12.0 * hall::usual_wage(look, town, *t)).sum();
+        let too_dear = |g: GoodId, a: f64| r.heat_mj > 0.0 && r.heat_c < 100.0 && !takes_itself(r, g) && a * runs * 12.0 * hall::price(look, town, g).unwrap_or(0.0) > paid;
+        for (g, a) in run.takes.iter().filter(|(g, a)| !too_dear(*g, *a)) { add(&mut goods, *g, a * runs); }
         if sells && runs > 0.0 {
             gives = Some((good, makes * runs, run.each));
         }
@@ -313,8 +320,7 @@ fn in_church(look: &Look, hall: &Hall, town: TownId, force: &InForce, reach: &Re
     let hands: Vec<(TradeId, f64)> = run.hands.iter().map(|(t, h)| (*t, h * runs / cost::WORK_DAYS)).collect();
     let needs = look.facts.recipes[recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade).into_iter().collect();
     // What they write on. Nobody heats a church.
-    let fuel = |g: &GoodId| look.facts.goods[*g].family == "fuel";
-    let goods = run.takes.iter().filter(|(g, _)| !fuel(g)).map(|(g, a)| (*g, a * runs / 12.0)).collect();
+    let goods = run.takes.iter().filter(|(g, _)| takes_itself(&look.facts.recipes[recipe], *g)).map(|(g, a)| (*g, a * runs / 12.0)).collect();
     let mut c = Chore { what: Doing::Lessons, hands, needs, goods, gives: None, cost: 0.0, paid, on, share: 0.0 };
     c.cost = price_of(look, town, &c);
     Some((size, c))
