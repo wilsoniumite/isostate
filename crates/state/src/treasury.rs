@@ -151,7 +151,7 @@ fn reach(s: &State, look: &Look, force: &InForce) -> Reach {
     Reach {
         people: s.sums.heads(),
         income: s.sums.towns.rows().iter().map(|t| t.income).sum(),
-        dues: chores::dues(look, &s.sums, force),
+        dues: chores::dues(look, s.sums.heads(), force),
         ..Reach::default()
     }
 }
