@@ -73,11 +73,28 @@ const TOLD: [&str; 18] = [
     "banks.card.till",
 ];
 
+/// What a part tells under one of these headings stands near the top of the card, by [`section`].
+const ON_TOP: [&str; 1] = ["towns.card.who"];
+
+/// What the part says of it under one heading.
+pub(crate) fn section(c: &Ctx, t: Thing, heading: &str) -> Option<El<Act>> {
+    let mut card = (*c.run.player.card(t)?).clone();
+    let from = card.blocks.iter().position(|b| matches!(b, Block::Heading(w) if w.0 == heading))?;
+    let to = card.blocks[from + 1..].iter().position(|b| matches!(b, Block::Heading(_))).map_or(card.blocks.len(), |n| from + 1 + n);
+    card.blocks = card.blocks[from..to].to_vec();
+    Some(blocks(c, &card))
+}
+
 /// What the part says of it, or a line that says it has been asked.
 pub(crate) fn from_its_part(c: &Ctx, t: Thing) -> El<Act> {
     match c.run.player.card(t) {
         Some(card) => {
             let mut card = (*card).clone();
+            let mut on_top = false;
+            card.blocks.retain(|b| {
+                if let Block::Heading(w) = b { on_top = ON_TOP.contains(&&*w.0); }
+                !on_top
+            });
             card.blocks.retain(|b| !matches!(b, Block::Fact(Fact { term: w, .. }) | Block::Shares { term: w, .. } | Block::Links { term: w, .. } if TOLD.contains(&&*w.0)));
             // A heading with nothing left under it goes as well.
             let empty: Vec<bool> = card.blocks.iter().enumerate().map(|(n, b)| matches!(b, Block::Heading(_)) && card.blocks.get(n + 1).is_none_or(|next| matches!(next, Block::Heading(_)))).collect();

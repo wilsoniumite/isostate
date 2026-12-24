@@ -80,7 +80,6 @@ pub(crate) struct Worked {
     pub gave_up: Once<Vec<record::GaveUp>>,
     pub area: Once<[f64; crate::area::SUMS.len()]>,
     pub area_lines: pages::area::Lines,
-    pub lets: Once<Vec<pages::card_street::Lets>>,
     pub chronicle: Once<Option<record::Chronicle>>,
 }
 

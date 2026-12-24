@@ -1,37 +1,16 @@
-//! The card of a street: its houses and whose they are, what a room there costs beside others in the
-//! town, who rents them, and which works stand along it.
-//!
-//! Nobody in the region writes down who lives behind which door: families rent at the market of their
-//! town. But rooms near the market place save hours of walking and so cost more, and they go to those
-//! who have more to spend. So the streets of a town are gone through from the dearest rooms to the
-//! cheapest, and its people from the richest to the poorest, and each street has those whose turn comes
-//! there. The sums are those of the town's groups, and the card says how they were shared out.
+//! The card of a street: who rents there, its houses and whose they are, and which works stand along it.
+//! Who the tenants are the town knows from the leases (`towns`, card).
 
 use super::Ctx;
-use super::cards::{head, thing_link};
-use crate::inks;
-use crate::naming::{LIVINGS, lives_on, party, thing_of_party};
+use super::cards::{head, section, thing_link};
+use crate::naming::{party, thing_of_party};
 use crate::parts::*;
 use base::*;
 use board::{Thing, WorksState};
-use facts::{RoomKind, Ware};
 use land::{Houses, Street};
-use std::sync::Arc;
 use ui::{El, TextLook};
 
 use crate::act::Act;
-
-/// A street with its rooms, and who has them.
-pub(crate) struct Lets {
-    street: StreetId,
-    /// Pounds a month for a room there, as the ground under it makes it dearer or cheaper than the mean of
-    /// the town. Only the order of the streets is read from it.
-    rent: f64,
-    rooms: f64,
-    empty: f64,
-    /// The groups that have rooms there, the richest first, and how many.
-    who: Vec<(GroupId, f64)>,
-}
 
 /// The year in which a street came to be. In an old country the streets were entered on the evening
 /// before the first day, and their houses say how old they are.
@@ -43,100 +22,11 @@ fn rooms_in(c: &Ctx, h: &Houses) -> f64 {
     b.rooms * f64::from(h.storeys.max(1)) / ((f64::from(b.storeys[0].max(1)) + f64::from(b.storeys[1].max(1))) / 2.0)
 }
 
-/// All streets of a town, or all lanes of its villages, each with its share of the people.
-fn shared_out(c: &Ctx, town: TownId, lanes: bool) -> Vec<Lets> {
-    let (b, land) = (c.board(), &c.sight.land);
-    let Some(t) = b.towns.get(town) else { return Vec::new() };
-    let is_lane = |s: StreetId| b.lane_of.get(s).copied().flatten().is_some();
-    let home = c.facts().ware(Ware::Room(RoomKind::Home));
-    let usual = if town.index() < b.wares.rows() { b.price(town, home).map_or(0.0, |p| p.to_f64()) } else { 0.0 };
-    // Ground is dearest in the middle and falls to the edge, and a room pays for the ground it stands on.
-    let edge_m = maths::sqrt(t.built_m2.max(1) as f64 / maths::PI) * 1.3;
-    let ground = |at: Spot| maths::lerp(t.ground[0].to_f64(), t.ground[1].to_f64(), (t.middle.far(at) / edge_m).min(1.0));
-    let mut all: Vec<Lets> = Vec::new();
-    for (id, s) in land.streets.iter().filter(|(id, s)| s.town == town && s.gone.is_none() && is_lane(*id) == lanes) {
-        let (mut rooms, mut empty, mut plots) = (0.0, 0.0, 0.0);
-        for h in s.houses.iter().filter(|h| h.count > 0) {
-            let each = rooms_in(c, h);
-            rooms += each * f64::from(h.count);
-            empty += each * f64::from(h.empty.min(h.count));
-            if let Some(b) = c.facts().builds.get(h.build) { plots += (b.floor_m2 + b.yard_m2) * f64::from(h.count); }
-        }
-        if rooms <= 0.0 { continue; }
-        let at = s.line.at(s.line.length_m() / 2.0).map_or(t.middle, |m| m.0);
-        // For now what the ground under one room comes to in a month.
-        all.push(Lets { street: id, rent: ground(at) * plots / rooms / 12.0, rooms, empty, who: Vec::new() });
-    }
-    // The market has one price for a room. It is what they cost in the mean.
-    let lived: f64 = all.iter().map(|l| l.rooms).sum::<f64>().max(1e-9);
-    let mean = all.iter().map(|l| l.rent * l.rooms).sum::<f64>() / lived;
-    for l in &mut all { l.rent = (usual + l.rent - mean).max(usual * 0.1); }
-    all.sort_by(|a, b| b.rent.total_cmp(&a.rent).then(a.street.cmp(&b.street)));
-
-    // Those who have most a head go first. Of each way of living so many rent in the villages.
-    let mut groups: Vec<(f32, GroupId, f64)> = b
-        .groups
-        .iter()
-        .filter(|(_, g)| g.town == town && g.gone.is_none() && g.rooms > 0.0)
-        .map(|(id, g)| {
-            let out = f64::from(t.out[g.lives_on as usize]);
-            (g.income.iter().sum::<f32>(), id, f64::from(g.rooms) * if lanes { out } else { 1.0 - out })
-        })
-        .filter(|g| g.2 > 0.01)
-        .collect();
-    groups.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let (have, wanted): (f64, f64) = (all.iter().map(|l| l.rooms - l.empty).sum(), groups.iter().map(|g| g.2).sum());
-    let times = if wanted > 0.0 { have / wanted } else { 0.0 };
-    let mut next = groups.into_iter().map(|g| (g.1, g.2 * times)).peekable();
-    for l in &mut all {
-        let mut free = l.rooms - l.empty;
-        while free > 0.01 && let Some(g) = next.peek_mut() {
-            let takes = g.1.min(free);
-            l.who.push((g.0, takes));
-            (free, g.1) = (free - takes, g.1 - takes);
-            if g.1 <= 0.01 { next.next(); }
-        }
-    }
-    all
-}
-
-fn of_street(c: &Ctx, id: StreetId, s: &Street) -> Arc<Vec<Lets>> {
-    let lanes = c.board().lane_of.get(id).copied().flatten().is_some();
-    c.run.worked.lets.get(c.number, u64::from(s.town.0) * 2 + u64::from(lanes), || shared_out(c, s.town, lanes))
-}
-
 pub(crate) fn card(c: &Ctx, id: StreetId, out: &mut Vec<El<Act>>) {
     let Some(s) = c.sight.land.streets.get(id) else { return };
     let b = c.board();
     out.push(head(c, Thing::Street(id), vec![thing_link(c, Thing::Town(s.town))]));
-    let all = of_street(c, id, s);
-    let mine = all.iter().find(|l| l.street == id);
-    if let Some(l) = mine {
-        // How many rooms there are and what is asked for one its landlords say further down.
-        let place = all.iter().position(|x| x.street == id).unwrap_or(0) + 1;
-        out.push(pair(
-            term(c.w("street.rent"), TextLook::Body, tip("street.rent")),
-            small(c.say(&Said::new("street.rank").with(Arg::Number(place as f64, Unit::Count)).with(Arg::Number(all.len() as f64, Unit::Count)))),
-        ));
-        // Who rents there, and whether they are the rich or the poor of the town.
-        let people = |g: GroupId, rooms: f64| b.groups.get(g).map_or(0.0, |x| f64::from(x.women + x.men + x.children) * rooms / f64::from(x.rooms).max(1e-6));
-        let income = |list: &mut dyn Iterator<Item = (GroupId, f64)>| {
-            let (sum, heads) = list.fold((0.0, 0.0), |a, (g, rooms)| { let n = people(g, rooms); (a.0 + n * b.groups.get(g).map_or(0.0, |x| f64::from(x.income.iter().sum::<f32>())), a.1 + n) });
-            if heads > 0.0 { sum / heads } else { 0.0 }
-        };
-        let (here, town) = (income(&mut l.who.iter().copied()), income(&mut all.iter().flat_map(|x| x.who.iter().copied())));
-        let heads: f64 = l.who.iter().map(|w| people(w.0, w.1)).sum();
-        out.push(term(c.w("street.who"), TextLook::Heading, tip("street.who")));
-        out.push(pair(term(c.w("term.people"), TextLook::Body, tip("street.who")), El::Text { text: c.num(heads.round(), Unit::Count), look: TextLook::Number }));
-        out.push(pair(term(c.w("street.income"), TextLook::Body, tip("street.income").part("street.income.town", town, Unit::PoundsAYear)), row(8.0, vec![El::Text { text: c.num(here, Unit::PoundsAYear), look: TextLook::Number }, super::timeline::change(c, Some(here), Some(town))])));
-        let mut lives = [0.0f64; LIVINGS.len()];
-        for (g, rooms) in &l.who { if let Some(x) = b.groups.get(*g) { lives[x.lives_on as usize] += people(*g, *rooms); } }
-        out.push(bar(LIVINGS.iter().enumerate().map(|(i, l)| (lives[i], inks::part(i), Some(tip(lives_on(*l)).number(lives[i].round(), Unit::Count)))).collect(), 9.0));
-        let mut who = l.who.clone();
-        who.sort_by(|a, b| people(b.0, b.1).total_cmp(&people(a.0, a.1)));
-        out.extend(who.iter().take(6).map(|(g, rooms)| pair(thing_link(c, Thing::Group(*g)), small(c.num(people(*g, *rooms).round(), Unit::Count)))));
-        if who.len() > 6 { out.push(faint(c.say(&Said::new("and_more").with(Arg::Number((who.len() - 6) as f64, Unit::Count))))); }
-    }
+    out.extend(section(c, Thing::Street(id), "towns.card.who"));
 
     // What one sees standing there: each row of houses with its year and its height, and whose it is.
     out.push(term(c.w("street.standing"), TextLook::Heading, tip("street.standing")));

@@ -221,9 +221,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * A town founded after the parting on another spot, or a works, way or group begun on another day, has another key and so counts as another thing. Such figures get no shade, even where a person would call them the same.
 
 **ui, views, screens and app**
-* Who lives in which street is shared out by the screens, the dearest rooms to those who have most a head
-  (`screens/src/pages/card_street.rs`), because families rent at the market of their town and not in a street. The sums are
-  those of the town. If `people` ever chooses a street, the card should read that.
+* A street's card names its tenants from the leases (`towns/src/card.rs`). A group has rooms in many streets, and as many of
+  its people are counted in each as it has rooms there. It takes what is let and does not look for a street: the rich live
+  where rooms were free when they looked.
 * A road is told as one thing between the two towns whose shortest route leads over it. What it saves is reckoned by a tonne of
   sacks from market place to market place, with it and without it, times all that passes; whoever only uses a part of it saves
   less than that.
