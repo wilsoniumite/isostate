@@ -228,7 +228,12 @@ fn thought_and_true(thought: f64, comes_to: f64, came_out: &[CameOut]) -> Vec<Bl
 }
 
 fn what_came_out(came_out: &[CameOut]) -> Option<Block> {
-    let parts: Vec<(Said, f64)> = came_out.iter().map(|c| (c.what.said(), c.coin.to_f64())).filter(|c| c.1 > 0.0).collect();
+    // Each trouble once, however often it was met.
+    let mut parts: Vec<(Said, f64)> = Vec::new();
+    for c in came_out.iter().filter(|c| c.coin.is_some()) {
+        let (said, coin) = (c.what.said(), c.coin.to_f64());
+        match parts.iter_mut().find(|p| p.0 == said) { Some(p) => p.1 += coin, None => parts.push((said, coin)) }
+    }
     (!parts.is_empty()).then(|| Block::Shares { term: Word::new("building.card.came_out"), parts })
 }
 
