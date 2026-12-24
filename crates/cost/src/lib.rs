@@ -21,6 +21,11 @@
 //! not sold here is fetched from, what each part of a building costs) is worked out when
 //! somebody first asks on a day and read by everybody else until night. See `page.rs`.
 //!
+//! # Those who do without
+//!
+//! Not everybody uses all that his town knows. A sum can be asked for somebody who has not taken to
+//! some ideas ([`RunAsk::but`]), and `taking` says how likely he is to take to them within a year.
+//!
 //! # What keeps it calm
 //!
 //! * A cost is made of prices and never of last week's costs, so costs cannot push one

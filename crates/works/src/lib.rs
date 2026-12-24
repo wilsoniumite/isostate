@@ -7,7 +7,7 @@
 //! to grow, renew, take on or drop a step, close (about once a year, each on a day of its
 //! own, so that about one in 365 does so on any day).
 //! Offers: goods. Wants: goods, hours, ground, loans.
-//! Writes: `works`, `firms`.
+//! Writes: `works`, `firms`, and its share of `uses` and `would_have`.
 //!
 //! # How it is divided
 //!
@@ -15,7 +15,8 @@
 //! * `sums`: what a run costs and brings, asked of `cost`. `demand`: who would buy, and what
 //!   a price will be once everything that is rising stands. `prospect`: the founder's sum.
 //! * `week`: what to make. `market_day`: selling, buying, hiring. `mend`: wear and scrap.
-//!   `machine`: what takes work from hands. `road`: from the gate to the town and back.
+//!   `machine`: what takes work from hands. `taking`: when a works comes to a new way, and who in
+//!   a town goes by what. `road`: from the gate to the town and back.
 //!   `water`: mills that share a river.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
@@ -42,6 +43,10 @@
 //! * **A chain that waits for its first link.** Whoever asks in vain is seen on the board;
 //!   what nobody sells a founder makes too, down to the ore (`prospect::steps_before`); and
 //!   every maker keeps a little in the window, or it would never hear of a buyer.
+//! * **Everybody changing over at once.** That a town knows a thing makes nobody use it. Each works
+//!   comes to it in a year of its own, by its gain and by what it sees at its neighbours'
+//!   (`taking`); and since those who come first are few, they say how many would have a machine,
+//!   or nobody would ever begin to make it (`demand`).
 //! * **All closing in one bad year.** A plant goes cold only after many poor weeks, small ones
 //!   give up a part at a time, and a cold one is lit again before a new one pays.
 

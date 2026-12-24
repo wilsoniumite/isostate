@@ -8,7 +8,7 @@
 //! coin into what somebody else means to begin.
 //! Offers: hours of each trade, and things made at home (asks). Wants: goods and rooms
 //! (bids).
-//! Writes: `groups`, `living`.
+//! Writes: `groups`, `living`, and its share of `uses`.
 //!
 //! # How it is divided
 //!
@@ -19,6 +19,7 @@
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
+//! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving`, `sickness` | what becomes of people |

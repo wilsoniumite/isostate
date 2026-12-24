@@ -7,7 +7,7 @@
 //! soil, how many beasts to keep, what to fell or plant, which market to sell in, what
 //! machine to buy or hire, whether to clear wild ground.
 //! Offers: crops, beasts, timber, fish. Wants: hands, tools, fertiliser, ground.
-//! Writes: `tracts`.
+//! Writes: `tracts`, and its share of `uses` and `would_have`.
 //!
 //! # Where things are
 //!
@@ -22,6 +22,7 @@
 //! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `week` | the town's week: prices, work to come, what to send for |
+//! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
 //!

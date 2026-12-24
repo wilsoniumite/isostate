@@ -7,7 +7,7 @@
 //! are in use; it begins in one town, is learnt by doing, and travels with trade and with
 //! people.
 //! Wants: boreholes (projects), scholars' hours.
-//! Writes: `known`, `lodes`, and its share of `effects`.
+//! Writes: `known`, `lodes`, and its share of `effects` and `uses`.
 //!
 //! What stands where:
 //!
