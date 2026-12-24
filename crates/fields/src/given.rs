@@ -407,4 +407,22 @@ base::givens! { pub GIVENS:
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
     /// Coin in the farms' purse for each hectare they farm.
     FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+
+    // ------------------------------------------------ who has something new first
+    /// Farms that keep a machine between them, or have it from whoever goes with one from farm to
+    /// farm, where none has enough work for it alone.
+    SHARE_ONE = 4.0, "farms", Chosen, "a guess. In Germany a third of the farms of two to five hectares had their corn threshed by a machine in 1907 (comparison/reading/ideas.md), and none of them owned one";
+    /// What it costs to lay a farm out for another course of crops, in years of all that its land costs.
+    NEW_ROTATION = 1.0, "years", Chosen, "a guess: the hedges, the marl and the beasts to eat the turnips. A gain of a fifth is then taken up at 0.06 a year; turnips and clover went through Norfolk at 0.03 to 0.09 (our sums from Campbell and Overton 1993, in comparison/reading/ideas.md)";
+    /// The usual farm of each size: under twenty hectares, up to a hundred, and more.
+    USUAL_SMALL = 10.0, "ha", Chosen, "a guess: what a family works with its own hands and a neighbour's team";
+    USUAL_MIDDLING = 45.0, "ha", Chosen, "a guess: the middle by ratio of 20 and 100";
+    USUAL_LARGE = 150.0, "ha", Chosen, "a guess; the large farms of the south Midlands had 60 hectares and more (Allen 1992, in comparison/reading/holdings.md)";
+    /// Of what a crop lives by, the part that comes back into the ground by itself.
+    BY_ITSELF = 0.2, "share", Chosen, "a guess, for a farmer who weighs a new way of tending the ground; what really comes back is worked out in `soil`";
+    /// What stands in a farmer's ricks and byres, in years of the pay for the work on his farm.
+    RICKS = 0.5, "years", Chosen, "a guess, for how heavily the price of a machine weighs with him";
+    /// Of the land that families do not work for themselves, the part in farms of less than a hundred
+    /// hectares.
+    LAND_MIDDLING = 0.5, "share", Unchecked, "in the south Midlands early in the eighteenth century 22 in 100 of the open land lay in farms of 60 to 100 acres and 54 in larger ones (Allen 1992, table 4-4, in comparison/reading/holdings.md); how much of that was over 100 hectares is a guess";
 }

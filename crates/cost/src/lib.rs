@@ -21,6 +21,11 @@
 //! not sold here is fetched from, what each part of a building costs) is worked out when
 //! somebody first asks on a day and read by everybody else until night. See `page.rs`.
 //!
+//! # Those who do without
+//!
+//! Not everybody uses all that his town knows. A sum can be asked for somebody who has not taken to
+//! some ideas ([`RunAsk::but`]), and `taking` says how likely he is to take to them within a year.
+//!
 //! # What keeps it calm
 //!
 //! * A cost is made of prices and never of last week's costs, so costs cannot push one
@@ -46,6 +51,7 @@ mod page;
 mod power;
 mod run;
 mod sum;
+mod taking;
 mod town;
 mod whole;
 mod worth;
@@ -55,6 +61,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
+pub use taking::{Gain, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 
 use base::*;
 use board::{CostLine, CostParts, Look};
@@ -250,15 +257,18 @@ pub fn fetches(look: &Look, town: TownId, good: GoodId) -> f64 {
 
 /// One run of a recipe, somewhere in particular and by somebody in particular.
 #[derive(Clone, Debug)]
-pub struct RunAsk {
+pub struct RunAsk<'a> {
     pub recipe: RecipeId,
     pub town: TownId,
     /// Runs a year that are planned, and the size of the plant: decides overseers and
     /// how much of the plant falls on each run. Nought: as many as the plant can do.
     pub runs_a_year: f64,
     pub size: f64,
-    /// 0 to 1; None takes the town's.
+    /// 1 is as well as the recipe says, and the gifted are a little over it; None takes the town's.
     pub skill: Option<f64>,
+    /// Ideas that the town knows and this maker has not taken to yet: he does without their
+    /// machines.
+    pub but: &'a [IdeaId],
     pub patience: f64,
     pub river_kw: f64,
     /// Ground rent a year, if it is known for this very plot.

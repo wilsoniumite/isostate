@@ -294,6 +294,7 @@ pub(crate) fn card(c: &Ctx, id: IdeaId) -> El<Act> {
     if s.state == State::Known { out.push(gauge(s.learnt.len() as f64 / s.towns.max(1) as f64, inks::part(3), 8.0)); }
     let key = format!("tip.idea.{}", i.name);
     if c.st.words.has(&key) { out.push(body(c.w(&key))); }
+    if s.state == State::Known { out.extend(super::uptake::blocks(c, id)); }
     // What it gives: ways of making, and things that can be built.
     if !i.opens_recipes.is_empty() || !i.opens_builds.is_empty() || !i.effects.is_empty() {
         out.push(term(c.w("idea.gives"), TextLook::Heading, tip("idea.gives")));
@@ -305,8 +306,8 @@ pub(crate) fn card(c: &Ctx, id: IdeaId) -> El<Act> {
         if rows.is_empty() { rows.push(small(c.w("idea.changes"))); }
         out.push(lines_of(10.0, 2, rows));
     }
-    // The two maps of an idea: when each town learnt it, and from whom.
-    let maps = ["known", "taught"].iter().filter_map(|k| views::find(k)).map(|v| {
+    // The maps of an idea: when each town learnt it, how many go by it, and who had it from whom.
+    let maps = ["known", "used", "taught"].iter().filter_map(|k| views::find(k)).map(|v| {
         let chosen = views::Chosen { idea: Some(id), ..c.run.plain(v) };
         toggle(c.w(&v.view().name().0), c.run.views.contains(&chosen), Act::View(chosen), Some(tip(v.view().name())))
     });

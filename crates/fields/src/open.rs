@@ -121,6 +121,7 @@ impl Country {
                 if i >= f.farms.len() || f.farms[i].gone || f.lay.place[i].water { continue; }
                 let km = f.lay.place[i].at.far(first.at) / 1000.0 * look.given(&CROW_BENDS);
                 f.town_of[i] = t as u32;
+                f.farms[i].took = crate::taking::at_first(look, &f.lay, f.farms[i].key, TownId(t as u32));
                 f.farms[i].road = Road { tonne: (km * cart) as f32, km: km as f32 };
                 tracts.push(i);
             }
@@ -698,7 +699,7 @@ fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32) {
     // Nobody in an old country digs his fields with a spade or carries his corn home. The teams
     // are there already, so only their feed and their wear count.
     let fleet = vec![1.0; lay.tool_goods.len()];
-    for job in [PLOUGHING, CARTING] { tf.tools[job] = tools::choose(look, lay, town, job, wage as f64, look.given(&cost::WAITING), None, &fleet, &|_, _| 0.0); }
+    for job in [PLOUGHING, CARTING] { tf.tools[job] = tools::choose(look, lay, town, job, wage as f64, look.given(&cost::WAITING), None, &fleet, &|_, _| 0.0, &|_| false); tf.olds[job] = tf.tools[job]; }
 }
 
 /// Hectares of a tract that are something else than wild, when so large a share of it is
