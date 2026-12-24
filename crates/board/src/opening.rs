@@ -211,6 +211,10 @@ pub trait Households: Sync {
     /// Hours that hands from another trade need for an hour of practised ones at their own bench.
     /// None where they could not do it at all.
     fn slowness(&self, trade: TradeId) -> Option<f64>;
+    /// Pounds that an hour of somebody who knows a trade is worth at a bench at home, where one for hire is paid
+    /// `wage` and a labourer's `common`. Work that anybody can do between meals brings no more than those
+    /// hours are worth, and he who lives by it sells beside them.
+    fn at_home(&self, look: &crate::Look, trade: TradeId, wage: f64, common: f64) -> f64 { self.slowness(trade).map_or(wage, |s| (s * common * self.home_hour(look)).min(wage)) }
     /// The hours of one run of something made at home, as whoever makes it does all of it himself.
     fn by_one(&self, hours: &[(TradeId, f64)]) -> Vec<(TradeId, f64)>;
     /// Can this be made with what stands in every house?

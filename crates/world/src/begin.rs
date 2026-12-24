@@ -257,6 +257,18 @@ impl World {
         // sorted out of.
         let ores = year.ores(&look!(self));
         for r in here.recipes.rows_mut() { if r.digs.is_some_and(|ore| !ores[ore.index()]) { r.forbidden = true; } }
+        // Yarn that is spun between meals fetches what those hours are worth and not a day's wage. At that a
+        // weaver would spin his own, and no spinner found a buyer from the first market day on.
+        let at_home = {
+            let look = look!(self);
+            year.at_home(&look, &people::Folk::of(&look, opening))
+        };
+        for (r, trade, hours) in at_home {
+            let list = &mut here.recipes[r].hours;
+            list.retain(|h| h.trade == trade);
+            if let Some(h) = list.first_mut() { h.hours = hours; }
+            list.truncate(1);
+        }
         self.put_worth(&here, &lets, &never, &fetch);
         // What hangs from something that is not to be had is not to be had either.
         loop {
