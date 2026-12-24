@@ -94,6 +94,8 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
     if ahead >= 1.0 {
         blocks.push(number("merchant.season", ahead, Unit::Weeks));
     }
+    let why: Vec<(Thing, Option<Said>)> = trade.why_dear(look, good).into_iter().map(|(town, said)| (Thing::Town(town), Some(said))).collect();
+    if !why.is_empty() { blocks.push(Block::Links { term: Word::new("merchant.why_dear"), to: why }); }
     Some(blocks)
 }
 

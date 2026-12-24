@@ -259,3 +259,88 @@ impl House {
         if look.day - s.stirred <= 21 { Says::Sends } else { Says::Outbid }
     }
 }
+
+/// By how many times a way has to be longer than the straight line before it is said to go round something.
+const GOES_ROUND: f64 = 1.8;
+
+impl Trade {
+    /// Why a good costs what it does in each town that sells it: what it costs in the town from which it
+    /// could be had for least, and what stands between. For the page of the good.
+    pub(crate) fn why_dear(&self, look: &Look, good: GoodId) -> Vec<(TownId, Said)> {
+        let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
+        let common = &self.common;
+        let mut out = Vec::new();
+        for (to, _) in look.board.towns_alive().filter(|(t, _)| line(look, *t, look.facts.ware(Ware::Good(good))).going.is_some()) {
+            let from = neighbours(common, look, to).into_iter().filter_map(|from| between(look, common, &usual, good, from, to)).filter(|b| !matches!(b.kind, Kind::NotHere | Kind::NotThere));
+            // Where bringing it leaves most, or takes least.
+            let Some(mut b) = from.max_by(|a, b| a.left.total_cmp(&b.left).then(b.from.cmp(&a.from))) else {
+                out.push((to, Said::new("merchant.why.nobody_else")));
+                continue;
+            };
+            if b.here >= b.there {
+                out.push((to, Said::new("merchant.why.cheapest").with(Arg::Town(b.from))));
+                continue;
+            }
+            b.says = self.houses.iter().filter(|h| h.gone.is_none()).filter_map(|h| h.says(look, common, &b)).collect();
+            out.push((to, self.what_keeps(look, &b)));
+        }
+        out
+    }
+
+    fn what_keeps(&self, look: &Look, b: &Between) -> Said {
+        let costs = |key: &'static str| Said::new(key).with(Arg::Town(b.from)).with(Arg::Price(Price::from_f64(b.here)));
+        let km = Arg::Number(b.km, Unit::Kilometres);
+        let margin = look.given(&market::MARGIN);
+        if b.left <= margin * b.there {
+            // The way takes all of it, and what of the way takes most?
+            let [freight, toll, spoils, ..] = b.way;
+            let whole: f64 = b.way.iter().sum();
+            let straight = look.board.towns.get(b.from).zip(look.board.towns.get(b.to)).map_or(b.km, |(a, b)| a.middle.far(b.middle) / 1000.0);
+            let leg = self.common.goes(look, b.from, b.to, b.good);
+            let by_sea = leg.is_some_and(|l| l.on.iter().any(|on| look.facts.way_kinds[on.0].medium == facts::Medium::Sea));
+            let dear = self.asked_over(b);
+            return if spoils > 0.4 * whole {
+                costs("merchant.why.spoils").with(km)
+            } else if toll > 0.4 * whole {
+                costs("merchant.why.toll").with(km)
+            } else if freight > 0.4 * whole && dear > 1.5 {
+                costs("merchant.why.carts").with(km).with(Arg::Number(dear, Unit::Ratio))
+            } else if freight > 0.4 * whole && by_sea {
+                costs("merchant.why.sea").with(km)
+            } else if freight > 0.4 * whole && b.km > GOES_ROUND * straight {
+                costs("merchant.why.round").with(km).with(Arg::Number(straight, Unit::Kilometres))
+            } else {
+                costs("merchant.why.way").with(km)
+            };
+        }
+        // Something would be left over. Whoever is nearest to doing it speaks for all.
+        let says = |of: &[Says]| b.says.iter().any(|s| of.contains(&s.2));
+        if says(&[Says::Sends, Says::Grows, Says::ShelfFull, Says::OthersAtIt]) {
+            let a_week: f64 = b.says.iter().map(|s| s.3).sum();
+            costs("merchant.why.sends").with(Arg::Amount(b.good, Amount::from_f64(a_week * WEEKS_IN_MONTH)))
+        } else if says(&[Says::WaitsForCarter]) {
+            costs("merchant.why.waits")
+        } else if says(&[Says::NoneOffered, Says::Outbid]) {
+            costs("merchant.why.none_there")
+        } else if says(&[Says::Begins, Says::Busy, Says::NoDesk]) {
+            costs("merchant.why.begins")
+        } else if says(&[Says::NoCoin]) {
+            costs("merchant.why.no_coin")
+        } else if says(&[Says::MayNot]) {
+            costs("merchant.why.may_not")
+        } else if says(&[Says::TooLittle, Says::WontLast, Says::NoPrice]) {
+            costs("merchant.why.not_worth")
+        } else {
+            costs("merchant.why.nobody_deals")
+        }
+    }
+
+    /// How many times their cost the carriers ask who would take it.
+    fn asked_over(&self, b: &Between) -> f64 {
+        let of = |town: TownId| self.common.hauler(town).and_then(|h| self.carriers.get(h.at as usize)).and_then(|c| {
+            let leg = self.common.leg(b.from, b.to, false)?;
+            leg.on.iter().max_by(|x, y| x.1.total_cmp(&y.1)).and_then(|on| c.work.get(on.0.index())).map(|w| w.dear as f64)
+        });
+        [of(b.from), of(b.to)].into_iter().flatten().fold(f64::INFINITY, f64::min).clamp(1.0, 1e6)
+    }
+}
