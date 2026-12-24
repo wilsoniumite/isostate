@@ -94,8 +94,8 @@ fn curves(c: &Ctx, id: IdeaId) -> Option<El<Act>> {
     if know.iter().filter(|p| p.1.is_some()).count() < 2 { return None; }
     let mut g = graph(c, Vec::new(), c.run.span, false);
     g.unit = Some(Unit::Share);
-    g.lines.push(GraphLine { name: c.w("uptake.know"), points: know, colour: inks::NAVY, dashed: false, faint: false, wide: 2.0 });
-    g.lines.push(GraphLine { name: c.w("uptake.use"), points: uses, colour: inks::RISES, dashed: false, faint: false, wide: 2.4 });
+    g.lines.push(GraphLine { name: c.w("uptake.know"), points: know, colour: inks::navy(), dashed: false, faint: false, wide: 2.0 });
+    g.lines.push(GraphLine { name: c.w("uptake.use"), points: uses, colour: inks::rises(), dashed: false, faint: false, wide: 2.4 });
     Some(El::Graph { graph: g, high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) })
 }
 
