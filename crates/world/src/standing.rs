@@ -53,7 +53,7 @@ impl World {
 
     /// What a usual month has looked like on the markets of an old country, by the plan of its first day.
     /// Whoever reads the board tomorrow morning sees what has been sold, made, used and brought there for
-    /// as long as anybody remembers, and prices are remembered from three years of such months. What
+    /// as long as anybody remembers, and prices are remembered from some of those months. What
     /// farmers eat and burn of their own never came to market.
     pub(crate) fn usual_months(&mut self, opening: &Opening) {
         const WEEKS: f64 = 365.0 / 7.0;

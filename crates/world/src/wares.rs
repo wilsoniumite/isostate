@@ -37,6 +37,10 @@ const YEAR: usize = 52;
 const THREE_YEARS: u8 = 156;
 /// Markets for which a guess of the first day is believed where nobody ever sells.
 const GUESS_HOLDS: u8 = 26;
+/// The prices that an old country begins with weigh in its memory like so many markets. They were
+/// reckoned and never paid by anybody: with the weight of three years behind them a wrong one would be
+/// held to for as long, and whoever builds would refuse clay at what it costs.
+const PLANNED: u8 = 13;
 /// Markets in a row without any after which a figure by the month is nought: the fifth is
 /// more than thirty days from the last one that counted.
 const QUIET: u8 = 5;
@@ -179,7 +183,7 @@ impl Figures {
     }
 
     /// On the first day: what a month has looked like at this stall for as long as anybody remembers,
-    /// when every market of it was like `m`.
+    /// when every market of it was like `m`. The price is remembered from a quarter of a year of them.
     pub fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Met, day: Day) {
         let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
         (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
@@ -187,7 +191,7 @@ impl Figures {
         let Some(price) = m.price else { return };
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
-        (cell.markets, cell.silent, cell.usual) = (THREE_YEARS, 0, m.sold.to_f64() as f32);
+        (cell.markets, cell.silent, cell.usual) = (PLANNED, 0, m.sold.to_f64() as f32);
     }
 
     /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
@@ -199,7 +203,7 @@ impl Figures {
         line.met = day;
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
-        (cell.markets, cell.silent, cell.usual) = (THREE_YEARS, 0, sold as f32);
+        (cell.markets, cell.silent, cell.usual) = (PLANNED, 0, sold as f32);
         // On the evening of the next market every figure lets go of a week of it.
         cell.quiet = [0; MONTHLY];
     }
