@@ -37,7 +37,12 @@ each in the code first: some were done by their owner in the same hour.
   has little of its own and may shut them within weeks (seen once, 35 days). With one bank in a region it has nobody to keep
   a balance with, and most of the region's coin comes to lie in its till: £64,000 of £150,000 that it had in one run. (i) One price that
   farmers cannot get rid of: oats at some £1,700 a tonne were seen in one town for months before raw goods answered the heap
-  (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off.
+  (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off. (j) An attorney has next to nothing to do
+  where he is the only one: in June 1753 four of the five that were looked at in the small region minded no loan at all, and Figcote's minded five of 54 pounds together, while 41,000 a month
+  were asked for there and nothing offered. A family lends only what it has beyond half a year of its income. Landlords there take in 3,700 pounds a year and have
+  540 to 750 in the purse, so none of them ever has any to lend. What neighbours lend one another (17,000 pounds in the region) they lend in the two towns with a bank.
+  Who saves, and how much, is for `households`. (k) Where no other bank has the coin for its ledger a dead bank is wound up for as long as its borrowers pay:
+  one that shut in May 1755 was still not done at the end of 1763.
 * **Small works end faster than they did** (24 December, from the new prices, and not solved). In the
   middle of planet 7 (`--cut 80,100 --before 0`) works go from 254 at the end of 1750 to 186, 162, 145 and 112 at the end of the next four years, and then stay between 76 and 145 until 1763; with the
   program before they went from 285 to 252 and then up to 342. Tried one by one, one run each, to the end of 1751 (180 with all of it): nobody gives up for reasons of his own
