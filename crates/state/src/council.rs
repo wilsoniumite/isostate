@@ -32,8 +32,9 @@ pub(crate) struct Council {
     /// Pounds that the government has laid by for the house of the law that this town wishes for next. They
     /// lie in its chest and not here, where a road would be mended with them.
     pub claim: f64,
-    /// Metres of street, measured once a year.
+    /// Metres of street and the cars of its people, measured once a year.
     pub streets_m: f64,
+    pub cars: f64,
     /// Which roads are mended this month, and by how much.
     pub roads: Vec<(LinkId, f64)>,
     pub lamp: Option<GoodId>,
@@ -129,10 +130,20 @@ fn reach(s: &State, look: &Look, t: TownId, c: &Council, force: &InForce) -> Rea
         older,
         students: s.students.get(t).copied().unwrap_or(0.0),
         paupers: sum.hungry,
+        cars: c.cars,
         streets_m: c.streets_m,
         dues: 0.0,
         know_why: 1.0 - learnt,
     }
+}
+
+/// The cars of a town, without those of its country: whatever carries somebody faster than a horse, belongs to him and
+/// stands in the street when he has got there. Counted when the council thinks of building.
+fn cars(look: &Look, t: TownId) -> f64 {
+    let stands: Vec<GoodId> = look.facts.goods.iter().filter(|(_, g)| g.km_an_hour > 20.0 && g.bulk_m3 > 3.0 && !g.serves.is_empty()).map(|g| g.0).collect();
+    let known = |g: &GoodId| crate::ware(look, t, look.facts.find.good_ware[*g]).is_some_and(|w| w.price.is_some() || w.slow.is_some());
+    if !stands.iter().any(known) { return 0.0; }
+    look.board.groups_alive().filter(|(_, g)| g.town == t).flat_map(|(id, _)| look.books.stores_of(Party::Group(id)).to_vec()).map(|store| stands.iter().map(|g| look.books.has(store, *g).to_f64()).sum::<f64>()).sum::<f64>() * look.board.towns[t].people as f64 / (look.board.towns[t].everybody() as f64).max(1.0)
 }
 
 /// Every town on the board has a council in the books, standing or not.
@@ -256,7 +267,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     }
     // Laid by out of this month's rate, for as long as there is something to lay it by for.
     c.hall.laid_by = if c.hall.wish.is_none() { 0.0 } else { (c.hall.laid_by + saving * (1.0 - of_wish) * month).min(c.hall.coin(look)) };
-    show(c, look, force, &reach);
+    show(c, look, t, force, &reach);
     let short = c.hall.cut > 0;
     if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut); }
     c.short = short;
@@ -268,7 +279,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
     for (t, _) in look.board.towns_alive() {
         let mut c = std::mem::take(&mut s.councils[t]);
         if c.stands {
-            c.streets_m = streets(look, t);
+            (c.streets_m, c.cars) = (streets(look, t), cars(look, t));
             // Once to see what there is to do, and again with the chest that belongs to it.
             meet(s, &mut c, look, &mut Tray::new(), force, t, 1.0);
             if c.stands {
@@ -286,7 +297,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
 fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool) {
     c.stands = stands;
     if stands {
-        c.streets_m = streets(look, t);
+        (c.streets_m, c.cars) = (streets(look, t), cars(look, t));
     } else {
         // Whoever worked for it is let go. Its houses stay where they are, and nobody minds
         // them.
@@ -309,7 +320,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
 }
 
 fn year(s: &State, c: &mut Council, look: &Look, force: &InForce, t: TownId) {
-    c.streets_m = streets(look, t);
+    (c.streets_m, c.cars) = (streets(look, t), cars(look, t));
     for p in &mut c.hall.places { build::look_after(p, look, t); }
     let reach = reach(s, look, t, c, force);
     build::think(&mut c.hall, look, force, &reach);
@@ -325,7 +336,7 @@ fn law_loans(c: &Council, look: &Look, force: &InForce) -> f64 {
 /// The town's own. The lanes of its villages are their own business.
 fn streets(look: &Look, t: TownId) -> f64 { look.board.towns.get(t).map_or(0.0, |l| l.streets_m as f64) }
 
-fn show(c: &mut Council, look: &Look, force: &InForce, reach: &Reach) {
+fn show(c: &mut Council, look: &Look, t: TownId, force: &InForce, reach: &Reach) {
     let met = |service: &str| chores::met(look, &c.hall, service, force, reach) as f32;
     let parks: f64 = c.hall.places.iter().filter(|p| services::SERVICES[p.service as usize].key == "park").map(|p| look.facts.builds[p.build].yard_m2 * p.size).sum();
     c.shown = Shown {
@@ -347,6 +358,6 @@ fn show(c: &mut Council, look: &Look, force: &InForce, reach: &Reach) {
         park: met("park"),
         library: met("library"),
         // By the same figures by which the hall chose what to build.
-        worth: services::SERVICES.iter().filter(|s| s.whose == services::Whose::Town).filter_map(|s| Some(look.given(s.worth?) as f32 * met(s.key))).sum(),
+        worth: services::SERVICES.iter().filter(|s| s.whose == services::Whose::Town).filter(|s| s.worth.is_some()).map(|s| (s.is_worth(look, t, reach) / reach.income.max(1.0)) as f32 * met(s.key)).sum(),
     };
 }

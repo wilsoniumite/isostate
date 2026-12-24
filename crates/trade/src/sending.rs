@@ -64,6 +64,7 @@ impl House {
                 coin: Coin::from_f64(landed * amount),
                 // It leaves tomorrow.
                 comes: look.day + 1 + (p.weeks * 7.0).ceil().max(1.0) as i32,
+                ice: way.ice,
                 left: false,
             };
             self.next_trip = if self.next_trip >= crate::house::RUN - 1 { 1 } else { self.next_trip + 1 };

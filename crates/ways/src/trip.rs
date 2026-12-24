@@ -91,7 +91,7 @@ fn whole_way(a: &Join, b: &Join, kind: WayKindId, weight: &Weight, links: Vec<(L
     Route {
         tonne: a.cost + b.cost + fares.along(kind, weight),
         km: (a.km + b.km) as f32 + weight.km,
-        hours: (a.hours + b.hours + weight.felt as f64 * fares.of(kind).hours_km) as f32,
+        hours: (a.hours + b.hours + fares.far(weight) * fares.of(kind).hours_km) as f32,
         changes: (a.loads + b.loads).saturating_sub(1).min(255) as u8,
         links,
     }
@@ -105,7 +105,7 @@ fn straight(land: &Land, relief: &Relief, fares: &Fares, from: Spot, to: Spot) -
     Some(Route {
         tonne: fares.along(OPEN, &weight) + 2.0 * fares.load(OPEN, false),
         km: weight.km,
-        hours: (weight.felt as f64 * fare.hours_km + 2.0 * fare.hours_load) as f32,
+        hours: (fares.far(&weight) * fare.hours_km + 2.0 * fare.hours_load) as f32,
         changes: 0,
         links: Vec::new(),
     })
@@ -155,7 +155,7 @@ fn beside(w: &Ways, land: &Land, relief: &Relief, fares: &Fares, at: Spot, back:
             j.node = l.ends[end];
             j.cost += fares.along(kind, &weight);
             j.km += weight.km as f64;
-            j.hours += weight.felt as f64 * fares.of(kind).hours_km;
+            j.hours += fares.far(&weight) * fares.of(kind).hours_km;
             j.links.push((u.link, forth));
             seeds.push(j);
         }
@@ -205,10 +205,10 @@ fn ways_near(w: &Ways, land: &Land, relief: &Relief, fares: &Fares, at: Spot, wi
         let fare = *fares.of(kind);
         let mut join = Join::at(w.links[link].ends[0]);
         join.family = Some(family as u8);
-        let by_ground = if open.runs { fares.along(OPEN, &walk) } else { walk.felt as f64 * fare.km };
+        let by_ground = if open.runs { fares.along(OPEN, &walk) } else { fares.far(&walk) * fare.km };
         join.cost = by_ground + packs * fares.load(OPEN, false) + fares.load(kind, bare);
         join.km = walk.km as f64;
-        join.hours = walk.felt as f64 * open.hours_km + packs * open.hours_load + fare.hours_load;
+        join.hours = fares.far(&walk) * open.hours_km + packs * open.hours_load + fare.hours_load;
         join.loads = u32::from(packs > 0.0) + u32::from(!back);
         out.push(Upon { link, along, join });
     }

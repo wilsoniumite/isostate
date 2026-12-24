@@ -56,50 +56,42 @@ pub fn feeder(look: &Look, town: TownId, plan: &LinePlan, tonnes_a_day: f64) -> 
             if ground::price(look, town, &[work.clone(), begin::drowned(look, &l.edge)], Party::Nobody).is_none() { break; }
             let Some(tract) = look.land.tract_at(l.gate) else { break };
             let plot = Plot { edge: l.dam, gate: l.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) };
-            let also = Also { build, size: (l.m3 / 1_000_000.0).max(size[0]), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((l.edge, l.level_m)) };
+            let also = Also { build, size: (l.m3 / 1_000_000.0).max(size[0]), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((l.edge, l.level_m)), main_m: 0.0 };
             return Feeds::Lake(Box::new(also));
         }
     }
     Feeds::Dry
 }
 
-/// What a hall that lifts water needs in a second when all its pumps go: by the recipe that
-/// takes the most.
-fn drinks_m3_s(look: &Look, build: BuildId, size: f64) -> f64 {
-    let a_year = look.facts.recipes.iter().filter(|(_, r)| r.plant == Some(build)).map(|(_, r)| r.water_m3 * r.runs_a_year).fold(0.0, f64::max);
-    a_year * size / (calendar::DAYS_IN_YEAR as f64 * 86_400.0)
-}
-
 /// A town that drinks more than its river has in the dry months wants a lake in the hills. None
 /// where the river will do, or no valley.
 pub fn for_a_town(look: &Look, plan: &board::Plan) -> Option<Also> {
     let board::ProjectWhat::Public { build, size } = &plan.what else { return None };
-    let needs = drinks_m3_s(look, *build, *size as f64);
-    if needs <= 0.0 { return None; }
-    let here = look.board.towns.get(plan.town)?;
-    let within = look.given(&given::WATER_NEAR_M);
-    // Of the driest month, what may be taken without the mills and the fish below going short.
-    let has = look
-        .land
-        .reaches
-        .iter()
-        .filter(|(_, r)| !r.salt && !r.tidal && r.line.nearest_within(here.middle, within).is_some())
-        .map(|(id, r)| (r.flow.iter().copied().fold(f32::INFINITY, f32::min) - look.board.ditches.get(id.index()).copied().unwrap_or(0.0)).max(0.0) as f64)
-        .fold(0.0, f64::max)
-        * look.given(&given::WATER_TAKES);
+    let new = cost::lifts_m3_s(look, *build, *size as f64);
+    if new <= 0.0 { return None; }
+    // With what the works of the town lift already.
+    let b = &look.facts.builds[*build];
+    let there: f64 = look.land.sites.iter().filter(|(_, s)| s.gone.is_none() && s.town == Some(plan.town) && s.what == SiteUse::Public(*build)).map(|(_, s)| s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).sum();
+    let needs = new + cost::lifts_m3_s(look, *build, there);
+    let has = cost::town_drinks(look, plan.town).counts_on();
     if has >= needs { return None; }
+    let here = look.board.towns.get(plan.town)?;
     let reservoir = Named::of(look.facts).reservoir?;
     let sizes = look.facts.builds.get(reservoir)?.sizes;
     let m3 = (needs - has) * look.given(&given::DRY_DAYS) * 86_400.0;
     let d = cost::best_dam(look, plan.town, here.middle, look.given(&given::LAKE_WITHIN_M), None, DamFor::Water { m3 }, plan.for_whom)?;
-    Some(as_beside(look, reservoir, sizes[0], plan.town, d))
+    let mut also = as_beside(look, reservoir, sizes[0], plan.town, d);
+    // And the pipe from the lake to the works, or to the town where the works has no place yet.
+    let to = plan.plot.as_ref().map_or(here.middle, |p| p.gate);
+    also.main_m = also.plot.gate.far(to) * look.given(&given::WINDS);
+    Some(also)
 }
 
 fn as_beside(look: &Look, build: BuildId, least: f64, town: TownId, d: cost::DamSite) -> Also {
     let work = GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..d.lake.beyond_the_bill(look, d.lake.m3 / 1.0e6) };
     let tract = look.land.tract_at(d.lake.gate).unwrap_or(TractId(0));
     let plot = Plot { edge: d.lake.dam, gate: d.lake.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) };
-    Also { build, size: (d.lake.m3 / 1_000_000.0).max(least), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((d.lake.edge, d.lake.level_m)) }
+    Also { build, size: (d.lake.m3 / 1_000_000.0).max(least), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((d.lake.edge, d.lake.level_m)), main_m: 0.0 }
 }
 
 /// The lake behind a works that is itself a dam: its outline was drawn across a valley, at the
@@ -131,7 +123,7 @@ impl crate::Building {
             // A second of water over the season in which the ditches run.
             let m3 = t.m3_s as f64 * look.given(&given::DRY_DAYS) * 86_400.0;
             let Some(d) = cost::best_dam(look, town, middle, look.given(&given::LAKE_WITHIN_M), Some(t.reach), DamFor::Water { m3 }, who) else { continue };
-            let what = board::ProjectWhat::Dam { build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 };
+            let what = board::ProjectWhat::Dam { build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32, main_m: 0.0 };
             let why = Said::new("building.dam.fields").with(Arg::Number(t.ha as f64, Unit::Hectares)).with(Arg::Coin(Coin::from_f64(t.a_year as f64)));
             let mut plan = board::Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
             // By the same bill as the builders will go by.

@@ -11,7 +11,7 @@ use ways::{LinePlan, Link, NodeWhat, Piece, PieceWhat};
 pub type Chain = Vec<(LinkId, bool)>;
 
 /// What passes on a link in a day, ten travellers for a tonne, as the ways count them.
-fn load(l: &Link) -> f32 { l.tonnes[0] + l.tonnes[1] + (l.people[0] + l.people[1]) * 0.1 }
+fn load(l: &Link) -> f32 { let [tonnes, people] = l.a_day(); (tonnes + people * 0.1) as f32 }
 
 /// The way that a link is a part of: on both sides as far as the next town, or until less than
 /// half as much goes on, or more than twice as much. All of it is of one kind and one owner's.
@@ -88,7 +88,7 @@ pub fn in_place(look: &Look, chain: &[(LinkId, bool)], kind: WayKindId) -> Optio
         kind,
         line,
         level_m,
-        pieces: vec![Piece { what: PieceWhat::Level, from_m: 0.0, to_m: length_m as f32, high_m: 0.0, material: None }],
+        pieces: vec![Piece { what: PieceWhat::Level, from_m: 0.0, to_m: length_m as f32, high_m: 0.0, material: None, by: None }],
         length_m,
         climb_m,
         work: GroundWork::default(),

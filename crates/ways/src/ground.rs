@@ -8,6 +8,7 @@
 
 use crate::boxes::Boxes;
 use crate::given::*;
+use crate::ice::{Still, open_months};
 use crate::queue::Queue;
 use crate::relief::{BEYOND, Relief, WET};
 use base::*;
@@ -22,7 +23,7 @@ const APART_M: f64 = 3200.0;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Ground {
     pub spots: Vec<Spot>,
-    /// Which part of each month fresh water is open there, in 255ths.
+    /// Which part of each month the water of a canal is open there, in 255ths.
     pub open: Vec<[u8; 12]>,
     pub walks: Vec<Walk>,
     pub springs: Vec<Spring>,
@@ -70,7 +71,7 @@ impl Ground {
             if !dry[i] || strewn.nearest(t.middle, APART_M, |s| Some(g.spots[s as usize].far(t.middle))).is_some() { continue; }
             strewn.put(t.middle, g.spots.len() as u32);
             g.spots.push(t.middle);
-            g.open.push(open_months(&t.warmth_c, false));
+            g.open.push(open_months(&t.warmth_c, Still::Canal.deep_m(), false));
             seeds.push(i);
         }
         let wades: Vec<f32> = land.reaches.rows().iter().map(|r| wade_km(r) as f32 * 1000.0).collect();
@@ -179,15 +180,6 @@ impl Ground {
             .fold(0.0, f64::max);
         (best * FEED_SHARE.value).max(TRICKLE_M3_S.value)
     }
-}
-
-/// Which part of each month water stays open, in 255ths, by how warm the months are.
-pub(crate) fn open_months(warmth_c: &[f32; 12], salt: bool) -> [u8; 12] {
-    let colder = if salt { ICE_SALT_C.value } else { 0.0 };
-    warmth_c.map(|c| {
-        let (from, shut) = (ICE_FROM_C.value - colder, ICE_SHUT_C.value - colder);
-        (((c as f64 - shut) / (from - shut)).clamp(0.0, 1.0) * 255.0).round() as u8
-    })
 }
 
 /// How deep a river is when it carries so much of what it does at its highest. A wide bed

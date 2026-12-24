@@ -63,6 +63,7 @@ mod almanac;
 mod afield;
 mod choose;
 mod dairy;
+mod digs;
 mod estates;
 mod forest;
 mod gather;
@@ -71,6 +72,7 @@ mod grow;
 mod ground;
 mod hands;
 mod held;
+mod ice;
 mod lay;
 mod open;
 mod owners;
@@ -139,10 +141,18 @@ pub struct Fields {
     pub(crate) towns: Vec<TownFarm>,
     /// Cubic metres a second taken out for ditches, by reach.
     pub(crate) drawn: Vec<f32>,
+    /// The river from which each tract has its water that has ditches, or a main ditch from afar: by tract.
+    pub(crate) led: BTreeMap<u32, ReachId>,
     /// What each stretch carries beside what it carries in the mean of a usual year, the last
     /// days together; and which of them stand over their banks.
     #[serde(default)]
     pub(crate) runs: Vec<f32>,
+    /// Cubic metres a second in each stretch today.
+    #[serde(skip)]
+    pub(crate) carries: Vec<f32>,
+    /// How cold the water is on which boats go, by link, and that of every river, by reach.
+    pub(crate) frost: Vec<Option<ways::Cold>>,
+    pub(crate) river_frost: Vec<Option<ways::Cold>>,
     /// By tract: hectares and pounds a year that are lost for want of water in summer.
     #[serde(default)]
     pub(crate) thirst: std::collections::BTreeMap<u32, (f32, f32)>,
@@ -355,6 +365,7 @@ impl Part for Fields {
         {
             let _step = watch!("act/fields/rivers");
             rivers::day(self, look, tray);
+            ice::day(self, look, tray);
         }
         let sums = grow::day(self, look);
         town::barns(self, look, sums, tray);

@@ -85,7 +85,7 @@ impl Building {
             let l = &look.ways.links[id];
             let Some(kind) = look.facts.way_kinds.get(l.kind) else { continue };
             if !matches!(kind.medium, Medium::River | Medium::Sea) || l.closed.is_some() { continue; }
-            let tonnes = (l.tonnes[0] + l.tonnes[1]) as f64 * 365.0;
+            let tonnes = l.a_day()[0] * 365.0;
             if water.is_none_or(|w| tonnes > w.0) { water = Some((tonnes, id, l.kind)); }
         }
         let Some((tonnes, link, kind)) = water.filter(|w| w.0 > 0.0) else { return false };
@@ -140,7 +140,7 @@ impl Building {
                 // Forty lifts an hour of two tonnes: some 200,000 t a year for one crane.
                 let size = (tonnes / 200_000.0).max(c.sizes[0]);
                 let place = begin::plots(look, town, c, size, plot.gate, 400.0, false, None, who, look.luck(here.key, "where the crane goes"));
-                if let Some((_, p)) = place.into_iter().next() { also.push(Also { build: id, size, plot: p, what: SiteUse::Harbour, end: None, town, lake: None }); }
+                if let Some((_, p)) = place.into_iter().next() { also.push(Also { build: id, size, plot: p, what: SiteUse::Harbour, end: None, town, lake: None, main_m: 0.0 }); }
             }
         }
         let why = Said::new("building.quay.saves").with(Arg::Number(tonnes, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(gains)));

@@ -99,6 +99,9 @@ pub(crate) struct Work {
     pub dear: f32,
     /// Hands' hours of loads that he would still promise today to take within [`CLEARS_DAYS`].
     pub room_h: f32,
+    /// Tonne-kilometres and kilometres of people a day for which it keeps vehicles. Boats that lie in the
+    /// ice are kept for the spring, though nothing is carried in them.
+    pub yard: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -265,6 +268,9 @@ impl Carrier {
             w.people += (t.people - w.people) / 30.0;
             week.km += t.km;
             week.loads += t.loads;
+            // Where ice has shut a part of its ways, only the rest says how much is carried now.
+            let open = 1.0 - common.rests.get(self.town).and_then(|r| r.get(k)).copied().unwrap_or(0.0);
+            for (yard, now) in w.yard.iter_mut().zip([w.km, w.people]) { *yard = if open >= 1.0 { now } else { (*yard + (now - *yard) / 30.0 * open).max(now) }; }
         }
         self.walks[0] += (self.walks[1] - self.walks[0]) / 30.0;
         self.walks[1] = 0.0;
@@ -371,18 +377,19 @@ impl Carrier {
             // month's loads: for those that would come if he asked no more than that. Whoever did not would
             // see somebody else buy a horse.
             let grows = maths::pow((w.dear as f64).max(1.0), look.given(&BEND));
-            if w.km > 0.0 {
+            if w.km > 0.0 || w.yard[0] > 0.0 {
                 if let Some(c) = self.sends(look, k, false) {
-                    let km = w.km as f64 / c.carries_t.max(1e-6);
-                    n.vehicles(look, c, [km, km * grows], under_way, sound);
+                    let [km, yard] = [w.km as f64 * grows, (w.yard[0].max(w.km)) as f64 * grows].map(|km| km / c.carries_t.max(1e-6));
+                    n.vehicles(look, c, [km / grows, km, yard], under_way, sound);
                 }
                 if let Some(t) = hand {
                     n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64 * sound * grows);
                 }
             }
-            if w.people > 0.0 {
+            if w.people > 0.0 || w.yard[1] > 0.0 {
                 if let Some(c) = self.sends(look, k, true) {
-                    n.vehicles(look, c, [w.people as f64 / c.seats.max(1e-6); 2], under_way, 1.0);
+                    let [km, yard] = [w.people, w.yard[1].max(w.people)].map(|km| km as f64 / c.seats.max(1e-6));
+                    n.vehicles(look, c, [km, km, yard], under_way, 1.0);
                 }
             }
         }
@@ -621,11 +628,11 @@ impl Carrier {
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
     }
 
-    /// The cars that run along the streets of the town. Who rides is counted by `building`
+    /// The trams and buses that run along the streets of the town. Who rides is counted by `building`
     /// (`Board::trams`), and the riders pay by the week what a kilometre in a car costs. The crews are
     /// hired and the cars bought with everything else that this yard needs.
     fn trams(&mut self, look: &Look, common: &Common, store: StoreId, out: &mut Out) {
-        for t in look.board.trams.iter().filter(|t| t.town == self.town && t.km > 0.0) {
+        for t in look.board.trams.iter().chain(&look.board.buses).filter(|t| t.town == self.town && t.km > 0.0) {
             let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
             let Some(c) = self.sends(look, k, true) else { continue };
             self.today[k].people += t.km;
@@ -730,16 +737,16 @@ impl Carrier {
 }
 
 impl Needs {
-    /// For so many kilometres of a vehicle in a day, and a yard and hands that are good for so many, with hands
-    /// only for the part of them that can be driven with what stands there now.
-    fn vehicles(&mut self, look: &Look, c: &Kind, [km, yard]: [f64; 2], under_way: f64, sound: f64) {
+    /// For so many kilometres of a vehicle in a day, with hands and beasts that are good for so many, and vehicles
+    /// for so many. Hands only for the part of them that can be driven with what stands there now.
+    fn vehicles(&mut self, look: &Look, c: &Kind, [km, goes, yard]: [f64; 3], under_way: f64, sound: f64) {
         let speed = c.km_an_hour.max(0.01);
         for (trade, n) in &c.crew {
-            self.hours_of(*trade, yard * n / speed * sound);
+            self.hours_of(*trade, goes * n / speed * sound);
         }
         for (good, n) in &c.burns {
             // Oats are used up. A horse stands in the yard and grows old there.
-            let stands = cost::works_years(look, *good).map_or(0.0, |years| yard * n * 365.0 * years);
+            let stands = cost::works_years(look, *good).map_or(0.0, |years| goes * n * 365.0 * years);
             self.good(*good, km * n, stands);
         }
         if let Some(v) = c.vehicle {

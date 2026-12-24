@@ -10,7 +10,7 @@ use facts::{Medium, Travels};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use ways::{Carted, Rate, Reaching, Route, RoutesFrom};
+use ways::{Carted, Detours, Rate, Reaching, Route, RoutesFrom, When};
 
 /// From one town to another, as the carriers of the first would do it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -28,11 +28,18 @@ pub(crate) struct Leg {
     /// How many times as hard the way is as an empty one in good repair, when it was last looked for. What
     /// carriers ask changes more often than that, and says nothing about the road.
     pub felt: f32,
+    /// What a tonne was to cost by the route that this was reckoned from, on the day on which it was found.
+    pub found: f64,
     /// Kilometres on each kind of way, climbing, mud and crowding put in as length; and how
     /// often a tonne is put on or taken off there.
     pub on: Vec<(WayKindId, f32, f32)>,
     /// Only for pipes. All others are on the board.
     pub links: Vec<(LinkId, bool)>,
+    /// What `tonne` is in each month of a usual year, where ice or low water make a difference to it:
+    /// by the usual way while boats go there, and by one that is always open while they do not.
+    pub by_month: Option<Box<[f32; 12]>>,
+    /// The water on its way that freezes first. A load that is caught there waits for the thaw.
+    pub ice: Option<LinkId>,
 }
 
 /// Where a sack could go and what that costs.
@@ -47,6 +54,8 @@ pub(crate) struct Way {
     pub by: TownId,
     /// How many measures they would promise somebody today.
     pub room: f64,
+    /// The water that would hold it up if it froze.
+    pub ice: Option<LinkId>,
 }
 
 impl Common {
@@ -110,28 +119,83 @@ impl Common {
             leg.days as f64
         };
         let comes = if by == from { 0.0 } else { leg.days as f64 };
-        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, room })
+        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, room, ice: leg.ice })
     }
 }
 
 /// Looks for the ways out of some towns, all of them at once. `travels` says for what.
-pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Travels) -> Vec<(TownId, Arc<RoutesFrom>)> {
+pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Travels, when: When) -> Vec<(TownId, RoutesFrom)> {
     let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
     towns
         .par_iter()
         .map(|town| {
             let hour = cost::travel_hour(look, wage(look, common, *town, common.labourer));
-            let found = look.ways.routes_from(nodes[town.index()], &nodes, &common.rates, travels, hour, look.facts);
-            (*town, Arc::new(found))
+            (*town, look.ways.routes_from(nodes[town.index()], &nodes, &common.rates, travels, hour, when, look.facts))
         })
         .collect()
 }
 
+/// What a tonne costs from a town to every other by ways that are open all the year, for those to which
+/// the usual way is not.
+pub(crate) fn always(look: &Look, common: &Common, from: TownId, routes: &RoutesFrom) -> Vec<(TownId, f32)> {
+    let to: Vec<TownId> = routes.loads.iter().filter(|(_, r)| r.as_ref().is_some_and(|r| has_seasons(look, r))).map(|r| r.0).collect();
+    if to.is_empty() { return Vec::new(); }
+    let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
+    let found = look.ways.loads_from(nodes[from.index()], &nodes, &common.rates, Travels::Sacks, When::Always, look.facts);
+    to.into_iter().filter_map(|t| Some((t, found.get(t)?.as_ref()?.tonne as f32))).collect()
+}
+
+/// Is there water on this way that is not the same all the year?
+fn has_seasons(look: &Look, route: &Route) -> bool {
+    route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)?.water).any(|w| w.open.iter().chain(&w.loads).any(|m| *m != u8::MAX))
+}
+
+/// What a tonne costs by the usual way in each month of a usual year, beside `always`, for which it goes
+/// by ways that are always open. None where every month is as good as the others.
+fn by_month(look: &Look, common: &Common, usual: &Route, always: Option<f64>) -> Option<Box<[f32; 12]>> {
+    if !has_seasons(look, usual) { return None; }
+    // An island that only boats reach goes without until the thaw. What that is worth to whoever waits there
+    // nobody can say; it is more than any freight.
+    const NO_OTHER: f64 = 20.0;
+    let always = always.unwrap_or(usual.tonne * NO_OTHER);
+    let mut out = Box::new([0.0f32; 12]);
+    for (m, costs) in out.iter_mut().enumerate() {
+        let (mut more, mut open) = (0.0, 1.0f64);
+        for (id, _) in &usual.links {
+            let Some(l) = look.ways.links.get(*id).filter(|l| l.water.is_some()) else { continue };
+            let (felt, goes) = l.in_month(m);
+            more += (felt - l.felt as f64) * l.length_m / 1000.0 * common.rates.by_kind.get(l.kind).map_or(0.0, |r| r.tonne_km);
+            open = open.min(goes);
+        }
+        let by_water = (usual.tonne + more).max(0.0).min(always.max(usual.tonne));
+        *costs = maths::lerp(always.max(usual.tonne), by_water, open) as f32;
+    }
+    let (least, most) = out.iter().fold((f32::INFINITY, 0.0f32), |a, c| (a.0.min(*c), a.1.max(*c)));
+    (most > 1.1 * least).then_some(out)
+}
+
+/// Of the kilometres that lead to the towns a merchant here deals with in a usual year, on each kind of
+/// way: the part on which ice stops the boats today. And the part of all of them.
+pub(crate) fn rests(look: &Look, legs: &[Leg], routes: &RoutesFrom) -> (Vec<f32>, f32) {
+    let mut km = vec![[0.0f64; 2]; look.facts.way_kinds.len()];
+    let mut whole = 0.0;
+    for route in legs.iter().filter(|l| !l.pipe).filter_map(|l| routes.loads.get(TownId(l.to))?.as_ref()) {
+        for l in route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)) {
+            whole += l.length_m;
+            let Some(w) = l.water else { continue };
+            km[l.kind.index()][0] += l.length_m;
+            if w.today == 0 { km[l.kind.index()][1] += l.length_m; }
+        }
+    }
+    let shut: f64 = km.iter().map(|k| k[1]).sum();
+    (km.into_iter().map(|[all, shut]| if all > 0.0 { (shut / all) as f32 } else { 0.0 }).collect(), if whole > 0.0 { (shut / whole) as f32 } else { 0.0 })
+}
+
 /// The towns a merchant here keeps an eye on: the cheapest to get to, and of those further
 /// off the ones with most people for what it costs.
-/// `old` are the legs as they were, for routes that were not looked for again today.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, routes: &RoutesFrom, old: Option<&[Leg]>, pipe: bool) -> Vec<Leg> {
+///
+/// Which towns those are follows from the usual year; how one gets there and for how much is today's.
+pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, routes: &RoutesFrom, today: Option<&Detours>, pipe: bool) -> Vec<Leg> {
     let mut there: Vec<(TownId, &Route)> = routes
         .loads
         .iter()
@@ -144,15 +208,36 @@ pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, r
     let pull = |t: &(TownId, &Route)| heads(look, t.0) / (t.1.tonne + 1e-6);
     far.sort_by(|a, b| pull(b).total_cmp(&pull(a)).then(a.0.cmp(&b.0)));
     far.truncate(look.given(&FAR_TOWNS).max(0.0) as usize);
-    let felt = |to: TownId| old.and_then(|o| o.iter().find(|l| l.to == to.0 && l.pipe == pipe)).map(|l| l.felt as f64).filter(|f| *f > 0.0);
-    there.into_iter().chain(far).map(|(to, r)| leg(look, common, fares, to, r, felt(to), pipe)).collect()
+    let none = Vec::new();
+    let always = common.always.get(from).unwrap_or(&none);
+    there
+        .into_iter()
+        .chain(far)
+        .filter_map(|(to, usual)| {
+            let now = match today.and_then(|d| Some(&d.loads[d.loads.binary_search_by_key(&to, |t| t.0).ok()?].1)) {
+                Some(other) => other.as_ref()?,
+                None => usual,
+            };
+            let mut l = leg(look, common, fares, from, to, now, pipe);
+            let sure = always.iter().find(|a| a.0 == to).map(|a| a.1 as f64);
+            l.by_month = by_month(look, common, usual, sure);
+            // In what the carriers of this town ask.
+            let own = if now.tonne > 0.0 { l.tonne / now.tonne as f32 } else { 1.0 };
+            for m in l.by_month.iter_mut().flat_map(|m| m.iter_mut()) { *m *= own; }
+            let open = |id: &LinkId| look.ways.links.get(*id)?.water.map(|w| w.open.iter().map(|m| *m as u32).sum::<u32>()).filter(|sum| *sum < 12 * u8::MAX as u32);
+            l.ice = now.links.iter().filter_map(|(id, _)| Some((open(id)?, *id))).min().map(|x| x.1);
+            Some(l)
+        })
+        .collect()
 }
 
 /// The route was found by what carriers ask over the whole region, and knows how full, how
 /// worn and how shallow every way is and where a boat finds a quay. So its price stands, and
 /// is only turned into what the carriers of this town ask, who may pay other wages.
-fn leg(look: &Look, common: &Common, fares: &[Fare], to: TownId, route: &Route, was_felt: Option<f64>, pipe: bool) -> Leg {
-    let mut l = Leg { to: to.0, pipe, km: route.km, ..Leg::default() };
+fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, route: &Route, pipe: bool) -> Leg {
+    let mut l = Leg { to: to.0, pipe, km: route.km, found: route.tonne, ..Leg::default() };
+    // How hard it was when this very route was found, if it was not looked for again today.
+    let was_felt = common.legs.get(from).and_then(|o| o.iter().find(|l| l.to == to.0 && l.pipe == pipe && l.found == route.tonne)).map(|l| l.felt as f64).filter(|f| *f > 0.0);
     let mut on: Vec<(WayKindId, f64, f64)> = Vec::new();
     let (mut toll, mut days, mut hours) = (0.0, 0.0, 0.0);
     // On new and empty ways: pounds by the region's rates, and by this town's.
@@ -264,11 +349,10 @@ pub(crate) struct Ride {
 /// By the ways on which people here go to other towns. None where no seat is to be had on any of
 /// them, or only one that is slower than one's feet.
 pub(crate) fn rides(look: &Look, common: &Common, town: TownId, fares: &[Fare]) -> Option<Ride> {
-    let routes = look.board.routes.get(town)?;
     let mut on: Vec<(usize, f64)> = Vec::new();
     let (mut km, mut pays, mut hours) = (0.0, 0.0, 0.0);
     for (there, people) in journeys(look, common, town) {
-        let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
+        let Some(route) = look.board.person_goes(town, there) else { continue };
         // A tram goes no further than the last houses, and is paid for by the ride.
         let of_the_town = |id: &LinkId| look.board.trams.iter().any(|t| t.link == *id);
         let links: Vec<&ways::Link> = route.links.iter().filter(|(id, _)| !of_the_town(id)).filter_map(|(id, _)| look.ways.links.get(*id)).collect();
@@ -297,13 +381,12 @@ pub(crate) fn rides(look: &Look, common: &Common, town: TownId, fares: &[Fare]) 
 /// What the owners of the ways on those journeys ask, for each kilometre of travel sold. The
 /// carriers owe it for everybody they carry, so it is in the price of a seat.
 pub(crate) fn person_toll(look: &Look, common: &Common, town: TownId) -> f64 {
-    let Some(routes) = look.board.routes.get(town) else { return 0.0 };
     let toll = |links: &[(LinkId, bool)]| -> f64 {
         links.iter().filter_map(|(id, _)| look.ways.links.get(*id)).map(|l| l.toll[1].to_f64() * l.length_m / 1000.0).sum()
     };
     journeys(look, common, town)
         .into_iter()
-        .filter_map(|(there, people)| Some(2.0 * people * toll(&routes.people.get(there)?.as_ref()?.links)))
+        .filter_map(|(there, people)| Some(2.0 * people * toll(&look.board.person_goes(town, there)?.links)))
         .sum()
 }
 

@@ -40,12 +40,19 @@ pub(crate) fn rivers(asked: &Asked) -> Laid {
         .collect();
     // Where boats go lies over it, darker the more of their load they can carry now.
     let shades = Shades::new(Inks::Amount(1), (0.0, 1.0), false);
-    let boats = |l: &ways::Link| l.boats[month] as f32 / 255.0;
+    // What they can load today, with the ice of this winter; on another day what they usually can.
+    let today = asked.day == sight.day;
+    let boats = |l: &ways::Link| l.water.filter(|_| today).map_or(l.boats[month], |w| w.today) as f32 / 255.0;
     for (id, l) in sight.ways.links.iter() {
         if l.closed.is_some_and(|c| c <= asked.day) || l.opened > asked.day { continue; }
         if sight.facts.way_kinds.get(l.kind).is_none_or(|k| k.medium != Medium::River) { continue; }
         let share = boats(l);
-        if share <= 0.02 { continue; }
+        let shut = today && l.water.is_some_and(|w| w.today == 0);
+        if share <= 0.02 && !shut { continue; }
+        if shut {
+            lines.push(FlowLine { line: thinned(&l.line.0, asked.metres_a_point), wide: [2.2 * closer.sqrt(); 2], colour: ice(), moving: false, arc: false, of: Some(Thing::Link(id)) });
+            continue;
+        }
         lines.push(FlowLine { line: thinned(&l.line.0, asked.metres_a_point), wide: [2.2 * closer.sqrt(); 2], colour: shades.mark(0.4 + 0.6 * share), moving: true, arc: false, of: Some(Thing::Link(id)) });
     }
     let mut laid = Laid::new(asked, vec![Layer::Flows { lines }]);
@@ -53,8 +60,14 @@ pub(crate) fn rivers(asked: &Asked) -> Laid {
     laid.key.sizes = laid.key.unit;
     laid.key.widths = key::three_sizes(top).map(|v| (width(v), v)).to_vec();
     laid.key.kinds = vec![(Said::new("view.kind.water"), colour::hex(0x86b3dc, 1.0)), (Said::new("view.kind.boats"), shades.mark(1.0))];
+    if lines_of_ice(sight) { laid.key.kinds.push((Said::new("view.kind.ice"), ice())); }
     laid
 }
+
+/// Where the boats lie still.
+fn ice() -> scene::Colour { colour::hex(0xdbe7f0, 1.0) }
+
+fn lines_of_ice(sight: &record::Sight) -> bool { sight.ways.links.iter().any(|(_, l)| l.closed.is_none() && l.water.is_some_and(|w| w.today == 0)) }
 
 /// The stretch of river one points at.
 fn reach_at<'b>(asked: &'b Asked, at: Spot) -> Option<(ReachId, &'b Reach)> {

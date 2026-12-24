@@ -59,3 +59,8 @@
 "merchant.house.failed" = "A merchant in {0} could not pay, and somebody else has taken over the house"
 "merchant.house.failed.why" = "It owed more than its goods and its coin were worth"
 "merchant.why.partners" = "A share in a trading business in {0} that has nobody to own it"
+
+"merchant.ice.shut" = "Ice has stopped the boats of {0}"
+"merchant.ice.shut.why" = "They lie still until the thaw, and carts take what has to come"
+"merchant.ice.gone" = "The boats of {0} go again"
+"merchant.ice.gone.why" = "The ice on its ways is gone"

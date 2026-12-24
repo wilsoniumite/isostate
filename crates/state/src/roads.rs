@@ -47,7 +47,7 @@ impl Minders {
 /// Pounds a year that all who use a link pay to be carried over it.
 fn carriage(look: &Look, l: &Link, kind: WayKindId) -> f64 {
     let Some(r) = look.board.rates.by_kind.get(kind) else { return 0.0 };
-    let (tonnes, people) = ((l.tonnes[0] + l.tonnes[1]) as f64, (l.people[0] + l.people[1]) as f64);
+    let [tonnes, people] = l.a_day();
     (tonnes * r.tonne_km + people * r.person_km) * l.length_m / 1000.0 * calendar::DAYS_IN_YEAR as f64
 }
 

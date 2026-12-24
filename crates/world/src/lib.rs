@@ -324,6 +324,7 @@ pub fn who_could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
         || fields::could_build(facts, build)
         || state::could_build(facts, build)
         || building::of_ways(facts, build)
+        || building::of_places(facts, build)
 }
 
 /// Every given that a region is lived by, for the page of rules.

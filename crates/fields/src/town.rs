@@ -700,7 +700,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
     let gives = brought.whole();
     if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown }); }
-    crate::yards::run(lay, town, tf, store, &mut out);
+    crate::yards::run(look, lay, town, tf, store, &mut out);
     out
 }
 

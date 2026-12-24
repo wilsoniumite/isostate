@@ -270,7 +270,7 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8, had: Option<Wa
     let weeks = |b: &Bill| whole.months * WEEKS_A_MONTH * hours(b) / all;
     // Bridges are written at several heights, so beside what the kind names itself any
     // stuff that a wall can be made of counts as laid.
-    let named: Vec<BuildId> = kind.metre.iter().map(|m| m.0).chain([kind.bridge, kind.viaduct, kind.tunnel, kind.lock, kind.ferry].into_iter().flatten()).collect();
+    let named: Vec<BuildId> = kind.metre.iter().map(|m| m.0).chain([kind.bridge, kind.viaduct, kind.tunnel, kind.lock, kind.ferry].into_iter().flatten()).chain(kind.wider.iter().copied()).collect();
     let laid = |g: GoodId| is_stuff(look, g) || is_named(look, &named, g);
     let mut stages = vec![
         Stage::of(look, town, "earth", &earth, weeks(&earth), |g| is_stuff(look, g)),
@@ -326,9 +326,9 @@ pub fn wear(look: &Look, town: TownId, build: BuildId, size: f64, minded: bool, 
 }
 
 /// Which build carries a way over or through, and whether it is counted by the one.
-pub fn carried_by(kind: &facts::WayKind, what: PieceWhat) -> Option<(BuildId, bool)> {
-    match what {
-        PieceWhat::Bridge => kind.bridge.map(|b| (b, false)),
+pub fn carried_by(kind: &facts::WayKind, piece: &ways::Piece) -> Option<(BuildId, bool)> {
+    match piece.what {
+        PieceWhat::Bridge => piece.by.or(kind.bridge).map(|b| (b, false)),
         PieceWhat::Viaduct => kind.viaduct.map(|b| (b, false)),
         PieceWhat::Tunnel => kind.tunnel.map(|b| (b, false)),
         PieceWhat::Lock => kind.lock.map(|b| (b, true)),

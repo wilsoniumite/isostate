@@ -79,7 +79,7 @@ What lies in the ground is one thing, and what people know of it is another. "I'
 3. **Boring.** A borehole tells of one spot, as deep as its tool can go.
 4. **Reasoning.** Whoever understands how strata lie can bore for coal that shows nowhere. Much later the ground is sounded from above.
 
-The owner of the land pays for a search when the chance of a find, times its worth, is more than its cost. Many holes are dry, and one good one brings a rush. While enough is known nobody looks for more, so the map of known ore fills in over two centuries and is never complete. A find is soon known to the whole region. It is of no use until somebody knows what to make of it ([13](13-ideas.md)).
+The owner of the land pays for a search when the chance of a find, times its worth, is more than its cost. Many holes are dry, and one good one brings a rush. While enough is known nobody looks for more, so the map of known ore fills in over two centuries and is never complete. A find is known first where it was made, and goes from there like all other news ([22](22-who-hears-whom.md)). It is of no use until somebody knows what to make of it ([13](13-ideas.md)).
 
 The land itself is never hidden from the player. The map of ores shows what the region knows ([19](19-the-map-views.md)).
 

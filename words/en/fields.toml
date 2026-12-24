@@ -35,6 +35,8 @@
 # ------------------------------------------------------------------ why something is built
 
 "fields.digs.drains" = "Drains under {1} of wet ground"
+"fields.digs.low" = "A bank and pumps for {1} that lie lower than the river"
+"fields.digs.main" = "A main ditch that leads water to dry fields far from the river"
 "fields.digs.water" = "Ditches to water {1} of dry ground"
 "fields.digs.terraces" = "Terraces on {1} of hillside"
 "fields.builds.yard" = "{0} for the farms of {1}"
@@ -130,6 +132,8 @@
 "tip.fields.sweet" = "Rain turns most soils sour. Lime or marl sweetens them for about twenty years. Ground on chalk or limestone is never sour."
 "fields.drained" = "Drained"
 "tip.fields.drained" = "Hectares with pipes or ditches that carry water away. Wet ground becomes ploughland."
+"fields.pumped" = "Kept dry by pumps"
+"tip.fields.pumped" = "Hectares behind a bank that lie lower than the river. What falls and seeps in there is lifted out all the year."
 "fields.watered" = "Watered"
 "tip.fields.watered" = "Hectares with water led to them from a river. What is taken here is missing downstream."
 "fields.stepped" = "Terraced"

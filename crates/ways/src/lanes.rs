@@ -11,7 +11,7 @@ use crate::net::Strip;
 use crate::queue::Queue;
 use crate::relief::{BEYOND, CELL_M, Relief, WET};
 use crate::water::LONG_AGO;
-use crate::{NodeWhat, Ways};
+use crate::{NodeWhat, Water, Ways};
 use base::geo::Bounds;
 use base::*;
 use land::Pond;
@@ -71,9 +71,9 @@ fn settle(w: &mut Ways, best_first: impl Iterator<Item = Spot>, ports: &mut Vec<
     }
 }
 
-/// Draws lanes between landings on one sort of water. `boats` says of a spot which part of
+/// Draws lanes between landings on one sort of water. `boats` says of a spot what water lies there, and which part of
 /// each month it is open there.
-pub(crate) fn lay_lanes(w: &mut Ways, relief: &Relief, kind: WayKindId, ports: &[Port], water: u8, boats: impl Fn(Spot) -> [u8; 12]) {
+pub(crate) fn lay_lanes(w: &mut Ways, relief: &Relief, kind: WayKindId, ports: &[Port], water: u8, boats: impl Fn(Spot) -> Water) {
     if ports.len() < 2 { return; }
     const FARTHEST_M: f64 = 150_000.0;
     // From each to its nearest few, and to the nearest on every side.
@@ -109,7 +109,7 @@ pub(crate) fn lay_lanes(w: &mut Ways, relief: &Relief, kind: WayKindId, ports: &
         let (ice, other) = (boats(ports[a].at), boats(ports[b].at));
         let strip = Strip { line, level, pieces: Vec::new() };
         let mut link = w.new_link(kind, [ports[a].node, ports[b].node], strip, [0.0; 2], Party::Nobody, u8::MAX, LONG_AGO);
-        for m in 0..12 { link.boats[m] = ice[m].min(other[m]); }
+        link.lies_on(Water { open: std::array::from_fn(|m| ice.open[m].min(other.open[m])), ..ice });
         // Shut all year: no lane.
         if link.boats.iter().all(|b| *b == 0) { continue; }
         w.add_link(link);

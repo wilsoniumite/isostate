@@ -111,25 +111,40 @@ impl House {
         let way = common.way(look, from, town, s.good)?;
         let worth = s.worth as f64;
         let keeps = keeping(look, common, &self.habit, town, s.good, worth);
-        // It is sold, on average, when half the shelf has gone.
-        let weeks = way.weeks + 0.5 * s.want as f64 / (s.sells as f64).max(s.want as f64 / WEEKS_IN_YEAR);
+        // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
+        // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
+        let shelf = (s.want - s.laid).max(0.0) as f64;
+        let weeks = way.weeks + 0.5 * shelf / (s.sells as f64).max(shelf / WEEKS_IN_YEAR).max(1.0e-9);
         let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, s.good);
         let lacks = s.want as f64 - self.lies(look, i) - s.road;
         Some(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
     }
 
-    /// Is a good bought at another desk of this house for less than it fetches here, the way
-    /// counted in?
-    fn refilled(&self, at: usize, look: &Look, common: &Common, price: f64) -> bool {
+    /// From which other desk of this house a good comes here cheapest: that town, and what a measure costs
+    /// then, the way counted in.
+    fn comes_from(&self, at: usize, look: &Look, common: &Common) -> Option<(TownId, f64)> {
         let here = &self.shelves[at];
         let to = self.desks[here.desk as usize].town;
-        self.of(here.good).any(|i| {
-            let s = &self.shelves[i];
-            if i == at || !s.buys || s.worth <= 0.0 || (here.desk != 0 && s.desk != 0) {
-                return false;
-            }
-            common.way(look, self.desks[s.desk as usize].town, to, s.good).is_some_and(|way| s.worth as f64 + way.pounds < price)
-        })
+        self.of(here.good)
+            .filter(|i| {
+                let s = &self.shelves[*i];
+                *i != at && s.buys && s.worth > 0.0 && (here.desk == 0 || s.desk == 0)
+            })
+            .filter_map(|i| {
+                let s = &self.shelves[i];
+                let from = self.desks[s.desk as usize].town;
+                Some((from, s.worth as f64 + common.way(look, from, to, s.good)?.pounds))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+    }
+
+    /// Weeks' use of a good that ought to be laid in here today, because the way from there is dear or shut
+    /// in some months of a usual year; and if it is so today, the weeks for which that will last.
+    fn winter(look: &Look, common: &Common, [from, to]: [TownId; 2], good: GoodId, worth: f64, keeps: f64) -> Option<(f64, f64)> {
+        let leg = common.goes(look, from, to, good)?;
+        let pays = common.pays_t[good];
+        let (by_month, today) = (leg.by_month.as_ref()?.map(|m| m * pays), leg.tonne as f64 * pays as f64);
+        Some((cost::lays_in(look, &by_month, today, worth, keeps), cost::holds_until(look.day, &by_month, today)))
     }
 
     /// Market day for one good at one desk. Thinks again about what it is worth and how much
@@ -205,9 +220,17 @@ impl House {
         // And where it is bought from those who make it, how long it is until more is made. A
         // town that is served from another keeps no corn for the spring: that lies where it was
         // reaped, and comes when it is sent for.
-        let refilled = self.refilled(at, look, common, line.price.map_or(worth, Price::to_f64));
-        let ahead = if s.buys && !refilled { common.seasons.ahead(s.good) } else { 0.0 };
-        let season_weeks = lasting(look, ahead, keeps);
+        let comes = self.comes_from(at, look, common);
+        let refilled = comes.is_some_and(|c| c.1 < line.price.map_or(worth, Price::to_f64));
+        // The way may be shut for a part of the year. Then as much is laid in as it pays to have lying,
+        // and what lies here when it is shut has to last until it opens.
+        let winter = comes.filter(|_| s.sells > 0.0).and_then(|c| House::winter(look, common, [c.0, town], s.good, worth, keeps));
+        let (lays, holds) = winter.unwrap_or_default();
+        s.comes = winter.and(comes).map(|c| c.0);
+        let made = if s.buys && !refilled { common.seasons.ahead(s.good) } else { 0.0 };
+        let ahead = made.max(lays).max(holds);
+        let season_weeks = lasting(look, made, keeps);
+        let winter_weeks = (lasting(look, lays, keeps) - season_weeks).max(0.0);
         // What is sent for now is sold in a few weeks at about today's price. Only what has to
         // lie until a harvest is worth what people are used to.
         let by_season = ahead / (ahead + every_day);
@@ -218,7 +241,8 @@ impl House {
         let costs = s.paid as f64 * (1.0 + margin) + counter(look, common, town, s.good);
         let more = if s.paid > 0.0 && s.sells > 0.0 { maths::pow(soon / costs, look.given(&BEND)) } else { 1.0 };
         let goes_on: f64 = if s.buys && s.desk == 0 { self.of(s.good).filter(|i| *i != at).map(|i| self.shelves[i].sells as f64).sum() } else { 0.0 };
-        s.want = ((s.sells as f64 * shelf_weeks + (s.sells as f64 + goes_on) * season_weeks) * more) as f32;
+        s.laid = (s.sells as f64 * winter_weeks) as f32;
+        s.want = ((s.sells as f64 * shelf_weeks + (s.sells as f64 + goes_on) * season_weeks) * more) as f32 + s.laid;
         s.lot = (s.sells as f64 * lot) as f32;
         self.shelves[at] = s;
 
@@ -240,7 +264,7 @@ impl House {
         let use_a_week = line.used.to_f64().max(line.sold.to_f64()) / WEEKS_IN_MONTH;
         let town_weeks = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
         let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
-        let wanted = (shelf_weeks + season_weeks).max(1.0 / 7.0);
+        let wanted = (shelf_weeks + (season_weeks + winter_weeks).max(lasting(look, holds, keeps))).max(1.0 / 7.0);
         // What is made he sells at the price on his door, all of it, and changes that only when it is
         // some way off. A sack of corn has the price of the day.
         let raw = look.facts.find.raw[s.good];
