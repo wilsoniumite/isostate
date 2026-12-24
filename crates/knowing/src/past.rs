@@ -139,9 +139,12 @@ impl<'a> Years<'a> {
     }
 
     /// How deep a borer of the year goes (`below::first_day` has what shows).
-    fn bored_to(&self, year: i32) -> f64 {
-        let set = |(id, idea): (IdeaId, &facts::Idea)| self.ideas[id].filter(|y| *y <= year).and_then(|_| idea.effects.iter().filter(|e| e.what == "find.depth_m").filter_map(|e| e.to).next_back());
-        self.facts.ideas.iter().filter_map(set).next_back().unwrap_or(self.givens.get(&HAND_BORER_M))
+    fn bored_to(&self, year: i32) -> f64 { self.set(year, "find.depth_m").unwrap_or(self.givens.get(&HAND_BORER_M)) }
+
+    /// What the ideas of a year set something to ([`board::Effects::to`]).
+    pub fn set(&self, year: i32, what: &str) -> Option<f64> {
+        let set = |(id, idea): (IdeaId, &facts::Idea)| self.ideas[id].filter(|y| *y <= year).and_then(|_| idea.effects.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back());
+        self.facts.ideas.iter().filter_map(set).next_back()
     }
 
     /// Beds that nobody could see and that somebody bored into in these years, and when: those that

@@ -46,6 +46,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
             let mut town = Town::plain(&ctx, id, key, warmth);
             if opening.past.lives > 0.0 { town.expected_to_live = opening.past.lives; }
             if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &by_age, &mut town, &mut me.places, tray); }
+            for g in &mut town.groups { g.plans = opening.past.plans as f32; }
             me.towns.push(town);
         }
     }
@@ -58,7 +59,6 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
     if people == 0 {
         return;
     }
-    
     let this_year = year_of(ctx.day).floor() as i16;
     let by_age = share_out(people as i64, ages);
     // Those who have a household of their own.
@@ -108,7 +108,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
                 match cells.iter_mut().find(|c| c.born == born) {
                     Some(c) => c.n[sex] += n as u32,
                     None => {
-                        let mut c = Cell { born, n: [0; 2] };
+                        let mut c = Cell { born, ..Cell::default() };
                         c.n[sex] = n as u32;
                         cells.push(c);
                     }
@@ -152,6 +152,8 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         g.grew = false;
         (g.grown, g.kids) = (grown, kids);
         g.tidy();
+        // Who lives with whom, as people of the time have always married.
+        crate::couples::as_ever(ctx, &mut g, |age| maths::ease(14.0, 27.0, age));
         g.school = way.folk.school as f32;
         g.school_to = (ctx.given(&SCHOOL_FROM) + way.folk.school * ctx.given(&AS_PARENTS)) as f32;
         g.learnt = crate::learning::knows(ctx, town, kind.trade);

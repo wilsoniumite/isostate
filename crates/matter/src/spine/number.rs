@@ -237,6 +237,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         }),
         left_of: g.left_of.as_ref().map(|l| (keys.good_list(&l.of), l.saved.clamp(0.0, 1.0))),
         cure: g.cure.as_ref().map(|c| Cure { a_head: c.a_head, by: c.by.as_ref().and_then(|key| Some((*keys.goods.get(key)?, c.by_a_head))), keeps_years: c.keeps_years }),
+        smoked: g.smoked,
         common: g.common,
         wikipedia: g.wikipedia.clone(),
         mark: load::honest(g.mark, &g.source),
@@ -475,6 +476,7 @@ fn trade(t: &raw::Trade) -> Trade {
         study_years: t.study_years,
         strength: t.strength,
         at_home: t.at_home,
+        killed: t.killed,
     }
 }
 
@@ -502,6 +504,7 @@ fn sickness(s: &raw::Sickness, keys: &Keys) -> Sickness {
         name: s.key.clone(),
         often: s.often,
         by_water: s.by_water.clamp(0.0, 1.0),
+        by_hunger: s.by_hunger.clamp(0.0, 1.0),
         hits: [s.young, s.grown, s.old],
         safe_years: s.safe_years,
         held_by: good(&s.held_by),

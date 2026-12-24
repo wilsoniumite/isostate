@@ -2,17 +2,24 @@
 #
 # All of it is from memory and none of it is dated: these were known in 1750 or had close kin
 # that were. `often` shares out among them the fevers that `people` counts (the given FEVERS),
-# so the four add up to one. `young`, `grown` and `old` say whom each takes, beside a fever on
+# so the first four add up to one. `young`, `grown` and `old` say whom each takes, beside a fever on
 # the middle; they are guesses at what the tables of deaths of the last three centuries show.
 #
 # `by_water` is how much of it goes from the privy to the pump. That part ends where water is
 # clean and drains are laid. The rest goes from mouth to mouth, faster where people are crowded,
 # and only a vaccine keeps it off.
+#
+# `by_hunger` is how far it is a sickness of the hungry. Of what died in the Irish famine beyond the usual
+# 28 to 31 in 100 died of fever, 21 to 28 of the bowels, 6 to 8 of cholera and 3 to 9 of hunger
+# itself (J. Mokyr and C. Ó Gráda 1999, table 5, in comparison/reading/deaths.md). That part of it begins
+# among those who starve and not among those who live crowded (HUNGER_BREEDS in people), so the
+# last one is not among the four that are shared out.
 
 [[sickness]]
 key = "smallpox"
 often = 0.25
 by_water = 0.0
+by_hunger = 0.1
 young = 2.4
 grown = 0.7
 old = 0.4
@@ -27,6 +34,7 @@ source = "From memory: whoever had it never had it again, so it came back when e
 key = "bowel_fever"
 often = 0.35
 by_water = 0.9
+by_hunger = 0.4
 young = 1.1
 grown = 1.1
 old = 1.0
@@ -40,6 +48,7 @@ source = "From memory: cholera, typhoid and the flux together. It followed the p
 key = "throat_fever"
 often = 0.25
 by_water = 0.0
+by_hunger = 0.1
 young = 2.0
 grown = 0.4
 old = 0.4
@@ -59,7 +68,22 @@ young = 0.6
 grown = 0.7
 old = 2.2
 safe_years = 4
+by_hunger = 0.1
 cured_by = "antibiotics"
 wikipedia = "Influenza"
 mark = "chosen"
 source = "From memory: it changes from year to year, so nobody is safe for long, and it takes the old. What kills is mostly the lungs afterwards, and that can be cured."
+
+[[sickness]]
+key = "famine_fever"
+often = 1.0
+by_water = 0.0
+by_hunger = 1.0
+young = 0.6
+grown = 1.3
+old = 1.8
+safe_years = 10
+cured_by = "antibiotics"
+wikipedia = "Typhus"
+mark = "chosen"
+source = "From memory: typhus and relapsing fever, which lice carry from coat to coat where people are too poor and too weak to boil their clothes. It went along the roads with those who looked for bread, and took the grown sooner than children."

@@ -7,7 +7,7 @@
 //! own rules.
 //!
 //! A game can open later than 1750. Then the years between are gone through first, and what came of
-//! them stands in [`Past`] (`TREATIES.md`, 116 and 117).
+//! them stands in [`Past`] (`TREATIES.md`, 120 and 121).
 
 use base::*;
 use crate::LivesOn;
@@ -86,6 +86,8 @@ pub struct Past {
     pub ages: Vec<f64>,
     /// The part of the children that parents expect to live.
     pub lives: f64,
+    /// Of the couples, those who plan how many children they have.
+    pub plans: f64,
     /// Land beyond the old country that was taken up since, and in which year.
     pub settled: Vec<(TractId, i32)>,
     /// Years at school of the grown, by the laws under which they were children.

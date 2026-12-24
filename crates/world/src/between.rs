@@ -68,7 +68,8 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
         let law = |what: &str| state::set_by(facts, givens, what, year).unwrap_or(0.0);
         cohorts.year(&people::Times {
             deaths: ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None) * years.healed(year, what)),
-            births: years.times(year, "births", None),
+            births: [years.times(year, "births", None), years.healed(year, "births")],
+            planned: years.set(year, cost::PLANNED).is_some(),
             work_from: law("law.work_from_age"),
             school_to: law("law.school_to_age"),
             full: now / (fed * full).max(1.0),
@@ -80,6 +81,7 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     past.ideas = years.ideas().clone();
     past.ages = cohorts.ages();
     past.lives = cohorts.expect();
+    past.plans = cohorts.plans();
     past.found = years.bored(land, until);
     past.schooled = schooled(facts, givens, &past.ages, until);
     opening.past = past;

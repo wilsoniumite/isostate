@@ -1,5 +1,5 @@
 //! How do people live? The groups with their number, work, wage and what it buys; the ages;
-//! how well each want is met; and the machine that is nearest to taking over some of the
+//! who marries when, what people die of, who came and who went; how well each want is met; and the machine that is nearest to taking over some of the
 //! work.
 
 use super::goods::{head, spare};
@@ -103,10 +103,11 @@ fn plain_wage(c: &Ctx) -> Option<f64> { c.facts().trades.ids().filter(|t| c.fact
 pub(crate) fn page(c: &Ctx) -> El<Act> {
     let f = folk(c);
     let tab = c.st.put("people.tab");
-    let tabs = [("", "people.tab.groups"), ("wants", "people.tab.wants"), ("ages", "people.tab.ages"), ("machines", "people.tab.machines")];
+    let tabs = [("", "people.tab.groups"), ("wants", "people.tab.wants"), ("lives", "people.tab.lives"), ("ages", "people.tab.ages"), ("machines", "people.tab.machines")];
     let head_text = match c.town() { Some(t) => c.say(&Said::new("folk.of_town").with(Arg::Town(t))), None => c.w("folk.of_region") };
     let content = match tab {
         "wants" => scroll("people.wants", wants(c, &f)),
+        "lives" => scroll("people.lives", lives(c)),
         "ages" => scroll("people.ages", ages(c, &f)),
         "machines" => scroll("people.machines", machines(c)),
         _ => groups(c, &f),
@@ -231,6 +232,82 @@ fn wants(c: &Ctx, f: &Folk) -> El<Act> {
         out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.hungry"), figure, ink: inks::falls(), behind: false }], c.run.span, false), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     column(5.0, out)
+}
+
+// ---------------------------------------------------------------- lives
+
+/// Who marries when, how many children they have, what people die of, and who came and went in
+/// the last year: of a town, or of all of them together.
+fn lives(c: &Ctx) -> El<Act> {
+    let town = c.town();
+    let (mut people, mut turns, mut dead) = (0.0f64, [0.0f64; board::TURNS], [0.0f64; board::DIES_OF.len()]);
+    // Share with a man, widows, age, children to a woman, wish, cost of a child, plans.
+    let mut homes = [0.0f64; 7];
+    for (_, l) in c.board().living.iter().filter(|(t, _)| town.is_none_or(|x| x == *t)) {
+        let n: f64 = l.ages.iter().flatten().map(|n| f64::from(*n)).sum();
+        people += n;
+        for (all, x) in turns.iter_mut().zip(l.in_a_year) { *all += f64::from(x); }
+        for (all, x) in dead.iter_mut().zip(l.dead_of) { *all += f64::from(x); }
+        let h = l.homes;
+        for (all, x) in homes.iter_mut().zip([h.wed, h.widows, h.wed_at, h.born, h.wish, h.child_costs, h.plans]) { *all += f64::from(x) * n; }
+    }
+    if people <= 0.0 { return column(5.0, vec![faint(c.w("folk.nobody"))]); }
+    for x in &mut homes { *x /= people; }
+    let [wed, widows, wed_at, born, wish, costs, plans] = homes;
+    let [births, deaths, came, left, landed, sailed, back, by_road, _] = turns;
+    let thousand = |n: f64| c.num(n / people, Unit::ShareAYear);
+    let fact = |word: &'static str, value: String| pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: value, look: TextLook::Number });
+    let mut out = vec![
+        term(c.w("people.card.homes"), TextLook::Heading, tip("people.card.why_wed")),
+        fact("people.card.wed", c.num(wed, Unit::Share)),
+        fact("people.card.wed_at", c.num(wed_at, Unit::Years)),
+    ];
+    if widows > 0.005 { out.push(fact("people.card.widows", c.num(widows, Unit::Share))); }
+    out.push(fact("people.card.born", c.num(born, Unit::Ratio)));
+    out.push(fact("people.card.wish", c.num(wish, Unit::Ratio)));
+    out.push(fact("people.card.child_costs", c.num(costs, Unit::Share)));
+    out.push(fact("people.card.plans", c.num(plans, Unit::Share)));
+    out.push(fact("measure.births", thousand(births)));
+
+    out.push(term(c.w("people.card.deaths"), TextLook::Heading, tip("people.card.dies_of")));
+    out.push(fact("people.card.died", thousand(deaths)));
+    let all: f64 = dead.iter().sum::<f64>().max(1e-9);
+    let mut of: Vec<(&str, f64)> = board::DIES_OF.iter().copied().zip(dead).filter(|d| d.1 / all >= 0.001).collect();
+    of.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let most = of.first().map_or(1.0, |d| d.1).max(1e-9);
+    for (cause, n) in of {
+        let key = format!("dies_of.{cause}");
+        out.push(row(6.0, vec![
+            wide(150.0, term(c.w(&key), TextLook::Body, tip(key).number(n, Unit::Count))),
+            fill(gauge(n / most, inks::falls(), 8.0)),
+            wide(44.0, small(c.num(n / all, Unit::Share))),
+        ]));
+    }
+
+    out.push(term(c.w("people.card.comings"), TextLook::Heading, tip("people.card.came")));
+    let kin_back = back.min(came);
+    let rows = [
+        ("people.came.better", came - kin_back - by_road, true), ("people.came.back", back, true), ("people.came.by_road", by_road, true),
+        ("people.came.settlers", landed - (back - kin_back), true), ("people.left.towns", left - sailed, false), ("people.left.by_ship", sailed, false),
+    ];
+    let most = rows.iter().map(|r| r.1).fold(1.0, f64::max);
+    for (word, n, came) in rows.into_iter().filter(|r| r.1 >= 0.5) {
+        out.push(row(6.0, vec![wide(150.0, body(c.w(word))), fill(gauge(n / most, if came { inks::part(2) } else { inks::part(0) }, 8.0)), wide(44.0, small(c.st.words.short(n.round(), Unit::Count)))]));
+    }
+
+    let at = town.map_or(At::Region, At::Town);
+    if let (Some(b), Some(d)) = (c.figure(figures::BIRTHS, at), c.figure(figures::DEATHS, at)) {
+        out.push(term(c.w("people.lives.graph"), TextLook::Heading, tip("measure.births")));
+        let lines = vec![Wanted { name: c.w("measure.births"), figure: b, ink: inks::part(2), behind: false }, Wanted { name: c.w("measure.deaths"), figure: d, ink: inks::falls(), behind: false }];
+        out.push(El::Graph { graph: graph(c, lines, c.run.span, false), high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+    }
+    for (word, names) in [("measure.born_to", figures::BORN_TO), ("measure.wed_at", figures::WED_AT)] {
+        if let Some(figure) = c.figure(names, at) {
+            out.push(term(c.w(word), TextLook::Heading, tip(word)));
+            out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w(word), figure, ink: inks::navy(), behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+        }
+    }
+    column(3.0, out)
 }
 
 // ---------------------------------------------------------------- ages
