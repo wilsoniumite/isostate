@@ -90,13 +90,15 @@ fn at_risk(look: &Look, kind: LoanKind) -> f64 {
 fn at_risk_of(part: f64, lends: f64) -> f64 { (1.0 - (1.0 - part) / lends.max(1e-6)).clamp(0.0, part) }
 
 /// What a lender sees in the papers that somebody brings to the market with him.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Read {
     /// The most that he can have on that pledge, beside what is lent on it already.
     pub most: f64,
     /// How well a lender likes it, where he cannot sort them out by what they would pay: what the pledge
     /// would bring him in a hurry beside all that would be owed on it.
     pub likes: f64,
+    /// Those who have lent to him already, and what each of them still lets him have: to one name a house lends so much and no more.
+    pub rooms: Vec<(Party, f64)>,
 }
 
 /// Reads the papers of somebody who comes for a loan, before anything is lent. The lender he finds reads them
@@ -143,7 +145,22 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
     let first = worth::owes(look, who).1 + (had - comes).max(0.0);
     let most = (bears - first - owed).max(0.0);
     let likes = if waits { 0.0 } else { bears / (bears + first + owed + asks.min(most)).max(1e-9) };
-    Read { most, likes }
+    Read { most, likes, rooms: if against == Pledge::Taxes { Vec::new() } else { rooms(look, who) } }
+}
+
+/// How much more the banks that have lent to somebody would lend him.
+fn rooms(look: &Look, who: Party) -> Vec<(Party, f64)> {
+    let mut out: Vec<(Party, f64)> = Vec::new();
+    for d in look.books.owes(who).into_iter().map(|d| look.books.deal(d)) {
+        let (Terms::Loan { owed, .. }, Party::Bank(b)) = (&d.terms, d.to) else { continue };
+        let Some(bank) = look.board.banks.get(b) else { continue };
+        let at = out.iter().position(|x| x.0 == d.to).unwrap_or_else(|| {
+            out.push((d.to, bank.own.to_f64().max(0.0) * look.given(&given::ONE_NAME)));
+            out.len() - 1
+        });
+        out[at].1 -= owed.to_f64();
+    }
+    out
 }
 
 /// Somebody comes with a promise that others made him for goods, and wants coin for it today. That is the safest thing that a banker of 1750
@@ -158,7 +175,7 @@ fn promise(look: &Look, town: TownId, who: Party, id: DealId) -> Read {
     // What is taken off is the wait at what the lender asks. Which of them he finds is not known yet, so it is reckoned at the bank's.
     let asks = bank.map_or(look.given(&cost::WAITING), |(_, b)| b.asks[at(LoanKind::Safe)] as f64);
     let most = owed.to_f64() * (1.0 - asks * (until - look.day).max(0) as f64 / 365.0);
-    Read { most: most.max(0.0), likes: 1.0 }
+    Read { most: most.max(0.0), likes: 1.0, rooms: Vec::new() }
 }
 
 impl Bank {

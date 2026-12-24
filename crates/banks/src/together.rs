@@ -18,7 +18,7 @@ use crate::given;
 use crate::memory::{Bank, at};
 use base::*;
 use board::{Look, ProjectState, Tray};
-use books::{BookAct, Why};
+use books::{BookAct, Terms, Why};
 use facts::{LoanKind, Ware};
 use market::Ask;
 
@@ -35,9 +35,15 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
     let mut out: Vec<Large> = Vec::new();
     for (id, p) in look.board.projects_alive().filter(|(_, p)| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)) {
         let rest = (p.bill - p.spent).to_f64();
-        let may = one_name.get(p.town.index()).copied().unwrap_or(0.0);
+        let one = one_name.get(p.town.index()).copied().unwrap_or(0.0);
         // Most things that are built are small, and their purses need not be looked into.
-        if rest <= may.max(look.given(&cost::LEAST_LOAN) * 10.0) { continue; }
+        if p.bill.to_f64() <= one.max(look.given(&cost::LEAST_LOAN) * 10.0) { continue; }
+        // What the bank of the place has lent it is gone from what it may.
+        let lent: f64 = look.books.owes(Party::Project(id)).into_iter().map(|d| look.books.deal(d)).filter_map(|d| match (d.to, &d.terms) {
+            (Party::Bank(b), Terms::Loan { owed, .. }) if look.board.banks.get(b).is_some_and(|b| b.town == p.town) => Some(owed.to_f64()),
+            _ => None,
+        }).sum();
+        let may = (one - lent).max(0.0);
         let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.coin(x).to_f64()).sum();
         let wants = rest - has;
         if wants <= may { continue; }
