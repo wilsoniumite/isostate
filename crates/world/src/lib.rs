@@ -191,7 +191,7 @@ impl World {
     /// Cuts the land, draws the old country, opens every part, and lets the years before
     /// the first day go by. Afterwards [`World::today`] is the day before the first.
     pub fn begin(planet: &planet::Planet, region: &planet::Region, facts: Arc<Catalogue>, beginning: &Beginning, givens: Givens, waiting: &dyn Waiting) -> Result<World, Stopped> {
-        begin::begin(planet, region, facts, beginning, givens, waiting)
+        rayon::scope(|_| begin::begin(planet, region, facts, beginning, givens, waiting))
     }
 
     /// One day, the one after [`World::today`]. `edits` are those that take effect on it.

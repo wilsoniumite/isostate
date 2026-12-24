@@ -285,8 +285,12 @@ impl World {
     fn asks(&self, opening: &Opening, country: &mut fields::Country, wanted: &[f64]) -> Asks {
         let look = look!(self);
         cost::make_ready(&look);
-        let mut upkeep = state::usual(&look, opening);
-        for (all, more) in upkeep.iter_mut().zip(building::usual(&look, opening)) {
+        // Farmers need no answer from the others, and theirs takes as long as all of those together.
+        let (land, ((mut upkeep, builders), folk)) = rayon::join(
+            || country.year(&look, wanted),
+            || rayon::join(|| rayon::join(|| state::usual(&look, opening), || building::usual(&look, opening)), || people::Folk::of(&look, opening)),
+        );
+        for (all, more) in upkeep.iter_mut().zip(builders) {
             all.goods.extend(more.goods);
             all.hours.extend(more.hours);
         }
@@ -296,7 +300,7 @@ impl World {
             all.goods.extend(carts.goods.iter().map(|(g, n)| (*g, n * km)));
             all.hours.extend(carts.hours.iter().map(|(t, n)| (*t, n * km)));
         }
-        Asks { folk: people::Folk::of(&look, opening), land: country.year(&look, wanted), upkeep, carts }
+        Asks { folk, land, upkeep, carts }
     }
 
     /// What is dug costs in each town what it costs to bring it there.
@@ -427,10 +431,13 @@ impl World {
 
     /// Opens every part, carries out what they ask for and lets them hear of it.
     fn lay_out(&mut self, opening: &Opening) {
+        let _all = watch!("laying out");
         let (parts, mut trays) = {
+            let _step = watch!("laying out/parts opened");
             let look = look!(self);
             Parts::open(&look, opening)
         };
+        let _step = watch!("laying out/first evening");
         self.parts = parts;
         // From tonight on `towns` writes them itself.
         self.board.towns = Table::default();

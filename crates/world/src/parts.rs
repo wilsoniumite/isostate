@@ -28,6 +28,7 @@ macro_rules! steps {
         ]
     };
 }
+static OPEN: [Step; MANY] = steps!("laying out/parts opened");
 static ACT: [Step; MANY] = steps!("act");
 static HEAR: [Step; MANY] = steps!("hear");
 static POST: [Step; MANY] = steps!("night/post");
@@ -46,7 +47,8 @@ pub(crate) const STATE: usize = 7;
 pub(crate) const KNOWING: usize = 8;
 
 /// One part laid out for the first day, and what it asks for.
-fn laid<T>(open: impl FnOnce(&mut Tray) -> T) -> (T, Tray) {
+fn laid<T>(at: usize, open: impl FnOnce(&mut Tray) -> T) -> (T, Tray) {
+    let _step = OPEN[at].begin();
     let mut tray = Tray::new();
     let part = open(&mut tray);
     (part, tray)
@@ -74,17 +76,17 @@ impl Parts {
     /// Everybody as they stand when the old country is laid out, and a tray from each.
     pub(crate) fn open(look: &Look, opening: &Opening) -> (Parts, Vec<Tray>) {
         let ((people, works), ((fields, towns), (trade, building, banks, state, knowing))) = rayon::join(
-            || rayon::join(|| laid(|t| people::People::open(look, opening, t)), || laid(|t| works::Works::open(look, opening, t))),
+            || rayon::join(|| laid(PEOPLE, |t| people::People::open(look, opening, t)), || laid(WORKS, |t| works::Works::open(look, opening, t))),
             || {
                 rayon::join(
-                    || rayon::join(|| laid(|t| fields::Fields::open(look, opening, t)), || laid(|t| towns::Towns::open(look, opening, t))),
+                    || rayon::join(|| laid(FIELDS, |t| fields::Fields::open(look, opening, t)), || laid(TOWNS, |t| towns::Towns::open(look, opening, t))),
                     || {
                         (
-                            laid(|t| trade::Trade::open(look, opening, t)),
-                            laid(|t| building::Building::open(look, opening, t)),
-                            laid(|t| banks::Banks::open(look, opening, t)),
-                            laid(|t| state::State::open(look, opening, t)),
-                            laid(|t| knowing::Knowing::open(look, opening, t)),
+                            laid(TRADE, |t| trade::Trade::open(look, opening, t)),
+                            laid(BUILDING, |t| building::Building::open(look, opening, t)),
+                            laid(BANKS, |t| banks::Banks::open(look, opening, t)),
+                            laid(STATE, |t| state::State::open(look, opening, t)),
+                            laid(KNOWING, |t| knowing::Knowing::open(look, opening, t)),
                         )
                     },
                 )

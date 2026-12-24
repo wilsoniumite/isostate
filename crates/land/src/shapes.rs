@@ -57,15 +57,21 @@ pub(crate) fn meet(a: &Ring, b: &Ring) -> bool {
     if a.0.is_empty() || b.0.is_empty() { return false; }
     let (ba, bb) = (a.bounds(), b.bounds());
     if !ba.meets(&bb) { return false; }
+    // Most that meet at all lie with a corner in one another, and that is soon seen.
+    if a.holds(b.0[0]) || b.holds(a.0[0]) { return true; }
     for (p, q) in sides(a) {
         let e = Bounds::of(&[p, q]);
         if !e.meets(&bb) { continue; }
         for (r, s) in sides(b) {
-            if e.meets(&Bounds::of(&[r, s])) && crosses(p, q, r, s) { return true; }
+            if e.meets(&between(r, s)) && crosses(p, q, r, s) { return true; }
         }
     }
-    a.holds(b.0[0]) || b.holds(a.0[0])
+    false
 }
+
+/// The box round two spots.
+#[inline]
+fn between(r: Spot, s: Spot) -> Bounds { Bounds { lo: Spot::new(r.x.min(s.x), r.y.min(s.y)), hi: Spot::new(r.x.max(s.x), r.y.max(s.y)) } }
 
 /// Does a line touch or cross an outline, or run inside it?
 pub(crate) fn line_meets(line: &Line, ring: &Ring) -> bool {
@@ -76,7 +82,7 @@ pub(crate) fn line_meets(line: &Line, ring: &Ring) -> bool {
         let e = Bounds::of(w);
         if !e.meets(&around) { continue; }
         for (r, s) in sides(ring) {
-            if e.meets(&Bounds::of(&[r, s])) && crosses(w[0], w[1], r, s) { return true; }
+            if e.meets(&between(r, s)) && crosses(w[0], w[1], r, s) { return true; }
         }
     }
     ring.holds(*first)
