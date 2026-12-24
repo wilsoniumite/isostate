@@ -34,6 +34,11 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             school_years: 0.0,
             skill: 0.0,
             rooms: 0.0,
+            farm_rooms: 0.0,
+            own_rooms: 0.0,
+            hearths: 0.0,
+            roofless: 0,
+            roofless_since: None,
             income: [0.0; 5],
             coin: Coin::NONE,
             met: Vec::new(),
@@ -65,6 +70,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         let l = &mut board.groups[id];
         (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
         (l.coin, l.rooms, l.hungry_months, l.income) = (Coin::NONE, 0.0, 0.0, [0.0; 5]);
+        (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     // The dead have their heirs, and those have theirs. Told once a month, on the last day.
     if night.day.is_month_end() {
@@ -104,6 +110,11 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
         school_years: g.school,
         skill: g.skill,
         rooms: g.rooms,
+        farm_rooms: g.roofs.farm[0],
+        own_rooms: g.roofs.rooms(),
+        hearths: g.hearths() as f32 * (1.0 - g.roofs.serves),
+        roofless: (g.roofs.out.round() as u32).min(women + men + children),
+        roofless_since: g.roofs.since,
         income: g.income.map(|x| x / heads),
         coin: coin + g.saved,
         met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
@@ -423,6 +434,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(Block::Shares { term: Word::new("people.card.children"), parts: learning });
     }
     blocks.push(number("people.card.school_to", g.school_to as f64, Unit::Years));
+    roofs(ctx, g, &mut blocks);
 
     let mut kin: Vec<(TownId, f64)> = town.kin.clone();
     kin.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -436,6 +448,22 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks.extend(cost::card_on_trust(&ctx.look, g.party()));
     blocks.push(Block::Story);
     blocks
+}
+
+/// Whose roof is over them: rooms of their own on the farm and in the street, those they rent, whoever has to
+/// lodge or has nothing, and the house that they are putting up.
+fn roofs(ctx: &Ctx, g: &Group, blocks: &mut Vec<Block>) {
+    let r = &g.roofs;
+    blocks.push(Block::Heading(Word::new("people.card.roofs")));
+    let parts: Vec<(&str, f64)> = [("people.card.rooms.farm", r.farm[0]), ("people.card.rooms.street", r.street[0]), ("people.card.rooms.rented", (g.rooms - r.rooms()).max(0.0))].into_iter().map(|p| (p.0, p.1.round() as f64)).filter(|p| p.1 >= 1.0).collect();
+    blocks.push(number("people.card.rooms", g.rooms.round() as f64, Unit::Count));
+    if !parts.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.rooms.whose"), parts: parts.into_iter().map(|p| (Said::new(p.0), p.1)).collect() }); }
+    if r.lodged >= 1.0 { blocks.push(number("people.card.lodged", r.lodged.round() as f64, Unit::Count)); }
+    if let Some(since) = r.since { blocks.push(Block::Fact(Fact { term: Word::new("people.card.roofless"), value: Value::Said(Said::new("people.card.roofless.since").with(Arg::Number(r.out.round() as f64, Unit::Count)).with(Arg::Day(since))), parts: Vec::new(), measure: None })); }
+    if let Some(build) = r.builds {
+        let hours = ctx.look.board.cabins.get(g.kind.town).and_then(|c| c.iter().find(|c| c.build == build)).map_or(0.0, |c| c.hours);
+        blocks.push(Block::Fact(Fact { term: Word::new("people.card.builds"), value: Value::Said(Said::new("people.card.builds.what").with(Arg::Build(build)).with(Arg::Number((r.raises - r.mends).max(0.0).round() as f64, Unit::Count)).with(Arg::Number(hours.round() as f64, Unit::Count))), parts: Vec::new(), measure: None }));
+    }
 }
 
 /// Coin laid out for each want, by the goods that it goes for: the most of them by name, and the rest

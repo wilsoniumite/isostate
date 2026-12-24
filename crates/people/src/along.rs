@@ -17,7 +17,7 @@ use crate::given::*;
 use crate::group::{Group, Kind};
 use crate::kit::Kit;
 use crate::making::Bench;
-use crate::passing::{EARNED, Moved, Pass, PassWhy, Will};
+use crate::passing::{EARNED, Moved, Pass, PassWhy, SomeHouses, Will};
 use crate::{People, TAG_PASS};
 use base::*;
 use board::{Call, LivesOn, Look, Tray};
@@ -111,10 +111,42 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
     g.touched = look.day;
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
     let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
-    let street_of = |id: &DealId| if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = look.books.deal(*id).terms { look.land.streets.get(street) } else { None };
-    let homes: Vec<DealId> = g.leases.iter().copied().filter(|id| street_of(id).is_some_and(|s| s.town == to)).collect();
-    let pass = Pass { grown, kids, coin, goods, homes, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
+    let homes = homes_of(look, &was, to, share);
+    let houses = own_homes(look, &was, to).into_iter().map(|(street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
+    let pass = Pass { grown, kids, coin, goods, homes, houses, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
     Some(Part { pass, was, share })
+}
+
+/// Houses in the streets and lanes of a town in which a group lives as its own landlord.
+fn own_homes(look: &Look, g: &Group, town: TownId) -> Vec<(StreetId, land::Houses)> {
+    let here = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none() && s.town == town);
+    look.land.houses_of(g.party()).into_iter().filter_map(|id| Some((id, here(&id)?))).flat_map(|(id, s)| s.houses.iter().filter(|h| h.owner == g.party() && h.own > 0).map(move |h| (id, *h))).collect()
+}
+
+/// The rooms of those who go. Nobody leaves his bed because his field sells its corn elsewhere from today:
+/// they rent on in the lane where they have lived, until the lease is over. A lane that comes along brings
+/// all its tenants, and those who live there in a house of their own; of the leases in the other lanes so many go with
+/// them as they still need. Who owns the house he lives in is among those who stay, if it does.
+fn homes_of(look: &Look, g: &Group, to: TownId, share: f64) -> Vec<DealId> {
+    let mut all: Vec<(DealId, f64, bool)> = g.leases.iter().filter_map(|id| {
+        let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = look.books.deal(*id).terms else { return None };
+        Some((*id, rooms as f64, look.land.streets.get(street).is_some_and(|s| s.town == to)))
+    }).collect();
+    all.sort_by_key(|l| l.0);
+    let sum = |comes: bool| all.iter().filter(|l| l.2 == comes).map(|l| l.1).sum::<f64>();
+    let (comes, stays) = (sum(true), sum(false));
+    let own = |town: TownId| own_homes(look, g, town).into_iter().map(|(_, h)| cost::rooms_in(look.facts, h.build, h.storeys) * h.own as f64).sum::<f64>();
+    let (own_comes, own_stays) = (own(to), own(g.kind.town));
+    let part = ((share * (comes + stays + own_comes + own_stays) - comes - own_comes) / stays.max(1e-9)).clamp(0.0, 1.0);
+    // Leases are not cut in two: one goes when so much is due.
+    let mut due = 0.0;
+    all.into_iter().filter(|(_, rooms, comes)| {
+        if *comes { return true; }
+        due += rooms * part;
+        let goes = due >= rooms * 0.5 && part > 0.0;
+        if goes { due -= rooms; }
+        goes
+    }).map(|l| l.0).collect()
 }
 
 impl Group {
@@ -129,6 +161,7 @@ impl Group {
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
         for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends] { *x *= by; }
         for x in self.school_need.iter_mut().chain(&mut self.school_had) { *x *= by; }
+        self.roofs.keeps_part(by);
         for b in &mut self.benches { b.keeps_part(share); }
     }
 
@@ -144,6 +177,7 @@ impl Group {
             }
             for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
             for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends)] { *x += y; }
+            self.roofs.adds(&was.roofs);
             // They sit down beside whoever does the same, or bring their own bench ([`crate::making::BENCHES`] are cleared
             // up when somebody next looks round).
             for theirs in was.benches {
@@ -167,7 +201,7 @@ impl Group {
         self.trust.since = was.trust.since;
         (self.benches, self.bench_hour, self.own, self.spared) = (was.benches, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
-        (self.rooms, self.lasting) = (was.rooms, was.lasting);
+        (self.rooms, self.lasting, self.roofs) = (was.rooms, was.lasting, was.roofs);
         (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);
     }
 }

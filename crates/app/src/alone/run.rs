@@ -520,7 +520,7 @@ fn debts(world: &World, setup: &Setup) {
     for (id, p) in rising.iter().take(6) {
         use board::ProjectWhat::*;
         let build = match &p.what {
-            Plant { build, .. } | Homes { build, .. } | Public { build, .. } | Ground { build, .. } | Dam { build, .. } | Net { build, .. } => setup.facts.builds[*build].name.as_str(),
+            Plant { build, .. } | Homes { build, .. } | Farmhouse { build, .. } | Public { build, .. } | Ground { build, .. } | Dam { build, .. } | Net { build, .. } => setup.facts.builds[*build].name.as_str(),
             Way { .. } => "a way",
             Bore { .. } => "a bore",
         };

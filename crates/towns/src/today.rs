@@ -217,14 +217,19 @@ fn hands_in_fields(me: &Towns, look: &Look) -> Vec<f64> {
 /// bad year there are fewer people than the fields could do with.
 fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64], hands: Vec<f64>) -> Table<TractId, [f32; 2]> {
     let feeds = look.given(&HEADS_A_HAND);
+    // Those who live in houses on the farms are where these stand; the rest of a town's country people are
+    // shared out by the work in the fields.
+    let farms = on_farms(me, look);
     let mut live: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
     // By town: hands its fields ask for, and heads that live from works out in the country.
     let mut there: Vec<[f64; 2]> = hands.into_iter().map(|h| [h, 0.0]).collect();
+    let mut settled = vec![0.0f64; me.towns.len()];
+    for (id, n) in &farms { if let Some(t) = me.sells.get(*id).copied().flatten() { settled[t.index()] += n; } }
     let out = |s: &&Sited| me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate));
     for s in sited.iter().filter(out) { there[s.town.index()][1] += s.hands as f64 * feeds; }
     let of = |t: TownId| {
         let ([hands, works], all) = (there[t.index()], country[t.index()]);
-        (((all - works).max(0.0) / hands.max(1.0e-9)) as f32, (all / works.max(1.0)).min(1.0))
+        (((all - works - settled[t.index()]).max(0.0) / hands.max(1.0e-9)) as f32, (all / works.max(1.0)).min(1.0))
     };
     for s in sited.iter().filter(out) {
         if let Some(l) = live.get_mut(s.tract) { l[1] += (s.hands as f64 * feeds * of(s.town).1) as f32; }
@@ -234,12 +239,29 @@ fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64], ha
         if line.hands <= 0.0 { return; }
         if let Some(t) = me.sells.get(TractId::new(i)).copied().flatten() { l[0] = line.hands * each[t.index()]; }
     });
+    for (id, n) in &farms { if let Some(l) = live.get_mut(*id) { l[0] += *n as f32; } }
     // Where no field is worked they are still at home.
     for (_, v) in me.villages.iter().filter(|(_, v)| v.stands() && v.people > 0) {
         let Some(t) = me.sells.get(v.tract).copied().flatten().filter(|t| there[t.index()] == [0.0; 2]) else { continue };
-        if let Some(l) = live.get_mut(v.tract) { l[0] += (v.people as f64).min(country[t.index()]) as f32; }
+        if let Some(l) = live.get_mut(v.tract) { l[0] += (v.people as f64).min((country[t.index()] - settled[t.index()]).max(0.0)) as f32; }
     }
     live
+}
+
+/// Heads that live in the houses on the farms, by tract: as many to a room as those who hold them have on the
+/// whole.
+fn on_farms(me: &Towns, look: &Look) -> Vec<(TractId, f64)> {
+    let mut heads = vec![[0.0f64; 2]; me.towns.len()];
+    for (_, g) in look.board.groups_alive().filter(|(_, g)| g.farm_rooms > 0.0 && g.town.index() < me.towns.len()) {
+        let n = (g.women + g.men + g.children).saturating_sub(g.roofless) as f64;
+        let x = &mut heads[g.town.index()];
+        (x[0], x[1]) = (x[0] + n * (g.farm_rooms / g.rooms.max(g.farm_rooms)) as f64, x[1] + g.farm_rooms as f64);
+    }
+    let lived = |t: &land::Tract| t.homes.iter().map(|h| homes::rooms_in(look.facts, h.build, h.storeys) * (h.count - h.empty.min(h.count)) as f64).sum::<f64>();
+    let rows: Vec<(TractId, TownId, f64)> = look.land.tracts.iter().filter(|(_, t)| !t.homes.is_empty()).filter_map(|(id, t)| Some((id, me.sells.get(id).copied().flatten()?, lived(t)))).collect();
+    let mut all = vec![0.0f64; me.towns.len()];
+    for (_, t, n) in &rows { all[t.index()] += n; }
+    rows.into_iter().map(|(id, t, n)| (id, n * heads[t.index()][0] / all[t.index()].max(1e-9))).collect()
 }
 
 /// By what somebody is known for good.

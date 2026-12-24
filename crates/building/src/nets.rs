@@ -104,7 +104,8 @@ fn fronts<'a>(look: &Look<'a>, town: TownId) -> Vec<Front<'a>> {
         let Some((middle, _)) = s.line.at(metres / 2.0) else { continue };
         out.push(Front { id, line: &s.line, around: s.line.bounds(), middle, metres, homes: here, lane: look.board.lane_of.get(id).copied().flatten().is_some() });
     }
-    let grown: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
+    // Whoever lives in a house among the fields has no street before his door.
+    let grown: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64 * (1.0 - (g.farm_rooms / g.rooms.max(1e-6)).clamp(0.0, 1.0) as f64)).sum();
     let each = grown / look.given(&given::GROWN_A_HOME).max(1.0) / rooms.max(1.0);
     out.iter_mut().for_each(|f| f.homes *= each);
     out
