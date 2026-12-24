@@ -203,7 +203,7 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
         opening.towns.push(FirstTown {
             at: spot,
             name,
-            why: cause.said(),
+            why: cause.said_at(land, spot),
             what: whats[i],
             people: (keepers[i] + others * draws[i] / all_draws) as u32,
             country_people: round[i] as u32,
@@ -261,7 +261,7 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
     opening.towns.push(FirstTown {
         at: spot,
         name: name::name(land, spot, &|_| false, chance.who(land.tracts[first].key)),
-        why: cause.said(),
+        why: cause.said_at(land, spot),
         // They can go nowhere else, so what little there is of a market is enough for them.
         what: if people >= g.get(&FEEDS_A_MARKET) { Market::Town } else { Market::Post },
         people: (people * g.get(&BY_THE_LANDING)) as u32,

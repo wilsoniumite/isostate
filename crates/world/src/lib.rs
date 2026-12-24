@@ -91,7 +91,7 @@ pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
 pub use fair::Fair;
 pub use hands::Hands;
-pub use kept::Ground;
+pub use kept::{FORM, Ground};
 pub use towns::{Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use works::{Usual, of_an_age};
 /// The rule by which a new way is taken up, for whoever tries it alone (`iso-run taking`).

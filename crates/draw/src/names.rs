@@ -30,7 +30,7 @@ pub(crate) struct Names {
     pub at_once: bool,
 }
 
-struct Plate { key: (Thing, u32), at: Rect, foot: [f32; 2], text: String, under: Option<String>, size: f32, chosen: bool, shown: f32, beyond: Option<f32> }
+struct Plate { key: (Thing, u32), at: Rect, foot: [f32; 2], text: String, under: Option<String>, size: f32, chosen: bool, shown: f32, beyond: Option<f32>, /** For a name of the land itself: is it that of water? */ water: Option<bool> }
 
 impl Names {
     /// Writes them. True while any is still coming or going.
@@ -97,7 +97,7 @@ impl Names {
             if taken.iter().any(meets) { continue; }
             taken.push(at);
             let shown = self.here.get(&key).copied().unwrap_or(0.0);
-            plates.push(Plate { key, at, foot, text, under, size, chosen: is_chosen, shown, beyond });
+            plates.push(Plate { key, at, foot, text, under, size, chosen: is_chosen, shown, beyond, water: l.lie.map(|k| k.is_water()) });
         }
 
         let mut moves = false;
@@ -116,6 +116,14 @@ impl Names {
 
 fn write_plate(marks: &mut Marks, p: &Plate) {
     let thin = |c: Rgba| [c[0], c[1], c[2], c[3] * p.shown];
+    // The land's own names stand on the land: no paper, and a dark edge round pale letters.
+    if let Some(water) = p.water.filter(|_| !p.chosen && p.beyond.is_none()) {
+        let (ink, edge) = if water { ([0.86, 0.95, 1.0, 1.0], [0.05, 0.14, 0.26, 0.5]) } else { ([1.0, 0.97, 0.86, 1.0], [0.18, 0.13, 0.07, 0.5]) };
+        let at = [p.at.x + 7.0, p.at.y + p.size * 1.12];
+        for [x, y] in [[-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]] { marks.write(&p.text, [at[0] + x, at[1] + y], p.size, thin(edge), true); }
+        marks.write(&p.text, at, p.size, thin(ink), true);
+        return;
+    }
     let paper = if p.chosen { PAPER_CHOSEN } else { PAPER };
     let ink = if p.chosen { PAPER } else { INK };
     if p.beyond.is_none() {

@@ -92,8 +92,8 @@ pub(crate) struct Heap { folder: PathBuf, inside: Mutex<Inside> }
 struct Inside { files: BTreeMap<u32, Kept>, places: BTreeMap<Piece, Place>, next: u32 }
 
 impl Heap {
-    /// Looks through a folder. What another version of the game has put there is removed: it
-    /// could only be read wrongly, and the years can be lived again.
+    /// Looks through a folder. What another version of the game has put there is let be: it could
+    /// only be read wrongly here, and whoever still has that version can go on with it.
     pub fn open(folder: PathBuf) -> Heap {
         let mut inside = Inside::default();
         let mut paths: Vec<PathBuf> = fs::read_dir(&folder).into_iter().flatten().flatten().map(|e| e.path()).collect();
@@ -110,8 +110,7 @@ impl Heap {
             };
             match head_of(&path) {
                 Ok((head, body_at, bytes)) if head.version == version() => inside.enter(path, head, body_at, bytes, kept),
-                Ok(_) => { let _ = fs::remove_file(&path); }
-                Err(_) => {}
+                Ok(_) | Err(_) => {}
             }
         }
         // A thing with a piece missing cannot be put together any more.
@@ -120,6 +119,34 @@ impl Heap {
             if !f.order.iter().all(|p| places.contains_key(p)) { f.label = None; }
         }
         Heap { folder, inside: Mutex::new(inside) }
+    }
+
+    /// Everything here goes into a folder beside this one, whole and unread, and the heap begins
+    /// empty: nothing of it could be read back, and it is not for this program to throw it away.
+    pub fn set_aside(&self) -> io::Result<()> {
+        let mut inside = self.lock();
+        let aside = (1..).map(|n| self.folder.with_file_name(if n == 1 { "years in an older form".to_string() } else { format!("years in an older form {n}") })).find(|p| !p.exists());
+        if let Some(aside) = aside { fs::rename(&self.folder, aside)?; }
+        *inside = Inside::default();
+        Ok(())
+    }
+
+    /// The first bytes of the first state kept in a folder: they say in which form its years are
+    /// written. None where no year has been kept.
+    pub fn form(folder: &Path) -> Option<[u8; 4]> {
+        let mut paths: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "kept")).collect();
+        paths.sort();
+        paths.iter().take(8).find_map(|path| {
+            let (head, body_at, _) = head_of(path).ok()?;
+            if head.label.what == What::Record { return None; }
+            let (first, squeezed, long) = *head.here.first()?;
+            if head.order.first() != Some(&first) { return None; }
+            let mut file = File::open(path).ok()?;
+            file.seek(SeekFrom::Start(body_at)).ok()?;
+            let mut bytes = vec![0u8; squeezed as usize];
+            file.read_exact(&mut bytes).ok()?;
+            lz4_flex::block::decompress(&bytes, long as usize).ok()?.first_chunk::<4>().copied()
+        })
     }
 
     fn lock(&self) -> MutexGuard<'_, Inside> { self.inside.lock().unwrap_or_else(|e| e.into_inner()) }

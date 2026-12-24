@@ -8,6 +8,7 @@ use base::Key;
 use board::Thing;
 use scene::Colour;
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Range { ThisYear, #[default] ThirtyYears, WholeGame }
@@ -38,6 +39,16 @@ const TINTS: [u32; 6] = [0xf2d987, 0xe2937d, 0xa2ceee, 0xa37fc6, 0x8a521c, 0x3a5
 /// Lines in graphs. Neighbours in this row are easy to tell apart, so a graph takes them
 /// from the front.
 const LINES: [u32; 8] = [0x2f62a8, 0xc2572b, 0x7a4a86, 0x00928a, 0xb8801a, 0xa33a5c, 0x4f58ab, 0x8a4f16];
+/// The same for dark paper, and both once more for eyes that see red and green alike: these
+/// differ in blue against yellow and in how light they are.
+const LINES_ON_DARK: [u32; 8] = [0x86b2ee, 0xf09262, 0xc79ad2, 0x4fc7bf, 0xe6b24c, 0xe288a6, 0xa6adf0, 0xc99258];
+const LINES_APART: [u32; 8] = [0x0054a6, 0xc24a00, 0x56a4d8, 0xb8820a, 0x102c5c, 0xb06a94, 0x00785c, 0x62605c];
+const LINES_APART_ON_DARK: [u32; 8] = [0x62b8f0, 0xf4923c, 0xbad0f0, 0xecc030, 0x4692d2, 0xde96bc, 0x3cb08c, 0xa8a49c];
+
+/// Which of the four holds is a setting of the program, like the papers the graphs lie on.
+static SET: AtomicU8 = AtomicU8::new(0);
+pub fn choose(dark: bool, apart: bool) { SET.store(u8::from(dark) | u8::from(apart) << 1, Ordering::Relaxed); }
+fn lines() -> &'static [u32; 8] { [&LINES, &LINES_ON_DARK, &LINES_APART, &LINES_APART_ON_DARK][usize::from(SET.load(Ordering::Relaxed) & 3)] }
 
 const SAFFRON_INK: u32 = 0xf2a81d;
 const CHARCOAL_INK: u32 = 0x37322e;
@@ -125,7 +136,7 @@ pub(crate) fn solid(c: Colour, solid: f32) -> Colour { [c[0], c[1], c[2], if c[3
 
 /// The ink a thing has in every graph. It follows from the thing itself, so a town that
 /// was blue among people is blue among wages.
-pub fn line_ink(of: Thing) -> Colour { hex(LINES[place_of(of)], 1.0) }
+pub fn line_ink(of: Thing) -> Colour { hex(lines()[place_of(of)], 1.0) }
 
 /// Inks for the lines of one graph. Each thing gets its own; where two would share one, the
 /// later takes the next that is free.
@@ -136,13 +147,13 @@ pub fn line_inks(of: &[Thing]) -> Vec<Colour> {
             let own = place_of(*t);
             let free = (0..LINES.len()).map(|i| (own + i) % LINES.len()).find(|i| !taken[*i]).unwrap_or(own);
             taken[free] = true;
-            hex(LINES[free], 1.0)
+            hex(lines()[free], 1.0)
         })
         .collect()
 }
 
 /// Inks in a fixed order, for parts and shares that are always the same few.
-pub fn nth_ink(n: usize) -> Colour { hex(LINES[n % LINES.len()], 1.0) }
+pub fn nth_ink(n: usize) -> Colour { hex(lines()[n % LINES.len()], 1.0) }
 
 fn place_of(of: Thing) -> usize {
     let (kind, n) = match of {

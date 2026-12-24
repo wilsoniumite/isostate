@@ -54,6 +54,13 @@ impl Watch {
         (dx * dx + dy * dy + up * up).sqrt()
     }
     pub fn parts(&self, k: PatchKey) -> bool { k.size > 0 && self.far(k) < side_m(k.size) * NEARER }
+    /// The size of the patch in which a spot is shown, metres east and north.
+    pub fn size_at(&self, at: [f64; 2]) -> u8 {
+        let mut size = LARGEST;
+        let there = |size: u8| key((at[0] / side_m(size)).floor() as i32, (at[1] / side_m(size)).floor() as i32, size);
+        while self.parts(there(size)) { size -= 1; }
+        size
+    }
     pub fn sees(&self, k: PatchKey) -> bool {
         let b = bounds_of(k);
         let ((w, s), (e, n)) = (b.lo.m(), b.hi.m());

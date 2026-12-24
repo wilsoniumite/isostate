@@ -50,7 +50,7 @@ mod told;
 
 pub mod sheet;
 pub use sheet::*;
-pub use shot::{OnPicture, look_through, written};
+pub use shot::{OnPicture, look_through, small, written};
 
 pub(crate) use inside::Inside;
 
@@ -102,6 +102,13 @@ pub struct Sun {
     /// ground is told by the patches.
     pub rain: f32,
     pub snow: f32,
+    /// 0 by day and 1 at night, and between them while it dawns. Lamps are lit as it rises.
+    pub dark: f32,
+    /// How many of those who sit up by a lamp in the evening are still up, 0 to 1.
+    pub up: f32,
+    /// Degrees north of the line over which the sun stands at the turn of the seasons: the
+    /// drawing reads off it how far apart summer and winter are here.
+    pub latitude: f32,
 }
 
 #[derive(Debug)]

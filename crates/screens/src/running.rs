@@ -95,6 +95,8 @@ pub(crate) struct Running {
     read_at: f64,
     pub lines: Lines,
     pub worked: Worked,
+    /// When its picture for the list of kept games was last taken.
+    pub pictured: Option<f64>,
 
     pub stage: Stage,
     pub camera: Camera,
@@ -125,6 +127,8 @@ pub(crate) struct Running {
     pub maps_out: bool,
 
     pub season: Option<f32>,
+    /// The hour of the day whose light lies over the land. None: that of an afternoon.
+    pub hour: Option<f32>,
     pub speed: Speed,
     /// The year the timeline is being pulled to, while the button is held.
     pub pulled: Option<f64>,
@@ -157,7 +161,8 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    pub fn new(player: Player, stage: Stage, shape: f32) -> Running {
+    /// `speed` is how fast it will run once somebody lets it.
+    pub fn new(player: Player, stage: Stage, shape: f32, speed: Speed) -> Running {
         let game = player.game();
         let standing = player.standing();
         let b = game.region.outline.bounds();
@@ -192,7 +197,8 @@ impl Running {
             hidden: false,
             maps_out: true,
             season: None,
-            speed: Speed::Steady,
+            hour: None,
+            speed,
             pulled: None,
             over_and_over: None,
             over_at: 0.0,
@@ -215,6 +221,7 @@ impl Running {
             note_picture: true,
             surprise: None,
             ended: false,
+            pictured: None,
         }
     }
 
@@ -456,7 +463,7 @@ impl Running {
         if still { return; }
         if let Some((.., true)) = self.marked.take() { self.layers.pop(); }
         let (Some(thing), Some(sight)) = (chosen, self.sight.clone()) else { return };
-        let rings: Vec<(Ring, scene::Colour)> = scene::outline(&sight, thing).into_iter().map(|r| (r, inks::ORANGE)).collect();
+        let rings: Vec<(Ring, scene::Colour)> = scene::outline(&sight, thing).into_iter().map(|r| (r, inks::orange())).collect();
         let any = !rings.is_empty();
         if any { self.layers.push(Layer::Borders { rings }); }
         self.marked = Some((sight, thing, any));
@@ -552,7 +559,7 @@ impl Running {
 
     pub fn when(&self) -> When {
         let day = self.day();
-        When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: false }
+        When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: self.hour }
     }
 
     // ---------------------------------------------------------------- what is chosen

@@ -48,6 +48,7 @@ pub(crate) struct Command {
 static COMMANDS: [Command; 18] = [
     planet::MAKE,
     planet::LOOK,
+    planet::READY,
     run::RUN,
     run::CHECK,
     follow::FOLLOW,

@@ -40,7 +40,7 @@ fn paint(in: Out) -> Drawn {
             // A slow broad swell, so that the open sea is not one flat colour.
             let far = 1.0 - smoothstep(40.0, 200.0, scene.eye.w / 1000.0);
             let s = swell(scene.wind.xy * 0.5 + rel.xz / 10400.0, 32.0);
-            let sea = deep * (0.97 + 0.06 * s * far);
+            let sea = deep * (0.97 + 0.06 * s * far) * water_at_night();
             let n = vec3<f32>(0.0, 1.0, 0.0);
             let along = 1.0 - clamp(-way.y / long, 0.0, 1.0);
             let light = scene.sunlight.rgb * scene.sun.y * under_clouds(rel) + scene.skylight.rgb;

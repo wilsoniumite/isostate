@@ -48,7 +48,7 @@ pub(crate) fn spot(st: &State, p: &planet::Place) -> El<Act> {
         out.push(pair(small(st.w("planet.rain")), small(n(f64::from(p.rain_mm.iter().sum::<f32>()), Unit::Millimetres))));
         // Twelve months of rain, January first, as dark as they are wet.
         let wettest = p.rain_mm.iter().copied().fold(1.0, f32::max);
-        out.push(El::Bar { parts: p.rain_mm.iter().map(|r| (1.0 / 12.0, inks::shade(inks::NAVY, r / wettest), None)).collect(), high: 8.0 });
+        out.push(El::Bar { parts: p.rain_mm.iter().map(|r| (1.0 / 12.0, inks::shade(inks::navy(), r / wettest), None)).collect(), high: 8.0 });
     }
     if p.flow > 1.0 { out.push(pair(small(st.w("planet.river")), small(n(f64::from(p.flow), Unit::CubicMetresASecond)))); }
     if let Some(facts) = st.facts() {
