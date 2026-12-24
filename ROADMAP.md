@@ -20,6 +20,19 @@ below, newest first.
 
 ## Zoom-outs
 
+### A short look, 24 December 2026, six in the evening
+
+By the manager alone, after a compaction; the readers go round again when the wave under way is in, since it changes five of
+the things they would judge.
+
+**Tuning? No.** People in `main` still eat partly for nothing, and once they pay for it a tenth to a quarter die on every ground
+that was tried. Judgements, stores and who hears whom are being built, and founders who are wrong now and then come after them.
+
+**How the work goes.** Of the list below six rows are being built (the hunger, B3b, B4, B5, B7, B9), seven wait their turn (B2, B6, B8, B10, B11, 16, 18), and the rest is in. A piece takes four to six hours with
+its second reader, and every second reader has found something that the builder had told wrongly: with `gaps_close` that the want of
+carts looked cured and was only named otherwise. So the second look stays, however long it takes. Two things to do otherwise: figures come from planet 5 and
+planet 7 and never from one alone, and a brief says which files it may not touch while others have them open.
+
 ### 3. 24 December 2026, four in the morning
 
 **Tuning? No.** 225 pieces were looked at, more finely than before: 126 are full implementations, 58
@@ -40,7 +53,8 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 | 0b | The country leaves the plan of its first day within a quarter. Some twenty places where the rules of the days and those of the plan parted are mended: 46 to 50 in 100 of what the plan uses is used at the end of March in the small region, where it is 18 to 49 without them, and 39 in the whole one, where it is 24. What is still apart stands in OPEN.md with its sums (hands on the land, the rent of rooms, loads, benches without stuff, landlords who burn a tonne of lamp oil a head). And about half of all food is eaten without anybody having bought it: the mend is ready on `piece/leaves-its-plan-dinner`, and with it people starve, so the next piece is a country that feeds itself | `leaves_its_plan` | first half in, 24 Dec |
 | A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | in (24 Dec): lessons go on being sold, though they may thin out after some fifteen years, when purses run empty; clerks, teachers and managers last; an act builds schools, slowly, and finds their teachers; and a hall no longer bids against itself for clerks. Open: benches that change hands every few months, stuff to build schools of, doctors, nurses and engineers, tutors for the high school, clerks beyond need, a university that comes about by itself (OPEN.md, **School**) |
 | B | Every town that is founded goes hungry within weeks, which outweighs everything else in a run. And markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | in (24 Dec): whoever comes under a new market keeps larder, bench, ground and work, and of 14 foundings none went hungry where 10 did. A market needs founders with coin, a hall and dealers; the whole region goes from 20 towns and 4 posts to 20 and 5 in five years. Open: a row of cottages for a works is ordered and never finished, large towns have no pull of their own yet, new land hardly gets a post |
-| B3 | The same corn, milk or meat costs up to ten times as much in one of two towns 45 km apart, for years, and no merchant sends a cart. The game is about goods that go where they are wanted | `gaps_close` | being built |
+| B3 | The same corn, milk or meat costs up to ten times as much in one of two towns 45 km apart, for years, and no merchant sends a cart. The game is about goods that go where they are wanted | `gaps_close` | in (24 Dec): four of the five carriers' yards had been ruined by dear oats within sixteen months, and a merchant never asked again whether more would sell. Both mended; four to six times as much goes from town to town in 1752 to 1754. `iso-run gaps` says of every gap why it stands, and so does the page of a good. Still in the way: too few carts are made, nobody breeds horses for sale, one house a town for each kind of goods, so nobody undercuts it |
+| B3b | Freight costs up to three times what the way does and the yards carry less every year: a few dozen to a few hundred carts are made where thousands are asked for, farms keep every foal, and one house a town holds each kind of goods with nobody to undercut it | `carts_and_horses` | being built |
 | B4 | Settlers have no roof: every room is let by somebody who builds to let, and nobody does so in new country. A post of 1753 has 113 rooms for some thousands on its land. And nobody owns the house he lives in | `own_roof` | being built |
 | B5 | Seven guesses say how much anybody keeps, and nobody remembers a hunger. One rule for all who keep anything, learnt from the shortages each has lived through (Stella, 24 Dec) | `one_store` | being built, where people really eat (`piece/feeds-itself`); fear that is heard comes last, after `who_hears` |
 | B6 | What pays only together is founded by nobody: founders look at the prices of today, and a good that does not pay is never looked at. Founders who are wrong now and then, and are sorted by what comes of it (Stella, 24 Dec) | `bold_founders` | after `gaps_close` and `learned_losses`: plain sense and the made-up country first; its ten years in the region when people eat |

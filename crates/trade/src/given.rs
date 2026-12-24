@@ -61,6 +61,11 @@ base::givens! { pub GIVENS:
     NEAR_TOWNS = 4.0, "count", Chosen, "a guess: a small view (design page 2), of towns 45 km apart (TOY.md)";
     FAR_TOWNS = 3.0, "count", Chosen, "a guess: a small view (design page 2), of a dozen or two towns (TOY.md)";
 
+    /// By how many times a way has to be longer than the straight line before the page of a good says that it goes round
+    /// something; and which part of what the way takes something has to be to be named as the reason.
+    GOES_ROUND = 1.8, "ratio", Chosen, "roads wind by some 1.4 (cost::given); beyond this there is a bay or a hill between";
+    MOST_OF_THE_WAY = 0.4, "share", Chosen, "a guess: more than any of the other four has as a rule";
+
     // ---------------------------------------------------------------- the counter
     /// What a customer carries off at one time, by how the good is packed.
     BUYS_LOOSE_KG = 50.0, "kg", Chosen, "a guess: a sack of coal";
@@ -103,10 +108,23 @@ base::givens! { pub GIVENS:
     SPARE_SEATS = 1.1, "ratio", Chosen, "a guess: a tenth of them empty, beside what the facts allow already";
     /// How long a carrier hires a hand for.
     JOB_DAYS = 120.0, "days", Chosen, "a guess: a season";
+    /// Tonnes of hay that do as much for a horse as one of oats.
+    HAY_FOR_OATS = 2.0, "ratio", Unchecked, "from memory of feeding tables: a pound of oats is worth two of hay";
+    /// Oxen, buffaloes or steers broken to the yoke that do the work of one horse before a cart.
+    OXEN_FOR_HORSE = 2.0, "count", Unchecked, "from memory: an ox draws nearly as much at two thirds of the pace and for fewer hours";
+    /// Corn is what bears less than so much on a hectare, and spoils more slowly than this.
+    WATERY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots, as in fields";
+    KEEPS_AS_FEED = 0.02, "a day", Chosen, "half gone in five weeks, as in fields";
     /// Weeks of feed and fuel in a carrier's yard.
     FEED_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// A carrier hires so as to clear what waits within so many days.
     CLEARS_DAYS = 14.0, "days", Chosen, "a guess";
+    /// Of a carrier's hands, how many go behind cattle at most while carts are waiting too.
+    DROVERS = 0.5, "share", Chosen, "a guess: beasts that wait eat, and sacks do not";
+    /// From this part on a shelf is as good as sold out, and a yard as good as whole.
+    AS_GOOD_AS_ALL = 0.9, "share", Chosen, "a guess";
+    /// Of what a carrier can still take on within those days, how much he promises to one who comes.
+    ONE_SENDER = 0.25, "share", Chosen, "a guess: a few merchants come to him on one day";
     /// What a carrier asks more for each week that loads have to wait.
     RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.

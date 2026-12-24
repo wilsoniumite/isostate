@@ -21,7 +21,7 @@ pub(crate) fn check(trade: &Trade, look: &Look) -> Vec<String> {
             };
             crowd.entry((desk.town, s.good)).or_default().0 += 1;
             if ![s.sells as f64, s.worth as f64, s.want as f64, s.paid as f64, s.road, s.under].iter().all(|x| x.is_finite() && *x >= 0.0) {
-                faults.push(format!("merchant {}: a shelf of good {} in town {} thinks in no numbers", h.id.0, s.good.0, desk.town.0));
+                faults.push(format!("merchant {}: a shelf of {} in town {} thinks in no numbers: sells {}, worth {}, wants {}, paid {}, on the road {}, under seal {}", h.id.0, look.facts.goods[s.good].name, desk.town.0, s.sells, s.worth, s.want, s.paid, s.road, s.under));
             }
             // What is under seal lies in the store, unless it spoiled on the way.
             if let Some(store) = desk.store {

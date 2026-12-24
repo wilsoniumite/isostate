@@ -75,8 +75,10 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
             sells += h.shelves[at].sells as f64;
         }
     }
+    // Also where nobody deals in it: that milk does not keep for the way is why it is dear.
+    let why: Vec<(Thing, Option<Said>)> = trade.why_dear(look, good).into_iter().map(|(town, said)| (Thing::Town(town), Some(said))).collect();
     if houses == 0 {
-        return None;
+        return (!why.is_empty()).then(|| vec![Block::Heading(Word::new("merchant.merchants")), Block::Links { term: Word::new("merchant.why_dear"), to: why }]);
     }
     let (a_month, coin) = trade.flows.of(good);
     let mut blocks = vec![
@@ -94,6 +96,7 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
     if ahead >= 1.0 {
         blocks.push(number("merchant.season", ahead, Unit::Weeks));
     }
+    if !why.is_empty() { blocks.push(Block::Links { term: Word::new("merchant.why_dear"), to: why }); }
     Some(blocks)
 }
 
@@ -106,7 +109,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
         Some(Seat::House(h)) => {
             let Some(h) = trade.houses.get(*h as usize) else { return out };
             let name = |d: u8| look.board.towns.get(h.desks[d as usize].town).map_or("?", |t| t.name.as_str());
-            for (k, x) in [("house.worth", h.worth), ("house.gains", h.gains), ("house.borrows", h.borrows), ("house.margin", h.habit.margin as f32), ("house.patience", h.habit.patience as f32)] { out.push((k.to_string(), x as f64)); }
+            for (k, x) in [("house.worth", h.worth), ("house.gains", h.gains), ("house.borrows", h.borrows), ("house.pinch", h.pinch), ("house.margin", h.habit.margin as f32), ("house.patience", h.habit.patience as f32)] { out.push((k.to_string(), x as f64)); }
             for (n, d) in h.desks.iter().enumerate() {
                 let desk = format!("desk@{}", name(n as u8));
                 out.push((format!("{desk}.coin"), d.purse.map_or(0.0, |p| look.books.coin(p).to_f64())));
