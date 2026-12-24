@@ -658,6 +658,11 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
     for (level, name) in ["first", "high", "study"].iter().enumerate() {
         out.push((format!("school.{name}.asks"), g.school_need[level] as f64));
         out.push((format!("school.{name}.gets"), g.school_got[level] as f64));
+        if g.school_need[level] > 0.0 && level != crate::kit::STUDY {
+            let kit = me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens)));
+            let ages = Ages::new(look.givens);
+            out.push((format!("school.{name}.gives"), crate::learning::would_give(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), g, level)));
+        }
     }
     for b in g.bench.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }
     for (w, now) in g.wants.iter().enumerate() {

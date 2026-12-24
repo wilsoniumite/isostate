@@ -32,7 +32,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     for &h in &shelf.meets[ctx.day.of_week() as usize] {
         let h = h as usize;
         let k = &kit.goods[h];
-        let Some(steps) = shelf.steps(ctx, h) else { continue };
+        let Some(steps) = shelf.steps(ctx, town.id, h) else { continue };
         let offer = shelf.offers[h];
         // Of what they lack, how much they come round to buying before the next trip.
         let every = offer.every as f64 * WEEK;
@@ -144,14 +144,15 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64,
 
     // For what the things at home use up, and for school. Nobody lets a horse starve because
     // hay is a little dear, so this hardly moves with the price, up to what the horse is worth:
-    // where the line costs more than the telephone gives, the telephone falls silent.
+    // where the line costs more than the telephone gives, the telephone falls silent, and a child stays at
+    // home whose lessons cost more than the family can spare for them.
     let (need, bears) = match k.slot {
         Some(slot) => (g.slots[slot as usize].need as f64, g.slots[slot as usize].bears as f64),
-        None => kit.level(h).map_or((0.0, 0.0), |level| (g.school_need[level] as f64, f64::INFINITY)),
+        None => kit.level(h).map_or((0.0, 0.0), |level| (g.school_need[level] as f64, crate::learning::would_give(ctx, g, level))),
     };
     if need > 0.0 {
         let spare = if k.fresh { 0.0 } else { (have - need * WEEK * 2.0).max(0.0) };
-        let much = (need * every - spare).max(0.0) * steps.memory;
+        let much = (need * every - spare).max(0.0);
         for ((t, bends), price) in take.iter_mut().zip([0.6, 0.9, 1.0, 1.1]).zip(steps.price) {
             // Homes differ in what they get out of a thing, so they give it up one after another.
             let keep = if price > bears { cube(bears / price) } else { 1.0 };

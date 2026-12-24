@@ -669,7 +669,7 @@ impl Town {
         self.shelf.weekly(ctx, &each_home);
         self.wishes = self.wish_for(ctx, groups);
         if ctx.day - self.uses.0 >= 28 || self.uses.1.is_empty() { self.uses = (ctx.day, crate::taking::lines(ctx, self, groups)); }
-        making::reckon(ctx, self);
+        making::reckon(ctx, self, groups);
         working::town_trades(ctx, self, groups);
         sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);

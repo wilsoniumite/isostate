@@ -147,7 +147,7 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
         .map(|(level, a, b)| {
             let years = (school_to.min(b) - a).max(0.0);
             let free = ((town.times.school_to.min(school_to).min(b) - a).max(0.0) * town.schools).min(years);
-            (years - free) * ctx.given(&SCHOOL_MONTHS) * ctx.kit.schools[level].and_then(|h| shelf.price(h as usize)).unwrap_or(0.0)
+            (years - free) * ctx.given(&SCHOOL_MONTHS) * shelf.school(ctx.kit, level).unwrap_or(0.0)
         })
         .sum::<f64>()
         / GROWN;

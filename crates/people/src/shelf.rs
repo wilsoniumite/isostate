@@ -53,11 +53,16 @@ pub(crate) const RUNGS: [f64; 4] = [1.97, 1.39, 0.98, 0.69];
 /// way to the rung below up to half way to the one above, so it is written down at that
 /// price: the rung times the fourth root of two.
 pub(crate) const UP_TO: f64 = 1.19;
+/// The same for what is needed ([`HomeGood::needed`]) where more go without it than get it. Whoever has asked
+/// in vain says how far he would go, and what he can give is known better than what it will cost: each of
+/// these stands to the next as two.
+const IN_VAIN: [f64; 4] = [8.0, 4.0, 2.0, 1.0];
 
 /// One good on the town's shelves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Offer {
-    /// Pounds a measure when it was last for sale. Nought: never.
+    /// Pounds a measure when it was last for sale. Nought: never. Of what is needed for something they have, or
+    /// for a child ([`HomeGood::needed`]), and what nobody sells: what it would cost here.
     pub price: f64,
     /// What a measure of it costs beside that to have it brought to a village, as often as it
     /// has to come from town; and the same over everybody who buys here.
@@ -349,7 +354,10 @@ impl Shelf {
                 let (sold, unmet) = (line.sold.to_f64(), line.unmet.to_f64());
                 o.sure = if unmet > 0.0 && sold > 0.0 { sold / (sold + unmet) } else { 1.0 };
             }
-            None => o.sure = 0.0,
+            None => {
+                o.sure = 0.0;
+                if ctx.kit.goods[h].needed && let Some(p) = would_cost(ctx, town, ctx.kit.goods[h].good) { o.price = p; }
+            }
         }
         if ctx.kit.goods[h].seat && self.further(ctx.given(&cost::WALKS_KMH)) <= 0.0 { self.offers[h].sure = 0.0; }
         self.judge(ctx, h);
@@ -652,24 +660,25 @@ impl Shelf {
 
     /// What anybody would take of a good at four prices, before it is known who asks. None
     /// for what has never been here or has been forgotten.
-    pub fn steps(&self, ctx: &Ctx, h: usize) -> Option<Steps> {
+    pub fn steps(&self, ctx: &Ctx, town: TownId, h: usize) -> Option<Steps> {
         let o = self.offers[h];
-        let last = o.last?;
         if o.price <= 0.0 {
             return None;
         }
         // Nobody asks for what is made nowhere in reach. What was here a month ago is still
-        // asked for, by fewer each week, so that whoever could bring it hears of it.
-        let memory = if o.sure > 0.0 { 1.0 } else { maths::exp(-((ctx.day - last) as f64) / ctx.given(&FORGETS_DAYS)) };
-        if memory < 0.05 {
+        // asked for, by fewer each week, so that whoever could bring it hears of it. Whoever needs it for
+        // something he has, or for his child, does not forget it: he asks each time.
+        let memory = match o.last { _ if o.sure > 0.0 => 1.0, Some(last) => maths::exp(-((ctx.day - last) as f64) / ctx.given(&FORGETS_DAYS)), None => 0.0 };
+        if memory < 0.05 && !ctx.kit.goods[h].needed {
             return None;
         }
         let mut s = Steps { price: [0.0; 4], yearly: [0.0; 4], at: [Among::default(); 4], serves: false, memory };
         let main = self.main(ctx.kit, h);
         let liking = self.liking(ctx, &o, ctx.kit.goods[h].novelty);
         let others = main.map_or(Vec::new(), |(w, _)| self.beside(ctx.kit, h, w));
-        for n in 0..4 {
-            let price = (o.price + o.haul) * RUNGS[n];
+        let in_vain = ctx.kit.goods[h].needed && ctx.look.board.wares.row(town).get(ctx.kit.goods[h].ware.index()).is_some_and(|l| l.lacking() > l.sold);
+        for (n, rung) in if in_vain { IN_VAIN } else { RUNGS }.into_iter().enumerate() {
+            let price = (o.price + o.haul) * rung;
             s.price[n] = price;
             let Some((w, _)) = main else { continue };
             let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };
@@ -777,6 +786,10 @@ impl Shelf {
         Some(((gives - rest) / much).max(0.0))
     }
 
+    /// Pounds for a month of a level of school here, or what it would cost if somebody taught. None where nobody
+    /// could.
+    pub fn school(&self, kit: &Kit, level: usize) -> Option<f64> { kit.schools[level].and_then(|h| self.offers.get(h as usize)).map(|o| o.price).filter(|p| *p > 0.0) }
+
     /// The price of a good here, or None while nobody sells it.
     pub fn price(&self, h: usize) -> Option<f64> {
         let o = self.offers.get(h)?;
@@ -800,6 +813,15 @@ const MONTHS: f64 = 12.0;
 const SELDOM: f64 = 26.0;
 /// And between two at the apothecary's.
 const QUARTER: f64 = 13.0;
+
+/// Pounds for a measure of something that nobody sells here now: what it has cost here, or what the work and
+/// the stuff in it come to if that is more by now. None where it has never been sold and nobody could make it.
+pub(crate) fn would_cost(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
+    let board = ctx.look.board;
+    let was = board.wares[(town, ctx.look.facts.ware(Ware::Good(good)))].slow.map(Price::to_f64);
+    let makes = (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].cost).flatten().map(Price::to_f64);
+    was.into_iter().chain(makes).filter(|p| *p > 0.0).reduce(f64::max)
+}
 
 /// The price of any good in a town, whether a home has a use for it or not. None while
 /// nobody sells it.

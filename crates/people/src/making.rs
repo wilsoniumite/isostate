@@ -81,6 +81,9 @@ pub(crate) struct Craft {
     /// that is offered.
     pub wanted: f64,
     pub offered: f64,
+    /// Of the hours wanted, those for which nobody is found and nobody has sat down yet, where more people go
+    /// without the thing than get it. Nought where most who ask for it have it.
+    pub in_vain: f64,
 }
 
 impl Craft {
@@ -206,8 +209,27 @@ const LAY_IN_FRESH: f64 = 1.5;
 /// takes to be known.
 const NEW_BENCH: i32 = 120;
 
+/// What those would give who go without something here: pounds for a measure, and the part of them that would
+/// take it at that.
+///
+/// Their offers run from what a tenth of them would give (`WareLine::turned_away`) down to what it costs here,
+/// or has cost, at which all of them would buy. Whoever thinks of making it reckons with the middle of that.
+/// Where it has never been sold only the first of the two is known, and only a tenth is sure to buy.
+fn would_pay(line: &board::WareLine) -> Option<(f64, f64)> {
+    const SURE: f64 = 0.1;
+    let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
+    let was = pounds(line.price.or(line.next)).or(pounds(line.slow));
+    match (pounds(line.turned_away), was) {
+        (Some(most), Some(was)) if was < most => Some((maths::sqrt(was * most), (SURE + 1.0) / 2.0)),
+        (most, was) => most.or(was).map(|p| (p, SURE)),
+    }
+}
+
+/// The same, where more people go without the thing than get it. None where most who ask for it have it.
+fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { would_pay(line) } else { None } }
+
 /// What the hands of this town could make, once a week.
-pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
+pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let all = ctx.look.facts;
     let board = ctx.look.board;
     let prices: Vec<Option<f64>> = all.goods.ids().map(|g| price_of(ctx, town.id, g)).collect();
@@ -253,6 +275,13 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
     }
     for good in all.goods.ids() { hand[good.index()].own = own(&hand[good.index()], good); }
 
+    // Hours a week of those who sit at a bench for something already. The board tells of a month of markets,
+    // and whoever has begun since is not in it: ten who hear of one want would all sit down to it.
+    let mut sits = vec![0.0f64; all.goods.len()];
+    for b in groups.iter().filter_map(|g| g.bench.as_ref()) {
+        if let Some(first) = b.steps.first() { sits[first.gives[0].0.index()] += b.hours.max(b.lot); }
+    }
+
     town.crafts.clear();
     town.untried.clear();
     for &id in &known {
@@ -260,10 +289,24 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
         let good = r.main();
         let trade = whose(r);
         let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&hand, g)) else { continue };
+        let line = &board.wares[(town.id, all.ware(facts::Ware::Good(good)))];
+        // The board counts by the month.
+        let a_week = |much: Amount| much.to_f64() * 7.0 / 30.0 * hours / r.makes[0].1;
+        // Whoever cannot get the stuff sits idle beside the best paid bench.
+        let had = r.takes.iter().filter(|t| !hand[t.0.index()].own).map(|t| sure[t.0.index()]).fold(1.0, f64::min);
+        let beside: f64 = r.makes[1..].iter().map(|&(g, n)| n * prices[g.index()].unwrap_or(0.0)).sum();
+        let vain = asked_in_vain(line);
         if prices[good.index()].is_none() {
+            // What people would pay who go without is as good as a price. A bench that is asked for in vain
+            // stands in the line of all others, by what it would bring.
+            if let Some((pays, part)) = vain {
+                let an_hour = (r.makes[0].1 * pays + beside - stuff) / hours * had;
+                let (wanted, offered) = (a_week(line.lacking()) * part, sits[good.index()]);
+                if an_hour > 0.0 { town.crafts.push(Craft { recipe: id, trade, an_hour, wanted, offered, in_vain: (wanted - offered).max(0.0) }); }
+            }
             // Nobody sells it. Is there anybody who could want it? What is asked for in vain
             // comes to mind first, and then what a home cannot do without.
-            let asked = board.wares[(town.id, all.ware(facts::Ware::Good(good)))].lacking().is_some();
+            let asked = line.lacking().is_some();
             let serves = &all.goods[good].serves;
             if asked || !serves.is_empty() || all.find.used_by.get(good).is_some_and(|u| !u.is_empty()) {
                 let needed = serves.iter().any(|(w, _)| all.wants[*w].least > 0.0);
@@ -272,18 +315,15 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
             }
             continue;
         }
-        let value: f64 = r.makes.iter().map(|&(g, n)| n * prices[g.index()].unwrap_or(0.0)).sum();
-        // Whoever cannot get the stuff sits idle beside the best paid bench.
-        let had = r.takes.iter().filter(|t| !hand[t.0.index()].own).map(|t| sure[t.0.index()]).fold(1.0, f64::min);
+        let (pays, part) = vain.unwrap_or((prices[good.index()].unwrap_or(0.0), 1.0));
+        let value = r.makes[0].1 * pays + beside;
         let an_hour = (value - stuff) / hours * had;
         if an_hour <= 0.0 {
             continue;
         }
-        let line = &board.wares[(town.id, all.ware(facts::Ware::Good(good)))];
-        // The board counts by the month.
-        let a_week = |much: Amount| much.to_f64() * 7.0 / 30.0 * hours / r.makes[0].1;
-        let (wanted, offered) = (a_week(line.sold + line.lacking()), a_week(line.offered));
-        town.crafts.push(Craft { recipe: id, trade, an_hour, wanted, offered });
+        let (wanted, offered) = (a_week(line.sold) + a_week(line.lacking()) * part, a_week(line.offered).max(sits[good.index()]));
+        let in_vain = if vain.is_some() { (wanted - offered).max(0.0) } else { 0.0 };
+        town.crafts.push(Craft { recipe: id, trade, an_hour, wanted, offered, in_vain });
     }
     town.hand = hand;
     town.digs = digs;
@@ -416,7 +456,16 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             // shades that. An ask that remembered itself would drift away from its cost.
             let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
             let floor = Price::from_f64(o.floor);
-            let worth = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
+            let usual = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
+            // The more of those who come for it go home without, the more it is worth what those would give, and
+            // the less what it costs her to make: a widow who teaches for next to nothing, and sends nine of
+            // ten away, leaves everybody else thinking that there is nothing to be had by it.
+            let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
+            let (sold, vain) = (line.sold.to_f64(), line.lacking().to_f64());
+            let worth = match would_pay(line) {
+                Some((pays, _)) if vain > 0.0 => Price::from_f64(maths::exp(maths::lerp(maths::ln(usual.to_f64().max(1e-9)), maths::ln(pays), vain / (vain + sold)))),
+                _ => usual,
+            };
             o.ask = if seen.raw { g.habit.of_the_day(worth, floor, weeks, WEEKS_WANTED) } else { g.habit.next_ask(worth, floor, weeks, WEEKS_WANTED) };
         }
         if b.steps.is_empty() {
@@ -546,6 +595,25 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
             found = try_one(false, luck.nth(4));
         }
         trial = found.is_some();
+        // What most people ask for in vain is heard of by whoever has hours that bring him less: the neighbours
+        // come and ask whether she would teach their children. So he holds it against what his bench has
+        // really brought him, and not against the best that he might hope for beside others who make the
+        // same, and takes the first that pays him better. By what pays best alone everybody in a country without
+        // coats would sew, and nobody teach, or dip candles: a whole group sits at one bench, and what is
+        // wanted of those would keep a few of them.
+        if found.is_none() && !begun {
+            let now = g.bench.as_ref().filter(|b| !b.steps.is_empty()).map_or(0.0, |b| b.brought / spare) * (1.0 + ctx.given(&BEARS));
+            let loud = |c: &Craft| -> f64 {
+                let r = &ctx.look.facts.recipes[c.recipe];
+                if c.in_vain <= 0.0 || r.knows.iter().any(|i| !cost::has_thought_of(&ctx.look, town.id, *i, ctx.look.chance.who(g.key))) { return 0.0; }
+                let Some(hours) = hours_of(ctx, g, c.recipe) else { return 0.0 };
+                let slow = hours / r.hours.iter().map(|h| h.hours).sum::<f64>();
+                let an_hour = c.an_hour / slow;
+                if an_hour > floor && an_hour * (c.in_vain * slow / spare).min(1.0) > now { 1.0 } else { 0.0 }
+            };
+            let asked: Vec<f64> = town.crafts.iter().map(loud).collect();
+            found = luck.nth(6).pick(&asked).map(|n| town.crafts[n].recipe);
+        }
         if found.is_none() {
             // Better paid work is likelier to be taken up, and nobody is sure to find the best.
             let mut good: Vec<(RecipeId, f64, f64)> = Vec::new();
@@ -640,6 +708,7 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
 fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool) -> Option<Bench> {
     let all = ctx.look.facts;
     let price = |good: GoodId| price_of(ctx, town.id, good);
+    let asked = |good: GoodId| asked_in_vain(&ctx.look.board.wares[(town.id, all.ware(facts::Ware::Good(good)))]).map(|a| a.0);
     let had = |good: GoodId| price(good).or_else(|| town.hand.get(good.index()).filter(|h| h.recipe.is_some()).map(|h| h.cost));
     let mut steps: Vec<Step> = Vec::new();
     let mut needs: Vec<(GoodId, f64)> = Vec::new();
@@ -696,8 +765,9 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
         .enumerate()
         .map(|(n, &(good, _))| {
             let floor = if n == 0 { floor } else { 0.0 };
-            // Whoever is first with a thing asks what the hours in it would bring elsewhere.
-            let ask = price(good).unwrap_or(f64::max(floor, had(good).unwrap_or(0.0)));
+            // Whoever is first with a thing asks what the hours in it would bring elsewhere; and where people
+            // have asked for it in vain, what he took it up for.
+            let ask = asked(good).or(price(good)).unwrap_or(f64::max(floor, had(good).unwrap_or(0.0)));
             Made { good, stock: Amount::NONE, ready: Amount::NONE, ask: Price::from_f64(f64::max(ask, floor)), floor, pace: 0.0, sold: Amount::NONE }
         })
         .collect();

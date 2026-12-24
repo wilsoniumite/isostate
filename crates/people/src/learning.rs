@@ -170,6 +170,14 @@ fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
     g.net() * (1.0 - 1.0 / (g.life as f64).max(1.0)) * ctx.given(&SCHOOL_SHARE) * maths::pow(g.better(), ctx.given(&HOPE_BENDS))
 }
 
+/// The most that parents give for a month of a child's school: what the family can spare, shared among all the
+/// months that its children should have. Students live on what was agreed with their people.
+pub(crate) fn would_give(ctx: &Ctx, g: &Group, level: usize) -> f64 {
+    if level == STUDY { return f64::INFINITY; }
+    let months = (g.school_need[FIRST] + g.school_need[HIGH_SCHOOL]) as f64;
+    if months > 0.0 { can_spare(ctx, g) / months } else { 0.0 }
+}
+
 /// How strongly a trade draws, which part of those it draws goes to a university for it, and where.
 #[derive(Clone, Copy, Debug, Default)]
 struct Draw { weight: f64, away: f64, to: Option<University> }
@@ -324,9 +332,10 @@ pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) 
 /// would otherwise take the children out of school, and a cheap one would fill it.
 fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     let patience = g.habit.patience.max(0.01);
-    let price = |age: f64| ctx.kit.schools[level(ctx, age)].and_then(|h| town.shelf.price(h as usize));
+    // Where nobody teaches, what it would cost if somebody did: they go on wishing for it, and ask.
+    let price = |age: f64| town.shelf.school(ctx.kit, level(ctx, age));
     let common = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]);
-    // What a year at this age costs, or None where there is no school to go to.
+    // What a year at this age costs, or None where nobody could teach it.
     let year = |age: f64| -> Option<f64> {
         let free = paid(town, age);
         let fees = if free >= 1.0 { 0.0 } else { price(age)? * ctx.given(&SCHOOL_MONTHS) * (1.0 - free) };

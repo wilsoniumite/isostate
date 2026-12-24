@@ -144,6 +144,9 @@ pub(crate) struct HomeGood {
     pub uses: Vec<(u16, f64)>,
     /// Its own place in [`Kit::slots`], if something uses it up.
     pub slot: Option<u16>,
+    /// Wanted for the sake of something that a home has, or of a child, and of nothing else: what a horse
+    /// eats, and lessons.
+    pub needed: bool,
     /// Places in [`Kit::gates`] that have to be open.
     pub gates: Vec<u16>,
     /// Gives hours of housework back: a machine that runs on something, a service, a pipe.
@@ -335,6 +338,7 @@ impl Kit {
                 spoils: g.spoils_a_day,
                 uses: Vec::new(),
                 slot: None,
+                needed: schools.contains(&Some(id)),
                 gates: Vec::new(),
                 spares: home && runs,
                 burns: g.burns.is_some(),
@@ -396,6 +400,7 @@ impl Kit {
         }
         for (n, &h) in slots.iter().enumerate() {
             goods[h as usize].slot = Some(n as u16);
+            goods[h as usize].needed = true;
         }
         for (h, g) in goods.iter().enumerate() {
             for &(w, _) in &g.serves {
