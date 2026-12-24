@@ -220,14 +220,18 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
     let (from, high) = (ctx.given(&SCHOOL_FROM), ctx.given(&HIGH_FROM));
     let price = town.shelf.school(ctx.kit, FIRST);
     let [mut free, mut bought, mut vain, mut dear, mut no_use] = [0.0f64; 5];
+    // Of those who would send theirs and get no lessons, the part that has asked. Who goes hungry, or has only the
+    // bread of the next weeks in his purse, does not ask, and it is not for want of a dame that his children stay
+    // at home.
+    let line = ctx.kit.schools[FIRST].map(|h| &ctx.look.board.wares[(town.id, ctx.kit.goods[h as usize].ware)]);
+    let (sold, lacking) = line.map_or((0.0, 0.0), |l| (l.sold.to_f64(), l.lacking().to_f64()));
+    let should = town.groups.iter().map(|g| g.school_need[FIRST] as f64).sum::<f64>() * 30.0 / 365.0;
+    let asks = if should > sold { (lacking / (should - sold)).min(1.0) } else { 1.0 };
     for g in &town.groups {
         let small = |k: &&crate::group::Kid| (from..high).contains(&ctx.age(k.born));
         let all: f64 = g.kids.iter().filter(small).map(|k| (k.n[0] + k.n[1]) as f64).sum();
         // What the lessons of all of them would cost, against what these families could spare.
         let pays = price.is_some_and(|p| crate::learning::can_spare(ctx, g) >= all * p * ctx.given(&SCHOOL_MONTHS));
-        // Of those who would send theirs, the part that asks at that price (`buying::wanted`). Who goes hungry
-        // does not ask, and it is not for want of a dame that his children stay at home.
-        let asks = price.map_or(1.0, |p| crate::shelf::cube((crate::learning::would_give(ctx, g, FIRST) / p).min(1.0)));
         for k in g.kids.iter().filter(small) {
             let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
             let place = crate::learning::paid(town, age);
@@ -718,7 +722,10 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         if g.school_need[level] > 0.0 && level != crate::kit::STUDY {
             let kit = me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens)));
             let ages = Ages::new(look.givens);
-            out.push((format!("school.{name}.gives"), crate::learning::would_give(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), g, level)));
+            let ctx = Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages);
+            out.push((format!("school.{name}.gives"), crate::learning::would_give(&ctx, g, level)));
+            // What lies in the purse for things that can wait.
+            out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
         }
     }
     for b in g.bench.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }

@@ -74,8 +74,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     for r in &rows {
         println!("{:<11}{}", written(r.day), learned.iter().map(|t| { let x = r.trades.get(t).copied().unwrap_or_default(); format!("{:>21}", format!("{:.0}/{:.0}/{:.0}", x[0], x[1], x[2])) }).collect::<String>());
     }
-    println!("\nWhat parents would buy in thirty days, first and high school: months that their children should have, those of them in families that have nothing to give for it, and the pounds that the others would give for one");
-    for r in &rows { println!("{:<11}{}", written(r.day), r.asks.map(|a| format!("{:>10.0}{:>10.0}{:>10}", a[0], a[1], if a[0] > a[1] { format!("{:.4}", a[2] / (a[0] - a[1])) } else { "-".to_string() })).join("   ")); }
+    println!("\nWhat parents would buy in thirty days, first and high school: months that their children should have, those of them in families that have nothing to give for it, those in families that have only the bread of the next weeks in the purse, and the pounds that the others would give for one");
+    for r in &rows { println!("{:<11}{}", written(r.day), r.asks.map(|a| format!("{:>10.0}{:>10.0}{:>10.0}{:>10}", a[0], a[1], a[2], if a[0] > a[1] + a[2] { format!("{:.4}", a[3] / (a[0] - a[1] - a[2])) } else { "-".to_string() })).join("   ")); }
     println!("\nStudy that somebody pays for: works that would keep an engineer, hours a day that they want of them and have, and hours a day of scholars in rich houses");
     for r in &rows { println!("{:<11}{:>8.0}{:>10.1}{:>10.1}{:>10.1}", written(r.day), r.study[0], r.study[1], r.study[2], r.study[3]); }
     if towns { by_town(&world, facts); }
@@ -88,8 +88,9 @@ struct Row {
     people: f64,
     lessons: [[f64; 3]; 3],
     /// Of the two levels that parents buy: months that they mean their children to have in thirty days, those in
-    /// families that can give nothing for it, and what the others would give for theirs.
-    asks: [[f64; 3]; 2],
+    /// families that can give nothing for it, those in families without coin for it, and what the others would
+    /// give for theirs.
+    asks: [[f64; 4]; 2],
     benches: usize,
     students: u32,
     places: f64,
@@ -103,7 +104,7 @@ struct Row {
 impl Row {
     fn of(world: &World, facts: &Catalogue) -> Row {
         let board = world.board();
-        let mut r = Row { day: world.today(), people: 0.0, lessons: [[0.0; 3]; 3], asks: [[0.0; 3]; 2], benches: 0, students: 0, places: 0.0, read: 0.0, study: [0.0; 4], trades: BTreeMap::new() };
+        let mut r = Row { day: world.today(), people: 0.0, lessons: [[0.0; 3]; 3], asks: [[0.0; 4]; 2], benches: 0, students: 0, places: 0.0, read: 0.0, study: [0.0; 4], trades: BTreeMap::new() };
         for (n, name) in LEVELS.iter().enumerate() {
             let Some(good) = facts.good(name) else { continue };
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
@@ -133,9 +134,10 @@ impl Row {
             let thinks = world.thinks(Party::Group(id));
             let of = |name: &str| thinks.iter().find(|x| x.0 == name).map_or(0.0, |x| x.1);
             for (a, level) in r.asks.iter_mut().zip(["first", "high"]) {
-                let (months, gives) = (of(&format!("school.{level}.asks")) * 30.0 / 365.0, of(&format!("school.{level}.gives")));
+                let [year, gives, coin] = ["asks", "gives", "coin"].map(|x| of(&format!("school.{level}.{x}")));
+                let months = year * 30.0 / 365.0;
                 a[0] += months;
-                if gives > 0.0 { a[2] += months * gives; } else { a[1] += months; }
+                if gives <= 0.0 { a[1] += months; } else if coin <= 0.0 { a[2] += months; } else { a[3] += months * gives; }
             }
             for (name, n) in thinks {
                 if let Some(t) = name.strip_prefix("learns.").and_then(|t| facts.trade(t)) { r.trades.entry(t).or_default()[2] += n; }
