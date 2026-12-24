@@ -105,8 +105,8 @@ What each mender said of their own work, before anything had been run. Check in 
   street: no gasworks was founded, and no council had the coin for a water works. Relief and wages
   take all that the rate brings. (An earlier run of 105 years said nothing at all about it: the country
   had starved, and one person was left by 1765.) Where five gasworks were put down by hand in 1750, the
-  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and a third of
-  the homes before them were joined twelve years later. In a second such run none did.
+  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and about a
+  quarter of the homes before them were joined twelve years later. In a second such run no firm did.
 * A works, a shop or a farm buys gas and current wherever its town has any, whatever lies in its street.
   Only homes are held to the net.
 * What a flood does to the fields is reckoned from the mean slope of a tract, and the picture and the
@@ -115,16 +115,15 @@ What each mender said of their own work, before anything had been run. Check in 
   never floods.
 * The main from a lake in the hills to the water works of its town is on nobody's bill, and the lake makes
   no difference: a water works on a river too small for it lifts all it wants in August as well.
-* Farmers never build the dam that they say would pay. It is paid out of the one purse of the farms of a
-  town, which is empty most of the year; on planet 1 in 1756 a dam for 87 hectares was to bring
-  188,000 pounds a year and cost 252,000, with nothing in the purse. Whoever holds the land should be
-  asked for it as shareholders are (`Call::Stake`).
+* Farmers begin dams for their fields (two on planet 1 in 1757, one on planet 3 in 1758) and give them up
+  within weeks as too dear, before anything is bought. The bill follows the price of clay and stone, and
+  that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
+  pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
+  from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
 * No power dam has been seen to be built by a company. The rules for it have run only by hand.
 * Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
   1750 are too small, and hardly anybody lives more than half a mile from the market. Buses have no lines
   of their own; they count where a road leaves the town. A tram whose town has no current goes on running.
-* No mill stood on any stream after 24 years in two of three regions, so what mills on one stream take
-  from each other is not seen for long.
 * A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
   the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
 * What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a

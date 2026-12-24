@@ -121,7 +121,6 @@ impl crate::Building {
         // A lake lives as long as its dam.
         for d in &mut self.dams { if let Some(s) = d.site { d.stands &= look.land.sites.get(s).is_some_and(|s| s.gone.is_none()); } }
         let Some(build) = Named::of(look.facts).reservoir else { return };
-        let Some(b) = look.facts.builds.get(build) else { return };
         for t in &look.board.thirst {
             let Some(r) = look.land.reaches.get(t.reach) else { continue };
             if !look.turn(r.key, 365, "water for the fields") || self.dams.iter().any(|d| d.reach == t.reach && !d.stands && d.site.is_none()) { continue; }
@@ -132,26 +131,17 @@ impl crate::Building {
             // A second of water over the season in which the ditches run.
             let m3 = t.m3_s as f64 * look.given(&given::DRY_DAYS) * 86_400.0;
             let Some(d) = cost::best_dam(look, town, middle, look.given(&given::LAKE_WITHIN_M), Some(t.reach), DamFor::Water { m3 }, who) else { continue };
-            let size = (d.lake.m3 / 1_000_000.0).max(b.sizes[0]);
-            let patience = cost::patience_of(look, who);
-            let Some(bill) = cost::build_by(look, town, build, size, patience) else { continue };
-            let years = maths::annuity(patience, look.given(&given::RECKONS));
-            let a_year = t.a_year as f64 - bill.upkeep;
-            let costs = bill.coin + d.drowned + cost::ground(look, town, &d.lake.beyond_the_bill(look, size)).coin;
+            let what = board::ProjectWhat::Dam { build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 };
+            let why = Said::new("building.dam.fields").with(Arg::Number(t.ha as f64, Unit::Hectares)).with(Arg::Coin(Coin::from_f64(t.a_year as f64)));
+            let mut plan = board::Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
+            // By the same bill as the builders will go by.
+            let Some((costs, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { continue };
+            let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
+            let a_year = t.a_year as f64 - upkeep;
             if a_year * years < costs { continue; }
             let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
             if own < costs * look.given(&given::WALL_LEAST) { continue; }
-            let plan = board::Plan {
-                for_whom: who,
-                purse,
-                town,
-                what: board::ProjectWhat::Dam { build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 },
-                plot: None,
-                cost: Coin::from_f64(costs),
-                a_year: Coin::from_f64(a_year),
-                own: Coin::from_f64(own.min(costs)),
-                why: Said::new("building.dam.fields").with(Arg::Number(t.ha as f64, Unit::Hectares)).with(Arg::Coin(Coin::from_f64(t.a_year as f64))),
-            };
+            (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(costs), Coin::from_f64(a_year), Coin::from_f64(own.min(costs)));
             let Some(project) = self.begin(look, plan, begin::Extra::default(), tray) else { continue };
             self.dams.push(FieldDam { project, reach: d.reach, m3: d.lake.m3, stands: false, site: None });
         }
