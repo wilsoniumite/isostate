@@ -236,6 +236,20 @@ fn fullest(world: &World, setup: &Setup) {
     println!("{many} things are being built. They hold {holds:.0} and still want {wants:.0} by their bills");
     let banks: f64 = all.iter().filter(|x| matches!(x.1, Party::Bank(_))).map(|x| x.0.to_f64()).sum();
     println!("The banks hold {banks:.0}");
+    // What a bank has lent through a purse of its own in another town, and how many banks stand behind one borrower.
+    let mut behind: std::collections::BTreeMap<Party, (std::collections::BTreeSet<BankId>, f64)> = std::collections::BTreeMap::new();
+    let (mut away, mut pounds) = (0, 0.0);
+    for (_, d) in world.books().deals() {
+        let (books::Terms::Loan { owed, .. }, Party::Bank(bank)) = (&d.terms, d.to) else { continue };
+        let b = behind.entry(d.from).or_default();
+        b.0.insert(bank);
+        b.1 += owed.to_f64();
+        if board.banks.get(bank).is_some_and(|b| world.books().get_purse(d.to_purse).is_some_and(|p| p.home != b.town)) { (away, pounds) = (away + 1, pounds + owed.to_f64()); }
+    }
+    println!("{away} loans of {pounds:.0} together were made by banks in towns that are not theirs");
+    let mut several: Vec<_> = behind.into_iter().filter(|(_, b)| b.0.len() > 1).collect();
+    several.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
+    for (who, (by, much)) in several.iter().take(8) { println!("  {} banks have lent {much:.0} to {who:?}  {}", by.len(), what(*who)); }
 }
 
 fn councils(world: &World, setup: &Setup) {

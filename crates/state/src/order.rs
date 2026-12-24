@@ -115,6 +115,8 @@ pub(crate) fn posted(order: &Order, all: &Catalogue) -> Vec<(String, Option<Stri
 pub(crate) fn kept(s: &State, look: &board::Night, board: &board::Board, id: LawId) -> (f32, Vec<TownId>) {
     let Some(law) = look.facts.laws.get(id) else { return (0.0, Vec::new()) };
     match law.upheld_by {
+        // Who has a voice: nobody has to be minded for that.
+        None if crate::laws::waits_for_politics(law) => (1.0, Vec::new()),
         // As far as the government's own clerks come.
         None => (if s.stands { s.seen_to() as f32 } else { 0.0 }, Vec::new()),
         Some(Upholds::Court) => (if s.book.is_loose(id) { 0.0 } else { 1.0 }, Vec::new()),
