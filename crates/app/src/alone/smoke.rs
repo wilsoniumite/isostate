@@ -38,6 +38,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
+    Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
@@ -161,6 +162,22 @@ fn own_ground() -> Result<String, String> {
     if grown <= 0.0 { return Err(format!("{holders} groups work {hours:.0} hours a day on ground of their own and nothing comes of it")); }
     if eaten <= 0.0 { return Err("nobody eats of it".to_string()); }
     Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day"))
+}
+
+/// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.
+fn homes() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, DAYS, &setup)?;
+    let lines: Vec<&board::LivingLine> = world.board().living.rows().iter().filter(|l| l.ages.iter().flatten().any(|n| *n > 0)).collect();
+    let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n] as f64).sum::<f64>();
+    let (born, died, wed) = (turn(0), turn(1), turn(8));
+    let of: f64 = lines.iter().flat_map(|l| l.dead_of).map(f64::from).sum();
+    if born <= 0.0 || died <= 0.0 || wed <= 0.0 { return Err(format!("in a year {born:.0} are born, {died:.0} die and {wed:.0} couples set up a home")); }
+    if (of - died).abs() > 0.001 * died + 1.0 { return Err(format!("{died:.0} died, and of the causes {of:.0}")); }
+    if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
+    let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
+    Ok(format!("in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes"))
 }
 
 // ---------------------------------------------------------------- what they begin from
