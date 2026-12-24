@@ -224,7 +224,7 @@ fn home_again(ctx: &Ctx, town: &Town, g: &mut Group, rooted: f64, years: f64, ou
     let well = draws.iter().sum::<f64>() / came;
     let a_year = ctx.given(&TURNS_BACK) * from_there * well * (1.0 + idle) * rooted * years;
     // Whoever came out to clear ground and has no house on it by the first frost goes back for the winter.
-    let a_year = a_year + ctx.given(&WINTERS_AT_HOME) * crate::roofs::winter_finds(ctx, town, g) * well * years;
+    let a_year = a_year + ctx.given(&WINTERS_AT_HOME) * crate::roofs::winter_finds(ctx, town, g) * from_there * well * years;
     go(ctx, g, town.roots[i].0, |_| a_year / (1.0 + a_year), PassWhy::WentHome, "goes home", out);
 }
 
