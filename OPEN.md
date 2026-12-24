@@ -273,7 +273,12 @@ What each mender said of their own work, before anything had been run. Check in 
   Two causes held most of it back. The carriers were ruined: of the five yards of the small region four had no coin left between April 1750 and April 1751
   and never carried again, and the fifth lay still for half a year, for they paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8 to 20. And a merchant who sold a little of a thing somewhere
   never asked again whether more of it would sell there, or whether it lay cheaper in another town. Four kinds of
-  luck over five years, with and without the mends, are in the table under this entry. In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
+  luck over five years, with and without the mends, are in the table under this entry.
+  **What holds back most is still the carters' room** (second look, same evening). The tool said "is sending some" of every load that a carter had cut to a part, so
+  the want of carts looked cured. Named by itself (`Says::FewCarts`) it keeps 2 to 69 in 100 of the worth from moving, by luck and year (small region, four lucks, 1750 to
+  1754), and 2 to 49 when dung is left out. On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung is half to nine tenths of these pounds in 1750
+  and 1751** in three lucks of four: in `fields/week.rs`, `spread`, the farms bid a quarter more than last week's price for what they lack, every week, with no regard to what it adds to a harvest, so
+  it climbs from a penny to 60 to 500 pounds a tonne (it costs 0.07 to make), and families laid out 70,000 pounds a year on it in Torhaven alone. Until that is mended read `iso-run gaps` with `--good`. In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
   (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
   a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
   half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,
@@ -301,10 +306,11 @@ What each mender said of their own work, before anything had been run. Check in 
   | butter and cheese | 0.10, 0.12 | 0.14, 0.26 | 0.36, 0.26 | 0.30, 0.23 | 0.34, 0.28 |
   | firewood | 0.80, 0.70 | 1.05, 0.81 | 0.75, 0.56 | 0.64, 0.46 | 0.67, 0.57 |
 
-  Wool, the tenth, is left out: from 1753 on too few towns sell any.
+  Wool, the tenth, is left out: from 1753 on too few towns sell any. After the second look (ports that had stopped taking loads, and shelves that counted the same buyers every week) the
+  same four lucks sent 3,400, 3,900, 4,200, 5,100 and 5,500 pounds a week, by sea a third to a half more tonne-kilometres, and the spreads are no different beyond the noise.
 
   `comparison/reading/markets.md` has no figure for how far prices lay apart between towns, and one is wanted before this is fitted. What it has fits half: tonnes fall by 1.2 to 1.5
-  in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 is more than it cost
+  in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 (there; in the small region 16 to 65 from one December to the next) is more than it cost
   where it was bought, and the shop is not in that; in the America of 1869 shop, wholesale and carriage together kept 32 to 33, and the shop 23 of them. So the way and the merchant take two to
   three times too large a part, as (a) says and as things cost too little beside wages.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
