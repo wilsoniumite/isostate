@@ -116,7 +116,7 @@ pub(crate) fn wed(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
 }
 
 /// Of the women of an old country, those who live with a man on the first day, and those who have
-/// outlived one: by age, as it comes of the usual marriages and deaths of the time. `at_home` says
+/// outlived one: by age, as it comes of the usual marriages and deaths of the time. `own_home` says
 /// which part of an age has a household of its own.
 pub(crate) fn as_ever(ctx: &Ctx, g: &mut Group, own_home: impl Fn(f64) -> f64) {
     let luck = ctx.look.chance.who(g.key).why("who had married");

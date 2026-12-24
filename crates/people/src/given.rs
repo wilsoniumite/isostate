@@ -447,6 +447,8 @@ base::givens! { pub GIVENS:
     WORTH_OF_HOME = 0.35, "share", ReadBefore, "35 in 100 of the pay, western India, 2009 to 2010 (C. Imbert and J. Papp 2020)";
     /// Hours on the road beyond which nobody goes for a season.
     WALKS_TO_WORK = 40.0, "hours", Chosen, "a guess: four or five days on foot";
+    /// Hungry people who come to a town on foot within a month, beside those who live there, from which it is news.
+    ROAD_TOLD = 0.002, "share", Chosen, "a guess: one for every hundred homes";
     /// Hours on the road beyond which nobody walks for bread.
     WALKS_FOR = 80.0, "hours", Chosen, "a guess: a week or two on foot";
     /// Of those who sailed and have not grown roots there, the part that comes home in a year.

@@ -124,6 +124,19 @@ pub(crate) fn first_of_its_kind(look: &Look, town: TownId, group: GroupId, good:
     }
 }
 
+/// Hungry people come from other towns on foot.
+pub(crate) fn on_the_road(ctx: &Ctx, town: TownId, came: f64) -> Happening {
+    Happening {
+        day: ctx.day,
+        what: What::OnTheRoad,
+        of: vec![Thing::Town(town)],
+        at: ctx.look.board.towns.get(town).map(|l| l.middle),
+        said: Said::new("people.on_the_road").with(Arg::Town(town)).with(Arg::Number(came.round(), Unit::Count)),
+        because: Some(Said::new("people.on_the_road.because")),
+        weight: (came / 100.0) as f32,
+    }
+}
+
 pub(crate) fn by_hand(look: &Look, town: TownId, people: i32) -> Happening {
     let key = if people > 0 { "people.by_hand.came" } else { "people.by_hand.left" };
     Happening {

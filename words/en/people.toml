@@ -9,6 +9,9 @@
 "people.settlers" = "Settlers land at {0}, about {1} a year"
 # {0} how well one lives here, beside the country they leave
 "people.settlers.because" = "A living here is worth {0} of one at home"
+# {0} the town, {1} people within a month
+"people.on_the_road" = "{1} hungry people came to {0} on foot within a month"
+"people.on_the_road.because" = "There is no bread for them where they come from, and none of them had the price of a passage"
 # {0} the town, {1} the sickness
 "people.sickness" = "{1} in {0}"
 # {0} people to a square kilometre of built ground

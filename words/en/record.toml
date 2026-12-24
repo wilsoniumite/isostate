@@ -498,6 +498,8 @@
 "news.head.hunger.1" = "{0} goes hungry"
 "news.head.sickness.0" = "Fever in {0}"
 "news.head.sickness.1" = "Sickness goes round {0}"
+"news.head.on_the_road.0" = "Hungry people at the gates of {0}"
+"news.head.on_the_road.1" = "They come to {0} for bread"
 "news.head.settlers.0" = "Ships bring settlers to {0}"
 "news.head.settlers.1" = "New faces on the quay at {0}"
 "news.head.good_first.0" = "Made here for the first time: {0}"

@@ -375,6 +375,8 @@ pub(crate) struct Town {
     pub risk: [f64; 4],
     pub living: Living,
     pub hungry_since: Option<Day>,
+    /// When it was last told that people come here on foot for bread.
+    pub road_told: Option<Day>,
     pub line: LivingLine,
     /// What its homes would give for what they cannot have yet.
     pub wishes: Vec<WishLine>,
@@ -448,6 +450,7 @@ impl Town {
             risk: [1.0, 1.0, 1.0, 0.0],
             living: Living::default(),
             hungry_since: None,
+            road_told: None,
             line: LivingLine::default(),
             wishes: Vec::new(),
             uses: (Day::default(), Vec::new()),
@@ -725,6 +728,11 @@ impl Town {
             kept: self.kept,
         };
         sickness::hunger_news(ctx, self, groups, out);
+        let came = month[Turn::ByRoad as usize] as f64;
+        if came > 20.0_f64.max(ctx.given(&ROAD_TOLD) * heads) && self.road_told.is_none_or(|d| ctx.day - d > calendar::DAYS_IN_YEAR) {
+            self.road_told = Some(ctx.day);
+            out.tray.tell(crate::telling::on_the_road(ctx, self.id, came));
+        }
     }
 
     /// Pounds a year for what the barest living bought when this was first reckoned, whatever

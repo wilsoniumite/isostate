@@ -28,6 +28,8 @@ pub enum What {
     WayOpened, WayBettered, WayClosed, HousesBuilt, HousesFell, PublicOpened, ProjectStopped,
     IdeaFirst, IdeaSpread, IdeaForgotten,
     HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Flood, Hunger, Sickness, Settlers, Graduates,
+    /// Hungry people come to a town on foot from others.
+    OnTheRoad,
     PriceRan, GoodFirst, GoodGone,
     FirmFounded, FirmFailed, BankFailed, BankShort, BankLost,
     LawChanged, TreasuryShort,
