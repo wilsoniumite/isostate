@@ -159,6 +159,7 @@ pub struct People {
     later: Vec<passing::Moved>,
     sea: Sea,
     studies: studies::Studies,
+    first: living::First,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
 }
@@ -461,6 +462,7 @@ impl Part for People {
             }
             face.alive &= !town.gone;
         }
+        self.first.day(look.day, self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone).map(|(t, f)| (t.line.real_wage as f64, f.people)));
     }
 
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {

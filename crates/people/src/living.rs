@@ -5,14 +5,39 @@
 //! bread halves nobody lives half as well again. So every want counts here by what the town
 //! spends on it. What that is changes over the centuries, and a basket of 1750 would miss
 //! nearly everything a household of 1950 pays for, so once a year it is looked at afresh and
-//! the new year is linked to the old one. Within a year prices are held against those of the
-//! last link. A price that goes up and comes down again then leaves no trace.
+//! the new year is linked to the old one. Within a year prices are held against the means of the
+//! year before the last link, prices and parts of the purse alike. A price that goes up and comes
+//! down again then leaves no trace, and no single week decides what a whole year is held against: a
+//! week in which nothing was to be had for pleasure but a gold watch once made living ten times as
+//! cheap for the year after.
 //!
 //! One unit is what the barest living bought in the town's first year of markets. During that
 //! year it is only being found out: prices are guesses at first and jump about.
 
 use base::*;
 use serde::{Deserialize, Serialize};
+
+/// What a labourer's day bought in the whole country in the first year of a game, which is the 1 that
+/// everybody is told of. While that year lasts it is the mean of the days so far.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct First {
+    begun: Option<Day>,
+    buys: f64,
+    days: f64,
+}
+
+impl First {
+    /// What it buys today in each town, and how many people live there.
+    pub fn day(&mut self, day: Day, towns: impl Iterator<Item = (f64, f64)>) {
+        if self.begun.is_some_and(|b| day.years_since(b) >= 1.0) { return; }
+        let (sum, people) = towns.filter(|t| t.0 > 0.0).fold((0.0, 0.0), |(s, n), (buys, p)| (s + buys * p, n + p));
+        if people <= 0.0 { return; }
+        self.begun.get_or_insert(day);
+        self.days += 1.0;
+        self.buys += (sum / people - self.buys) / self.days;
+    }
+    pub fn beside(&self, buys: f32) -> f32 { if self.buys > 0.0 { (buys as f64 / self.buys) as f32 } else { 0.0 } }
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Living {
@@ -35,51 +60,66 @@ struct Link {
     part: f64,
     /// Pounds when it was last to be had, for weeks in which it is not.
     last: f64,
+    /// Since the last link: the mean logarithm of the price in the weeks in which it was to be had, how
+    /// many those were, and the mean of its part over all weeks.
+    ln_mean: f64,
+    had: f64,
+    part_mean: f64,
+    weeks: f64,
+}
+
+impl Link {
+    fn week(&mut self, price: f64, part: f64) {
+        self.weeks += 1.0;
+        self.part_mean += (part - self.part_mean) / self.weeks;
+        if price > 0.0 {
+            self.had += 1.0;
+            self.ln_mean += (maths::ln(price) - self.ln_mean) / self.had;
+            self.last = price;
+        }
+    }
+    /// How far the cost of a living moves if this want costs and counts so much.
+    fn moves(&self, price: f64, part: f64) -> f64 {
+        if self.price > 0.0 && price > 0.0 { 0.5 * (self.part + part) * maths::ln(price / self.price) } else { 0.0 }
+    }
 }
 
 impl Living {
     /// Once a week. `bare` is what the least of everything costs in a year; `now` holds for
     /// each want pounds for a unit and its part of all spending.
     pub fn week(&mut self, day: Day, bare: f64, now: &[(f64, f64)]) {
+        self.wants.resize(now.len(), Link::default());
+        for (w, &(price, part)) in self.wants.iter_mut().zip(now) { w.week(price, part); }
         let Some(linked) = self.linked else {
             if bare > 0.0 {
                 let begun = *self.begun.get_or_insert(day);
                 self.weeks += 1.0;
                 self.ln += (maths::ln(bare) - self.ln) / self.weeks;
                 if day.years_since(begun) >= 1.0 {
-                    self.link(day, now);
+                    (self.ln_linked, self.linked) = (self.ln, Some(day));
+                    self.link();
                 }
             }
             return;
         };
-        self.wants.resize(now.len(), Link::default());
-        let mut moved = 0.0;
-        for (w, &(price, part)) in self.wants.iter_mut().zip(now) {
-            if price > 0.0 {
-                w.last = price;
-                // Something that could not be had at the last link counts from here on.
-                if w.price <= 0.0 {
-                    (w.price, w.part) = (price, part);
-                }
-            }
-            if w.price > 0.0 {
-                moved += 0.5 * (w.part + part) * maths::ln(w.last / w.price);
-            }
-        }
-        self.ln = self.ln_linked + moved;
+        // Something that could not be had at the last link counts from here on.
+        for (w, &(price, part)) in self.wants.iter_mut().zip(now).filter(|(w, now)| w.price <= 0.0 && now.0 > 0.0) { (w.price, w.part) = (price, part); }
         if day.years_since(linked) >= 1.0 {
-            self.link(day, now);
+            // What the year cost as a whole, held against the year before.
+            self.ln_linked += self.wants.iter().filter(|w| w.had > 0.0).map(|w| w.moves(maths::exp(w.ln_mean), w.part_mean)).sum::<f64>();
+            self.linked = Some(day);
+            self.link();
         }
+        self.ln = self.ln_linked + self.wants.iter().zip(now).map(|(w, now)| w.moves(w.last, now.1)).sum::<f64>();
     }
 
-    fn link(&mut self, day: Day, now: &[(f64, f64)]) {
-        (self.ln_linked, self.linked) = (self.ln, Some(day));
-        self.wants.resize(now.len(), Link::default());
-        for (w, &(price, part)) in self.wants.iter_mut().zip(now) {
-            if price > 0.0 {
-                w.last = price;
-            }
-            (w.price, w.part) = (w.last, part);
+    /// The year that is over is what the next one is held against. What was not to be had in all of it stays
+    /// as it was.
+    fn link(&mut self) {
+        for w in &mut self.wants {
+            if w.had > 0.0 { w.price = maths::exp(w.ln_mean); }
+            w.part = w.part_mean;
+            (w.ln_mean, w.had, w.part_mean, w.weeks) = (0.0, 0.0, 0.0, 0.0);
         }
     }
 

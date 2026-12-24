@@ -71,7 +71,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     board.living.grow_to(me.towns.len(), LivingLine::default());
     board.wishes.grow_to(me.towns.len(), Vec::new());
     for t in me.towns.iter().filter(|t| t.touched == night.day) {
-        board.living[t.id] = t.line.clone();
+        board.living[t.id] = board::LivingLine { real_wage: me.first.beside(t.line.real_wage), ..t.line.clone() };
         board.wishes[t.id].clone_from(&t.wishes);
         if t.uses.0 == night.day { board::put_uses(&mut board.uses, t.id, board::Users::Homes, &t.uses.1); }
     }
