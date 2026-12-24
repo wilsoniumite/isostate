@@ -42,7 +42,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
             });
         }
         // The board is being written, so the length of a day is asked of it and not of a look.
-        let full = cost::day_by_law(night.givens, board.effects.to(Some(w.town), "law.day_hours", None));
+        let full = cost::day_hours_on(night.givens, board, w.town);
         let line = &mut board.works[id];
         if line.name != w.name { line.name.clone_from(&w.name); }
         line.firm = w.firm;

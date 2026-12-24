@@ -55,7 +55,7 @@ fn is_ahead(look: &Look, kind: WayKindId, at: Spot) -> bool {
 /// hours, with all that history ever knew, at the wage of today.
 fn all_known(look: &Look) -> Board {
     let mut board = look.board.clone();
-    let terms = matter::Terms { learning: look.given(&cost::LEARNING), patience: look.given(&cost::WAITING), year_hours: look.given(&cost::YEAR_HOURS), ..Default::default() };
+    let terms = matter::Terms { learning: look.given(&cost::LEARNING), patience: look.given(&cost::WAITING), year_hours: cost::usual_day(look.givens, look.board) * cost::WORK_DAYS, ..Default::default() };
     let hours = matter::costs_in_hours(look.facts, &|_| true, &terms);
     let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
     for town in towns {

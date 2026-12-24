@@ -20,6 +20,7 @@ mod market;
 mod matter;
 mod mine;
 mod morning;
+mod purse;
 mod names;
 mod planet;
 mod real;
@@ -51,13 +52,14 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 25] = [
+static COMMANDS: &[Command] = &[
     planet::MAKE,
     planet::LOOK,
     planet::READY,
     run::RUN,
     run::CHECK,
     morning::MORNING,
+    purse::PURSE,
     follow::FOLLOW,
     founding::FOUNDING,
     harvests::HARVESTS,
@@ -110,6 +112,6 @@ fn find(name: &str) -> Option<&'static Command> { COMMANDS.iter().find(|c| c.nam
 
 fn overview() -> String {
     let mut text = String::from("iso-run: Isolated State without a person.\n\n  iso-run COMMAND --help   says what a command takes\n\n");
-    for c in &COMMANDS { text.push_str(&format!("  {:<10} {}\n", c.name, c.short)); }
+    for c in COMMANDS { text.push_str(&format!("  {:<10} {}\n", c.name, c.short)); }
     text
 }

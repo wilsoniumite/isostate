@@ -93,7 +93,15 @@ On new land the settlers have tools, seed, animals and food for a first winter.�
 
 ## Later
 
-Years after 2050, and starts in other years than 1750.†
+Years after 2050.†
+
+## A later beginning†
+
+A game can open in any year from 1750 to 2020. Nobody has lived the years before, so how the country stands is a guess, and the page says so in one sentence: "Nobody has lived the years before this one: how the country stands is a guess, and the honest history is the one you live from here."
+
+The guess is made with the rules of the game and not with a list of dates. Ideas come one after another at the pace at which they come in a game, so a country without iron has no steam engine in 1850 either. People are born and die by what is known, and go to school as the laws of their year ask. The land feeds as many as farmers of that year can feed, and the rest live in towns, which grow quarter by quarter, each with the houses of its time. Roads, canals and railways are laid in the order in which they would have paid, against what else could carry a load in that year. A few things nobody can work out without living them, and they go by the year as they did in the countries that went first: how many people study and read, how many rooms a head has, and how far out of town one can live.
+
+What such a country does not have is a past: no firm remembers a bad year, nobody has a debt from it, and no town has been emptied by a pit that closed.
 
 ## Signs that it works
 

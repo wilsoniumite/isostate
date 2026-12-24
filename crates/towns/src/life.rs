@@ -188,7 +188,7 @@ impl Towns {
         let better = |o: TownId| o != id && self.towns.get(o).is_some_and(|x| x.what == Market::Town || (x.people, std::cmp::Reverse(o)) > (t.people, std::cmp::Reverse(id)));
         let better_km = own.and_then(|tract| ground::way_to(self, look, &c, tract, better)).map(|w| w.0);
         saves += c.of([0.0, t.own() as f64], next_km, a_tonne);
-        let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, g);
+        let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, cost::year_hours(look, id), g);
         Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), better_km })
     }
 

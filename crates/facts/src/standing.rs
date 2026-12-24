@@ -435,7 +435,7 @@ fn want(w: &raw::Want) -> Stands {
     if w.enough < w.least {
         return Err("enough of it is less than the least".to_string());
     }
-    none_below(&[("least", w.least), ("enough", w.enough), ("weight", w.weight), ("sates", w.sates)])
+    none_below(&[("least", w.least), ("enough", w.enough), ("weight", w.weight), ("sates", w.sates), ("by_work", w.by_work)])
 }
 
 fn idea(i: &mut raw::Idea, names: &Names, lost: &mut Vec<String>) -> Stands {

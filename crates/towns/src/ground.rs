@@ -270,7 +270,7 @@ pub(crate) fn carried_today(look: &Look) -> Option<Work> {
     let known = &look.board.known;
     if known.rows() == 0 || look.board.towns.is_empty() { return None; }
     let anybody = |i: IdeaId| (0..known.rows()).any(|t| look.board.knows(TownId::new(t), i));
-    let hours = crate::feeds::hours_by(look.facts, &anybody);
+    let hours = crate::feeds::hours_in(look.facts, &anybody);
     let sent = carting::worn(look.facts).filter_map(|(id, k)| {
         let r = look.board.rates.by_kind.get(id).filter(|r| r.tonne_km > 0.0)?;
         Some((r.tonne_km, carting::of(k.carriers.get(r.carrier as usize)?, &hours, look.givens)?))
@@ -312,7 +312,8 @@ impl Towns {
         if self.fares.is_some() && look.day.0.rem_euclid(EVERY) != 0 { return; }
         let first = || carting::first(look.facts, look.givens);
         let Some(now) = carried_today(look) else { return };
-        let mean = self.fares.get_or_insert_with(|| { let w = first(); [w.km, w.load] });
+        // In a country that begins in a later year people have gone by the carriers of that year for long.
+        let mean = self.fares.get_or_insert_with(|| { let w = if look.day.year() <= calendar::FIRST_YEAR { first() } else { now }; [w.km, w.load] });
         for (m, n) in mean.iter_mut().zip([now.km, now.load]) { *m += (n - *m) * EVERY as f64 / (YEARS * calendar::DAYS_IN_YEAR as f64); }
     }
 }

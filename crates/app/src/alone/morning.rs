@@ -47,6 +47,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (shows_plan, shows_land) = (args.flag("plan"), args.flag("land"));
     args.done()?;
     let mut world = begin(&setup)?;
+    if shows_plan && setup.beginning.is_later() { between(&world, &setup, all); }
     if shows_plan { plan(&world, &setup, all); }
     let first = First::of(&world);
     let begun = world.today();
@@ -110,6 +111,23 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
         println!("  {name:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  {wage}", n(r.heads), n(r.work), n(r.looking), n(r.open), n(r.offered));
     }
 
+    // Works: which stand still or nearly so, by what they make.
+    const HARDLY: f32 = 0.1;
+    let mut makes: BTreeMap<GoodId, [f64; 3]> = BTreeMap::new();
+    for (_, w) in board.works.iter().filter(|(_, w)| !matches!(w.state, board::WorksState::Rising | board::WorksState::Gone)) {
+        let Some(m) = w.makes.first() else { continue };
+        let row = makes.entry(facts.recipes[m.recipe].main()).or_default();
+        let many = f64::from(w.how_many.max(1));
+        let runs = matches!(w.state, board::WorksState::Running | board::WorksState::Slack) && w.busy >= HARDLY;
+        row[0] += many;
+        if !runs { row[1] += many; }
+        row[2] += f64::from(w.hands);
+    }
+    let (all_works, still) = makes.values().fold((0.0, 0.0), |s, r| (s.0 + r[0], s.1 + r[1]));
+    let mut stand: Vec<(&GoodId, &[f64; 3])> = makes.iter().filter(|r| r.1[1] >= r.1[0] * 0.5).collect();
+    stand.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]).then(a.0.cmp(b.0)));
+    println!("  works: {} of {} stand still or do less than a tenth of what they could; at least half of those that make {}", n(still), n(all_works), if stand.is_empty() { "nothing".to_string() } else { stand.iter().take(if all { usize::MAX } else { 40 }).map(|(g, r)| format!("{} ({:.0} of {:.0})", facts.goods[**g].name, r[1], r[0])).collect::<Vec<_>>().join(", ") });
+
     // Goods: what was asked for at the old price and did not come, in pounds at the first price;
     // and how far each price has gone, as a mean of the towns by what is sold and asked for there.
     struct Good { id: GoodId, vain: f64, sold: f64, none: u32, towns: u32, ratio: f64, most: f64, least: f64 }
@@ -154,6 +172,28 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     for some in far.iter().take(many).collect::<Vec<_>>().chunks(5) {
         println!("    {}", some.iter().map(|g| format!("{} x{:.2} ({:.2}..{:.2})", name(g), g.ratio, g.least, g.most)).collect::<Vec<_>>().join("; "));
     }
+}
+
+/// What was reckoned to have come about between the first year of the calendar and the one in which
+/// the game opens: people and what fed them, and which ideas came, how late, and which never did.
+fn between(world: &World, setup: &Setup, all: bool) {
+    let (past, facts) = (world.past(), &setup.facts);
+    let until = setup.beginning.as_of();
+    let known = |y: i32| past.ideas.iter().filter(|(_, c)| c.is_some_and(|c| c <= y)).count();
+    let could = |y: i32| facts.ideas.iter().filter(|(_, i)| i.year <= y).count();
+    println!("\nTHE YEARS BETWEEN");
+    for (n, (people, fed)) in past.people.iter().zip(&past.fed).enumerate() {
+        let year = calendar::FIRST_YEAR + n as i32;
+        if year % 25 != 0 && year != until { continue; }
+        println!("  {year}  {:>8} people, {:>8} could be fed; {:>3} ideas of {:>3} that somebody somewhere had by then", self::n(*people), self::n(*fed), known(year), could(year));
+    }
+    println!("  parents expect {:.0} in 100 children to live; the grown were {:.1} years at school; {} hidden beds found", 100.0 * past.lives, past.schooled, past.found.len());
+    let mut late: Vec<i32> = facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR).filter_map(|(id, i)| Some(past.ideas[id]? - i.year)).collect();
+    late.sort_unstable();
+    if !late.is_empty() { println!("  an idea came {} years after its year on the middle, one in ten more than {}", late[late.len() / 2], late[late.len() * 9 / 10]); }
+    let never: Vec<String> = facts.ideas.iter().filter(|(id, i)| past.ideas[*id].is_none() && i.year <= until).map(|(_, i)| format!("{} ({})", i.name, i.year)).collect();
+    println!("  not had yet ({}): {}", never.len(), never.join(", "));
+    if all { for (id, i) in facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR) { if let Some(c) = past.ideas[id] { println!("    {c}  {} ({})", i.name, i.year); } } }
 }
 
 /// The plan of the first day, over all towns.
@@ -213,7 +253,8 @@ fn plan(world: &World, setup: &Setup, all: bool) {
                     let coin = n * much * pounds(*g, t);
                     let good = &facts.goods[*g];
                     let counts = |s: &(WantId, f64)| s.1 * facts.wants[s.0].weight / facts.wants[s.0].enough;
-                    let want = good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map_or("else".to_string(), |s| facts.wants[s.0].name.clone());
+                    let first = good.bought_for.or_else(|| good.serves.iter().max_by(|a, b| counts(a).total_cmp(&counts(b))).map(|s| s.0));
+                    let want = first.map_or("else".to_string(), |w| facts.wants[w].name.clone());
                     *wants.entry(want).or_default() += coin;
                     *goods.entry(*g).or_default() += coin;
                 }

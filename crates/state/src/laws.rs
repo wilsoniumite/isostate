@@ -45,6 +45,8 @@ pub(crate) struct InForce {
     pub force_sale: bool,
     pub work_from: f64,
     pub day_hours: Option<f64>,
+    /// Days off that everybody has beside the Sundays.
+    pub free_days: f64,
     /// A firm with no rival: 0 left alone, 1 its price set, 2 bought by the state.
     pub rival: u8,
 }
@@ -80,16 +82,46 @@ impl InForce {
             "law.force_sale" => self.force_sale = to > 0.0,
             "law.work_from_age" => self.work_from = to,
             "law.day_hours" => self.day_hours = Some(to),
+            "law.free_days" => self.free_days = to,
             "law.rival" => self.rival = to as u8,
             _ => {}
         }
     }
 }
 
+/// What the laws of a year set something to, by the years in which their answers come into force.
+pub fn set_by(all: &Catalogue, givens: &Givens, what: &str, year: i32) -> Option<f64> {
+    all.laws.rows().iter().filter_map(|l| answer_in(l, givens, |a| a.year.is_some_and(|y| y <= year))).flat_map(|a| &a.effects).filter(|e| e.what == what).filter_map(|e| e.to).next_back()
+}
+
+/// The first year in which an answer comes into force that sets something above nothing.
+pub(crate) fn set_since(all: &Catalogue, what: &str) -> i32 {
+    all.laws.rows().iter().flat_map(|l| &l.answers).filter(|a| a.effects.iter().any(|e| e.what == what && e.to.is_some_and(|to| to > 0.0))).filter_map(|a| a.year).min().unwrap_or(calendar::FIRST_YEAR)
+}
+
+/// What the laws of the day change, for whoever makes plans before this part has opened.
+pub fn laws_of(look: &Look) -> Vec<(String, Option<String>, Change)> { Book::open(look).posted(look.facts) }
+
+/// The last answer that has come into force, or the first of all.
+fn answer_in<'a>(law: &'a facts::Law, givens: &Givens, came: impl Fn(&facts::LawAnswer) -> bool) -> Option<&'a facts::LawAnswer> {
+    let moves = givens.get(&LAWS_MOVE) >= 0.5;
+    law.answers.iter().filter(|a| moves && came(a)).max_by_key(|a| a.year).or(law.answers.first())
+}
+
 impl Book {
+    /// The laws as they stand when the game opens: of each question the last answer whose day has come.
     pub fn open(look: &Look) -> Book {
         let mut book = Book::default();
         book.follow(look);
+        if look.given(&LAWS_MOVE) < 0.5 { return book; }
+        for (law, l) in look.facts.laws.iter() {
+            let came = (0..l.answers.len()).filter_map(|a| Some((Self::day_of(look, law, a)?, a))).filter(|c| c.0 <= look.day).max();
+            // What nobody has changed is as old as the calendar.
+            match came {
+                Some((since, answer)) => (book.lines[law].answer, book.lines[law].since) = (answer as u8, since),
+                None => book.lines[law].since = look.day.min(Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1),
+            }
+        }
         book
     }
 

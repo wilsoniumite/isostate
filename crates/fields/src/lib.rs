@@ -93,7 +93,7 @@ mod winter;
 mod yards;
 
 pub use almanac::{Almanac, Harvest, dunged};
-pub use given::GIVENS;
+pub use given::{FED, GIVENS};
 pub use open::Country;
 
 use base::keep::Unreadable;

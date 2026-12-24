@@ -36,7 +36,7 @@ pub(crate) fn load(path: &Path) -> Result<Player, Unreadable> {
     let (cellar, jobs) = Cellar::open(folder.to_path_buf());
     cellar.planet_is(mark);
     let ends: BTreeMap<HistoryId, Day> = sheet.left.iter().copied().collect();
-    let left = ends.get(&sheet.played).copied().unwrap_or(Day::FIRST);
+    let left = ends.get(&sheet.played).copied().unwrap_or(game.beginning.first_day());
     let inside = Arc::new(Inside::new(cellar, game, sheet.played, ends, sheet.compared_since));
     start(&inside, jobs, Some(left));
     Ok(Player { inside })
@@ -154,7 +154,7 @@ pub(crate) fn undo_drops(inside: &Inside) -> Option<(HistoryId, i32)> {
 }
 
 /// The last day of the played history, or the one it is on its way to.
-fn end_of_the_played(inside: &Inside, played: HistoryId) -> Day { heading(inside).or(inside.end_of(played)).unwrap_or(Day::FIRST) }
+fn end_of_the_played(inside: &Inside, played: HistoryId) -> Day { heading(inside).or(inside.end_of(played)).unwrap_or(inside.first_day()) }
 
 pub(crate) fn save(inside: &Inside, folder: &Path) -> Result<(), Unreadable> {
     if folder == inside.cellar.folder {

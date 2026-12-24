@@ -222,7 +222,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     // Whoever is half way with something new reckons both halves, and so far only what has come of
     // the new machines does any work.
     let meant = mixed(taking::parts(look, w, |t| t.share as f64))?;
-    let come = |t: &taking::Took| t.share as f64 * machine::has_come(look, line, pace, &meant.1, t.idea);
+    let come = |t: &taking::Took| t.share as f64 * machine::has_come(look, w.town, line, pace, &meant.1, t.idea);
     let waits = w.took.iter().any(|t| t.share > 0.0 && come(t) < t.share as f64);
     let (mut sum, helps, wanted) = if waits {
         let (sum, helps) = mixed(taking::parts(look, w, come))?;
@@ -230,8 +230,8 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     } else {
         (meant.0, meant.1, None)
     };
-    let mut helps = machine::as_it_stands(look, line, pace, out, &mut sum, helps);
-    if let Some(wanted) = wanted { helps = machine::as_meant(look, line, pace, helps, wanted); }
+    let mut helps = machine::as_it_stands(look, w.town, line, pace, out, &mut sum, helps);
+    if let Some(wanted) = wanted { helps = machine::as_meant(look, w.town, line, pace, helps, wanted); }
     let mut hands = std::mem::take(&mut sum.hands);
     let mut gross = sum.whole + sum.beside;
     let mut parts = sum.parts;

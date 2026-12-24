@@ -45,7 +45,7 @@ pub(crate) fn enough(look: &Look, hall: &Hall, s: &Service, force: &InForce, rea
     match s.size {
         Size::Heads(each) => look.given(each) * reach.people / 1000.0 / one,
         Size::Streets(each) => look.given(each) * reach.streets_m / 1000.0,
-        Size::Clerks => services::usual(look.facts, Task::Clerking).map_or(0.0, |t| hall.hired(t)) / cost::usual_day(look.givens) / one,
+        Size::Clerks => services::usual(look.facts, Task::Clerking).map_or(0.0, |t| hall.hired(t)) / cost::usual_day(look.givens, look.board) / one,
         Size::Pupils => reach.pupils * force.school_paid.clamp(0.0, 1.0) / one,
         Size::Older => reach.older * force.school_paid.clamp(0.0, 1.0) / one,
         Size::Students => reach.students / one,
@@ -87,7 +87,7 @@ pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<Rec
         .map(|r| r.1)
 }
 
-fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
+pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
     cost::run(look, &cost::RunAsk {
         recipe,
         town,
@@ -215,7 +215,7 @@ fn price_of(look: &Look, town: TownId, c: &Chore) -> f64 {
 /// for whatever the law does not have everybody pay.
 pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach, roads: &Mending, means: f64) {
     let Some(town) = hall.town else { return };
-    let (days, a_day) = (cost::WORK_DAYS, cost::usual_day(look.givens));
+    let (days, a_day) = (cost::WORK_DAYS, cost::day_hours(look, town));
     let weekday = |n: i64| look.chance.who(hall.key).why("a weekday of its own").nth(n).below(7) as i32;
     let simple = |what: Doing, hands: Vec<(TradeId, f64)>, paid: f64, on: i32| {
         let needs = hands.iter().map(|h| h.0).collect();
@@ -289,7 +289,7 @@ pub(crate) fn learned_wanted(look: &Look) -> f64 {
         let ware = look.facts.find.trade_ware[id];
         for (t, _) in look.board.towns_alive() { hours += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64()); }
     }
-    hours / cost::usual_day(look.givens)
+    hours / cost::usual_day(look.givens, look.board)
 }
 
 /// The share of a service's need that is met, 1 being all of it.

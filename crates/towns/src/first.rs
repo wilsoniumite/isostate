@@ -11,6 +11,7 @@ use crate::given::*;
 use crate::layout;
 use crate::memory::*;
 use crate::name;
+use crate::sample;
 use crate::today::Today;
 use crate::villages::key_of_village;
 use base::*;
@@ -54,7 +55,8 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
     me.walk_about(look.land);
 
     // The villages first, since each needs a name that no other has.
-    let known = Known::of(look.facts, std::iter::once(look.day.year()));
+    let now = look.day.year();
+    let known = Known::here(look.facts, opening, if opening.beginning.is_later() { crate::ages::steps(now - VILLAGE_YEARS, now) } else { vec![now] }.into_iter().map(|y| y - sample::behind(y) as i32));
     let old: Vec<Old> = opening.towns.iter().map(|f| Old { look, known: &known, new_land, f }).collect();
     let found: Vec<Vec<(Spot, f64)>> = old.par_iter().map(|o| o.villages()).collect();
     let mut names: BTreeSet<String> = opening.towns.iter().map(|t| t.name.clone()).collect();
@@ -91,6 +93,9 @@ pub(crate) fn key_of_town(land: &Land, at: Spot) -> Key {
     key_of("town").and(ground.0).and(at.x as i64 as u64).and(at.y as i64 as u64)
 }
 
+/// So long ago the oldest cottages of a village that still stand were built.
+const VILLAGE_YEARS: i32 = 260;
+
 struct Old<'a> { look: &'a Look<'a>, known: &'a Known, new_land: bool, f: &'a FirstTown }
 
 impl Old<'_> {
@@ -99,7 +104,7 @@ impl Old<'_> {
         let look = self.look;
         let luck = look.chance.who(key).why("a village");
         let to = look.day.year();
-        let from = if self.new_land { to - 1 } else { to - 260 };
+        let from = if self.new_land { to - 1 } else { to - VILLAGE_YEARS };
         let h = luck.why("which way its lane runs").between(0.0, maths::TAU);
         // Another lane leaves the first in the middle of the larger ones.
         let mut roads = vec![h, h + maths::PI];
@@ -109,10 +114,10 @@ impl Old<'_> {
             from,
             to,
             people: &|y| people * (0.7 + 0.3 * (y - from) as f64 / (to - from).max(1) as f64),
-            rooms_a_head: &|_| a_head,
+            rooms_a_head: &|y| a_head * sample::rooms(y),
             pace: &|_| 1.0,
             at_once: &|_| 1.2,
-            behind: &|_| 0.0,
+            behind: &|y| sample::behind(y),
         };
         let ages = Ages { all: look.facts, g: look.givens, land: look.land, day: look.day, known: self.known, luck, surveyed: false };
         ages.grow(&Heart::new(middle, roads, false, false), &past, &[]).streets

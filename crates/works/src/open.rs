@@ -84,7 +84,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     let mut all = Works::default();
     let users = roofs::Users::of(look, opening);
     for (n, year) in opening.year.iter().enumerate() {
-        for work in &year.work {
+        for work in &one_way(look, opening, &year.work) {
             let (build, size, lode) = match work.place {
                 // Homes and farms open their own.
                 WorkPlace::Home | WorkPlace::Yard { .. } => continue,
@@ -100,6 +100,64 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     if !opening.towns.is_empty() { commons(&mut all, look, opening); }
     all
 }
+
+/// The work of a town with everything put together that one plant does. Ways that name one plant and one
+/// product and ask for the same hands are one way written out for several stuffs, and the plan
+/// shares a thing out among all that cost about the same. In a later year, when a works makes for a
+/// whole country, that would be a works for buses with rubber and one for buses without, with one man
+/// in each. So the way that does most stands for all; which stuff it is each works sees for itself
+/// (`month`, `feed_it_with`).
+fn one_way(look: &Look, opening: &Opening, work: &[WorkYear]) -> Vec<WorkYear> {
+    if !opening.beginning.is_later() { return work.to_vec(); }
+    let facts = look.facts;
+    let craft = |r: &facts::Recipe| r.hours.iter().map(|h| h.trade).collect::<Vec<_>>();
+    let mut out: Vec<WorkYear> = Vec::new();
+    for w in work {
+        let r = &facts.recipes[w.recipe];
+        let WorkPlace::Plant { build, size } = w.place else { out.push(w.clone()); continue };
+        let same = |o: &&mut WorkYear| {
+            let x = &facts.recipes[o.recipe];
+            matches!(o.place, WorkPlace::Plant { build: b, .. } if b == build) && x.main() == r.main() && x.makes[0].1 == r.makes[0].1 && x.fuels == r.fuels && craft(x) == craft(r) && x.runs_a_year == r.runs_a_year
+        };
+        let Some(o) = out.iter_mut().find(same) else { out.push(w.clone()); continue };
+        let WorkPlace::Plant { size: has, .. } = o.place else { continue };
+        // The larger part gives it its name.
+        if w.runs > o.runs { (o.recipe, o.takes, o.hours) = (w.recipe, w.takes.clone(), w.hours.clone()); }
+        (o.runs, o.place) = (o.runs + w.runs, WorkPlace::Plant { build, size: has + size });
+    }
+    out
+}
+
+/// Works of one kind among which a market of a later year is shared, before they are larger than usual.
+const RIVALS: f64 = 3.0;
+
+/// Inns, stages, post offices and exchanges of a later year, by the plan as far as it has got: they stand
+/// among the houses, where people go to them, so their ground is kept when the streets are drawn.
+/// Everything else has its yard where the last houses stand.
+pub fn among_the_houses(look: &Look, opening: &Opening) -> Vec<Vec<board::PublicHouse>> {
+    let facts = look.facts;
+    let one = |w: &WorkYear| -> Vec<board::PublicHouse> {
+        let WorkPlace::Plant { build, size } = w.place else { return Vec::new() };
+        let b = &facts.builds[build];
+        if !matches!(b.kind, BuildKind::Shop | BuildKind::Office) { return Vec::new(); }
+        let (one, many) = in_works(b, size);
+        if hands_of(facts, look.givens, w.recipe, build, one) < look.given(&SEEN_FROM) { return Vec::new(); }
+        let since = facts.recipes[w.recipe].knows.iter().chain(&b.knows).filter_map(|i| opening.past.ideas.get(*i).copied().flatten()).max().unwrap_or(calendar::FIRST_YEAR);
+        // The first by the market place and the others where people came to live.
+        (0..many.min(MOST_ROWS)).map(|n| board::PublicHouse { what: build, size: one, since, stands: if n == 0 { board::Stands::Middle } else { board::Stands::Quarter } }).collect()
+    };
+    opening.year.iter().map(|y| one_way(look, opening, &y.work).iter().flat_map(one).collect()).collect()
+}
+
+/// How large works of a later year are, and how many of them make up so much plant: as large as the
+/// plan reckons, and larger where their market is, so that a few rivals share it.
+fn in_works(b: &facts::Build, size: f64) -> (f64, u32) {
+    let (least, most) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
+    let one = (size / RIVALS).max(size.min(1.0)).clamp(least, most);
+    (one, (size.max(least) / one).round().clamp(1.0, 10_000.0) as u32)
+}
+/// So many works of one kind at the most stand in one town on the first day of a later year.
+const MOST_ROWS: u32 = 24;
 
 /// So much plant in one town: as many small ones as it takes, or works with a gate.
 #[allow(clippy::too_many_arguments)]
@@ -117,11 +175,13 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
     // As large as they usually are, and no larger than the few hands of a small place.
     let mut one = 1.0f64.clamp(least, most);
     while one > least && hands(one) >= seen { one = (one * 0.7).max(least); }
+    let later = opening.beginning.is_later();
+    if later { one = in_works(b, size).0; }
     let small = hands(one) < seen;
-    if !small { one = size.clamp(least, most); }
+    if !small && !later { one = size.clamp(least, most); }
     let many = (size / one).round().clamp(1.0, 10_000.0) as u32;
     let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(facts.goods[good].key.0).and(lode.map_or(0, |l| l.0.bed.0 as u64 + 1));
-    let rows = if small { 1 } else { many.min(6) };
+    let rows = if small { 1 } else { many.min(if later { MOST_ROWS } else { 6 }) };
     // As much work each week as the plan has for all of them.
     let a_week = work.runs / WEEKS_IN_YEAR / rows as f64;
     for k in 0..rows {
@@ -164,6 +224,16 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
             let side = look.chance.who(key).why("on which side of the town");
             let dry = |s: &Spot| look.land.under(*s).is_some_and(|u| u.wet == land::Wet::Dry);
             let edge = || (0..12).map(|i| t.at.step(side.nth(i).between(0.0, maths::TAU), t.reach_m + 120.0)).find(dry).unwrap_or(t.at);
+            // Or in the ground that was kept for it among the houses, if nobody has that yet.
+            let has = |edge: &Ring| all.works.rows().iter().any(|w| w.at.far(edge.middle()) < 1.0);
+            if lode.is_none() && let Some(kept) = t.kept.iter().filter(|k| later && k.what == build).find(|k| !has(&k.edge)) {
+                let (edge, gate) = (kept.edge.clone(), kept.gate);
+                all.works[id].at = edge.middle();
+                all.works[id].lines[0].year = kept.built as i16;
+                let level_m = look.land.ground_work(&edge, b.weighs_t_m2, facts).level_m;
+                tray.ground(Party::Works(id), crate::tag::of(crate::tag::GROUND, 0), land::GroundAct::Take { holder: Party::Works(id), what: land::SiteUse::Works, edge, gate, level_m, town: Some(town) });
+                continue;
+            }
             let near = if lode.is_some() { at } else { edge() };
             take_free_ground(all, id, near, size, recipe, build, &|e| !t.stands_on(e), look, tray);
         }
@@ -218,14 +288,17 @@ fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, size: f64, luck: C
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub lode: Working }
 
-/// Ore that anybody can see who walks about in the old country: of every bed the spot nearest
-/// to each town at which a spade gets at it, or else the one where it lies least deep.
-pub(crate) fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
+/// Ore that the old country can get at: of every bed the spot nearest to each town at which a spade gets
+/// at it, or else the one where it lies least deep. Anybody can see who walks about what shows; of what
+/// does not a country knows only where somebody has bored ([`board::Past::found`]).
+pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
+    let bored = |bed: BedId| opening.past.found.binary_search_by_key(&bed, |f| f.0).is_ok();
     let mut out = Vec::new();
-    for (bed, _) in look.land.beds.iter().filter(|(_, l)| l.bed.shows) {
+    for (bed, lode) in look.land.beds.iter().filter(|(id, l)| l.bed.shows || bored(*id)) {
         let mut best: Vec<(usize, f64, f64, Spot)> = Vec::new();
-        for at in crate::commons::spots(look, bed) {
+        let spots = if lode.bed.shows { crate::commons::spots(look, bed) } else { under_towns(lode, opening) };
+        for at in spots {
             let Some(town) = nearest(at) else { continue };
             let far = opening.towns[town].at.far(at);
             let Some(deep) = look.land.lode_top_m(bed, at) else { continue };
@@ -240,6 +313,23 @@ pub(crate) fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
         }
         out.extend(best.into_iter().filter_map(|(town, _, _, at)| Some(Outcrop { bed, at, town, lode: mine::next_ore(look, bed, at, 0.0)? })));
     }
+    out
+}
+
+/// Where a shaft would go down to a bed that shows nowhere: on the side of each town near by, a little
+/// inside its edge, and in its middle.
+fn under_towns(lode: &land::Lode, opening: &Opening) -> Vec<Spot> {
+    let middle = lode.edge.middle();
+    let mut out: Vec<Spot> = opening
+        .towns
+        .iter()
+        .filter_map(|t| {
+            let corner = lode.edge.0.iter().copied().min_by(|a, b| a.far(t.at).total_cmp(&b.far(t.at)).then(a.cmp(b)))?;
+            let inside = corner.toward(middle, 0.3);
+            (inside.far(t.at) < FAR_M && lode.edge.holds(inside)).then_some(inside)
+        })
+        .collect();
+    out.push(middle);
     out
 }
 

@@ -49,7 +49,7 @@ pub(crate) fn come(f: &mut Fields, look: &Look, from: GroupId, to: GroupId, town
 /// have a part of their wage in corn go on having it.
 pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
     // Less than one hand gives in a day is no place.
-    let whole = cost::usual_day(look.givens);
+    let whole = cost::usual_day(look.givens, look.board);
     for mut p in std::mem::take(&mut f.places) {
         if p.made.is_some_and(|d| d < look.day) {
             let theirs = look.books.owes(Party::Farms(p.town));

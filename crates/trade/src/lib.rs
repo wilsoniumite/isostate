@@ -101,6 +101,54 @@ impl Trade {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Trade::begin(look, opening, tray) }
 
+    /// Before the first day of a country of a later year: what the carriers ask on what lies there now, and
+    /// the ways to all towns. Nobody hires, buys or sends anything.
+    pub fn look_at_ways(&mut self, look: &Look, tray: &mut Tray) {
+        self.fresh = Fresh::default();
+        self.common.wake(look);
+        let common = &self.common;
+        self.carriers.par_iter_mut().filter(|c| c.gone.is_none()).for_each(|c| {
+            // What goes on the ways is another thing in every year.
+            c.repriced = true;
+            c.reckon_fares(look, common);
+        });
+        self.common.rates = fares::usual(look, &self.common, &self.carriers);
+        let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();
+        if named != self.common.named {
+            tray.way(Party::Nobody, 0, WayAct::Carriers { on: named.iter().enumerate().map(|(k, c)| (WayKindId::new(k), *c)).collect() });
+            self.common.named = named;
+        }
+        self.common.stale = look.board.towns_alive().map(|t| t.0).collect();
+        self.find_ways(look);
+    }
+
+    /// What goes over each way in a day by the plan of the first day, tonnes and people each way, for a
+    /// year in which so many times as much went from town to town.
+    pub fn usual_passing(&self, look: &Look, year: &[board::TownYear], scale: f64) -> Vec<(LinkId, [f32; 2], [f32; 2])> {
+        let mut out: std::collections::BTreeMap<LinkId, ([f32; 2], [f32; 2])> = Default::default();
+        let days = base::calendar::DAYS_IN_YEAR as f64;
+        let route = |a: TownId, b: TownId, loads: bool| look.board.routes.get(a).and_then(|r| if loads { r.loads.get(b) } else { r.people.get(b) }).and_then(|r| r.as_ref());
+        for (t, y) in year.iter().enumerate() {
+            let to = TownId::new(t);
+            for (good, from, much) in &y.comes {
+                let Some(r) = route(*from, to, true) else { continue };
+                let tonnes = (much * look.facts.goods[*good].weight_t / days * scale) as f32;
+                for (id, forth) in &r.links { out.entry(*id).or_default().0[usize::from(!*forth)] += tonnes; }
+            }
+            // On foot as ever, and of what they buy of seats a part goes further than the last tram.
+            let rides = y.uses.iter().find(|u| Some(u.0) == self.common.journeys).map_or(0.0, |u| u.1) * look.given(&given::RIDES_OUT);
+            let free = look.board.living.get(to).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
+            let hours = common::heads(look, to) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART);
+            let km = hours * look.given(&cost::WALKS_KMH) + rides;
+            for (there, a_km) in legs::journeys(look, &self.common, to) {
+                let Some(r) = route(to, there, false) else { continue };
+                let people = (km * a_km / days * scale) as f32;
+                for (id, _) in &r.links { let p = &mut out.entry(*id).or_default().1; (p[0], p[1]) = (p[0] + people, p[1] + people); }
+            }
+        }
+        out.into_iter().map(|(id, (tonnes, people))| (id, tonnes, people)).collect()
+    }
+
     /// Things the houses of a day did to what all of them share.
     pub(crate) fn settle(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
         for e in events {

@@ -41,6 +41,7 @@ mod estates;
 mod firms;
 mod given;
 mod hall;
+mod later;
 mod laws;
 mod roads;
 mod services;
@@ -52,6 +53,8 @@ mod visits;
 mod would;
 
 pub use given::GIVENS;
+pub use later::keeps;
+pub use laws::{laws_of, set_by};
 pub use usual::usual;
 
 /// Does this belong into a building that a council or the government keeps? By the list of
@@ -157,8 +160,11 @@ impl State {
             if c.stands {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
-                s.of_old.push(build::OfOld::new(c.hall.who, town, &services::OF_OLD, people, 0.0));
-                if schools.contains(&i) {
+                let mut keys: Vec<&str> = services::OF_OLD.to_vec();
+                // In a later year what the town has given itself since.
+                for p in &town.public { if let Some(k) = services::Service::of_build(look.facts, p.what).map(|n| services::SERVICES[n].key).filter(|k| !keys.contains(k)) { keys.push(k); } }
+                s.of_old.push(build::OfOld::new(c.hall.who, town, &keys, people, 0.0));
+                if schools.contains(&i) && !opening.beginning.is_later() {
                     let students = look.given(&given::UNIVERSITY_FOR) / 1000.0;
                     s.of_old.push(build::OfOld::new(c.hall.who, town, &["university"], people, students));
                 }
@@ -363,7 +369,7 @@ impl Part for State {
             spent: self.hall.spent.a_month(),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
-            hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens)) as f32,
+            hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());
         for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), ..c.line() }; }

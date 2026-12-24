@@ -20,6 +20,8 @@
 //!
 //! | File | Holds |
 //! |---|---|
+//! | `laid` | the ways that such a country has laid since |
+//! | `between` | what came about before a game that opens later than the calendar begins |
 //! | `begin` | cutting a region, opening the parts, the years before the first day |
 //! | `standing` | the bargains that an old country opens with: whose hands work for whom |
 //! | `day` | the order above, and nothing else |
@@ -72,6 +74,7 @@ macro_rules! look {
 mod acts;
 pub mod almanac;
 mod begin;
+mod between;
 mod cards;
 mod check;
 mod day;
@@ -84,6 +87,7 @@ mod given;
 mod hands;
 mod joined;
 mod kept;
+mod laid;
 mod leavings;
 mod market_day;
 mod paid;
@@ -234,6 +238,34 @@ impl World {
     pub fn lets(&self, town: TownId, recipe: RecipeId) -> bool { cost::may_spare(&look!(self), town, &self.facts.recipes[recipe].spares) }
     /// What somebody in a town would come to who thought of being the first to make a good there.
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
+    /// How people who live from a trade in a town would lay out purses of so many pounds a head and year
+    /// at today's prices ([`people::Folk::purse`]).
+    pub fn purses(&self, town: TownId, lives: board::LivesOn, trade: Option<TradeId>, pounds: &[f64]) -> Vec<(Vec<[f64; 4]>, f64)> {
+        let look = look!(self);
+        let folk = people::Folk::today(&look);
+        pounds.iter().map(|p| folk.purse(&look, town, lives, trade, *p)).collect()
+    }
+    /// What an hour of a man and a woman does by age, in work that asks so much for strength; and the hours
+    /// that a home takes and how well it is kept, by what an hour is worth and how much things do.
+    pub fn hours_by_age(&self, ages: &[f64], strength: f64) -> Vec<[f64; 2]> {
+        let look = look!(self);
+        let folk = people::Folk::today(&look);
+        ages.iter().map(|a| folk.an_hour_at(&look, *a, strength)).collect()
+    }
+    /// What the rule by which the year of work changes makes of 1750 in some later years, where an hour's
+    /// pay is worth so many hours of rest (`pay`, by year). With each year that is told stand the longest
+    /// day and the free days that the law gives then.
+    pub fn years_of_work(&self, pay: &[(f64, f64)], agree_from: f64, tell: &[(f64, Option<f64>, Option<f64>)]) -> Vec<board::YearOfWork> {
+        let look = look!(self);
+        let years: Vec<f64> = tell.iter().map(|t| t.0).collect();
+        let custom = people::Folk::today(&look).through_the_years(&look, pay, agree_from, &years);
+        custom.into_iter().zip(tell).map(|(y, (_, day, free))| cost::under_law(y, *day, *free)).collect()
+    }
+    pub fn homes_by(&self, cases: &[(f64, f64)]) -> Vec<[f64; 2]> {
+        let look = look!(self);
+        let folk = people::Folk::today(&look);
+        cases.iter().map(|c| folk.a_home(&look, c.0, c.1)).collect()
+    }
     /// Asks the part it belongs to. Where several have something to say of a thing, what
     /// they say is joined, its owner's first.
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }

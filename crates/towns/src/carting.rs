@@ -40,6 +40,6 @@ pub(crate) fn least(all: &Catalogue, hours: &[f64], knows: &dyn Fn(IdeaId) -> bo
 
 /// In the first year, before anybody has carted anything.
 pub(crate) fn first(all: &Catalogue, g: &Givens) -> Work {
-    let year = calendar::FIRST_YEAR;
-    least(all, &crate::feeds::hours_in(all, year), &|i| all.ideas[i].year <= year, g)
+    let knew = |i: IdeaId| all.ideas[i].year <= calendar::FIRST_YEAR;
+    least(all, &crate::feeds::hours_in(all, &knew), &knew, g)
 }

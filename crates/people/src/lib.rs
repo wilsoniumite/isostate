@@ -19,6 +19,7 @@
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
+//! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `season` | hours for hire in another town, for some weeks |
@@ -43,12 +44,14 @@
 mod about;
 mod along;
 mod buying;
+mod cohorts;
 mod couples;
 mod cures;
 mod dying;
 mod frontier;
 mod given;
 mod group;
+mod hours;
 mod kit;
 mod learning;
 mod lends;
@@ -80,6 +83,7 @@ use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing
 use books::{BookAct, BookDone, Why};
 use facts::Ware;
 use frontier::Survey;
+pub use cohorts::{Cohorts, Times};
 pub use given::GIVENS;
 use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use kit::Kit;

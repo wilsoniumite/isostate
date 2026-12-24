@@ -264,7 +264,7 @@ impl<'c> Closing<'c> {
             let year = self.year(build)?;
             let runs = flat.runs * crate::run::by_sky(town, id);
             plant = year.sum.times(1.0 / runs);
-            let hands = (hours * runs + year.hands) / town.look.given(&YEAR_HOURS).max(1.0);
+            let hands = (hours * runs + year.hands) / town.year;
             let [judging, clerking] = office(town, hands, flat.moves_t * runs, year.office);
             for (task, much) in [(Task::Judging, judging), (Task::Clerking, clerking)] {
                 if let Some(who) = packed.usual[task as usize] {

@@ -4,7 +4,8 @@
 //! the old towns of the first day, by the same rules and with what was known in each, only
 //! further. What a game finds out for itself has to be said here: how fast it grew, how many
 //! rooms people had, how fast they got about, and how much one builder put up at once. These
-//! figures are read by nobody else.
+//! figures are read by nobody else, but for a game that opens later than the calendar begins: the past
+//! of its towns is a guess as well (`plan`), and goes by the same ones.
 
 use crate::ages::{Ages, Heart, Known, Past, Where, Yard, steps};
 use crate::given::*;
@@ -47,6 +48,19 @@ fn between(list: &[(i32, f64)], year: i32) -> f64 {
     list[list.len() - 1].1
 }
 
+/// How many years after somebody first builds in a new way it is how houses are built everywhere.
+/// Between two wars, and for some years after the second, they went on being built as before.
+pub(crate) fn behind(year: i32) -> f64 { between(&[(1750, 0.0), (1850, 28.0), (1920, 36.0), (1950, 36.0), (1966, 12.0), (2000, 8.0)], year) }
+
+/// How many times as many rooms a head has as in 1750.
+pub(crate) fn rooms(year: i32) -> f64 { between(&[(1850, 1.0), (1900, 1.15), (1950, 1.5), (2000, 2.3), (2050, 2.5)], year) }
+
+/// What a kilometre in the town costs beside walking it.
+pub(crate) fn pace(year: i32) -> f64 { between(&[(1865, 1.0), (1885, 0.75), (1910, 0.55), (1935, 0.42), (1965, 0.3), (2000, 0.28)], year) }
+
+/// Houses that one builder puts up at a time.
+pub(crate) fn at_once(year: i32) -> f64 { between(&[(1770, 2.6), (1820, 9.0), (1860, 24.0), (1900, 42.0), (1935, 60.0), (1965, 80.0), (2000, 45.0)], year) }
+
 /// How many times as many people it had in a year as in 1750, if nothing is said about it: towns
 /// hardly grew before then, fast in the age of steam, and slowly since.
 fn grown(year: i32) -> f64 { maths::exp(between(&[(1200, -0.9), (1750, 0.0), (1800, 0.45), (1900, 2.6), (1950, 3.05), (2000, 3.15), (2050, 3.2)], year)) }
@@ -76,17 +90,15 @@ pub struct Laidout { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYar
 
 pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) -> Laidout {
     const FROM: i32 = 1250;
-    // Between two wars, and for some years after the second, houses went on being built as before.
-    let behind = |y: i32| between(&[(1750, 0.0), (1850, 28.0), (1920, 36.0), (1950, 36.0), (1966, 12.0), (2000, 8.0)], y);
     let known = Known::of(all, steps(FROM, s.year).into_iter().map(|y| y - behind(y) as i32));
     let a_head = g.get(&ROOMS_A_HEAD);
     let past = Past {
         from: FROM,
         to: s.year,
         people: &|y| people_in(s, y),
-        rooms_a_head: &|y| a_head * between(&[(1850, 1.0), (1900, 1.15), (1950, 1.5), (2000, 2.3), (2050, 2.5)], y),
-        pace: &|y| between(&[(1865, 1.0), (1885, 0.75), (1910, 0.55), (1935, 0.42), (1965, 0.3), (2000, 0.28)], y),
-        at_once: &|y| between(&[(1770, 2.6), (1820, 9.0), (1860, 24.0), (1900, 42.0), (1935, 60.0), (1965, 80.0), (2000, 45.0)], y),
+        rooms_a_head: &|y| a_head * rooms(y),
+        pace: &pace,
+        at_once: &at_once,
         behind: &behind,
     };
     let mut roads: Vec<(f64, Option<Line>)> = s

@@ -38,6 +38,8 @@ pub(crate) struct Bench {
     /// What the first day was planned by, for whoever asks what became of it. A game that was read
     /// back has forgotten it.
     pub planned: Vec<board::TownYear>,
+    /// And what had come about before it, for a game that opens later than the calendar begins.
+    pub past: board::Past,
     /// Whom somebody listens to, and what was heard today.
     pub ear: Option<Ear>,
     pub heard: Heard,
@@ -213,6 +215,14 @@ impl World {
         most.or_else(nearest)
     }
 
+    /// Lets every part write its pages again on an evening on which no market was held.
+    pub(crate) fn post_quietly(&mut self) {
+        self.board.day = self.day;
+        let night = Night { day: self.day, facts: &self.facts, givens: &self.givens, books: &self.books, land: &self.land, ways: &self.ways, chance: Chance::new(self.seed) };
+        self.parts.post(&night, &mut self.board);
+        self.wake();
+    }
+
     /// Writes the board for tomorrow.
     fn night(&mut self, news: &mut Vec<Happening>, first: bool, moved: &[Moved]) {
         let day = self.day;
@@ -243,6 +253,8 @@ impl World {
         let (had, towns) = (self.board.costs.rows(), self.board.towns.len());
         self.board.wares.grow_to(towns);
         self.board.costs.grow_to(towns);
+        // `knowing` hears of a new town tomorrow. Until then it stands there and knows nothing.
+        self.board.known.grow_to(towns);
         self.figures.make_room(towns, &self.facts);
         for new in (had..towns).map(TownId::new) {
             if let Some(old) = self.mother_of(new, moved) {
