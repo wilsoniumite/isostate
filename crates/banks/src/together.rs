@@ -10,8 +10,8 @@
 //! What the plan pays back is paid to him there, and comes home with him. He asks a little more than at home, the more the further it is, for the
 //! riding and because he does not see the thing every day. What nobody wanted comes home too.
 //!
-//! A purse that a bank has in another town is all that is kept of this. Its coin counts among what is ready, like
-//! what lies at another bank ([`crate::till`]).
+//! A purse that a bank has in another town is all that is kept of this. Its coin is the bank's, and is not counted on for whoever
+//! comes to the counter today: if there is too little for them it is sent for ([`Bank::call_home`]).
 
 use crate::found::nearness;
 use crate::given;
@@ -60,7 +60,7 @@ impl Bank {
     /// What lies in its purses in other towns.
     pub fn away(&self, look: &Look, me: BankId) -> Coin { self.purses_away(look, me).into_iter().map(|(p, _)| look.books.coin(p)).sum() }
 
-    fn purses_away(&self, look: &Look, me: BankId) -> Vec<(PurseId, TownId)> {
+    pub(crate) fn purses_away(&self, look: &Look, me: BankId) -> Vec<(PurseId, TownId)> {
         look.books.purses_of(Party::Bank(me)).into_iter().filter(|p| Some(*p) != self.purse).map(|p| (p, look.books.purse(p).home)).collect()
     }
 

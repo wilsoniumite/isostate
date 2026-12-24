@@ -189,7 +189,7 @@ impl Bank {
 
     /// Pounds that it could give for its promises within some days: what is in the till, and what lies
     /// at other banks; less what is asked for already.
-    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.counted.claims).to_f64() }
+    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.counted.away - self.counted.claims).to_f64() }
 
     /// What it asks for a loan after which it will have lent so many pounds more than it had
     /// at its last count, some of them in coin and the rest in its own notes. `lends` is how much it
