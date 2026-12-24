@@ -100,23 +100,35 @@ What each mender said of their own work, before anything had been run. Check in 
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
-**pipes, water and floods** (23 December 2026)
-* In 105 years of planet 7 nothing was ever laid in a street. No gasworks was founded, and the councils
-  have nothing in their chests: relief and wages take all that the rate brings, so no water works is
-  saved for. The rules for nets act (the smoke test lays one, and a gasworks put there by hand
-  plans its mains within two months), but nobody has seen one grow over decades.
+**pipes, water and floods** (23 and 24 December 2026)
+* In a hundred years of the small region of planet 7, with people living on it, nothing was laid in a
+  street: no gasworks was founded, and no council had the coin for a water works. Relief and wages
+  take all that the rate brings. (An earlier run of 105 years said nothing at all about it: the country
+  had starved, and one person was left by 1765.) Where five gasworks were put down by hand in 1750, the
+  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and a third of
+  the homes before them were joined twelve years later. In a second such run none did.
 * A works, a shop or a farm buys gas and current wherever its town has any, whatever lies in its street.
   Only homes are held to the net.
 * What a flood does to the fields is reckoned from the mean slope of a tract, and the picture and the
   houses go by the ground itself, so the hectares told are not quite those one sees under water.
 * A river is judged by the share of its water that falls inside the region; what comes from outside
   never floods.
-* The main from a lake in the hills to the water works of its town is on nobody's bill.
-* A tram has been laid by hand and carried a few people. No council has laid one yet: the towns of
-  1750 are too small. Buses have no lines of their own; they count where a road leaves the town.
-* What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. On planet 1
-  that came to some pounds in most years and to 2,000 pounds a hectare in 1759: some price had run away,
-  and floods then look dearer than they are.
+* The main from a lake in the hills to the water works of its town is on nobody's bill, and the lake makes
+  no difference: a water works on a river too small for it lifts all it wants in August as well.
+* Farmers never build the dam that they say would pay. It is paid out of the one purse of the farms of a
+  town, which is empty most of the year; on planet 1 in 1756 a dam for 87 hectares was to bring
+  188,000 pounds a year and cost 252,000, with nothing in the purse. Whoever holds the land should be
+  asked for it as shareholders are (`Call::Stake`).
+* No power dam has been seen to be built by a company. The rules for it have run only by hand.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
+  1750 are too small, and hardly anybody lives more than half a mile from the market. Buses have no lines
+  of their own; they count where a road leaves the town. A tram whose town has no current goes on running.
+* No mill stood on any stream after 24 years in two of three regions, so what mills on one stream take
+  from each other is not seen for long.
+* A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
+  the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
+* What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
+  price has run away floods look dearer than they are, and walls along the fields go up for it.
 
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
