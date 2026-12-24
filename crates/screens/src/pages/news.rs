@@ -56,8 +56,11 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let items = items(c);
     let mut kinds = vec![(c.w("news.kind.all"), Act::Put("news.kind".to_string(), String::new()), only.is_empty())];
     kinds.extend(KINDS.iter().map(|k| (c.w(&format!("news.kind.{k}")), Act::Put("news.kind".to_string(), k.to_string()), only == *k)));
-    // The few in each decade that a history would keep, and the rest on request.
-    let fits = |i: &&Item| (everything || i.great) && (only.is_empty() || kind(i.what) == only) && c.town().is_none_or(|t| c.st.put("news.here") != "yes" || i.to == Some(board::Thing::Town(t)));
+    // The few in each decade that a history would keep, and of the last years also what was large when
+    // it happened: a decade that has only begun has no history yet. The rest on request.
+    const LATELY: i32 = 5 * calendar::DAYS_IN_YEAR;
+    let lately = |i: &Item| i.slides && c.day() - i.day < LATELY;
+    let fits = |i: &&Item| (everything || i.great || lately(i)) && (only.is_empty() || kind(i.what) == only) && c.town().is_none_or(|t| c.st.put("news.here") != "yes" || i.to == Some(board::Thing::Town(t)));
     let shown: Vec<&Item> = items.iter().rev().filter(fits).take(150).collect();
     let mut list: Vec<El<Act>> = Vec::new();
     let mut year = None;

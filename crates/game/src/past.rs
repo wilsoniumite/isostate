@@ -22,7 +22,7 @@ use crate::pieces::Label;
 use crate::{Earlier, History, HistoryId, HistoryWhat};
 use base::*;
 use board::Board;
-use record::Sight;
+use record::{Record, Sight};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use world::World;
@@ -100,6 +100,7 @@ pub(crate) fn look(inside: &Inside) {
             // The player may have pulled on in the meantime.
             continue;
         }
+        past.keep_up();
         past.answer();
         match past.next() {
             Next::Nothing => { inside.past.wait(LONG); }
@@ -155,15 +156,17 @@ impl Past<'_> {
     fn show(&mut self, history: &History, day: Day, state: State, on_show: bool) {
         let end = end_of_month(day);
         let lived = state.sight.day;
+        if lived == end && on_show { self.write_down(history.id, &state.sight); }
         let board = if lived == end { state.sight.board.clone() } else { self.as_written(history, &state.sight, end) };
         let seen = Arc::new(Sight { day, board, ..Sight::clone(&state.sight) });
         // Of the month that is not over yet there is nothing better than the present.
         let has_month = self.inside.end_of(history.id).is_some_and(|last| end <= last);
         let coming = (has_month && lived != end && self.in_vain != self.month).then_some(0.0);
+        let by_year = !self.has_month(history.id, end);
         let before = {
             let mut looking = lock(&self.inside.looking);
             if looking.day.is_none() { return; }
-            if on_show { looking.earlier = Some(Earlier { month: if has_month { end } else { lived }, state: lived, coming }); }
+            if on_show { looking.earlier = Some(Earlier { month: if has_month { end } else { lived }, state: lived, coming, by_year }); }
             looking.sights.insert(history.id, seen)
         };
         drop(before);
@@ -174,12 +177,39 @@ impl Past<'_> {
         self.on_show = Some(state.stands);
     }
 
+    fn record(&self, id: HistoryId) -> Option<Arc<Record>> { lock(&self.inside.shown).get(&id).map(|s| s.told.record.clone()) }
+
+    fn has_month(&self, id: HistoryId, end: Day) -> bool {
+        let again = lock(&self.inside.looking).record.as_ref().filter(|r| r.0 == id).map(|r| r.1.clone());
+        again.or_else(|| self.record(id)).is_some_and(|r| r.has_month(end))
+    }
+
+    /// Of years long gone the record has the year alone. A month of them that is here again is put into
+    /// it, for as long as somebody looks back, so that line and map have that month as the cards do.
+    fn write_down(&self, id: HistoryId, sight: &Sight) {
+        if self.has_month(id, sight.day) { return; }
+        let Some(from) = self.record(id).filter(|r| r.last().is_some_and(|last| sight.day <= last)) else { return };
+        // It stays where it is until the new one is ready: somebody may be reading it.
+        let before = lock(&self.inside.looking).record.clone().filter(|r| r.0 == id);
+        let mut with = before.map_or_else(|| (*from).clone(), |b| from.with_months_of(&b.1));
+        self.inside.hands.world(|| with.take_again(sight));
+        let mut looking = lock(&self.inside.looking);
+        if looking.day.is_some() { looking.record = Some((id, Arc::new(with), from)); }
+    }
+
+    /// The record may have been written anew behind the day looked at.
+    fn keep_up(&self) {
+        let Some((id, with, from)) = lock(&self.inside.looking).record.clone() else { return };
+        let Some(now) = self.record(id).filter(|r| !Arc::ptr_eq(r, &from)) else { return };
+        let with = Arc::new(now.with_months_of(&with));
+        lock(&self.inside.looking).record = Some((id, with, now));
+    }
+
     /// The board of a state with everything put back into it that was written down of a month.
     fn as_written(&mut self, history: &History, sight: &Arc<Sight>, end: Day) -> Arc<Board> {
         let name = (history.course(self.inside.root, end), end, sight.day);
         if let Some((_, board)) = self.written.iter().find(|w| w.0 == name) { return board.clone(); }
-        let record = lock(&self.inside.shown).get(&history.id).map(|s| s.told.record.clone());
-        let Some(record) = record.filter(|r| r.last().is_some_and(|last| end <= last)) else { return sight.board.clone() };
+        let Some(record) = self.record(history.id).filter(|r| r.last().is_some_and(|last| end <= last)) else { return sight.board.clone() };
         let board = Arc::new(record.board_of(sight, end));
         self.written.insert(0, (name, board.clone()));
         self.written.truncate(WRITTEN);
@@ -255,8 +285,16 @@ impl Past<'_> {
             (a.lived, a.course) = (day, history.course(root, day));
             let share = (a.lived - a.from) as f32 / (end - a.from).max(1) as f32;
             if let Some(e) = &mut lock(&self.inside.looking).earlier && e.coming.is_some() { e.coming = Some(share); }
-            if day < end { return; }
+            if day < end {
+                // Of a year that has lost its months the line gets them back on the way.
+                if day.is_month_end() && !self.has_month(history.id, day) && let Some(a) = &self.again {
+                    let sight = self.inside.hands.world(|| sight_of(&a.world, day));
+                    self.write_down(history.id, &sight);
+                }
+                return;
+            }
         }
+        let Some(a) = &mut self.again else { return };
         let sight = self.inside.hands.world(|| sight_of(&a.world, end));
         let record = lock(&self.inside.shown).get(&history.id).map(|s| s.told.record.clone());
         if !record.is_some_and(|r| r.agrees(&sight.board, end)) {

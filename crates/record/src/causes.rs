@@ -6,7 +6,7 @@
 //! few are told, in the words of what changed and never as a proof. If none is strong
 //! enough the list is empty, and the story says that it does not know.
 
-use crate::turns::Bend;
+use crate::turns::{Bend, Step};
 use crate::{ALL, At, Figure, MeasureId, Page, Record, Sight, ask};
 use base::*;
 use board::{Happening, Thing, What};
@@ -21,21 +21,24 @@ const TOLD: usize = 4;
 /// How strong a change has to be to be told, 1 being as large as the thing itself.
 const STRONG: f32 = 0.12;
 
-/// The years before and after a turn.
-struct Span<'a> { r: &'a Record, before: Vec<&'a Page>, after: Vec<&'a Page>, year: i32, up: bool }
+/// The years, or the months, before and after a turn.
+struct Span<'a> { r: &'a Record, before: Vec<&'a Page>, after: Vec<&'a Page>, day: Day, year: i32, up: bool, by: Step }
 
 impl<'a> Span<'a> {
     fn of(r: &'a Record, b: &Bend) -> Span<'a> {
-        let pick = |from: i32, to: i32| {
-            let all: Vec<&Page> = r.years.iter().filter(|p| (from..=to).contains(&p.day.year())).collect();
+        // The first years of a game are read by their months.
+        let list = if b.by == Step::Year { &r.years } else { &r.months };
+        let pick = |from: Day, to: Day| {
+            let all: Vec<&Page> = list.iter().filter(|p| (from..=to).contains(&p.day)).collect();
             let step = all.len().div_ceil(PAGES).max(1);
             all.into_iter().step_by(step).collect::<Vec<&Page>>()
         };
         // Never beyond the turns on either side: what happened there belongs to them.
-        let before = pick(b.since.max(b.year - YEARS), b.year - 1);
-        let mut after = pick(b.year + 1, b.until.min(b.year + YEARS));
+        let far = YEARS * b.by.days();
+        let before = pick(b.since.max(b.day - far), b.day - 1);
+        let mut after = pick(b.day + 1, b.until.min(b.day + far));
         if after.is_empty() { after.extend(r.months.last()); }
-        Span { r, before, after, year: b.year, up: b.up }
+        Span { r, before, after, day: b.day, year: b.day.year(), up: b.up, by: b.by }
     }
     fn mean(&self, pages: &[&Page], f: Figure) -> Option<f32> {
         let known: Vec<f32> = pages.iter().map(|p| ask::on_page(self.r, f, p)).filter(|v| !v.is_nan()).collect();
@@ -65,8 +68,11 @@ impl<'a> Span<'a> {
     /// Happenings about a thing round the turn. What caused it may have come some years
     /// before.
     fn told(&self, thing: Thing, kinds: &[What]) -> Vec<&'a Happening> {
-        let (from, to) = (self.year - 5, self.year + 2);
-        self.r.told.about(thing).into_iter().filter(|h| kinds.contains(&h.what) && (from..=to).contains(&h.day.year())).collect()
+        let (from, to) = match self.by {
+            Step::Year => (Day::of(self.year - 5, Month(0), 1), Day::of(self.year + 2, Month(11), 31)),
+            Step::Month => (self.day - calendar::DAYS_IN_YEAR, self.day + calendar::DAYS_IN_YEAR / 4),
+        };
+        self.r.told.about(thing).into_iter().filter(|h| kinds.contains(&h.what) && (from..=to).contains(&h.day)).collect()
     }
     /// How much larger or smaller by ratio, above nought where it pushes the way the line
     /// went. `good` says whether more of it is better.
@@ -282,7 +288,7 @@ pub(crate) fn good(r: &Record, s: &Sight, good: GoodId, bend: &Bend) -> Vec<Said
         .filter(|i| opens(*i))
         .flat_map(|i| r.told.about(Thing::Idea(i)).into_iter().filter(|h| h.what == What::IdeaFirst).map(move |h| (h.day.year(), i)))
         // It takes some years until a new way is in many works.
-        .filter(|(y, _)| (bend.year - 20..=bend.year + 1).contains(y))
+        .filter(|(y, _)| (span.year - 20..=span.year + 1).contains(y))
         .max();
     if let Some((year, idea)) = idea.filter(|_| span.up) { out.add(0.6, Said::new("story.why.idea").with(Arg::Idea(idea)).with(Arg::Year(year))); }
     // Who bought more of it, or less.

@@ -94,6 +94,10 @@ pub struct Record {
     pub(crate) edits: Vec<Day>,
     /// Whole years of months, the oldest first, and the months of this year so far.
     pub(crate) months: Vec<Page>,
+    /// Months out of years of which only the year is kept, for somebody who looks at one of them and
+    /// has had it lived again. They are never put away.
+    #[serde(skip)]
+    pub(crate) again: Vec<Page>,
     #[serde(skip)]
     pub(crate) lately: lately::Lately,
 }
@@ -137,6 +141,9 @@ impl Record {
     /// game that rests there says the same on a line as on a card. Nothing is noticed on such a day;
     /// that waits for the end of the month.
     pub fn take_so_far(&mut self, sight: &Sight) { fold::so_far(self, sight) }
+    /// Takes down a month that has been lived again and that the record had let go. In every answer
+    /// it stands for itself from then on, and its year for the other months.
+    pub fn take_again(&mut self, sight: &Sight) { fold::again(self, sight) }
     pub fn tell(&mut self, happenings: Vec<Happening>) { self.told.add(happenings) }
     pub fn edited(&mut self, day: Day) { self.edits.push(day); }
     /// The end of the first month that is known, also when only its year is kept.
@@ -155,6 +162,13 @@ impl Record {
     /// Several figures added up over time, such as what all works of a firm earn. A gap only
     /// where none of them is known.
     pub fn sum_line(&self, figures: &[Figure]) -> Vec<(Day, Option<f32>)> { ask::sum_line(self, figures) }
+    /// The day on which the page ends that tells of a day: the last of its month, or of its year
+    /// where the months are gone.
+    pub fn told_on(&self, day: Day) -> Option<Day> { ask::page_of(self, day).map(|p| p.day) }
+    /// Is the month a day lies in written down by itself, and not only as a part of its year?
+    pub fn has_month(&self, day: Day) -> bool { ask::page_of(self, day).is_some_and(|p| !p.year && p.day.month_count() == day.month_count()) }
+    /// The same record with the months that another one had lived again.
+    pub fn with_months_of(&self, other: &Record) -> Record { Record { again: other.again.clone(), ..self.clone() } }
     /// A figure in the month a day lies in, or in its year where the months are gone. In a
     /// month that is not over it is the last one's.
     pub fn value(&self, figure: Figure, day: Day) -> Option<f32> { ask::value(self, figure, day) }
@@ -180,6 +194,8 @@ impl Record {
     /// that has been lived again.
     pub fn agrees(&self, board: &Board, day: Day) -> bool {
         let Some(people) = MeasureId::of("people") else { return false };
+        // Where only the year is written down there is nothing to hold it against.
+        if !self.has_month(day) { return true; }
         let then = self.everywhere(people, At::Region, day);
         let now: Vec<(At, f32)> = board.towns_alive().map(|(t, l)| (At::Town(t), l.people as f32)).collect();
         !then.is_empty() && then == now

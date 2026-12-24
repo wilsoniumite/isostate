@@ -173,6 +173,9 @@ pub struct Earlier {
     /// The day of the state that is on show, for everything that the record does not keep. It is
     /// `month` as soon as that month has been lived again; until then it is the end of the year.
     pub state: Day,
+    /// Of that month only its year is written down. What comes from the record is of the whole year
+    /// then, until the month has been lived again.
+    pub by_year: bool,
     /// The month is on its way, and how far. None: it is there, or cannot be had.
     pub coming: Option<f32>,
 }
@@ -201,7 +204,10 @@ impl Player {
     /// another year is being fetched it is still the one shown before; its `day` says which.
     pub fn sight(&self) -> Option<Arc<Sight>> { player::sight(&self.inside, None) }
     pub fn sight_of(&self, history: HistoryId) -> Option<Arc<Sight>> { player::sight(&self.inside, Some(history)) }
-    /// Of the history on show, as [`Player::sight`] is.
+    /// The last finished month of the history on show, whichever day is looked at.
+    pub fn present(&self) -> Option<Arc<Sight>> { player::present(&self.inside) }
+    /// Of the history on show, as [`Player::sight`] is. While a month is looked at of which only the
+    /// year is kept, it has that month as well as soon as it has been lived again.
     pub fn record(&self) -> Arc<Record> { player::record(&self.inside, None).unwrap_or_default() }
     pub fn record_of(&self, history: HistoryId) -> Option<Arc<Record>> { player::record(&self.inside, Some(history)) }
     /// The spread of the coin histories round the one compared with, month by month: the

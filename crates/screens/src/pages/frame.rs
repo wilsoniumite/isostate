@@ -144,7 +144,8 @@ fn sidebar(c: &Ctx, side: Side) -> El<Act> {
 /// that is being lived again.
 fn told_from(c: &Ctx) -> Option<El<Act>> {
     let e = c.earlier()?;
-    let month = Arg::Name(c.month(e.month));
+    // Of years long gone only the year is written down, until a month of it has been lived again.
+    let month = if e.by_year { Arg::Year(e.month.year()) } else { Arg::Name(c.month(e.month)) };
     let line = if e.state == e.month { Said::new("earlier.whole").with(month) } else { Said::new("earlier.written").with(month).with(Arg::Day(e.state)) };
     // The page under it does not move when the month has come.
     let under = high(3.0, e.coming.map_or(El::Nothing, |share| gauge(f64::from(share), inks::navy(), 3.0)));

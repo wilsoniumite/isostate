@@ -59,7 +59,8 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
     if let Some(c) = ctx.as_ref().filter(|_| tip.value.is_some() || figure.is_some())
         && let Some(e) = c.earlier()
     {
-        out.push(faint(c.month(if figure.is_some() { e.month } else { e.state })));
+        let of_year = figure.is_some() && e.by_year;
+        out.push(faint(if of_year { e.month.year().to_string() } else { c.month(if figure.is_some() { e.month } else { e.state }) }));
     }
 
     let own = format!("tip.{}", tip.term.0);

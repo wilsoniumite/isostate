@@ -28,11 +28,20 @@ pub(crate) fn so_far(r: &mut Record, s: &Sight) {
     let day = s.day;
     r.months.retain(|p| p.day < day && p.day.is_month_end());
     r.years.retain(|p| p.day < day);
+    if r.months.is_empty() && r.years.is_empty() { marks::of_old(r, s); }
     r.family.take(&s.land);
     let figures = gather(s);
     // The first month of a year is written whole, and the others beside it.
     let page = month(day, r.months.iter().find(|p| p.day.year() == day.year() && p.base.is_none()), &figures, s);
     r.months.push(page);
+}
+
+/// A month by itself, on a page that stands on no other.
+pub(crate) fn again(r: &mut Record, s: &Sight) {
+    let page = month(s.day, None, &gather(s), s);
+    // Of one year at a time: the line of a year long gone by should not keep the bits of every visit.
+    r.again.retain(|p| p.day != s.day && p.day.year() == s.day.year());
+    r.again.insert(r.again.partition_point(|p| p.day < s.day), page);
 }
 
 pub(crate) fn take(r: &mut Record, s: &Sight) {

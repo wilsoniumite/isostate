@@ -121,6 +121,14 @@ impl Board {
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
     /// Of a town that was founded today nobody has written down anything yet.
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { town.index() < self.known.rows() && self.known[(town, idea)].skill > 0.0 }
+    /// Has an old town here always known how to make a thing? Such a town stood long before the first
+    /// day, and learned all that one of the ways of making it takes before then. Whoever makes it later is
+    /// no first, though nobody may have made any when the game began.
+    pub fn of_old(&self, facts: &facts::Catalogue, good: GoodId) -> bool {
+        let old: Vec<TownId> = self.towns.iter().filter(|(t, l)| l.founded < Day::FIRST - calendar::DAYS_IN_YEAR && t.index() < self.known.rows()).map(|t| t.0).collect();
+        let could = |t: TownId, r: &facts::Recipe| r.knows.iter().all(|i| { let k = &self.known[(t, *i)]; k.skill > 0.0 && k.since < Day::FIRST });
+        facts.find.made_by.get(good).is_some_and(|all| all.iter().filter_map(|r| facts.recipes.get(*r)).any(|r| old.iter().any(|t| could(*t, r))))
+    }
     /// Who uses an idea in a town and who could, one line for each kind of user.
     pub fn uses_of(&self, town: TownId, idea: IdeaId) -> &[UseLine] {
         let Some(lines) = self.uses.get(town) else { return &[] };

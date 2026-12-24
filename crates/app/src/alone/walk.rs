@@ -232,7 +232,9 @@ impl<'a> Walk<'a> {
             "glance" => {
                 let to = day(want(1, "a date")?)?;
                 self.screens.act(Act::ChooseDay(Some(to)));
-                self.until(&written(to), |s| s.sight().is_some_and(|s| s.day == to))?;
+                let begun = now();
+                self.until(&written(to), |s| s.sight().is_some_and(|s| s.day == to) || begun.elapsed() > Duration::from_secs(60))?;
+                if self.screens.sight().is_none_or(|s| s.day != to) { return Err(format!("{} is not on show after a minute", written(to))); }
                 self.pass(0.1);
             }
             "size" => {

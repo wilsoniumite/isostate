@@ -70,6 +70,9 @@ pub(crate) struct Looking {
     pub fetching: Option<Day>,
     /// What the region on show is told from.
     pub earlier: Option<Earlier>,
+    /// The record of the history on show with months that were lived again, where it had let them go;
+    /// and the record it was made from.
+    pub record: Option<(HistoryId, Arc<Record>, Arc<Record>)>,
 }
 
 /// Who can answer for what is on show: the world of a history as it runs, or a kept one.
@@ -254,7 +257,7 @@ impl Inside {
             let mut looking = lock(&self.looking);
             looking.day = day;
             if day.is_none() {
-                looking.earlier = None;
+                (looking.earlier, looking.record) = (None, None);
                 std::mem::take(&mut looking.sights).into_values().collect()
             } else { Vec::new() }
         };

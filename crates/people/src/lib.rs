@@ -369,7 +369,8 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     }
                     if bench.trial && bench.steps.first().is_some_and(|s| s.gives[0].0 == good) {
                         bench.trial = false;
-                        tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t));
+                        // What old towns have always known how to make is no first.
+                        if !look.board.of_old(look.facts, good) { tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t)); }
                     }
                 }
                 // Rooms and ground are let by the month; loans are the bank's affair.
