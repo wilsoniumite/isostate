@@ -722,13 +722,17 @@ well:
   works has a story, and no street is older than its houses. And not all of it follows from what is known here: how many people
   study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
   goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
-* What lies there on the first day differs from one year of opening to the next, because each has its own plan: @NETS@
+* What lies there on the first day differs from one year of opening to the next, because each has its own plan:
+  on this ground 99 km of railway in 1850, 34 in 1900, 42 in 1950 and none in 1990, but 63 km of motorway.
   Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
   cheap now looks as if it had been worth building then. What it goes with is of its year.
 * **Hardly a railway is left in 1950.** Lines of the years before ask tolls and are given up like any other since 24 December, and those of 1830
   to 1880 carry 100 to 1,000 tonnes a day until lorries come in the 1930s; then nearly all are closed by 1940. A lorry costs
   about 0.02 hours of work for a tonne-kilometre here, and really cost about 0.06 in 1950: that is a matter of the facts (`facts/ways.toml`) and was left alone.
-* A station of the years before stood where no road gets to in two of the last five openings that were looked through, one each time; both lines were closed by then.
+* Now and then a station of the years before stands where no road gets to; none was seen in the last six openings that were looked through.
+* **A canal goes round in rings where the land falls faster than its locks can follow each other** (`ways/line`): it was seen to dive under itself. Such
+  a plan is thrown away now, and there is no canal there; a flight of locks would be right.
+* Canals and railways of the years before may run through streets that were built after them: a town grows without looking what lies in its way.
 * A road round a town that was laid in 1910 can lie empty in 1950, when a motorway has taken the traffic.
 * Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
   of that year reaches down.
