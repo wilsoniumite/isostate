@@ -132,7 +132,7 @@ Next to go would be the cutting (`land/src/pieces.rs`, `drain.rs`), and the same
 | The card told what to draw | 8.6 | 14 | 18 |
 | Drawn | 13 | 26 | 38 |
 
-The names took 3.8 before. Telling the card is what is out of proportion: things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth to a fortieth of a second: it is handed over patch by patch, and a large patch is not cut in two.
+The names took 3.8 before. Two things are out of proportion. **Shadows:** the pieces in view have half a million triangles, and what is drawn into the four sheets of shadow has fifteen and a half. A thing near the eye is put into every sheet that covers it, and none has a shape coarser than the one for what is far away. Each sheet needs only what falls into the ring beyond the next smaller one, and a tree whose shadow is six dots wide could be a block. That would take most of the time of the card. **Telling the card:** things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth to a fortieth of a second: it is handed over patch by patch, and a large patch is not cut in two.
 
 A town of 1950 has not been measured: no game begins so late yet.
 
