@@ -14,6 +14,7 @@
 # {0} people to a square kilometre of built ground
 "people.sickness.water" = "Foul water, and people crowded together, {0}"
 "people.sickness.crowded" = "It came along the road, and people live crowded together, {0}"
+"people.sickness.road" = "It came along the road"
 "people.sickness.began" = "It began here, where people live crowded together, {0}"
 # {0} the town, {1} people
 "people.hunger" = "Hunger in {0}: {1} people have less than a body needs"

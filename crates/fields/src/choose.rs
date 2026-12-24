@@ -235,6 +235,13 @@ pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
 const ROUNDS: usize = 12;
 const TOWARDS: f64 = 0.3;
 
+/// Corn after corn fills with weeds. A third of it has to rest, unless something that is hoed, or
+/// that shades the ground (`rests`, of all that is `sown`), comes in between. Shares of the
+/// ploughland.
+pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 {
+    (look.given(&REST_SHARE) * tf.rest as f64 * (1.0 - rests / sown.max(1e-9)) - rests * 0.5).max(0.0)
+}
+
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
         let all = self.look.facts;
@@ -349,9 +356,7 @@ impl Eye<'_> {
         for round in 0..ROUNDS {
             let rests: f64 = picked.iter().filter(|n| lay.crops[list[**n].0 as usize].rests).map(|n| shares[*n]).sum();
             let sown: f64 = shares.iter().sum::<f64>().max(1e-9);
-            // Corn after corn fills with weeds. A third of it has to rest, unless something
-            // that is hoed, or that shades the ground, comes in between.
-            let rest = (self.look.given(&REST_SHARE) * gate.tf.rest as f64 * (1.0 - rests / sown) - rests * 0.5).max(0.0);
+            let rest = lies_fallow(self.look, gate.tf, rests, sown);
             let claims: Vec<(f64, f64)> = picked.iter().map(|n| (list[*n].1.gross, list[*n].1.cost + self.eats(&list[*n], food))).collect();
             let got = fill(&claims, again, 1.0 - rest);
             shares = vec![0.0; list.len()];
@@ -842,6 +847,11 @@ impl Eye<'_> {
             why: Said::new(why).with(Arg::Tract(TractId(self.i as u32))).with(Arg::Number(ha, Unit::Hectares)),
         }));
     }
+}
+
+/// Does a herd thrive here, in this weather and on this ground?
+pub fn suits(p: &Place, herd: &HerdLay) -> bool {
+    climate_fit(&herd.limits, p, p.rain_year as f64, p.dry_months as f64) * wet_fit(&herd.limits, p.wet as f64) * steep_fit(&herd.limits, p.slope as f64) > 0.4
 }
 
 /// Shares out a piece of ground among claims so that the last hectare of each leaves the

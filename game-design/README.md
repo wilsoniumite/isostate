@@ -1,6 +1,16 @@
 # The family game
 
-Stella, start here. This is the study you asked for on 23 December: the game above the sandbox, after 1.0. Nothing of it is built, and you can already play it.
+Stella, start here. This is the study you asked for on 23 December: the game above the sandbox, after 1.0. Nothing of it is built.
+
+> **On the night of the 23rd you played it, and it turned the study round.** Start with these, and with nothing else:
+>
+> 1. **[Click the sketch](sketch/the-marlows.html)** (one file, open it in a browser). Five minutes.
+> 2. **[What you played](15-what-you-played.md).** The new loop. You see something that pays for nobody else, and with what only your family can do, you make it pay. What you have done by hand, your family learns to do without you.
+> 3. Then whichever you like: [what only you can see](16-what-only-you-can-see.md) (fourteen great gifts, forty smaller ones), [building and owning](17-building-and-owning.md), [habits of the house](18-habits-of-the-house.md), [laws and towns](19-laws-and-towns.md), [every screen](20-every-screen.md), [the others, and how you lose](21-the-others-and-losing.md), and [the first clicks](22-the-first-clicks.md), which came last, after you had tried the sketch. They lean on [the people](13-the-people.md) and [getting ahead](14-getting-ahead.md).
+>
+> What you said while playing is all in [the notes](notes/stella-at-the-table.md), and [the evening](table/evenings/4-stella.md) is written up.
+>
+> **Everything below, and pages 1 to 12, is the study as it was before that evening.** It is kept as a quarry. Where it differs from pages 13 to 22, those are right.
 
 ## What it is
 
@@ -53,7 +63,7 @@ Where the study went another way than you asked, and why, is all on [page 12](12
 
 ## What I would do next
 
-Play an evening with you. Then play the same table on a true region, before anybody builds a screen: the sandbox runs, Claude reads its books aloud, and when the woods get thin they are truly getting thin ([page 10](10-the-seam.md)).
+The evening with you has been played ([the write-up](table/evenings/4-stella.md)). What comes next stands at the end of [page 15](15-what-you-played.md): count the gaps that a living region leaves open, and after 1.0 try the sandbox with a purse.
 
 ## In what order to read
 
@@ -63,6 +73,6 @@ Play an evening with you. Then play the same table on a true region, before anyb
 4. What makes it ours: [the promises](05-the-promises.md), [the others](06-the-others.md), [when it goes wrong](07-when-it-goes-wrong.md).
 5. How it looks, how long it lasts, how it would be built: [9](09-the-room-and-the-window.md), [8](08-three-hundred-years.md), [10](10-the-seam.md).
 6. [The rules](11-the-rules.md), only if you like rules. Nobody has to learn them.
-7. New since you sat down at the table, and partly at odds with the pages above: [the people](13-the-people.md), [getting ahead](14-getting-ahead.md), and [what you said while playing](notes/stella-at-the-table.md).
+7. New since you sat down at the table: [the people](13-the-people.md), [getting ahead](14-getting-ahead.md), [what you said while playing](notes/stella-at-the-table.md), and [what you played](15-what-you-played.md), which decides over all the other pages.
 
 [Your own words](00-what-stella-said.md) decide over all of it. In [`notes/`](notes/) are the games played by hand and what they taught.

@@ -66,7 +66,11 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
             let now = &town.trades[t.index()];
             // Learnt by doing it, so only where there is work of the kind.
             let place = if now.jobs > 0.0 || now.short > 0.0 { 1.0 } else { ctx.given(&WITHOUT_WORK) };
-            k.learnt += (years * now.speed * place) as f32;
+            // Whoever came with too little school for it learns to write and to reckon at the same
+            // desk: a clerk's boy, a surgeon's apprentice, one who helps the curate with the small ones.
+            let letters = if ctx.kit.trade(t).school - ctx.kit.trade(t).study > k.school as f64 + 1.0 { ctx.given(&LETTERS_BESIDE) } else { 0.0 };
+            k.school += (years * letters) as f32;
+            k.learnt += (years * now.speed * place * (1.0 - letters)) as f32;
         }
     }
     g.school_need = need.map(|n| n as f32);
@@ -179,11 +183,16 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
         .map(|t| {
             let kit = &ctx.kit.trades[t];
             let ours = g.kind.trade.or(if g.kind.lives == LivesOn::Land { ctx.kit.field } else { None }) == Some(TradeId::new(t));
-            // The school has to be behind them, but for what is learnt by the way.
-            if kit.school - kit.study > school + 1.0 {
+            // The school has to be behind them, but for what is learnt by the way; or there has to be
+            // somebody here who lives by it and takes them on. So a country without a school has
+            // clerks and teachers all the same, and when it wants schools there is who can teach.
+            let schooled = kit.school - kit.study <= school + 1.0;
+            if !schooled && town.trades[t].hands <= 0.0 {
                 return [Way::default(); 2];
             }
             let mut ways = ways(ctx, town, t, age, school, patience);
+            // A university takes nobody who has not been to school.
+            if !schooled { ways[1] = Way::default(); }
             let times = if ours {
                 // They grew up beside it: half learnt, and known to whoever hires.
                 1.0 + ctx.given(&FOLLOWS)

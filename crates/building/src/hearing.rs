@@ -6,14 +6,14 @@ use crate::company::{Standing, Stop};
 use crate::joins::Place;
 use crate::menders::Minded;
 use crate::names::Named;
-use crate::project::{Over, Phase, Project, tag};
+use crate::project::{Also, Over, Phase, Project, tag};
 use crate::{Building, Net, SELF, begin, built_call, given, links, prices, roads};
 use base::*;
 use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Medium;
 use land::{GroundAct, Plot, SiteUse, Use};
-use ways::{LineAsk, NodeWhat, WayAct};
+use ways::{NodeWhat, WayAct};
 
 impl Building {
     pub(crate) fn hear_call(&mut self, look: &Look, call: &Call, tray: &mut Tray) {
@@ -22,6 +22,7 @@ impl Building {
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
+            Call::MendHouses(m) => self.mend_houses(look, tray, m),
             Call::Mend { site, bill } => self.mend_at_once(look, tray, *site, *bill),
             Call::MayForce { who: Party::Project(id), .. } => {
                 if let Some(p) = self.project_mut(*id) { p.ground.may_force = true; }
@@ -175,7 +176,7 @@ impl Building {
         let each = links::price_of(look, town, &one);
         if each <= 0.0 { return; }
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, s.holder, Minded::Site(site), &one, bill.to_f64() / each, 0.0, 0.0);
+        self.menders[at].offer(look, tray, s.holder, Minded::Site(site), &one, bill.to_f64() / each, 0.0, 0.0, Vec::new());
     }
 
     /// Somebody owes more than they have. Whoever takes over gets their ways and what was
@@ -263,7 +264,7 @@ impl Building {
 
         let told = match &p.plan.what {
             ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => Some((What::PublicOpened, Said::new("building.told.opened"))),
-            ProjectWhat::Way { line, .. } if !line.on.is_empty() && p.instead_of.is_none() && begin::betters(look, line).is_some() => Some((What::WayBettered, Said::new("building.told.bettered"))),
+            ProjectWhat::Way { line, .. } if line.in_place => Some((What::WayBettered, Said::new("building.told.bettered"))),
             ProjectWhat::Way { .. } => Some((What::WayOpened, Said::new("building.told.way_opened"))),
             // Houses, a works, a drained field, a borehole: whoever wanted it tells of it.
             _ => None,
@@ -304,7 +305,7 @@ impl Building {
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
-        if kind.medium == Medium::Road || begin::betters(look, line).is_some() { return; }
+        if kind.medium == Medium::Road || line.in_place { return; }
         for (i, spot) in ends.iter().enumerate() {
             if self.stops.iter().any(|s| s.medium == kind.medium && s.spot.far(*spot) < 50.0) { continue; }
             let own = p.also.iter().position(|a| a.end == Some(i as u8));
@@ -362,16 +363,27 @@ impl Building {
 
     pub(crate) fn by_hand(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
         match edit {
-            EditWhat::Way { kind, from, to } => {
+            EditWhat::Way { kind, from, via, to, offered } => {
                 // Where no line can go, nobody could make it, and the player is told so.
-                let Some(town) = links::town_near(look, *from) else { return false };
-                let ask = LineAsk { kind: *kind, from: *from, to: *to, use_km: 0.0, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: all_crossings(look) };
-                let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &cost::Prices::new(*look, town)) else { return false };
-                self.open_again(look, &line);
+                let points: Vec<Spot> = [*from].iter().chain(via).chain([to]).copied().collect();
+                let Some(drawn) = crate::hand::sketch(look, *kind, &points, false) else { return false };
+                let town = drawn.towns[0];
+                // It ends where it could, which may lie a little beside the spot that was meant.
+                let (Some(from), Some(to)) = (drawn.line.line.0.first().copied(), drawn.line.line.0.last().copied()) else { return false };
+                self.open_again(look, &drawn.line);
+                if *offered {
+                    // Whoever would lay it looks at the sum as he always does, and may well leave it.
+                    let Some((venture, payer)) = self.propose(look, drawn, [from, to]) else { return false };
+                    let cost = venture.leg.cost;
+                    return self.take_up(look, venture, payer, cost, tray);
+                }
+                let line = *drawn.line;
                 let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);
                 // Rails want somebody to mend them, so they are the region's. Nobody keeps a lane.
                 let owner = if own_line { Party::State } else { Party::Nobody };
-                self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [*from, *to] }, None);
+                let id = self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [from, to] }, None, drawn.also);
+                // Whoever thinks of another such way between the two finds this one.
+                if drawn.towns[0] != drawn.towns[1] { self.leg_towns.insert(id, drawn.towns); }
                 true
             }
             EditWhat::Public { at, build, size } => {
@@ -382,7 +394,7 @@ impl Building {
                 let gate = edge.0[0].toward(edge.0[1], 0.5);
                 let work = look.land.ground_work(&edge, b.weighs_t_m2, look.facts);
                 let plot = Plot { edge, gate, tract, work, to_boats_m: None, to_river_m: None };
-                self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Public { build: *build, size: *size }, Some(plot));
+                self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Public { build: *build, size: *size }, Some(plot), Vec::new());
                 true
             }
             EditWhat::Close { thing: Thing::Link(id) } => self.shut_link(look, tray, *id),
@@ -425,14 +437,14 @@ impl Building {
         there
     }
 
-    fn put_there(&mut self, look: &Look, tray: &mut Tray, town: TownId, for_whom: Party, what: ProjectWhat, plot: Option<Plot>) {
+    #[allow(clippy::too_many_arguments)]
+    fn put_there(&mut self, look: &Look, tray: &mut Tray, town: TownId, for_whom: Party, what: ProjectWhat, plot: Option<Plot>, also: Vec<Also>) -> ProjectId {
         let plan = Plan { for_whom, purse: PurseId(0), town, what, plot, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
         let id = self.new_id();
         let key = begin::key_of_plan(look, &plan).and(key_of("by hand").0);
-        let mut p = begin::by_hand(look, id, key, plan);
+        let mut p = begin::by_hand(look, id, key, plan, also);
         p.go_to_the_ground(look, tray);
         self.live.push(p);
+        id
     }
 }
-
-fn all_crossings(look: &Look) -> Vec<BuildId> { look.facts.builds.iter().filter(|(_, b)| b.kind == facts::BuildKind::WayPiece).map(|b| b.0).collect() }

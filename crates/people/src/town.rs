@@ -216,16 +216,38 @@ pub(crate) struct Face {
     pub kept: f64,
 }
 
-/// People who came and went over the last month, gliding.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// How somebody came to be here, or is here no more. `ToSea` are those of `Left` who took ship because
+/// there was nothing to live on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Turn { Born, Died, Came, Left, FromSea, ToSea }
+
+/// People who came and went, in the order of [`Turn`].
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Counted {
-    pub born: f64,
-    pub died: f64,
-    pub came: f64,
-    pub left: f64,
-    pub from_sea: f64,
-    /// Those of `left` who took ship because there was nothing to live on.
-    pub to_sea: f64,
+    /// Over the last month, gliding.
+    month: [f64; 6],
+    /// All there ever were, and what that came to on one day of each week of the last year.
+    all: [f64; 6],
+    marks: std::collections::VecDeque<(Day, [f64; 6])>,
+}
+
+impl Counted {
+    pub fn add(&mut self, what: Turn, n: f64) {
+        self.month[what as usize] += n;
+        self.all[what as usize] += n;
+    }
+    /// Once a week.
+    fn mark(&mut self, day: Day) {
+        while self.marks.len() > 1 && day - self.marks[1].0 >= calendar::DAYS_IN_YEAR { self.marks.pop_front(); }
+        self.marks.push_back((day, self.all));
+    }
+    /// How many in the last year. Of a town that is younger, what it would come to in a year at
+    /// the pace of its first months.
+    fn in_a_year(&self, day: Day) -> [f32; 6] {
+        let Some((since, then)) = self.marks.front() else { return [0.0; 6] };
+        let part = calendar::DAYS_IN_YEAR as f64 / (day - *since).max(7) as f64;
+        std::array::from_fn(|n| ((self.all[n] - then[n]) * part) as f32)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -423,8 +445,7 @@ impl Town {
     /// The counts of a month run out evenly, a thirtieth each day.
     fn fade(&mut self) {
         let keep = 1.0 - 1.0 / 30.0;
-        let c = &mut self.counted;
-        for x in [&mut c.born, &mut c.died, &mut c.came, &mut c.left, &mut c.from_sea, &mut c.to_sea] {
+        for x in &mut self.counted.month {
             *x *= keep;
         }
         for (_, n) in &mut self.went_to {
@@ -537,13 +558,16 @@ impl Town {
             if n > 0.0 && sum > 0.0 { sum / n } else { life }
         };
         let common = ctx.kit.common.map_or(0.0, |t| self.trades[t.index()].hour);
+        self.counted.mark(ctx.day);
+        let [born, died, came, left, from_sea, to_sea] = self.counted.month.map(|n| n as f32);
         self.line = LivingLine {
-            born: self.counted.born as f32,
-            died: self.counted.died as f32,
-            came: self.counted.came as f32,
-            left: self.counted.left as f32,
-            from_sea: self.counted.from_sea as f32,
-            to_sea: self.counted.to_sea as f32,
+            born,
+            died,
+            came,
+            left,
+            from_sea,
+            in_a_year: self.counted.in_a_year(ctx.day),
+            to_sea,
             ages,
             lives_to: life::lives_to(ctx, self.risk) as f32,
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,

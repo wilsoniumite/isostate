@@ -1,8 +1,8 @@
 //! What becomes of a street in a year: houses are built on what is free, old ones make way
 //! for better ones, and a lane leaves it into the fields.
 //!
-//! Who puts up the houses, mends them for their owners, and lets those fall that nobody
-//! pays for, is `building`. Here it is decided that they are wanted, or in the way.
+//! Who puts up the houses and mends them for their owners is `building`. Here it is decided
+//! that they are wanted, or in the way, or worth mending no longer (`wear`).
 //!
 //! Every street has one day a year of its own. On it somebody of the town who has coin to
 //! spare walks along it and reckons: what would a room here let for, once my own rooms and
@@ -25,6 +25,7 @@ use crate::homes::{self, Home};
 use crate::layout::{self, Laid, Room, Wanted};
 use crate::memory::*;
 use crate::today::{self, Today};
+use crate::wear;
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use cost::Hope;
@@ -91,12 +92,18 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let Some(a) = me.streets.get(sid).and_then(|a| a.as_ref()) else { return deed };
     let t = &me.towns[a.town];
     let Some(s) = look.land.streets.get(sid) else { return deed };
-    if s.gone.is_some() || !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() { return deed; }
+    if s.gone.is_some() { return deed; }
+    let lets = (t.stands() && today::posted(look, a.town)).then(|| rent_of_a_room(look, today, a.town, t)).flatten();
+    wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
+    if !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() { return deed; }
     let Some(hour) = today.hour(look, a.town) else { return deed };
     let luck = look.luck(s.key, "a street's year");
 
     if a.clearing.is_some() { return deed; }
-    if s.houses.is_empty() && look.day.years_since(s.laid) > look.given(&GROWN_OVER) && !today.on_street.contains_key(&sid) {
+    let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
+    // While the walls stand in the grass one still sees that there was a street between them.
+    let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
+    if s.houses.is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
         deed.tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
         return deed;
     }
@@ -269,7 +276,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
     let dug = cost::ground(look, town, &GroundWork { cut_m3: vec![(ground.rock, 100.0)], fill_m3: 100.0, carried_m: 15.0, ..GroundWork::default() }).coin / 100.0;
 
     let mut found: Option<(f64, Pick)> = None;
-    for (i, h) in t.homes.iter().enumerate() {
+    for h in &t.homes {
         let plot = h.plot_m2 as f64;
         let fits = (ground.free_m / h.front_m()).floor();
         // What needs a plot twice as deep as those of this street would stand in the next one.
@@ -277,7 +284,8 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         // A level floor on a slope: twice as wide takes eight times the earth.
         let wide = maths::sqrt(h.floor_m2 as f64 / 2.0);
         let earth = ground.slope * wide * wide * wide / 4.0 * dug;
-        let taste = luck.why("how they reckon").nth(i as i64).around(1.0, g.get(&DIFFER));
+        // Of the kind of house and not of its height: how high to build is the ground's to say.
+        let taste = luck.why("how they reckon").nth(h.build.index() as i64).around(1.0, g.get(&DIFFER));
         let outlay = h.cost as f64 * taste + earth + ground.price_m2 * plot + ground.clears * plot;
         let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
         let hope = |room: f64| Hope {
@@ -346,8 +354,10 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
         let (keep, warm) = old.map_or((0.0, t.usual_warm as f64), |x| (x.keep as f64, x.warm as f64));
         let better = t.usual_warm as f64 - warm + a.saves as f64 - t.usual_saves as f64;
-        // Its walls have so many years left; then it is worth its ground.
-        let left = (b.parts.first().map_or(60.0, |p| p.years) - age as f64).max(5.0);
+        // Its walls have so many years left, fewer where nobody has mended it; then it is worth its
+        // ground.
+        let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
+        let left = ((homes::walls_last(look.facts, b, h.material) - age as f64) * (1.0 - gone.min(1.0))).max(5.0);
         let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
         let Some(purse) = today::purse_in(look, h.owner, a.town) else { continue };
         let Some(who) = as_builder(look, today, a.town, h.owner, look.books.coin(purse).to_f64() * look.given(&PUTS_AGAIN)) else { continue };

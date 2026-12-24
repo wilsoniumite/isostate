@@ -115,7 +115,7 @@ fn travels(ctx: &Ctx, town: &Town, n: usize, s: &facts::Sickness, now: f64, out:
 }
 
 fn news(ctx: &Ctx, town: &Town, s: &facts::Sickness, now: f64, people: f64, came: bool) -> Happening {
-    let why = if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if came { "people.sickness.crowded" } else { "people.sickness.began" };
+    let why = if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if !came { "people.sickness.began" } else if town.crowd > ctx.given(&CROWDED) { "people.sickness.crowded" } else { "people.sickness.road" };
     Happening {
         day: ctx.day,
         what: What::Sickness,

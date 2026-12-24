@@ -58,7 +58,12 @@ stage now is: get it running well enough to look at, mend plain faults, then spe
    side means. Treaties you add take the next free numbers at that moment. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`; drive C is nearly full). A plain fault that blocks everybody goes into a
    commit of its own, named at the top of your report.
-9. No stubs, no "for now". Leave the tree compiling at every commit.
+9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
+   fault: on 24 December 2026 it took a fresh build of ours for a trojan by a machine's guess and put it away
+   in the middle of a run. Its log says so (PowerShell: `Get-WinEvent` on `Microsoft-Windows-Windows
+   Defender/Operational`, ids 1116 and 1117). Build again and say it in your report. Do not restore what it
+   put away, and never change its settings: that is for Stella.
+10. No stubs, no "for now". Leave the tree compiling at every commit.
 
 ## What the facts are like now
 

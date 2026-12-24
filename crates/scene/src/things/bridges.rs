@@ -200,10 +200,14 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     if !b.mine(middle) || long < 12.0 { return; }
     let year = here.year;
     let what = if long < 400.0 || year < 1830 { VehicleWhat::Rowboat } else { VehicleWhat::Ferry };
+    let boat = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty });
+    // One for a narrow water is a small one, or she would lie from bank to bank, and those that carry a
+    // hundred cars came with the cars. She stops with her bow at the bank and not on it.
+    let whole = takes(b, &boat).into_iter().fold(1.0, f64::max);
+    let larger = if what == VehicleWhat::Ferry { (long / 12.0 / whole).clamp(0.2, if year < 1955 { 0.45 } else { 1.0 }) } else { 1.0 };
     // From one bank to the other, on the water and not up the beach.
     let level = course.level(s.from).min(course.level(s.to)) - 0.4;
-    // Rivers are drawn wider than life, so what the way crosses ends before the bank that is seen.
-    // Where the way itself ends in it, she goes straight on.
+    // Where the way itself ends in the water that is seen, she goes straight on.
     let place = |m: f64| {
         let (at, angle) = course.at(m.clamp(0.0, course.long));
         (at.step(angle, m - m.clamp(0.0, course.long)), angle)
@@ -213,9 +217,9 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let (from, to) = (ashore(s.from, -1.5), ashore(s.to, 1.5));
     let over = to - from;
     // She turns round before the stage and not on it.
-    let off = (over * 0.3).min(16.0);
+    let keeps = (whole * larger * 0.55).max((over * 0.3).min(16.0)).min(over * 0.3);
     let steps = (over / 25.0).ceil().max(2.0) as usize;
-    let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, place(from + off + (over - 2.0 * off) * k as f64 / steps as f64).0, level)).collect();
+    let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, place(from + keeps + (over - 2.0 * keeps) * k as f64 / steps as f64).0, level)).collect();
     // A landing stage on either bank.
     if b.detail != Detail::Far {
         for (m, back) in [(from + 3.0, maths::PI), (to - 3.0, 0.0)] {
@@ -224,8 +228,8 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
             Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).level(level - 1.4 * LARGE as f32).put(b);
         }
     }
-    let piece = b.pieces.row(Piece { what: PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty }), turn: 0 });
-    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: 1.0, of });
+    let piece = b.pieces.row(Piece { what: boat, turn: 0 });
+    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, of });
 }
 
 // ---------------------------------------------------------------- beside
@@ -307,6 +311,28 @@ fn crossings(b: &mut Bench, here: &Here, link: &Link, course: &Course, of: Thing
                 Item::new(PieceWhat::Way(WayPart::Crossing { decade: decade(here.year - 12) }), at, toward(v[0], v[1]), of).level(rails).put(b);
             }
             m += whole;
+        }
+    }
+    // The streets of a town go over it as well, on planks between the rails.
+    let land = &here.sight.land;
+    let half = super::around::half_way(here.sight, link_of(of));
+    for id in land.streets_in(&b.bounds.grown(20.0), here.sight.day) {
+        let s = &land.streets[id];
+        if !s.line.bounds().meets(&link.line.bounds()) { continue; }
+        for w in link.line.0.windows(2) {
+            for v in s.line.0.windows(2) {
+                if !base::geo::cross(w[0], w[1], v[0], v[1]) { continue; }
+                let (d0, d1) = (w[0].side(v[0], v[1]) as f64, w[1].side(v[0], v[1]) as f64);
+                let at = w[0].toward(w[1], if (d0 - d1).abs() > 1.0 { (d0 / (d0 - d1)).clamp(0.0, 1.0) } else { 0.5 });
+                let along = link.line.nearest(at).map_or(0.0, |n| n.1);
+                if course.span(along).is_some() || (course.level(along) - land.height(at)).abs() > 1.2 { continue; }
+                let (on, _) = course.at(along);
+                let runs = toward(v[0], v[1]);
+                b.taken.push((Frame::new(on, runs).ring(Oblong::about(0.0, 0.0, half * 2.0 + 3.0, 2.0 * s.half_m as f64)), crate::GroundInk::Paving));
+                // A road that runs along the street has its gates already.
+                let road = ways.links_in(&Bounds::of(&[at]).grown(12.0), here.sight.day).into_iter().any(|l| here.sight.facts.way_kinds.get(ways.links[l].kind).is_some_and(|k| k.medium == Medium::Road));
+                if !road { Item::new(PieceWhat::Way(WayPart::Crossing { decade: decade(here.year - 12) }), on, runs, of).level(course.level(along)).put(b); }
+            }
         }
     }
 }

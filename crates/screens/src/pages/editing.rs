@@ -379,7 +379,7 @@ fn one(c: &Ctx, t: &Tool) -> Option<Vec<EditWhat>> {
             }
             Thing::Link(id) => {
                 let l = c.sight.ways.links.get(id)?;
-                EditWhat::Way { kind: l.kind, from: *l.line.0.first()?, to: *l.line.0.last()? }
+                EditWhat::Way { kind: l.kind, from: *l.line.0.first()?, via: Vec::new(), to: *l.line.0.last()?, offered: false }
             }
             _ => return None,
         },

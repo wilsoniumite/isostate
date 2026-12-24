@@ -13,8 +13,12 @@ pub fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'a WareL
 
 /// Pounds for one measure of a good, bought here or brought here. None where it cannot be
 /// had at any price.
+///
+/// Whoever builds is at it for a year and buys by the load. So a bill is made at what a thing has
+/// usually gone for, every market weighed by what was sold on it, and not at the last mark: that may
+/// be what somebody gave this morning for the last eight grams of lime, with his hands standing by.
 pub fn good(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
-    let seen = line(look, town, look.facts.ware(Ware::Good(good))).and_then(|w| w.price.or(w.slow));
+    let seen = line(look, town, look.facts.ware(Ware::Good(good))).and_then(|w| w.slow.or(w.price));
     seen.map(|p| p.to_f64()).or_else(|| cost::to_have(look, town, good))
 }
 

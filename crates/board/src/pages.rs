@@ -268,6 +268,8 @@ pub struct CostLine {
     pub parts: CostParts,
     /// Hours of common work in it when everything is followed to the ground.
     pub hours: f32,
+    /// Could somebody here make it within a season, with what stands here and of what is to be had?
+    pub soon: bool,
 }
 
 /// Pounds for one measure, taken apart. They add up to the cost.
@@ -321,6 +323,8 @@ pub struct GroupLine {
     /// The first of the ten years in which its people were born.
     pub born: i16,
     pub gone: Option<Day>,
+    /// Of one that is no more: the group that it went over into, wherever that is by now.
+    pub heir: Option<GroupId>,
     pub women: u32,
     pub men: u32,
     pub children: u32,
@@ -336,7 +340,7 @@ pub struct GroupLine {
     pub coin: Coin,
     /// How well each want is met, 1 being enough, in the order of the wants.
     pub met: Vec<f32>,
-    /// Below what a body can live on, for how many months.
+    /// For how many months they have eaten clearly less than a body needs.
     pub hungry_months: f32,
     /// Hours a working day that it gives to ground of its own, those that nobody has a use for,
     /// and pounds that one more of them would bring it.
@@ -388,6 +392,9 @@ pub struct LivingLine {
     /// Those who left the region by ship because there was nothing to live on. They are among
     /// those who left.
     pub to_sea: f32,
+    /// The same six over the last 365 days, counted head by head. Of a town that is younger,
+    /// what it comes to in a year at the pace so far.
+    pub in_a_year: [f32; 6],
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
     pub lives_to: f32,
@@ -395,6 +402,7 @@ pub struct LivingLine {
     pub real_wage: f32,
     /// How well a living here compares with elsewhere, everything counted. People move by it.
     pub good_life: f32,
+    /// Those who for some weeks have eaten clearly less than a body needs.
     pub hungry: u32,
     /// Share of the grown people who can read.
     pub schooled: f32,
@@ -548,6 +556,9 @@ pub struct ProjectLine {
     pub ready: Day,
     pub share_done: f32,
     pub bill: Coin,
+    /// What has been paid out for it so far: ground, wages, and goods, those in its yard among them.
+    /// The bill goes up and down with today's prices, and this does not.
+    pub spent: Coin,
     /// What the asker reckons will come in for it in a year once it runs, after everything it
     /// takes: what a works or a railway earns, or what a council sets aside. Lenders value it
     /// by this. Nought where nothing comes in, and it is wanted for itself.
@@ -618,12 +629,16 @@ pub struct BankLine {
     pub key: Key,
     pub town: TownId,
     pub till: Coin,
+    /// All that borrowers owe it, and how much of that it does not expect to see again. The
+    /// second is off what it owns already.
     pub lent: Coin,
+    pub doubt: Coin,
     pub to_banks: Coin,
     pub owes_savers: Coin,
     pub own: Coin,
     pub pays: f32,
     pub asks: [f32; 2],
+    /// In the last thirty days.
     pub lost: Coin,
     /// The best plan it had no coin for.
     pub refused: Option<(Party, f32)>,

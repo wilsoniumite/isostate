@@ -8,7 +8,7 @@
 use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, RELIEF, SALES, WAGES, WOMEN, WantNow, whole};
 use crate::kit::Kit;
-use crate::town::{Ctx, Out};
+use crate::town::{Ctx, Out, Turn};
 use crate::{People, Place, TAG_OPEN, TAG_PASS};
 use base::*;
 use board::{Call, Happening, LivesOn, Look, Thing, Tray, What};
@@ -311,8 +311,8 @@ impl People {
     /// Carries out what a day has left to be done, in the order of the towns.
     pub(crate) fn settle(&mut self, look: &Look, kit: &Kit, outs: Vec<Out>, tray: &mut Tray) {
         for (n, out) in outs.into_iter().enumerate() {
-            self.towns[n].counted.left += out.sailed as f64;
-            self.towns[n].counted.to_sea += out.sailed as f64;
+            self.towns[n].counted.add(Turn::Left, out.sailed as f64);
+            self.towns[n].counted.add(Turn::ToSea, out.sailed as f64);
             tray.join(out.tray);
             for p in out.passes {
                 self.pass(look, kit, p, tray);
@@ -347,14 +347,14 @@ impl People {
         if matches!(p.why, PassWhy::MovedAway | PassWhy::Studies | PassWhy::Graduates) && home != p.to.town {
             let n = p.heads() as f64;
             let (from, into) = (&mut self.towns[home.index()], p.to.town);
-            from.counted.left += n;
+            from.counted.add(Turn::Left, n);
             for list in [&mut from.went_to, &mut from.kin] {
                 match list.iter_mut().find(|(t, _)| *t == into) {
                     Some(x) => x.1 += n,
                     None => list.push((into, n)),
                 }
             }
-            self.towns[into.index()].counted.came += n;
+            self.towns[into.index()].counted.add(Turn::Came, n);
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
         if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
@@ -703,7 +703,7 @@ impl People {
             let trade = if f.land.max(pays(kit.field)) > pays(kit.common) { kit.field } else { kit.common };
             let coin = (f.bare + f.room * 0.3) * look.given(&SETTLER_MONTHS) / 12.0;
             self.newcomers(look, kit, town, n, trade, coin, tray);
-            self.towns[t].counted.from_sea += n as f64;
+            self.towns[t].counted.add(Turn::FromSea, n as f64);
             tray.call(Call::Came { from: None, to: town, trade, people: n });
             if self.sea.told.is_none_or(|d| look.day - d > 365) {
                 self.sea.told = Some(look.day);

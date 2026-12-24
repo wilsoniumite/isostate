@@ -11,7 +11,7 @@ use crate::run::Practice;
 use crate::sum::{Had, NEVER, Patience};
 use base::*;
 use board::{CostLine, Known, Look, WareLine};
-use facts::{Catalogue, GroundKind, Task, Travels, Ware};
+use facts::{BuildKind, Catalogue, GroundKind, Task, Travels, Ware};
 use std::sync::OnceLock;
 use ways::RoutesFrom;
 
@@ -309,6 +309,56 @@ impl<'t> Town<'t> {
         }
     }
 
+    /// Could somebody who builds here lay hands on it within a season? What is sold here or was
+    /// lately, what another town within reach has for sale, and what somebody here could make of
+    /// such things without first building a works: a family at its bench, a pit of the village, or
+    /// a works that stands. What a good would cost if it were made is another question
+    /// ([`Town::own`]), and nobody lays a roof with the answer.
+    ///
+    /// Before the first market nothing has ever been sold, and the cost is all there is.
+    pub fn soon(&self, good: GoodId) -> bool {
+        self.is_there(good) || (self.costs.get(good.index()).is_some_and(|c| c.soon) && !self.in_vain(good)) || !self.page.has_traded(&self.look)
+    }
+
+    fn is_there(&self, good: GoodId) -> bool {
+        self.price(good).is_some() || self.offered(good).is_some() || self.lately(good).is_some() || self.brought(good).can()
+    }
+
+    /// Somebody could make it, and for a month people have asked for it and gone home without: then
+    /// nobody does.
+    fn in_vain(&self, good: GoodId) -> bool {
+        self.wares.get(self.facts().find.good_ware[good].index()).is_some_and(|w| w.unmet.is_some() && !w.sold.is_some() && w.price.is_none() && w.next.is_none())
+    }
+
+    /// What could be made here within a season, for the page of costs (`CostLine::soon`). `own` is
+    /// what each good costs to make here, as far as it can be.
+    pub fn within_a_season(&self, own: &dyn Fn(GoodId) -> bool) -> Vec<bool> {
+        let (facts, packed) = (self.facts(), self.packed);
+        let (made, dug) = self.page.done_in(&self.look, self.id);
+        // Timber, straw and hides come from the land here, and from no bench.
+        let grows = |g: GoodId| facts.find.made_by[g].is_empty() && own(g);
+        let can: Vec<RecipeId> = packed.order.iter().copied().filter(|id| {
+            let (r, flat) = (&facts.recipes[*id], &packed.recipes[id.index()]);
+            let here = made.binary_search(id).is_ok() || match r.plant {
+                // Whoever holds the fields can turn to anything that grows there.
+                Some(b) => facts.builds[b].kind == BuildKind::Farm,
+                None => flat.digs.is_none() || r.makes.iter().any(|m| dug.contains(&m.0)),
+            };
+            here && !r.forbidden && !self.in_vain(r.main()) && self.knows(flat.knows.of(&packed.ideas))
+        }).collect();
+        let mut soon: Vec<bool> = facts.goods.ids().map(|g| self.is_there(g) || grows(g)).collect();
+        // Goods before what is made of them, as far as that goes. A second round finds the few
+        // that go into each other.
+        for _ in 0..2 {
+            for r in can.iter().map(|id| &facts.recipes[*id]) {
+                if !r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]) { continue; }
+                // What falls off beside it comes in crumbs, unless nothing else gives it.
+                for (n, m) in r.makes.iter().enumerate() { if n == 0 || !packed.sought[m.0.index()] { soon[m.0.index()] = true; } }
+            }
+        }
+        soon
+    }
+
     /// Nothing is cheaper than picking it up.
     pub fn least(&self, good: GoodId) -> f64 {
         let lifting = self.facts().goods[good].weight_t * self.look.given(&PICK_UP) * self.sheet.common;
@@ -333,7 +383,8 @@ impl<'t> Town<'t> {
     /// of it cannot be had.
     fn choices(&self, build: BuildId) -> Option<&'t Choices> {
         let sheet = self.sheet;
-        sheet.choices.get(build.index())?.get_or_init(|| choices(self, |kind| self.hired(kind), self, build).map(Box::new)).as_deref()
+        let soon = |g: GoodId| self.soon(g);
+        sheet.choices.get(build.index())?.get_or_init(|| choices(self, |kind| self.hired(kind), self, build, Some(&soon)).map(Box::new)).as_deref()
     }
 
     /// What it costs to build something of size 1, of what is cheapest to own at the usual
@@ -353,6 +404,13 @@ impl<'t> Town<'t> {
     pub fn rent(&self, kind: GroundKind) -> f64 {
         let at = Ware::GROUNDS.iter().position(|k| *k == kind).unwrap_or(0);
         self.sheet.rents[at]
+    }
+
+    /// The same in another town: what is asked there, or what this one would where nobody asks.
+    pub fn rent_in(&self, other: TownId, kind: GroundKind) -> f64 {
+        if other == self.id { return self.rent(kind); }
+        let asked = line(&self.look, other, self.look.facts.ware(Ware::Ground(kind))).and_then(|l| l.price.or(l.slow));
+        asked.map_or_else(|| self.rent(kind), |p| p.to_f64())
     }
 }
 

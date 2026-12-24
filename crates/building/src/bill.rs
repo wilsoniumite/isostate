@@ -69,6 +69,10 @@ impl Stage {
 /// The smallest amount that can be bought or laid. What is wanted below that is not there
 /// for anybody to miss.
 pub const UNIT: f64 = 1.0 / ONE as f64;
+/// Nor is the last ten-thousandth of what a stage takes. Nobody sends to market for four grams of
+/// straw, and whoever did, with forty hands standing by, would name a price that nobody else in
+/// the town could live with.
+pub const CRUMB: f64 = 1.0e-4;
 
 fn keep<I: Copy>(list: &[(I, f64)]) -> Vec<(I, f64)> {
     list.iter().filter(|x| x.1 >= UNIT).copied().collect()
@@ -125,6 +129,8 @@ pub struct Drawn {
     pub coin: f64,
     pub upkeep: f64,
     pub made_of: Vec<(String, Option<MaterialId>)>,
+    /// What some of it would rather have been of ([`Bill::rather`]).
+    pub rather: Vec<(GoodId, f64, f64)>,
 }
 
 impl Drawn {
@@ -133,6 +139,7 @@ impl Drawn {
         self.coin += other.coin;
         self.upkeep += other.upkeep;
         self.made_of.extend(other.made_of);
+        self.rather.extend(other.rather);
     }
 }
 
@@ -157,7 +164,7 @@ fn way_of<'a>(part: &'a BuildPart, bill: &Bill) -> Option<&'a PartWay> {
 pub fn earth(look: &Look, town: TownId, work: &GroundWork) -> Drawn {
     let bill = cost::ground(look, town, work);
     let stage = Stage::of(look, town, "earth", &bill, bill.months * WEEKS_A_MONTH, |g| is_stuff(look, g));
-    Drawn { coin: bill.coin, upkeep: bill.upkeep, made_of: Vec::new(), stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
+    Drawn { coin: bill.coin, upkeep: bill.upkeep, made_of: Vec::new(), rather: bill.rather, stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
 }
 
 /// Something built, without its ground. None when it is not known how, or something it
@@ -167,7 +174,16 @@ pub fn built(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64
     let bill = cost::build_by(look, town, build, size, patience)?;
     let months = if bill.months > 0.0 { bill.months } else { b.months * maths::cbrt(size) };
     let weeks = months * WEEKS_A_MONTH;
-    Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep, made_of: bill.made_of })
+    Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep, made_of: bill.made_of, rather: bill.rather })
+}
+
+/// The metres of a mine's shaft that the bill of its plant does not know. They come first.
+pub fn shaft(look: &Look, town: TownId, build: BuildId, size: f64, deep_m: f64) -> Option<Drawn> {
+    let bill = cost::shaft(look, town, build, size, deep_m)?;
+    if bill.coin <= 0.0 { return Some(Drawn::default()); }
+    let named = |g: GoodId| is_stuff(look, g) || is_named(look, &[build], g);
+    let stage = Stage::of(look, town, "shaft", &bill, bill.months * WEEKS_A_MONTH, named);
+    Some(Drawn { coin: bill.coin, stages: vec![stage], ..Drawn::default() })
 }
 
 /// The bill has the sums, the facts have the parts. Each good goes to the parts that ask
@@ -218,16 +234,20 @@ fn in_order(look: &Look, town: TownId, b: &Build, bill: &Bill, size: f64, weeks:
 }
 
 /// A line: its earth, then what carries it over and through, then what lies on top. The
-/// plan is for one track or lane, and each further one is laid beside it.
-pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8) -> Option<Drawn> {
+/// plan is for one track or lane, and each further one is laid beside it. Where it only betters
+/// a way of some kind, `had`, what lies there of that serves the new one too.
+pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8, had: Option<WayKindId>) -> Option<Drawn> {
     let kind = look.facts.way_kinds.get(plan.kind)?;
     let whole = cost::way(look, town, plan)?;
     let earth = cost::ground(look, town, &plan.work);
     let mut top = Bill::default();
+    let mut there = Bill::default();
     for (build, n) in &kind.metre {
-        top.add(&cost::build(look, town, *build, n * plan.length_m)?);
+        let lies = had.and_then(|h| look.facts.way_kinds.get(h)).and_then(|h| h.metre.iter().find(|m| m.0 == *build)).map_or(0.0, |m| m.1.min(*n));
+        if *n > lies { top.add(&cost::build(look, town, *build, (n - lies) * plan.length_m)?); }
+        if lies > 0.0 { there.add(&cost::build(look, town, *build, lies * plan.length_m)?); }
     }
-    let over = less(&less(&whole, &earth), &top);
+    let over = less(&less(&less(&whole, &earth), &top), &there);
     let more = top.times(lanes.max(1) as f64 - 1.0);
     // Gangs stand all along the line, and the bill knows how long they take together. Each
     // kind of work has its share of that by its hours.
@@ -246,8 +266,8 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8) -> Option<Draw
     ];
     stages.retain(|s| !s.is_empty());
     // The bill of a way has its land in it. Whoever stands there is asked and paid apart.
-    let coin = (whole.coin - whole.parts.ground as f64).max(0.0) + more.coin;
-    Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of })
+    let coin = (whole.coin - whole.parts.ground as f64 - there.coin).max(0.0) + more.coin;
+    Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of, rather: whole.rather })
 }
 
 fn less(a: &Bill, b: &Bill) -> Bill {

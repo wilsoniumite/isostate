@@ -4,6 +4,8 @@
 
 > "I want my family to get ahead in the tech tree somehow. I'd be like, pick the right tech given, you know, our situation."
 
+> **Since this page was written:** you may also point at a way that somebody has only heard of and say *I want this one* ([20](20-every-screen.md)). And one gift, *Not out yet*, breaks the rule that nobody has a way before its year, on purpose and once in a life ([16](16-what-only-you-can-see.md)).
+
 **What it would change.** [Page 11](11-the-rules.md) has not been touched yet. Rule 36 gets a few more sentences, and one new rule takes the place of the small kindness in 28 ([wording](#for-page-11)).
 
 **What it overturns.** On [page 3](03-the-company.md) you may ask the company for "what its books will only advise in years". Now somebody must have seen the thing first. And difference 4 on [page 12](12-where-we-went-another-way.md) says that you make it wiser by choosing who sits there. Now you can also bring it something that it could not do.
@@ -66,7 +68,7 @@ I would play it the same way. By a sum in our reading, half of the towns have a 
 
 > "I want to know what can I use coal for and what can I use iron for?"
 
-Rest on any good and you see its tree: above it everything that eats it, below it what it is made of. A box is solid if somebody in the region makes the thing, and gives the towns and last year's tons. It is an outline if somebody at your table has heard of it. The others are empty, without a name or a year. On the map the towns light up.
+Rest on any good and you see its tree: above it everything that eats it, below it what it is made of. A box is solid if somebody in the region makes the thing, and gives the towns and last year's tons. It is an outline if somebody at your table has heard of it. The others are pale, but every one has its name ([22](22-the-first-clicks.md)). On the map the towns light up.
 
 Then look at the roads. In 1834 bar iron leaves Garing for Oldmouth, and nails come back on the same cart. Nobody tells you that this is silly. It is only drawn.
 
@@ -138,7 +140,6 @@ It has 227 ideas, each with its year and what it waits for. It knows what every 
 
 ## What I threw out
 
-- **Names and years on the empty boxes.** One would read the future there.
 - **A chance of success.** The shed shows what was, and that is enough.
 
 ## Open

@@ -193,6 +193,8 @@ pub(crate) struct Group {
     /// Coin and goods it is to be given when its purse opens. Only on the first day.
     pub first: Option<Coin>,
     pub fed_first: bool,
+    /// What stands in its house on the first day, and lies beside its bench.
+    pub given: Vec<(GoodId, Amount)>,
     /// The day on which its first coin arrives. It does not reckon before that.
     pub coin_comes: Option<Day>,
     pub last_coin: Coin,
@@ -295,6 +297,7 @@ impl Group {
             lends: 0.0,
             first: None,
             fed_first: false,
+            given: Vec::new(),
             coin_comes: None,
             last_coin: Coin::NONE,
             carried_t: 0.0,
@@ -360,6 +363,10 @@ impl Group {
     /// Homes, reckoned from the grown people: most live two and two, some alone.
     pub fn homes(&self) -> f64 {
         self.grown_ups() as f64 / GROWN_IN_A_HOME
+    }
+    /// How much more there is to clean, heat and carry in its homes than in a usual one.
+    pub fn large_house(&self, usual_rooms: f64) -> f64 {
+        (self.rooms as f64 / (self.homes() * usual_rooms).max(1e-6)).max(1.0)
     }
     /// Everything that came in, pounds a year.
     pub fn yearly(&self) -> f64 {

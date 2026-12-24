@@ -21,7 +21,8 @@
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
-//! * `hear`: answers and calls. `open`: the first day. `page`, `card`, `edit`: for others.
+//! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
+//!   on it. `page`, `card`, `edit`: for others.
 //!
 //! # What could make this part swing or seize up, and what prevents it
 //!
@@ -66,13 +67,16 @@ mod page;
 mod prospect;
 mod refit;
 mod road;
+mod roofs;
 mod sums;
+mod usual;
 mod water;
 mod week;
 mod year;
 
 pub use given::GIVENS;
 pub use open::{Usual, of_an_age};
+pub use usual::OldYear;
 
 use base::keep::Unreadable;
 use base::*;

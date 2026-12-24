@@ -22,6 +22,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             trade: None,
             born: 0,
             gone: None,
+            heir: None,
             women: 0,
             men: 0,
             children: 0,
@@ -60,6 +61,10 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
         (l.coin, l.rooms, l.hungry_months, l.income) = (Coin::NONE, 0.0, 0.0, [0.0; 5]);
     }
+    // The dead have their heirs, and those have theirs. Told once a month, on the last day.
+    if night.day.is_month_end() {
+        for (id, _) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = Some(me.now(id)); }
+    }
     board.living.grow_to(me.towns.len(), LivingLine::default());
     board.wishes.grow_to(me.towns.len(), Vec::new());
     for t in me.towns.iter().filter(|t| t.touched == night.day) {
@@ -84,6 +89,7 @@ fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
         trade: g.kind.trade,
         born: g.kind.born,
         gone: None,
+        heir: None,
         women,
         men,
         children,

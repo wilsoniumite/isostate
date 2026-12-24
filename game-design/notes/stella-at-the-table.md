@@ -201,3 +201,50 @@ The slip read: *To Sir Henry Loxley, of Skell: the old low pit is dry by January
 - **What she hunts for: two things made far apart that could be made side by side.**
 
 **To be mended after the game,** all from the same fault: bill 4 (corn sent abroad), 14 (raw wool leaving the region), 15 (a duty on foreign iron and cloth), 23 (corn stays in the region) and perhaps 8 in [the thirty bills](../table/3-thirty-bills.md); the iron with foreign stamps, and what Uncle Simon hears about it; Silas Rook's trade in [the others](../table/4-the-others.md). People and news may still come over the sea, so [page 14](../14-getting-ahead.md) holds, if somebody goes there and no goods come back.
+
+## The last turn
+
+> Okay, I'm getting a bit bored of this D&D session, so I think this will be the last turn. I'll tell you, though, my thoughts. For the canal, I'd probably check the trade between those two regions. I personally prefer the thing where it's not like a smorgasbord that you're presented to a player, but it's kind of the other way around. You can always build a canal from anywhere to anywhere. That's kind of the OpenTTD thing. But the thing with the player then is sort of the game loop is checking sort of the trade screen and seeing like, okay, there's actually this big trade over here. And so a canal built between the two would probably be a good idea. And then, of course, the next step is, okay, how best to do that? Do I pay out of pocket? Do I try and like convince people to do it if we're doing the politics thing more?
+>
+> And then, yeah, choosing between a canal and a road is going to be like, the canal's going to be better, but I might know that railways are coming in the future, so I might not do that. But then I might also, because I think it's going to be worth it in the short term. Even if I own it, and when the railroads come, I'll lose money on it almost surely.
+>
+> The other two, I don't know. I'd probably want a free school in every town because I'm going to be like, that's going to somehow improve my works because my workers are going to be smarter. And I don't know exactly how, or like I'll get techs earlier or something. That's what I'd want to get out of that one. Like me, as a pure rational industrialist, will never choose the no child under 10 one unless that buys me something else like goodwill, right? Or near the late game when I'm just so unbearably rich that I'd pick that just to role play.
+>
+> I hope you've had some good information. Probably, I mean, there's lots more we could talk about, but this has actually been surprisingly fun. I have enjoyed it and stuff. Oh yeah, and there's sour coal on the heaps. Right, I mean, that's kind of also the other thing. Like, if the heaps are growing, then that is what I mean by an oversupply, right? So it's like, okay, clearly if we don't build some use for that thing, then at some point the profitability of the industries that are producing that good is gonna start going down quite a lot. [...] So I'd be like, okay, it's the heaps are filling up. Let's get more iron mines and iron refineries going.
+
+**What Claude takes from it**
+
+- **The loop, in her words:** look at the trade, find something, decide to build, and only then ask *how*: out of pocket, or by getting others to pay. Politics is a way to get a thing built. It is not where the wish comes from.
+- **No menus of deeds.** Anything can be built anywhere. What is offered is what can be *seen*.
+- **Knowing history is part of the skill.** She would build a canal knowing that the railway kills it. So things must be allowed to become worthless, and to have been worth it.
+- **A law needs a reason that an industrialist can feel.** The school: hands that learn sooner. Children out of the pit: goodwill, or the pleasure of being rich enough to be kind. A law without one is scenery.
+- **Heaps are the third number,** beside made and used, with an arrow: growing or shrinking. Claude had said the evening before that oversupply could not be seen. It can, and she saw it.
+- **A bit bored after four months of 1750.** One hour and more for a single winter, and most of it reading.
+
+## Afterwards: the magic is the gap
+
+Claude had worried that in a living market somebody else fills every gap before the player sees it.
+
+> In a living market, somebody else may fill every gap before you see it. Very good point, but somebody else does not have the magical abilities I do. So what's very obviously unprofitable to them, if I've picked right, is quite profitable for me. And that's what the whole magical abilities makes possible, and that's why I can do things the simulation has actually missed out on. I think that's where the sort of difference lies. But I really enjoyed this, and if you've got nothing coming next, you can start thinking about the more deeper actual systems and all the abilities and all the UI elements we're gonna need and all of that kind of stuff.
+
+**What Claude takes from it**
+
+- **An ability is a gap that only you can see.** It makes something pay for you that pays for nobody else. That is what abilities are *for,* and each one must be able to say which gap it opens.
+- **"If I've picked right":** the ability must not pay everywhere. It is a key, and the map is full of locks. A plain "ten in a hundred more" has no lock, and is no ability.
+- The worry does not vanish, it moves. Nobody can copy her, but she can flood her own market.
+
+## After clicking the sketch
+
+> I clicked around, I clicked 1 year, and I didn't do more. But I mean, a big part of that is because I love actually the way the sandbox looks and just looking at the towns, and that's what really makes me want to interact with it. And I mean, the sketch is just so much less than that right now.
+>
+> I also love, when I enter these kinds of games, is looking at the abilities screens and all the abilities that I'm going to be able to like pick in the future or try and hunt for. Same for [technologies], same for laws. [...] Lots of information at my fingertips really excites me when I get going.
+>
+> One more thing that I do think we'll probably want, this is a maybe, right? But a lot of the Paradox games have like a news system. It's like, you need to pay attention to this, and you can right click to dismiss notifications. You can control right click to like permanently ignore them, like notifications that you don't like. And they are like requests from other people. They are events that you should definitely answer. [...] And there's warnings like that something's going wrong. So in our case, it's like that a works is losing money. You could close it before it closes itself. That's another action you might take because you think it's just going to keep declining.
+>
+> The biggest advantage of the notification screen, I think for many people, it acts as the tutorial, right? Because you enter a game like Victoria and the notification screen says, you're not pursuing technology right now. And, you have a couple company points you can spend. You have some trait points you can spend if it's like Crusader Kings. And so all those notifications sort of guide the player into the first clicks that they should make. Because it's definitely very overwhelming when there's like a million different things you can do. Compare that to like OpenTTD, which really is a much harder game to get into without the tutorial, but you like watch one Let's Play and you get the gist of it. It's like build a railway between two towns, right? And that's like fun. And a big reason why that's fun is because you lay out the railway, and [...] I kind of feel like that is something I'd like to do in isostate as well, because the geography of the game is actually so cute.
+>
+> In OpenTTD, it can be a real pain to actually lay out the full rails, and then you also have to do the signaling, and maybe we skip all of that, right? But like just like clicking points on the map and watching the viaducts appear and seeing the cost estimate for like that stretch of rail, and it's like, I love those kinds of builder games, and I feel like isostate really could do it. Like Sid Meier's Railroads is a game I absolutely love, and I would love to see a version of it come back. [...] I just really loved connecting up two cities and then watching them grow and watching my rail line needing to develop and stuff. And as we sort of said, that's going to be like a smaller part of this game. But I think smaller means that laying the railway should be quite easy. You're just clicking out the points. And you probably don't need to do anything like signaling. But maybe you are like picking the trains, how many trains are running on it or something like that. I don't know if that's going to end up being relevant, but that's definitely a thing that I love in these sorts of games.
+>
+> Or like building a road and watching it make money, or building a road and maybe not watching it make money, but watching like your two works and two cities, and each is kind of profitable. And then you build the road, which costs a chunk, and then the profitability of both of your industries like improves. Because you're just shipping is less of a cost on both ends, right?
+
+What Claude makes of it stands on [page 22](../22-the-first-clicks.md).

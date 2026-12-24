@@ -49,6 +49,7 @@ impl Building {
         let ask = LineAsk {
             kind,
             from: here.middle,
+            via: Vec::new(),
             to: at,
             use_km: (case.tonnes * rate.tonne_km + case.people * (rate.person_km + rate.hours_km * case.hour)) * years,
             use_m_up: case.tonnes * rate.tonne_m_up * years,
@@ -157,8 +158,8 @@ impl Building {
     // ------------------------------------------------------------ halls and pipes
 
     /// The menders come round once a year to schools, halls, stations, quays and dams, and ask
-    /// each owner for a year's repairs. Houses are mended by their landlords (`towns`), and
-    /// plants by their works.
+    /// each owner for a year's repairs. The landlords send them to their houses (`towns`), and
+    /// plants are mended by their works.
     pub(crate) fn mind_sites(&mut self, look: &Look, tray: &mut Tray) {
         for i in prices::visited(look, "a look at a hall", look.land.sites.len()) {
             let id = SiteId::new(i);
@@ -177,8 +178,8 @@ impl Building {
             let years = { let b = self.behind.entry(Minded::Site(id)).or_insert(0.0); *b += 1.0; *b };
             let Some(one) = self.wear_of_one(look, town, build, minded, s.holder) else { continue };
             let at = self.menders_of(look, town, tray);
-            self.menders[at].offer(look, tray, s.holder, Minded::Site(id), &one, size * years as f64, years, 0.0);
-            if years as f64 > look.given(&given::FALLS_AFTER) {
+            self.menders[at].offer(look, tray, s.holder, Minded::Site(id), &one, size * years as f64, years, 0.0, Vec::new());
+            if years as f64 > cost::stands_unmended(look, build, None) {
                 tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: id, to: (Use::Idle, s.holder) });
                 self.behind.remove(&Minded::Site(id));
                 self.stops.retain(|x| x.site != Some(id));
@@ -202,7 +203,7 @@ impl Building {
             if !prices::stands(look, n.town) { continue; }
             let Some(one) = self.wear_of_one(look, n.town, n.build, true, n.owner) else { continue };
             let at = self.menders_of(look, n.town, tray);
-            self.menders[at].offer(look, tray, n.owner, Minded::Net(i as u32), &one, n.metres, 1.0, 0.0);
+            self.menders[at].offer(look, tray, n.owner, Minded::Net(i as u32), &one, n.metres, 1.0, 0.0, Vec::new());
         }
     }
 

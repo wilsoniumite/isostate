@@ -3,9 +3,13 @@
 //! The ways keep a line as corners joined by straight stretches. Here each corner is rounded
 //! as far as a way of that kind turns, and a canal gets its steps: the few large locks that
 //! are drawn stand for all there are, and between them the water is level.
+//!
+//! A railway goes on where one of its lines ends and the next begins, and there it bends as well:
+//! both are drawn out of their straight line toward one direction, so that a train runs through a
+//! station and past a junction on one curve.
 
 use super::given;
-use super::put::toward;
+use super::put::{QUARTER, toward};
 use base::*;
 use facts::{Medium, WayKind};
 use record::Sight;
@@ -41,13 +45,80 @@ impl Course {
         let kind = sight.facts.way_kinds.get(link.kind)?;
         let mut course = Course::along(&link.line, &link.level_m, &link.pieces, kind)?;
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
+        if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
+        course.to_the_banks(&sight.land, super::around::half_way(sight, id));
         Some(course)
+    }
+
+    /// Draws one end out of its direction until it runs the way that is wanted there, outward from
+    /// this line and over its end.
+    fn lean(&mut self, end: usize, way: f64, tightest_m: f64) {
+        let n = self.spots.len();
+        let (tip, before) = if end == 0 { (self.spots[0].0, self.spots[1].0) } else { (self.spots[n - 1].0, self.spots[n - 2].0) };
+        let turn = super::put::off(way, toward(before, tip)).abs();
+        if turn < 0.02 { return; }
+        let long = (tightest_m.clamp(150.0, 420.0) * turn * 1.2).clamp(40.0, self.long * 0.42);
+        // Where the bend begins, and how the line runs there, both as one goes toward the tip.
+        let m = if end == 0 { long } else { self.long - long };
+        let (from, runs) = self.at(m);
+        let runs = if end == 0 { runs + maths::PI } else { runs };
+        let (a, b) = (from.step(runs, long * 0.42), tip.step(way, -long * 0.42));
+        const STEPS: usize = 12;
+        let bend: Vec<(Spot, f64)> = (0..=STEPS).map(|k| {
+            let t = k as f64 / STEPS as f64;
+            let (p, q, r) = (from.toward(a, t), a.toward(b, t), b.toward(tip, t));
+            (p.toward(q, t).toward(q.toward(r, t), t), if end == 0 { long * (1.0 - t) } else { m + long * t })
+        }).collect();
+        if end == 0 {
+            self.spots.retain(|s| s.1 > long + 0.1);
+            self.spots.splice(0..0, bend.into_iter().rev());
+        } else {
+            self.spots.retain(|s| s.1 < m - 0.1);
+            self.spots.extend(bend);
+        }
     }
 
     /// A line that is still being built, from its plan. Its locks come last and are not there
     /// yet.
     pub fn planned(sight: &Sight, plan: &LinePlan) -> Option<Course> {
-        Course::along(&plan.line, &plan.level_m, &plan.pieces, sight.facts.way_kinds.get(plan.kind)?)
+        let mut course = Course::along(&plan.line, &plan.level_m, &plan.pieces, sight.facts.way_kinds.get(plan.kind)?)?;
+        // Nobody knows yet how wide it will be: at least a cart's width to either side.
+        const HALF_M: f64 = 4.0;
+        course.to_the_banks(&sight.land, HALF_M);
+        Some(course)
+    }
+
+    /// A road that meets a river aslant is over the water for longer than the river is wide. So every
+    /// crossing goes on until both edges of the road lie on dry land, or its bank would run out into the
+    /// stream; and a bridge stays as high as it is over the river until it is over all of it.
+    fn to_the_banks(&mut self, land: &land::Land, half: f64) {
+        const STEP_M: f64 = 2.0;
+        const MOST_M: f64 = 200.0;
+        const RAMP_M: f64 = 14.0;
+        let wet = |c: &Course, m: f64| {
+            let (at, angle) = c.at(m);
+            [-half, 0.0, half].iter().any(|off| land.wet(at.step(angle + QUARTER, *off)).is_some_and(|w| w != land::Wet::Dry))
+        };
+        for i in 0..self.spans.len() {
+            let Span { what, from, to } = self.spans[i];
+            if !matches!(what, PieceWhat::Bridge | PieceWhat::Ford | PieceWhat::Ferry) { continue; }
+            let least = if i > 0 { self.spans[i - 1].to } else { 0.0 }.max(from - MOST_M);
+            let most = self.spans.get(i + 1).map_or(self.long, |n| n.from).min(to + MOST_M);
+            let (mut a, mut b) = (from, to);
+            while a - STEP_M > least && wet(self, a) { a -= STEP_M; }
+            while b + STEP_M < most && wet(self, b) { b += STEP_M; }
+            (self.spans[i].from, self.spans[i].to) = (a, b);
+            if what != PieceWhat::Bridge { continue; }
+            for (inner, outer, beyond) in [(from, a, (a - RAMP_M).max(0.0)), (to, b, (b + RAMP_M).min(self.long))] {
+                if inner == outer { continue; }
+                let (deck, foot) = (self.natural_level(inner), self.natural_level(beyond));
+                let ends = [(inner, deck), (outer, deck.max(self.natural_level(outer))), (beyond, foot)];
+                let (lo, hi) = (inner.min(beyond), inner.max(beyond));
+                self.levels.retain(|l| l.0 < lo || l.0 > hi);
+                self.levels.extend(ends);
+                self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
+            }
+        }
     }
 
     fn along(line: &Line, level_m: &[f32], pieces: &[Piece], kind: &WayKind) -> Option<Course> {
@@ -95,6 +166,17 @@ impl Course {
     /// What holds it at a place, if it is not the ground.
     pub fn span(&self, m: f64) -> Option<PieceWhat> { self.spans.iter().find(|s| m > s.from && m < s.to).map(|s| s.what) }
 
+    /// The bays of a bridge are level each, and where it climbs they are steps: how high the upper edge of
+    /// one lies over the line of the way, at the most.
+    pub fn steps_up(&self, m: f64) -> f32 {
+        const LONGEST_BAY_M: f64 = 48.0;
+        self.spans.iter().find(|s| m > s.from && m < s.to).map_or(0.0, |s| {
+            let long = s.to - s.from;
+            let bay = long / (long / LONGEST_BAY_M).ceil().max(1.0);
+            (self.level(s.to) - self.level(s.from)).abs() * (bay / long / 2.0) as f32
+        })
+    }
+
     /// Is the end of a tunnel so near?
     pub fn by_a_mouth(&self, m: f64, within: f64) -> bool {
         self.spans.iter().filter(|s| s.what == PieceWhat::Tunnel).any(|s| (m <= s.from && s.from - m < within) || (m >= s.to && m - s.to < within))
@@ -125,6 +207,44 @@ impl Course {
         }
         out
     }
+}
+
+/// Which way a railway goes on over one of its ends, if another goes on from there: between the two
+/// directions if each is the other's, and along the main line for one that only joins it.
+fn goes_on(sight: &Sight, id: LinkId, end: usize) -> Option<f64> {
+    let ways = &sight.ways;
+    let node = ways.links[id].ends[end];
+    let at = ways.nodes.get(node)?.at;
+    // Out from the node along each line, and how long that is.
+    let lines: Vec<(LinkId, f64, f64)> = ways.nodes[node]
+        .links
+        .iter()
+        .copied()
+        .filter(|l| ways.links[*l].closed.is_none_or(|c| c > sight.day) && sight.facts.way_kinds.get(ways.links[*l].kind).is_some_and(|k| k.medium == Medium::Rail && k.wide_m > 5.0))
+        .filter_map(|l| {
+            let line = &ways.links[l].line;
+            let long = line.length_m();
+            let from_here = line.0.first()?.far(at) <= line.0.last()?.far(at);
+            let look = 30.0f64.min(long * 0.5);
+            Some((l, toward(at, line.at(if from_here { look } else { long - look })?.0), long))
+        })
+        .collect();
+    let own = lines.iter().find(|l| l.0 == id)?;
+    // How far from straight on it is from one to the other.
+    let bent = |a: &(LinkId, f64, f64), b: &(LinkId, f64, f64)| super::put::off(b.1, a.1 + maths::PI).abs();
+    let best = |a: &(LinkId, f64, f64)| lines.iter().filter(|b| b.0 != a.0).min_by(|x, y| bent(a, x).total_cmp(&bent(a, y)).then(x.0.cmp(&y.0))).copied();
+    let on = best(own)?;
+    if bent(own, &on) > 1.4 { return None; }
+    let back = best(&on)?;
+    if back.0 != id {
+        // It joins a line that goes through: along that one, whichever way is nearer.
+        let through = [on.1, on.1 + maths::PI];
+        return through.into_iter().min_by(|a, b| super::put::off(*a, own.1 + maths::PI).abs().total_cmp(&super::put::off(*b, own.1 + maths::PI).abs()));
+    }
+    // A short piece is the platforms of a station, and does not bend for the line that comes to it.
+    let weigh = |l: &(LinkId, f64, f64)| if l.2 < 700.0 { 5.0 } else { 1.0 };
+    let (out, turn) = (own.1 + maths::PI, super::put::off(on.1, own.1 + maths::PI));
+    Some(out + turn * weigh(&on) / (weigh(&on) + weigh(own)))
 }
 
 /// Metres of bank on either side of a water so wide, which the picture fills with water too.

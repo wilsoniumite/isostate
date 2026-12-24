@@ -144,6 +144,12 @@ impl World {
     /// Million kilocalories that a measure of each good comes to on a table, wheat as flour.
     pub fn food_in(&self) -> Vec<f64> { cost::food_in(&self.facts) }
 
+    /// The plan of the first day, town by town. Empty in a game that was put away since.
+    pub fn planned(&self) -> &[board::TownYear] { &self.bench.planned }
+
+    /// Hours of a full day of work, by custom: what one pair of hands offers.
+    pub fn usual_day(&self) -> f64 { cost::usual_day(&self.givens) }
+
     /// Before the trays are emptied. The asks and bids are as they were made: what a purse or a
     /// store really had shows in the trades.
     pub(crate) fn hear_trays(&mut self, trays: &[Tray]) {

@@ -58,7 +58,8 @@ fn at_risk(look: &Look, kind: LoanKind) -> f64 {
 impl Bank {
     /// Pounds that could be lost on everything it has lent, in a bad year.
     pub fn at_stake(&self, look: &Look) -> f64 {
-        Ware::LOANS.iter().map(|k| self.counted.lent[at(*k)].to_f64() * at_risk(look, *k)).sum()
+        // What is lost already is at stake no more.
+        Ware::LOANS.iter().map(|k| self.counted.good(*k).to_f64() * at_risk(look, *k)).sum()
     }
 
     /// What it asks for a loan after which it will have lent so many pounds more than it had

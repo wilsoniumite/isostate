@@ -126,6 +126,12 @@ impl World {
                 Some(made) => made,
                 None => {
                     let look = look!(self);
+                    // What nobody here can lay yet is put there as everybody will know it.
+                    let ahead = match &edit.what {
+                        EditWhat::Way { kind, from, via, to, .. } => crate::drawn::board_for(&look, *kind, &[*from].iter().chain(via).chain([to]).copied().collect::<Vec<_>>()),
+                        _ => None,
+                    };
+                    let look = ahead.as_ref().map_or(look, |board| board::Look { board, ..look });
                     self.parts.edit(&look, &edit.what, &mut tray)
                 }
             };

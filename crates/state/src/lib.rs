@@ -37,6 +37,7 @@ mod build;
 mod cards;
 mod chores;
 mod council;
+mod estates;
 mod firms;
 mod given;
 mod hall;
@@ -46,10 +47,12 @@ mod services;
 mod slips;
 mod sums;
 mod treasury;
+mod usual;
 mod visits;
 mod would;
 
 pub use given::GIVENS;
+pub use usual::usual;
 
 /// Does this belong into a building that a council or the government keeps? By the list of
 /// what they keep (`services`).
@@ -114,6 +117,22 @@ pub struct State {
     pub(crate) parish: Vec<(BuildId, SiteId, i16)>,
 }
 
+/// The town in which the government of an old country sits: the largest.
+pub(crate) fn seat_of(opening: &Opening) -> Option<usize> { (0..opening.towns.len()).max_by_key(|i| (opening.towns[*i].people, std::cmp::Reverse(*i))) }
+
+/// Where the universities of an old country stand: one to so many people, in the larger towns and
+/// not always at the seat. Whether a region between two such numbers has one more is luck.
+pub(crate) fn old_universities(look: &Look, opening: &Opening) -> Vec<usize> {
+    if opening.beginning.start == Start::NewLand { return Vec::new(); }
+    let whole: u32 = opening.towns.iter().map(|t| t.people + t.country_people).sum();
+    let many = whole as f64 / look.given(&given::UNIVERSITY_FOR).max(1.0);
+    let more = look.chance.who(key_of("government")).why("a university more").happens(many.fract());
+    let mut order: Vec<usize> = (0..opening.towns.len()).collect();
+    order.sort_by_key(|i| (std::cmp::Reverse(opening.towns[*i].people), *i));
+    order.truncate(many as usize + usize::from(more));
+    order
+}
+
 /// One ware in one town, if the board has it.
 pub(crate) fn ware<'a>(look: &Look<'a>, t: TownId, ware: WareId) -> Option<&'a WareLine> {
     let wares = &look.board.wares;
@@ -126,20 +145,10 @@ impl State {
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         let old = opening.beginning.start != Start::NewLand;
         let mut s = State { churches: old, book: laws::Book::open(look), level: 1.0, able: 1.0, stands: old, ..State::default() };
-        let seat = (0..opening.towns.len()).max_by(|a, b| {
-            let size = |i: usize| opening.towns[i].people;
-            size(*a).cmp(&size(*b)).then(b.cmp(a))
-        });
+        let seat = seat_of(opening);
         s.hall = Hall { who: Party::State, key: key_of("government"), town: seat.map(TownId::new), ..Hall::default() };
         let whole: u32 = opening.towns.iter().map(|t| t.people + t.country_people).sum();
-        // One university to so many people: whether a region between two such numbers has one
-        // more is luck.
-        let each = look.given(&given::UNIVERSITY_FOR).max(1.0);
-        let schools = whole as f64 / each;
-        let mut order: Vec<usize> = (0..opening.towns.len()).collect();
-        order.sort_by_key(|i| (std::cmp::Reverse(opening.towns[*i].people), *i));
-        let more = look.chance.who(s.hall.key).why("a university more").happens(schools.fract());
-        let schools = if old { schools as usize + usize::from(more) } else { 0 };
+        let schools = old_universities(look, opening);
         for (i, town) in opening.towns.iter().enumerate() {
             let t = TownId::new(i);
             let mut c = council::Council::new(look, t);
@@ -149,10 +158,8 @@ impl State {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
                 s.of_old.push(build::OfOld::new(c.hall.who, town, &services::OF_OLD, people, 0.0));
-                // The university stands in one of the larger towns, and not always at the seat.
-                let rank = order.iter().position(|o| *o == i).unwrap_or(usize::MAX);
-                if rank < schools {
-                    let students = each / 1000.0;
+                if schools.contains(&i) {
+                    let students = look.given(&given::UNIVERSITY_FOR) / 1000.0;
                     s.of_old.push(build::OfOld::new(c.hall.who, town, &["university"], people, students));
                 }
             }
@@ -304,6 +311,7 @@ impl Part for State {
         treasury::today(self, look, tray, &force);
         council::today(self, look, tray, &force);
         would::today(self, look);
+        estates::today(look, tray);
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

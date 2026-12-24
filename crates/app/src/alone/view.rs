@@ -20,7 +20,7 @@ use crate::pace::now;
 use base::*;
 use draw::{Frame, Painter, Sheet, Shown};
 use game::{Order, Player};
-use record::Sight;
+use record::{Record, Sight};
 use scene::{Eye, Stage, When};
 use screens::Settings;
 use std::path::{Path, PathBuf};
@@ -93,7 +93,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -205,7 +205,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut stage = Stage::usual();
     for camera in of_the_land {
         let file = file_of(&camera.name);
-        save(&file, &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?;
+        save(&file, &photograph(&mut painter, &mut stage, &player.record(), &sight, camera, size)?)?;
         if camera.sound { super::sounds::at_a_view(&stage.heard(&sight, &eye_of(&sight, camera, size)?), &sight.facts, &file.with_extension("wav"))?; }
     }
     if of_pages.is_empty() { player.end(); return Ok(()); }
@@ -226,15 +226,20 @@ fn cameras(file: &Path) -> Result<Vec<Camera>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let mut all = Vec::new();
     for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty() && !l.trim().starts_with('#')) {
-        let mut args = Args::new(words_of(line));
         let wrong = |why: String| format!("{}, line {}: {why}", file.display(), n + 1);
-        let name = args.next().ok_or_else(|| wrong("a camera begins with its name".to_string()))?;
-        let camera = Camera::from(name, &mut args).map_err(wrong)?;
-        args.done().map_err(wrong)?;
-        all.push(camera);
+        all.push(of_line(line).map_err(wrong)?);
     }
     if all.is_empty() { return Err(format!("{}: there is no camera in it", file.display())); }
     Ok(all)
+}
+
+/// One camera as it is written: its name, and then the words of `view` from `--at` to `--pace`.
+pub(crate) fn of_line(line: &str) -> Result<Camera, String> {
+    let mut args = Args::new(words_of(line));
+    let name = args.next().ok_or("a camera begins with its name")?;
+    let camera = Camera::from(name, &mut args)?;
+    args.done()?;
+    Ok(camera)
 }
 
 /// Parts a line at its spaces, except between quotation marks.
@@ -309,7 +314,7 @@ pub(crate) fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Op
 
 fn eye_of(sight: &Sight, camera: &Camera, size: [u32; 2]) -> Result<Eye, String> { walk::eye_at(sight, camera.at.as_deref(), camera.far, camera.turn, camera.tip, size) }
 
-pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
+pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Record, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: camera.hour };
 
@@ -321,10 +326,9 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
     stage.finish();
     let laid = begun.elapsed();
 
-    let record = player.record();
     let chosen: Vec<Chosen> = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<_, _>>()?;
     let metres_a_point = 2.0 * eye.far * f64::from((Eye::FIELD / 2.0).tan()) / f64::from(high.max(1));
-    let asked: Vec<Asked> = chosen.iter().map(|chosen| Asked { chosen, sight: &**sight, record: &record, other: None, day: sight.day, metres_a_point }).collect();
+    let asked: Vec<Asked> = chosen.iter().map(|chosen| Asked { chosen, sight: &**sight, record, other: None, day: sight.day, metres_a_point }).collect();
     let (layers, keys) = views::lay(&asked);
     for key in keys.iter().filter(|k| k.empty_because.is_some()) { eprintln!("the view {} has nothing to show on this day", key.view.view().key); }
 
