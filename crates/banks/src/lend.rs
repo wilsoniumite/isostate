@@ -132,8 +132,11 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
         let deal = look.books.deal(d);
         matches!(deal.terms, Terms::Loan { .. }) && deal.missed > 0
     });
-    let most = (bears - owed).max(0.0);
-    let likes = if waits { 0.0 } else { bears / (bears + owed + asks.min(most)).max(1e-9) };
+    // Wages, rents and taxes that he is behind with come before every lender, today as on the day on which he fails
+    // (`fail`). Whoever did not ask for them lent on a barn that was his hands' already.
+    let first = worth::owes(look, who).1;
+    let most = (bears - first - owed).max(0.0);
+    let likes = if waits { 0.0 } else { bears / (bears + first + owed + asks.min(most)).max(1e-9) };
     Read { most, likes }
 }
 

@@ -140,6 +140,8 @@ impl Bank {
             let on_this = others_on(look, deal.from, against, id).0;
             bears = bears.min((one_name - owes_it.to_f64()).max(0.0) + on_this.to_f64());
         }
+        // What he is behind with to his hands, his landlord and the state comes first.
+        bears -= worth::owes(look, deal.from).1;
         note.most = Coin::from_f64(bears).at_least_none();
         note.read = true;
         let rising = note.project.is_some();
