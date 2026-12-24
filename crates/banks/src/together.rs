@@ -68,13 +68,13 @@ impl Bank {
     pub fn send_agents(&mut self, look: &Look, me: BankId, large: &[Large], tray: &mut Tray) {
         let (Some(till), who) = (self.purse, Party::Bank(me)) else { return };
         let away = self.purses_away(look, me);
-        // However far it is, as long as a road leads there. A longer ride is a dearer loan ([`Bank::offer_away`]), so whoever is near
+        // However far it is, as long as a road leads there and the ride is paid for. A longer one is a dearer loan, so whoever is near
         // is asked first.
-        let near = |t: TownId| t != self.town && nearness(look, t, self.town).is_some();
+        let goes = |l: &Large| l.town != self.town && self.asks_there(look, l.town, l.kind).is_some();
         let sound = cost::fear_for(look, me) <= 0.0;
         // Coin that is not wanted there any more, and what was paid back there.
         for (purse, town) in &away {
-            let wanted: f64 = if sound && near(*town) { large.iter().filter(|l| l.town == *town).map(|l| l.wants).sum() } else { 0.0 };
+            let wanted: f64 = if sound { large.iter().filter(|l| l.town == *town && goes(l)).map(|l| l.wants).sum() } else { 0.0 };
             let over = look.books.coin(*purse) - Coin::from_f64(wanted);
             if over.is_some() { tray.book(who, 0, BookAct::Pay { from: *purse, to: till, most: over, why: Why::Moved }); }
         }
@@ -82,7 +82,7 @@ impl Bank {
         // The coin that a usual month at home does not ask for, and half of that at once at the most.
         let c = self.counted;
         let mut idle = (look.books.metal(till) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
-        let mut plans: Vec<&Large> = large.iter().filter(|l| near(l.town)).collect();
+        let mut plans: Vec<&Large> = large.iter().filter(|l| goes(l)).collect();
         plans.sort_by(|a, b| b.wants.total_cmp(&a.wants).then(a.town.cmp(&b.town)));
         let one_name = self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME);
         for l in plans {
@@ -100,17 +100,24 @@ impl Bank {
         }
     }
 
+    /// What a loan has to bring in another town: what the bank asks at home, and the ride. None where it lends nothing on such things, and
+    /// where that is more than the law lets it take or than a partner there would want: then nobody rides.
+    fn asks_there(&self, look: &Look, town: TownId, kind: LoanKind) -> Option<f64> {
+        // How many times as far as where a banker is known half as well as at home.
+        let far = 1.0 / nearness(look, town, self.town)?.max(1e-3) - 1.0;
+        let home = Some(self.asks[at(kind)]).filter(|a| *a > 0.0)?;
+        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::partners_ask(look, town));
+        Some(home + look.given(&given::RIDES_THERE) * far).filter(|a| *a <= most)
+    }
+
     /// On the day on which loans meet there: he offers what he has with him, a little dearer than the bank does at home.
     pub fn offer_away(&self, look: &Look, me: BankId, tray: &mut Tray) {
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(self.patience);
         for (purse, town) in self.purses_away(look, me) {
-            // How many times as far as where a banker is known half as well as at home.
-            let Some(rides) = nearness(look, town, self.town).map(|n| 1.0 / n.max(1e-3) - 1.0) else { continue };
             for kind in Ware::LOANS {
                 let ware = look.facts.ware(Ware::Loan(kind));
                 let has = look.books.coin(purse);
-                if !has.is_some() || self.asks[at(kind)] <= 0.0 || !look.meets(town, ware) { continue; }
-                let least = (self.asks[at(kind)] + look.given(&given::RIDES_THERE) * rides).min(most.max(self.asks[at(kind)]));
+                if !has.is_some() || !look.meets(town, ware) { continue; }
+                let Some(least) = self.asks_there(look, town, kind) else { continue };
                 let one = Amount(Coin::from_f64(self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME)).0);
                 // He has not come for the loans of shopkeepers, which the bank of the place writes.
                 let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * 10.0));
