@@ -173,6 +173,19 @@ impl Relief {
     #[inline]
     pub fn what(&self, x_cm: f64, y_cm: f64) -> u8 { self.place(x_cm, y_cm).map_or(BEYOND, |i| self.what[i]) }
 
+    /// Is there anything of this sort in the few squares that a short stretch can come through? Of a
+    /// long one, or one that leaves the sheet, it only says that there may be.
+    #[inline]
+    pub fn may_be(&self, a: [f64; 2], b: [f64; 2], sort: u8) -> bool {
+        let at = |v: f64, lo: i32| (v - lo as f64) / CELL_CM as f64;
+        let (x, y) = ([at(a[0], self.lo.x), at(b[0], self.lo.x)], [at(a[1], self.lo.y), at(b[1], self.lo.y)]);
+        let (x0, x1, y0, y1) = (x[0].min(x[1]), x[0].max(x[1]), y[0].min(y[1]), y[0].max(y[1]));
+        if !(x0 >= 0.0 && y0 >= 0.0) { return true; }
+        let (x0, x1, y0, y1) = (x0 as usize, x1 as usize, y0 as usize, y1 as usize);
+        if x1 >= self.wide || y1 >= self.tall || (x1 - x0) * (y1 - y0) > 16 { return true; }
+        (y0..=y1).any(|y| self.what[y * self.wide + x0..=y * self.wide + x1].iter().any(|w| w & sort != 0))
+    }
+
     pub fn tract(&self, s: Spot) -> Option<TractId> {
         let id = self.tract[self.place(s.x as f64, s.y as f64)?];
         (id != Terrain::NOWHERE).then_some(id)
@@ -220,6 +233,7 @@ impl Relief {
     pub fn rivers(&self, land: &Land, a: Spot, b: Spot, out: &mut Vec<Over>) {
         out.clear();
         if self.streams.is_empty() || a == b { return; }
+        if !self.may_be([a.x as f64, a.y as f64], [b.x as f64, b.y as f64], STREAM) { return; }
         let far = a.far(b);
         let n = (far / (CELL_M / 2.0)).ceil().max(1.0) as usize;
         let mut last = usize::MAX;
