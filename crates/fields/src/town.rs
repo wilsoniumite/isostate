@@ -122,8 +122,9 @@ pub struct TownFarm {
     // From day to day
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
-    /// Share of each job that is done.
+    /// Share of each job that is done, and what teams and machines did of it.
     pub got: [f32; JOBS],
+    pub teams: [crate::afield::Teams; JOBS],
     /// Of the work that teams and machines are meant to do, the part for which there were beasts
     /// and feed lately. The rest falls to hands, and whoever hires has to know it beforehand.
     pub drawn: [f32; JOBS],
@@ -362,7 +363,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 let others = lay.tools_for[job].iter().filter(|k| !mean.iter().any(|m| m.0.helper == **k)).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
                 let level = (tf.level[job] + tf.small.level[job]).min(need);
-                let (mut done, mut minds) = (0.0, 0.0);
+                let (mut done, mut minds, mut most) = (0.0, 0.0, 0.0);
+                tf.teams[job] = crate::afield::Teams::default();
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
                 // Each of the two that are meant has its own part of the land. Whatever else stands in
                 // the yards does what those leave.
@@ -388,6 +390,11 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     machines[h.good as usize] -= hours;
                     done += hours * does;
                     minds += hours * h.mind;
+                    if hours * does > most {
+                        most = hours * does;
+                        tf.teams[job].helper = lay.helpers.iter().position(|k| k.helper == h.helper).map_or(crate::plot::NONE, |k| k as u16);
+                    }
+                    tf.teams[job].part = (done / level.max(1e-6)).min(1.0);
                     runs.push((h, hours));
                     if !own && done >= level * h.share * 0.999 { break; }
                 }

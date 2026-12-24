@@ -24,7 +24,7 @@ use crate::kit::{FIRST, HIGH_SCHOOL, LEVELS, STUDY, TradeKit};
 use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
 use crate::purse::mouths;
 use crate::studies::{Going, University, months_wanted, nearest};
-use crate::town::{Ages, Ctx, Out, Town, TradeNow};
+use crate::town::{Ctx, Out, Town, TradeNow};
 use crate::working::effect;
 use base::*;
 use board::LivesOn;

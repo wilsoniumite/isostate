@@ -2,7 +2,6 @@
 //! add up.
 
 use crate::People;
-use crate::given::*;
 use crate::group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use crate::kit::Kit;
 use crate::learning::pay_gap;

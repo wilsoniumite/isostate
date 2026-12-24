@@ -77,7 +77,10 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     }
     (f.woods[i].keeper, f.woods[i].fells) = (v.keeper, v.fells);
     if v.kept > 0.05 { keep_wood(f, look, i, v.kept, tray); }
-    if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
+    if v.cleared > 0.0 {
+        clear(f, i, v.cleared, holds);
+        crate::afield::cleared(f, i, v.cleared);
+    }
     f.farms[i].stumps += v.cleared * look.given(&cost::given::CLEAR_STUMPS) as f32;
     crate::held::stumps(f, look, i);
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();

@@ -4,6 +4,7 @@
 //!
 //! All are built with the nose to +x. The horses are the drawn ones.
 
+use crate::afield;
 use crate::folk;
 use crate::hand::*;
 use crate::living;
@@ -25,6 +26,11 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
         Coach => { coach(&mut h, v); team.extend([[2.7, -0.5], [2.7, 0.5]]); if turn % 2 == 0 { team.extend([[5.1, -0.5], [5.1, 0.5]]); } }
         Cab => { cab(&mut h, v); team.push([1.8, 0.0]); }
         Plough => { plough(&mut h, v); team.extend([[1.7, -0.45], [1.7, 0.45]]); }
+        OxPlough => { plough(&mut h, v); afield::yokes(&mut h, v); team.extend([[1.7, -0.48], [1.7, 0.48], [4.5, -0.48], [4.5, 0.48]]); }
+        Drill => { afield::drill(&mut h, v); team.push([2.0, 0.0]); }
+        HarvestWagon => { wagon(&mut h, &Vehicle { load: Load::Empty, ..v.clone() }); if v.load != Load::Empty { afield::harvest_load(&mut h, v); } team.extend([[2.9, -0.5], [2.9, 0.5]]); }
+        Thresher => afield::thresher(&mut h, v),
+        Sprayer => afield::sprayer(&mut h, v),
         Tram if v.decade < 189 => { horse_tram(&mut h, v); team.push([4.9, 0.0]); }
         Tram => tram(&mut h, v.decade),
         Bus => bus(&mut h, v.decade),
@@ -38,7 +44,7 @@ pub(crate) fn make(v: &Vehicle, turn: u8, detail: Detail) -> Option<Mesh> {
     }
     let mut out = h.gone()?;
     for (n, [x, z]) in team.into_iter().enumerate() {
-        let Some(horse) = living::beast(key_of("horses"), false, AnimalState::Walking, (turn + n as u8) % 8, detail) else { continue };
+        let Some(horse) = living::beast(key_of(if v.what == OxPlough { "oxen" } else { "horses" }), false, AnimalState::Walking, (turn + n as u8) % 8, detail) else { continue };
         let first = out.points.len() as u32;
         // Its nose looks to -z in the kit.
         out.points.extend(horse.points.iter().map(|p| [p[0] + z, p[1], p[2] - x]));

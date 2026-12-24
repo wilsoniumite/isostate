@@ -52,6 +52,7 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
             begins: begins as f32,
             back: true,
             larger: 1.0,
+            home: Vec::new(),
             of: Thing::Street(id),
         });
     }
