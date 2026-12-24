@@ -67,7 +67,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.parts = v.parts;
     farm.beside = v.beside;
     farm.own = v.own;
-    for k in 0..3 { farm.feeds[k] = v.feeds[k]; }
+    (farm.feeds, farm.feeds_worth) = (v.feeds, v.feeds_worth);
     (farm.took, farm.dear) = (v.took, v.dear);
     if v.marl > 0.0 {
         let s = &mut f.soils[i];

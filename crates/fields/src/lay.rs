@@ -24,6 +24,8 @@ pub struct Lay {
     /// The same for every stretch of river.
     pub river_sky: Vec<u32>,
     pub waters_to: usize,
+    /// How many tracts there were when the waters were told whose sky is over them.
+    pub skies_among: usize,
     /// Every good that comes off the land, and the place of a good in that list.
     pub goods: Vec<GoodId>,
     pub at: Vec<u16>,
