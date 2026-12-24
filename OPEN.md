@@ -17,16 +17,19 @@ each in the code first: some were done by their owner in the same hour.
 ## Known to be weak
 
 * **A country that feeds itself** (24 December, `feeds_itself`; the search before it is `.claude/reports/why_they_starve.md`). People live from 1750
-  on now on sensible ground (planet 5: 294,600 at first, 307,700 after five years), on hard ground (planet 7: 187,700 and 196,600) and in a cool country without groundnuts
-  (planet 5, `--region 48,-20,120,160`: 385,100 and 383,600 after two years, where 335,300 were left before). What is open:
-  (a) **A dearth comes between the fourth and the seventh year of cheap corn**, on planets 3 and 5. It was looked into and left alone. Corn is cheap from
-  the summer of 1750 to 1753 (0.4 to 0.6 pounds for a million kilocalories), and the great farms leave it. On planet 3 corn and groundnuts stood on 84,000
-  hectares at the end of 1751 and on 61,000 four years later, while coppice went from 4,000 to 55,000 (a wood stays for decades), oats from
-  8,000 to 37,000 and clover from 13,000 to 25,000. On planet 5 the great farms reaped 113 thousand million kilocalories in 1750 and 20 in 1754, and coffee, tea, fruit and hay stood in
-  the fields. Meanwhile pigs that live on corn went from 17,000 to 81,000 on planet 3, and beasts ate 16 of 378 reaped in the first year and 122 of 263 in
-  the fourth, more than the people did. Nobody keeps corn over: the farms' barns held 64.6 at the end of 1750, 7.2 a year later, 2.6, 0.5 and 0.4. They were
-  sold and fed in 1751 at 0.4 to 1.2 pounds. So it is less that people grow careless than that each farmer goes by the price of the
-  year, and what he plants for it stays. Month by month: `iso-run food --number 3 --luck 6 --months 72`.
+  on now on sensible ground (planet 5: 294,600 at first, 305,500 after five years), on hard ground (planet 7: 187,700 and 195,900), on planet 3 (365,000 and 360,600) and for two years in a cool country where
+  hardly any groundnuts grow (planet 5, `--region 48,-20,120,160`: 385,100 and 384,100, where 335,300 were left before; 369,300 after the third). What is open:
+  (a) **A dearth comes in the third to seventh year, after the cheap ones.** It was looked into and left alone. The first two harvests are more than anybody buys: corn
+  falls from 1.3 pounds for a million kilocalories to 0.3 to 0.7 within the first year, a third of what it costs. So the great farms leave it, each by the price of
+  the spring. In the cool country (luck 6) maize, wheat, barley, millet and rye stood on 114,000 hectares on the first morning and on 60,000 at the end of 1752, coppice on none and
+  then on 43,000, orchards on 3,500 and 37,000, tobacco on 600 and 36,000. A tonne of firewood cost as much as one of wheat by then (3.2 and 3.1 pounds in 1751; in
+  England wheat was some ten times as dear, from memory), and a wood stays for decades. On planet 3 (luck 6) corn and groundnuts went from 84,000 hectares at the end of 1751 to
+  61,000 four years later, coppice from 4,000 to 55,000, oats for beasts from 8,000 to 37,000; on planet 5 the great farms reaped 113 thousand million kilocalories in 1750 and 20 in
+  1754, and coffee, tea, fruit and hay stood in the fields. Meanwhile pigs that live on corn went from 17,000 to 81,000 on planet 3: beasts ate 16 of the 378 reaped in the first year and
+  122 of 263 in the fourth, more than the people did. **Nobody keeps corn over**, though it would fetch three times as much two years later: the farms' barns held 64.6 at the end of
+  1750, 7.2 a year later, then 2.6, 0.5 and 0.4. They were sold, brewed and fed in 1751. So it is less that people grow careless than that nobody
+  buys to keep, and that each farmer goes by this spring's price. Month by month, what lay where and who had it:
+  `iso-run food --quick --number 3 --cut 120,160 --before 0 --luck 6 --months 72`.
   (b) **What rots.** A fifth of what the land gives: 60 to 64 thousand million kilocalories of some 300 a year on planet 7, 35 to 38 of it in homes and 17 to 19 in
   the farms' barns. Of 26.4 of fruit picked 16 rotted, of 11.7 of sugar beet 9.6; of milk, meat, butter and tallow 15 in 1750 and 39 in 1751. If nothing rotted 6,500 more
   of 189,000 people would have lived through 1750 and 21,900 more through 1751; if fruit and roots kept, 2,800 and 13,800; if meat and milk did,
