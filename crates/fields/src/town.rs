@@ -207,6 +207,8 @@ pub struct TownFarm {
     /// This year's harvest and a usual one, in pounds, and when it was last told of.
     pub harvest: [f32; 2],
     pub told: Day,
+    /// When it was last told of that there was no seed.
+    pub told_seed: Day,
     /// The families of the town who work ground of their own, beside the farm that hires.
     pub small: Small,
     /// Hands who have a part of their wage in corn: the promise, and pounds an hour of it.
@@ -250,6 +252,7 @@ impl TownFarm {
             crowd: vec![1.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
+            told_seed: Day(i32::MIN / 2),
             sows: vec![0.0; lay.crops.len()],
             seeded: vec![1.0; lay.crops.len()],
             seed_at: vec![0.0; lay.goods.len()],

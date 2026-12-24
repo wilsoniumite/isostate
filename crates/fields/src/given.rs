@@ -122,11 +122,11 @@ base::givens! { pub GIVENS:
     /// Hours to cart out and spread a tonne of anything.
     SPREAD_HOURS = 2.5, "h/t", Unchecked, "filling, leading and shaking out dung";
     /// Nitrogen in a tonne of farmyard dung.
-    DUNG_N = 6.0, "kg/t", Unchecked, "said over the good itself";
+    DUNG_N = 6.0, "kg/t", ReadBefore, "6.4 and 6.9 at Rothamsted (comparison/reading/herds.md)";
     /// Phosphorus in a tonne of farmyard dung.
-    DUNG_P = 1.3, "kg/t", Unchecked, "textbook";
+    DUNG_P = 1.3, "kg/t", ReadBefore, "Rothamsted 2019, table 3 (comparison/reading/herds.md)";
     /// Potassium in a tonne of farmyard dung.
-    DUNG_K = 5.5, "kg/t", Unchecked, "textbook";
+    DUNG_K = 8.0, "kg/t", ReadBefore, "10 at Rothamsted, from modern bullocks; the page takes 6 to 10 (comparison/reading/herds.md)";
     /// Share of the dung of a herd that comes onto the fields with its goodness in it.
     DUNG_KEPT = 0.6, "share", Unchecked, "the rest is lost in the heap and on the road";
     /// Seed of which no more than this goes on a hectare is had of a pedlar, if the farm has none.
@@ -135,6 +135,8 @@ base::givens! { pub GIVENS:
     SEED_SOUGHT_DAYS = 60.0, "days", Chosen, "a guess: two months of market days";
     /// Months of hunger after which a family eats its seed.
     SEED_EATEN_MONTHS = 1.0, "months", Chosen, "a guess: what is next year's bread is touched last, but before anybody starves beside it";
+    /// The part of the fields without seed at which a town talks of it.
+    SEED_TOLD = 0.25, "share", Chosen, "a guess: a field in four";
     /// Of a week's food, so much of the seed they eat in a week.
     SEED_EATEN = 0.33, "share", Chosen, "a guess: about what somebody lacks who is hungry and not yet starving";
     /// What is given back for lent seed, beside what was lent.
@@ -334,7 +336,7 @@ base::givens! { pub GIVENS:
     KEPT_WORTH = 0.8, "share", Chosen, "others have kept theirs too";
     /// How little people do without corn when it gets dearer: the share they buy less, beside
     /// the share it costs more.
-    DO_WITHOUT = 0.4, "ratio", Unchecked, "Davenant 1699: a tenth less corn and it is three tenths dearer, half of it and it is some five times as dear";
+    DO_WITHOUT = 0.4, "ratio", ReadBefore, "0.42 for rye in Saxony, 1789 to 1830, from real harvests, stores and prices (Uebele, Gruenebaum and Kopsidis 2013, table 4; comparison/reading/weather.md, point 6). Davenant 1699: a tenth less corn and it is three tenths dearer, half of it and it is some five times as dear";
     /// Share of the purse that goes to one purchase at the most.
     SPEND_SHARE = 0.12, "share", Chosen, "";
     /// Working days of wages that must lie in the purse for each hand that is hired.
@@ -375,9 +377,9 @@ base::givens! { pub GIVENS:
     /// Years in which a farmyard wears out.
     BARN_YEARS = 55.0, "years", WorkedOut, "the mean of its walls, roof and floors in food.toml";
     /// A harvest below this share of a usual one is told of.
-    HARVEST_POOR = 0.82, "share", Chosen, "about one year in ten";
+    HARVEST_POOR = 0.82, "share", ReadBefore, "France's wheat fell further than this below its trend in 9 years of 99, Britain's by estimate in 5 of 40 (comparison/reading/weather.md, point 5)";
     /// And one above this.
-    HARVEST_GOOD = 1.12, "share", Chosen, "";
+    HARVEST_GOOD = 1.12, "share", ReadBefore, "France's stood further above it in 17 years of 99 (the same)";
 
     // ------------------------------------------------ ground of one's own
     /// What it costs to watch and to house hired hands, beside their wage. Nobody watches his

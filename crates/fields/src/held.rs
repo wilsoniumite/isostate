@@ -71,6 +71,8 @@ pub struct Small {
     pub sows: Vec<f32>,
     pub seeded: Vec<f32>,
     pub eaten: f32,
+    /// How much it was when the town last talked of it.
+    pub eaten_told: f32,
     /// Dry tonnes of hay and straw in their stacks, and of corn that they keep for the beasts.
     /// None of it ever leaves the farmyard, so the books do not know of it.
     pub rough: f32,

@@ -26,7 +26,7 @@ use crate::tools::*;
 use crate::town::*;
 use crate::week::{self, Rows};
 use base::*;
-use board::{Look, Tray};
+use board::{Happening, Look, Thing, Tray, What};
 use books::{BookAct, Why};
 
 /// Does it come in the sheaf, so that whoever is out of seed can take it from the rick?
@@ -132,6 +132,8 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             if most[c].is_none_or(|m| ha > m.0) { most[c] = Some((ha, i)); }
         }
     }
+    // Hectares that are to be sown within two months, and those for which nobody here has seed.
+    let (mut fields, mut bare) = (0.0f32, 0.0f32);
     for (c, crop) in lay.crops.iter().enumerate() {
         let (seed, k) = (crop.seed.1, crop.seed.0);
         if seed <= light || k == NONE { continue; }
@@ -160,6 +162,8 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
                 lacks[1] -= lends;
             }
         }
+        fields += (soon[c][0] + soon[c][1]) / seed;
+        bare += (lacks[0] + lacks[1]) / seed;
         // The rest is sent for, half of it in a week, for both of them: the families have no cart.
         let wants = (lacks[0] + lacks[1]) * A_WEEK;
         if wants > 1e-3 && worth > 0.0 {
@@ -167,6 +171,28 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             tf.wants.push(Want { good, amount: there + wants, worth, day: 0 });
         }
     }
+    tell(look, lay, town, tf, fields, bare, out);
+}
+
+/// So many fields without seed, when they should be sown, that a town talks of it. Not twice in a year.
+fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, bare: f32, out: &mut Tray) {
+    let share = bare / fields.max(1.0);
+    if fields < 100.0 || share < look.given(&SEED_TOLD) as f32 || look.day - tf.told_seed < 300 { return; }
+    tf.told_seed = look.day;
+    let eaten = tf.small.eaten - std::mem::replace(&mut tf.small.eaten_told, tf.small.eaten);
+    // Told with the reason that weighs most, in food: a year that gave little, or those who could not
+    // wait.
+    let lacks: f32 = (0..lay.crops.len()).map(|c| (tf.small.sows[c] - tf.small.seed[c]).max(0.0) * lay.feeds[c]).sum();
+    let because = if eaten > 0.5 * lacks { "fields.because.seed_eaten" } else { "fields.because.seed_scarce" };
+    out.tell(Happening {
+        day: look.day,
+        what: What::HarvestPoor,
+        of: vec![Thing::Town(town)],
+        at: look.board.towns.get(town).map(|t| t.middle),
+        said: Said::new("fields.seed.short").with(Arg::Town(town)).with(Arg::Number(share as f64, Unit::Share)),
+        because: Some(Said::new(because)),
+        weight: share * 2.0,
+    });
 }
 
 /// The part of the seed still lacking that is sent for in a week.
