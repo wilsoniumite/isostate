@@ -279,8 +279,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
 * A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
   because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
-  400 people a day that the trial sends, and those were taken away four weeks after it opened, on the first day of 1755 (`--stops 1755`).
-  From then on it brought £23 a year, and it was closed in November 1761.
+  400 people a day that the trial sends, and those are on no road or rail any more at the end of 1755, a year after it opened: all along the old
+  road 370 to 400 tonnes a day are gone at once. (So the printout says; most likely the trial was run with `--stops 1755`.) In its last year it brought
+  £23, and it was closed in November 1761.
 * **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 120 m long at the least. In a trial a company laid
   one of 750 m by itself, on a branch to a works, and each opening from 1900 to 1950 that was looked at has one or two of 500 to 1,100 m where a line comes to a town: also under
   electric trains, of which nobody has asked whether they were still wound up on ropes. What goes up it counts it as four kilometres; in the
