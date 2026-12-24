@@ -380,8 +380,8 @@ well:
   no place, so nobody is seen at those either.
 * Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
   the country are gold and then stubble at once. In life hill and valley are some weeks apart.
-* **Every town that is founded goes hungry** one to seven weeks later, on main with the money piece as with the
-  harvests. Seen in all 15 foundings that were looked at (planet 7, region 48,20,120,160, lucks 1 to 5, the first
+* **Every town that is founded goes hungry** one to eight weeks later, on main with the money piece as with the
+  harvests. Seen in all 22 foundings that were looked at, 10 of them on main (planet 7, region 48,20,120,160, lucks 1 to 5, the first
   two years, `--news 0.2`). With a founding before the harvest some 13,000 to 28,000 die in 1750 (luck 5 on main:
   22,419 hungry in Hollyhurst four weeks after it began, 22,700 dead in the year), without one some 6,000. The
   news says that half to all of the workers there have no work. Ricks, seed and stacks do go over with the land
