@@ -290,14 +290,18 @@ fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     let there = |g: GoodId, much: f64| look.books.has(store, g).to_f64() + w.shelf(g).map_or(0.0, |s| w.shelves[s].drawn) >= much;
     w.lines
         .iter()
-        .filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0 && stops(look, l.recipe, good))
+        .filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0 && needed(look, l.recipe, good))
         .map(|l| {
             let (at, amount) = (of(&l.sum.at, good), of(&l.sum.takes, good));
             // Half a week's work, or a run where that is more.
             let half = (l.wished * 0.5).max(1e-9);
-            let only = l.sum.takes.iter().all(|(g, a)| *g == good || !stops(look, l.recipe, *g) || there(*g, a * half));
+            let only = l.sum.takes.iter().all(|(g, a)| *g == good || !needed(look, l.recipe, *g) || there(*g, a * half));
             let gain = if only { (brings_now(l, w, look) - l.sum.gross).max(0.0) } else { 0.0 };
-            at + gain.max(l.sum.gross * look.given(&TRIFLE)) / amount
+            let worth = at + gain.max(l.sum.gross * look.given(&TRIFLE)) / amount;
+            if !only_drives(look, l.recipe, good) { return worth; }
+            // What only turns the wheels is worth no more than the hands who would turn them.
+            let hour = l.sum.wages / l.sum.hands.iter().map(|h| h.1).sum::<f64>().max(1e-9);
+            worth.min(by_hand(look, l, good, 1.0) * hour / amount).max(at)
         })
         .fold(0.0, f64::max)
 }

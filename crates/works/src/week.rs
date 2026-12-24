@@ -239,7 +239,6 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // What the scarcest input allows. Worn tools hold back nothing until they have been put
     // off for too long.
     w.lacks = None;
-    let mut by_hands = 0.0f64;
     let mut fed = 1.0f64;
     let line = &w.lines[n];
     for (good, amount) in &line.sum.takes {
@@ -248,12 +247,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         let Some(k) = w.shelf(*good) else { continue };
         let shelf = &w.shelves[k];
         if only_drives(look, line.recipe, *good) {
-            // What stands still for want of current or hay is done by hands, and takes longer.
-            let there = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
-            if there < amount * runs {
-                by_hands += by_hand(look, line, *good, 1.0 - there / (amount * runs).max(1e-12));
-                if w.lacks.is_none() { w.lacks = Some(*good); }
-            }
+            // Further down, when it is known for how much there is everything else.
         } else if needed(look, line.recipe, *good) {
             let at_hand = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
             fed = fed.min((at_hand / (amount * wish)).max(0.0));
@@ -274,7 +268,26 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     }
     let line = &w.lines[n];
 
-    if by_hands > 0.0 { runs *= slower(line, by_hands); }
+    // What stands still for want of current or hay is done by hands, and takes longer. As much as there is
+    // current for is done with it all the same: a mill that gets three quarters of its current grinds
+    // three quarters of its corn, and only the last quarter is turned by hand.
+    let (mut by_hands, mut still, mut lacks) = (0.0f64, 0.0f64, None);
+    for (good, amount) in &line.sum.takes {
+        if *amount <= 0.0 || amount * runs * (ONE as f64) < 1.0 || !only_drives(look, line.recipe, *good) { continue; }
+        let Some(k) = w.shelf(*good) else { continue };
+        let there = w.shelves[k].drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
+        let short = 1.0 - there / (amount * runs);
+        if short <= 0.0 { continue; }
+        by_hands += by_hand(look, line, *good, short);
+        if short > still { (still, lacks) = (short, Some(*good)); }
+    }
+    if still > 0.0 {
+        let slow = slower(line, by_hands / still);
+        runs *= 1.0 - still + still * slow;
+        // Nobody is kept at the crank whose wage is more than what he turns out is worth.
+        if (brings - (gross - line.sum.wages)) * slow < line.sum.wages { fed = fed.min(1.0 - still); }
+        w.lacks = w.lacks.or(lacks);
+    }
 
     // How it has gone of late, for its own plans and for whoever counts it as a rival. A week
     // in which it could not have paid for what it wished to do is a poor one too, however

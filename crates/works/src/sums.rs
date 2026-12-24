@@ -336,9 +336,6 @@ pub fn only_drives(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
     (current && r.electric_kwh <= 0.0 || !current && g.burns.is_some()) && !r.fuels.contains(&good) && !r.takes.iter().chain(&r.wears).any(|t| t.0 == good)
 }
 
-/// Is a run at a standstill without it?
-pub fn stops(look: &Look, recipe: RecipeId, good: GoodId) -> bool { needed(look, recipe, good) && !only_drives(look, recipe, good) }
-
 /// Hours that hands have to put into a run for a part of what a good should have driven: the turning of
 /// the wheels, and the work of the machines that stand still.
 pub fn by_hand(look: &Look, line: &Line, good: GoodId, share: f64) -> f64 {
