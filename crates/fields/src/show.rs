@@ -22,7 +22,14 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     held::post(f, board);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
+    let known = board.tracts.len();
     board.tracts.grow_to(ready, TractLine::default());
+    // A piece cut from a larger one keeps its hedges: until tonight they were those of the whole.
+    for i in known..ready {
+        let id = TractId(i as u32);
+        let whole = night.land.tracts.get(id).and_then(|t| t.from).and_then(|p| board.tracts.get(p)).map_or(0.0, |l| l.field_ha);
+        if let Some(l) = board.tracts.get_mut(id) { l.field_ha = whole; }
+    }
     let weekday = night.day.of_week() as usize;
     let rules = SoilRules::of(night.givens);
     board.tracts.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
