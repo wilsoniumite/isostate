@@ -290,6 +290,9 @@ impl TownFarm {
 /// From here on nobody asks any more how it was done before.
 const ALL_OF_THEM: f32 = 0.98;
 
+/// Weeks in a year.
+const WEEKS: i32 = 52;
+
 /// Once a year, each kind of machine on a day of its own, the farms of a town think of what is new.
 /// A few more of those of each size take to it, if it would pay a farm of that size; and what keeps
 /// the others is noted.
@@ -303,7 +306,10 @@ pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     for idea in ideas {
         let i = &facts.ideas[idea];
         let first = !tf.newer.iter().any(|t| t.idea == idea);
-        if !first && !look.turn(tf.key.and(i.key.0), 365, "farms think of a machine") { continue; }
+        // They look about once a week, so their year is counted in such weeks: most days that could be
+        // drawn out of a whole year would fall between two of them.
+        let week = Day(look.day.0.div_euclid(7));
+        if !first && !week.is_turn_of(look.chance.who(tf.key.and(i.key.0)), WEEKS, "farms think of a machine") { continue; }
         let known = &look.board.known[(town, idea)];
         let mut now = tf.newer.iter().find(|t| t.idea == idea).copied().unwrap_or(Took { idea, share: [0.0; SIZES], pays: [0.0; SIZES], why: [WhyNot::NotThought; SIZES], hours: 0.0, would_have: None });
         now.hours = jobs_of(lay, look, idea).map(|(job, h)| tf.yearly[job] * h.share).sum();
