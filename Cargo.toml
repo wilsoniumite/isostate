@@ -63,5 +63,37 @@ png = "0.18"
 opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
+# What everybody builds with all day long. Of a crate that has changed, and of those above it, only the pieces
+# are compiled anew that really are others, which costs the processors a fifth to a third of what it did
+# (SPEED.md, "What a build costs"). The crates at the bottom are asked by all others in every step of a day and
+# are seldom changed, so each of them is one piece: with that the program runs a tenth slower than one that is
+# shipped, and without it a quarter. No sum comes out otherwise by any of this.
 [profile.release]
 debug = "line-tables-only"
+incremental = true
+lto = "off"
+[profile.release.package.base]
+codegen-units = 1
+[profile.release.package.facts]
+codegen-units = 1
+[profile.release.package.matter]
+codegen-units = 1
+[profile.release.package.land]
+codegen-units = 1
+[profile.release.package.ways]
+codegen-units = 1
+[profile.release.package.books]
+codegen-units = 1
+[profile.release.package.market]
+codegen-units = 1
+[profile.release.package.board]
+codegen-units = 1
+[profile.release.package.cost]
+codegen-units = 1
+
+# What somebody plays (`packing/`): cargo build --profile shipped -p app
+[profile.shipped]
+inherits = "release"
+incremental = false
+lto = false
+codegen-units = 16
