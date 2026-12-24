@@ -36,8 +36,10 @@ pub(crate) struct Fever {
     pub immune: f64,
     /// The share that a vaccine keeps from it.
     pub held: f64,
-    /// The town has been told that it is here.
+    /// The town has been told that it is here, and when it last was. A sickness that comes back within
+    /// the year is no news.
     pub told: bool,
+    pub news: Option<Day>,
 }
 
 impl Fever {
@@ -99,7 +101,10 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
             if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
-            if !f.told { out.tray.tell(news(ctx, town, s, f.now, people, came)); }
+            if !f.told && f.news.is_none_or(|d| ctx.day - d > calendar::DAYS_IN_YEAR) {
+                out.tray.tell(news(ctx, town, s, f.now, people, came));
+                f.news = Some(ctx.day);
+            }
             f.told = true;
             travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * ctx.given(&HUNGER_SPREADS) * town.face.hungry), out);
             // It finds fewer every week who have not had it.
