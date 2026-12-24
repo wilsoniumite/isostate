@@ -40,8 +40,7 @@ each in the code first: some were done by their owner in the same hour.
   mean to work with tractors and drills that nobody sells them, and petrol neither (Stenwood in June: 0.95 of the ploughing meant for them and 0.2 done, 55,000 of 59,000
   hectares waiting), mean to sow 415,000 hectares where 163,000 were sown, and leave 220,000 of them; and hands stand idle beside it.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
-  (e) **Only food is fetched every week.** For everything else a group of a thousand homes still comes all together or not at all.
-  (f) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
+  (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. Whoever has begun to build or to found something goes on paying for it while he is fed by the parish. The road to another town, kin
   and begging are what is left without the law, and begging brings nobody a penny: it is only told.
 * **Towns lose people to the land** (seen on whole regions while 0.11.0 was made ready: Taronmeet from 17,938 to 8,781 by June 1750).
