@@ -650,6 +650,9 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
             let theirs = o.strip();
             let level = theirs.at(&theirs.alongs(), there).1;
             if (high - level).abs() as f64 > SAME_LEVEL_M.value { continue; }
+            // No train turns off where wagons hang on a rope. Whatever meets such a slope goes over or under it.
+            let on_a_rope = |pieces: &[crate::Piece], m: f64| pieces.iter().any(|p| p.what == PieceWhat::Rope && (p.from_m as f64) < m && m < p.to_m as f64);
+            if on_a_rope(&strip.pieces, here) || on_a_rope(&theirs.pieces, there) { continue; }
             let node = if there <= END_M.min(o.length_m / 2.0) {
                 o.ends[0]
             } else if there >= o.length_m - END_M {

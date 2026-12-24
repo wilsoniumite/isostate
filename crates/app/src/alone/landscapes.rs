@@ -207,7 +207,14 @@ fn pit_on_hill(g: &mut Ground) -> Result<(), String> {
     // When the pit is given up its line becomes a path, and nobody waits for an engine on a path.
     let (from, to) = ((-4000.0, 0.0), (3400.0, 0.0));
     let p = g.line("the branch once more", "railway", from, to, BUSY, 1.4)?;
+    // Another line along the side of the hill meets the slope halfway up and at its height, and no train
+    // turns off there.
+    let (a, b) = ((3000.0, -2500.0), (3000.0, 2500.0));
+    let along = LinePlan { line: Line(vec![m(a.0, a.1), m(b.0, b.1)]), level_m: vec![120.0; 2], pieces: Vec::new(), length_m: 5000.0, climb_m: [0.0; 2], on: Vec::new(), ..p.clone() };
     g.open(p, from, to)?;
+    g.open(along, a, b)?;
+    let ropes = g.ways.links.iter().flat_map(|(_, l)| &l.pieces).filter(|q| q.what == PieceWhat::Rope).count();
+    g.want(ropes == 1, "a line that crosses the rope has cut it in two");
     let rails: Vec<LinkId> = g.ways.links.ids().collect();
     for link in rails { g.ways.act(WayAct::Leave { link }, LONG_AGO + 1).map_err(|e| format!("it could not be left: {e:?}"))?; }
     let path: Vec<&ways::Link> = g.ways.links.iter().map(|l| l.1).filter(|l| l.closed.is_none()).collect();
