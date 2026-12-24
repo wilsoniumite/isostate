@@ -32,8 +32,6 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             stock[h] = ((amount.to_f64() - benched) * (1.0 - kit.goods[h].spoils)).max(0.0) * 0.999;
         }
     }
-    // Milk from their own cow they drink day by day ([`crate::own::fresh`]).
-    for &h in &kit.milk { stock[h] = 0.0; }
 
     open_gates(ctx, town, g, &stock, homes);
     pay_for_pipes(ctx, town, g, homes, tray);
@@ -191,20 +189,26 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
     }
 
-    // Each by itself. A run does as much as its scarcest thing allows, and when the milk was gone the whole
-    // table was cleared with the bread still on it: families were full from what nobody had taken out of the
-    // larder, two thirds of all their food, and so nobody bought it again.
+    let mut eaten = Vec::new();
+    let mut burnt = Vec::new();
+    let mut worn = Vec::new();
     for (h, k) in kit.goods.iter().enumerate() {
         let much = Amount::from_f64(taken[h]);
-        if much.is_none() { continue; }
-        let why = if k.lasts <= 0.0 && k.serves.iter().any(|(w, _)| Some(*w) == kit.food) {
-            Why::Eaten
-        } else if k.burns {
-            Why::Burnt
-        } else {
-            Why::UsedUp
-        };
-        tray.book(g.party(), TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why });
+        if much.is_some() {
+            let list = if k.lasts <= 0.0 && k.serves.iter().any(|(w, _)| Some(*w) == kit.food) {
+                &mut eaten
+            } else if k.burns {
+                &mut burnt
+            } else {
+                &mut worn
+            };
+            list.push((k.good, much));
+        }
+    }
+    for (takes, why) in [(eaten, Why::Eaten), (burnt, Why::Burnt), (worn, Why::UsedUp)] {
+        if !takes.is_empty() {
+            tray.book(g.party(), TAG_USE, BookAct::Run { store, takes, gives: Vec::new(), why });
+        }
     }
 }
 
