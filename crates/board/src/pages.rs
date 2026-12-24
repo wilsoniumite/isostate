@@ -58,6 +58,10 @@ pub struct Board {
     pub trams: Vec<TramLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
+    /// What is being done on the land today, and what the farms of each town have in their yards.
+    /// For the picture.
+    pub afield: Table<TractId, crate::AfieldLine>,
+    pub yards: Table<TownId, crate::YardLine>,
     /// What each group holds of its town's fields, by [`GroupId`]. Whoever is not on it holds
     /// nothing.
     pub holdings: Vec<HoldLine>,

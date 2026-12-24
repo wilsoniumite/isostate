@@ -903,6 +903,7 @@ fn settle(f: &mut Fields, look: &Look, i: usize, by: GroupId, town: TownId, ha: 
     // The trees are burnt where they fall, but for the logs of the cabin.
     let left = 1.0 - (turned * thick / trees.max(1e-3)).clamp(0.0, 1.0);
     for a in &mut f.woods[i].ages { *a *= left; }
+    crate::afield::cleared(f, i, turned * thick);
     let [now, later] = clears(look, thick);
     let hours = turned * now;
     f.farms[i].stumps += turned * later;

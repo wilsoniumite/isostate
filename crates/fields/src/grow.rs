@@ -10,6 +10,7 @@
 //! (`TownFarm::got`). Too few at harvest, and the corn stands and sheds.
 
 use crate::Fields;
+use crate::afield::{heavy, reaps_a_day, sown_by};
 use crate::given::*;
 use crate::held;
 use crate::lay::*;
@@ -397,11 +398,9 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
             Stage::Sowing => {
                 let since = (today - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
                 // A quarter quicker than it has to be, so that a wet week can be made up.
-                let pace = ((s.todo + s.stands) / r.sow_days as f32 * 1.25).min(s.todo);
-                // Each as far as its hands and its seed reach. Nobody ploughs what he cannot sow.
+                // Each as far as its hands and its seed reach.
                 let own = both.own;
-                let seeded = [tf.seeded.get(c), tf.small.seeded.get(c)].map(|x| x.copied().unwrap_or(1.0));
-                let mut done = [pace * (1.0 - own) * seeded[0], pace * own * seeded[1]];
+                let mut done = sown_by(s, tf, r.sow_days as f32, own);
                 for (n, more) in [1.0, r.more].into_iter().enumerate() {
                     for job in [PLOUGHING, SOWING] { sum.sides[n].work(job, crop.hours[job] * done[n] * more, p.level); }
                 }
@@ -445,9 +444,9 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
             }
             Stage::Ripe => {
                 let since = (today - s.reap as i32).rem_euclid(DAYS);
-                let pace = (s.stands / r.reap_days).min(s.todo);
+                let pace = reaps_a_day(s, r.reap_days);
                 // A thin crop is sooner cut, and asks for fewer hands.
-                let heavy = 0.4 + 0.6 * s.gives / crop.yields.max(0.001);
+                let heavy = heavy(s, crop);
                 let mut got = [1.0f32; 2];
                 for job in [REAPING, LIFTING, PICKING, HAYING] {
                     if crop.hours[job] <= 0.0 { continue; }

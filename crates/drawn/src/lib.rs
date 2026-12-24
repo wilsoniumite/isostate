@@ -21,6 +21,7 @@
 
 #![allow(clippy::disallowed_methods)]
 
+mod afield;
 mod beasts;
 mod boats;
 mod civic;
