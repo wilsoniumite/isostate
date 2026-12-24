@@ -58,7 +58,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
     };
     for (h, k) in kit.goods.iter().enumerate().filter(|(_, k)| k.lasts > 0.0) {
         let Some(idea) = k.new.filter(|i| board.knows(town.id, *i)) else { continue };
-        let steps = town.shelf.steps(ctx, h);
+        let steps = town.shelf.steps(ctx, town.id, h);
         let on_sale = town.shelf.offers[h].sure > 0.0;
         for g in groups {
             let homes = g.homes();

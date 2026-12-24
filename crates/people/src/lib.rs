@@ -27,7 +27,7 @@
 //! | `life`, `learning`, `moving` | what becomes of people |
 //! | `couples` | who lives with whom, and how many children they have |
 //! | `dying`, `cures`, `sickness` | what they die of, what keeps them alive, and what goes about from town to town |
-//! | `studies` | going away to a university, and where they settle afterwards |
+//! | `studies`, `patrons` | going away to a university, and where they settle afterwards; a scholar in a rich house |
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
 //! | `passing` | who joins which group, and what they bring |
@@ -76,6 +76,7 @@ mod town;
 mod trust;
 mod usual;
 mod using;
+mod patrons;
 mod servants;
 mod working;
 

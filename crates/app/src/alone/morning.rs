@@ -307,6 +307,14 @@ fn plan(world: &World, setup: &Setup, all: bool) {
     }
     let (there, asked) = (0..uses.len()).filter(|g| uses[*g] > 0.0).fold((0.0, 0.0), |s, g| (s.0 + worth[g] * (makes[g] / uses[g]).min(1.0), s.1 + worth[g]));
     println!("  of all that is used the plan has {:.0} in 100, by worth", 100.0 * there / asked.max(1.0));
+    if let Some(food) = facts.want("food") {
+        let of = |g: GoodId| facts.goods[g].serves.iter().filter(|s| s.0 == food).map(|s| s.1).sum::<f64>();
+        let (eats, has): (f64, f64) = facts.goods.ids().filter(|g| of(*g) > 0.0).map(|g| (own[g.index()] * of(g), own[g.index()] * of(g) * (makes[g.index()] / uses[g.index()].max(1e-9)).min(1.0))).fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1));
+        let mut of_it: Vec<(GoodId, f64)> = facts.goods.ids().map(|g| (g, own[g.index()] * of(g) / whole)).filter(|x| x.1 > 0.0).collect();
+        of_it.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let most: Vec<String> = of_it.iter().take(12).map(|(g, n)| format!("{} {n:.3} at {:.3}", facts.goods[*g].name, worth[g.index()] / uses[g.index()].max(1e-9) / of(*g))).collect();
+        println!("  a head means to eat {:.2} million kilocalories a year, and {:.2} of it are there; by good, and pounds for a million: {}", eats / whole, has / whole, most.join(", "));
+    }
     println!("  what a head uses in a year (of that at home), what it is worth, who makes it (in how many places), share brought from other towns:");
     let mut list: Vec<GoodId> = facts.goods.ids().filter(|g| uses[g.index()] > 0.0).collect();
     list.sort_by(|a, b| worth[b.index()].total_cmp(&worth[a.index()]).then(a.cmp(b)));

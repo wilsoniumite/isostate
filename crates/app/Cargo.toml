@@ -12,6 +12,7 @@ planet = { workspace = true }
 land = { workspace = true }
 ways = { workspace = true }
 board = { workspace = true }
+cost = { workspace = true }
 market = { workspace = true }
 books = { workspace = true }
 record = { workspace = true }

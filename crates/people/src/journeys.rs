@@ -18,7 +18,7 @@ use crate::buying::wanted;
 use crate::given::*;
 use crate::group::Group;
 use crate::kit::{comes, haggles};
-use crate::shelf::{UP_TO, cube};
+use crate::shelf::{RUNGS, UP_TO, cube};
 use crate::town::{Ctx, Town};
 use base::*;
 use board::Tray;
@@ -181,7 +181,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// home in them.
 fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, lies: f64) -> Option<([f64; 4], [f64; 4])> {
     let h = f.h as usize;
-    let steps = town.shelf.steps_at(ctx, h, f.price + f.way);
+    let steps = town.shelf.steps_at(ctx, h, f.price + f.way, RUNGS);
     let every = town.shelf.offers[h].every as f64 * WEEK;
     let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
     let take = wanted(ctx, town, g, h, &steps, lies, round).map(|t| t * g.goes as f64);

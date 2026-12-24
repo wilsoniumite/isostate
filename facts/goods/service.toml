@@ -214,8 +214,9 @@ takes = { paper = 0.00001 }
 hours = { clerking = 0.95, judging = 0.05 }
 craft = "clerk"
 at_home = true
+instead = { paper = { hours = { clerking = 0.2 } } }
 mark = "unchecked"
-source = "from memory: a table in the merchant's parlour"
+source = "from memory: a table in the merchant's parlour. Without paper he reckons with counters and keeps the tally on slates and sticks; how much longer that takes is a guess"
 
 [[recipe]]
 key = "office_work.house"
@@ -538,8 +539,9 @@ takes = { medicines = 0.00001 }
 hours = { being_there = 0.8, judging = 0.2 }
 craft = "doctor"
 at_home = true
+instead = { medicines = { hours = { being_there = 0.3 } } }
 mark = "chosen"
-source = "from memory: he rides out to the sick. An hour of a doctor counts for more than a nurse's; how much more, less than two before there was much he could do, is a guess"
+source = "from memory: he rides out to the sick. An hour of a doctor counts for more than a nurse's; how much more, less than two before there was much he could do, is a guess. Where nobody sells physic he binds, bleeds and orders a diet; that he is worth less without it is a guess too"
 
 [[recipe]]
 key = "treatment.midwife"

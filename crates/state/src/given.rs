@@ -102,6 +102,9 @@ base::givens! { pub GIVENS:
     /// Share of a bill put up before the first stone is laid, and years to save for it.
     PUT_UP = 0.3, "share", Chosen, "a guess: the rest is borrowed";
     SAVES_FOR = 3.0, "years", Chosen, "a guess";
+    /// Of what is still wanting for a house that the law has ordered, the part that the government
+    /// pays to the builders in a month; and the part of an idle chest that one town gets for such a house.
+    FINDS_THE_REST = 0.25, "a month", Chosen, "a guess: a school is built in about a year, and most of its bill falls into the first half";
     /// Years over which what was borrowed is paid back.
     PAYS_BACK = 30.0, "years", Unchecked, "from memory: loans to English towns ran thirty to sixty years";
     /// Metres round the middle of a town in which ground for a public building is sought.

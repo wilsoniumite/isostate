@@ -139,7 +139,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
             let age = (this_year - born) as f64;
             let trade = if age >= ctx.given(&TAKES_UP_AT) { way.folk.trade.or(ctx.kit.common) } else { None };
             let learnt = trade.map_or(0.0, |t| ctx.kit.trade(t).work.min((age + 1.0 - ctx.given(&TAKES_UP_AT)).max(0.0)));
-            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.folk.school * 0.8).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
+            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.folk.school * ctx.given(&AS_PARENTS)).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
         }
     }
 
@@ -413,7 +413,9 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     let mean = year.folk.iter().map(|f| f.share * f.income.iter().sum::<f64>()).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9);
     // Those at an age to work, from whom the few of a rare trade are taken.
     let least = ctx.given(&FEW) * 1.5;
-    let working: Vec<(i16, i64)> = decades.iter().copied().filter(|d| d.1 as f64 > least && d.1 as f64 > 0.05 * all).collect();
+    // The only doctor of a town is a man of forty and not one of seventy-five, or there is none two years later.
+    let at_work = |born: i16| (20.0..ctx.given(&RESTS_FROM)).contains(&(ctx.now - born as f64 - 5.0));
+    let working: Vec<(i16, i64)> = decades.iter().copied().filter(|d| at_work(d.0) && d.1 as f64 > least && d.1 as f64 > 0.05 * all).collect();
     let mut out = Vec::new();
     for (n, folk) in year.folk.iter().enumerate() {
         let mut heads = folk.share * all;

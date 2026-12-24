@@ -66,6 +66,22 @@ pub(crate) fn idea(k: &Knowing, look: &Look, id: IdeaId) -> Option<Card> {
         if !users.is_empty() { blocks.push(Block::Links { term: Word::new("knowing.idea.works"), to: users }); }
         if let Some(lost) = if_lost(look, id, know[0].1) { blocks.push(lost); }
     }
+    // Who looks for the next idea, and who could read of this one.
+    let mut who = [0.0f64; 4];
+    let (mut heads, mut read) = (0.0, 0.0);
+    for t in &towns {
+        for (all, n) in who.iter_mut().zip(k.seen.who_studies(look, *t)) { *all += n; }
+        let here = look.board.towns[*t].everybody() as f64;
+        heads += here;
+        read += here * look.board.living.get(*t).map_or(0.0, |l| l.schooled as f64);
+    }
+    if know.is_empty() {
+        let names = ["knowing.study.paid", "knowing.study.gentlemen", "knowing.study.scholars", "knowing.study.evenings"];
+        let parts: Vec<(Said, f64)> = names.into_iter().zip(who).filter(|p| p.1 >= 0.05).map(|(w, n)| (Said::new(w).with(Arg::Number(n, Unit::Count)), n)).collect();
+        if !parts.is_empty() { blocks.push(Block::Shares { term: Word::new("knowing.idea.who_studies"), parts }); }
+        if heads > 0.0 { blocks.push(number("knowing.idea.quicker", coming::by_study(look, who.iter().sum(), heads), Unit::Ratio)); }
+    }
+    if heads > 0.0 { blocks.push(number("knowing.idea.reads", read / heads, Unit::Share)); }
     blocks.push(fact("knowing.idea.year", Value::Number(coming::year_of(k, look, id) as f64, Unit::Year)));
     if !idea.after.is_empty() {
         let to = idea.after.iter().map(|a| (Thing::Idea(*a), None)).collect();
