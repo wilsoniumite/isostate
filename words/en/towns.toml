@@ -74,6 +74,7 @@
 
 "towns.build.rooms_wanted" = "Rooms are wanted in {0}: {1} a month"
 "towns.build.new_street" = "The old streets of {0} are full, and a room lets for {1} a month"
+"towns.build.cottages" = "{0} lacks hands, and it is {1} from its gate to the nearest empty rooms"
 "towns.build.near_the_fields" = "It is {0} from the nearest houses to these fields"
 "towns.build.ground_dearer" = "The ground is worth more than the {0} of {1} that stands on it"
 "towns.build.old_worn" = "The {0} of {1} costs more to keep than a new house"

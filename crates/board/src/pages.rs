@@ -52,6 +52,8 @@ pub struct Board {
     /// By `building`: what is rising, and what is only planned. Founders read it, so
     /// that five of them do not answer one shortage.
     pub projects: Table<ProjectId, ProjectLine>,
+    /// Rows of houses that were given up half built, by street. By `building`.
+    pub half_built: Vec<HalfLine>,
     /// What people tell of the lines, mines and large works that were built or given up in the last
     /// years: how many times its bill one came to. By `building`, in the order of the sorts.
     pub came_to: Vec<CameTo>,
@@ -875,6 +877,18 @@ pub struct ProjectLine {
     pub a_year: Coin,
     pub hands: f32,
     pub state: ProjectState,
+}
+
+/// Houses that somebody began and did not finish. Whoever builds the same on goes on from the walls.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HalfLine {
+    pub street: StreetId,
+    pub build: BuildId,
+    pub storeys: u8,
+    pub count: u32,
+    /// The part of the work that is still there, 0 to 1, and pounds asked for each house as it stands.
+    pub done: f32,
+    pub price: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

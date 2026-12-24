@@ -47,6 +47,10 @@ pub enum Call {
 
     // From `works`
     WorksClosed { works: WorksId, firm: FirmId, town: TownId, hands: f32, why: Said },
+    /// It has lacked so many hands for some weeks (`lacks`) beside the others it has (`all` together), and
+    /// lies out in the country. `towns` weighs a row of cottages by its gate against the wages for which people
+    /// would come from further away; the firm pays for them.
+    NeedsRooms { works: WorksId, firm: FirmId, town: TownId, lacks: f32, all: f32 },
     /// A works that somebody could buy.
     ForSale { works: WorksId, least: Coin },
 

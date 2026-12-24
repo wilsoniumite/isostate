@@ -41,6 +41,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         w.change(WorksState::Cold, look.day);
     }
     talk_over_wages(id, w, look, tray);
+    crate::rooms::asks(id, w, look, tray);
     w.loans = look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. })).collect();
 
     if w.lode.is_some() { mine::follow(w, dug, look); }

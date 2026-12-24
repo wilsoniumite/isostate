@@ -22,6 +22,7 @@
 //! | `rooms` | letting homes and shops |
 //! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
+//! | `cottages` | rows that a works far from any rooms puts up for its hands |
 //! | `lofts` | homes in old walls that stand empty |
 //! | `carting` | what a tonne takes on the way to market, in the carter's and the horse's own hours |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
@@ -56,6 +57,7 @@
 
 mod ages;
 mod card;
+mod cottages;
 mod carting;
 mod edit;
 mod feeds;
@@ -124,6 +126,8 @@ pub struct Towns {
     /// Who lives where, for the board: worked out every day.
     #[serde(skip)]
     live: Table<TractId, [f32; 2]>,
+    /// Works that cannot fill their posts and ask for rooms by the gate.
+    needs: Vec<cottages::Needs>,
     /// Leases of yesterday.
     fresh: Vec<Fresh>,
     called: Vec<Called>,
@@ -400,6 +404,7 @@ impl Part for Towns {
         self.towns_day(look, &today, tray);
         self.streets_day(look, &today, tray);
         self.lofts_day(look, &today, tray);
+        self.cottages_day(look, &today, tray);
         self.villages_day(look, &today, tray);
         self.open_markets(look, &today, tray);
         self.halls_to_councils(look, tray);
@@ -434,6 +439,8 @@ impl Part for Towns {
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
+                Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
+                Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
                 Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}

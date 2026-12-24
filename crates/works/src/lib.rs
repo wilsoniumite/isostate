@@ -58,6 +58,7 @@ mod edit;
 mod ending;
 mod firm;
 mod found;
+mod rooms;
 mod given;
 mod hear;
 mod machine;
