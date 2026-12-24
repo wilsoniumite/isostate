@@ -306,8 +306,8 @@ impl Hall {
         chest
     }
 
-    /// Goes to the markets that meet today, for hands and for goods.
-    pub fn to_market(&mut self, look: &Look, tray: &mut Tray) {
+    /// Goes to the markets that meet today, for hands and for goods. `known` is what is known of who lives by which trade.
+    pub fn to_market(&mut self, look: &Look, tray: &mut Tray, known: &crate::sums::Sums) {
         let (Some(town), Some(purse)) = (self.town, self.purse) else { return };
         let today = look.day.of_week();
         if look.turn(self.key, 30, "what came in elsewhere") { self.send_home(look, tray, purse); }
@@ -347,8 +347,12 @@ impl Hall {
                 pledge: None,
             });
             // Whether it was taken shows in what is hired next week. If nobody came because there was no coin
-            // to pay him with, more of what is not there will bring nobody either.
-            if free_a_day >= worth { self.hands[i].keen += look.given(&KEENER) as f32; }
+            // to pay him with, more of what is not there will bring nobody either. Nor does it where everybody who
+            // knows the work here serves already: a school act once asked for three hundred teachers in a town
+            // that had nine, and within a year a teacher was paid like a lord, the taxes were ten times what they had been, and
+            // there were nine teachers.
+            let there = known.living_by(town, want.trade) * cost::usual_day(look.givens, look.board);
+            if free_a_day >= worth && there > has * 1.05 { self.hands[i].keen += look.given(&KEENER) as f32; }
             spoken_for += gap * worth;
         }
         let Some(store) = self.store else { return };
@@ -444,6 +448,13 @@ impl Hall {
         }
     }
 
+    /// Pounds a year of what the law asks for that is really done, and a tenth of all of it more, so that there is coin for the
+    /// next who can be hired. Whoever paid a town for three hundred teachers when it had nine would find it rich and
+    /// himself without a penny.
+    pub fn done_for_law(&self) -> f64 {
+        const MORE: f64 = 0.1;
+        self.chores.iter().map(|c| c.cost * c.paid * (c.share as f64 + MORE).min(1.0)).sum()
+    }
     pub fn share_of(&self, what: Doing) -> f64 { self.chores.iter().find(|c| c.what == what).map_or(0.0, |c| c.share as f64) }
 
     /// How much of a service stands, in sizes of its build, and how much of that is at work.

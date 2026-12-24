@@ -45,7 +45,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         let reach = reach(s, look, force);
         build::think(&mut s.hall, look, force, &reach);
     }
-    s.hall.to_market(look, tray);
+    s.hall.to_market(look, tray, &s.sums);
     s.hall.work(look, tray, &[]);
     borrow(s, look, tray);
     mint(s, look, tray);
@@ -184,7 +184,7 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let p = sums::promised(look, &s.sums, force, &s.wide);
     let grants: f64 = s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant).sum();
     let brings: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * sums::brings(look, rate * s.level)).sum();
-    let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest.max(0.0), brings * (1.0 / s.hall.comes_in() - 1.0)];
+    let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest, brings * (1.0 / s.hall.comes_in() - 1.0)];
     s.told.moved(look, tray, None, s.level, brings, parts);
     // What cannot be had at any height is not paid out: everybody it was promised to gets
     // the same share of it.

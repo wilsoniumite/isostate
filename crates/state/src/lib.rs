@@ -287,7 +287,7 @@ impl State {
             }
             if let (Ware::Loan(_), Party::State) = (look.facts.wares[t.ware], t.buyer) {
                 let rate = t.deal.and_then(|d| look.books.get_deal(d)).and_then(|d| if let Terms::Loan { rate, .. } = d.terms { Some(rate) } else { None });
-                told::borrowed(look, tray, Coin(t.amount.0), rate.unwrap_or_default(), self.to_lend > 0.0);
+                self.told.borrowed(look, tray, t.amount.to_f64(), rate.unwrap_or_default(), self.to_lend > 0.0);
                 // What was asked for in the name of the towns is not spent on clerks.
                 let theirs = t.amount.to_f64().min(self.to_lend);
                 (self.to_lend, self.for_towns, self.hall.held) = (self.to_lend - theirs, self.for_towns + theirs, self.hall.held + theirs);

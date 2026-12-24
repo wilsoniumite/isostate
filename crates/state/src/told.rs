@@ -15,11 +15,18 @@ pub(crate) type Parts = [f64; PARTS.len()];
 
 /// How the taxes or the rate stood when they were last told of, and what they were for.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Told { at: f64, on: Option<Day>, parts: Parts }
+pub(crate) struct Told {
+    at: f64,
+    on: Option<Day>,
+    parts: Parts,
+    /// Pounds borrowed since that was last told of, and the day of it.
+    owes: f64,
+    owed_on: Option<Day>,
+}
 
 impl Told {
     /// A new height that nobody needs to be told of: that of the first day.
-    pub fn first(at: f64, day: Day, parts: Parts) -> Told { Told { at, on: Some(day), parts } }
+    pub fn first(at: f64, day: Day, parts: Parts) -> Told { Told { at, on: Some(day), parts, ..Told::default() } }
 
     /// Tells that a tax or a rate has risen or fallen, if it has gone far enough. `town` is None for the government; `brings` is what it brings
     /// in a year now.
@@ -45,12 +52,20 @@ impl Told {
             because: why.map(|n| Said::new(format!("state.because.{}.{}", if up { "more" } else { "less" }, PARTS[n]))),
             weight: if town.is_some() { 0.4 } else { 1.5 },
         });
-        *self = Told { at, on: Some(look.day), parts };
+        (self.at, self.on, self.parts) = (at, Some(look.day), parts);
+    }
+
+    /// The government has borrowed today. Lenders come with small sums, week after week, so the first is told, and then all of
+    /// a quarter of a year together.
+    pub fn borrowed(&mut self, look: &Look, tray: &mut Tray, much: f64, rate: Price, for_towns: bool) {
+        self.owes += much;
+        if self.owed_on.is_some_and(|d| look.day - d < crate::sums::QUARTER) { return; }
+        self.owed_on = Some(look.day);
+        borrows(look, tray, Coin::from_f64(std::mem::take(&mut self.owes)), rate, for_towns);
     }
 }
 
-/// The government has borrowed today.
-pub(crate) fn borrowed(look: &Look, tray: &mut Tray, much: Coin, rate: Price, for_towns: bool) {
+fn borrows(look: &Look, tray: &mut Tray, much: Coin, rate: Price, for_towns: bool) {
     tray.tell(Happening {
         day: look.day,
         what: What::TreasuryShort,

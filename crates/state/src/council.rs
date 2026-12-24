@@ -167,7 +167,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         if meets { meet(s, &mut c, look, tray, force, t, look.given(&MOVES)); }
         if c.stands {
             if thinks { year(s, &mut c, look, force, t); }
-            c.hall.to_market(look, tray);
+            c.hall.to_market(look, tray, &s.sums);
             crate::deeds::week(&c.hall, look, tray);
             let roads = std::mem::take(&mut c.roads);
             c.hall.work(look, tray, &roads);
@@ -227,7 +227,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     if let Some((project, _)) = wanting { tray.call(board::Call::Halt { project, how: board::Halt::Must, why: Said::new("state.why.must") }); }
     let rest = wanting.map_or(0.0, |w| w.1);
     let kept = saving * of_wish;
-    c.grant = c.hall.of_law + of_law + law_loans + kept + rest;
+    c.grant = c.hall.done_for_law() + of_law + law_loans + kept + rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
     // loans, the poor, a chest for some months, and what it saves for.
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
@@ -235,7 +235,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
     let wants = sums::level(look, &[(c.base, 1.0)], need);
     c.rate += (wants - c.rate) * moves;
-    let parts = [0.0, c.hall.spent.of(Why::Relief), 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest.max(0.0), base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
+    let parts = [0.0, c.hall.spent.of(Why::Relief), 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
     c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;

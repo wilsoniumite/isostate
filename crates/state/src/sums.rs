@@ -57,6 +57,8 @@ pub(crate) struct TownSum { pub heads: f64, pub income: f64, pub rooms: f64, pub
 pub(crate) struct Sums {
     pub kinds: [Kind; KINDS],
     pub towns: Table<TownId, TownSum>,
+    /// Grown people of each town who live by each trade.
+    pub knows: Table<TownId, Vec<f32>>,
     /// What firms earned in a year, as far as it was above nought.
     pub earned: f64,
     /// Rent of the farmland that sells in each town, pounds a year.
@@ -100,6 +102,8 @@ impl Kind {
 
 impl Sums {
     pub fn heads(&self) -> f64 { self.kinds.iter().map(|k| k.heads).sum() }
+    /// How many grown people of a town live by a trade, at the last count.
+    pub fn living_by(&self, t: TownId, trade: TradeId) -> f64 { self.knows.get(t).and_then(|l| l.get(trade.index())).map_or(0.0, |n| *n as f64) }
     pub fn town(&self, t: TownId) -> TownSum { self.towns.get(t).copied().unwrap_or_default() }
 
     /// Puts one group's year into the count.
@@ -126,6 +130,13 @@ impl Sums {
             k.ages[i] += grown * (at(i) - more);
         }
         self.towns.grow_to(look.board.towns.len(), TownSum::default());
+        if let Some(trade) = g.trade {
+            self.knows.grow_to(look.board.towns.len(), Vec::new());
+            if let Some(list) = self.knows.get_mut(g.town) {
+                if list.len() <= trade.index() { list.resize(look.facts.trades.len().max(trade.index() + 1), 0.0); }
+                list[trade.index()] += grown as f32;
+            }
+        }
         let Some(t) = self.towns.get_mut(g.town) else { return };
         t.heads += heads;
         t.income += g.income.iter().map(|i| i.max(0.0) as f64).sum::<f64>() * heads;

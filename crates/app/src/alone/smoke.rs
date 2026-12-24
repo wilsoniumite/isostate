@@ -54,6 +54,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
     Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
     Smoke { name: "a law sends children to school, and the school finds its teachers", run: a_school },
+    Smoke { name: "a law that nobody is paid to uphold stops working, and every question has its sum", run: a_law_needs_somebody },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
     Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
@@ -843,6 +844,56 @@ fn a_school() -> Result<String, String> {
     }
     Err(format!("eight months later {:.1} in 100 children have a place; {} teachers live there, {before} did before", 100.0 * most, teach(&world)))
 }
+
+/// Where there are far too few constables the laws that hang on them stop working within some months, and come back when there are
+/// enough. On new land nobody upholds any law, and no tax and no pension is asked for or paid. And every question of law but the one
+/// that decides who decides has a sum: what one pays another gets.
+fn a_law_needs_somebody() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    // So many that nobody could hire them, and a people that forgets within weeks.
+    setup.givens.set("state::given::CONSTABLES", 500.0);
+    setup.givens.set("state::given::COURT_YEARS", 0.1);
+    let mut world = begun(&setup)?;
+    let says = |w: &World, t: TownId| w.board().effects.to(Some(t), "law.trade_open", None).unwrap_or(0.0);
+    let town = world.board().towns_alive().filter(|(id, _)| world.board().councils.get(*id).is_some_and(|c| c.stands)).max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|t| t.0).ok_or("no town has a council")?;
+    if says(&world, town) > 0.5 { return Err("on the first day anybody may learn any trade".to_string()); }
+    let mut gone = None;
+    for month in 1..=8 {
+        live(&mut world, 30, &setup)?;
+        if says(&world, town) > 0.5 { gone = Some(month); break; }
+    }
+    let gone = gone.ok_or(format!("nobody could pay so many constables, and the law stands all the same: {:.2} of them are there, and people count on {:.2}", world.board().councils[town].watch, world.board().councils[town].order))?;
+    if world.board().laws.rows().iter().all(|l| l.loose.is_empty()) { return Err("the board does not say where nobody upholds it".to_string()); }
+    let day = world.today() + 1;
+    world.day(&[Edit { day, what: EditWhat::Given { key: "state::given::CONSTABLES".to_string(), value: 0.7 }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    let mut back = None;
+    for month in 1..=8 {
+        live(&mut world, 30, &setup)?;
+        if says(&world, town) < 0.5 { back = Some(month); break; }
+    }
+    let back = back.ok_or("there are constables enough again, and nobody heeds the law")?;
+    // The sums. Those by which the treasury gives or takes nothing move coin from one to another, and the weights are heads.
+    let mut heads = [0.0f64; board::LIVINGS.len()];
+    for (_, g) in world.board().groups_alive() { heads[g.lives_on as usize] += (g.women + g.men + g.children) as f64; }
+    let (mut with, mut without) = (0, Vec::new());
+    for (id, l) in setup.facts.laws.iter() {
+        let line = &world.board().laws[id];
+        if line.would.iter().flatten().chain(&line.moves).any(|x| !x.is_finite()) { return Err(format!("the sum of the law {} is no number", l.name)); }
+        if line.moves.iter().any(|m| *m > 0.0) { with += 1 } else { without.push(l.name.as_str()) }
+    }
+    if with < setup.facts.laws.len() / 2 { return Err(format!("only {with} questions of law have a sum; none have {}", without.join(", "))); }
+
+    let setup = common()?.starting(Start::NewLand);
+    let mut new = begun(&setup)?;
+    live(&mut new, 45, &setup)?;
+    let t = &new.board().treasury;
+    if t.seat.is_some() { return Err("new land has a government after a month and a half".to_string()); }
+    let settled = new.board().towns_alive().next().map(|t| t.0).ok_or("nobody lives on new land")?;
+    if says(&new, settled) < 0.5 { return Err("on new land only those learn a trade whom its members admit".to_string()); }
+    if cost_interest(&new).is_some() { return Err("on new land the law caps interest, and there is no judge".to_string()); }
+    Ok(format!("without constables nobody heeds it after {gone} months, with them everybody after {back}; {with} questions have a sum, and none yet {}", without.join(", ")))
+}
+fn cost_interest(w: &World) -> Option<f64> { w.board().effects.to(None, "law.interest_most", None).filter(|m| *m > 0.0) }
 
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
 /// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
