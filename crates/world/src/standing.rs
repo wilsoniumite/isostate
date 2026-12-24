@@ -51,6 +51,37 @@ impl World {
         self.evening(done, tomorrow, news, true);
     }
 
+    /// What a usual month has looked like on the markets of an old country, by the plan of its first day.
+    /// Whoever reads the board tomorrow morning sees what has been sold, made, used and brought there for
+    /// as long as anybody remembers, and prices are remembered from three years of such months. What
+    /// farmers eat and burn of their own never came to market.
+    pub(crate) fn usual_months(&mut self, opening: &Opening) {
+        const WEEKS: f64 = 365.0 / 7.0;
+        let goods = self.facts.goods.len();
+        for (t, year) in opening.year.iter().enumerate() {
+            let town = TownId::new(t);
+            let heads = opening.towns.get(t).map_or(0.0, |f| (f.people + f.country_people) as f64);
+            let row = |list: &[(GoodId, f64)]| { let mut out = vec![0.0f64; goods]; for (g, n) in list { out[g.index()] += n / WEEKS; } out };
+            let (uses, makes) = (row(&year.uses), row(&year.makes));
+            let came = row(&year.comes.iter().map(|c| (c.0, c.2)).collect::<Vec<_>>());
+            let mut went = vec![0.0f64; goods];
+            for other in &opening.year { for (g, from, n) in &other.comes { if *from == town { went[g.index()] += n / WEEKS; } } }
+            // Those who have ground enough to live from.
+            let mut own = vec![0.0f64; goods];
+            for f in year.folk.iter().filter(|f| f.lives == board::LivesOn::Land && f.trade.is_none()) { for (g, n) in &f.uses { own[g.index()] += n * f.share * heads / WEEKS; } }
+            let off_the_land: Vec<bool> = { let mut out = vec![false; goods]; for (g, _) in &year.land { out[g.index()] = true; } out };
+            for g in 0..goods {
+                if uses[g] <= 0.0 && makes[g] <= 0.0 { continue; }
+                // Nobody uses what is not there.
+                let used = uses[g].min(makes[g] + came[g]);
+                let sold = (used - if off_the_land[g] { own[g].min(used) } else { 0.0 } + went[g]).max(0.0);
+                let ware = self.facts.find.good_ware[GoodId::new(g)];
+                let line = &mut self.board.wares[(town, ware)];
+                self.figures.stands_good(line, town, ware, sold, [makes[g], used, came[g], went[g]], self.day);
+            }
+        }
+    }
+
     /// Everybody has the hands in his pay that the plan gives him.
     pub(crate) fn standing_jobs(&mut self, opening: &Opening, news: &mut Vec<Happening>) {
         let mut trays: Vec<board::Tray> = (0..MANY).map(|_| board::Tray::new()).collect();

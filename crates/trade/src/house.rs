@@ -45,6 +45,8 @@ pub(crate) struct House {
     pub reckons: u8,
     /// Coin that a region begins with, put in when the purse is open.
     pub first_coin: Coin,
+    /// What lies on its shelves when a region begins, by desk: put in when each store is open.
+    pub first_stock: Vec<(u8, GoodId, Amount)>,
     /// The house it came out of, until it has got its share.
     pub from: Option<MerchantId>,
     /// Pounds that it would still borrow, by its last reckoning.
@@ -198,6 +200,7 @@ impl House {
             loans: Vec::new(),
             reckons: (key.0 % 7) as u8,
             first_coin: Coin::NONE,
+            first_stock: Vec::new(),
             from: None,
             borrows: 0.0,
             worth: 0.0,

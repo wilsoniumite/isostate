@@ -427,6 +427,7 @@ impl World {
             Parts::open(&look, opening)
         };
         self.parts = parts;
+        self.usual_months(opening);
         // From tonight on `towns` writes them itself.
         self.board.towns = Table::default();
         let mut news = Vec::new();

@@ -190,6 +190,20 @@ impl Figures {
         (cell.markets, cell.silent, cell.usual) = (THREE_YEARS, 0, m.sold.to_f64() as f32);
     }
 
+    /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
+    pub fn stands_good(&mut self, line: &mut WareLine, town: TownId, ware: WareId, sold: f64, [made, used, came, went]: [f64; 4], day: Day) {
+        let Some(price) = line.price else { return };
+        let a_month = |x: f64| Amount::from_f64(x * 30.0 / 7.0);
+        (line.sold, line.offered) = (a_month(sold), a_month(sold.max(made + came - went)));
+        (line.made, line.used, line.came, line.went) = (a_month(made), a_month(used), a_month(came), a_month(went));
+        line.met = day;
+        self.guess(town, ware, price);
+        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        (cell.markets, cell.silent, cell.usual) = (THREE_YEARS, 0, sold as f32);
+        // On the evening of the next market every figure lets go of a week of it.
+        cell.quiet = [0; MONTHLY];
+    }
+
     /// Nobody goes by any price for it after all: it is not to be had here.
     pub fn forget(&mut self, town: TownId, ware: WareId) { self.towns[town.index()].cells[ware.index()] = Default::default(); }
 
