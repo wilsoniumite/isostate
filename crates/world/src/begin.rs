@@ -25,7 +25,6 @@ use books::Books;
 use facts::{Catalogue, Ware};
 use land::Land;
 use planet::{Planet, Region};
-use rayon::prelude::*;
 use std::sync::Arc;
 use ways::Ways;
 
@@ -421,7 +420,8 @@ impl World {
         let _step = watch!("first day thought out/what all is worth");
         self.board.day = self.board.day + 1;
         let world = &*self;
-        let stair: Vec<Vec<(WareId, Price)>> = (0..STEPS).into_par_iter().map(|n| world.first_prices(here, LET_FOR * maths::pow(A_STEP, n as f64), never, fetch)).collect();
+        let rents: Vec<f64> = (0..STEPS).map(|n| LET_FOR * maths::pow(A_STEP, n as f64)).collect();
+        let stair = world.first_prices(here, &rents, never, fetch);
         let on_table = cost::eaten_at_home(&self.facts);
         let hour = self.givens.get(&cost::FIRST_WAGE);
         let mut corn: Vec<GoodId> = self.facts.crops.rows().iter().filter(|c| c.waits_years <= 0.0).filter_map(|c| c.gives.first()).map(|g| g.0).filter(|g| on_table[g.index()] > 0.0 && !never[g.index()]).collect();
@@ -515,25 +515,23 @@ impl World {
     /// Rooms, ground and loans have no price until somebody lets or lends. Their owners know
     /// what they would take, and what cannot be made with what is known has no price either.
     ///
-    /// `rent` is what a hectare of ploughland is let for in a year, in hours of common work. Where
-    /// people are many beside the good ground it is high, and everything is dear that takes much
-    /// ground: beef more than bread, and bread more than what bears well here. `never` says what is
-    /// not to be had.
+    /// There are prices for each of `rents`, for which a hectare of ploughland may be let in a year, in
+    /// hours of common work. Where people are many beside the good ground it is high, and everything is
+    /// dear that takes much ground: beef more than bread, and bread more than what bears well here.
+    /// `never` says what is not to be had.
     /// `fetch` are goods whose price is known already, in hours, because there is only so much of
     /// them.
-    fn first_prices(&self, facts: &Catalogue, rent: f64, never: &[bool], fetch: &[Option<f64>]) -> Vec<(WareId, Price)> {
+    fn first_prices(&self, facts: &Catalogue, rents: &[f64], never: &[bool], fetch: &[Option<f64>]) -> Vec<Vec<(WareId, Price)>> {
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
-        let terms = matter::Terms { learning, patience, year_hours, hectare_hours: rent };
+        let terms = matter::Terms { learning, patience, year_hours, ..matter::Terms::default() };
         let known = |idea: IdeaId| (0..self.board.known.rows()).any(|t| self.board.knows(TownId::new(t), idea));
         let set: Vec<(GoodId, f64)> = facts.goods.ids().filter_map(|g| if never[g.index()] { Some((g, f64::INFINITY)) } else { Some((g, fetch[g.index()]?)) }).collect();
-        let hours = matter::costs_beside(facts, &known, &terms, &set);
+        let costs = matter::costs_at_rents(facts, &known, &terms, rents, &set);
         let years = |t: &facts::Trade| t.school_years + t.work_years;
         let least = facts.trades.rows().iter().map(years).fold(f64::INFINITY, f64::min);
-        facts
-            .wares
-            .iter()
-            .filter_map(|(id, ware)| {
+        let prices = |hours: &Table<GoodId, Option<f64>>| {
+            let one = |(id, ware): (WareId, &Ware)| {
                 let pounds = match ware {
                     Ware::Good(good) if never[good.index()] => return Some((id, Price(0))),
                     Ware::Good(good) => hours.get(*good).copied().flatten()? * hour,
@@ -541,8 +539,10 @@ impl World {
                     Ware::Room(_) | Ware::Ground(_) | Ware::Loan(_) => return None,
                 };
                 Some((id, Price::from_f64(pounds).max(Price(1))))
-            })
-            .collect()
+            };
+            facts.wares.iter().filter_map(one).collect()
+        };
+        costs.iter().map(prices).collect()
     }
 
     /// Writes on a town's page what stands between two steps, `share` of the way from the one to
