@@ -173,6 +173,13 @@ pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     w.price.or(w.slow).or_else(cost).map(Price::to_f64)
 }
 
+/// How high a rate or a tax is really set. Where half and more of what is asked for does not come in, those who owe the rest have
+/// nothing in their purses, and a higher one asks only them: so nobody asks for more than twice what came in last year. One council,
+/// short of coin, had raised its rate forty times over in two years and had no more for it. `laid` is what it is laid on, all of it.
+pub(crate) fn bearable(look: &Look, hall: &Hall, laid: &[(f64, f64)], wants: f64) -> f64 {
+    if hall.comes_in() < 0.5 { wants.min(crate::sums::level(look, laid, 2.0 * hall.took.of(Why::Tax))) } else { wants }
+}
+
 impl Hall {
     pub fn new(who: Party, key: Key, town: TownId) -> Hall { Hall { who, key, town: Some(town), ..Hall::default() } }
 

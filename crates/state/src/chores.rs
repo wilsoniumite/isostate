@@ -35,6 +35,8 @@ pub(crate) struct Reach {
     pub streets_m: f64,
     /// Dues asked for and paid out in a year. Only the government's clerks see to those.
     pub dues: f64,
+    /// Seats in the churches of its villages, where children of the country can be taught.
+    pub seats: f64,
     /// Share of the sickness of crowds that people have learnt to keep off.
     pub know_why: f64,
 }
@@ -290,15 +292,15 @@ pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach,
 }
 
 /// A school act is in force on the day on which it is passed, and a school of bricks takes years. Until there is a desk for
-/// every child whom the law sends, they are taught where the parish has a roof and benches already: in the church, as many as
-/// sit there on a Sunday, by teachers whom everybody pays. How many that is, in sizes of a school, and what there is to do.
+/// every child whom the law sends, they are taught where the parish has a roof and benches already: in the church of the town and
+/// in those of its villages, as many as sit there on a Sunday, by teachers whom everybody pays. How many that is, in sizes of a school, and what there is to do.
 fn in_church(look: &Look, hall: &Hall, town: TownId, force: &InForce, reach: &Reach, on: i32) -> Option<(f64, Chore)> {
     let (school, church) = (Service::find("school")?, Service::find("church")?);
     let s = &SERVICES[school];
     let paid = s.paid(force);
     let build = look.facts.build(s.build)?;
     let desks = look.facts.builds[build].rooms.max(1.0);
-    let seats: f64 = hall.places.iter().filter(|p| p.service as usize == church).map(|p| p.size * look.facts.builds[p.build].rooms).sum();
+    let seats: f64 = reach.seats + hall.places.iter().filter(|p| p.service as usize == church).map(|p| p.size * look.facts.builds[p.build].rooms).sum::<f64>();
     let size = (enough(look, hall, s, force, reach) - hall.has(school)).min(seats / desks);
     if paid <= 0.0 || size <= 0.0 { return None; }
     let recipe = way_known(look, town, build)?;

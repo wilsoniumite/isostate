@@ -292,6 +292,12 @@ fn plot_want(b: &facts::Build, size: f64, within_m: f64, who: Party) -> PlotWant
     }
 }
 
+/// Seats in the churches of a town's villages.
+pub(crate) fn seats_in_villages(look: &Look, town: TownId, parish: &[(BuildId, SiteId, i16)]) -> f64 {
+    let stands = parish.iter().filter_map(|(build, site, _)| Some((&look.facts.builds[*build], look.land.sites.get(*site).filter(|s| s.gone.is_none() && s.holder == Party::Council(town))?)));
+    stands.map(|(b, s)| (s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1]) * b.rooms).sum()
+}
+
 /// Puts a finished house into the hall's care. One that nobody keeps for everybody, such as
 /// a quay, is not on the list and has no chores.
 pub(crate) fn add_place(hall: &mut Hall, look: &Look, build: BuildId, size: f64, site: SiteId, built: i16, cost: f64) {

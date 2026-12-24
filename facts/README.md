@@ -64,6 +64,7 @@ a key that stands twice.
 | a good | `cure` | for what heals and is no hour of anybody's: measures a year for each person of which there is any use, by whose hours it is given, and for how long it holds. What it does to deaths is said by the ideas |
 | a good | `smoked` | it goes up in smoke and into somebody's lungs; its dead come a generation later |
 | a trade | `killed` | killed at it in a year, of a thousand. Left out: as many as in most work |
+| a law | `upheld_by`, `without` | who has to be paid for it to be heeded (`clerks` or `watch` of a town, the `court`), and how things are where nobody is. Left out where it orders only what the government itself pays or takes |
 | a sickness | `by_water`, `by_hunger` | how far it goes by the pump, and how far it is a sickness of those who starve, 0 to 1 |
 | a trade | `study_years` | how many of its years at school are at a university |
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |

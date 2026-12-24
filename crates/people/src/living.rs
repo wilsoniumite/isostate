@@ -45,21 +45,19 @@ impl First {
 pub(crate) struct Dearer { pub a_year: f64 }
 
 impl Dearer {
-    /// Each day some towns have added up their week: how far the cost of a living has moved there in it, and how many
-    /// people live there. `all` are all people of the region, and `over` the years that people look back on.
+    /// Each town adds up its year on a day of its own, and holds it against the year before: so no harvest and no season shows in
+    /// it that is not there again the next year. `towns` are those whose year is over today, with how far the cost of a living
+    /// has moved and how many people live there; `all` are all people of the region, and `over` the years that people look back on.
     pub fn day(&mut self, towns: impl Iterator<Item = (f64, f64)>, all: f64, over: f64) {
         if all <= 0.0 { return; }
-        let moved: f64 = towns.map(|(moved, people)| moved * people / all).sum();
-        let years = over.max(1.0) * calendar::DAYS_IN_YEAR as f64;
-        // What has moved since yesterday is a year's part of what the year will come to.
-        self.a_year += (moved * calendar::DAYS_IN_YEAR as f64 - self.a_year) / years;
+        for (moved, people) in towns { self.a_year += (moved - self.a_year) * people / all / over.max(1.0); }
     }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Living {
-    /// How far the logarithm moved in the last week.
-    moved: f64,
+    /// How far the logarithm moved from the year before last to the last one, if that was added up this week.
+    moved: Option<f64>,
     /// The logarithm of pounds a year for one unit, now and at the last link.
     ln: f64,
     ln_linked: f64,
@@ -108,8 +106,7 @@ impl Living {
     /// each want pounds for a unit and its part of all spending.
     pub fn week(&mut self, day: Day, bare: f64, now: &[(f64, f64)]) {
         self.wants.resize(now.len(), Link::default());
-        let before = self.ln;
-        self.moved = 0.0;
+        self.moved = None;
         for (w, &(price, part)) in self.wants.iter_mut().zip(now) { w.week(price, part); }
         let Some(linked) = self.linked else {
             if bare > 0.0 {
@@ -127,16 +124,16 @@ impl Living {
         for (w, &(price, part)) in self.wants.iter_mut().zip(now).filter(|(w, now)| w.price <= 0.0 && now.0 > 0.0) { (w.price, w.part) = (price, part); }
         if day.years_since(linked) >= 1.0 {
             // What the year cost as a whole, held against the year before.
-            self.ln_linked += self.wants.iter().filter(|w| w.had > 0.0).map(|w| w.moves(maths::exp(w.ln_mean), w.part_mean)).sum::<f64>();
+            let moved = self.wants.iter().filter(|w| w.had > 0.0).map(|w| w.moves(maths::exp(w.ln_mean), w.part_mean)).sum::<f64>();
+            self.ln_linked += moved;
+            self.moved = Some(moved);
             self.linked = Some(day);
             self.link();
         }
         self.ln = self.ln_linked + self.wants.iter().zip(now).map(|(w, now)| w.moves(w.last, now.1)).sum::<f64>();
-        self.moved = self.ln - before;
     }
-    /// How far the cost of a living has moved in the week that was added up last. While the first year is only being
-    /// found out it has not.
-    pub fn moved(&self) -> f64 { self.moved }
+    /// How far the cost of a living moved from one year to the next, in the week in which that is added up.
+    pub fn moved(&self) -> Option<f64> { self.moved }
 
     /// The year that is over is what the next one is held against. What was not to be had in all of it stays
     /// as it was.

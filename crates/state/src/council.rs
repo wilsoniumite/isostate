@@ -138,6 +138,7 @@ fn reach(s: &State, look: &Look, t: TownId, c: &Council, force: &InForce) -> Rea
         cars: c.cars,
         streets_m: c.streets_m,
         dues: 0.0,
+        seats: if force.school_paid > 0.0 { build::seats_in_villages(look, t, &s.parish) } else { 0.0 },
         know_why: 1.0 - learnt,
     }
 }
@@ -233,7 +234,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
     let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
     let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
-    let wants = sums::level(look, &[(c.base, 1.0)], need);
+    let wants = hall::bearable(look, &c.hall, &[(base_of(s, look, t), 1.0)], sums::level(look, &[(c.base, 1.0)], need));
     c.rate += (wants - c.rate) * moves;
     let parts = [0.0, c.hall.spent.of(Why::Relief), 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
     c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);

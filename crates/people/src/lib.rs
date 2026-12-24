@@ -469,9 +469,9 @@ impl Part for People {
             }
             face.alive &= !town.gone;
         }
-        // Every town adds up its week on a day of its own, and `touched` is that day.
+        // Every town adds up its week on a day of its own, and `touched` is that day. Once a year that is the week of its link.
         let all: f64 = self.faces.iter().filter(|f| f.alive).map(|f| f.people).sum();
-        self.dearer.day(self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone && t.touched == look.day).map(|(t, f)| (t.living.moved(), f.people)), all, look.given(&given::LOOKS_BACK));
+        self.dearer.day(self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone && t.touched == look.day).filter_map(|(t, f)| Some((t.living.moved()?, f.people))), all, look.given(&given::LOOKS_BACK));
         self.first.day(look.day, self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone).map(|(t, f)| (t.line.real_wage as f64, f.people)));
     }
 
