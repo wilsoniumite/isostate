@@ -9,6 +9,7 @@
 //! that falls or is spread where the beasts stand.
 
 use crate::Fields;
+use crate::account::Way;
 use crate::given::*;
 use crate::grow::{Side, TownDay};
 use crate::held::{self, Small};
@@ -222,6 +223,9 @@ pub struct TownFarm {
     /// How the farms stand in trade, and what they have to find within the month for what they had on trust.
     pub trust: board::TrustLine,
     pub bound: f32,
+    /// What has come and gone outside the books since the world was last begun or read ([`crate::account`]).
+    #[serde(skip)]
+    pub account: crate::account::Account,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -328,7 +332,7 @@ impl TownFarm {
 }
 
 /// Goods to be entered in the books together.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Load(pub Vec<(GoodId, f32)>);
 impl Load {
     pub fn add(&mut self, good: GoodId, n: f32) {
@@ -482,6 +486,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             if wants > 1.0 { tf.kept += (done / wants - tf.kept) / look.given(&CARE_DAYS) as f32; }
             tf.idle = if whole > 0.0 { left[0] / whole } else { 0.0 };
             for (g, n) in &used.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
+            tf.account.took(lay, Way::Teams, &Load::default(), &used);
             let takes = used.whole();
             if !takes.is_empty() {
                 out.book(Party::Farms(TownId(t as u32)), TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
@@ -526,6 +531,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         tf.ricks[c] += d.reaped[c];
+        for (k, n) in &crop.gives { tf.account.add(Way::Reaped, *k as usize, d.reaped[c] * n); }
         if tf.ricks[c] <= 0.0 { continue; }
         let hours_t = crop.hours[THRESHING] / crop.yields.max(1e-6);
         let done = if hours_t > 0.0 {
@@ -546,6 +552,9 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
 
     let mut eaten = Load::default();
     crate::seed::rations(look, lay, tf, store, &d, &mut eaten);
+    tf.account.took(lay, Way::SownStore, &Load::default(), &eaten);
+    let threshed = comes.clone();
+    let mut before = eaten.clone();
     // Feeding. The cheapest first, by what a dry tonne would fetch. Not of the seed.
     let serve = |tf: &TownFarm, list: &[(u16, f32)], wanted: f32, eaten: &mut Load| -> f32 {
         if wanted <= 1e-6 { return 1.0; }
@@ -573,12 +582,15 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         eaten.add(good, takes);
         slops += takes * dry;
     }
+    tf.account.took(lay, Way::Slops, &before, &eaten);
+    before = eaten.clone();
     let there = tf.slops + slops;
     let of_it = there.min(d.corn);
     tf.slops = there - of_it;
     let fed = if d.corn > 0.0 { of_it / d.corn } else { 0.0 };
     let hay = serve(tf, &lay.rough, d.hay, &mut eaten);
     let corn = fed + (1.0 - fed) * serve(tf, &lay.corn, d.corn * (1.0 - fed), &mut eaten);
+    tf.account.took(lay, Way::Fed, &before, &eaten);
     // What the barn gave today is what they have in them tomorrow.
     tf.fed = [hay, corn];
 
@@ -654,9 +666,14 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.backlog = (tf.backlog - done).max(0.0);
     }
 
+    for (k, (n, t)) in comes.iter().zip(&threshed).enumerate() { tf.account.add(Way::Herds, k, n - t); }
+    before = eaten.clone();
+    let fresh = comes.clone();
     // Milk does not wait for a cart that comes on Friday.
     let hours = crate::dairy::churn(look, lay, tf, store, &mut comes, &mut eaten);
     if hours > 0.0 { work(tf, BEASTS, hours, 0.0); }
+    tf.account.took(lay, Way::Churned, &before, &eaten);
+    for (k, (n, t)) in comes.iter().zip(&fresh).enumerate() { tf.account.add(Way::MadeUp, k, n - t); }
 
     // A year is forgotten bit by bit.
     for l in &mut tf.went { *l = l.map(|x| x * (1.0 - 1.0 / year)); }

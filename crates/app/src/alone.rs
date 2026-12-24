@@ -13,6 +13,7 @@ mod earlier;
 mod edits;
 mod figures;
 mod follow;
+mod food;
 mod founding;
 mod harvests;
 mod landscapes;
@@ -64,6 +65,7 @@ static COMMANDS: &[Command] = &[
     morning::MORNING,
     purse::PURSE,
     follow::FOLLOW,
+    food::FOOD,
     founding::FOUNDING,
     harvests::HARVESTS,
     same::SAME,
