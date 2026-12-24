@@ -35,8 +35,8 @@ Early, and open about it. A planet forms before your eyes, a region opens within
 towns, land, houses, markets, works, banks, laws and ways are all there to be looked into. What is
 not right yet:
 
-- **The country shrinks,** by about a fifth in the first twelve years, and half of the hands have no
-  work. No number has been fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
+- **The country shrinks,** by a fifth in the first twelve years and two fifths in seventeen, and half
+  of the hands have no work. So the first decades are the ones to play now. No number has been fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
 - **Nobody has played through to the later centuries yet.** Railways, current and motorways are
   written and were looked at one by one.
 - **It is slow.** A year of a whole region takes about a minute at full speed, and one of a smaller

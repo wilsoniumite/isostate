@@ -20,8 +20,8 @@ It is early, and there is much to look at and much that is not right yet. Both a
 
 ## What is not finished
 
-- **The country shrinks.** In a trial of twelve years a region lost a fifth of its people. Some go hungry who have no ground and no wage, too few children are born, and about half of the hands have no work. In the first half year some towns lose a good part of their people to the land around them. This is what is being worked on now.
-- **Nobody has played through to the later centuries yet.** Railways, gas, current and motorways are in the game and were looked at one by one. What a whole history makes of them, you may be the first to see.
+- **The country shrinks.** In a trial a region lost a fifth of its people in twelve years and two fifths in seventeen. So the first decades are the ones to play now, and three hundred years are not to be had yet. Some go hungry who have no ground and no wage, too few children are born, and about half of the hands have no work. In the first half year some towns lose a good part of their people to the land around them. This is what is being worked on now.
+- **Nobody has played through to the later centuries yet.** Railways, gas, current and motorways are in the game and were looked at one by one, not as a whole history brings them about.
 - **It is slow.** At full speed a year of a whole region takes about a minute. Make the region smaller before you start (Narrower, Shorter), and it passes several times faster.
 - **A planet takes one to three minutes to make,** the first time only. After that it opens at once, and a country begins in half a minute to a minute.
 - **A game opens only in the version that saved it.** That will stay so for a while, so do not grow too fond of a town.
