@@ -320,8 +320,11 @@ What each mender said of their own work, before anything had been run. Check in 
 * A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
   one by itself: from 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
   saved for the school first that the law asks for. The rules have run by hand (smoke test).
-* Buses are not drawn in the streets. A car park is wanted by the number of cars that homes own: in 1970, in the small region of
-  planet 7, that was less than one in the whole country (people start without any, and none is for sale), so none is laid.
+* Buses are not drawn in the streets.
+* **Nobody has a car, in any year.** Homes of 1970 and of 2000 (small region of planet 7) open with more than one bicycle a
+  head and not one car among 129,000 people. Only the car that is built one by one has a price on the first day, 53 pounds;
+  the one from the line and the modern one have none, though both are known. So councils, who lay a car park by the cars that their
+  people own, lay none.
 * A town's bus lines come and go with the month in which they are counted, and nobody mourns them.
 * Boats that do not go out keep their hands for as long as they are hired, and pay them for nothing.
 
