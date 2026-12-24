@@ -279,11 +279,11 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     }
     for (who, tag, share) in ran {
         let Some(n) = place_of(groups, *who) else { continue };
-        let Some(bench) = &mut groups[n].bench else { continue };
-        let Some(step) = bench.steps.get_mut((*tag - TAG_MAKE) as usize) else { continue };
+        let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) else { continue };
+        let Some(step) = bench.steps.get_mut(at) else { continue };
         let runs = std::mem::take(&mut step.pending) * share;
         // Only what the first step makes is for sale; the rest goes into it.
-        if *tag == TAG_MAKE {
+        if at == 0 {
             for (good, much) in &step.gives {
                 if let Some(o) = bench.outs.iter_mut().find(|o| o.good == *good) {
                     o.stock += Amount::from_f64(much * runs * 0.999);
@@ -294,7 +294,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     for (who, tag, tonnes) in found {
         let Some(n) = place_of(groups, *who) else { continue };
         let Some(store) = groups[n].store else { continue };
-        let Some(step) = groups[n].bench.as_mut().and_then(|b| b.steps.get_mut((*tag - TAG_MAKE) as usize)) else { continue };
+        let Some(step) = making::step_of(&mut groups[n].benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
         let Some(dig) = step.digs else { continue };
         step.pending = tonnes / step.tonnes.max(1e-12);
         if *tonnes <= 0.0 { continue; }
@@ -318,7 +318,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 let Party::Group(g) = who else { continue };
                 let Some(at) = place_of(groups, g) else { continue };
                 // Whoever has dug it went to town with it himself, and his hours are in its price.
-                if who == t.seller && groups[at].bench.as_ref().is_some_and(|b| b.digs(good)) { continue; }
+                if who == t.seller && groups[at].benches.iter().any(|b| b.digs(good)) { continue; }
                 groups[at].carried_t += tonnes as f32;
             }
             if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
@@ -365,11 +365,13 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     }
                 }
                 Ware::Good(good) => {
-                    g.week.sold += t.coin;
-                    let Some(bench) = &mut g.bench else { continue };
+                    // Two benches may have some of it. Whichever has most has sold it.
+                    let has = |b: &making::Bench| b.outs.iter().find(|o| o.good == good).map_or(Amount(-1), |o| o.stock);
+                    let Some(bench) = g.benches.iter_mut().max_by_key(|b| has(b)) else { continue };
                     if let Some(o) = bench.outs.iter_mut().find(|o| o.good == good) {
                         o.stock = (o.stock - t.amount).at_least_none();
                         o.sold += t.amount;
+                        bench.took += t.coin;
                     }
                     if bench.trial && bench.steps.first().is_some_and(|s| s.gives[0].0 == good) {
                         bench.trial = false;
@@ -390,7 +392,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let good = kit.goods[h].good;
         let bought = basket.iter().map(|x| x.2).sum::<Amount>().to_f64();
         let there = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
-        let kept = g.bench.as_ref().map_or(0.0, |b| b.keeps_fresh(good, there - bought, bought));
+        let kept = g.benches.iter().map(|b| b.keeps_fresh(good, there - bought, bought)).sum::<f64>().min(bought);
         let eaten = Amount::from_f64(bought - kept);
         enjoy(kit, g, h, eaten.to_f64(), shelf.beyond_walking(kit, h));
         if let Some(store) = g.store.filter(|_| eaten.is_some()) {

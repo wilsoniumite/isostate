@@ -178,6 +178,7 @@ impl Folk {
             if (over - 1.0).abs() < 0.005 { break; }
             spend *= over.clamp(0.5, 2.0);
         }
+        out.rest = town.times.rest * maths::exp(-g.ln_worth);
         out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
     }
@@ -266,6 +267,16 @@ impl Households for Folk {
         let g = self.crowd(&ctx, &self.towns[town.index()], lives, trade, school);
         let each = cost::WORK_DAYS / g.heads().max(1) as f64;
         HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each, house: g.able.house as f64 * each }
+    }
+    fn offers(&self, look: &Look, hours: HandHours, pays: [f64; 3], rest: f64) -> HandHours {
+        // As busy as rest lets them be, and no more: the less of it is left the more an hour of it is worth
+        // ([`crate::hours::rest`]). The best paid hours first.
+        let all = hours.own + hours.other + hours.kitchen;
+        let busy = |pays: f64| if rest > 0.0 { maths::pow((pays / rest).max(0.0), 1.0 / look.given(&REST_BENDS)).min(1.0) * all } else { all };
+        let own = hours.own.min(busy(pays[0]));
+        let other = hours.other.min((busy(pays[1]) - own).max(0.0));
+        let kitchen = hours.kitchen.min((busy(pays[2]) - own - other).max(0.0));
+        HandHours { own, other, kitchen, house: hours.house }
     }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
     fn farmers(&self, look: &Look) -> f64 {

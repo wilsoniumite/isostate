@@ -64,7 +64,7 @@ impl Group {
     /// Hours of a working day that nobody has a use for, neither for hire nor at home.
     pub fn idle(&self) -> f64 {
         let [own, other] = self.free();
-        let bench = self.bench.as_ref().map_or(0.0, |b| b.hours) / books::WORKING_DAYS as f64;
+        let bench = self.at_benches() / books::WORKING_DAYS as f64;
         let [at_home, out] = self.on_ground();
         let bench = (bench - (self.able.kitchen as f64 - at_home)).max(0.0);
         ((own + other) as f64 - out - bench).max(0.0)
@@ -132,7 +132,7 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
     for &(good, amount) in &ctx.look.books.store(store).goods {
         let Some(k) = ctx.kit.place(good).map(|k| &ctx.kit.goods[k]).filter(|k| k.lasts <= 0.0 && !k.fresh) else { continue };
         let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
-        let benched = g.bench.as_ref().map_or(0.0, |b| b.holds(good, amount.to_f64()));
+        let benched = g.benched(good, amount.to_f64());
         there += (amount.to_f64() - benched).max(0.0) * much;
     }
     let a_day = (g.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
@@ -197,7 +197,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
             if !town.shelf.meets_today(ctx, ware) { continue; }
             let there = amount.to_f64();
-            let there = there - g.bench.as_ref().map_or(0.0, |b| b.holds(good, there));
+            let there = there - g.benched(good, there);
             let k = ctx.kit.place(good).map(|h| &ctx.kit.goods[h]);
             let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
@@ -234,6 +234,6 @@ fn in_all(ctx: &Ctx, g: &Group, store: StoreId) -> f64 {
         let k = &ctx.kit.goods[ctx.kit.place(good)?];
         if k.fresh || k.lasts > 0.0 { return None; }
         let (_, much) = k.serves.iter().find(|s| Some(s.0) == ctx.kit.food)?;
-        Some((n.to_f64() - g.bench.as_ref().map_or(0.0, |b| b.holds(good, n.to_f64()))).max(0.0) * much)
+        Some((n.to_f64() - g.benched(good, n.to_f64())).max(0.0) * much)
     }).sum()
 }

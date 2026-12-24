@@ -159,8 +159,6 @@ pub(crate) struct Held {
 pub(crate) struct Week {
     /// By where it came from, in the order of the board's `income`.
     pub came: [Coin; 5],
-    /// Coin for things made at the bench, also what the family bought of itself.
-    pub sold: Coin,
     pub rent: Coin,
     /// Taxes, and help for kin.
     pub gave: Coin,
@@ -171,7 +169,6 @@ impl Week {
         for (mine, theirs) in self.came.iter_mut().zip(other.came) {
             *mine += theirs;
         }
-        self.sold += other.sold;
         self.rent += other.rent;
         self.gave += other.gave;
     }
@@ -294,7 +291,7 @@ pub(crate) struct Group {
     pub idle_weeks: f32,
     /// The town to which some of them mean to go for work ([`crate::season`]).
     pub away: Option<crate::season::Away>,
-    pub bench: Option<Bench>,
+    pub benches: Vec<Bench>,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
     /// What it does on ground of its own, and has from there.
@@ -406,7 +403,7 @@ impl Group {
             hers: None,
             idle_weeks: 0.0,
             away: None,
-            bench: None,
+            benches: Vec::new(),
             bench_hour: 0.0,
             own: Own::default(),
             spared: 0.0,
@@ -484,6 +481,10 @@ impl Group {
     pub fn unearned(&self) -> f64 {
         (self.income[RENTS] + self.income[SHARES] + self.income[RELIEF]) as f64
     }
+    /// Hours a week that went into its benches lately.
+    pub fn at_benches(&self) -> f64 { self.benches.iter().map(|b| b.hours).sum() }
+    /// How much of a good in the store belongs to the benches and not to the kitchen.
+    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().map(|b| b.holds(good, there)).sum::<f64>().min(there) }
     /// Hours a day under promises, in its own trade and in others.
     pub fn at_work(&self) -> [f32; 2] {
         let mut sums = [0.0; 2];

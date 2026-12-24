@@ -132,12 +132,11 @@ pub(crate) fn accounts(ctx: &Ctx, g: &mut Group) {
     }
     Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS, slow);
     Group::glide(&mut g.rent, week.rent.to_f64() * WEEKS, slow);
-    if let Some(b) = &mut g.bench {
-        b.weigh(week.sold);
-        Group::glide(&mut g.bench_hour, b.an_hour(), slow);
-    } else {
-        g.bench_hour *= (1.0 - 1.0 / slow) as f32;
-    }
+    // What an hour at its benches has brought, by the hours that went into each.
+    g.benches.iter_mut().for_each(|b| b.weigh());
+    let hours: f64 = g.at_benches();
+    let brings = if hours > 0.5 { g.benches.iter().map(|b| b.an_hour() * b.hours).sum::<f64>() / hours } else { 0.0 };
+    Group::glide(&mut g.bench_hour, brings, slow);
 }
 
 /// How many grown people would want as much as this group does, want by want. Counted anew

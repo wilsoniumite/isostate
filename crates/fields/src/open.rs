@@ -191,7 +191,8 @@ impl Country {
     /// The goods of the land of which there is as much as the ground bears for them, and which are as dear as
     /// makes that enough: all that beasts give, living and killed, and what comes beside corn; hay, and
     /// what grows on trees. The more they fetch the more ground goes to them ([`choose::lies`]). Corn is
-    /// not among them, for one rent holds for all of it, nor beasts themselves, which cost their keep.
+    /// not among them, for one rent holds for all of it, nor beasts themselves, which cost their keep or what
+    /// they are killed for ([`Country::killed_for`]).
     pub fn by_the_ground(&self) -> Vec<GoodId> {
         let lay = &self.f.lay;
         let sown = |k: u16| lay.crops.iter().any(|c| c.cover == PLOUGH && c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k);
@@ -199,6 +200,21 @@ impl Country {
         let mut out: Vec<GoodId> = comes.filter(|k| !sown(*k)).map(|k| lay.goods[k as usize]).collect();
         out.sort_unstable();
         out.dedup();
+        out
+    }
+
+    /// What a grown beast of each kind is worth to whoever kills it, when a measure of everything is worth so much
+    /// and an hour of work `hour`. For less nobody parts with one, whatever it cost to bring it up: a cow whose
+    /// meat and hide came to five times her price emptied the looms into the shambles.
+    pub fn killed_for(&self, look: &Look, worth: &dyn Fn(GoodId) -> f64, hour: f64) -> Vec<(GoodId, f64)> {
+        let lay = &self.f.lay;
+        let mut out: Vec<(GoodId, f64)> = Vec::new();
+        for h in lay.herds.iter().filter(|h| !h.killed.is_empty()) {
+            let all: f64 = h.killed.iter().map(|(k, n)| *n as f64 * worth(lay.goods[*k as usize])).sum::<f64>() - h.weight as f64 * look.given(&KILL_HOURS) * hour;
+            let good = lay.goods[h.good as usize];
+            match out.iter_mut().find(|o| o.0 == good) { Some(o) => o.1 = o.1.max(all), None => out.push((good, all)) }
+        }
+        out.retain(|o| o.1 > 0.0);
         out
     }
 

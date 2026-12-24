@@ -134,11 +134,21 @@ fn hands(world: &World, heads: &[f64]) {
     }
     // As it is.
     let mut now: BTreeMap<&str, f64> = BTreeMap::new();
+    // At which benches they sit, and what those lack.
+    let mut benches: BTreeMap<String, [f64; 3]> = BTreeMap::new();
+    let mut lacks: BTreeMap<String, f64> = BTreeMap::new();
     let mut put = |what: &'static str, n: f64| *now.entry(what).or_default() += n * days / people;
     for (id, _) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
         let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
         let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
         put("ground of their own", of("own.hours"));
+        for (k, x) in &has {
+            if let Some(good) = k.strip_prefix("bench.at.") {
+                let row = benches.entry(good.to_string()).or_default();
+                (row[1], row[2]) = (row[1] + x * 52.1 / people, row[2] + of("bench.spare") * 52.1 / people);
+            }
+            if let Some(both) = k.strip_prefix("bench.lacks.") { *lacks.entry(both.replace('.', " for ")).or_default() += x * of("bench.spare") * 52.1 / people; }
+        }
         let week = books::WORKING_DAYS as f64;
         let (bench, ground) = (of("bench.hours") / week, of("own.hours"));
         let free = of("free.own") + of("free.other") + of("kitchen") - ground;
@@ -149,6 +159,14 @@ fn hands(world: &World, heads: &[f64]) {
         if let books::Terms::Job { hours_a_day, .. } = d.terms { put(if matches!(d.from, Party::Farms(_)) { "hired by farms" } else { "hired by others" }, hours_a_day.to_f64()); }
     }
     println!("  hours of a head and year, plan>now: {}", plan.iter().map(|(k, n)| format!("{k} {n:.0}>{:.0}", now.get(k).copied().unwrap_or(0.0))).collect::<Vec<_>>().join("; "));
+    let facts = world.facts();
+    for y in years { for w in y.work.iter().filter(|w| w.place == WorkPlace::Home) { benches.entry(facts.goods[facts.recipes[w.recipe].main()].name.clone()).or_default()[0] += w.runs * w.hours.iter().map(|h| h.1).sum::<f64>() / people; } }
+    let mut list: Vec<_> = benches.into_iter().collect();
+    list.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(&b.0)));
+    println!("  at the bench, hours a head and year, plan>now of hours that those who sit there have: {}", list.iter().take(32).map(|(k, [a, b, c])| format!("{k} {a:.1}>{b:.1} of {c:.0}")).collect::<Vec<_>>().join("; "));
+    let mut lacks: Vec<_> = lacks.into_iter().collect();
+    lacks.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    println!("  held up for want of stuff, hours a head and year: {}", lacks.iter().take(16).map(|(k, x)| format!("{k} {x:.1}")).collect::<Vec<_>>().join("; "));
     // What is done on the land with them, by hands and teams.
     let mut jobs: BTreeMap<String, [f64; 2]> = BTreeMap::new();
     let mut clears = 0.0;

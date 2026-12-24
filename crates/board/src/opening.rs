@@ -185,12 +185,17 @@ pub struct Basket {
     /// Pounds a year for all of it, and what of that is rent.
     pub costs: f64,
     pub rent: f64,
+    /// Pounds that an hour of rest is worth to somebody who has so much, if he is at work all the year.
+    pub rest: f64,
 }
 
 /// The households of a country that nobody has moved into yet, for whoever plans it. `people`
 /// answers by the rules its groups will live by.
 pub trait Households: Sync {
     fn hours(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64) -> HandHours;
+    /// Of those hours, the ones that they give for so much an hour in their own trade, in work that anybody can
+    /// do and at home, when an hour of rest is worth so much to them ([`Basket::rest`]).
+    fn offers(&self, look: &crate::Look, hours: HandHours, pays: [f64; 3], rest: f64) -> HandHours;
     /// With so many pounds a year, at the prices on the board.
     fn basket(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket;
     /// Of those who live from the land, the part that has ground enough to live from. The others hire

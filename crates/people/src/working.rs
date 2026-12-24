@@ -70,7 +70,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         let bears = ctx.given(&BEARS);
         // The bench at home is a reason to leave only where it could do with more hours. What an
         // hour there has brought says nothing of the next one while hands stand idle beside it.
-        let home = if g.bench.as_ref().is_some_and(|b| !b.steps.is_empty()) && at_bench(g).1 { g.bench_hour as f64 * (1.0 - bears) } else { 0.0 };
+        let home = if at_bench(g).1 { g.bench_hour as f64 * (1.0 - bears) } else { 0.0 };
         // And so does a field of one's own that is not half reaped.
         let home = home.max(g.own.misses as f64 * (1.0 - bears));
         if now.short > 0.0 && (j.wage as f64) < now.hour * (1.0 - bears) && ctx.luck(g.key, "leave a job").happens(ctx.given(&LEAVES_JOB)) {
@@ -115,11 +115,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// whether the bench takes all it is given. The hours between children and meals go there
 /// first, since nobody pays for those.
 pub(crate) fn at_bench(g: &Group) -> (f64, bool) {
-    let Some(b) = &g.bench else { return (0.0, false) };
+    let hours = g.at_benches();
+    if hours <= 0.0 { return (0.0, false); }
     let [own, other] = g.free();
     // What one's own ground wants comes first: a bench can wait for a wet day.
     let [at_home, out] = g.on_ground();
-    let (free, kitchen, bench) = ((own + other) as f64 - out, g.able.kitchen as f64 - at_home, b.hours / books::WORKING_DAYS as f64);
+    let (free, kitchen, bench) = ((own + other) as f64 - out, g.able.kitchen as f64 - at_home, hours / books::WORKING_DAYS as f64);
     ((bench - kitchen).clamp(0.0, free), bench > 0.9 * (free + kitchen))
 }
 
@@ -238,11 +239,9 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
                 now[t.index()].learners += (k.n[0] + k.n[1]) as f64 * day;
             }
         }
-        if let Some(b) = &g.bench
-            && let Some(t) = b.trade
-        {
+        for b in &g.benches {
             // Hours at one's own bench are a place in the trade like any other.
-            now[t.index()].jobs += b.hours as f64 / 6.0;
+            if let Some(t) = b.trade { now[t.index()].jobs += b.hours / books::WORKING_DAYS as f64; }
         }
         // And so are those on one's own ground.
         if let Some(t) = kit.field {

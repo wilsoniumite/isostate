@@ -48,12 +48,11 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             if g.ln_worth == 0.0 {
                 continue;
             }
-            let benched = |have: f64| g.bench.as_ref().map_or(0.0, |b| b.holds(k.good, have));
             let have = if k.fresh {
                 0.0
             } else {
                 let there = books.has(store, k.good).to_f64();
-                (there - benched(there)).max(0.0)
+                (there - g.benched(k.good, there)).max(0.0)
             };
             let take = wanted(ctx, town, g, h, &steps, have, round);
             if take[3] <= 0.0 {

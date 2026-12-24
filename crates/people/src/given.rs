@@ -195,6 +195,8 @@ base::givens! { pub GIVENS:
     HOME_HOUR = 0.6, "ratio", Chosen, "a guess: hours between meals, in one's own house";
     /// Weeks between two looks at other work for the bench.
     BENCH_WEEKS = 13.0, "weeks", Chosen, "a guess: a few times a year";
+    /// Of those of a group who sit at one bench and hear of something better, the part that goes there at once.
+    LEAVE_A_BENCH = 0.25, "share", Chosen, "a guess: neighbours follow each other within a year or two and not in a week";
     /// How often somebody who looks for work for the bench tries a thing nobody here sells.
     TRIES = 0.06, "share", Chosen, "a guess: some town tries most things within a few years";
     /// The part of the spare hours that goes into a first lot.

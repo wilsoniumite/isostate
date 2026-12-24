@@ -72,6 +72,9 @@ struct Living {
     school: f64,
     share: f64,
     hours: HandHours,
+    /// Pounds that an hour of rest is worth to them, and what they have for hire and for the bench by that.
+    rest: f64,
+    offers: HandHours,
     spent: SpentHours,
     income: [f64; 3],
     /// Hours a year of servants that a head of them keeps.
@@ -137,7 +140,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), rest: 0.0, offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -339,6 +342,7 @@ impl<'a> Plan<'a> {
                     if w.trade.is_none() { w.income[2] = each * rich(look, w.lives); }
                     let (basket, keeps) = lives_on(look, asks, id, w);
                     w.keeps = keeps;
+                    w.rest = basket.rest;
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.trade.is_none() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {
@@ -605,7 +609,6 @@ impl<'a> Plan<'a> {
     /// hands are short.
     fn share_out(&mut self, hours: &[[Vec<f64>; 2]]) -> Vec<f64> {
         let (asks, look) = (self.asks, self.look);
-        let home = asks.folk.home_hour(look);
         let common = self.common.map_or(look.given(&FIRST_WAGE), |c| self.wages[c.index()]);
         let trades = look.facts.trades.len();
         let mut sums = Vec::with_capacity(self.towns());
@@ -614,16 +617,23 @@ impl<'a> Plan<'a> {
             let folk = &mut self.y.folk[t];
             let [hire, bench] = &hours[t];
             // Hours between meals, of all households: at the wheel, the loom, the wash tub. Those of
-            // other trades take longer over it.
-            let kitchens: f64 = folk.iter().map(|w| w.share * w.hours.kitchen).sum::<f64>() * n;
+            // other trades take longer over it, and have so much less for an hour.
             let could: f64 = (0..trades).filter_map(|k| Some(bench[k] * asks.folk.slowness(TradeId::new(k))?)).sum();
+            let paid: f64 = (0..trades).filter(|k| asks.folk.slowness(TradeId::new(*k)).is_some()).map(|k| bench[k] * self.wages[k]).sum();
+            let home = if could > 0.0 { paid / could } else { common };
+            // Nobody lifts a hand for less than his rest is worth to him, and whoever lives from what he owns
+            // does nothing for such pay.
+            for w in folk.iter_mut() {
+                w.offers = w.trade.map_or(HandHours { house: w.hours.house, ..HandHours::default() }, |k| asks.folk.offers(look, w.hours, [self.wages[k.index()], common, home], w.rest));
+            }
+            let kitchens: f64 = folk.iter().map(|w| w.share * w.offers.kitchen).sum::<f64>() * n;
             let taken = if could > 0.0 { (kitchens / could).min(1.0) } else { 0.0 };
             let busy = (could / kitchens.max(1e-9)).min(1.0);
             let own_bench: Vec<f64> = (0..trades).map(|k| bench[k] * if asks.folk.slowness(TradeId::new(k)).is_some() { 1.0 - taken } else { 1.0 }).collect();
             // Work that anybody can take up is done by sons and by those who find no place in their
             // trade, before anybody lives by it.
             let quick: f64 = (0..trades).filter(|k| asks.folk.quick(TradeId::new(*k))).map(|k| hire[k] + own_bench[k]).sum();
-            let others: f64 = folk.iter().map(|w| w.share * w.hours.other).sum::<f64>() * n;
+            let others: f64 = folk.iter().map(|w| w.share * w.offers.other).sum::<f64>() * n;
             let by_others = if quick > 0.0 { (others / quick).min(0.9) } else { 0.0 };
             let called = if others > 0.0 { (quick * by_others / others).min(1.0) } else { 0.0 };
             let mut sum = 0.0;
@@ -633,7 +643,7 @@ impl<'a> Plan<'a> {
                     continue;
                 };
                 let wants = (hire[k.index()] + own_bench[k.index()]) * if asks.folk.quick(k) { 1.0 - by_others } else { 1.0 };
-                let share = if w.hours.own > 0.0 { wants / w.hours.own / n } else { 0.0 };
+                let share = if w.offers.own > 0.0 { wants / w.offers.own / n } else { 0.0 };
                 w.share = share;
                 sum += share;
             }
@@ -649,9 +659,10 @@ impl<'a> Plan<'a> {
                 if let Some(w) = folk.iter_mut().find(|w| w.trade.is_some() && w.trade == trade) { w.share += over * part; }
             }
             for w in folk.iter_mut() {
-                let h = w.hours;
-                let mut out = SpentHours { house: h.house, bench: h.kitchen * busy, hire: h.other * called, ..SpentHours::default() };
-                let mut income = [h.other * called * common, h.kitchen * busy * common * home, w.income[2]];
+                let h = w.offers;
+                let [other, kitchen] = [h.other * called, h.kitchen * busy];
+                let mut out = SpentHours { house: h.house, bench: kitchen, hire: other, ..SpentHours::default() };
+                let mut income = [other * common, kitchen * home, w.income[2]];
                 if let Some(k) = w.trade {
                     let there = (w.share * h.own * n).max(1e-9);
                     let wants = [hire[k.index()], own_bench[k.index()]].map(|x| x * if asks.folk.quick(k) { 1.0 - by_others } else { 1.0 });
@@ -666,7 +677,7 @@ impl<'a> Plan<'a> {
                     income = [income[0] + own * (1.0 - at_home), income[1] + own * at_home, left];
                 }
                 w.income = income;
-                out.left = (h.own + h.other + h.kitchen + h.house - out.house - out.bench - out.hire - out.land).max(0.0);
+                out.left = (w.hours.own + w.hours.other + w.hours.kitchen - out.bench - out.hire - out.land).max(0.0);
                 w.spent = out;
             }
             sums.push(sum);
@@ -744,7 +755,7 @@ impl<'a> Plan<'a> {
                 let [wanted, at_home] = hours[t].clone();
                 let mut had = vec![0.0; facts.trades.len()];
                 for w in &self.y.folk[t] {
-                    if let Some(k) = w.trade { had[k.index()] += w.share * w.hours.own * self.people[t]; }
+                    if let Some(k) = w.trade { had[k.index()] += w.share * w.offers.own * self.people[t]; }
                 }
                 let mut larder = self.asks.folk.larder(self.look, id);
                 for f in &folk { for (g, n) in self.asks.folk.laid_in(self.look, &f.uses) { put(&mut larder, g, n * f.share); } }

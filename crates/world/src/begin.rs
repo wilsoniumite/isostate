@@ -293,6 +293,12 @@ impl World {
                 (lacks, worth) = (lacks + now * wanted[g.index()] * maths::ln(over.max(1.0)).min(1.0), worth + now * wanted[g.index()]);
                 if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > least); }
             }
+            // A beast is worth no less than its meat and its hide.
+            let mean = |g: GoodId| (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
+            for (g, hours) in country.killed_for(&look!(self), &|g| fetch[g.index()].unwrap_or_else(|| mean(g)), 1.0) {
+                if fetch[g.index()].is_none() { alone[g.index()] = mean(g); }
+                fetch[g.index()] = Some(hours).filter(|h| *h > alone[g.index()]);
+            }
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
             if tried == 0 { continue; }

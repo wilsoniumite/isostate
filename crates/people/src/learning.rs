@@ -80,7 +80,7 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
     if let Some(t) = g.kind.trade {
         let work = ctx.kit.trade(t).work.max(0.1);
         // A smith at his own bench is at work as well.
-        let bench = g.bench.as_ref().filter(|b| b.trade == Some(t)).map_or(0.0, |b| b.hours as f32 / books::WORKING_DAYS as f32);
+        let bench = g.benches.iter().filter(|b| b.trade == Some(t)).map(|b| b.hours).sum::<f64>() as f32 / books::WORKING_DAYS as f32;
         let at_work = if g.able.own > 0.0 { (1.0 - (g.free()[0] - bench) / g.able.own).clamp(0.0, 1.0) as f64 } else { 0.0 };
         let up = at_work * (years * town.trades[t.index()].speed / work).min(1.0) * (1.0 - g.skill as f64);
         let down = (1.0 - at_work) * years * ctx.given(&SKILL_FADES) * g.skill as f64;
