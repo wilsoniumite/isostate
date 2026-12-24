@@ -9,11 +9,13 @@
 //! 1790 lies where the railway of 1840 took its loads, and no railway lies where a canal does as well.
 //!
 //! What went there in those years is guessed from the plan of the first day: as much less as there
-//! were fewer people, and somewhat less again, since each of them bought less from elsewhere. Prices are
-//! those of the first day, for nobody wrote down older ones.
+//! were fewer people, and somewhat less again, since each of them bought less from elsewhere. What it
+//! goes with is what each town had heard of by then: the world leaves only that on the board, so that the
+//! canal of 1790 is weighed against carts and not against lorries. Prices are those of the first day, for
+//! nobody wrote down older ones.
 
 use crate::company::{self, Company, Leg, Standing};
-use crate::project::{Also, tag};
+use crate::project::{Also, Over, tag};
 use crate::promote::{Payer, leg_of_old};
 use crate::traffic::{Pair, Traffic};
 use crate::{Building, begin, given, roads};
@@ -66,7 +68,6 @@ impl Since {
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
     fn of_year<T: Copy>(&self, list: &[T]) -> Option<T> { list.get((self.year - calendar::FIRST_YEAR).max(0) as usize).or(list.last()).copied() }
-    fn knew(&self, ideas: &[IdeaId]) -> bool { ideas.iter().all(|i| self.ideas.get(*i).copied().flatten().is_some_and(|y| y <= self.year)) }
     /// Goes on to the next step. False when there is none.
     fn next(&mut self) -> bool {
         self.waited = 0;
@@ -77,8 +78,17 @@ impl Since {
 }
 
 impl Building {
+    /// Is somebody at it, so that nobody thinks of another line yet?
+    pub fn is_laying(&self) -> bool { self.old_towns > 0 || !self.old_pairs.is_empty() || self.is_at_it() }
+
+    /// Is a line of old being laid? What others have begun on this evening waits for tomorrow like in any
+    /// year.
+    fn is_at_it(&self) -> bool { self.live.iter().any(|p| self.leg_towns.contains_key(&p.id)) }
+
     /// One round of it, on the evening on which the country is laid out. The world carries out what is
-    /// asked for and calls again, for as long as this says that there is more to come.
+    /// asked for and calls again, for as long as this says that there is more to come. While nobody is at
+    /// it ([`Self::is_laying`]) the board has to say how one goes on what lies there in the year that is
+    /// looked at, and what is known in it.
     pub fn lay_since(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) -> bool {
         // The roads and lanes of old, and the tracks from them to gates and banks.
         if self.old_towns > 0 || !self.old_pairs.is_empty() {
@@ -95,13 +105,17 @@ impl Building {
             if since.near.is_empty() { since.done = true; }
             return !since.done;
         }
-        // Whoever is at it goes on: ground, station, rails.
-        if !self.live.is_empty() {
-            for p in &mut self.live { p.act(look, tray); }
-            self.close_ended(look, tray);
+        // Whoever is at it goes on: ground, station, rails. No day passes meanwhile, so each is told that time
+        // has: a line that finds the ground taken looks for another place on the day after.
+        if self.is_at_it() {
+            for p in self.live.iter_mut().filter(|p| self.leg_towns.contains_key(&p.id)) {
+                p.time_goes_by(look.day);
+                p.act(look, tray);
+            }
             since.waited += 1;
-            if since.waited > PATIENT { self.live.clear(); }
-            if !self.live.is_empty() { return true; }
+            // Whatever does not come to an end gives back its ground, and never was.
+            if since.waited > PATIENT { for p in self.live.iter_mut().filter(|p| self.leg_towns.contains_key(&p.id)) { p.over = Some(Over::GivenUp(Said::new("building.why.no_ground"))); } }
+            self.close_ended(look, tray);
             return true;
         }
         if since.done { return !self.joins.is_empty() && since.waited < PATIENT && { since.waited += 1; true }; }
@@ -125,7 +139,7 @@ impl Building {
             .facts
             .way_kinds
             .iter()
-            .filter(|(_, k)| !k.worn && !k.metre.is_empty() && since.knew(&k.knows) && k.metre.iter().all(|(b, _)| look.facts.builds.get(*b).is_some_and(|b| since.knew(&b.knows))) && k.carriers.iter().any(|c| since.knew(&c.knows)))
+            .filter(|(_, k)| !k.worn && !k.metre.is_empty())
             .map(|k| k.0)
             .collect();
         let payer = |kind: WayKindId| match look.facts.way_kinds[kind].medium {
@@ -227,7 +241,6 @@ impl Building {
     /// When all lies there: what is led through the streets lies in them, and every company belongs to
     /// those who live from what they own in the towns along its lines, to each by what is in his purse.
     pub fn settle_since(&mut self, look: &Look, since: &Since, towns: &[board::FirstTown], tray: &mut Tray) {
-        self.live.clear();
         self.nets_of_old(look, towns, &|ideas| ideas.iter().filter_map(|i| since.ideas.get(*i).copied().flatten()).max().unwrap_or(calendar::FIRST_YEAR));
         for c in &self.companies {
             let Some(purse) = c.purse else { continue };

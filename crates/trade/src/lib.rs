@@ -103,8 +103,9 @@ impl Trade {
         self.common.wake(look);
         let common = &self.common;
         self.carriers.par_iter_mut().filter(|c| c.gone.is_none()).for_each(|c| {
+            // What goes on the ways is another thing in every year.
             c.repriced = true;
-            if c.fares.is_empty() { c.reckon_fares(look, common); }
+            c.reckon_fares(look, common);
         });
         self.common.rates = fares::usual(look, &self.common, &self.carriers);
         let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();

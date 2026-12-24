@@ -20,7 +20,9 @@ impl World {
     pub(crate) fn lay_ways_since(&mut self, opening: &Opening) {
         let mut since = self.years_of_traffic(opening);
         let mut news = std::mem::take(&mut self.before);
-        for round in 0..ROUNDS {
+        // What was looked at last: the year, and what lay there.
+        let mut seen = None;
+        for _ in 0..ROUNDS {
             // The houses go up tomorrow, when it can be seen whose they are. Whoever looks for a place for a
             // station goes by how far the town reached in his year.
             for (t, line) in opening.towns.iter().zip(self.board.towns.rows_mut()) {
@@ -30,12 +32,18 @@ impl World {
             let mut trays = std::mem::take(&mut self.carried);
             let new = trays.len();
             trays.extend([Tray::new(), Tray::new()]);
+            // Whoever thinks of a line reckons with what lies there by then and with what goes on it in his
+            // year. So before each choice the carriers have a look, and the board is written.
+            let now = (since.year, self.lies_there());
+            let looks = seen != Some(now) && !self.parts.building.is_laying();
+            let all = self.known_by(since.year);
             let more = {
                 let look = look!(self);
-                let changed = round == 0 || self.ways.links.iter().rev().take_while(|(_, l)| l.opened == self.day).next().is_some() || round % 8 == 0;
-                if changed { self.parts.trade.look_at_ways(&look, &mut trays[new]); }
-                self.parts.building.lay_since(&look, &mut since, &mut trays[new + 1])
+                if looks { self.parts.trade.look_at_ways(&look, &mut trays[new]); }
+                looks || self.parts.building.lay_since(&look, &mut since, &mut trays[new + 1])
             };
+            self.board.known = all;
+            if looks { seen = Some(now); }
             self.quiet_evening(trays, since.year, &mut news);
             if !more { break; }
             // What goes there now goes by what lies there now.
@@ -49,6 +57,23 @@ impl World {
         self.parts.building.settle_since(&look!(self), &since, &opening.towns, &mut trays[last]);
         self.quiet_evening(trays, since.year, &mut news);
         self.before = news;
+    }
+
+    /// Something that is another when a way was laid, bettered or closed.
+    fn lies_there(&self) -> [usize; 3] {
+        let links = &self.ways.links;
+        [links.len(), links.iter().filter(|(_, l)| l.closed.is_some()).count(), links.iter().map(|(_, l)| l.was.len()).sum()]
+    }
+
+    /// Leaves on the board only what each town had heard of by the end of a year, and gives back the whole:
+    /// whoever thought of a railway in 1840 did not reckon with lorries.
+    fn known_by(&mut self, year: i32) -> Cross<TownId, IdeaId, board::Known> {
+        let all = self.board.known.clone();
+        let next = Day::of(year + 1, Month(0), 1);
+        for t in (0..all.rows()).map(TownId::new) {
+            for k in self.board.known.row_mut(t) { if k.since >= next { *k = board::Known::default(); } }
+        }
+        all
     }
 
     /// Carries out what is on the trays, lets everybody hear of it and writes the board, without a day
