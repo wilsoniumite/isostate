@@ -40,10 +40,10 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
         Thing::Lake(id) => lake(c, id, &mut out),
         _ => out.push(head(c, t, Vec::new())),
     }
-    let has_a_part = !matches!(t, Thing::Reach(_) | Thing::Lake(_) | Thing::Region);
+    let has_a_part = !matches!(t, Thing::Reach(_) | Thing::Lake(_) | Thing::Region | Thing::Link(_));
     if has_a_part { out.push(from_its_part(c, t)); }
     // Where the part tells no story of its own the happenings stand here.
-    if matches!(t, Thing::Link(_) | Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
+    if matches!(t, Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
     column(5.0, out)
 }
 
@@ -233,11 +233,30 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
 
 // ---------------------------------------------------------------- ways
 
+/// What a way is laid on where it cannot lie on the ground, and its words.
+pub(crate) const PIECES: [(ways::PieceWhat, &str); 8] = [(ways::PieceWhat::Bridge, "ways.piece.bridge"), (ways::PieceWhat::Viaduct, "ways.piece.viaduct"), (ways::PieceWhat::Tunnel, "ways.piece.tunnel"), (ways::PieceWhat::Lock, "ways.piece.lock"), (ways::PieceWhat::Cutting, "ways.piece.cutting"), (ways::PieceWhat::Bank, "ways.piece.bank"), (ways::PieceWhat::Ferry, "ways.piece.ferry"), (ways::PieceWhat::Ford, "ways.piece.ford")];
+
+/// A road from town to town as one thing, and under it the stretch that was clicked. A lane that no
+/// trade between towns goes by has only itself to tell of.
 fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
+    if !super::card_way::whole(c, id, out) {
+        stretch(c, id, true, out);
+        out.push(from_its_part(c, Thing::Link(id)));
+        out.push(story(c, Thing::Link(id), 10));
+        return;
+    }
+    let mut here = Vec::new();
+    stretch(c, id, false, &mut here);
+    here.push(from_its_part(c, Thing::Link(id)));
+    here.push(story(c, Thing::Link(id), 10));
+    out.push(fold("way.stretch", term(c.w("way.stretch"), TextLook::Heading, tip("way.stretch")), false, column(5.0, here)));
+}
+
+fn stretch(c: &Ctx, id: LinkId, alone: bool, out: &mut Vec<El<Act>>) {
     let ways = &c.sight.ways;
     let Some(l) = ways.links.get(id) else { return };
     let kind = ways.kind_on(id, c.day()).unwrap_or(l.kind);
-    out.push(head(c, Thing::Link(id), vec![thing_link(c, Thing::WayKind(kind))]));
+    if alone { out.push(head(c, Thing::Link(id), vec![thing_link(c, Thing::WayKind(kind))])); } else { out.push(thing_link(c, Thing::WayKind(kind))); }
     if let Some(d) = l.closed { out.push(El::Text { text: c.say(&Said::new("way.closed_on").with(Arg::Day(d))), look: TextLook::Bad }); }
     out.push(pair(small(c.w("way.length")), small(c.num(l.length_m / 1000.0, Unit::Kilometres))));
     if !ways.is_natural(id) {
@@ -257,10 +276,10 @@ fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
     let full = ways.full_by(id, &c.board().rates);
     out.push(pair(term(c.w("way.full"), TextLook::Body, tip("way.full").figure(c.figure(figures::FULL, At::Link(id)))), row(6.0, vec![wide(90.0, gauge(full, if full > 0.9 { inks::falls() } else { inks::navy() }, 7.0)), small(c.num(full, Unit::Share))])));
     if l.toll[0].0 > 0 { out.push(pair(term(c.w("way.toll"), TextLook::Body, tip("way.toll")), small(c.num(l.toll[0].to_f64(), Unit::PoundsATonneKm)))); }
-    out.push(saves(c, id));
+    if alone { out.push(saves(c, id)); }
     let bridges = |w: ways::PieceWhat| l.pieces.iter().filter(move |p| p.what == w).count();
     let mut pieces = Vec::new();
-    for (what, word) in [(ways::PieceWhat::Bridge, "ways.piece.bridge"), (ways::PieceWhat::Viaduct, "ways.piece.viaduct"), (ways::PieceWhat::Tunnel, "ways.piece.tunnel"), (ways::PieceWhat::Lock, "ways.piece.lock"), (ways::PieceWhat::Cutting, "ways.piece.cutting"), (ways::PieceWhat::Bank, "ways.piece.bank"), (ways::PieceWhat::Ferry, "ways.piece.ferry"), (ways::PieceWhat::Ford, "ways.piece.ford")] {
+    for (what, word) in PIECES {
         let n = bridges(what);
         if n == 0 { continue; }
         let long: f64 = l.pieces.iter().filter(|p| p.what == what).map(|p| f64::from(p.to_m - p.from_m)).sum();
@@ -272,12 +291,11 @@ fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
         out.push(faint(c.w("way.was")));
         out.push(column(1.0, l.was.iter().map(|(until, kind)| pair(thing_link(c, Thing::WayKind(*kind)), faint(c.say(&Said::new("way.until").with(Arg::Year(until.year())))))).collect()));
     }
-    out.push(loads(c, id));
+    if alone { out.push(loads(c, id)); }
 }
 
-/// What it saves against the next best way: the cheapest route between the towns at its ends
-/// over open ground and other kinds of way is not kept, so the comparison is with a cart
-/// over open ground, which is always there.
+/// What a lane saves that joins no two towns: beside a pack horse over open ground, which is always
+/// possible. A way between towns is set beside the way that would be taken without it (`card_way`).
 fn saves(c: &Ctx, id: LinkId) -> El<Act> {
     let rates = &c.board().rates;
     let Some(l) = c.sight.ways.links.get(id) else { return El::Nothing };

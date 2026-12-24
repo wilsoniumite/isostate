@@ -177,6 +177,8 @@ impl<'a> Names<'a> {
             _ => None,
         };
         let kind = Arg::WayKind(sight.ways.kind_on(id, sight.day).unwrap_or(l.kind));
+        // A piece of the road between two towns is that road.
+        if let Some(t) = crate::through::through(sight, id) { return Some(self.say(Said::new("name.link").with(kind).with(Arg::Town(t.towns[0])).with(Arg::Town(t.towns[1])))); }
         Some(match (town(l.ends[0]), town(l.ends[1])) {
             (Some(a), Some(b)) if a != b => self.say(Said::new("name.link").with(kind).with(Arg::Town(a)).with(Arg::Town(b))),
             _ => {

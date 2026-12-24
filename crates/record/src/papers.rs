@@ -26,7 +26,9 @@ const GREAT_IN_TEN_YEARS: usize = 4;
 const OF_ONE_KIND: usize = 2;
 /// What slides in is one of so many largest of the last ten years: about four a year.
 const SLIDES: f32 = 1.6;
-const SLIDE_IN_TEN_YEARS: usize = 40;
+const SLIDE_IN_A_YEAR: usize = 4;
+/// And no more than so many of one kind in one year. When all prices run at once, the first few say it.
+const SLIDE_OF_ONE_KIND: usize = 3;
 
 /// What a price in one town matters beside one in the whole region.
 const ONE_TOWN: f32 = 0.5;
@@ -145,18 +147,23 @@ pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
     let last = r.months.last().or(r.years.last()).map_or(0, |p| p.id);
     let name = (from, to, r.told.all().len(), last);
     if let Some(found) = r.lately.desk().papers.get(name) { return found.to_vec(); }
-    let start = r.told.place_after(from);
     let great = great_ones(r, told[0].day.year(), told[told.len() - 1].day.year());
     let mut slides_from = (i32::MIN, SLIDES);
+    let mut slid: Vec<What> = Vec::new();
     let mut out = Vec::new();
-    for (i, h) in told.iter().enumerate() {
+    // From the beginning of that year, for what slides in depends on what has slid in since.
+    let year_begins = Day::of(told[0].day.year(), Month(0), 1) - 1;
+    let start = r.told.place_after(year_begins);
+    for (i, h) in r.told.between(year_begins, to).iter().enumerate() {
         let i = start + i;
         let first = r.told.is_first(i);
         let size = size(h, first);
         if size < NEWS { continue; }
         let year = h.day.year();
-        if slides_from.0 != year { slides_from = (year, slides(r, year)); }
-        let slides = size >= slides_from.1 && h.what != What::ByHand;
+        if slides_from.0 != year { slides_from = (year, slides(r, year)); slid.clear(); }
+        let slides = size >= slides_from.1 && h.what != What::ByHand && slid.iter().filter(|w| **w == h.what).count() < SLIDE_OF_ONE_KIND;
+        if slides { slid.push(h.what); }
+        if h.day <= from { continue; }
         out.push(item(r, s, h, first, slides, great.contains(&(i as u32))));
     }
     r.lately.desk().papers.put(name, Arc::new(out.clone()), PAPERS);
@@ -176,13 +183,15 @@ pub(crate) fn greats(r: &Record, s: &Sight) -> Vec<Item> {
         .collect()
 }
 
-/// How large a thing has to be in a year to slide in: as large as the fortieth of the ten
-/// years before.
+/// How large a thing has to be in a year to slide in: as large as the fortieth of the ten years
+/// before, or the fourth of one year before, where there is only that.
 fn slides(r: &Record, year: i32) -> f32 {
+    let years = r.told.all().first().map_or(0, |h| (year - h.day.year()).clamp(0, 10)) as usize;
     let mut before: Vec<f32> = r.told.tops(year - 10, year - 1).into_iter().map(|t| t.0).collect();
-    if before.len() < SLIDE_IN_TEN_YEARS { return SLIDES; }
+    let nth = years * SLIDE_IN_A_YEAR;
+    if nth == 0 || before.len() < nth { return SLIDES; }
     before.sort_unstable_by(|a, b| b.total_cmp(a));
-    before[SLIDE_IN_TEN_YEARS - 1].max(SLIDES)
+    before[nth - 1].max(SLIDES)
 }
 
 /// The great ones of every decade that these years touch, by their places in the list.

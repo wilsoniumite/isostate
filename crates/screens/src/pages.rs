@@ -10,6 +10,7 @@
 pub(crate) mod beginning;
 pub(crate) mod card_places;
 pub(crate) mod card_things;
+pub(crate) mod card_way;
 pub(crate) mod cards;
 pub(crate) mod compare;
 pub(crate) mod credits;

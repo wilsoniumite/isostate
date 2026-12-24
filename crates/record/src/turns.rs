@@ -29,6 +29,10 @@ pub(crate) struct Bend {
 pub(crate) enum Step { Year, Month }
 
 impl Step {
+    /// How far a stroke may lie from the line, as a share of the figure; and as many bends as a page
+    /// can tell of. Month by month a town is restless, and only what everybody would notice is told.
+    fn near(self) -> f64 { match self { Step::Year => 0.08, Step::Month => 0.15 } }
+    fn most(self) -> usize { match self { Step::Year => 7, Step::Month => 3 } }
     pub fn days(self) -> i32 { match self { Step::Year => calendar::DAYS_IN_YEAR, Step::Month => 30 } }
     /// "1812", or "April 1750".
     pub fn arg(self, day: Day) -> Arg { match self { Step::Year => Arg::Year(day.year()), Step::Month => Arg::Day(day) } }
@@ -37,14 +41,9 @@ impl Step {
 /// Years between two bends, at the least: what is shorter is a bad harvest and no turn. Of a past of
 /// a few years so many months, for a town can empty within one of them.
 const APART: usize = 5;
-/// How far a stroke may lie from the line, as a share of the figure.
-const NEAR: f64 = 0.08;
 /// What changes by less than this in a year stands still, and two strokes whose pace is
 /// nearer to each other than this are one.
 const STILL: f64 = 0.004;
-/// As many as a page can tell of.
-const MOST: usize = 7;
-
 /// `by_ratio` for what is never below nought.
 pub(crate) fn bends(line: &[(Day, f32)], by_ratio: bool, by: Step) -> Vec<Bend> {
     let n = line.len();
@@ -62,14 +61,14 @@ pub(crate) fn bends(line: &[(Day, f32)], by_ratio: bool, by: Step) -> Vec<Bend> 
         .collect();
 
     let mut corners = vec![0, n - 1];
-    while corners.len() < MOST + 2 {
+    while corners.len() < by.most() + 2 {
         let mut worst: Option<(f64, usize)> = None;
         for w in corners.windows(2) {
             let (a, b) = (w[0], w[1]);
             for i in a + APART..(b + 1).saturating_sub(APART) {
                 let straight = maths::lerp(v[a], v[b], (i - a) as f64 / (b - a) as f64);
                 let off = (v[i] - straight).abs();
-                if off > NEAR && worst.is_none_or(|w| off > w.0) { worst = Some((off, i)); }
+                if off > by.near() && worst.is_none_or(|w| off > w.0) { worst = Some((off, i)); }
             }
         }
         let Some((_, i)) = worst else { break };

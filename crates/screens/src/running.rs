@@ -73,6 +73,7 @@ pub(crate) struct Worked {
     pub news: Once<Vec<Item>>,
     pub story: Once<record::Story>,
     pub pointed: Once<Vec<String>>,
+    pub saving: pages::card_way::Reckoned,
     pub chronicle: Once<Option<record::Chronicle>>,
 }
 
@@ -244,6 +245,7 @@ impl Running {
             || self.cut.as_ref().is_some_and(|c| c.coming.is_some())
             || self.preview.as_ref().is_some_and(|p| p.coming.is_some())
             || self.coming_year.is_some()
+            || self.worked.saving.waits()
             || self.standing.earlier.is_some_and(|e| e.coming.is_some())
             || self.asked_day.is_some_and(|d| (self.day() - d).abs() > calendar::DAYS_IN_YEAR)
     }
@@ -498,7 +500,9 @@ impl Running {
         if still { return; }
         if let Some((.., true)) = self.marked.take() { self.layers.pop(); }
         let (Some(thing), Some(sight)) = (chosen, self.sight.clone()) else { return };
-        let rings: Vec<(Ring, scene::Colour)> = scene::outline(&sight, thing).into_iter().map(|r| (r, inks::orange())).collect();
+        // A road is marked from town to town, as its card tells of it.
+        let all = match thing { Link(l) => pages::card_way::marked(&sight, l).into_iter().map(Link).collect(), other => vec![other] };
+        let rings: Vec<(Ring, scene::Colour)> = all.into_iter().flat_map(|t| scene::outline(&sight, t)).map(|r| (r, inks::orange())).collect();
         let any = !rings.is_empty();
         if any { self.layers.push(Layer::Borders { rings }); }
         self.marked = Some((sight, thing, any));

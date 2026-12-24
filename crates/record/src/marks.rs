@@ -43,9 +43,9 @@ pub(crate) fn look(r: &mut Record, s: &Sight) {
 /// What comes to be on new land is the first of its kind there, and is told as such.
 pub(crate) fn of_old(r: &mut Record, s: &Sight) {
     let mut had: Vec<(What, u64)> = Vec::new();
-    had.extend(s.ways.links.iter().filter(|(_, l)| l.opened < Day::FIRST).map(|(_, l)| (What::WayOpened, l.kind.0 as u64)));
+    had.extend(s.ways.links.iter().filter(|(_, l)| l.opened <= Day::FIRST).map(|(_, l)| (What::WayOpened, l.kind.0 as u64)));
     for (_, c) in s.board.councils.iter() { had.extend(c.public.iter().filter(|p| i32::from(p.2) < calendar::FIRST_YEAR).map(|p| (What::PublicOpened, p.0.0 as u64))); }
-    for w in s.board.works.rows().iter().filter(|w| w.since < Day::FIRST && w.lode.is_some()) {
+    for w in s.board.works.rows().iter().filter(|w| w.since <= Day::FIRST && w.lode.is_some()) {
         had.extend(w.makes.iter().filter_map(|o| s.facts.recipes.get(o.recipe)).map(|x| (What::MineSunk, x.main().0 as u64)));
     }
     had.extend(s.facts.goods.ids().filter(|g| s.board.of_old(&s.facts, *g)).map(|g| (What::GoodFirst, g.0 as u64)));
