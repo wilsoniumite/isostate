@@ -46,7 +46,7 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       thought of being the first to make it there. With --wishes, also what the
                       homes of each town would give for what they cannot have
   --wishes
-  --towns             at the end: every town
+  --towns             at the end: every town, and what the land is used for: crops, beasts, grass
   --works             at the end: how works stand, what the idle ones lack, and what the others ended of
   --ideas             at the end, for every idea: who knows it, who goes by it and why the rest do not
   --stopwatch         how long each step of a day took, how often it was taken and how often
@@ -219,7 +219,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         watched.end();
         stopwatch::lists(&world);
     }
-    if asked.towns { towns(world.board()); }
+    if asked.towns {
+        towns(world.board());
+        land(&world, &setup);
+    }
     if asked.works {
         println!("\nHow works stand");
         for l in world.how_works_stand() { println!("  {l}"); }
@@ -302,6 +305,30 @@ fn tell(happenings: &[board::Happening], least: f32, setup: &Setup, board: &Boar
         let because = h.because.as_ref().map(|b| format!(". {}", names.say(b))).unwrap_or_default();
         println!("    {}  {}{because}", written(h.day), names.say(&h.said));
     }
+}
+
+/// What the land of the region is used for: hectares of each crop, beasts of each kind, and how much
+/// grass there is for them.
+pub(crate) fn land(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    let (mut crops, mut herds, mut uses): (BTreeMap<&str, f64>, BTreeMap<&str, (f64, f64)>, BTreeMap<String, f64>) = Default::default();
+    for (id, t) in board.tracts.iter() {
+        for (c, ha) in &t.crops { *crops.entry(&facts.crops[*c].name).or_default() += *ha as f64; }
+        for (h, heads) in &t.herds {
+            let kind = &facts.herds[*h];
+            let row = herds.entry(&kind.name).or_default();
+            *row = (row.0 + *heads as f64, row.1 + *heads as f64 * kind.eats_t * kind.grass * kind.mouths(kind.reared, 0.5));
+        }
+        if t.market.is_none() { continue; }
+        for h in world.land().tracts.get(id).into_iter().flat_map(|t| &t.held).filter(|h| matches!(h.holder, Party::Farms(_))) { *uses.entry(format!("{:?}", h.what).to_lowercase()).or_default() += h.m2 as f64 / 1.0e4; }
+    }
+    let line = |list: Vec<(String, f64)>| { let mut list = list; list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0))); list.iter().filter(|x| x.1 >= 0.5).map(|(n, x)| format!("{n} {x:.0}")).collect::<Vec<_>>().join(", ") };
+    println!("\nThe land, in hectares: {}", line(uses.clone().into_iter().collect()));
+    println!("  under crops: {}", line(crops.into_iter().map(|(n, x)| (n.to_string(), x)).collect()));
+    let eats: f64 = herds.values().map(|h| h.1).sum();
+    println!("  beasts, grown: {}", line(herds.into_iter().map(|(n, x)| (n.to_string(), x.0)).collect()));
+    let grass: f64 = ["pasture", "common"].iter().filter_map(|u| uses.get(*u)).sum();
+    println!("  they and their young want {eats:.0} t of grass and hay a year, and there are {grass:.0} ha of pasture and common: {:.2} t a hectare (an English pasture gave a cow 2.8 to 3.0)", eats / grass.max(1.0));
 }
 
 fn towns(board: &Board) {

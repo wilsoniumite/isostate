@@ -67,6 +67,8 @@ pub struct Reckon {
     pub plant: Option<u16>,
     /// Grazing herds, the share of the grass each gets, and heads on a hectare.
     pub herds: Vec<(u16, f64, f64)>,
+    /// Which kinds of grazing beast leave something here at all: a bit for each.
+    pub pays: u32,
     /// Pounds a year from a hectare of grass by what those herds give living, and by the young that are
     /// sold or killed.
     pub beasts_bring: Vec<(u16, [f64; 2])>,
@@ -102,6 +104,7 @@ pub struct Verdict {
     /// Kind and hectares planted in rows, of what goes over to `PLANTED`.
     pub rows: Option<(u16, f32)>,
     pub herds: [(u16, f32); BEASTS_KEPT],
+    pub pays: u32,
     pub feeds: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
@@ -321,9 +324,7 @@ const TOWARDS: f64 = 0.3;
 /// Corn after corn fills with weeds. A third of it has to rest, unless something that is hoed, or
 /// that shades the ground (`rests`, of all that is `sown`), comes in between. Shares of the
 /// ploughland.
-pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 {
-    (look.given(&REST_SHARE) * tf.rest as f64 * (1.0 - rests / sown.max(1e-9)) - rests * 0.5).max(0.0)
-}
+pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 { soil::lies_fallow(&SoilRules::of(look.givens), tf.rest as f64, rests, sown) }
 
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
@@ -413,11 +414,11 @@ impl Eye<'_> {
         if !gate.tf.crops[c] || self.f.lay.new_crop[c].is_some_and(|n| self.took.get() & (1 << n) == 0) { return None; }
         let b = soil::bears(&self.rules, &self.f.lay, self.i, works, self.soil, c, gate.tf.yields[c] as f64);
         if b.tonnes <= crop.yields as f64 * 0.02 { return None; }
-        let seeded = b.tonnes * (1.0 - crop.seed as f64);
         let mut claim = Claim::default();
-        for (k, n) in &crop.gives {
-            claim.gross += seeded * *n as f64 * gate.sells[*k as usize];
-            claim.road += seeded * *n as f64 * gate.way[*k as usize];
+        // The seed of the next year is so much for a hectare, however little stands on this one.
+        for (k, n) in crop.leaves(b.tonnes, 1.0) {
+            claim.gross += n * gate.sells[k as usize];
+            claim.road += n * gate.way[k as usize];
         }
         let more = b.tonnes / (crop.yields as f64).max(1e-6);
         for job in 0..JOBS {
@@ -450,7 +451,7 @@ impl Eye<'_> {
         for round in 0..ROUNDS {
             let rests: f64 = picked.iter().filter(|n| lay.crops[list[**n].0 as usize].rests).map(|n| shares[*n]).sum();
             let sown: f64 = shares.iter().sum::<f64>().max(1e-9);
-            let rest = lies_fallow(self.look, gate.tf, rests, sown);
+            let rest = soil::lies_fallow(&self.rules, gate.tf.rest as f64, rests, sown);
             let claims: Vec<(f64, f64)> = picked.iter().map(|n| (list[*n].1.gross, list[*n].1.cost + self.eats(&list[*n], food))).collect();
             let got = fill(&claims, again, 1.0 - rest);
             shares = vec![0.0; list.len()];
@@ -628,7 +629,8 @@ impl Eye<'_> {
     fn graze(&self, gate: &Gate, r: &mut Reckon) {
         let lay = &self.f.lay;
         let p = self.p;
-        let dung = soil::holds(self.look)[2];
+        let mut dung = soil::holds(self.look)[2];
+        dung[0] *= soil::dung_counts(&self.rules, self.patience);
         let on_fields = tilled(self.ground) > 0.5;
         let dung_t: f64 = if on_fields { (0..3).map(|j| r.food[j] * dung[j]).sum::<f64>() * self.look.given(&DUNG_KEPT) } else { 0.0 };
         let mut list: Vec<(u16, Claim, f64)> = Vec::new();
@@ -656,6 +658,7 @@ impl Eye<'_> {
             let fence = self.look.given(&FENCE_HOURS) * feeds.min(1.0) * gate.hour[OTHER];
             claim.cost += fence;
             claim.work += fence;
+            if claim.leaves() > 0.0 { r.pays |= 1 << h; }
             if claim.leaves() > 0.0 || self.f.lives[self.i].herds.iter().any(|b| b.kind == h as u16) {
                 list.push((h as u16, claim, heads));
                 hay.push([heads * (one.gross - one.cost + beast.hay), heads * beast.hay_t]);
@@ -722,7 +725,7 @@ impl Eye<'_> {
 
     fn settle(&self, r: &Reckon, beside: Option<(TownId, f32)>) -> Verdict {
         let gate = self.gate(r.town, r.road);
-        let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
+        let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, pays: r.pays, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
         held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);
@@ -765,12 +768,41 @@ impl Eye<'_> {
         winter::carried(wants, has, gate.tf.winters.lent as f64)
     }
 
+    /// The part of the grass here that there will be beasts for in a year: those of its own if every one
+    /// of their young were brought up, and beyond them as many as others part with. Farmers used to
+    /// turn field after field to grass because a full pasture would have paid, and it stood empty for
+    /// ten years while the herds bred.
+    fn stocked(&self, gate: &Gate) -> f64 {
+        let (lay, tf) = (&self.f.lay, gate.tf);
+        let live = &self.f.lives[self.i];
+        let feeds = winter::grazing(self.ground, live.turf, 1.0) * self.p.grass as f64 * self.look.given(&GRASS_EATEN);
+        if feeds <= 0.0 { return 1.0; }
+        let summer = (1.0 - self.p.winter as f64).max(0.1);
+        let grass = |h: usize| { let k = &lay.herds[h]; if k.shed { 0.0 } else { (k.eats * k.grass) as f64 } };
+        let own: f64 = live.herds.iter().filter(|b| b.kind != NONE).map(|b| {
+            let k = &lay.herds[b.kind as usize];
+            let grows = 1.0 + (k.born as f64 * self.look.given(&YOUNG_LIVE) - 1.0 / k.life as f64).max(0.0);
+            b.heads as f64 * grows * grass(b.kind as usize) * summer
+        }).sum();
+        let all = |list: &[f32]| list.iter().enumerate().map(|(h, n)| *n as f64 * grass(h)).sum::<f64>();
+        let (short, spare) = (all(&tf.short), all(&tf.pens));
+        let bought = if short > 1.0 { (spare / short).min(1.0) } else { 1.0 };
+        let own = (own / feeds).min(1.0);
+        own + (1.0 - own) * bought
+    }
+
     /// The same uses of the ground as this farmer weighs them who has beasts to bring through a
     /// winter. Where the barn does not carry all that the pasture would feed, some of the pasture is
     /// wasted on him, and a hectare more of hay is worth what those beasts would leave that it keeps
     /// alive. So meadow and pasture come to stand in the proportion that the winter asks for.
+    ///
+    /// And grass is worth what the beasts on it bring, so an empty pasture is worth nothing
+    /// ([`Eye::stocked`]).
     fn with_hay(&self, gate: &Gate, r: &Reckon) -> Reckon {
         let mut r = r.clone();
+        let stocked = self.stocked(gate);
+        r.uses[PASTURE].gross *= stocked;
+        r.uses[PASTURE].cost *= stocked;
         let carries = self.carries(gate, &r, self.ground, 1.0);
         if carries >= 1.0 || r.herds.is_empty() { return r; }
         r.uses[PASTURE].gross *= carries;
@@ -967,7 +999,9 @@ impl Eye<'_> {
 
         // Food out of a sack or from the town's stables, a little at a time until a little
         // more would not pay.
-        let holds = soil::holds(self.look);
+        let mut holds = soil::holds(self.look);
+        // Dung out of the town's stables is as slow as his own.
+        holds[2][0] *= soil::dung_counts(&self.rules, self.patience);
         let works = self.farm.works(tilled(self.ground));
         let mut pool = self.soil.food.map(|x| x as f64);
         let sources = [(1, self.sack(gate)), (2, lay.ids.manure.and_then(|k| self.brought(gate, lay.goods[k as usize])))];
@@ -978,7 +1012,7 @@ impl Eye<'_> {
             let dose = g_(&DOSE_KG) / held;
             let mut spread = 0.0;
             for _ in 0..12 {
-                let soil = Soil { food: pool.map(|x| x as f32), sweet: self.soil.sweet };
+                let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
                 let mut gain = 0.0;
                 for j in 0..3 {
                     let (mut adds, mut taken) = (0.0, 0.0);

@@ -418,9 +418,49 @@ well:
   Weak besides: clogs serve the want for clothes at a seventh of what a coat costs, so the wheel and the
   loom are almost idle. A labourer spent more than half of what he had on food (facts/people/wants.toml),
   and in the plan 18 to 20 in 100. Trees are what the whole country lacks most, and not each town. Swine eat
-  half as much corn as people. The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the
-  weeks of the year. Idle hands make what is asked for in vain (people, making.rs) only where nothing at all
+  half as much corn as people. Idle hands make what is asked for in vain (people, making.rs) only where nothing at all
   that is made in the town would pay them, and that is hardly ever so.
+* **Harvests** (fields): (a) The likeness of two districts is one number for a whole region, however far
+  apart they lie: nobody has measured how it falls with distance inside a country. Rain and warmth
+  know nothing of each other, where a wet summer is a cool one in the west of Europe. (b) What a crop
+  fears is sourced for hay, wheat, barley, oats and rye; for the other thirty it is from memory. Blight is
+  not in: potatoes only fear a wet August like anything else. (c) New ground begins without mould. The
+  black earth of a prairie holds more than a dunged field, and bore for decades without any; no figure
+  was looked for. (d) The plan of the first day stands on a
+  knife's edge between corn and fruit. A tonne of fruit is 76 hours of work in the facts and hardly anything but ground; where
+  less corn is grown ground is cheap, fruit with it, and a price a third lower brings nine times as many buyers
+  (`CHOOSES` 6). Nobody asks what people live on from January to the next apples. Region 48,20 of planet 7 reckons with 300 to
+  385 kg a head (four lucks; 500 to 640 without the harvests). Two rules of this piece pushed it over the edge and were taken out again: one
+  that priced meat by the corn a pig eats, and one that was to make fruit dear where there is no room for trees. With
+  them it was 850 to 1040 kg, of which three quarters were there, a tenth of a hectare sown a head, and 20,700 dead in 1750
+  and 1751 over seven lucks, where it is 13,600 now and 14,100 without the harvests. What the first of them was for is open again:
+  the plan feeds 80 to 290 kg of beans and corn a head to pigs which lose money, for 55 to 90 kg of meat. (e) Hides are wanted three times over in
+  the plan and cost next to nothing, because `wanted_over` leaves out what any recipe makes.
+  (f) The plan ploughs three to six times what it sows, for that is how `LaidOut::ploughed` finds more
+  hay; what lies bare is turned to pasture in the first years, quicker than beasts can be bred for it.
+  Laying it to grass in the plan itself gave half as many beasts again and starved 25,000 people of
+  region 48,20 in the first year, who live there from what is sown on that bare ground in spring, while
+  the plan has them live on fruit that is not there. So it was taken back (commits c0ca458 and d2ba2ee of
+  `piece/harvests`); it wants a plan that feeds people first. (g) Corn and milk in many towns sell at
+  what the flail, the pail and the cart cost and for no more: the farms bring far more than the towns
+  buy, and most of the country eats its own. That is why boats hardly go out: a tonne of fish costs
+  5 to 7 pounds there, and meat is had for one.
+  (h) Goats crowd out cows, also in a cool country: 180,000 to 320,000 of them in one region after five
+  to twelve years. A goat gives as much milk for an hour's work as a cow and wants no corn; what kept them
+  out of England is in no rule. (i) The young of a herd that could have been grown up by now are not
+  counted by age, so a herd answers a good price in the same year.
+  (j) Towns say often that seed is lacking, each about once in three years: mostly flax, hemp, rice, oats and
+  potatoes, sometimes rye. Where it lacks a tonne of it is worth ten to twenty times its corn, for that is what
+  a field bears from it, and so the price of all corn of that kind goes there for some weeks: barley 132 pounds,
+  rye 418, rice 368 in the first two years, where 8 is usual. Barley lies in the houses meanwhile, and nobody
+  there thinks of selling it (`people/own.rs`). (k) A tract's `Harvest` counts only what still stands on
+  it. When all but a patch of millet at the edge of its range is in, a warm summer reads as 236 in 100.
+  (l) What people themselves bid for the feed of their horses has no ceiling, with the harvests and without: where oats
+  or hay run out the bid grows nearly threefold each week, on five kilograms sold. Oats stood at 26,470 pounds a tonne in
+  Greyclearing on main and at 2.6 million with the harvests, hay at 286,000 (`iso-run follow --good oats`, planet 7, `--cut 120,160`,
+  spring of 1750). It is not the seed: the farms bid 14 to 45 pounds on those days. (m) The two lines `fields` of the stopwatch come
+  to 1.6 seconds a year on one thread where main has 1.4 (region 48,20,120,160): the season is worked out for each field once a week.
+  (n) A poor harvest weighs too little to stand on the page of news unless one asks for everything.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what
@@ -436,11 +476,29 @@ well:
   no place, so nobody is seen at those either.
 * Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
   the country are gold and then stubble at once. In life hill and valley are some weeks apart.
+* **Every town that is founded goes hungry** one to eight weeks later, on main with the money piece as with the
+  harvests. Seen in all 22 foundings that were looked at, 10 of them on main (planet 7, region 48,20,120,160, lucks 1 to 5, the first
+  two years, `--news 0.2`). With a founding before the harvest some 13,000 to 28,000 die in 1750 (luck 5 on main:
+  22,419 hungry in Hollyhurst four weeks after it began, 22,700 dead in the year), without one some 6,000. The
+  news says that half to all of the workers there have no work. Ricks, seed and stacks do go over with the land
+  (`ground::hand_over`). It is not that the families have to wait for their fields: letting them share out the
+  ground as on the first day (`Small::shared`) changed nothing, and was taken back. Nobody has yet looked at
+  larders, purses and the promises of work of those who live there on that day.
 * Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
   left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
   1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
-  since 24 December: wide ground at rest, and corn on a part of it. Whether hands, teams or seed are short, or
-  the plan asks for too much, nobody has looked into.
+  since 24 December: wide ground at rest, and corn on a part of it. It is not the seed, of which they had
+  all, and not the farms that hire, whose ploughing was all done. It is the families: in March 1750 round the
+  town of middle size there, their part asked 181,000 hours of ploughing and 27,000 of sowing a day, and all
+  their hands had 35,000. Ground was only ploughed in the very weeks in which it was sown. Now it is opened up
+  to 120 days ahead (`OPENS_AHEAD`), with the same hours in all. Of a hundred hectares whose weeks of sowing were
+  over, 7, 6, 6 and 11 were left unsown round that town at midsummer of 1750 to 1753, where without it 24, 8, 11
+  and 15 were (`iso-run follow --thinks fields`: `left` beside `stand`). Most of the rest that is meant and does not
+  stand is no lack: rye, wheat and oats that came into a plan after their season and wait for the autumn (`wait`),
+  12 to 20 in 100 of all. What is still missing: an hour of the families counts a quarter of a farmhand's wage in
+  what they mean to grow (`small.hour`), and that the weeks of sowing are dearer than the rest of the year is
+  in no sum of theirs, so they still mean to sow more than they can. The picture does not show who ploughs
+  ahead: `afield.rs` tells of teams on ground that is being sown only.
 * The hands that pick fruit are in the ledger, some twenty on a tract for four weeks, and nobody is seen in
   an orchard: `scene/fields/work.rs` knows ploughland and meadows only.
 * A rick yard has room for six to eight ricks. A farm with more corn or hay than that shows a full yard

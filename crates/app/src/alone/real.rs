@@ -376,5 +376,5 @@ fn wheat_by_team(b: &Bench) -> Option<(f64, f64)> {
     let hand: f64 = crop.hours.iter().map(|(work, hours)| if *work == FieldWork::Plough { hours * left } else { *hours }).sum();
     let fallow = b.given("fields::given::FALLOW_HOURS") * left * 0.5;
     // To each hectare of corn belongs half a one of fallow.
-    Some(((hand + fallow) / (crop.yields_t_ha * (1.0 - crop.seed)), (hand + fallow) / 1.5))
+    Some(((hand + fallow) / crop.leaves(crop.yields_t_ha)[0].1, (hand + fallow) / 1.5))
 }

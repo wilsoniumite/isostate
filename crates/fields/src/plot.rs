@@ -71,9 +71,13 @@ pub struct Slot {
     pub ha: f32,
     pub todo: f32,
     pub stands: f32,
-    /// Sums over its days: rain beside the usual, and degrees over the usual.
-    pub rain: f32,
-    pub warm: f32,
+    /// Hectares ploughed ahead for it and not sown yet: by the farm that hires, and by the families.
+    pub opened: [f32; 2],
+    /// What the season has made of it beside the mean of many years, once it is ripe.
+    pub sky: f32,
+    /// The part of what is sown and stands that is the families' own. It is reaped by whoever sowed
+    /// it, whatever becomes of the leases in between.
+    pub theirs: f32,
     /// Share of the hoeing and watering that was done, summed over its days.
     pub care: f32,
     /// For what stands for years: the share that is old enough to bear.
@@ -84,12 +88,17 @@ pub struct Slot {
 
 impl Default for Slot {
     fn default() -> Self {
-        Self { crop: NONE, stage: Stage::Bare, sow: 0, reap: 0, days: 0, ha: 0.0, todo: 0.0, stands: 0.0, rain: 0.0, warm: 0.0, care: 0.0, bears: 1.0, gives: 0.0 }
+        Self { crop: NONE, stage: Stage::Bare, sow: 0, reap: 0, days: 0, ha: 0.0, todo: 0.0, stands: 0.0, opened: [0.0; 2], sky: 1.0, theirs: 0.0, care: 0.0, bears: 1.0, gives: 0.0 }
     }
 }
 
 impl Slot {
     pub fn is_free(&self) -> bool { self.crop == NONE }
+    /// The part of it that is the families', where they hold `own` of the tract. Hay and trees are not
+    /// sown, and go with the ground.
+    pub fn families(&self, yearly: bool, own: f32) -> f32 { if yearly && self.stage != Stage::Bare { self.theirs } else { own } }
+    /// Of so many hectares sown by either side, those that have to be ploughed first.
+    pub fn to_open(&self, sown: [f32; 2]) -> [f32; 2] { [0, 1].map(|n| (sown[n] - self.opened[n]).max(0.0)) }
     /// Ground it keeps others from using now.
     pub fn takes(&self) -> f32 {
         if self.is_free() { return 0.0; }
@@ -122,6 +131,13 @@ pub const DAYS: i32 = calendar::DAYS_IN_YEAR;
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct Soil {
     pub food: [f32; 3],
+    /// Nitrogen that dung has left in the ground and that no root can reach yet. It is a savings bank:
+    /// a little of it comes free each year, for decades.
+    pub mould: f32,
+    /// How foul with weeds the ploughland is, 0 clean to 1, and the part of the ploughing against them
+    /// that the ground at rest has had of late.
+    pub foul: f32,
+    pub stirred: f32,
     pub sweet: f32,
 }
 

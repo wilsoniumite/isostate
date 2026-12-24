@@ -28,6 +28,10 @@ A soil begins with its rock, its slope, its wetness and its river. Silt on a flo
 | Marl and lime, and drains under heavy clay | Digging, burning and carting, once in about twenty years |
 | Fertiliser from a works | Money, and a way to bring it |
 
+Manure works slowly. A third of its goodness feeds the next crop, and the rest is saved in the mould of the field, which gives back a little each year. So a farm that keeps more beasts sees its corn grow better over decades, and one that stops lives for as long on what was done before. Rest is there for the weeds: it is ploughed again and again while they grow.
+
+Of every harvest so much for a hectare goes back into the ground as seed. After a bad year that can be half of the corn. A hungry family may eat it, and then it sows less.
+
 A farm does what pays where it stands. One beside a town buys lime. One at three days' carting lets a field rest, because land costs it less than lime.
 
 ## Crops
