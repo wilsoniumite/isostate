@@ -29,6 +29,12 @@ base::givens! { pub GIVENS:
     /// whoever makes it has nobody to sell it to but the works next door.
     FEW_OTHERS = 0.1, "share", Chosen, "a guess: a cartload now and then to somebody else keeps no market";
 
+    /// Of the posts of a works in the country, those that have to stand empty before somebody thinks of building
+    /// for its hands. Fewer are the usual coming and going.
+    EMPTY_POSTS = 0.25, "share", Chosen, "a guess: one post in four";
+    /// And how many hands that has to be. Fewer find a bed in the village.
+    SOME_HANDS = 4.0, "hands", Chosen, "a guess: one household or two";
+
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";
     /// Weeks in which a shelf that is too full or too empty is put right. Slowly, because

@@ -1,6 +1,6 @@
 //! What is given about towns, streets and houses and does not follow from anything else.
 
-pub use cost::given::TOWN_TRIPS;
+pub use cost::given::{FAR_KM, TOWN_TRIPS};
 
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a
@@ -14,6 +14,10 @@ base::givens! { pub GIVENS:
     /// Hands without whom nobody comes even to a post: an inn, a smith, a baker, a carrier, a
     /// clerk who sees to the weights. It is enough where nobody can go anywhere else.
     FIRST_HANDS = 24.0, "hands", Chosen, "a guess at the smallest market towns of England; two or three to each of ten trades";
+    /// Of the hands of a full market, those who have to be there before it is one.
+    MOST_OF_THEM = 0.6, "share", Chosen, "a guess: with a third of the trades missing one goes to the next town for the rest, and for everything else on the same day";
+    /// The part of a hall that has to stand before a market is held in it.
+    OPENS_AT = 0.5, "share", Chosen, "a guess: paving, pillars and stalls come first, and markets were held under the sky for centuries";
     /// People who keep a full market busy, if they have it at their door. The same later on,
     /// when people buy more kinds of things, and more of each.
     FEEDS_A_MARKET = 15000.0, "people", Chosen, "TOY.md: some 600 hands, 25 heads to each; from memory, a shop to 40 people in 1759 with two hands in it";
@@ -30,17 +34,17 @@ base::givens! { pub GIVENS:
     /// The same two for whoever lives from a works or a pit, and buys all their bread.
     WORKS_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
     WORKS_TONNES = 1.0, "t a year", Unchecked, "half a tonne of food, the rest fuel, beer, cloth and iron";
-    /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
-    CART_HOURS = 1.6, "h/t km", WorkedOut, "what `trade` makes of facts/ways.toml on the first day: three quarters of a carter to 0.4 t at 2.9 km an hour, paid for idle days as well, 1.1; the rest is the horse, the cart and his keep";
+    /// A usual way to market. It only says which carrier takes the least work, one that is quickly
+    /// loaded or one that goes cheaply once it is.
+    MARKET_KM = 25.0, "km", Chosen, "TOY.md: 25 km from the edge of a town's country to its middle";
     /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
     /// size and brought.
     PLAIN_HOURS = 30.0, "h/t", Chosen, "used on the first day only, when nothing has a price";
     /// How much longer a road is than the flight of a crow.
     WINDS = 1.25, "ratio", Unchecked, "usual for country roads";
-    /// Beyond this nobody goes to market and home again.
-    FAR_KM = 60.0, "km", Chosen, "TOY.md: two days with a cart";
-    /// Of that, how near a better market has to be before a post gives way to it. What was
-    /// founded because nobody could reach another is not given up for a bend less in the road.
+    /// Of the way beyond which nobody goes to market (`FAR_KM`), how near a better one has to be before
+    /// a post gives way to it. What was founded because nobody could reach another is not given up for
+    /// a bend less in the road.
     GIVES_WAY = 0.9, "share", Chosen, "roads to one place differ by about a tenth in length, and from year to year another of them is the cheapest";
     /// What an hour of one's own at the hearth or the well is worth, beside an hour's pay. What an
     /// hour on the way is worth stands in `cost`.

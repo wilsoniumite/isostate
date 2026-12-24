@@ -494,7 +494,8 @@ impl Building {
         let id = self.new_id();
         let mut key = key_of_plan(look, &plan);
         while self.live.iter().rev().take_while(|p| p.since == look.day).any(|p| p.key == key) { key = key.and(1); }
-        let ruin = self.ruin_for(&plan);
+        let ruin = self.ruin_for(look, &plan);
+        self.its_street(&mut plan, ruin);
         let (for_whom, what, town, why) = (plan.for_whom, plan.what.clone(), plan.town, plan.why.clone());
         match make(look, id, key, plan, extra) {
             Ok(mut p) => {

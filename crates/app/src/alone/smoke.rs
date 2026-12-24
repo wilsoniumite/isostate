@@ -41,6 +41,8 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins in 1900 and lives", run: later },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
+    Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
+    Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
@@ -321,6 +323,54 @@ fn own_ground() -> Result<String, String> {
     Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day"))
 }
 
+/// A market is begun by hand in the village that has it furthest, and given up again. Nobody has
+/// moved house, so on both days the families have in the loft, on the fields and at work what they
+/// had the week before.
+fn a_new_market() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 30, &setup)?;
+    let board = world.board();
+    let far = |v: &board::VillageLine| v.town.and_then(|t| board.towns.get(t)).map_or(0.0, |t| t.middle.far(v.at));
+    let (at, mother) = board.villages_alive().filter(|(_, v)| v.people > 100 && v.market.is_none()).max_by(|a, b| far(a.1).total_cmp(&far(b.1)).then(b.0.cmp(&a.0))).and_then(|(_, v)| Some((v.at, v.town?))).ok_or("there is no village")?;
+    let on_table = world.food_in();
+    // People who live from the land in a town; million kilocalories in the house, hectares and places at work for each.
+    let of = |w: &World, town: Option<TownId>| -> [f64; 4] {
+        let (board, books) = (w.board(), w.books());
+        let mut sums = [0.0f64; 4];
+        for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.lives_on == board::LivesOn::Land && town.is_none_or(|t| g.town == t)) {
+            sums[0] += f64::from(g.women + g.men + g.children);
+            sums[1] += books.stores_of(Party::Group(id)).into_iter().flat_map(|s| &books.store(s).goods).map(|(g, a)| on_table[g.index()] * a.to_f64()).sum::<f64>();
+            sums[2] += board.holds(id).map_or(0.0, |h| h.ha as f64);
+            sums[3] += f64::from(g.at_work);
+        }
+        [sums[0], sums[1] / sums[0].max(1.0), sums[2] / sums[0].max(1.0), sums[3] / sums[0].max(1.0)]
+    };
+    let before = of(&world, Some(mother));
+    let by_hand = |world: &mut World, what: EditWhat| -> Result<(), String> {
+        let edit = Edit { day: world.today() + 1, what, off: false };
+        world.day(&[edit]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(world, 9, &setup)
+    };
+    by_hand(&mut world, EditWhat::FoundTown { at, people: 0 })?;
+    let new = TownId::new(world.board().towns.len() - 1);
+    let name = world.board().towns[new].name.clone();
+    if world.board().towns[new].founded + 12 < world.today() { return Err("no market was begun".to_string()); }
+    let after = of(&world, Some(new));
+    let said = |x: [f64; 4]| format!("{:.0} people from the land, {:.2} Mkcal, {:.2} ha and {:.2} places each", x[0], x[1], x[2], x[3]);
+    let kept = |was: [f64; 4], is: [f64; 4]| (1..4).all(|n| is[n] >= 0.4 * was[n]);
+    if after[0] < 100.0 || !kept(before, after) { return Err(format!("{name} has {}; where they came from it was {}", said(after), said(before))); }
+    let stalls = world.books().stores().filter(|(_, s)| s.town == new && matches!(s.owner, Party::Merchant(_))).count();
+    if stalls < 2 { return Err(format!("nobody but the carrier keeps a store in {name}")); }
+    let all = of(&world, None);
+    by_hand(&mut world, EditWhat::Close { thing: board::Thing::Town(new) })?;
+    let lost: u32 = world.board().groups.rows().iter().filter(|g| g.gone.is_none() && g.town == new).map(|g| g.women + g.men + g.children).sum();
+    if lost > 0 { return Err(format!("{lost} people live in {name}, which is no more")); }
+    let last = of(&world, None);
+    if (1..4).any(|n| last[n] < 0.8 * all[n]) { return Err(format!("with {name} the whole country had {}, and without it {}", said(all), said(last))); }
+    Ok(format!("{name} began with {}, and {stalls} merchants", said(after)))
+}
+
 /// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits.
 fn on_trust() -> Result<String, String> {
     use world::books::Terms;
@@ -340,6 +390,31 @@ fn on_trust() -> Result<String, String> {
     if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
     let (still, now) = owed(&world);
     Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
+}
+
+/// Where a market takes far fewer hands than it does, one pays in many a village. Then somebody of the town
+/// pays for a hall, merchants say that they will come, and before all of it stands a post opens.
+fn a_market_hall() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 10, &setup)?;
+    let had = world.board().towns.len();
+    let day = world.today() + 1;
+    let eased = |key: &str, value: f64| Edit { day, what: EditWhat::Given { key: key.to_string(), value }, off: false };
+    world.day(&[eased("towns::given::HANDS_A_TRADE", 0.5), eased("towns::given::OPENS_AT", 0.02)]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    for n in 1..=12 {
+        live(&mut world, 30, &setup)?;
+        let board = world.board();
+        let halls = board.projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))).count();
+        let Some((id, t)) = board.towns.iter().find(|(id, t)| id.index() >= had && t.gone.is_none()) else { continue };
+        if halls == 0 { return Err(format!("{} has a market and nobody has paid for a hall", t.name)); }
+        live(&mut world, 10, &setup)?;
+        let stalls = world.books().stores().filter(|(_, s)| s.town == id && matches!(s.owner, Party::Merchant(_))).count();
+        if stalls < 2 { return Err(format!("nobody but the carrier keeps a store in {}", world.board().towns[id].name)); }
+        return Ok(format!("{halls} halls in {} months; {} has a market with {stalls} merchants", n, world.board().towns[id].name));
+    }
+    let halls = world.board().projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))).count();
+    Err(format!("within a year nobody opened a market; {halls} halls were begun"))
 }
 
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.

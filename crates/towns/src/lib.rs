@@ -22,8 +22,11 @@
 //! | `rooms` | letting homes and shops |
 //! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
+//! | `cottages` | rows that a works far from any rooms puts up for its hands |
 //! | `lofts` | homes in old walls that stand empty |
+//! | `carting` | what a tonne takes on the way to market, in the carter's and the horse's own hours |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
+//! | `founders` | who pays for a market hall, who comes to deal there, and who keeps a market that stands |
 //! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
 //!
 //! # What keeps it still
@@ -54,9 +57,12 @@
 
 mod ages;
 mod card;
+mod cottages;
+mod carting;
 mod edit;
 mod feeds;
 mod first;
+mod founders;
 mod given;
 mod ground;
 mod halves;
@@ -107,7 +113,7 @@ pub struct Towns {
     streets: Table<StreetId, Option<Along>>,
     villages: Table<VillageId, Village>,
     /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
-    /// and off: the mean of some years.
+    /// and off: the mean of some years ([`carting`]).
     fares: Option<[f64; 2]>,
     /// The two nearest markets of every tract over the ground, as when one last began or
     /// ended. It is kept with a game: tracts have been cut since, and looked up again it would
@@ -121,6 +127,8 @@ pub struct Towns {
     /// Who lives where, for the board: worked out every day.
     #[serde(skip)]
     live: Table<TractId, [f32; 2]>,
+    /// Works that cannot fill their posts and ask for rooms by the gate.
+    needs: Vec<cottages::Needs>,
     /// What rivers and ores give to whom. It follows from the land.
     #[serde(skip)]
     offers: Arc<place::Offers>,
@@ -251,7 +259,7 @@ impl Towns {
                 villages::VillageWish::Asked { saves, keep, raised } => {
                     (self.villages[id].saves, self.villages[id].keep) = (saves as f32, keep as f32);
                     if !raised { continue; }
-                    if let Some(site) = villages::weigh(self, look, today, id) { self.raise(look, today, site, tray); }
+                    if let Some(site) = villages::weigh(self, look, today, id) { self.make_ready(look, today, site, tray); }
                 }
             }
         }
@@ -394,14 +402,17 @@ impl Part for Towns {
         if !self.offers.is_for(look.land) { self.offers = Arc::new(place::Offers::of(look.land, look.facts)); }
         let today = Today::of(self, look);
         self.count(look, &today);
-        self.note_fares(look, &today);
+        self.note_fares(look);
         first::hand_out(self, look, &today, tray);
         rooms::enter(self, look);
         self.after_floods(look, tray);
         self.towns_day(look, &today, tray);
         self.streets_day(look, &today, tray);
         self.lofts_day(look, &today, tray);
+        self.cottages_day(look, &today, tray);
         self.villages_day(look, &today, tray);
+        self.open_markets(look, &today, tray);
+        self.halls_to_councils(look, tray);
         self.tracts_day(look, &today, tray);
         self.onto_the_ways(tray);
         self.live = today.live;
@@ -432,6 +443,10 @@ impl Part for Towns {
                     if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
+                Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
+                Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
+                Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
+                Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}
             }

@@ -10,6 +10,7 @@ use crate::Fields;
 use crate::digs;
 use crate::choose::{self, Verdict};
 use crate::given::*;
+use crate::held::fields_of;
 use crate::lay::Lay;
 use crate::plot::*;
 use crate::tools::PLOUGHING;
@@ -457,23 +458,29 @@ pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, 
     if here <= 0.05 || !f.towns.get(was as usize).is_some_and(|t| t.alive && t.farmed_ha > 0.05) { return; }
     let mut old = std::mem::take(&mut f.towns[was as usize]);
     let new = &mut f.towns[to.index()];
-    let share = (here / old.farmed_ha).min(1.0);
+    // Out here the families may have little of the ground and the great farm most of it, or the
+    // other way round. Each side gives by its own fields.
+    let theirs = f.farms[i].own * fields_of(&f.ground[i]);
+    let small = if old.small.ha > 0.05 { (theirs / old.small.ha).min(1.0) } else { 0.0 };
+    let (great, all) = (here - theirs, old.farmed_ha - old.small.ha);
+    let share = if all > 0.05 { (great / all).clamp(0.0, 1.0) } else { (here / old.farmed_ha).min(1.0) };
     if new.purse.is_some() {
         pass_on(look, TownId(was), &old, new, share as f64, tray);
     } else {
         // A town founded today has no purse before tomorrow. It is sent after them then.
         match new.follows.iter_mut().find(|x| x.0 == was) {
-            Some(x) => x.1 += share,
+            // Each time so large a part of what is left.
+            Some(x) => x.1 = 1.0 - (1.0 - x.1) * (1.0 - share),
             None => new.follows.push((was, share)),
         }
     }
-    hand_over(&mut old, new, share, here);
+    hand_over(&mut old, new, [share, small], here, look.day);
     f.towns[was as usize] = old;
 }
 
 /// What is no entry in the books yet goes along too: ricks, what waits at the farm gates and
 /// in the pens, barns, and how much of the ground belongs to landlords.
-pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, share: f32, ha: f32) {
+pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, [share, small]: [f32; 2], ha: f32, today: Day) {
     let lists = [(&mut old.ricks, &mut new.ricks), (&mut old.gate, &mut new.gate), (&mut old.pens, &mut new.pens)];
     for (from, to) in lists {
         for (a, b) in from.iter_mut().zip(to.iter_mut()) {
@@ -482,13 +489,20 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, share: f32, ha: 
             *b += n;
         }
     }
-    crate::held::hand_over(&mut old.small, &mut new.small, share);
+    crate::held::hand_over(&mut old.small, &mut new.small, small, today);
+    // Hedges that wait for hands, and what the year has brought so far beside what it brings usually.
+    if new.backlog + old.backlog * share > 0.0 { new.cleared_at = (new.cleared_at * new.backlog + old.cleared_at * old.backlog * share) / (new.backlog + old.backlog * share); }
+    for (from, to) in [(&mut old.backlog, &mut new.backlog), (&mut old.slops, &mut new.slops)].into_iter().chain(old.harvest.iter_mut().zip(&mut new.harvest)) {
+        let n = *from * share;
+        (*from, *to) = (*from - n, *to + n);
+    }
     let barns = old.barns * share;
     old.barns -= barns;
     new.barns += barns;
     let whole = new.farmed_ha + ha;
     if whole > 0.0 { new.let_share += (old.let_share - new.let_share) * ha / whole; }
     new.farmed_ha = whole;
+    old.farmed_ha = (old.farmed_ha - ha).max(0.0);
 }
 
 /// Hands a share of one town's farm purse and barn to another's.

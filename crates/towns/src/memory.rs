@@ -72,8 +72,12 @@ pub(crate) struct Town {
     pub inside: f32,
     /// The most who ever belonged to it, and when.
     pub most: (u32, Day),
-    /// Since when the market has not been worth its keep.
+    /// Since when the market has not been worth its keep, or those who kept it have gone.
     pub poor_since: Option<Day>,
+    /// The hall that its founders built, until a council has it.
+    pub hall: Option<SiteId>,
+    /// Hands that could keep a market here, and merchants who have a store in it, when it last asked itself.
+    pub keepers: (f32, u16),
 }
 
 impl Town {
@@ -87,7 +91,7 @@ impl Town {
             offers: Vec::new(), looked: None, reach: 1.0,
             way_km: 0.0, trips: 0.0,
             lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
-            people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None,
+            people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None, hall: None, keepers: (0.0, 0),
         }
     }
     pub fn stands(&self) -> bool { self.gone.is_none() }
@@ -132,6 +136,8 @@ pub(crate) struct Village {
     pub saves: f32,
     pub keep: f32,
     pub on_the_ways: bool,
+    /// A market is to be held here, and its hall is being built.
+    pub ready: Option<crate::founders::Ready>,
 }
 
 impl Village {
