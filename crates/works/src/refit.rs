@@ -130,6 +130,8 @@ impl Works {
         let walls = walls_of(w, look);
         clear_out(id, w, walls, look, tray);
         w.good = b.prospect.good;
+        // Of the old works only the walls are left, and what was hoped of it is no concern of the new one.
+        w.origin = Some(Origin { on: look.day, by: b.prospect.by, outlay: b.prospect.outlay(), daring: b.prospect.daring(), ruined: None, thanked: false });
         w.mind = market::Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         w.change(WorksState::Rising, look.day);
         w.touched = look.day;

@@ -192,7 +192,7 @@ pub struct Prospect {
 
 impl Prospect {
     /// How far it goes beyond the prices of today.
-    pub fn daring(&self) -> Daring { Daring { hopes: self.hopes, plain: self.worth - self.only_hope, counts_on: self.counts_on, makes_itself: self.makes_itself, thanked: false } }
+    pub fn daring(&self) -> Daring { Daring { hopes: self.hopes, plain: self.worth - self.only_hope, counts_on: self.counts_on, makes_itself: self.makes_itself } }
     pub fn outlay(&self) -> f64 { self.bill + self.ground + self.stock }
     /// Why it is thought of, for whoever is asked to join and for the news. For something that is
     /// already sold there, the words given: what it would fetch and what it would cost.

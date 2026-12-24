@@ -77,6 +77,11 @@ impl Outlet {
     }
 }
 
+impl Outlet {
+    /// A town where a thing is sold at a price, so many measures of it in a month, of which so many come from others than makers.
+    pub fn at(price: f64, month: f64, makers: Vec<(f64, f64)>, others: f64) -> Outlet { Outlet { town: TownId(0), price, way: 0.0, wants: month, at: price, all: f64::INFINITY, makers, others, wishes: Vec::new() } }
+}
+
 /// Prices, each lower than the one before, and how many measures a month would be bought at each.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Curve(pub Vec<(f64, f64)>);
@@ -140,11 +145,14 @@ impl Buyers {
         self
     }
 
+    /// Everybody who buys at these outlets, for a trial without a board.
+    pub fn of(givens: &Givens, outlets: Vec<Outlet>) -> Buyers { Buyers { outlets, bends: givens.get(&BENDS), others_bend: givens.get(&OTHERS_BEND), ..Buyers::default() } }
+
     /// Buyers who are not there yet, and who will come when it is to be had for less: so many measures a month in one town
     /// at a price. They come one after another, as to anything new.
-    pub fn waits_for(&mut self, town: TownId, price: f64, way: f64, month: f64, look: &Look) {
+    pub fn waits_for(&mut self, town: TownId, price: f64, way: f64, month: f64, givens: &Givens) {
         let coin: f64 = self.outlets.iter().map(|o| o.at * o.wants).sum();
-        self.waits = look.given(&FILLS) * 12.0 / 2.0 * price * month / (price * month + coin).max(1e-12);
+        self.waits = givens.get(&FILLS) * 12.0 / 2.0 * price * month / (price * month + coin).max(1e-12);
         match self.outlets.iter_mut().find(|o| o.town == town) {
             Some(o) => {
                 o.price = o.price.max(price);

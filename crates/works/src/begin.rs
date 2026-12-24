@@ -135,7 +135,7 @@ impl Works {
         if new_works {
             w.lode = p.lode;
             w.told = Some(Box::new(told(&p, next.as_ref(), look)));
-            w.origin = Some(Origin { on: look.day, by: p.by, outlay: p.outlay(), daring: p.daring() });
+            w.origin = Some(Origin { on: look.day, by: p.by, outlay: p.outlay(), daring: p.daring(), ruined: None, thanked: false });
             if w.has_ground() { w.road = road::look_up(look, p.at, p.town, p.good); }
         }
         // The founder counted on the river, so the works has it: one of the many small mills of
@@ -404,6 +404,7 @@ impl Works {
         for n in 0..w.lines.len() {
             if w.lines[n].recipe == b.prospect.recipe { crate::year::warm(w, n, look); }
         }
+        if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
         w.change(WorksState::Running, look.day);
         crate::year::mend_what_is_due(w, look);
         crate::week::set_out(w, look);

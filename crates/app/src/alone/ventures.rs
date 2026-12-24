@@ -27,6 +27,7 @@ not pay: how old they were, what they owed and to whom, and what their works lac
   --after N        counts only what happened after so many years (default 0)
   --list           every works that was founded against the sums or by somebody who saw far, one line each
   --failed         every firm that could not pay, one line each
+  --gaps           what would pay at the end if it were made in earnest, and does not at the prices of the day, in every town
 
 To switch one of them off: --given works.MAKES_ITSELF=0, --given judging.HOPES_DIFFER=0, --given works.SEES_FAR=0;
 and the memory of what was lost: --given judging.REMEMBERS=0.1
@@ -51,6 +52,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let years: i32 = args.number("years", 10)?;
     let after: i32 = args.number("after", 0)?;
     let (list, each_failed) = (args.flag("list"), args.flag("failed"));
+    let gaps = args.flag("gaps");
     args.done()?;
     let mut world = begin(&setup)?;
     let first = world.today();
@@ -120,6 +122,13 @@ fn run(args: &mut Args) -> Result<(), String> {
                 super::names::written(o.on), good(v.good), world.board().towns[v.town].name, o.daring.hopes, o.daring.plain, o.outlay, price, each, v.earns, format!("{:?}", v.state), KINDS[kind(&o)],
                 o.daring.counts_on.map_or(String::new(), |g| format!(" ({})", good(g))), s.failed.map_or(String::new(), |d| format!(", ruined {}", d.year()))
             );
+        }
+    }
+
+    if gaps {
+        for (id, t) in world.board().towns_alive() {
+            println!("\nWould pay in {} if it were made in earnest", t.name);
+            for line in world.gaps_in_earnest(id) { println!("  {line}"); }
         }
     }
 

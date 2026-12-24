@@ -23,6 +23,8 @@
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
+//!   `folly`: what others owe to somebody who was wrong. `ventures`, `together`: for whoever wants to know how it goes, in the game and in
+//!   a country made up for it.
 //! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
 //!   on it. `page`, `card`, `edit`: for others.
 //!
@@ -58,6 +60,7 @@ mod demand;
 mod edit;
 mod ending;
 mod firm;
+mod folly;
 mod found;
 mod rooms;
 mod given;
@@ -78,6 +81,7 @@ mod roofs;
 mod study;
 mod sums;
 mod taking;
+pub mod together;
 mod trust;
 mod usual;
 mod ventures;
@@ -85,7 +89,7 @@ mod water;
 mod week;
 mod year;
 
-pub use given::GIVENS;
+pub use given::{GIVENS, SEES_FAR};
 pub use open::{Usual, among_the_houses, of_an_age};
 pub use memory::{Daring, Origin};
 pub use usual::OldYear;
@@ -167,6 +171,15 @@ impl Works {
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { open::open(look, opening, tray) }
 
     pub(crate) fn works_in(&self, town: TownId) -> &[WorksId] { self.by_town.get(town.index()).map_or(&[], |v| v.as_slice()) }
+
+    /// What would pay in a town if it were made in earnest and does not at the prices of today, those with most coin in them first, in plain
+    /// lines: for `iso-run ventures --gaps`.
+    pub fn gaps(&self, look: &Look, town: TownId) -> Vec<String> {
+        let name = |g: GoodId| look.facts.goods[g].name.as_str();
+        let mut all = found::gaps(look, town);
+        all.sort_by(|a, b| ((b.price - b.earnest) * b.month).total_cmp(&((a.price - a.earnest) * a.month)).then(a.makes.cmp(&b.makes)));
+        all.iter().map(|g| format!("{:<22} fetches {:>9.3}, costs {:>9.3} today and {:>9.3} in earnest, {:>9.1} a month; wants {} ({:.2} of it, at {:.3} and {:.3} in earnest), {}", name(g.makes), g.price, g.today, g.earnest, g.month, name(g.wants), g.each, cost::to_have(look, town, g.wants).unwrap_or(f64::NAN), look.board.costs[(town, g.wants)].earnest.map_or(f64::NAN, Price::to_f64), look.facts.recipes[g.recipe].name)).collect()
+    }
 
     /// What somebody in a town would come to who thought of being the first to make a good there, in
     /// plain lines: for `iso-run run --first`.
@@ -447,7 +460,10 @@ impl Part for Works {
         let founders = found::who_looks(all, look);
         let found: Vec<found::Found> = founders.par_iter().map(|f| found::look_about(all, look, *f)).collect::<Vec<_>>().into_iter().flatten().collect();
         self.read_again(look, tray);
-        for (id, steps) in steps { self.carry_out(id, steps, look, tray); }
+        for (id, steps) in steps {
+            self.carry_out(id, steps, look, tray);
+            self.lives_on_a_folly(id, look, tray);
+        }
         for f in found { self.begin(f, look, tray); }
 
         let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 30, "who goes by what")).map(|(id, _)| id).collect();

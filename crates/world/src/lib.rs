@@ -252,6 +252,7 @@ impl World {
     /// How works stand and what they ended of, for `iso-run run --works`.
     pub fn how_works_stand(&self) -> Vec<String> { self.parts.works.how_they_stand(&look!(self)) }
     /// Every works that ever was, beside the sum of whoever founded it, for `iso-run ventures`.
+    pub fn gaps_in_earnest(&self, town: TownId) -> Vec<String> { self.parts.works.gaps(&look!(self), town) }
     pub fn ventures(&self) -> Vec<works::Venture> { self.parts.works.ventures(&look!(self)) }
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// How people who live from a trade in a town would lay out purses of so many pounds a head and year

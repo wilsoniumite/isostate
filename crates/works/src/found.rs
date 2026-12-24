@@ -442,7 +442,7 @@ fn in_earnest(eye: Eye, home: &Place) -> Vec<Prospect> {
         let mut there = buyers(counted.all, look, &counted.mind, &place.towns, gap.wants, None);
         let way = if place.town == home.town { 0.0 } else { cost::carriage(look, place.town, home.town, gap.wants).unwrap_or(f64::INFINITY) };
         if could <= way { continue; }
-        there.waits_for(home.town, could, way, gap.month * gap.each, look);
+        there.waits_for(home.town, could, way, gap.month * gap.each, look.givens);
         let from = out.len();
         one(&counted, &place, &there.hoped(counted.hopes(gap.wants)), gap.wants, &mut out);
         for p in &mut out[from..] { p.counts_on = Some(gap.makes); }

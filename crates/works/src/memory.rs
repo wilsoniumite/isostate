@@ -397,7 +397,16 @@ pub struct Told {
 /// How a works came about: who had the thought, a family or a firm, and how far it went beyond the prices of the day. What
 /// was built there later changes nothing in it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Origin { pub on: Day, pub by: Party, pub outlay: f64, pub daring: Daring }
+pub struct Origin {
+    pub on: Day,
+    pub by: Party,
+    pub outlay: f64,
+    pub daring: Daring,
+    /// The day on which whoever built it lost it: he could not pay, or let it go cold and sold it.
+    pub ruined: Option<Day>,
+    /// It has been told how it made others rich ([`crate::folly`]).
+    pub thanked: bool,
+}
 
 /// How far a plan went beyond the prices of its day.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -410,8 +419,6 @@ pub struct Daring {
     pub counts_on: Option<GoodId>,
     /// Things that he makes for himself because it comes cheaper than buying them.
     pub makes_itself: u8,
-    /// It has been told how it made others rich.
-    pub thanked: bool,
 }
 
 impl Daring {

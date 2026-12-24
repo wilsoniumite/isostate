@@ -179,9 +179,25 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(number("works.back", t.back, Unit::ShareAYear));
         out.push(number("works.patience", w.mind.patience, Unit::ShareAYear));
     }
+    if let Some(o) = &w.origin { out.extend(origin(o)); }
     if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
     out.push(Block::Story);
     Some(out)
+}
+
+/// Who thought of it, and how far he went beyond the prices of the day.
+fn origin(o: &crate::memory::Origin) -> Vec<Block> {
+    let by = match o.by { Party::Firm(x) => Arg::Firm(x), Party::Group(x) => Arg::Group(x), _ => return Vec::new() };
+    let mut out = vec![fact("works.origin", Value::Said(Said::new("works.origin_of").with(by).with(Arg::Day(o.on))))];
+    let d = o.daring;
+    if d.against_the_sums() {
+        out.push(Block::Fact(Fact { term: Word::new("works.origin.against"), value: Value::Number(-d.plain, Unit::Pounds), parts: vec![(Word::new("works.outlay"), o.outlay)], measure: None }));
+    }
+    if (d.hopes - 1.0).abs() > 0.005 { out.push(number("works.origin.hopes", d.hopes, Unit::Ratio)); }
+    if let Some(good) = d.counts_on { out.push(fact("works.origin.counts_on", Value::Thing(Thing::Good(good)))); }
+    if d.makes_itself > 0 { out.push(number("works.origin.itself", d.makes_itself as f64, Unit::Count)); }
+    if let Some(day) = o.ruined { out.push(fact("works.origin.ruined", Value::Said(Said::new("works.on_day").with(Arg::Day(day))))); }
+    out
 }
 
 /// Towns of which the card of a good tells what would come of making it there.
@@ -193,8 +209,9 @@ const TOWNS_TOLD: usize = 3;
 fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
     let mut towns: Vec<(u32, TownId)> = look.board.towns_alive().filter(|(_, t)| t.is_town()).map(|(id, t)| (t.everybody(), id)).collect();
     towns.sort_unstable_by_key(|t| (std::cmp::Reverse(t.0), t.1));
-    let mut out = Vec::new();
+    let mut out = in_earnest(look, &towns, good);
     let mut told = 0;
+    let headed = out.len();
     for (_, town) in towns.into_iter().filter(|t| !crate::demand::to_be_had(look, &[t.1], good)) {
         if told == TOWNS_TOLD { break; }
         // Nothing, and at no cost, where nobody knows how it is made or nobody would have it.
@@ -203,7 +220,7 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
         if tried.is_empty() && known() {
             // They know how, and what anybody would give does not even pay for what goes with it.
             told += 1;
-            if out.is_empty() { out.push(Block::Heading(Word::new("works.first"))); }
+            if out.len() == headed { out.push(Block::Heading(Word::new("works.first"))); }
             out.push(fact("works.first.town", Value::Thing(Thing::Town(town))));
             out.push(fact("works.first.would", Value::Said(Said::new("works.first.too_dear").with(Arg::Town(town)))));
             continue;
@@ -215,7 +232,7 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
         let best = tried.iter().filter(|t| t.plan.is_ok()).max_by(|a, b| a.plan.as_ref().map_or(0.0, |p| p.worth).total_cmp(&b.plan.as_ref().map_or(0.0, |p| p.worth)));
         let Some(t) = best.or_else(|| tried.iter().min_by(|a, b| short(a).cmp(&short(b)).then(nearest(a).total_cmp(&nearest(b))))) else { continue };
         told += 1;
-        if out.is_empty() { out.push(Block::Heading(Word::new("works.first"))); }
+        if out.len() == headed { out.push(Block::Heading(Word::new("works.first"))); }
         let mut parts = Vec::new();
         let value = match &t.plan {
             Ok(p) => {
@@ -244,6 +261,24 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// Where it is sold for much more than it would cost if all that goes into it were made in earnest: in the largest such towns, both, and
+/// what of it is so dear.
+fn in_earnest(look: &Look, towns: &[(u32, TownId)], good: GoodId) -> Vec<Block> {
+    let mut out = Vec::new();
+    for (_, town) in towns {
+        if out.len() > TOWNS_TOLD { break; }
+        let Some(gap) = crate::found::gaps(look, *town).into_iter().find(|g| g.makes == good) else { continue };
+        if out.is_empty() { out.push(Block::Heading(Word::new("works.earnest"))); }
+        out.push(Block::Fact(Fact {
+            term: Word::new("works.earnest.in"),
+            value: Value::Said(Said::new("works.earnest.wants").with(Arg::Town(*town)).with(Arg::Good(gap.wants))),
+            parts: vec![(Word::new("works.sum.price"), gap.price), (Word::new("works.earnest.today"), gap.today), (Word::new("works.earnest.would"), gap.earnest)],
+            measure: None,
+        }));
+    }
+    out
+}
+
 fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     let f = all.firms.get(id)?;
     let mut out = Vec::new();
@@ -265,6 +300,14 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     out.extend(cost::card_on_trust(look, Party::Firm(id)));
     if f.saving > 1.0 { out.push(number("works.firm.saving", f.saving, Unit::Pounds)); }
     out.push(number("works.patience", f.temper.patience(), Unit::ShareAYear));
+    // What it hopes of such things as it makes.
+    let mut kinds: Vec<&str> = f.works.iter().map(|w| look.facts.goods[all.works[*w].good].family.as_str()).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    for kind in kinds {
+        let hopes = f.temper.hopes_of(look.givens, key_of(kind));
+        if (hopes - 1.0).abs() > 0.005 { out.push(number("works.firm.hopes", hopes, Unit::Ratio)); }
+    }
     // What its works that stand cold have taught it.
     let fears = f.fears(look);
     if fears > 0.0005 { out.push(number("works.firm.fears", fears, Unit::ShareAYear)); }
