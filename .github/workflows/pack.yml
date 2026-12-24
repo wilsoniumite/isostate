@@ -29,7 +29,9 @@ jobs:
         with: { name: windows, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
       # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
       - run: target/shipped/iso-run.exe check --all
-      - run: target/shipped/iso-run.exe run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf
+      - run: target/shipped/iso-run.exe run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
+      - run: cut -d, -f1,3-6 target/year.csv
+        shell: bash
 
   macos:
     runs-on: macos-latest
@@ -42,7 +44,9 @@ jobs:
         with: { name: macos, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
       # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
       - run: target/packed/iso-run check --all
-      - run: target/packed/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf
+      - run: target/packed/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
+      - run: cut -d, -f1,3-6 target/year.csv
+        shell: bash
 
   linux:
     # The oldest there is, so that the program runs on most.
@@ -57,4 +61,6 @@ jobs:
         with: { name: linux, path: target/packed/*.tar.gz, if-no-files-found: error, retention-days: 14 }
       # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
       - run: target/shipped/iso-run check --all
-      - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf
+      - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
+      - run: cut -d, -f1,3-6 target/year.csv
+        shell: bash
