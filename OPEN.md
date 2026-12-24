@@ -198,7 +198,6 @@ What each mender said of their own work, before anything had been run. Check in 
 * Interest is entered evenly week by week from the promise, while the coin comes each quarter. In the quarter in which the state first fails to pay, up to three months of interest have been counted that did not come. The slow mean corrects it over about a quarter.
 
 **works**
-* `joins` uses the mean patience (WAITING). The groups of a small town can differ from it, so some lists will still close too thin, above all for plans that earn little more than waiting costs.
 * VENTURE and INTO_ONE are one guess written in two crates, because `works` may not read the givens of `people`.
 * If the price of an input and of the product move apart between two monthly reckonings, the plan of the week (`pays` in week.rs) still compares today's income with a cost up to a month old. That was so before.
 
