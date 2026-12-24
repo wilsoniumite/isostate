@@ -6,6 +6,7 @@
 
 use super::given;
 use super::index::{Face, Here};
+use super::afar::Block;
 use super::places::Plot;
 use super::put::*;
 use super::{inks, seen};
@@ -184,18 +185,45 @@ impl Today {
     fn is_shop(&self, all: &Catalogue, p: &Plot) -> bool { p.behind == 0.0 && p.rising.is_none() && p.fell.is_none() && p.from_market < self.shops && may_have_shop(all, p.build) }
 }
 
-/// Puts up a house, so many times as large as from near by.
-pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot, larger: f64) {
+/// What the walls and the roof of a house look like.
+fn stuff_of(here: &Here, face: Option<&Face>, p: &Plot) -> [kit::Ink; 2] {
+    let all = &*here.sight.facts;
+    let own = luck(p.key, "a house");
+    let place = face.map_or(own, |f| f.luck);
+    let under = here.sight.land.under(p.stands()).map_or(RockId(0), |u| u.rock);
+    // Neighbours in a row were put up at once and of one stuff.
+    let of_row = if joins(p.body.style) { luck(p.row, "a row") } else { own };
+    let wall = if p.body.style == Style::WhiteLowTile { kit::Ink::Limewash } else { inks::wall(all, p.material, under, p.built, place, of_row) };
+    [wall, inks::roof(all, p.build, p.built, face.is_some_and(|f| f.slates), of_row)]
+}
+
+/// One roof of a town that is seen from afar: a great house as it is, and any others as a row.
+pub(super) fn from_afar(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, block: &Block, larger: f64) {
+    let [wall, roof] = stuff_of(here, face, p);
+    let of = Thing::Street(p.street);
+    let tall = LARGE * larger;
+    let own = turn_of(luck(p.key, "a house"));
+    if block.great {
+        let what = House { style: p.body.style, decade: decade(p.built), wide: dm(p.body.wide, 0.5), deep: dm(p.body.deep, 0.5), storeys: p.storeys.max(1), wall, roof, joined: [false; 2], shop: false, state: State::InUse };
+        return Item::new(PieceWhat::House(what), block.at, block.faces, of).turn(own).sized([block.long / p.body.wide, tall, block.deep / p.body.deep]).put(b);
+    }
+    // A house of a row, front and depth, as the kit draws it.
+    const HOUSE_M: [f64; 2] = [6.2, 3.7];
+    let many = (block.long / tall / HOUSE_M[0]).round().max(1.0);
+    let wide = many * HOUSE_M[0];
+    let floors = (block.storeys as u8).clamp(2, 4);
+    let what = House { style: Style::Terrace, decade: decade(p.built).min(193), wide: dm(wide, 0.1), deep: dm(HOUSE_M[1], 0.1), storeys: floors, wall, roof, joined: [false; 2], shop: false, state: State::InUse };
+    let high = tall * match block.storeys as u32 { 0 | 1 => 0.7, 5.. => 1.2, _ => 1.0 };
+    Item::new(PieceWhat::House(what), block.at, block.faces, of).turn(own % 4).sized([block.long / wide, high, block.deep / HOUSE_M[1]]).put(b);
+}
+
+/// Puts up a house.
+pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot) {
     let at = p.stands();
     if !b.mine(at) { return; }
     let all = &*here.sight.facts;
     let own = luck(p.key, "a house");
-    let place = face.map_or(own, |f| f.luck);
-    let under = here.sight.land.under(at).map_or(RockId(0), |u| u.rock);
-    // Neighbours in a row were put up at once and of one stuff.
-    let of_row = if joins(p.body.style) { luck(p.row, "a row") } else { own };
-    let wall = inks::wall(all, p.material, under, p.built, place, of_row);
-    let wall = if p.body.style == Style::WhiteLowTile { kit::Ink::Limewash } else { wall };
+    let [wall, roof] = stuff_of(here, face, p);
     let empty = today.is_empty(p);
     let state = if empty { state_of(today.worn(p, own)) } else { State::InUse };
     if let Some(fell) = p.fell {
@@ -203,7 +231,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
         let left = 1.0 - ((here.year - fell) as f64 / 60.0).clamp(0.0, 1.0);
         let high = (0.4 + 2.8 * left * left) * own.why("how much of the walls stands").between(0.35, 1.0);
         let what = PieceWhat::Ruin { wide: dm(p.body.wide, 0.5), deep: dm(p.body.deep, 0.5), tall: dm(high.max(0.4), 0.4) };
-        return Item::new(what, at, p.angle - p.side * QUARTER, Thing::Street(p.street)).turn(turn_of(own)).scaled(larger).put(b);
+        return Item::new(what, at, p.angle - p.side * QUARTER, Thing::Street(p.street)).turn(turn_of(own)).put(b);
     }
     // In the kit the side of x comes first towards the right as one looks at the front; that
     // is towards the beginning of the street for houses on its left.
@@ -215,8 +243,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
         deep: dm(p.body.deep, 0.5),
         storeys: p.storeys.max(1),
         wall,
-        roof: inks::roof(all, p.build, p.built, face.is_some_and(|f| f.slates), of_row),
-        joined: if larger > 1.0 { [false; 2] } else { joined },
+        roof,
+        joined,
         shop: p.body.style == Style::OverShops || (!empty && today.is_shop(all, p)),
         state,
     });
@@ -227,7 +255,6 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
     let of = Thing::Street(p.street);
     let risen = p.rising.map(|id| seen::done(here.sight.board.projects[id].share_done));
     let item = Item::new(what, at, faces, of).turn(turn_of(own)).risen(risen.unwrap_or(1.0));
-    if larger > 1.0 { return item.scaled(larger).put(b); }
     item.level(level).put(b);
     plinth(b, p, level);
     if let Some(done) = risen {

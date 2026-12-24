@@ -11,7 +11,7 @@
 //! carriers hire more. The two pull against each other and meet.
 
 use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
-use crate::fares::{Fare, NOBODY, Sees, fares, first_hauls, kilometre, loader, seen_from, worn_road};
+use crate::fares::{Fare, NOBODY, Sees, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Out, RUN};
 use crate::legs::{Leg, person_toll};
@@ -69,8 +69,9 @@ pub(crate) struct Carrier {
     pub reckons: u8,
     /// Until when it waits for partners, if it has asked for some.
     pub asked: Option<Day>,
-    /// People whose loads it has always carried, all of them and those in the villages: a carrier
-    /// of the old country has a yard full of horses and carts for them. Until that yard is there.
+    /// Tonnes and kilometres a year that it has always carried, to other towns and out to the
+    /// villages: a carrier of the old country has a yard full of horses and carts for them. Until
+    /// that yard is there.
     pub always: [f64; 2],
 }
 
@@ -271,8 +272,7 @@ impl Carrier {
     fn first_yard(&mut self, look: &Look, common: &Common, store: StoreId, out: &mut Out) {
         // Not before the ways out of the town have been looked for. There may be none.
         if look.board.routes.get(self.town).is_none_or(|r| r.loads.is_empty()) { return; }
-        let [people, villagers] = std::mem::take(&mut self.always);
-        let [between, round] = first_hauls(look, people, villagers).map(|km| km / calendar::DAYS_IN_YEAR as f64);
+        let [between, round] = std::mem::take(&mut self.always).map(|km| km / calendar::DAYS_IN_YEAR as f64);
         let legs: Vec<(&Leg, f64)> = common.legs.get(self.town).into_iter().flatten().filter(|l| !l.pipe && l.km > 0.0).map(|l| (l, heads(look, TownId(l.to)) / (l.tonne as f64).max(1e-6))).collect();
         let whole: f64 = legs.iter().map(|(l, pull)| pull * l.km as f64).sum();
         for (leg, pull) in legs.into_iter().filter(|_| whole > 0.0) {

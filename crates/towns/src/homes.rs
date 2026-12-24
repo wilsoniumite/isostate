@@ -91,13 +91,23 @@ impl Sky {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Comfort { pub gj: f64, pub hot: f64, pub hour: f64 }
 
-/// What people give for a house that has what others have not: daylight, a dry wall, current. What a
-/// house of two storeys waits for is wanted by those who live in it, and what only tall ones
-/// wait for by those who build them. So an idea counts if more than one kind of low house waits
-/// for it.
-fn better(all: &Catalogue, b: &Build, comfort: Comfort, g: &Givens) -> f64 {
-    let low = |i: &IdeaId| all.builds.iter().filter(|(_, o)| is_home(o) && o.storeys[1] <= 3 && o.knows.contains(i)).count() > 1;
-    b.knows.iter().filter(|i| low(i)).count() as f64 * g.get(&BETTER_HOURS) * comfort.hour
+/// What people give more for in a house than for one that has it not: daylight, a dry wall, current;
+/// and the year in which each was found out. What a house of two storeys waits for is wanted by those
+/// who live in it, and what only tall ones wait for by those who build them. So an idea counts if
+/// more than one kind of low house waits for it.
+fn sought(all: &Catalogue) -> Vec<(IdeaId, i32)> {
+    let mut wait: Vec<IdeaId> = all.builds.iter().filter(|(_, b)| is_home(b) && b.storeys[1] <= 3).flat_map(|(_, b)| { let mut k = b.knows.clone(); k.sort_unstable(); k.dedup(); k }).collect();
+    wait.sort_unstable();
+    wait.chunk_by(|a, b| a == b).filter(|c| c.len() > 1).map(|c| (c[0], all.ideas[c[0]].year)).collect()
+}
+
+/// What those who live in a house of a kind give for all of that which it has. It has what is known
+/// there and was found out before the newest thing it waits for itself: a tower that waits for lifts
+/// and concrete has large panes and current as well, though its entry in the facts names only what
+/// it could not stand without.
+fn better(all: &Catalogue, b: &Build, sought: &[(IdeaId, i32)], comfort: Comfort, g: &Givens) -> f64 {
+    let Some(newest) = b.knows.iter().map(|i| all.ideas[*i].year).max() else { return 0.0 };
+    sought.iter().filter(|s| s.1 <= newest).count() as f64 * g.get(&BETTER_HOURS) * comfort.hour
 }
 
 /// What it costs a year that a house can burn, where houses stand close: the fire in one is the
@@ -144,10 +154,10 @@ pub(crate) fn times(b: &Build, storeys: u32) -> f64 {
 pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 { cost::rooms_in(all, build, storeys) }
 
 #[allow(clippy::too_many_arguments)]
-fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sky: &Sky, comfort: Comfort, close: bool, g: &Givens) {
+fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost: f64, keep: f64, wall: Option<MaterialId>, sought: &[(IdeaId, i32)], sky: &Sky, comfort: Comfort, close: bool, g: &Givens) {
     let (gj, hot) = sky.asks(b.leaks_warmth, b.weighs_t_m2, g);
     let front_m = land::plot_of(b).front_m as f32;
-    let better = better(all, b, comfort, g);
+    let better = better(all, b, sought, comfort, g);
     let fire = if close { fire(all, b, cost, g) / b.rooms.max(0.5) } else { 0.0 };
     for storeys in heights(b) {
         let n = times(b, storeys);
@@ -182,12 +192,13 @@ fn is_home(b: &Build) -> bool { b.kind == BuildKind::Home && b.rooms > 0.0 }
 /// Every home that is known in a town and can be had there, at the prices of the place.
 pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> Vec<Home> {
     let mut out = Vec::new();
+    let sought: Vec<_> = sought(look.facts).into_iter().filter(|s| knows(look, town, s.0)).collect();
     for (id, b) in look.facts.builds.iter().filter(|(_, b)| is_home(b)) {
         if !b.knows.iter().all(|i| knows(look, town, *i)) { continue; }
         let Some(bill) = cost::build(look, town, id, 1.0) else { continue };
         if bill.coin <= 0.0 { continue; }
         let wall = bill.made_of.iter().find_map(|m| m.1);
-        at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep, wall, sky, comfort, true, look.givens);
+        at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep, wall, &sought, sky, comfort, true, look.givens);
     }
     out
 }
@@ -210,6 +221,8 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: 
         n * if Some(good) == near { own } else { own + brought * all.goods[good].weight_t }
     };
     let comfort = Comfort { gj: hours_for_heat(all, hours), hot: g.get(&HOT_HOURS) * g.get(&HOUR_WORTH), hour: 1.0 };
+    // Whatever was found out before something that is known is known.
+    let sought = sought(all);
     let mut out = Vec::new();
     for (id, b) in all.builds.iter().filter(|(_, b)| is_home(b) && known(&b.knows)) {
         let (mut cost, mut keep) = (b.hours.iter().map(|h| h.hours).sum::<f64>(), 0.0);
@@ -230,7 +243,7 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: 
             keep += h / years;
             if wall.is_none() { wall = material; }
         }
-        if whole { at_heights(&mut out, all, id, b, cost, keep, wall, sky, comfort, close, g); }
+        if whole { at_heights(&mut out, all, id, b, cost, keep, wall, &sought, sky, comfort, close, g); }
     }
     out
 }

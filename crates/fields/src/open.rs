@@ -17,11 +17,13 @@ use crate::given::*;
 use crate::ground;
 use crate::plot::*;
 use crate::prices;
+use crate::lay::{HerdLay, Lends, YardLay};
 use crate::soil::{self, SoilRules};
 use crate::tools::{self, CARTING, JOBS, PLOUGHING};
 use crate::town::*;
+use crate::winter;
 use base::*;
-use board::{Look, Opening, Tray};
+use board::{LaidOut, LandYear, Look, Opening, Takes, TownYear, Tray, WorkPlace};
 use books::BookAct;
 use rayon::prelude::*;
 
@@ -31,22 +33,26 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         tray.book(Party::Farms(id), TAG_OPEN, BookAct::Open { owner: Party::Farms(id), town: id });
     }
     let mut c = Country::draw(look, opening);
-    for _ in 0..SOILS_ASKED { c.asked(look, 1, |_, _| ()); }
+    let mut wanted = vec![0.0; look.facts.goods.len()];
+    for (g, n) in opening.year.iter().flat_map(|y| &y.land) { wanted[g.index()] += n; }
+    for _ in 0..SOILS_ASKED { c.asked(look, 1, &wanted, |_, _| ()); }
     let ploughs = c.ploughs(look, 1);
+    let laid = c.laid_out();
+    let trees = c.trees_on(look, &wanted);
     let mut f = c.f;
-    for (i, share) in &ploughs { settle(&mut f, look, *i, *share, tray); }
+    for (i, share) in &ploughs { settle(&mut f, look, *i, *share, laid, trees[*i], tray); }
 
     // Everybody thinks once, for what to sow and keep and not for changing the ground.
     let farmed_tracts: Vec<usize> = (0..f.farms.len()).filter(|i| farmed(&f.ground[*i]) > 0.0).collect();
-    let thoughts: Vec<Option<choose::Verdict>> = {
+    let mut thoughts: Vec<choose::Verdict> = {
         let f = &f;
-        farmed_tracts.par_iter().map(|i| choose::think(f, look, *i)).collect()
+        let none = |i: usize| choose::Verdict { tract: i, town: f.town_of[i] as usize, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Default::default() };
+        farmed_tracts.par_iter().map(|i| choose::think(f, look, *i).unwrap_or_else(|| none(*i))).collect()
     };
-    for (i, v) in farmed_tracts.into_iter().zip(thoughts) {
-        let v = v.unwrap_or_else(|| choose::Verdict { plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Default::default() });
-        plant(&mut f, look, i, v);
-    }
-    for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].people + opening.towns[t].country_people); }
+    // And all of them together grow what is wanted.
+    if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, &wanted, 1.0); }
+    for v in thoughts { plant(&mut f, look, v.tract, v); }
+    for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].at, opening.towns[t].people + opening.towns[t].country_people, opening.year.get(t)); }
     f
 }
 
@@ -56,14 +62,39 @@ pub struct Country {
     f: Fields,
     /// The tracts that belong to a town.
     tracts: Vec<usize>,
-    /// Million kilocalories in a measure of each good of the land.
-    food: Vec<f64>,
-    /// And how many the people of each town and its land eat in a year.
-    eats: Vec<f64>,
     /// Where the towns stand, and hours of common work to cart a million kilocalories of corn
     /// a kilometre as the crow flies.
     stand: Vec<Spot>,
     cart: f64,
+    crowded: f64,
+    ground: Taken,
+    /// How much more grass is mown than what lies there as wet meadow.
+    mown: f64,
+    /// How much of the settled ground beside the fields bears trees ([`LaidOut::planted`]).
+    planted: f64,
+    /// How much more is ploughed than one farmer by himself would plough at these prices: over the
+    /// centuries as much as all of them together found buyers for.
+    wide: f64,
+    yields: Vec<(CropId, f64)>,
+}
+
+/// Hectares that are there and hectares that are wanted for what a country lives on.
+#[derive(Clone, Copy, Debug, Default)]
+struct Taken {
+    /// That can be sown, and that would have to be.
+    may: f64,
+    fields: f64,
+    /// All of it, with grass and trees, and so far with hay.
+    there: f64,
+    wanted: f64,
+    mown: f64,
+    trees: f64,
+    trees_wanted: f64,
+}
+
+impl Taken {
+    /// How many times the ground that there is would be wanted: the fields, or all of it.
+    fn crowded(&self) -> f64 { (self.fields / self.may.max(1e-9)).max(self.wanted / self.there.max(1e-9)).clamp(0.05, 20.0) }
 }
 
 /// One tract in so many is asked when a whole country is.
@@ -78,7 +109,7 @@ impl Country {
         let mut f = Fields::default();
         f.wake(look);
         let cart = f.lay.cart_hours * look.given(&cost::given::FIRST_WAGE);
-        let (mut tracts, mut eats) = (Vec::new(), Vec::new());
+        let mut tracts = Vec::new();
         for (t, first) in opening.towns.iter().enumerate() {
             let key = look.board.towns.get(TownId(t as u32)).map_or_else(|| key_of(&first.name), |l| l.key);
             let mut tf = TownFarm::new(key, &f.lay);
@@ -86,7 +117,6 @@ impl Country {
             // What the villages eat and burn of theirs never goes to town.
             tf.villagers = (first.country_people as f64 / (first.people + first.country_people).max(1) as f64) as f32;
             f.towns.push(tf);
-            eats.push((first.people + first.country_people) as f64 * look.given(&cost::EATS));
             for i in first.tracts.iter().map(|t| t.index()) {
                 if i >= f.farms.len() || f.farms[i].gone || f.lay.place[i].water { continue; }
                 let km = f.lay.place[i].at.far(first.at) / 1000.0 * look.given(&CROW_BENDS);
@@ -105,24 +135,7 @@ impl Country {
         // Where the search for what old fields hold sets out.
         let worn = look.given(&OLD_FIELDS) as f32;
         for i in &tracts { for x in &mut f.soils[*i].food { *x *= worn; } }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, food, eats, cart }
-    }
-
-    /// What a hectare of good corn land leaves whoever holds it, in hours of common work,
-    /// where a million kilocalories fetch so many: the middle one of all kinds of corn that
-    /// keep over a winter. That is its rent, and what everything else has to pay that is to
-    /// stand on it.
-    pub fn rent(&self, look: &Look, food_hours: f64) -> f64 {
-        let team = look.given(&TEAM_LEAVES);
-        let mut leaves: Vec<f64> = corn(&self.f, look)
-            .map(|c| {
-                let crop = &self.f.lay.crops[c];
-                let work = crop.hours.iter().sum::<f32>() as f64 - crop.hours[PLOUGHING] as f64 * (1.0 - team);
-                crop.yields as f64 * on_table(crop, &self.food) * food_hours - work
-            })
-            .collect();
-        leaves.sort_by(|a, b| a.total_cmp(b));
-        leaves.get(leaves.len() / 2).map_or(0.0, |x| x.max(0.0))
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, crowded: 1.0, ground: Taken::default(), mown: opening.laid_out.mown, planted: opening.laid_out.planted, wide: opening.laid_out.ploughed, yields: Vec::new() }
     }
 
     /// Every town's farms read the board.
@@ -137,23 +150,97 @@ impl Country {
 
     /// How much of every so-manieth tract is under the plough.
     fn ploughs(&self, look: &Look, every: usize) -> Vec<(usize, f64)> {
-        let f = &self.f;
-        self.tracts.par_iter().step_by(every).map(|i| (*i, choose::ploughs(f, look, *i))).collect()
+        let (f, wide) = (&self.f, self.wide);
+        self.tracts.par_iter().step_by(every).map(|i| (*i, (choose::ploughs(f, look, *i) * wide).min(look.given(&PLOUGH_MOST)))).collect()
     }
 
-    /// Million kilocalories that the land of each town would grow in a usual year, at the prices
-    /// that stand on its board.
-    pub fn grows(&mut self, look: &Look) -> Vec<f64> {
-        let rules = SoilRules::of(look.givens);
-        let food = std::mem::take(&mut self.food);
-        let mut grown = vec![0.0; self.eats.len()];
-        for (town, much) in self.asked(look, ASKED, |f, v| (f.town_of[v.tract] as usize, table(f, look, &rules, &food, v))) { grown[town] += much * ASKED as f64; }
-        self.food = food;
-        grown
+    /// By tract: does anything grow there that stands for years and that somebody asks for: apples,
+    /// vines, cane?
+    fn trees_on(&self, look: &Look, wanted: &[f64]) -> Vec<bool> {
+        let (f, lay) = (&self.f, &self.f.lay);
+        let least = look.given(&HARDLY_BEARS) * u8::MAX as f64;
+        let asked: Vec<usize> = (0..lay.crops.len()).filter(|c| lay.crops[*c].cover == ORCHARD && wanted[lay.goods[lay.crops[*c].gives[0].0 as usize].index()] > 0.0).collect();
+        let on = |i: usize| f.town_of[i] != NOWHERE && asked.iter().any(|c| f.towns[f.town_of[i] as usize].crops[*c] && lay.crop_at(i, *c).0[0] as f64 > least);
+        (0..f.farms.len()).map(on).collect()
     }
+
+    /// By good: does any farm of this country bear it, in this climate and on this ground?
+    pub fn bears(&mut self, look: &Look) -> Vec<bool> {
+        self.look_round(look);
+        let (f, lay) = (&self.f, &self.f.lay);
+        let rules = SoilRules::of(look.givens);
+        let mut out = vec![false; look.facts.goods.len()];
+        let some: Vec<usize> = self.tracts.iter().copied().step_by(ASKED).collect();
+        for (c, crop) in lay.crops.iter().enumerate() {
+            // Under a third of what it bears where it is at home nobody sows it.
+            let here = |i: &usize| f.towns[f.town_of[*i] as usize].crops[c] && soil::bears(&rules, lay, *i, [0.0; 3], &f.soils[*i], c, 1.0).tonnes > look.given(&HARDLY_BEARS) * crop.yields as f64;
+            if some.par_iter().any(here) { for g in &crop.gives { out[lay.goods[g.0 as usize].index()] = true; } }
+        }
+        for (h, herd) in lay.herds.iter().enumerate() {
+            let here = |i: &usize| f.towns[f.town_of[*i] as usize].herds[h] && choose::suits(&lay.place[*i], herd);
+            if some.par_iter().any(here) {
+                for g in herd.gives.iter().chain(&herd.killed).chain(&herd.calf) { out[lay.goods[g.0 as usize].index()] = true; }
+                out[lay.goods[herd.good as usize].index()] = true;
+            }
+        }
+        out
+    }
+
+    /// The goods of the land that nobody can have more of by sowing or breeding more for their sake:
+    /// straw and hides and tallow. What is sown costs its ground, and beasts and meat their keep.
+    pub fn beside(&self) -> Vec<GoodId> {
+        let lay = &self.f.lay;
+        let for_itself = |k: u16| lay.crops.iter().any(|c| c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k || h.killed.first().is_some_and(|g| g.0 == k));
+        let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed).chain(&h.calf))).map(|g| g.0);
+        let mut out: Vec<GoodId> = falls.filter(|k| !for_itself(*k)).map(|k| lay.goods[k as usize]).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// The goods of which the water has only so many, and how many a year in the whole country.
+    pub fn caught(&self, look: &Look) -> Vec<(GoodId, f64)> {
+        let lay = &self.f.lay;
+        let all: f64 = self.catch(look).iter().sum();
+        let mut out: Vec<(GoodId, f64)> = lay.yards.iter().filter(|y| y.lends == Lends::Fish).map(|y| (lay.goods[y.gives[0].0 as usize], all)).collect();
+        out.sort_unstable_by_key(|g| g.0);
+        out.dedup_by_key(|g| g.0);
+        out
+    }
+
+    /// Tonnes a year that the boats of each town can land for ever: what grows again in the waters they
+    /// reach where these are fished down to half, shared with the other towns that fish there.
+    fn catch(&self, look: &Look) -> Vec<f64> {
+        let (f, near) = (&self.f, look.given(&BOATS_KM) * 1000.0);
+        let grows = look.given(&FISH_GROWS) / 4.0;
+        let mut out = vec![0.0; self.stand.len()];
+        for w in &f.lay.waters {
+            let p = &f.lay.place[*w as usize];
+            let there: Vec<usize> = (0..self.stand.len()).filter(|t| p.at.far(self.stand[*t]) < near).collect();
+            for t in &there { out[*t] += p.fish as f64 * grows / there.len() as f64; }
+        }
+        for (t, p) in f.town_of.iter().zip(&f.lay.place).filter(|(t, p)| **t != NOWHERE && !p.water && p.fish > 0.0) { out[*t as usize] += p.fish as f64 * grows; }
+        out
+    }
+
+    /// Tonnes of each crop on a hectare of the ground here, as it is after centuries under the plough:
+    /// on the better half of what bears it. Nought for what was not asked about.
+    pub fn yields(&self) -> &[(CropId, f64)] { &self.yields }
+
+    /// How many times the ground that there is would be wanted for what the country lives on,
+    /// when it was last asked.
+    pub fn crowded(&self) -> f64 { self.crowded }
+
+    /// How the ground lies now.
+    pub fn laid_out(&self) -> LaidOut { LaidOut { ploughed: self.wide, mown: self.mown, planted: self.planted } }
+
+    /// Before it is asked again: more of the waste is broken up, or some of it left to the sheep, as
+    /// far as that goes to where there is as much ploughland as is wanted.
+    pub fn clear(&mut self, how_far: f64) { self.wide = (self.wide * maths::pow(self.crowded, how_far)).clamp(0.05, 20.0); }
 
     /// What a million kilocalories should fetch in each town, in hours, when it has fetched
-    /// `worth` and so much was `grown` for it.
+    /// `worth` and so much was `grown` there, and so much was wanted (`eats`) by all who eat, brew
+    /// and feed.
     ///
     /// Where the land round about does not feed the people corn gets dearer, until worse fields
     /// are sown too, but never dearer than what it costs next door and the way from there. Every
@@ -162,23 +249,23 @@ impl Country {
     /// were railways, and the edge begins as a buyer whom somebody has reckoned with.
     ///
     /// `pace` says how far to go at once: at 1 not much more than a third more or less.
-    pub fn next_worth(&self, worth: &[f64], grown: &[f64], pace: f64) -> Vec<f64> {
+    pub fn next_worth(&self, worth: &[f64], grown: &[f64], eats: &[f64], pace: f64) -> Vec<f64> {
         const MOST: f64 = 1.2;
         // Corn is sent as far as the way takes a tenth of its price, and little of it farther.
         const SENT: f64 = 0.1;
         let towns = worth.len();
         let way = |a: usize, b: usize| self.stand[a].far(self.stand[b]) / 1000.0 * self.cart;
-        // And all of them what the whole country lacks.
-        let whole = (1.0 / self.feeds(grown).max(1e-9)).clamp(1.0 / MOST, MOST);
+        // Beside what the whole country lacks or has too much of: that all feel alike.
+        let whole = eats.iter().sum::<f64>() / grown.iter().sum::<f64>().max(1e-9);
         let mut next: Vec<f64> = (0..towns)
             .map(|t| {
-                let (mut eats, mut grows) = (0.0, 0.0);
+                let (mut wants, mut grows) = (0.0, 0.0);
                 for u in 0..towns {
                     let feels = maths::exp(-way(u, t) / (SENT * worth[t]).max(1e-9));
-                    eats += feels * self.eats[u];
+                    wants += feels * eats[u];
                     grows += feels * grown[u];
                 }
-                worth[t] * maths::pow((eats / grows.max(1e-9)).clamp(1.0 / MOST, MOST) * whole, pace)
+                worth[t] * maths::pow((wants / grows.max(1e-9) / whole).clamp(1.0 / MOST, MOST), pace)
             })
             .collect();
         for _ in 0..3 {
@@ -190,86 +277,162 @@ impl Country {
         next
     }
 
-    /// The part of what all its people eat that so much would be.
-    pub fn feeds(&self, grown: &[f64]) -> f64 { grown.iter().sum::<f64>() / self.eats.iter().sum::<f64>().max(1e-9) }
-
-    /// Which part of the fields of each town, and so of their work and of what they bear, is in the
-    /// hands of families on the first day. For whoever plans the hours and the bread of that day:
-    /// they do that part themselves ([`SMALL_HOURS`] more of it than hired hands would take) and
-    /// eat from it, and only the rest is hired for and sold.
-    pub fn families(&mut self, look: &Look) -> Vec<f64> {
-        let mut parts = vec![[0.0f64; 2]; self.eats.len()];
-        for (town, own, ha) in self.asked(look, ASKED, |f, v| {
-            let ha = crate::held::fields_of(&f.ground[v.tract]) as f64;
-            (f.town_of[v.tract] as usize, v.would as f64 * ha, ha)
-        }) {
-            parts[town] = [parts[town][0] + own, parts[town][1] + ha];
-        }
-        parts.into_iter().map(|[own, ha]| if ha > 0.0 { own / ha } else { 0.0 }).collect()
-    }
-
-    /// Beasts of work: how many of each would be bred in a usual year at the prices that stand
-    /// on the board, and how many the teams of the farms would wear out. `roads` says how many
-    /// the carriers do.
-    ///
-    /// A country that is ploughed and carted over every year has the herds for it. If it began
-    /// without, its fields would be dug by hand and no corn would leave a town.
-    pub fn breeds(&mut self, look: &Look, roads: &[(GoodId, f64)]) -> Vec<(GoodId, f64, f64)> {
-        let mut list: Vec<GoodId> = self.f.lay.helpers.iter().flat_map(|h| h.burns.iter().map(|b| b.0)).chain(roads.iter().map(|r| r.0)).collect();
-        list.retain(|g| self.f.lay.herds.iter().any(|h| self.f.lay.goods[h.good as usize] == *g));
-        list.sort_unstable();
-        list.dedup();
-        let live = look.given(&YOUNG_LIVE);
-        let each = self.asked(look, ASKED, |f, v| {
-            let lay = &f.lay;
-            let (i, place) = (v.tract, lay.place[v.tract]);
-            let mut out = vec![(0.0, 0.0); list.len()];
+    /// What the land of each town gives in a usual year at the prices on the board, the hours it
+    /// takes when the teams have done their part, what those eat and wear out, and its rent.
+    /// The farms grow what is `wanted` in the whole country, measures of each good, and not what
+    /// each thought best for himself: between farmers and those who buy of them it has long been
+    /// found out how much of everything there is a market for ([`as_wanted`]). One farmer in some
+    /// answers for the others.
+    pub fn year(&mut self, look: &Look, wanted: &[f64]) -> Vec<LandYear> {
+        let every = ASKED;
+        let rules = SoilRules::of(look.givens);
+        let live = look.given(&YOUNG_LIVE) as f32;
+        let again = look.given(&SAME_AGAIN);
+        let farmhand = self.f.lay.ids.farmhand;
+        let kill = look.given(&KILL_HOURS);
+        let straw = look.facts.good("straw");
+        let draws: Vec<bool> = self.f.lay.goods.iter().map(|g| draws(look.facts, *g)).collect();
+        let ha_of = |g: &Ground| crate::held::fields_of(g) as f64;
+        // By town: goods in the order of the land's, hours of hands, goods of any kind that are
+        // used up, and rent.
+        // And the hay that its own beasts eat.
+        // Last of all hectares of fields, and those in the hands of families.
+        type One = (usize, Vec<f64>, f64, Vec<(GoodId, f64)>, f64, f64, [f64; 2]);
+        let each: Vec<One> = self.asked(look, every, wanted, |f, v| {
+            let (i, lay) = (v.tract, &f.lay);
+            let (g, level) = (&f.ground[i], lay.place[i].level);
+            let tf = &f.towns[v.town];
+            let works = f.farms[i].works(tilled(g));
+            let mut gives = vec![0.0f64; lay.goods.len()];
+            let mut jobs = [0.0f64; JOBS];
+            let sown = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, (share * g[PLOUGH]) as f64, 1.0 - again * *share as f64));
+            let grass = v.hay.map(|c| (c, g[MEADOW] as f64, 1.0));
+            let trees = v.trees.map(|c| (c, g[ORCHARD] as f64, 1.0));
+            for (c, ha, less) in sown.chain(grass).chain(trees) {
+                let crop = &lay.crops[c as usize];
+                let tonnes = soil::bears(&rules, lay, i, works, &f.soils[i], c as usize, 1.0).tonnes * less * ha;
+                for (k, n) in &crop.gives { gives[*k as usize] += tonnes * *n as f64 * (1.0 - crop.seed as f64); }
+                for job in 0..JOBS { jobs[job] += crop.hours[job] as f64 * ha; }
+            }
+            // Corn for the beasts, of whatever costs least here, and hay for the winter.
+            let (mut corn, mut hay) = (0.0f64, 0.0f64);
             for (h, heads) in v.herds.iter().filter(|h| h.0 != NONE) {
                 let herd = &lay.herds[*h as usize];
-                if let Ok(n) = list.binary_search(&lay.goods[herd.good as usize]) { out[n].0 += (heads * herd.young) as f64 * live; }
-            }
-            let ha = f.ground[i][PLOUGH] as f64;
-            for job in [PLOUGHING, CARTING] {
-                let tool = &f.towns[v.town as usize].tools[job];
-                let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
-                let by_hand: f64 = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| ha * (share * lay.crops[*c as usize].hours[job]) as f64).sum();
-                let hours = by_hand * (h.share * place.level) as f64 / tool.does as f64;
-                for (g, n) in &h.burns {
-                    if let Ok(n_th) = list.binary_search(g) { out[n_th].1 += hours * *n as f64; }
+                jobs[tools::BEASTS] += (herd.hours * heads) as f64;
+                for (k, n) in &herd.gives { gives[*k as usize] += (n * heads) as f64; }
+                let grown = (heads * herd.young * live) as f64;
+                for (k, n) in &herd.calf { gives[*k as usize] += (heads * (herd.born - herd.young) * live * n) as f64; }
+                // What is bred to draw or to be ridden goes to whoever wants it, and the others are
+                // killed in the yard when they are grown.
+                if herd.killed.is_empty() || draws[herd.good as usize] { gives[herd.good as usize] += grown; } else {
+                    for (k, n) in &herd.killed { gives[*k as usize] += grown * *n as f64; }
+                    jobs[tools::OTHER] += grown * herd.weight as f64 * kill;
                 }
+                corn += (heads * herd.eats * (1.0 - herd.grass)) as f64;
+                hay += (heads * herd.eats * herd.grass * lay.place[i].winter) as f64;
             }
-            out
+            let (mut hands, mut used) = (0.0, Vec::new());
+            // In winter they stand in the straw and eat of it, and hay with it.
+            let mut eaten = 0.0;
+            if let Some(k) = lay.ids.hay {
+                eaten = (hay * (1.0 - look.given(&STRAW_FED))).min(gives[k as usize]);
+                gives[k as usize] -= eaten;
+                if let Some(s) = straw { used.push((s, hay * look.given(&STRAW_FED) / look.given(&STRAW_FEEDS))); }
+            }
+            // Corn for the beasts, most of what costs least here: no two farmers have the same in the
+            // bin.
+            if corn > 0.0 {
+                let costs: Vec<(u16, f64, f64)> = lay.corn.iter().filter(|c| tf.price(c.0) > 0.0).map(|(k, dry)| (*k, *dry as f64, tf.price(*k) / *dry as f64)).collect();
+                let least = costs.iter().map(|c| c.2).fold(f64::INFINITY, f64::min);
+                let part = |each: f64| maths::pow(least / each, look.given(&FEEDS_BY_PRICE));
+                let all: f64 = costs.iter().map(|c| part(c.2)).sum();
+                for (k, dry, each) in costs { used.push((lay.goods[k as usize], corn / dry * part(each) / all)); }
+            }
+            for (job, hours) in jobs.iter().enumerate().filter(|j| *j.1 > 0.0) {
+                let tool = &tf.tools[job];
+                let Some(h) = lay.helpers.get(tool.helper as usize) else {
+                    hands += hours;
+                    continue;
+                };
+                let by_team = hours * (h.share * level) as f64;
+                let runs = by_team / tool.does as f64;
+                hands += hours - by_team + runs * h.mind as f64;
+                used.push((lay.tool_goods[h.good as usize], runs * (1.0 + h.upkeep as f64) / h.life as f64));
+                used.extend(h.burns.iter().map(|(good, n)| (*good, runs * *n as f64)));
+            }
+            (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten, [ha_of(g), v.would as f64 * ha_of(g)])
         });
-        list.iter()
-            .enumerate()
-            .map(|(n, good)| {
-                let (born, worn) = each.iter().fold((0.0, 0.0), |sum, e| (sum.0 + e[n].0, sum.1 + e[n].1));
-                let road = roads.iter().find(|r| r.0 == *good).map_or(0.0, |r| r.1);
-                (*good, born * ASKED as f64, worn * ASKED as f64 + road)
-            })
-            .collect()
+        // Next time as much is mown as would have been wanted, and all ground that is wanted is
+        // counted together.
+        if let Some(k) = self.f.lay.ids.hay {
+            let has: f64 = each.iter().map(|e| e.1[k as usize]).sum::<f64>() * every as f64;
+            let eaten: f64 = each.iter().map(|e| e.5).sum::<f64>() * every as f64;
+            let want = wanted[self.f.lay.goods[k as usize].index()];
+            let times = ((want + eaten) / (has + eaten).max(1e-9)).clamp(0.05, 20.0);
+            if want > 0.0 {
+                self.mown = (self.mown * times.clamp(0.5, 2.0)).clamp(0.2, 20.0);
+                self.ground.wanted += self.ground.mown * times;
+                self.ground.there += self.ground.mown;
+            }
+        }
+        self.crowded = self.ground.crowded();
+        let lay = &self.f.lay;
+        let mut out = vec![LandYear::default(); self.stand.len()];
+        let mut sums = vec![(vec![0.0f64; lay.goods.len()], vec![0.0f64; look.facts.goods.len()], 0.0f64); out.len()];
+        let mut fields = vec![[0.0f64; 2]; out.len()];
+        for (town, gives, hands, used, rent, _, [ha, own]) in each {
+            let sum = &mut sums[town];
+            fields[town] = [fields[town][0] + ha, fields[town][1] + own];
+            for (all, one) in sum.0.iter_mut().zip(gives) { *all += one * every as f64; }
+            for (good, n) in used { sum.1[good.index()] += n * every as f64; }
+            sum.2 += hands * every as f64;
+            out[town].rent += rent * every as f64;
+        }
+        let felled = [(lay.ids.timber, look.given(&FELL_HOURS)), (lay.ids.firewood, look.given(&CORD_HOURS)), (lay.ids.bark, look.given(&CORD_HOURS))];
+        let catch = self.catch(look);
+        let yards: Vec<Vec<(RecipeId, f64)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, catch[t] / (y.gives[0].1 as f64).max(1e-6))).collect()).collect();
+        for (((year, (gives, used, hands)), yards), own) in out.iter_mut().zip(sums).zip(yards).zip(fields) {
+            year.gives = gives.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(k, n)| (lay.goods[k], n)).collect();
+            year.takes = Takes {
+                goods: used.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(g, n)| (GoodId::new(g), n)).collect(),
+                hours: farmhand.map(|t| (t, hands)).into_iter().collect(),
+            };
+            year.yards = yards;
+            year.own = own[1] / own[0].max(1e-9);
+            year.felled = felled.iter().filter_map(|(k, hours)| Some((lay.goods[(*k)? as usize], *hours))).collect();
+        }
+        out
     }
 
     /// Lets every so-manieth farmer think at the prices on the board, with his land laid out as
     /// it would then be, and tells what one would know of each. What his ground holds goes half
     /// of the way to what it would hold after centuries of that ([`old_ground`]).
-    fn asked<T: Send>(&mut self, look: &Look, every: usize, tells: impl Fn(&Fields, &choose::Verdict) -> T + Sync) -> Vec<T> {
+    fn asked<T: Send>(&mut self, look: &Look, every: usize, wanted: &[f64], tells: impl Fn(&Fields, &choose::Verdict) -> T + Sync) -> Vec<T> {
         self.look_round(look);
         let ploughs = self.ploughs(look, every);
+        let trees = self.trees_on(look, wanted);
+        let laid = self.laid_out();
         let f = &mut self.f;
         let before: Vec<Ground> = ploughs.iter().map(|(i, _)| f.ground[*i]).collect();
         for (i, share) in &ploughs {
-            for (cover, ha) in covers(f, *i, *share) {
+            for (cover, ha) in covers(f, *i, *share, laid, trees[*i]) {
                 f.ground[*i][cover] += ha;
                 f.ground[*i][WILD] -= ha;
             }
         }
         let rules = SoilRules::of(look.givens);
-        let told: Vec<(usize, [f32; 3], T)> = {
+        let (told, ground, bears): (Vec<(usize, [f32; 3], T)>, Taken, _) = {
             let f = &*f;
-            ploughs.par_iter().filter_map(|(i, _)| choose::think(f, look, *i).map(|v| (*i, old_ground(f, look, &rules, &v), tells(f, &v)))).collect()
+            let mut minds: Vec<choose::Verdict> = ploughs.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).collect();
+            let (ground, bears) = as_wanted(f, look, &rules, &mut minds, wanted, every as f64);
+            (minds.par_iter().map(|v| (v.tract, old_ground(f, look, &rules, v), tells(f, v))).collect(), ground, bears)
         };
         for ((i, _), ground) in ploughs.iter().zip(before) { f.ground[*i] = ground; }
+        // Next time so much more or less is planted.
+        if ground.trees_wanted > 0.0 { self.planted = (self.planted * (ground.trees_wanted / ground.trees.max(1e-9)).clamp(0.25, 4.0)).clamp(1e-4, 1.0); }
+        self.ground = ground;
+        self.yields = bears;
+        let f = &mut self.f;
         told.into_iter()
             .map(|(i, holds, told)| {
                 for (x, old) in f.soils[i].food.iter_mut().zip(holds) { *x += (old - *x) * 0.5; }
@@ -278,6 +441,185 @@ impl Country {
             .collect()
     }
 }
+
+/// Turns what each farmer thought best for himself into what the country lives on. The fields go to
+/// the crops by how many hectares of each are wanted, to each farm those that bear best there; if
+/// there is not ground enough for all, each has so much less. Of every herd there are so much more or
+/// fewer, on all farms alike and no more than find grass, until as much comes of them as is wanted.
+/// `each` says for how many farms one of these answers. Tells how many times the ground that there
+/// is would be wanted for all of it, and what each crop bears here.
+///
+/// Left to themselves on one morning they would all sow the crop that pays a hundredth more.
+fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Verdict], wanted: &[f64], each: f64) -> (Taken, Vec<(CropId, f64)>) {
+    let lay = &f.lay;
+    let again = look.given(&SAME_AGAIN);
+    let live = look.given(&YOUNG_LIVE);
+    let want: Vec<f64> = lay.goods.iter().map(|g| wanted[g.index()] / each).collect();
+    let crops = lay.crops.len();
+    // Tonnes of each crop on a hectare of each farm.
+    let yields: Vec<Vec<f64>> = minds
+        .par_iter()
+        .map(|v| {
+            let works = f.farms[v.tract].works(tilled(&f.ground[v.tract]));
+            (0..crops).map(|c| if matches!(lay.crops[c].cover, PLOUGH | ORCHARD) && f.towns[v.town].crops[c] { soil::bears(rules, lay, v.tract, works, &f.soils[v.tract], c, 1.0).tonnes * (1.0 - lay.crops[c].seed as f64) } else { 0.0 }).collect()
+        })
+        .collect();
+    let ha = |v: &choose::Verdict| f.ground[v.tract][PLOUGH] as f64;
+    // How many hectares each crop would take, and what of them is still to be found a field. If it
+    // is more than there is, each has so much less.
+    let mean = |c: usize| {
+        let mut list: Vec<f64> = yields.iter().map(|y| y[c]).filter(|t| *t > 0.0).collect();
+        list.sort_by(f64::total_cmp);
+        let half = &list[list.len() / 2..];
+        half.iter().sum::<f64>() / half.len().max(1) as f64
+    };
+    let usual: Vec<f64> = (0..crops).map(mean).collect();
+    let mut to_sow: Vec<f64> = (0..crops).map(|c| if usual[c] > 0.0 { want[lay.crops[c].gives[0].0 as usize] / (usual[c] * lay.crops[c].gives[0].1 as f64) } else { 0.0 }).collect();
+    // Of several that give the same the one that bears most for its ground is the one that is sown,
+    // more or less.
+    for g in 0..want.len() {
+        let same: Vec<usize> = (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].gives[0].0 as usize == g).collect();
+        let least = same.iter().map(|c| to_sow[*c]).fold(f64::INFINITY, f64::min);
+        let part = |c: usize| maths::pow(least / to_sow[c], 4.0);
+        let all: f64 = same.iter().map(|c| part(*c)).sum();
+        for (c, n) in same.iter().map(|c| (*c, to_sow[*c] * part(*c) / all)).collect::<Vec<_>>() { to_sow[c] = n; }
+    }
+    // So much on the best of the land. But where nearly all of it is sown the poor land is too, so each
+    // crop takes as many fields as it needs at what those bear on the whole.
+    let whole = |c: usize| {
+        let (tonnes, ground) = minds.iter().zip(&yields).filter(|(_, y)| y[c] > 0.0).fold((0.0, 0.0), |s, (v, y)| (s.0 + y[c] * ha(v), s.1 + ha(v)));
+        if ground > 0.0 && tonnes > 0.0 { usual[c] * ground / tonnes } else { 1.0 }
+    };
+    let takes = |cover: usize, to_sow: &[f64]| (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == cover).map(|c| to_sow[c] * whole(c)).sum::<f64>();
+    let fields = takes(PLOUGH, &to_sow);
+    // Of the ploughland so much can be sown as the farmers' own rule lets them: the more is hoed, the
+    // less has to rest.
+    let ploughed: f64 = minds.iter().map(ha).sum();
+    let hoed: f64 = (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == PLOUGH && lay.crops[*c].rests).map(|c| to_sow[c] * whole(c)).sum();
+    let hoed = hoed / fields.max(ploughed).max(1e-9);
+    let may: f64 = minds.iter().map(|v| ha(v) * (1.0 - choose::lies_fallow(look, &f.towns[v.town], hoed, (fields / ploughed.max(1e-9)).min(1.0)))).sum();
+    let less = (may / fields.max(1e-9)).min(1.0);
+    // Trees have ground of their own, of which more or less is planted before anybody is asked again.
+    let trees_wanted: f64 = (0..crops).filter(|c| lay.crops[*c].cover == ORCHARD).map(|c| to_sow[c]).sum();
+    for c in 0..crops { if lay.crops[c].cover == PLOUGH { to_sow[c] *= less; } }
+    let full = fields.min(may) / ploughed.max(1e-9);
+    let mut order: Vec<usize> = (0..minds.len()).collect();
+    order.sort_by_key(|n| (look.chance.who(key_of("old fields")).nth(minds[*n].tract as i64).draw(), *n));
+    for n in order {
+        let (v, y) = (&mut minds[n], &yields[n]);
+        let calls = |c: usize| to_sow[c] * maths::pow(y[c] / usual[c].max(1e-9), 2.0);
+        // One kind of tree to a farm, and it stands for a lifetime.
+        let orchard = f.ground[v.tract][ORCHARD] as f64;
+        let tree = (0..crops).filter(|c| orchard > 0.0 && lay.crops[*c].cover == ORCHARD && calls(*c) > 0.0).max_by(|a, b| calls(*a).total_cmp(&calls(*b)).then(b.cmp(a)));
+        v.trees = tree.map(|c| c as u16);
+        if let Some(c) = tree { to_sow[c] = (to_sow[c] - orchard * y[c] / usual[c]).max(0.0); }
+        let field = ha(v);
+        if field <= 0.0 { continue; }
+        let mut best: Vec<(f64, usize)> = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && to_sow[*c] > 0.0 && y[*c] > 0.0).map(|c| (to_sow[c] * maths::pow(y[c] / usual[c], 2.0), c)).collect();
+        best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        best.truncate(FIELDS_KEPT);
+        let all: f64 = best.iter().map(|b| b.0).sum();
+        v.plan = [(NONE, 0.0); FIELDS_KEPT];
+        for (slot, (part, c)) in v.plan.iter_mut().zip(best) {
+            let share = part / all * full;
+            *slot = (c as u16, share as f32);
+            to_sow[c] = (to_sow[c] - share * field * y[c] / usual[c]).max(0.0);
+        }
+    }
+    // Herds that nobody thought of, on the farms with grass for them.
+    let gives = |herd: &HerdLay| -> Vec<(usize, f64)> {
+        let grown = herd.young as f64 * live;
+        // And those that are not brought up are veal.
+        let small = (herd.born - herd.young) as f64 * live;
+        let alive = herd.gives.iter().map(|g| (g.0 as usize, g.1 as f64)).chain(herd.calf.iter().map(|g| (g.0 as usize, small * g.1 as f64)));
+        if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, grown)]).collect(); }
+        alive.chain(herd.killed.iter().map(|g| (g.0 as usize, grown * g.1 as f64))).collect()
+    };
+    // A beast has to live through the winter as well: as many as the hay and straw of the farm will
+    // carry to the next grass, with what its neighbours have to spare.
+    let carries = winter::first(f, look, rules, minds);
+    // Grass in summer on the pasture and the common of a farm, and on stubble and mown meadows.
+    let grass = |v: &choose::Verdict| {
+        let g = &f.ground[v.tract];
+        (g[PASTURE] + g[COMMON] + 0.2 * g[PLOUGH] + 0.3 * g[MEADOW]) as f64 * lay.place[v.tract].grass as f64 * look.given(&GRASS_EATEN) * carries[v.tract] as f64
+    };
+    let grazes = |v: &choose::Verdict, herd: &HerdLay| (herd.eats * herd.grass) as f64 * (1.0 - lay.place[v.tract].winter as f64).max(0.1);
+    for (h, herd) in lay.herds.iter().enumerate() {
+        // By what most of its worth is in.
+        let worth = |g: &(usize, f64)| g.1 * f.towns.first().map_or(0.0, |t| t.price(g.0 as u16));
+        let Some((main, each_gives)) = gives(herd).into_iter().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0))) else { continue };
+        let kept: f64 = minds.iter().flat_map(|v| &v.herds).filter(|x| x.0 as usize == h).map(|x| x.1 as f64).sum();
+        if want[main] <= 0.0 || kept * each_gives > 0.7 * want[main] { continue; }
+        for v in minds.iter_mut().filter(|v| f.towns[v.town].herds[h] && choose::suits(&lay.place[v.tract], herd)) {
+            if v.herds.iter().any(|x| x.0 as usize == h) { continue; }
+            // Where there is room for no more kinds one farmer in some breeds them instead.
+            if (v.tract + h) % IN_SOME == 0 && let Some(slot) = v.herds.iter_mut().filter(|s| s.0 != NONE).min_by(|a, b| (a.1 * lay.herds[a.0 as usize].eats).total_cmp(&(b.1 * lay.herds[b.0 as usize].eats))) { slot.0 = NONE; }
+            let few = (0.02 * grass(v) / grazes(v, herd).max(0.05)).min(0.05 * farmed(&f.ground[v.tract]) as f64) as f32;
+            if let Some(slot) = v.herds.iter_mut().find(|s| s.0 == NONE).filter(|_| few > 0.0) { *slot = (h as u16, few); }
+        }
+    }
+    let out_of = |k: &(u16, f32), tonnes: f64| (k.0 as usize, tonnes * k.1 as f64);
+    let mut taken = Taken::default();
+    for round in 0..FITTED {
+        // What all of it comes to now.
+        let mut has = vec![1e-9f64; want.len()];
+        for (v, y) in minds.iter().zip(&yields) {
+            for (c, share) in v.plan.iter().filter(|p| p.0 != NONE) {
+                let tonnes = *share as f64 * ha(v) * y[*c as usize] * (1.0 - again * *share as f64);
+                for g in &lay.crops[*c as usize].gives { let (k, n) = out_of(g, tonnes); has[k] += n; }
+            }
+            for (h, heads) in v.herds.iter().filter(|h| h.0 != NONE) {
+                for (k, n) in gives(&lay.herds[*h as usize]) { has[k] += n * *heads as f64; }
+            }
+        }
+        let lacks: Vec<f64> = want.iter().zip(&has).map(|(w, h)| (w / h).clamp(0.25, 4.0)).collect();
+        // Of a crop by its main thing, of a herd by all that it gives, each by what it is worth.
+        let of_crop: Vec<f64> = lay.crops.iter().map(|c| lacks[c.gives[0].0 as usize]).collect();
+        let of_herd: Vec<f64> = lay
+            .herds
+            .iter()
+            .map(|herd| {
+                let all = gives(herd);
+                let worth = |k: usize| f.towns.first().map_or(0.0, |t| t.price(k as u16));
+                let (sum, whole) = all.iter().fold((0.0, 0.0), |s, (k, n)| (s.0 + n * worth(*k) * maths::ln(lacks[*k]), s.1 + n * worth(*k)));
+                if whole > 0.0 { maths::exp(sum / whole) } else { 1.0 }
+            })
+            .collect();
+        if round + 1 == FITTED {
+            // And the grass, by the hectares it would take.
+            let field = |v: &choose::Verdict| (f.ground[v.tract][PASTURE] + f.ground[v.tract][COMMON]) as f64;
+            let (there, eaten) = minds.iter().fold((0.0, 0.0), |s, v| {
+                let eats: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|h| h.1 as f64 * of_herd[h.0 as usize] * grazes(v, &lay.herds[h.0 as usize])).sum();
+                (s.0 + field(v), s.1 + field(v) * eats / grass(v).max(1e-9))
+            });
+            // The fields by those that are sown, each so many times as more is wanted of what it bears. What
+            // the best land would take for it would say too little where the poor land is sown as well.
+            let sown = |v: &choose::Verdict| -> f64 { v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64 * of_crop[p.0 as usize]).sum::<f64>() * ha(v) };
+            let fields: f64 = minds.iter().map(sown).sum();
+            let of = |cover: usize| minds.iter().map(|v| f.ground[v.tract][cover] as f64).sum::<f64>();
+            let trees = of(ORCHARD);
+            taken = Taken { may, fields, there: may + there + trees, wanted: fields + eaten + trees_wanted, mown: of(MEADOW), trees, trees_wanted };
+            break;
+        }
+        for v in minds.iter_mut() {
+            for p in v.plan.iter_mut().filter(|p| p.0 != NONE) { p.1 *= of_crop[p.0 as usize] as f32; }
+            let sown: f32 = v.plan.iter().map(|p| p.1).sum();
+            let hoed: f32 = v.plan.iter().filter(|p| p.0 != NONE && lay.crops[p.0 as usize].rests).map(|p| p.1).sum();
+            let most = 1.0 - choose::lies_fallow(look, &f.towns[v.town], (hoed / sown.max(1.0)) as f64, sown.min(1.0) as f64) as f32;
+            if sown > most { v.plan.iter_mut().for_each(|p| p.1 *= most / sown); }
+            for h in v.herds.iter_mut().filter(|h| h.0 != NONE) { h.1 *= of_herd[h.0 as usize] as f32; }
+            // No more beasts than find grass.
+            let eats: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|h| h.1 as f64 * grazes(v, &lay.herds[h.0 as usize])).sum();
+            let less = (grass(v) / eats.max(1e-9)).min(1.0) as f32;
+            for h in v.herds.iter_mut().filter(|h| h.0 != NONE && lay.herds[h.0 as usize].grass > 0.0) { h.1 *= less; }
+        }
+    }
+    (taken, usual.iter().enumerate().filter(|u| *u.1 > 0.0).map(|(c, t)| (lay.crops[c].id, t / (1.0 - lay.crops[c].seed as f64))).collect())
+}
+/// Rounds in which the farms of a country come to what is wanted of them.
+const FITTED: usize = 12;
+/// One farmer in so many keeps a kind of beast that no other thought of.
+const IN_SOME: usize = 4;
 
 /// Kilograms of plant food in a hectare of fields that have been sown and dunged like this for
 /// centuries: as much as lets every year take out what comes in, from the rock and the air, from
@@ -319,33 +661,19 @@ fn old_ground(f: &Fields, look: &Look, rules: &SoilRules, v: &choose::Verdict) -
     soil.food
 }
 
-/// Million kilocalories that come off a tract in a usual year if a farmer does what he thinks.
-fn table(f: &Fields, look: &Look, rules: &SoilRules, food: &[f64], v: &choose::Verdict) -> f64 {
-    let (i, lay) = (v.tract, &f.lay);
-    let works = f.farms[i].works(tilled(&f.ground[i]));
-    let again = look.given(&SAME_AGAIN);
-    let corn: f64 = v
-        .plan
-        .iter()
-        .filter(|p| p.0 != NONE)
-        .map(|(c, share)| {
-            let share = *share as f64;
-            let bears = soil::bears(rules, lay, i, works, &f.soils[i], *c as usize, 1.0).tonnes * (1.0 - again * share);
-            bears * share * f.ground[i][PLOUGH] as f64 * on_table(&lay.crops[*c as usize], food)
-        })
-        .sum();
-    let of = |list: &[(u16, f32)]| list.iter().map(|(k, n)| food[*k as usize] * *n as f64).sum::<f64>();
-    let beasts: f64 = v
-        .herds
-        .iter()
-        .filter(|h| h.0 != NONE)
-        .map(|(h, heads)| {
-            let herd = &lay.herds[*h as usize];
-            let killed = of(&herd.killed).max(food[herd.good as usize]);
-            *heads as f64 * (of(&herd.gives) + herd.young as f64 * look.given(&YOUNG_LIVE) * killed)
-        })
-        .sum();
-    corn + beasts
+/// Did an old town have such a yard: a landing, where there is water that a boat reaches? What else a
+/// farm can build (ice houses, ponds) comes when it pays.
+fn stands_here(f: &Fields, look: &Look, yard: &YardLay, town: usize, at: Spot) -> bool {
+    let near = look.given(&BOATS_KM) * 1000.0;
+    let sea = || f.lay.waters.iter().any(|w| f.lay.place[*w as usize].at.far(at) < near);
+    let pond = || f.town_of.iter().zip(&f.lay.place).any(|(t, p)| *t == town as u32 && p.fish > 0.0);
+    yard.lends == Lends::Fish && look.facts.recipes[yard.recipe].knows.is_empty() && (sea() || pond())
+}
+
+/// Is a beast bred for what it does alive: before the plough or a cart, or under a saddle?
+fn draws(all: &facts::Catalogue, good: GoodId) -> bool {
+    let used = |list: &[(GoodId, f64)]| list.iter().any(|b| b.0 == good);
+    !all.goods[good].serves.is_empty() || all.helpers.iter().any(|h| used(&h.burns)) || all.way_kinds.rows().iter().flat_map(|k| &k.carriers).any(|c| used(&c.burns) || c.vehicle == Some(good))
 }
 
 /// Corn and roots of the plough that feed people through a winter, by what was always known.
@@ -356,11 +684,6 @@ fn corn<'a>(f: &'a Fields, look: &'a Look) -> impl Iterator<Item = usize> + 'a {
         let crop = &f.lay.crops[*c];
         crop.cover == PLOUGH && keeps(crop) && food[f.lay.goods[crop.gives[0].0 as usize].index()] > 0.0 && look.facts.crops[crop.id].knows.is_empty()
     })
-}
-
-/// Food in a tonne of a crop as it is reaped, seed taken off.
-fn on_table(crop: &crate::lay::CropLay, food: &[f64]) -> f64 {
-    crop.gives.iter().map(|(k, n)| food[*k as usize] * *n as f64).sum::<f64>() * (1.0 - crop.seed as f64)
 }
 
 /// What a town's farms believe before anybody has met at a market: what stands on the board,
@@ -380,17 +703,26 @@ fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32) {
 
 /// Hectares of a tract that are something else than wild, when so large a share of it is
 /// ploughed. Settled close by the plough, thinly far out.
-fn covers(f: &Fields, i: usize, plough: f64) -> [(usize, f32); 5] {
+///
+/// Of the grass so much more or less is mown than lies there by itself as wet meadow: as much hay as
+/// is wanted in winter and by carters.
+/// Trees, where any are asked for that grow here, stand where a flock would graze otherwise.
+fn covers(f: &Fields, i: usize, plough: f64, laid: LaidOut, bears_trees: bool) -> [(usize, f32); 6] {
     let p = f.lay.place[i];
     let ha = f.ground[i][WILD] as f64;
     let rest = 1.0 - plough;
     let near = close(f, i, plough);
     let grass = (p.grass as f64 / 3.0).min(1.0);
     let meadow = rest * near * grass * maths::ease(0.15, 0.6, p.wet as f64) * 0.45;
-    let common = rest * near * 0.30;
-    let pasture = rest * near * grass * 0.30;
-    let wood = (rest - meadow - common - pasture).max(0.0) * p.trees as f64 * near * 0.5;
-    [(PLOUGH, plough), (MEADOW, meadow), (PASTURE, pasture), (COMMON, common), (WOOD, wood)].map(|(cover, share)| {
+    let (common, pasture) = (rest * near * 0.30, rest * near * grass * 0.30);
+    let more = ((laid.mown - 1.0) * meadow).min(0.7 * (common + pasture) * grass);
+    let stays = 1.0 - more / (common + pasture).max(1e-9);
+    let (meadow, common, pasture) = (meadow + more, common * stays, pasture * stays);
+    let orchard = if bears_trees { (laid.planted * rest * near).min(0.7 * (common + pasture)) } else { 0.0 };
+    let stays = 1.0 - orchard / (common + pasture).max(1e-9);
+    let (common, pasture) = (common * stays, pasture * stays);
+    let wood = (rest - meadow - common - pasture - orchard).max(0.0) * p.trees as f64 * near * 0.5;
+    [(PLOUGH, plough), (MEADOW, meadow), (PASTURE, pasture), (ORCHARD, orchard), (COMMON, common), (WOOD, wood)].map(|(cover, share)| {
         let part = (share * ha) as f32;
         (cover, if part > 0.05 { part } else { 0.0 })
     })
@@ -405,11 +737,11 @@ fn close(f: &Fields, i: usize, plough: f64) -> f64 {
 }
 
 /// Lays a tract out as it has come to lie in the course of centuries.
-fn settle(f: &mut Fields, look: &Look, i: usize, plough: f64, tray: &mut Tray) {
+fn settle(f: &mut Fields, look: &Look, i: usize, plough: f64, laid: LaidOut, bears_trees: bool, tray: &mut Tray) {
     let id = TownId(f.town_of[i]);
     // Fields are cleared ground: woods stay on what is wood or wild.
     let before = f.ground[i][WILD];
-    for (cover, part) in covers(&*f, i, plough) {
+    for (cover, part) in covers(&*f, i, plough, laid, bears_trees) {
         if part > 0.0 { ground::turn(f, look, i, WILD, cover, part, id, tray); }
     }
     let g = f.ground[i];
@@ -464,6 +796,8 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
     }
     let first_of = |f: &Fields, cover: usize| f.lay.crops.iter().position(|c| c.cover == cover).map(|c| c as u16);
     if let Some(hay) = v.hay.or_else(|| first_of(&*f, MEADOW)) { slot(f, HAY, hay, g[MEADOW], false); }
+    // Old trees, which have long borne.
+    if let Some(trees) = v.trees { slot(f, TREES, trees, g[ORCHARD], false); }
     let live = &mut f.lives[i];
     for (n, (kind, heads)) in v.herds.iter().enumerate() {
         if *kind == NONE || *heads <= 0.05 { continue; }
@@ -474,8 +808,12 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
 
 /// Barns as full as they are on this day, tools, and a purse for some months of wages. They
 /// serve everybody who buys there, in the town and in its villages.
-fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
+///
+/// What is left of the harvest on this day lies in two places: some weeks of it in the larders,
+/// where `people` puts it, and the rest here.
+fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, year: Option<&TownYear>) {
     let lay = &f.lay;
+    let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN) as f32);
     let mut stores = Load::default();
     let mut heads = vec![0.0f32; lay.herds.len()];
     // What families have reaped lies in their own houses and stacks.
@@ -491,12 +829,19 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
         for s in f.slots[i].iter().filter(|s| !s.is_free()) {
             let crop = &lay.crops[s.crop as usize];
             // The share of the last harvest that has not been eaten yet.
-            let left = days_between(look.day.of_year() as u16, s.reap) as f32 / DAYS as f32;
+            let to_come = days_between(look.day.of_year() as u16, s.reap);
+            let left = to_come as f32 / DAYS as f32;
             for job in [PLOUGHING, CARTING] { yearly[job] += s.ha * crop.hours[job] * lay.place[i].level; }
+            // What this ground gave, as the plan has it.
+            let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
+            let gave = s.ha * soil::bears(&rules, lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, 1.0).tonnes as f32 * (1.0 - again * part) * (1.0 - crop.seed);
             for (k, n) in &crop.gives {
-                let there = s.ha * crop.yields * (1.0 - crop.seed) * n * left * 0.8;
+                // Nor has it gone bad since.
+                let good = lay.goods[*k as usize];
+                let sound = maths::exp(-look.facts.goods[good].spoils_a_day * (DAYS - to_come) as f64) as f32;
+                let there = gave * n * left * 0.8 * sound;
                 let own = there * f.farms[i].own;
-                stores.add(lay.goods[*k as usize], there - own);
+                stores.add(good, there - own);
                 match lay.rough.iter().find(|r| r.0 == *k) {
                     Some((_, dry)) => small.rough += own * dry,
                     None => small.barn[0][*k as usize] += own,
@@ -510,6 +855,23 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
             theirs += h.heads * cows * k.eats * k.grass;
             mouths += h.heads * cows * k.eats * (1.0 - k.grass);
         }
+    }
+    // Somebody has bought what is in the larders, as it is or ground.
+    let mut taken = Load::default();
+    for (good, each) in year.into_iter().flat_map(|y| &y.larder) {
+        let much = each * people as f64;
+        if lay.good(*good).is_some() {
+            taken.add(*good, much as f32);
+            continue;
+        }
+        let ground = look.facts.find.made_by[*good].iter().map(|r| &look.facts.recipes[*r]).filter(|r| r.at_home && r.takes.len() == 1 && lay.good(r.takes[0].0).is_some());
+        // Of the corn of which there is most.
+        if let Some(r) = ground.max_by(|a, b| stores.of(a.takes[0].0).total_cmp(&stores.of(b.takes[0].0))) { taken.add(r.takes[0].0, (much * r.takes[0].1 / r.makes[0].1) as f32); }
+    }
+    // First from the great barns, and where they had too little from the stacks of the families.
+    for (good, much) in taken.0 {
+        let from = stores.0.iter_mut().find(|x| x.0 == good).map_or(0.0, |x| { let n = x.1.min(much); x.1 -= n; n });
+        if let Some(k) = lay.good(good) { let b = &mut small.barn[0][k as usize]; *b = (*b - (much - from)).max(0.0); }
     }
     // Hay beyond what the meadows gave: aftermath, and what was cut by the roadside.
     let hungry: f32 = lay.herds.iter().enumerate().map(|(h, k)| heads[h] * k.eats * k.grass).sum();
@@ -542,16 +904,13 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, people: u32) {
         .yards
         .iter()
         .enumerate()
-        .filter(|(_, y)| {
-            let near = look.given(&BOATS_KM) * 1000.0;
-            let at = f.farms.iter().enumerate().find(|(i, _)| f.town_of[*i] == town as u32).map(|(i, _)| lay.place[i].at);
-            y.lends == crate::lay::Lends::Fish
-                && look.facts.recipes[y.recipe].knows.is_empty()
-                && at.is_some_and(|at| lay.waters.iter().any(|w| lay.place[*w as usize].at.far(at) < near))
-        })
+        .filter(|(_, y)| stands_here(f, look, y, town, at))
         .map(|(kind, y)| {
             let a_year = look.facts.recipes[y.recipe].runs_a_year.max(1.0) as f32;
-            crate::yards::Yard { kind: kind as u16, size: people as f32 * look.given(&FISH_A_HEAD) as f32 / a_year, ..Default::default() }
+            // As many boats as the plan has, and where it has none a few of the village's own.
+            let planned: f64 = year.into_iter().flat_map(|t| &t.work).filter(|w| w.recipe == y.recipe).map(|w| if let WorkPlace::Yard { size, .. } = w.place { size } else { 0.0 }).sum();
+            let few = people as f32 * look.given(&FISH_A_HEAD) as f32 / a_year;
+            crate::yards::Yard { kind: kind as u16, size: if planned > 0.0 { planned as f32 } else { few }, ..Default::default() }
         })
         .collect();
 

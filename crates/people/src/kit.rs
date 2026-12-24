@@ -202,7 +202,9 @@ impl Kit {
             let ((from, takes), (to, gives)) = (r.takes[0], r.makes[0]);
             let (raw, made) = (&all.goods[from], &all.goods[to]);
             let food = all.want("food");
-            if !raw.serves.is_empty() || takes <= 0.0 || made.lasts_years > 0.0 || !made.serves.iter().any(|s| Some(s.0) == food) { continue; }
+            // A goat is no corn: whoever kills it has hides and tallow of it too, and is a butcher.
+            let off_a_field = all.crops.iter().any(|(_, c)| c.gives.iter().any(|g| g.0 == from));
+            if !off_a_field || !raw.serves.is_empty() || takes <= 0.0 || made.lasts_years > 0.0 || !made.serves.iter().any(|s| Some(s.0) == food) { continue; }
             let hours = r.hours.iter().map(|h| h.hours).sum::<f64>() / takes;
             if ground[from.index()].as_ref().is_none_or(|g| hours < g.1) {
                 ground[from.index()] = Some((made.serves.iter().map(|&(w, n)| (w.index(), n * gives / takes)).collect(), hours));

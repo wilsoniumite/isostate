@@ -610,6 +610,8 @@ fn herd(h: &raw::Herd, keys: &Keys) -> Herd {
         good: keys.goods.get(&h.good).copied().unwrap_or(GoodId(0)),
         gives: keys.goods(&h.gives),
         killed: keys.goods(&h.killed),
+        calf: keys.goods(&h.calf),
+        reared: if h.reared > 0.0 && !h.calf.is_empty() { h.reared.min(1.0) } else { 1.0 },
         eats_t: h.eats_t,
         grass: h.grass,
         young_a_year: h.young_a_year,

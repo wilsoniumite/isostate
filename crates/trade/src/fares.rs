@@ -9,7 +9,7 @@ use crate::carrier::Carrier;
 use crate::common::{Common, heads, usual_for, wage};
 use crate::given::*;
 use base::*;
-use board::Look;
+use board::{Look, Takes};
 use facts::{Carrier as Kind, Catalogue, Medium, Task};
 use serde::{Deserialize, Serialize};
 use ways::{Rate, Rates};
@@ -225,14 +225,14 @@ pub(crate) fn first(look: &Look) -> Rates {
     rates(look, fares.iter().map(|f| f.rate).collect())
 }
 
-/// Tonne-kilometres a year that carriers of an old country are used to: between one town and the
-/// next, for everybody, and out to the villages, for those who live there. By this the first
-/// yards are filled, and by this the beasts are bred for them.
-pub(crate) fn first_hauls(look: &Look, people: f64, villagers: f64) -> [f64; 2] { [people * look.given(&FIRST_HAULS), villagers * look.given(&FIRST_ROUNDS)] }
+/// Tonne-kilometres a year that carriers of an old country are used to on the round out to the
+/// villages, for so many who live there. What goes from town to town is in the plan.
+pub(crate) fn first_rounds(look: &Look, villagers: f64) -> f64 { villagers * look.given(&FIRST_ROUNDS) }
 
-/// What the carriers of an old country wear out and burn in a year for so many people, of whom
-/// some live in the villages, on the roads that carts have worn, at the first prices.
-pub(crate) fn old_hauls(look: &Look, people: f64, villagers: f64) -> Vec<(GoodId, f64)> {
+/// What one tonne takes for each kilometre on the roads that carts have worn, at the first prices:
+/// what is worn out and burnt, and the hours of the hands. They are paid for the days on which
+/// they wait for a load as well.
+pub(crate) fn usual_carts(look: &Look) -> Takes {
     let hour = look.given(&cost::given::FIRST_WAGE);
     let sees = Sees {
         price: &|g| cost::to_have(look, TownId(0), g).filter(|p| *p > 0.0),
@@ -252,11 +252,14 @@ pub(crate) fn old_hauls(look: &Look, people: f64, villagers: f64) -> Vec<(GoodId
     };
     let kinds = look.facts.way_kinds.rows();
     let fares = fares(&sees, look.facts);
-    let Some(k) = worn_road(look, &fares) else { return Vec::new() };
-    let Some(c) = kinds[k].carriers.get(fares[k].rate.carrier as usize) else { return Vec::new() };
-    let km = first_hauls(look, people, villagers).iter().sum::<f64>() / c.carries_t.max(1e-6);
-    let mut out: Vec<(GoodId, f64)> = c.burns.iter().map(|(g, n)| (*g, n * km)).collect();
-    if let Some(v) = c.vehicle { out.push((v, km / c.life_km.max(1.0))); }
+    let Some(k) = worn_road(look, &fares) else { return Takes::default() };
+    let Some(c) = kinds[k].carriers.get(fares[k].rate.carrier as usize) else { return Takes::default() };
+    let km = 1.0 / c.carries_t.max(1e-6);
+    let mut out = Takes { goods: c.burns.iter().map(|(g, n)| (*g, n * km)).collect(), hours: Vec::new() };
+    if let Some(v) = c.vehicle { out.goods.push((v, km / c.life_km.max(1.0))); }
+    out.hours = c.crew.iter().map(|(t, n)| (*t, n / c.km_an_hour.max(0.01) * km / look.given(&UNDER_WAY))).collect();
+    // Put on at one end and taken off at the other.
+    if let Some(hand) = usual_for(look.facts, Task::Hauling) { out.hours.push((hand, 2.0 * c.load_hours_t / look.given(&HAUL_KM))); }
     out
 }
 
