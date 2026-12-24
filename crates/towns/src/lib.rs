@@ -474,10 +474,7 @@ impl Part for Towns {
             }
         }
         self.cabins_stand(look, &put, tray);
-        if !lived.is_empty() {
-            let today = Today::of(self, look);
-            for (town, rooms) in lived { self.farms_lived_in(look, &today, town, rooms as f64, tray); }
-        }
+        for (town, rooms) in lived { self.farms_lived_in(look, town, rooms as f64, tray); }
         self.laid = match self.laid.take() {
             // The streets lie. By the second evening it stands on the board who lives from property,
             // and the houses along them are theirs; on the third they stand.

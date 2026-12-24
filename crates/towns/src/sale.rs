@@ -20,6 +20,7 @@ use crate::wear;
 use base::*;
 use board::{Board, HouseLine, LivesOn, Look, Night, Tray};
 use land::{GroundAct, Houses, Row};
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 /// The part of a group that has a house of its own in a street on the first day. Farmers have theirs on the farm.
@@ -70,15 +71,21 @@ pub(crate) fn at_home(night: &Night, board: &mut Board) {
     let mut out: Table<GroupId, [f32; 2]> = std::mem::take(&mut board.at_home);
     out.rows_mut().fill([0.0; 2]);
     out.grow_to(board.groups.len(), [0.0; 2]);
-    for (_, s) in night.land.streets.iter().filter(|(_, s)| s.gone.is_none()) {
-        for h in s.houses.iter().filter(|h| h.own > 0) {
-            let Party::Group(g) = h.owner else { continue };
-            if board.groups.get(g).is_none_or(|l| l.town != s.town) { continue; }
-            let x = &mut out[g];
-            x[0] += homes::rooms_in(night.facts, h.build, h.storeys) as f32 * h.own as f32;
-            x[1] += h.own as f32;
-        }
-    }
+    // Most streets have such a house or two, and there are thousands of them.
+    let town_of = |g: GroupId| board.groups.get(g).map(|l| l.town);
+    let found: Vec<(GroupId, f32, f32)> = night
+        .land
+        .streets
+        .rows()
+        .par_iter()
+        .with_min_len(256)
+        .filter(|s| s.gone.is_none())
+        .flat_map_iter(|s| s.houses.iter().filter(|h| h.own > 0).filter_map(|h| {
+            let Party::Group(g) = h.owner else { return None };
+            (town_of(g) == Some(s.town)).then(|| (g, homes::rooms_in(night.facts, h.build, h.storeys) as f32 * h.own as f32, h.own as f32))
+        }))
+        .collect();
+    for (g, rooms, houses) in found { out[g] = [out[g][0] + rooms, out[g][1] + houses]; }
     board.at_home = out;
 }
 

@@ -38,6 +38,7 @@ use base::*;
 use board::{CabinLine, FarmHomes, Look, Opening, Tray};
 use facts::{Build, BuildKind};
 use land::{GroundAct, Houses, Land, OnFarm, Tract};
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 /// So many kinds are held out to those who mean to build.
@@ -156,9 +157,9 @@ fn stand(all: &facts::Catalogue, t: &Tract) -> FarmHomes {
 /// The houses on the farms of every town, as the land has them tonight.
 pub(crate) fn farm_homes(me: &Towns, land: &Land, all: &facts::Catalogue) -> Table<TownId, FarmHomes> {
     let mut out = Table::filled(me.towns.len(), FarmHomes::default());
-    for (id, t) in land.tracts.iter().filter(|(_, t)| !t.homes.is_empty()) {
-        let Some(town) = me.sells.get(id).copied().flatten() else { continue };
-        let (h, sum) = (stand(all, t), &mut out[town]);
+    let found: Vec<(TownId, FarmHomes)> = land.tracts.rows().par_iter().enumerate().with_min_len(1024).filter(|(_, t)| !t.homes.is_empty()).filter_map(|(i, t)| Some((me.sells.get(TractId::new(i)).copied().flatten()?, stand(all, t)))).collect();
+    for (town, h) in found {
+        let sum = &mut out[town];
         (sum.houses, sum.rooms, sum.empty, sum.empty_rooms) = (sum.houses + h.houses, sum.rooms + h.rooms, sum.empty + h.empty, sum.empty_rooms + h.empty_rooms);
     }
     out
@@ -166,8 +167,9 @@ pub(crate) fn farm_homes(me: &Towns, land: &Land, all: &facts::Catalogue) -> Tab
 
 /// How many houses each tract of a town lacks: as many families live from its fields as fall to it of
 /// all who hold ground there, and so many houses stand on it. Below nought: more than it needs.
-fn lacks(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<(f64, TractId)> {
-    let homes: f64 = today.groups_of(id).filter(|g| look.board.holds(*g).is_some_and(|h| h.ha > 0.0) && look.board.groups[*g].lives_on == board::LivesOn::Land).map(|g| look.board.groups[g].hearths as f64).sum();
+fn lacks(me: &Towns, look: &Look, id: TownId) -> Vec<(f64, TractId)> {
+    let farms = |h: &&board::HoldLine| h.town == id && h.ha > 0.0;
+    let homes: f64 = look.board.holdings.iter().filter(farms).filter_map(|h| look.board.groups.get(h.group)).filter(|g| g.lives_on == board::LivesOn::Land && g.gone.is_none()).map(|g| g.hearths as f64).sum();
     let ha = |t: TractId| look.board.tracts.get(t).map_or(0.0, |l| l.own as f64) * look.land.tracts[t].farmed_m2() as f64 / 10_000.0;
     let tracts: Vec<(f64, TractId)> = me.towns[id].tracts.iter().filter(|t| look.land.tracts[**t].into.is_empty()).map(|t| (ha(*t), *t)).collect();
     let all: f64 = tracts.iter().map(|t| t.0).sum();
@@ -182,7 +184,7 @@ fn lacks(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<(f64, TractI
 /// themselves.
 fn could_build(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<CabinLine> {
     let Some(hour) = today.hour(look, id) else { return Vec::new() };
-    let Some((_, tract)) = lacks(me, look, today, id).into_iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))) else { return Vec::new() };
+    let Some((_, tract)) = lacks(me, look, id).into_iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))) else { return Vec::new() };
     let comfort = homes::comfort(look, id, hour);
     let rate = look.given(&cost::WAITING);
     let a_room = |c: &CabinLine| (c.hours as f64 / maths::annuity(rate, c.years as f64) + c.keep as f64) * hour / c.rooms as f64 + c.colder as f64;
@@ -222,7 +224,6 @@ impl Towns {
     /// farms, or for those who live from something else along the streets of their town or in a lane.
     pub(crate) fn cabins_stand(&self, look: &Look, put: &[Cabins], tray: &mut Tray) {
         if put.is_empty() { return; }
-        let today = Today::of(self, look);
         let mut lack: BTreeMap<TownId, Vec<(f64, TractId)>> = BTreeMap::new();
         for c in put {
             let storeys = look.facts.builds[c.build].storeys[0].clamp(1, 255) as u8;
@@ -232,7 +233,7 @@ impl Towns {
                 tray.ground(Party::Group(c.by), NO_ANSWER, GroundAct::House { street, houses: Houses { own: c.count, owner: Party::Group(c.by), ..houses } });
                 continue;
             }
-            let list = lack.entry(c.town).or_insert_with(|| lacks(self, look, &today, c.town));
+            let list = lack.entry(c.town).or_insert_with(|| lacks(self, look, c.town));
             let mut there: BTreeMap<TractId, u32> = BTreeMap::new();
             for _ in 0..c.count {
                 let Some(most) = list.iter_mut().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))) else { break };
@@ -261,11 +262,11 @@ impl Towns {
 
     /// In so many rooms on its farms somebody lives. The others stand empty: where there are more than are
     /// needed, and of those the worst.
-    pub(crate) fn farms_lived_in(&self, look: &Look, today: &Today, town: TownId, rooms: f64, tray: &mut Tray) {
+    pub(crate) fn farms_lived_in(&self, look: &Look, town: TownId, rooms: f64, tray: &mut Tray) {
         struct Some_ { lack: f64, tract: TractId, row: usize, each: f64 }
         let mut rows: Vec<Some_> = Vec::new();
         let mut lived = 0.0;
-        for (lack, tract) in lacks(self, look, today, town) {
+        for (lack, tract) in lacks(self, look, town) {
             for (row, h) in look.land.tracts[tract].homes.iter().enumerate() {
                 let each = homes::rooms_in(look.facts, h.build, h.storeys);
                 lived += each * (h.count - h.empty.min(h.count)) as f64;
