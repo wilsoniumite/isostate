@@ -39,7 +39,7 @@ mod skill;
 mod spread;
 mod using;
 
-pub use given::GIVENS;
+pub use given::{GIVENS, GOES_EVERYWHERE};
 pub use past::Years;
 
 use base::keep::Unreadable;

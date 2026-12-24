@@ -100,7 +100,24 @@ impl Fares {
             })
             .collect();
         of.push(person(&rates.open, OPEN_CLIMB.value, Medium::Road));
-        Fares::with(of, rates, all, 1)
+        let mut f = Fares::with(of, rates, all, 1);
+        f.on_foot_or_in_a_seat(rates, all);
+        f
+    }
+
+    /// Whoever comes on foot goes on foot from one road on to the next, and whoever sits in a coach stays in it.
+    /// But from the one to the other he has to wait for it, like for a train. What carts do for loads on
+    /// those roads says nothing of that.
+    fn on_foot_or_in_a_seat(&mut self, rates: &Rates, all: &Catalogue) {
+        let feet = self.of.len() - 1;
+        let ground = self.family[feet];
+        let seated = self.families as u8;
+        for (i, k) in all.way_kinds.rows().iter().enumerate() {
+            if k.medium != Medium::Road { continue; }
+            let walks = rates.by_kind.get(WayKindId::new(i)).is_none_or(|r| r.weary > 1.0);
+            self.family[i] = if walks { ground } else { seated };
+        }
+        self.families += 1;
     }
 
     fn with(of: Vec<Fare>, rates: &Rates, all: &Catalogue, who: usize) -> Fares {

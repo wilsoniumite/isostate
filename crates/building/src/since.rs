@@ -68,12 +68,14 @@ pub struct Since {
     /// By the first piece of a line: in how many looks one after another it did not take in what its repair
     /// cost.
     lean: BTreeMap<LinkId, u8>,
+    /// The year in which that was last looked at.
+    judged: i32,
     done: bool,
 }
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), lean: BTreeMap::new(), done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), lean: BTreeMap::new(), judged: 0, done: false }
     }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
@@ -156,7 +158,10 @@ impl Building {
         // Where the roads lie between the towns, somebody thinks of those who only pass through.
         let rounds = self.rounds_worth_laying(look, since);
         if rounds.is_empty() {
-            self.give_up_of_old(look, since, tray);
+            if since.judged != since.year {
+                since.judged = since.year;
+                if self.give_up_of_old(look, since, tray) { return true; }
+            }
             if !since.next() { since.done = true; }
             return true;
         }
@@ -179,8 +184,9 @@ impl Building {
     }
 
     /// A line that has not taken in what its repair cost at two looks one after another, ten years apart, was
-    /// given up long before the first day, and one walks along its bed.
-    fn give_up_of_old(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) {
+    /// given up long before the first day, and one walks along its bed. True when there was any.
+    fn give_up_of_old(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) -> bool {
+        let mut any = false;
         const LOOKS: u8 = 2;
         let year = Day::of(since.year - STEP, Month(0), 1);
         // What goes by pipe is told by nobody in these years.
@@ -196,6 +202,7 @@ impl Building {
             *lean = if brings < costs { lean.saturating_add(1) } else { 0 };
             if *lean < LOOKS { continue; }
             since.lean.remove(&id);
+            any = true;
             // A road goes back to those who live along it, without its gates.
             if medium(&look.ways.links[id]) == Some(Medium::Road) {
                 let Some(town) = look.ways.links[id].line.0.first().and_then(|s| links::town_near(look, *s)) else { continue };
@@ -209,6 +216,7 @@ impl Building {
             }
             self.close_line(look, tray, &line, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))), true);
         }
+        any
     }
 
     /// Roads round the towns that would pay in the year that is looked at. Each town thinks of one in ten

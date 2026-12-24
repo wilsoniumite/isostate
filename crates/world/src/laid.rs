@@ -44,7 +44,7 @@ impl World {
             // year. So before each choice the carriers have a look, and the board is written.
             let now = (since.year, self.lies_there());
             let looks = seen != Some(now) && !self.parts.building.is_laying();
-            let all = self.known_by(since.year);
+            let all = self.known_by(since.year, looks);
             let more = {
                 let look = look!(self);
                 if looks {
@@ -92,11 +92,22 @@ impl World {
 
     /// Leaves on the board only what each town had heard of by the end of a year, and gives back the whole:
     /// whoever thought of a railway in 1840 did not reckon with lorries.
-    fn known_by(&mut self, year: i32) -> Cross<TownId, IdeaId, board::Known> {
+    ///
+    /// When the carriers look, what goes on a way is older than that. A line is laid as soon as somebody knows
+    /// how, and has its engines with it. But between the first motor and the day on which one goes on every
+    /// road lies half a lifetime, and for so long the trains are full.
+    fn known_by(&mut self, year: i32, carriers: bool) -> Cross<TownId, IdeaId, board::Known> {
         let all = self.board.known.clone();
         let next = Day::of(year + 1, Month(0), 1);
+        let everywhere = Day::of(year + 1 - self.givens.get(&knowing::GOES_EVERYWHERE).round() as i32, Month(0), 1);
+        let mut late = vec![false; self.facts.ideas.len()];
+        if carriers {
+            let kinds = self.facts.way_kinds.rows();
+            for i in kinds.iter().flat_map(|k| &k.carriers).flat_map(|c| &c.knows) { late[i.index()] = true; }
+            for i in kinds.iter().flat_map(|k| &k.knows) { late[i.index()] = false; }
+        }
         for t in (0..all.rows()).map(TownId::new) {
-            for k in self.board.known.row_mut(t) { if k.since >= next { *k = board::Known::default(); } }
+            for (k, late) in self.board.known.row_mut(t).iter_mut().zip(&late) { if k.since >= if *late { everywhere } else { next } { *k = board::Known::default(); } }
         }
         all
     }
