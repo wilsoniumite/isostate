@@ -67,6 +67,8 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
                 _ => 0.0,
             }
             .max(has);
+            // While nobody sells it nobody can say what they would do.
+            if !on_sale && has <= 0.0 { continue; }
             enter(idea, would, has / would.max(1e-9), WhyNot::NotThought);
             enter(idea, homes - would, 0.0, if on_sale { WhyNot::TooDear } else { WhyNot::Waits });
         }

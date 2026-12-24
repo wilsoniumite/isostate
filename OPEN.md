@@ -156,6 +156,21 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * **small:** Goods trains look like ladders lying on the track, because empty wagons show only dark frames. Streets hardly differ from yards under the snow, a few roofs are pink, and the blue vats and the fir are free of snow. *The wagons are open and unloaded, with a floor in the colour of snow. Snow covers steep roofs by halves, which mixes red and white to pink. Trodden streets should be darker, with wheel tracks.*
 * **small:** Single tall plank houses in bright yellow, red or teal with a grey metal-like roof stand among brick and plaster and look as if they came from another country. In 1753 two brown shells without roofs also stand among the houses, with no scaffolding to say whether they rise or fall. *The wall and roof are chosen house by house from what is at hand and not by what the town mostly builds with. The shells are either ruins or unfinished houses, and the picture should say which.*
 
+## What is new, and who goes by it
+
+* **trade, building, towns, state** use what their town knows from the first day on: a carrier takes the
+  first lorry as soon as it pays, builders hire every machine there is, houses and schools are built in the
+  newest way known. The rule they could ask stands in `cost` (`pace`, `takes_to_it`), and the board has a
+  kind for their users to be added to (`board::Users`).
+* **people**: what has to have a wire or a pipe comes at a pace of its own (`JOINS_YEARS`), and founders
+  reckon with `FILLS`. Both are straight lines over years and could follow the same S.
+* **works**: a machine does as much in one works as in the next (`cost::Sheet::does` goes by the town),
+  while hands differ (`Workplace::knack`).
+* **fields**: a farm of a hundred hectares and one of a thousand are one size, and all farms under the plough
+  of families are taken to have ten hectares (`taking::USUAL_HA`).
+* No region has lived long enough to show a whole S. `iso-run taking` shows the rule alone beside what was
+  counted, and `iso-run run --ideas` who goes by what in a region.
+
 ## Numbers to look up or fit when tuning begins
 
 * **The land** (planet, 23 December 2026). The causes are real, the sizes were chosen by trying

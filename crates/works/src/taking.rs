@@ -208,7 +208,9 @@ pub fn ways_here(look: &Look, w: &Workplace) -> Vec<(RecipeId, BuildId)> {
 
 fn would(look: &Look, w: &Workplace, idea: IdeaId, by: &By, owns: f64) -> Would {
     let none = |why: WhyNot| Would { gain: Gain { pays: 0.0, weighs: 0.0 }, why, machines: 0.0 };
-    let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).max_by(|a, b| a.runs.total_cmp(&b.runs));
+    // Beside the old way, where some of the small ones go by the new one already.
+    let is_it = |l: &&Line| by.recipes.iter().any(|r| r.0 == l.recipe);
+    let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).max_by(|a, b| is_it(b).cmp(&is_it(a)).then(a.runs.total_cmp(&b.runs)));
     let Some(line) = main.or_else(|| w.lines.iter().find(|l| l.cold.is_none())) else { return none(WhyNot::NotThought) };
     let at = |skill: Option<f64>| {
         let plants = by.recipes.iter().filter_map(|(r, b)| of_a_plant(look, w, line, *r, *b, skill, owns));
@@ -340,8 +342,9 @@ impl Works {
             let made: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).map(|l| l.runs * l.out(facts)).sum();
             // Each idea once for each works, by whichever of its ways goes furthest.
             let mut each: Vec<(IdeaId, f64, WhyNot)> = Vec::new();
-            let mut enter = |ideas: &[IdeaId], share: f64, why: WhyNot| {
+            let mut enter = |ideas: &[IdeaId], share: &dyn Fn(IdeaId) -> f64, why: WhyNot| {
                 for i in ideas {
+                    let share = share(*i);
                     match each.iter_mut().find(|e| e.0 == *i) {
                         Some(e) if share > e.1 => (e.1, e.2) = (share, why),
                         Some(_) => {}
@@ -352,15 +355,17 @@ impl Works {
             for (idea, by) in concerns(look, w) {
                 let took = w.took.iter().find(|t| t.idea == idea);
                 let (meant, why) = took.map_or((0.0, WhyNot::NotThought), |t| (t.share as f64, t.why));
-                for (r, b) in &by.recipes {
-                    let by_it: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.recipe == *r).map(|l| l.runs * l.out(facts)).sum();
-                    enter(&ideas_of(look, *r, Some(*b)), if made > 0.0 { by_it / made } else { 0.0 }, why);
-                }
+                // Of what it makes, the part that is made by any way that has the idea in it.
+                let made_by = |i: IdeaId| {
+                    let by_it: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good && ideas_of(look, l.recipe, Some(l.build)).contains(&i)).map(|l| l.runs * l.out(facts)).sum();
+                    if made > 0.0 { by_it / made } else { 0.0 }
+                };
+                for (r, b) in &by.recipes { enter(&ideas_of(look, *r, Some(*b)), &made_by, why); }
                 for h in &by.helpers {
                     let h = &facts.helpers[*h];
                     // Machines that a newer kind has taken the place of are not missed.
                     let there = w.lines.iter().filter(|l| l.cold.is_none()).filter_map(|l| l.sum.helps.iter().find(|x| x.good == h.good)).map(|x| x.there).fold(0.0, f64::max);
-                    enter(&h.knows, if meant > 0.0 { there.min(1.0) } else { 0.0 }, why);
+                    enter(&h.knows, &|_| if meant > 0.0 { there.min(1.0) } else { 0.0 }, why);
                 }
             }
             for (idea, share, why) in each {
