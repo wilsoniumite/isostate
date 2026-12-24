@@ -49,15 +49,14 @@ tests), then `git merge --ff-only merge-1` in the main folder.
 
 In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, merchants who close a gap, a roof of one's own, and whoever loses learns. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 21:30 |
+| Piece | Copy | Branch | State at 23:00 |
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-the-country` | `piece/feeds-the-country` | builder, from 18:50, on main and `0b022cb4`. Why they starve is known: `.claude/reports/why_they_starve.md` |
 | carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
 | less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | builder, from 18:15; its commits may come in one by one |
 | laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
 | why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators to 00:15, a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
-| who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
-| one rule for what is kept | `.../copies/one-store` | `piece/one-store` | builder, on top of `piece/learned-losses` and the mended dinner |
+| one rule for what is kept | `.../copies/one-store` | `piece/one-store` | second reader, on top of `piece/learned-losses` and the mended dinner |
 | founders who are wrong now and then | `.../copies/bold-founders` | `piece/bold-founders` | builder, from 21:30; the plain sense and the made-up country first |
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
@@ -74,9 +73,12 @@ that touches the first day or a purse: 0.12.0 passed every smoke test and starve
 
 **The order** (changed on 24 December in the afternoon). Stella: hunger and merchants "after those are like properly investigated and built
 and in"; what is under way may go on, so long as the systems she talked about are not held back: "those kind of should take priority, really."
-1. In: `learned_losses` with the home of judgements. Being built: `who_hears` (page 22), `one_store`, `bold_founders`, `feeds_itself`. No version goes out
+1. In: `learned_losses` with the home of judgements, `who_hears` (page 22). Being built: `one_store`, `bold_founders`, `feeds_itself`. No version goes out
    before people really eat, and what later briefs rest on is measured again then, `own_masters` above all.
-2. Fear and hope that are heard of, when `who_hears` and `one_store` are in (`Risked::and` in `crates/judging` has the place for it).
+2. `fear_and_hope`: fear and hope that are heard of. The brief is written; start it as soon as `one_store` is in.
+   With `carts_and_horses`, whoever merges mends one thing that the second reader of `who_hears` found: a way that nobody used for some weeks is closed for
+   good, since a yard reckons what its boats could carry by what they did of late (`trade/carrier.rs`, `look_over`, `could_h`): a last rotten plank carries nothing,
+   no boat at all lets the next town carry it. What a yard can carry comes of the vehicles that stand in it.
 3. What comes of the search for why nobody makes what is wanted: it may change what `bold_founders` and `own_masters` should be.
 4. `coin_at_work` (banks learn what is lost of a loan that fails), `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
    and cleared; `pop_in` last of all.

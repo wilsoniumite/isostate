@@ -18,7 +18,7 @@ use crate::memory::*;
 use crate::memory::Line;
 use crate::sums::*;
 use base::*;
-use board::{Look, Tray};
+use board::{LivesOn, Look, Tray};
 use facts::Worked;
 use facts::load::{suits, way_name};
 use land::GroundAct;
@@ -201,8 +201,8 @@ pub fn swollen(edge: &Ring, times: f64) -> Ring {
     Ring(edge.0.iter().map(|s| middle.toward(*s, times)).collect())
 }
 
-/// Lodes that somebody has found, that still hold ore, and whose ore would be brought to
-/// one of these towns. Of each the spot nearest to the town; and where that lies deep, the
+/// Lodes of which somebody in the first of these towns has heard, that still hold ore, and whose ore would be
+/// brought to one of them. Of each the spot nearest to the town; and where that lies deep, the
 /// nearest one at which the bed comes to the surface as well, if there is any.
 pub fn lodes_of(look: &Look, good: GoodId, towns: &[TownId]) -> Vec<(BedId, TownId, Spot)> {
     look.land
@@ -210,7 +210,7 @@ pub fn lodes_of(look: &Look, good: GoodId, towns: &[TownId]) -> Vec<(BedId, Town
         .iter()
         .filter(|(id, l)| {
             look.facts.ores[l.bed.ore].good == good
-                && look.board.lodes.get(*id).is_some_and(|x| x.found.is_some())
+                && towns.first().is_some_and(|here| look.board.has_heard_of_bed(*here, LivesOn::Business, *id))
                 && l.left.iter().any(|a| a.to_f64() > 1.0)
         })
         .flat_map(|(id, l)| {

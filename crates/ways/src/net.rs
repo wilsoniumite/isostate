@@ -86,7 +86,16 @@ impl Strip {
         let high = if first { self.level[0] } else { self.level[self.level.len() - 1] };
         if far <= 2.0 && self.line.len() > 2 {
             let i = if first { 0 } else { self.line.len() - 1 };
+            let had = self.long();
             self.line[i] = node;
+            // What carries it is as much longer or shorter as the way is now.
+            let more = (self.long() - had) as f32;
+            if first {
+                for p in &mut self.pieces { (p.from_m, p.to_m) = ((p.from_m + more).max(0.0), (p.to_m + more).max(0.0)); }
+                if let Some(p) = self.pieces.first_mut() { p.from_m = 0.0; }
+            } else if let Some(p) = self.pieces.last_mut() {
+                p.to_m = (p.to_m + more).max(p.from_m);
+            }
         } else if first {
             self.line.insert(0, node);
             self.level.insert(0, high);

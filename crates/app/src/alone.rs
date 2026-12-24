@@ -17,6 +17,7 @@ mod founding;
 mod gaps;
 mod roofs;
 mod harvests;
+mod hears;
 mod landscapes;
 mod loans;
 mod made_ways;
@@ -71,6 +72,7 @@ static COMMANDS: &[Command] = &[
     gaps::GAPS,
     roofs::ROOFS,
     harvests::HARVESTS,
+    hears::HEARS,
     same::SAME,
     towns::TOWNS,
     lives::LIVES,

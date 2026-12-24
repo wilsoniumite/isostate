@@ -183,7 +183,7 @@ fn found_beds(look: &Look, town: TownId) -> Vec<(BedId, Vec<Spot>)> {
     let Some(here) = look.board.towns.get(town) else { return Vec::new() };
     // As if its land were round, and twice as wide: nothing beyond that sells here.
     let far_m = 2.0 * maths::sqrt(here.area_km2.max(1.0) as f64 / maths::PI) * 1000.0;
-    let known = |id: BedId| look.board.lodes.get(id).is_some_and(|x| x.found.is_some());
+    let known = |id: BedId| look.board.has_heard_of_bed(town, board::LivesOn::Land, id);
     let near = |l: &land::Lode| {
         let middle = l.edge.middle();
         let round = l.edge.0.iter().map(|c| c.far(middle)).fold(0.0, f64::max);
