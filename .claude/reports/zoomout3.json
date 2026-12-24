@@ -1,0 +1,2220 @@
+[
+ {
+  "label": "matter, planet and ores",
+  "pieces": [
+   {
+    "piece": "Nature: elements, compounds, minerals, processes, and the chain from ore to metal",
+    "page": "6",
+    "state": "full",
+    "seen": "Read matter/src/nature (smelt, furnaces, baths, kilns, balance), spine/lodes.rs, spine.rs. facts/nature holds 92 elements, 163 compounds, 156 minerals, 105 materials, 37 processes, 22 rocks, 55 ores. Ran `matter --all`: 2,943 recipes; 0 out of balance, 0 giving more metal than their ore holds, 0 goods nobody can make, 0 ideas out of reach. Only ward_care cannot be begun in 1750.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Recipes by property (walls, beams, boilers, ropes, linings, magnets)",
+    "page": "6",
+    "state": "full",
+    "seen": "Read property.rs and facts/ask/parts.toml: 255 asks tried against 105 materials, with own weight, gravity, wind and the asymptote for a pier. In `matter --real` cables, boiler plate, rails, piers and steel frames come out within three times of real ones (32 of 32). `--good railway_wagon` lists the same wagon with springs of steel, brass or rubber, priced apart. The printout says 'property 0' because these are folded into the hand recipes.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Recipes by hand, and every good of page 7",
+    "page": "7, 6",
+    "state": "full",
+    "seen": "Compared page 7 name by name with facts/goods and facts/living: 396 goods, 1,066 hand recipes; every row of the tables has its good or is a recipe of one (firestone). 324 goods have more than one way; 72 have one, mostly crops, beasts and single machines. `matter --late 5`: only the airliner (by a year), lithium brine and scrap aluminium come later than history had them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Several goods from one run, and by-products that find a use",
+    "page": "6, 7",
+    "state": "full",
+    "seen": "Counted second products in the facts: slag in 90 recipes, rags 47, cattle feed 48, manure 16, tallow and hides 14 each, gold and silver from copper and lead, acid from smelter fumes, petrol from lamp oil, indium and gallium from zinc and bauxite. leavings.rs follows scrap back through each thing's recipes. Small region: 14,702 t of bark and 106,509 t of straw came and most was used.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Bones, and what is made of them (glue, bone manure, phosphorus)",
+    "page": "7 (by-products: 'hides, tallow, bones, horn: leather, soap, glue, fertiliser')",
+    "state": "missing",
+    "seen": "facts/goods/food.toml says of slaughter 'bones are lost'; no good and no recipe names them. Matches, ground rock and superphosphate all take phosphorite, and `look --counts` finds none in 7 of the 10 ready planets' regions, nor in the usual region of planet 7. There the card says 'matches: No phosphorite', though matches and the first artificial manure were made from bones. I found it on no list.",
+    "needs": "A good 'bones' from every slaughter recipe, and ways by bones for matches, fertiliser and glue.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "A second way round stainless steel and chromium",
+    "page": "6 ('every need has more than one recipe ... otherwise one missing ore ends the region's light')",
+    "state": "thin",
+    "seen": "`matter --hangs-on`: a land without chromite and platinum sand lacks 57 goods, among them polyethylene, PVC, nylon, antibiotics, transistors, all chips, solar panels and the modern car. That is true of the small region of planet 7 that everybody tests on: 78 goods can never be made there, most with 'No chromite'. In the facts some 28 recipes and 6 builds take stainless steel with no `instead`; three builds and one recipe have one. All ten ready regions hold chromite or platinum sand, so the player is spared.",
+    "needs": "Enamelled, glass-lined, lead-lined, nickel or copper vessels as `instead` in plastics_works, fibre_works, silicon_works, chip_plant, nitrogen_works and the vats; tool edges of carbide where high-speed steel is asked for.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Ash, gypsum and warm water of power stations",
+    "page": "7 (by-products: 'concrete, plasterboard, warm houses (1950)')",
+    "state": "thin",
+    "seen": "Coal-fired electricity recipes give slag, which goes into cement and road stone. Gypsum comes from acid works only. No recipe, build or net leads warm water to houses: a search of facts, words and code for district heating finds nothing. On no list.",
+    "needs": "Gypsum from washed flue gas, and heat as one more thing laid in streets beside gas and current.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "What an open fire and a stove make of coal and wood",
+    "page": "6, 7 (stoves and ranges, 1800)",
+    "state": "thin",
+    "seen": "Stoves are made and bought (29,847 t came in four years of the small region), but only coke asks for one (`needs_at_home`); coal and wood burn in an open fire for ever. OPEN.md says so, no brief has it. It decides how much fuel the cold north needs for 300 years.",
+    "needs": "Burning wood and coal in a stove or range as a second, better way of heating.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Digging by depth and richness",
+    "page": "3, 6",
+    "state": "full",
+    "seen": "Read spine/lodes.rs: each written way is spread over up to four depths and several classes of richness; lift, pumping, props, shaft and overburden grow with depth, all else with leanness; every way is open without powder in more hours. `matter --good chalcopyrite --year 2000`: 70 h a tonne in an open pit, 227 to 280 h by shaft from 0 to 1,000 m. works/mine.rs stops at the depth a rope can bear. In runs: 78 mines and rows of pits in the small region, 330 in the whole one, oil seeps at 88 m. No deep shaft was at work by 1754.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Machines that take over work, by kind of work",
+    "page": "6",
+    "state": "full",
+    "seen": "90 helpers (46 tending, 31 hauling, 9 clerking, 4 judging, none for 'being there') from the lathe to AI models. Read works/machine.rs: a plant buys whole machines, work stays with hands until they come, they wear out, and practice counts. I taught two towns the seed drill and two the jenny and ran two years: farms bid for some 3,200 drills at once, 1.2 were sold and next to none made; nobody bought a jenny, since hardly any yarn is spun there. A mill full of machines I could not see: 1750 knows none.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Saltpetre and explosives (the designer's own entries)",
+    "page": "7",
+    "state": "full",
+    "seen": "Only counted. Both are written (2 and 3 ways) and used. Explosives are worn by 72 recipes, all of them mines and quarries, for each of which matter writes a way without; 3 tunnel builds, the open pit and 4 ideas name them. Saltpetre goes into 9 recipes, 8 with a way round. The whole region's meat curers already work by the way without.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Numbers with sources and marks",
+    "page": "6",
+    "state": "thin",
+    "seen": "`matter`: 34,458 numbers, of which 2 are read, 192 read before, 1,705 worked out, 30,694 unchecked, 1,865 chosen. The real things check well; prices in hours come to about 0.27 of real ones, and everybody knows it (true_bills, OPEN.md).",
+    "needs": "Reading, good by good, for as long as anybody likes. It blocks nothing.",
+    "economy": false,
+    "size": "weeks"
+   },
+   {
+    "piece": "The planet and its ten ages: plates, ranges, rivers, ice",
+    "page": "3",
+    "state": "full",
+    "seen": "Read making.rs, crust, strata, wear, ice, rivers. Made planet 3, looked at 7 and at the ten ready ones: each tells its ages apart (lava, shut-in seas, swamps, cold ages). Globe pictures of Averil show ragged continents, gulfs, ice and dry belts, and are lovely. A coarse one takes 20 to 35 s on three threads.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Every ore of page 3 where its history put it, at its depths and grades",
+    "page": "3",
+    "state": "full",
+    "seen": "Read beds/places.rs and shape.rs: 27 ways of forming, each asking for the marks and layers of an age, with dip, thickness, three grades and whether it shows. 55 ores in the facts. `look --counts` on ten full planets: every ore on nearly all of them (sulphur, chromite, uranium, monazite and all; only lithium brine and nitrate are lacking on three planets, potash on one). Coal beds of today lie where the map of age 7 has swamps. Shares are numbers: veins two to ten times too common, coal 1.2 to 5 in 100 (middle about 2.1) where the page says 4, slate 0.2 for 3.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What a usual region holds, its card and the region offered",
+    "page": "3",
+    "state": "full",
+    "seen": "Read region/offer.rs and card.rs. The ten ready regions hold 47 to 54 of the 55 ores, 7 to 10 climates each, 38 to 86 in 100 land, and the card names what is missing and what cannot be made. Two of the ten offered regions have no coking coal within reach, one no black coal; the usual region of planet 7 has neither. That is allowed, and said.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Rock under the land",
+    "page": "3",
+    "state": "full",
+    "seen": "A column of layers for every place, cut open in a picture (Holm, 25 times too deep). Granite and gneiss lie open on 44 in 100 of Averil and 46 of planet 7 where the Earth has 15, and half of all places have no soft rock at all; this is behind the missing slate and the little coal. OPEN.md names the likely cause (old sea floors).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Settings of a planet, and strange planets",
+    "page": "3",
+    "state": "full",
+    "seen": "`look --settings`: 26 settings with ends; each is read by the making code. Made three planets at the ends: nine tenths land lying on its side; one age, two plates and no warmth; no ore and hardly any land. All opened with a region and fair warnings. Seven settings still have no row of small pictures (OPEN.md).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Naming, keeping, going back to an age and running on, picking any rectangle",
+    "page": "3",
+    "state": "full",
+    "seen": "Read `remake` in making.rs: settings are kept with the age from which they hold, a change to the ground alone keeps the land. Used --region on Holm for a region with a sea between two coasts, and it was settled and pictured. The screens for it belong to another reader.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Other physics: gravity, air, how common an element is",
+    "page": "3, 6",
+    "state": "later",
+    "seen": "Page 1 puts the screen last of all. The door is open: gravity, air and `common` go through matter, lodes and beds; no setting offers them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Climate: warmth, rain, wind, currents, seasons",
+    "page": "4",
+    "state": "full",
+    "seen": "Read planet/sky.rs: belts, moisture carried by the wind, rain on the windward side, cold and warm currents, seasons turned round in the south, by month. `look --at` gives twelve months of warmth and rain; places in the south are warmest in January. Regions cross 7 to 10 climates.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Weather from year to year",
+    "page": "4",
+    "state": "full",
+    "seen": "Read fields/sky.rs: one part for the region, one for the district, one for the month; dry places stray more. Harvests can only be worse than usual so far; good years, crops with fears of their own and seed are being built (harvests).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Snow that comes and goes",
+    "page": "4",
+    "state": "full",
+    "seen": "fields/rivers.rs keeps snow and melts it into rivers. A picture of a cold region at Holm on 20 January 1750: the north white down to a soft line, one snowed district, the rest green.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Rivers and lakes",
+    "page": "4",
+    "state": "full",
+    "seen": "Read planet/rivers.rs, land/rivers.rs, land/sheet.rs: a year of rain, snow and springs run through the valleys, evaporation, lakes that fill to their rim or stay salt, tides, wide loops on soft flat ground and straight courses in hard rock. 165 stretches, 1,087 km, in the small region.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ice and low water that stop boats",
+    "page": "4",
+    "state": "stand_in",
+    "seen": "ways/water.rs works out for every month what a boat can carry on each stretch, with ice and low water, and the map shows it. But `Link::feels` in ways/net.rs divides by the mean of the year (`boats_a_year`), and nothing in trade reads the month. So a canal costs the same in January as in June, goods sail over ice that the picture draws, nobody lays in coal or grain, and rails and open ports gain nothing by winter. ROADMAP row 7 says 'not there: ice'; no brief has it.",
+    "needs": "The month in the cost of a boat's way, a stop when it is shut, the cold of the actual winter, and merchants and works who stock up before it (trade/seasons.rs already learns seasons).",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Floods and river walls",
+    "page": "4",
+    "state": "full",
+    "seen": "`water --years 2`: eight floods, 0.15 to 0.45 m over the banks for 3 to 14 days, 188 and 206 ha under water, crops lost in pounds. Building of walls is written and was seen by others; in my two years none stood, for councils have no coin.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Water mills that share a stream",
+    "page": "4",
+    "state": "full",
+    "seen": "Read works/water.rs: a stretch's power is shared oldest first, ditches above take from it. In 1752 mills use 401 of 35,932 kW in the small region.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Dams and reservoirs, for fields, towns, canals and power",
+    "page": "4",
+    "state": "broken",
+    "seen": "building/water.rs, cost::best_dam and works/water.rs choose a narrow valley and drown it, feeders for canals too. In a run nobody has one: 0 lakes, 0 thirst in mine; elsewhere farmers' dams are begun and given up within weeks when the price of clay jumps, and no company ever built a power dam (OPEN.md). Hangs on money and true_bills.",
+    "needs": "Bills that do not jump between plan and first look at the market; then somebody has to watch one of each kind be built and used.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Old ditches, drains and terraces on the first day",
+    "page": "4 ('in dry country the farms follow the rivers'), 15",
+    "state": "missing",
+    "seen": "In crates/fields only ground.rs sets `drained`, `watered` and `stepped`, when a new job is finished; open.rs never does. So an old dry or marshy country that was tilled for a thousand years opens in 1750 without one ditch, and the plan of the first day feeds people as if there were none. Not in the brief for first_morning.",
+    "needs": "At the opening, ditches, drains and terraces where they would have paid long ago, with the water they take from the river.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Drainage by pumps",
+    "page": "4 ('then pumps driven by wind, steam and electricity')",
+    "state": "missing",
+    "seen": "fields/choose.rs drains by ditch or by pipes, by slope alone. The one pump in the facts waters fields. Land below the river cannot be won. On no list.",
+    "needs": "A pumped drain as one more way, with a windmill, an engine or a motor to pay for.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Towns that straighten a river and sell the ground behind the wall",
+    "page": "4",
+    "state": "missing",
+    "seen": "No code changes a river's line. The report of water_and_wires says nobody was asked for it; no brief has it. Water kept out by a wall does stand higher further down.",
+    "needs": "A wall that also cuts off a loop, new ground for sale, and a river that is redrawn.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Way pieces and builds that nobody raises",
+    "page": "6, 8",
+    "state": "thin",
+    "seen": "`matter --who` names eight. Gas, wires, telephone and river walls are built by another road and the list is out of date; the great bridge, the railway bridge, the well shaft and the car park are really never raised (OPEN.md).",
+    "needs": "building chooses a bridge by its span; a village sinks its well.",
+    "economy": true,
+    "size": "hours"
+   }
+  ],
+  "proud_of": [
+   "The chain of matter: 2,943 recipes that all balance atom for atom, nothing that cannot be begun in 1750 except nursing in wards, and a good can be followed to ground and hours without a gap.",
+   "Recipes by property: the same sums give the Golden Gate's cables, a boiler plate of 1850 and a rail of 1900 within a few tens of parts in a hundred, and nobody wrote those numbers in.",
+   "Digging: each ore at up to four depths and several degrees of richness, by hand, by row, by pit, by shaft and by well, with and without powder.",
+   "The planet. Ten ages of plates, rivers and ice, 55 ores in 27 ways of forming, and the coal of today really lies where the map of an older age shows a swamp.",
+   "All the ores of page 3 on ten full planets, and regions that lack something and say what that means.",
+   "Any mix of settings makes a planet that opens: I tried three absurd ones.",
+   "The snow line across a cold region in January."
+  ],
+  "largest_gap": "Winter and dry months do not reach the boats. Ice and low water are worked out month by month for every stretch of water and drawn on the map, but the cost of a way uses their mean over the year, so barges sail over the ice, nobody lays in coal or corn in the autumn, and rails and open harbours gain nothing by it. ROADMAP mentions it in one half sentence and no brief has it. Behind it, on no list at all: an old country that opens without one ditch, drain or terrace; bones, for want of which most regions can never make a match; and some 57 modern goods that hang on chromium alone wherever a region has neither chromite nor platinum sand, as in the small region everybody tests on.",
+  "ready_to_tune": true,
+  "why": "Matter and the planet are full implementations, and what is missing in them are single entries in the facts (bones, vessels without stainless steel, stoves for coal, heat from power stations) that change a few goods and throw no fitted number away. The shares of ores, the depth of soft rock and the hours in a good can be fitted now. The water half of my part is not ready: seasons on the water, dams that get built and land that was watered long ago change where towns and trade settle, so numbers for boats, canals, harbours and dry farming should wait for them. What I could not see: a mill full of machines, a deep shaft, a canal fed by a lake and anything after 1770, since nothing runs that far tonight, and the settings page, the timeline and the cards as the player sees them, which others read."
+ },
+ {
+  "label": "people and what they want",
+  "pieces": [
+   {
+    "piece": "People in groups by town, living, trade and ten years of birth, one purse each",
+    "page": "09-people.md, Groups",
+    "state": "full",
+    "seen": "Read group.rs, town.rs and passing.rs whole. In June 1751 the People page of the small region (planet 7) showed 25 kinds of people. They ran from 78,200 farm hands and 40,800 who live from their own farm to 35 doctors, each with wage, income a head and idle share. telling::check holds every person in one place, and the runs did not stop.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ages and sexes, growing old and dying by causes",
+    "page": "09-people.md, Groups; Birth, age and death",
+    "state": "full",
+    "seen": "Read life.rs dangers, rate and deaths: food, cold, street and room, water, care, cures, fever and age each act on young, grown and old. The Ages tab shows a sound pyramid by sex. Length of life fell from about 42 to 30 years in the graph as people went short. Whom the first day puts there is a piece of its own below.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Births that follow opportunity, work, free land, rooms, school and the children who live",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Read life.rs births and child_costs: every cause on the page is in the sum. Small region: 4,942 births against 11,700 deaths in 1750, 5,325 against 7,616 in 1751, so births do not equal deaths on the first day. That is a figure and not a gap. Marriage, and the child counted twice in child_costs, are with the brief `lives`, which is being built.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Children who help, earn from about ten, learn, and leave home when their pay covers a room",
+    "page": "09-people.md, Groups; Birth, age and death",
+    "state": "full",
+    "seen": "Read working.rs hands (pupils help, the law's age holds) and life.rs leave_home (pay beside room and living, dowry). Trades filled up from the young in 17 months: carters 700 to 2,867, machine hands 301 to 2,179.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Wants and budgets: the least first in its cheapest form, then each coin where it does most good, with stoves and pipes as doors to a fuel",
+    "page": "09-people.md, What a household wants",
+    "state": "full",
+    "seen": "Read purse.rs, shelf.rs, using.rs and cures.rs. Followed three groups of Stenwood through 14 months: labourers, owners and farm hands each bid for twenty and more goods and ate, burnt and wore what they had. The Wants tab differs by way of living (room 14% for the land, 45% for owners), and rooms are counted now. Better food for the first shilling beyond the least is with `households`.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A small liking for new things",
+    "page": "09-people.md, A liking for new things",
+    "state": "full",
+    "seen": "Read shelf.rs liking and wish: half again as strong, gone after eight years, for goods marked as novelties, and also in what homes say they would give for a thing nobody sells. I did not see its effect apart from the rest.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Making at home, from the ore up if need be",
+    "page": "09-people.md; 10-work-and-prices.md, How a new good begins",
+    "state": "full",
+    "seen": "Read making.rs whole. News of 1750: books, a water wheel, soap, lead, furniture, glass, pumps, rope and a stove first made 'by hand, at a kitchen table', in several towns. A labourers' group made bricks and clothes and sold them. A weakness to know: a group keeps one bench, so in a town one group may be the only source of a service, and it is gone on the day that group turns to something else (see school).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Families on ground of their own, and hired hands who clear free land",
+    "page": "09-people.md, Work, the house and rest; 14-towns-and-land.md",
+    "state": "full",
+    "seen": "Read own.rs and frontier.rs. One farm hands' group of Stenwood held 2,595 to 3,937 ha, gave it 2,000 to 5,500 hours a day, paid rent and team, and ate from it (own.food 0.5 to 1). On new land families held 64% of the fields in 1750 and 78% in 1751 (another reader's run). What is still open about it stands in OPEN.md.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What a family asks for the corn it sells, and with it what a bare living costs",
+    "page": "10-work-and-prices.md, Stocks and seasons; 09-people.md, What a household wants",
+    "state": "broken",
+    "seen": "own.rs `sell` asks 0.6, 0.8, 0.95 and 1.15 of the last price and has no floor: neither the cart, nor the worth of keeping it, nor feed. Maize in Stenwood on its market days from January 1750: 5.27, 3.16, 1.90, 1.14, 0.683, 0.410, 0.246 ... each exactly 0.6 of the last, sold or not, down to £0.000001 a tonne in November, while oats stood at £20 to £57 beside it. The least living is priced by the cheapest food, so a labourer's wage 'buys' 106 to 177 bare livings, and an owners' group lives at 753. Everything measured against it stops deciding: parish relief, help between kin, how much a family can spare for school, who can pay for a pipe (always all), who leaves for want of hope. No brief names own.rs; `money` speaks of how makers, farms and shops ask.",
+    "needs": "A family asks at least what the sack is worth to it kept until spring, fed to a beast or spared from the cart, and sells less when it is cheap. Then look again at the bare living, which should rest on food that can really be had and not on the last ask.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "School that families buy",
+    "page": "09-people.md, Learning a trade",
+    "state": "broken",
+    "seen": "Followed schooling in Stenwood week by week. 136 pupil months were sold in the first month, the lessons ended on 17 February 1750 while 336 were asked for in vain, the asking faded to nought by August, and nothing came until the run ended in March 1751. In the whole small region none was made or sold at the end of 1750 or of 1751, and readers fell from 17.8% to 15.6% in the run of twenty years. Cause, read in the code: Shelf::steps asks for nothing that was forgotten; plan_school gives up where there is no price, so the wish goes to nought; and `Untried` can never think of schooling, because it serves no want and goes into nothing. The last zoom-out named this and nobody was given it.",
+    "needs": "Parents go on wanting school for their children where there is none, by what a trade that needs it would bring, and say what they would give; it comes to mind for anybody who can read and has hours; and one bench that turns to something else does not end it for a town.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "School that the law adds, with its teachers",
+    "page": "09-people.md, Learning a trade; 12-government.md",
+    "state": "thin",
+    "seen": "Run with the law set free to twelve on 10 January 1750: 36,200 pupil months at the end of 1750 and 18,000 a year later, all at kitchen tables, against none without the law. No teacher worked in either year. The small region's plan has no teacher at all, and the trade's card in September says: can do it 0, learning it 0, places 0. A teacher needs six years of school or a teacher beside whom to learn, so where there is none there can never be one, and no council school can open. That halls have no purse is known (row 1 of the gap table); this ring is not.",
+    "needs": "A way for the first teacher: a hall that has a school to fill takes on whoever reads best and lets them grow into it, or the law's demand draws somebody to learn it elsewhere; and a region of 190,000 begins with the few it would have.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Office work, teaching, nursing and the professions as ways to live",
+    "page": "09-people.md, Groups; Learning a trade",
+    "state": "thin",
+    "seen": "First morning of the small region: 938 clerks, 4,441 nurses and carers, 244 managers, 148 doctors, 2,929 artists, and no teacher, printer, engineer or chemist. After 17 months 998 clerks, 198 managers and 35 doctors. They are paid apart (clerk 2.3p, manager 5.1p, farm hand 0.37p an hour).",
+    "needs": "The missing ones come with the first teacher above. Whether 2.3 people in a hundred live by nursing in 1750, and four in five of them stand idle, belongs to the plan of the first day.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "A university that draws young people from other towns",
+    "page": "13-ideas.md; 12-government.md",
+    "state": "broken",
+    "seen": "Read studies.rs: a careful, whole piece (places, fees from home, grants, who waits, where they settle). Its second reader saw students finish in facts with shortened trades. With the game's own facts not one student was there in my two years, and none can be, since nobody has the seven years of school that come before. Known as row 18 of the gap table.",
+    "needs": "Nothing in itself. It waits for schools that live, then one run in a later year to see who goes.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Choosing a trade by looking ahead, counting those already learning it",
+    "page": "09-people.md, Learning a trade; 13-ideas.md",
+    "state": "thin",
+    "seen": "Read learning.rs ways, draws, take_up, change_trade and grow, and working.rs town_trades. For hire the rule is as the page asks: `place` counts learners. But a trade done at a bench is worth `n.bench = brings(hands)`, and there only those who know it are counted and never the learners. So the rush the page warns of happens: weavers' households went from 91 people to 3,096 in 17 months, and in June 1751 369 could weave, 1,619 were learning it and there were 62 places. In 1750 most trades are bench trades.",
+    "needs": "Count those who are learning in what a bench will bring, as is done for hire.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Skill that grows at work and fades without it",
+    "page": "09-people.md, Learning a trade; 13-ideas.md",
+    "state": "full",
+    "seen": "Read learning.rs grow, working.rs grade and making.rs slowness: a learner does 0.35 of an hour, a trade is learnt only where there is such work, skill at one's own bench counts, a library and later ideas quicken it. The trade's card shows the years.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The fuller version of skill: a job as a mix of tasks, and people who differ in how fast they learn",
+    "page": "09-people.md, How far to go",
+    "state": "thin",
+    "seen": "The machines' side is there: trades say how well they do each of five tasks, helpers take a task, and the Machines tab reckons it (mason 0.22 of the wage, carpenter 0.47). On the people's side there is only the list of trades: every child of a group is alike, and nobody is quicker or slower. The page says both versions are tried and the simpler one stays unless the fuller shows something. That trial was never made and no list has it.",
+    "needs": "One trial, not necessarily more: children of a group who differ in how fast they learn, alike in every kind of household, to see whether it shows what a school is worth and whom a machine helps. Or a line in the design that the simple version is settled.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Hours offered: the house, children, women's work, the day by custom and law",
+    "page": "09-people.md, Work, the house and rest",
+    "state": "full",
+    "seen": "Read working.rs hands, offer and least. The house takes its part first and mostly from women, machines and services give hours back, strength and closed trades part her pay from his (a weaver 0.85), laws on the day, on wives' pay and on children's work are read each week. The working year by days, and where the saved hours go, are with `households`.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A wage for each kind of work in each town, found like a price",
+    "page": "10-work-and-prices.md, Wages, rent and profit",
+    "state": "full",
+    "seen": "Read working.rs offer, least and town_trades: what is asked rests on the bench, one's own field, other work, rest, and how long somebody has waited; unions hold out together. In the first month labourers fell to 0.71 of the first wage and carters rose to 1.97. Thin stalls give wild figures (a mason £0.18 an hour beside a labourer's 0.3p), which is the known matter of prices that follow the last sale.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The old: less work, savings, pension, parish, help from their children",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Read learning.rs rest_at_last and purse.rs kin_help. People at rest: none on the first morning, 113 after a month, 2,222 in June 1751. With a pension at sixty-five set by law the state paid £2,710 a month and income from pension, relief and kin rose from £0.001 to £0.19 a head. Gifts between kin are next to nothing (£0.44 in two months from a group with £42,866 a year), because need is weighed against the bare living that has collapsed.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Looking after the old and the sick at home",
+    "page": "09-people.md, Birth, age and death",
+    "state": "thin",
+    "seen": "Read working.rs hands: the house costs hours for the home, its rooms and children under six, and not one hour for somebody of eighty or somebody ill. The old want six times as much care, but it is only bought: care made at a bench and sold by the month. Nor can they move in with a child: homes are counted as grown people divided by 1.8 in every group. So a country that grows old does not feel it in the hours of its daughters, as the page asks ('work, done at home or for pay'). No brief names it.",
+    "needs": "Hours of the house for those over about seventy-five and for the sick, less what is bought; the old who have little share a home with the generation after them, in rooms and in hours.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Moving between towns with skill, savings and kin",
+    "page": "09-people.md, Moving",
+    "state": "full",
+    "seen": "Read moving.rs look_round and go. 6,600 arrivals in 1750 and 12,200 in 1751 among 187,000 people; the card of Greyclearing names where its people go (Dunerwood 1,446, Stenwood 934). When Stonycote got a market of its own in June 1750 the people of its land came under it with their homes, purses and ground. Kin that lasts a generation and going home again are with `lives`.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Settlers from over the sea, and a switch for them",
+    "page": "09-people.md, Moving; 15-three-hundred-years.md",
+    "state": "full",
+    "seen": "Read passing.rs sea and newcomers. New land with the switch on (another reader's run): 103 landed in 1750 and 99 in 1751, told as 'A living here is worth 42.5 of one at home'. They come young, with a little coin, and only as farm hands or labourers. The switch is off for the two other starts.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Inheritance",
+    "page": "09-people.md, Groups",
+    "state": "thin",
+    "seen": "Read passing.rs hand_down: coin, houses, shares, rents and ground pass once a year to the group thirty years younger. The followed groups were paid 'inherited' in most months (£0.01 to £15). can_pass still leaves out loans, so stock of the state stays with what is left of the dead group until it folds. The last zoom-out said so and nobody was given it.",
+    "needs": "Let what others owe a group pass on as well, ended and agreed anew in the heir's name.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Savings, the bank, and coin put into new ventures and land",
+    "page": "09-people.md, Groups; 11-money-and-banks.md",
+    "state": "full",
+    "seen": "Read purse.rs reckon and bank, and stakes.rs. In December 1753 households of the small region put £1,000 to £3,200 a month into banks by class, several thousand into projects and works, and had shares and rents back. Those with a business of their own grew from 1,195 to 3,169 people in 17 months.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A family that is short and borrows",
+    "page": "11-money-and-banks.md",
+    "state": "missing",
+    "seen": "Page 11 says whoever cannot pay 'buys less, hires fewer people, or borrows first', and speaks of households in the same breath. In crates/people no group ever asks for a loan: not at the shop, not at a pawnbroker's, not on its field before the harvest. Groups owe banks only for houses they build to let. OPEN.md notes that no family borrows to buy land; `money` means to let people lend to each other, and does not say for what.",
+    "needs": "Credit at the shop until the harvest or the pay, and a loan against a field or what stands in the house, with what follows when it is not paid. It is how a bad year turned smallholders into labourers.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Hunger: the cheapest food, savings, relief, the nearest port, then death, and the reason told",
+    "page": "09-people.md, Hunger",
+    "state": "thin",
+    "seen": "Hunger in Stonycote, August 1750: 19,946 of 39,000. The News says 'less than a body needs. 65% of the workers have no work to buy it with'. 76 people left by sea in 1750 and 184 in 1751, whatever the switch says. Parish relief is in force and next to nothing: the one council I followed paid £49 in its worst two months, because it makes up to 0.6 of a bare living that costs pennies, and all incomes stand above that. The town's card shows a red figure and neither since when nor why.",
+    "needs": "Relief measured by food that can be had (see the corn price above); on the town's card since when and why. That hunger brings fever, and that the poorest take to the roads, is with `lives`.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Sicknesses that break out in dirty crowded towns and travel the roads, and cures that work through their good",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Read sickness.rs, cures.rs and the four sicknesses in the facts. None broke out in my runs of two years. Its second reader saw throat fever go from Stenwood to Hollowshaw and Amberholt in 1754, and antibiotics lower the danger for the young from 1.62 to 1.20 in trial facts. Water and drains lowering deaths is so far only read.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Who is there on the first day: the old at rest, as many girls as boys, settlers who are settlers",
+    "page": "15-three-hundred-years.md, How a game begins; The first day",
+    "state": "thin",
+    "seen": "Trades now follow the plan, with a bench, stock and a larder. Three things are left that no brief names. (1) The plan knows no way of living called savings and kin, so men of eighty begin as farm hands. (2) opening.rs gives the odd child of every household and year to the boys: on new land there are 59 to 78 girls for 100 boys under twenty-five, in the old country 90 to 95, read off the Ages tab. (3) New land is filled with an old country in small: its first 4,000 have people past eighty and 84 who live from rents, where the page has settlers who landed, and later settlers do come young.",
+    "needs": "A row of people at rest in the plan, with what they live on; the odd child by luck; for new land the ages, trades and property of people who have just landed.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Jobs, servants and leases that stand on the first morning",
+    "page": "15-three-hundred-years.md, The first day",
+    "state": "thin",
+    "seen": "iso-run morning: 28,200 at work, all at benches or on their own ground, and 106,800 looking (79 in 100) on the first morning; 82,500 and 39 in 100 after a month. Nobody holds a job. Known, and being built as `first_morning`.",
+    "needs": "What the brief `first_morning` asks. Beside it the old at rest, which it does not name.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "The three starts, how full the country is, and where old and new meet",
+    "page": "15-three-hundred-years.md, How a game begins",
+    "state": "full",
+    "seen": "Tried each on its first morning on the same land: half settled 192,700 people, settled 338,800, settled at half as full 169,400, new land 4,000 in one harbour. Read halves.rs: one rule finds the sea, hills, great river or poorer sky at which the halves part. In the whole region 22 markets were founded between 1750 and 1753. That new land pays better I could not tell, since wages swing too widely from town to town.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The six households",
+    "page": "09-people.md, Six households",
+    "state": "thin",
+    "seen": "1750 only. Poor: a farm hands' group with £3 a head, 0.59 rooms a head, food 98% of enough, warmth 12%, clothes 5%. Rich: owners at £84 a head with about two rooms a head, so a house of four or five rooms and not of twelve; in the plan 85 in 100 of what they spend is rooms and waiting and 0.7 goes on servants. What owners do with their income and servants who live in are with `first_morning`. 1900 and 2050 wait for `start_later`.",
+    "needs": "With the starts in later years, one look at each of the six beside the page.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Click a town and see how its people live",
+    "page": "09-people.md, Signs that it works; 18-the-screens.md",
+    "state": "thin",
+    "seen": "Photographed the four tabs, a group, a town, a trade and a want. They read well: ages, wants by way of living, machines at the door, where the purse goes, hours, childhood, what the children learn. Plain faults in the version made ready to play: the Wants tab prints the raw key people.lives.study.short over its last column; a trade's card in a town where nobody was hired for it is mostly empty; the card of a want lists a million kilocalories at £0.00000028.",
+    "needs": "The missing word at once. On a trade's card how many live by it, year by year, also where nobody is hired.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Following what becomes of a trade that a machine has taken, and of its children",
+    "page": "09-people.md, Groups; Signs that it works",
+    "state": "thin",
+    "seen": "The parts act: pay falls, children choose otherwise, groups fold into others. But nothing tells the story. Read record/story.rs and card_things.rs: a group's past is one line of income; a group that has ended says the year and not who took its people in, though the board has its heir; which trades the children of a trade took up is counted nowhere; a trade has no history beside its wage. No run has reached the power loom, so I could not see it happen.",
+    "needs": "Count passes from trade to trade in the record as moves between towns are; a line of how many live by a trade; on its card and on a group's where they went and what their children do; the heir as a link. Then watch the weavers in a start of 1820.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "Households that choose each further hour, and work and children as one decision",
+    "page": "09-people.md, Work, the house and rest",
+    "state": "later",
+    "seen": "The page puts it after the first release. The way there is open: an hour of rest has a worth, and hours are offered at what they would bring elsewhere.",
+    "needs": "",
+    "economy": true,
+    "size": "weeks"
+   }
+  ],
+  "proud_of": [
+   "The purse. One number, what a coin more is worth, lets every group go to any market on any day and say honestly what it would take. Hunger, luxury, saving, stoves and wires all follow from it, and in a followed group one can read a whole quarter of a family's life.",
+   "Three uses for one hour. The same family weighs hire, its bench, its own field and rest, and offers its hours to a farm at what they would bear at home. That is page 9's floor under a wage, and it now stands on real ground.",
+   "The bench at home: books, a water wheel, glass and pumps first made at a kitchen table within the first months, without anybody being told to.",
+   "Births and deaths have causes one can name, and a cure in a book heals nobody: it needs its good and somebody to give it.",
+   "Students, designed as a group of people like any other, with a family that pays by the week and calls them home when it falls into want.",
+   "Three starts out of one rule for where nature parts a land, and people who come along with house, purse and field when their village gets a market of its own."
+  ],
+  "largest_gap": "School dies in the first weeks and can never begin again, and nobody has it on a list. In Stenwood the lessons ended on 17 February 1750 with 336 pupil months asked for in vain; by August nobody asked any more, and by December none was sold in the whole small region. Without school there is no teacher, without a teacher no council school whatever the law says, no student, no engineer or chemist: the learned half of three centuries hangs on it. The last zoom-out named the cause, and it was not given to anybody. Beside it stands a plain fault that is quicker to mend and touches more today: families ask 0.6 of the last price for their corn each market day with no floor, so maize falls to a millionth of a pound a tonne, a bare living costs pennies, and relief, help between kin, what can be spared for school and who can afford a pipe are all measured against that.",
+  "ready_to_tune": false,
+  "why": "Most of this part is a real implementation, and with ground of their own and one plan for the first day it is better than at the last zoom-out. But nearly every figure one would fit (births, schooling, savings, relief, who leaves) is measured against a bare living that sinks to nothing when the price of corn collapses, half the hands still stand idle until the first morning is built, and `lives` and `households` are changing the shape of births, deaths, hours and the first shilling at this moment. Numbers fitted now would be thrown away. Forgotten so far, by no gap table and no brief: school that cannot begin again and the ring round the first teacher, the family's corn without a floor, learners not counted in bench trades, hours for nursing the old at home, a family that borrows, the old at rest and the missing girls on the first day, new land peopled like an old country, state stock that does not pass to heirs, the untried fuller version of skill, and any way to follow a ruined trade. Most of these are hours of work. What I could not see: anything after 1753 in a run of my own (small-1770 gives only yearly figures), a sickness, a trade taken by a machine, a council school opened, a student, households of 1900 or 2050. All my runs were the small region of planet 7, two years at most, and for the whole region I read only the printout to 1754."
+ },
+ {
+  "label": "works, markets, trade and money",
+  "pieces": [
+   {
+    "piece": "A hand for every recipe: the whole span counted",
+    "page": "6, 7, 10",
+    "state": "full",
+    "seen": "I ran `matter --who --all` and read the rules behind it (could_run in people, works, fields, state). 2,943 recipes, which are 1,849 ways: homes at a bench 185 recipes; homes digging 94; rows of small works digging 171; mines, quarries and wells 1,121; works, shops and offices 1,338; farm yards 10; councils and government 25; nobody 0; waits for ever 0. Ways known by 1750, in the same order: 176, 49, 50, 94, 182, 5, 11. My own count from the 1,066 written recipes in facts/: 216 at home, 698 in a plant, 105 in a mine, 17 public, 13 office, 9 shop, 9 farm, 1 water, none without an owner. In two years of the small region 143 of 396 goods were made in some town. All runs and most of the reading are of commit 046ee5f; `taking_up` came into main while I worked.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Late chains whose ores lie under two different towns",
+    "page": "10 (How a new good begins), 6",
+    "state": "thin",
+    "seen": "NOT ON ANY LIST. cost/whole.rs of_town: 'Only what lies under this town's land counts'. So an ore that nobody sells yet has a cost only in the town above it. In every other town run_of gives nothing and the founder's answer is 'Lacks'. Nobody is told that the ore is wanted, and prospect::step_for opens pits only on the founder's own town's land. I taught all five towns every idea and asked `--first` after 45 days. Bauxite had a cost only in Greyclearing, crude oil only in Greyclearing, fluorite in three towns. Aluminium from ore was 'Lacks' in the other four towns. Lithium, rare earths, titanium, uranium fuel, platinum, tungsten and nickel had no plan in any town. A product that needs two unsold ores from two towns can never begin. That touches most goods after 1880.",
+    "needs": "A founder reckons with an ore that has been found under any town within reach, at what it would cost there plus the cart. His firm may open the pit there, or an order goes on the board that a founder of that town can see.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Bakeries, glasshouses and potters' ovens in a land without fireclay",
+    "page": "6 (every need has more than one recipe; otherwise one missing ore ends the region's light)",
+    "state": "thin",
+    "seen": "NOT ON ANY LIST. In the small region everybody tests on, `--first bread` says 'Lacks' for bread.oven in every town at 45, 60, 200 and 400 days, though 48,000 homes would buy bread and flour, salt and bricks all have a cost. Cause: the bakery's oven asks for lining_kiln at 1,050 °C. Every lining known in 1750 (firebrick, firestone, rammed fireclay) is laid with fireclay, and there is none here. So no baker's shop can ever be founded there. The same holds for glass.crown, bottles.blown, pottery.bottle_oven, brass and bronze, which name fireclay with no `instead`. `matter --hangs-on` does not notice: it says fireclay costs a land only fireclay itself, because kitchens still bake and later linings come. The default regions of planets 1, 3, 5 and 7 have fireclay in 1 to 2 parts in 100.",
+    "needs": "A bread oven asks for a lining at some 350 °C that common brick or stone can give. An `instead` with common clay for the others, as charcoal iron already has. `--hangs-on` asked once more with only the ideas of 1750.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Founding a works",
+    "page": "10",
+    "state": "full",
+    "seen": "Read found.rs, prospect.rs, demand.rs, begin.rs. A few goods, ways and places are looked at, rivals and rising plants counted, six sizes tried, missing steps added three deep, a plot staked, a list laid out and the rest borrowed. In two years about ten firms were set up (coaches, lamps, leather twice, books, clocks, clothes, limestone, building stone), each with its reason, and about four named mines were sunk. Only one works opened (Rawridge, woollen cloth, May 1751). Most plans fail for coin: 55 of 88 sums for ordinary goods ended in 'Coin', needing 229 pounds on the mean where the town would put up 40. A town of 52,000 people offers some 20 pounds, because only what a family has beyond half a year's income counts and there are 3.4 pounds of coin a head.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "The works of the first day",
+    "page": "10, 15",
+    "state": "thin",
+    "seen": "open.rs and usual.rs turn one plan into smithies, mills and pits with stock, age and holes already dug. But works employ 1,278 hands after two months and 412 after 23 months, among 187,000 people. The rest is made at benches. No shaft mine stands in the whole region of 1.2 million in 1753: the deepest are an oil seep at 88 m and a quarry at 44 m, because only ore that shows at the surface is opened.",
+    "needs": "In the brief `first_morning` (jobs that stand, purses, depth of the first mines), being built.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Growing, a better way, renewing worn parts, machines",
+    "page": "10, 6",
+    "state": "full",
+    "seen": "Read year.rs, mend.rs, machine.rs, month.rs. Seen in the printouts: lime works with two kilns, paper and spirits works with a second plant, clay and stone works with a quarry beside the old diggings, saw pits beside a frame saw. Parts wear at their own pace and are ordered one by one. Not seen: a loom or threshing machine at work, or anybody founding a maker of machines. ROADMAP row 19 has that since tonight.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Closing, standing cold, sale, new use of old walls, ruin",
+    "page": "10, 14",
+    "state": "full",
+    "seen": "Read year.rs, ending.rs, refit.rs. In runs works go Slack, Cold and Gone, rows of small ones lose some, and named plans are given up ('Nobody would lend enough to begin'). In two years I saw no old works change hands and no refit; the code for both is whole.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Mines that follow the ore down, spend it, and remember",
+    "page": "10, 14, 6",
+    "state": "full",
+    "seen": "Read mine.rs and commons.rs. `mine --list` over two years: 78 mines and rows of pits, some 27 of them begun in the second year, each with depth, tonnes, hole and hands. One plan at 58 m came to nothing. What one dug is gone for its neighbour (Workings::near). Deepening over decades I only read, since no run was longer than two years.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What a deep shaft costs, and how deep a rope reaches",
+    "page": "10, 14",
+    "state": "full",
+    "seen": "cost::shaft puts the metres and months of sinking on the founder's bill, and cost::winds_to ends the depth where a known rope can only carry itself. Both are called from prospect::at_size, own_step and mine::ways_to_dig. Not seen in a run: no shaft was sunk in two years.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "One roof or several",
+    "page": "10",
+    "state": "thin",
+    "seen": "Make or buy, the step after, dropping a step that is cheaper bought, and steps begun together are all real (year.rs, prospect.rs). In the whole region in 1753, 28 works have more than one plant. Of the twelve printed only two join different trades (a curing house with a pig hall, a cart shop with a frame saw); the others are the same good twice. roofs::host never acts, as OPEN.md says. NOT ON A LIST: `joins` only permits a step. No sum knows that metal goes on hot, so the saving in heat that the page gives as a reason for one roof does not exist.",
+    "needs": "The heat of the next step falls where the metal comes hot from the plant beside it (one field in the facts, one line in cost::run). Rows of small works that share a roof on the first day.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Firms, owners, shares and stakes",
+    "page": "10, 11",
+    "state": "full",
+    "seen": "Read firm.rs, begin.rs, people/stakes.rs, card.rs. In one month of the whole region people put 33,000 pounds into projects and 20,500 into works, and works paid 29,400 to owners. A firm pays lenders before owners and issues parts at what it was worth. The card names the owners by part.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "How a price comes about",
+    "page": "10",
+    "state": "full",
+    "seen": "Read market/meet.rs and works/market_day.rs. `market --shock harvest`: Ambry goes from 1.43 to 5.04, Bexley follows to 2.24, both come to rest after about two years with no swing of their own. Buyers' lists fall, unfilled orders lapse, and luck decides who is served first. How shops hold a posted price is with `money`.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Nobody plans on a price at which nothing is to be had",
+    "page": "10",
+    "state": "thin",
+    "seen": "Mended for materials: cost::is_to_be_had asks whether it is sold or could soon be made, and roofs of silver are gone. But one tiny sale still sets the price for everybody's plans: pottery 'at most 1,510 pounds' a tonne, woollen cloth sold at 10,018 with a cost of 88, books made at a kitchen table for 398,010 pounds. In two years 1,208 stops of building work were told as news: 352 for coin, 215 for bark, 178 for doors and windows. Works still begin on stuff that then runs out.",
+    "needs": "In OPEN.md under cost, and part of `money`: weigh the last mark by how much was sold at it in town.rs `price` and in the founders' `expects`.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "How a new good begins: by hand, out of curiosity, in a small works, in many",
+    "page": "10",
+    "state": "full",
+    "seen": "The news of two years is full of 'The first glass made and sold in Greyclearing. By hand, at a kitchen table, for 148 pounds'. With all ideas taught, a founder of telephones counts 25,035 homes and makes the line along with it; lamps, gas and electricity get such plans too.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Merchants, stocks and seasons",
+    "page": "10",
+    "state": "full",
+    "seen": "Read trade/sack.rs, sending.rs, founding.rs, looking.rs. For each sack: sell, keep or send, with keeping, spoiling, theft, freight and the coming harvest counted. In one month merchants bought 81,700 pounds from one another in the whole region. New houses come only out of old ones; nobody with coin starts one from nothing.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Carriers and freight",
+    "page": "10, 8",
+    "state": "full",
+    "seen": "Read carrier.rs and the heads of fares.rs and legs.rs. After 23 months a year's carriage was 2.6 million tonne-km by road, 85,000 by river and 2.6 million by sea, and 9.5 million passenger-km by road. Freight is paid before the cart leaves, and loads wait when hands or horses lack. Lorries, trains and ships are the same rule with other vehicles; not seen in a run.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A works that has no rival, and the law on it",
+    "page": "10, 12",
+    "state": "full",
+    "seen": "Read held_to in works/month.rs: a works that makes over 0.6 of what a town sells is held to cost and a fair return where the law asks, or where the state has bought in. No such law came in any run.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "When only the current fails, hands go on with what hands can do",
+    "page": "10",
+    "state": "missing",
+    "seen": "NOT ON ANY LIST. week.rs run_line: hands go to the crank only where fodder for a beast is short (is_feed, by_the_crank). Electricity counts as `needed`, so a week without it takes the runs to nothing, and `may_run` and `count` send the hands home. After 1900 one failed power station stops every shop in its town.",
+    "needs": "Current that only turns wheels is treated as fodder is: the share that hands can turn goes on, slower. Not for current that is chemistry or light.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Purses and books that always add up",
+    "page": "11, 2",
+    "state": "full",
+    "seen": "Every purse, store and promise is checked each month and the world stops if one is wrong. All my runs and the common ones to 1754 and 1770 balanced, with 36,000 to 178,000 promises standing.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Banks: savings, the till, lending in order, idle coin sent on",
+    "page": "11",
+    "state": "full",
+    "seen": "Read lend.rs, till.rs, papers.rs, ledger.rs. An ask is made of five named parts, savers come before merchants and merchants before plans, plans are read again once a year, and the ledger gives up what it will not see again. The printed page of 49 banks balances: till, loans, doubt, other banks, savers, own. Tills are empty and savers wait at most of them; that coin stands still is known and with `money`.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Paying for what takes years to build",
+    "page": "11",
+    "state": "thin",
+    "seen": "The finished plant is promised, the purse filled week by week, the agreed rate comes back when it stands. But what a builder gives for coin has no ceiling (project.rs gives_for_coin adds the cost of standing still over the size of the loan): loans in the books of 1753 run at 220, 226 and 524 in 100 a year. And NOT ON A LIST: a plan bids only in the loan market of its own town (is_loan_day), so no power station is ever covered by the banks of several towns, as the page asks.",
+    "needs": "A cap by what the thing can earn (the law on interest is with `money`), and a large plan that is offered to the banks of the towns within reach, each taking a part.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "When a loan fails",
+    "page": "11",
+    "state": "thin",
+    "seen": "Read fail.rs and works/ending.rs failed(). Claims are paid in the right order and somebody takes the thing over next day. But NOT ON A LIST: the same small firm fails again every month. In two years 24 firms made 85 failures. Wakegate failed 16 times between May 1750 and September 1751, Hollham 12, Greenbridge 8. I followed one such loan at the bank of Stenwood (deal 25292): in May 3.56 pounds were written off, in June 0.03, in August 0.015, which is just the month's interest, each time with a new owner and a line in the news. The debt is only written down to all the borrower has, so the next interest breaks it again. This is the page's own sign of failure: 'A ruined house trades for ever, while all it takes in goes to old debts'. Merchants fail over and over as well.",
+    "needs": "After a failure the debt is cut to what the thing can carry out of its earnings, or paid off by selling the stock and ended. A firm that cannot pay its first month under a new owner is wound up. The builder of `money` should be told.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "When a bank fails, and crashes",
+    "page": "11",
+    "state": "full",
+    "seen": "Acts now. In two years the bank of Stonycote failed three times and its savers lost by one share; banks give up loans for lost with the name of the worst borrower, savers stand in line, and half-built houses stop because 'The bank pays no more'. Savers become owners and the doors stay open.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What a pound is worth: the mint and silver",
+    "page": "11",
+    "state": "full",
+    "seen": "state/treasury.rs mint buys silver at a fixed price and strikes it. In one month of the whole region the state took 27,613 pounds of new coin for silver and spent 26,913 on it. The small region's coin grew from 651,664 to 651,787 pounds in four years, as its silver allows.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Ten in a hundred in what coin buys, and not in coin",
+    "page": "11 (Open, recommended)",
+    "state": "missing",
+    "seen": "NOT ON ANY LIST. Every sum of banks, works, homes and companies uses cost::Hope with grows: 0.0 and a flat patience; nobody anywhere reckons with prices that rise or fall. The page itself says that with little new coin prices fall 1 or 2 in 100 a year for three centuries, and recommends the real rate. As built, every long plan (canal, dam, house, wood) is judged as if today's prices stood for thirty years.",
+    "needs": "One slow figure for how the cost of living has moved, on the board. Patience and the rate of new loans add it. Decide it together with `money`, since notes change how fast coin grows.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Lawyers and accountants, and four builds that nobody raises",
+    "page": "7, 8, 10",
+    "state": "thin",
+    "seen": "Firms now buy law_accounts: about 210 hours a year made and 180 sold in the small region, so chambers live. Courts and sales of land buy none. `--who` still names eight builds that nobody raises, but gas mains, street wires and telephone lines are laid by building/nets.rs and river walls by walls.rs, so its rule is out of date. Four are true, as OPEN.md says: car_park, great_bridge_metre, rail_bridge_metre, well_shaft.",
+    "needs": "Building chooses a bridge by its span; a council or village digs a well; a council a car park. world::who_could_build asks nets and walls as well.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Matter: nature, chemistry and balance",
+    "page": "6",
+    "state": "full",
+    "seen": "`matter`: 92 elements, 319 minerals, 55 ores, 37 processes; no good that nothing can make, no recipe out of balance, none that gives more metal than its ore holds (six did last time). Only ward_care cannot be begun in 1750 with land and hands.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Matter: things asked for by property",
+    "page": "6",
+    "state": "full",
+    "seen": "255 asks tried against 105 materials with stresses, heat and wear; the cheapest to own wins by the owner's patience (cost/bill.rs choices). The fireclay case shows the rule at work: nothing names a brick, the sum refuses.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Matter: recipes by hand, five kinds of hours, heat, power, joint goods, scrap",
+    "page": "6",
+    "state": "full",
+    "seen": "Read cost/run.rs. Hauling comes from weight and distance, the cheapest fuel hot enough is burnt, power comes from whatever turns cheapest, a new way costs more until it is practised, overseers and clerks grow with size, and what falls off beside counts at its price. A miller grinds whichever corn is cheapest. Scrap iron, rags and waste paper came up in most towns.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What a thing costs, back to ground and hours, and real things as a check",
+    "page": "6",
+    "state": "full",
+    "seen": "`matter --good steel --year 1900` lists every way with goods, heat, power and hours. `matter --real` sets some thirty real things beside the sums (Eiffel tower, brick piers, rails, viaducts); those I read were within about 2.3 times.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Where the numbers come from, for the player to see",
+    "page": "6",
+    "state": "thin",
+    "seen": "Every number carries a mark: 2 read, 192 read before, 1,705 worked out, 1,865 chosen, 30,694 unchecked. The page of rules shows mark and source of each given number (screens/pages/rules.rs). I found no screen that shows the mark of a recipe or a material, which is where nearly all the numbers are.",
+    "needs": "A line under each recipe on the page of a good with its mark and source, which the facts already hold.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Adding a metal by its facts alone",
+    "page": "6",
+    "state": "thin",
+    "seen": "Still so: METALS in matter/nature/table.rs lists by hand under which name each metal is sold, and says itself that it belongs in the facts. An invented metal is chosen by its properties but no ore of it can be smelted.",
+    "needs": "A field on the good that says of which element it is, and the list gone from the code. Can wait for the physics screen.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Work given out to homes; shares anybody can buy; grain contracts",
+    "page": "10, 11",
+    "state": "later",
+    "seen": "Left out on purpose (ROADMAP) or put later by the pages. Bank notes have been moved forward into `money`, being built.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   }
+  ],
+  "proud_of": [
+   "Every one of 2,943 recipes has somebody who could run it, by the same rules those parts go by themselves, and my own count from the facts agrees.",
+   "The founder's sum: rivals, plants already rising, missing steps, plot, river, shaft, lean first years, and a plain reason when it does not pay. `--first` shows it for any good in any town.",
+   "What only works together: with the ideas taught, somebody thinks of a telephone and its line for 25,035 homes, and no good is named in the rule.",
+   "The market: a failed harvest drives the price up at once, carts bring some from the next town, and it comes to rest without a swing.",
+   "Banks that can lose: loans given up, savers in line, a bank that fails and opens again under its savers, all balanced to the penny.",
+   "Mines that remember what was dug, village pits beside them, holes and tips that grow, ropes that end the depth."
+  ],
+  "largest_gap": "Of what nobody has on a list: a new chain can begin only where everything it still lacks lies under one town's own land. An ore that nobody sells has no cost in any other town, so the founder's sum there simply says 'Lacks' and nobody hears that it was wanted. With every idea taught, aluminium from ore could be reckoned in one town of five, and lithium, titanium, rare earths, nickel, tungsten and uranium fuel in none. That would quietly keep much of 1880 to 2050 away, and it is about a day's work in cost/whole.rs and works/prospect.rs. Two smaller faults in the same hour: no bakery can ever be founded in the usual test region, because its oven asks for a lining that needs fireclay; and a failed firm fails again every month (85 failures of 24 firms in two years), because its debt is only cut to all that it has. Of what is on a list, the largest is coin: more than half of all founders' sums fail because a town of 50,000 can put up some 20 to 40 pounds. That is with `money` and `first_morning`.",
+  "ready_to_tune": false,
+  "why": "Works, mines, markets, merchants, carriers and matter are full implementations I would stand behind, and nothing in them needs to be written anew. But the ground under their numbers is being changed tonight: notes, asking prices and failures (`money`), builders who do not know the true cost (`true_bills`), jobs and purses of the first day (`first_morning`), and `taking_up`, which came into main while I read. Today works employ 412 hands among 187,000 people and one works opened in two years, so returns, stocks, patience and sizes fitted now would be fitted to a country without coin or firms. Matter alone could go on being checked against sources. Before tuning, the short unlisted pieces should go in: ores of other towns, linings without fireclay, failures that end, hands when the current fails, heat saved under one roof, and interest in what coin buys. Not seen: anything after 1770, a shaft being sunk, an old works sold, steam, rail or electricity at work in a run left alone. I ran only the small region for up to two years and read the common printouts for the rest."
+ },
+ {
+  "label": "land, farms, towns, building and ways",
+  "pieces": [
+   {
+    "piece": "Tracts that follow streams and ridges, and are cut in two when a town or works grows over them",
+    "page": "14, ARCHITECTURE",
+    "state": "full",
+    "seen": "Read land/split.rs and towns/life.rs catch_up: a cut is made where one line puts at least six hectares right, children keep their parent, and villages and markets follow. The card of a tract (July 1750) showed owners, soil, rent, slope, crops and its market. I did not see a tract being cut in my short runs.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Soil: goodness taken by each harvest, given back by rest, dung, clover, marl, lime and fertiliser",
+    "page": "5",
+    "state": "full",
+    "seen": "Read fields/soil.rs and choose.rs: three plant foods, the scarcest one limits, and each farmer weighs a dose against what it adds. In two years of the small region the mean soil moved from 0.498 to 0.516. The slow store of dung is in the brief 'harvests'.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Crops: each farmer grows what pays after the road, and changes when prices do",
+    "page": "5, 14",
+    "state": "full",
+    "seen": "Read fields/choose.rs: one sum for every use of a hectare at up to three markets, no rule for rings. 37 crops in the facts. A tract near Greyclearing grew cassava 52, tobacco 26, maize 11, millet 11 in 100. The whole region brought in 14 crops and more by 1754, sugar cane and oilseed among them.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Weather that differs by year and by district",
+    "page": "4",
+    "state": "thin",
+    "seen": "Read the givens and rivers.rs: shared, district and monthly parts, storms by the week. By the code it can only take away from a harvest, so there is no year better than usual. Mean harvest was 0.897 and 0.887 in my two years.",
+    "needs": "Good years, and crops that fear different things. This is the brief 'harvests', now being built.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Herds that give many things at once, on grass and winter hay, and walk to market",
+    "page": "5",
+    "state": "full",
+    "seen": "Read winter.rs, the beast sum in choose.rs and range.rs: hay carries the herd to spring, herds walk to grass, droves thin on the road. Herds in the small region went from 63,700 to 75,300 in two years. Meat, milk, hides, tallow and wool all come in. There are far too few beasts for the grass; OPEN.md has it.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "The farm's year and its machines, from ox team to driverless tractor",
+    "page": "5",
+    "state": "thin",
+    "seen": "Read fields/tools.rs: 13 kinds of work with their weeks, teams, drills, reapers, tractors and combines chosen by cost, one set for a town as if hired from farm to farm. But all farms of a town change tool on the same day. Farm machines of later years I could not see.",
+    "needs": "Farms that take up a machine one after another, large ones first. The brief 'taking_up' names it.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Woods: nearest felled first, ages of trees, owners who can wait, scrub coming back",
+    "page": "5",
+    "state": "full",
+    "seen": "Read gather.rs and forest.rs: farmer, estate and state each fell at the age that pays by their own patience. Standing timber fell from 60.9 to 58.2 million cubic metres in two years, 1.3 million tonnes of timber came in over four years in the whole region. State forests were only seen by their builder when forestry was taught by an edit.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Fishing: boats that live from the sea and can empty it",
+    "page": "5",
+    "state": "broken",
+    "seen": "Read fields/yards.rs. In two years of a coastal region 0 fish was made for sale and 0 sold. Following Dunerwood: 1.4 t a month in January 1750, then nothing. A run cost £7.68 and brought £6.07, no market price ever formed, and only a few tonnes a month were asked for in a town of 30,000 with its country. The newest run of the first-morning builder also shows no seller in any of five towns.",
+    "needs": "A harbour that is seen to live from fish: families who fish, and a price that forms. 'harvests' item 7 has the hours at sea; nobody has why hardly anybody wants fish or why no price comes about.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "What grows wild, wild animals and hunting",
+    "page": "5",
+    "state": "full",
+    "seen": "Read grow.rs wild, gather.rs game, scene/wild.rs and woods/stands.rs: some 150 plants and 113 animals with limits and the old land each comes from. Game fills the room left to it and is hunted while it pays. Furs are not a good, which page 5 leaves open.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "The frontier: free land, clearing, herders, cabins",
+    "page": "14, 5",
+    "state": "thin",
+    "seen": "Ran two years of new land: 4,000 people became 4,121 although 202 came by sea, fields shrank from 4,743 to 4,062 ha, herds grew from 1,434 to 1,764, families' part of the fields rose from 64 to 78 in 100. No second market or village was told of. range.rs and the claims of wild ground read well. A great farm holds a third of a country that has had no time to have one.",
+    "needs": "New land that opens with families only (brief 'first_morning'), a cabin beyond the last village as a place with a name, and one run of 30 years on new land read by eye.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Land that is owned, let, bought, sold, and taken for a debt",
+    "page": "14, 11",
+    "state": "full",
+    "seen": "Read fields/estates.rs and owners.rs: five kinds of sellers, a price from what the land left over three years, leases written once a day. In my run a lender took 44 ha round Foamcove for £2,907 on 6 June 1750. Heirs who decide and families who borrow for land are missing and written down.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Commons and their fencing",
+    "page": "14, 12",
+    "state": "thin",
+    "seen": "Read owners.rs law_of_commons: fencing gives most to landlords and an award to families. The tract card shows 7.5 in 100 common. Its builder and the second reader both say nobody has ever seen a common fenced in a run, and I have not either.",
+    "needs": "One run in which the law is passed and somebody reads what became of the cottagers.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Market areas: every tract sells where it gets most, and borders move",
+    "page": "14",
+    "state": "full",
+    "seen": "Read towns/ground.rs and fields' choice of market. In a year of the whole region the area of Tarahaven went from 1,730 to 2,117 km2 and that of Blackhurst from 2,634 to 1,262 as new markets came.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "An old country laid out by one sum: few towns, posts and thousands of villages",
+    "page": "14, TOY.md",
+    "state": "full",
+    "seen": "Ran iso-run towns on the whole region: 16 towns, 2 posts and 3,770 villages on the first day, 27 km to market, each with a name and a reason. This is what TOY.md asks for.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Towns that stay few enough to know by name",
+    "page": "14, TOY.md",
+    "state": "broken",
+    "seen": "The same run a year later: 27 towns and 3 posts; the common run has 49 markets by the end of 1753. Ten of the 27 full towns have fewer than 800 people, Lynxfell has none and Figshaw 14, some 12 to 20 km from the next market. Cause, in towns/ground.rs asked_today: carting is counted in hours of the common wage. When wages fell it went from 1.6 to 15.6 hours a tonne and km, 5.0 in the mean, so a market seemed to pay everywhere. The small region went from 5 to 8 in two years. No list has this.",
+    "needs": "Reckon what a market saves in the carter's and the horse's own hours and not in a fallen wage, so that the first day and the years after go by one sum. Then count towns after 1, 5 and 20 years.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Somebody who keeps a market",
+    "page": "14, TOY.md",
+    "state": "stand_in",
+    "seen": "Read towns/villages.rs raise and who hears TownFounded: a carrier's yard, a bank and a track come, nothing else. The 619 hands that a full market is said to need stand only in the sum. No dealer or hall keeper has to exist, nobody pays, so a village without people has a full market overnight.",
+    "needs": "Founders with coin, a hall and dealers who must come before the market opens, a post first and a town only when most of those hands are there. Ending follows from the same people leaving.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Large towns that sell what is bought once a year, so that people come from further away",
+    "page": "14",
+    "state": "missing",
+    "seen": "Searched people, trade and towns: a household buys only at the market of its own land, whatever the good. Nobody travels to a larger town to shop. The page marks this with a dagger, and neither the gap table nor a brief names it.",
+    "needs": "A household that weighs the way to a larger market for dear and rare things. It would also give the largest towns a reason to grow and roads some travellers.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Names of towns, works, rivers and hills, and renaming them",
+    "page": "14",
+    "state": "thin",
+    "seen": "Names follow the place: Stonycote, Baobab Jungle near Greyclearing. Edits rename towns, villages, works and firms (towns/edit.rs, works/edit.rs). Rivers, hills and bays cannot be renamed; OPEN.md has it.",
+    "needs": "Renaming for whatever has a name.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Rent arranges the town: dear middle, tall houses, works pushed out when their lease ends",
+    "page": "14",
+    "state": "full",
+    "seen": "Read towns/worth.rs, streets.rs and ground.rs leases: one curve of nearness gives storeys, density and shops; leases of 21 years are let again at what the ground has become worth; idle ground is asked at a field's price. A works leaving a middle takes decades and I could not see it.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Houses and rooms: 26 kinds chosen by climate, material and ground, let by the room",
+    "page": "8, 14",
+    "state": "full",
+    "seen": "Read homes.rs, streets.rs best and rooms.rs. In two years of the small region some 860 orders of houses were finished, nearly all sod houses, while empty rooms rose from 34,700 of 179,400 to 52,900 of 187,900. The builder does count empty rooms, so this is a wrong outcome and not a missing piece. 'first_morning' is looking at the empty houses of the first day; it should ask this too.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Houses that wear, are mended by their landlords, and fall when nobody pays",
+    "page": "8, 14",
+    "state": "full",
+    "seen": "Read towns/wear.rs and the menders' orders. After four years the houses of the whole region were 7 and 9 in 100 worn and none had fallen, which fits houses this young in neglect. Its builder saw 100,335 fall in a region that died out.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A firm that builds houses for its workers",
+    "page": "8, 14",
+    "state": "missing",
+    "seen": "The table on page 8 says so of firms, and page 14 begins a town with cottages by a shaft. Searched works, state, people and fields: nobody but towns' own builders ever asks for homes. No list has it.",
+    "needs": "A works or mine far from rooms, which cannot fill its posts, weighs a row of cottages against higher wages, and its hands lose the room with the job.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Finding ores by living there, digging, cuttings and boring",
+    "page": "14",
+    "state": "thin",
+    "seen": "Read knowing/below.rs and search.rs. In two years ore was found where it shows (18 times), by a mine's headings (6) and once by a borehole of 70 m. But 212 holes of one metre were sunk for peat, every one dry. A dry hole teaches nobody: it lowers no chance, and the same spot may be bored again. Peat shows at the surface and needs no boring. No list has it.",
+    "needs": "Dry holes that are remembered and lower the chance round about and for that ore, and no boring for what shows.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Mines, pits, quarries and wells that follow the ore down and close with ore left",
+    "page": "14, 3",
+    "state": "full",
+    "seen": "Read works/mine.rs. The whole region had 330 mines and pits by 1754, 132 at work, the deepest at 88 m, and new ones were sunk in my run (Hollyshaw, Marworth). One flaw: some mines of the first day stand on beds nobody knows, so the news tells in January 1750 that tin is found because a mine digs it.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Projects of every kind, paid month by month from goods and hours",
+    "page": "8",
+    "state": "full",
+    "seen": "Read building/begin.rs, bill.rs and ruins.rs: place, stages, goods, hours, wear of hired machines, a second place when refused. Two years of the small region: 1,334 stops, each with its reason (410 no coin, 249 no bark, 180 no doors and windows), and some 860 orders of houses finished.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Half-built houses that somebody takes on",
+    "page": "8",
+    "state": "thin",
+    "seen": "building/ruins.rs knows only plants and public buildings; a house that is given up leaves nothing to take on. With hundreds of houses at a stand this is the usual case. The page marks it with a dagger. No list has it.",
+    "needs": "Homes among the ruins, with their street, so that the next builder begins from standing walls.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "One bill for everything, several ways to build, size that changes the amounts",
+    "page": "8",
+    "state": "full",
+    "seen": "Read building/bill.rs and cost/ground.rs: a steam shovel takes its share of earth where it is cheaper, walls are laid of whatever costs least a year, hard rock is blasted or wedged. The card of a finished thing lists what went in, hours, the most hands and what was spent.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "One reckoning of ground, and lines that go round, cut, bank, bridge or tunnel by cost",
+    "page": "8",
+    "state": "full",
+    "seen": "Read ways/line (tracks, walls, bill) and cost/ground.rs: slope, rock, piles, owners who will not sell, beds of dead ways used again. In my trial a road of 68.9 km was found and priced between two towns 53 km apart.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Tracks and dirt roads, worn by carts, mended and grown over",
+    "page": "8",
+    "state": "full",
+    "seen": "iso-run ways --net after two years: 1,454 links, 2,937 km of dirt road, 1,298 km of sea lanes, 67 km of river. Councils planned short new lanes and gave them up when dearer than they were worth, with the reason.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Made roads and turnpikes that somebody decides to build",
+    "page": "8",
+    "state": "full",
+    "seen": "In a trial with coin and goods two stone roads of 8.4 and 6.7 km were built by some 600 hands and opened in December 1750. Left alone nobody lays any: 57.6 km would cost £99,400 and bring £268 a year. That bill is for 'true_bills'. No made road lies in the country of 1750 at all.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Railways, canals, power lines and pipelines by companies, with stations, locks and lakes",
+    "page": "8",
+    "state": "full",
+    "seen": "Read promote.rs and water.rs: pencil first, purse, stops on the way, pieces that open one by one, a feeder lake or no canal. The builder and his second reader both saw each opened in trials. I did not run one, since they take longer than two years. The trials' railway bills and a canal that stood still are in OPEN.md.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A siding or branch into the yard of a works or pit",
+    "page": "8, 14",
+    "state": "broken",
+    "seen": "promote.rs plans lines to pits, and in my run several stone roads to works were weighed. Neither builder nor second reader ever saw rails laid into a yard, and few works in laid-out towns have a siding. OPEN.md has it.",
+    "needs": "One trial with a pit and a railway in which the branch is watched to its opening.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Roads that go round a town, and rings made of them",
+    "page": "8",
+    "state": "missing",
+    "seen": "promote.rs says a long line goes by the towns on its way and is laid piece by piece between them, and a road ends at the middle of each town. A search finds no bypass anywhere. So the highway of page 8, which goes round the towns on its way, cannot come, and no ring can. No list has it.",
+    "needs": "Whoever betters a busy road also weighs a piece round the town for all that only passes through, and long roads may pass a town with a branch to it.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Motorways, airfields, car parks",
+    "page": "8, 12",
+    "state": "thin",
+    "seen": "The kinds, their carriers and the state as payer are in promote.rs. No motorway came in the builders' trials for want of traffic, nobody has seen an airfield planned, and iso-run matter still names car_park as raised by nobody.",
+    "needs": "A start in a later year (being built) to watch the first two, and a council that lays car parks.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Bridges by the width of the water, and wells",
+    "page": "8, 4",
+    "state": "thin",
+    "seen": "ways.toml names one bridge for each kind of way, so great_bridge_metre and rail_bridge_metre are never used, and well_shaft is dug by nobody. The common run of matter lists them. OPEN.md has it.",
+    "needs": "The builder chooses the bridge by its span; a village digs a well.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Wagons on a rope up a slope too steep for a train",
+    "page": "8",
+    "state": "missing",
+    "seen": "The table of page 8 has them; a crane at a cliff exists in building/parish.rs, a rope incline does not in ways, building or facts. The page itself says its cost is not known. No list has it.",
+    "needs": "A piece of way with an engine at its top, for pits on a hill and quays under one.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Landings, quays, docks, cranes and container ports",
+    "page": "8",
+    "state": "full",
+    "seen": "Read building/parish.rs: a council weighs what a quay, dock or port saves of the loading against its bill, and adds a crane when the town lies over 18 m above it. None was built in my two years, so this is by the code.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Trams that draw a town out, and buses",
+    "page": "8, 14",
+    "state": "thin",
+    "seen": "Read building/trams.rs: councils look in eight directions, passengers pay, lean lines are taken up, and towns hears how fast one gets on. Only ever laid by hand. Buses have no lines of their own. Both are in OPEN.md.",
+    "needs": "One town of 1890 in which a council lays one by itself, and buses along streets.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Gas, current, water and drains street by street",
+    "page": "8, 4",
+    "state": "thin",
+    "seen": "Read the report and the door of nets.rs: mains grow from the works outward and homes are joined where they lie. Works, shops and farms still buy anywhere in a town that has any. Nothing was laid by itself in the builder's 100 years, because councils have no coin and nobody founds a gasworks. All of it is in OPEN.md.",
+    "needs": "Shops and works held to the net like homes, and halls with an income ('first_morning').",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Irrigation, field drains and terraces",
+    "page": "4, 5",
+    "state": "thin",
+    "seen": "Read choose.rs dig. Farmers ask for them all the time and seldom finish: in two years ditches stopped 82 times, 42 for want of nails and 24 for want of clay. Before pipes a wet field is drained with the same build that waters a dry one, which buys 6 t of clay and sluices a hectare. A real ditch wants a spade. Marsh is never pumped, by wind, steam or current, as page 4 asks. Neither is on a list.",
+    "needs": "A plain open ditch of hours only for wet ground, and a bank with a windmill or an engine for land that lies too low. Water led to far fields is on the list already.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Dams and lakes for towns, fields and power",
+    "page": "4",
+    "state": "thin",
+    "seen": "Read building/water.rs: a real narrow place, the drowned land bought first, bills by the builders' own sum. Only dams put down by hand stand. Farmers' dams are given up when the price of clay jumps, and the main from the lake to the town is on nobody's bill. OPEN.md has these.",
+    "needs": "Steady prices ('money', 'true_bills'), the main on a bill, and then one lake that somebody builds for himself.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Floods, and walls against them",
+    "page": "4",
+    "state": "full",
+    "seen": "Four floods in my two years, for instance the river at Stenwood on 8 August 1750: 0.23 m over its banks, 97 ha, 333 houses, £27,850. Read rivers.rs and walls.rs: a place remembers what floods cost and weighs a bank. Walls were built by themselves in the builder's runs.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Winning ground from a river: walling it in, straightening a loop, selling the land behind",
+    "page": "4",
+    "state": "missing",
+    "seen": "walls.rs builds only for what floods have cost. A search for loops or straightening finds only the planet's making. The second reader of the water branch wrote that nobody had been asked for it, but neither the gap table nor OPEN.md took it up.",
+    "needs": "Whoever sees dear ground by the water weighs the wall and the cut against what the land would sell for, and a river that then runs in its new bed.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Ice and dry months on rivers, canals and the sea",
+    "page": "4",
+    "state": "thin",
+    "seen": "Read ways/lib.rs and lanes.rs: each link knows how much a boat carries in each month, but only the mean of the year is charged, and the months are read by one map view alone. So no boat lies still in January and nobody lays in coal in autumn. Row 7 of the gap table has it.",
+    "needs": "The month's part in what carriers ask and in what merchants lay in.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Mills that share one stream",
+    "page": "4",
+    "state": "full",
+    "seen": "Read choose.rs dig, which leaves mills below their water, and board.mills. The water report counted 661 of 46,790 kW used on planet 7.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Upkeep and ruin of ways, halls and works",
+    "page": "8",
+    "state": "full",
+    "seen": "Read parish.rs mind_sites and links.rs: menders come round each year, a hall nobody mends falls, a line whose tolls do not keep it is closed. The second reader saw a power line and toll roads closed after five lean years. A dead line that becomes a path is on the list.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What stands there already: going round, buying out, and the court",
+    "page": "8",
+    "state": "full",
+    "seen": "Read cost/ground.rs clearing and building/ground.rs: owners are paid by what they earn or what their walls are worth, some will not sell, and a court comes only where the law lets it. Where the people of a cleared street go is open on the page.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Kinds of plants and animals that descend from one another",
+    "page": "5",
+    "state": "later",
+    "seen": "The page and page 1 put it after 1.0. The planet already remembers the old lands, and each kind has its home there.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   }
+  ],
+  "proud_of": [
+   "The farmer's sum in fields/src/choose.rs: rings, rotations, winter hay, soil food and the choice of market out of one question asked of each hectare",
+   "The line finder and the bill behind it: a road, canal or railway priced metre by metre over real ground, its owners bought out, with a remembered reason for every line that nobody laid",
+   "Winter in fields/src/winter.rs: hay decides the herd, beasts go to the butcher while they are fat, and herds walk to where grass is left",
+   "The rent curve in towns/src/worth.rs, from which storeys, density, shops and works moving outward all follow without a rule for any",
+   "Floods made of rain, snow and felled woods, and people who remember what they cost and weigh a wall",
+   "The country of the first day: 16 towns, 2 posts and 3,770 villages from one sum, each with a name and a reason",
+   "Every building that stops says why, and in the picture Stonycote among its fields looks like a place one wants to know"
+  ],
+  "largest_gap": "Markets multiply, and no list has it. The whole region opens with 16 towns and 2 posts, has 27 towns and 3 posts a year later, and 49 markets by the end of 1753. Ten of the 27 are full towns with fewer than 800 people, one with none. There are two causes. What a market saves is counted in hours of the common wage, so when wages fell, carting seemed ten times as dear as on the first day and a market paid everywhere. And nobody has to keep a market: its 619 hands stand in the sum, but no dealer, hall or purse has to exist. This decides how far everybody lives from a price, so it moves carriage, rents, trade and roads. The first cause is hours of work, the second about a day. Smaller gaps that nobody has listed: roads round a town, dry boreholes that teach nobody (212 one-metre holes for peat in two years, all dry), plain ditches and pumps for wet land, straightening rivers, firms' houses for workers, half-built houses that nobody takes on, shopping in a larger town.",
+  "ready_to_tune": false,
+  "why": "Most of this part is real and can stay as it is: farming, herds, woods, land that is sold, streets and houses, mines, projects, the line finder, floods and walls. Since the last zoom-out made roads, houses that fall, river walls, herders and sales of land have all come in, and I saw stone roads finished in a trial.\n\nNumbers fitted now would still be thrown away. The number of markets runs off within a year, and with it every distance, freight and rent. No fish is sold. Field ditches mostly stop for want of nails and clay. Harvests, the first morning, true bills and the taking up of machines are being rebuilt in just these crates. The gaps I found that no list names are mostly hours or a day each. I would do the markets first, before anybody looks at a long run.\n\nHow I looked: the common printouts, then my own runs of the merged program on planet 7, one at a time and never more than two years: the small region with its news, its ways, a trial of stone roads and the farms of one coastal town; new land; and one year of the whole region to count its markets. Everything else is from reading the code.\n\nWhat I could not see: anything that takes longer than two years or needs a later century. That means works leaving a middle, a mine that opens again, tracts being cut, railways and canals (seen by others, not by me), quays, trams, dams that somebody builds for himself, fenced commons, farm machines, motorways and airfields. I did not look again at how skill gathers in towns, or at how the towns are drawn."
+ },
+ {
+  "label": "government, ideas and three hundred years",
+  "pieces": [
+   {
+    "piece": "The book of laws: 19 questions, each answer comes in its year or by hand",
+    "page": "12, The book of laws; 2 (politics may be dated)",
+    "state": "full",
+    "seen": "Read facts/laws.toml and state/laws.rs. I set six laws by hand on 1 February 1750 and they held that day. 'roads: toll companies'. Its year had come' came by itself in January 1751. Every effect but `voice` has a reader in another crate (searched by name).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Who pays and who gets, for every answer not in force",
+    "page": "12, Who pays and who gets",
+    "state": "thin",
+    "seen": "state/would.rs reckons last year again for seven ways of living, and for its nine questions the sums add up to nought. For the other ten (common land, unions, wives' pay, kept work, a firm with no rival, roads, court orders, old houses, who may learn a trade, voice) it shows noughts and the page says there is no sum. Coin does pass through at least commons, unions, kept work and a rival's price. Nobody has this on a list.",
+    "needs": "A sum for commons (whose beasts graze free), unions (what they add to a wage), a set price, and kept work (what the machine would have saved). Later politics votes by these sums.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "A law that nobody is paid to uphold stops working; new land without law",
+    "page": "12, Where no government reaches",
+    "state": "missing",
+    "seen": "state/lib.rs `post` puts every law on the board each night without asking whether a government stands. No other crate asks for the seat before it obeys a law (searched). So closed trades, hours, children's work, tolls and court orders hold on empty new land and after a government has failed. In my new-land run (3,956 people) a government began on 8 February 1750, after 38 days, on wages of 2 pounds a month. Not in the gap table, OPEN.md or a brief.",
+    "needs": "Laws act only as far as there are clerks, constables and judges to uphold them, as `court` already does for pledges. A government should need more than the hope of taxes for ten clerks.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Laws that groups carry, a vote that widens, strikes, a seat for the player",
+    "page": "12, How a law comes; 2",
+    "state": "later",
+    "seen": "`law.voice` is named in state/laws.rs as waiting for politics, and its card says so.",
+    "needs": "Politics, after the first release.",
+    "economy": true,
+    "size": "weeks"
+   },
+   {
+    "piece": "Work kept for people",
+    "page": "12, the table",
+    "state": "full",
+    "seen": "Broken at the last zoom-out, mended since. The law names trades and tasks, recipes say which trade they do without (`spares`), and cost, works, trade and farms ask one function. I read the facts and the readers. The figures (a clerk's hour 0.66 of a hand freely, 1.00 under the law) are from the second reader's smoke test, not from a run of mine.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Treasury: four taxes, getting round them, borrowing against taxes, paying back, cutting, a seat, minting silver",
+    "page": "12, One more purse",
+    "state": "full",
+    "seen": "Read treasury.rs, sums.rs, visits.rs. Small region 1750 and 1751: taxes 21,300 and 27,600 pounds, spending 24,300 and 32,200, state hands 56 and 50. The shared run to 1754 shows two loans of the state from the bank of Raventhorpe at 13.6 and 15.9%, and 197 pounds a month repaid.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The state lends to towns, and the News says whether it raised a tax, borrowed or cut",
+    "page": "12, One more purse",
+    "state": "thin",
+    "seen": "The state gives councils grants for what the law asks and never lends (searched state, banks, building). The only news about its money is 'The treasury cannot pay all it has promised'. Nothing is told when rates rise or a loan is taken. Not on any list.",
+    "needs": "State loans to councils for water, drains and schools, and two sentences of news with their reason.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Relief, workhouse, pension, care paid back, rent of the land by head",
+    "page": "12",
+    "state": "full",
+    "seen": "With a pension at 65 set by hand the state paid 3,586 pounds in pensions in December 1751, out of 7,275 in taxes. Relief and care are paid by the same monthly visit (visits.rs).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Town councils: rate, clerks, watch, streets, wishes, saving up, ending when too poor",
+    "page": "12, Towns",
+    "state": "full",
+    "seen": "Read council.rs, chores.rs, build.rs, hall.rs. Stonycote and Cedarfield got a council 'There is enough to tax to pay its clerks'. A council's quarter could be followed: taxes 170, wages 24, clerks and servants bid for and hired. Constables stood at 0.79 to 0.88 of the need. Councils open with an empty purse, which `first_morning` has.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A court that makes pledges surer",
+    "page": "12",
+    "state": "full",
+    "seen": "OPEN.md still says it never sits for want of managers. It sits now: 79 managers in 1750 and 32 in 1751, the state hired 6.1 of 8.3 hours, and trust stood at 0.948 and 0.939.",
+    "needs": "Strike the old sentence in OPEN.md.",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "First letters before any school law: lessons bought at somebody's table",
+    "page": "15 (children go to school), 13 (where people have been to school), 9",
+    "state": "broken",
+    "seen": "Followed Raventhorpe (34,000 people) week by week. 142 pupil-months a month were sold in January 1750, and none from May 1750 to the end of 1751. Parents still bid 0.17 to 0.18 pounds, against a usual price of 0.048. The recipe asks for nine hours and no trade, and half of all hands were idle. The region's teachers fell from 31 to 9. In the shared 20-year run the share who can read fell from 0.178 to 0.156. The number who ask shrank as well, from about 180 a week to 5. On no list: later_life and OPEN.md speak only of university years.",
+    "needs": "Find why nobody takes up a bench that is asked for in vain at three times its cost (people/making.rs), and why parents stop asking (people/learning.rs `wish`). Clerks, teachers, engineers and the spread of ideas all hang on it.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Schools that the law asks for, and high schools",
+    "page": "12 (School; signs that it works), 15",
+    "state": "broken",
+    "seen": "I set school free to fourteen on 1 February 1750 and gave each of five councils 40,000 pounds and the state 100,000. In two years no school was finished and no teacher was hired. Three were begun and stopped: Dunerwood (a building stuff nobody sells), Raventhorpe (no nails), Amberholt ('Finishing it would cost 20,621, more than it would be worth'). state/build.rs says the law does not ask whether it pays, yet building/review.rs stops the school by that very question. No high school has ever been seen.",
+    "needs": "What the law orders is not stopped for its worth; it asks for more money or a cheaper plan. Then watch one school act through to clerks who learnt there (row 18).",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "A university that draws the young and keeps them",
+    "page": "13, 12",
+    "state": "thin",
+    "seen": "Students as a group, places, grants and settling afterwards are written (people/studies.rs, state/visits.rs). In my plain run there were 0 students, 0 engineers and 0 doctors in 1750 and 1751. The second reader saw students finish only with shortened learning times.",
+    "needs": "Row 18. Lessons before university have to work first.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Study that somebody pays for: engineers in large works, a scholar kept by a rich landowner, spare time",
+    "page": "13, What hurries it and what holds it back",
+    "state": "thin",
+    "seen": "knowing/seen.rs counts people whose trade took nine school years, one in a hundred of those who live on property, and scholars by the size of the university. No firm or rich group ever spends a pound on research (searched all crates). `research_laboratory` is a multiplier of 1.25 for the whole region once it is known, and spare time counts for nothing. Not on any list.",
+    "needs": "A firm or a wealthy group hires engineers or scholars for a branch, by its own sum, and a university may be paid by somebody. Hours not worked add a little.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Hospitals, nurses and hours of care",
+    "page": "12, 15",
+    "state": "full",
+    "seen": "Plain run: 158,000 and 137,000 hours of treatment sold in 1750 and 1751, with 769 and 972 nurses. There were no doctors. A cure lowers deaths only through its good (people/cures.rs, read; shown in runs by the second reader).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The list of ideas, 1645 to 2050",
+    "page": "13, A first list",
+    "state": "full",
+    "seen": "227 ideas stand in facts/ideas and a few more beside goods. Everything in the page's table is there. Eight are known on the first day.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ideas that open and change nothing: turnpike trust, savings bank, joint stock, sea cable, radio telegraph",
+    "page": "13, What an idea gives",
+    "state": "thin",
+    "seen": "A script over all facts found no recipe, build, way or effect that names them. The voltaic pile at least leads on. The last zoom-out said the same and it went into no row. `money` may give joint stock its law; nobody has the other four.",
+    "needs": "Savings banks: small savers reach a bank. Cable and wireless: news and prices cross the sea sooner. Turnpike trust: what the toll law waits for.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "How an idea comes: year, forerunners, goods in use, chance, which town and why",
+    "page": "13",
+    "state": "full",
+    "seen": "Read coming.rs and seen.rs. With its year moved to 1750: 'selective_breeding: first in Raventhorpe. Raventhorpe makes or uses 74% of the region's sheep' (2 July 1750). In twenty plain years of the small region one idea came of about five that were due, which its rate for 170,000 people gives.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Spread between towns, learning by doing, forgetting",
+    "page": "13, Found in a town; Old ways",
+    "state": "full",
+    "seen": "Read spread.rs and skill.rs line by line: trade, movers and roads carry ideas, the craft one has mastered helps, and skill fades over thirty years. New towns take most of what their neighbour knows. I saw no idea spread or fade in my short runs. How users take it up is with `taking_up`.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Moving the years, teaching, taking away, holding back",
+    "page": "13, What the player sees and does",
+    "state": "full",
+    "seen": "All four by edits: 219 ideas taught to five towns in one day, 'spinning_jenny is held back from the whole region', 'Nobody in Stenwood can do coke_iron any more', 'gravel_roads can now be had from 1750'. The held idea never came.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Machines that get better by generations in the last sixty years: chips, panels, batteries, reactors",
+    "page": "13, What an idea gives; 15, 2000 to 2050",
+    "state": "thin",
+    "seen": "Hours of common work by `matter --costs`. Processor 2.90 in 1990, 2.50 in 2010, 2.03 in 2025. Memory chip 0.148 to 0.112 from 1990 to 2025. Solar panel 2.18 to 1.98. Steel 5.26 to 4.28. Lithium battery 1.20 in 2000, 0.69 in 2025. There is one drop by 2040, and the columns 2040 and 2050 are the same to the last figure for all 39 goods. The chip plants have one recipe each, of 1961, 1971 and 1977. Learning by doing gives at most 2.5 times. In life chips and panels fell a hundredfold and more. Nobody has this on a list.",
+    "needs": "Later generations as ideas with recipes of their own: finer chips about every ten years, thin and large solar cells, cheaper cells for batteries, larger turbines. Sourced, like the lorry's five.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "What may be known after today: AI models that can do more every year, marked as a guess and a setting",
+    "page": "15, What the last decades are about",
+    "state": "thin",
+    "seen": "One idea (ai_models 2022), one recipe, two helpers: 97% of clerking and 45% of the judging of five trades, for ever. An hour of it costs 0.016 hours in 2025, 2040 and 2050 alike. After 2022 come only ai_tutor 2027, general_robot 2032 and ageing_medicine 2038. No given number or setting moves what comes after today; only the whole calendar can be moved. The page rests its last decades on models that improve and cheapen. Not on a list.",
+    "needs": "Two or three further generations marked `chosen`, and one setting for how far and how fast, on the page where a game is begun.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Machines that a recipe only wears out need never be there",
+    "page": "15 (AI models are made of chips); 13; 6",
+    "state": "thin",
+    "seen": "Read works/week.rs and works/sums.rs `needed`: what stands under `wears` holds nothing back for 26 weeks, and after that the works goes on at half pace for each such thing, without end. This holds for the accelerators and servers of a data hall, the satellite of a broadcaster, the gear of a telegraph office or exchange, the lorry of the motor post, and film and camera in a cinema. So AI work can be sold where nobody ever made an accelerator, and those goods can lack buyers. Found by reading; I have not watched one run so.",
+    "needs": "What a recipe wears and never had is a first outfit to be bought before the first run, as helpers already are. Only its replacement may be put off.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Electricity: station, wire, home, lamp, motor",
+    "page": "15, 1900 and 1950",
+    "state": "full",
+    "seen": "The half that was broken is mended. With all ideas taught, a founder in Stenwood counts 60,833 homes that would have current with lamps made along, or 18,352 for appliances, and weighs 13 ways to make it. A steam turbine cost 0.20 a unit and could fetch 0.50. All fell for want of coin (some 1,800 pounds, none there), so no station rose in my year. The builder saw three make current.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Telephone, radio, television, smartphone",
+    "page": "15, 1900 to 2000; 13",
+    "state": "thin",
+    "seen": "An exchange now has buyers: 20,509 homes in Stenwood, with telephones made along, at a cost far below what they would give, stopped only by 120 pounds of coin. Broadcasting had no founder in any town: a set wants current and a broadcast, and nobody thinks of three parts at once. Wireless, television and mobile phone were not among what homes said they would like, because this region cannot make their parts.",
+    "needs": "Watch the chain from current to wireless to television in a region with chromium. It is part of row 18.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Lorries, buses and the price of freight",
+    "page": "15, 1950",
+    "state": "full",
+    "seen": "With rubber given, merchants in all five towns bid 1,170 to 1,206 pounds for a lorry that costs 219 to 430 to make. The founders' sums paid and lacked only coin (1,200 to 11,000 pounds against 0 to 172). Carriers for petrol, diesel, containers, planned routes, electric and driverless lorries stand in ways.toml.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Motorways and tarred roads",
+    "page": "15, 1950 and 2000",
+    "state": "thin",
+    "seen": "In the trial of a year (ideas, coin and goods given) councils tarred 23 km. For the motorway 26 of 30 thoughts ended with 'brings too little' and 4 with work already under way. No motorway has ever been laid by somebody who lives there, only by hand. Traffic in 1750 cannot tell whether that is right.",
+    "needs": "A start in 1950 or 1990 with its traffic (`start_later`), then see whether anybody lays one.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Containers, ports and ships",
+    "page": "15, 2000",
+    "state": "full",
+    "seen": "Container lorries, trains, ships and the port are carriers and builds with their idea of 1956, and building/parish.rs builds the port by the tonnes it would save. The ship is made of 17,900 t of steel. I could not see a founder: this small region has no chromium, so the ship has no cost there.",
+    "needs": "To be seen in a later start.",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Antibiotics: idea, works, buyer, effect",
+    "page": "15, 1950; 13",
+    "state": "full",
+    "seen": "Two works recipes (1941 and 1971), a cure with its dose, bought as far as needed, and deaths fall only for those who had it (health.toml `of`, people/cures.rs). Homes post what they would give for cures. In my region it had no cost for want of chromium, so I saw no works. The effect was shown by the second reader in made-up facts.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Chips, computers, data halls",
+    "page": "15, 2000 and 2025",
+    "state": "full",
+    "seen": "Silicon, transistor, circuit, memory, processor, accelerator, server and network each have works and users. Nothing of it could be seen: the small region of planet 7 has no chromite and goes without all electronics, even after I laid ore and gave metals. The full region of the same planet lacks 3 goods in all, so the default game can have them. Generations are a piece of their own above.",
+    "needs": "Whoever builds the later start should not test it on the small region: it can never make a computer.",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Robots that take work",
+    "page": "15, 2000 to 2050",
+    "state": "full",
+    "seen": "Robots of 1961 and with chips, a robot factory, helpers in works, warehouses and homes, and the household robot of 2032 are in the facts, and works/machine.rs buys a machine by what it saves. The last zoom-out saw works buy them. I could not, for want of chromium.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Trams and buses, and suburbs that follow them",
+    "page": "15, 1900 and 1950",
+    "state": "thin",
+    "seen": "Trams within a town are written now, and towns/round.rs makes ground dearer along whatever carries people faster, cars and buses on tarred roads included. No council has laid a tram by itself, and buses have no line within a town (row 7, OPEN.md).",
+    "needs": "Row 7: council coin, and buses in streets.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Mills turned into flats, empty works put to a new use",
+    "page": "15, 2000",
+    "state": "full",
+    "seen": "works/refit.rs and towns/lofts.rs are there. The second reader saw refits in nearly every run of five years, and a forced lot of flats balanced to the end. I only read them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The paper of the first weeks: 'The first cart ever made here'",
+    "page": "15, The first day (lived in for centuries)",
+    "state": "broken",
+    "seen": "With no unseen years before the first day, works/hear.rs `first_time` takes everything for new. In January 1750 an old country reads some forty times that the first flour, cart, plough, salt or beer 'ever made here came from a works in ...', at ordinary weight. It is in 0.11.0 as the designer will play it. Not on a list.",
+    "needs": "Mark what the plan of the first day makes as made before, unless the start is new land.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The years 1750 to 2050 as one run",
+    "page": "15, One run",
+    "state": "broken",
+    "seen": "Rules have no dates and facts reach 2050, but in twenty years of the small region people fall from 189,000 to 155,000, output from 1.5 to about 0.9 million pounds, half of the hands stay idle, and one idea comes. The longest run anybody reported is 105 years. At 55 seconds a year on this full computer 300 years take four and a half hours. No year after 1855 has been lived.",
+    "needs": "first_morning, households, taking_up, quick and start_later are at it. After them a run to 1900 has to be read.",
+    "economy": true,
+    "size": "weeks"
+   }
+  ],
+  "proud_of": [
+   "The book of laws: 19 questions, each with real readers in other crates, set by hand or in its year, with who wins and who loses worked out for the money laws",
+   "A treasury and councils that live only on what somebody paid in: taxes with a height at which no more comes in, loans, cuts, grants, pensions, and now a court that really sits",
+   "How an idea is had: its year, forerunners, goods in use, chance, and a town with a reason one can read ('Raventhorpe makes or uses 74% of the region's sheep')",
+   "The rule for things that only work together: a founder counts 60,833 homes that would have current if somebody also made lamps, and names no good in the code",
+   "The lorry followed through: merchants bid 1,170 pounds for what costs 219 to 430, and only a founder's coin is missing",
+   "The player's hand on ideas: teach, take away, hold back and move the year all act the same day and are told"
+  ],
+  "largest_gap": "Learning stops, and nobody has it on a list. In a town with 34,000 people on its land nobody sold a lesson from May 1750 to the end of 1751, though parents bid more than three times the usual price and half of all hands were idle. A school act with 300,000 pounds behind it built no school in two years; one was stopped because finishing it 'would cost more than it would be worth', which the law is not supposed to ask. There were no students, no engineers and no doctors, and the share who can read falls over twenty years. Clerks, engineers, the spread of ideas and everything after about 1850 hang on this. It is perhaps two days' work in people/making.rs, people/learning.rs and building/review.rs. The second gap, also unlisted, is in the facts: from 1990 to 2050 hardly anything gets better. A processor falls from 2.9 to 2.0 hours, AI work costs the same in 2025 and 2050, and there is no setting for what comes after today, though page 15 rests its last decades on machines that can do more every year.",
+  "ready_to_tune": false,
+  "why": "Laws, treasury, councils and the coming of ideas are real and can stay as built; their numbers could be fitted later without being thrown away. They would be fitted now to a country in which nobody learns to read, half of the hands are idle and people dwindle, and whose late years have too few generations of machines, so the work would be lost.\n\nUnlisted finds, by weight: lessons that nobody sells; generations of machines after 1990 and AI after 2022; recipes whose key machine is only `wears` and so need never exist; laws that hold where no government stands; research that nobody pays for; school acts stopped by the question of worth; the sum of who gains lacking for ten of 19 questions; the state that never lends to towns; five ideas that do nothing; the false 'first ever made' news of January 1750. The last is worth an hour before the designer plays 0.11.0.\n\nHow I looked: the common printouts, then about a dozen runs of one or two years or less on the small region with three threads, one at a time. Two of my commands ran on past their two minutes while a third began, so for a short time two things were running. I taught all ideas at once, laid ore, gave goods and coin, set six laws, and began once on new land, so prices from those runs mean nothing.\n\nWhat I could not see: any electronics, containers, antibiotics, robots or AI in a living region, because the small region of planet 7 has no chromite and can never make them; any late year reached by living; a law's effect on its own beyond pensions and schools; an idea spreading or being forgotten. For those I judged facts and code, and I say so in each piece. That recipes run on without their machine is read from the code and not watched. My files are in D:/WS/isostate-work/scratch/zoom/laws."
+ },
+ {
+  "label": "what the player has",
+  "pieces": [
+   {
+    "piece": "The frame of the game: rail of pages, one panel with its trail, date and speed, maps, timeline, find box",
+    "page": "18-the-screens.md, The frame of the game",
+    "state": "full",
+    "seen": "Read screens/src/running.rs, doing.rs, pointer.rs. Walked 28 pages and cards of a kept game of April 1751 at 1280 by 720 with the program's own check. It found two faults, both new since the small pictures came: names that take two lines lie on the row below ('Their own business' on 'Carter' on the people page, 'Passenger travel' twice on the towns page).",
+    "needs": "Rows that grow with a name of two lines, or shorter names.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Pages of goods, towns, people, money, government and rules",
+    "page": "18-the-screens.md",
+    "state": "full",
+    "seen": "Opened each and read them filled: goods with made and used bars, want, family and six ways to sort (growth and 'off its trend' among them); people by group, wage and idle share; the year's income over time; each law with who gains or loses by each answer; some 1,200 givens with a search box. Changed the law on children's work with one click and it stood on the page of edits.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Cards of whatever can be clicked",
+    "page": "18-the-screens.md, Choosing a thing",
+    "state": "full",
+    "seen": "Opened town, works, firm, project, open land, bed of ore, river, good, recipe, idea, animal, street and way. Works show what one brings and takes. The founder's sum beside the next best place is written (works/src/card.rs, block works.sum), but I did not scroll down to it. I did not open a works that had closed.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The card of a road, canal or railway",
+    "page": "18-the-screens.md, 'when it was built, by whom and for how much, what passes each way, what it saves against the next best way'",
+    "state": "thin",
+    "seen": "card_places.rs, link(). The busiest road of the region was a card for 53 m of dirt road, 'Toward Amberholt' and again 'Toward Amberholt', because both ends of a piece lie nearest to the same town. The road I followed a cart on (3.8 km) said the same twice. What it saves is reckoned against a cart over open ground, as the code itself says, and not against the next best way.",
+    "needs": "A road from town to town as one thing with its two ends by name, its cost and builder, and a saving against the route that would be taken without it.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "A street or a house: who lives and works there",
+    "page": "18-the-screens.md, Choosing a thing",
+    "state": "stand_in",
+    "seen": "card_places.rs, street(): the bar is that of the whole town, with the remark 'a street has no list of its own'. Rent, rooms, storeys and landlords are the street's own. A street in Amberholt 'laid out 1749' listed terraced houses from 1539 to 1747.",
+    "needs": "Who rents rooms in which street (rich and poor by what a room there costs), and houses of the first day no older than their street.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "One group of people: what it changed to when something grew dear",
+    "page": "18-the-screens.md, the People page",
+    "state": "thin",
+    "seen": "Read people/src/telling.rs, group_card(): income by source, where the purse goes want by want, food lacked, ground, hours, schooling, kin. Nothing says what was given up for what. The card of a want lists the goods that serve it by price today, without saying who turned from one to the other.",
+    "needs": "Two lines on the card: which good it buys less of since when, and what it buys in its place.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "Tooltips inside tooltips: term, value, line, sentences, links",
+    "page": "18-the-screens.md, Tooltips and words",
+    "state": "full",
+    "seen": "Rested the pointer on 'Price' and on 'People': value, line with the region behind it, sentences, 'On the map', and the tooltip locks. 2,211 tooltip texts in words/en. I did not open a second one from inside the first.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Cards and tooltips of an earlier day",
+    "page": "18-the-screens.md, Time ('an earlier year at once, with its map, cards and prices'); 19, Signs ('the map, the card, the graph and the number under the pointer agree')",
+    "state": "broken",
+    "seen": "Pulled a game of April 1751 back to 15 April 1750. For Raventhorpe the card said 2,872 people, the tooltip on the same word 5,404, and the line beside both about 7,600 on that day. The card reads the board of the end of that year (game/src/past.rs, as_of). The tooltip takes the last point of the whole line (screens/src/pages/tips.rs, tell). The head count beside the date did the same: 194k in February 1751, and 188k once I lived on from there.",
+    "needs": "Tooltips that read the day on show. Cards that take what the record keeps by the month from the record, and say 'at the end of 1750' for the rest.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "Going back and living on from an earlier day",
+    "page": "18-the-screens.md, Time; 21, One can go back",
+    "state": "full",
+    "seen": "Looked at April 1750 and February 1751, pressed 'Live on from here', was asked, and stood in a second history with its own line under the timeline. The land goes back with the day.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Two histories side by side, with five coin histories",
+    "page": "18-the-screens.md, Two histories; 21",
+    "state": "full",
+    "seen": "Read game/src/beside.rs. Brought 5,448 people to Stenwood by clicks and pressed Compare: rows for people, wage, rent, output, life and oats, a dashed line, a chance column, and the difference on the map with the towns that rose and fell most. Nobody has seen a wide shade yet, for no game has lived long enough. Card and map told different days (+42% beside -287 people), and 'As of 1751' does not name the month.",
+    "needs": "The month in 'as of', and the same day on card and map.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Editing on the card of the thing, now or on a later day",
+    "page": "18-the-screens.md, Changing the world",
+    "state": "full",
+    "seen": "Read editing.rs: 11 edits on a town, 12 on open land, others on works, ways, goods, recipes and ideas. By clicks I brought people, founded a town, painted magnetite with the brush and set a law. All stood on the page of edits. Ore is laid at one usual depth, thickness and richness that the player cannot pick.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Roads and railways laid by the player's hand",
+    "page": "18-the-screens.md, 'after seeing its line and its cost'",
+    "state": "full",
+    "seen": "Broken last time, works now. Picked gravel road, clicked the second town, and read 'Costs 201,011 pounds, 150 t go there now, to keep it 16,892 a year, who would pay'. After 'Build it' the region had 69 km of gravel road.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Taking back the last edit, and switching any one off",
+    "page": "18-the-screens.md, Changing the world",
+    "state": "full",
+    "seen": "'Take back' lived April to August 1751 again without the edit, from 193k people to 187k. Each edit has its own switch. I did not see the question that comes before years are lived again.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Map views, 59 of them, laid over one another with keys",
+    "page": "19-the-map-views.md",
+    "state": "full",
+    "seen": "iso-run view --maps lists every first-release view of the page and some more. Laid people, kinds of way, deposits, works over the price of stone, oats on their way over their price, reach, moving over growth, hours from a town, rivers, and one history less the other. All were readable. One group of people can be picked by what it lives on only, not by age, schooling or property as the page's daggered line says.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "An area drawn on the map counts as a place",
+    "page": "19-the-map-views.md, How a view explains itself",
+    "state": "missing",
+    "seen": "Searched screens and views: nothing lets one draw an outline and ask for its figures. It is in no gap table and no brief.",
+    "needs": "An outline drawn with the brush that is there already, and sums over its tracts and towns for panel and graph.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "A flow that leaves the picture ends in an arrow with the town's name",
+    "page": "19-the-map-views.md, Flows",
+    "state": "missing",
+    "seen": "Nothing of it in views/src/folk.rs, goods.rs or the layers of draw. In my picture of people moving, thick arcs ran out of the window without a word of where they go.",
+    "needs": "A small sign at the edge of the window for each large flow that is cut off.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The cut through the ground",
+    "page": "19-the-map-views.md, The slice",
+    "state": "full",
+    "seen": "Key C at a town and at a pit: layers in their colours, stone at its depth, a depth of 1, 2 or 5 times, undiscovered ore as a switch, the land going on above. The shaft of the diggings at Hollyshaw began well below the surface instead of at it.",
+    "needs": "Shafts that begin at the ground.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Two years on one map, a stretch played over and over, twelve pictures of the same view",
+    "page": "19-the-map-views.md, Time on the map",
+    "state": "full",
+    "seen": "Read maps.rs (Sheets, with_all) and running.rs (go_over_and_over, Beside). Buttons are there. I did not run them again; the last zoom-out saw the first and the third work.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Graphs, 34 kinds",
+    "page": "19-the-map-views.md, Graphs",
+    "state": "full",
+    "seen": "Read views/src/graphs.rs. Saw the graph over the timeline, prices from one start, income shares, the making of a town ('10 of 43 flows, 97% of the value') and the full list with rings and dots. The rings opened under a town's card, but I saw only their legend, and I did not open the dots.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Goods: ranking, card, a chain followed step by step",
+    "page": "18-the-screens.md, Goods",
+    "state": "full",
+    "seen": "Bread: price, who makes it, where it goes, cost to make taken apart, three buttons to its maps. A recipe lists what it takes, whose hours, its plant and what has to be known.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ideas as a tree by years, and as lines",
+    "page": "18-the-screens.md, Ideas",
+    "state": "full",
+    "seen": "The tree flows downward by years with pictures and how each stands ('Not before 1764', 'In every town'). The card of the pumping engine says who does it best and what it gives, and leads to the maps of who knows it and who taught whom.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "News: which few things a history would keep",
+    "page": "18-the-screens.md, News and stories",
+    "state": "thin",
+    "seen": "After fifteen months the page showed four items: a bank, a pit, a flood, hunger in a village-sized town. That the seat of the region fell from 8,608 people to 2,996 stood in neither list I read. The flood's headline has twenty words and '0 bridges'. Printed for eleven months: 363 items, 255 of them stopped building work, and in January 1750 'the first steel ever made here' and 'the first cart ever made here' in a country founded in 875.",
+    "needs": "Weight by how many people something touches. No 'first' for what the old country has always made. The flood told in eight words.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "The story of a town",
+    "page": "18-the-screens.md, A story",
+    "state": "thin",
+    "seen": "record/src/causes.rs looks for what was sold, to whom, carriage, buyers who grow their own, land, wage and moving, and does it well on paper. But it reads whole years only. For Raventhorpe, which lost two thirds of its people within half a year, the story said twice 'The record does not show why', while the town's own card listed where they had moved. No game has lived long enough for anybody to have read a cause.",
+    "needs": "Monthly pages where years are lacking, and stories read by eye from a game of some decades.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "The region's chronicle",
+    "page": "18-the-screens.md, News and stories",
+    "state": "full",
+    "seen": "First year beside the last in fifteen rows, a graph, great events by decade, and buttons for a picture and for twelve. That it opens by itself after 2050 I only read.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Planet page: making, naming, keeping, picking a region",
+    "page": "18-the-screens.md, The planet page; 3",
+    "state": "full",
+    "seen": "Watched a planet form age by age. Rows of small planets stand beside the settings. The card of the region shows climates, ores and size, with four buttons to stretch it. Seven settings still have no small planets (OPEN.md).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ten ready planets on the first page",
+    "page": "18-the-screens.md, Notes, kept games, settings",
+    "state": "full",
+    "seen": "The first page on an empty shelf shows Averil to Rime, each with a picture and two sentences on what makes it worth playing.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A first game that starts in seconds",
+    "page": "18-the-screens.md, 'so that a first game starts in seconds'",
+    "state": "missing",
+    "seen": "A ready planet is a number and settings, and is made when first clicked. A full planet stood at 78% after 159 seconds on three threads of a crowded computer. After that comes the plan of the region. OPEN.md knows it and says what would help; no brief has it.",
+    "needs": "One or more ready planets packed with a region already begun, kept as a game of 1 January 1750.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Surprise me",
+    "page": "18-the-screens.md, The start page",
+    "state": "full",
+    "seen": "Seen to its end for the first time. I typed 'garing', which became 868669, a planet formed, and a region of new land began. The card asked 'Osricridge is given up. It was the second town of the region. Who takes its place?' with the pages and maps to watch, 'Take it back' and 'Compare'. Twelve kinds of change in surprise.rs.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Start page, kept games, settings, notes, credits, what's new",
+    "page": "18-the-screens.md",
+    "state": "full",
+    "seen": "The last game lives behind the first page. Its picture stands over Continue. Kept games have picture, date, people, number of changes, rename, copy and delete. Settings have language, text to double, two themes, inks for red and green, hills, speed, loudness and keys. A note's picture shows only as a small sign in the list (notes.rs), though pages can show pictures now.",
+    "needs": "The picture itself beside the note.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Saves that go on exactly as they were left",
+    "page": "21-what-it-must-carry.md",
+    "state": "full",
+    "seen": "Opened one kept game some fifteen times in the month it was left and lived on from it. The smoke tests hold a reopened game against one that never stopped (the reports print both marks).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Sound: beds and events mixed from what is in view",
+    "page": "16-the-look.md, Sound; 17, group 14",
+    "state": "full",
+    "seen": "iso-run sounds made 56 sounds by rules: 36 beds, 15 events, 5 for the screens. Everything the first list names is there. Loudness is even, with one remark (the quarry blast is weak on small loudspeakers). Read scene/src/heard.rs and sound/src/events.rs: a closed works is silent and nothing comes oftener than one can bear. I cannot hear. The designer has played it, and a brief says she loves how it sounds.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The look of land and towns, 1750 to 2050",
+    "page": "16-the-look.md",
+    "state": "full",
+    "seen": "Looked at a harbour town of 1751 from 420 m to 60 km, its diggings with heaps, woods in the rain, and sample towns of 80,000 in 1900 and 150,000 in 2040: offices, glass, green roofs, flats, parked cars, a brick works among them. The late towns come from a command and not from a lived game.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Drawn pieces: houses, works, public buildings, stations, bridges, vehicles, ships, people",
+    "page": "17-the-assets.md",
+    "state": "full",
+    "seen": "Drew the showroom sheets of vehicles, public buildings, ways and people. What was bare blocks last time is drawn now, all by one hand and beside the same house. I found no stand-in on the sheets I looked at.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Things of the first list that nobody has drawn",
+    "page": "17-the-assets.md, groups 1, 2, 7 and 11, the columns called First",
+    "state": "missing",
+    "seen": "Compared the page with the lists in kit/src/lib.rs and searched scene and draw: no playing field, no allotments, no junction of a motorway, no coal drops, no glacier on the region's land, no wake behind a ship, no dust. Neither the gap table nor a brief names them.",
+    "needs": "Seven small pieces of work. The motorway junction and the wake will be missed most.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Work in the fields, to be seen",
+    "page": "16-the-look.md; 17, groups 3 and 9",
+    "state": "missing",
+    "seen": "In main no team ploughs and nobody reaps. Fields show their crop and month, stooks and fences. A brief has it and a builder is at it.",
+    "needs": "The branch field-work.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Small pictures for every good, idea, law, trade, map and edit",
+    "page": "17-the-assets.md, group 13",
+    "state": "full",
+    "seen": "1,378 lines in drawn/pictures.toml. I saw them on the pages of goods, people, laws, ideas, maps and ways, in the colours of the map and readable at 19 points. A smoke test fails if a good or an idea has none.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Traffic in proportion, and following one cart",
+    "page": "16-the-look.md, What moves; 18, Choosing a thing",
+    "state": "full",
+    "seen": "Clicked a moving cart outside Amberholt: '400 kg at 2.9 km an hour, thread and twine, Brandthorpe to Amberholt'. Pressed Follow, and the view went along with a ring round it.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Names of rivers, bays, hills and woods",
+    "page": "18-the-screens.md; 17, group 12",
+    "state": "full",
+    "seen": "Hollow Bay, Tor Forest, Long Sound and the River Orow on the land, on cards and in the reasons of towns ('A sheltered shore on Hollow Bay'). They cannot be renamed yet, which OPEN.md says.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Season, hour of the day and narrow focus as switches",
+    "page": "16-the-look.md, Light, weather and the year; 18, Time",
+    "state": "full",
+    "seen": "Pressed all three. Night has a slider for the hour, 1751 is nearly dark, and in 2040 windows and street lamps are lit. Rain falls, and shadows of clouds cross the land.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A film of a town through its years",
+    "page": "16-the-look.md, Pictures without a person (daggered)",
+    "state": "missing",
+    "seen": "No code for it. Twelve still pictures beside one another are the nearest thing (maps.rs, Sheets). On no list.",
+    "needs": "The same walk through the years with one picture a year, written as a moving picture.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "A showcase land with a district for each of ten climates",
+    "page": "17-the-assets.md, group 4",
+    "state": "missing",
+    "seen": "Nothing in the code does it, and the page puts it neither under First nor After. The showroom sheets serve the builders; the player has nothing.",
+    "needs": "A decision whether the first release has it. If so, a small made region with every plant, animal and building, named on a click.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Versions for Windows, Mac and Linux",
+    "page": "01-the-game.md, What the first complete release holds",
+    "state": "thin",
+    "seen": "packing/ holds a script for each. By the reports the Windows one makes a zip of 21 MB, the Linux one was run on Windows only, and the Mac one and the workflow have never run. I ran none of them.",
+    "needs": "One run on a Mac and one on Linux, and somebody who opens the window there.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "A picture that never stutters",
+    "page": "21-what-it-must-carry.md",
+    "state": "thin",
+    "seen": "iso-run view --pace at 1600 by 900 on a very full computer with an RTX 4090: 21 ms for a town of 1751, and 31 to 133 ms over a city of 300,000, with up to 22 million triangles of shadows. The design aims at a middling card of some years ago. The brief on speed names the picture as well. I could not see the window itself. Patches that pop in have a brief of their own, last of all.",
+    "needs": "Fewer triangles in the shadows, and a measurement on a quiet computer with a middling card.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Physics screen, music, other languages",
+    "page": "01-the-game.md, What comes after it; 16, Open; 18, The physics screen",
+    "state": "later",
+    "seen": "The pages put physics last of all and leave music open. A file of words for another language can be written from the settings already.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   }
+  ],
+  "proud_of": [
+   "Surprise me, seen to its end for the first time: a word becomes a number, a planet forms, a region begins, and a card asks a question with the maps that answer it",
+   "Two histories beside one another with five coin histories, and an undo that lives the months again without the edit",
+   "A road laid by hand: the line on the land with its bill, what goes there now, who would pay, and then 69 km of it",
+   "59 map views that lie over one another and stay readable, each with a key that can be narrowed",
+   "The land itself: a harbour town in the rain, diggings with their heaps, a flight of birds with its shadow, a city of 2040 by night",
+   "Every piece drawn by one hand, and about 1,300 small pictures in the same shapes and colours on the pages",
+   "Clicking a moving cart, reading what it carries from where to where, and riding along with it",
+   "The tone of the words: 8,840 of them, plain and matter of fact, with jokes only where they belong"
+  ],
+  "largest_gap": "An earlier day is not told truly. Pull the timeline back to April 1750 and the land goes back, but the card gives the figures of that December, the tooltip gives today's, and the line between them gives a third: 2,872, 5,404 and about 7,600 people for one town on one day. The game rests on going back and asking why, so this hurts trust more than any missing piece, and it is on no list. It is about a day's work. Next comes the telling of what happened: news and stories pass over a seat of government that lost two thirds of its people in half a year.",
+  "ready_to_tune": true,
+  "why": "This part is a full implementation, and I would be proud of it. Of 44 pieces 29 are full, 6 thin, 1 a stand-in, 1 broken, 6 missing, and 1 belongs after the release. What is left is small beside what stands, and none of it changes the economy. Colours, loudness, camera, sizes of text and speeds could be fitted now without being thrown away. The weights of news and the strength of causes in stories should wait until a region lives for some decades, because today they would be fitted to a country that empties its towns in its first half year.\n\nOn no gap table or brief that I read, and not in OPEN.md as I read it (the file changed on disk while I worked): cards and tooltips of an earlier day, the card of a road, who lives in a street, what a group changed to, an area drawn on the map, flows that leave the picture, a film, a showcase land, and seven things of the first list of assets (motorway junction, wake, playing field, allotments, coal drops, glacier, dust).\n\nWhat I could not see: the window itself, so nothing about stutter while a hand moves the mouse; sound by ear; any game older than fifteen months at the screens except the Surprise game, which ran to May 1754, so no told cause, no wide shade, no chronicle after 2050 and no late town that was lived and not sampled; Mac and Linux. My game was the small region of planet 7 with three threads (four for Surprise me), on a very full computer.\n\nOne limit was passed: the Surprise run lived to May 1754 before I stopped it, more than the two years allowed.\n\nPaths of code are under C:/Users/wilso/Documents/GitHub/isostate/crates. My pictures and scripts are in D:/WS/isostate-work/scratch/zoom/part-screens (m/tip_back.png shows the three numbers, t4.png the Surprise run, t5.png the towns of 1900 and 2040)."
+ },
+ {
+  "label": "the way of working",
+  "goes_well": [
+   "Finished pieces go in at once. All twelve of the gap table were merged between about 00:30 and 02:54 on 24 December. Each has a report, a second reader and a run of the smoke tests in D:/WS/isostate-work/scratch/manager. No finished branch of a piece is left lying: apart from the ten running ones only land-herds-trial has commits that are not in main (13). Somebody should say whether its hunters, herders and sales are all in main now, and then close it.",
+   "The second readers earn their time. They refuted claims (the cows of land_and_herds, the 'new land lives' of own_ground, the '39.5 s before, 40.9 s after' of losses) and mended causes. All twelve reports say openly what was not done.",
+   "Most builders merge main as asked. At 03:25 lives, money, true-bills, quick and taking-up were at most one commit behind it. field-work has merged six times. Five of the ten running branches merged into main without any clash at about 03:20: money, true-bills, first-morning, lives and taking-up.",
+   "Commits are small and say why. field-work has 16 of its own with at most 19 minutes between them, taking-up 28.",
+   "I saw no tuning on the running branches. I read the guesses they take out of the given.rs files and the subjects of their commits: guesses are replaced by rules or by numbers that were read. The nearest thing to it is already in main and was owned up to: own_ground set two guesses after seeing a run (SMALL_HOURS, and the chance of a place for hire from 0.70 to 0.85).",
+   "Memory and disc are no worry. 190 of 256 GB of memory are free and D has 2.2 TB. C has 98 GB free, so 'nearly full' in BUILDERS.md, HANDOVER.md and the briefs is out of date, though working on D is still right.",
+   "The speed builder counts processor cycles beside the clock (scratch/quick/prof). On a computer this full that is the only figure of the two that can be trusted."
+  ],
+  "goes_badly": [
+   {
+    "what": "The processors are far overloaded, and the brief asks for it.",
+    "evidence": "In four looks between 03:16 and 03:27 all 48 threads stood at 100% with 86 to 163 threads waiting. At 03:27 there were 9 iso-run and 18 rustc at once. MANNER in missing-pieces.js tells every builder 'many cores are free. Start slow commands that do not need each other side by side', with 8 threads each, while BUILDERS.md says others are at work. Ten builders with one 8-thread run each already ask for 80 threads, and six zoom-out readers came on top. join.sh builds with CARGO_BUILD_JOBS=40. The common runs of this zoom-out took 30 s a year (small region, to 1754), 55 s (to 1770) and 121 s (whole region). land_and_herds had measured 10 to 17 s for a small one.",
+    "change": "Take 'many cores are free' out of MANNER. Six builders at a time instead of ten, 4 threads and 4 jobs each, one long run per builder. Start a zoom-out when builders have handed in, not on top of ten. Put join.sh at 16 jobs."
+   },
+   {
+    "what": "The speed piece runs beside nine others, on the worst day to measure and in files that all of them are changing.",
+    "evidence": "Its first cut, old and new side by side on 8 threads (scratch/quick/out/s8-old.txt and s8-a1.txt): 71.9 against 38.1 s a year by the clock, but 379.4 against 376.0 G cycles. The cut is about how threads share a day, so the clock is what should show it, and the clock cannot be believed at full load. The brief allows it all crates. The nine other branches touch between 39 and about 100 files each.",
+    "change": "Let quick finish what it has in hand and hand in. Take speed up again after the other nine are in, with the computer to itself for the measuring."
+   },
+   {
+    "what": "The number for the form of a kept year (world::FORM) will be wrong after the next merges, and git will not say so.",
+    "evidence": "main has 13. money, true-bills and taking-up have each raised it to 14 for changes of their own. The same line changed the same way merges without a clash (kept.rs is not among the clashes of those three pairs). lives adds fields to people's Cell, which is Serialize (wed, for one), and still says 13. households says 13 too, and start-later says 10. Kept years are written with postcard, which does not notice a changed form. player_things already reported that FORM was forgotten once.",
+    "change": "Builders leave FORM alone and write 'changes what is kept' in the report. Whoever merges raises it by one for each such branch. Better: work the number out from the shape of what is written, so that nobody has to remember it. For lives, raise it at the merge."
+   },
+   {
+    "what": "Treaty numbers are taken twice, by our own rule.",
+    "evidence": "BUILDERS.md rule 8 says to take 'the next free numbers at that moment'. Three running branches have a treaty 100: money (100 to 108), true-bills (100 to 102) and taking-up (100 and 101). field-work has a 95, which main has given to 'What lies in the streets'. TREATIES.md is the one clash of field-work with main, and it clashes in all three pairs of money, true-bills and taking-up. later_life, own_ground, losses and water_and_wires all had to renumber before. Code and pages cite treaties by number, so a wrong one misleads.",
+    "change": "On a branch a treaty has a name and no number (for example 'money: notes'). The number is given at the merge. Change rule 8."
+   },
+   {
+    "what": "start_later and first_morning rewrite the same openings at the same time, and start_later has not merged main once.",
+    "evidence": "start-later stands on main of 01:36, is 130 commits behind and has no merge of main, though rule 8 asks for one every hour or so. It clashes with main in 7 files (world/begin.rs in 5 places, board/opening.rs, state/services.rs in 2), with first-morning in 7 (board/opening, fields/open, people/lib, opening and usual, state/services, works/usual) and with taking-up in 12. Between them the two change about 1,630 lines in the opening files of nine crates.",
+    "change": "Ask start_later to merge main now. Merge first_morning before it, and let start_later settle its opening on top of that. Never again give two briefs the openings at once: one owner for board::Opening, world/begin.rs and each part's open.rs."
+   },
+   {
+    "what": "Pieces are cut by theme, and nearly every theme goes through people.",
+    "evidence": "Of the ten running branches 8 change people/src/lib.rs, 7 people/src/town.rs, 7 people/src/given.rs and 7 board/src/pages.rs. 6 each change people's usual, kit and group, trade/carrier.rs and world/kept.rs. Clashes between pairs: households with true-bills 5 files, money with true-bills 5, harvests with first-morning 4, lives with households 2 (life.rs, using.rs). harvests, lives and households began together, and two of them own the same crate.",
+    "change": "At most two running briefs may name people, and each brief lists the files it owns, not only the crates. Merge in this order: money, true-bills, taking-up, first-morning, lives, households, harvests, field-work, start-later, quick. After each one those still running merge main."
+   },
+   {
+    "what": "money changes which price everybody should plan with, and the others cannot see it.",
+    "evidence": "Its treaty 101 says that whoever adds up a cost, a bill, a rent or a plan takes the new WareLine::going, and that WareLine::price is only for seeing that a thing is sold. The other branches do not have the field. By a rough search first-morning adds two lines that read the last price and true-bills one. They would merge cleanly and go against the treaty. The entry on cost in OPEN.md is about this very mistake.",
+    "change": "Merge money first, and tell the other builders of `going` in one sentence. After the merge search all crates for `.price` used in sums."
+   },
+   {
+    "what": "Some of what the twelve reports left open is on no list.",
+    "evidence": "I searched OPEN.md, ROADMAP.md and the running briefs for the leftovers of the reports. I found nothing on: office_work, banking_insurance and law_accounts that no fact names a buyer for (later_life; begins_together says it of law_accounts), so that offices of the first day die; care homes with their staff; an heir who divides or keeps land; an owner who pulls down an empty house for its bricks; a branch of rails into a works' yard, never seen laid; a canal or railway given up of itself; a court that makes sales surer; theft from works, homes and barns; straightening a river; the charge for an empty till, by which banks lend at 15 to 48 in 100; the game's emblem. Ice, buses and water for far fields stand in ROADMAP row 7 as 'not there', with no brief. I searched by words, so an entry worded otherwise may have escaped me.",
+    "change": "No piece counts as merged until each line under 'left' and 'missing' is in a brief, in OPEN.md, or struck out with a reason. keep.py could write that list at the merge. Add two briefs: 'services and offices' (who buys office work, care, courts, insurance) and 'water, the rest' (ice, buses, far fields, a dry month)."
+   },
+   {
+    "what": "OPEN.md is a heap that every builder is told to read and nobody clears.",
+    "evidence": "352 lines, 7,500 words, about 130 entries, with single entries as long as a page. Its title still says 'after the mending of 22 December', and it begins with 'Check each in the code first: some were done by their owner in the same hour'. It points at lines of code that have moved: works/src/page.rs:40-41 is no longer the hours rule, though people/telling.rs still has its fault. Entries for running briefs (money, first_morning, lives) stand between old ones.",
+    "change": "One pass by one person: strike out what is done, then sort by crate, one or two sentences each, with the name of the brief that has it. After that a builder reads only the part on his own crates, and strikes out what he mends."
+   },
+   {
+    "what": "Every builder has to read a great deal, and part of it is no longer true.",
+    "evidence": "BUILDERS.md, ROADMAP.md, ARCHITECTURE.md and TREATIES.md come first; TREATIES.md alone is 6,300 words in 99 rows. BUILDERS.md still says the stage is 'get it running well enough to look at', while the brief says 'it is all there'. In its rule 6 the sentence about iso-run check --all has slipped into the rule about the old game. missing-pieces.js is 61 KB, half of it briefs that are done. The reports come to 40,000 words. HANDOVER.md, OPEN.md and the briefs point to them, but no list says which of their lines still hold.",
+    "change": "Put the treaties in order by crate, so that one reads his own and the general ones. Mend the stage and rule 6 in BUILDERS.md. Move finished briefs out of missing-pieces.js."
+   },
+   {
+    "what": "Smoke tests of different builders write the same pictures.",
+    "evidence": "smoke.rs, pictures_folder(): land.png and page.png go to %TEMP%/isolated-state-smoke for everybody, and the start page uses one common shelf, isolated-state-pages. The game folders do carry the number of the process. Several builders run check --all in the same hour, so somebody can look at the page of another branch, or a test can read a picture that is not its own. Three left-over folders of 66 MB each lie on C.",
+    "change": "Put the number of the process, or the scratch folder, into both paths. A small commit straight to main."
+   },
+   {
+    "what": "The smoke tests grow and are run often on a full computer.",
+    "evidence": "14 tests in 73 s at 00:34, 16 in 69 to 112 s, 20 in 134 s at 02:54. For builders tonight it was 200 s (true-bills, 20 tests) and 144 s (money, 21 tests).",
+    "change": "While working, run only the tests of one's own piece. Run all of them before handing in and at the merge. Whoever adds a test says how long it takes."
+   },
+   {
+    "what": "Long stretches of work lie uncommitted.",
+    "evidence": "The rule is at least every twenty minutes. The longest gaps between a builder's own commits: true-bills 58 minutes, taking-up 48, money 40, first-morning 35, start-later 34. At 03:25 households had two commits and 47 changed files uncommitted, about 400 lines added. A builder cut off now would leave that for somebody else to puzzle out.",
+    "change": "Say it again in MANNER: commit whatever compiles, also when the piece is not whole."
+   }
+  ],
+  "figures": [
+   "Load on 24 December, 03:16 to 03:27: 100% of 48 threads, 86 to 163 waiting, 190 GB of 256 GB memory free, disc about 1% busy.",
+   "Discs: C 98 GB free of 464, D 2.2 TB free of 3.7.",
+   "Target folders: 1.9 to 4.8 GB each (money the largest), about 32 GB in all thirteen. Scratch folders about 9 GB; true-bills has 3.0 GB with 79 programs in it. The copy release-0.11 (3.1 GB) is merged and could go.",
+   "Build for a merge, 40 jobs: 33 s to 3 min 8 s, mostly 2 to 3 minutes.",
+   "Smoke tests: 14 in 73 s at 00:34, 20 in 134 s at 02:54, up to 211 s for a builder.",
+   "Common runs of this zoom-out under load: small region 30.2 s a year to 1754 and 55.5 s to 1770 (slowest year 111.7 s), whole region 121 s a year. ROADMAP.md asks for under 3 s for the slowest year on eight cores.",
+   "Since the last zoom-out main took 351 commits and 109 merges: about 31,700 lines of Rust and 14,400 lines of pages added.",
+   "Running branches against main at about 03:20, files that clash: start-later 7, harvests 3 (it has merged main since, at 03:34), households 1, field-work 1 (TREATIES.md), money, true-bills, first-morning, lives and taking-up 0. quick was not tried; it had changed one file.",
+   "Pairs that clash most: start-later with taking-up 12 files, with true-bills 8, with first-morning 7; households with true-bills 5; money with true-bills 5.",
+   "How the clashes were found: the git here is 2.33 and cannot do `merge-tree --write-tree`; it only prints how it is used. I took the old form of the command and checked 16 pairs with the git 2.56 that comes with GitHub Desktop. Where the two differed (first-morning with start-later 4 and 7, money with true-bills 4 and 5) I give the newer one's figure. start-later with true-bills comes from the old form alone.",
+   "Words: OPEN.md 7,500, TREATIES.md 6,300, reports about 40,000, comparison 97,000, isolated-state-design 50,000, game-design 148,000 (Stella's and another session's).",
+   "Windows Defender took programs away between 00:51 and 00:55 on 24 December (events 1116 and 1117) and has logged nothing since."
+  ]
+ }
+]
