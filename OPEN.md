@@ -32,7 +32,13 @@ each in the code first: some were done by their owner in the same hour.
   (g) The generations after 2026 (`knowing::AFTER_TODAY`) are guesses in kind as well as in number: layered solar cells, stacked chips, three steps of
   AI models. (h) Pits are now opened under other towns for the works that want their ore (borax, fluorite and barite were seen), but several
   firms that begin in one spring each dig a pit of their own, since none of them sees what the others have only begun; and they close
-  with the works that they were dug for.
+  with the works that they were dug for. (i) Bones broken or ground for the fields, as in Yorkshire
+  before 1842, were taken back: what falls off beside something else has no more of itself, and the plan of a first day in 1850 bid for
+  bones until they cost fourteen million hours a tonne, with no potatoes in the ground. They still go into superphosphate, glue and
+  matches. Whoever mends the plan (`works/usual.rs`, `new_and_plain`: a part of all goes by the old way whatever that costs)
+  can put them back. (j) The rounds of that plan (`world/begin.rs`) stopped as soon as the ground was let for as much as there is of it, three times running.
+  In 1900 that was so after five rounds with orchards everywhere and no corn, and a fifth of the people starved. Now they
+  go on until the fields bear half of what is eaten.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
