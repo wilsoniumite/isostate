@@ -27,7 +27,7 @@
 
 use crate::given::*;
 use crate::group::Group;
-use crate::shelf::price_of;
+use crate::shelf::{costs_here, price_of};
 use crate::town::{Ctx, Town};
 use crate::working::{common_hour, grade, rest};
 use crate::{TAG_MAKE, TAG_SERVE};
@@ -206,7 +206,7 @@ impl Bench {
     /// Pounds that an hour at it leaves at the prices of the town, when the stuff is paid.
     pub fn pays(&self, ctx: &Ctx, town: &Town) -> f64 {
         let Some(first) = self.steps.first() else { return 0.0 };
-        let brings: f64 = first.gives.iter().map(|&(good, n)| n * price_of(ctx, town.id, good).unwrap_or(0.0)).sum();
+        let brings: f64 = first.gives.iter().map(|&(good, n)| n * costs_here(ctx, town.id, good).unwrap_or(0.0)).sum();
         (brings - self.stuff(ctx, town)) / self.run_hours.max(1e-9)
     }
     /// Pounds a week that it takes for what it makes, before the stuff is paid.
@@ -224,7 +224,7 @@ impl Bench {
     }
     /// Pounds that the stuff for one run of the first step costs in the town now.
     fn stuff(&self, ctx: &Ctx, town: &Town) -> f64 {
-        self.needs.iter().map(|&(good, much)| much * price_of(ctx, town.id, good).unwrap_or(0.0)).sum()
+        self.needs.iter().map(|&(good, much)| much * costs_here(ctx, town.id, good).unwrap_or(0.0)).sum()
     }
     /// Measures of each stuff that it takes in a month at its pace.
     pub fn uses_a_month(&self) -> impl Iterator<Item = (GoodId, f64)> + '_ {
@@ -245,7 +245,7 @@ impl Bench {
 /// good week in January cost him his trade.
 pub(crate) fn turns_over(ctx: &Ctx, g: &Group, store: StoreId) -> f64 {
     let books = ctx.look.books;
-    let price = |good: GoodId| price_of(ctx, g.kind.town, good).unwrap_or(0.0);
+    let price = |good: GoodId| costs_here(ctx, g.kind.town, good).unwrap_or(0.0);
     let one = |b: &Bench| {
         let Some(first) = b.steps.first().filter(|_| b.run_hours > 0.0) else { return 0.0 };
         let main = first.gives[0];
@@ -263,7 +263,7 @@ pub(crate) fn turns_over(ctx: &Ctx, g: &Group, store: StoreId) -> f64 {
 /// now. Yarn that two of them work up lies there once.
 pub(crate) fn in_trade(ctx: &Ctx, g: &Group, store: StoreId) -> (f64, f64) {
     let has = |good: GoodId| ctx.look.books.has(store, good).to_f64();
-    let price = |good: GoodId| price_of(ctx, g.kind.town, good).unwrap_or(0.0);
+    let price = |good: GoodId| costs_here(ctx, g.kind.town, good).unwrap_or(0.0);
     let a_month: f64 = g.benches.iter().flat_map(|b| b.uses_a_month()).map(|(good, n)| n * price(good)).sum();
     let mut goods: Vec<GoodId> = g.benches.iter().flat_map(|b| b.needs.iter().map(|n| n.0)).collect();
     goods.sort();
@@ -941,13 +941,13 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (Purs
     // for every penny that the oil had gone up.
     let brings: f64 = b.steps[0].gives.iter().map(|&(made, much)| {
         let ask = b.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
-        much * price_of(ctx, town.id, made).map_or(ask, |p| p.max(ask))
+        much * costs_here(ctx, town.id, made).map_or(ask, |p| p.max(ask))
     }).sum();
     let over = brings - b.stuff(ctx, town) - b.run_hours * rest(town.times.rest, g);
     for &(good, per) in &b.needs {
         let ware = ctx.look.facts.ware(facts::Ware::Good(good));
         if !town.shelf.meets_today(ctx, ware) { continue; }
-        let Some(price) = price_of(ctx, town.id, good) else { continue };
+        let Some(price) = costs_here(ctx, town.id, good) else { continue };
         let fresh = ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh);
         // What the other benches have for themselves is not there for this one.
         let others: f64 = g.benches.iter().filter(|o| !std::ptr::eq(*o, b)).map(|o| o.keeps_of(good)).sum();

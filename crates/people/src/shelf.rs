@@ -857,6 +857,12 @@ pub(crate) fn price_of(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
     line.price.or(line.next).filter(|p| p.0 > 0).map(|p| p.to_f64())
 }
 
+/// The same, and where nobody had any at the last market what it has cost here at other times. A thing that is not to
+/// be had today is not to be had for nothing.
+pub(crate) fn costs_here(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
+    price_of(ctx, town, good).or_else(|| ctx.look.board.wares[(town, ctx.look.facts.ware(Ware::Good(good)))].slow.filter(|p| p.0 > 0).map(Price::to_f64))
+}
+
 /// What a group cannot use yet of what is on sale: for each want the share of the pull
 /// that is lost to it, and how much dearer the rest is than for a home that has everything.
 pub(crate) fn closed_to(kit: &Kit, shelf: &Shelf, open: impl Fn(&[u16]) -> f64, want: usize) -> (f64, f64, f64) {
