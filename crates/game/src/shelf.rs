@@ -98,7 +98,7 @@ impl Shelf {
             .into_iter()
             .filter_map(|path| {
                 let picture = Some(self.picture_of(&path)).filter(|p| p.is_file());
-                let sheet = paper::read::<Front>(&path.join(SHEET), Kind::Game).and_then(|(front, body)| Ok((front, from_bytes::<crate::cellar::Sheet>(&body)?)));
+                let sheet = paper::read::<Front>(&path.join(SHEET), Kind::Game).and_then(|(front, body)| Ok((front, crate::cellar::Sheet::read(&body)?)));
                 let Ok((front, sheet)) = sheet else {
                     // Named by its folder, and as old as its file: that much can always be told.
                     let version = paper::written_by(&path.join(SHEET)).filter(|v| v != paper::version());
@@ -172,7 +172,7 @@ impl Shelf {
         let (mut front, mut body) = paper::read::<Front>(&path.join(SHEET), Kind::Game)?;
         let anew = !reads_facts(path);
         if anew {
-            let mut sheet: crate::cellar::Sheet = from_bytes(&body)?;
+            let mut sheet = crate::cellar::Sheet::read(&body)?;
             sheet.histories.retain(|h| h.from.is_none());
             for h in &mut sheet.histories { h.edits.clear(); }
             sheet.played = sheet.histories.first().map(|h| h.id).ok_or_else(|| Unreadable("it has no first history".to_string()))?;

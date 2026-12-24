@@ -81,6 +81,23 @@ pub(crate) struct Sheet {
     pub compared_since: Option<Day>,
 }
 
+impl Sheet {
+    /// A game that was kept before one could open in another year than 1750 says nothing of a year.
+    pub fn read(bytes: &[u8]) -> Result<Sheet, Unreadable> {
+        #[derive(Deserialize)]
+        struct Begun { start: board::Start, full: f64, settlers: bool, seed: u64, years_before: i32 }
+        #[derive(Deserialize)]
+        struct Before { region: Region, beginning: Begun, givens: Givens, notes: Vec<Note>, histories: Vec<History>, played: HistoryId, left: Vec<(HistoryId, Day)>, compared_since: Option<Day> }
+        // Read as one of today such a sheet has something in the place of the year that is none.
+        let sound = |s: &Sheet| (calendar::FIRST_YEAR..calendar::FIRST_YEAR + 1000).contains(&s.beginning.year);
+        let now = from_bytes::<Sheet>(bytes);
+        if now.as_ref().is_ok_and(sound) { return now; }
+        let Ok(b) = from_bytes::<Before>(bytes) else { return Err(now.err().unwrap_or(Unreadable("it opens in no year".to_string()))) };
+        let beginning = Beginning { start: b.beginning.start, full: b.beginning.full, settlers: b.beginning.settlers, seed: b.beginning.seed, years_before: b.beginning.years_before, year: calendar::FIRST_YEAR };
+        Ok(Sheet { region: b.region, beginning, givens: b.givens, notes: b.notes, histories: b.histories, played: b.played, left: b.left, compared_since: b.compared_since })
+    }
+}
+
 /// Something for the thread that writes.
 pub(crate) enum Job {
     State(Label, Vec<u8>),
@@ -280,7 +297,7 @@ fn keep_planet(folder: &Path, planet: &Planet) -> io::Result<u64> {
 /// Reads a game back: what the player made, where it was left, and its planet and facts.
 pub(crate) fn read(folder: &Path) -> Result<(Game, Sheet, u64), Unreadable> {
     let (front, body) = paper::read::<Front>(&folder.join(shelf::SHEET), Kind::Game)?;
-    let sheet: Sheet = from_bytes(&body)?;
+    let sheet = Sheet::read(&body)?;
     let (planet, all) = rayon::join(
         || paper::read::<shelf::PlanetFront>(&folder.join("planet"), Kind::Planet).and_then(|(_, b)| from_bytes::<Planet>(&b)),
         || paper::read::<()>(&folder.join("facts"), Kind::Facts).and_then(|(_, b)| from_bytes::<Catalogue>(&b)),
