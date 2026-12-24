@@ -115,11 +115,14 @@ impl World {
                 for (good, n) in &self.facts.recipes[w.recipe].makes { *at_home.entry(*good).or_default() += n * w.runs; }
             }
             for (good, much) in &year.uses {
-                let line = &mut self.board.wares[(TownId::new(t), self.facts.find.good_ware[*good])];
+                let ware = self.facts.find.good_ware[*good];
+                let line = &mut self.board.wares[(TownId::new(t), ware)];
                 if line.used.is_none() { line.used = Amount::from_f64(much / 12.0); }
                 // What people make at their own bench is mostly for themselves.
                 let sold = Amount::from_f64((much - at_home.get(good).copied().unwrap_or(0.0)).max(0.0) / 12.0);
-                if line.price.is_some() && !line.sold.is_some() { (line.sold, line.offered) = (sold, sold); }
+                let Some(price) = line.price.filter(|_| sold.is_some() && !line.sold.is_some()) else { continue };
+                (line.sold, line.offered, line.going) = (sold, sold, Some(price));
+                self.figures.sold_before(TownId::new(t), ware, sold, price);
             }
         }
     }

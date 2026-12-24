@@ -83,7 +83,7 @@ fn hands_of(facts: &Catalogue, givens: &Givens, recipe: RecipeId, build: BuildId
 pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     let mut all = Works::default();
     for (n, year) in opening.year.iter().enumerate() {
-        for work in &year.work {
+        for work in &one_way(look, opening, &year.work) {
             let (build, size, lode) = match work.place {
                 // Homes and farms open their own.
                 WorkPlace::Home | WorkPlace::Yard { .. } => continue,
@@ -98,6 +98,33 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     }
     if !opening.towns.is_empty() { commons(&mut all, look, opening); }
     all
+}
+
+/// The work of a town with everything put together that one plant does. Ways that name one plant and one
+/// product and ask for the same hands are one way written out for several stuffs, and the plan
+/// shares a thing out among all that cost about the same. In a later year, when a works makes for a
+/// whole country, that would be a works for buses with rubber and one for buses without, with one man
+/// in each. So the way that does most stands for all; which stuff it is each works sees for itself
+/// (`month`, `feed_it_with`).
+fn one_way(look: &Look, opening: &Opening, work: &[WorkYear]) -> Vec<WorkYear> {
+    if !opening.beginning.is_later() { return work.to_vec(); }
+    let facts = look.facts;
+    let craft = |r: &facts::Recipe| r.hours.iter().map(|h| h.trade).collect::<Vec<_>>();
+    let mut out: Vec<WorkYear> = Vec::new();
+    for w in work {
+        let r = &facts.recipes[w.recipe];
+        let WorkPlace::Plant { build, size } = w.place else { out.push(w.clone()); continue };
+        let same = |o: &&mut WorkYear| {
+            let x = &facts.recipes[o.recipe];
+            matches!(o.place, WorkPlace::Plant { build: b, .. } if b == build) && x.main() == r.main() && x.makes[0].1 == r.makes[0].1 && x.fuels == r.fuels && craft(x) == craft(r) && x.runs_a_year == r.runs_a_year
+        };
+        let Some(o) = out.iter_mut().find(same) else { out.push(w.clone()); continue };
+        let WorkPlace::Plant { size: has, .. } = o.place else { continue };
+        // The larger part gives it its name.
+        if w.runs > o.runs { (o.recipe, o.takes, o.hours) = (w.recipe, w.takes.clone(), w.hours.clone()); }
+        (o.runs, o.place) = (o.runs + w.runs, WorkPlace::Plant { build, size: has + size });
+    }
+    out
 }
 
 /// Works of one kind among which a market of a later year is shared, before they are larger than usual.
@@ -118,7 +145,7 @@ pub fn among_the_houses(look: &Look, opening: &Opening) -> Vec<Vec<board::Public
         // The first by the market place and the others where people came to live.
         (0..many.min(MOST_ROWS)).map(|n| board::PublicHouse { what: build, size: one, since, stands: if n == 0 { board::Stands::Middle } else { board::Stands::Quarter } }).collect()
     };
-    opening.year.iter().map(|y| y.work.iter().flat_map(one).collect()).collect()
+    opening.year.iter().map(|y| one_way(look, opening, &y.work).iter().flat_map(one).collect()).collect()
 }
 
 /// How large works of a later year are, and how many of them make up so much plant: as large as the

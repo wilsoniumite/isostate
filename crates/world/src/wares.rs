@@ -184,6 +184,14 @@ impl Figures {
         cell.silent = THREE_YEARS - GUESS_HOLDS;
     }
 
+    /// So much was sold in the last month before there was any market here to see, at the price that
+    /// everybody goes by.
+    pub fn sold_before(&mut self, town: TownId, ware: WareId, sold: Amount, price: Price) {
+        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        cell.usual = (sold.to_f64() * 7.0 / 30.0) as f32;
+        cell.month = (sold.to_f64() * price.to_f64()) as f32;
+    }
+
     /// Nobody goes by any price for it after all: it is not to be had here.
     pub fn forget(&mut self, town: TownId, ware: WareId) { self.towns[town.index()].cells[ware.index()] = Default::default(); }
 
