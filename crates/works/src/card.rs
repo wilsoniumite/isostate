@@ -168,6 +168,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
 
     if let Some(t) = &w.told {
         out.push(Block::Heading(Word::new("works.founders_sum")));
+        if let Some(o) = &w.origin { out.extend(origin(o)); }
         out.push(fact("works.reckoned_on", Value::Said(Said::new("works.on_day").with(Arg::Day(t.on)))));
         let beside = t.beside.as_ref().map(|(town, good, lines)| {
             let said = if *good == t.good { Said::new("works.other_place").with(Arg::Town(*town)) } else { Said::new("works.other_good").with(Arg::Good(*good)).with(Arg::Town(*town)) };
@@ -179,7 +180,6 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(number("works.back", t.back, Unit::ShareAYear));
         out.push(number("works.patience", w.mind.patience, Unit::ShareAYear));
     }
-    if let Some(o) = &w.origin { out.extend(origin(o)); }
     if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
     out.push(Block::Story);
     Some(out)

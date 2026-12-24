@@ -134,6 +134,9 @@ fn run(args: &mut Args) -> Result<(), String> {
 
     if gaps {
         for (id, t) in world.board().towns_alive() {
+            let mut hours: Vec<(f32, GoodId)> = facts.goods.ids().map(|g| (world.board().costs[(id, g)].hours, g)).collect();
+            hours.sort_by(|a, b| b.0.total_cmp(&a.0));
+            println!("\nMost hours in {}: {}", t.name, hours.iter().take(8).map(|(h, g)| format!("{} {h:.3e} by {}", good(*g), world.board().costs[(id, *g)].recipe.map_or("land", |r| facts.recipes[r].name.as_str()))).collect::<Vec<_>>().join("; "));
             println!("\nWould pay in {} if it were made in earnest", t.name);
             for line in world.gaps_in_earnest(id) { println!("  {line}"); }
         }

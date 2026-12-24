@@ -663,6 +663,7 @@
 # ------------------------------------------------------------------ names
 
 "name.region" = "Region"
+"name.works.planned" = "A works planned in {0}"
 "name.unknown" = "Unknown"
 "tip.name.unknown" = "It was never in this history, or is not any more."
 "name.nowhere" = "Far from any town"
