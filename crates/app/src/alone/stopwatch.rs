@@ -22,7 +22,51 @@ fn nanos() -> u64 {
     now().duration_since(since).as_nanos() as u64
 }
 
-pub(crate) fn start() { watch::start(Clock { now: nanos, asked: memory::asked }); }
+/// By the clock, or by what each thread really did (`work`): others at work on the computer make
+/// every step longer by the clock and hardly change its work.
+pub(crate) fn start(work: bool) {
+    let by_work = work && worked().is_some();
+    if work && !by_work { eprintln!("this system does not say what a thread has done: the stopwatch goes by the clock"); }
+    watch::start(Clock { now: if by_work { || worked().unwrap_or(0) } else { nanos }, asked: memory::asked });
+}
+
+/// Billionths of a second that this thread has been at work.
+#[cfg(target_os = "windows")]
+fn worked() -> Option<u64> {
+    use core::ffi::c_void;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut c_void;
+        fn QueryThreadCycleTime(thread: *mut c_void, cycles: *mut u64) -> i32;
+    }
+    let cycles = || {
+        let mut c = 0u64;
+        // SAFETY: the handle stands for the thread that asks, and the number is ours.
+        let told = unsafe { QueryThreadCycleTime(GetCurrentThread(), &mut c) };
+        (told != 0).then_some(c)
+    };
+    /// Beats of the processor in a billionth of a second. Whoever counts them may be sent to sleep
+    /// meanwhile, so the best of many short tries holds.
+    static PACE: OnceLock<f64> = OnceLock::new();
+    let pace = *PACE.get_or_init(|| {
+        let one = || {
+            let (from, at) = (cycles().unwrap_or(0), now());
+            while now().duration_since(at).as_micros() < 500 {}
+            (cycles().unwrap_or(0) - from) as f64 / now().duration_since(at).as_nanos() as f64
+        };
+        (0..40).map(|_| one()).fold(0.0, f64::max)
+    });
+    cycles().filter(|_| pace > 0.0).map(|c| (c as f64 / pace) as u64)
+}
+
+#[cfg(target_os = "linux")]
+fn worked() -> Option<u64> {
+    // Its first figure is the time on a processor, in billionths of a second.
+    std::fs::read_to_string("/proc/thread-self/schedstat").ok()?.split(' ').next()?.parse().ok()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+fn worked() -> Option<u64> { None }
 
 #[derive(Clone, Copy, Default)]
 struct Sum { nanos: u64, times: u64, asked: u64 }

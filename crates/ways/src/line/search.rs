@@ -205,8 +205,10 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             };
             // And a ferry goes only where there is water.
             let by_ferry = || bill.ferry.is_some() && gains(if to.wet { AFLOAT } else { ON }) && (from.wet || to.wet || c.relief.may_be([from.x, from.y], [to.x, to.y], WET));
-            let on_foot = || if b.how == Some(How::There) { gains(ON) } else { heights.iter().any(|h| !h.is_nan() && on_land(&come, *h, 0.0)) };
-            let in_vain = b.long >= 1.0 && (is_too_sharp(c, &here, b) || !on_foot() && !by_ferry());
+            let on_foot = |turn: f64| if b.how == Some(How::There) { gains(ON) } else { heights.iter().any(|h| !h.is_nan() && on_land(&come, *h, turn)) };
+            // What the corner costs takes a while to say, so it is asked last.
+            let turn = (b.long >= 1.0 && on_foot(0.0)).then(|| turning(c, &here, b));
+            let in_vain = b.long >= 1.0 && (is_too_sharp(c, &here, b) || !turn.flatten().is_some_and(on_foot) && !by_ferry());
             if in_vain && only_asks_prices(c, from, to, last, b) { return; }
             if !look_between(c, from, to, last, b) { return; }
             let mut reach = |come: &mut [Come], way: usize, high: f64, pounds: Pounds| {
@@ -226,7 +228,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
                 if (to.high - here.high).abs() < 1.0 { reach(&mut come, stands, to.high, Pounds::used(0.0)); }
                 return;
             }
-            let Some(turn) = turning(c, &here, b) else { return };
+            let Some(turn) = turn.unwrap_or_else(|| turning(c, &here, b)) else { return };
             if b.how == Some(How::There) {
                 // Its locks are there too.
                 reach(&mut come, ON, to.high, Pounds::used(turn + b.long * bill.run + bill.hauled(to.high - here.high)));

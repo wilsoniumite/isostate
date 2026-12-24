@@ -54,6 +54,9 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       A day's steps are taken one after another; the parts of some are taken
                       side by side, and what several threads need for a part is added up. Set
                       RAYON_NUM_THREADS=1 for the work alone
+  --work              the stopwatch goes by what each thread did and not by the clock. For
+                      comparing two programs while others are at work on the computer, with
+                      RAYON_NUM_THREADS=1
 ",
         setup_help!()
     ),
@@ -116,6 +119,7 @@ struct Asked {
     wishes: bool,
     towns: bool,
     stopwatch: bool,
+    work: bool,
 }
 
 impl Asked {
@@ -140,6 +144,7 @@ impl Asked {
             wishes: args.flag("wishes"),
             towns: args.flag("towns"),
             stopwatch: args.flag("stopwatch"),
+            work: args.flag("work"),
         })
     }
 }
@@ -152,7 +157,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let begun = now();
     let mut world = begin(&setup)?;
     let mut watched = Watched::default();
-    if asked.stopwatch { stopwatch::start(); }
+    if asked.stopwatch { stopwatch::start(asked.work); }
     eprintln!("the region stands after {:.1} s: {} towns, {} people", begun.elapsed().as_secs_f64(), world.board().towns_alive().count(), people(world.board()));
 
     let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
