@@ -734,8 +734,8 @@ well:
   a plan is thrown away now, and there is no canal there; a flight of locks would be right.
 * Canals and railways of the years before may run through streets that were built after them: a town grows without looking what lies in its way.
 * A road round a town that was laid in 1910 can lie empty in 1950, when a motorway has taken the traffic.
-* **Hardly anybody flies.** Three airways of a country opened in 1990 carry 0, 0 and 27 people a day, where whoever laid them reckoned with some
-  hundred thousand a year. The sum counts all who travel between two towns, and on the day they go by road. Nobody has looked further.
+* **Hardly anybody flies.** Three airways of a country opened in 1990 carry 0, 0 and 27 people a day, where the sums for such
+  pairs of towns have 4,000 to 136,000 a year. The sum counts all who travel between two towns, and on the day they go by road. Nobody has looked further.
 * Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
   of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
