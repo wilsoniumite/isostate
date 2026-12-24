@@ -105,6 +105,49 @@ pub(super) fn of_hands(world: &World) {
     hands(world, &heads);
 }
 
+/// What those who live in one way or another pay for, in pounds a head and year: in the plan at the first prices,
+/// and in the last month at those of the time. Those who live from the land are left out, since the board enters
+/// what their farms buy with what they buy themselves.
+pub(super) fn purses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
+    let facts = &setup.facts;
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    let price = |t: usize, ware: WareId| first.get(t).map_or(0.0, |p| p[ware.index()]);
+    for who in [LivesOn::Property, LivesOn::Business, LivesOn::Shopwork, LivesOn::Office] {
+        let mut rows: BTreeMap<String, [f64; 2]> = BTreeMap::new();
+        let mut people = [0.0f64; 2];
+        for (t, (y, n)) in world.planned().iter().zip(&heads).enumerate() {
+            for f in y.folk.iter().filter(|f| f.lives == who) {
+                people[0] += f.share * n;
+                for (g, much) in &f.uses { rows.entry(facts.goods[*g].name.clone()).or_default()[0] += much * f.share * n * price(t, facts.ware(Ware::Good(*g))); }
+                rows.entry("servants".into()).or_default()[0] += f.servants * f.share * n * cost_of_a_servant(world, t);
+                rows.entry("all that comes in".into()).or_default()[0] += f.income.iter().sum::<f64>() * f.share * n;
+            }
+        }
+        for (_, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.lives_on == who) {
+            let n = f64::from(g.women + g.men + g.children);
+            people[1] += n;
+            rows.entry("all that comes in".into()).or_default()[1] += g.income.iter().map(|x| f64::from(*x)).sum::<f64>() * n;
+        }
+        for p in world.board().paid.iter().filter(|p| p.from == board::Who::People(who)) {
+            let name = match p.why {
+                books::Why::Bought(ware) => match facts.wares[ware] { Ware::Good(g) => facts.goods[g].name.clone(), Ware::Hours(_) => "servants".into(), _ => "rooms".into() },
+                books::Why::Wages => "servants".into(),
+                why => format!("({why:?})").to_lowercase(),
+            };
+            rows.entry(name).or_default()[1] += p.coin.to_f64() * DAYS / 30.0;
+        }
+        let mut rows: Vec<(String, f64, f64)> = rows.into_iter().map(|(k, [a, b])| (k, a / people[0].max(1.0), b / people[1].max(1.0))).collect();
+        rows.sort_by(|a, b| b.1.max(b.2).total_cmp(&a.1.max(a.2)).then(a.0.cmp(&b.0)));
+        println!("  {} pay, pounds a head and year, plan>now: {}", format!("{who:?}").to_lowercase(), rows.iter().take(26).map(|(k, a, b)| format!("{k} {a:.2}>{b:.2}")).collect::<Vec<_>>().join("; "));
+    }
+}
+
+fn cost_of_a_servant(world: &World, t: usize) -> f64 {
+    let facts = world.facts();
+    let trade = facts.trades.iter().find(|(_, k)| k.usual_for.contains(&facts::Task::Tending)).map(|(id, _)| id);
+    trade.and_then(|k| world.board().wares[(TownId::new(t), facts.ware(Ware::Hours(k)))].slow).map_or(0.0, Price::to_f64)
+}
+
 /// What stands in the houses and what lies in the larders, beside the plan.
 pub(super) fn houses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
     let facts = &setup.facts;

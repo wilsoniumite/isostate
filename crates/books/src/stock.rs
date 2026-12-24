@@ -39,8 +39,15 @@ pub(crate) fn take(goods: &mut Vec<(GoodId, Amount)>, good: GoodId, most: Amount
 
 /// A day's spoiling. What is lost is rounded up to the next grain, so that the last crumb
 /// goes as well and no shelf fills with dust.
-pub(crate) fn spoil(books: &mut Books, all: &Catalogue, _day: Day) {
-    let rates: Vec<f64> = all.goods.rows().iter().map(|g| g.spoils_a_day.clamp(0.0, 1.0)).collect();
+pub(crate) fn spoil(books: &mut Books, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync)) {
+    // And whether that is what a week takes, on the day after the market ([`Books::spoil`]).
+    let rates: Vec<(f64, bool)> = all
+        .goods
+        .rows()
+        .iter()
+        .map(|g| g.spoils_a_day.clamp(0.0, 1.0))
+        .map(|x| if x > crate::FRESH[0] && x <= crate::FRESH[1] { (1.0 - maths::pow(1.0 - x, 7.0), true) } else { (x, false) })
+        .collect();
     if rates.is_empty() {
         return;
     }
@@ -52,10 +59,10 @@ pub(crate) fn spoil(books: &mut Books, all: &Catalogue, _day: Day) {
             || vec![0i64; rates.len()],
             |mut lost, stores| {
                 for store in stores.iter_mut().filter(|s| !s.goods.is_empty()) {
-                    let mut emptied = false;
+                    let (mut emptied, town) = (false, store.town);
                     for (good, amount) in &mut store.goods {
-                        let rate = rates.get(good.index()).copied().unwrap_or(0.0);
-                        if rate <= 0.0 {
+                        let (rate, by_the_week) = rates.get(good.index()).copied().unwrap_or_default();
+                        if rate <= 0.0 || by_the_week && !met(town, *good) {
                             continue;
                         }
                         let gone = round_up(amount.0 as f64 * rate).min(amount.0);

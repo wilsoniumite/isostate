@@ -92,7 +92,14 @@ impl World {
         {
             let _step = watch!("morning/spoiling");
             let before = self.weigh_stores();
-            self.books.spoil(&self.facts, day);
+            // What was traded yesterday of what does not keep for a week.
+            let met: Vec<(TownId, GoodId)> = {
+                let look = look!(self);
+                let look = board::Look { day: day - 1, ..look };
+                let fresh: Vec<GoodId> = self.facts.goods.iter().filter(|(_, g)| g.spoils_a_day > books::FRESH[0] && g.spoils_a_day <= books::FRESH[1]).map(|(id, _)| id).collect();
+                self.board.towns.ids().flat_map(|t| fresh.iter().map(move |g| (t, *g))).filter(|(t, g)| look.meets(*t, self.facts.ware(facts::Ware::Good(*g)))).collect()
+            };
+            self.books.spoil(&self.facts, &|town, good| met.binary_search(&(town, good)).is_ok());
             self.note_spoiled(before);
         }
         self.by_hand(edits, &mut done, &mut news);

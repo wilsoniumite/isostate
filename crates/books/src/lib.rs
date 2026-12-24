@@ -60,6 +60,9 @@ use serde::{Deserialize, Serialize};
 /// day, so a week's wage is six of them. Custom and law change how long a day is, not how
 /// many there are.
 pub const WORKING_DAYS: i64 = 6;
+/// What loses more than this in a day does not keep from one market to the next, and what loses more than the
+/// second is gone by the evening: a service.
+pub const FRESH: [f64; 2] = [0.09, 0.5];
 
 /// Days for which a promise that has ended can still be looked up. Longer than the longest
 /// time between two payments, a quarter, so whoever waits for one has noticed by then.
@@ -415,8 +418,11 @@ impl Books {
     /// what it had this morning, so what it is paid today it can spend today and not owe
     /// before. In the order of the purses that pay.
     pub fn fall_due(&mut self, day: Day) -> Vec<Kept> { due::fall_due(self, day) }
-    /// A day's spoiling in every store.
-    pub fn spoil(&mut self, all: &Catalogue, day: Day) { stock::spoil(self, all, day) }
+    /// A day's spoiling in every store. `met` says whether a good was traded in a town yesterday: what goes bad
+    /// within days ([`FRESH`]) does so only then, and for the whole week. It is milked, landed and killed for each
+    /// morning's stalls, and the books enter a week of them on one day. If it soured from day to day in
+    /// between, a town could buy the milk of one morning in seven.
+    pub fn spoil(&mut self, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync)) { stock::spoil(self, all, met) }
     pub fn tally(&self) -> &Tally { &self.tally }
     /// Rows for purses, stores and promises, with those that are closed or have ended: what
     /// whoever goes through all of them goes through.

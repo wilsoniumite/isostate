@@ -64,6 +64,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         holds(&world, &setup, day, all);
         if streams {
             super::streams::of_hands(&world);
+            super::streams::purses(&world, &setup, &first.price);
             super::streams::houses(&world, &setup, &first.price);
         }
         if streams && day > told { super::streams::tell(&mut world, &setup, &first.price, f64::from(day - told), all); }
