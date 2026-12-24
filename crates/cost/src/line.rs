@@ -131,7 +131,7 @@ fn locks(look: &Look, lock: BuildId, high: f64) -> f64 {
 }
 
 /// How large an incline with a rope is that is so many metres long.
-fn slopes(look: &Look, rope: BuildId, metres: f64) -> f64 {
+pub fn slopes(look: &Look, rope: BuildId, metres: f64) -> f64 {
     let least = look.facts.builds.get(rope).map_or(0.0, |b| b.sizes[0]);
     (metres / look.given(&ROPE_M)).max(least)
 }

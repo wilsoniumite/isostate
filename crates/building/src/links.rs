@@ -191,7 +191,9 @@ impl Building {
         let mut all = bill::Stage::default();
         let mut parts: Vec<(BuildId, f64)> = kind.metre.iter().map(|(b, n)| (*b, n * l.length_m * l.lanes.max(1) as f64)).collect();
         for p in &l.pieces {
-            if let Some((b, one)) = bill::carried_by(kind, p.what) { parts.push((b, if one { 1.0 } else { (p.to_m - p.from_m) as f64 })); }
+            let metres = (p.to_m - p.from_m) as f64;
+            // A rope wears by its length, like the bill by which it was laid.
+            if let Some((b, one)) = bill::carried_by(kind, p.what) { parts.push((b, if p.what == PieceWhat::Rope { cost::slopes(look, b, metres) } else if one { 1.0 } else { metres })); }
         }
         for (b, n) in parts {
             let Some(one) = self.wear_of_one(look, town, b, true, Party::Nobody) else { continue };
