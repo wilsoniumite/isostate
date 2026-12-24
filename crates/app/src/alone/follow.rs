@@ -486,7 +486,15 @@ fn balance(world: &mut World, setup: &Setup) {
     let mut rows: Vec<_> = by.into_iter().filter(|r| r.1.1.values().any(|x| x.abs() > 0.05)).collect();
     rows.sort_by(|a, b| b.1.0.total_cmp(&a.1.0).then(a.0.cmp(&b.0)));
     let lies: f64 = world.books().stores().flat_map(|(_, s)| s.goods.iter()).map(|(g, a)| a.to_f64() * on_table[g.index()]).sum::<f64>() / 1000.0;
-    println!("      food, thousand Mkcal: {:.1} in all stores", lies);
+    // In whose barns and larders, and what it is.
+    let mut whose: BTreeMap<(&'static str, String), f64> = BTreeMap::new();
+    for (_, s) in world.books().stores() {
+        let who = world::kind(s.owner);
+        for (g, a) in &s.goods { *whose.entry((who, setup.facts.goods[*g].name.clone())).or_default() += a.to_f64() * on_table[g.index()] / 1000.0; }
+    }
+    let mut whose: Vec<_> = whose.into_iter().filter(|x| x.1 >= 0.05).collect();
+    whose.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    println!("      food, thousand Mkcal: {:.1} in all stores: {}", lies, whose.iter().take(16).map(|((who, good), n)| format!("{who} {good} {n:.1}")).collect::<Vec<_>>().join(", "));
     for ((who, why), (sum, goods)) in rows {
         let mut goods: Vec<_> = goods.into_iter().collect();
         goods.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()).then(a.0.cmp(&b.0)));

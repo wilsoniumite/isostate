@@ -6,7 +6,7 @@
 # --planets    makes the ten ready planets as well, so that a first game begins in seconds. They
 #              take a quarter of an hour and add about 2.6 GB.
 # --no-build   takes the program as it was built last.
-# Needs Rust, Python 3, and the headers of ALSA (libasound2-dev). Build on the oldest Linux that
+# Needs Rust, Python 3, and the headers of ALSA and D-Bus (libasound2-dev, libdbus-1-dev). Build on the oldest Linux that
 # is to run it: the program asks for a C library no older than the one here.
 # Everything lands in target/packed.
 set -eu

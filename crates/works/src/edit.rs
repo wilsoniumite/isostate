@@ -140,6 +140,7 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     }
     line.wished = a_week.map_or(0.6 * line.most(facts), |runs| runs.min(line.most(facts)));
     line.runs = line.wished;
+    if a_week.is_some() { line.lies_in(facts, look.day); }
     w.lines.push(line);
     let n = w.lines.len() - 1;
     // Twice, because only the first sum says which machines belong to it.
