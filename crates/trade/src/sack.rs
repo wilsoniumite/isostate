@@ -178,7 +178,9 @@ impl House {
             let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
-                s.sold.max(s.sells) as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others
+                // They come again every week, and are the same who came last week. Whoever added them each time to what he
+                // believes already would after half a year of an empty shelf mean to sell a thousand times what the town uses.
+                (s.sold as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
             } else {
                 s.sold as f64
             };

@@ -237,7 +237,10 @@ impl Common {
     /// without, a hundred of them would buy up a heap of dung from one another that nobody has a field for.
     pub fn wanted(&self, town: TownId, good: GoodId, l: &WareLine) -> [f64; 2] {
         let c = self.crowd(town, good);
-        [l.used.to_f64().max(l.sold.to_f64() - c.takes as f64).max(0.0), (l.lacking().to_f64() - c.vain as f64).max(0.0)]
+        // Where nobody sells any, not all who ask would give what a merchant reckons with ([`goes_for`]): only that part of them
+        // is wanted there, as founders count it.
+        let part = if l.price.is_some() { 1.0 } else { l.would_pay(None).map_or(0.0, |w| w.1) };
+        [l.used.to_f64().max(l.sold.to_f64() - c.takes as f64).max(0.0), (l.lacking().to_f64() - c.vain as f64).max(0.0) * part]
     }
     pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
         self.crowd.grow_to(town.index() + 1);
