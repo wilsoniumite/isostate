@@ -115,6 +115,31 @@ impl Inside {
         crate::shot::png(&self.card, &paper, size)
     }
 
+    /// One picture as the window would show it, on a sheet nobody sees. Thousandths of a second to
+    /// hand the card what is new, to tell it what to draw, and for the card to have done it.
+    pub fn one(&mut self, frame: &Frame, wide: u32, high: u32) -> [f32; 3] {
+        let size = [wide.max(1), high.max(1)];
+        let dots = size.map(|v| v as f32);
+        let onto = self.card.texture("one", size, 1, 1, PICTURE, wgpu::TextureUsages::RENDER_ATTACHMENT).create_view(&Default::default());
+        let targets = match self.targets.take() {
+            Some(t) if t.size == size => t,
+            _ => self.make_targets(size),
+        };
+        let mut at = Instant::now();
+        let mut lap = || { let ms = at.elapsed().as_secs_f32() * 1000.0; at = Instant::now(); ms };
+        self.letters.begin();
+        self.pictures.begin();
+        let (view, _) = self.bring(frame, dots, false);
+        let (marks, _) = self.lay_sheet(frame, view.as_ref(), dots, false);
+        let brought = lap();
+        self.compose(frame, view, &marks, &targets, &onto, PICTURE, false);
+        let told = lap();
+        let _ = self.card.device.poll(wgpu::PollType::wait_indefinitely());
+        let drawn = lap();
+        self.targets = Some(targets);
+        [brought, told, drawn]
+    }
+
     pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) {
         const TIMES: u32 = 20;
         let size = [wide.max(1), high.max(1)];
