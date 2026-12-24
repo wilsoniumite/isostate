@@ -93,6 +93,9 @@ pub struct Before {
     pub hands: f64,
     /// What it digs, if it is a mine: that is a works of its own, of the same firm.
     pub lode: Option<Working>,
+    /// Pounds that such a mine needs for its first weeks. They are part of the first stock of the works
+    /// it is dug for, which would have bought the ore with them.
+    pub stock: f64,
     /// Where it stands. A mine may be in another town than what is made of its ore: it sells there,
     /// and merchants bring the ore over.
     pub town: TownId,
@@ -449,6 +452,7 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     let one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, None, None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true)?;
     let way = cost::carriage(look, step.town, place.town, good)?;
     p.earns += ((had - one.each - way) * a_year).max(0.0);
+    let step = Before { stock: if step.lode.is_some() { one.each * a_year / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step };
     let next = Step { town: step.town, recipe: step.recipe, size: step.size, runs, deep };
     p.before.push(step);
     Some(next)
@@ -531,7 +535,7 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
             let bill = cost::build_by(look, town, build, size, eye.mind.patience)?;
             let shaft = cost::shaft(look, town, build, size, lode.map_or(0.0, |l| l.depth_m as f64))?;
             let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, town) * DAYS * WEEKS_IN_YEAR);
-            Some((run.each + way, Before { good, recipe, build, size, bill: bill.coin + shaft.coin, hands, lode, town, at, along: false }))
+            Some((run.each + way, Before { good, recipe, build, size, bill: bill.coin + shaft.coin, hands, lode, stock: 0.0, town, at, along: false }))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.recipe.cmp(&b.1.recipe)))
         .map(|x| x.1)

@@ -30,7 +30,9 @@ each in the code first: some were done by their owner in the same hour.
   when it has none left. (f) In a country of 1950 warm water lies in the streets of half of the towns. In history that was so in few
   countries then: the first day goes by what would have paid by that year, and nobody was too poor in councils or coin to begin.
   (g) The generations after 2026 (`knowing::AFTER_TODAY`) are guesses in kind as well as in number: layered solar cells, stacked chips, three steps of
-  AI models. (h) Pits under other towns are seen in plans (borax, fluorite); none was seen to open within sixteen months on the small region.
+  AI models. (h) Pits are now opened under other towns for the works that want their ore (borax, fluorite and barite were seen), but several
+  firms that begin in one spring each dig a pit of their own, since none of them sees what the others have only begun; and they close
+  with the works that they were dug for.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
