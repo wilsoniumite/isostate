@@ -473,8 +473,10 @@ well:
   | now | 86 68 61 55 | 86 68 56 49 | 85 65 57 50 | 85 68 57 51 | 84 62 51 44 |
   | and with the dinner (below) | 87 76 70 62 | 87 76 68 59 | 86 74 67 61 | 86 75 67 58 | |
 
-  Prices more than three times off at the end of March: 16 to 26 of a hundred goods before, 6 to 14 now. Looking for work is as many as before
-  (20 to 24 in 100 at the end of March, a quarter at the end of each year), and so are the people (four lucks, end of 1752: 197,500 to 198,200; 197,600 to 199,300 before). The faults that were found, each
+  Prices more than three times off at the end of March: 16 to 26 of a hundred goods before, 6 to 14 now. Each figure is held against the plan of its own
+  day, and the plan is another one now: at its own prices it uses 11 pounds a head and year where it used 19. Six of that went when the ground was laid out by its
+  farmers (cheaper corn, and none for sties that lose money), and one and a half when hours at home were priced at what they are worth. Rather more look for work than before, and nobody knows yet why: 20 to 24 in 100 at the end of March (14 to 22 before), 26 at the end of 1751 and
+  of 1752 (20 and 22). The people are as many (four lucks, end of 1752: 197,500 to 198,200; 197,600 to 199,300 before). The faults that were found, each
   with its sum in the commit that mends it: the first morning had no week before it, so every bench stood still on it. The plan ate
   apples in May. It laid the ground out by knobs, 1.06 million hectares under the plough for 0.6 that were sown, and farmers began to turn it
   over at once. A family had one bench. Milk soured from day to day while a town met once a week to buy it. A goat's milking was charged to her
