@@ -186,7 +186,7 @@ impl Building {
     }
 
     /// Puts a line there with everything that belongs to it, and enters it for whoever laid it.
-    fn lay_at_once(&mut self, look: &Look, payer: Payer, leg: Leg, tray: &mut Tray) {
+    fn lay_at_once(&mut self, look: &Look, payer: Payer, mut leg: Leg, tray: &mut Tray) {
         let home = leg.towns[0];
         let medium = look.facts.way_kinds.get(leg.line.kind).map_or(Medium::Road, |k| k.medium);
         let owner = match payer {
@@ -194,6 +194,7 @@ impl Building {
             Payer::Company => self.company_of_old(look, home, medium, &leg, tray),
         };
         let why = Said::new("building.line.between").with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year)));
+        begin::choose_bridges(look, home, &mut leg.line);
         let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
         let plan = Plan { for_whom: owner, purse: PurseId(0), town: home, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(leg.a_year), own: Coin::NONE, why };
         let id = self.new_id();
