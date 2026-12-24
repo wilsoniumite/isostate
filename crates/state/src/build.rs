@@ -72,7 +72,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
         let pipes = s.net.and_then(|p| look.facts.build(p)).filter(|p| known(look, town, *p));
         if s.net.is_some() && pipes.is_none() { continue; }
         if let Some(p) = pipes {
-            let (feeds, lies) = ((hall.has(n) / enough).min(1.0), hall.net_m(p) / reach.streets_m.max(1.0));
+            let (feeds, lies) = ((hall.has(n) / enough).min(1.0), lies_before(look, town, p));
             if feeds > lies + 0.1 {
                 let metres = (feeds - lies) * reach.streets_m;
                 if let Some(bill) = bill(look, town, p, metres) {
@@ -106,6 +106,9 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
     hall.wish = best.map(|b| b.1);
 }
 
+/// The share of the homes in the town itself before whose door such a pipe lies.
+pub(crate) fn lies_before(look: &Look, town: TownId, build: BuildId) -> f64 { look.board.led(town, build).map_or(0.0, |l| l.reach[0] as f64) }
+
 fn known(look: &Look, town: TownId, build: BuildId) -> bool { look.facts.builds[build].knows.iter().all(|i| look.board.knows(town, *i)) }
 
 /// Pounds a year it has to lay by for what it wishes for.
@@ -132,7 +135,7 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         }
         Wished::Net { build, metres, .. } => {
             let Some(bill) = bill(look, town, build, metres) else { return };
-            (ProjectWhat::Net { build, km: (metres / 1000.0) as f32 }, None, bill.coin, Said::new("state.why.pipes").with(Arg::Build(build)))
+            (ProjectWhat::Net { build, km: (metres / 1000.0) as f32, streets: Vec::new() }, None, bill.coin, Said::new("state.why.pipes").with(Arg::Build(build)))
         }
     };
     // Dearer than it was thought to be: then it has to save on, with the true sum in mind.
@@ -258,13 +261,7 @@ pub(crate) fn built(hall: &mut Hall, look: &Look, what: &ProjectWhat, site: Opti
         ProjectWhat::Public { build, size } => {
             if let Some(site) = site { add_place(hall, look, *build, *size as f64, site, look.day.year() as i16, cost.to_f64()); }
         }
-        ProjectWhat::Net { build, km } => {
-            let metres = *km as f64 * 1000.0;
-            match hall.nets.iter_mut().find(|n| n.0 == *build) {
-                Some(n) => n.1 += metres,
-                None => hall.nets.push((*build, metres)),
-            }
-        }
+        // Pipes lie in the streets, and `building` keeps the list of those.
         _ => {}
     }
 }

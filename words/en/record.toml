@@ -466,6 +466,8 @@
 "news.head.harvest_poor.1" = "Poor harvest at {0}"
 "news.head.harvest_good.0" = "Full barns at {0}"
 "news.head.harvest_good.1" = "A fine harvest round {0}"
+"news.head.flood.0" = "The river over its banks at {0}"
+"news.head.flood.1" = "High water at {0}"
 "news.head.hunger.0" = "Hunger in {0}"
 "news.head.hunger.1" = "{0} goes hungry"
 "news.head.sickness.0" = "Fever in {0}"

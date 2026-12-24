@@ -22,7 +22,7 @@ use ways::WayAct;
 
 /// Something that somebody keeps up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Minded { Link(LinkId), Site(SiteId), Net(u32), Houses(StreetId, Party) }
+pub enum Minded { Link(LinkId), Site(SiteId), Net(u32), Wall(u32), Houses(StreetId, Party) }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Order {
