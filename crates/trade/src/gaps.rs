@@ -102,6 +102,8 @@ pub struct Yard {
     /// Tonne-kilometres a day, by the month's mean, and pounds for one of them.
     pub km: f64,
     pub asks: f64,
+    /// How many times its cost that is.
+    pub dear: f64,
     /// Days that a load waits, and that a drove does.
     pub waits: f64,
     pub drove_waits: f64,
@@ -123,7 +125,7 @@ impl Trade {
             let coin = c.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
             for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.5) {
                 let asks = c.fares.get(k).map_or(0.0, |f| f.rate.tonne_km);
-                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, hired, wants, coin });
+                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, hired, wants, coin });
             }
         }
         out

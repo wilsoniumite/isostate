@@ -361,17 +361,22 @@ impl Carrier {
         for (k, w) in self.work.iter().enumerate() {
             // Hands without a cart would only stand beside those who have one.
             let sound = if w.sound > 0.0 { w.sound as f64 } else { 1.0 };
+            // As long as he can ask more than a way costs him he keeps a yard and hands for more than last
+            // month's loads: for those that would come if he asked no more than that. Whoever did not would
+            // see somebody else buy a horse.
+            let grows = (w.dear as f64).max(1.0);
             if w.km > 0.0 {
                 if let Some(c) = self.sends(look, k, false) {
-                    n.vehicles(look, c, w.km as f64 / c.carries_t.max(1e-6), under_way, sound);
+                    let km = w.km as f64 / c.carries_t.max(1e-6);
+                    n.vehicles(look, c, [km, km * grows], under_way, sound);
                 }
                 if let Some(t) = hand {
-                    n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64 * sound);
+                    n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64 * sound * grows);
                 }
             }
             if w.people > 0.0 {
                 if let Some(c) = self.sends(look, k, true) {
-                    n.vehicles(look, c, w.people as f64 / c.seats.max(1e-6), under_way, 1.0);
+                    n.vehicles(look, c, [w.people as f64 / c.seats.max(1e-6); 2], under_way, 1.0);
                 }
             }
         }
@@ -688,8 +693,8 @@ impl Carrier {
                 Some(c) => c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(stands).fold(f64::INFINITY, f64::min),
                 None => 1.0,
             };
-            // The needs are those of the month's mean.
-            let usual = self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
+            // The needs are those of the month's mean, and of what more he would carry.
+            let usual = (self.work[k].dear as f64).max(1.0) * self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
             self.work[k].sound = part.min(1.0) as f32;
             self.work[k].could_h = if part.is_finite() { (part * usual).min(1e9) as f32 } else { 0.0 };
         }
@@ -706,19 +711,20 @@ impl Carrier {
 }
 
 impl Needs {
-    /// For so many kilometres of a vehicle in a day, with hands for the part of them that can be driven now.
-    fn vehicles(&mut self, look: &Look, c: &Kind, km: f64, under_way: f64, sound: f64) {
+    /// For so many kilometres of a vehicle in a day, and a yard and hands that are good for so many, with hands
+    /// only for the part of them that can be driven with what stands there now.
+    fn vehicles(&mut self, look: &Look, c: &Kind, [km, yard]: [f64; 2], under_way: f64, sound: f64) {
         let speed = c.km_an_hour.max(0.01);
         for (trade, n) in &c.crew {
-            self.hours_of(*trade, km * n / speed * sound);
+            self.hours_of(*trade, yard * n / speed * sound);
         }
         for (good, n) in &c.burns {
             // Oats are used up. A horse stands in the yard and grows old there.
-            let stands = cost::works_years(look, *good).map_or(0.0, |years| km * n * 365.0 * years);
+            let stands = cost::works_years(look, *good).map_or(0.0, |years| yard * n * 365.0 * years);
             self.good(*good, km * n, stands);
         }
         if let Some(v) = c.vehicle {
-            self.good(v, km / c.life_km.max(1.0), km / (speed * c.hours_a_day.max(0.1) * under_way));
+            self.good(v, km / c.life_km.max(1.0), yard / (speed * c.hours_a_day.max(0.1) * under_way));
         }
     }
     fn hours_of(&mut self, trade: TradeId, hours: f64) {

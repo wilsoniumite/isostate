@@ -90,8 +90,8 @@ struct Sum {
     sent: f64,
     /// Price over the middle one of the towns that sell, by good: weeks, dearest over cheapest, and the spread.
     apart: BTreeMap<GoodId, (f64, f64, f64, f64)>,
-    /// Weeks, tonne-kilometres, fare, waiting, waiting of droves, sound, fed, hired, wanted and coin of each yard.
-    yards: BTreeMap<(TownId, WayKindId), [f64; 10]>,
+    /// Weeks, tonne-kilometres, fare, waiting, waiting of droves, sound, fed, hired, wanted, coin and how many times the cost, of each yard.
+    yards: BTreeMap<(TownId, WayKindId), [f64; 11]>,
 }
 
 struct Asked { good: Vec<GoodId>, spread: Option<Vec<GoodId>>, least: f64, top: usize, says: bool, line: Option<(GoodId, TownId, TownId)> }
@@ -182,7 +182,7 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
     sum.sent += board.flows.iter().map(|f| f.coin.to_f64()).sum::<f64>() * 7.0 / 30.0;
     for y in world.yards() {
         let row = sum.yards.entry((y.town, y.way)).or_default();
-        for (sum, x) in row.iter_mut().zip([1.0, y.km, y.asks, y.waits, y.drove_waits, y.sound, y.fed, y.hired, y.wants, y.coin]) { *sum += x; }
+        for (sum, x) in row.iter_mut().zip([1.0, y.km, y.asks, y.waits, y.drove_waits, y.sound, y.fed, y.hired, y.wants, y.coin, y.dear]) { *sum += x; }
     }
     for g in spread_of(world, asked) {
         if let Some((far, spread)) = apart(board, facts, g) {
@@ -236,10 +236,10 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
     let far: Vec<String> = sum.apart.iter().map(|(g, a)| format!("{} {:.2} ({:.1}, at most {:.1})", facts.goods[*g].name, a.2 / a.0, a.1 / a.0, a.3)).collect();
     if !far.is_empty() { println!("  how far prices lie apart, spread of their logarithm (dearest over cheapest):\n    {}", far.join("\n    ")); }
 
-    println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7}", "town", "way", "t km/day", "GBP/t km", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin");
+    println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>5} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7}", "town", "way", "t km/day", "GBP/t km", "times", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin");
     for ((town, way), y) in &sum.yards {
         let m = |n: usize| y[n] / y[0];
-        println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
+        println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
     }
 
     let mut now: Vec<Between> = world.gaps(asked.least).into_iter().filter(|b| asked.good.is_empty() || asked.good.contains(&b.good)).filter(|b| !matches!(b.kind, PriceKind::NotHere | PriceKind::NotThere)).collect();
