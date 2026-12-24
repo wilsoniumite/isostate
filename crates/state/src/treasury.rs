@@ -185,8 +185,8 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let needs = needs(s, look, force);
     // What does not come in is not counted on.
     let laid = sums::laid(&s.sums, force, &s.wide).map(|(base, rate)| (base * s.hall.comes_in(), rate));
-    // The chest is filled up, or run down, within about a year.
-    let chest = needs / 12.0 * look.given(&IN_HAND) - chest(s, look);
+    // The chest is filled up, or run down, within about a year, and what the towns still wait for is paid.
+    let chest = needs / 12.0 * look.given(&IN_HAND) + s.councils.rows().iter().map(|c| c.unpaid).sum::<f64>() - chest(s, look);
     let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), sums::level(look, &laid, needs + chest));
     s.level += (wants - s.level) * look.given(&MOVES);
     let p = sums::promised(look, &s.sums, force, &s.wide);

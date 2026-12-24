@@ -92,7 +92,7 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         Party::State if s.stands => (&s.hall, vec![("level", s.level), ("able", s.able)]),
         Party::Council(t) => {
             let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
-            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim)])
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim), ("unpaid", c.unpaid)])
         }
         _ => return Vec::new(),
     };

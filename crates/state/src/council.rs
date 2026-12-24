@@ -31,6 +31,9 @@ pub(crate) struct Council {
     pub grant: f64,
     /// Pounds of that which are owed once and not every year: what is wanting for a house of the law that is going up.
     pub once: f64,
+    /// Pounds of it that fell due when there was too little in the chest of the government. They are owed until they are paid: the
+    /// teachers have taught, and a town that never sees that coin has no teachers next year.
+    pub unpaid: f64,
     /// Pounds that the government has laid by for the house of the law that this town wishes for next. They
     /// lie in its chest and not here, where a road would be mended with them.
     pub claim: f64,
@@ -278,8 +281,10 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
             // going up still wants goes to the builders themselves, a part of it each month.
             let held = if begins { std::mem::take(&mut c.claim) } else { 0.0 };
             s.hall.laid_by = (s.hall.laid_by - held).max(0.0);
-            let pays = s.can_pay((c.grant - kept - rest) * month * s.able) + held;
-            s.slips.pay(tray, look.day, Party::State, [theirs, purse], pays, Why::PublicPay, 0.0);
+            let due = (c.grant - kept - rest) * month * s.able + c.unpaid;
+            let pays = s.can_pay(due);
+            c.unpaid = due - pays;
+            s.slips.pay(tray, look.day, Party::State, [theirs, purse], pays + held, Why::PublicPay, 0.0);
             if let Some((project, _)) = wanting.filter(|_| rest > 0.0)
                 && let Some(builders) = look.books.purses_of(Party::Project(project)).first()
             {
@@ -328,7 +333,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         for p in c.hall.posts.drain(..) { tray.book(c.hall.who, crate::slips::NO_ANSWER, books::BookAct::End { deal: p.deal }); }
         c.hall.chores.clear();
         c.rate = 0.0;
-        (c.grant, c.once) = (0.0, 0.0);
+        (c.grant, c.once, c.unpaid) = (0.0, 0.0, 0.0);
         c.claim = 0.0;
         c.shown = Shown::default();
     }
