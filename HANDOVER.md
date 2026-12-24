@@ -45,13 +45,13 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, and towns that stay few. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 09:45 |
+| Piece | Copy | Branch | State at 11:30 |
 |---|---|---|---|
 | ice, ditches and won ground | `.../copies/water-rest` | `piece/water-rest` | builder |
 | why the country leaves its plan | `.../copies/leaves-its-plan` | `piece/leaves-its-plan` | builder |
-| towns that stay few | `.../copies/few-markets` | `piece/few-markets` | builder |
+| merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
 | ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
 | no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
@@ -61,7 +61,7 @@ has been pushed: every push still needs Stella's word. A 0.12 to be packed on he
 the hunger of founded towns is mended.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_masters` after `leaves_its_plan`, `schooling`, `few_markets`, `told_truly`,
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_masters` after `leaves_its_plan`, `schooling`, `gaps_close`,
 `every_need`, `water_rest`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.

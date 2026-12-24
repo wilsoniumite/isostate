@@ -27,7 +27,7 @@ fn hits(c: &Ctx, sought: &str) -> Vec<Hit> {
     let mut add = |name: String, weight: f64, kind: &'static str, act: Act, tip: &dyn Fn() -> ui::Tip| {
         if let Some(rank) = fits(&name, sought) { out.push(Hit { rank, weight, name, kind, act, tip: tip() }); }
     };
-    for (t, l) in b.towns.iter() { add(l.name.clone(), f64::from(l.people) + 1.0, "kind.town", Act::GoTo(Thing::Town(t)), &|| tips::town(c, t)); }
+    for (t, l) in b.towns.iter() { add(l.name.clone(), f64::from(l.people) + 1.0, if l.is_town() { "kind.town" } else { "kind.post" }, Act::GoTo(Thing::Town(t)), &|| tips::town(c, t)); }
     for g in f.goods.ids() { add(c.thing(Thing::Good(g)), 1000.0, "kind.good", Act::ChooseGood(g), &|| tips::good(c, g)); }
     for i in f.ideas.ids() { add(c.thing(Thing::Idea(i)), 800.0, "kind.idea", Act::ChooseIdea(i), &|| tips::idea(c, i)); }
     for (l, law) in f.laws.iter() { add(c.thing(Thing::Law(l)), 700.0, "kind.law", Act::Choose(Thing::Law(l)), &|| tip(format!("law.{}", law.name))); }
@@ -87,7 +87,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .into_iter()
         .take(40)
         .map(|h| {
-            let kind = if h.kind == "kind.town" || h.kind == "kind.works" { LinkKind::Place } else { LinkKind::Term };
+            let kind = if h.kind == "kind.town" || h.kind == "kind.post" || h.kind == "kind.works" { LinkKind::Place } else { LinkKind::Term };
             let of = pictured::goes_to(&h.act);
             let name = El::Link { text: h.name, kind, act: h.act, tip: Some(h.tip) };
             pair(match of { Some(t) => pictured::before(c, t, 17.0, name), None => name }, faint(c.w(h.kind)))

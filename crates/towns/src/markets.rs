@@ -11,6 +11,7 @@
 //! good there is. So towns are few and far apart, and between them lie villages by the
 //! hundred. Only where nobody can reach a market at all is a small one, a post, enough.
 
+use crate::carting;
 use crate::given::*;
 use crate::place::{Cause, Place};
 use base::*;
@@ -68,8 +69,8 @@ pub(crate) fn goes(g: &Givens) -> [Goes; 2] {
 /// there and home. An hour's walk is worth less than an hour's pay.
 pub(crate) fn walk_hours_a_km(goes: Goes, g: &Givens) -> f64 { 2.0 * goes.trips / g.get(&cost::WALKS_KMH) * g.get(&cost::HOUR_WALKING) }
 
-/// The same with the carting, before anything has a price.
-fn hours_a_km(goes: Goes, g: &Givens) -> f64 { walk_hours_a_km(goes, g) + goes.tonnes * g.get(&CART_HOURS) }
+/// The same with the carting.
+fn hours_a_km(all: &Catalogue, goes: Goes, g: &Givens) -> f64 { walk_hours_a_km(goes, g) + goes.tonnes * carting::first(all, g).km }
 
 /// How many trades a full market has a shop or a stall for: the ways of life of those who sell there, and not the
 /// things that lie on their counters. A mercer sold hundreds of goods, and a smith makes nails, hinges and
@@ -219,13 +220,13 @@ pub(crate) fn walks(land: &Land, markets: &[(TownId, TractId)]) -> Walks {
 struct Would { saved: f64, at_the_door: f64, reaches: Vec<(TractId, f32)> }
 
 /// `people` and `places` go by the place in `tracts`; `full` is the hands of a full market.
-pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[Place], full: f64, g: &Givens, chance: Chance) -> Vec<Chosen> {
+pub(crate) fn choose(land: &Land, all: &Catalogue, tracts: &[TractId], people: &[f64], places: &[Place], full: f64, g: &Givens, chance: Chance) -> Vec<Chosen> {
     let at: Vec<(f64, f64)> = tracts.iter().map(|t| land.tracts[*t].middle.km()).collect();
     let around = Around::new(at.clone(), 5.0);
     let mut lives = vec![0.0f64; land.tracts.len()];
     for (t, p) in tracts.iter().zip(people) { lives[t.index()] = *p; }
     // They are country people, whatever they live from.
-    let (each, far, door_m) = (hours_a_km(goes(g)[0], g), g.get(&FAR_KM), g.get(&AT_THE_DOOR_KM) * 1000.0);
+    let (each, far, door_m) = (hours_a_km(all, goes(g)[0], g), g.get(&FAR_KM), g.get(&AT_THE_DOOR_KM) * 1000.0);
     // By tract, with the wild ones and the water between: the way to market leads over them too.
     let mut now = vec![far as f32; land.tracts.len()];
     // Of two places that would save as much, people take the ford or the harbour, and old

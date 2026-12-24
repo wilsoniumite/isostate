@@ -37,6 +37,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         // Of what they lack, how much they come round to buying before the next trip.
         let every = offer.every as f64 * WEEK;
         let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
+        let far_off = town.fair.as_ref().is_some_and(|f| f.sells(h));
         // Food and fire come before the rest when the purse is thin.
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
         for (g, left) in groups.iter().zip(&mut purses) {
@@ -54,7 +55,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
                 let there = books.has(store, k.good).to_f64();
                 (there - g.benched(k.good, there)).max(0.0)
             };
-            let take = wanted(ctx, town, g, h, &steps, have, round);
+            // Some of them buy it in another town ([`crate::journeys`]).
+            let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
+            let take = wanted(ctx, town, g, h, &steps, have, round).map(|t| t * stay);
             if take[3] <= 0.0 {
                 continue;
             }
@@ -96,7 +99,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
 
 /// How much a group would carry home of one good at each of the four prices, in measures. `round`
 /// is the part of what it lacks that it comes round to buying this time, of what lasts.
-fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64, round: f64) -> [f64; 4] {
+pub(crate) fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64, round: f64) -> [f64; 4] {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let (k, offer) = (&kit.goods[h], &shelf.offers[h]);
     let every = offer.every as f64 * WEEK;

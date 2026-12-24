@@ -47,7 +47,7 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
 
 - **A death:** that part goes to the generation thirty years younger (`Call::Ground`).
 - **A move:** those who go leave it to those of the group who stay. When a tract changes market its
-  families' part goes with it.
+  families' part goes with it, and stays with the same families.
 - **A bad year:** they hire out more; the rent is let down; the hungry sell ground of their own to households
   with coin and rent it back; who is two quarters behind sells a field (`fields/estates.rs`), to a neighbour
   who then works it or to somebody in town whose tenant he becomes; who owes for three quarters and has nothing to sell loses a part.

@@ -483,11 +483,12 @@ pub fn key_of_plan(look: &Look, plan: &Plan) -> Key {
 impl Building {
     /// Takes a plan on. A plan that cannot be done at all is given up on the spot, with
     /// its reason.
-    pub(crate) fn begin(&mut self, look: &Look, plan: Plan, extra: Extra, tray: &mut Tray) -> Option<ProjectId> {
+    pub(crate) fn begin(&mut self, look: &Look, mut plan: Plan, extra: Extra, tray: &mut Tray) -> Option<ProjectId> {
         let id = self.new_id();
         let mut key = key_of_plan(look, &plan);
         while self.live.iter().rev().take_while(|p| p.since == look.day).any(|p| p.key == key) { key = key.and(1); }
-        let ruin = self.ruin_for(&plan);
+        let ruin = self.ruin_for(look, &plan);
+        self.its_street(&mut plan, ruin);
         let (for_whom, what, town, why) = (plan.for_whom, plan.what.clone(), plan.town, plan.why.clone());
         match make(look, id, key, plan, extra) {
             Ok(mut p) => {

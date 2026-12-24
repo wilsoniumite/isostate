@@ -58,8 +58,9 @@ pub(crate) fn leases(look: &Look, who: Party) -> Vec<Lease> { look.books.owes(wh
 #[derive(Default)]
 pub(crate) struct Notary {
     by_deal: BTreeMap<DealId, Moved>,
-    /// Who has land here for the first time, with his purse and so many square metres.
-    new: BTreeMap<Party, (PurseId, i64)>,
+    /// Who has land here for the first time, with his purse and so many square metres. And for how much a
+    /// square metre it is let and until when, where it was let before.
+    new: BTreeMap<Party, (PurseId, i64, Option<(f64, Option<Day>)>)>,
     /// Of the ground that nobody has a rent of, so much has gone.
     pub own: i64,
 }
@@ -88,7 +89,19 @@ impl Notary {
     pub fn more(&mut self, leases: &[Lease], to: Party, to_purse: PurseId, m2: i64) {
         match leases.iter().find(|l| l.to == to) {
             Some(l) => self.by_deal.entry(l.id).or_default().comes += m2,
-            None => self.new.entry(to).or_insert((to_purse, 0)).1 += m2,
+            None => self.new.entry(to).or_insert((to_purse, 0, None)).1 += m2,
+        }
+    }
+
+    /// The land of these leases sells in a town that had no farms of its own yet. It has the landlords that it
+    /// had, at the rent that they had, wherever they live. Of all that is let there each has a part by what
+    /// was his. Without them all of it fell to whoever was the first to come there to live on rents.
+    pub fn along(&mut self, leases: Vec<(Lease, f32)>, m2: i64) {
+        let weights: Vec<f64> = leases.iter().map(|(l, share)| l.m2 as f64 * *share as f64).collect();
+        for ((l, _), n) in leases.into_iter().zip(share_out(m2, &weights)) {
+            if n <= 0 || l.m2 <= 0 { continue; }
+            let rent = l.a_month.to_f64() * 12.0 / l.m2 as f64;
+            self.new.entry(l.to).or_insert((l.to_purse, 0, Some((rent, l.until)))).1 += n;
         }
     }
 
@@ -109,11 +122,12 @@ impl Notary {
             out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: estates::terms(l.tract, left + m.comes, mean), until: l.until.or(Some(look.day + 365)) });
         }
         let (Some(purse), Some(tract)) = (tf.purse, home_tract(look, town)) else { return };
-        for (to, (to_purse, m2)) in self.new {
+        for (to, (to_purse, m2, was)) in self.new {
             let key = tf.key.and(key_of("bought").0).and(books::key_of_party(to).0).and(look.day.0 as i64 as u64);
             let years = look.given(&LEASE_YEARS) * look.chance.who(key).why("let for").between(0.7, 1.3);
-            let lease = deal(key, who, purse, to, to_purse, estates::terms(tract, m2, tf.land_rent as f64 / 10_000.0), 91, look.day);
-            out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: Some(look.day + (years * 365.0) as i32), ..lease }));
+            let (rent, until) = was.unwrap_or((tf.land_rent as f64 / 10_000.0, None));
+            let lease = deal(key, who, purse, to, to_purse, estates::terms(tract, m2, rent), 91, look.day);
+            out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: until.or(Some(look.day + (years * 365.0) as i32)), ..lease }));
         }
     }
 }
@@ -228,14 +242,15 @@ pub fn leaves_m2(tf: &TownFarm) -> f64 {
     hoped.min(left).max(0.0) / 10_000.0
 }
 
+/// Square metres that landlords have here. What families have of their own is nobody's to let.
+pub(crate) fn is_let(tf: &TownFarm) -> i64 { ((tf.farmed_ha * tf.let_share).min(tf.farmed_ha - tf.small.owned()).max(0.0) as f64 * 10_000.0) as i64 }
+
 /// Landlords' ground grows and shrinks with what the town farms. Each lease is measured
 /// again once a year; what it pays for a square metre stands until it is let afresh. Where
 /// there are landlords and none has a lease yet they are made.
 fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, leases: &[Lease], notary: &mut Notary, out: &mut Tray) {
     let who = Party::Farms(town);
-    // What families have of their own is nobody's to let.
-    let ha = (tf.farmed_ha * tf.let_share).min(tf.farmed_ha - tf.small.owned()).max(0.0) as f64;
-    let m2 = (ha * 10_000.0) as i64;
+    let m2 = is_let(tf);
     if !leases.is_empty() {
         let weights: Vec<f64> = leases.iter().map(|l| l.m2 as f64).collect();
         for (l, m2) in leases.iter().zip(share_out(m2, &weights)) {

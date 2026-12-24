@@ -19,6 +19,9 @@ pub(crate) struct Today {
     /// Of those of each kind, the share who live in its villages; and how many that is.
     pub out: Vec<[f32; board::LIVINGS.len()]>,
     pub country: Vec<f64>,
+    /// Of those who live in the villages of each town, the share who live from a trade, a desk or a
+    /// business: its smiths, weavers and innkeepers.
+    pub crafts: Vec<f64>,
     /// People who live out on each tract, by `[farm, works]`, as it stands on the board
     /// (`Board::live`). There are as many of them as there are people in the villages, and
     /// never as many as the fields could do with.
@@ -135,8 +138,10 @@ impl Today {
         let (((heads, kinds, groups, starts), (rising, on_street)), (sited, hands)) = rayon::join(|| rayon::join(people, plans), || rayon::join(works, || hands_in_fields(me, look)));
         let out: Vec<[f32; board::LIVINGS.len()]> = me.towns.rows().iter().zip(&kinds).map(|(t, k)| t.lives_out(k)).collect();
         let country: Vec<f64> = out.iter().zip(&kinds).map(|(o, k)| o.iter().zip(k).map(|(o, n)| *o as f64 * n).sum()).collect();
+        let of_trade = |o: &[f32; board::LIVINGS.len()], k: &[f64; board::LIVINGS.len()]| crate::founders::KEEPERS.iter().map(|l| o[*l as usize] as f64 * k[*l as usize]).sum::<f64>();
+        let crafts: Vec<f64> = out.iter().zip(&kinds).zip(&country).map(|((o, k), all)| of_trade(o, k) / all.max(1.0)).collect();
         let live = who_lives_where(me, look, &sited, &country, hands);
-        let mut today = Today { heads, out, country, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
+        let mut today = Today { heads, out, country, crafts, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
         let (mut paid, mut people) = (0.0, 0.0);
         for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
             let Some(hour) = today.hour(look, id) else { continue };
