@@ -30,6 +30,10 @@ iso-run hears: begins a region, lives some days and tells of whom each town hear
   --every N           says that every N days on the way
   --ideas             how many years passed from the first town to half of them and to nine in ten, for
                       ideas that came since 1750, by the years in which they came
+  --towns             a line for each town: how far off the others are, how much it hears of them, how many
+                      of the ideas that came since 1750 it knows, and since how long
+  --moods             a made-up fright, with the days and shares of today: in how many towns it is felt, how
+                      strongly and how late; and whether the moods of the towns rise and fall together
   --edits FILE        changes made on the way
 ",
         setup_help!()
@@ -39,7 +43,7 @@ iso-run hears: begins a region, lives some days and tells of whom each town hear
         let days: i32 = args.number("days", 1)?;
         let every: i32 = args.number("every", i32::MAX)?.max(1);
         let (only, price) = (args.text("town")?, args.text("price")?);
-        let (brief, ideas) = (args.flag("brief"), args.flag("ideas"));
+        let (brief, ideas, towns, moods) = (args.flag("brief"), args.flag("ideas"), args.flag("towns"), args.flag("moods"));
         let edits = Edits::from(args)?;
         args.done()?;
         let price = price.map(|p| ware(&setup.facts, &p)).transpose()?;
@@ -53,6 +57,8 @@ iso-run hears: begins a region, lives some days and tells of whom each town hear
         if !brief { for (t, _) in world.board().towns_alive().filter(|(t, _)| named(world.board(), *t, only.as_deref())) { of_town(&world, t); } }
         if let Some(w) = price { prices(&world, w, only.as_deref()); }
         if ideas { lags(&world); }
+        if towns { each_town(&world); }
+        if moods { a_fright(&world); }
         Ok(())
     },
 };
@@ -166,4 +172,78 @@ fn lags(world: &World) {
         };
         println!("  {from} to {}: {:>8} {:>8}   ({} ideas)", from + 49, middle(0), middle(1), all.len());
     }
+}
+
+/// Two towns of one size, one on a railway and one behind a range, know different things.
+fn each_town(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    println!("\n  {:<18} {:>8} {:>10} {:>10} {:>8} {:>8} {:>10}", "town", "people", "h to next", "h to half", "talk", "knows", "for years");
+    let mut all: Vec<(f64, String)> = Vec::new();
+    let towns: Vec<TownId> = board.towns_alive().filter(|(t, _)| t.index() < board.known.rows()).map(|t| t.0).collect();
+    for &t in &towns {
+        let Some(line) = board.hearing.towns.get(t) else { continue };
+        let mut hours: Vec<f64> = towns.iter().filter(|s| **s != t).filter_map(|s| Some(board.person_goes(t, *s)?.hours as f64)).collect();
+        hours.sort_by(f64::total_cmp);
+        let new: Vec<f64> = facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR).map(|(id, _)| board.known[(t, id)]).filter(|k| k.skill > 0.0).map(|k| world.today().years_since(k.since)).collect();
+        let talk: f64 = line.from.iter().map(|e| e.talk as f64).sum();
+        let at = |n: usize| hours.get(n).copied().unwrap_or(f64::NAN);
+        all.push((talk, format!("  {:<18} {:>8} {:>10.1} {:>10.1} {:>8.2} {:>8} {:>10.1}", board.towns[t].name, board.towns[t].everybody(), at(0), at(hours.len() / 2), talk, new.len(), new.iter().sum::<f64>() / new.len().max(1) as f64)));
+    }
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (_, text) in all { println!("{text}"); }
+}
+
+/// Asks the page as fear or hope would: each feels partly what he has lived through, which fades in ten years, and
+/// partly the mean of what he hears. Nothing of the game is changed by it.
+fn a_fright(world: &World) {
+    /// The part of what somebody feels that is what he hears; months until what was lived through has faded to a third; months lived.
+    const HEARD: f64 = 0.4;
+    const FADES: f64 = 120.0;
+    const MONTHS: usize = 1200;
+    let board = world.board();
+    let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).collect();
+    let lives = LivesOn::Land;
+    // What is felt month by month, for shocks that are given: each town is told what the others felt when the news left.
+    let feel = |shock: &dyn Fn(usize, usize) -> f64, months: usize| {
+        let mut own = vec![0.0f64; towns.len()];
+        let mut felt: Vec<Vec<f64>> = Vec::with_capacity(months);
+        for m in 0..months {
+            for (n, o) in own.iter_mut().enumerate() { *o = *o * maths::exp(-1.0 / FADES) + shock(n, m); }
+            let now: Vec<f64> = towns
+                .iter()
+                .enumerate()
+                .map(|(n, t)| {
+                    let says = |s: TownId, _: LivesOn, day: Day| {
+                        let at = towns.iter().position(|x| *x == s)?;
+                        // Of one's own town and of today everybody has only what was felt the month before.
+                        let ago = ((board.day - day) as f64 / 30.0).ceil().max(1.0) as usize;
+                        Some(if ago <= felt.len() { felt[felt.len() - ago][at] } else { 0.0 })
+                    };
+                    (1.0 - HEARD) * own[n] + HEARD * board.on_the_mean(*t, lives, says).unwrap_or(0.0)
+                })
+                .collect();
+            felt.push(now);
+        }
+        felt
+    };
+    // One hunger in the largest town, and nothing else for ten years.
+    let first = towns.iter().enumerate().max_by_key(|t| board.towns[*t.1].people).map_or(0, |t| t.0);
+    let once = feel(&|n, m| if n == first && m == 0 { 1.0 } else { 0.0 }, 120);
+    let mut most: Vec<(f64, usize, usize)> = (0..towns.len()).filter(|n| *n != first).map(|n| { let (m, x) = (0..once.len()).map(|m| (m, once[m][n])).fold((0, 0.0), |a, b| if b.1 > a.1 { b } else { a }); (x, m, n) }).collect();
+    most.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+    println!("\nA fright of 1 in {}: felt there {:.2}, elsewhere at the most {}", board.towns[towns[first]].name, once[0][first], most.iter().take(3).map(|(x, m, n)| format!("{:.4} in {} after {} months", x, board.towns[towns[*n]].name, m)).collect::<Vec<_>>().join(", "));
+    println!("  in the middle town {:.5}, in the last {:.5}; after ten years {:.3} is left where it was", most.get(most.len() / 2).map_or(0.0, |x| x.0), most.last().map_or(0.0, |x| x.0), once[119][first]);
+    // A hunger of its own in each town once in fifteen years, at random.
+    let luck = Chance::new(7).why("a fright");
+    let many = feel(&|n, m| if luck.nth(n as i64).nth(m as i64).happens(1.0 / 180.0) { 1.0 } else { 0.0 }, MONTHS);
+    let of = |n: usize| -> Vec<f64> { many[240..].iter().map(|x| x[n]).collect() };
+    let alike = |a: &[f64], b: &[f64]| {
+        let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+        let (ma, mb) = (mean(a), mean(b));
+        let sum = |f: &dyn Fn(f64, f64) -> f64| a.iter().zip(b).map(|(x, y)| f(x - ma, y - mb)).sum::<f64>();
+        sum(&|x, y| x * y) / maths::sqrt(sum(&|x, _| x * x) * sum(&|_, y| y * y)).max(1e-12)
+    };
+    let mut pairs = Vec::new();
+    for a in 0..towns.len() { for b in a + 1..towns.len() { pairs.push(alike(&of(a), &of(b))); } }
+    println!("  with a hunger in each town once in fifteen years the moods of two towns go together by {:.2} on the mean (1: always, 0: never)", pairs.iter().sum::<f64>() / pairs.len().max(1) as f64);
 }
