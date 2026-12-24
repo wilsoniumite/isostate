@@ -41,6 +41,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
+    Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
@@ -315,6 +316,27 @@ fn own_ground() -> Result<String, String> {
     if grown <= 0.0 { return Err(format!("{holders} groups work {hours:.0} hours a day on ground of their own and nothing comes of it")); }
     if eaten <= 0.0 { return Err("nobody eats of it".to_string()); }
     Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day"))
+}
+
+/// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits.
+fn on_trust() -> Result<String, String> {
+    use world::books::Terms;
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let owed = |w: &World| -> (usize, f64) { w.books().deals().filter_map(|(_, d)| if let Terms::Trust { owed, .. } = d.terms { Some(owed.to_f64()) } else { None }).fold((0, 0.0), |a, x| (a.0 + 1, a.1 + x)) };
+    let (many, first) = owed(&world);
+    if many == 0 { return Err("nobody owes anybody anything for goods on the first morning".to_string()); }
+    let day = world.today();
+    live(&mut world, DAYS, &setup)?;
+    let books = world.books();
+    let new = books.deals().filter(|(_, d)| matches!(d.terms, Terms::Trust { .. }) && d.since > day).count();
+    let paid = world.board().paid.iter().filter(|p| p.why == world::books::Why::OnTrust).map(|p| p.coin.to_f64()).sum::<f64>();
+    let lets = world.board().trust.iter().filter(|l| l.1.lets.is_some()).count();
+    if new == 0 { return Err("nobody had anything on trust".to_string()); }
+    if paid <= 0.0 { return Err("nobody paid what he had on trust".to_string()); }
+    if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
+    let (still, now) = owed(&world);
+    Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
 }
 
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.
