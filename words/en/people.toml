@@ -12,6 +12,8 @@
 # {0} the town, {1} the sickness
 "people.sickness" = "{1} in {0}"
 # {0} people to a square kilometre of built ground
+# {0} the share of the people who go hungry
+"people.sickness.hunger" = "{0} of the people go hungry. It is the fever of those who cannot wash, or fight it"
 "people.sickness.water" = "Foul water, and people crowded together, {0}"
 "people.sickness.crowded" = "It came along the road, and people live crowded together, {0}"
 "people.sickness.road" = "It came along the road"

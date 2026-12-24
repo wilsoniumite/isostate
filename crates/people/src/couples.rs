@@ -163,7 +163,8 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
     let start = school_to.max(town.times.work_from).max(9.0) as usize;
     let strong: f64 = (start..GROWN as usize).map(|a| Ages::at(&ctx.ages.works, a as f64)).sum();
     let earns = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]) * finds_work(g) * strong / GROWN;
-    (keep + bed + fees + hours - earns).max(0.0) / has
+    // Whoever has next to nothing cannot give more for it than that.
+    ((keep + bed + fees + hours - earns).max(0.0) / has).min(1.0)
 }
 
 /// The years for which parents keep a child.

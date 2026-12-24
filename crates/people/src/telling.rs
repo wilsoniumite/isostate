@@ -181,9 +181,9 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         Block::Shares { term: Word::new("people.card.hours_go"), parts: shares([("people.from.hire", hired / day), ("people.from.ground", ground / day), ("people.from.bench", bench / day), ("people.from.none", idle / day)]) },
         Block::Shares { term: Word::new("people.card.comes_in"), parts: shares([("people.from.hire", wages), ("people.from.ground", fields), ("people.from.bench", made), ("people.from.rents", rents)]) },
     ];
-    blocks.extend(homes(ctx, town));
+    blocks.extend(homes(town));
     blocks.extend(deaths(town));
-    blocks.extend(comings(ctx, town));
+    blocks.extend(comings(town));
     blocks.extend(alive(ctx, town, id));
     Some(blocks)
 }
@@ -328,22 +328,18 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
 
 /// Who lives with whom, how many children they have, and why not more or fewer than people had when a
 /// home was set up in the ordinary run of things.
-fn homes(ctx: &Ctx, town: &Town) -> Vec<Block> {
+fn homes(town: &Town) -> Vec<Block> {
     let h = &town.line.homes;
     if h.wed <= 0.0 { return Vec::new(); }
     let share = |term: &'static str, n: f32| number(term, n as f64, Unit::Share);
-    let mut blocks = vec![
-        Block::Heading(Word::new("people.card.homes")),
-        share("people.card.wed", h.wed),
-        number("people.card.wed_at", h.wed_at as f64, Unit::Years),
-        Block::Fact(Fact { term: Word::new("people.card.why_wed"), value: Value::Said(why_wed(h)), parts: Vec::new(), measure: None }),
-    ];
+    let mut blocks = vec![Block::Heading(Word::new("people.card.homes")), share("people.card.wed", h.wed)];
+    if town.line.in_a_year[8] > 0.0 { blocks.push(number("people.card.wed_at", h.wed_at as f64, Unit::Years)); }
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_wed"), value: Value::Said(why_wed(h)), parts: Vec::new(), measure: None }));
     if h.widows > 0.005 { blocks.push(share("people.card.widows", h.widows)); }
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.born"), value: Value::Number(h.born as f64, Unit::Ratio), parts: vec![(Word::new("people.card.wish"), h.wish as f64)], measure: Some(Word::new("born_to")) }));
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_born"), value: Value::Said(why_born(h, town.times.planned > 0.0)), parts: Vec::new(), measure: None }));
     blocks.push(share("people.card.child_costs", h.child_costs));
     if h.plans > 0.005 { blocks.push(share("people.card.plans", h.plans)); }
-    if !ctx.look.board.living.get(town.id).is_some_and(|l| l.in_a_year[8] > 0.0) { blocks.remove(2); }
     blocks
 }
 
@@ -388,7 +384,7 @@ fn deaths(town: &Town) -> Vec<Block> {
 }
 
 /// Who came in the last year, from where and why, and who went.
-fn comings(ctx: &Ctx, town: &Town) -> Vec<Block> {
+fn comings(town: &Town) -> Vec<Block> {
     let [_, _, came, left, landed, sailed, back, by_road, _] = town.line.in_a_year;
     if came + left + landed < 1.0 { return Vec::new(); }
     let some = |parts: Vec<(&'static str, f32)>| parts.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w), n as f64)).collect::<Vec<_>>();
@@ -405,7 +401,6 @@ fn comings(ctx: &Ctx, town: &Town) -> Vec<Block> {
     if !from.is_empty() {
         blocks.push(Block::Links { term: Word::new("people.card.roots"), to: from.into_iter().map(|(t, n)| (Thing::Town(t), Some(Said::new("people.kin.many").with(Arg::Number(n, Unit::Count))))).collect() });
     }
-    let _ = ctx;
     blocks
 }
 

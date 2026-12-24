@@ -590,7 +590,10 @@ impl People {
             self.places[id].town = next;
             tray.book(Party::Group(id), TAG_PASS, BookAct::Rehome { owner: Party::Group(id), home: next });
         }
-        self.towns[town.index()].gone = true;
+        // Nobody lives here from tonight, and the board has to say so: they are counted elsewhere.
+        let t = &mut self.towns[town.index()];
+        (t.gone, t.line, t.touched) = (true, board::LivingLine::default(), look.day);
+        t.wishes.clear();
     }
 
     /// Land sells in another town now, and whoever lives on it goes along: those who work it,

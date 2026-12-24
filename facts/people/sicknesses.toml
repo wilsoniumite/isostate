@@ -11,7 +11,9 @@
 #
 # `by_hunger` is how far it is a sickness of the hungry. Of what died in the Irish famine beyond the usual
 # 28 to 31 in 100 died of fever, 21 to 28 of the bowels, 6 to 8 of cholera and 3 to 9 of hunger
-# itself (J. Mokyr and C. Ó Gráda 1999, table 5, in comparison/reading/deaths.md).
+# itself (J. Mokyr and C. Ó Gráda 1999, table 5, in comparison/reading/deaths.md). That part of it begins
+# among those who starve and not among those who live crowded (HUNGER_BREEDS in people), so the
+# last one is not among the four that are shared out.
 
 [[sickness]]
 key = "smallpox"
@@ -74,7 +76,7 @@ source = "From memory: it changes from year to year, so nobody is safe for long,
 
 [[sickness]]
 key = "famine_fever"
-often = 0.35
+often = 1.0
 by_water = 0.0
 by_hunger = 1.0
 young = 0.6

@@ -49,10 +49,6 @@ impl Fever {
 /// the water: they boil it.
 fn goes_about(town: &Town, by_water: f64) -> f64 { by_water * dying::foul(town) * town.times.crowding + 1.0 - by_water }
 
-/// How much sooner it begins and how much faster it goes round where this part of a town is hungry,
-/// beside a town that is fed. A sickness that is all of hunger begins nowhere else.
-fn hunger_feeds(ctx: &Ctx, s: &facts::Sickness, hungry: f64) -> f64 { 1.0 - s.by_hunger + s.by_hunger * ctx.given(&HUNGER_BREEDS) * hungry }
-
 /// How much likelier the young, the grown and the old of a group die of what goes about now, as a
 /// share of the dangers of a quiet year.
 pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
@@ -68,7 +64,8 @@ pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
         // Whoever has never met it is struck like a child.
         let fresh = g.fresh as f64;
         let hits = s.hits.map(|n| maths::lerp(n, n.max(s.hits[0]), fresh));
-        let weak = 1.0 + ctx.given(&HUNGER_WEAKENS) * s.by_hunger * short;
+        // A fever of the hungry strikes the hungry.
+        let weak = 1.0 - s.by_hunger + s.by_hunger * (ctx.given(&FED_FALL_ILL) + ctx.given(&HUNGER_WEAKENS) * short);
         for (all, hits) in out.iter_mut().zip(hits) { *all += ctx.given(&FEVER_KILLS) * f.now * hits * left * weak; }
     }
     out
@@ -91,19 +88,20 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
         let mut f = town.fevers[n];
         f.immune *= 1.0 - 7.0 / (365.0 * s.safe_years.max(0.1));
         f.held = if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 };
-        let feeds = hunger_feeds(ctx, s, town.face.hungry);
         let about = goes_about(town, s.by_water);
         // What another town sent is here already ([`travels`]).
         let came = f.now > 0.0;
         if !came {
             // The more people, the likelier that it begins among them.
-            let a_year = ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * f.open() * feeds;
+            // A fever of the hungry begins among the hungry, wherever they live.
+            let starve = town.face.hungry * town.face.people / 1000.0;
+            let a_year = (ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * (1.0 - s.by_hunger) + ctx.given(&HUNGER_BREEDS) * s.often * starve * s.by_hunger) * f.open();
             if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
             if !f.told { out.tray.tell(news(ctx, town, s, f.now, people, came)); }
             f.told = true;
-            travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * feeds), out);
+            travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * 10.0 * town.face.hungry), out);
             // It finds fewer every week who have not had it.
             f.immune = (f.immune + 0.12 * f.now * about.max(0.2) * (1.0 - f.held)).min(1.0);
             // While people starve there are always more whom it finds: a fever of hunger ends with
@@ -143,14 +141,14 @@ pub(crate) fn brought(look: &board::Look, from: &[Fever], into: &mut Town, n: f6
 }
 
 fn news(ctx: &Ctx, town: &Town, s: &facts::Sickness, now: f64, people: f64, came: bool) -> Happening {
-    let why = if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if !came { "people.sickness.began" } else if town.crowd > ctx.given(&CROWDED) { "people.sickness.crowded" } else { "people.sickness.road" };
+    let why = if s.by_hunger > 0.5 && town.face.hungry > 0.0 { "people.sickness.hunger" } else if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if !came { "people.sickness.began" } else if town.crowd > ctx.given(&CROWDED) { "people.sickness.crowded" } else { "people.sickness.road" };
     Happening {
         day: ctx.day,
         what: What::Sickness,
         of: vec![Thing::Town(town.id)],
         at: Some(ctx.look.board.towns[town.id].middle),
         said: Said::new("people.sickness").with(Arg::Town(town.id)).with(Arg::Phrase(word(s))),
-        because: Some(Said::new(why).with(Arg::Number(town.crowd, Unit::PerSquareKm))),
+        because: Some(Said::new(why).with(if why == "people.sickness.hunger" { Arg::Number(town.face.hungry, Unit::Share) } else { Arg::Number(town.crowd, Unit::PerSquareKm) })),
         weight: (now * people / 5000.0) as f32,
     }
 }

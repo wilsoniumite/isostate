@@ -375,10 +375,12 @@ base::givens! { pub GIVENS:
     // Fevers
     /// Fevers that begin in a year among ten thousand people who live crowded with foul water.
     FEVERS = 0.12, "a year", Chosen, "a guess: one in a generation in a market town, by itself";
-    /// How much oftener than other fevers one of the hungry begins where everybody starves. Where a tenth do it is as often.
-    HUNGER_BREEDS = 10.0, "ratio", Chosen, "a guess, so that with HUNGER_KILLS about half of the dead of a famine die of it (J. Mokyr and C. Ó Gráda 1999)";
-    /// How much likelier than others somebody with nothing to eat dies of it.
-    HUNGER_WEAKENS = 5.0, "ratio", Chosen, "a guess: nobody fights a fever on half a ration";
+    /// Fevers of hunger that begin in a year among a thousand people who starve, in a town or out in its country.
+    HUNGER_BREEDS = 1.0, "a year", Chosen, "a guess: hardly a district of Ireland that starved was spared";
+    /// How hard such a fever strikes somebody who is fed, beside a fever that strikes all alike.
+    FED_FALL_ILL = 0.25, "share", Chosen, "a guess: doctors and priests died of it too, but few";
+    /// How much harder it strikes somebody with nothing to eat than somebody who is fed.
+    HUNGER_WEAKENS = 5.0, "ratio", WorkedOut, "so that somebody who lacks a seventh of what he needs dies of the fever as readily as of the hunger: in Ireland about half of the dead died of such fevers (J. Mokyr and C. Ó Gráda 1999, table 5)";
     /// How likely one who comes on the road out of a town full of such a fever brings it along.
     CARRY_IT = 0.05, "share", Chosen, "a guess: lice in one coat of twenty";
     /// Of those who come from beyond the sea, the ones who have not met what goes about here.
@@ -431,8 +433,10 @@ base::givens! { pub GIVENS:
     SETS_OUT = 0.75, "share", WorkedOut, "0.05 a year over the fifteen years from twenty to thirty-five: most people moved once, on leaving home (J. Day 2020)";
     /// Of those who came from elsewhere, the part that goes home again in a year, for no gain.
     TURNS_BACK = 0.025, "a year", WorkedOut, "about half of the later moves of American women went home (J. Kennan and J. Walker 2010), and every stream had a counter-stream: with three in ten from elsewhere this is 0.75 in 100 of everybody, where the page guesses 0.5";
-    /// The part of the young who leave in a year where they have half of what one could still hope with.
+    /// The part of the young who sail in a year where they have half of what one could still hope with, of those who can pay.
     HUNGRY_LEAVE = 0.07, "a year", WorkedOut, "Ireland at its worst lost 3 to 4 in 100 of everybody in a year (comparison/reading/moving.md)";
+    /// The same of those who cannot pay, and take to the roads.
+    TAKE_THE_ROAD = 0.2, "a year", WorkedOut, "100,000 were on the roads in the Finnish famine of the 1860s (M. Voutilainen 2016, p. 183), which is one in eighteen of all Finns; with some four in ten of them hungry, at about 0.6 of what one can hope with (both from memory), that is this";
     /// Months of a labourer's living that the cheapest passage over the sea costs.
     PASSAGE_MONTHS = 5.0, "months", ReadBefore, "4 to 6 months of an unskilled man's pay from Ireland in the 1840s (C. Ó Gráda and K. O'Rourke 1997, p. 4)";
     /// Hours on the road beyond which nobody walks for bread.

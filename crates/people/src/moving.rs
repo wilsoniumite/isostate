@@ -203,8 +203,9 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     if lives >= hopeless && g.hungry_months <= 1.0 { return; }
     let Some(routes) = ctx.look.board.routes.get(town.id) else { return };
     let luck = ctx.luck(g.key, "in need");
-    let a_year = ctx.given(&HUNGRY_LEAVE) * (hopeless.max(1.0) / lives - 1.0).max(0.0) * years;
-    if a_year <= 0.0 { return; }
+    // How much less they have than somebody who still hopes.
+    let lack = (hopeless.max(1.0) / lives - 1.0).max(0.0);
+    if lack <= 0.0 { return; }
     let late = ctx.given(&LATE_LEAVE);
     // Whoever has no coin for a seat walks to the port. What the board says of a way counts the hours
     // on it, and nobody pays for those: only for a boat has he to have the fare.
@@ -218,7 +219,9 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     let x = each / fare.max(1e-9);
     let pays = if port { x * x / (1.0 + x * x) } else { 0.0 };
     let heads = g.heads().max(1);
-    let (grown, kids) = g.take(ctx.now, |age| leaves(late, age) * a_year * pays / (1.0 + a_year), true, luck.nth(50));
+    let goes = |a_year: f64| a_year * lack * years / (1.0 + a_year * lack * years);
+    let by_ship = goes(ctx.given(&HUNGRY_LEAVE)) * pays;
+    let (grown, kids) = g.take(ctx.now, |age| leaves(late, age) * by_ship, true, luck.nth(50));
     let sail = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() + kids.iter().map(|k| k.n[0] + k.n[1]).sum::<u32>();
     if sail > 0 {
         out.sailed += sail;
@@ -232,7 +235,8 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     }
     if let Some(to) = where_bread_is(ctx, town, luck.nth(60)) {
         let kind = Kind { town: to, lives: ctx.kit.lives(ctx.kit.common), trade: ctx.kit.common, born: g.kind.born };
-        go_as(ctx, g, kind, |age| leaves(late, age) * a_year * (1.0 - pays) / (1.0 + a_year), PassWhy::ByRoad, "takes to the road", out);
+        let on_foot = goes(ctx.given(&TAKE_THE_ROAD)) * (1.0 - pays);
+        go_as(ctx, g, kind, |age| leaves(late, age) * on_foot, PassWhy::ByRoad, "takes to the road", out);
     }
 }
 
