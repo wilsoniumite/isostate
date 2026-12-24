@@ -261,7 +261,16 @@ impl Building {
                     }
                 }
                 let new = new.pays;
-                let brings = if matches!(self.payer(look, town, k), Some(Payer::State)) { t.saves } else { t.tolls };
+                // What it leaves to those who live along it stands beside the tolls, for they put in coin for
+                // it. A road that takes in little may be worth a good deal to them.
+                let brings = if matches!(self.payer(look, town, k), Some(Payer::State)) {
+                    t.saves
+                } else if by_line || to.works.is_some() {
+                    t.tolls
+                } else {
+                    let left = |i: usize| (case.now[i] - new[i] - t.toll[i] * km).max(0.0);
+                    t.tolls + company::beside(look, &Some(Gains { towns: [town, to.town], tonne: left(0), person: left(1), was: case.now[0] }))
+                };
                 let over = self.over.get(id).map_or_else(|| supposed(look, *id), |o| o.now(earth_beside(&seen, *id)));
                 let metres = km * 1000.0 * ways::LinePrices::metre(&seen, *id) * over;
                 let cost = metres + self.rough_ends(look, town, k, &t);
