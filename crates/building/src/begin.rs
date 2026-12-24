@@ -486,7 +486,7 @@ impl Building {
                 if let Some(at) = ruin { self.take_on(look, &mut p, at, tray); }
                 (p.unforeseen.sort, p.unforeseen.unsure) = self.unsure(look, &p);
                 p.ask_for_purse(look.day, tray);
-                self.live.push(Box::new(p));
+                self.add_project(p);
                 Some(id)
             }
             Err(because) => {
