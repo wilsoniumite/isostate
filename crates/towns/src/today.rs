@@ -4,13 +4,14 @@
 use crate::Towns;
 use crate::given::*;
 use crate::homes;
-use crate::place::{self, Place};
+use crate::place::{Offers, Place};
 use base::*;
 use board::{Look, ProjectLine, ProjectState, ProjectWhat};
 use facts::{GroundKind, LoanKind, RoomKind, Task, Ware};
 use market::Seen;
+use rayon::prelude::*;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::Arc;
 
 pub(crate) struct Today {
     /// Everybody who belongs to a town.
@@ -36,8 +37,8 @@ pub(crate) struct Today {
     common: Option<TradeId>,
     /// Pounds for an hour of common work in the region, each town by its people.
     pub usual_hour: Option<f64>,
-    /// What rivers and ores offer a place. Few days ask for it.
-    offers: OnceLock<BTreeMap<TractId, Place>>,
+    /// What rivers and ores offer a place.
+    offers: Arc<Offers>,
 }
 
 #[derive(Clone, Copy)]
@@ -77,54 +78,65 @@ impl Today {
             safe: ware(Ware::Loan(LoanKind::Safe)),
         };
 
-        let mut heads = vec![0u32; n];
-        let mut kinds = vec![[0.0f64; board::LIVINGS.len()]; n];
-        let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
-        for (id, g) in look.board.groups.iter() {
-            if g.gone.is_some() || g.town.index() >= n { continue; }
-            let these = g.women + g.men + g.children;
-            heads[g.town.index()] += these;
-            kinds[g.town.index()][g.lives_on as usize] += these as f64;
-            groups.push((g.town, id));
-        }
-        groups.sort_unstable();
-        let mut starts = vec![0usize; n + 1];
-        for (t, _) in &groups { starts[t.index() + 1] += 1; }
-        for i in 0..n { starts[i + 1] += starts[i]; }
-
-        let mut rising = vec![0.0f64; n];
-        let mut on_street: BTreeMap<StreetId, f64> = BTreeMap::new();
-        let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, m2: f64| {
-            if let Some(r) = rising.get_mut(town.index()) { *r += rooms; }
-            if let Some(s) = street { *on_street.entry(s).or_default() += m2; }
+        // Four walks through long lists, none of which needs another.
+        let people = || {
+            let mut heads = vec![0u32; n];
+            let mut kinds = vec![[0.0f64; board::LIVINGS.len()]; n];
+            let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
+            for (id, g) in look.board.groups_alive() {
+                if g.gone.is_some() || g.town.index() >= n { continue; }
+                let these = g.women + g.men + g.children;
+                heads[g.town.index()] += these;
+                kinds[g.town.index()][g.lives_on as usize] += these as f64;
+                groups.push((g.town, id));
+            }
+            groups.sort_unstable();
+            let mut starts = vec![0usize; n + 1];
+            for (t, _) in &groups { starts[t.index() + 1] += 1; }
+            for i in 0..n { starts[i + 1] += starts[i]; }
+            (heads, kinds, groups, starts)
         };
-        // What will come within a year counts in full, what takes longer so much less, and
-        // walls at which nobody works not at all. Their ground is taken all the same.
-        let within = look.given(&COUNTS_WITHIN) * 365.0;
-        let comes = |p: &ProjectLine| {
-            if p.state == ProjectState::Stopped { return 0.0; }
-            (within / (p.ready - look.day).max(1) as f64).min(1.0)
-        };
-        for (_, p) in look.board.projects.iter() {
-            if matches!(p.state, ProjectState::Finished | ProjectState::GivenUp) { continue; }
-            let ProjectWhat::Homes { build, street, count, storeys, .. } = &p.what else { continue };
-            let Some(b) = look.facts.builds.get(*build) else { continue };
-            add(p.town, *street, homes::rooms_in(look.facts, *build, *storeys) * *count as f64 * comes(p), (b.floor_m2 + b.yard_m2) * *count as f64);
-        }
-        // Told to the builders and not on their page yet.
-        for c in &me.called { add(c.town, Some(c.street), c.rooms as f64, c.m2 as f64); }
 
-        let mut sited: Vec<Sited> = Vec::new();
-        for (id, w) in look.board.works.iter() {
-            if w.hands <= 0.0 { continue; }
-            let Some(s) = w.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()) else { continue };
-            sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
-        }
-        sited.sort_by_key(|s| (s.town, s.works));
+        let plans = || {
+            let mut rising = vec![0.0f64; n];
+            let mut on_street: BTreeMap<StreetId, f64> = BTreeMap::new();
+            let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, m2: f64| {
+                if let Some(r) = rising.get_mut(town.index()) { *r += rooms; }
+                if let Some(s) = street { *on_street.entry(s).or_default() += m2; }
+            };
+            // What will come within a year counts in full, what takes longer so much less, and
+            // walls at which nobody works not at all. Their ground is taken all the same.
+            let within = look.given(&COUNTS_WITHIN) * 365.0;
+            let comes = |p: &ProjectLine| {
+                if p.state == ProjectState::Stopped { return 0.0; }
+                (within / (p.ready - look.day).max(1) as f64).min(1.0)
+            };
+            for (_, p) in look.board.projects_alive() {
+                if matches!(p.state, ProjectState::Finished | ProjectState::GivenUp) { continue; }
+                let ProjectWhat::Homes { build, street, count, storeys, .. } = &p.what else { continue };
+                let Some(b) = look.facts.builds.get(*build) else { continue };
+                add(p.town, *street, homes::rooms_in(look.facts, *build, *storeys) * *count as f64 * comes(p), (b.floor_m2 + b.yard_m2) * *count as f64);
+            }
+            // Told to the builders and not on their page yet.
+            for c in &me.called { add(c.town, Some(c.street), c.rooms as f64, c.m2 as f64); }
+            (rising, on_street)
+        };
+
+        let works = || {
+            let mut sited: Vec<Sited> = Vec::new();
+            for (id, w) in look.board.works.iter() {
+                if w.hands <= 0.0 { continue; }
+                let Some(s) = w.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()) else { continue };
+                sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
+            }
+            sited.sort_by_key(|s| (s.town, s.works));
+            sited
+        };
+        let (((heads, kinds, groups, starts), (rising, on_street)), (sited, hands)) = rayon::join(|| rayon::join(people, plans), || rayon::join(works, || hands_in_fields(me, look)));
         let out: Vec<[f32; board::LIVINGS.len()]> = me.towns.rows().iter().zip(&kinds).map(|(t, k)| t.lives_out(k)).collect();
         let country: Vec<f64> = out.iter().zip(&kinds).map(|(o, k)| o.iter().zip(k).map(|(o, n)| *o as f64 * n).sum()).collect();
-        let live = who_lives_where(me, look, &sited, &country);
-        let mut today = Today { heads, out, country, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: OnceLock::new() };
+        let live = who_lives_where(me, look, &sited, &country, hands);
+        let mut today = Today { heads, out, country, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
         let (mut paid, mut people) = (0.0, 0.0);
         for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
             let Some(hour) = today.hour(look, id) else { continue };
@@ -137,7 +149,7 @@ impl Today {
         today
     }
 
-    pub fn offers(&self, look: &Look) -> &BTreeMap<TractId, Place> { self.offers.get_or_init(|| place::offers(look.land, look.facts)) }
+    pub fn offers(&self, look: &Look, tract: TractId) -> Place { self.offers.to(look.land, tract) }
 
     pub fn groups_of(&self, town: TownId) -> impl Iterator<Item = GroupId> + '_ {
         let i = town.index();
@@ -181,6 +193,15 @@ impl Today {
     }
 }
 
+/// Hands that the fields ask for, by the town they sell in.
+fn hands_in_fields(me: &Towns, look: &Look) -> Vec<f64> {
+    let mut hands = vec![0.0f64; me.towns.len()];
+    for (id, line) in look.board.tracts.iter().filter(|x| x.1.hands > 0.0) {
+        if let Some(t) = me.sells.get(id).copied().flatten() { hands[t.index()] += line.hands as f64; }
+    }
+    hands
+}
+
 /// One pass over all tracts, so that nobody who adds up the people of a country has to go
 /// through all works for each of them.
 ///
@@ -188,14 +209,11 @@ impl Today {
 /// stands on the tract, and otherwise from the fields, at the plough or at the anvil. The work
 /// that the fields ask for only says where they are. How many they are says the count: after a
 /// bad year there are fewer people than the fields could do with.
-fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64]) -> Table<TractId, [f32; 2]> {
+fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64], hands: Vec<f64>) -> Table<TractId, [f32; 2]> {
     let feeds = look.given(&HEADS_A_HAND);
     let mut live: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
     // By town: hands its fields ask for, and heads that live from works out in the country.
-    let mut there = vec![[0.0f64; 2]; me.towns.len()];
-    for (id, line) in look.board.tracts.iter() {
-        if let Some(t) = me.sells.get(id).copied().flatten().filter(|_| line.hands > 0.0) { there[t.index()][0] += line.hands as f64; }
-    }
+    let mut there: Vec<[f64; 2]> = hands.into_iter().map(|h| [h, 0.0]).collect();
     let out = |s: &&Sited| me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate));
     for s in sited.iter().filter(out) { there[s.town.index()][1] += s.hands as f64 * feeds; }
     let of = |t: TownId| {
@@ -205,10 +223,11 @@ fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64]) ->
     for s in sited.iter().filter(out) {
         if let Some(l) = live.get_mut(s.tract) { l[1] += (s.hands as f64 * feeds * of(s.town).1) as f32; }
     }
-    for (id, line) in look.board.tracts.iter() {
-        let Some(t) = me.sells.get(id).copied().flatten().filter(|_| line.hands > 0.0) else { continue };
-        if let Some(l) = live.get_mut(id) { l[0] = line.hands * of(t).0; }
-    }
+    let each: Vec<f32> = (0..me.towns.len()).map(|t| of(TownId::new(t)).0).collect();
+    live.rows_mut().par_iter_mut().zip(look.board.tracts.rows()).enumerate().with_min_len(1024).for_each(|(i, (l, line))| {
+        if line.hands <= 0.0 { return; }
+        if let Some(t) = me.sells.get(TractId::new(i)).copied().flatten() { l[0] = line.hands * each[t.index()]; }
+    });
     // Where no field is worked they are still at home.
     for (_, v) in me.villages.iter().filter(|(_, v)| v.stands() && v.people > 0) {
         let Some(t) = me.sells.get(v.tract).copied().flatten().filter(|t| there[t.index()] == [0.0; 2]) else { continue };

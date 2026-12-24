@@ -30,7 +30,8 @@
 //! only what is unlike an earlier one, the first of its year or of its decade. `ask` and
 //! `lately` read them again, `family` knows which tract was cut from which, `told` keeps
 //! the happenings. `marks` notices what no single part of the economy could: that a price
-//! has run away, or that a town has passed ten thousand. `twins` finds a figure of one
+//! has run away, or that a town has passed ten thousand. `then` puts the figures of an earlier
+//! month back into a board. `twins` finds a figure of one
 //! history in another, where the same town may have another number.
 
 mod ask;
@@ -50,13 +51,17 @@ mod pairs;
 mod papers;
 mod place;
 mod story;
+mod then;
 mod told;
+mod turned;
 mod turns;
 pub mod twins;
 
 pub use chronicle::{Beside, Chronicle};
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
+pub use then::NOT_PUT_BACK;
+pub use turned::GaveUp;
 
 use base::*;
 use board::{Board, Happening, Thing};
@@ -92,6 +97,10 @@ pub struct Record {
     pub(crate) edits: Vec<Day>,
     /// Whole years of months, the oldest first, and the months of this year so far.
     pub(crate) months: Vec<Page>,
+    /// Months out of years of which only the year is kept, for somebody who looks at one of them and
+    /// has had it lived again. They are never put away.
+    #[serde(skip)]
+    pub(crate) again: Vec<Page>,
     #[serde(skip)]
     pub(crate) lately: lately::Lately,
 }
@@ -131,6 +140,17 @@ impl Record {
     /// being lived again. Tell the happenings of the month before this, so that everything
     /// stands in the order of its days.
     pub fn take(&mut self, sight: &Sight) { fold::take(self, sight) }
+    /// Takes down the board in the middle of a month, for as long as nothing later comes: so that a
+    /// game that rests there says the same on a line as on a card. Nothing is noticed on such a day;
+    /// that waits for the end of the month.
+    pub fn take_so_far(&mut self, sight: &Sight) {
+        // A game that is taken up again on the last evening of a month has that month already, and its
+        // year if it was the last of one.
+        if self.last() != Some(sight.day) { fold::so_far(self, sight) }
+    }
+    /// Takes down a month that has been lived again and that the record had let go. In every answer
+    /// it stands for itself from then on, and its year for the other months.
+    pub fn take_again(&mut self, sight: &Sight) { fold::again(self, sight) }
     pub fn tell(&mut self, happenings: Vec<Happening>) { self.told.add(happenings) }
     pub fn edited(&mut self, day: Day) { self.edits.push(day); }
     /// The end of the first month that is known, also when only its year is kept.
@@ -149,6 +169,15 @@ impl Record {
     /// Several figures added up over time, such as what all works of a firm earn. A gap only
     /// where none of them is known.
     pub fn sum_line(&self, figures: &[Figure]) -> Vec<(Day, Option<f32>)> { ask::sum_line(self, figures) }
+    /// The day on which the page ends that tells of a day: the last of its month, or of its year
+    /// where the months are gone.
+    pub fn told_on(&self, day: Day) -> Option<Day> { ask::page_of(self, day).map(|p| p.day) }
+    /// Is the month a day lies in written down by itself, and not only as a part of its year?
+    pub fn has_month(&self, day: Day) -> bool { ask::page_of(self, day).is_some_and(|p| !p.year && p.day.month_count() == day.month_count()) }
+    /// The last of the months in it that were lived again, if there are any.
+    pub fn last_again(&self) -> Option<Day> { self.again.last().map(|p| p.day) }
+    /// The same record with the months that another one had lived again.
+    pub fn with_months_of(&self, other: &Record) -> Record { Record { again: other.again.clone(), ..self.clone() } }
     /// A figure in the month a day lies in, or in its year where the months are gone. In a
     /// month that is not over it is the last one's.
     pub fn value(&self, figure: Figure, day: Day) -> Option<f32> { ask::value(self, figure, day) }
@@ -165,6 +194,28 @@ impl Record {
     /// The range of a measure over a stretch of time, leaving out this share of the most
     /// extreme places at each end.
     pub fn range(&self, measure: MeasureId, of: At, from: Day, to: Day, leave_out: f32) -> Option<(f32, f32)> { ask::range(self, measure, of, from, to, leave_out) }
+
+    /// The region in the month a day lies in, as far as it is written down: that of a later day with
+    /// what is kept by the month put back into its board and its ways, and without whatever came
+    /// afterwards. The rest is that of the later day: the land, and the figures in [`NOT_PUT_BACK`].
+    pub fn sight_of(&self, later: &Sight, day: Day) -> Sight { then::sight_of(self, later, day) }
+    /// The figures that a sight tells otherwise than they are written down for a day: how many places have
+    /// each, and at how many of them it differs. The smoke test on earlier days asks.
+    pub fn unlike(&self, sight: &Sight, day: Day) -> Vec<(&'static str, usize, usize)> { then::unlike(self, sight, day) }
+    /// Does a board tell of the month a day lies in what was written down then? Asked of a month
+    /// that has been lived again.
+    pub fn agrees(&self, board: &Board, day: Day) -> bool {
+        let Some(people) = MeasureId::of("people") else { return false };
+        // Where only the year is written down there is nothing to hold it against.
+        if !self.has_month(day) { return true; }
+        let then = self.everywhere(people, At::Region, day);
+        let now: Vec<(At, f32)> = board.towns_alive().map(|(t, l)| (At::Town(t), l.people as f32)).collect();
+        !then.is_empty() && then == now
+    }
+
+    /// What a town used less of in the last year because it had grown dear, out of all that serves one
+    /// want, and what it took in its place. None where nothing gave way, or before two years are over.
+    pub fn gave_up(&self, sight: &Sight, town: TownId, want: WantId) -> Option<GaveUp> { turned::turned(self, sight, town, want) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
     /// What happened after one day and up to another.

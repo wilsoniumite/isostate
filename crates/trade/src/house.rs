@@ -6,7 +6,7 @@
 
 use crate::common::{Common, SERVICES, weekday};
 use base::*;
-use board::{Happening, Look, Tray};
+use board::{Happening, Look, TrustLine, Tray};
 use books::BookAct;
 use facts::Ware;
 use market::Habit;
@@ -49,6 +49,10 @@ pub(crate) struct House {
     pub first_stock: Vec<(u8, GoodId, Amount)>,
     /// The house it came out of, until it has got its share.
     pub from: Option<MerchantId>,
+    /// How it stands in trade, as it says on the board; and what it owes for goods, and others owe it.
+    pub trust: TrustLine,
+    pub owes: f32,
+    pub owed: f32,
     /// Pounds that it would still borrow, by its last reckoning.
     pub borrows: f32,
     /// What it had when it last counted, and what it has paid out since; a year's gain,
@@ -70,6 +74,8 @@ pub(crate) struct Desk {
     /// Pounds laid out here in a week, gliding, and what it meant to lay out in this one.
     pub outlay: f32,
     pub meant: f32,
+    /// Of what lies in its purse, so much is due to others within the month for goods had on trust, less what comes in.
+    pub bound: f32,
     /// Hours at the counter, hours of a clerk and thousands of letters not yet had.
     pub due: [f32; SERVICES],
     /// The weekdays on which services, shop rooms and safe loans meet here.
@@ -147,7 +153,7 @@ pub(crate) enum Event {
 
 impl Desk {
     pub fn new(look: &Look, common: &Common, town: TownId) -> Desk {
-        Desk { town, purse: None, store: None, outlay: 0.0, meant: 0.0, due: [0.0; SERVICES], days: days(look, common, town), rooms: Vec::new() }
+        Desk { town, purse: None, store: None, outlay: 0.0, meant: 0.0, bound: 0.0, due: [0.0; SERVICES], days: days(look, common, town), rooms: Vec::new() }
     }
     pub fn open(&self) -> Option<(PurseId, StoreId)> { self.purse.zip(self.store) }
 }
@@ -205,6 +211,9 @@ impl House {
             first_coin: Coin::NONE,
             first_stock: Vec::new(),
             from: None,
+            trust: TrustLine { since: look.day, ..TrustLine::default() },
+            owes: 0.0,
+            owed: 0.0,
             borrows: 0.0,
             worth: 0.0,
             paid_out: 0.0,
@@ -216,6 +225,26 @@ impl House {
     pub fn party(&self) -> Party { Party::Merchant(self.id) }
     pub fn home(&self) -> TownId { self.desks[0].town }
     pub fn desk_in(&self, town: TownId) -> Option<usize> { self.desks.iter().position(|d| d.town == town) }
+
+    /// What it buys and sells in a usual month when a country is laid out, for whoever writes down what it owes and is owed.
+    pub fn trades(&self, look: &Look, tray: &mut Tray) {
+        let none = (Price::default(), Amount::NONE);
+        for s in &self.shelves {
+            let desk = &self.desks[s.desk as usize];
+            let Some((purse, store)) = desk.open() else { continue };
+            let ware = look.facts.ware(Ware::Good(s.good));
+            let Some(price) = crate::common::line(look, desk.town, ware).price else { continue };
+            // What is bought here for a shelf at home is sold there.
+            let a_week = if s.buys { self.of(s.good).map(|i| self.shelves[i].sells as f64).sum::<f64>() } else { s.sells as f64 };
+            let amount = Amount::from_f64(a_week * crate::common::WEEKS_IN_MONTH);
+            if !amount.is_some() { continue; }
+            if s.buys {
+                tray.bid(desk.town, ware, market::Bid { who: self.party(), purse, store: Some(store), steps: [(price, amount), none, none, none], spend: price.of(amount), days: market::TRUST_FIRST, pledge: None });
+            } else {
+                tray.ask(desk.town, ware, market::Ask { who: self.party(), purse, store: Some(store), amount, least: price, each: None, what: None });
+            }
+        }
+    }
 
     /// The desk in a town, opened if there is none. It can be used some days later.
     pub fn desk_for(&mut self, look: &Look, common: &Common, town: TownId, tray: &mut Tray) -> usize {
@@ -309,6 +338,11 @@ impl House {
         moved.is_some().then_some(trip)
     }
 
+    /// What the coin at a desk can still buy: not what is due to others soon.
+    pub fn spare(&self, look: &Look, desk: usize) -> Coin {
+        let d = &self.desks[desk];
+        d.purse.map_or(Coin::NONE, |p| (look.books.coin(p) - Coin::from_f64(d.bound as f64)).at_least_none())
+    }
     /// Coin in all its purses.
     pub fn coin(&self, look: &Look) -> Coin { self.desks.iter().filter_map(|d| d.purse).map(|p| look.books.coin(p)).sum() }
     /// What lies on its shelves and is under way, at what was paid for it.

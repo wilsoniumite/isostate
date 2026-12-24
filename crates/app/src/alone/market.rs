@@ -256,7 +256,7 @@ fn live(trial: &Trial, towns: &mut [Town], carriers: &mut [Carrier], week: usize
             }
         }
         let luck = trial.luck.who(who(t, "town", 0)).on(day);
-        let met = if trial.door { posted(&asks, &bids, luck) } else { meet(&asks, &bids, luck) };
+        let met = if trial.door { posted(&asks, &bids, Default::default(), luck) } else { meet(&asks, &bids, Default::default(), luck) };
         let had: Vec<f64> = town.makers.iter().map(|m| m.shelf.to_f64()).collect();
         settle(town, carriers, &met, at_the_end, &sellers, &takers);
         // Whoever sold out would have sold more: his part of what was lacking, or a fifth.

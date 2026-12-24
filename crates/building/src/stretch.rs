@@ -4,7 +4,6 @@
 
 use base::*;
 use board::Look;
-use facts::Medium;
 use land::GroundWork;
 use ways::{LinePlan, Link, NodeWhat, Piece, PieceWhat};
 
@@ -104,15 +103,30 @@ pub fn in_place(look: &Look, chain: &[(LinkId, bool)], kind: WayKindId) -> Optio
 /// two, and a flood may have closed another. Empty for a plan that goes its own way.
 pub fn lies_under(look: &Look, plan: &LinePlan) -> Vec<LinkId> {
     if !plan.in_place { return Vec::new(); }
-    let medium = |k: WayKindId| look.facts.way_kinds.get(k).map(|k| k.medium);
-    let mine: Option<Medium> = medium(plan.kind);
     let boxes = geo::Boxed::of(&plan.line);
     let mut out = look.ways.links_in(&plan.line.bounds(), look.day);
-    out.retain(|id| {
-        let l = &look.ways.links[*id];
-        let on_it = |t: f64| l.line.at(l.length_m * t).is_some_and(|s| boxes.nearest_within(s.0, 2.0).is_some());
-        medium(l.kind) == mine && l.length_m <= plan.length_m * 1.01 + 5.0 && [0.02, 0.3, 0.5, 0.7, 0.98].into_iter().all(on_it)
-    });
+    out.retain(|id| is_like(look, plan, *id) && is_on(look, &boxes, *id));
     out.sort_unstable();
     out
+}
+
+/// Is this link one of them? Asked of one link and hundreds of plans, most of which lie elsewhere.
+pub fn is_under(look: &Look, plan: &LinePlan, id: LinkId) -> bool {
+    if !plan.in_place || !is_like(look, plan, id) { return false; }
+    let (l, around) = (&look.ways.links[id], plan.line.bounds());
+    let stands = l.opened <= look.day && l.closed.is_none_or(|c| c > look.day);
+    stands && l.line.0.windows(2).any(|w| geo::Bounds::of(w).meets(&around)) && is_on(look, &geo::Boxed::of(&plan.line), id)
+}
+
+/// Of the same medium, and no longer than the plan.
+fn is_like(look: &Look, plan: &LinePlan, id: LinkId) -> bool {
+    let medium = |k: WayKindId| look.facts.way_kinds.get(k).map(|k| k.medium);
+    let l = &look.ways.links[id];
+    medium(l.kind) == medium(plan.kind) && l.length_m <= plan.length_m * 1.01 + 5.0
+}
+
+/// Does it lie on such a line from its one end to the other?
+fn is_on(look: &Look, line: &geo::Boxed, id: LinkId) -> bool {
+    let l = &look.ways.links[id];
+    [0.02, 0.3, 0.5, 0.7, 0.98].into_iter().all(|t| l.line.at(l.length_m * t).is_some_and(|s| line.nearest_within(s.0, 2.0).is_some()))
 }

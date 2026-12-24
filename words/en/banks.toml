@@ -2,6 +2,9 @@
 
 # {0} is who failed, {1} the town, {2} what was owed, {3} what the bank lost.
 "banks.failed.borrower" = "{0} cannot pay {2}. The bank of {1} loses {3}"
+"banks.failed.on_trust" = "{0} of {1} cannot pay for goods had on trust, with {2} of debts in all. Those who sold them ({3}) lose {4}"
+"banks.failed.had_time" = "They had been given more time, and all they had would bring {0} in a hurry, against debts of {1}"
+"banks.failed.taken_along" = "{0} had failed before and left them with {1} unpaid"
 "banks.failed.neighbour" = "{0} cannot pay {2}. Neighbours round {1} who had lent it lose {3}"
 "banks.shut.by_hand" = "You had it closed, and there was no other bank to take it over"
 "banks.shut.town_gone" = "Its town is no more, and there was no other bank to take it over"

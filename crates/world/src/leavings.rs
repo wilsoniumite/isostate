@@ -35,10 +35,41 @@ pub(crate) fn reckon(facts: &Catalogue, board: &mut Board) {
 /// Adds to a run in which goods wear out what is left of them, and notes where it lies.
 pub(crate) fn left(board: &Board, books: &Books, act: &mut BookAct, heaps: &mut Heaps) {
     let BookAct::Run { store, takes, gives, why: Why::UsedUp } = act else { return };
-    let left = board.leavings(takes.iter().map(|(g, a)| (*g, a.to_f64())));
-    let left: Vec<(GoodId, Amount)> = left.into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
+    let left = left_of(board, takes);
     if left.is_empty() { return; }
     note(books, *store, &left, heaps);
+    add(gives, left);
+}
+
+/// The same of a run that is carried out beside many others: what it gives with that, if it is more,
+/// and where to note it.
+pub(crate) fn beside(board: &Board, id: StoreId, store: &books::Store, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], why: Why, notes: &mut Vec<(TownId, GoodId, StoreId)>) -> Option<Vec<(GoodId, Amount)>> {
+    // A works sells what it has from its own shelves.
+    let mut note = |goods: &[(GoodId, Amount)]| if !matches!(store.owner, Party::Works(_) | Party::Firm(_)) { notes.extend(goods.iter().map(|(g, _)| (store.town, *g, id))); };
+    match why {
+        Why::Scrapped => {
+            note(gives);
+            None
+        }
+        Why::UsedUp => {
+            let left = left_of(board, takes);
+            if left.is_empty() { return None; }
+            note(&left);
+            let mut gives = gives.to_vec();
+            add(&mut gives, left);
+            Some(gives)
+        }
+        _ => None,
+    }
+}
+
+/// What is left of goods that are worn out.
+fn left_of(board: &Board, takes: &[(GoodId, Amount)]) -> Vec<(GoodId, Amount)> {
+    let left = board.leavings(takes.iter().map(|(g, a)| (*g, a.to_f64())));
+    left.into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect()
+}
+
+fn add(gives: &mut Vec<(GoodId, Amount)>, left: Vec<(GoodId, Amount)>) {
     for (good, much) in left {
         match gives.iter_mut().find(|g| g.0 == good) {
             Some(g) => g.1 += much,

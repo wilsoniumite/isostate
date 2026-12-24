@@ -212,6 +212,9 @@ pub(crate) struct Group {
 
     pub grown: Vec<Cell>,
     pub kids: Vec<Kid>,
+    /// How many children have left home so far, by the work they took up; None for those who live on
+    /// something else. Only for its card: it is what became of them.
+    pub sent: Vec<(Option<TradeId>, u32)>,
 
     /// How much of the trade its people have, 0 to 1, and which share of the women and of
     /// the men have learnt it at all.
@@ -292,6 +295,9 @@ pub(crate) struct Group {
     /// The town to which some of them mean to go for work ([`crate::season`]).
     pub away: Option<crate::season::Away>,
     pub benches: Vec<Bench>,
+    /// How the benches stand with those who sell it stuff, and how much coin is due to them within the month.
+    pub trust: board::TrustLine,
+    pub bound: f32,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
     /// What it does on ground of its own, and has from there.
@@ -359,6 +365,7 @@ impl Group {
             habit: Habit::draw(givens, who.why("habit"), givens.get(&cost::WAITING), givens.get(&crate::given::DIFFER_PATIENCE)),
             grown: Vec::new(),
             kids: Vec::new(),
+            sent: Vec::new(),
             skill: 1.0,
             learnt: [1.0; 2],
             school: 0.0,
@@ -404,6 +411,8 @@ impl Group {
             idle_weeks: 0.0,
             away: None,
             benches: Vec::new(),
+            trust: Default::default(),
+            bound: 0.0,
             bench_hour: 0.0,
             own: Own::default(),
             spared: 0.0,
@@ -442,6 +451,11 @@ impl Group {
     pub fn men(&self) -> u32 {
         self.grown.iter().map(|c| c.n[MEN]).sum()
     }
+    /// So many children of its homes have taken up a trade and gone.
+    pub fn sent_out(&mut self, trade: Option<TradeId>, n: u32) {
+        match self.sent.iter_mut().find(|s| s.0 == trade) { Some(s) => s.1 += n, None => self.sent.push((trade, n)) }
+    }
+
     pub fn grown_ups(&self) -> u32 {
         self.grown.iter().map(|c| c.n[0] + c.n[1]).sum()
     }

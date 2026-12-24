@@ -73,6 +73,9 @@ pub(super) const LIST: &[Measure] = &[
         rising(s, put, |p| p.bill.to_f64() * (1.0 - p.share_done as f64).clamp(0.0, 1.0));
     })
     .nought(),
+    // ------------------------------------------------------------ goods had on trust
+    Measure::new("on_trust", Unit::Pounds, Towns, Scale::Ratio, Last, Add, |s, put| trusted(s, put, |l| l.owes.to_f64())).nought(),
+    Measure::new("on_trust_late", Unit::Pounds, Towns, Scale::Ratio, Last, Add, |s, put| trusted(s, put, |l| l.late.to_f64())).nought(),
     // ------------------------------------------------------------ banks
     Measure::new("deposits", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.owes_savers.to_f64())),
     Measure::new("lent", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.lent.to_f64())),
@@ -107,6 +110,13 @@ fn sums(s: &Sight, of: impl Fn(&WorksLine) -> f64) -> Vec<f64> {
 
 fn turned(s: &Sight, put: Put, by: Power) {
     let sums = sums(s, |w| if w.power == by { w.hands as f64 } else { 0.0 });
+    towns(s, put, |t, _| Some(sums[t.index()]).filter(|v| *v > 0.0));
+}
+
+/// Whoever buys goods on trust, by the town he is at home in.
+fn trusted(s: &Sight, put: Put, of: impl Fn(&board::TrustLine) -> f64) {
+    let mut sums = vec![0.0; s.board.towns.len()];
+    for (_, l) in &s.board.trust { if let Some(sum) = sums.get_mut(l.town.index()) { *sum += of(l); } }
     towns(s, put, |t, _| Some(sums[t.index()]).filter(|v| *v > 0.0));
 }
 

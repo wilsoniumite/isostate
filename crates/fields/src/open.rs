@@ -605,7 +605,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     let plans = share_out(full, less).0;
     for (v, plan) in minds.iter_mut().zip(plans) { v.plan = plan; }
     // Herds that nobody thought of, on the farms with grass for them.
-    let gives = |herd: &HerdLay| -> Vec<(usize, f64)> {
+    let one_gives = |herd: &HerdLay| -> Vec<(usize, f64)> {
         let grown = herd.young as f64 * live;
         // And those that are not brought up are veal.
         let small = (herd.born - herd.young) as f64 * live;
@@ -613,6 +613,9 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, grown)]).collect(); }
         alive.chain(herd.killed.iter().map(|g| (g.0 as usize, grown * g.1 as f64))).collect()
     };
+    // Asked for every herd of every farm in every round, and always the same.
+    let of_kinds: Vec<(HerdId, Vec<(usize, f64)>)> = lay.herds.iter().map(|h| (h.id, one_gives(h))).collect();
+    let gives = |herd: &HerdLay| -> Vec<(usize, f64)> { of_kinds.iter().find(|k| k.0 == herd.id).map_or_else(Vec::new, |k| k.1.clone()) };
     // A beast has to live through the winter as well: as many as the hay and straw of the farm will
     // carry to the next grass, with what its neighbours have to spare.
     let carries = winter::first(f, look, rules, minds);

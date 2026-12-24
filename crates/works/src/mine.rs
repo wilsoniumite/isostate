@@ -224,7 +224,14 @@ pub fn lodes_of(look: &Look, good: GoodId, towns: &[TownId]) -> Vec<(BedId, Town
             let town = look.board.towns[nearest].middle;
             let at = if l.edge.holds(town) { town } else { nearest_in(&l.edge, town, middle) };
             let deep = |s: Spot| look.land.lode_top_m(id, s).is_none_or(|m| m > look.given(&AT_THE_TOP));
-            let top = if deep(at) && l.bed.shows { crate::commons::spots(look, id).into_iter().filter(|s| !deep(*s)).min_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b))) } else { None };
+            let top = if l.bed.shows && deep(at) {
+                // The nearest first, so that hardly any has to be asked how deep it lies there.
+                let mut spots = crate::commons::spots(look, id);
+                spots.sort_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b)));
+                spots.into_iter().find(|s| !deep(*s))
+            } else {
+                None
+            };
             [Some(at), top]
                 .into_iter()
                 .flatten()

@@ -25,9 +25,9 @@ use board::TownLine;
 pub(crate) const PARTS: [&[Measure]; 6] = [goods::LIST, ground::LIST, folk::LIST, money::LIST, roads::LIST, others::LIST];
 
 /// The board says what passed in the last thirty days; the record tells it by the year.
-const MONTHS_A_YEAR: f64 = DAYS_IN_YEAR as f64 / 30.0;
+pub(crate) const MONTHS_A_YEAR: f64 = DAYS_IN_YEAR as f64 / 30.0;
 /// Square metres in a hectare: rents are told by the hectare.
-const HECTARE: f64 = 10_000.0;
+pub(crate) const HECTARE: f64 = 10_000.0;
 
 type Put<'a> = &'a mut dyn FnMut(At, f32);
 

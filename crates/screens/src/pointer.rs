@@ -84,7 +84,7 @@ impl State {
             Where::Game => {
                 let Some(run) = &mut self.run else { return };
                 if run.beside.is_some() && (run.parted - at[0]).abs() * self.size[0] < 8.0 { self.mouse.parting = true; return; }
-                if let (Some(Placing::Brush { points, .. }), Button::Left) = (&mut run.placing, button) {
+                if let (Some(Placing::Brush { points, .. } | Placing::Area { points }), Button::Left) = (&mut run.placing, button) {
                     points.clear();
                     points.extend(crate::camera::ground(&run.camera.now, at).map(|g| Spot::from_m(g[0], g[1])));
                 }
@@ -134,6 +134,15 @@ impl State {
                     }
                     return;
                 }
+                if let (Some(Placing::Area { points }), Button::Left) = (&mut run.placing, button) {
+                    // As fine as the eye can see from where it is.
+                    let fine = run.camera.now.far * 0.004;
+                    if let Some(g) = crate::camera::ground(&run.camera.now, b) {
+                        let g = Spot::from_m(g[0], g[1]);
+                        if points.last().is_none_or(|l| l.far(g) > fine) { points.push(g); }
+                    }
+                    return;
+                }
                 match button {
                     Button::Left => run.camera.drag(a, b),
                     // Turned and tipped by the other buttons, as one turns a table.
@@ -164,6 +173,7 @@ impl State {
         match self.at {
             Where::Game => {
                 if b == Button::Left && self.run.as_ref().is_some_and(|r| matches!(r.placing, Some(Placing::Brush { .. }))) { self.painted(); return; }
+                if b == Button::Left && self.run.as_ref().is_some_and(|r| matches!(r.placing, Some(Placing::Area { .. }))) { self.shut_in(); return; }
                 if dragged { return; }
                 if b == Button::Right {
                     // The other button lets go: of what is being placed, and of the panel.
@@ -251,7 +261,7 @@ impl State {
                 if points.len() > 1 && (again || in_town.is_some()) { self.end_way(); }
                 return;
             }
-            Some(Placing::Brush { .. }) | None => return,
+            Some(Placing::Brush { .. } | Placing::Area { .. }) | None => return,
         };
         run.placing = None;
         run.spot = Some(spot);
@@ -295,6 +305,20 @@ impl State {
             }
             other => *other = Some(Preview::start(game, &sight, kind, to, false)),
         }
+    }
+
+    /// The line round an area is closed where the button was let go. One that shuts nothing in is drawn
+    /// again.
+    fn shut_in(&mut self) {
+        let Some(run) = &mut self.run else { return };
+        let Some(present) = run.player.present().or(run.sight.clone()) else { return };
+        let Some(Placing::Area { points }) = &mut run.placing else { return };
+        let area = crate::area::Area::of(points, &present);
+        points.clear();
+        let Some(area) = area else { return };
+        run.area = Some(std::sync::Arc::new(area));
+        run.placing = None;
+        run.show(Some(Side::Area));
     }
 
     fn painted(&mut self) {
@@ -445,6 +469,14 @@ impl State {
             marks.push(Shape::Line { points: vec![[x, 0.0], [x, self.size[1]]], wide: 3.0, colour: inks::navy(), dash: 0.0 });
             marks.push(Shape::Disc { at: [x, self.size[1] / 2.0], across: 18.0, fill: inks::navy(), edge: Some((2.0, inks::pale())), from: 0.0, to: 1.0 });
         }
+        // Where the window cuts off a flow, an arrow in its own ink.
+        for l in self.leaving(run) {
+            let (tip, back) = (l.at, [l.at[0] - l.way[0] * 13.0, l.at[1] - l.way[1] * 13.0]);
+            let side = [-l.way[1] * 8.0, l.way[0] * 8.0];
+            for (wide, colour) in [(6.5, inks::light()), (4.0, l.colour)] {
+                marks.push(Shape::Line { points: vec![[back[0] + side[0], back[1] + side[1]], tip, [back[0] - side[0], back[1] - side[1]]], wide, colour, dash: 0.0 });
+            }
+        }
         // Edits set for a later day have a stake on their ground.
         for (_, edit) in run.game.history(run.standing.played).into_iter().flat_map(|h| h.to_come(run.standing.day)) {
             let Some(at) = pages::edits::where_is(run, &edit.what) else { continue };
@@ -485,7 +517,16 @@ impl State {
                 if let Some(at) = self.seen(run, *at, 0.0) { marks.push(Shape::Disc { at, across: 9.0, fill: inks::orange(), edge: Some((1.5, inks::brown())), from: 0.0, to: 1.0 }); }
             }
         }
+        // An area, while it is drawn and once it is there.
+        if let Some(a) = run.area.as_ref().filter(|_| run.side == Some(Side::Area)) {
+            for l in line(&a.edge.0, true) { marks.push(Shape::Line { points: l, wide: 2.5, colour: inks::orange(), dash: 0.0 }); }
+        }
         match &run.placing {
+            Some(Placing::Area { points }) if points.len() > 1 => {
+                for l in line(points, false) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::orange(), dash: 0.0 }); }
+                // What would close it.
+                if let (Some(a), Some(b)) = (self.seen(run, points[0], 0.0), self.seen(run, points[points.len() - 1], 0.0)) { marks.push(Shape::Line { points: vec![b, a], wide: 1.5, colour: inks::orange(), dash: 6.0 }); }
+            }
             Some(Placing::Brush { points, wide_m, .. }) => {
                 let here = crate::camera::ground(&run.camera.now, self.share(self.mouse.at)).map(|g| Spot::from_m(g[0], g[1]));
                 let ring = if points.is_empty() { here.and_then(|p| painted(&[p], *wide_m)) } else { painted(points, *wide_m) };

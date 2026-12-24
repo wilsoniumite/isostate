@@ -37,6 +37,9 @@ pub(crate) struct Of {
     pub stores: Vec<StoreId>,
     pub owes: Vec<DealId>,
     pub owed: Vec<DealId>,
+    /// Of those owed to them, the savings books. A landlord has a thousand leases, and is asked before
+    /// each payment what the bank keeps for him.
+    pub saves: Vec<DealId>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -90,6 +93,7 @@ impl Index {
         put_in(&mut self.of_mut(deal.to).owed, id);
         if matches!(deal.terms, Terms::Savings { .. }) {
             put_in(&mut self.savings, id);
+            put_in(&mut self.of_mut(deal.to).saves, id);
         }
     }
     pub fn unlink(&mut self, id: DealId, deal: &Deal) {
@@ -97,6 +101,7 @@ impl Index {
         take_out(&mut self.of_mut(deal.to).owed, id);
         if matches!(deal.terms, Terms::Savings { .. }) {
             take_out(&mut self.savings, id);
+            take_out(&mut self.of_mut(deal.to).saves, id);
         }
     }
 

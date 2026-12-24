@@ -20,7 +20,14 @@ pub(crate) fn said(sight: &Sight, e: &EditWhat) -> Said {
     let n = Arg::Number;
     let u = Unit::Count;
     match e {
-        EditWhat::Rename { thing, name: to } => Said::new("edit.rename").with(name(thing)).with(Arg::Name(to.clone())),
+        // By its name of old: what has got its new one from here would else be called that twice.
+        EditWhat::Rename { thing, name: to } => {
+            let of = match thing {
+                Thing::Town(_) | Thing::Village(_) | Thing::Works(_) | Thing::Firm(_) => name(thing),
+                other => other.name_in(&sight.land).map_or_else(|| Arg::Phrase(Word::new(super::frame::kind_word(*other))), |old| Arg::Name(old.to_string())),
+            };
+            Said::new("edit.rename").with(of).with(Arg::Name(to.clone()))
+        }
         EditWhat::GiveCoin { to, coin } => {
             let word = if coin.0 >= 0 { "edit.give_coin" } else { "edit.take_coin" };
             let s = Said::new(word).with(Arg::Coin(Coin(coin.0.abs())));

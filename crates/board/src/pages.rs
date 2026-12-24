@@ -100,6 +100,9 @@ pub struct Board {
     pub flows: Vec<Flow>,
     /// Who carries between each town and its villages, and for how much.
     pub carters: Table<TownId, CarterLine>,
+    /// Whoever buys or sells on trust, in the order of their names: works by `works`, merchants by `trade`, the farms of a town by
+    /// `fields`, and families, who only buy so, by `people`.
+    pub trust: Vec<(Party, TrustLine)>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
     /// By `state`.
@@ -114,6 +117,24 @@ pub struct Board {
     /// what anybody here knows; and how many ideas that was reckoned with. By the world.
     pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
     pub leaves_by: u32,
+    /// The weekday on which each ware meets in each town, for [`crate::Look::market_day`], which draws
+    /// it itself where there is no row yet. It follows from their names and never changes, so it is
+    /// not kept with a game. By the world.
+    #[serde(skip)]
+    pub weekdays: Arc<Vec<Vec<u8>>>,
+    #[serde(skip)]
+    pub standing: StillThere,
+}
+
+/// The households that are still there and the plans that are not over, by their numbers. A row never
+/// leaves its list, and after ten years there are six of the dead for each of the living: whoever wants
+/// the living goes by this ([`Board::groups_alive`], [`Board::projects_alive`]). It follows from the
+/// rest, and the world brings it up to date every night.
+#[derive(Clone, Debug, Default)]
+pub struct StillThere { groups: Vec<GroupId>, projects: Vec<ProjectId>, seen: [usize; 2] }
+
+impl ProjectLine {
+    pub fn is_over(&self) -> bool { matches!(self.state, ProjectState::Finished | ProjectState::GivenUp) }
 }
 
 impl Board {
@@ -193,6 +214,26 @@ impl Board {
     }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
+    }
+    /// In the order of their numbers, like the whole list. What came since last night is looked for in
+    /// the list itself.
+    pub fn groups_alive(&self) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
+        let new = (self.standing.seen[0]..self.groups.len()).map(GroupId::new);
+        self.standing.groups.iter().copied().chain(new).map(|id| (id, &self.groups[id])).filter(|(_, g)| g.gone.is_none())
+    }
+    pub fn projects_alive(&self) -> impl Iterator<Item = (ProjectId, &ProjectLine)> + '_ {
+        let new = (self.standing.seen[1]..self.projects.len()).map(ProjectId::new);
+        self.standing.projects.iter().copied().chain(new).map(|id| (id, &self.projects[id])).filter(|(_, p)| !p.is_over())
+    }
+    /// Strikes out whoever has gone and adds whoever has come. Nobody comes back.
+    pub fn count_standing(&mut self) {
+        let mut s = std::mem::take(&mut self.standing);
+        s.groups.retain(|id| self.groups[*id].gone.is_none());
+        s.groups.extend((s.seen[0]..self.groups.len()).map(GroupId::new).filter(|id| self.groups[*id].gone.is_none()));
+        s.projects.retain(|id| !self.projects[*id].is_over());
+        s.projects.extend((s.seen[1]..self.projects.len()).map(ProjectId::new).filter(|id| !self.projects[*id].is_over()));
+        s.seen = [self.groups.len(), self.projects.len()];
+        self.standing = s;
     }
 }
 
@@ -1078,6 +1119,35 @@ pub struct BankLine {
 impl BankLine {
     /// Can somebody go there today with their savings, or for a loan?
     pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
+}
+
+/// How somebody stands in trade, for whoever thinks of letting him have goods on trust, and for whoever would have some
+/// from him.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TrustLine {
+    /// Since when it has been in the same hands, and the town it is at home in.
+    pub since: Day,
+    pub town: TownId,
+    /// What it owes for goods, and what of that it could not pay on the day; and what others owe it.
+    pub owes: Coin,
+    pub late: Coin,
+    pub owed: Coin,
+    /// Pounds of goods that it buys in a usual month, to work them up or to sell them on.
+    pub a_month: Coin,
+    /// What it has beside what it owes: coin, stock, claims, and what its plant would fetch; of a family, what it earns until it pays.
+    pub worth: Coin,
+    /// A family pays when it has coin again, on pay day or after the harvest: so many days from now. Nought for a trade, which
+    /// keeps to whatever is the custom of the house it buys from.
+    pub slate: i32,
+    /// How long it lets people wait, what it asks for a year of that, and how much more it would let stand out today.
+    pub days: i32,
+    pub asks: f32,
+    pub lets: Coin,
+}
+
+impl Default for TrustLine {
+    /// Of somebody in no trade. He buys nothing, lets nobody have anything, and is trusted by nobody.
+    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: Coin::NONE, worth: Coin::NONE, slate: 0, days: 0, asks: 0.0, lets: Coin::NONE } }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

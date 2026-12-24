@@ -171,6 +171,10 @@ pub(crate) struct Called {
     pub lenders: Vec<(PurseId, f64)>,
 }
 
+/// Somebody lost so much by somebody else, who had goods of him on trust and failed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Hurt { pub who: Party, pub by: Party, pub coin: Coin, pub day: Day }
+
 /// How far the winding up of a bank has come.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Winding {

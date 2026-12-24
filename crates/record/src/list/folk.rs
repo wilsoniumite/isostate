@@ -42,7 +42,7 @@ pub(super) const LIST: &[Measure] = &[
     // Of the women from twenty to forty-five, those who live with a man, and the age at which they
     // set up a home with him. Children to a woman if every year were like the last.
     Measure::new("couples", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.wed))),
-    Measure::new("wed_at", Unit::Years, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.wed_at))).grain(Steps(0.1)),
+    Measure::new("wed_at", Unit::Years, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.wed_at))).grain(Steps(0.2)),
     Measure::new("born_to", Unit::Ratio, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.born))).grain(Steps(0.05)),
     Measure::new("families_planned", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.homes.plans as f64))).nought(),
     // What people died of in the last year: want of food, what goes about, and the town itself with

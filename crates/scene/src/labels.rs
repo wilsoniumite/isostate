@@ -27,7 +27,8 @@ const WORKS_FROM_M: f64 = 9000.0;
 const VILLAGES_FROM_M: f64 = 40_000.0;
 const VILLAGE_A_KM: f64 = 14.0;
 
-struct Name { at: [f64; 2], text: String, of: Thing, weight: f64, key: Key, up_m: f64, lie: Option<LieKind> }
+/// The text is lent: of thousands of names some seventy are written, and this is asked for every picture.
+struct Name<'a> { at: [f64; 2], text: &'a str, of: Thing, weight: f64, key: Key, up_m: f64, lie: Option<LieKind> }
 
 /// Of the land's own names no more than so many are on the window at once.
 const MOST_OF_LAND: usize = 26;
@@ -35,7 +36,7 @@ const MOST_OF_LAND: usize = 26;
 /// The names of the land that suit the distance: a range from afar, a beck from near by. What is
 /// wider than the window is left out as well, for one stands in the middle of it. This is asked
 /// for every picture, so nothing is looked up here: see [`thing_there`].
-fn of_the_land(land: &land::Land, eye: &Eye, watch: &Watch, names: &mut Vec<Name>) {
+fn of_the_land<'a>(land: &'a land::Land, eye: &Eye, watch: &Watch, names: &mut Vec<Name<'a>>) {
     let far = eye.far as f64 / 1000.0;
     let middle = Spot::from_m(eye.at[0], eye.at[1]);
     for (n, lie) in land.names().all.iter().enumerate() {
@@ -54,12 +55,19 @@ fn of_the_land(land: &land::Land, eye: &Eye, watch: &Watch, names: &mut Vec<Name
             Some(r) => { let (x, y) = lie.at[n].m(); land.reaches.get(*r).is_some_and(|r| water::is_drawn(r, watch.size_at([x, y]))) }
             None => true,
         };
-        let Some(n_at) = (0..lie.at.len()).filter(|n| drawn(*n)).min_by(|a, b| lie.at[*a].far(middle).total_cmp(&lie.at[*b].far(middle))) else { continue };
+        // The nearest first: only of that one, and of the next where it is not, has it to be asked.
+        let mut left: Vec<(f64, usize)> = lie.at.iter().enumerate().map(|(n, at)| (at.far(middle), n)).collect();
+        let nearest = loop {
+            let Some(k) = (0..left.len()).min_by(|a, b| left[*a].0.total_cmp(&left[*b].0).then(left[*a].1.cmp(&left[*b].1))) else { break None };
+            let (_, n) = left.swap_remove(k);
+            if drawn(n) { break Some(n); }
+        };
+        let Some(n_at) = nearest else { continue };
         let of = lie.reach.get(n_at).map_or(Thing::Region, |r| Thing::Reach(*r));
         let (x, y) = lie.at[n_at].m();
         // After all towns and before the villages, the larger first.
         let weight = 0.991 + 0.008 * (large / 7.0).min(1.0);
-        names.push(Name { at: [x, y], text: lie.name.clone(), of, weight, key: Key(n as u64), up_m: 0.0, lie: Some(lie.kind) });
+        names.push(Name { at: [x, y], text: &lie.name, of, weight, key: Key(n as u64), up_m: 0.0, lie: Some(lie.kind) });
     }
 }
 
@@ -90,14 +98,14 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     for (id, t) in sight.board.towns_alive() {
         let (x, y) = t.middle.m();
         // A little above the roofs.
-        names.push(Name { at: [x, y], text: t.name.clone(), of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64), lie: None });
+        names.push(Name { at: [x, y], text: &t.name, of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64), lie: None });
     }
     if eye.far < VILLAGES_FROM_M {
         for (id, v) in sight.board.villages_alive() {
             if (v.people as f64) < eye.far as f64 / 1000.0 * VILLAGE_A_KM || v.people == 0 { continue; }
             let (x, y) = v.at.m();
             // After all towns, and before the works.
-            names.push(Name { at: [x, y], text: v.name.clone(), of: Thing::Village(id), weight: 0.9 + (v.people as f64 / 100_000.0).min(0.09), key: v.key, up_m: 30.0, lie: None });
+            names.push(Name { at: [x, y], text: &v.name, of: Thing::Village(id), weight: 0.9 + (v.people as f64 / 100_000.0).min(0.09), key: v.key, up_m: 30.0, lie: None });
         }
     }
     if eye.far < WORKS_FROM_M {
@@ -106,13 +114,13 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
             if w.state == WorksState::Gone || site.gone.is_some() || w.name.is_empty() { continue; }
             let (x, y) = site.edge.middle().m();
             // Always after the towns.
-            names.push(Name { at: [x, y], text: w.name.clone(), of: Thing::Works(id), weight: (w.hands as f64 / 10_000.0).min(0.85), key: w.key, up_m: 45.0, lie: None });
+            names.push(Name { at: [x, y], text: &w.name, of: Thing::Works(id), weight: (w.hands as f64 / 10_000.0).min(0.85), key: w.key, up_m: 45.0, lie: None });
         }
     }
     of_the_land(land, eye, &watch, &mut names);
     // In steps of a tenth, so that two towns of one size do not change places every month.
     let step = |n: &Name| if n.lie.is_some() { (n.weight * 10_000.0) as i64 - 10_000 } else { (maths::ln(n.weight.max(1.0e-6)) * 10.0).round() as i64 * 100 };
-    names.sort_by_key(|n| (std::cmp::Reverse(step(n)), n.key));
+    names.sort_by_cached_key(|n| (std::cmp::Reverse(step(n)), n.key));
     let largest = names.first().map_or(1.0, |n| n.weight).max(1.0);
 
     let mut boxes: Vec<[f64; 4]> = Vec::new();
@@ -139,7 +147,7 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
         let Some(of) = thing_there(land, &n) else { continue };
         boxes.push(own);
         if n.lie.is_some() { of_land += 1; }
-        out.push(Label { at: [n.at[0], n.at[1], ground], text: n.text, of, weight: (n.weight / largest).clamp(0.0, 1.0) as f32, under: None, lie: n.lie });
+        out.push(Label { at: [n.at[0], n.at[1], ground], text: n.text.to_string(), of, weight: (n.weight / largest).clamp(0.0, 1.0) as f32, under: None, lie: n.lie });
     }
     out
 }

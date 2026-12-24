@@ -213,7 +213,7 @@ impl Building {
         // Whoever lives out in the villages walks into town and not through it.
         let out = |g: &board::GroupLine| look.board.towns.get(t.town).map_or(0.0, |l| l.out[g.lives_on as usize] as f64);
         let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f64 * f64::max(1.0 - out(g), 0.0);
-        let of_town: Vec<(GroupId, f64)> = look.board.groups.iter().filter(|(_, g)| g.town == t.town && g.gone.is_none()).map(|(id, g)| (id, heads(g))).collect();
+        let of_town: Vec<(GroupId, f64)> = look.board.groups_alive().filter(|(_, g)| g.town == t.town && g.gone.is_none()).map(|(id, g)| (id, heads(g))).collect();
         let all: f64 = of_town.iter().map(|g| g.1).sum::<f64>().max(1.0);
         for (id, n) in of_town {
             let Some(from) = prices::purse_of(look.books, Party::Group(id), t.town) else { continue };

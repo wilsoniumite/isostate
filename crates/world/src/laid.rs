@@ -18,6 +18,7 @@ const ROUNDS: usize = 900;
 
 impl World {
     pub(crate) fn lay_ways_since(&mut self, opening: &Opening) {
+        let _all = watch!("ways laid since");
         let mut since = self.years_of_traffic(opening);
         let mut news = std::mem::take(&mut self.before);
         // What was looked at last: the year, and what lay there.
@@ -39,7 +40,11 @@ impl World {
             let all = self.known_by(since.year);
             let more = {
                 let look = look!(self);
-                if looks { self.parts.trade.look_at_ways(&look, &mut trays[new]); }
+                if looks {
+                    let _step = watch!("ways laid since/the carriers look");
+                    self.parts.trade.look_at_ways(&look, &mut trays[new]);
+                }
+                let _step = watch!("ways laid since/lines thought of");
                 looks || self.parts.building.lay_since(&look, &mut since, &mut trays[new + 1])
             };
             self.board.known = all;
@@ -79,6 +84,7 @@ impl World {
     /// Carries out what is on the trays, lets everybody hear of it and writes the board, without a day
     /// going by. What was laid is dated.
     fn quiet_evening(&mut self, mut trays: Vec<Tray>, year: i32, news: &mut Vec<Happening>) {
+        let _step = watch!("ways laid since/carried out and heard");
         let links = self.ways.links.len();
         let sites = self.land.sites.len();
         let was: Vec<usize> = self.ways.links.iter().map(|(_, l)| l.was.len()).collect();

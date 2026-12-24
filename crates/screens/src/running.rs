@@ -7,7 +7,8 @@
 use crate::act::Side;
 use crate::camera::{Camera, FIELD, Follow};
 use crate::figures::Lines;
-use crate::later::{Later, take};
+use crate::given::Given;
+use crate::later::{Come, Later, take};
 use crate::pages;
 use crate::tool::{Placing, Preview, Tool};
 use crate::{Choice, Page, inks, twins};
@@ -28,6 +29,8 @@ pub(crate) struct Reading {
     pub record: Arc<Record>,
     pub history: HistoryId,
     pub other: Option<Other>,
+    /// What the player calls rivers, roads and hills.
+    pub given: Given,
 }
 
 /// The history played beside this one.
@@ -68,9 +71,15 @@ pub(crate) struct Worked {
     pub graph: Once<views::graphs::Plotted>,
     pub money: Once<pages::money::Sums>,
     pub good: Once<pages::good_card::OfGood>,
+    /// The record up to the day looked at.
+    pub so_far: Once<Record>,
     pub news: Once<Vec<Item>>,
     pub story: Once<record::Story>,
     pub pointed: Once<Vec<String>>,
+    pub saving: pages::card_way::Reckoned,
+    pub gave_up: Once<Vec<record::GaveUp>>,
+    pub area: Once<[f64; crate::area::SUMS.len()]>,
+    pub area_lines: pages::area::Lines,
     pub chronicle: Once<Option<record::Chronicle>>,
 }
 
@@ -120,6 +129,9 @@ pub(crate) struct Running {
     /// one. If so it is the last of the `layers`.
     marked: Option<(Arc<Sight>, Thing, bool)>,
     pub beside: Option<Beside>,
+    /// The region in the year that lies beyond the line, once it has been put together.
+    beyond_year: Option<(Day, Arc<Sight>)>,
+    coming_year: Option<(Day, Later<Arc<Sight>>)>,
     /// How far across the window the line between two maps stands.
     pub parted: f32,
     pub cut: Option<Cut>,
@@ -143,6 +155,8 @@ pub(crate) struct Running {
 
     pub tool: Option<Tool>,
     pub placing: Option<Placing>,
+    /// What was drawn round on the map.
+    pub area: Option<Arc<crate::area::Area>>,
     pub preview: Option<Preview>,
     pub edit_day: Option<Day>,
 
@@ -192,6 +206,8 @@ impl Running {
             laid_at: -10.0,
             marked: None,
             beside: None,
+            beyond_year: None,
+            coming_year: None,
             parted: 0.5,
             cut: None,
             hidden: false,
@@ -209,6 +225,7 @@ impl Running {
             graph_out: false,
             tool: None,
             placing: None,
+            area: None,
             preview: None,
             edit_day: None,
             slides: Vec::new(),
@@ -236,6 +253,10 @@ impl Running {
             || self.read.is_none()
             || self.cut.as_ref().is_some_and(|c| c.coming.is_some())
             || self.preview.as_ref().is_some_and(|p| p.coming.is_some())
+            || self.coming_year.is_some()
+            || self.worked.saving.waits()
+            || self.worked.area_lines.waits()
+            || self.standing.earlier.is_some_and(|e| e.coming.is_some())
             || self.asked_day.is_some_and(|d| (self.day() - d).abs() > calendar::DAYS_IN_YEAR)
     }
 
@@ -278,13 +299,16 @@ impl Running {
             (Some(a), Some(b)) => a.id != b.id || !Arc::ptr_eq(&a.sight, &b.sight),
             (a, b) => a.is_some() != b.is_some(),
         });
-        let flying = self.playing() && self.standing.looking_at.is_none() && self.pulled.is_none();
+        let flying = self.playing() && self.pulled.is_none();
         let taken = (stale && !flying) || ((stale || caught_up) && clock - self.read_at > 0.45);
         if taken {
             self.read_at = clock;
             self.game = self.player.game();
             let record = self.player.record();
             let back = self.read.as_ref().is_some_and(|r| record.last() < r.record.last());
+            // A month of a year long gone may have come into it, or have left it again.
+            let other_months = self.standing.earlier.is_some() && self.read.as_ref().is_some_and(|r| !Arc::ptr_eq(&r.record, &record));
+            if other_months && !turned && !back { self.lines.forget(); }
             if turned || back {
                 self.lines.forget();
                 self.great.clear();
@@ -293,7 +317,8 @@ impl Running {
                 if let Some(was) = self.read.as_ref().map(|r| r.sight.clone()) { self.carry_over(&was, &sight, !turned); }
             }
             let number = self.read.as_ref().map_or(1, |r| r.number + 1);
-            self.read = Some(Reading { number, sight, record, history: shown, other });
+            let given = Given::of(self.game.history(shown).map_or(&[], |h| &h.edits), &sight.land, sight.day);
+            self.read = Some(Reading { number, sight, record, history: shown, other, given });
             self.hear_news(clock, settings);
         }
         // An edit or a note is there at once, also while the years stand still.
@@ -301,7 +326,10 @@ impl Running {
         let changed = !Arc::ptr_eq(&game, &self.game);
         if changed {
             self.game = game;
-            if let Some(read) = &mut self.read { read.number += 1; }
+            if let Some(read) = &mut self.read {
+                read.number += 1;
+                read.given = Given::of(self.game.history(read.history).map_or(&[], |h| &h.edits), &read.sight.land, read.sight.day);
+            }
         }
         new || changed || (taken && caught_up)
     }
@@ -371,6 +399,31 @@ impl Running {
 
     // ---------------------------------------------------------------- maps
 
+    /// The region that lies beyond the line, where that is another year.
+    pub fn sight_beyond(&self) -> Option<&Sight> { self.beyond_year.as_ref().map(|b| &*b.1) }
+
+    /// The region in another year for the map beyond the line: the present with everything put back
+    /// that is written down of that year. It takes a moment, and until then nothing lies there that
+    /// would be of another day.
+    fn year_beyond(&mut self) -> Option<Arc<Sight>> {
+        let Some(Beside::Year(day)) = self.beside else { (self.beyond_year, self.coming_year) = (None, None); return None };
+        if let Some((of, later)) = &self.coming_year {
+            match later.come() {
+                Come::NotYet => {}
+                Come::Here(sight) => { self.beyond_year = Some((*of, sight)); self.coming_year = None; }
+                Come::Never => self.coming_year = None,
+            }
+        }
+        if let Some((_, sight)) = self.beyond_year.as_ref().filter(|b| b.0 == day) { return Some(sight.clone()); }
+        if self.coming_year.as_ref().is_none_or(|c| c.0 != day)
+            && let Some(present) = self.player.present()
+        {
+            let record = self.player.record();
+            self.coming_year = Some((day, Later::start(move || Arc::new(record.sight_of(&present, day)))));
+        }
+        None
+    }
+
     /// Lays the views anew when the month, the choice or the height of the eye has changed.
     pub fn lay(&mut self, clock: f64, high_points: f32) {
         let Some(sight) = self.sight.clone() else { return };
@@ -389,7 +442,8 @@ impl Running {
         let metres_a_point = 2.0 * self.camera.now.far * f64::from((FIELD / 2.0).tan()) / f64::from(high_points.max(1.0));
         let near = (metres_a_point.max(1e-3).ln() * 4.0).round() as i32;
         let other = self.read.as_ref().and_then(|r| r.other.clone());
-        let of = [Arc::as_ptr(&sight) as usize, other.as_ref().map_or(0, |o| Arc::as_ptr(&o.sight) as usize)];
+        let there = self.year_beyond();
+        let of = [Arc::as_ptr(&sight) as usize, there.as_ref().or(other.as_ref().map(|o| &o.sight)).map_or(0, |s| Arc::as_ptr(s) as usize)];
         let key = (of, near, self.views.clone(), self.beside, (self.parted * 500.0) as i32);
         if self.laid.as_ref() == Some(&key) { return; }
         let only_time = self.laid.as_ref().is_some_and(|l| l.2 == key.2 && l.3 == key.3 && l.4 == key.4);
@@ -428,7 +482,7 @@ impl Running {
                     .map(|chosen| {
                         let here = (&*sight, &*record);
                         match (beside, beyond) {
-                            (Beside::Year(day), _) => Asked { chosen, sight: here.0, record: here.1, other: beyond, day, metres_a_point },
+                            (Beside::Year(day), _) => Asked { chosen, sight: there.as_deref().unwrap_or(here.0), record: here.1, other: beyond, day, metres_a_point },
                             // Over there this history is the other one.
                             (Beside::History, Some((s, r))) => {
                                 let day = if s.day - sight.day > 31 { sight.day } else { s.day };
@@ -463,7 +517,9 @@ impl Running {
         if still { return; }
         if let Some((.., true)) = self.marked.take() { self.layers.pop(); }
         let (Some(thing), Some(sight)) = (chosen, self.sight.clone()) else { return };
-        let rings: Vec<(Ring, scene::Colour)> = scene::outline(&sight, thing).into_iter().map(|r| (r, inks::orange())).collect();
+        // A road is marked from town to town, as its card tells of it.
+        let all = match thing { Link(l) => pages::card_way::marked(&sight, l).into_iter().map(Link).collect(), other => vec![other] };
+        let rings: Vec<(Ring, scene::Colour)> = all.into_iter().flat_map(|t| scene::outline(&sight, t)).map(|r| (r, inks::orange())).collect();
         let any = !rings.is_empty();
         if any { self.layers.push(Layer::Borders { rings }); }
         self.marked = Some((sight, thing, any));

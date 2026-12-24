@@ -232,6 +232,11 @@ impl Patches {
         (lo[0] < hi[0]).then(|| (lo, (hi[0] - lo[0]).max(hi[1] - lo[1])))
     }
 
+    /// Where the lowest of all this land lies, measured from the eye.
+    pub fn lowest(&self, view: &View) -> f32 {
+        self.shown().map(|o| o.patch.tall_m[0]).fold(0.0, f32::min) * view.hills - view.stands.y as f32
+    }
+
     /// Everything on the card that belongs to somebody: which piece, and where it stands.
     pub fn owned_by(&self, of: Of) -> Vec<(u32, u32)> {
         let mut out = Vec::new();

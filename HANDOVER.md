@@ -45,23 +45,23 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households and a start in a later year. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 08:00 |
+| Piece | Copy | Branch | State at 09:45 |
 |---|---|---|---|
-| goods on credit | `.../copies/on-credit` | `piece/on-credit` | builder |
+| ice, ditches and won ground | `.../copies/water-rest` | `piece/water-rest` | builder |
 | why the country leaves its plan | `.../copies/leaves-its-plan` | `piece/leaves-its-plan` | builder |
 | towns that stay few | `.../copies/few-markets` | `piece/few-markets` | builder |
-| the past told truly | `.../copies/told-truly` | `piece/told-truly` | builder |
+| ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
+| no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
-| speed | `.../copies/quick` | `piece/quick` | second reader |
 
-**Release 0.11.0** was made ready by a session of its own (branch `release/0.11.0`, commit `5086d8c`, merged
-into `main`). It asks Stella before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old
-game; if she says yes that commit is pushed and tagged `v0.11.0`. Rewrite no commit that is in it.
+**Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. Nothing after it
+has been pushed: every push still needs Stella's word. A 0.12 to be packed on her disk is meant to follow once
+the hunger of founded towns is mended.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `leaves_its_plan`, `schooling`, `few_markets`, `told_truly`,
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_masters` after `leaves_its_plan`, `schooling`, `few_markets`, `told_truly`,
 `every_need`, `water_rest`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.

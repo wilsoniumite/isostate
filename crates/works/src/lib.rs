@@ -18,6 +18,7 @@
 //!   `machine`: what takes work from hands. `taking`: when a works comes to a new way, and who in
 //!   a town goes by what. `road`: from the gate to the town and back.
 //!   `water`: mills that share a river.
+//!   `trust`: goods let go and had before they are paid for.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
@@ -75,6 +76,7 @@ mod road;
 mod roofs;
 mod sums;
 mod taking;
+mod trust;
 mod usual;
 mod water;
 mod week;
@@ -137,6 +139,8 @@ pub struct Works {
     pub(crate) streams: std::collections::BTreeMap<TownId, Vec<ReachId>>,
     /// Who goes by what in each town, looked at once a month, and the day of that.
     pub(crate) uses: Table<TownId, (Day, Vec<board::UseLine>)>,
+    /// What works ended of, by year, the small ones and the others: how many works, and how many shops in them.
+    pub(crate) ends: std::collections::BTreeMap<(i32, bool, Word), [u32; 2]>,
     /// Works by town, and what was ever dug where. Made again every morning.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
@@ -174,6 +178,60 @@ impl Works {
                 format!("PAYS: {} of size {:.3}, {:.1} a year at {:.3} for {:.3}, bill {:.0}, back {:.3}, after {:.0} months, {:.0} hands{}", look.facts.builds[p.build].name, p.size, p.makes, p.price_left, p.each, p.outlay(), p.back, p.months, p.hands, if steps.is_empty() { String::new() } else { format!(", and {}", steps.join(", ")) })
             });
             out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
+        }
+        out
+    }
+
+    /// How works stand today and what ended them until now, in plain lines: for `iso-run run --works`. Those are idle that did
+    /// less than a tenth of what they could.
+    pub fn how_they_stand(&self, look: &Look) -> Vec<String> {
+        let mut out = Vec::new();
+        for small in [true, false] {
+            let there: Vec<&Workplace> = self.works.rows().iter().filter(|w| w.small == small && w.stands() && !w.is_cold() && w.lines.iter().any(|l| l.count > 0)).collect();
+            let idle: Vec<&&Workplace> = there.iter().filter(|w| w.busy(look.facts) < 0.1).collect();
+            let of = |f: &dyn Fn(&Workplace) -> bool| idle.iter().filter(|w| f(w)).count();
+            let no_goods = |w: &Workplace| w.lines.iter().any(|l| l.cold.is_none() && l.fed < 0.1);
+            let no_coin = |w: &Workplace| w.free(look) < w.keeps(look) * 0.25;
+            let no_pay = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).all(|l| l.poor > 8);
+            let no_buyers = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).all(|l| l.wished < 0.1 * l.most(look.facts));
+            out.push(format!(
+                "{}: {} works with {} shops at work, {} of them idle; of those {} without goods to work up, {} with less than a quarter of their coin ({} with neither), {} that a run has not paid, {} that hardly want to make any",
+                if small { "Small" } else { "With ground of their own" }, there.len(), there.iter().map(|w| w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>()).sum::<u32>(),
+                idle.len(), of(&no_goods), of(&no_coin), of(&|w| no_goods(w) && no_coin(w)), of(&no_pay), of(&no_buyers)
+            ));
+            let sum = |f: &dyn Fn(&Workplace) -> f64| there.iter().map(|w| f(w)).sum::<f64>();
+            out.push(format!(
+                "   they have {:.0} in coin and {:.0} in stock, owe {:.0} for goods and are owed {:.0}, borrowed {:.0}; sold for {:.0} in the last year",
+                sum(&|w| w.free(look)), sum(&|w| w.tab.stock), sum(&|w| w.tab.owes), sum(&|w| w.tab.owed), sum(&|w| w.loans.iter().map(|d| market_day::owed(look, *d)).sum()), sum(&|w| w.accounts.year.sales)
+            ));
+            let mut lack: Vec<(usize, &str)> = Vec::new();
+            for g in idle.iter().filter_map(|w| w.lacks) {
+                let name = look.facts.goods[g].name.as_str();
+                match lack.iter_mut().find(|l| l.1 == name) { Some(l) => l.0 += 1, None => lack.push((1, name)) }
+            }
+            lack.sort_by(|a, b| b.cmp(a));
+            for w in &idle {
+                let l = w.lines.iter().filter(|l| l.cold.is_none()).max_by(|a, b| a.paid.total_cmp(&b.paid));
+                let Some(l) = l else { continue };
+                let good = l.main(look.facts);
+                let line = &look.board.wares[(w.town, look.facts.find.good_ware[good])];
+                let s = w.shelf(good).map(|s| &w.shelves[s]);
+                let p = |x: Option<Price>| x.map_or(0.0, Price::to_f64);
+                let lies = w.store.map_or(0.0, |st| look.books.has(st, good).to_f64());
+                out.push(format!(
+                    "   {:<18} {:>2} x{:<3} wishes {:.3} of {:.3}, fed {:.2} able {:.2} poor {:>2}; brings {:.3} of {:.3}, coin {:.1} of {:.1}, bound {:.1}; price {:.4} seen {:.4} his {:.4} each {:.4} full {:.4}; town sells {:.3} and lacks {:.3}, his flow {:.3}, has {:.3}, lacks {}; a month {:.2} worth {:.1} lets {:.1}",
+                    look.facts.goods[good].name, w.town.0, l.count, l.wished, l.most(look.facts), l.fed, l.able, l.poor, sums::brings_now(l, w, look), l.sum.gross, w.free(look), w.keeps(look), w.tab.bound(),
+                    p(line.price), p(line.seen().slow), s.map_or(0.0, |s| s.tag.to_f64()), l.sum.each, l.sum.full, line.sold.to_f64(), line.lacking().to_f64(), s.map_or(0.0, |s| s.flow), lies,
+                    w.lacks.map_or("-", |g| look.facts.goods[g].name.as_str()), w.tab.line.a_month.to_f64(), w.tab.line.worth.to_f64(), w.tab.line.lets.to_f64()
+                ));
+            }
+            if !lack.is_empty() { out.push(format!("   the idle lack: {}", lack.iter().take(14).map(|(n, g)| format!("{g} {n}")).collect::<Vec<_>>().join(", "))); }
+        }
+        let mut year = None;
+        for ((y, small, why), [works, shops]) in &self.ends {
+            if year != Some(*y) { out.push(format!("Ended in {y}")); }
+            year = Some(*y);
+            out.push(format!("   {:<34} {:<6} {works:>4} works, {shops:>5} shops", why.0, if *small { "small" } else { "large" }));
         }
         out
     }
@@ -282,6 +340,7 @@ impl Works {
                 road::see_to(w, look);
                 week::other_days(w, look);
             }
+            if (w.key.0 % 7) as u8 == today || w.tab.line.days == 0 { trust::week(id, w, look, tray); }
             if w.lines.iter().any(|l| l.day == today) { month::still_here(id, w, look); }
             let mut fresh: Vec<(GoodId, f64)> = Vec::new();
             for n in 0..w.lines.len() {
@@ -318,6 +377,9 @@ impl Part for Works {
 
     fn engage(&mut self, look: &Look, _opening: &board::Opening, tray: &mut Tray) {
         for (id, w) in self.works.iter() { market_day::keeps(id, w, look, tray); }
+        for (id, w) in self.works.iter() { market_day::trades(id, w, look, tray); }
+        // In an old country nobody remembers when most shops began.
+        for w in self.works.rows_mut() { w.tab.line.since = cost::stood_since(look, w.key); }
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {

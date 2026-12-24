@@ -5,6 +5,10 @@
 //! books that know nothing of one another, so they are written at the same time, each by
 //! one hand, since what one entry leaves is what the next one finds.
 //!
+//! Of the entries on coin and goods two thirds are runs, and a run touches one store. Those in stores
+//! in which nothing but runs happens today are written first, all stores at once ([`runs_first`]):
+//! nobody can tell whether that was before or after what others did in other stores.
+//!
 //! While the books of coin and goods are written, note is taken of what moved: who was
 //! paid by whom and why, and what was made, used and sent where. Everything on the screen
 //! about flows comes from these notes and from the trades of the markets.
@@ -15,28 +19,35 @@ use crate::paid::{Crowd, Passed, key_of};
 use crate::wares::{Figures, Flow};
 use base::*;
 use board::{Board, Call, Done, Received, Tray, Who};
-use books::{BookAct, BookDone, Books, Terms, Why};
+use books::{Batch, BookAct, BookDone, Books, Terms, Why};
 use land::{GroundAct, GroundDone, Land, Refused};
 use rayon::prelude::*;
+use std::borrow::Cow;
 use ways::WayAct;
 
 /// Whose turn it is, and where on which tray their wish lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Turn { luck: u64, tray: u32, at: u32 }
 
-fn in_turn<A>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], chance: Chance, board: &Board, turns: &mut Vec<Turn>) {
+fn in_turn<A: Sync>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], chance: Chance, board: &Board, turns: &mut Vec<Turn>) {
+    const AT_ONCE: usize = 2048;
     turns.clear();
     for (n, tray) in trays.iter().enumerate() {
-        // Most ask for several things in a row, and draw once for all of them.
-        let mut last: Option<(Party, u64)> = None;
-        for (at, (who, ..)) in list(tray).iter().enumerate() {
-            let luck = match last {
-                Some((before, luck)) if before == *who => luck,
-                _ => chance.who(key_of(board, *who)).draw(),
+        let some = |(k, some): (usize, &[(Party, u32, A)])| {
+            // Most ask for several things in a row, and draw once for all of them.
+            let mut last: Option<(Party, u64)> = None;
+            let one = |(i, (who, ..)): (usize, &(Party, u32, A))| {
+                let luck = match last {
+                    Some((before, luck)) if before == *who => luck,
+                    _ => chance.who(key_of(board, *who)).draw(),
+                };
+                last = Some((*who, luck));
+                Turn { luck, tray: n as u32, at: (k * AT_ONCE + i) as u32 }
             };
-            last = Some((*who, luck));
-            turns.push(Turn { luck, tray: n as u32, at: at as u32 });
-        }
+            some.iter().enumerate().map(one).collect::<Vec<Turn>>()
+        };
+        let list = list(tray);
+        if list.len() <= AT_ONCE { turns.extend(some((0, list))); } else { turns.par_extend(list.par_chunks(AT_ONCE).enumerate().flat_map_iter(some)); }
     }
     turns.par_sort_unstable();
 }
@@ -45,6 +56,66 @@ fn in_turn<A>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], chance
 fn lift<A>(lists: &mut [&mut Vec<(Party, u32, A)>], turn: &Turn, empty: A) -> (Party, u32, A) {
     let (who, tag, act) = &mut lists[turn.tray as usize][turn.at as usize];
     (*who, *tag, std::mem::replace(act, empty))
+}
+
+/// Beside a sheaf of runs: what was made and used in which town, and where scrap lies now.
+#[derive(Default)]
+struct Slips { flows: Vec<(TownId, GoodId, Flow, i64)>, heaps: Vec<(TownId, GoodId, StoreId)> }
+
+/// Carries out the runs in all stores that see nothing else today. For each turn the answer, or None
+/// for whatever is still to be done in its turn.
+fn runs_first(books: &mut Books, figures: &mut Figures, heaps: &mut crate::leavings::Heaps, board: &Board, turns: &[Turn], lists: &[&mut Vec<(Party, u32, BookAct)>]) -> Vec<Option<BookDone>> {
+    const AT_ONCE: usize = 1024;
+    let act = |n: u32| { let t = &turns[n as usize]; &lists[t.tray as usize][t.at as usize].2 };
+    // Stores that see something else: goods go in or out, or they get another owner or come to
+    // another town.
+    #[derive(Default)]
+    struct Found { runs: Vec<(StoreId, u32)>, stores: Vec<StoreId>, parties: Vec<Party> }
+    let found: Vec<Found> = turns
+        .par_chunks(AT_ONCE)
+        .enumerate()
+        .map(|(k, some)| {
+            let mut f = Found::default();
+            for n in (0..some.len()).map(|i| (k * AT_ONCE + i) as u32) {
+                match act(n) {
+                    BookAct::Run { store, .. } => f.runs.push((*store, n)),
+                    BookAct::Move { from, to, .. } => f.stores.extend([*from, *to]),
+                    BookAct::PassOn { from, to, .. } => f.parties.extend([*from, *to]),
+                    BookAct::Close { owner } | BookAct::Rehome { owner, .. } => f.parties.push(*owner),
+                    _ => {}
+                }
+            }
+            f
+        })
+        .collect();
+    let mut busy = vec![false; books.rows()[1]];
+    for f in &found {
+        let theirs = f.parties.iter().flat_map(|p| books.stores_of(*p));
+        for s in f.stores.iter().copied().chain(theirs) { if let Some(b) = busy.get_mut(s.index()) { *b = true; } }
+    }
+    let by_itself = |r: &(StoreId, u32)| !busy.get(r.0.index()).is_none_or(|b| *b) && books.get_store(r.0).is_some_and(|s| !s.closed);
+    let mut runs: Vec<(StoreId, u32)> = found.par_iter().flat_map_iter(|f| f.runs.iter().copied()).filter(by_itself).collect();
+    runs.par_sort_unstable();
+
+    let what = |n: u32, id: StoreId, store: &books::Store, slips: &mut Slips| {
+        let BookAct::Run { takes, gives, why, .. } = act(n) else { return Batch { takes: &[], gives: Cow::Borrowed(&[]) } };
+        let more = crate::leavings::beside(board, id, store, takes, gives, *why, &mut slips.heaps);
+        Batch { takes, gives: more.map_or(Cow::Borrowed(gives.as_slice()), Cow::Owned) }
+    };
+    let saw = |store: &books::Store, batch: &Batch, share: f64, slips: &mut Slips| {
+        let much = |a: &Amount| (a.0.max(0) as f64 * share) as i64;
+        slips.flows.extend(batch.takes.iter().map(|(g, a)| (store.town, *g, Flow::Used, much(a))));
+        slips.flows.extend(batch.gives.iter().map(|(g, a)| (store.town, *g, Flow::Made, much(a))));
+    };
+    let (shares, slips) = books.run_together(&runs, what, saw);
+    for s in slips {
+        // Sums of whole numbers, and a list in its own order: it is the same whoever comes first.
+        for (town, good, flow, much) in s.flows { figures.flow(town, good, flow, much); }
+        heaps.extend(s.heaps);
+    }
+    let mut answers = vec![None; turns.len()];
+    for ((_, n), share) in runs.iter().zip(shares) { answers[*n as usize] = Some(share.map_or(BookDone::Refused, BookDone::Ran)); }
+    answers
 }
 
 impl World {
@@ -66,6 +137,13 @@ impl World {
             grounds.push(&mut t.ground);
             roads.push(&mut t.ways);
         }
+        // Whoever listens wants to hear everything in the order of the day.
+        let early = if self.bench.ear.is_none() {
+            let _step = watch!("carrying out/runs in many stores");
+            runs_first(&mut self.books, &mut self.figures, &mut self.heaps, &self.board, book, &books)
+        } else {
+            Vec::new()
+        };
         let mut clerk = Clerk {
             books: &mut self.books,
             figures: &mut self.figures,
@@ -90,7 +168,12 @@ impl World {
                 let _step = watch!("carrying out/coin and goods");
                 let answers: Vec<(Party, u32, BookDone)> = book
                     .iter()
-                    .map(|turn| {
+                    .enumerate()
+                    .map(|(n, turn)| {
+                        if let Some(Some(done)) = early.get(n) {
+                            let (who, tag, _) = &books[turn.tray as usize][turn.at as usize];
+                            return (*who, *tag, done.clone());
+                        }
                         let (who, tag, act) = lift(&mut books, turn, nothing());
                         let copy = clerk.ear.filter(|e| e.to(who) || matches!(act, BookAct::Run { .. })).map(|_| act.clone());
                         let done = clerk.enter(who, act);
@@ -126,11 +209,11 @@ impl World {
         done.ground.extend(on_ground.0);
         done.calls.extend(on_ground.1);
         done.ways.extend(on_ways);
-        for t in trays {
+        trays.par_iter_mut().for_each(|t| {
             t.book.clear();
             t.ground.clear();
             t.ways.clear();
-        }
+        });
     }
 
     /// Enters among the notes what was paid this morning by itself.
@@ -258,7 +341,7 @@ impl Clerk<'_> {
                 Some(owner) => Watch::Mints { by: who, owner, purse: *purse },
                 None => Watch::Nothing,
             },
-            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::TakeOver { .. } | BookAct::WriteOff { .. } => Watch::Nothing,
+            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::TakeOver { .. } | BookAct::WriteOff { .. } | BookAct::HandOn { .. } | BookAct::PayWith { .. } | BookAct::GoesBack { .. } | BookAct::Anew { .. } => Watch::Nothing,
             // Notes for coin, and doors that open and shut: nobody is richer or poorer for it.
             BookAct::Paper { .. } | BookAct::Cash { .. } | BookAct::Shut { .. } | BookAct::Unshut { .. } | BookAct::WoundUp { .. } => Watch::Nothing,
         }

@@ -21,17 +21,18 @@ fn tools_of(c: &Ctx, t: Thing) -> Vec<&'static str> {
     match t {
         Thing::Town(id) if b.towns.get(id).is_some_and(|t| t.gone.is_none()) => vec!["rename", "coin", "goods", "people", "harvest", "teach", "unteach", "trade", "public", "way", "close"],
         Thing::Village(id) if b.villages.get(id).is_some_and(|v| v.stands()) => vec!["market", "rename"],
-        Thing::Tract(_) => vec!["town", "works", "mine", "public", "raise", "lower", "level", "smooth", "ore", "take_ore", "cover", "soil"],
+        Thing::Tract(_) => vec!["rename", "town", "works", "mine", "public", "raise", "lower", "level", "smooth", "ore", "take_ore", "cover", "soil"],
         Thing::Works(id) if b.works.get(id).is_some_and(|w| w.state != WorksState::Gone) => if is_shut(c, t) { vec!["rename", "open"] } else { vec!["rename", "close"] },
         Thing::Firm(id) if b.firms.get(id).is_some_and(|f| f.gone.is_none()) => vec!["rename", "coin", "close"],
         Thing::Link(_) if is_shut(c, t) => vec!["open"],
-        Thing::Link(id) if !c.sight.ways.is_natural(id) && c.sight.ways.links.get(id).is_some_and(|l| l.closed.is_none()) => vec!["close"],
-        Thing::Site(id) if c.sight.land.sites.get(id).is_some_and(|s| s.gone.is_none()) => vec!["close"],
-        Thing::Street(id) if c.sight.land.streets.get(id).is_some_and(|s| s.gone.is_none()) => vec!["close"],
-        Thing::Bank(id) if b.banks.get(id).is_some_and(|x| x.gone.is_none()) => vec!["coin", "close"],
+        Thing::Link(id) if !c.sight.ways.is_natural(id) && c.sight.ways.links.get(id).is_some_and(|l| l.closed.is_none()) => vec!["rename", "close"],
+        Thing::Site(id) if c.sight.land.sites.get(id).is_some_and(|s| s.gone.is_none()) => vec!["rename", "close"],
+        Thing::Reach(_) | Thing::Lake(_) | Thing::Region => vec!["rename"],
+        Thing::Street(id) if c.sight.land.streets.get(id).is_some_and(|s| s.gone.is_none()) => vec!["rename", "close"],
+        Thing::Bank(id) if b.banks.get(id).is_some_and(|x| x.gone.is_none()) => vec!["rename", "coin", "close"],
         Thing::Project(id) if b.projects.get(id).is_some_and(|p| matches!(p.state, board::ProjectState::Waiting | board::ProjectState::Rising | board::ProjectState::Stopped)) => vec!["close"],
-        Thing::Group(id) if b.groups.get(id).is_some_and(|g| g.gone.is_none()) => vec!["coin"],
-        Thing::Bed(_) => vec!["take_bed"],
+        Thing::Group(id) if b.groups.get(id).is_some_and(|g| g.gone.is_none()) => vec!["rename", "coin"],
+        Thing::Bed(_) => vec!["rename", "take_bed"],
         Thing::Good(_) => vec!["forbid"],
         Thing::Recipe(_) => vec!["forbid", "needs"],
         Thing::Idea(_) => vec!["teach_here", "hold", "year"],
@@ -151,8 +152,9 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
     let town = if let Thing::Town(id) = t.thing { Some(id) } else { None };
     let body_of = |kids: Vec<El<Act>>| El::Panel { pad: 8.0, kid: Box::new(column(7.0, kids)) };
     match t.what.as_str() {
+        // The name that would go: on a field that of the hill or the wood, and not "near Blackford".
         "rename" => body_of(vec![
-            El::Input { id: id("tool.text"), text: t.text.clone(), hint: c.thing(t.thing), act: |x| Act::Typed("tool.text".to_string(), x) },
+            El::Input { id: id("tool.text"), text: t.text.clone(), hint: t.thing.name_in(&c.sight.land).map_or_else(|| c.thing(t.thing), |old| c.names.lie(old)), act: |x| Act::Typed("tool.text".to_string(), x) },
             do_it(c, !t.text.trim().is_empty()),
         ]),
         "coin" => {

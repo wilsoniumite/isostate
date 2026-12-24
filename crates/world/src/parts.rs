@@ -28,6 +28,7 @@ macro_rules! steps {
         ]
     };
 }
+static OPEN: [Step; MANY] = steps!("laying out/parts opened");
 static ACT: [Step; MANY] = steps!("act");
 static HEAR: [Step; MANY] = steps!("hear");
 static POST: [Step; MANY] = steps!("night/post");
@@ -46,7 +47,8 @@ pub(crate) const STATE: usize = 7;
 pub(crate) const KNOWING: usize = 8;
 
 /// One part laid out for the first day, and what it asks for.
-fn laid<T>(open: impl FnOnce(&mut Tray) -> T) -> (T, Tray) {
+fn laid<T>(at: usize, open: impl FnOnce(&mut Tray) -> T) -> (T, Tray) {
+    let _step = OPEN[at].begin();
     let mut tray = Tray::new();
     let part = open(&mut tray);
     (part, tray)
@@ -74,17 +76,17 @@ impl Parts {
     /// Everybody as they stand when the old country is laid out, and a tray from each.
     pub(crate) fn open(look: &Look, opening: &Opening) -> (Parts, Vec<Tray>) {
         let ((people, works), ((fields, towns), (trade, building, banks, state, knowing))) = rayon::join(
-            || rayon::join(|| laid(|t| people::People::open(look, opening, t)), || laid(|t| works::Works::open(look, opening, t))),
+            || rayon::join(|| laid(PEOPLE, |t| people::People::open(look, opening, t)), || laid(WORKS, |t| works::Works::open(look, opening, t))),
             || {
                 rayon::join(
-                    || rayon::join(|| laid(|t| fields::Fields::open(look, opening, t)), || laid(|t| towns::Towns::open(look, opening, t))),
+                    || rayon::join(|| laid(FIELDS, |t| fields::Fields::open(look, opening, t)), || laid(TOWNS, |t| towns::Towns::open(look, opening, t))),
                     || {
                         (
-                            laid(|t| trade::Trade::open(look, opening, t)),
-                            laid(|t| building::Building::open(look, opening, t)),
-                            laid(|t| banks::Banks::open(look, opening, t)),
-                            laid(|t| state::State::open(look, opening, t)),
-                            laid(|t| knowing::Knowing::open(look, opening, t)),
+                            laid(TRADE, |t| trade::Trade::open(look, opening, t)),
+                            laid(BUILDING, |t| building::Building::open(look, opening, t)),
+                            laid(BANKS, |t| banks::Banks::open(look, opening, t)),
+                            laid(STATE, |t| state::State::open(look, opening, t)),
+                            laid(KNOWING, |t| knowing::Knowing::open(look, opening, t)),
                         )
                     },
                 )
@@ -107,17 +109,21 @@ impl Parts {
 
     /// All at once, each on a tray of its own. There have to be [`MANY`] trays.
     pub(crate) fn act(&mut self, look: &Look, trays: &mut [Tray]) {
-        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&ACT).with_max_len(1).for_each(|((part, tray), step)| {
+        let one = |((part, tray), step): ((&mut dyn Part, &mut Tray), &'static Step)| {
             let _step = step.begin();
             part.act(look, tray);
-        });
+        };
+        if base::watch::apart() { return self.each().into_iter().zip(trays.iter_mut()).zip(&ACT).for_each(one); }
+        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&ACT).with_max_len(1).for_each(one);
     }
 
     pub(crate) fn hear(&mut self, look: &Look, done: &Done, trays: &mut [Tray]) {
-        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&HEAR).with_max_len(1).for_each(|((part, tray), step)| {
+        let one = |((part, tray), step): ((&mut dyn Part, &mut Tray), &'static Step)| {
             let _step = step.begin();
             part.hear(look, done, tray);
-        });
+        };
+        if base::watch::apart() { return self.each().into_iter().zip(trays.iter_mut()).zip(&HEAR).for_each(one); }
+        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&HEAR).with_max_len(1).for_each(one);
     }
 
     /// Whom everybody has in his pay when an old country is laid out, and who goes out to work.

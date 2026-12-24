@@ -6,7 +6,7 @@
 
 use crate::beside::Ask;
 use crate::cellar::{Cellar, Told};
-use crate::{Game, History, HistoryId, Order, Standing};
+use crate::{Earlier, Game, History, HistoryId, Order, Standing};
 use base::*;
 use board::{Card, Thing};
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -68,6 +68,11 @@ pub(crate) struct Looking {
     pub sights: BTreeMap<HistoryId, Arc<Sight>>,
     /// The year that is being fetched from the disc, by its last day.
     pub fetching: Option<Day>,
+    /// What the region on show is told from.
+    pub earlier: Option<Earlier>,
+    /// The record of the history on show with months that were lived again, where it had let them go;
+    /// and the record it was made from.
+    pub record: Option<(HistoryId, Arc<Record>, Arc<Record>)>,
 }
 
 /// Who can answer for what is on show: the world of a history as it runs, or a kept one.
@@ -116,17 +121,22 @@ impl Bell {
     }
 }
 
-/// The threads that worlds do their sums on. The played history gets all but one of what
-/// the computer has, and that one is for the picture. A second, smaller lot is for the
+/// The threads that worlds do their sums on. The played history gets as many as are of use to it
+/// ([`MOST`]), and one is always left for the picture. A second, smaller lot is for the
 /// histories beside it, so that they never stand in its way.
 pub(crate) struct Hands { world: Option<ThreadPool>, spare: Option<ThreadPool> }
+
+/// No world gets quicker by more threads than this: a year of a whole region takes as long on 47 as on
+/// 16, and where others are at work on the computer a quarter longer (SPEED.md). What is over is for the
+/// picture and for the histories beside.
+const MOST: usize = 16;
 
 impl Hands {
     pub fn new() -> Hands {
         // As many as the computer has, or as RAYON_NUM_THREADS allows where others are at work too.
         let all = rayon::current_num_threads();
         let lot = |many: usize, name: &'static str| ThreadPoolBuilder::new().num_threads(many.max(1)).thread_name(move |i| format!("{name} {i}")).build().ok();
-        Hands { world: lot(all - 1, "world"), spare: lot(all / 4, "beside") }
+        Hands { world: lot((all - 1).min(MOST), "world"), spare: lot(all / 4, "beside") }
     }
     pub fn world<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R { on(&self.world, work) }
     pub fn spare<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R { on(&self.spare, work) }
@@ -148,6 +158,7 @@ impl Inside {
         let standing = Standing {
             day,
             looking_at: None,
+            earlier: None,
             playing: None,
             seconds_a_year: 0.0,
             busy: None,
@@ -253,7 +264,10 @@ impl Inside {
         let left: Vec<Arc<Sight>> = {
             let mut looking = lock(&self.looking);
             looking.day = day;
-            if day.is_none() { std::mem::take(&mut looking.sights).into_values().collect() } else { Vec::new() }
+            if day.is_none() {
+                (looking.earlier, looking.record) = (None, None);
+                std::mem::take(&mut looking.sights).into_values().collect()
+            } else { Vec::new() }
         };
         drop(left);
         if day.is_none() { self.cards_from(Source::Present(on_show)); }
@@ -311,6 +325,16 @@ impl Inside {
     pub(crate) fn cards_from(&self, source: Source) {
         let mut cards = lock(&self.cards);
         if cards.source != source { *cards = Cards { source, turn: cards.turn + 1, ..Cards::default() }; }
+    }
+
+    /// The same, where the new one knows better what the old one said nearly right: the old cards
+    /// stand until the new ones are there, and nothing on the page jumps.
+    pub(crate) fn cards_better_from(&self, source: Source) {
+        let mut cards = lock(&self.cards);
+        if cards.source == source { return; }
+        cards.source = source;
+        cards.wanted.clear();
+        cards.next();
     }
 
     /// Answers what has been asked, if this world is the one to ask.
