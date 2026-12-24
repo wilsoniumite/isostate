@@ -883,6 +883,23 @@ fn a_law_needs_somebody() -> Result<String, String> {
     }
     if with < setup.facts.laws.len() / 2 { return Err(format!("only {with} questions of law have a sum; none have {}", without.join(", "))); }
 
+    // A government that would need a million clerks is none, and its laws on taxes go with it. When ten are enough again the
+    // towns put together what they cost, and there is one.
+    let clerks = |world: &mut World, many: f64| {
+        let day = world.today() + 1;
+        world.day(&[Edit { day, what: EditWhat::Given { key: "state::given::LEAST_CLERKS".to_string(), value: many }, off: false }]).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()))
+    };
+    clerks(&mut world, 1.0e6)?;
+    live(&mut world, 35, &setup)?;
+    if world.board().treasury.seat.is_some() || world.board().effects.to(None, "law.tax.sales", None).is_some() { return Err("the government cannot pay its clerks, and stands all the same".to_string()); }
+    clerks(&mut world, 10.0)?;
+    let mut again = None;
+    for month in 1..=6 {
+        live(&mut world, 30, &setup)?;
+        if world.board().treasury.seat.is_some() { again = Some(month); break; }
+    }
+    let again = again.ok_or("the towns could pay ten clerks, and there is no government")?;
+
     let setup = common()?.starting(Start::NewLand);
     let mut new = begun(&setup)?;
     live(&mut new, 45, &setup)?;
@@ -891,7 +908,7 @@ fn a_law_needs_somebody() -> Result<String, String> {
     let settled = new.board().towns_alive().next().map(|t| t.0).ok_or("nobody lives on new land")?;
     if says(&new, settled) < 0.5 { return Err("on new land only those learn a trade whom its members admit".to_string()); }
     if cost_interest(&new).is_some() { return Err("on new land the law caps interest, and there is no judge".to_string()); }
-    Ok(format!("without constables nobody heeds it after {gone} months, with them everybody after {back}; {with} questions have a sum, and none yet {}", without.join(", ")))
+    Ok(format!("without constables nobody heeds it after {gone} months, with them everybody after {back}; a government that ended was there again after {again}; {with} questions have a sum, and none yet {}", without.join(", ")))
 }
 fn cost_interest(w: &World) -> Option<f64> { w.board().effects.to(None, "law.interest_most", None).filter(|m| *m > 0.0) }
 

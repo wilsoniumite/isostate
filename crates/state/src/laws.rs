@@ -194,8 +194,8 @@ impl Book {
             let line = self.lines.get(id);
             let effects: &'a [Effect] = match (instead, law.upheld_by) {
                 (Some((l, a)), _) if l == id => law.answers.get(a).map_or(&[], |a| &a.effects),
-                // Paid for by nobody.
-                (_, None) if self.nobody => &[],
+                // Paid for by nobody. Whoever asks what another answer would come to means one that is paid for.
+                (None, None) if self.nobody => &[],
                 (_, Some(_)) if line.is_some_and(|l| l.loose) => &law.without,
                 _ => law.answers.get(line.map_or(0, |l| l.answer as usize)).map_or(&[], |a| &a.effects),
             };
