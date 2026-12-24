@@ -73,9 +73,7 @@ fn all_stops(w: &Workplace, lost: &[f64], outlay: f64) -> f64 {
 /// Thinks over all of it, when its plants or its sums have changed: what a week without each thing would cost, how
 /// many weeks of its outlay stay in the purse, and what a pound more would save it, if it has not enough for all.
 /// The week that comes is paid for and worked up whatever happens, so its coin and its stuff are there beside that.
-/// Whoever is only being laid out and has no purse yet will have all that it would keep.
 pub fn reckon(w: &mut Workplace, look: &Look) {
-    if w.purse.is_none() { w.tight = 0.0; }
     // Where the next cart is told of the day before it is needed, less lies there for the same luck.
     w.by_plan = look.board.effects.times(Some(w.town), "stores.weeks", None);
     let loses: Vec<f64> = w.lines.iter().map(|l| if l.cold.is_none() { lost(w, l, look) } else { 0.0 }).collect();
@@ -91,9 +89,9 @@ pub fn reckon(w: &mut Workplace, look: &Look) {
         if need <= 0.0 || s.usual <= 0.0 || quick(&look.facts.goods[s.good]) { continue; }
         let how = stands(w, n, s.usual, look);
         needs.push(Need { lacks: how.lacks, hurt: how.hurt, wastes: how.costs.wastes, a_week: need * s.usual });
-        lies += w.store.map_or_else(|| how.weeks(1.0) * need, |store| (look.books.has(store, s.good).to_f64() - need).max(0.0)) * s.usual;
+        lies += (w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64()) - need).max(0.0) * s.usual;
     }
-    let (tight, coin) = divides(look.givens, &needs, w.mind.patience.max(0.0), w.purse.map_or(f64::INFINITY, |_| w.spare(look) - outlay), lies);
+    let (tight, coin) = divides(look.givens, &needs, w.mind.patience.max(0.0), w.spare(look) - outlay, lies);
     (w.tight, w.purse_weeks) = (tight, 1.0 + coin / outlay);
 }
 
@@ -113,7 +111,10 @@ pub fn paid_for(w: &mut Workplace, look: &Look) {
     let outlay = w.outlay().max(w.wages());
     if outlay <= 0.0 || w.purse.is_none() { return; }
     let had = w.spare(look) / outlay;
+    let first = w.broke == Default::default();
     w.broke.week(look.givens, look.day, look.given(&REMEMBERS), had, 1.0);
+    // It had no purse when it was laid out, and thought over what it keeps before there was any coin.
+    if first { reckon(w, look); }
 }
 
 /// What it keeps of everything, for `iso-run stores` ([`Lacks::told`]).
