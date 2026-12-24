@@ -602,7 +602,8 @@ fn stock_up(look: &Look, lay: &Lay, tf: &mut TownFarm) {
     let Some(store) = tf.store else { return };
     for (h, herd) in lay.herds.iter().enumerate() {
         let lacks = tf.short[h] * (1.0 - tf.breed[h].sells) - tf.pens[h];
-        if lacks < 1.0 { continue; }
+        // While most of them sell their own the few who would buy have them from their neighbours.
+        if lacks < 1.0 || !tf.breed[h].buys() { continue; }
         let price = tf.price(herd.good);
         // No more than one is worth to breed from, by the same sum by which the neighbours sell or keep theirs.
         let worth = (tf.breed[h].worth as f64).min(price * DEARLY as f64);

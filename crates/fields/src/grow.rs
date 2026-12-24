@@ -52,6 +52,9 @@ pub struct Side {
     /// new flock today.
     pub heads: Vec<f32>,
     pub off: Vec<f32>,
+    /// Of those that grew up, what is for sale and not for the neighbours; and beasts of work that are past it.
+    pub sale: Vec<f32>,
+    pub aged: Vec<f32>,
     pub short: Vec<f32>,
     pub placed: Vec<f32>,
     /// Of those, the young that were killed in their first weeks today.
@@ -77,7 +80,7 @@ impl TownDay {
     fn of(town: u32, lay: &Lay) -> Self {
         let herds = || vec![0.0; lay.herds.len()];
         let crops = || vec![0.0; lay.crops.len()];
-        let side = || Side { reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), calves: herds(), seed: crops(), sows: crops(), ..Side::default() };
+        let side = || Side { reaped: crops(), ripe: crops(), heads: herds(), off: herds(), sale: herds(), aged: herds(), short: herds(), placed: herds(), calves: herds(), seed: crops(), sows: crops(), ..Side::default() };
         Self { town, sides: [side(), side()] }
     }
     /// `own` is the families' part of it, in hours of a great farm; `more` how many it takes them.
@@ -101,6 +104,8 @@ impl Side {
         sum(&mut self.ripe, &o.ripe);
         sum(&mut self.heads, &o.heads);
         sum(&mut self.off, &o.off);
+        sum(&mut self.sale, &o.sale);
+        sum(&mut self.aged, &o.aged);
         sum(&mut self.short, &o.short);
         sum(&mut self.placed, &o.placed);
         sum(&mut self.calves, &o.calves);
@@ -616,17 +621,25 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
         let pays = if k.shed { pays } else { pays.min(tf.winters.carries) };
         let want = if !k.shed && pays < 1.0 { h.want * pays } else if pays < 1.0 { (h.want * pays).max(h.want.min(falls / (k.eats * (1.0 - k.grass)).max(1e-3))) } else { h.want };
         let lacks = (want - h.heads).max(0.0);
-        // While there is grass for more he keeps his young, as far as they are worth more to breed from than they bring.
+        // Of the young that are not needed in the place of the old ones some are for sale, though there were grass for them here or next door. What
+        // the farmers would like to have beside them is no measure for that: they had grass for ten times as many horses, so of forty foals a year not one was sold.
         let sells = tf.breed.get(kind).map_or(0.0, |b| b.sells);
-        let keep = (born - old).min(lacks / 45.0).max(0.0) * (1.0 - sells);
+        let young = (born - old).max(0.0);
+        let sale = young * sells;
+        // The others he keeps while he has grass for more.
+        let keep = (young - sale).min(lacks / 45.0);
         let restock = |of: &[f32]| of.get(kind).copied().unwrap_or(0.0);
         let [ours, theirs] = [restock(&tf.restock) * (1.0 - cows), restock(&tf.small.restock) * cows];
         let bought = lacks * (ours + theirs);
         // A farmer who wants fewer lets them go over some months and not on one day, and
         // over some weeks where they eat more than they are worth.
         let spare = (h.heads - want).max(0.0) / if pays < 1.0 { r.killed_off } else { 120.0 };
-        let off = old + (born - old - keep).max(0.0) + spare + unfed;
-        h.heads = (h.heads + born - lost - off.min(h.heads + born) + bought).max(0.0);
+        // An old cow goes to the butcher from any market. Nobody breeds from an old horse again, nor puts it before a cart.
+        let aged = if lay.draws[kind] { old } else { 0.0 };
+        let off = old - aged + young - sale - keep + spare + unfed;
+        h.heads = (h.heads + born - lost - (off + sale + aged).min(h.heads + born) + bought).max(0.0);
+        sum.part(cows, sale, |x| &mut x.sale[kind]);
+        sum.part(cows, aged, |x| &mut x.aged[kind]);
         sum.part(cows, h.heads, |x| &mut x.heads[kind]);
         sum.part(cows, off, |x| &mut x.off[kind]);
         sum.part(cows, lacks, |x| &mut x.short[kind]);

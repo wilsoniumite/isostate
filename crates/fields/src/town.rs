@@ -610,15 +610,14 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.short[h] = d.short[h];
         // A heifer off the hill makes a cow: what one kind of herd parts with can go to another.
         for o in (0..lay.herds.len()).filter(|o| *o != h && lay.herds[*o].good == herd.good) {
-            let takes = (d.short[h] * (1.0 - tf.breed[h].sells) - tf.pens[h]).min(tf.pens[o] - d.short[o] * (1.0 - tf.breed[o].sells)).max(0.0);
+            let takes = (d.short[h] - tf.pens[h]).min(tf.pens[o] - d.short[o]).max(0.0);
             tf.pens[o] -= takes;
             tf.pens[h] += takes;
         }
-        // Of those who have grass for more some sell their young all the same, for nobody gives as much for one to breed from as the
-        // market does. The others make up new flocks from what their neighbours part with, and buy where that is not enough.
-        let short = d.short[h] * (1.0 - tf.breed[h].sells);
-        let lacks = short - tf.pens[h];
-        if lacks > 0.0 {
+        // Whoever has grass for more makes up new flocks from what his neighbours part with, and buys where that is not enough: as long as one
+        // is worth more to breed from than it costs.
+        let lacks = d.short[h] - tf.pens[h];
+        if lacks > 0.0 && tf.breed[h].buys() {
             // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
             // the grass the next morning, to be a mare, while the team was sent for again at any price.
             let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize];
@@ -626,9 +625,10 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             eaten.add(good, takes);
             tf.pens[h] += takes;
         }
-        tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(short) / d.short[h] * 0.1 } else { 0.0 };
-        let sold = (tf.pens[h] - short).max(0.0) * 0.2;
+        tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(d.short[h]) / d.short[h] * 0.1 } else { 0.0 };
+        let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
         tf.pens[h] -= sold;
+        let sold = sold + d.sale[h];
         // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]).
         let mut sold = sold * tf.meat[h];
         for y in tf.yokes.iter_mut().filter(|y| y.from == herd.good) {
@@ -638,7 +638,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             y.learns += led;
         }
         comes[herd.good as usize] += sold * tf.on_foot[h];
-        let killed = sold * (1.0 - tf.on_foot[h]);
+        let killed = sold * (1.0 - tf.on_foot[h]) + d.aged[h];
         if killed > 0.0 {
             work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
             for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }

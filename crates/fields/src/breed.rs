@@ -34,6 +34,11 @@ pub struct Breed {
     pub sells: f32,
 }
 
+impl Breed {
+    /// Is one worth more to breed from than it costs at the market, for more farmers than not?
+    pub fn buys(&self) -> bool { self.sells < 0.5 }
+}
+
 /// Once a week. `winter` is the part of the year without grass where most beasts stand, and `hay` what the herds would give for a
 /// dry tonne of hay.
 pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64, hay: f64) {
