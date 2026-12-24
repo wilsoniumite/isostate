@@ -21,6 +21,10 @@ kit  drawn  scene  draw   pieces / how they look / what stands where / the graph
 ui  views  screens  sound  app
 ```
 
+**`isolated-state-design/00-the-systems.md` lists what the game is made of.** Whatever you build belongs to a
+line of it. If you need a system, a memory or a judgement that has no line there, say so in your report
+before you build one of your own.
+
 **`TREATIES.md` settles what falls between two parts.** Read it after the doors. Where it and
 some code disagree, it is right.
 
