@@ -427,6 +427,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(Block::Shares { term: Word::new("people.card.children"), parts: learning });
     }
     blocks.push(number("people.card.school_to", g.school_to as f64, Unit::Years));
+    roofs(ctx, g, &mut blocks);
 
     let mut kin: Vec<(TownId, f64)> = town.kin.clone();
     kin.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -440,6 +441,21 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks.extend(cost::card_on_trust(&ctx.look, g.party()));
     blocks.push(Block::Story);
     blocks
+}
+
+/// Whose roof is over them: rooms of their own on the farm and in the street, those they rent, whoever has to
+/// lodge or has nothing, and the house that they are putting up.
+fn roofs(ctx: &Ctx, g: &Group, blocks: &mut Vec<Block>) {
+    let r = &g.roofs;
+    blocks.push(Block::Heading(Word::new("people.card.roofs")));
+    let parts = [("people.card.rooms.farm", r.farm[0]), ("people.card.rooms.street", r.street[0]), ("people.card.rooms.rented", (g.rooms - r.rooms()).max(0.0))];
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.rooms"), value: Value::Number(g.rooms.round() as f64, Unit::Count), parts: parts.into_iter().filter(|p| p.1 >= 0.5).map(|p| (Word::new(p.0), p.1.round() as f64)).collect(), measure: None }));
+    if r.lodged >= 1.0 { blocks.push(number("people.card.lodged", r.lodged.round() as f64, Unit::Count)); }
+    if let Some(since) = r.since { blocks.push(Block::Fact(Fact { term: Word::new("people.card.roofless"), value: Value::Said(Said::new("people.card.roofless.since").with(Arg::Number(r.out.round() as f64, Unit::Count)).with(Arg::Day(since))), parts: Vec::new(), measure: None })); }
+    if let Some(build) = r.builds {
+        let hours = ctx.look.board.cabins.get(g.kind.town).and_then(|c| c.iter().find(|c| c.build == build)).map_or(0.0, |c| c.hours);
+        blocks.push(Block::Fact(Fact { term: Word::new("people.card.builds"), value: Value::Said(Said::new("people.card.builds.what").with(Arg::Build(build)).with(Arg::Number(r.raises.round() as f64, Unit::Count)).with(Arg::Number(hours.round() as f64, Unit::Count))), parts: Vec::new(), measure: None }));
+    }
 }
 
 /// Coin laid out for each want, by the goods that it goes for: the most of them by name, and the rest
