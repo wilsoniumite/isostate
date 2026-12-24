@@ -157,7 +157,10 @@ impl House {
         // What this house sells here in a week. An empty shelf does not say how much would
         // have been sold, so then its share of those who went without is added.
         if s.sells > 0.0 || s.sold > 0.0 {
-            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0);
+            // And whoever sold all that he put out has not seen that he would sell no more, though it was little
+            // because the rest is on the road still. Else a shelf that has just been begun would be given up
+            // before the first cart has come.
+            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold >= 0.9 * s.put);
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 s.sold.max(s.sells) as f64 + line.lacking().to_f64() / WEEKS_IN_MONTH / others
@@ -245,6 +248,7 @@ impl House {
         } else {
             self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
         };
+        self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
         self.shelves[at].tag = tag;
         if have > 0.0 && tag.0 > 0 && !raw {
@@ -258,6 +262,7 @@ impl House {
             // So much should go this week at that price; and as much again of what is kept back,
             // for somebody who gives more.
             let first = market::pace(all, 7.0 * lasts, 7.0).min(all);
+            self.shelves[at].put = first.to_f64() as f32;
             let second = (all - first).min(first);
             let dearer = ask.times(1.0 + margin + self.habit.step.max(0.0));
             // The rest is there as well. Whoever takes it takes it from the weeks to come, and

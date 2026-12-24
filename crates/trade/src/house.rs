@@ -98,6 +98,8 @@ pub(crate) struct Shelf {
     /// Sold in a week here, gliding; and since the last market day.
     pub sells: f32,
     pub sold: f32,
+    /// How much he put out at his price on the last market day.
+    pub put: f32,
     /// What a sack is thought to fetch here, by the last market day.
     pub worth: f32,
     /// The price that is written on the door, for what has one (`market::Habit::tag`).
@@ -181,6 +183,7 @@ impl Shelf {
             buys: false,
             sells: 0.0,
             sold: 0.0,
+            put: 0.0,
             worth: 0.0,
             tag: Price(0),
             want: 0.0,
