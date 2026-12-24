@@ -221,6 +221,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         lasts_years: g.lasts_years,
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),
+        laid_as: g.laid_as.as_ref().and_then(|b| keys.builds.get(b)).copied(),
         novelty: g.novelty,
         burns: burning::burns(g),
         turns: g.turns.as_ref().map(|t| Turns {

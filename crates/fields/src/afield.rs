@@ -36,8 +36,8 @@ pub struct Lately { pub felled: f32, pub cleared: f32, pub last: [Last; FIELDS_K
 pub struct Last { pub crop: u16, pub reap: u16, pub ha: f32 }
 impl Default for Last { fn default() -> Self { Self { crop: NONE, reap: 0, ha: 0.0 } } }
 
-/// What a team did of a kind of work today: which helper did most, and the part of what could be
-/// done by one that was.
+/// What teams did of a kind of work today: which helper did most, for old ones and new ones go side by
+/// side, and the part of the work on level ground that all of them did.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Teams { pub helper: u16, pub part: f32 }
 impl Default for Teams { fn default() -> Self { Self { helper: NONE, part: 0.0 } } }
@@ -114,9 +114,9 @@ fn at_work(lay: &Lay, tf: &TownFarm, job: usize, [ours, own]: [f32; 2], level: f
     let t = tf.teams[job];
     let (mut hands, mut teams) = (hours, 0.0);
     if let Some(h) = lay.helpers.get(t.helper as usize) {
-        let by_team = hours * level * h.share * t.part;
+        let by_team = hours * level * t.part;
         // As well as they know it here.
-        let does = if tf.tools[job].helper == t.helper { tf.tools[job].does } else { h.does };
+        let does = [tf.tools[job], tf.olds[job]].into_iter().find(|k| k.helper == t.helper).map_or(h.does, |k| k.does);
         teams = by_team / does.max(1.0e-3);
         hands = hours - by_team + teams * h.mind;
     }

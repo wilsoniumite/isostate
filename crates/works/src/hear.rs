@@ -89,6 +89,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         if let (tag::GROUND, Ok(GroundDone::Site(site))) = (kind, what) {
             w.site = Some(*site);
             w.touched = look.day;
+            if let Some((edge, level_m)) = w.fills.take() { tray.ground(*who, tag::of(tag::GROUND, 1), land::GroundAct::Flood { dam: *site, edge, level_m }); }
         }
         if kind != tag::DIG { continue; }
         let Some(line) = w.lines.get(n) else { continue };
@@ -293,6 +294,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
             let recipe = if let ProjectWhat::Plant { recipes, .. } = what { recipes.first().copied() } else { None };
             given_up(all, *id, *project, recipe, why, look, tray);
         }
+        Call::Learnt { town, idea, .. } => all.first_hears(look, *town, *idea),
         // A new way may lead past somebody's gate.
         Call::Built { what: ProjectWhat::Way { .. }, town, .. } => {
             for w in all.works.rows_mut().iter_mut().filter(|w| w.has_ground() && w.town == *town) { w.road.on = None; }

@@ -28,6 +28,7 @@ pub const TAG_OPEN: u32 = 1;
 pub const TAG_DAILY: u32 = 2;
 pub const TAG_PAY: u32 = 3;
 pub const TAG_DEAL: u32 = 4;
+pub const TAG_FLOOD: u32 = 5;
 /// Ground acts carry the tract, from here on.
 pub const TAG_TRACT: u32 = 1 << 24;
 
@@ -74,11 +75,19 @@ pub struct TownFarm {
     /// `Lay::churns`, and what a measure of it leaves them so.
     pub churned: Vec<f32>,
     pub made_worth: Vec<f32>,
+    /// For each job the newest that some have taken to, what the others go on with, and on which part
+    /// of the land the first is used ([`TownFarm::using`]).
     pub tools: [Tool; JOBS],
+    pub olds: [Tool; JOBS],
+    pub parts: [f32; JOBS],
+    /// How far they are with each new kind of machine.
+    pub newer: Vec<Took>,
     /// Hours of hands' work in a year, by job, on ground level enough for teams.
     pub yearly: [f32; JOBS],
     /// How many there are of each of the farms' machines.
     pub fleet: Vec<f32>,
+    /// How many of each they mean to have: as many as the busiest month asks for.
+    pub needs: Vec<f32>,
     pub turns: Option<(GoodId, f32, f32)>,
     /// Pounds to bring a tonne in, over all its tracts, and a carter's hours; and the hectares they
     /// farm.
@@ -241,6 +250,7 @@ impl TownFarm {
             churned: vec![0.0; lay.churns.len()],
             made_worth: vec![0.0; lay.churns.len()],
             fleet: vec![0.0; lay.tool_goods.len()],
+            needs: vec![0.0; lay.tool_goods.len()],
             crops: vec![false; lay.crops.len()],
             herds: vec![false; lay.herds.len()],
             yields: vec![1.0; lay.crops.len()],
@@ -258,6 +268,7 @@ impl TownFarm {
             grows: 1.0,
             common_open: true,
             got: [1.0; JOBS],
+            parts: [1.0; JOBS],
             drawn: [1.0; JOBS],
             kept: 1.0,
             fed: [1.0; 2],
@@ -348,24 +359,26 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 let theirs = both[1] / need;
                 // The team they mean to have, and beside it whatever other beasts stand in the yard:
                 // nobody digs because he would rather have horses than the oxen that are there.
-                let tool = tf.tools[job];
-                let mean = lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does));
-                let others = lay.tools_for[job].iter().filter(|k| **k != tool.helper).map(|k| &lay.helpers[*k as usize]);
+                let mean: Vec<(Tool, &HelperLay, f32)> = tf.using(job).filter_map(|(tool, part)| Some((tool, lay.helpers.get(tool.helper as usize)?, part))).collect();
+                let others = lay.tools_for[job].iter().filter(|k| !mean.iter().any(|m| m.0.helper == **k)).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
                 let level = (tf.level[job] + tf.small.level[job]).min(need);
                 let (mut done, mut minds, mut most) = (0.0, 0.0, 0.0);
                 tf.teams[job] = crate::afield::Teams::default();
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
-                for (h, does) in mean.into_iter().chain(others.map(|h| (h, h.does))) {
-                    let whole = level * h.share / does;
-                    let mut hours = (whole - done / does).max(0.0).min(machines[h.good as usize]);
+                // Each of the two that are meant has its own part of the land. Whatever else stands in
+                // the yards does what those leave.
+                let parts = mean.iter().map(|m| (m.1, m.0.does, m.2, true)).chain(others.map(|h| (h, h.does, 1.0, false)));
+                for (h, does, part, own) in parts {
+                    let whole = level * part * h.share / does;
+                    let mut hours = (whole - if own { 0.0 } else { done / does }).max(0.0).min(machines[h.good as usize]);
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         if hours <= 0.0 { break; }
                         let has = look.books.has(store, g).to_f64() as f32;
                         if cost::works_years(look, g).is_some() {
                             // With half the beasts half of it gets done.
-                            let stands = stands(look, h, does, tf.yearly[job]).find(|s| s.0 == g).map_or(0.0, |s| s.1);
+                            let stands = stands(look, h, does, tf.yearly[job] * part).find(|s| s.0 == g).map_or(0.0, |s| s.1);
                             hours = hours.min(whole * (has / stands.max(1e-9)).min(1.0));
                         } else {
                             // An idle team eats too, but what is not in the barn it cannot eat.
@@ -381,12 +394,13 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                         most = hours * does;
                         tf.teams[job].helper = lay.helpers.iter().position(|k| k.helper == h.helper).map_or(crate::plot::NONE, |k| k as u16);
                     }
-                    tf.teams[job].part = (done / (level * h.share).max(1e-6)).min(1.0);
+                    tf.teams[job].part = (done / level.max(1e-6)).min(1.0);
                     runs.push((h, hours));
-                    if done >= level * h.share * 0.999 { break; }
+                    if !own && done >= level * h.share * 0.999 { break; }
                 }
-                if let Some((h, _)) = mean.filter(|(h, _)| level * h.share > 1e-3) {
-                    let now = (done / (level * h.share)).min(1.0);
+                let could: f32 = mean.iter().map(|m| level * m.1.share * m.2).sum();
+                if could > 1e-3 {
+                    let now = (done / could).min(1.0);
                     tf.drawn[job] += (now - tf.drawn[job]) * 0.1;
                 }
                 let hand = (need - done + minds).max(0.0);
@@ -403,9 +417,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 // They owe for it what a team and its plough really cost, and more than the great farm,
                 // because each has it for a few days only. By the same they reckon what ground is
                 // worth to them ([`held::would_hold`]).
-                if let Some((h, _)) = mean {
-                    tf.small.owes += done * own * without_hands(h, &tool, tf.wage as f64) as f32 * (1.0 + look.given(&SMALL_DEARER) as f32);
-                }
+                let each: f64 = mean.iter().map(|(tool, h, part)| *part as f64 * without_hands(h, tool, tf.wage as f64)).sum();
+                tf.small.owes += done * own * each as f32 * (1.0 + look.given(&SMALL_DEARER) as f32);
                 let got = ours + own;
                 for (h, hours) in runs {
                     // What nobody had the hands for is left to the next.

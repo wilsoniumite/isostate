@@ -66,6 +66,9 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let nearest = || look.board.towns_alive().min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at))).map(|t| t.0);
     let town = by_tract.or_else(nearest)?;
     let size = size.clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
+    // Falling water wants a valley: the best one near the spot that was pointed at.
+    let dam = if crate::water::is_dam(look, recipe, build) { Some(crate::water::valley_by_hand(look, town, at)?) } else { None };
+    let at = dam.as_ref().map_or(at, |d| d.lake.gate);
     let key = key_of("by hand").and(look.day.0 as i64 as u64).and(at.x as u32 as u64).and(at.y as u32 as u64);
     let mind = crate::found::mind(look, key);
     let lode = r.digs.and_then(|ore| {
@@ -82,7 +85,14 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     stand_up(all, id, recipe, build, size, 1, cost, lode, None, look);
     all.name_mine(id, look);
     first_of_its_kind(&mut all.works[id], build, size, look);
-    take_ground(all, id, at, size, recipe, build, look, tray);
+    match dam {
+        Some(d) => {
+            let town = Some(town);
+            tray.ground(Party::Works(id), crate::tag::of(crate::tag::GROUND, 0), GroundAct::Take { holder: Party::Works(id), what: SiteUse::Works, edge: d.lake.dam, gate: d.lake.gate, level_m: d.lake.level_m, town });
+            all.works[id].fills = Some((d.lake.edge, d.lake.level_m));
+        }
+        None => take_ground(all, id, at, size, recipe, build, look, tray),
+    }
     tray.tell(Happening {
         day: look.day,
         what: What::ByHand,
@@ -120,6 +130,14 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     let skill = town_skill(look, w.town, recipe);
     let mut line = Line::new(recipe, build, size, count, look.day.year(), cost, skill, mend::lasts_of(look, w.town, build, w.mind.patience));
     line.sky = cost::by_sky(look, w.at, recipe);
+    // It was built for that way, and what is put there today has the machines that belong to it. What
+    // stood in the old country has come to them as others have, since the first in its town did.
+    if let Some(idea) = cost::newest(look.facts, &crate::taking::ideas_of(look, recipe, Some(build))) { w.takes_up(look, idea, 1.0); }
+    let new = look.facts.helpers.iter().filter(|h| known(look, w.town, &h.knows)).filter_map(|h| cost::newest(look.facts, &h.knows));
+    for idea in new.collect::<std::collections::BTreeSet<_>>() {
+        let share = if a_week.is_some() { crate::taking::at_first(look, w.town, w.key, count, idea) } else { 1.0 };
+        if share > 0.0 { w.takes_up(look, idea, share); }
+    }
     line.wished = a_week.map_or(0.6 * line.most(facts), |runs| runs.min(line.most(facts)));
     line.runs = line.wished;
     w.lines.push(line);

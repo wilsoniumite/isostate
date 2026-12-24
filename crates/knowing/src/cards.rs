@@ -96,7 +96,7 @@ fn if_lost(look: &Look, id: IdeaId, town: TownId) -> Option<Block> {
             })
             .filter_map(|r| {
                 let runs = look.facts.recipes[*r].runs_a_year.max(1.0);
-                let ask = cost::RunAsk { recipe: *r, town, runs_a_year: runs, size: 1.0, skill: None, patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false };
+                let ask = cost::RunAsk { recipe: *r, town, runs_a_year: runs, size: 1.0, skill: None, but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false };
                 cost::run(look, &ask).map(|c| c.each)
             })
             .min_by(f64::total_cmp);

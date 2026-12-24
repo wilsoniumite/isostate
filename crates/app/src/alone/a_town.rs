@@ -462,7 +462,7 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
         town,
         site,
         how_many: 1,
-        makes: vec![Output { recipe: w.recipe, a_month: (w.runs_a_month * r.makes[0].1) as f32, sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry } }],
+        makes: vec![Output { recipe: w.recipe, a_month: (w.runs_a_month * r.makes[0].1) as f32, sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry }, skill: 1.0 }],
         plant: Some(w.build),
         size: w.size as f32,
         state: WorksState::Running,

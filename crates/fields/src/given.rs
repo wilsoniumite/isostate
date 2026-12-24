@@ -27,6 +27,43 @@ base::givens! { pub GIVENS:
     /// Spring has come when a month is this warm.
     SPRING_C = 8.0, "°C", Unchecked, "April in England, when barley is sown";
 
+    // ------------------------------------------------ rivers
+    /// How unevenly a month's rain falls on its weeks: the spread of its logarithm.
+    STORMS = 0.8, "ratio", Unchecked, "from memory of daily records: the wettest week of a usual year brings four to five times an even share";
+    /// Of the rain on open ground in a cool month, what runs off within days.
+    RUNS_OFF = 0.35, "share", Unchecked, "from memory of gauged English and German rivers, a third to a half over the year";
+    /// Of what would run off in a cool month, what the sky takes back at 25 degrees; it begins at five.
+    SUMMER_DRIES = 0.6, "share", Unchecked, "from memory: English rivers carry a third in August of what they carry in January, on as much rain";
+    /// How much more than its mean over the year runs off in a cool month, so that the year comes out
+    /// at RUNS_OFF.
+    COOL_RUNS = 1.3, "ratio", WorkedOut, "one over the mean of what is left at the warmths of a mild year, five to eighteen degrees";
+    /// Of melting snow, what runs off.
+    MELT_RUNS = 0.8, "share", Chosen, "a guess: the ground below is frozen or full";
+    /// Of that, what a wood holds back.
+    WOOD_HOLDS = 0.5, "share", Unchecked, "from memory of pairs of valleys of which one was felled: the peaks rose by a third to a half";
+    /// Of what a river carries in a usual year, the part that comes evenly out of the ground.
+    FROM_THE_GROUND = 0.4, "share", Unchecked, "from memory: a quarter on clay, three quarters on chalk";
+    /// A river answers to the rain a day later for so many kilometres of the width of its land.
+    RISES_KM = 15.0, "km/day", Unchecked, "from memory: the Severn takes three or four days from the hills to Gloucester";
+    /// What the bed holds, beside what comes down in the wettest month of a usual year.
+    BANKS_HOLD = 1.0, "ratio", WorkedOut, "a bed is just full every year and a half to two years (Leopold), so in a usual year half to two thirds of all stretches come over their banks at all, most of them by a finger: counted with `iso-run water --given fields::given::FLOOD_FROM=0.001` it is 30 to 80 in a hundred with 1, about 64 in the mean of three planets, and 78 with 0.85";
+    /// Of the height that it would rise in its bed, what is left when it can spread.
+    SPREADS = 0.6, "share", Chosen, "a guess: the plain is wide and the grass is slow";
+    /// Metres over the bank at which people speak of a flood.
+    FLOOD_FROM = 0.15, "m", Chosen, "over the boots";
+    /// Of what stands on a field under water, what is lost.
+    DROWNS = 0.7, "share", Unchecked, "from memory: corn stands a day or two of it, and is laid flat by more";
+    /// Of the beasts on such ground, those that are not driven off in time.
+    BEASTS_DROWN = 0.05, "share", Chosen, "a guess: the water comes by day as often as by night";
+    /// Plant food in the mud on a hectare that was under water, each of the three.
+    SILT_KG = 12.0, "kg/ha", Unchecked, "from memory of the Nile, a tonne of mud to a hectare for each millimetre";
+    /// Of the food in the barns of flooded farms, what gets wet.
+    BARNS_LOW = 0.15, "share", Chosen, "a guess: a barn stands on the highest corner of the farm";
+    /// How much higher the water stands below a stretch that is walled in from end to end.
+    PUSHED_ON = 0.5, "share", Chosen, "design page 4: the river runs higher past the next town; how much is a guess";
+    /// What is left of that one stretch further down.
+    PUSHED_LEFT = 0.7, "share", Chosen, "a guess: it spreads over the next open meadows";
+
     // ------------------------------------------------ ground
     /// Up to this slope machines do all they can do.
     LEVEL_TO = 0.05, "ratio", Chosen, "one in twenty";
@@ -370,4 +407,22 @@ base::givens! { pub GIVENS:
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
     /// Coin in the farms' purse for each hectare they farm.
     FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+
+    // ------------------------------------------------ who has something new first
+    /// Farms that keep a machine between them, or have it from whoever goes with one from farm to
+    /// farm, where none has enough work for it alone.
+    SHARE_ONE = 4.0, "farms", Chosen, "a guess. In Germany a third of the farms of two to five hectares had their corn threshed by a machine in 1907 (comparison/reading/ideas.md), and none of them owned one";
+    /// What it costs to lay a farm out for another course of crops, in years of all that its land costs.
+    NEW_ROTATION = 1.0, "years", Chosen, "a guess: the hedges, the marl and the beasts to eat the turnips. A gain of a fifth is then taken up at 0.06 a year; turnips and clover went through Norfolk at 0.03 to 0.09 (our sums from Campbell and Overton 1993, in comparison/reading/ideas.md)";
+    /// The usual farm of each size: under twenty hectares, up to a hundred, and more.
+    USUAL_SMALL = 10.0, "ha", Chosen, "a guess: what a family works with its own hands and a neighbour's team";
+    USUAL_MIDDLING = 45.0, "ha", Chosen, "a guess: the middle by ratio of 20 and 100";
+    USUAL_LARGE = 150.0, "ha", Chosen, "a guess; the large farms of the south Midlands had 60 hectares and more (Allen 1992, in comparison/reading/holdings.md)";
+    /// Of what a crop lives by, the part that comes back into the ground by itself.
+    BY_ITSELF = 0.2, "share", Chosen, "a guess, for a farmer who weighs a new way of tending the ground; what really comes back is worked out in `soil`";
+    /// What stands in a farmer's ricks and byres, in years of the pay for the work on his farm.
+    RICKS = 0.5, "years", Chosen, "a guess, for how heavily the price of a machine weighs with him";
+    /// Of the land that families do not work for themselves, the part in farms of less than a hundred
+    /// hectares.
+    LAND_MIDDLING = 0.5, "share", Unchecked, "in the south Midlands early in the eighteenth century 22 in 100 of the open land lay in farms of 60 to 100 acres and 54 in larger ones (Allen 1992, table 4-4, in comparison/reading/holdings.md); how much of that was over 100 hectares is a guess";
 }

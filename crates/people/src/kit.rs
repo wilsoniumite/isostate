@@ -127,6 +127,8 @@ pub(crate) struct HomeGood {
     pub spares: bool,
     pub burns: bool,
     pub novelty: bool,
+    /// The idea without which there would be no such thing ([`crate::taking::new_by`]).
+    pub new: Option<IdeaId>,
     pub phase: u32,
     /// For a cure: how much of it is of any use, and who has to give it. It serves no want on the
     /// shelf ([`crate::cures`]).
@@ -154,6 +156,9 @@ pub(crate) fn on_a_cart(g: &facts::Good) -> f64 {
         _ => g.weight_t.max(0.0),
     }
 }
+
+/// Does it come to a home only by something that lies in the street?
+fn by_a_net(g: &facts::Good) -> bool { g.laid_as.is_some() || matches!(g.travels, Travels::Pipe | Travels::Wire) }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Gate {
@@ -286,6 +291,7 @@ impl Kit {
                 spares: home && runs,
                 burns: g.burns.is_some(),
                 novelty: g.novelty,
+                new: crate::taking::new_by(all, id),
                 phase: (g.key.0 >> 17) as u32,
                 cure: g.cure.map(|c| CureKit { a_head: c.a_head, by: c.by.map(|b| b.1), keeps: c.keeps_years.max(0.02) }),
                 heals_by,
@@ -305,7 +311,7 @@ impl Kit {
             for need in &g.needs_at_home {
                 opened_by.push(Gate::Own(at[need.index()]));
             }
-            if matches!(g.travels, Travels::Pipe | Travels::Wire) {
+            if by_a_net(g) {
                 opened_by.push(Gate::Joined(h as u16));
             }
             let mut uses = Vec::new();
@@ -319,7 +325,7 @@ impl Kit {
                     }
                 };
                 uses.push((slot as u16, much));
-                if matches!(all.goods[used].travels, Travels::Pipe | Travels::Wire) {
+                if by_a_net(&all.goods[used]) {
                     opened_by.push(Gate::Joined(u));
                 }
             }

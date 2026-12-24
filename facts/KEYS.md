@@ -34,7 +34,7 @@ says what becomes of the entry that names it.
 
 **machine**(piece) `water_wheel` `windmill` `pumping_engine` `steam_engine` `steam_turbine` `petrol_engine` `diesel_engine` `jet_engine`
 `dynamo` `transformer` `electric_motor` `solar_panel` `wind_turbine` `lead_battery` `lithium_battery` `plough` `seed_drill`
-`threshing_machine` `reaper` `cotton_gin` `tractor` `milking_machine` `combine` `spinning_wheel` `hand_loom` `spinning_jenny` `water_frame` `power_loom` `sewing_machine`
+`threshing_machine` `reaper` `cotton_gin` `tractor` `milking_machine` `pulled_combine` `combine` `spinning_wheel` `hand_loom` `spinning_jenny` `water_frame` `power_loom` `sewing_machine`
 `tools`(tonne) `machinery`(tonne) `lathe` `steam_hammer` `automatic_tools` `assembly_line` `industrial_robot` `printing_press` `slide_rule` `typewriter` `adding_machine`
 `winding_engine` `safety_lamp` `rock_drill` `pit_locomotive` `coal_cutter` `steam_shovel` `bulldozer` `dump_truck` `excavator` `tunnel_borer` `crane`
 `conveyor_forklift` `pumps` `chainsaw`
@@ -75,7 +75,7 @@ Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_
 `semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house` `flats_in_old_walls`
 Public: `church` `market_hall` `school` `high_school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`
-`gas_main_metre` `sewer_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
+`gas_main_metre` `sewer_metre` `street_wire_metre` `telephone_line_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
 `tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one)
 Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a hectare) `river_wall_metre` `borehole_metre`
 
@@ -83,11 +83,11 @@ Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a
 
 power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `lithium_battery`
 metal `coke_iron` `crucible_steel` `puddling` `rolling_mill` `hot_blast` `cheap_steel` `basic_steel` `aluminium_electric` `high_speed_steel` `arc_furnace` `stainless_steel` `cemented_carbide` `neodymium_magnet` `zinc_condenser` `electric_refining` `hydrogen_iron`
-cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin` `power_loom` `sewing_machine` `nylon` `polyester`
+cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin` `power_loom` `iron_power_loom` `sewing_machine` `nylon` `polyester`
 making `screw_lathe` `machine_shop` `steam_hammer` `moving_line` `numbered_tools` `industrial_robot` `computer_works` `general_robot`
 chemistry `alkali_works` `ammonia_soda` `lead_chamber_acid` `contact_acid` `gasworks` `coal_tar_dyes` `oil_still` `ammonia_from_air` `oil_from_coal` `plastics` `oil_cracking` `synthetic_rubber` `vulcanising` `dynamite` `photography`
 glass_stone `cement` `sheet_glass` `float_glass` `glass_wool` `paper_machine` `wood_pulp` `plywood`
-fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `satellite_steering` `artificial_fertiliser` `field_drains`
+fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `driving_combine` `satellite_steering` `artificial_fertiliser` `field_drains`
 mines `steam_winder` `safety_lamp` `steam_shovel` `deep_boring` `rock_drill` `coal_cutter` `face_conveyor` `hydraulic_digger` `powered_supports` `strata_reasoning` `seismic_sounding`
 ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicycle` `electric_tram` `motor_vehicle` `electric_locomotive` `lorry` `aeroplane` `motor_ship` `diesel_lorry` `airliner` `jet_airliner` `container` `high_speed_train` `electric_car` `air_tyres` `driverless`
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`

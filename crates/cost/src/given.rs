@@ -184,4 +184,72 @@ base::givens! { pub GIVENS:
     /// Of what a pledge fetches in a hurry, the part that a lender never sees where no court makes
     /// anybody hand it over.
     NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
+
+    // How a new way is taken up by those who know of it (`taking`)
+    /// How steep the S of those who use a new way is in the usual case, before there were
+    /// newspapers and trade schools to carry it (what those add is in `idea.spread`).
+    TAKES_UP = 0.2, "a year", ReadBefore, "the middle of six counts before 1900 is 0.19: Newcomen's engine 0.055 in the middle county, threshing machines on German farms of one size 0.10, mule and power loom 0.19, Watt's engine 0.21, mowing machines 0.22. After 1900 the middle of seven is 0.46 (comparison/reading/ideas.md)";
+    /// Where the counts end, on both sides.
+    SLOWEST = 0.05, "a year", ReadBefore, "Newcomen's engine in the middle county of Britain, 0.055: Nuvolari, Verspagen and von Tunzelmann 2003, table 2";
+    QUICKEST = 1.1, "a year", ReadBefore, "hybrid corn in Iowa: Sutch 2008, figures 1 and 2";
+    /// Mansfield's line: how much steeper for each time over that it pays for itself, how much
+    /// flatter for each hundredth of what the buyer owns that it costs, and what holds everybody back.
+    GAIN_HURRIES = 0.53, "a year", ReadBefore, "Mansfield 1961, twelve machines in large American firms, in Hondap and Kydes 1979, p. 4. It is used for its shape alone";
+    PRICE_SLOWS = 0.027, "a year", ReadBefore, "the same";
+    HOLDS_BACK = 0.5, "a year", ReadBefore, "the same: 0.29 in brewing to 0.59 on the railways";
+    /// What that line gives for the usual one of his twelve machines.
+    USUAL_SHAPE = 0.47, "a year", ReadBefore, "the same: the mean of the twelve";
+    /// Those who come to a thing by themselves, beside those who see it at a neighbour's, in shares of
+    /// all users.
+    BY_THEMSELVES = 0.03, "share", Chosen, "our sum: at 0.2 a year a tenth of the users have it after 8 years, half after 17 and nine tenths after 28. The mule took 9, 17 and 32";
+    /// What changing over costs beside the price of the new thing, as a share of a year's cost of the
+    /// work: learning, spoiled stuff, days on which all stands still.
+    CHANGING_OVER = 0.1, "share", Chosen, "a guess: about five weeks";
+    /// How long it is until the first in half of the towns of a country has a thing, and in nine
+    /// tenths of them.
+    HAD_BY_HALF = 25.0, "years", Chosen, "our sum of the rule by which ideas travel, on 28 towns 45 km apart where no craft is alike (comparison/reading/ideas.md, 1). Watt's engine took 3 years over fourteen counties and Newcomen's 8 over thirty, and most counties never had one";
+    HAD_BY_MOST = 42.0, "years", Chosen, "the same";
+    /// How much slower an idea travels to where it only just pays, how much sooner to where it pays
+    /// well, and how many times over that is. Beyond that nobody hurries more.
+    DRAWN_LEAST = 0.1, "times", Chosen, "comparison/reading/ideas.md, 2: with 3 for six towns in ten and 0.1 for the rest half have it after 8 years, nine tenths after 40, and the last after 70, as with Newcomen's engine";
+    DRAWN_MOST = 3.0, "times", Chosen, "the same";
+    PAYS_WELL = 3.0, "times over", Chosen, "the same; and the page has Mansfield's line end there, at the pace of hybrid corn in Iowa";
+    // Getting about
+    /// How fast people walk on a dirt road, and in a street.
+    WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
+    /// Journeys to work, market and school in a year, for each head in a town.
+    TOWN_TRIPS = 300.0, "journeys a head a year", Unchecked, "most days one, there and back";
+
+    // Pipes and wires
+    /// Of its income, what the home in the middle would give for being joined to a pipe or a wire,
+    /// beside what comes through it.
+    JOINED_FOR = 0.015, "share", Chosen, "a guess: five days' pay a year, the rent of a meter and of the pipe to the door";
+
+    // Dams
+    /// Days in a year in which the streams have nothing to spare, and whoever needs water lives by what
+    /// a lake has kept: canals, towns and fields.
+    DRY_DAYS = 100.0, "days", Unchecked, "from memory: May to August; canals of the English midlands stored for some three to four months";
+    /// Of the power of falling water, what comes out at the shaft of a turbine.
+    TURBINE = 0.88, "share", Unchecked, "from memory: 0.85 to 0.93 for large ones";
+    /// Cubic metres of bank or concrete that the bill of a dam has at size one, a lake of a million cubic
+    /// metres or ten megawatts. It grows with the two thirds power of the size.
+    DAM_HAS_M3 = 40_000.0, "m3", WorkedOut, "said with `dam_power` in the facts; and in `reservoir_dam` 150,000 hours of hauling, four to a cubic metre dug, carted and placed by hand";
+    /// Of what a year brings down a stream, what a lake can hope to catch.
+    LAKE_FILLS = 0.6, "share", Chosen, "a guess: the rest runs over in the wet months, or the river has to have it";
+
+    // Rivers over their banks
+    /// Of what a house costs to build, what has to be made good after a metre of water: floors,
+    /// plaster, doors, the oven.
+    HOUSE_WET = 0.16, "a metre", Unchecked, "from memory of tables that insurers use: a tenth to a quarter of the building at one metre";
+    /// The most of a house that is left to be mended before it is pulled down.
+    HOUSE_WET_MOST = 0.5, "share", Chosen, "what is half gone is built anew";
+    /// Metres of water in which half of the houses fall.
+    HOUSE_FALLS_M = 3.5, "m", Chosen, "a guess for walls of clay, thin brick and timber; stone stands more";
+    /// How far from a river its water comes at all.
+    FLOOD_PLAIN_M = 1200.0, "m", Chosen, "beyond it lies another valley, or the water has thinned out";
+    /// How much lower the water stands for each metre away from the river.
+    FLOOD_FALLS = 0.0002, "ratio", Chosen, "a guess: a hand's breadth on half a kilometre of grass";
+    /// What a bridge loses to each metre of water over the bank: ice, trees and whole haystacks
+    /// come down against its piers.
+    BRIDGE_HURT = 0.2, "a metre", Unchecked, "from memory: the flood of 1771 took all but one bridge on the Tyne with some four metres";
 }

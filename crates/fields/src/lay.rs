@@ -42,6 +42,10 @@ pub struct Lay {
     pub tools_for: Vec<Vec<u16>>,
     pub tool_goods: Vec<GoodId>,
     pub yards: Vec<YardLay>,
+    /// Everything that somebody has thought of for the land and that a farmer takes up or not, and
+    /// for each crop the place of the newest it needs.
+    pub new: Vec<IdeaId>,
+    pub new_crop: Vec<Option<u8>>,
     /// What is made up at the farm because it would not keep.
     pub churns: Vec<crate::dairy::Churn>,
     /// Goods that feed a beast in place of grass, and in place of corn, as places in
@@ -53,6 +57,11 @@ pub struct Lay {
     pub skies: Vec<Spot>,
     /// What the player has changed of the givens by which all this was worked out.
     given: Vec<(String, f64)>,
+
+    /// Which river each tract drains to, and how the rivers run into one another.
+    pub drains: crate::rivers::Drains,
+    /// Cubic metres a second that lakes let down each stretch in the dry months.
+    pub kept_m3_s: Vec<f32>,
 
     // By tract
     pub place: Vec<Place>,
@@ -246,6 +255,8 @@ impl Lay {
         self.fits[crops.clone()].copy_from_slice(&fits);
         self.days[crops].copy_from_slice(&days);
         self.food_hours[tract] = crate::held::food_hour(self, tract);
+        // What lies behind a lake drains into it now.
+        self.drains = Default::default();
     }
 
     pub fn crop_at(&self, tract: usize, crop: usize) -> ([u8; 2], [u16; 2]) {
@@ -397,6 +408,7 @@ impl Lay {
         self.tool_goods = tool_goods;
         self.draws = self.herds.iter().map(|h| self.helpers.iter().any(|t| t.burns.iter().any(|b| b.0 == self.goods[h.good as usize]))).collect();
         self.strew_skies(look);
+        crate::taking::learn(self, all);
     }
 
     /// What a beast eats beside standing grass. Hay, straw and clover fill it as grass

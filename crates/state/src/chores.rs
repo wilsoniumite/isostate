@@ -93,7 +93,7 @@ fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost>
         town,
         runs_a_year: look.facts.recipes[recipe].runs_a_year,
         size: 1.0,
-        skill: None,
+        skill: None, but: &[],
         patience: look.given(&cost::PUBLIC_WAITS),
         river_kw: 0.0,
         ground: None,
@@ -298,7 +298,7 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
     let works = (hall.at_work(n) / enough).min(1.0);
     match s.net.and_then(|b| look.facts.build(b)) {
         // Water is for the streets that have a main under them.
-        Some(pipes) if reach.streets_m > 0.0 => works.min(hall.net_m(pipes) / reach.streets_m),
+        Some(pipes) => works.min(hall.town.map_or(0.0, |t| crate::build::lies_before(look, t, pipes))),
         _ => works,
     }
 }

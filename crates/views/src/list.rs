@@ -126,6 +126,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("traffic", F::Ways, D::Flows).of("traffic").may(GOOD_OR_WAY).whole(drawn!(roads::traffic)).says(roads::says_way).empty("view.empty.no_traffic"),
     view("trade", F::Ways, D::Arcs).may(GOOD_OR_TOWN).whole(drawn!(roads::trade)).empty("view.empty.no_trade"),
     view("way_kinds", F::Ways, D::Flows).of("way_year").may(&[Needs::WayKind]).whole(drawn!(roads::kinds)).says(roads::says_way).empty("view.empty.no_ways"),
+    view("in_the_streets", F::Ways, D::Flows).whole(drawn!(roads::in_the_streets)).empty("view.empty.no_nets"),
     view("hours", F::Ways, D::Contours).needs(Needs::Town).ink(5).whole(drawn!(roads::hours)).says(roads::says_hours),
     view("full", F::Ways, D::Flows).of("full").may(&[Needs::WayKind]).ink(2).even().whole(drawn!(roads::full)).says(roads::says_way).empty("view.empty.no_ways"),
     // Water and sky.
@@ -145,6 +146,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("left", F::Ground, D::Discs).of("ore_years").may(GOOD).ink(5).by_ratio().whole(drawn!(below::what_is_left)).says(below::says_ore).empty("view.empty.no_mines"),
     // Ideas.
     view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).all_years().empty("view.empty.nobody_knows_it"),
+    view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).even().empty("view.empty.nobody_uses_it"),
     view("taught", F::Ideas, D::Arcs).needs(Needs::Idea).ink(3).may(TOWN).whole(drawn!(folk::taught)).empty("view.empty.nobody_knows_it"),
     view("ideas_known", F::Ideas, D::Ground).of("ideas_known").ink(3).even(),
     // Government.
@@ -182,6 +184,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("deposits", &["ore_known"]),
     ("left", &["ore_dug"]),
     ("known", &["skill", "towns_that_know"]),
+    ("used", &["idea_could", "idea_does"]),
     ("taught", &["taught_by"]),
     ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains", "watch", "public_worth"]),
 ];

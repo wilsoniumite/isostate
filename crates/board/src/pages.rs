@@ -27,6 +27,14 @@ pub struct Board {
     pub costs: Cross<TownId, GoodId, CostLine>,
     /// By `knowing`.
     pub known: Cross<TownId, IdeaId, Known>,
+    /// Who takes up what is known, and why the rest do not: town by town, in the order of the ideas
+    /// and then of [`Users`]. By whoever has the users: `works`, `fields`, `people`, and `knowing` for
+    /// what everybody has about them.
+    pub uses: Table<TownId, Vec<UseLine>>,
+    /// Machines that would pay those in a town who have not got them yet, most of whom have never
+    /// thought of one. Whoever thinks of making such a thing where nobody sells it reads this. By
+    /// `works` and `fields`.
+    pub would_have: Table<TownId, Vec<WouldHave>>,
     pub lodes: Table<BedId, LodeLine>,
     /// By `people`.
     pub groups: Table<GroupId, GroupLine>,
@@ -44,6 +52,10 @@ pub struct Board {
     /// By `building`: what is rising, and what is only planned. Founders read it, so
     /// that five of them do not answer one shortage.
     pub projects: Table<ProjectId, ProjectLine>,
+    /// What lies in the streets: gas, current, telephone lines, water, drains.
+    pub nets: Vec<NetLine>,
+    /// Rails in the streets, with people on them.
+    pub trams: Vec<TramLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
     /// What is being done on the land today, and what the farms of each town have in their yards.
@@ -59,6 +71,13 @@ pub struct Board {
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
+    /// Rivers that stand over their banks, and those that did until this week. By `fields`.
+    pub floods: Vec<FloodLine>,
+    /// Walls along rivers, and lakes that keep water for the fields below, by `building`.
+    pub walls: Vec<WallLine>,
+    pub dams: Vec<DamLine>,
+    /// What farmers would lead to their fields if the river had it in summer. By `fields`.
+    pub thirst: Vec<ThirstLine>,
     /// By `trade`.
     pub rates: Rates,
     pub routes: Table<TownId, Arc<RoutesFrom>>,
@@ -101,6 +120,19 @@ impl Board {
     /// The ground of its own that a group lives from, if it has any.
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// Who uses an idea in a town and who could, one line for each kind of user.
+    pub fn uses_of(&self, town: TownId, idea: IdeaId) -> &[UseLine] {
+        let Some(lines) = self.uses.get(town) else { return &[] };
+        let from = lines.partition_point(|l| l.idea < idea);
+        let to = lines.partition_point(|l| l.idea <= idea);
+        &lines[from..to]
+    }
+    /// Of the work here that could be done by an idea, the share that is. None where nobody has any
+    /// such work.
+    pub fn used(&self, town: TownId, idea: IdeaId) -> Option<f64> {
+        let (could, does) = self.uses_of(town, idea).iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
+        (could > 0.0).then(|| does / could)
+    }
     /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
     pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
         let mut out: Vec<(GoodId, f64)> = Vec::new();
@@ -132,6 +164,21 @@ impl Board {
             }),
             _ => 0.0,
         }
+    }
+    /// How high the walls are between a river and what lies beside it so many metres along its line, on
+    /// its left or on its right.
+    pub fn walled(&self, reach: ReachId, along_m: f64, left: bool) -> f32 {
+        self.walls.iter().filter(|w| w.reach == reach && w.guards(along_m, left)).map(|w| w.high_m).fold(0.0, f32::max)
+    }
+    /// What lies in the streets of a town by which one kind of thing comes to its houses, all of
+    /// it together. None where nobody has ever laid any.
+    pub fn led(&self, town: TownId, build: BuildId) -> Option<Led> {
+        let mut out: Option<Led> = None;
+        for n in self.nets.iter().filter(|n| n.town == town && n.build == build) {
+            let l = out.get_or_insert(Led { reach: [0.0; 2], charge: n.charge, owner: n.owner });
+            for (a, b) in l.reach.iter_mut().zip(n.reach) { *a = (*a + b).min(1.0); }
+        }
+        out
     }
     pub fn villages_alive(&self) -> impl Iterator<Item = (VillageId, &VillageLine)> + '_ {
         self.villages.iter().filter(|(_, v)| v.stands())
@@ -295,6 +342,127 @@ pub struct Known {
     pub since: Day,
     /// The town it came from.
     pub from: Option<TownId>,
+    /// Of all the work here and round about that could be done by it, the share that is: what
+    /// people have before their eyes. What a town a day's travel off does counts for a third.
+    pub seen: f32,
+    /// How many times over it would pay for itself here, as it was last reckoned: 1 only just, less
+    /// than 1 not at all. None where that cannot be said, as with a cure. Also of what nobody here
+    /// has heard of, since whoever sells it reckons it before he sets out.
+    pub pays: Option<f32>,
+}
+
+/// Whose work an idea changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Users {
+    #[default]
+    Works,
+    Farms,
+    /// Hands at home, with a wheel or a bench.
+    Homes,
+    /// Everybody: a cure, a way of keeping books.
+    All,
+}
+impl Users {
+    pub const EACH: [Users; 4] = [Users::Works, Users::Farms, Users::Homes, Users::All];
+}
+
+/// Small, middling and large users. Works go by their hands: under twenty, which are counted
+/// together and have no gate of their own, up to a hundred, and more.
+/// Farms go by their hectares: under twenty, up to a hundred, and more, as the census of Germany
+/// had them.
+pub const SIZES: usize = 3;
+pub const SIZE_HANDS: [f64; SIZES - 1] = [20.0, 100.0];
+pub const SIZE_HA: [f64; SIZES - 1] = [20.0, 100.0];
+/// Which of the three somebody is.
+pub fn size_of(much: f64, bounds: [f64; SIZES - 1]) -> usize { bounds.iter().filter(|b| much >= **b).count() }
+
+/// Why somebody who could use an idea does not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum WhyNot {
+    /// Has not given it a thought yet.
+    #[default]
+    NotThought,
+    /// It would not pay for somebody of that size.
+    TooDear,
+    /// It would pay whoever is good at it, and nobody here is yet.
+    Unskilled,
+    /// It would pay if the old plant were not still good.
+    OldStands,
+    /// Wants it, and saves for it or waits for it to come.
+    Waits,
+    /// A law keeps the work for people.
+    Law,
+}
+impl WhyNot {
+    pub const EACH: [WhyNot; 6] = [WhyNot::NotThought, WhyNot::TooDear, WhyNot::Unskilled, WhyNot::OldStands, WhyNot::Waits, WhyNot::Law];
+}
+
+/// The users of one kind that one idea has in a town, by size. All in hands: how many people's
+/// work it could change, and how many it has. So a spinning mill counts for as much as all the
+/// wheels it stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UseLine {
+    pub idea: IdeaId,
+    pub who: Users,
+    pub could: [f32; SIZES],
+    pub does: [f32; SIZES],
+    /// How many works or farms those are, and how many of them use it for anything at all.
+    pub many: [f32; SIZES],
+    pub takers: [f32; SIZES],
+    /// What keeps the rest, in hands, in the order of [`WhyNot::EACH`].
+    pub not: [f32; WhyNot::EACH.len()],
+}
+
+impl UseLine {
+    pub fn new(idea: IdeaId, who: Users) -> Self { Self { idea, who, could: [0.0; SIZES], does: [0.0; SIZES], many: [0.0; SIZES], takers: [0.0; SIZES], not: [0.0; WhyNot::EACH.len()] } }
+    pub fn could(&self) -> f64 { self.could.iter().map(|x| *x as f64).sum() }
+    pub fn does(&self) -> f64 { self.does.iter().map(|x| *x as f64).sum() }
+    /// Enters `many` users of a size with so many hands between them, who do so large a share of
+    /// their work by it.
+    pub fn enter(&mut self, size: usize, many: f64, hands: f64, share: f64, why: WhyNot) {
+        let share = share.clamp(0.0, 1.0);
+        self.could[size] += hands as f32;
+        self.does[size] += (hands * share) as f32;
+        self.many[size] += many as f32;
+        // One who uses it for a part of his work uses it. Of many that are counted together it is as many
+        // as the share says.
+        self.takers[size] += (many * if many == 1.0 && share > 0.0 { 1.0 } else { share }) as f32;
+        self.not[why as usize] += (hands * (1.0 - share)) as f32;
+    }
+}
+
+/// So many of a machine would pay one kind of user in a town, at this price and less.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WouldHave { pub good: GoodId, pub who: Users, pub many: f32, pub pounds: f32 }
+
+/// Puts one part's lines about a town in place of those it had there.
+pub fn put_would_have(all: &mut Table<TownId, Vec<WouldHave>>, town: TownId, who: Users, lines: impl Iterator<Item = (GoodId, f64, f64)>) {
+    all.grow_to(town.index() + 1, Vec::new());
+    let here = &mut all[town];
+    here.retain(|l| l.who != who);
+    here.extend(lines.filter(|l| l.1 > 0.0).map(|(good, many, pounds)| WouldHave { good, who, many: many as f32, pounds: pounds as f32 }));
+    here.sort_by_key(|l| (l.good, l.who));
+}
+
+/// Adds so many at a price to a list of machines that somebody would have: the price is the mean.
+pub fn add_would_have(list: &mut Vec<(GoodId, f64, f64)>, good: GoodId, many: f64, pounds: f64) {
+    if many <= 0.0 || pounds <= 0.0 { return; }
+    match list.iter_mut().find(|l| l.0 == good) {
+        Some(l) => {
+            l.2 = (l.1 * l.2 + many * pounds) / (l.1 + many);
+            l.1 += many;
+        }
+        None => list.push((good, many, pounds)),
+    }
+}
+
+/// Puts one part's lines about a town in place of those it had there.
+pub fn put_uses(uses: &mut Table<TownId, Vec<UseLine>>, town: TownId, who: Users, lines: &[UseLine]) {
+    uses.grow_to(town.index() + 1, Vec::new());
+    let here = &mut uses[town];
+    here.retain(|l| l.who != who);
+    here.extend_from_slice(lines);
+    here.sort_by_key(|l| (l.idea, l.who));
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -415,6 +583,8 @@ pub struct LivingLine {
     pub away: u32,
     /// Where people went, most first.
     pub moved_to: Vec<(TownId, f32)>,
+    /// The share of all homes that are joined to the pipe or the wire for each such good.
+    pub joined: Vec<(GoodId, f32)>,
 }
 
 /// How many steps a wish has: from four times what the same comes to here now down to a
@@ -523,7 +693,13 @@ pub fn indoors_m2(b: &facts::Build, size: f64) -> f64 { b.floor_m2 * size * (b.s
 
 /// One recipe of a works and what it makes of it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Output { pub recipe: RecipeId, pub a_month: f32, pub sent: SentBy }
+pub struct Output {
+    pub recipe: RecipeId,
+    pub a_month: f32,
+    pub sent: SentBy,
+    /// How well it is done there, 1 being as well as the recipe says. A few do it better.
+    pub skill: f32,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SentBy { #[default] Cart, Boat, Rail, Lorry, Pipe }
@@ -573,6 +749,99 @@ pub struct ProjectLine {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProjectState { Waiting, Rising, Stopped, Finished, GivenUp }
+
+/// Pipes or wires in the streets of a town, laid street by street by whoever sells what comes
+/// through them, or by the council. They lie there whether or not anybody pays for them later.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NetLine {
+    pub town: TownId,
+    /// A metre of it: a gas main, a wire on poles, a sewer.
+    pub build: BuildId,
+    pub owner: Party,
+    pub since: Day,
+    pub metres: f32,
+    /// In the order of their ids.
+    pub streets: Vec<StreetId>,
+    /// The share of the homes that have it before the door: in the town itself, and in its villages.
+    pub reach: [f32; 2],
+    /// How many homes those are.
+    pub homes: f32,
+    /// Pounds a year that a home pays for being joined. Nought where all pay for it by their rates.
+    pub charge: f32,
+}
+
+/// Rails along the streets of a town, and how much is ridden on them. `building` has laid them for
+/// the council and counts who rides; the town's carriers run the cars (`trade`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TramLine {
+    pub town: TownId,
+    pub link: LinkId,
+    /// Kilometres that all who ride on it in a day go together.
+    pub km: f32,
+}
+
+/// All nets of one kind in one town, as a home there sees them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Led { pub reach: [f32; 2], pub charge: f32, pub owner: Party }
+
+/// A stretch of river that has come over its banks.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FloodLine {
+    pub reach: ReachId,
+    pub began: Day,
+    /// The night on which it had gone back. Whoever has to see what it did looks on the morning after.
+    pub over: Option<Day>,
+    /// Metres over the bank tonight, the most of this flood, and by how much that grew today.
+    pub rise_m: f32,
+    pub peak_m: f32,
+    pub fresh_m: f32,
+    /// The walls along it have kept it out so far.
+    pub held: bool,
+    /// Hectares of fields and grass that were under water, and pounds of what stood on them.
+    pub ha: f32,
+    pub lost: f32,
+}
+
+impl FloodLine {
+    /// Did it go back last night? Everybody sees that on one morning only.
+    pub fn is_just_over(&self, today: Day) -> bool { self.over.is_some_and(|d| d + 1 == today) }
+}
+
+/// A lake whose water is let down to the fields along a river in the dry months.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DamLine { pub reach: ReachId, pub site: SiteId, pub m3: f32 }
+
+/// Along one stretch of river: hectares that would pay for a ditch and have no water for one, what
+/// they would bear more in a year, in pounds, and the cubic metres a second that would take.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThirstLine { pub reach: ReachId, pub ha: f32, pub a_year: f32, pub m3_s: f32 }
+
+/// A bank of earth along a stretch of river that keeps its floods out up to a height.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WallLine {
+    pub reach: ReachId,
+    /// Only the streets of this town stand behind it; None where it shuts off the whole stretch.
+    pub town: Option<TownId>,
+    /// Who sees to it, and pays for it with what those behind it give.
+    pub holder: Party,
+    pub since: Day,
+    pub high_m: f32,
+    pub metres: f32,
+    /// From where to where along the line of the river, and on which side. None: on both, from end
+    /// to end.
+    pub stands: Option<([f32; 2], bool)>,
+    /// Metres from the river by which each of its ends turns back, up to ground as high as itself.
+    pub back: [f32; 2],
+    /// Where the land is flat all round there is no such ground, and the wall closes behind the houses.
+    pub round: bool,
+}
+
+impl WallLine {
+    /// Does whatever lies so far along the river, on that side of it, stand behind this wall?
+    pub fn guards(&self, along_m: f64, left: bool) -> bool {
+        self.stands.is_none_or(|(m, side)| side == left && (m[0] as f64..=m[1] as f64).contains(&along_m))
+    }
+}
 
 /// What a tract bears and who gets it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -626,6 +895,8 @@ pub struct CarterLine {
     pub tonne: f32,
     /// Tonnes that villagers had brought out to them or taken to town in the last thirty days.
     pub a_month: f32,
+    /// Where those pay who ride on the trams of the town. None where nobody drives.
+    pub rides: Option<PurseId>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

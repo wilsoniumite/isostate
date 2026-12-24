@@ -110,6 +110,39 @@ What each mender said of their own work, before anything had been run. Check in 
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
+**pipes, water and floods** (23 and 24 December 2026)
+* In a hundred years of the small region of planet 7, with people living on it, nothing was laid in a
+  street: no gasworks was founded, and no council had the coin for a water works. Relief and wages
+  take all that the rate brings. (An earlier run of 105 years said nothing at all about it: the country
+  had starved, and one person was left by 1765.) Where five gasworks were put down by hand in 1750, the
+  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and about a
+  quarter of the homes before them were joined twelve years later. In a second such run no firm did.
+* River walls wait for coin as well. With 80,000 pounds a month given to each council and floods made five
+  times as frequent, some twenty to forty went up in two years, round villages and before towns; by
+  themselves four in eight years of planet 3 at one time, and none in twelve since the first day has its
+  plan. Each stretch of river asks for itself, so two walls may close round one village.
+* A works, a shop or a farm buys gas and current wherever its town has any, whatever lies in its street.
+  Only homes are held to the net.
+* What a flood does to the fields is reckoned from the mean slope of a tract, and the picture and the
+  houses go by the ground itself, so the hectares told are not quite those one sees under water.
+* A river is judged by the share of its water that falls inside the region; what comes from outside
+  never floods.
+* The main from a lake in the hills to the water works of its town is on nobody's bill, and the lake makes
+  no difference: a water works on a river too small for it lifts all it wants in August as well.
+* Farmers begin dams for their fields (two on planet 1 in 1757, one on planet 3 in 1758) and give them up
+  within weeks as too dear, before anything is bought. The bill follows the price of clay and stone, and
+  that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
+  pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
+  from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
+* No power dam has been seen to be built by a company. The rules for it have run only by hand.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
+  1750 are too small, and hardly anybody lives more than half a mile from the market. Buses have no lines
+  of their own; they count where a road leaves the town. A tram whose town has no current goes on running.
+* A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
+  the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
+* What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
+  price has run away floods look dearer than they are, and walls along the fields go up for it.
+
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
   current, so it waits until a station stands. Nobody has watched that chain to its end.
@@ -122,8 +155,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * What a founder reckons with is what homes would give *today*. In a town that has just had coin
   given to it by an edit prices run away within weeks, and a plan that paid in February pays no
   more in April. Trials with edits should give little coin and look early.
-* The wire into the house, the poles in the street and the gas main still cost nobody anything
-  (`building`, `towns`; the brief on water and mains has it).
+* What a founder of a gasworks or a power station expects of homes is what they would give for gas or
+  current. That they also pay for being joined, and that the mains are his to lay, he learns only when
+  the works stands (`works/demand.rs`, `building/nets.rs`).
 * A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
   kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
 * An evening that a park, a church or a library gives shows in how far people have what they want
@@ -149,8 +183,8 @@ What each mender said of their own work, before anything had been run. Check in 
   their trades has to give a few of them this one. Whoever writes the sale of land should have the
   notary paid there as well, and the court should buy its advocates.
 * Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
-  each kind of way; `building` should choose by the span), `river_wall_metre` and `gas_main_metre`
-  (the brief on water and mains), `well_shaft` (a village, or a council before it has a waterworks)
+  each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
+  it has a waterworks)
   and `car_park` (a council, once there are cars).
 * A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
   whether there is one.
@@ -204,6 +238,32 @@ well:
   hundred fewer people at its end, on six seeds out of six, in a country that starves either way.
 * The region of planet 7 that was looked at has no frost. Snow on roofs and slush in the streets
   were looked at before the last merge only.
+
+## What is new, and who goes by it
+
+* **trade, building, towns, state** use what their town knows from the first day on: a carrier takes the
+  first lorry as soon as it pays, builders hire every machine there is, houses and schools are built in the
+  newest way known. The rule they could ask stands in `cost` (`pace`, `takes_to_it`), and the board has a
+  kind for their users to be added to (`board::Users`).
+* **people**: what has to have a wire or a pipe comes at a pace of its own (`JOINS_YEARS`), and founders
+  reckon with `FILLS`. Both are straight lines over years and could follow the same S.
+* **works**: a machine does as much in one works as in the next (`cost::Sheet::does` goes by the town),
+  while hands differ (`Workplace::knack`).
+* **fields**: a farm of a hundred hectares and one of a thousand are one size, and all farms under the plough
+  of families are taken to have ten hectares (`USUAL_SMALL`).
+* **Machines go by their good.** A works that has looms of the first kind has iron ones on the day on which it
+  takes to them, for nothing, and so with a reaper that binds or a tractor on air tyres. Only the pulled combine
+  is a good of its own.
+* **Hands at a bench** are never asked whether a machine would pay them: the card says that it would not.
+* **What an idea would bring a town** (`knowing/gain.rs`) is reckoned for a shop that runs a machine all year.
+  So the iron loom paid 3 to 88 times over in eleven towns, sellers went there at full speed, and no shop in
+  them was large enough to have one.
+* **Farms of the old country** begin without the drills that some of them are taken to have, and few are made:
+  of the sowing between a tenth and a fifth was done by drill, up and down for fifty years, and no S.
+* **Large before small** shows in the trial alone. In the region works, farms and tracts of all sizes stood
+  within a few hundredths of each other.
+* No region has lived long enough to show a whole S of a machine. `iso-run taking` shows the rule alone beside
+  what was counted, and `iso-run run --ideas` who goes by what in a region.
 
 ## Numbers to look up or fit when tuning begins
 

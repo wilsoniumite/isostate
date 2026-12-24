@@ -69,6 +69,7 @@ impl Building {
                 }
             }
             Thing::Link(id) => self.of_link_card(look, id)?,
+            Thing::Town(id) => self.of_town(look, id)?,
             Thing::Site(id) => of_account(self.past.get(self.of_site.get(&id)?)?),
             _ => return None,
         };
@@ -151,6 +152,24 @@ impl Building {
         if !owners.is_empty() { out.push(Block::Shares { term: Word::new("building.card.owners"), parts: owners }); }
         out.push(Block::Story);
         out
+    }
+
+    /// What lies in its streets, who rides through them, and what the river has cost it.
+    fn of_town(&self, look: &Look, id: TownId) -> Option<Vec<Block>> {
+        let mut out = Vec::new();
+        for n in self.nets.iter().filter(|n| n.town == id && n.metres > 0.0) {
+            let joined = look.board.living.get(id).map_or(0.0, |l| l.joined.iter().filter(|j| look.facts.goods[j.0].laid_as == Some(n.build)).map(|j| j.1).fold(0.0, f32::max));
+            let said_of = Said::new("building.net.lies").with(Arg::Build(n.build)).with(Arg::Number(n.metres / 1000.0, Unit::Kilometres)).with(Arg::Number(n.streets.len() as f64, Unit::Count)).with(Arg::Number(n.homes as f64, Unit::Count));
+            // Of what all pay for by their rates nobody keeps a list of who is joined.
+            let of = if n.charge > 0.0 { said_of.with(Arg::Phrase(Word::new("building.net.joined"))).with(Arg::Number(joined as f64, Unit::Share)) } else { said_of.with(Arg::Phrase(Word::new("building.net.by_rates"))).with(Arg::Number(n.reach[0] as f64, Unit::Share)) };
+            out.push(said("building.card.net", &of));
+            if n.charge > 0.0 { out.push(number("building.card.net_charge", n.charge as f64, Unit::PoundsAYear)); }
+        }
+        for t in self.trams.iter().filter(|t| t.town == id) { out.push(number("building.card.tram", t.riders as f64, Unit::Count)); }
+        let (cost, floods) = self.rivers.iter().filter(|(p, _)| p.1.is_some_and(|s| s.town == id)).fold((0.0, 0u32), |s, (_, r)| (s.0 + r.a_year, s.1 + r.floods as u32));
+        if floods > 0 { out.push(said("building.card.floods", &Said::new("building.flood.remembered").with(Arg::Number(floods as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(cost))))); }
+        for w in self.walls.iter().filter(|w| w.before.is_some_and(|s| s.town == id) && w.metres > 0.0) { out.push(number("building.card.wall", w.high_m as f64, Unit::Metres)); }
+        (!out.is_empty()).then_some(out)
     }
 
     fn of_link_card(&self, look: &Look, id: LinkId) -> Option<Vec<Block>> {
