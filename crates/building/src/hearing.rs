@@ -256,7 +256,10 @@ impl Building {
         for s in &p.stakes { if let (Some(site), false) = (s.site, s.for_now) { self.of_site.insert(site, p.id); } }
         let first = p.stakes.len() - p.also.len().min(p.stakes.len());
         for (i, a) in p.also.iter().enumerate() {
-            if let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) { self.also_built.insert(site, (a.build, a.size)); if let (Party::Council(town), true) = (p.plan.for_whom, a.lake.is_some()) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); } }
+            let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) else { continue };
+            self.also_built.insert(site, (a.build, a.size));
+            // A lake beside a works is the town's to drink. One that fills the locks of a canal is not.
+            if let (Party::Council(town), ProjectWhat::Public { .. }, true) = (p.plan.for_whom, &p.plan.what, a.lake.is_some()) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); }
         }
         if let Some(link) = p.link { self.way_opened(look, &p, link, first); }
         // Whether it was opened, or somebody else's way was there first.
