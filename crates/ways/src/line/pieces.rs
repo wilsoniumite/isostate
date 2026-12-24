@@ -5,7 +5,7 @@ use super::bends::Course;
 use super::bill::{Cross, Held, locks_for};
 use super::level::{Station, over};
 use super::tracks::How;
-use super::{CLOSE_M, Case, OWN_GROUND_M};
+use super::{CLOSE_M, Case, LEVEL_M, OWN_GROUND_M};
 use crate::act::crossings;
 use crate::given::*;
 use crate::kept::in_cm;
@@ -18,8 +18,6 @@ use facts::Medium;
 use land::{Clears, GroundWork, SiteUse, Use};
 use std::collections::BTreeMap;
 
-/// Lower than this above the ground, or below it, a way is said to lie on it.
-const LEVEL_M: f64 = 1.0;
 /// How far a street's plots reach on each side, and its own paving.
 pub(super) const PLOTS_M: f64 = 40.0;
 const PAVING_M: f64 = 6.0;
