@@ -227,6 +227,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     } else {
         0.0
     };
+    build::asks_for_less(&mut c.hall, look, c.claim);
     let begins = build::start(&mut c.hall, look, tray, force, &reach, c.claim);
     let me = Party::Council(t);
     if let Some(purse) = c.hall.purse {

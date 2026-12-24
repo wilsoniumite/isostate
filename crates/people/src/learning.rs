@@ -364,7 +364,13 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
         costs += next;
     }
     let best = crate::couples::plan(ctx, town, g, &kinds, spare) - from;
-    let wish = f64::max(best, g.school as f64 * ctx.given(&AS_PARENTS)).min(can);
+    // Seldom less than the parents had: as much, where the family can spare what that costs, whatever it
+    // brings; and where it cannot, some of it. If every generation gave a tenth less than it was given nobody
+    // could read after a century, rich or poor.
+    let theirs = g.kids.iter().filter(|k| (from..from + g.school as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>();
+    let costs = theirs * ctx.given(&SCHOOL_MONTHS) * price(from).unwrap_or(0.0);
+    let bears = if costs > 0.0 { (spare / costs).min(1.0) } else { 1.0 };
+    let wish = f64::max(best, g.school as f64 * maths::lerp(ctx.given(&AS_PARENTS), 1.0, bears)).min(can);
     let to = f64::max(from + wish, town.times.school_to);
     // Habits of a family change over some years.
     let step = if g.school_to == 0.0 { 1.0 } else { 0.5 };

@@ -117,6 +117,21 @@ pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
     put_up / look.given(&SAVES_FOR).max(0.1)
 }
 
+/// What the law asks for whole and nobody can pay for whole is begun with a half of it: when half of the years
+/// have gone by in which the coin for it should have come together and it is not there, a school for
+/// half as many children is wished for, and the rest when that one stands.
+pub(crate) fn asks_for_less(hall: &mut Hall, look: &Look, held: f64) {
+    let Some(town) = hall.town else { return };
+    let Some(w) = hall.wish.as_mut().filter(|w| w.paid > 0.0 && held < w.cost * look.given(&PUT_UP) && look.day.years_since(w.since) > look.given(&SAVES_FOR) / 2.0) else { return };
+    let Wished::House { build, size, .. } = &mut w.what else { return };
+    let least = look.facts.builds[*build].sizes[0];
+    if *size <= least { return; }
+    let half = (*size / 2.0).max(least);
+    let Some(bill) = bill(look, town, *build, half) else { return };
+    *size = half;
+    (w.cost, w.since) = (bill.coin, look.day);
+}
+
 /// What is still wanting for a house that the law has ordered and that is going up: pounds beyond what has
 /// been paid for it and what lies in the builders' own purse, and which project it is. Its bill was drawn
 /// up when it was begun, and by now it may be another.

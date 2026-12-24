@@ -258,7 +258,8 @@ base::givens! { pub GIVENS:
     NEW_LEARNER = 0.1, "share", Chosen, "a guess";
     /// The age from which people begin to stop working for want of strength. Hardly anybody of eighty works.
     TIRES_FROM = 54.0, "years", Chosen, "a guess";
-    /// The part of their own years at school that parents see to for their children, whatever it brings.
+    /// The part of their own years at school that parents see to for their children, whatever it brings, where they
+    /// cannot spare what as many would cost. The others give as much as they had.
     AS_PARENTS = 0.9, "share", Chosen, "a guess; design page 9: seldom less than the parents had";
     /// Bare livings that the old must have from what they own and have saved before they rest as they like.
     RESTS_ON = 1.5, "ratio", Chosen, "a guess: somewhat above the least";
