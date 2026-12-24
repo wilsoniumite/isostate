@@ -188,14 +188,6 @@ impl Figures {
         cell.silent = THREE_YEARS - GUESS_HOLDS;
     }
 
-    /// So much was sold in the last month before there was any market here to see, at the price that
-    /// everybody goes by.
-    pub fn sold_before(&mut self, town: TownId, ware: WareId, sold: Amount, price: Price) {
-        let cell = &mut self.towns[town.index()].cells[ware.index()];
-        cell.usual = (sold.to_f64() * 7.0 / 30.0) as f32;
-        cell.month = (sold.to_f64() * price.to_f64()) as f32;
-    }
-
     /// On the first day: what a month has looked like at this stall for as long as anybody remembers,
     /// when every market of it was like `m`. The price is remembered from a quarter of a year of them.
     pub fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Met, day: Day) {
