@@ -139,7 +139,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
             let age = (this_year - born) as f64;
             let trade = if age >= ctx.given(&TAKES_UP_AT) { way.folk.trade.or(ctx.kit.common) } else { None };
             let learnt = trade.map_or(0.0, |t| ctx.kit.trade(t).work.min((age + 1.0 - ctx.given(&TAKES_UP_AT)).max(0.0)));
-            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.folk.school * 0.8).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
+            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.folk.school * ctx.given(&AS_PARENTS)).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
         }
     }
 

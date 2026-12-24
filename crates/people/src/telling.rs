@@ -230,7 +230,7 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
             let place = crate::learning::paid(town, age);
             free += n * place;
             let rest = n * (1.0 - place);
-            if age < g.school_to as f64 {
+            if crate::learning::at_school(ctx, town, g, k) {
                 let got = g.school_got[FIRST] as f64;
                 bought += rest * got;
                 vain += rest * (1.0 - got);
@@ -394,7 +394,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     for k in &g.kids {
         let said = match k.trade {
             Some(t) => Said::new("people.learns").with(Arg::Trade(t)),
-            None if ctx.age(k.born) >= 6.0 && ctx.age(k.born) < g.school_to as f64 => Said::new("people.at_school"),
+            None if crate::learning::at_school(ctx, town, g, k) => Said::new("people.at_school"),
             None => continue,
         };
         let n = (k.n[0] + k.n[1]) as f64;
