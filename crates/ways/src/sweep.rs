@@ -252,7 +252,7 @@ pub(crate) fn on_foot(w: &Ways, pack: &Pack, fares: &Fares, at: Spot, back: bool
         family: if near { None } else { Some(fares.family(OPEN) as u8) },
         cost: fares.along(OPEN, &weight) + if near { 0.0 } else { fares.load(OPEN, false) },
         km: weight.km as f64,
-        hours: weight.felt as f64 * fare.hours_km + if near { 0.0 } else { fare.hours_load },
+        hours: fares.far(&weight) * fare.hours_km + if near { 0.0 } else { fare.hours_load },
         loads: u32::from(!near && !back),
         links: Vec::new(),
     })

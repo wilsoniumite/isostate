@@ -172,7 +172,7 @@ fn joined(from: Spot, s: &Slope, rest: LinePlan) -> LinePlan {
     let mut level_m: Vec<f32> = (0..n).map(|i| in_cm(s.high[i])).collect();
     line.extend(rest.line.0);
     level_m.extend(rest.level_m);
-    let mut pieces = vec![Piece { what: PieceWhat::Rope, from_m: 0.0, to_m: long as f32, high_m: (s.high[n] - s.high[0]).abs() as f32, material: None }];
+    let mut pieces = vec![Piece { what: PieceWhat::Rope, from_m: 0.0, to_m: long as f32, high_m: (s.high[n] - s.high[0]).abs() as f32, material: None, by: None }];
     pieces.extend(rest.pieces.into_iter().map(|p| Piece { from_m: p.from_m + long as f32, to_m: p.to_m + long as f32, ..p }));
     let rise = (s.high[n] - s.high[0]) as f32;
     LinePlan {

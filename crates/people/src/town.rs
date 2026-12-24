@@ -387,6 +387,8 @@ pub(crate) struct Town {
     /// and its library; whether there are books enough; and what all of it is worth, as a share
     /// of a living.
     pub treats: f64,
+    /// Of those who live in its villages, the share whose village has no well.
+    pub no_well: f64,
     pub library: f64,
     pub kept: f64,
     pub schools: f64,
@@ -483,6 +485,7 @@ impl Town {
             drains: 0.0,
             cures: Vec::new(),
             treats: 0.0,
+            no_well: 0.0,
             library: 0.0,
             kept: 0.0,
             schools: 0.0,
@@ -667,6 +670,8 @@ impl Town {
             }
             None => (0.0, 0.0, 0.0),
         };
+        let (all, without) = board.villages_alive().filter(|(_, v)| v.town == Some(self.id)).fold((0.0, 0.0), |s, (id, v)| (s.0 + v.people as f64, s.1 + if board.wells.as_ref().is_none_or(|w| w.binary_search(&id).is_ok()) { 0.0 } else { v.people as f64 }));
+        self.no_well = if all > 0.0 { without / all } else { 0.0 };
         self.bank = board
             .banks
             .iter()

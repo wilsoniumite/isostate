@@ -256,6 +256,8 @@ pub struct Build {
     pub mine: Option<Mine>,
     /// For what carries a way: how high it stands, or how far a lock lifts, in metres.
     pub high_m: f64,
+    /// For a bridge: metres from one pier to the next.
+    pub span_m: f64,
     pub rooms: f64,
     pub storeys: [u32; 2],
     pub leaks_warmth: f64,
@@ -426,7 +428,10 @@ pub struct WayKind {
     pub steepest: f64,
     pub tightest_m: f64,
     pub metre: Vec<(BuildId, f64)>,
+    /// What carries it over water that anybody can cross, and what does where the water is wide and deep, so
+    /// that piers in it cost more than longer beams.
     pub bridge: Option<BuildId>,
+    pub wider: Vec<BuildId>,
     pub viaduct: Option<BuildId>,
     pub tunnel: Option<BuildId>,
     pub lock: Option<BuildId>,

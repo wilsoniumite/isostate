@@ -60,8 +60,8 @@ impl World {
             if !more { break; }
             // What goes there now goes by what lies there now.
             let passes = self.parts.trade.usual_passing(&look!(self), &opening.year, since.scale());
-            for (_, l) in self.ways.links.iter_mut() { (l.tonnes, l.people) = ([0.0; 2], [0.0; 2]); }
-            for (id, tonnes, people) in passes { if let Some(l) = self.ways.links.get_mut(id) { (l.tonnes, l.people) = (tonnes, people); } }
+            for (_, l) in self.ways.links.iter_mut() { l.carries([0.0; 2], [0.0; 2]); }
+            for (id, tonnes, people) in passes { if let Some(l) = self.ways.links.get_mut(id) { l.carries(tonnes, people); } }
         }
         let mut trays = std::mem::take(&mut self.carried);
         trays.push(Tray::new());
@@ -78,7 +78,8 @@ impl World {
         let first = Day::of(calendar::FIRST_YEAR, Month(0), 1);
         let gone = |l: &ways::Link| {
             let Some(k) = self.facts.way_kinds.get(l.kind).filter(|k| k.worn) else { return false };
-            l.closed.is_none() && l.opened >= first && self.day.years_since(l.opened) > k.fades_years / 2.0 && l.tonnes[0] + l.tonnes[1] + (l.people[0] + l.people[1]) * 0.1 < 0.05
+            let [tonnes, people] = l.a_day();
+            l.closed.is_none() && l.opened >= first && self.day.years_since(l.opened) > k.fades_years / 2.0 && tonnes + people * 0.1 < 0.05
         };
         let all: Vec<LinkId> = self.ways.links.iter().filter(|(_, l)| gone(l)).map(|l| l.0).collect();
         for link in all { let _ = self.ways.act(ways::WayAct::Close { link }, self.day); }

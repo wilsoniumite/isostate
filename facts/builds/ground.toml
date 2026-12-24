@@ -24,6 +24,81 @@ mark = "unchecked"
 source = "From memory: rows eight metres apart, 1,250 metres of pipe of 2.5 kilograms each, nearly a metre down at a quarter of an hour a metre."
 
 [[build]]
+key = "field_ditch"
+kind = "farm"
+size_is = "one hectare with open ditches round it"
+parts = [
+  { key = "ditches", hours = { hauling = 120 }, grows = "volume", years = 15 },
+]
+craft = "labourer"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.25
+weighs_t_m2 = 0
+months = 1
+sizes = [0.2, 500]
+crew = { hauling = 8 }
+mark = "unchecked"
+source = "From memory: a ditch round a field of four hectares and furrows that run into it, 200 metres to a hectare and 0.4 square metres across, an hour and a half for a cubic metre with a spade. It asks for nothing else."
+
+[[build]]
+key = "fen_windmill"
+kind = "farm"
+size_is = "one hectare behind a bank, with its share of a windmill that lifts the water over it"
+parts = [
+  { key = "bank and ditches", hours = { hauling = 210 }, grows = "volume", years = 40 },
+  { key = "mill", goods = { sawn_timber = 0.35, bricks = 0.3, wrought_iron = 0.012 }, hours = { hauling = 14, tending = 10 }, grows = "volume", years = 30 },
+]
+craft = "carpenter"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.02
+weighs_t_m2 = 0
+months = 6
+sizes = [2, 2000]
+crew = { hauling = 12 }
+mark = "unchecked"
+source = "From memory of the Fens and of Holland: a drainage mill with a scoop wheel kept some 150 to 200 hectares dry and was of fifty tonnes of wood and a base of bricks. The bank is ten metres to a hectare, four cubic metres each; the ditches are those of field_ditch."
+
+[[build]]
+key = "fen_pumps"
+kind = "farm"
+size_is = "one hectare behind a bank, with its share of a pump house"
+parts = [
+  { key = "bank and ditches", hours = { hauling = 210 }, grows = "volume", years = 40 },
+  { key = "pumps", goods = { pumps = 0.012, bricks = 0.5, cast_iron = 0.01 }, hours = { hauling = 6, tending = 3 }, grows = "volume", years = 30 },
+]
+craft = "carpenter"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.02
+weighs_t_m2 = 0
+months = 6
+sizes = [2, 4000]
+crew = { hauling = 12 }
+knows = ["rotary_engine"]
+mark = "unchecked"
+source = "From memory: Ten Mile Bank and Stretham, eighty horse power for some 2,500 hectares in the 1820s and 1830s. What turns the pumps is hired and fuelled like every machine of a farm, a steam engine or a motor."
+
+[[build]]
+key = "field_canal_metre"
+kind = "farm"
+size_is = "one metre of a ditch that leads a river's water to fields far from it"
+parts = [
+  { key = "ditch", hours = { hauling = 2.4 }, grows = "volume", years = 40 },
+]
+craft = "labourer"
+floor_m2 = 3
+yard_m2 = 0
+steepest = 0.05
+weighs_t_m2 = 0
+months = 1
+sizes = [100, 20000]
+crew = { hauling = 20 }
+mark = "unchecked"
+source = "From memory: three metres wide and a half deep, dug along the slope with a fall of a hand's breadth in a hundred metres, at an hour and a half for a cubic metre."
+
+[[build]]
 key = "irrigation_ditch"
 kind = "water"
 size_is = "one hectare that can be watered"
@@ -103,7 +178,7 @@ source = "From memory of boring for coal about 1800: a gang of four made some tw
 
 [[build]]
 key = "well_shaft"
-kind = "water"
+kind = "public"
 size_is = "one well, ten metres deep"
 parts = [
   { key = "lining", asks = { wall_cellar = 35 }, grows = "volume", years = 150 },

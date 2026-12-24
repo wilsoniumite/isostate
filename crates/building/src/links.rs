@@ -31,11 +31,12 @@ const HEARD_OF: i32 = 91;
 /// Tonnes or travellers a day at which a line is one that somebody goes on.
 const COMES: f32 = 1.0;
 
-/// Pounds a year of tolls and fares, by what passed in the last month.
+/// Pounds a year of tolls and fares, by what passed in the last year.
 pub fn income(look: &Look, link: LinkId) -> f64 {
     let Some(l) = look.ways.links.get(link).filter(|l| l.closed.is_none()) else { return 0.0 };
     let km = l.length_m / 1000.0 * 365.0;
-    ((l.tonnes[0] + l.tonnes[1]) as f64 * l.toll[0].to_f64() + (l.people[0] + l.people[1]) as f64 * l.toll[1].to_f64()) * km
+    let [tonnes, people] = l.a_day();
+    (tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64()) * km
 }
 
 /// Who answers for the roads of a town and its country: its council, else its farmers.
@@ -124,7 +125,8 @@ pub fn line_of(look: &Look, id: LinkId) -> Vec<LinkId> {
 }
 
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
-    Case { tonnes: (l.tonnes[0] + l.tonnes[1]) as f64 * 365.0, people: (l.people[0] + l.people[1]) as f64 * 365.0, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
+    let [tonnes, people] = l.a_day().map(|x| x * 365.0);
+    Case { tonnes, people, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
 }
 
 pub(crate) struct Better { pub to: WayKindId, pub lanes: u8, pub cost: f64, pub saves: f64, tolls: f64, toll: [Price; 2], pub net: f64 }
@@ -193,7 +195,7 @@ impl Building {
         for p in &l.pieces {
             let metres = (p.to_m - p.from_m) as f64;
             // A rope wears by its length, like the bill by which it was laid.
-            if let Some((b, one)) = bill::carried_by(kind, p.what) { parts.push((b, if p.what == PieceWhat::Rope { cost::slopes(look, b, metres) } else if one { 1.0 } else { metres })); }
+            if let Some((b, one)) = bill::carried_by(kind, p) { parts.push((b, if p.what == PieceWhat::Rope { cost::slopes(look, b, metres) } else if one { 1.0 } else { metres })); }
         }
         for (b, n) in parts {
             let Some(one) = self.wear_of_one(look, town, b, true, Party::Nobody) else { continue };
@@ -402,7 +404,6 @@ impl Building {
     /// the road stays as it is.
     fn bridge_it(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, kind: &WayKind) -> bool {
         let Some(wet) = l.pieces.iter().find(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry)) else { return false };
-        let Some(build) = kind.bridge.filter(|b| look.facts.builds.get(*b).is_some_and(|b| prices::knows(look, town, &b.knows))) else { return false };
         let Some(rate) = roads::rate(look, town, l.kind) else { return false };
         // Waiting for the boat, or taking the shoes off; and a load is handed over.
         let hour = roads::travellers_hour(look, town);
@@ -411,6 +412,7 @@ impl Building {
         let years = maths::annuity(self.patience_of(look, town, l), look.given(&given::RECKONS));
         // From dry ground to dry ground, a cart's length up each bank.
         let (from, to) = ((wet.from_m as f64 - 10.0).max(0.0), (wet.to_m as f64 + 10.0).min(l.length_m));
+        let Some(build) = cost::bridge_for(look, town, kind, to - from, wet.high_m.max(3.0) as f64) else { return false };
         let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
         let metres = (to - from).max(least);
         if saves * years < cost::build(look, town, build, metres).map_or(f64::INFINITY, |b| b.coin) { return false; }
@@ -426,7 +428,7 @@ impl Building {
         let line = LinePlan {
             kind: l.kind,
             level_m: vec![up, maths::lerp(up as f64, down as f64, 0.1) as f32, maths::lerp(up as f64, down as f64, 0.9) as f32, down],
-            pieces: vec![Piece { what: PieceWhat::Bridge, from_m: 0.0, to_m: metres as f32, high_m: wet.high_m.max(3.0), material: None }],
+            pieces: vec![Piece { what: PieceWhat::Bridge, from_m: 0.0, to_m: metres as f32, high_m: wet.high_m.max(3.0), material: None, by: (Some(build) != kind.bridge).then_some(build) }],
             length_m: course.length_m(),
             line: course,
             climb_m: [(down - up).max(0.0), (up - down).max(0.0)],
@@ -511,8 +513,8 @@ impl Building {
         let full = mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes, rate.carrier));
         let slow = ways::Ways::slowed(full);
         let case = Case {
-            tonnes: mean(&|_, l| (l.tonnes[0] + l.tonnes[1]) as f64) * 365.0,
-            people: mean(&|_, l| (l.people[0] + l.people[1]) as f64) * 365.0,
+            tonnes: mean(&|_, l| l.a_day()[0]) * 365.0,
+            people: mean(&|_, l| l.a_day()[1]) * 365.0,
             worth_t: now[0] * 4.0,
             now: [0, 1].map(|i| (now[i] * slow + held[i]).min(beside[i].max(now[i] + held[i]))),
             hours: rate.hours_km * km * slow + held_hours,

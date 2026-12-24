@@ -256,7 +256,10 @@ impl Building {
         for s in &p.stakes { if let (Some(site), false) = (s.site, s.for_now) { self.of_site.insert(site, p.id); } }
         let first = p.stakes.len() - p.also.len().min(p.stakes.len());
         for (i, a) in p.also.iter().enumerate() {
-            if let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) { self.also_built.insert(site, (a.build, a.size)); }
+            let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) else { continue };
+            self.also_built.insert(site, (a.build, a.size));
+            // A lake beside a works is the town's to drink. One that fills the locks of a canal is not.
+            if let (Party::Council(town), ProjectWhat::Public { .. }, true) = (p.plan.for_whom, &p.plan.what, a.lake.is_some()) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); }
         }
         if let Some(link) = p.link {
             self.way_opened(look, &p, link, first);
@@ -275,7 +278,9 @@ impl Building {
         }
         self.laid(look, &p, tray);
         self.wall_built(look, &p, true, tray);
+        self.well_sunk(p.id, true);
         self.dam_built(p.id, p.site());
+        if let (Party::Council(town), ProjectWhat::Dam { build, reach, along_m, high_m, .. }, Some(site)) = (p.plan.for_whom, &p.plan.what, p.site()) && let Some(size) = crate::water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64) { self.town_lakes.push((site, town, (size * 1.0e6) as f32)); }
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {
@@ -362,6 +367,7 @@ impl Building {
     pub(crate) fn gave_up(&mut self, look: &Look, mut p: Project, why: Said, tray: &mut Tray) {
         self.leave_standing(look, &mut p, why.clone(), tray);
         self.wall_built(look, &p, false, tray);
+        self.well_sunk(p.id, false);
         self.dam_built(p.id, None);
         self.closing.push(p.id);
         self.fresh.push(p.id);
@@ -432,7 +438,7 @@ impl Building {
                     // A lake wants a valley: the best one near the spot that was pointed at.
                     let near = look.given(&given::WATER_NEAR_M) * 2.0;
                     let Some(d) = cost::best_dam(look, town, *at, near, None, cost::DamFor::Water { m3: *size as f64 * 1.0e6 }, Party::Council(town)) else { return false };
-                    self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Dam { build: *build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 }, None, Vec::new());
+                    self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Dam { build: *build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32, main_m: 0.0 }, None, Vec::new());
                     return true;
                 }
                 let side = maths::sqrt((b.floor_m2 + b.yard_m2).max(20.0) * (*size as f64).max(0.01));

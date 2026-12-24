@@ -773,7 +773,7 @@ impl Building {
                 if n == 0 { return None } else { continue }
             };
             if n == 0 { near = plot.gate; }
-            out.push(Also { build, size, plot, what, end: Some(which), town: end.town, lake: None });
+            out.push(Also { build, size, plot, what, end: Some(which), town: end.town, lake: None, main_m: 0.0 });
         }
         Some((near, out))
     }

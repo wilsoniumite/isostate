@@ -4,7 +4,7 @@
 
 use crate::given::*;
 use crate::pack::{OPEN, Weight};
-use crate::{Rate, Rates};
+use crate::{Rate, Rates, When};
 use base::*;
 use facts::{Carrier, Catalogue, Medium, Travels, WayKind};
 
@@ -36,6 +36,7 @@ pub(crate) struct Fares {
     pub families: usize,
     /// Which toll is asked: 0 for loads, 1 for people.
     who: usize,
+    when: When,
 }
 
 /// Pounds for a kilometre that nobody can mean as a price. Whoever has no carrier for a kind
@@ -122,8 +123,15 @@ impl Fares {
 
     fn with(of: Vec<Fare>, rates: &Rates, all: &Catalogue, who: usize) -> Fares {
         let (family, families) = families(rates, all);
-        Fares { of, family, families, who }
+        Fares { of, family, families, who, when: When::Usual }
     }
+
+    /// The same at another time of the year.
+    pub fn at(self, when: When) -> Fares { Fares { when, ..self } }
+
+    /// Kilometres as they feel at that time.
+    #[inline]
+    pub fn far(&self, w: &Weight) -> f64 { w.felt[self.when as usize] as f64 }
 
     #[inline]
     fn place(&self, kind: u16) -> usize { if kind == OPEN { self.of.len() - 1 } else { (kind as usize).min(self.of.len() - 1) } }
@@ -136,13 +144,13 @@ impl Fares {
     #[inline]
     pub fn along(&self, kind: u16, w: &Weight) -> f64 {
         let f = self.of(kind);
-        w.felt as f64 * f.km + w.among as f64 * f.among + w.up as f64 * f.up + w.toll[self.who] as f64
+        self.far(w) * f.km + w.among as f64 * f.among + w.up as f64 * f.up + w.toll[self.who] as f64
     }
     /// Hours to go along it.
     #[inline]
     pub fn hours(&self, kind: u16, w: &Weight) -> f64 {
         let f = self.of(kind);
-        w.felt as f64 * f.hours_km + w.among as f64 * f.hours_among
+        self.far(w) * f.hours_km + w.among as f64 * f.hours_among
     }
     /// Pounds to get on or off a vehicle of a family, by the easiest of its ways.
     pub fn handling(&self, family: usize) -> f64 {

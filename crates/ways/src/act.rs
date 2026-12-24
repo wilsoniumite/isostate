@@ -50,8 +50,10 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             l.was.push((day, old));
             l.kind = kind;
             l.sound = 1.0;
-            let felt = w.feels(&w.links[id]);
-            w.links[id].felt = felt;
+            // Other loads will go on it than did.
+            l.counted = 0;
+            let feels = w.feels(&w.links[id]);
+            (w.links[id].felt, w.links[id].now) = (feels[0], feels[1]);
             w.joined_anew();
             Ok(WayDone::Done)
         }
@@ -104,6 +106,17 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             const LEFT: f32 = 0.05;
             if by.is_finite() { w.links[id].sound = (w.links[id].sound - by.max(0.0)).max(LEFT.min(w.links[id].sound)); }
             w.note_feeling(id);
+            Ok(WayDone::Done)
+        }
+        WayAct::Water { on } => {
+            for (link, today) in on {
+                let Ok(id) = standing(w, link) else { continue };
+                let Some(water) = w.links[id].water.as_mut() else { continue };
+                if today == 0 && water.today > 0 { water.shut = Some(day); }
+                if today > 0 { water.shut = None; }
+                water.today = today;
+                w.note_feeling(id);
+            }
             Ok(WayDone::Done)
         }
         WayAct::Weather { days } => {
@@ -176,6 +189,12 @@ impl Ways {
             if l.closed.is_some() { continue; }
             let [a, b, c, d] = std::mem::take(&mut l.passed);
             let near = std::mem::take(&mut l.passed_near);
+            l.counted = (l.counted as i32 + days).min(calendar::DAYS_IN_YEAR) as u16;
+            let new = (days as f32 / l.counted as f32).min(1.0);
+            for (mean, n) in l.year.iter_mut().zip([a + b, c + d, near[0], near[1]]) {
+                *mean += (n / days as f32 - *mean) * new;
+                if *mean < 1.0e-6 { *mean = 0.0; }
+            }
             let glide = |mean: &mut f32, passed: f32| {
                 *mean = *mean * keeps + passed / days as f32 * (1.0 - keeps);
                 // Less than a gram a day is nothing.
@@ -253,7 +272,7 @@ fn leave(w: &mut Ways, id: LinkId, day: Day) {
                 if n.kind != kind || n.opened != day || n.owner != Party::Nobody { continue; }
                 n.sound = HALF_OPEN;
                 // Whoever went on a road goes on.
-                if is_road { (n.tonnes, n.people, n.near) = (l.tonnes, l.people, l.near); }
+                if is_road { (n.tonnes, n.people, n.near, n.year) = (l.tonnes, l.people, l.near, l.year); }
                 w.note_feeling(new);
             }
         }
@@ -476,7 +495,7 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
             let o = &w.links[old];
             let same = o.ends[0] == m[0].node;
             let turn = |x: [f32; 2]| if same { x } else { [x[1], x[0]] };
-            (link.tonnes, link.people, link.near) = (turn(o.tonnes), turn(o.people), o.near);
+            (link.tonnes, link.people, link.near, link.year) = (turn(o.tonnes), turn(o.people), o.near, o.year);
         }
         let id = w.add_link(link);
         if let Some(old) = old { w.shut(old, Some(id), day); }

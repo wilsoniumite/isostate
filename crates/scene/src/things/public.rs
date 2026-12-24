@@ -87,7 +87,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     let name = kind.name.as_str();
     // Whatever is no house but a field of vessels or a pavement is laid out like a works.
     let yard = match name {
-        "church" | "park" => GroundInk::Grass,
+        "church" | "park" | "well_shaft" => GroundInk::Grass,
         "school" | "high_school" | "hospital" | "university" | "care_home" => GroundInk::Garden,
         "car_park" => GroundInk::Tar,
         _ if kind.floor_m2 <= 0.0 => GroundInk::Grass,
@@ -121,6 +121,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         "workhouse" => PieceWhat::Public(Public::Workhouse),
         "bank_house" => PieceWhat::Public(Public::Bank),
         "car_park" => return parked(b, here, id, site, &shape),
+        "well_shaft" => PieceWhat::Public(Public::Fountain),
         _ => {
             let floor = (kind.floor_m2 * size / LARGE).max(20.0);
             let wide = (floor * 1.6).sqrt().min(long * 0.8 / LARGE);
@@ -134,7 +135,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     // A school or a hospital grows by another wing. A market hall or a town hall is one house, and a
     // greater one in a greater town: three of the same side by side are three towns' halls. What comes
     // in sizes has grown already.
-    let one = spire || matches!(name, "market_hall" | "town_hall" | "court" | "library" | "bank_house");
+    let one = spire || matches!(name, "market_hall" | "town_hall" | "court" | "library" | "bank_house" | "well_shaft");
     let more = if matches!(name, "school" | "town_hall" | "hospital") { size / 5.0 } else { size };
     let many = if one { 1 } else { (more.sqrt().round() as usize).clamp(1, 4) };
     let grown = if one && !spire { more.sqrt().clamp(1.0, 1.75) } else { 1.0 };

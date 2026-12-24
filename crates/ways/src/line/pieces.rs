@@ -180,7 +180,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     strip.pieces = runs
         .into_iter()
         .filter(|r| r.to - r.from > 0.05)
-        .map(|r| Piece { what: r.what, from_m: r.from as f32, to_m: r.to as f32, high_m: r.high as f32, material: None })
+        .map(|r| Piece { what: r.what, from_m: r.from as f32, to_m: r.to as f32, high_m: r.high as f32, material: None, by: None })
         .collect();
     let mut on: Vec<LinkId> = course.ridden.iter().filter_map(|r| c.tracks[r.track as usize].link).filter(|l| c.ways.stands(*l)).collect();
     on.sort_unstable();

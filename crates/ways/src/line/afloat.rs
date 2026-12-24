@@ -20,7 +20,7 @@ fn plain(ask: &LineAsk, line: Vec<Spot>, level: Vec<f32>) -> LinePlan {
     LinePlan {
         kind: ask.kind,
         level_m: level,
-        pieces: vec![Piece { what: PieceWhat::Level, from_m: 0.0, to_m: long as f32, high_m: 0.0, material: None }],
+        pieces: vec![Piece { what: PieceWhat::Level, from_m: 0.0, to_m: long as f32, high_m: 0.0, material: None, by: None }],
         length_m: long,
         climb_m: [0.0; 2],
         work: GroundWork::default(),
@@ -117,14 +117,14 @@ pub(crate) fn by_river(w: &Ways, land: &Land, kind: &WayKind, ask: &LineAsk, pri
             let count = locks_for(steep);
             let (to, half) = (along[k], LOCK_LONG_M.value * count / 2.0);
             let from = (to - 2.0 * half).max(begun);
-            if from > begun { pieces.push(Piece { what: PieceWhat::Level, from_m: begun as f32, to_m: from as f32, high_m: 0.0, material: None }); }
-            if to > from { pieces.push(Piece { what: PieceWhat::Lock, from_m: from as f32, to_m: to as f32, high_m: steep as f32, material: None }); }
+            if from > begun { pieces.push(Piece { what: PieceWhat::Level, from_m: begun as f32, to_m: from as f32, high_m: 0.0, material: None, by: None }); }
+            if to > from { pieces.push(Piece { what: PieceWhat::Lock, from_m: from as f32, to_m: to as f32, high_m: steep as f32, material: None, by: None }); }
             begun = to;
             locks += count;
             steep = 0.0;
         }
     }
-    if long > begun { pieces.push(Piece { what: PieceWhat::Level, from_m: begun as f32, to_m: long as f32, high_m: 0.0, material: None }); }
+    if long > begun { pieces.push(Piece { what: PieceWhat::Level, from_m: begun as f32, to_m: long as f32, high_m: 0.0, material: None, by: None }); }
     // Boats go there already.
     if locks == 0.0 { return None; }
     let strip = thinned(&line, &level);

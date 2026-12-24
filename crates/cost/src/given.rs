@@ -304,4 +304,29 @@ base::givens! { pub GIVENS:
     /// What a bridge loses to each metre of water over the bank: ice, trees and whole haystacks
     /// come down against its piers.
     BRIDGE_HURT = 0.2, "a metre", Unchecked, "from memory: the flood of 1771 took all but one bridge on the Tyne with some four metres";
+
+    /// What has to be saved on the freight, of what a thing is worth, before anybody lays it in for that.
+    LAYS_IN_FOR = 0.02, "share", Chosen, "a guess: for a penny in four shillings nobody turns his yard over";
+    /// How many times its usual use somebody has brought in a week while he fills his yard for the winter.
+    BEFORE_WINTER = 2.0, "times", Chosen, "a guess: a yard that lasts twelve weeks is filled in twelve";
+    /// Metres of water in a river a metre wide; it grows with the width to the power of 0.8.
+    DEEP_BY_WIDTH = 0.077, "m", WorkedOut, "from memory of Leopold and Maddock, 1953: width goes with the root of the flow and depth with its 0.4; 4.8 and 0.27 metres at one cubic metre a second. Three metres at a hundred wide, seven at three hundred";
+    /// Hours that a pier takes for standing in water, for each metre of depth and each metre again.
+    PIER_WET_HOURS = 400.0, "h/m2", Chosen, "a guess, far under the great bridges of London: Blackfriars, 1769, cost some five hundred pounds a metre with nine arches in five metres of water, and most of it lay there";
+    /// Hours a day by which it takes a home longer to fetch its water where the village has no well.
+    FETCHES_HOURS = 0.7, "h a day", Unchecked, "from memory of African villages: a round of half a mile with two pails, and two or three rounds a day";
+    /// How near a river has to run for a town to drink from it.
+    WATER_NEAR_M = 4000.0, "m", Chosen, "an hour's leat or a wheel and a pipe";
+    /// Of what a river carries in some month, what a town may lead off.
+    WATER_TAKES = 0.3, "share", Chosen, "a guess: the mills and the people below were there first";
+    /// Water that springs and deep wells give a town.
+    WELLS_M3_S = 0.02, "m3/s", WorkedOut, "a tenth of 600 mm of rain sinks into the ground, and a fifth of that can be had again: on the fifty square kilometres within an hour of a town that is 600,000 cubic metres a year, for some fifteen thousand people";
+    /// Weeks for which new tools and machines can be put off while the old ones hold, and how
+    /// much slower everything goes after that.
+    PUT_OFF = 26.0, "weeks", Chosen, "a guess";
+    BLUNT = 0.5, "share", Chosen, "a guess: blunt saws, and a machine that is out of order every other day";
+    /// How far from a town, or from the fields, the valley of a lake may lie.
+    LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
+    /// How much longer a line is than the straight way.
+    WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
 }

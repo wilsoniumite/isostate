@@ -422,10 +422,7 @@ pub struct Firm {
 
 // ---------------------------------------------------------------- goods that do not keep
 
-/// Gone by the next morning: an hour's service, a kilowatt hour.
-pub fn fleeting(good: &Good) -> bool {
-    good.spoils_a_day > 0.5
-}
+pub use cost::fleeting;
 /// So soon spoiled that it is worked up on the day it comes: milk, fresh fish.
 pub fn quick(good: &Good) -> bool {
     // Half of it gone within a week.

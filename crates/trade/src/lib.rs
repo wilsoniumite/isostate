@@ -38,6 +38,7 @@ mod flows;
 mod founding;
 mod given;
 mod house;
+mod ice;
 mod legs;
 mod looking;
 mod purses;
@@ -61,7 +62,7 @@ use house::{Event, House, Out, RUN, Seat};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use ways::{NodeWhat, Reaching, RoutesFrom, WayAct, WayDone};
+use ways::{Detours, NodeWhat, Reaching, RoutesFrom, WayAct, WayDone, When};
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -85,6 +86,7 @@ pub struct Trade {
 #[derive(Clone, Debug, Default)]
 struct Fresh {
     routes: Vec<(TownId, Arc<RoutesFrom>)>,
+    detours: Vec<(TownId, Arc<Detours>)>,
     reach: Option<Arc<Table<TractId, Reaching>>>,
 }
 
@@ -121,7 +123,7 @@ impl Trade {
             self.common.named = named;
         }
         self.common.stale = look.board.towns_alive().map(|t| t.0).collect();
-        self.find_ways(look);
+        self.find_ways(look, tray);
     }
 
     /// What goes over each way in a day by the plan of the first day, tonnes and people each way, for a
@@ -220,7 +222,7 @@ impl Trade {
     }
 
     /// The ways out of the towns whose day it is, and what their merchants keep of them.
-    fn find_ways(&mut self, look: &Look) {
+    fn find_ways(&mut self, look: &Look, tray: &mut Tray) {
         let every = look.given(&given::ROUTES_DAYS) as i32;
         let none = |t: TownId| look.board.routes.get(t).is_none_or(|r| r.loads.is_empty());
         let due: Vec<TownId> = look
@@ -230,38 +232,57 @@ impl Trade {
             .map(|(t, _)| t)
             .collect();
         self.common.stale.clear();
-        self.fresh.routes = legs::search(look, &self.common, &due, Travels::Sacks);
+        self.fresh.routes = legs::search(look, &self.common, &due, Travels::Sacks, When::Usual).into_iter().map(|(t, r)| (t, Arc::new(r))).collect();
         // Pipes are a net of their own, where there are any.
         let pipes = !due.is_empty() && look.ways.links.iter().any(|(_, l)| l.closed.is_none() && look.facts.way_kinds[l.kind].medium == Medium::Pipe);
-        let piped = if pipes { legs::search(look, &self.common, &due, Travels::Pipe) } else { Vec::new() };
+        let piped = if pipes { legs::search(look, &self.common, &due, Travels::Pipe, When::Usual) } else { Vec::new() };
+
+        // And what ice and low water make of the ways today.
+        let mut other = ice::other_ways(look, &mut self.common);
+        other.extend(due.iter().copied());
+        let other: Vec<TownId> = other.into_iter().collect();
+        // When the last water is as it usually is, those who still go round it are told so.
+        if look.ways.has_seasons() || other.iter().any(|t| look.board.detours.get(*t).is_some_and(|d| !d.is_empty())) {
+            let today = legs::search(look, &self.common, &other, Travels::Sacks, When::Today);
+            let (fresh, common) = (&self.fresh.routes, &self.common);
+            self.fresh.detours = today
+                .into_par_iter()
+                .filter_map(|(town, today)| {
+                    let usual = fresh.iter().find(|f| f.0 == town).map(|f| &f.1).or_else(|| look.board.routes.get(town))?;
+                    Some((town, Arc::new(Detours::beside(usual, &today))))
+                })
+                .collect();
+            let always: Vec<(TownId, Vec<(TownId, f32)>)> = fresh.par_iter().map(|(town, usual)| (*town, legs::always(look, common, *town, usual))).collect();
+            for (town, costs) in always { if let Some(row) = self.common.always.get_mut(town) { *row = costs; } }
+        }
 
         // The same ways cost something else when the carriers have reckoned afresh.
         let common = &self.common;
-        let fresh = &self.fresh.routes;
+        let (fresh, detours) = (&self.fresh.routes, &self.fresh.detours);
         let carriers = &self.carriers;
-        let again: Vec<(usize, TownId)> = carriers.iter().enumerate().filter(|(_, c)| c.gone.is_none() && (c.repriced || due.contains(&c.town))).map(|(i, c)| (i, c.town)).collect();
-        let found: Vec<(TownId, Vec<legs::Leg>)> = again
+        let again: Vec<(usize, TownId)> = carriers.iter().enumerate().filter(|(_, c)| c.gone.is_none() && (c.repriced || other.binary_search(&c.town).is_ok())).map(|(i, c)| (i, c.town)).collect();
+        let found: Vec<(TownId, Vec<legs::Leg>, (Vec<f32>, f32))> = again
             .par_iter()
             .map(|(at, town)| {
                 let fares = &carriers[*at].fares;
                 let new = fresh.iter().find(|f| f.0 == *town).map(|f| &f.1);
-                let mut legs = match new.or_else(|| look.board.routes.get(*town)) {
-                    Some(routes) => legs::legs(look, common, fares, *town, routes, false),
-                    None => Vec::new(),
-                };
+                let usual = new.or_else(|| look.board.routes.get(*town));
+                let today = detours.iter().find(|d| d.0 == *town).map(|d| &d.1).or_else(|| look.board.detours.get(*town)).map(|d| &**d);
+                let mut legs = usual.map_or(Vec::new(), |routes| legs::legs(look, common, fares, *town, routes, today, false));
+                let rests = usual.map_or((Vec::new(), 0.0), |routes| legs::rests(look, &legs, routes));
                 match piped.iter().find(|p| p.0 == *town) {
-                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, true)),
+                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, None, true)),
                     // Not looked for today: what is known of pipes stands.
                     None if !due.contains(town) => legs.extend(common.legs.get(*town).into_iter().flatten().filter(|l| l.pipe).cloned()),
                     None => {}
                 }
-                (*town, legs)
+                (*town, legs, rests)
             })
             .collect();
-        for (town, legs) in found {
-            if let Some(row) = self.common.legs.get_mut(town) {
-                *row = legs;
-            }
+        for (town, legs, (rests, shut)) in found {
+            ice::tell(look, &mut self.common, town, shut, tray);
+            if let Some(row) = self.common.legs.get_mut(town) { *row = legs; }
+            if let Some(row) = self.common.rests.get_mut(town) { *row = rests; }
         }
     }
 
@@ -384,7 +405,7 @@ impl Trade {
         let tonnes = amount.to_f64() * self.common.load_t[good] as f64;
         let pipe = self.common.goes(look, from, to, good).is_some_and(|l| l.pipe);
         // On the board from here to there, or from there to here and read backwards.
-        let on_board = |a: TownId, b: TownId| look.board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(|r| r.as_ref()).map(|r| r.links.as_slice());
+        let on_board = |a: TownId, b: TownId| look.board.load_goes(a, b).map(|r| r.links.as_slice());
         let in_pipe = |a: TownId, b: TownId| self.common.legs.get(a).and_then(|l| l.iter().find(|l| l.pipe && l.to == b.0)).map(|l| l.links.as_slice());
         let find = |a: TownId, b: TownId| if pipe { in_pipe(a, b) } else { on_board(a, b) };
         let Some((links, turned)) = find(from, to).map(|l| (l, false)).or_else(|| find(to, from).map(|l| (l, true))) else { return };
@@ -453,7 +474,6 @@ impl Trade {
         let rides: Vec<(TownId, f64, f64)> = self.carriers.iter().filter(|c| c.sold > 0.0 && c.pace > 0.0).map(|c| (c.town, c.sold as f64 / c.pace as f64, c.sold as f64)).collect();
         self.travels.grow_to(look.board.towns.len(), Vec::new());
         for (town, _) in look.board.towns_alive().filter(|(t, _)| t.0 % 7 == weekday) {
-            let Some(routes) = look.board.routes.get(town) else { continue };
             let ridden = rides.iter().filter(|r| r.0 == town).map(|r| r.1).sum::<f64>();
             let free = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
             // It is the hours that are given to it. Whoever has spent them in a coach has been further, and
@@ -463,7 +483,7 @@ impl Trade {
             let sold = rides.iter().filter(|r| r.0 == town).map(|r| r.2).sum::<f64>();
             self.travels[town].clear();
             for (there, a_km) in legs::journeys(look, &self.common, town) {
-                let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
+                let Some(route) = look.board.person_goes(town, there) else { continue };
                 self.travels[town].push((there, ((km + sold) * a_km * 30.0 / 7.0) as f32));
                 // Where the best way is by rail or by water he has to buy a seat.
                 let walks = |id: &LinkId| look.ways.links.get(*id).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road);
@@ -480,9 +500,8 @@ impl Trade {
     /// a large town, few to a distant one.
     fn travel(&mut self, look: &Look, at: usize, km: f64, passing: &mut Passing) {
         let town = self.carriers[at].town;
-        let Some(routes) = look.board.routes.get(town) else { return };
         for (there, a_km) in legs::journeys(look, &self.common, town) {
-            let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
+            let Some(route) = look.board.person_goes(town, there) else { continue };
             let people = km * a_km;
             for (id, forth) in &route.links {
                 passing.pass(*id, *forth, 0.0, people);
@@ -588,7 +607,7 @@ impl Part for Trade {
         }
         {
             let _step = watch!("act/trade/routes to all towns");
-            self.find_ways(look);
+            self.find_ways(look, tray);
         }
         {
             let _step = watch!("act/trade/the nearest markets of all land");
@@ -642,7 +661,6 @@ impl Part for Trade {
     }
 
     fn post(&self, night: &Night, board: &mut Board) {
-        let _ = night;
         board.rates = self.common.rates.clone();
         board.trust.retain(|l| !matches!(l.0, Party::Merchant(_)));
         board.trust.extend(self.houses.iter().filter(|h| h.gone.is_none() && h.trust.days > 0).map(|h| (h.party(), h.trust)));
@@ -652,6 +670,9 @@ impl Part for Trade {
         for (town, routes) in &self.fresh.routes {
             board.routes[*town] = routes.clone();
         }
+        board.detours.grow_to(towns, Arc::new(Detours::default()));
+        for (town, detours) in &self.fresh.detours { board.detours[*town] = detours.clone(); }
+        board.ahead = ice::ahead(self, board, night.facts);
         if let Some(reach) = &self.fresh.reach {
             board.reach = reach.clone();
         }

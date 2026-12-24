@@ -172,7 +172,7 @@ pub enum ProjectWhat {
     /// Drains, ditches, terraces, walls along a river.
     Ground { build: BuildId, tract: TractId, m2: i64 },
     /// Across a river, so many metres along its line as it is written.
-    Dam { build: BuildId, reach: ReachId, along_m: f32, high_m: f32 },
+    Dam { build: BuildId, reach: ReachId, along_m: f32, high_m: f32, main_m: f32 },
     /// Pipes or wires along a town's streets. Whoever only knows how much of it is wanted leaves the
     /// streets out, and `building` looks for them: those next to where it lies already, and first
     /// where most people live.

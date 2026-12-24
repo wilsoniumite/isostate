@@ -18,6 +18,12 @@ use rayon::prelude::*;
 
 #[derive(Clone, Debug, Default)]
 pub struct Lay {
+    /// Every link on which boats go with the tract whose sky lies over it, and how many links have been
+    /// looked through for them.
+    pub boats_on: Vec<(u32, u32)>,
+    /// The same for every stretch of river.
+    pub river_sky: Vec<u32>,
+    pub waters_to: usize,
     /// Every good that comes off the land, and the place of a good in that list.
     pub goods: Vec<GoodId>,
     pub at: Vec<u16>,
@@ -111,6 +117,11 @@ pub struct Ids {
     pub drains: Option<BuildId>,
     pub ditch: Option<BuildId>,
     pub terrace: Option<BuildId>,
+    /// Open ditches; a bank with a mill, or with a pump house; and a metre of a ditch that leads water far.
+    pub open_ditch: Option<BuildId>,
+    pub mill: Option<BuildId>,
+    pub pumps: Option<BuildId>,
+    pub main_ditch: Option<BuildId>,
     pub farmyard: Option<BuildId>,
 }
 
@@ -240,6 +251,8 @@ pub struct Place {
     /// Tonnes of fish its water could hold.
     pub fish: f32,
     pub river: Option<ReachId>,
+    /// So low beside its water that no ditch empties into it ([`crate::digs`]).
+    pub low: bool,
     pub at: Spot,
 }
 
@@ -251,8 +264,12 @@ type Row = (Place, [f32; 12], [f32; 12], Vec<[u8; 2]>, Vec<[u16; 2]>, Vec<[f32; 
 const DRAINS: &str = "field_drains";
 const DITCH: &str = "irrigation_ditch";
 const TERRACE: &str = "terrace_wall";
+const OPEN_DITCH: &str = "field_ditch";
+const MILL: &str = "fen_windmill";
+const PUMPS: &str = "fen_pumps";
+const MAIN: &str = "field_canal_metre";
 const FARMYARD: &str = "farmyard";
-pub(crate) const ON_THE_GROUND: [&str; 4] = [DRAINS, DITCH, TERRACE, FARMYARD];
+pub(crate) const ON_THE_GROUND: [&str; 8] = [DRAINS, DITCH, TERRACE, OPEN_DITCH, MILL, PUMPS, MAIN, FARMYARD];
 
 /// The yard in which the farms of a town would do this, if it is theirs to do at all.
 pub(crate) fn yard_of(all: &Catalogue, r: &Recipe) -> Option<BuildId> {
@@ -440,6 +457,10 @@ impl Lay {
             drains: all.build(DRAINS),
             ditch: all.build(DITCH),
             terrace: all.build(TERRACE),
+            open_ditch: all.build(OPEN_DITCH),
+            mill: all.build(MILL),
+            pumps: all.build(PUMPS),
+            main_ditch: all.build(MAIN),
             farmyard: all.build(FARMYARD),
         };
         self.walks = (0..self.goods.len()).map(|k| self.herds.iter().find(|h| h.good as usize == k).map_or(15.0, |h| h.walks_km).max(5.0)).collect();
@@ -670,6 +691,7 @@ impl Lay {
             mix,
             fish: fish as f32,
             river: t.river,
+            low: !water && crate::digs::lies_low(look, t),
             at: t.middle,
             kind: NONE,
             ..Place::default()

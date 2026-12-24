@@ -167,7 +167,7 @@ pub(crate) fn pulled_down(world: &World, trays: &[Tray]) -> Tray {
         let mut goods: Vec<(GoodId, f64)> = kind.metre.iter().flat_map(|(b, many)| built_of(&world.facts, *b, None, many * l.length_m * l.lanes.max(1) as f64)).collect();
         for p in l.pieces.iter().filter(|_| !left) {
             let over = match p.what {
-                PieceWhat::Bridge => kind.bridge,
+                PieceWhat::Bridge => p.by.or(kind.bridge),
                 PieceWhat::Viaduct => kind.viaduct,
                 _ => None,
             };

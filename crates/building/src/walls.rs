@@ -91,7 +91,7 @@ fn back_to_high_ground(look: &Look, r: &land::Reach, along_m: f64, left: bool, h
 }
 
 /// The bank, as the facts name it: whatever is counted by the metre and holds back water.
-fn bank(all: &Catalogue) -> Option<BuildId> { all.build("river_wall_metre") }
+pub(crate) fn bank(all: &Catalogue) -> Option<BuildId> { all.build("river_wall_metre") }
 
 impl Building {
     // ------------------------------------------------------------ the morning after

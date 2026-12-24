@@ -195,7 +195,7 @@ impl Building {
     /// of a motorway into the town, or past the works before it.
     fn stretches_worth_bettering(&self, look: &Look, since: &mut Since) -> Vec<(Party, Leg, Said)> {
         /// So many tonnes a day, ten travellers for one, and so many stretches at once.
-        const BUSY: f32 = 20.0;
+        const BUSY: f64 = 20.0;
         const AT_ONCE: usize = 24;
         let county = since.of_year(&since.roads) == Some(2);
         let mut seen: BTreeSet<LinkId> = BTreeSet::new();
@@ -203,7 +203,7 @@ impl Building {
         for (id, l) in look.ways.links.iter() {
             let is_public = matches!(l.owner, Party::Nobody | Party::Council(_) | Party::State);
             let is_road = look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Road && !roads::is_fenced(k));
-            if l.closed.is_some() || !is_public || !is_road || seen.contains(&id) || l.tonnes[0] + l.tonnes[1] + (l.people[0] + l.people[1]) * 0.1 < BUSY { continue; }
+            if l.closed.is_some() || !is_public || !is_road || seen.contains(&id) || l.a_day()[0] + l.a_day()[1] * 0.1 < BUSY { continue; }
             let chain = stretch::along(look, id);
             seen.extend(chain.iter().map(|c| c.0));
             if since.good_enough.get(&chain[0].0) == Some(&since.year) { continue; }
@@ -352,8 +352,9 @@ impl Building {
     }
 
     /// Puts a line there with everything that belongs to it, and enters it for whoever laid it.
-    fn lay_at_once(&mut self, look: &Look, owner: Party, leg: Leg, why: Said, tray: &mut Tray) {
+    fn lay_at_once(&mut self, look: &Look, owner: Party, mut leg: Leg, why: Said, tray: &mut Tray) {
         let home = leg.towns[0];
+        begin::choose_bridges(look, home, &mut leg.line);
         let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
         let plan = Plan { for_whom: owner, purse: PurseId(0), town: home, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(leg.a_year), own: Coin::NONE, why };
         let id = self.new_id();

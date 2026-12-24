@@ -53,6 +53,7 @@ mod account;
 mod begin;
 mod bill;
 mod buying;
+mod buses;
 mod cards;
 mod company;
 mod ending;
@@ -83,10 +84,11 @@ mod usual;
 mod trams;
 mod walls;
 mod water;
+mod wells;
 
 pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
-pub use names::of_ways;
+pub use names::{of_places, of_ways};
 pub use round::among_houses;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
@@ -138,12 +140,19 @@ pub struct Building {
     stops: Vec<Stop>,
     nets: Vec<Net>,
     trams: Vec<trams::Tram>,
+    /// The roads of each town on which buses run, one by one.
+    buses: Vec<trams::Tram>,
     /// Lakes that keep water for the fields below.
     dams: Vec<water::FieldDam>,
+    /// And those that keep it for the water works of a town, with the cubic metres in them.
+    town_lakes: Vec<(SiteId, TownId, f32)>,
     /// Banks along rivers, those that are being raised, and what places remember of floods.
     walls: Vec<walls::Wall>,
     walling: Vec<(ProjectId, walls::Wall)>,
     rivers: BTreeMap<walls::Place, walls::Remembered>,
+    /// Villages with a well; and whether this is a country that has been lived in for centuries.
+    wells: wells::Wells,
+    old_country: bool,
     joins: Vec<Join>,
     joined: u32,
     /// How many towns the old country has, until its roads are planned; and which of them are
@@ -193,7 +202,7 @@ impl Building {
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         // Nothing is rising on the first day. The roads between the old towns are laid as
         // soon as the towns stand on the board and have their nodes.
-        let mut me = Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), ..Building::default() };
+        let mut me = Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), old_country: opening.beginning.start != board::Start::NewLand, ..Building::default() };
         // But something is mended every day in a country that has stood for centuries.
         if !opening.year.is_empty() && opening.beginning.start != board::Start::NewLand { for t in 0..opening.towns.len() { me.menders_of(look, TownId::new(t), tray); } }
         me
@@ -347,6 +356,7 @@ impl Part for Building {
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
         self.run_trams(look, tray);
+        self.run_buses(look, tray);
         {
             let _step = watch!("act/building/water for the fields");
             self.dams_for_fields(look, tray);
@@ -355,6 +365,7 @@ impl Part for Building {
             let _step = watch!("act/building/floods and walls");
             self.see_floods(look, tray);
             self.mind_rivers(look, tray);
+            self.mind_wells(look, tray);
         }
         {
             let _step = watch!("act/building/what lies in the streets");

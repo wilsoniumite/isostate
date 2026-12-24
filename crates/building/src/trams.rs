@@ -43,15 +43,19 @@ pub struct Tram {
 pub fn is_tram(kind: &WayKind) -> bool { kind.medium == Medium::Rail && !roads::holds_ground(kind) && kind.carriers.iter().any(|c| c.seats > 0.0) }
 
 /// Homes, how far they are from the middle, and where: one for each street of the town itself.
-struct Lives { at: Spot, homes: f64 }
+pub(crate) struct Lives { pub at: Spot, pub homes: f64 }
 
 /// Journeys a day that go by a line, and the kilometres of them.
 #[derive(Clone, Copy, Debug, Default)]
-struct Rides { a_day: f64, km: f64 }
+pub(crate) struct Rides { pub a_day: f64, pub km: f64 }
 
-fn lives(look: &Look, town: TownId) -> Vec<Lives> {
+pub(crate) fn lives(look: &Look, town: TownId) -> Vec<Lives> {
     crate::nets::own_streets(look, town).into_iter().map(|(at, homes)| Lives { at, homes }).collect()
 }
+
+/// The share of all journeys to the middle from so far out that are ridden, where a seat goes past.
+/// Nobody waits for a tram to go round the corner, and hardly anybody walks an hour.
+pub(crate) fn would_ride(look: &Look, km: f64) -> f64 { maths::ease(look.given(&given::TRAM_FROM_KM), look.given(&given::TRAM_ALL_KM), km) * look.given(&given::TRAM_MOST) }
 
 /// Who would ride: of those near the line, the more the further out they live.
 fn rides(look: &Look, lives: &[Lives], line: &Line, long_m: f64, from_first: bool, heads: f64) -> Rides {
@@ -60,9 +64,7 @@ fn rides(look: &Look, lives: &[Lives], line: &Line, long_m: f64, from_first: boo
     for l in lives {
         let Some((_, along, _)) = line.nearest_within(l.at, walks_to) else { continue };
         let km = (if from_first { along } else { long_m - along }) / 1000.0;
-        // Nobody waits for a tram to go round the corner, and hardly anybody walks an hour.
-        let share = maths::ease(look.given(&given::TRAM_FROM_KM), look.given(&given::TRAM_ALL_KM), km) * look.given(&given::TRAM_MOST);
-        let n = l.homes * heads * a_day * share;
+        let n = l.homes * heads * a_day * would_ride(look, km);
         out.a_day += n;
         out.km += n * km;
     }
@@ -81,7 +83,7 @@ impl Building {
         for i in 0..self.trams.len() {
             let Some(key) = look.board.towns.get(self.trams[i].town).map(|t| t.key.and(i as u64)) else { continue };
             if self.trams[i].riders <= 0.0 || look.turn(key, 30, "who rides on the tram") { self.count_riders(look, i); }
-            if look.day.of_week() as usize == i % 7 { self.fares(look, tray, i); }
+            if look.day.of_week() as usize == i % 7 { self.fares(look, tray, &self.trams[i]); }
             if look.turn(key, 365, "does the tram keep itself") { self.judge_tram(look, tray, i); }
         }
     }
@@ -183,8 +185,8 @@ impl Building {
     }
 
     /// The rails that lie, each with its part of what is ridden.
-    pub(crate) fn tram_lines<'a>(&'a self, ways: &'a ways::Ways) -> impl Iterator<Item = board::TramLine> + 'a {
-        self.trams.iter().flat_map(move |t| {
+    pub(crate) fn tram_lines<'a>(trams: &'a [Tram], ways: &'a ways::Ways) -> impl Iterator<Item = board::TramLine> + 'a {
+        trams.iter().flat_map(move |t| {
             let lies = |id: &LinkId| ways.links.get(*id).filter(|l| l.closed.is_none()).map(|l| (*id, l.length_m));
             let long: f64 = t.links.iter().filter_map(lies).map(|l| l.1).sum::<f64>().max(1.0);
             t.links.iter().filter_map(lies).map(move |(link, m)| board::TramLine { town: t.town, link, km: (t.km as f64 * m / long) as f32 })
@@ -192,8 +194,7 @@ impl Building {
     }
 
     /// A week of rides: they pass over the rails, and everybody who lives in the town pays for them.
-    fn fares(&mut self, look: &Look, tray: &mut Tray, i: usize) {
-        let t = &self.trams[i];
+    pub(crate) fn fares(&self, look: &Look, tray: &mut Tray, t: &Tram) {
         // Where nobody drives a car nobody rides in one.
         let Some(carriers) = look.board.carters.get(t.town).and_then(|c| c.rides) else { return };
         let (mut due, mut for_the_ride) = (0.0, 0.0);
@@ -207,8 +208,9 @@ impl Building {
             due += km * l.toll[1].to_f64();
             for_the_ride += km * roads::rate(look, t.town, l.kind).map_or(0.0, |r| r.person_km);
         }
-        let Some(owner) = t.links.iter().filter_map(|l| look.ways.links.get(*l)).map(|l| l.owner).find(|o| *o != Party::Nobody) else { return };
-        let Some(to) = prices::purse_of(look.books, owner, t.town) else { return };
+        // Who has the rails, or the road where one pays at a gate.
+        let owner = t.links.iter().filter_map(|l| look.ways.links.get(*l)).map(|l| l.owner).find(|o| *o != Party::Nobody);
+        let to = owner.and_then(|o| prices::purse_of(look.books, o, t.town));
         if due + for_the_ride <= 0.0 { return; }
         // Whoever lives out in the villages walks into town and not through it.
         let out = |g: &board::GroupLine| look.board.towns.get(t.town).map_or(0.0, |l| l.out[g.lives_on as usize] as f64);
@@ -217,7 +219,7 @@ impl Building {
         let all: f64 = of_town.iter().map(|g| g.1).sum::<f64>().max(1.0);
         for (id, n) in of_town {
             let Some(from) = prices::purse_of(look.books, Party::Group(id), t.town) else { continue };
-            for (to, pounds, why) in [(to, due, Why::Toll), (carriers, for_the_ride, Why::Toll)] {
+            for (to, pounds, why) in to.map(|to| (to, due, Why::Toll)).into_iter().chain([(carriers, for_the_ride, Why::Toll)]) {
                 let most = Coin::from_f64(pounds * n / all);
                 if most.is_some() { tray.book(Party::Group(id), tag::OTHER, BookAct::Pay { from, to, most, why }); }
             }

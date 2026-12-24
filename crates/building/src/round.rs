@@ -259,7 +259,7 @@ impl Building {
         for part in &p.parts {
             let l = &look.ways.links[part.link];
             let Some(rate) = roads::rate(look, town, l.kind) else { continue };
-            let (tonnes, people) = ((l.tonnes[0] + l.tonnes[1]) as f64, (l.people[0] + l.people[1]) as f64);
+            let [tonnes, people] = l.a_day();
             let (load, goes) = (tonnes + people * 0.1, (p.tonnes + p.people * 0.1) / 365.0);
             if load <= 0.0 { continue; }
             let full = look.ways.full_as(part.link, l.kind, l.lanes, rate.carrier);
@@ -285,7 +285,7 @@ impl Building {
             let new = roads::over(rate, part.metres / 1000.0, climb, hour);
             let now = part_costs(&was, l, part, hour);
             let (then, among) = (slow(id, rate.carrier), rate.among(hour));
-            let goes = [(l.tonnes[0] + l.tonnes[1]) as f64 * 365.0, (l.people[0] + l.people[1]) as f64 * 365.0];
+            let goes = l.a_day().map(|x| x * 365.0);
             let saves: f64 = [0, 1].iter().map(|i| goes[*i] * finite(now[*i] - new[*i] * then - among[*i] * part.among / 1000.0)).sum();
             let Some(cost) = links::surface(look, town, kind, Some(old), part.metres, l.lanes) else { continue };
             gains += (saves * years - cost).max(0.0);

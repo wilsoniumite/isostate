@@ -41,6 +41,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     let new_land = c.new_land;
     let mut f = c.f;
     for (i, shares) in &lies { settle(&mut f, look, *i, *shares, tray); }
+    for (i, _) in &lies { crate::digs::as_ploughed(&mut f, look, *i); }
 
     // Everybody thinks once, for what to sow and keep and not for changing the ground.
     let farmed_tracts: Vec<usize> = (0..f.farms.len()).filter(|i| farmed(&f.ground[*i]) > 0.0).collect();
@@ -122,6 +123,10 @@ impl Country {
         holds.sort_by(|a, b| a.total_cmp(b));
         let holds = holds.get(holds.len() / 2).map_or(1.0, |x| x.max(0.1));
         let cart = f.lay.cart_hours * look.given(&CROW_BENDS) / holds;
+        // What has long been dug is there for whoever asks what the land bears. It goes by the soil as it lies, before
+        // anybody says what the fields hold: the plan and the first day set out from other fields, and have to
+        // find the same ditches.
+        if !new_land { crate::digs::of_old(&mut f, look, &tracts); }
         // Where the search for what old fields hold sets out: from what the plan has found, if there is one. A
         // field that is sown every year and one that mostly rests both come to a rest of their own, so
         // whoever began the search anew came to another country than the one that was planned.
@@ -1124,6 +1129,11 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
             crate::yards::Yard { kind: kind as u16, size: if planned > 0.0 { planned as f32 } else { few }, ..Default::default() }
         })
         .collect();
+    // They have nets, ropes and salt for a month, as they always buy them.
+    for y in &yards {
+        let r = &look.facts.recipes[lay.yards[y.kind as usize].recipe];
+        for (g, n) in r.takes.iter().chain(&r.wears) { stores.add(*g, (n * r.runs_a_year) as f32 * y.size / 12.0); }
+    }
 
     let tf = &mut f.towns[town];
     tf.yearly = yearly;
