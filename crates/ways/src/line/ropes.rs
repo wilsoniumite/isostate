@@ -33,7 +33,8 @@ struct Slope {
     /// Which end of the line it begins at.
     end: usize,
     foot: Spot,
-    high: [f64; 2],
+    /// Heights from there to the foot, evenly spread.
+    high: Vec<f64>,
     work: GroundWork,
     guess: f64,
     /// What it costs with all who will use it, and at least what is still to come.
@@ -81,10 +82,10 @@ pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, p
                 let uses = bill.run * (metres + ROPE_KM.value * 1000.0) + bill.hauled(rise);
                 let rest = least(foot, high, 1 - end);
                 if built + metres * bill.metre + uses + rest >= to_beat { continue; }
-                let Some((work, earth)) = under(land, relief, &bill, ends[end], foot, [highs[end], high]) else { continue };
+                let Some((work, earth, high)) = under(land, relief, &bill, ends[end], foot, [highs[end], high]) else { continue };
                 let guess = built + metres * bill.metre + earth;
                 let seems = guess + uses + rest;
-                if seems < to_beat && guess <= ask.most { slopes.push(Slope { end, foot, high: [highs[end], high], work, guess, seems }); }
+                if seems < to_beat && guess <= ask.most { slopes.push(Slope { end, foot, high, work, guess, seems }); }
             }
         }
     }
@@ -112,12 +113,28 @@ pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, p
     best.map(|b| b.1)
 }
 
-/// The earth under a slope that rises evenly, whose ground it takes, and pounds for both. None where it
+/// The heights of a slope, which keeps to the ground as far as a rope can: it goes up and never down again,
+/// and nowhere steeper than wagons are wound.
+fn heights(land: &Land, from: Spot, to: Spot, ends: [f64; 2], n: usize) -> Vec<f64> {
+    let each = from.far(to) / n as f64;
+    let up = ends[1] > ends[0];
+    let sign = if up { 1.0 } else { -1.0 };
+    let ground: Vec<f64> = (0..=n).map(|i| if i == 0 { ends[0] } else if i == n { ends[1] } else { land.height(from.toward(to, i as f64 / n as f64)) as f64 }).collect();
+    // The mean of what lies round about, as the navvies leave it.
+    let mut out: Vec<f64> = (0..=n).map(|i| if i == 0 || i == n { ground[i] } else { (ground[i - 1] + 2.0 * ground[i] + ground[i + 1]) / 4.0 }).collect();
+    let most = each * ROPE_STEEPEST.value * 1.2;
+    for i in 1..n { out[i] = out[i - 1] + (sign * (out[i] - out[i - 1])).clamp(0.0, most) * sign; }
+    for i in (1..n).rev() { out[i] = out[i + 1] - (sign * (out[i + 1] - out[i])).clamp(0.0, most) * sign; }
+    out
+}
+
+/// The earth under a slope, whose ground it takes, and pounds for both; and its heights. None where it
 /// would go through walls or water, or so high over the ground or deep in it that it is no slope any more.
-fn under(land: &Land, relief: &crate::relief::Relief, bill: &Bill, from: Spot, to: Spot, high: [f64; 2]) -> Option<(GroundWork, f64)> {
+fn under(land: &Land, relief: &crate::relief::Relief, bill: &Bill, from: Spot, to: Spot, high: [f64; 2]) -> Option<(GroundWork, f64, Vec<f64>)> {
     let long = from.far(to);
-    let n = (long / LOOKS_M).ceil().max(1.0) as usize;
+    let n = (long / LOOKS_M).ceil().max(2.0) as usize;
     let each = long / n as f64;
+    let level = heights(land, from, to, high, n);
     let mut work = GroundWork::default();
     let mut cut: BTreeMap<RockId, f64> = BTreeMap::new();
     let (mut pounds, mut dug) = (0.0, 0.0);
@@ -126,7 +143,7 @@ fn under(land: &Land, relief: &crate::relief::Relief, bill: &Bill, from: Spot, t
         let at = from.toward(to, t);
         let look = relief.look(at.x as f64, at.y as f64);
         if look.what & (BEYOND | WET) != 0 { return None; }
-        let off = maths::lerp(high[0], high[1], t) - land.height(at) as f64;
+        let off = (level[i] + level[i + 1]) / 2.0 - land.height(at) as f64;
         if off.abs() > bill.kind.deepest_cut_m { return None; }
         // The gate stands in the wall of its own yard.
         let price = match bill.ground(at) { Some(p) => p, None if at.far(from) < 40.0 => 0.0, None => return None };
@@ -146,20 +163,20 @@ fn under(land: &Land, relief: &crate::relief::Relief, bill: &Bill, from: Spot, t
     work.clears = land.clears(&Line(vec![from, to]).strip(bill.wide));
     let own = |s: &SiteId| land.sites[*s].gate.far(from) <= 40.0 || land.sites[*s].edge.holds(from);
     work.clears.retain(|c| !matches!(c, Clears::Site(s) if own(s) || matches!(land.sites[*s].what, SiteUse::Way(_))));
-    Some((work, pounds))
+    Some((work, pounds, level))
 }
 
 /// The slope and the line that goes on from its other end, as one.
 fn joined(from: Spot, s: &Slope, rest: LinePlan) -> LinePlan {
     let long = from.far(s.foot);
-    let n = (long / 60.0).ceil().max(1.0) as usize;
+    let n = s.high.len() - 1;
     let mut line: Vec<Spot> = (0..n).map(|i| from.toward(s.foot, i as f64 / n as f64)).collect();
-    let mut level_m: Vec<f32> = (0..n).map(|i| in_cm(maths::lerp(s.high[0], s.high[1], i as f64 / n as f64))).collect();
+    let mut level_m: Vec<f32> = (0..n).map(|i| in_cm(s.high[i])).collect();
     line.extend(rest.line.0);
     level_m.extend(rest.level_m);
-    let mut pieces = vec![Piece { what: PieceWhat::Rope, from_m: 0.0, to_m: long as f32, high_m: (s.high[1] - s.high[0]).abs() as f32, material: None }];
+    let mut pieces = vec![Piece { what: PieceWhat::Rope, from_m: 0.0, to_m: long as f32, high_m: (s.high[n] - s.high[0]).abs() as f32, material: None }];
     pieces.extend(rest.pieces.into_iter().map(|p| Piece { from_m: p.from_m + long as f32, to_m: p.to_m + long as f32, ..p }));
-    let rise = (s.high[1] - s.high[0]) as f32;
+    let rise = (s.high[n] - s.high[0]) as f32;
     LinePlan {
         line: Line(line),
         level_m,
