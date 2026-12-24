@@ -39,7 +39,11 @@ const MANY: usize = 14;
 const NAMES: [&str; MANY] = ["reaped", "reaped.own", "herds", "herds.own", "sown.stacks", "sown.store", "lent", "bin", "fed", "teams", "slops", "churned", "made_up", "churned.own"];
 
 #[derive(Clone, Debug, Default)]
-pub struct Account { rows: [Vec<f64>; MANY] }
+pub struct Account {
+    rows: [Vec<f64>; MANY],
+    /// By crop: what has turned ripe ([`crate::grow::Side::turned`]).
+    pub(crate) turned: Vec<[f64; 6]>,
+}
 
 impl Account {
     pub(crate) fn add(&mut self, way: Way, good: usize, n: f32) {

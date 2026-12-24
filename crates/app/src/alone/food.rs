@@ -154,6 +154,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let begin_lies = lies(&world, &facts);
     let mut was = ways(&world, &facts);
     let mut list: Vec<Month> = Vec::new();
+    let mut ripened = vec![(String::new(), turned(&world))];
     for _ in 0..months {
         let (now, name) = (world.today().month_count(), format!("{} {:02}", world.today().year(), world.today().month().0 + 1));
         while world.today().month_count() == now { live(&mut world)?; }
@@ -185,12 +186,14 @@ fn run(args: &mut Args) -> Result<(), String> {
         let towns: Vec<TownId> = world.board().towns_alive().map(|t| t.0).collect();
         m.price = towns.iter().filter_map(|t| facts.goods.ids().filter(|g| corn[g.index()]).filter_map(|g| world.board().wares[(*t, facts.ware(Ware::Good(g)))].price.map(|p| p.to_f64() / food[g.index()])).min_by(f64::total_cmp)).sum::<f64>() / towns.len().max(1) as f64;
         list.push(m);
+        if list.len() % 12 == 0 { ripened.push((list[list.len() - 1].name.clone(), turned(&world))); }
         if list.len() % 3 == 0 { println!("prices at the end of {}, pounds for a million kilocalories: {}", list[list.len() - 1].name, dear(&world, &facts, &food)); }
         if list.len() % 3 == 0 { println!("{}", stalls(&world, &facts, &food)); }
         if list.len() % 3 == 0 { println!("{}", tables(&world, &facts, &food, &kinds, &list[list.len() - 1].name)); }
         if list.len() % 6 == 0 { println!("fields at the end of {}, hectares: {}", list[list.len() - 1].name, fields(&world, &facts)); }
     }
     plan(&world, &facts, &food, &corn, first);
+    for (n, (title, before)) in ripened.iter().enumerate() { if n > 0 { println!("{}", bore(&facts, title, before, &ripened[n - 1].1)); } }
     beside(&world, &facts, &food, &list, first);
     let all = vec![true; corn.len()];
     table(&facts, &food, &all, "ALL FOOD", &begin_lies, &list, first);
@@ -222,6 +225,28 @@ fn tables(world: &World, facts: &facts::Catalogue, food: &[f64], kinds: &[Option
         out += &format!("  {who:<16}{:>8.0}{:>8.2}{:>8.2}{:>8.2}{:>8.2}{:>8.0}{:>8.2} |{}\n", r[0], r[1] / n, r[2] / n, r[3] / n, r[4] / n, r[5], r[6] / n, lies.map(|x| format!("{:>8.3}", x / n)).concat());
     }
     out
+}
+
+/// What has turned ripe since the beginning, by crop and figure.
+fn turned(world: &World) -> BTreeMap<(String, String), f64> {
+    let mut out: BTreeMap<(String, String), f64> = BTreeMap::new();
+    for (t, _) in world.board().towns.iter() {
+        for (name, x) in world.thinks(Party::Farms(t)) {
+            if let Some((what, crop)) = name.strip_prefix("turned.").and_then(|r| r.split_once('.')) { *out.entry((crop.to_string(), what.to_string())).or_default() += x; }
+        }
+    }
+    out
+}
+
+/// What a hectare of each crop bore in the twelve months until then, beside what the facts have for it, and why it was less.
+fn bore(facts: &facts::Catalogue, title: &str, now: &BTreeMap<(String, String), f64>, before: &BTreeMap<(String, String), f64>) -> String {
+    let get = |crop: &str, what: &str| { let k = (crop.to_string(), what.to_string()); now.get(&k).copied().unwrap_or(0.0) - before.get(&k).copied().unwrap_or(0.0) };
+    let mut rows: Vec<(f64, String)> = facts.crops.iter().filter_map(|(_, c)| {
+        let ha = get(&c.name, "ha");
+        (ha > 50.0).then(|| (ha, format!("  {:<16}{ha:>8.0}{:>8.2}{:>8.2}{:>8.2}{:>8.2}{:>8.2}{:>8.2}", c.name, get(&c.name, "tonnes") / ha, c.yields_t_ha, get(&c.name, "soil") / ha, get(&c.name, "again") / ha, get(&c.name, "tended") / ha, get(&c.name, "sky") / ha)))
+    }).collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    format!("\nWHAT A HECTARE BORE in the twelve months to the end of {title}: hectares that turned ripe, tonnes on one, tonnes by the facts, what the soil would give on clean ground in a usual year; and the part left by the same crop coming again, by weeds, by the sky\n  {:<16}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}\n{}", "", "ha", "t/ha", "facts", "soil", "again", "tended", "sky", rows.into_iter().take(16).map(|r| r.1 + "\n").collect::<String>())
 }
 
 /// Town by town: who is there and hungry, and at the stalls of the cheapest food what it costs, how much of it was offered, sold

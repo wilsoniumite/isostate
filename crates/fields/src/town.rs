@@ -515,6 +515,8 @@ pub(crate) fn until_new(comes: &[u16], good: u16, today: Day) -> f32 {
 fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> Tray {
     let mut out = Tray::new();
     let [d, small]: [Side; 2] = d.sides;
+    if tf.account.turned.len() < d.turned.len() { tf.account.turned.resize(d.turned.len(), [0.0; 6]); }
+    for (a, b) in tf.account.turned.iter_mut().zip(&d.turned) { a.iter_mut().zip(b).for_each(|(a, b)| *a += f64::from(*b)); }
     for k in 0..2 { tf.harvest[k] += small.harvest[k]; }
     held::barn(look, lay, town, tf, &small, &mut out);
     let who = Party::Farms(town);

@@ -463,6 +463,9 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         if s.sows.get(c).is_some_and(|n| *n > 1.0) { out.push((format!("small.seeded.{name}"), s.seeded[c] as f64)); }
     }
     for (way, k, n) in tf.account.told() { out.push((format!("account.{way}.{}", look.facts.goods[lay.goods[k]].name), n)); }
+    for (c, row) in tf.account.turned.iter().enumerate().filter(|r| r.1[0] > 0.0) {
+        for (what, x) in ["ha", "tonnes", "soil", "again", "tended", "sky"].iter().zip(row) { out.push((format!("turned.{what}.{}", look.facts.crops[lay.crops[c].id].name), *x)); }
+    }
     // And what lies there that no store has: reaped and not threshed, in the lofts, on the way to a barn.
     let mut lies = vec![0.0f64; lay.goods.len()];
     for (c, crop) in lay.crops.iter().enumerate() {
