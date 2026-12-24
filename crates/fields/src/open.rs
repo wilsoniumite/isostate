@@ -65,7 +65,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         farm.parts.iter_mut().for_each(|p| *p *= pays);
     }
     f.laid = Some(0);
-    for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].at, opening.towns[t].people + opening.towns[t].country_people, opening.year.get(t)); }
+    for t in 0..f.towns.len() { store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t)); }
     f
 }
 
@@ -1034,7 +1034,8 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
 ///
 /// What is left of the harvest on this day lies in two places: some weeks of it in the larders,
 /// where `people` puts it, and the rest here.
-fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, year: Option<&TownYear>) {
+fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, year: Option<&TownYear>) {
+    let (at, people) = (first.at, first.people + first.country_people);
     let lay = &f.lay;
     let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN) as f32);
     let mut stores = Load::default();
@@ -1046,6 +1047,8 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     let mut small = crate::held::Small::new(lay);
     let on_common = crate::held::on_common(look, &f.towns[town]);
     let (mut theirs, mut mouths) = (0.0f32, 0.0f32);
+    // Of the corn that families have sown for the next harvest: what it will feed, and that many times the days until it stands ripe.
+    let mut next = [0.0f32; 2];
     let (mut ha, mut plough) = (0.0f32, 0.0f32);
     // Threshing is the work of the winter: as much of the last harvest still lies in the ricks as the
     // pace of the flails has left there. It is as good as corn in the barn, and somebody has to do it.
@@ -1065,6 +1068,8 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
             let left = to_come as f32 / DAYS as f32;
             for job in with_teams(look) { yearly[*job] += s.ha * crop.hours[*job] * lay.place[i].level; }
             if crop.cover == PLOUGH { rests -= s.ha; }
+            let feeds = s.ha * f.farms[i].own * lay.feeds[s.crop as usize] * crop.yields;
+            next = [next[0] + feeds, next[1] + feeds * to_come as f32];
             // What this ground gave, as the plan has it.
             let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
             let gave = s.ha * soil::bears(&rules, lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[town].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - again * part);
@@ -1135,11 +1140,20 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     let hungry: f32 = lay.herds.iter().enumerate().map(|(h, k)| heads[h] * k.eats * k.grass).sum();
     if let Some(k) = lay.ids.hay { stores.add(lay.goods[k as usize], hungry * 0.12); }
     small.rough += theirs * 0.12;
-    // And of their corn some is put by for the pig, for as long as there is no new.
+    // And of their corn some is put by for the pig, for as long as there is no new; but only of what is over when the house has its
+    // bread until then, beside what is in the larder already.
+    let days = next[1] / next[0].max(1e-6) + 30.0;
+    let food = cost::eaten_at_home(look.facts);
+    let larder: f64 = year.into_iter().flat_map(|y| &y.larder).map(|(good, n)| n * food[good.index()]).sum();
+    let lies: f32 = lay.corn.iter().map(|(k, _)| small.barn[0][*k as usize] * lay.eaten[*k as usize]).sum::<f32>() + crate::held::in_ricks(lay, &small);
+    small.over = lies - first.country_people as f32 * (look.given(&cost::EATS) as f32 * days / DAYS as f32 - larder as f32);
     for (k, dry) in lay.corn.iter().filter(|c| c.1 > 0.0) {
-        let n = (small.barn[0][*k as usize] * look.given(&TAIL_CORN) as f32).min((mouths * 0.6 - small.bin).max(0.0) / dry);
+        let feeds = lay.eaten[*k as usize];
+        let spare = if feeds > 0.0 { small.over.max(0.0) / feeds } else { f32::INFINITY };
+        let n = (small.barn[0][*k as usize] * look.given(&TAIL_CORN) as f32).min((mouths * 0.6 - small.bin).max(0.0) / dry).min(spare);
         small.barn[0][*k as usize] -= n;
         small.bin += n * dry;
+        small.over -= n * feeds;
     }
     if let Some(k) = lay.ids.timber { stores.add(lay.goods[k as usize], people as f32 * 0.1); }
     if let Some(k) = lay.ids.firewood { stores.add(lay.goods[k as usize], people as f32 * 0.3); }

@@ -96,6 +96,8 @@ pub struct Lay {
     /// Million kilocalories in a tonne of each crop for whoever eats what he grows; and what an
     /// hour of work on the best of them brings, by tract.
     pub feeds: Vec<f32>,
+    /// By place in `goods`: million kilocalories that a measure comes to in a kitchen.
+    pub eaten: Vec<f32>,
     pub food_hours: Vec<f32>,
 }
 
@@ -290,6 +292,8 @@ impl Lay {
         if self.crops.is_empty() && self.skies.is_empty() {
             self.seasons = season::Rules::of(look.givens);
             self.learn(look);
+            let food = cost::eaten_at_home(look.facts);
+            self.eaten = self.goods.iter().map(|g| food[g.index()] as f32).collect();
             self.feeds = crate::held::feeds(look, self);
         }
         if self.place.len() < look.land.tracts.len() { self.survey(look, water); }

@@ -443,7 +443,7 @@ base::givens! { pub GIVENS:
     CARE_DAYS = 120.0, "days", Chosen, "a guess: a season";
     /// The part of its ground that a family lets go in a week that did nothing of what it asked for.
     LETS_GO = 0.02, "a week", Chosen, "a guess: half of it within a year";
-    /// The part of threshed corn that families keep back for their beasts until they have enough.
+    /// The part of threshed corn that families keep back for their beasts until they have enough, when the house has its bread.
     TAIL_CORN = 0.3, "share", Chosen, "a guess: the small grain and a little more";
     /// The part of its coin that a household of means puts into ground in a month when some is for
     /// sale.
