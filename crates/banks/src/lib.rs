@@ -116,6 +116,10 @@ impl Banks {
 }
 
 impl Bank {
+    /// Its first coin is put into the till on the evening of the first day. A bank that counted that morning found nothing,
+    /// owed everybody everything, and shut its doors before it had opened them: one in seven did.
+    fn counts_today(&self, look: &Look) -> bool { look.day - self.since > 1 && look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32 }
+
     /// One day of one bank. It touches nothing but itself and its tray, so all of them can
     /// work at once.
     #[allow(clippy::too_many_arguments)]
@@ -123,9 +127,7 @@ impl Bank {
         if self.gone.is_some() || self.purse.is_none() || look.board.towns.get(self.town).is_none() {
             return;
         }
-        // Its first coin is put into the till on the evening of the first day. A bank that counted that morning found nothing,
-        // owed everybody everything, and shut its doors before it had opened them: one in seven did.
-        let counts = look.day - self.since > 1 && look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32;
+        let counts = self.counts_today(look);
         let month = look.turn(self.key, 30, "closes the month");
         if counts {
             self.count(look, me);
@@ -188,7 +190,7 @@ impl Part for Banks {
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
 
         // Each bank counts on a weekday of its own, and on that day it asks what is too large for others.
-        let large = together::large(look);
+        let large = if self.banks.rows().iter().any(|b| b.gone.is_none() && b.counts_today(look)) { together::large(look) } else { Vec::new() };
         let (waiting, hurt) = (&self.waiting, self.hurt.as_slice());
         let late = on_trust::late(look);
         let trays: Vec<Tray> = self

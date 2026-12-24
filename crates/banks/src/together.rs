@@ -32,7 +32,7 @@ pub(crate) struct Large {
     pub since: Day,
 }
 
-/// Looked up once a week for all: which plans of which towns are too large for the bank there.
+/// Which plans of which towns are too large for the bank there. Looked up once for all banks that count on a day.
 pub(crate) fn large(look: &Look) -> Vec<Large> {
     let mut one_name = vec![0.0f64; look.board.towns.len()];
     for (_, b) in look.board.banks.iter().filter(|(_, b)| b.serves()) {
