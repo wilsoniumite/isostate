@@ -167,8 +167,8 @@ base::givens! { pub GIVENS:
     LEADS_ROUND = 1.2, "ratio", Chosen, "it follows the slope";
     /// Hours a year to clear the ditches of a hectare.
     SCOURS_HOURS = 8.0, "h/ha a year", WorkedOut, "120 hours of digging that last fifteen years (facts/builds/ground.toml, field_ditch)";
-    /// Hours by hand to lift a year's water off a hectare behind a bank.
-    LIFTS_HOURS = 450.0, "h/ha a year", WorkedOut, "three thousand cubic metres that fall and seep in, lifted by a metre and a half; a man lifts 5 cubic metres an hour by two metres (facts/living/herds.toml, water_pump)";
+    /// Hours with a farm's own pump by hand that it is worth to mind the pump house of a fen, for each hectare.
+    LIFTS_HOURS = 45.0, "h/ha a year", WorkedOut, "three thousand cubic metres that fall and seep in, lifted by a metre and a half: 450 hours by hand, for a man lifts 5 cubic metres an hour by two metres (facts/living/herds.toml, water_pump). A pump house does ten times as much for each man in it as a farm's engine does: eighty horse power and two or three men for 2,500 hectares (facts/builds/ground.toml, fen_pumps)";
     /// Hours a year of the miller who lives in a drainage mill, for a hectare that it keeps dry.
     MILL_MINDS_HOURS = 13.0, "h/ha a year", WorkedOut, "one man all the year to some 150 hectares (facts/builds/ground.toml, fen_windmill)";
     /// What lies beside the field that is dug, clay, stone and wood, as hours beside the digging.

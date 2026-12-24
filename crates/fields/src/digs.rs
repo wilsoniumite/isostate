@@ -21,6 +21,7 @@
 //! first day itself speak of the same ditches.
 
 use crate::Fields;
+use crate::tools::WATERING;
 use crate::given::*;
 use crate::lay::{Lay, Place};
 use crate::plot::*;
@@ -157,20 +158,32 @@ pub fn of_old(f: &mut Fields, look: &Look, tracts: &[usize]) {
     };
     let known = |b: BuildId| crate::prices::knows(look, TownId(0), &look.facts.builds[b].knows);
     let years = maths::annuity(look.given(&OLD_PATIENCE), 40.0);
+    // What a hectare wants each year from then on. Water is lifted by the best that anybody knows of.
+    let ids = f.lay.ids.clone();
+    let lifts = f.lay.tools_for[WATERING].iter().map(|k| &f.lay.helpers[*k as usize]).filter(|h| crate::prices::knows(look, TownId(0), &look.facts.helpers[h.helper].knows)).map(|h| h.does as f64).fold(1.0, f64::max);
+    let a_year = |b: BuildId| {
+        let b = Some(b);
+        let ditch = if b == ids.drains { 0.0 } else { look.given(&SCOURS_HOURS) };
+        ditch + if b == ids.pumps { look.given(&LIFTS_HOURS) / lifts } else if b == ids.mill { look.given(&MILL_MINDS_HOURS) } else { 0.0 }
+    };
     let mut watered: Vec<(f64, usize, f64)> = Vec::new();
     for &i in tracts {
         let (p, area) = (f.lay.place[i], f.farms[i].area_ha);
         let as_is = bears(f, look, &rules, i, [0.0; 3]);
         let mut has = [0.0f64; 3];
-        for (n, build) in ways(&f.lay, &p) {
-            if n == WET || has[n] > 0.0 || !known(build) { continue; }
-            let steepest = look.facts.builds[build].steepest;
-            if n != STEPS && steepest > 0.0 && p.slope as f64 > steepest { continue; }
+        let mut dry_by = None;
+        for work in [DRY, STEPS] {
+            // Of several ways to the same end the one that costs least in the long run.
+            let costs = |b: BuildId| hours(b) + if work == DRY { a_year(b) * years } else { 0.0 };
+            let least = ways(&f.lay, &p).into_iter().filter(|(n, b)| *n == work && known(*b)).filter(|(_, b)| { let most = look.facts.builds[*b].steepest; work == STEPS || most <= 0.0 || p.slope as f64 <= most }).map(|(_, b)| (costs(b), b)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let Some((costs, build)) = least else { continue };
             let mut with = has;
-            with[n] = 1.0;
-            if (bears(f, look, &rules, i, with) - as_is) * years > hours(build) { has = with; }
+            with[work] = 1.0;
+            if (bears(f, look, &rules, i, with) - as_is) * years > costs { has = with; if work == DRY { dry_by = Some(build); } }
         }
         (f.farms[i].drained, f.farms[i].stepped) = (has[DRY] as f32 * area, has[STEPS] as f32 * area);
+        f.farms[i].piped = if dry_by.is_some() && dry_by == ids.drains { f.farms[i].drained } else { 0.0 };
+        f.farms[i].pumped = if dry_by.is_some() && dry_by == ids.pumps { f.farms[i].drained } else { 0.0 };
         let mut with = has;
         with[WET] = 1.0;
         let gains = bears(f, look, &rules, i, with) - bears(f, look, &rules, i, has);
@@ -202,11 +215,9 @@ pub fn of_old(f: &mut Fields, look: &Look, tracts: &[usize]) {
 /// is tilled. Water that nobody needs stays in the river.
 pub fn as_ploughed(f: &mut Fields, look: &Look, i: usize) {
     let ha = tilled(&f.ground[i]);
-    let p = &f.lay.place[i];
     let farm = &mut f.farms[i];
     (farm.drained, farm.stepped) = (farm.drained.min(ha), farm.stepped.min(ha));
-    // A country opens in its own time, and in a later year pipes and pumps lie where ditches would once.
-    if p.low { farm.pumped = 0.0; }
+    (farm.piped, farm.pumped) = (farm.piped.min(farm.drained), farm.pumped.min(farm.drained));
     let over = farm.watered - farm.watered.min(ha);
     if over > 0.0 {
         farm.watered -= over;
