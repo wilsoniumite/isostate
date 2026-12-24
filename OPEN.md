@@ -251,8 +251,19 @@ well:
   while hands differ (`Workplace::knack`).
 * **fields**: a farm of a hundred hectares and one of a thousand are one size, and all farms under the plough
   of families are taken to have ten hectares (`USUAL_SMALL`).
-* No region has lived long enough to show a whole S. `iso-run taking` shows the rule alone beside what was
-  counted, and `iso-run run --ideas` who goes by what in a region.
+* **Machines go by their good.** A works that has looms of the first kind has iron ones on the day on which it
+  takes to them, for nothing, and so with a reaper that binds or a tractor on air tyres. Only the pulled combine
+  is a good of its own.
+* **Hands at a bench** are never asked whether a machine would pay them: the card says that it would not.
+* **What an idea would bring a town** (`knowing/gain.rs`) is reckoned for a shop that runs a machine all year.
+  So the iron loom paid 3 to 88 times over in eleven towns, sellers went there at full speed, and no shop in
+  them was large enough to have one.
+* **Farms of the old country** begin without the drills that some of them are taken to have, and few are made:
+  of the sowing between a tenth and a fifth was done by drill, up and down for fifty years, and no S.
+* **Large before small** shows in the trial alone. In the region works, farms and tracts of all sizes stood
+  within a few hundredths of each other.
+* No region has lived long enough to show a whole S of a machine. `iso-run taking` shows the rule alone beside
+  what was counted, and `iso-run run --ideas` who goes by what in a region.
 
 ## Numbers to look up or fit when tuning begins
 
