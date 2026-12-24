@@ -24,13 +24,16 @@ It enters the cost of a thing three times: while the plant rises, while it stand
 
 **What was seen** (24 December, ten years each, with and without the memory; `iso-run loans`). People still eat partly for nothing in these runs, so only the two columns can be held against each other, and no figure alone.
 
-| Planet 5 from 1850, the years 1855 to 1859, @N@ kinds of luck | nobody but banks learnt | all learn |
+| Planet 5 from 1850, the years 1855 to 1859, four kinds of luck | nobody but banks learnt | all learn |
 |---|---|---|
-@ROWS@
+| Interest on new loans, in 100 a year | 7.1 (6.2 to 8.3) | 6.8 (6.4 to 7.1) |
+| Given up for lost in a year, of 100 owed | 11.4 (6.9 to 13.4) | 5.4 (3.8 to 6.6) |
+| Coin of others put into works and banks, 1,000 pounds a year | 59 (38 to 104) | 111 (44 to 173) |
+| Plants begun in a year | 174 (135 to 225) | 236 (200 to 267) |
 
 - **While the law holds interest at five, nothing learnt shows in it.** On planet 7 from 1750 loans cost 4.9 with the memory and without it. It would have to show in how much is lent on a thing, and hardly does (`OPEN.md`).
-- **After 1854 risk has its price.** Loans on what is there cost 6 to 7 in a hundred, and those on what is to be built climb from 6 to about 11 within five years, while a tenth of them is lost each year. Banks had learnt before, but asked no more than their own patience. Now they ask what a partner would want, and partners are afraid too.
-- **Not less was founded, but more, and about half as much was lost.** Nobody had foreseen that. Perhaps coin that is afraid of one works goes to the next bank or the next plan.† It is not followed up yet.
+- **After 1854 risk has its price.** Loans on what is there cost 6 to 7 in a hundred. Those on what is to be built climb from 6 to 9.5 within five years, while about a tenth of them is lost each year. Banks had learnt before, but asked no more than their own patience. Now they ask up to what a partner would want, and partners are afraid too. Town by town a bank that has lost much asks more than one that has lost little, but losses explain only a small part of the difference.
+- **About half as much was lost, and rather more was founded.** Nobody had foreseen the second. Memory and the new end to what a bank asks came together in these runs, so which of the two did it is not known.
 - **Whether cheap loans bring a rush, and the rush a crash, is not settled.** From one year to the next nothing can be seen in runs of ten years. In one run of twenty years, made before banks looked at partners, the coin that people put into works and banks rose from 15,000 pounds in 1867 to 209,000 in 1871, stayed near 120,000 for four years while safe loans went from 6.6 to 7.5 in a hundred, and was 23,000 in 1879. A quarter as many plants were begun then as in 1871. That is one swing. Whether it comes again and again nobody has seen.
 
 **Is patience a fear as well?** Everybody might be born expecting that something goes badly wrong once in so many years, though nothing ever has. That one number would be the patience in interest (I may never see this again) and the least that anybody keeps in the larder (I may run short). **They stay two things.** Four reasons, the strongest first:
