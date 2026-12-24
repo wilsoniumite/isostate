@@ -37,7 +37,7 @@ each in the code first: some were done by their owner in the same hour.
   bones until they cost fourteen million hours a tonne, with no potatoes in the ground. They still go into superphosphate, glue and
   matches. Whoever mends the plan (`works/usual.rs`, `new_and_plain`: a part of all goes by the old way whatever that costs)
   can put them back. (j) The rounds of that plan (`world/begin.rs`) stopped as soon as the ground was let for as much as there is of it, three times running.
-  In 1900 that was so after five rounds with orchards everywhere and no corn, and a fifth of the people starved. Now they
+  In 1900 that was so after five rounds with orchards everywhere and no corn, and in a trial more than half of the people were gone within a year. Now they
   go on until the fields bear half of what is eaten.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
