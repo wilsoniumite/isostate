@@ -47,7 +47,7 @@ tests), then `git merge --ff-only merge-1` in the main folder.
 
 In: all of the first twelve, and release 0.11.0. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 03:15 |
+| Piece | Copy | Branch | State at 03:00 |
 |---|---|---|---|
 | taking up ideas | `.claude/worktrees/wf_f7f2ee84-da3-1` | `worktree-wf_f7f2ee84-da3-1` | second reader |
 | work in the fields | `D:/WS/isostate-work/copies/field-work` | `piece/field-work` | builder |
