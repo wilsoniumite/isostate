@@ -1,7 +1,7 @@
 //! What lies in a store: a short list of goods in the order of their ids, and what spoils
 //! of it in a day.
 
-use crate::Books;
+use crate::{Books, Store};
 use base::*;
 use facts::Catalogue;
 use rayon::prelude::*;
@@ -39,15 +39,25 @@ pub(crate) fn take(goods: &mut Vec<(GoodId, Amount)>, good: GoodId, most: Amount
 
 /// A day's spoiling. What is lost is rounded up to the next grain, so that the last crumb
 /// goes as well and no shelf fills with dust.
-pub(crate) fn spoil(books: &mut Books, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync)) {
-    // And whether that is what a week takes, on the day after the market ([`Books::spoil`]).
-    let rates: Vec<(f64, bool)> = all
-        .goods
-        .rows()
-        .iter()
-        .map(|g| g.spoils_a_day.clamp(0.0, 1.0))
-        .map(|x| if x > crate::FRESH[0] && x <= crate::FRESH[1] { (1.0 - maths::pow(1.0 - x, 7.0), true) } else { (x, false) })
-        .collect();
+pub(crate) fn spoil(books: &mut Books, all: &Catalogue) {
+    let rates: Vec<f64> = all.goods.rows().iter().map(|g| g.spoils_a_day.clamp(0.0, 1.0)).map(|x| if within_days(x) { 0.0 } else { x }).collect();
+    lose(books, &rates, &|_, good, there| (there as f64, rates[good.index()]));
+}
+
+/// A week's worth of what goes bad within days, in the towns where it met today.
+pub(crate) fn sour(books: &mut Books, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync), bought: &[(Party, TownId, GoodId, Amount)]) {
+    let rates: Vec<f64> = all.goods.rows().iter().map(|g| g.spoils_a_day.clamp(0.0, 1.0)).map(|x| if within_days(x) { 1.0 - maths::pow(1.0 - x, 7.0) } else { 0.0 }).collect();
+    let new = |s: &Store, good: GoodId| {
+        let from = bought.partition_point(|b| (b.0, b.1, b.2) < (s.owner, s.town, good));
+        bought[from..].iter().take_while(|b| (b.0, b.1, b.2) == (s.owner, s.town, good)).map(|b| b.3.0).sum::<i64>()
+    };
+    lose(books, &rates, &|s, good, there| if met(s.town, good) { ((there - new(s, good)).max(0) as f64, rates[good.index()]) } else { (0.0, 0.0) });
+}
+
+fn within_days(a_day: f64) -> bool { a_day > crate::FRESH[0] && a_day <= crate::FRESH[1] }
+
+/// Of every good that has a rate, so much is lost of what `old` says there is of it.
+fn lose(books: &mut Books, rates: &[f64], old: &(dyn Fn(&Store, GoodId, i64) -> (f64, f64) + Sync)) {
     if rates.is_empty() {
         return;
     }
@@ -59,16 +69,15 @@ pub(crate) fn spoil(books: &mut Books, all: &Catalogue, met: &(dyn Fn(TownId, Go
             || vec![0i64; rates.len()],
             |mut lost, stores| {
                 for store in stores.iter_mut().filter(|s| !s.goods.is_empty()) {
-                    let (mut emptied, town) = (false, store.town);
-                    for (good, amount) in &mut store.goods {
-                        let (rate, by_the_week) = rates.get(good.index()).copied().unwrap_or_default();
-                        if rate <= 0.0 || by_the_week && !met(town, *good) {
-                            continue;
-                        }
-                        let gone = round_up(amount.0 as f64 * rate).min(amount.0);
-                        amount.0 -= gone;
+                    let mut emptied = false;
+                    for n in 0..store.goods.len() {
+                        let (good, there) = store.goods[n];
+                        if rates.get(good.index()).copied().unwrap_or(0.0) <= 0.0 { continue; }
+                        let (of, rate) = old(store, good, there.0);
+                        let gone = round_up(of * rate).min(there.0);
+                        store.goods[n].1.0 -= gone;
                         lost[good.index()] += gone;
-                        emptied |= amount.0 <= 0;
+                        emptied |= store.goods[n].1.0 <= 0;
                     }
                     if emptied {
                         store.goods.retain(|g| g.1.0 > 0);

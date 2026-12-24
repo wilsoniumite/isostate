@@ -465,11 +465,15 @@ impl Books {
     /// what it had this morning, so what it is paid today it can spend today and not owe
     /// before. In the order of the purses that pay.
     pub fn fall_due(&mut self, day: Day) -> Vec<Kept> { due::fall_due(self, day) }
-    /// A day's spoiling in every store. `met` says whether a good was traded in a town yesterday: what goes bad
-    /// within days ([`FRESH`]) does so only then, and for the whole week. It is milked, landed and killed for each
-    /// morning's stalls, and the books enter a week of them on one day. If it soured from day to day in
-    /// between, a town could buy the milk of one morning in seven.
-    pub fn spoil(&mut self, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync)) { stock::spoil(self, all, met) }
+    /// A day's spoiling in every store, of all but what goes bad within days ([`FRESH`]).
+    pub fn spoil(&mut self, all: &Catalogue) { stock::spoil(self, all) }
+    /// What goes bad within days does so on the evening of its market, for the whole week. It is milked, landed and
+    /// killed for each morning's stalls, and fetched from there each morning, and the books enter a week of that on one
+    /// day. If it soured from day to day, a town could buy the milk of one morning in seven, and a dairymaid who sits
+    /// down on Friday would find Monday's milk gone. So what somebody has had for longer than today loses a
+    /// week's worth, and what he `bought` today is good until the next market. `met` says what met where today, and
+    /// `bought` is in the order of buyers, towns and goods.
+    pub fn sour(&mut self, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync), bought: &[(Party, TownId, GoodId, Amount)]) { stock::sour(self, all, met, bought) }
     pub fn tally(&self) -> &Tally { &self.tally }
     /// Rows for purses, stores and promises, with those that are closed or have ended: what
     /// whoever goes through all of them goes through.
