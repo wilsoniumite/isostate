@@ -202,6 +202,7 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
         wanted.push((FarmPart::SteelShed { wide: shed }, [-4.0, yard.v1 + 49.0], [shed as f64 / 10.0 * LARGE + 5.0, 45.0], front));
     }
     if year >= 1965 && beasts > 50.0 && !range { wanted.push((FarmPart::Parlour, [yard.u0 - 19.0, 4.0], [36.0, 64.0], f.angle)); }
+    if year >= 1968 && beasts > 60.0 && !range { wanted.push((FarmPart::SlurryStore, [yard.u0 - 17.0, yard.v1 + 6.0], [24.0, 24.0], front)); }
     if year >= 1930 && tilled / many as f64 > 80.0 { wanted.push((FarmPart::GrainStore, [yard.u1 + 18.0, yard.v0 + 14.0], [33.0, 28.0], back)); }
     if !wanted.is_empty() {
         let around = Around::of(here, &Bounds::of(&[at]).grown(150.0));
@@ -212,10 +213,21 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
             stands(b, PieceWhat::Farm(part), u, v, faces, 20 + n as i64);
         }
     }
+    // Cattle in a low range along the side, corn on stones where no rat comes.
+    if year < 1965 && beasts > 8.0 && !range { stands(b, PieceWhat::Farm(FarmPart::Byre { decade: decade(barn_year) }), yard.u0 + 9.0, 6.0, f.angle, 13); }
+    if (1750..1910).contains(&year) && tilled / many as f64 > 12.0 { stands(b, PieceWhat::Farm(FarmPart::Granary), yard.u1 - 20.0, yard.v0 + 6.0, front, 14); }
+    if year >= 2008 && tilled / many as f64 > 60.0 { stands(b, PieceWhat::Farm(FarmPart::Mast), yard.u1 - 5.0, yard.v1 - 5.0, front, 17); }
     if year >= 1955 && beasts > 30.0 { stands(b, PieceWhat::Farm(FarmPart::Silo { decade: decade(year - 8) }), yard.u0 + 8.0, yard.v1 - 8.0, front, 12); }
     if empty { return; }
-    // What stands in the yard: a cart, a plough, a tractor.
-    let machine = if machines > 0.45 && year >= 1915 { VehicleWhat::Tractor } else { VehicleWhat::Cart };
+    // What stands in the yard: a cart, a plough, a tractor, or the engine that has come to thresh.
+    let whim = own.why("what stands in the yard").unit();
+    let machine = match year {
+        1915.. if machines > 0.45 => if year >= 1950 && tilled > grazed && whim < 0.3 { VehicleWhat::Combine } else { VehicleWhat::Tractor },
+        1850..1935 if tilled > 60.0 && whim < 0.25 => VehicleWhat::PortableEngine,
+        1865..1950 if tilled > 25.0 && whim < 0.5 => VehicleWhat::Reaper,
+        ..1940 if tilled > 5.0 && whim > 0.78 => VehicleWhat::Plough,
+        _ => VehicleWhat::Cart,
+    };
     let vehicle = Vehicle { what: machine, decade: decade(year - own.why("how old the machine is").below(15) as i32), load: if machine == VehicleWhat::Cart && own.why("loaded").happens(0.5) { Load::Sacks } else { Load::Empty } };
     stands(b, PieceWhat::Vehicle(vehicle), -yard.u1 * 0.45, 3.0, f.angle, 15);
     if b.detail != Detail::Near { return; }
@@ -252,6 +264,7 @@ pub(super) fn site(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         "greenhouse" => row(b, part(PlantWhat::Glasshouse, 14.0, 5.0, 2.5, Ink::Glass), [14.0, 5.0], ((area / 900.0).ceil() as usize).clamp(1, 24)),
         "fish_ponds" => row(b, part(PlantWhat::Pond, 18.0, 11.0, 0.5, Ink::Mud), [18.0, 11.0], ((area / 2600.0).ceil() as usize).clamp(1, 16)),
         "fish_landing" => {
+            row(b, PieceWhat::Way(kit::WayPart::Quay { long: 90 }), [9.0, 6.0], 1);
             row(b, part(PlantWhat::Workshop, 5.0, 4.0, 2.8, Ink::DarkTimber), [5.0, 4.0], 2);
             let boat = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Rowboat, decade: decade(year), load: Load::Empty });
             row(b, boat, [1.6, 4.5], ((area / 300.0) as usize).clamp(2, 9));

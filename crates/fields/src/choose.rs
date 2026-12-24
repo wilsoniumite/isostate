@@ -19,6 +19,7 @@
 
 use crate::Fields;
 use crate::given::*;
+use crate::held;
 use crate::lay::*;
 use crate::plot::*;
 use crate::prices;
@@ -89,6 +90,8 @@ pub struct Verdict {
     pub feeds: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
+    /// Hours to dig it and spread it.
+    pub marl_hours: f32,
     pub hours: f32,
     /// Hectares of trees cleared for fields.
     pub cleared: f32,
@@ -97,6 +100,10 @@ pub struct Verdict {
     pub beside: Option<(TownId, f32)>,
     pub build: Option<Box<Plan>>,
     pub takes_water: f32,
+    /// The part of it that families hold from now on, and the part they would hold if every lease
+    /// ran out today.
+    pub own: f32,
+    pub would: f32,
     /// Hectares that would be watered if the river had the water, and pounds a year they would bear.
     pub thirsts: Option<(f32, f32)>,
 }
@@ -546,6 +553,7 @@ impl Eye<'_> {
         let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
+        held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);
         self.move_ground(&gate, r, &mut v, &mut g);
         self.stock(&gate, r, &mut v, &g);
         self.feed(&gate, r, &mut v, &g);
@@ -565,8 +573,32 @@ impl Eye<'_> {
             let n = 1.0 / used;
             v.rent = (whole.leaves() * n) as f32;
             v.parts = [(whole.gross + whole.road) * n, -whole.work * n, -whole.road * n, -(whole.cost - whole.work) * n].map(|x| x as f32);
+            let wage = gate.tf.wage.max(1e-6) as f64;
+            let hour = if gate.tf.small.hour > 0.0 { gate.tf.small.hour as f64 } else { wage * self.look.given(&FIRST_PLACE) };
+            v.would = held::would_hold(self.look, whole.work * n, self.machines(&gate, &v, &g) * n, wage, hour) as f32;
+            v.own = held::drifts(self.look, gate.tf, self.farm.own, v.would as f64);
         }
         v
+    }
+
+    /// Pounds a year that teams and machines cost on the fields of a tract, of all that is paid for
+    /// work there. Whoever minds them is paid like other hands and is not in it.
+    fn machines(&self, gate: &Gate, v: &Verdict, g: &Ground) -> f64 {
+        let lay = &self.f.lay;
+        let wage = gate.tf.wage as f64;
+        let of = |c: u16, ha: f64| -> f64 {
+            let crop = &lay.crops[c as usize];
+            (0..JOBS)
+                .filter_map(|job| {
+                    let tool = &gate.tf.tools[job];
+                    let h = lay.helpers.get(tool.helper as usize)?;
+                    let level = if job == THRESHING { 1.0 } else { self.p.level as f64 };
+                    Some(crop.hours[job] as f64 * h.share as f64 * level * without_hands(h, tool, wage) * ha)
+                })
+                .sum()
+        };
+        let sown: f64 = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| of(*c, (share * g[PLOUGH]) as f64)).sum();
+        sown + v.hay.map_or(0.0, |c| of(c, g[MEADOW] as f64)) + v.trees.map_or(0.0, |c| of(c, g[ORCHARD] as f64))
     }
 
     /// Hands ground over from the use that leaves least to the one that leaves most, as far
@@ -585,7 +617,8 @@ impl Eye<'_> {
         let m3 = self.f.lay.kinds.get(woods.kind as usize).copied().flatten().map_or(0.0, |k| k.0 as f64);
         let timber = if could > 0.0 { woods.ages.iter().zip(GROWN).map(|(a, s)| (a * s) as f64).sum::<f64>() * m3 / could } else { 0.0 };
         let common_open = gate.tf.common_open;
-        let hands = gate.tf.hands as f64;
+        // Those who are hired to clear are no reason to clear more.
+        let hands = (gate.tf.hands - gate.tf.need[OTHER] * gate.tf.got[OTHER]).max(0.0) as f64;
         let busy = gate.tf.backlog as f64 > hands * self.look.given(&BACKLOG_DAYS);
 
         let mut done: Vec<(usize, usize)> = Vec::new();
@@ -602,9 +635,12 @@ impl Eye<'_> {
                     if from == COMMON && (common_open || to == IDLE) { continue; }
                     if wild && busy { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
-                    let hours = self.work_to_turn(from, to, thick, timber);
+                    let hours = self.work_to_turn(from, to, thick);
+                    // What the logs bring is reckoned after the felling, and only some of them are
+                    // worth the cart. The stumps come later.
                     let logs = if wild { timber * r.stump.max(0.0) } else { 0.0 };
-                    let asks = (hours * gate.hour[OTHER] - logs).max(0.0) * self.patience;
+                    let stumps = if wild && to != IDLE { thick * self.look.given(&cost::given::CLEAR_STUMPS) * maths::discount(self.patience, self.look.given(&cost::given::STUMPS_ROT)) } else { 0.0 };
+                    let asks = ((hours + stumps) * gate.hour[OTHER] - logs).max(0.0) * self.patience;
                     let gain = gets - gives - asks;
                     if gain > 0.0 && best.is_none_or(|b| gain > b.0) { best = Some((gain, from, to, hours)); }
                 }
@@ -638,18 +674,16 @@ impl Eye<'_> {
     }
 
     /// Hours to make a hectare ready for another use, beyond a year's ordinary work.
-    fn work_to_turn(&self, from: usize, to: usize, thick: f64, timber: f64) -> f64 {
+    fn work_to_turn(&self, from: usize, to: usize, thick: f64) -> f64 {
         let g = |x: &Given| self.look.given(x);
         let open = match from {
-            WILD => g(&BREAK_HOURS),
-            IDLE => g(&BREAK_HOURS) * 0.5,
+            WILD | IDLE | WOOD if to != IDLE => held::clears(self.look, thick as f32)[0] as f64,
             // Hedges and ditches round what was open to all.
             COMMON => g(&HEDGE_HOURS),
             _ => 0.0,
         };
-        let trees = if matches!(from, WILD | IDLE | WOOD) && to != IDLE { timber * g(&FELL_HOURS) + thick * g(&STUMP_HOURS) } else { 0.0 };
         let sets = match to { PLANTED => g(&PLANT_HOURS), ORCHARD => g(&BREAK_HOURS), IDLE => 0.0, _ => 15.0 };
-        open + trees + sets
+        open + sets
     }
 
     /// How many beasts of which kinds.
@@ -657,9 +691,10 @@ impl Eye<'_> {
         let live = &self.f.lives[self.i];
         // Where everybody may send his beasts nobody sends fewer to spare the grass. They go
         // on until a beast more brings no more than it costs, which is twice as many as one
-        // owner would keep who has the whole of it to himself (Gordon 1954).
+        // owner would keep who has the whole of it to himself (Gordon 1954). So it is on the waste.
+        // On the rest of a common the beasts are counted, and each belongs to a holding.
         let claim = &r.uses[PASTURE];
-        let crowd = if gate.tf.common_open { (2.0 * (1.0 - claim.cost / claim.gross.max(1e-6))).clamp(1.0, 2.0) } else { 1.0 };
+        let crowd = if gate.tf.common_open { 1.0 + self.look.given(&WASTE) * ((2.0 * (1.0 - claim.cost / claim.gross.max(1e-6))).clamp(1.0, 2.0) - 1.0) } else { 1.0 };
         let turf = (0.35 + 0.65 * live.turf) as f64;
         let ha = (g[PASTURE] as f64 + g[COMMON] as f64 * crowd + 0.2 * g[PLOUGH] as f64 + 0.3 * g[MEADOW] as f64) * turf;
         let mut n = 0;
@@ -698,7 +733,7 @@ impl Eye<'_> {
                 v.feeds[0] = (g_(&LIME_T) * sour * fields) as f32;
             } else {
                 v.marl = 1.0 / g_(&COURSE_YEARS) as f32;
-                v.hours += (g_(&MARL_HOURS) * sour * fields) as f32 * v.marl;
+                v.marl_hours = (g_(&MARL_HOURS) * sour * fields) as f32 * v.marl;
             }
         }
 

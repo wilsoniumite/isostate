@@ -83,6 +83,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     w.river = crate::water::river(look, at, look.given(&LEAT));
     w.road = crate::road::look_up(look, at, town, r.main());
     stand_up(all, id, recipe, build, size, 1, cost, lode, look);
+    all.name_mine(id, look);
     first_of_its_kind(&mut all.works[id], build, size, look);
     match dam {
         Some(d) => {

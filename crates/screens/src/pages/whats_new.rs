@@ -8,7 +8,11 @@ use ui::{Place, TextLook};
 
 /// The version each item came with, and the key of its words. The newest stand first, and a
 /// new one is put at the top.
-pub(crate) const ITEMS: [(&str, &str); 6] = [
+pub(crate) const ITEMS: [(&str, &str); 10] = [
+    ("0.1", "new.names"),
+    ("0.1", "new.ready"),
+    ("0.1", "new.night"),
+    ("0.1", "new.older"),
     ("0.1", "new.planet"),
     ("0.1", "new.everything_costs"),
     ("0.1", "new.locks"),

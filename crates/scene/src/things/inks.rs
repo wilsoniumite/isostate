@@ -122,6 +122,22 @@ pub(super) fn heap(good: &Good) -> Option<Ink> {
     }
 }
 
+/// What lies in the open in stacks and not in a heap, by the ink the kit's `Stacks` goes by: trunks,
+/// boards, metal, bricks, bales, barrels, crates.
+pub(super) fn stacked(good: &Good, year: i32) -> Option<Ink> {
+    match (good.travels, good.family.as_str()) {
+        (Travels::Loose, "wood") if good.burns.is_some() && good.name.contains("fire") => None,
+        (Travels::Loose, "wood") => Some(if good.name == "timber" || good.name.contains("log") || good.name.contains("prop") { Ink::DarkTimber } else { Ink::Timber }),
+        (Travels::Loose, "metal") if !good.name.contains("scrap") => Some(Ink::Iron),
+        (Travels::Loose, "stone") if matches!(good.name.as_str(), "bricks" | "roof_tiles" | "drainpipes" | "firebricks") => Some(Ink::RedBrick),
+        (Travels::Loose, "stone") if matches!(good.name.as_str(), "concrete_parts" | "building_stone") => Some(if good.name == "building_stone" { Ink::GreyStone } else { Ink::Concrete }),
+        (Travels::Sacks, _) => Some(Ink::Limewash),
+        (Travels::Tank, _) if year < 1890 => Some(Ink::Paint1),
+        (Travels::Boxed, _) => Some(Ink::Paint2),
+        _ => None,
+    }
+}
+
 /// How a good looks on a cart, a wagon or a deck.
 pub(super) fn load(all: &Catalogue, id: GoodId, year: i32) -> Load {
     let Some(g) = all.goods.get(id) else { return Load::Crates };
@@ -183,7 +199,7 @@ pub(super) fn vehicle(all: &Catalogue, medium: Medium, narrow: bool, c: &facts::
         "bicycle" => VehicleWhat::Bicycle,
         "lorry" | "electric_lorry" => VehicleWhat::Lorry,
         "bus" => VehicleWhat::Bus,
-        "barge" => VehicleWhat::Barge,
+        "barge" => if c.name.starts_with("narrow") { VehicleWhat::NarrowBoat } else { VehicleWhat::Barge },
         "fishing_boat" => VehicleWhat::Smack,
         "sailing_ship" => VehicleWhat::Sailer,
         "steamship" => VehicleWhat::Steamer,

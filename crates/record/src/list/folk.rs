@@ -29,6 +29,8 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("arrivals", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.came as f64 * MONTHS_A_YEAR))),
     Measure::new("departures", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.left as f64 * MONTHS_A_YEAR))),
     Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.from_sea as f64 * MONTHS_A_YEAR))),
+    // Those among the departures who left the region by ship for want of a living.
+    Measure::new("emigrants", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.to_sea as f64 * MONTHS_A_YEAR))),
     // Under fifteen, and sixty-five or more.
     Measure::new("children", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 0, 3))),
     Measure::new("old", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 13, 20))),

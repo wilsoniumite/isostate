@@ -63,6 +63,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.rent = v.rent;
     farm.parts = v.parts;
     farm.beside = v.beside;
+    farm.own = v.own;
     for k in 0..3 { farm.feeds[k] = v.feeds[k]; }
     if v.marl > 0.0 {
         let s = &mut f.soils[i];
@@ -74,10 +75,15 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         w.rows[0] += ha;
     }
     if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
+    f.farms[i].stumps += v.cleared * look.given(&cost::given::CLEAR_STUMPS) as f32;
+    crate::held::stumps(f, look, i);
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
     if let Some(t) = f.towns.get_mut(holds.index()) {
-        let all = t.backlog + v.hours;
-        if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * v.hours) / all; }
+        // Whoever works a field digs the marl for it.
+        t.small.falls_to(v.marl_hours * v.own);
+        let hours = v.hours + v.marl_hours * (1.0 - v.own);
+        let all = t.backlog + hours;
+        if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * hours) / all; }
         t.backlog = all;
         t.won += won;
     }
@@ -351,6 +357,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
             drained: old.drained * part,
             watered: old.watered * part,
             stepped: old.stepped * part,
+            stumps: old.stumps * part,
             digging: false,
             feeds: old.feeds.map(|x| x * part),
             ..old
@@ -419,6 +426,7 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, share: f32, ha: 
             *b += n;
         }
     }
+    crate::held::hand_over(&mut old.small, &mut new.small, share);
     let barns = old.barns * share;
     old.barns -= barns;
     new.barns += barns;

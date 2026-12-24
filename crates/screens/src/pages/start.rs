@@ -15,7 +15,7 @@ use board::Thing;
 use facts::Medium;
 use game::{KeptGame, Order, Player};
 use std::path::PathBuf;
-use ui::{El, Place};
+use ui::{El, Place, TextLook};
 
 #[derive(Default)]
 pub(crate) struct Behind {
@@ -34,8 +34,9 @@ const YEARS_A_SECOND: f64 = 1.2;
 
 impl Behind {
     pub fn begin(games: &[KeptGame]) -> Behind {
-        // One that was left while its first years were still being lived has nothing to show yet.
-        let last = games.iter().filter(|g| g.people > 0).max_by_key(|g| g.kept).map(|g| g.path.clone());
+        // One that was left while its first years were still being lived has nothing to show yet,
+        // and one of an older form is not lived again without being asked.
+        let last = games.iter().filter(|g| g.people > 0 && g.fits == game::Fits::Whole).max_by_key(|g| g.kept).map(|g| g.path.clone());
         let coming = last.clone().map(|path| Later::start(move || Player::load(&path).map_err(|e| e.to_string())));
         Behind { path: last, coming, ..Default::default() }
     }
@@ -44,18 +45,21 @@ impl Behind {
 
 impl State {
     pub(crate) fn take_in_behind(&mut self) -> bool {
-        if let Some(Ok(player)) = take(&mut self.behind.coming)
+        let come = take(&mut self.behind.coming);
+        // One that cannot be opened leaves its place to the planet.
+        if let Some(Err(_)) = &come { self.behind.path = None; }
+        if let Some(Ok(player)) = come
             && self.run.is_none()
             && self.coming.is_none()
         {
-            let mut run = Running::new(player, super::new_stage(), self.size[0] / self.size[1]);
+            let mut run = Running::new(player, super::new_stage(), self.size[0] / self.size[1], crate::speed_named(&self.settings.speed));
             run.season = Some(0.45);
             self.behind.run = Some(run);
             self.behind.since = -VIEW_S;
             return true;
         }
         // Nothing kept yet: a small planet is made, on a coarse net, for something to look at.
-        if self.behind.path.is_none() && !self.behind.planet_begun && self.at == Where::Start && self.globe.planet.is_none()
+        if self.behind.path.is_none() && !self.behind.planet_begun && self.is_before_a_game() && self.globe.planet.is_none()
             && let Some(facts) = self.facts().cloned()
         {
             self.behind.planet_begun = true;
@@ -109,9 +113,13 @@ impl State {
             self.at = Where::Game;
             return;
         }
-        if let Some(path) = self.behind.path.clone() { self.load(path); }
+        let last = || last_whole(&self.games).map(|g| g.path.clone());
+        if let Some(path) = self.behind.path.clone().or_else(last) { self.load(path); }
     }
 }
+
+/// The game that Continue goes on with. One of an older form is not lived again without being asked.
+fn last_whole(games: &[KeptGame]) -> Option<&KeptGame> { games.iter().filter(|g| g.fits == game::Fits::Whole).max_by_key(|g| g.kept) }
 
 /// Something worth looking at: a town, a railway from close by, a herd, the coast.
 fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
@@ -141,9 +149,11 @@ fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
 }
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
-    let last = st.games.iter().max_by_key(|g| g.kept);
+    let last = last_whole(&st.games);
     let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), El::Space(10.0)];
+    let picture = last.and_then(|g| Some(st.gallery.file(g.picture.as_ref()?, g.kept)));
     if let Some(g) = last {
+        if let Some(picture) = picture { list.push(El::Picture { picture, wide: 200.0, high: 125.0, on: false, tip: None, act: Some(Act::Continue) }); }
         let under = st.say(&Said::new("start.last").with(Arg::Name(g.name.clone())).with(Arg::Year(g.day.year())));
         list.push(tipped(
             st.w("start.continue"),
@@ -153,8 +163,10 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         list.push(faint(under));
     }
     list.push(tipped(st.w("start.new"), Act::ToPlanets, tip("start.new")));
+    let ready_out = ready_shown(st);
+    list.push(toggle(st.w("start.ready"), ready_out, Act::Put("start.ready".to_string(), if ready_out { "no" } else { "open" }.to_string()), Some(tip("start.ready"))));
     list.push(tipped(st.w("start.surprise"), Act::Show(Side::Surprise), tip("start.surprise")));
-    if last.is_some() { list.push(tipped(st.w("start.load"), Act::ToKeptGames, tip("start.load"))); }
+    if !st.games.is_empty() { list.push(tipped(st.w("start.load"), Act::ToKeptGames, tip("start.load"))); }
     list.push(El::Space(8.0));
     let unread = super::whats_new::ITEMS.len().saturating_sub(st.kept.read);
     let news = if unread > 0 { st.say(&Said::new("start.whats_new.unread").with(Arg::Number(unread as f64, Unit::Count))) } else { st.w("start.whats_new") };
@@ -162,7 +174,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     list.push(button(st.w("start.settings"), Act::ToSettings));
     list.push(button(st.w("start.credits"), Act::ToCredits));
     list.push(button(st.w("start.quit"), Act::Quit));
-    let high = 440.0 * st.settings.text.max(1.0);
+    let high = (if picture.is_some() { 590.0 } else { 452.0 }) * st.settings.text.max(1.0);
     let mut at = st.middle(270.0 * st.settings.text.max(1.0).sqrt(), high);
     at.x = 48.0_f32.min(st.size[0] * 0.05);
     let mut places = vec![place(at, panel(scroll("start", column(6.0, list))))];
@@ -170,6 +182,11 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         let mut card = st.middle(430.0, 330.0);
         card.x = (at.x + at.w + 24.0).min(st.size[0] - card.w - 12.0);
         places.push(place(card, panel(super::surprise::before(st))));
+    }
+    else if ready_out {
+        let x = at.x + at.w + 24.0;
+        let (w, h) = ((st.size[0] - x - 24.0).min(900.0 * st.settings.text.max(1.0)), (st.size[1] - 96.0).min(560.0 * st.settings.text.max(1.0)));
+        places.push(place(draw::Rect { x, y: ((st.size[1] - h) / 2.0 - 10.0).max(12.0), w, h }, panel(ready_made(st, w))));
     }
     // What is seen behind the page, said small in the corner.
     if let Some(run) = &st.behind.run
@@ -182,6 +199,35 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         places.push(corner(st, st.w(key)));
     }
     places
+}
+
+/// Whoever has never played finds a world to begin with at once; later it is one click away.
+fn ready_shown(st: &State) -> bool {
+    match st.put("start.ready") { "open" => true, "no" => false, _ => st.games.is_empty() }
+}
+
+/// The planets that come with the game: what each looks like, its name, and what it is good for.
+fn ready_made(st: &State, wide_: f32) -> El<Act> {
+    let k = st.settings.text.max(1.0);
+    let across = ((wide_ / (168.0 * k)) as usize).clamp(1, 5);
+    let each = (wide_ - 28.0) / across as f32 - 10.0;
+    let known = st.facts().is_some();
+    let card = |n: usize| {
+        let Some(p) = crate::globe::READY.get(n) else { return wide(each, El::Nothing) };
+        let word = format!("planet.ready.{}", p.key);
+        let act = Some(Act::Ready(n));
+        let picture = st.gallery.carried(p.key, p.picture);
+        let about = tip(word.clone());
+        wide(each, column(3.0, vec![
+            El::Picture { picture, wide: each, high: each * 0.72, on: false, tip: Some(about.clone()), act: act.clone() },
+            El::Term { text: st.w(&word), look: TextLook::Heading, tip: about, act },
+            small(st.w(&format!("tip.{word}"))),
+        ]))
+    };
+    let rows = crate::globe::READY.len().div_ceil(across);
+    let mut all = vec![row(8.0, vec![term(st.w("start.ready"), TextLook::Heading, tip("start.ready")), fill(small(st.w(if known { "start.ready.said" } else { "start.physics" })))])];
+    all.extend((0..rows).map(|r| row(10.0, (0..across).map(|c| card(r * across + c)).collect())));
+    scroll("start.ready", column(12.0, all))
 }
 
 /// A few small words in the corner, on paper no larger than they are.

@@ -59,6 +59,7 @@ pub(crate) fn size(p: &PlantPart) -> [f32; 3] {
         PlantWhat::Boxes => [24.4, 7.3, 7.8],
         PlantWhat::WaterTower => [7.0, 7.0, 22.0],
         PlantWhat::Stacks => [9.0, 5.0, 1.6],
+        PlantWhat::Watermill => [13.0, 9.0, 8.4],
     };
     [dm(p.wide, usual[0]), dm(p.deep, usual[1]), dm(p.tall, usual[2])]
 }
@@ -67,8 +68,8 @@ pub(crate) fn make(b: &mut Blocks, p: &PlantPart, turn: u8) {
     let [w, d, t] = size(p);
     match p.what {
         PlantWhat::Workshop | PlantWhat::Mill | PlantWhat::SawRoof | PlantWhat::Hall | PlantWhat::PaleFactory | PlantWhat::Shed
-        | PlantWhat::CleanHall | PlantWhat::Office | PlantWhat::Gatehouse | PlantWhat::BoilerHouse | PlantWhat::EngineHouse => {
-            if p.state == State::Roofless { shell(b, w, d, t, p.wall, turn) } else { building(b, p, w, d, t, turn) }
+        | PlantWhat::CleanHall | PlantWhat::Office | PlantWhat::Gatehouse | PlantWhat::BoilerHouse | PlantWhat::EngineHouse | PlantWhat::Watermill => {
+            if p.state == State::Roofless { shell(b, w, d, t, p.wall, turn) } else { building(b, p, w, d, t) }
         }
         _ => vessel::make(b, p, [w, d, t], turn),
     }
@@ -86,7 +87,7 @@ struct Build {
     sill: f32,
 }
 
-fn building(b: &mut Blocks, p: &PlantPart, w: f32, d: f32, t: f32, turn: u8) {
+fn building(b: &mut Blocks, p: &PlantPart, w: f32, d: f32, t: f32) {
     use RoofForm::*;
     let old = p.decade < 190;
     let slate = if old { Ink::Slate } else { Ink::Tin };

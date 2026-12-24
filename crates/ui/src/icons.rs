@@ -1,15 +1,30 @@
 //! Small pictures, found by the key of what they show. Where none has been drawn yet a
 //! letter on a tinted square stands in.
 //!
-//! They are drawn here by hand, from strokes, dots and blocks on a square of 24 by 24, in
-//! whatever ink is asked for, so they stay sharp at every size.
+//! What one does and where one goes (play, search, a page) are signs drawn here by hand, from
+//! strokes, dots and blocks on a square of 24 by 24, in whatever ink is asked for, so they stay
+//! sharp at every size. What there is in the world (a good, a trade, a law) is a picture in its own
+//! colours, which somebody outside paints ([`Pictures`]), because this toolkit knows no goods.
 
 use crate::inside::Show;
 use crate::look::{Look, blend, rect};
 use crate::marks::mark;
 use crate::pen::Side;
 use crate::{Icon, TextLook};
-use draw::{Rect, Rgba};
+use draw::{Painted, Rect, Rgba, Shape};
+use std::sync::OnceLock;
+
+/// Whoever paints the things of the world small.
+pub trait Pictures: Send + Sync {
+    /// The number of the picture for a key like `good.wheat`, below a million; None if there is none.
+    fn find(&self, key: &str) -> Option<u32>;
+    /// The picture so many dots wide and high: red, green, blue and how solid, row by row.
+    fn paint(&self, number: u32, dots: u32) -> Vec<u8>;
+}
+
+static GIVEN: OnceLock<Box<dyn Pictures>> = OnceLock::new();
+/// Hands over the painter of pictures, once, before the first page is shown.
+pub fn give(pictures: Box<dyn Pictures>) { let _ = GIVEN.set(pictures); }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Icons {}
@@ -19,19 +34,23 @@ impl Icons {
     /// of its own, the first letter of its last part: `good.wheat` is a W.
     pub fn find(&self, key: &str) -> Icon {
         let last = key.rsplit('.').next().unwrap_or(key);
-        let known = |name: &str| DRAWN.iter().position(|d| d.0.split(' ').any(|n| n == name));
-        if let Some(n) = known(key).or_else(|| known(last)) {
-            return Icon(n as u32);
+        let known = |name: &str| DRAWN.iter().position(|d| d.0.split(' ').any(|n| n == name)).map(|n| Icon(n as u32));
+        let painted = || GIVEN.get().and_then(|p| p.find(key)).map(|n| Icon(PAINTED | n));
+        if let Some(icon) = known(key).or_else(painted).or_else(|| known(last)) {
+            return icon;
         }
         let letter = last.chars().find(|c| c.is_alphanumeric()).and_then(|c| c.to_uppercase().next()).unwrap_or('?');
-        let tint = (mark(3, key) % Look::KINDS.len() as u64) as u32;
+        let tint = (mark(3, key) % Look::KINDS_THERE_ARE as u64) as u32;
         Icon(STANDS_IN | tint << 21 | letter as u32)
     }
     /// Has somebody drawn it?
     pub fn is_drawn(&self, icon: Icon) -> bool { icon.0 & STANDS_IN == 0 }
+    /// Is it a picture of a thing of the world, in its own colours, and no sign?
+    pub fn is_picture(&self, icon: Icon) -> bool { self.is_drawn(icon) && icon.0 & PAINTED != 0 }
 }
 
 const STANDS_IN: u32 = 1 << 31;
+const PAINTED: u32 = 1 << 30;
 const LETTER: u32 = (1 << 21) - 1;
 
 /// What an icon is drawn with. Numbers are places on the square of 24.
@@ -148,12 +167,24 @@ impl<Act: Clone> Show<'_, Act> {
         }
         if icon.0 & STANDS_IN != 0 {
             let tint = Look::kind((icon.0 >> 21 & 7) as usize);
-            self.pen.fill(at, blend(tint, Look::CREAM, 0.66), at.w * 0.22);
+            self.pen.fill(at, blend(tint, Look::cream(), 0.66), at.w * 0.22);
             let letter = char::from_u32(icon.0 & LETTER).unwrap_or('?');
             let look = if at.w >= 20.0 * self.z { TextLook::Body } else { TextLook::Small };
             // A letter may stand out over a very small square, but never be cut.
             let room = rect(at.x - at.w * 0.5, at.y, at.w * 2.0, at.h);
-            self.pen.label(letter.encode_utf8(&mut [0; 4]), look, blend(tint, Look::BROWN, 0.6), room, Side::Middle);
+            self.pen.label(letter.encode_utf8(&mut [0; 4]), look, blend(tint, Look::brown(), 0.6), room, Side::Middle);
+            return;
+        }
+        if icon.0 & PAINTED != 0 {
+            let Some(painter) = GIVEN.get() else { return };
+            let number = icon.0 & !PAINTED;
+            // As many dots as it covers, so that each is painted for its own size and stays sharp.
+            let dots = ((at.w.min(at.h) / self.pen.hair()).round() as u32).clamp(8, 255);
+            let id = number << 8 | dots;
+            if self.painted.insert(id) { self.pen.sheet.new_painted.push(Painted { id, wide: dots, high: dots, dots: painter.paint(number, dots) }); }
+            let side = dots as f32 * self.pen.hair();
+            let solid = self.pen.pale;
+            self.pen.sheet.shapes.push(Shape::Painted { id, at: [at.x + (at.w - side) / 2.0, at.y + (at.h - side) / 2.0], solid });
             return;
         }
         let Some((_, bits)) = DRAWN.get(icon.0 as usize) else { return };

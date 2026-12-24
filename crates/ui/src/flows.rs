@@ -140,14 +140,14 @@ impl<Act: Clone> Show<'_, Act> {
                 self.press(marks[n], act);
             }
             let hot = on == Some(n);
-            self.pen.fill(block, if hot && k.act.is_some() { Look::NAVY } else { Look::BROWN }, 1.5 * z);
+            self.pen.fill(block, if hot && k.act.is_some() { Look::navy() } else { Look::brown() }, 1.5 * z);
             let side = if stand[n].column == 0 { Side::Right } else { Side::Left };
             if stand[n].column == 1 {
                 // In the middle the name lies over the streams and needs paper of its own.
                 let long = self.pen.wide(&k.text, TextLook::Small).min(name.w);
-                self.pen.fill(rect(name.x - 3.0 * z, name.y, long + 6.0 * z, name.h), with_alpha(Look::CREAM, 0.82), 3.0 * z);
+                self.pen.fill(rect(name.x - 3.0 * z, name.y, long + 6.0 * z, name.h), with_alpha(Look::cream(), 0.82), 3.0 * z);
             }
-            let wrote = self.pen.label(&k.text, TextLook::Small, if hot { Look::NAVY } else { Look::BROWN }, name, side);
+            let wrote = self.pen.label(&k.text, TextLook::Small, if hot { Look::navy() } else { Look::brown() }, name, side);
             self.reached(marks[n], wrote);
             let does = if k.act.is_some() { Does::Press } else { Does::Tells };
             self.zone(marks[n], crate::look::around(block, wrote), does, k.tip.as_ref());

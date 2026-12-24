@@ -1,6 +1,7 @@
 //! The cards of whoever acts without standing on the map, and of whatever is known: a firm,
 //! a bank, a group of people, a trade, a want, a kind of way, a plant, an animal.
 
+use super::pictured;
 use super::cards::{from_its_part, head, story, thing_link};
 use super::timeline::{Wanted, graph};
 use super::Ctx;
@@ -50,7 +51,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         let mut g = graph(c, Vec::new(), c.run.span, false);
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);
-        g.lines.push(GraphLine { name: c.w("term.earns"), points, colour: inks::NAVY, dashed: false, faint: false, wide: 2.0 });
+        g.lines.push(GraphLine { name: c.w("term.earns"), points, colour: inks::navy(), dashed: false, faint: false, wide: 2.0 });
         out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(f.earned.to_f64(), Unit::PoundsAYear)));
         out.push(El::Graph { graph: g, high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
@@ -64,7 +65,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         .iter()
         .filter(|(_, p)| p.for_whom == Party::Firm(id) || matches!(p.for_whom, Party::Works(w) if f.works.contains(&w)))
         .filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp))
-        .map(|(p, line)| row(8.0, vec![fill(thing_link(c, Thing::Project(p))), wide(80.0, gauge(f64::from(line.share_done), inks::ORANGE, 7.0))]))
+        .map(|(p, line)| row(8.0, vec![fill(thing_link(c, Thing::Project(p))), wide(80.0, gauge(f64::from(line.share_done), inks::orange(), 7.0))]))
         .collect();
     if !building.is_empty() { out.push(term(c.w("firm.building"), TextLook::Heading, tip("firm.building"))); out.push(column(2.0, building)); }
     let running = f.works.iter().filter(|w| b.works.get(**w).is_some_and(|w| w.state != WorksState::Gone)).count();
@@ -108,8 +109,8 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
         let met = f64::from(*g.met.get(w.index())?);
         let look = if met < 0.5 { TextLook::Bad } else { TextLook::Small };
         Some(row(8.0, vec![
-            wide(130.0, El::Term { text: c.thing(Thing::Want(w)), look, tip: tip(format!("want.{}", want.name)).figure(c.figure(&["want_met"], At::GroupWant(id, w))), act: Some(Act::Choose(Thing::Want(w))) }),
-            fill(gauge(met, if met < 0.5 { inks::FALLS } else { inks::part(2) }, 8.0)),
+            wide(130.0, pictured::filled(c, Thing::Want(w), 17.0, El::Term { text: c.thing(Thing::Want(w)), look, tip: tip(format!("want.{}", want.name)).figure(c.figure(&["want_met"], At::GroupWant(id, w))), act: Some(Act::Choose(Thing::Want(w))) })),
+            fill(gauge(met, if met < 0.5 { inks::falls() } else { inks::part(2) }, 8.0)),
             wide(40.0, small(c.num(met, Unit::Share))),
         ]))
     }));
@@ -126,7 +127,7 @@ fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
         None => c.ago(c.figure(figures::PRICE, at), 0),
     };
     if let Some(h) = hour { out.push(pair(term(c.w("term.wage"), TextLook::Body, tip("term.wage").figure(c.figure(figures::PRICE, at))), El::Text { text: c.num(h, Unit::PoundsAnHour), look: TextLook::Number })); }
-    if let Some(figure) = c.figure(figures::PRICE, at) { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.wage"), figure, ink: inks::NAVY, behind: false }], c.run.span, c.run.by_ratio), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    if let Some(figure) = c.figure(figures::PRICE, at) { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.wage"), figure, ink: inks::navy(), behind: false }], c.run.span, c.run.by_ratio), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
     let does: Vec<String> = t.does.iter().filter(|d| d.1 > 0.3).map(|d| c.w(super::people::task_word(d.0))).collect();
     if !does.is_empty() { out.push(pair(term(c.w("trade.does"), TextLook::Small, tip("trade.does")), small(does.join(" · ")))); }
     // The machine that is nearest to taking this work over.

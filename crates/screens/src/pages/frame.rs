@@ -35,6 +35,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     out.push(place(room.rail, El::Panel { pad: 6.0, kid: Box::new(rail(&c)) }));
     out.push(place(room.find, El::Input { id: id("find"), text: st.typed("find").to_string(), hint: st.w("find.hint"), act: Act::Find }));
     if let Some(side) = run.side { out.push(place(room.panel, panel(sidebar(&c, side)))); }
+    else if pages::questions::shown(&c) { out.push(pages::questions::card(&c, room.panel)); }
     out.push(place(room.date, panel(date(&c))));
     if st.maps_shown(run) { out.push(place(room.maps, panel(pages::maps::column_of_maps(&c)))); }
     if run.graph_out { out.push(pages::timeline::grown(&c, room.graph)); }
@@ -176,7 +177,7 @@ fn date(c: &Ctx) -> El<Act> {
     let date = shown.date();
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
-    let speed = SPEEDS[run.speed as usize % SPEEDS.len()];
+    let speed = format!("speed.{}", crate::name_of_speed(run.speed));
     let (people, towns) = c.board().towns_alive().fold((0u32, 0u32), |s, (_, t)| (s.0 + t.everybody(), s.1 + t.people));
     let mut kids = vec![
         row(8.0, vec![
@@ -189,7 +190,7 @@ fn date(c: &Ctx) -> El<Act> {
         row(6.0, vec![
             El::Button { text: c.w(if playing { "time.pause" } else { "time.play" }), icon: Some(c.icon(if playing { "pause" } else { "play" })), on: playing, off: false, act: Act::PlayPause, tip: Some(tip("time.play")) },
             button("−", Act::Slower),
-            fill(term(c.w(speed), TextLook::Body, tip("time.speed"))),
+            fill(term(c.w(&speed), TextLook::Body, tip("time.speed"))),
             button("+", Act::Faster),
         ]),
     ];
@@ -198,23 +199,37 @@ fn date(c: &Ctx) -> El<Act> {
     let really = run.standing.seconds_a_year;
     if let Some((said, share)) = &run.standing.busy {
         kids.push(small(c.say(said)));
-        kids.push(gauge(f64::from(*share), inks::NAVY, 4.0));
+        kids.push(gauge(f64::from(*share), inks::navy(), 4.0));
     } else if playing && wanted.is_none_or(|w| really > w * 1.3) && really > 0.0 {
         kids.push(term(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
     } else {
-        kids.push(row(6.0, vec![
+        let focus = c.st.settings.narrow_focus;
+        kids.push(row(5.0, vec![
             toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.when().season) }), Some(tip("season.hold"))),
-            match run.season {
-                Some(s) => fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::GOLD)], act: |s| Act::Season(Some(s as f32)) }),
-                None => spring(),
-            },
+            toggle(c.w("light.night"), run.hour.is_some(), Act::Hour(if run.hour.is_some() { None } else { Some(crate::EVENING) }), Some(tip("light.night"))),
+            toggle(c.w("light.focus"), focus, Act::Setting("narrow_focus".to_string(), if focus { "no" } else { "yes" }.to_string()), Some(tip("light.focus"))),
+        ]));
+    }
+    // What is held can be moved: the day of the year, the hour of the day.
+    let word = |text: String, tip: ui::Tip| wide(64.0, term(text, TextLook::Small, tip));
+    if let Some(s) = run.season {
+        let month = MONTHS[(s * 12.0) as usize % 12];
+        kids.push(row(6.0, vec![
+            word(c.w(&format!("month.{month}")), tip("season.hold")),
+            fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::gold())], act: |s| Act::Season(Some(s as f32)) }),
+        ]));
+    }
+    if let Some(h) = run.hour {
+        let minutes = (h * 60.0).round() as u32;
+        kids.push(row(6.0, vec![
+            word(format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60 / 15 * 15), tip("light.hour")),
+            fill(El::Slider { id: id("hour"), lo: 0.0, hi: 23.75, at: f64::from(h), ticks: vec![(6.0, inks::gold()), (12.0, inks::gold()), (18.0, inks::gold())], act: |h| Act::Hour(Some((h as f32 * 4.0).round() / 4.0)) }),
         ]));
     }
     column(6.0, kids)
 }
 
 pub(crate) const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const SPEEDS: [&str; 5] = ["speed.slow", "speed.steady", "speed.quick", "speed.fast", "speed.as_fast"];
 
 // ---------------------------------------------------------------- names over the land
 
@@ -272,7 +287,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         let Some(p) = c.st.seen(run, at, up) else { continue };
         let text = if on_face { c.w(&l.text) } else { l.text.clone() };
         let is_chosen = Some(l.of) == chosen;
-        let look = if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
+        let look = if let Some(lie) = l.lie.filter(|_| !is_chosen) { if lie.is_water() { TextLook::OnWater } else { TextLook::OnLand } } else if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
         let under = l.under.as_ref().or(match l.of {
             Thing::Town(t) => match &beyond {
                 Some((line, there)) if p[0] > *line => there.get(&t).copied(),
@@ -300,6 +315,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             _ => Act::Choose(l.of),
         };
         let about = match l.of {
+            _ if let Some(lie) = l.lie.and_then(|_| sight.land.names().all.iter().find(|n| n.name == l.text)) => super::card_places::lie_tip(c, lie),
             Thing::Town(t) => pages::tips::town(c, t),
             Thing::Bed(b) if on_face => bed_tip(c, b, &l.text),
             of => match arg_of(of) { Some(a) => tip(kind_word(of)).title(a), None => tip(kind_word(of)) },
@@ -310,7 +326,8 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             Some(u) => column(0.0, vec![name, middle(faint(u.clone()))]),
             None => name,
         };
-        out.push(place(rect, El::Panel { pad: 1.0, kid: Box::new(el) }));
+        // The land's own names stand on the land, and all others on a slip of paper.
+        out.push(place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }));
     }
     out
 }

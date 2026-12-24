@@ -4,7 +4,7 @@
 use super::cards::{from_its_part, head, story, thing_link};
 use super::goods::MONTHS;
 use super::timeline::{Wanted, graph, since, town_ink};
-use super::{Ctx, tips};
+use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::inks;
@@ -102,7 +102,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
             share("council.drains", council.drains),
             share("council.schools", council.schools),
             share("council.beds", council.beds),
-            column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }, faint(year.to_string()))).collect()),
+            column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(pictured::build(c, c.facts(), *build, 17.0, El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }), faint(year.to_string()))).collect()),
         ])));
     }
 }
@@ -128,7 +128,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
             let most = with.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|m| *m.0);
             let share = c.num(coin / whole.max(1e-9), Unit::Share);
             rows.push(row(6.0, vec![
-                fill(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }),
+                fill(pictured::good(c, *g)),
                 most.map_or(El::Nothing, |t| thing_link(c, Thing::Town(t))),
                 wide(44.0, row(0.0, vec![spring(), small(share)])),
             ]));
@@ -191,12 +191,12 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
         let Some(r) = c.facts().recipes.get(o.recipe) else { continue };
         let good = r.main();
         out.push(pair(
-            El::Term { text: c.thing(Thing::Good(good)), look: TextLook::Body, tip: tips::good(c, good), act: Some(Act::ChooseGood(good)) },
+            pictured::good(c, good),
             row(8.0, vec![El::Term { text: c.thing(Thing::Recipe(o.recipe)), look: TextLook::Small, tip: tip("kind.recipe").title(Arg::Recipe(o.recipe)), act: Some(Act::Choose(Thing::Recipe(o.recipe))) }, El::Text { text: c.names.amount(good, f64::from(o.a_month) * MONTHS), look: TextLook::Number }]),
         ));
     }
     out.push(line(c, "term.hands", c.num(f64::from(w.hands), Unit::Count), figures::HANDS, At::Works(id)));
-    out.push(pair(term(c.w("term.busy"), TextLook::Body, tip("term.busy").figure(c.figure(figures::BUSY, At::Works(id)))), row(6.0, vec![wide(90.0, gauge(f64::from(w.busy), inks::NAVY, 7.0)), small(c.num(f64::from(w.busy), Unit::Share))])));
+    out.push(pair(term(c.w("term.busy"), TextLook::Body, tip("term.busy").figure(c.figure(figures::BUSY, At::Works(id)))), row(6.0, vec![wide(90.0, gauge(f64::from(w.busy), inks::navy(), 7.0)), small(c.num(f64::from(w.busy), Unit::Share))])));
     let earns = El::Text { text: c.num(f64::from(w.earns), Unit::PoundsAYear), look: if w.earns >= 0.0 { TextLook::Good } else { TextLook::Bad } };
     out.push(pair(term(c.w("term.earns"), TextLook::Body, tip("term.earns").figure(c.figure(figures::EARNS, At::Works(id)))), earns));
     let power = power_word(w.power);
@@ -213,7 +213,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
         out.push(column(2.0, takes.iter().map(|(g, n)| {
             let from = b.flows.iter().filter(|f| f.good == *g && f.to == w.town).max_by_key(|f| f.a_month).map(|f| f.from);
             row(8.0, vec![
-                fill(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }),
+                fill(pictured::good(c, *g)),
                 thing_link(c, Thing::Town(from.unwrap_or(w.town))),
                 small(c.names.amount(*g, *n)),
             ])
@@ -255,7 +255,7 @@ fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
         ));
     }
     let full = ways.full_by(id, &c.board().rates);
-    out.push(pair(term(c.w("way.full"), TextLook::Body, tip("way.full").figure(c.figure(figures::FULL, At::Link(id)))), row(6.0, vec![wide(90.0, gauge(full, if full > 0.9 { inks::FALLS } else { inks::NAVY }, 7.0)), small(c.num(full, Unit::Share))])));
+    out.push(pair(term(c.w("way.full"), TextLook::Body, tip("way.full").figure(c.figure(figures::FULL, At::Link(id)))), row(6.0, vec![wide(90.0, gauge(full, if full > 0.9 { inks::falls() } else { inks::navy() }, 7.0)), small(c.num(full, Unit::Share))])));
     if l.toll[0].0 > 0 { out.push(pair(term(c.w("way.toll"), TextLook::Body, tip("way.toll")), small(c.num(l.toll[0].to_f64(), Unit::PoundsATonneKm)))); }
     out.push(saves(c, id));
     let bridges = |w: ways::PieceWhat| l.pieces.iter().filter(move |p| p.what == w).count();
@@ -370,6 +370,9 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
         land::Use::Way => "use.way",
         land::Use::Water => "use.water",
     };
+    // The country it lies in, and the island if it is one.
+    let names = land.names();
+    for lie in [names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(lie.name.clone(), TextLook::Small, lie_tip(c, lie)))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));
@@ -393,13 +396,14 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
             if b.harvest > 0.0 { out.push(line(c, "tract.harvest", c.num(f64::from(b.harvest), Unit::Share), figures::HARVEST, At::Tract(id))); }
             if b.field_ha > 0.0 { out.push(line(c, "tract.field", c.num(f64::from(b.field_ha), Unit::Hectares), figures::FIELD_SIZE, At::Tract(id))); }
         }
+        if b.own > 0.0 { out.push(line(c, "tract.own", c.num(f64::from(b.own), Unit::Share), figures::OWN_GROUND, At::Tract(id))); }
         if let Some(m) = b.market { out.push(pair(term(c.w("tract.market"), TextLook::Body, tip("tract.market")), row(6.0, vec![thing_link(c, Thing::Town(m)), small(c.num(f64::from(b.reach), Unit::Pounds))]))); }
     }
     // Warmth and rain, month by month.
     let wettest = t.rain_mm.iter().copied().fold(1.0, f32::max);
     let (hot, cold) = t.warmth_c.iter().fold((f32::MIN, f32::MAX), |(a, b), x| (a.max(*x), b.min(*x)));
     out.push(pair(term(c.w("tract.weather"), TextLook::Small, tip("tract.weather")), small(c.say(&Said::new("tract.warmth").with(Arg::Number(f64::from(cold), Unit::Degrees)).with(Arg::Number(f64::from(hot), Unit::Degrees)).with(Arg::Number(f64::from(t.rain_mm.iter().sum::<f32>()), Unit::Millimetres))))));
-    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::NAVY, t.rain_mm[m] / wettest), Some(tip(format!("month.{}", super::frame::MONTHS[m])).part("tract.rain", f64::from(t.rain_mm[m]), Unit::Millimetres).part("tract.warm", f64::from(t.warmth_c[m]), Unit::Degrees)))).collect(), high: 8.0 });
+    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::navy(), t.rain_mm[m] / wettest), Some(tip(format!("month.{}", super::frame::MONTHS[m])).part("tract.rain", f64::from(t.rain_mm[m]), Unit::Millimetres).part("tract.warm", f64::from(t.warmth_c[m]), Unit::Degrees)))).collect(), high: 8.0 });
     // What lies below, where somebody knows of it.
     let beds: Vec<El<Act>> = land.beds.iter().filter(|(id, l)| l.edge.holds(spot) && c.board().lodes.get(*id).is_some_and(|x| x.found.is_some())).map(|(id, _)| thing_link(c, Thing::Bed(id))).collect();
     if !beds.is_empty() { out.push(faint(c.w("tract.below"))); out.push(column(1.0, beds)); }
@@ -442,25 +446,46 @@ fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
         board::ProjectState::Finished => "project.finished",
         board::ProjectState::GivenUp => "project.given_up",
     };
-    out.push(row(8.0, vec![term(c.w(state), TextLook::Body, tip(state)), fill(gauge(f64::from(p.share_done), inks::ORANGE, 8.0)), small(c.num(f64::from(p.share_done), Unit::Share))]));
+    out.push(row(8.0, vec![term(c.w(state), TextLook::Body, tip(state)), fill(gauge(f64::from(p.share_done), inks::orange(), 8.0)), small(c.num(f64::from(p.share_done), Unit::Share))]));
     out.push(pair(small(c.w("project.begun")), small(c.arg(Arg::Day(p.since)))));
     if matches!(p.state, board::ProjectState::Rising | board::ProjectState::Waiting) { out.push(pair(term(c.w("project.ready"), TextLook::Small, tip("project.ready")), small(c.arg(Arg::Day(p.ready))))); }
     out.push(pair(small(c.w("term.hands")), small(c.num(f64::from(p.hands), Unit::Count))));
 }
 
+/// What a name on the land stands for, and how large or how high it is.
+pub(crate) fn lie_tip(c: &Ctx, lie: &land::name::Lie) -> ui::Tip {
+    use land::name::LieKind::*;
+    let about = tip(lie.kind.word()).title(Arg::Name(lie.name.clone()));
+    match lie.kind {
+        River => about.number(lie.km, Unit::Kilometres),
+        Summit => about.number(f64::from(lie.high_m), Unit::Metres),
+        Head => about,
+        _ => about.number(lie.km * lie.km, Unit::SquareKm),
+    }
+    .says(Said::new(if lie.kind == River { "land.named.river" } else { "land.named" }).with(Arg::Name(c.sight.land.names().region.clone())))
+}
+
 fn reach(c: &Ctx, id: ReachId, out: &mut Vec<El<Act>>) {
     let Some(r) = c.sight.land.reaches.get(id) else { return };
     out.push(head(c, Thing::Reach(id), Vec::new()));
+    if let Some(river) = c.sight.land.names().river(id) { out.push(pair(small(c.w("river.long")), small(c.num(river.km, Unit::Kilometres)))); }
     let mean: f32 = r.flow.iter().sum::<f32>() / 12.0;
     out.push(pair(term(c.w("river.flow"), TextLook::Body, tip("river.flow")), body(c.num(f64::from(mean), Unit::CubicMetresASecond))));
     let most = r.flow.iter().copied().fold(1e-6, f32::max);
-    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::NAVY, r.flow[m] / most), Some(tip(format!("month.{}", super::frame::MONTHS[m])).number(f64::from(r.flow[m]), Unit::CubicMetresASecond)))).collect(), high: 10.0 });
+    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::navy(), r.flow[m] / most), Some(tip(format!("month.{}", super::frame::MONTHS[m])).number(f64::from(r.flow[m]), Unit::CubicMetresASecond)))).collect(), high: 10.0 });
     out.push(pair(small(c.w("river.wide")), small(c.num(f64::from(r.wide_m), Unit::Metres))));
     out.push(pair(small(c.w("river.deep")), small(c.num(f64::from(r.deep_m), Unit::Metres))));
     // Falling water: a cubic metre a second that drops a metre is ten kilowatts.
     out.push(pair(term(c.w("river.fall"), TextLook::Body, tip("river.fall")), row(6.0, vec![small(c.num(f64::from(r.fall_m), Unit::Metres)), small(c.num(f64::from(mean * r.fall_m) * 9.81, Unit::Kilowatts))])));
     if r.tidal { out.push(small(c.w("river.tidal"))); }
-    if let Some(d) = r.down { out.push(pair(small(c.w("river.down")), thing_link(c, Thing::Reach(d)))); }
+    // Past all of its own stretches, to the river it ends in.
+    let (names, reaches) = (c.sight.land.names(), &c.sight.land.reaches);
+    let own = names.river(id).map(|l| &l.name);
+    let mut down = r.down;
+    for _ in 0..reaches.len() {
+        match down { Some(d) if own.is_some() && names.river(d).map(|l| &l.name) == own => down = reaches.get(d).and_then(|r| r.down), _ => break }
+    }
+    if let Some(d) = down { out.push(pair(small(c.w("river.down")), thing_link(c, Thing::Reach(d)))); }
 }
 
 fn lake(c: &Ctx, id: LakeId, out: &mut Vec<El<Act>>) {

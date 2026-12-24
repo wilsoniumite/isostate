@@ -4,7 +4,7 @@
 //! With a town chosen the ranking is that town's. Amounts are by the year, as everywhere.
 
 use super::timeline::{Wanted, change, graph};
-use super::{Ctx, tips};
+use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::held::{self, Rank};
@@ -256,7 +256,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
                 key: g.key,
                 cells: vec![
                     El::Icon { icon: c.icon(if starred(r.good) { "star" } else { "star.off" }), size: 14.0, tip: Some(tip("goods.star")), act: Some(Act::Star(r.good)) },
-                    El::Term { text: c.thing(Thing::Good(r.good)), look: if gone { TextLook::Faint } else { TextLook::Body }, tip: tips::good(c, r.good), act: None },
+                    pictured::filled(c, Thing::Good(r.good), 24.0, El::Term { text: c.thing(Thing::Good(r.good)), look: if gone { TextLook::Faint } else { TextLook::Body }, tip: tips::good(c, r.good), act: None }),
                     column(0.0, vec![
                         El::Pair { a: (r.made * price / largest).powf(0.4) as f32, b: (r.used * price / largest).powf(0.4) as f32, hatched: if r.made > 0.0 { (r.inside / r.made) as f32 } else { 0.0 } },
                         term(if gone { c.w("goods.not_made") } else { c.names.amount(r.good, r.made) }, TextLook::Faint, bars),

@@ -108,6 +108,8 @@ pub(crate) struct Cellar {
     ground: Mutex<Option<Arc<Ground>>>,
     jobs: Mutex<Option<SyncSender<Job>>>,
     trouble: Mutex<Option<Said>>,
+    /// The kept years could not be read, and are being lived again.
+    older: std::sync::atomic::AtomicBool,
     planet_mark: AtomicU64,
 }
 
@@ -121,6 +123,7 @@ impl Cellar {
             ground: Mutex::new(None),
             jobs: Mutex::new(Some(give)),
             trouble: Mutex::new(None),
+            older: std::sync::atomic::AtomicBool::new(false),
             planet_mark: AtomicU64::new(0),
         };
         (Arc::new(cellar), take)
@@ -138,7 +141,7 @@ impl Cellar {
     }
     /// No more jobs. The thread ends when it has done those it has.
     pub fn close(&self) { lock(&self.jobs).take(); }
-    pub fn trouble(&self) -> Option<Said> { lock(&self.trouble).clone() }
+    pub fn trouble(&self) -> Option<Said> { lock(&self.trouble).clone().or_else(|| self.older.load(Ordering::Relaxed).then(|| Said::new("game.trouble.older"))) }
     pub fn planet_mark(&self) -> u64 { self.planet_mark.load(Ordering::Relaxed) }
 
     /// What never changes in this region. All worlds of a game share it.
@@ -174,11 +177,22 @@ impl Cellar {
         labels.retain(|l| l.what != What::Record && l.lived <= by && l.course == history.course(root, l.lived));
         labels.sort_by_key(|l| Reverse((l.lived, l.what)));
         labels.dedup_by_key(|l| l.lived);
-        labels.iter().find_map(|l| {
+        let found = labels.iter().find_map(|l| {
             let record = self.record(root, l, told)?;
             let world = self.world(l).ok()?;
             Some(Start { world, record, lived: l.lived })
-        })
+        });
+        // There are years and not one of them can be read: an older version of the game wrote
+        // them in another form. The history is lived again from what the player did, which is
+        // told, and the old years are put aside so that the new ones find room under their names.
+        // Where a later year can be read it is only this one that the disc has spoilt, and the
+        // others stay where they are.
+        if found.is_none() && !labels.is_empty() {
+            let last = self.heap.labels().into_iter().filter(|l| l.what != What::Record).max_by_key(|l| (l.lived, l.what));
+            let other_form = last.is_none_or(|l| self.world(&l).is_err());
+            if other_form && self.heap.set_aside().is_ok() { self.older.store(true, Ordering::Relaxed); }
+        }
+        found
     }
 
     /// What had happened until a state: cut from the record of any history that passed

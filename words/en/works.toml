@@ -30,7 +30,7 @@
 "works.why.grows" = "More {0} would still fetch {2} in {1}, and a run costs {3}"
 "works.why.better_way" = "A new plant makes {0} in {1} for less than a run in the old one: {3} against {2}"
 "works.why.for_itself" = "Nobody here sells {0}, and {1} cannot be made without it"
-"works.why.pays_again" = "{0} fetches {1} again, and a run costs {2}"
+"works.why.pays_again" = "{0} would fetch {1} again, and a run costs {2}"
 "works.why.no_longer_pays" = "With all that has been built since, {0} would fetch {1}, and a run costs {2}"
 "works.why.go_on" = "{0} would fetch {1} again, and a run costs {2}: the building goes on"
 "works.why.lacks" = "Not enough {0} to be had"

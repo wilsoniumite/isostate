@@ -24,16 +24,16 @@ pub(crate) fn foot(c: &Ctx, at: Rect) -> Place<Act> {
     let last = super::last_day().max(present + 10 * calendar::DAYS_IN_YEAR);
     let shown = run.pulled.unwrap_or_else(|| year_of(run.day()));
     let mut ticks: Vec<(f64, Ink)> = run.great.iter().map(|i| (year_of(i.day), tick_ink(i.what))).collect();
-    ticks.extend(run.edits().iter().filter(|e| !e.off).map(|e| (year_of(e.day), inks::ORANGE)));
-    ticks.push((year_of(present), inks::NAVY));
-    if let Some(d) = run.choice.day { ticks.push((year_of(d), inks::GOLD)); }
+    ticks.extend(run.edits().iter().filter(|e| !e.off).map(|e| (year_of(e.day), inks::orange())));
+    ticks.push((year_of(present), inks::navy()));
+    if let Some(d) = run.choice.day { ticks.push((year_of(d), inks::gold())); }
 
     let (lo, hi) = (year_of(first), year_of(last));
     let mut line = vec![El::Slider { id: id("timeline"), lo, hi, at: shown, ticks, act: Act::Pull }];
     // Where a second history leaves the first, its own line runs on below.
     for (_, from, to) in run.forks() {
         let share = |d: Day| ((year_of(d) - lo) / (hi - lo)) as f32;
-        line.push(El::Bar { parts: vec![(share(from), inks::NONE, None), ((share(to) - share(from)).max(0.002), inks::faint(inks::NAVY, 0.5), Some(tip("timeline.fork"))), (1.0 - share(to), inks::NONE, None)], high: 3.0 });
+        line.push(El::Bar { parts: vec![(share(from), inks::NONE, None), ((share(to) - share(from)).max(0.002), inks::faint(inks::navy(), 0.5), Some(tip("timeline.fork"))), (1.0 - share(to), inks::NONE, None)], high: 3.0 });
     }
 
     let mut kids = vec![
@@ -56,9 +56,9 @@ pub(crate) fn foot(c: &Ctx, at: Rect) -> Place<Act> {
 
 fn tick_ink(what: What) -> Ink {
     match what {
-        What::Hunger | What::Sickness | What::HarvestPoor | What::Flood | What::FirmFailed | What::BankFailed | What::TownGone => inks::FALLS,
-        What::ByHand => inks::ORANGE,
-        _ => inks::RISES,
+        What::Hunger | What::Sickness | What::HarvestPoor | What::Flood | What::FirmFailed | What::BankFailed | What::TownGone => inks::falls(),
+        What::ByHand => inks::orange(),
+        _ => inks::rises(),
     }
 }
 
@@ -78,7 +78,7 @@ pub(crate) fn graph(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: 
     let mut shade = None;
     let first = wanted.iter().find(|w| !w.behind).map(|w| w.figure);
     for w in &wanted {
-        lines.push(GraphLine { name: w.name.clone(), points: in_span(&c.line(w.figure)), colour: if w.behind { inks::faint(inks::FAINT, 0.6) } else { w.ink }, dashed: false, faint: w.behind, wide: if w.behind { 1.2 } else { 2.0 } });
+        lines.push(GraphLine { name: w.name.clone(), points: in_span(&c.line(w.figure)), colour: if w.behind { inks::faint(inks::grey(), 0.6) } else { w.ink }, dashed: false, faint: w.behind, wide: if w.behind { 1.2 } else { 2.0 } });
         if w.behind { continue; }
         if let Some(other) = c.line_beside(w.figure) {
             lines.push(GraphLine { name: String::new(), points: in_span(&other), colour: w.ink, dashed: true, faint: false, wide: 1.5 });
@@ -111,8 +111,8 @@ pub(crate) fn graph(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: 
 
 /// The line in a tooltip.
 pub(crate) fn small_graph(c: &Ctx, figure: Figure) -> Graph {
-    let mut wanted = vec![Wanted { name: String::new(), figure, ink: inks::NAVY, behind: false }];
-    if let At::TownWare(_, w) = figure.at { wanted.push(Wanted { name: c.w("name.region"), figure: Figure { at: At::Ware(w), ..figure }, ink: inks::NAVY, behind: true }); }
+    let mut wanted = vec![Wanted { name: String::new(), figure, ink: inks::navy(), behind: false }];
+    if let At::TownWare(_, w) = figure.at { wanted.push(Wanted { name: c.w("name.region"), figure: Figure { at: At::Ware(w), ..figure }, ink: inks::navy(), behind: true }); }
     // Sums over the whole region would press the line of one town flat.
     if wanted.len() > 1 && matches!(figure.measure.measure().places, record::Sum::Add) { wanted.truncate(1); }
     let mut g = graph(c, wanted, None, false);
@@ -154,11 +154,11 @@ pub(crate) fn grown(c: &Ctx, at: Rect) -> Place<Act> {
             _ => {}
         }
     }
-    if let Some((name, figure)) = super::maps::past_under_pointer(c) { add(name, Some(figure), inks::GOLD, false); }
+    if let Some((name, figure)) = super::maps::past_under_pointer(c) { add(name, Some(figure), inks::gold(), false); }
     let alone = chosen.is_none() && run.pins.is_empty();
     // Beside a town the sum of the region says nothing; its mean does.
     let adds = of_region.is_some_and(|f| matches!(f.measure.measure().places, record::Sum::Add));
-    if alone || !adds { add(c.w("name.region"), of_region, inks::NAVY, !alone); }
+    if alone || !adds { add(c.w("name.region"), of_region, inks::navy(), !alone); }
 
     // Towns and goods keep their own colours, as far as they can be told apart here.
     let mut used: Vec<Ink> = Vec::new();
@@ -184,7 +184,7 @@ pub(crate) fn grown(c: &Ctx, at: Rect) -> Place<Act> {
 }
 
 /// A town keeps its colour from graph to graph.
-pub(crate) fn town_ink(c: &Ctx, t: TownId) -> Ink { c.board().towns.get(t).map_or(inks::NAVY, |t| inks::of_key(t.key)) }
+pub(crate) fn town_ink(c: &Ctx, t: TownId) -> Ink { c.board().towns.get(t).map_or(inks::navy(), |t| inks::of_key(t.key)) }
 
 /// The same on a card, where nothing stands if nothing is known: only a column needs a dash.
 pub(crate) fn since(c: &Ctx, now: Option<f64>, was: Option<f64>) -> El<Act> { if was.is_some_and(|w| w.abs() > 1e-12) { change(c, now, was) } else { El::Nothing } }
