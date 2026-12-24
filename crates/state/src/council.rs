@@ -216,7 +216,17 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     c.rate += (wants - c.rate) * moves;
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
-    c.claim = if of_wish > 0.0 { c.claim + kept * month * s.able } else { 0.0 };
+    c.claim = if of_wish > 0.0 {
+        // Out of the taxes, some of it each month; and what lies idle in the chest of the government goes to
+        // what the law has ordered before it goes to anything else. Each town has its turn on a day of its
+        // own, so they do not all begin in one spring.
+        let puts_up = c.hall.wish.as_ref().map_or(0.0, |w| w.cost) * look.given(&PUT_UP);
+        let idle = (s.hall.at_hand(look) - s.hall.need / 12.0 * look.given(&IN_HAND)).max(0.0);
+        let lacks = (puts_up - c.claim).max(0.0);
+        c.claim + (kept * month * s.able).max(lacks.min(idle * look.given(&FINDS_THE_REST)))
+    } else {
+        0.0
+    };
     let begins = build::start(&mut c.hall, look, tray, force, &reach, c.claim);
     let me = Party::Council(t);
     if let Some(purse) = c.hall.purse {

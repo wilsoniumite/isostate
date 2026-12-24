@@ -161,6 +161,13 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         return false;
     }
     let own = spare.min(cost);
+    let runs = match wish.what {
+        Wished::House { service, build, size } if wish.paid > 0.0 => {
+            let house = Place { service, build, site: SiteId(u32::MAX), size, built: look.day.year() as i16, cost, upkeep: 0.0, recipe: chores::way_known(look, town, build) };
+            chores::place(look, hall, usize::MAX, &house, town, force, reach).cost
+        }
+        _ => 0.0,
+    };
     tray.call(Call::Build(Box::new(Plan {
         for_whom: hall.who,
         purse,
@@ -168,8 +175,9 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         what,
         plot,
         cost: Coin::from_f64(cost),
-        // What the rate, or the law, sets aside for it each year from now on.
-        a_year: Coin::from_f64(by_the_year(look, cost)),
+        // What the rate, or the law, sets aside for it each year from now on. The law pays its teachers too, so
+        // to those who wrote it a week without the house is worth a week of all of that.
+        a_year: Coin::from_f64(by_the_year(look, cost) + runs),
         own: Coin::from_f64(own),
         why,
     })));

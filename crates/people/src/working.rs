@@ -239,8 +239,10 @@ pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
             g.kind.trade != Some(TradeId::new(t)) && g.kind.lives != board::LivesOn::Study && g.school >= 1.0 && years > 2.0 * trade.work && raw * pays > has * (1.0 + ctx.given(&CHANGE_COSTS))
         };
         let Some(g) = groups.iter().filter(|g| comes(g)).max_by(|a, b| a.school.total_cmp(&b.school).then(b.id.cmp(&a.id))) else { continue };
-        // Of a couple one works at it, and a beginner does a third of what he will.
-        let n = gap / (town.times.day_hours * raw * 0.5);
+        // Of a couple one works at it, and a beginner does a third of what he will. They are not all
+        // taken on in one week: by the next some of the places may be gone.
+        const A_WEEK: f64 = 0.25;
+        let n = (gap / (town.times.day_hours * raw * 0.5) * A_WEEK).max(1.0);
         out.push(Called { group: g.id, trade: TradeId::new(t), n: n.min(0.5 * g.grown_ups() as f64) as f32 });
     }
     out

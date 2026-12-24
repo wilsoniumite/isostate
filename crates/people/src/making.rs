@@ -611,7 +611,12 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
                 let an_hour = c.an_hour / slow;
                 if an_hour > floor && an_hour * (c.in_vain * slow / spare).min(1.0) > now { 1.0 } else { 0.0 }
             };
-            let asked: Vec<f64> = town.crafts.iter().map(loud).collect();
+            let mut asked: Vec<f64> = town.crafts.iter().map(loud).collect();
+            // Whoever has learnt a trade hears first what is asked for of that trade: the midwife is sent for and
+            // the clerk is brought letters, whatever else would pay.
+            if town.crafts.iter().zip(&asked).any(|(c, a)| *a > 0.0 && ours(c.trade)) {
+                for (a, c) in asked.iter_mut().zip(&town.crafts) { if !ours(c.trade) { *a = 0.0; } }
+            }
             found = luck.nth(6).pick(&asked).map(|n| town.crafts[n].recipe);
         }
         if found.is_none() {
