@@ -715,7 +715,8 @@ pub struct LivingLine {
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
     pub lives_to: f32,
-    /// What a labourer's day buys, in the basket of its own year, linked year to year.
+    /// What a labourer's day buys, in the basket of its own year, linked year to year, beside what it bought in the
+    /// whole country in the first year of the game.
     pub real_wage: f32,
     /// How well a living here compares with elsewhere, everything counted. People move by it.
     pub good_life: f32,
