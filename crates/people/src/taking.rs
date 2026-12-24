@@ -90,12 +90,17 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
         let hands = bench.hours / (books::WORKING_DAYS as f64 * cost::usual_day(ctx.look.givens));
         let own = &facts.recipes[step.recipe];
         let mut ideas: Vec<IdeaId> = Vec::new();
-        for r in facts.find.made_by[own.main()].iter().map(|r| &facts.recipes[*r]).filter(|r| r.main() == own.main() && r.digs == own.digs && !r.forbidden) {
-            let of: Vec<IdeaId> = r.knows.iter().chain(r.plant.iter().flat_map(|b| &facts.builds[*b].knows)).copied().collect();
+        let ways = || facts.find.made_by[own.main()].iter().map(|r| &facts.recipes[*r]).filter(|r| r.main() == own.main() && r.digs == own.digs && !r.forbidden);
+        let of = |r: &facts::Recipe| -> Vec<IdeaId> { r.knows.iter().chain(r.plant.iter().flat_map(|b| &facts.builds[*b].knows)).copied().collect() };
+        for r in ways() {
+            let of = of(r);
             if of.iter().all(|i| board.knows(town.id, *i)) { ideas.extend(of); }
         }
         ideas.sort_unstable();
         ideas.dedup();
+        // Whoever makes seed drills has not taken to sowing with one: where a thing cannot be made
+        // without an idea its makers say nothing about who goes by it.
+        ideas.retain(|i| ways().any(|r| !of(r).contains(i)));
         for i in ideas { enter(i, hands, if own.knows.contains(&i) { 1.0 } else { 0.0 }, WhyNot::TooDear); }
     }
     out
