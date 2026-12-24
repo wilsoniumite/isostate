@@ -102,6 +102,7 @@ pub struct Quote {
     unmet: f32,
     offered: f32,
     went: f32,
+    used: f32,
     raw: bool,
 }
 
@@ -121,6 +122,7 @@ impl Quote {
             unmet: a(l.unmet),
             offered: a(l.offered),
             went: a(l.went),
+            used: a(l.used),
             raw: l.raw,
         }
     }
@@ -141,6 +143,7 @@ impl Quote {
             unmet: a(self.unmet),
             offered: a(self.offered),
             went: a(self.went),
+            used: a(self.used),
             raw: self.raw,
             met: day,
             ..WareLine::default()
