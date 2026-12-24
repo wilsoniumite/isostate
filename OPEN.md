@@ -676,10 +676,10 @@ well:
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
-* **A country that opens in 1900 starves in 0.12.0**: of 479,900 people 113,800 are left after the year, where the program before `few_markets` came in kept 476,800. The plan of its first day has
-  no ploughed land at all ("ploughed 0.00 ha", 3,000 farm hands where there were 113,000, wheat "ONLY 0% THERE"): the search for a plan ends in a corner in which nobody farms. The towns lie a little
-  otherwise since `few_markets`, and that was enough. 1800, 1850, 1875 and 1925 are planned with fields. `iso-run morning --from 1900 --plan --quick --number 7 --cut 120,160 --before 0` shows it in a minute. The smoke test of 1900
-  lives a month and does not see it. Found while `schooling` was read a second time; not looked for in the search itself.
+* **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
+  were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
+  field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is
+  not looked into: the purses of a planned year are settled in six rounds, rent and the rest in turns (`people/usual.rs`, `buys`), and a few in a hundred still cost more than they have.
 * The world does not stop and the books balance, but its works do. Of 699,000 people of 1950 226,000 are at work on the
   first day, 424,000 after a month and 393,000 after three. Works that do less than a tenth of what they could: about
   one in ten on the first day and after a month, and after three months half in 1750, four in ten in 1800 and 1850,

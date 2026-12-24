@@ -45,24 +45,25 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, and towns that stay few. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, and learning that lives. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 11:30 |
+| Piece | Copy | Branch | State at 13:24 |
 |---|---|---|---|
 | ice, ditches and won ground | `.../copies/water-rest` | `piece/water-rest` | builder |
 | why the country leaves its plan | `.../copies/leaves-its-plan` | `piece/leaves-its-plan` | builder |
 | merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
 | ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
 | no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
-| learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
+| a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. Nothing after it
-has been pushed: every push still needs Stella's word. **0.12.0** is packed for her alone, in
+has been pushed: every push still needs Stella's word. **0.12.1** is packed for her alone (0.12.0
+of the same day starved whoever began in 1900), in
 `D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
 its notes are `packing/notes-0.12.0.md`, and the page What's new has its lines. Put it on GitHub only when she says so.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_roof` (nobody in new country has a roof), `own_masters` after `leaves_its_plan`, `schooling`, `gaps_close`,
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_masters` after `leaves_its_plan`, `gaps_close`,
 `every_need`, `water_rest`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
