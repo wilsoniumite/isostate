@@ -195,13 +195,16 @@ What each mender said of their own work, before anything had been run. Check in 
   same corn, milk or meat differs up to tenfold between two towns 45 km apart for years, and merchants do not level it.
   (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
   rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
-  (c) Those who go to a larger town for what is bought seldom are up to nine homes in ten in some years, since after the first year
-  many towns lack pottery, lamps, bottles or cloth altogether; which town they go to changes from year to year with
-  what is on its stalls, and not always with its size. Their hours on the way are in their sum and are not taken off their day.
-  (d) Cottages for a works are rare. Left alone the small region had no works that asked for them in five years. With 106 weaving
-  sheds set down by hand in the country in four trials 11 works asked, and one had a row ordered: 58 houses for 731 pounds, for
-  422 empty posts of 471 with the nearest rooms 23.7 km away. That row was never seen finished, and nobody has looked at why others that
-  lay as far out were refused, among them one of 370 empty posts at 21 km. (e) Of rows given up half built 3 of 130 were
+  (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen towns of the whole
+  region from which people went sent them to a smaller one, and in the small region the largest town goes to a smaller one too.
+  Up to eight homes in ten go in some years, since after the first year many towns lack pottery, lamps, bottles or cloth
+  altogether, and where they go changes from year to year with what is on the stalls. Their hours on the way are in their sum and are not taken off their day.
+  (d) Cottages for a works are rare. Left alone the small region had no works that asked for them in five years. Of weaving sheds set
+  down by hand in the country in four trials 11 asked and one had a row ordered; most of the others were refused because the lane
+  was laid through the yard of the works itself. It leaves the yard on the other side now, and in one of those trials three rows are
+  ordered where there was none (`run --works` lists them). All three stand still at 12 to 34 in 100 done after one to two years: the bills
+  of the first two have grown to 7,000 and 7,800 pounds, where rows of that size are planned at 500 to 800. Nobody has seen anybody
+  live in one. (e) Of rows given up half built 3 of 130 were
   taken on in four years: with a third of all rooms empty the rest is not worth its cost. (f) People who come along
   with their land keep their kin on the list of the old town. (g) When a merchant follows his customers his stock follows by cart
   within a week or two; until then the stalls are empty and people live from their larders.

@@ -87,8 +87,8 @@ fn count(world: &World, all: bool) {
     println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
     if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }
     if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
-    let [pays, hands, coin, ready] = tally.wanted;
-    println!("  a market would pay in {pays} villages, of which {hands} have too few hands for one and {coin} nobody with coin for a hall; in {ready} one is being got ready");
+    let [asked, pays, nobody, hands, coin, ready] = tally.wanted;
+    println!("  a market would have paid in {asked} villages when they last asked, and would today in {pays} of them, of which {nobody} have nobody living near, {hands} too few hands for one and {coin} nobody with coin for a hall; in {ready} one is being got ready");
     let board = world.board();
     let out: Vec<_> = board.works.iter().filter(|(_, w)| w.state != board::WorksState::Gone && w.site.and_then(|s| world.land().sites.get(s)).is_some_and(|s| board.towns.get(w.town).is_some_and(|t| t.is_out(s.gate)))).collect();
     let digs = out.iter().filter(|w| w.1.lode.is_some()).count();
