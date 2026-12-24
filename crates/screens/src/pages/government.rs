@@ -58,6 +58,12 @@ fn answer_word(c: &Ctx, law: LawId, answer: usize) -> Word {
     Word::from(l.answers.get(answer).map_or_else(|| "name.unknown".to_string(), |a| format!("law.{}.{}", l.name, a.name)))
 }
 
+/// Among how many people a law is kept, if that is not everybody.
+fn upheld(c: &Ctx, line: &board::LawLine) -> Option<El<Act>> {
+    let word = || if line.kept > 0.005 { c.say(&Said::new("law.kept").with(Arg::Number(f64::from(line.kept), Unit::Share))) } else { c.w("law.nobody") };
+    (line.kept < 0.995).then(|| term(word(), TextLook::Bad, tip("law.kept")))
+}
+
 fn laws(c: &Ctx) -> El<Act> {
     let heads = heads(c);
     let rows = c.facts().laws.iter().map(|(id, l)| {
@@ -73,7 +79,8 @@ fn laws(c: &Ctx) -> El<Act> {
                 faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
             ]),
             row(8.0, vec![
-                El::Text { text: c.w(&now.0), look: TextLook::Good },
+                El::Text { text: c.w(&now.0), look: if line.kept > 0.005 { TextLook::Good } else { TextLook::Faint } },
+                upheld(c, &line).unwrap_or(El::Nothing),
                 spring(),
                 wanted.map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share))), TextLook::Faint, tip("law.wanted").title(Arg::Phrase(answer_word(c, id, n))).number(s[0], Unit::Share))),
             ]),
@@ -121,8 +128,8 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
         out.push(column(3.0, kids));
     }
     // A law goes as far as somebody is paid to uphold it.
-    if line.kept < 0.995 {
-        out.push(term(if line.kept > 0.005 { c.say(&Said::new("law.kept").with(Arg::Number(f64::from(line.kept), Unit::Share))) } else { c.w("law.nobody") }, TextLook::Bad, tip("law.kept")));
+    if let Some(el) = upheld(c, line) {
+        out.push(el);
         if !line.loose.is_empty() && line.kept > 0.005 {
             out.push(faint(c.w("law.loose")));
             out.extend(line.loose.iter().filter(|t| c.board().towns.get(**t).is_some_and(|t| t.gone.is_none())).take(12).map(|t| cards::thing_link(c, Thing::Town(*t))));
