@@ -150,11 +150,76 @@ five times the people. If the thing comes then, it was the size. If it does not,
 | **People who come and go from outside** | the region has an abroad for travellers only, which most real airports live by | the region is closed on purpose (page 1 of the design), and what they bring and take is coin |
 | **The one thing itself** | its recipe is made a little cheaper | quick and harmless, but each thing needs its own, and after twenty of them nobody knows what is true |
 
-**Whichever it is:**† every such change stands in one list with what it is for, how large it is, and what would be true; and one switch turns all of them
-off, so that whoever plays in the sandbox can see the region as it would really be. A change that is hidden in a recipe looks like a fact.
+**Two modes, and one's own** (Stella, the same evening). "A realistic mode, which is kind of, I think, I'd argue what we're building right now, and
+airports don't turn up. A diorama mode, where we've kind of tuned things specifically to make things like airports turn up. And then, of course, it's a
+sandbox, so people can make their own modes. That's what the physics editor will be, hopefully." It will not be as clean as that sounds: "it's not super
+easy or clear to do", but "I do maybe feel like we should split it along those lines, like conceptually".
+
+* **A mode is a named set of changes to what is given,**† and nothing else in the program knows of it. Realistic is the empty set, diorama is the visible list below, one's own is
+  whatever somebody has edited. The page on which a game begins has a place for it already: "Rules: the game's own".
+* **Every change on the list says** what it is for, how large it is, and what would be true. One switch turns all of them off. A change that is hidden in a
+  recipe looks like a fact.
+* **Realism is no excuse for a country that dies.**† Stella wonders whether the realistic mode may be "so realistic that, I don't know, the economy collapses and everyone
+  dies". But real countries of this size did live in 1750, on this much ground and with these tools. So if ours dies on ordinary ground the
+  realistic mode is not too real, it is wrong, and it is mended there. Help belongs to the diorama alone, or the two are soon the same.
+
+**Sorting what goes wrong.** "You can begin to sort certain faults into these buckets", for "what kind of things have been happening that is less a problem with our
+fundamental principles and more a problem with the scale of our simulation. That's like the interesting question you're often going to be asking." Whoever reports something that
+is not as in life says which of these it is, and how that was tried:†
+
+| | What it is | How to tell | What is done |
+|---|---|---|---|
+| **broken** | a rule or the code is wrong | a real place of this size had it | mended, in every mode |
+| **small** | the region is too small, too empty or closed | it comes when the ways are longer, or the people more | nothing in the realistic mode; a line on the list for the diorama |
+| **hard ground** | this planet or this region is so: hills too steep, an ore that is not there | the same rules bring it about elsewhere | nothing, it is the story of the place. The page on which a region is chosen says it beforehand. (Stella thought of richer ore in very high hills: that would be a line on the list) |
+| **not there yet** | something people do in life has no place in the game | nobody in the game could want it | built, or left out on purpose |
+
+**The goal, and when to be suspicious** (Stella, the same evening): "our goal is that all the technologies do get discovered in the realistic mode on a nice, sensible
+region." On hard ground nobody has to die, and yet it may be "a really boring game". So one can also be suspicious without reason: "you run such a game out to 2000 and you're
+like, huh, it didn't discover 90% of technologies. That sounds like a fault, but it may not be a fault, right?" So the ground is looked at first:
+
+| Mark of a risky region | Sensible ground, about† |
+|---|---|
+| little dry land | 15,000 km² and more, eight parts in ten of the piece |
+| rough | most of it under some 500 m, with level ground for lines and fields |
+| ores | coal that gives coke, iron, limestone and fireclay within reach |
+| goods that can never be made there | ten or fewer |
+| poor soil and sky | four parts in ten temperate, and corn that bears |
+
+`iso-run look` says all of it, with a `!` before what is risky. The page on which a region is chosen says it too, in part; a sentence such as "Rough ground and no coal: industry will hardly come here" is
+wanted there. A fault in how a country grows counts only when it shows on sensible ground; what kills people counts anywhere.
+
+**Our own test ground was a risky one.** Nearly everything until 24 December 2026 was tried on planet 7, `--quick --cut 120,160`: half of it sea, 9,792 km² of land, no black coal, no
+coke, no peat, no fireclay, 21 goods that can never be made, thirteenth of nineteen such pieces. The best of them is **planet 5** (`--quick --number 5 --cut 120,160`): 17,088 km²
+of land, coal with coke, iron under a tenth of it, limestone, fireclay, 8 goods. Its whole region is the best of the nineteen as well. Whatever is said about works, ways and ideas is tried there from now on, and on 7 as the
+hard ground beside it.
+
+**And the other end: a land of plenty** (Stella, for the tuning phase; "really not right now"). "It might be nice to generate an ultra surplus region [...] where the richness of
+ores and stuff is like super, super high and land is mostly flat. And there's like lots of water and canals and high fertility". Her guess, "entirely speculative": it "explodes in terms
+of population and then hits a sort of cap, and then it just sort of sits there waiting for the tech to come along, right? Because our techs are exogenous."
+
+* **What it would show:**† a ceiling that rises only when a new idea arrives is what Malthus saw, and no run has shown it yet. And whatever still goes wrong on perfect ground cannot be the
+  ground's fault: it is the sharpest of the tests for *broken*.
+* **How to make one:**† the planet has settings for most of it: `coal`, `ore` and `oil` up to 20 times the usual, `rain`, `warmth`, `wear` high and `young_ranges` low for flat land, `land`. Nothing sets
+  how fertile soil is; it comes out of rock, rain and ice. What it gives has to be looked at with `iso-run look`.
+* So there are three grounds to try things on: **plenty** (still to be made), **sensible** (planet 5) and **hard** (planet 7).
+
+**The first fault that was sorted by a trial:** the hunger. With people really eating (`piece/feeds-itself`) this many are left after two years, 1750 and 1751:
+planet 5, 295,000 to 248,500 and 226,400 (two kinds of luck); planet 3, 372,400 to 298,800; planet 9, 364,000 to 299,900; planet 2, 342,400 to 310,100; planet 7, 189,400 to 150,000 to 162,500. A tenth to a quarter die
+on every ground. So it is broken, and neither small nor hard ground.
+
+**A first sorting,**† from what was known on 24 December 2026; but for the hunger none of it has been tried by the tests above:
+
+| | Bucket |
+|---|---|
+| People starve once they really eat what they eat | broken: tried on five planets |
+| Small shops close within weeks; doctors die out; clerks are learnt four times over | broken, but only planet 7 was looked at |
+| No airfield in 1990 | small, and not there yet: nobody travels for pleasure or beyond the edge |
+| Nearly every town of 1950 gets an acid or cement works of its own that runs at one or two in a hundred: the smallest there is makes fifty times what a town uses | small, and broken: one works for the region would do |
+| The price of a thing leaps a hundredfold for one market day | broken, and perhaps small: few towns and few sellers make thin markets |
+| Hardly a railway lives past 1950 or so | not known: seen on planet 7, which has no coal to carry; the hours of a lorry are in doubt as well |
+| No limestone, and with it no steel or cement | hard ground |
+| Roads round towns lie empty after some decades | not known |
 
 **An ore that the region does not have** is another matter. There the answer is not to help, but that every need has a second way (`every_need`, page 6): going
 without is part of the story of that place.
-
-**Seen so far, for this list:** airfields (1990, 200 by 240 km). Railways hardly live past 1950, but there the hours of a lorry are in doubt (`OPEN.md`), so that
-may be a fault and not the size.
