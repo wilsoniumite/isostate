@@ -16,25 +16,27 @@ const DAYS: f64 = 365.0;
 
 /// Who makes or uses something, as the plan tells them apart.
 const HOMES: usize = 0;
-const WORKS: usize = 1;
-const FARMS: usize = 2;
-const OTHERS: usize = 3;
-const WHO: [&str; 4] = ["homes", "works", "farms", "others"];
+const BENCHES: usize = 1;
+const WORKS: usize = 2;
+const FARMS: usize = 3;
+const OTHERS: usize = 4;
+const MANY: usize = 5;
+const WHO: [&str; MANY] = ["homes", "benches", "works", "farms", "others"];
 
 /// Listens to nobody in particular, so that what everybody makes and uses is added up.
 pub(super) fn begin(world: &mut World) { world.listen(Some(world::Ear::default())); }
 
 /// What has been added up since it was last told, by good and by whom: made and used a year.
-struct Flows { made: Vec<[f64; 4]>, used: Vec<[f64; 4]>, spoiled: Vec<f64> }
+struct Flows { made: Vec<[f64; MANY]>, used: Vec<[f64; MANY]>, spoiled: Vec<f64> }
 
 fn lived(world: &mut World, facts: &facts::Catalogue, days: f64) -> Flows {
     let goods = facts.goods.len();
-    let mut out = Flows { made: vec![[0.0; 4]; goods], used: vec![[0.0; 4]; goods], spoiled: vec![0.0; goods] };
+    let mut out = Flows { made: vec![[0.0; MANY]; goods], used: vec![[0.0; MANY]; goods], spoiled: vec![0.0; goods] };
     for ((who, why, good), n) in world.sums() {
         let g = good.index();
         let a_year = n * DAYS / days;
         if why == "spoiled" { out.spoiled[g] -= a_year; continue; }
-        let at = match who { "people" => HOMES, "works" | "firms" => WORKS, "farms" => FARMS, _ => OTHERS };
+        let at = match who { "people" if why.to_lowercase().starts_with("made") => BENCHES, "people" => HOMES, "works" | "firms" => WORKS, "farms" => FARMS, _ => OTHERS };
         if a_year > 0.0 { out.made[g][at] += a_year } else { out.used[g][at] -= a_year }
     }
     // A dinner at an inn and an hour of a nurse are gone when they are made, and whoever paid for them had them.
@@ -48,14 +50,14 @@ fn lived(world: &mut World, facts: &facts::Catalogue, days: f64) -> Flows {
 /// The same of the plan. What the plan does not say of whom it is, the farms, the menders and the carts have.
 fn planned(years: &[TownYear], heads: &[f64], facts: &facts::Catalogue) -> Flows {
     let goods = facts.goods.len();
-    let mut out = Flows { made: vec![[0.0; 4]; goods], used: vec![[0.0; 4]; goods], spoiled: vec![0.0; goods] };
+    let mut out = Flows { made: vec![[0.0; MANY]; goods], used: vec![[0.0; MANY]; goods], spoiled: vec![0.0; goods] };
     let (mut uses, mut makes) = (vec![0.0f64; goods], vec![0.0f64; goods]);
     for (y, heads) in years.iter().zip(heads) {
         for (g, n) in &y.uses { uses[g.index()] += n; }
         for (g, n) in &y.makes { makes[g.index()] += n; }
         for f in &y.folk { for (g, n) in &f.uses { out.used[g.index()][HOMES] += n * f.share * heads; } }
         for w in &y.work {
-            let at = match w.place { WorkPlace::Home => HOMES, WorkPlace::Yard { .. } => FARMS, _ => WORKS };
+            let at = match w.place { WorkPlace::Home => BENCHES, WorkPlace::Yard { .. } => FARMS, _ => WORKS };
             for (g, n) in &w.takes { out.used[g.index()][at] += n * w.runs; }
             for (g, n) in &facts.recipes[w.recipe].makes { out.made[g.index()][at] += n * w.runs; }
         }
@@ -80,13 +82,13 @@ pub(super) fn tell(world: &mut World, setup: &Setup, first: &[Vec<f64>], days: f
         let list: Vec<f64> = world.board().towns_alive().filter_map(|(t, _)| world.board().wares[(t, ware)].going).map(Price::to_f64).collect();
         if list.is_empty() { 0.0 } else { list.iter().sum::<f64>() / list.len() as f64 }
     };
-    let sum = |row: &[f64; 4]| row.iter().sum::<f64>();
+    let sum = |row: &[f64; MANY]| row.iter().sum::<f64>();
     let mut rows: Vec<(f64, usize)> = (0..facts.goods.len()).map(|g| (mean(g) * f64::max(sum(&plan.used[g]), sum(&lived.used[g]).min(3.0 * sum(&plan.used[g]))), g)).filter(|r| r.0 > 0.0).collect();
     rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let people: f64 = heads.iter().sum::<f64>().max(1.0);
     println!("  the streams of the last {days:.0} days beside the plan; pounds a head and year at the first prices, plan>lived; and how many times its first price a thing fetches");
-    println!("    {:<18}{:>7} |{:>15}{:>15}{:>15}{:>15} |{:>15}{:>15}{:>15}{:>15} | spoiled", "", "price x", "used homes", "works", "farms", "others", "made homes", "works", "farms", "others");
-    let mut lost = [0.0f64; 4];
+    println!("    {:<18}{:>7} |{:>15}{:>15}{:>15}{:>15}{:>15} |{:>15}{:>15}{:>15}{:>15}{:>15} | spoiled", "", "price x", "used homes", "benches", "works", "farms", "others", "made homes", "benches", "works", "farms", "others");
+    let mut lost = [0.0f64; MANY];
     let mut whole = 0.0;
     for (_, g) in &rows {
         for (k, l) in lost.iter_mut().enumerate() { *l += mean(*g) * (plan.used[*g][k] - lived.used[*g][k]).max(0.0) / people; }
@@ -94,9 +96,16 @@ pub(super) fn tell(world: &mut World, setup: &Setup, first: &[Vec<f64>], days: f
     }
     for (_, g) in rows.iter().take(if all { usize::MAX } else { 45 }) {
         let p = mean(*g) / people;
-        let one = |a: &[f64; 4], b: &[f64; 4]| (0..4).map(|k| if a[k] * p < 5e-4 && b[k] * p < 5e-4 { format!("{:>15}", "-") } else { format!("{:>15}", format!("{:.3}>{:.3}", a[k] * p, b[k] * p)) }).collect::<String>();
+        let one = |a: &[f64; MANY], b: &[f64; MANY]| (0..MANY).map(|k| if a[k] * p < 5e-4 && b[k] * p < 5e-4 { format!("{:>15}", "-") } else { format!("{:>15}", format!("{:.3}>{:.3}", a[k] * p, b[k] * p)) }).collect::<String>();
         println!("    {:<18}{:>7.2} |{} |{} | {:.3}", facts.goods[GoodId::new(*g)].name, now(*g) / mean(*g).max(1e-12), one(&plan.used[*g], &lived.used[*g]), one(&plan.made[*g], &lived.made[*g]), lived.spoiled[*g] * p);
     }
+    // What homes have of each want, whichever good it comes from.
+    let had: Vec<String> = facts.wants.iter().filter_map(|(w, want)| {
+        let sum = |used: &[[f64; MANY]]| facts.goods.iter().filter(|(_, g)| g.lasts_years <= 0.0).map(|(id, g)| g.serves.iter().find(|s| s.0 == w).map_or(0.0, |s| s.1 * used[id.index()][HOMES])).sum::<f64>() / people;
+        let (p, l) = (sum(&plan.used), sum(&lived.used));
+        (p > 0.0).then(|| format!("{} {p:.3}>{l:.3}", want.name))
+    }).collect();
+    println!("    what homes use up, by want, a head and year: {}", had.join("; "));
     println!("    of {whole:.2} pounds that the plan uses {} are not used", WHO.iter().zip(lost).map(|(w, l)| format!("{l:.2} by {w}")).collect::<Vec<_>>().join(", "));
 }
 
