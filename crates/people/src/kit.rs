@@ -58,6 +58,8 @@ pub(crate) struct Kit {
     pub schools: [Option<u16>; LEVELS],
     /// Places in `goods` of everything that heals: hours of whoever does, and cures.
     pub heals: Vec<u16>,
+    /// Whatever brings word of others, and how many hours of it one measure gives, of what lasts in a year.
+    pub tells: Vec<(u16, f64)>,
     /// The trades for which one goes to a university, and the ways of making that ask for each.
     pub learned: Vec<(TradeId, Vec<RecipeId>)>,
     /// Whoever is hired to carry and dig: the work anybody can do.
@@ -73,6 +75,10 @@ pub(crate) struct Kit {
     pub service_an_hour: f64,
     pub rooms: WareId,
 }
+
+/// The want for news and company, and how many hours of it are one unit (`facts/people/wants.toml`).
+const NEWS: &str = "news_company";
+const HOURS_IN_NEWS: f64 = 100.0;
 
 #[derive(Debug)]
 pub(crate) struct WantKit {
@@ -453,7 +459,9 @@ impl Kit {
         let want = |name: &str| all.want(name).map(|w| w.index());
         let eaten = |k: &HomeGood| k.serves.iter().any(|s| Some(s.0) == want("food"));
         let milk = goods.iter().enumerate().filter(|(_, k)| k.fresh && k.grown && eaten(k)).map(|(h, _)| h).collect();
+        let tells = goods.iter().enumerate().filter(|(_, k)| all.goods[k.good].tells.is_some()).filter_map(|(h, k)| k.serves.iter().find(|s| Some(s.0) == want(NEWS)).map(|s| (h as u16, s.1 * HOURS_IN_NEWS))).collect();
         Kit {
+            tells,
             most_free: givens.get(&AT_MOST_FREE),
             milk,
             food: want("food"),

@@ -346,6 +346,8 @@ pub struct Good {
     pub left_of: Option<LeftOf>,
     /// For what heals, or keeps somebody from falling ill, and is no hour of anybody's.
     pub cure: Option<Cure>,
+    /// For what brings word of others: a letter, a paper, a set.
+    pub tells: Option<Tells>,
     /// Leaf that is smoked. It goes to the lungs, and is felt there a generation later
     /// (`people::dying`).
     pub smoked: bool,
@@ -370,6 +372,25 @@ pub struct LeftOf {
     pub of: Vec<String>,
     /// Share by weight that is picked up. The rest rusts, rots, or lies where it fell.
     pub saved: f64,
+}
+
+/// A letter, a newspaper, a telephone. How many hours of others' voices one measure brings is what it serves the want for
+/// news with; this says of whom they tell, and how old it is when it comes (design page 22). One more
+/// way of hearing is one more good with this line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tells {
+    /// Of those hours, the share that tells of other towns than one's own.
+    pub afar: f64,
+    /// It speaks to everybody at once, of all the region as many live there. Otherwise it goes from one
+    /// to another who know each other.
+    pub to_all: bool,
+    /// Days until the next letter goes, or the next paper is out.
+    pub waits_days: f64,
+    /// It goes there by itself, by a wire or through the air. Otherwise somebody has to carry it.
+    pub by_wire: bool,
+    /// It is of no use unless the other has it as well.
+    pub both: bool,
 }
 
 /// A powder, a needle, a pair of spectacles. Nobody has a use for more of it than he needs, so
@@ -581,6 +602,9 @@ pub struct Recipe {
     pub instead: BTreeMap<String, Instead>,
     /// For digging: the depth and richness that the amounts were reckoned for.
     pub dug: Option<Dug>,
+    /// Where what is made this way brings word of others otherwise than the good says: a letter that goes
+    /// by wire.
+    pub tells: Option<Tells>,
     pub mark: Mark,
     /// Fields that are surer than the rest of the entry, by name: `{ hours = "read_before" }`.
     /// The source says where they were read.

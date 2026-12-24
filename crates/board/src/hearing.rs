@@ -1,0 +1,345 @@
+//! Who hears whom, how much and how late (design page 22).
+//!
+//! Nobody in the region knows everything. People know what goes on in their own town, and hear of the
+//! others from somebody: a carter, a cousin, a letter, a paper, a wire. `knowing` reckons once a month for
+//! each town, and for each way of living in it, from whom it hears; this is the page it writes that on.
+//! Whatever is told from town to town goes by it, and nobody keeps a rule of his own.
+//!
+//! **How to ask.** There are two answers for each pair, how much and how late.
+//!
+//! * For something that happened on a day (a find, a works begun, a town gone hungry) ask whether they
+//!   have heard of it: [`Board::has_heard`].
+//! * For a price ask the line as it was when the news left: [`Board::ware_heard`].
+//! * For any other figure that somebody keeps by town, or by town and way of living, ask how old the news
+//!   is ([`Board::heard_until`]) and look up what the figure was on that day; whoever has it has to
+//!   keep it for so long ([`Stood`]).
+//! * For a mood, or anything else of which people have a mean of what they hear, ask [`Board::on_the_mean`]: it
+//!   goes through everybody they hear, their own town and their own kind most, and weighs what each of them
+//!   says. It is a mean and not a sum, so what goes from town to town gets fainter by itself.
+//!
+//! **Nobody forgets what he has heard.** When a way is cut or the ice comes news takes longer from that day, or does not come
+//! at all, and what was heard before stays known: it only grows older ([`HearLine::knew`]).
+//!
+//! **Attention is one whole.** The shares of all whom somebody hears, his own town among them, come to 1. Who hears
+//! more from afar hears less from next door.
+
+use crate::pages::{Board, LIVINGS, LivesOn, WareLine};
+use base::*;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+/// How news comes from a town.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum By {
+    /// People who go to and fro.
+    #[default]
+    Road,
+    /// Carters and merchants, with the goods.
+    Trade,
+    /// Those who came from there to stay.
+    Movers,
+    /// Something that somebody bought and that was carried there: a letter, a newspaper.
+    Told(GoodId),
+    /// The same by a wire or through the air.
+    Wire(GoodId),
+    /// Nobody brings it all the way: it is told on from town to town.
+    Passed,
+}
+
+/// A town of which another hears.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Ear {
+    pub town: TownId,
+    /// What brings most of the talk of it; and what brings the first news to those who trade.
+    pub by: By,
+    pub first: By,
+    /// How much talk of it there is among all who live here together. One is as much as there is of a market town of
+    /// ten thousand next door by the road alone, twice.
+    pub talk: f32,
+    /// By way of living: of all that somebody hears, the share that comes from there; and how many days old
+    /// it is when it comes, by whichever way it comes first.
+    pub share: [f32; LIVINGS.len()],
+    pub days: [f32; LIVINGS.len()],
+}
+
+/// Of whom a town hears.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HearLine {
+    /// When it was reckoned. None: it is a new town, and nobody has yet.
+    pub day: Option<Day>,
+    /// Those it hears most of, the most first. The rest it hears of through the ones between.
+    pub from: Vec<Ear>,
+    /// The day on which the first news came in by a wire, from somebody one knows.
+    pub wired: Option<Day>,
+    /// How many times as fast word gets about here, from one to another, as in the country of 1750.
+    pub word: f32,
+    /// By town, those that are no more among them, and by way of living: the day up to which things there were known here when
+    /// this was reckoned. News may take longer now than it did, but nobody forgets.
+    pub knew: Vec<[Day; LIVINGS.len()]>,
+}
+
+/// Nothing has ever been heard from there.
+pub const NEVER: Day = Day(i32::MIN);
+
+impl HearLine {
+    fn knew(&self, there: TownId, lives: LivesOn) -> Option<Day> { self.knew.get(there.index()).map(|k| k[lives as usize]).filter(|d| *d != NEVER) }
+    pub fn ear(&self, there: TownId) -> Option<&Ear> { self.from.iter().find(|e| e.town == there) }
+    /// Of all that somebody of this living hears, the share that comes from his own town.
+    pub fn at_home(&self, lives: LivesOn) -> f64 { 1.0 - self.from.iter().map(|e| e.share[lives as usize] as f64).sum::<f64>() }
+}
+
+/// What a town's market said of a ware on a day, as it is told elsewhere.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Quote {
+    price: f32,
+    going: f32,
+    told: f32,
+    slow: f32,
+    next: f32,
+    turned_away: f32,
+    sold: f32,
+    short: f32,
+    unmet: f32,
+    offered: f32,
+    went: f32,
+    used: f32,
+    /// What merchants carried off or would have: whoever hears of a want from afar has to know that it is somebody else who means to bring it on.
+    carried: f32,
+    to_carry: f32,
+    raw: bool,
+}
+
+impl Quote {
+    fn of(l: &WareLine) -> Quote {
+        let p = |p: Option<Price>| p.map_or(0.0, |p| p.to_f64() as f32);
+        let a = |a: Amount| a.to_f64() as f32;
+        Quote {
+            price: p(l.price),
+            going: p(l.going),
+            told: p(l.told),
+            slow: p(l.slow),
+            next: p(l.next),
+            turned_away: p(l.turned_away),
+            sold: a(l.sold),
+            short: a(l.short),
+            unmet: a(l.unmet),
+            offered: a(l.offered),
+            went: a(l.went),
+            used: a(l.used),
+            carried: a(l.carried),
+            to_carry: a(l.to_carry),
+            raw: l.raw,
+        }
+    }
+    fn is_empty(&self) -> bool { *self == Quote { raw: self.raw, ..Quote::default() } }
+    /// The line as they have it: what nobody tells of (what lies in the stores, last year's price) is not there.
+    fn line(&self, day: Day) -> WareLine {
+        let p = |x: f32| (x > 0.0).then(|| Price::from_f64(x as f64));
+        let a = |x: f32| Amount::from_f64(x as f64);
+        WareLine {
+            price: p(self.price),
+            going: p(self.going),
+            told: p(self.told),
+            slow: p(self.slow),
+            next: p(self.next),
+            turned_away: p(self.turned_away),
+            sold: a(self.sold),
+            short: a(self.short),
+            unmet: a(self.unmet),
+            offered: a(self.offered),
+            went: a(self.went),
+            used: a(self.used),
+            carried: a(self.carried),
+            to_carry: a(self.to_carry),
+            raw: self.raw,
+            met: day,
+            ..WareLine::default()
+        }
+    }
+}
+
+/// Everything that met its buyers in one town on one day.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sheet { pub day: Day, pub wares: Vec<(WareId, Quote)> }
+
+/// A figure as it stood on some days, the newest last: for whoever is told of it later.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Stood<T>(Vec<(Day, Arc<T>)>);
+
+impl<T> Default for Stood<T> { fn default() -> Self { Stood(Vec::new()) } }
+
+impl<T> Stood<T> {
+    pub fn write(&mut self, day: Day, now: T) { self.0.push((day, Arc::new(now))); }
+    /// Forgets what is older than anybody can still be told of, but for the last that stood before that.
+    pub fn forget_before(&mut self, day: Day) {
+        let old = self.0.partition_point(|x| x.0 <= day);
+        if old > 1 { self.0.drain(..old - 1); }
+    }
+    /// How it stood on a day. What stood on the first day of the game had stood so for long before it
+    /// (`began`). None: it was not there yet.
+    pub fn on(&self, day: Day, began: Day) -> Option<&T> {
+        match self.0.partition_point(|x| x.0 <= day) {
+            0 => self.0.first().filter(|x| x.0 <= began).map(|x| &*x.1),
+            n => Some(&*self.0[n - 1].1),
+        }
+    }
+    pub fn is_empty(&self) -> bool { self.0.is_empty() }
+}
+
+/// The page itself.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Hearing {
+    /// The first evening of the game. What stood then everybody has heard of long ago.
+    pub began: Option<Day>,
+    /// By `knowing`, each town on a day of its own every month.
+    pub towns: Table<TownId, HearLine>,
+    /// Of what somebody hears, the part that comes from those who live as he does, however few they are.
+    pub own_kind: f32,
+    /// What each market said on each of the last days, the newest last, for as long as somebody somewhere may
+    /// still be told of it. By the world.
+    pub sheets: Table<TownId, Vec<Arc<Sheet>>>,
+}
+
+impl Hearing {
+    /// While the first day is still being laid out nothing is news.
+    pub fn began(&self) -> Day { self.began.unwrap_or(Day(i32::MAX)) }
+
+    /// The oldest news that still comes to anybody, in days.
+    pub fn oldest(&self) -> f64 { self.towns.rows().iter().flat_map(|l| &l.from).flat_map(|e| e.days).filter(|d| d.is_finite()).fold(0.0f32, f32::max) as f64 }
+
+    /// Writes down what was asked and paid today, for whoever is told of it later.
+    pub fn note(&mut self, day: Day, wares: &Cross<TownId, WareId, WareLine>) {
+        let began = *self.began.get_or_insert(day);
+        let had = self.sheets.len();
+        self.sheets.grow_to(wares.rows(), Vec::new());
+        // One more week, since each ware meets on one day of it.
+        let until = day - (self.oldest().ceil() as i32 + 8);
+        for t in (0..wares.rows()).map(TownId::new) {
+            let here = &mut self.sheets[t];
+            // The first day has several evenings.
+            if day == began { here.clear(); }
+            // A town that is new says all at once what it goes by.
+            let new = day == began || t.index() >= had;
+            let met = wares.row(t).iter().enumerate().filter(|(_, l)| l.met == day || new);
+            let wares: Vec<(WareId, Quote)> = met.map(|(w, l)| (WareId::new(w), Quote::of(l))).filter(|q| !q.1.is_empty()).collect();
+            if !wares.is_empty() || new { here.push(Arc::new(Sheet { day, wares })); }
+            // The first of all stays until everything on it is too old: it holds every ware.
+            let old = here.partition_point(|s| s.day < until);
+            if old > 0 { here.drain(..old); }
+        }
+    }
+
+    /// What was said of a ware in a town at its last market up to a day. `meets` is the day of the week on which it is held.
+    /// Where it was not there then it is not sold any more.
+    fn quote(&self, town: TownId, ware: WareId, until: Day, meets: Option<u8>) -> WareLine {
+        let Some(sheets) = self.sheets.get(town).filter(|s| !s.is_empty()) else { return WareLine::default() };
+        let find = |s: &Sheet| s.wares.binary_search_by_key(&ware, |w| w.0).ok().map(|n| s.wares[n].1.line(s.day));
+        // The first sheet of an old town has everything on it, and stands for the years before.
+        let old = |day: Day| (day <= self.began() && sheets[0].day <= self.began()).then(|| find(&sheets[0])).flatten().unwrap_or_default();
+        if let Some(meets) = meets {
+            let day = until - (until.of_week() - meets as i32).rem_euclid(7);
+            if day <= self.began() { return old(day); }
+            return sheets.binary_search_by_key(&day, |s| s.day).ok().and_then(|n| find(&sheets[n])).unwrap_or_default();
+        }
+        // Nobody has written down the weekday: one day after another, back through the week.
+        let to = sheets.partition_point(|s| s.day <= until);
+        if to == 0 { return old(until); }
+        sheets[..to].iter().rev().take_while(|s| until - s.day < 7 || s.day <= self.began()).find_map(|s| find(s)).unwrap_or_default()
+    }
+}
+
+impl Board {
+    /// How many days old news from a town is when somebody of this living hears it here. Of a town he does not
+    /// hear of himself he is told by those between. None where no news comes at all.
+    pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
+        if here == there { return Some(0.0); }
+        let line = self.hearing.towns.get(here)?;
+        if let Some(e) = line.ear(there) { return Some(e.days[lives as usize] as f64).filter(|d| d.is_finite()); }
+        let on = |e: &Ear| {
+            let next = self.hearing.towns.get(e.town)?.ear(there)?;
+            Some((e.days[lives as usize] + next.days.iter().copied().fold(f32::INFINITY, f32::min)) as f64)
+        };
+        line.from.iter().filter_map(on).filter(|d| d.is_finite()).min_by(f64::total_cmp)
+    }
+
+    /// The last day of which somebody of this living knows here how things stood there. Of his own town he
+    /// knows last night. None where nobody has ever heard of it.
+    pub fn heard_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<Day> {
+        let comes = self.news_takes(here, lives, there).map(|days| self.day - days.round() as i32);
+        // None is less than any day.
+        comes.max(self.hearing.towns.get(here).and_then(|l| l.knew(there, lives)))
+    }
+
+    /// Has somebody of this living heard here of what happened there on that day? What is older than the game
+    /// everybody has.
+    pub fn has_heard(&self, here: TownId, lives: LivesOn, there: TownId, on: Day) -> bool { on <= self.hearing.began() || on <= self.knows_until(here, lives, there) }
+
+    /// The day up to which he has heard of whatever happened there, for whoever asks it of a hundred things.
+    pub fn knows_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Day {
+        let began = self.hearing.began();
+        self.heard_until(here, lives, there).map_or(began, |d| d.max(began))
+    }
+
+    /// A ware in another town as somebody of this living has heard of it here: the last market of which news has
+    /// come. In his own town he sees the board itself.
+    pub fn ware_heard(&self, here: TownId, lives: LivesOn, there: TownId, ware: WareId) -> WareLine {
+        if here == there {
+            return if here.index() < self.wares.rows() && ware.index() < self.wares.columns() { self.wares[(here, ware)] } else { WareLine::default() };
+        }
+        let meets = self.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.hearing.quote(there, ware, day, meets))
+    }
+
+    /// Is a bed of ore known to somebody of this living here? The rush begins next door.
+    pub fn has_heard_of_bed(&self, here: TownId, lives: LivesOn, bed: BedId) -> bool {
+        let Some(l) = self.lodes.get(bed) else { return false };
+        l.found.is_some_and(|on| l.by.is_none_or(|by| self.has_heard(here, lives, by, on)))
+    }
+
+    /// The mean of some figure among everybody whom somebody of this living hears, as he hears it: his own town
+    /// among them, and his own kind more than others. `says` is asked for a town, a way of living and the last
+    /// day of which news has come from there, and answers with the figure as it stood then; None where there is
+    /// none, and the others count for more. It is a mean, so nothing grows by being passed on.
+    pub fn on_the_mean(&self, here: TownId, lives: LivesOn, says: impl Fn(TownId, LivesOn, Day) -> Option<f64>) -> Option<f64> {
+        let line = self.hearing.towns.get(here)?;
+        let (mut sum, mut all) = (0.0, 0.0);
+        let mut hear = |town: TownId, share: f64, day: Day| {
+            for (n, of_them) in self.kinds_heard(town, lives).into_iter().enumerate() {
+                if of_them <= 0.0 { continue; }
+                if let Some(x) = says(town, LIVINGS[n], day) {
+                    sum += share * of_them * x;
+                    all += share * of_them;
+                }
+            }
+        };
+        hear(here, line.at_home(lives), self.day);
+        for e in &line.from {
+            if !e.days[lives as usize].is_finite() { continue; }
+            if let Some(until) = self.heard_until(here, lives, e.town) { hear(e.town, e.share[lives as usize] as f64, until); }
+        }
+        (all > 0.0).then(|| sum / all)
+    }
+
+    /// Of what somebody hears from the people of a town, the part that comes from each way of living there: so much
+    /// from his own kind ([`Hearing::own_kind`]) and the rest from everybody, as many as they are.
+    pub fn kinds_heard(&self, town: TownId, lives: LivesOn) -> [f64; LIVINGS.len()] {
+        let heads = self.living.get(town).map_or([0.0; LIVINGS.len()], |l| l.lives.map(f64::from));
+        let all: f64 = heads.iter().sum();
+        if all <= 0.0 { return [0.0; LIVINGS.len()]; }
+        let own = if heads[lives as usize] > 0.0 { self.hearing.own_kind as f64 } else { 0.0 };
+        std::array::from_fn(|n| (1.0 - own) * heads[n] / all + if n == lives as usize { own } else { 0.0 })
+    }
+
+    /// Of all that the people of a town hear, all of them together, the share that comes from other towns.
+    pub fn hears_of_others(&self, town: TownId) -> f64 {
+        let (Some(line), Some(living)) = (self.hearing.towns.get(town), self.living.get(town)) else { return 0.0 };
+        let (all, far) = LIVINGS.iter().fold((0.0, 0.0), |(all, far), l| {
+            let n = living.lives[*l as usize] as f64;
+            (all + n, far + n * (1.0 - line.at_home(*l)))
+        });
+        if all > 0.0 { far / all } else { 0.0 }
+    }
+
+    /// How many times as fast word gets about in a town as in the country of 1750.
+    pub fn word(&self, town: Option<TownId>) -> f64 { town.and_then(|t| self.hearing.towns.get(t)).map_or(1.0, |l| l.word as f64).max(1.0) }
+}

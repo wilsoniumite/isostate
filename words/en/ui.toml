@@ -58,6 +58,7 @@
 "unit.cubic_metres_a_year" = "{0} m³ a year"
 "unit.cubic_metres_a_second" = "{0} m³ a second"
 "unit.degrees" = "{0} °C"
+"unit.days" = "{0} {0|day|days}"
 "unit.weeks" = "{0} {0|week|weeks}"
 "unit.years" = "{0} {0|year|years}"
 "unit.kilowatts" = "{0} kW"

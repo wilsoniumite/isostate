@@ -585,7 +585,9 @@ pub(crate) fn map(text: &str, sight: &Sight) -> Result<Chosen, String> {
         Needs::GroupOfPeople => chosen.lives_on = Some(board::LivesOn::Shopwork),
         Needs::Town | Needs::Nothing => {}
     }
-    if matches!(needs, Needs::Town | Needs::GoodAndTown) {
+    // Some views show all towns, and one if it is named.
+    let may = place.is_some() && id.view().may.contains(&Needs::Town);
+    if may || matches!(needs, Needs::Town | Needs::GoodAndTown) {
         chosen.town = match place {
             Some(name) => Some(town(&sight.board, name).ok_or_else(|| unknown("town", name, sight.board.towns_alive().map(|(_, t)| t.name.clone())))?),
             None => sight.board.towns_alive().max_by_key(|(_, t)| t.people).map(|(id, _)| id),

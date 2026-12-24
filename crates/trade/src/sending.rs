@@ -35,12 +35,11 @@ impl House {
         for p in self.pulls(at, look, common) {
             let to = self.desks[p.desk as usize].town;
             let Some(there) = self.desks[p.desk as usize].store else { continue };
-            let worth = self.find(here.good, p.desk).map_or(0.0, |s| self.shelves[s].worth as f64);
             // Whoever does it best goes first, and what he has no room for is given to the next, as long as a sack is worth its way with him.
             let mut rest = self.consignment(at, &p, have);
-            let first = common.way(look, from, to, here.good, worth).map_or(0.0, |w| w.pounds);
+            let first = common.way(look, from, to, here.good, p.worth).map_or(0.0, |w| w.pounds);
             let crumb = look.given(&crate::given::HANDFUL_T) / (common.load_t[here.good] as f64).max(1e-9);
-            for way in common.ways(look, from, to, here.good, worth) {
+            for way in common.ways(look, from, to, here.good, p.worth) {
                 if rest <= 0.0 { break; }
                 // A carrier takes no load for which he has neither cart nor boat for weeks. It stays
                 // where it is and can still be sold; under seal it would be neither here nor there.
@@ -91,6 +90,7 @@ impl House {
                     s.paid = if s.paid > 0.0 { ((s.paid as f64 * before + landed * amount) / (before + amount)) as f32 } else { landed as f32 };
                     s.lead = (way.weeks + 1.0 / 7.0) as f32;
                     s.road += amount;
+                    s.sent += amount;
                 }
                 self.shelves[at].stirred = look.day;
                 self.desks[here.desk as usize].meant += freight.to_f64() as f32;

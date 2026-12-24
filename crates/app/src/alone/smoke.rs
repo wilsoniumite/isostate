@@ -43,6 +43,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
+    Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
@@ -480,6 +481,59 @@ fn a_market_hall() -> Result<String, String> {
     }
     let halls = world.board().projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))).count();
     Err(format!("within a year nobody opened a market; {halls} halls were begun"))
+}
+
+/// Every town hears of others, what it hears comes to one whole, and a price from elsewhere is one that was really
+/// paid there on a day when the news can have left.
+fn hearsay() -> Result<String, String> {
+    use board::{LIVINGS, LivesOn};
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 1, &setup)?;
+    // What was really paid, town by town, evening after evening.
+    let mut paid: Vec<(Day, Vec<Vec<Option<Price>>>)> = Vec::new();
+    let mut told = 0;
+    let mut other = 0;
+    let mut knew: std::collections::BTreeMap<(TownId, TownId, usize), Day> = Default::default();
+    for _ in 0..60 {
+        live(&mut world, 1, &setup)?;
+        let board = world.board();
+        // Roads freeze and close in these weeks. What somebody has heard once he does not forget by that.
+        for (here, there) in board.towns_alive().flat_map(|a| board.towns_alive().filter(move |b| b.0 != a.0).map(move |b| (a.0, b.0))) {
+            for (n, lives) in LIVINGS.into_iter().enumerate() {
+                let now = board.knows_until(here, lives, there);
+                if let Some(was) = knew.insert((here, there, n), now) && now < was {
+                    return Err(format!("yesterday they knew in {} of {} until day {}, and today only until day {}", board.towns[here].name, board.towns[there].name, was.0, now.0));
+                }
+            }
+        }
+        paid.push((board.day, (0..board.wares.rows()).map(|t| board.wares.row(TownId::new(t)).iter().map(|w| w.price).collect()).collect()));
+        for (here, _) in board.towns_alive() {
+            let line = board.hearing.towns.get(here).filter(|l| l.day.is_some()).ok_or(format!("nobody has reckoned whom {} hears", board.towns[here].name))?;
+            for lives in LIVINGS {
+                let home = line.at_home(lives);
+                if !(0.0..=1.0).contains(&home) || line.from.iter().any(|e| e.share[lives as usize] < 0.0) { return Err(format!("in {} {home} of what is heard comes from home", board.towns[here].name)); }
+            }
+            for (there, _) in board.towns_alive().filter(|t| t.0 != here) {
+                let Some(until) = board.heard_until(here, LivesOn::Business, there) else { continue };
+                if until > board.day { return Err(format!("{} hears of {} what will be on another day", board.towns[here].name, board.towns[there].name)); }
+                if board.has_heard(here, LivesOn::Business, there, board.day + 1) { return Err("somebody has heard of tomorrow".to_string()); }
+                for ware in world.facts().wares.ids() {
+                    let heard = board.ware_heard(here, LivesOn::Business, there, ware);
+                    let Some(price) = heard.price else { continue };
+                    // What was paid on the first day had been paid for years.
+                    if heard.met > until && heard.met > board.hearing.began() { return Err(format!("a price of day {} is told on day {}, when no news from after day {} can be there", heard.met.0, board.day.0, until.0)); }
+                    let Some((_, then)) = paid.iter().find(|p| p.0 == heard.met) else { continue };
+                    let real = then.get(there.index()).and_then(|t| t[ware.index()]).map_or(0.0, |p| p.to_f64());
+                    if (real - price.to_f64()).abs() > 1e-3 * real.max(1e-3) { return Err(format!("{} was sold for {real} on day {}, and {} is told", super::names::ware_name(world.facts(), ware), heard.met.0, price.to_f64())); }
+                    told += 1;
+                    if board.wares[(there, ware)].price != Some(price) { other += 1; }
+                }
+            }
+        }
+    }
+    if told == 0 { return Err("no price was ever told in another town".to_string()); }
+    Ok(format!("{told} prices were told elsewhere, and of those {other} were no longer true"))
 }
 
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.
