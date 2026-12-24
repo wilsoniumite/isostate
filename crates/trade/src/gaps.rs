@@ -199,8 +199,8 @@ fn between(look: &Look, common: &Common, usual: &Habit, good: GoodId, from: Town
     let before = there - laid_out * (1.0 + keeps) - shop;
     let taken = if before > 0.0 { closes(look, before, there, &t, here, &h) } else { 0.0 };
     // Each load has its waybill, and goes when there is some weeks' worth of it.
-    let a_load = (had.min(taken) * (2.0 + look.given(&SAFETY))).max(1e-9);
-    let papers = look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load;
+    let a_load = had.min(taken) * (2.0 + look.given(&SAFETY));
+    let papers = if a_load > 0.0 { look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load } else { 0.0 };
     let left = before - papers;
     Some(Between {
         good, from, to, kind, here, there,

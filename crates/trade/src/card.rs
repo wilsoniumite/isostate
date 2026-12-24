@@ -75,8 +75,10 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
             sells += h.shelves[at].sells as f64;
         }
     }
+    // Also where nobody deals in it: that milk does not keep for the way is why it is dear.
+    let why: Vec<(Thing, Option<Said>)> = trade.why_dear(look, good).into_iter().map(|(town, said)| (Thing::Town(town), Some(said))).collect();
     if houses == 0 {
-        return None;
+        return (!why.is_empty()).then(|| vec![Block::Heading(Word::new("merchant.merchants")), Block::Links { term: Word::new("merchant.why_dear"), to: why }]);
     }
     let (a_month, coin) = trade.flows.of(good);
     let mut blocks = vec![
@@ -94,7 +96,6 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
     if ahead >= 1.0 {
         blocks.push(number("merchant.season", ahead, Unit::Weeks));
     }
-    let why: Vec<(Thing, Option<Said>)> = trade.why_dear(look, good).into_iter().map(|(town, said)| (Thing::Town(town), Some(said))).collect();
     if !why.is_empty() { blocks.push(Block::Links { term: Word::new("merchant.why_dear"), to: why }); }
     Some(blocks)
 }
