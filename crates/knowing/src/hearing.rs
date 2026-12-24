@@ -33,6 +33,9 @@ const LIVES: usize = LIVINGS.len();
 /// a hundred, and they are heard through the ones between.
 const LISTENS_TO: usize = 24;
 
+/// What nobody brings within a year is no news any more: by then that of the next year has come. In days.
+const NO_NEWS: f64 = calendar::DAYS_IN_YEAR as f64;
+
 /// What one town has to do with another.
 #[derive(Clone, Copy, Debug)]
 struct Pair {
@@ -274,7 +277,7 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
             for (there, uses) in read {
                 if days.is_infinite() { if uses >= 0.5 { days = there; } } else if there < days { days = maths::lerp(days, there, uses); }
             }
-            late[l][p.town.index()] = days as f32;
+            if days <= NO_NEWS { late[l][p.town.index()] = days as f32; }
         }
     }
     for (ear, brings) in ears.iter_mut().zip(&brings) {
@@ -303,6 +306,7 @@ fn from_market_to_market(k: &Knowing, look: &Look, t: TownId, late: &[Vec<f32>],
         let mut open = alive.clone();
         while let Some((at, &u)) = open.iter().enumerate().filter(|(_, s)| days[**s].is_finite()).min_by(|a, b| days[*a.1].total_cmp(&days[*b.1]).then(a.1.cmp(b.1))) {
             open.swap_remove(at);
+            if days[u] as f64 > NO_NEWS { days[u] = f32::INFINITY; continue; }
             for s in &open { days[*s] = days[*s].min(days[u] + edge(u, *s)); }
         }
         all.push(days);
