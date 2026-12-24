@@ -130,6 +130,8 @@ pub(crate) struct HomeGood {
     pub serves: Vec<(usize, f64)>,
     /// Which of them it is bought for until prices show better ([`crate::shelf::Offer::main`]).
     pub first: u8,
+    /// It is food, whatever it is bought for, and is used up.
+    pub eaten: bool,
     /// It is that one for good (`bought_for` in the facts).
     pub always: bool,
     /// The most of a want that can come of it, as a share.
@@ -325,6 +327,7 @@ impl Kit {
                 ware: all.ware(Ware::Good(id)),
                 serves,
                 first: first as u8,
+                eaten: eaten && g.lasts_years <= 0.0,
                 always: always.is_some(),
                 at_most: g.at_most,
                 lasts: g.lasts_years,

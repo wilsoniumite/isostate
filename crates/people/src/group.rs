@@ -507,6 +507,10 @@ impl Group {
         let taken: f32 = self.jobs.iter().filter(|j| Some(j.trade) == self.hers && Some(j.trade) != self.kind.trade).map(|j| j.hours).sum();
         (self.able.other * self.able.her_part - taken).clamp(0.0, free)
     }
+    /// Units of food a year that it has less than keeps its people alive, once they feel it.
+    pub fn starves_for(&self, kit: &Kit) -> f64 {
+        kit.food.filter(|_| self.body < 1.0).map_or(0.0, |f| (self.wants[f].least - self.wants[f].had).max(0.0) as f64)
+    }
     /// How much better its people live than they did as children. 1 is as well.
     pub fn better(&self) -> f64 {
         (self.life as f64 / (self.childhood as f64).max(0.1)).max(0.05)

@@ -64,7 +64,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let far = offer.far * out[g.kind.lives as usize] as f64;
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
             // Some weeks of bread and rent are kept back from everything else.
-            let keep = if first { 0.0 } else { (shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS) };
+            let keep = if first || k.eaten && g.starves_for(kit) > 0.0 { 0.0 } else { (shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS) };
             let can = (*left - keep).max(0.0);
             // At a dearer price a household spends more on what it needs, but not without end.
             let plan = take[2] * price;
@@ -129,6 +129,16 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64,
                 (rate * every + if gap > 0.0 { gap * 0.5 } else { gap }).max(0.0)
             };
             take[n] = much * steps.memory;
+        }
+    }
+
+    // The hungry take whatever fills them, and do not ask what it is liked for.
+    let lacks = if k.eaten { g.starves_for(kit) } else { 0.0 };
+    if lacks > 0.0 {
+        let coin = kit.food.filter(|_| g.poor).map(|f| g.wants[f].coin as f64);
+        for (t, price) in take.iter_mut().zip(steps.price) {
+            let a_year = shelf.to_fill(ctx, h, price, lacks, coin);
+            *t += (a_year * every - have).max(0.0) * steps.memory;
         }
     }
 

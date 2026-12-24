@@ -78,6 +78,9 @@ pub(crate) struct Offer {
     pub every: u8,
     /// Which of the wants it serves it is bought for here, by place in `HomeGood::serves`.
     pub main: u8,
+    /// How strongly it pulls at somebody who asks of it only that it fills him, whatever it is bought for
+    /// otherwise: the cube of its pull, as for the cheapest form of a want. Nought for what is no food.
+    pub fills: f64,
 }
 
 /// Of what is bought for one want, how many units of another each unit of it brings.
@@ -366,6 +369,7 @@ impl Shelf {
                 // What it runs on cannot be had here, so it is only a thing to look at.
                 None => o.sure = 0.0,
             }
+            o.fills = self.fills(ctx, h, o.price + o.haul).map_or(0.0, |f| f.1);
         }
         self.offers[h] = o;
     }
@@ -384,6 +388,27 @@ impl Shelf {
 
     fn pull(&self, ctx: &Ctx, want: usize, unit: f64) -> f64 {
         maths::pow(unit.max(1e-9), -ctx.kit.wants[want].swaps)
+    }
+
+    /// Pounds for a unit of food in this good, if it were bought to fill somebody and for nothing else, and how
+    /// strongly it pulls by that ([`Offer::fills`]).
+    fn fills(&self, ctx: &Ctx, h: usize, price: f64) -> Option<(f64, f64)> {
+        let (food, k) = (ctx.kit.food?, &ctx.kit.goods[h]);
+        let much = k.serves.iter().find(|s| s.0 == food).filter(|_| k.lasts <= 0.0)?.1;
+        let unit = self.yearly(ctx, h, price)? / much;
+        Some((unit, cube(self.pull(ctx, food, unit))))
+    }
+
+    /// Measures a year of a good that is bought for something else, at a price, for somebody who has less
+    /// than keeps him alive and lacks so many units of food a year. He does not ask what a thing is
+    /// liked for. Of all that is for sale he takes what fills him for the least coin, for as much as he has for it.
+    pub fn to_fill(&self, ctx: &Ctx, h: usize, price: f64, lacks: f64, coin: Option<f64>) -> f64 {
+        let Some((unit, pull)) = self.fills(ctx, h, price) else { return 0.0 };
+        if Some(self.offers[h].main) == ctx.kit.goods[h].serves.iter().position(|s| Some(s.0) == ctx.kit.food).map(|n| n as u8) { return 0.0; }
+        let others: f64 = self.offers.iter().enumerate().filter(|o| o.0 != h).map(|(_, o)| o.fills * o.sure).sum();
+        let part = (pull / (pull + others).max(f64::MIN_POSITIVE)).min(ctx.kit.goods[h].at_most);
+        let units = coin.map_or(lacks, |c| lacks.min(c / unit.max(1e-12))) * part;
+        units * unit / self.yearly(ctx, h, price).unwrap_or(f64::INFINITY).max(1e-12)
     }
 
     /// A small liking for finished things while they are new in a town (design page 9).
