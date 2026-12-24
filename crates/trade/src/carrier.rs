@@ -295,7 +295,7 @@ impl Carrier {
         if self.always != [0.0; 2] { self.first_yard(look, common, store, out); }
         let needs = self.needs(look, common);
         // What a yard is given on its first day is there tomorrow.
-        if look.day > self.since { self.look_over(look, &needs, store); }
+        if look.day > self.since { self.look_over(look, common, &needs, store); }
         self.hire(look, common, &needs, purse, store, out);
         self.buy(look, common, &needs, purse, store, out);
         self.coaches(look, common, purse, store, out);
@@ -476,7 +476,7 @@ impl Carrier {
             let Some((good, times, usual_each)) = meets.filter_map(|(g, times)| Some((*g, *times, usual(*g)? * times))).min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0))) else { continue };
             // A yard grows by a part of what it lacks each week, so a month's rise in traffic
             // does not empty the wheelwright's shop in one day.
-            let has: f64 = instead.iter().map(|(g, times)| lies(*g) / times).sum();
+            let has: f64 = common.manger.lies(*needed, lies);
             let used = a_day * 7.0;
             // Nobody can lay in current.
             let weeks = if keeps(look, good) { weeks } else { 1.0 };
@@ -491,7 +491,7 @@ impl Carrier {
             // nobody sells would be bid up from week to week, by nobody but the bidders. Nor more than what the other
             // things would come to that do as well and are for sale this week.
             let others = instead.iter().filter(|f| f.0 != good && at_the_stall(f.0).price.is_some()).filter_map(|(g, times)| Some(usual(*g)? * times)).fold(f64::INFINITY, f64::min);
-            let most = self.saves(look, common, *needed).min(others.max(usual_each));
+            let most = self.saves(look, common, *needed).min(others);
             let worth = (usual_each * (1.0 + look.given(&EMPTY_MANGER) * (lacks / target).clamp(0.0, 1.0))).min(most);
             if worth <= 0.0 {
                 continue;
@@ -501,20 +501,25 @@ impl Carrier {
         }
         // Whoever has to look at every penny does not keep horses for a trade that he had last year.
         let short = look.books.coin(purse).to_f64() < self.lays_out(look, common, needs) * look.given(&PURSE_WEEKS);
-        let fed: Vec<GoodId> = needs.goods.iter().filter(|g| g.2 <= 0.0).flat_map(|g| common.manger.instead(g.0)).map(|f| f.0).collect();
         for (good, amount) in &look.books.store(store).goods {
-            if fed.contains(good) || Some(*good) == common.journeys || !amount.is_some() {
-                continue;
-            }
-            let stands = needs.goods.iter().find(|g| g.0 == *good).map_or(0.0, |g| g.2 + g.1 * 7.0);
-            if stands > 0.0 && !(short && amount.to_f64() > stands * look.given(&LAYS_OFF)) { continue; }
-            let over = Amount::from_f64(amount.to_f64() - stands);
+            if Some(*good) == common.journeys || !amount.is_some() { continue; }
+            // Of what he has work for he lets go only what is over, feed never.
+            let need = needs.goods.iter().find_map(|g| Some((g, common.manger.instead(g.0).into_iter().find(|f| f.0 == *good)?.1)));
+            let over = match need {
+                None => *amount,
+                Some((n, _)) if n.2 <= 0.0 => continue,
+                Some((n, times)) => {
+                    let (stands, has) = (n.2 + n.1 * 7.0, common.manger.lies(n.0, lies));
+                    if !short || has <= stands * look.given(&LAYS_OFF) { continue; }
+                    Amount::from_f64((has - stands) * times).min(*amount)
+                }
+            };
             let ware = look.facts.ware(Ware::Good(*good));
             if !look.meets(self.town, ware) || !over.is_some() {
                 continue;
             }
             let l = line(look, self.town, ware);
-            if let Some(p) = l.price.or(l.turned_away.filter(|_| stands > 0.0)) {
+            if let Some(p) = l.price.or(l.turned_away.filter(|_| need.is_some())) {
                 // Half worn, at half the price.
                 out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: over, least: p.times(0.5), each: None, what: None });
             }
@@ -662,7 +667,7 @@ impl Carrier {
 
         // What it lays out in a week, and the vehicles it still wants, stay in the purse.
         let a_week = self.lays_out(look, common, needs);
-        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| price_of(look, self.town, *good).unwrap_or(0.0) * (stands - look.books.has(store, *good).to_f64()).max(0.0)).sum();
+        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.costs(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
         let keeps = a_week * look.given(&PURSE_WEEKS) + lacking;
         if look.turn(self.key, 30, "shares") {
             let over = (look.books.coin(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
@@ -686,8 +691,8 @@ impl Carrier {
     }
 
     /// Looks over the yard: which part of the horses and vehicles for each way stands there.
-    fn look_over(&mut self, look: &Look, needs: &Needs, store: StoreId) {
-        let stands = |good: GoodId| needs.goods.iter().find(|g| g.0 == good && g.2 > 0.0).map(|g| look.books.has(store, good).to_f64() / g.2);
+    fn look_over(&mut self, look: &Look, common: &Common, needs: &Needs, store: StoreId) {
+        let stands = |good: GoodId| needs.goods.iter().find(|g| g.0 == good && g.2 > 0.0).map(|g| common.manger.lies(good, |g| look.books.has(store, g).to_f64()) / g.2);
         for k in 0..self.work.len() {
             let part = match self.sends(look, k, false) {
                 Some(c) => c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(stands).fold(f64::INFINITY, f64::min),
@@ -698,6 +703,13 @@ impl Carrier {
             self.work[k].sound = part.min(1.0) as f32;
             self.work[k].could_h = if part.is_finite() { (part * usual).min(1e9) as f32 } else { 0.0 };
         }
+    }
+
+    /// What is scarcest in the yard for one kind of way.
+    pub fn lacks(&self, look: &Look, common: &Common, kind: usize) -> Option<GoodId> {
+        let (needs, store, c) = (self.needs(look, common), self.store?, self.sends(look, kind, false)?);
+        let part = |g: GoodId| needs.goods.iter().find(|n| n.0 == g && n.2 > 0.0).map(|n| common.manger.lies(g, |g| look.books.has(store, g).to_f64()) / n.2);
+        c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(|g| Some((g, part(g)?))).filter(|g| g.1 < 1.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|g| g.0)
     }
 
     /// Hours of hands a day that it has, and that its work wants.

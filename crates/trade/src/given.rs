@@ -105,6 +105,8 @@ base::givens! { pub GIVENS:
     JOB_DAYS = 120.0, "days", Chosen, "a guess: a season";
     /// Tonnes of hay that do as much for a horse as one of oats.
     HAY_FOR_OATS = 2.0, "ratio", Unchecked, "from memory of feeding tables: a pound of oats is worth two of hay";
+    /// Oxen, buffaloes or steers broken to the yoke that do the work of one horse before a cart.
+    OXEN_FOR_HORSE = 2.0, "count", Unchecked, "from memory: an ox draws nearly as much at two thirds of the pace and for fewer hours";
     /// Corn is what bears less than so much on a hectare, and spoils more slowly than this.
     WATERY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots, as in fields";
     KEEPS_AS_FEED = 0.02, "a day", Chosen, "half gone in five weeks, as in fields";

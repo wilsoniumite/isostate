@@ -110,6 +110,8 @@ pub struct Yard {
     /// Which part of the vehicles and beasts it needs stands in the yard, and of the feed.
     pub sound: f64,
     pub fed: f64,
+    /// Whatever it has least of.
+    pub lacks: Option<GoodId>,
     /// Hours of hands a day that are hired and that it would have, and coin in the purse.
     pub hired: f64,
     pub wants: f64,
@@ -125,7 +127,7 @@ impl Trade {
             let coin = c.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
             for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.5) {
                 let asks = c.fares.get(k).map_or(0.0, |f| f.rate.tonne_km);
-                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, hired, wants, coin });
+                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin });
             }
         }
         out

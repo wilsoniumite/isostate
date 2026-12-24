@@ -236,10 +236,12 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
     let far: Vec<String> = sum.apart.iter().map(|(g, a)| format!("{} {:.2} ({:.1}, at most {:.1})", facts.goods[*g].name, a.2 / a.0, a.1 / a.0, a.3)).collect();
     if !far.is_empty() { println!("  how far prices lie apart, spread of their logarithm (dearest over cheapest):\n    {}", far.join("\n    ")); }
 
-    println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>5} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7}", "town", "way", "t km/day", "GBP/t km", "times", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin");
+    println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>5} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7}  lacks today", "town", "way", "t km/day", "GBP/t km", "times", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin");
+    let today = world.yards();
     for ((town, way), y) in &sum.yards {
+        let lacks = today.iter().find(|t| (t.town, t.way) == (*town, *way)).and_then(|t| t.lacks).map_or("", |g| facts.goods[g].name.as_str());
         let m = |n: usize| y[n] / y[0];
-        println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
+        println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}  {lacks}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
     }
 
     let mut now: Vec<Between> = world.gaps(asked.least).into_iter().filter(|b| asked.good.is_empty() || asked.good.contains(&b.good)).filter(|b| !matches!(b.kind, PriceKind::NotHere | PriceKind::NotThere)).collect();
