@@ -35,6 +35,8 @@ base::givens! { pub GIVENS:
     /// Of what a bank owns, the most that it lends to one and the same borrower. More than one country
     /// bank fell with one good customer.
     ONE_NAME = 0.25, "share", Unchecked, "from memory: the Basel rule on large exposures, a quarter of a bank's own capital; the American act of 1864 had a tenth. comparison/reading/banks.md: Bristol Old Bank lost 0.79 in a hundred a year, and 0.49 without one bad firm (Gent, pp. 233-234)";
+    /// What a bank asks more for a loan in another town, where it sends somebody with coin for a part of a large plan.
+    RIDES_THERE = 0.005, "a year", Chosen, "a guess: some days on horseback for a loan of some hundreds, and nobody of its own to look at the walls";
     /// How many years of its own books a banker goes by.
     LEARNS_YEARS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year";
 

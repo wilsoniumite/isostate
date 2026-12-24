@@ -108,6 +108,8 @@ impl Bank {
         self.lost_there += lost.to_f64();
         self.stakes.retain(|s| stakes.contains(&s.0));
         now.to_banks += self.stakes.iter().map(|s| s.1).sum::<Coin>();
+        // What somebody of its own has with him in another town is as ready as what lies at the bank there.
+        now.to_banks += self.away(look, me);
 
         for id in look.books.owes(who) {
             let deal = look.books.deal(id);

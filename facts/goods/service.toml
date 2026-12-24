@@ -401,8 +401,9 @@ heat_mj = 120
 heat_c = 60
 plant = "school"
 runs_a_year = 1600
+instead = { books_newspapers = { hours = { being_there = 1 } }, paper = { hours = { being_there = 0.2 } } }
 mark = "unchecked"
-source = "from memory: a teacher to forty, with what is read and marked at home"
+source = "from memory: a teacher to forty, with what is read and marked at home. Without a book for each child they say by heart what the teacher reads out and write on slates; how much longer that takes is a guess"
 
 [[recipe]]
 key = "schooling.with_a_model"
