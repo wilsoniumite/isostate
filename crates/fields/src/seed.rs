@@ -11,13 +11,15 @@
 //! * It is **lent**. A family that has none has it of the great farm, where there is any over, and
 //!   gives it back at the threshing with something on top.
 //! * It is **eaten**, by those who have been hungry for a month ([`eaten`]).
-//! * There is too little of it. Then every field gets its part and the rest lies bare ([`rations`]),
-//!   and whoever ate his seed has so much less of what is reaped.
+//! * There is too little of it. Then every field gets its part ([`rations`]), the rest is sown with
+//!   something else of which there is seed ([`sow_others`]) or lies bare, and whoever ate his seed has
+//!   so much less of what is reaped.
 //!
 //! That is how one bad year can breed the next, on small farms first and where a field gives few
 //! grains for one. Seed that weighs next to nothing holds nobody up: a pedlar brings it.
 
 use crate::given::*;
+use crate::Fields;
 use crate::grow::Side;
 use crate::held::Small;
 use crate::lay::*;
@@ -184,10 +186,45 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
     tell(look, lay, town, tf, fields, bare, out);
 }
 
+/// Once a week, a tract a day of it: whoever is about to sow and has not got the seed for all of a field
+/// sows something else there of which he has. Without oats he sows barley, and without wheat in autumn
+/// more of both in spring. Only what no other crop of his can take lies bare.
+pub(crate) fn sow_others(f: &mut Fields, look: &Look) {
+    let opens = look.given(&SOW_DAYS) as i32 * 2 / 3;
+    let today = look.day.of_year();
+    let Fields { farms, slots, towns, town_of, lay, .. } = f;
+    for i in (look.day.of_week() as usize..farms.len()).step_by(7) {
+        let Some(tf) = towns.get(town_of[i] as usize).filter(|t| t.alive) else { continue };
+        let farm = &mut farms[i];
+        let has = |c: u16| {
+            let [great, own] = [tf.seeded.get(c as usize), tf.small.seeded.get(c as usize)].map(|x| x.copied().unwrap_or(1.0));
+            great + (own - great) * farm.own
+        };
+        // How long until the ground is opened for it. None if it stands already, or was sown.
+        let waits = |c: u16| slots[i][..FIELDS_KEPT].iter().find(|s| s.crop == c && s.stage == Stage::Bare).map(|s| (s.sow as i32 - opens - today).rem_euclid(DAYS));
+        let mut plan = farm.plan;
+        let mut free = 0.0;
+        for p in plan.iter_mut().filter(|p| p.0 != NONE && p.1 > 0.0) {
+            if !waits(p.0).is_some_and(|d| d < 10) || lay.crops[p.0 as usize].seed.1 <= 0.0 { continue; }
+            let lacks = p.1 * (1.0 - has(p.0));
+            if lacks < 0.01 { continue; }
+            (p.1, free) = (p.1 - lacks, free + lacks);
+        }
+        if free <= 0.0 { continue; }
+        let takes = |p: &(u16, f32)| p.0 != NONE && p.1 > 0.0 && waits(p.0).is_some_and(|d| d < 200) && has(p.0) > 0.99;
+        let all: f32 = plan.iter().filter(|p| takes(p)).map(|p| p.1).sum();
+        if all <= 0.0 { continue; }
+        for p in plan.iter_mut() { if takes(p) { p.1 += free * p.1 / all; } }
+        farm.plan = plan;
+    }
+}
+
 /// So many fields without seed, when they should be sown, that a town talks of it. Not twice in a year.
 fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, bare: f32, out: &mut Tray) {
     let share = bare / fields.max(1.0);
-    if fields < 100.0 || share < look.given(&SEED_TOLD) as f32 || look.day - tf.told_seed < 300 { return; }
+    // In its first week nobody has looked into the barn yet.
+    let settled = tf.began.is_some_and(|b| look.day - b > 7);
+    if !settled || fields < 100.0 || share < look.given(&SEED_TOLD) as f32 || look.day - tf.told_seed < 300 { return; }
     tf.told_seed = look.day;
     let eaten = tf.small.eaten - std::mem::replace(&mut tf.small.eaten_told, tf.small.eaten);
     // Told with the reason that weighs most, in food: a year that gave little, or those who could not

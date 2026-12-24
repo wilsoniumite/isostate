@@ -330,6 +330,7 @@ impl Part for Fields {
         let sums = grow::day(self, look);
         town::barns(self, look, sums, tray);
         ground::turns(self, look, tray);
+        seed::sow_others(self, look);
         ground::fields_round(self, look);
         week::rounds(self, look, tray);
         taking::count(self, look);
