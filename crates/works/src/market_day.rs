@@ -155,6 +155,8 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     // Of all who came to this town for it, the part that went home without.
     let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
     let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + mind.margin.max(0.0) * adds_alone(w, s, look));
+    // Measures that its plants could make in a week.
+    let could: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let shelf = &mut w.shelves[s];
     // Dearer wool is passed on, and cheaper wool too, as far as he goes by what things cost him.
     if shelf.made && fair > 0.0 {
@@ -170,6 +172,10 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
         // a week's bad trade; but when wheat has fallen to a third, a miller who only took off
         // pennies would sit on dear flour for half a year, his mill standing still.
         let over = if has + likes > 0.0 { ((has - likes) / (has + likes)).max(0.0) } else { 0.0 };
+        // And he need not look at his shelf for that: an oil mill that stands idle four days in the week, at twenty pounds
+        // for what costs it nine, has oil to sell as well. It makes no more than it sells, so its shelf never says so.
+        let idle = if could > 0.0 && !gone { (1.0 - usual / could).clamp(0.0, 1.0) } else { 0.0 };
+        let over = f64::max(over, idle);
         if !raw && fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.made.cost * over)); }
         shelf.ask = if raw {
             let worth = mind.expects(&line.seen(), None).unwrap_or(shelf.ask);

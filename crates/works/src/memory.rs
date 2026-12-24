@@ -439,6 +439,14 @@ pub fn lost_in_a_week(good: &Good) -> f64 {
 // ---------------------------------------------------------------- asking a works about itself
 
 impl Line {
+    /// What it began in the weeks before the first morning and is not ready yet: hides in the pits, beer in the cellar, hams in the
+    /// smoke. Without them a country that has tanned for ages had no leather for a year, and no bacon until the middle of
+    /// February.
+    pub fn lies_in(&mut self, facts: &Catalogue, today: Day) {
+        let days = facts.recipes[self.recipe].days as i32;
+        if days < 7 || self.wished <= 0.0 { return; }
+        self.ripening = (0..days).step_by(7).map(|ago| (today + days - ago, self.wished)).rev().collect();
+    }
     /// `lasts` is the life of each part of the build in years ([`crate::mend::lasts_of`]).
     pub fn new(recipe: RecipeId, build: BuildId, size: f64, count: u32, year: i32, paid: f64, skill: f64, lasts: Vec<f32>) -> Line {
         Line {
