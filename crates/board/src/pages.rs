@@ -71,6 +71,10 @@ pub struct Board {
     /// Hands on the farms who have a part of their wage in corn, by [`DealId`]: pounds an hour that
     /// come on top of what the promise says.
     pub board_wages: Vec<(DealId, f32)>,
+    /// By town, pounds for the work without which a measure of what comes off the land would not be at
+    /// the market: the flail, the pail, the knife and the cart. Nobody sells it for less: he leaves it
+    /// in the rick, or feeds it. By `fields`, sorted by good.
+    pub brought_for: Table<TownId, Vec<(GoodId, f32)>>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
@@ -571,6 +575,14 @@ pub struct HoldLine {
     /// million kilocalories that lie in its ricks and are not threshed yet.
     pub reaps: u16,
     pub due: f32,
+}
+
+impl Board {
+    /// What a measure of something off the land has to fetch in a town before anybody brings it.
+    pub fn least(&self, town: TownId, good: GoodId) -> f64 {
+        let list = self.brought_for.get(town).map_or(&[][..], |l| l);
+        list.binary_search_by_key(&good, |x| x.0).map_or(0.0, |n| list[n].1 as f64)
+    }
 }
 
 impl HoldLine {

@@ -15,8 +15,7 @@ pub(crate) fn staples(all: &Catalogue, year: &Harvest) -> Vec<(CropId, f64)> {
         .iter()
         .filter(|(id, _)| year.crops[*id].is_some())
         .filter_map(|(id, c)| {
-            let each: f64 = c.gives.iter().filter(|g| keeps(g.0)).map(|g| food[g.0.index()] * g.1).sum();
-            let ha = each * (c.yields_t_ha * year.crops[id].unwrap_or(0.0) - c.seed).max(0.0);
+            let ha: f64 = c.leaves(c.yields_t_ha * year.crops[id].unwrap_or(0.0)).iter().filter(|g| keeps(g.0)).map(|g| food[g.0.index()] * g.1).sum();
             (ha > 0.0).then_some((id, ha))
         })
         .collect()
