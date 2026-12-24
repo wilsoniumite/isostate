@@ -49,12 +49,13 @@ tests), then `git merge --ff-only merge-1` in the main folder.
 
 In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, merchants who close a gap, and a roof of one's own. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 18:50 |
+| Piece | Copy | Branch | State at 20:30 |
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-the-country` | `piece/feeds-the-country` | builder, from 18:50, on main and `0b022cb4`. Why they starve is known: `.claude/reports/why_they_starve.md` |
 | carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
 | less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | builder, from 18:15; its commits may come in one by one |
 | laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
+| why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators to 00:15, a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
 | who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
 | one rule for what is kept | `.../copies/one-store` | `piece/one-store` | builder, on top of `piece/learned-losses` and the mended dinner |
 | whoever loses learns, and the home of judgements | `.../copies/learned-losses` | `piece/learned-losses` | builder |
@@ -68,8 +69,8 @@ its notes are `packing/notes-0.12.1.md`, and the page What's new has its lines.
 GitHub builds all three packs since 24 December (`gh workflow run pack.yml`, about twenty minutes; the archives hang on the run for two
 weeks). Nobody has started the Mac or the Linux one: try Linux in the Ubuntu of this computer (WSL) before the next release, and offer the Mac one
 only when somebody has opened it on a real Mac. The Linux archive is four times the size of the Windows one; look why.
-Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four minutes): 0.12.0 passed
-every smoke test and starved a country of 1900, since the test lives a month.
+Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four to eight minutes), and do the same before a merge
+that touches the first day or a purse: 0.12.0 passed every smoke test and starved a country of 1900, and `own_roof` passed them and emptied the countries of 1990.
 
 **The order** (changed on 24 December in the afternoon). Stella: hunger and merchants "after those are like properly investigated and built
 and in"; what is under way may go on, so long as the systems she talked about are not held back: "those kind of should take priority, really."
