@@ -6,14 +6,10 @@ use board::{CostParts, WareLine, Who};
 use books::Why;
 use facts::Ware;
 
-/// The price at the last market, if anything was sold there.
-fn costs_now(l: &WareLine) -> Option<Price> { l.price.and(l.told.or(l.price)) }
-
 pub(super) const LIST: &[Measure] = &[
-    // What it costs here, now, to buy one. A crumb that went at a mad price counts for a crumb (`WareLine::told`),
-    // and where nobody bought any at the last market there is no price.
+    // What it costs here, now, to buy one.
     Measure::new("price", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("sold"), |s, put| {
-        wares(s, |t, w, l| if let Some(p) = costs_now(l) { put(At::TownWare(t, w), p.to_f64() as f32); });
+        wares(s, |t, w, l| if let Some(p) = l.price { put(At::TownWare(t, w), p.to_f64() as f32); });
     }),
     // What it would cost to make here by the cheapest way known here.
     Measure::new("cost", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("made"), |s, put| {
@@ -37,7 +33,7 @@ pub(super) const LIST: &[Measure] = &[
     // How far the price lies above what making it costs.
     Measure::new("price_over_cost", Unit::Share, TownWares, Sides, Mean, Mean, |s, put| {
         costs(s, |t, w, l| {
-            let price = costs_now(&s.board.wares[(t, w)]).map(|p| p.to_f64() as f32);
+            let price = s.board.wares[(t, w)].price.map(|p| p.to_f64() as f32);
             if let Some(v) = over(price, l.cost.map(|c| c.to_f64() as f32)) { put(At::TownWare(t, w), v); }
         });
     })
@@ -144,7 +140,7 @@ fn amounts(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
 }
 
 fn worth(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
-    wares(s, |t, w, l| if let Some(v) = times(a_year(of(l)), costs_now(l).map(|p| p.to_f64() as f32)) { put(At::TownWare(t, w), v); });
+    wares(s, |t, w, l| if let Some(v) = times(a_year(of(l)), l.price.map(|p| p.to_f64() as f32)) { put(At::TownWare(t, w), v); });
 }
 
 fn workers(s: &Sight, put: Put) {
