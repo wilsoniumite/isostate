@@ -435,6 +435,8 @@ fn as_if(sight: &Arc<Sight>, to: &str) -> Result<Arc<Sight>, String> {
         for l in board.afield.rows_mut() { for w in l.crops.iter_mut().flat_map(|s| s.work.iter_mut().flatten()) { turned(w); } }
     }
     let day = Day::of(year, sight.day.month(), sight.day.date().day);
+    // The board has to be that day's, or the fields would be drawn as a usual year has them.
+    board.day = day;
     Ok(Arc::new(Sight { day, board: Arc::new(board), ..(**sight).clone() }))
 }
 
