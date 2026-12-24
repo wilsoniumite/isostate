@@ -323,6 +323,8 @@ impl Country {
             let mut when = [[0.0f64; 12]; JOBS];
             let month = |day: i32| (day.rem_euclid(DAYS) * 12 / DAYS) as usize;
             let mut lies = LiesYear { plough: g[PLOUGH] as f64, sown: v.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.1 * g[PLOUGH]) as f64).sum(), meadow: g[MEADOW] as f64, grass: (g[PASTURE] + g[COMMON]) as f64, trees: g[ORCHARD] as f64, ..LiesYear::default() };
+            // A family with a few strips takes longer over each of them.
+            let longer = 1.0 + v.would as f64 * look.given(&SMALL_HOURS);
             let sown = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, (share * g[PLOUGH]) as f64, 1.0 - again * *share as f64));
             let grass = v.hay.map(|c| (c, g[MEADOW] as f64, 1.0));
             let trees = v.trees.map(|c| (c, g[ORCHARD] as f64, 1.0));
@@ -332,8 +334,11 @@ impl Country {
                 for (k, n) in crop.leaves(tonnes, ha) { gives[k as usize] += n; }
                 let (_, [sow, reap]) = lay.crop_at(i, c as usize);
                 let (sow, reap, grows) = (sow as i32, reap as i32, (days_between(sow, reap) / 30).max(1));
+                // A heavy crop takes longer to bring in than a thin one, and to thresh, as in the weeks of life.
+                let full = if ha > 0.0 { tonnes / ha / (crop.yields as f64).max(1e-6) } else { 0.0 };
                 for job in 0..JOBS {
-                    let hours = crop.hours[job] as f64 * ha;
+                    let heavy = match job { THRESHING => full, tools::REAPING | tools::LIFTING | tools::PICKING | tools::HAYING => 0.4 + 0.6 * full, _ => 1.0 };
+                    let hours = crop.hours[job] as f64 * ha * heavy * longer;
                     jobs[job] += hours;
                     match job {
                         // Ground is opened in the months before its sowing, as in the weeks of the year.
@@ -348,7 +353,7 @@ impl Country {
             // Marl for the sour fields.
             jobs[tools::OTHER] += v.marl_hours as f64;
             // And what rests is ploughed against its weeds while they grow.
-            let stirs = look.given(&FALLOW_HOURS) * g[PLOUGH] as f64 * (1.0 - v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64).sum::<f64>()).max(0.0);
+            let stirs = look.given(&FALLOW_HOURS) * longer * g[PLOUGH] as f64 * (1.0 - v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64).sum::<f64>()).max(0.0);
             jobs[PLOUGHING] += stirs;
             let warm: Vec<usize> = (0..12).filter(|m| lay.warmth[i][*m] >= crate::grow::STIRS_C).collect();
             for m in &warm { when[PLOUGHING][*m] += stirs / warm.len() as f64; }

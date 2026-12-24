@@ -56,6 +56,8 @@ pub struct Small {
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
     pub got: [f32; JOBS],
+    /// Hours of the threshing among them that cannot wait ([`TownFarm::bread`]).
+    pub bread: f32,
     /// Hours that all of them give to it on a working day, and hours of hands that the last days
     /// have asked for, on the fields and with the beasts. A family looks at the field in the
     /// morning and not at a plan of the month.
@@ -231,6 +233,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let bin = d.corn * until as f32;
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
+    s.bread = 0.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         s.ricks[c] += d.reaped[c];
         if s.ricks[c] <= 0.0 { continue; }
@@ -238,6 +241,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         let done = if hours_t > 0.0 {
             let pace = (s.ricks[c] / thresh_days + 0.01f32.min(s.ricks[c])).min(s.ricks[c]);
             work(&mut s, THRESHING, pace * hours_t * more, 1.0);
+            s.bread += s.ricks[c] / crate::town::until_new(&tf.comes, crop.gives[0].0, look.day) * hours_t * more;
             pace * s.got[THRESHING]
         } else {
             s.ricks[c]
