@@ -55,6 +55,9 @@ pub(crate) struct House {
     pub owed: f32,
     /// Pounds that it would still borrow, by its last reckoning.
     pub borrows: f32,
+    /// What a pound has to bring before he lays it out, beside his usual margin. Nought while there is coin for
+    /// everything he has a use for.
+    pub pinch: f32,
     /// What it had when it last counted, and what it has paid out since; a year's gain,
     /// gliding.
     pub worth: f32,
@@ -98,6 +101,8 @@ pub(crate) struct Shelf {
     /// Sold in a week here, gliding; and since the last market day.
     pub sells: f32,
     pub sold: f32,
+    /// How much he put out at his price on the last market day.
+    pub put: f32,
     /// What a sack is thought to fetch here, by the last market day.
     pub worth: f32,
     /// The price that is written on the door, for what has one (`market::Habit::tag`).
@@ -129,6 +134,8 @@ pub(crate) struct Trip {
     pub good: GoodId,
     pub from: u8,
     pub to: u8,
+    /// The town whose carriers have it.
+    pub by: TownId,
     pub amount: Amount,
     pub coin: Coin,
     pub comes: Day,
@@ -146,9 +153,11 @@ pub(crate) struct Out {
 }
 
 pub(crate) enum Event {
-    /// Handed to the carriers of a town.
-    Sent { from: TownId, to: TownId, good: GoodId, tonnes: f64 },
+    /// Handed to the carriers of one of the two towns.
+    Sent { from: TownId, to: TownId, by: TownId, good: GoodId, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
+    /// A merchant means to buy so much there today, at the price of last week.
+    Bids { town: TownId, good: GoodId, much: f64 },
     Shelf { town: TownId, good: GoodId, by: i32 },
     /// Somebody would set up for themselves, with one desk or one family of goods.
     Part { parent: MerchantId, desk: u8, family: Option<u8> },
@@ -185,6 +194,7 @@ impl Shelf {
             buys: false,
             sells: 0.0,
             sold: 0.0,
+            put: 0.0,
             worth: 0.0,
             tag: Price(0),
             want: 0.0,
@@ -223,6 +233,7 @@ impl House {
             owes: 0.0,
             owed: 0.0,
             borrows: 0.0,
+            pinch: 0.0,
             worth: 0.0,
             paid_out: 0.0,
             gains: 0.0,

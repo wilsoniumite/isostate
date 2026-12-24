@@ -40,6 +40,13 @@ fn spells(look: &Look, districts: usize) -> Vec<f64> {
 pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let links = look.ways.links.rows();
     let reaches = look.land.reaches.rows();
+    // The tract over a water may have been split. Its halves are what a game finds that is opened again, so it is
+    // looked for anew.
+    if f.lay.skies_among != f.farms.len() {
+        (f.lay.skies_among, f.lay.waters_to) = (f.farms.len(), 0);
+        f.lay.river_sky.clear();
+        f.lay.boats_on.clear();
+    }
     if f.lay.river_sky.len() != reaches.len() {
         f.lay.river_sky = reaches.par_iter().map(|r| tract_over(look, &f.lay, &r.line.0).unwrap_or(u32::MAX)).collect();
     }

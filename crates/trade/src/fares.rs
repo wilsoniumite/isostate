@@ -206,7 +206,7 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         (pounds * times, hands * times)
     };
     with(&Sees {
-        price: &|g| cost::to_have(look, town, g).filter(|p| *p > 0.0),
+        price: &|g| common.manger.costs(g, |g| cost::to_have(look, town, g).filter(|p| *p > 0.0)),
         wage: &|t| wage(look, common, town, Some(t)),
         knows: &|i| town.index() < look.board.known.rows() && look.board.knows(town, i),
         may: &|spares| cost::may_spare(look, town, spares),

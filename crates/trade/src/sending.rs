@@ -8,6 +8,15 @@ use board::Look;
 use books::{BookAct, Why};
 
 impl House {
+    /// How much of what lies at a desk is to go to a shelf that lacks it: one consignment, or all that is missing if that is
+    /// less. What is needed here stays, unless a sack is worth more there. Nought if it is not worth a cart yet.
+    pub(crate) fn consignment(&self, at: usize, p: &crate::sack::Pull, have: f64) -> f64 {
+        let here = &self.shelves[at];
+        let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
+        let amount = p.lacks.min(have - kept);
+        if amount < 0.25 * p.lot.min(p.lacks) { 0.0 } else { amount.max(0.0) }
+    }
+
     /// Sends one good from one desk to the others that lack it, the best place first. What
     /// is needed here stays, unless a sack is worth more there than here.
     pub fn send_on(&mut self, at: usize, look: &Look, common: &Common, out: &mut Out) {
@@ -22,8 +31,6 @@ impl House {
         if have <= 0.0 {
             return;
         }
-        // Without anybody to carry it nothing leaves.
-        let Some(hauler) = common.hauler(from) else { return };
         let mut coin = look.books.coin(purse).to_f64();
         for p in self.pulls(at, look, common) {
             let to = self.desks[p.desk as usize].town;
@@ -32,12 +39,12 @@ impl House {
             // A carrier takes no load for which he has neither cart nor boat for weeks. It stays
             // where it is and can still be sold; under seal it would be neither here nor there.
             if way.waits > look.given(&crate::given::CLEARS_DAYS) { continue; }
-            let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
-            // One consignment, or all that is missing if that is less.
-            let mut amount = p.lacks.min(have - kept);
-            if amount < 0.25 * p.lot.min(p.lacks) || amount <= 0.0 {
-                continue;
-            }
+            // Without anybody to carry it nothing leaves.
+            let Some(hauler) = common.hauler(way.by) else { continue };
+            let mut amount = self.consignment(at, &p, have);
+            if amount <= 0.0 { continue; }
+            // And no more than he has carts for.
+            amount = amount.min(way.room);
             let mut freight = way.pounds * amount;
             if freight > coin {
                 // The carter is paid before the cart leaves.
@@ -57,6 +64,7 @@ impl House {
                 good: here.good,
                 from: here.desk,
                 to: p.desk,
+                by: way.by,
                 amount: load,
                 coin: Coin::from_f64(landed * amount),
                 // It leaves tomorrow.
@@ -85,7 +93,7 @@ impl House {
             self.desks[p.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;
             self.desks[here.desk as usize].due[2] += look.given(&crate::given::LETTERS) as f32;
             out.events.push(Event::Road { town: to, good: here.good, by: amount });
-            out.events.push(Event::Sent { from, to, good: here.good, tonnes: amount * common.load_t[here.good] as f64 });
+            out.events.push(Event::Sent { from, to, by: way.by, good: here.good, tonnes: amount * common.load_t[here.good] as f64 });
         }
     }
 }

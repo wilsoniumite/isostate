@@ -11,11 +11,14 @@ use crate::inks;
 use crate::parts::*;
 use crate::tool;
 use base::*;
-use board::Thing;
+use board::{Block, Thing};
 use facts::Catalogue;
 use std::collections::{BTreeMap, BTreeSet};
 use ui::{El, LinkKind, TextLook};
 use views::Fold;
+
+/// What merchants say of the price in each town.
+const WHY_DEAR: &str = "merchant.why_dear";
 
 /// Who makes a good, who takes it, and by which ways, in the region or one town.
 pub(crate) struct OfGood {
@@ -118,6 +121,16 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     let was = c.ago(c.good_figure(figures::PRICE, good, town), 10);
     let made = c.good_figure(figures::MADE, good, town);
     out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, c.unit_of(figures::PRICE, good)), since(c, o.price, was)])));
+    // Why it is no cheaper here. What the other towns say of it stands further down.
+    let mut said = c.run.player.card(Thing::Good(good)).map(|card| (*card).clone());
+    if let (Some(t), Some(card)) = (town, &mut said) {
+        for b in &mut card.blocks {
+            let Block::Links { term: w, to } = b else { continue };
+            if &*w.0 != WHY_DEAR { continue; }
+            if let Some(why) = to.iter().find(|x| x.0 == Thing::Town(t)).and_then(|x| x.1.clone()) { out.push(small(c.say(&why))); }
+            to.retain(|x| x.0 != Thing::Town(t));
+        }
+    }
     out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, since(c, Some(o.made), c.ago(made, 10))])));
     out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.num(o.used, c.unit_of(figures::MADE, good)), look: TextLook::Number }));
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();
@@ -137,7 +150,7 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     out.push(taken_apart(c, good, town, &o));
     out.push(recipes(c, good, town, &o));
     out.push(steps(c, good, &o));
-    if let Some(card) = c.run.player.card(Thing::Good(good)) { out.push(cards::blocks(c, &card)); }
+    if let Some(card) = said { out.push(cards::blocks(c, &card)); }
     out.push(cards::story(c, Thing::Good(good), 8));
     column(8.0, out)
 }

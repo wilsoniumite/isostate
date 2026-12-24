@@ -17,7 +17,7 @@
 //! |---|---|
 //! | How likely am I to lose this? [`expects_to_lose`], [`Lived::loses`] | banks (`till`), neighbours who lend (`lends`), buyers of shares (`stakes`), founders (`works::found`), whoever sells on trust (`cost::trust`), whoever believes a bill (`building::unforeseen`) |
 //! | What do I ask for a year without my coin? [`asks`] | whoever lends, joins or founds |
-//! | What would those give who go without? [`would_pay`] | founders, benches |
+//! | What would those give who go without? [`would_pay`] | founders, benches, merchants |
 //!
 //! # When something belongs here
 //!

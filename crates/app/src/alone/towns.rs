@@ -77,6 +77,7 @@ fn count(world: &World, all: bool) {
     let d = world.today().date();
     println!("{}-{:02}-{:02}: {} towns, {} posts, {} villages; {:.0} people, {:.0}% of them in towns", d.year, d.month.0 + 1, d.day, of(Market::Town).count(), of(Market::Post).count(), tally.towns.iter().map(|t| t.villages).sum::<u32>(), people, 100.0 * in_towns / people.max(1.0) + 0.0);
     println!("  to market: {:.1} km with the bends of a road, {:.1} km by the ways there are", mean(&|t| Some(t.way_km)), mean(&|t| t.road_km));
+    who_goes_further(world);
     let km2: f64 = tally.towns.iter().map(|t| t.km2).sum();
     let country_of = |what: Market| {
         let (n, km2, people) = of(what).fold((0.0f64, 0.0, 0.0), |s, t| (s.0 + 1.0, s.1 + t.km2, s.2 + (t.people + t.country) as f64));
@@ -113,6 +114,25 @@ fn count(world: &World, all: bool) {
         println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), format!("{:>5.0} {:>6}  {}", t.keepers, t.dealers, fate(t)));
     }
     seldom(world);
+}
+
+/// Who sells elsewhere than in the market to which a tonne goes for least, and whether that is further off for him. What
+/// goes by ship may go cheapest to a town that is not the nearest.
+fn who_goes_further(world: &World) {
+    let board = world.board();
+    let (mut all, mut cheapest_km, mut other, mut further, mut more_km) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (id, l) in board.tracts.iter() {
+        let (Some(market), Some(r)) = (l.market, board.reach.get(id)) else { continue };
+        let Some((near, _)) = r.near else { continue };
+        let heads = board.live.get(id).map_or(0.0, |l| (l[0] + l[1]) as f64);
+        if heads <= 0.0 { continue; }
+        (all, cheapest_km) = (all + heads, cheapest_km + heads * r.km as f64);
+        if market == near { continue; }
+        other += heads;
+        if r.next.is_some_and(|n| n.0 == market) && r.next_km > r.km { (further, more_km) = (further + heads, more_km + heads * (r.next_km - r.km) as f64); }
+    }
+    if all <= 0.0 { return; }
+    println!("  the market to which a tonne goes cheapest is {:.1} km away; {:.0} in 100 sell in another, and {:.0} in 100 go further for that, by {:.0} km", cheapest_km / all, 100.0 * other / all, 100.0 * further / all, more_km / f64::max(further, 1.0));
 }
 
 /// What is bought once a year or once in a life: how much of it each town sells, and where its people go for it.

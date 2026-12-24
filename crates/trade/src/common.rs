@@ -34,6 +34,11 @@ pub(crate) struct Crowd {
     pub shelves: u16,
     /// What is on the road to this town.
     pub road: f64,
+    /// What merchants bought here in the last thirty days, and what they would have bought and did not get,
+    /// counted as the board counts its months; and both since the last market.
+    pub takes: f32,
+    pub vain: f32,
+    pub new: [f32; 2],
 }
 
 /// Whoever carries for a town.
@@ -41,7 +46,9 @@ pub(crate) struct Crowd {
 pub(crate) struct Hauler {
     pub purse: PurseId,
     pub at: u32,
+    /// Days that a load waits, and a drove.
     pub wait_days: f32,
+    pub drove_days: f32,
 }
 
 /// Services a merchant's desk takes: hands at the counter, clerks, letters.
@@ -59,6 +66,8 @@ pub(crate) struct Common {
     pub pays_t: Table<GoodId, f32>,
     pub counter_h: Table<GoodId, f32>,
     pub seasons: Seasons,
+    /// What stands in for what in a horse's manger.
+    pub manger: crate::manger::Manger,
     pub crowd: Cross<TownId, GoodId, Crowd>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
@@ -73,8 +82,9 @@ pub(crate) struct Common {
     pub thaws: Option<Day>,
     /// Towns whose boats lie in the ice.
     pub iced: BTreeSet<TownId>,
-    /// Days that a load waits in a town, by the kind of way on which it goes.
-    pub waits: Table<TownId, Vec<f32>>,
+    /// Days that a load waits in a town, by the kind of way on which it goes, and hands' hours of loads that the
+    /// carriers would still take on for it, and how many times its cost they ask there.
+    pub waits: Table<TownId, Vec<[f32; 3]>>,
     pub haulers: Table<TownId, Option<Hauler>>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,
@@ -117,6 +127,7 @@ impl Common {
         let mut c = Common {
             begun: look.day,
             seasons: Seasons::first(all, south),
+            manger: crate::manger::Manger::new(look),
             family_of: Table::filled(all.goods.len(), NO_FAMILY),
             load_t: Table::filled(all.goods.len(), 0.0),
             pays_t: Table::filled(all.goods.len(), 0.0),
@@ -199,6 +210,17 @@ impl Common {
                 });
             }
         }
+        // What merchants themselves asked for goes into the month on the next market day, as all that was sold did last week.
+        for (town, _) in look.board.towns_alive() {
+            for good in look.facts.goods.ids() {
+                let c = &mut self.crowd[(town, good)];
+                if (c.takes > 0.0 || c.vain > 0.0 || c.new != [0.0; 2]) && look.meets(town, look.facts.ware(Ware::Good(good))) {
+                    let stays = 1.0 - 7.0 / 30.0;
+                    (c.takes, c.vain) = (c.takes * stays + c.new[0], c.vain * stays + (c.new[1] - c.new[0]).max(0.0));
+                    c.new = [0.0; 2];
+                }
+            }
+        }
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
@@ -209,6 +231,16 @@ impl Common {
 
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
+    }
+    /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
+    /// without. A merchant is no customer to another merchant: if each took the bids of all others for people who go
+    /// without, a hundred of them would buy up a heap of dung from one another that nobody has a field for.
+    pub fn wanted(&self, town: TownId, good: GoodId, l: &WareLine) -> [f64; 2] {
+        let c = self.crowd(town, good);
+        // Where nobody sells any, not all who ask would give what a merchant reckons with ([`goes_for`]): only that part of them
+        // is wanted there, as founders count it.
+        let part = if l.price.is_some() { 1.0 } else { judging::would_pay(l.keenest(), l.was(None)).map_or(0.0, |w| w.1) };
+        [l.used.to_f64().max(l.sold.to_f64() - c.takes as f64).max(0.0), (l.lacking().to_f64() - c.vain as f64).max(0.0) * part]
     }
     pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
         self.crowd.grow_to(town.index() + 1);
@@ -291,6 +323,15 @@ fn owners(look: &Look) -> Table<TownId, Vec<(GroupId, f64)>> {
 /// A ware in a town. A town founded today has no line yet.
 pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
     if town.index() < look.board.wares.rows() && ware.index() < look.board.wares.columns() { look.board.wares[(town, ware)] } else { WareLine::default() }
+}
+/// What a merchant takes a thing to be worth in a town: what was paid there in the last month. Where the last
+/// market had none he hears what those offered who went home without, and reckons with the middle of it like everybody
+/// ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at
+/// all, whatever people remember of one.
+pub(crate) fn goes_for(l: &WareLine) -> Option<f64> {
+    if l.price.is_some() { return l.going.or(l.price).map(Price::to_f64); }
+    if l.turned_away.is_some() { return judging::would_pay(l.keenest(), l.was(None)).map(|w| w.0); }
+    l.going.map(Price::to_f64)
 }
 pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     line(look, town, look.facts.ware(Ware::Good(good))).price.map(Price::to_f64).filter(|p| *p > 0.0)
