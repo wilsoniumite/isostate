@@ -66,7 +66,7 @@ opt-level = 3
 # What everybody builds with all day long. Of a crate that has changed, and of those above it, only the pieces
 # are compiled anew that really are others, which costs the processors a fifth to a third of what it did
 # (SPEED.md, "What a build costs"). The crates at the bottom are asked by all others in every step of a day and
-# are seldom changed, so each of them is one piece: with that the program runs a tenth slower than one that is
+# are seldom changed, so each of them is one piece: with that the program runs a seventh slower than one that is
 # shipped, and without it a quarter. No sum comes out otherwise by any of this.
 [profile.release]
 debug = "line-tables-only"

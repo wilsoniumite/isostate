@@ -44,10 +44,12 @@ lanes 3,200 and 3,110 km, 5,030 and 4,960; and to market it is 34.6 and 32.1 km,
 | A sum in a rule of `fields` | | 46 | | 22 |
 | A field more in what a farm remembers | | 500 | 271 | 242 |
 | A figure more on the board | | | | 476 |
-| The beginning and first year of planet 7, by that program | 59 | 74 | 75 | 66 |
+| The beginning and ninety days of planet 7, by that program (the mean of four, taken in turn) | 40.0 | 42.3 | 50.6 | 45.8 |
 
-The mark of the year is the same under all of them, and under `shipped`, which is what the packing builds: 7d8707fd2bd4523b.
+The mark of the first year is the same under all four, and under `shipped`, which is what the packing builds. Whoever builds and runs as I did this evening
+(four merges, ten new fields, fifteen changes inside a function, an hour of runs) comes to about 10,000 seconds with the profile now, 15,000 with pieces kept alone and over 30,000 as it was.
 
+* Other people's libraries take 780 more, once for each copy of the project. Copying the `target` folder of another copy along saves that, and nothing else.
 * **Compiling the screens and `app` with less care (`opt-level = 1`)** gave nothing: 496 against 512 for the field of a farm.
 * **What takes longest** (seconds of all of ours from the start): `drawn` 175, `world` 110, `planet` 100, `screens` 91, `building` and `fields` 89, `matter` 85, `scene` 83,
   `facts` and `works` 79, `app` 76, `game` 73. Half of what the compiler has to work through in `world` is writing worlds down and reading them, and

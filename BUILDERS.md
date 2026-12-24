@@ -99,7 +99,7 @@ another piece of the program is compiled anew. Seconds of the processors, all th
 * **Merge main once an hour and not every time somebody is done.** What others changed has to be compiled in your copy too.
 * **What is dear is a new field** in anything that `World` holds, since all that hold a world are compiled anew
   with it (`world`, `game`, `screens`, `app`). So put the fields that a piece needs in together, and fill them afterwards.
-* **Runs take a tenth longer** than with the program that is shipped (`cargo build --profile shipped -p app`, which only
+* **Runs take a seventh longer** than with the program that is shipped (`cargo build --profile shipped -p app`, which only
   `packing/` uses). The history is the same to the last bit, so marks may be held against each other. Only a figure of speed
   for `SPEED.md` is taken with the shipped one, old and new alike.
 
