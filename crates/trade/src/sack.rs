@@ -97,19 +97,25 @@ impl House {
             if desk.store.is_none() || common.is_forbidden(desk.town, s.good) {
                 continue;
             }
-            let Some(way) = common.way(look, from, desk.town, s.good) else { continue };
-            let worth = s.worth as f64;
-            let keeps = keeping(look, common, &self.habit, desk.town, s.good, worth);
-            // It is sold, on average, when half the shelf has gone.
-            let weeks = way.weeks + 0.5 * s.want as f64 / (s.sells as f64).max(s.want as f64 / WEEKS_IN_YEAR);
-            let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, desk.town, s.good);
-            let lacks = s.want as f64 - self.lies(look, i) - s.road;
-            if top > 0.0 && lacks > 0.5 * s.lot as f64 {
-                pulls.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks });
-            }
+            let Some(p) = self.pull(i, from, look, common) else { continue };
+            if p.top > 0.0 && p.lacks > 0.5 * p.lot { pulls.push(p); }
         }
         pulls.sort_by(|a, b| b.top.total_cmp(&a.top).then(a.desk.cmp(&b.desk)));
         pulls
+    }
+
+    /// What a sack in another town is worth because this shelf could sell it, and how much is missing here.
+    pub fn pull(&self, i: usize, from: TownId, look: &Look, common: &Common) -> Option<Pull> {
+        let s = &self.shelves[i];
+        let town = self.desks[s.desk as usize].town;
+        let way = common.way(look, from, town, s.good)?;
+        let worth = s.worth as f64;
+        let keeps = keeping(look, common, &self.habit, town, s.good, worth);
+        // It is sold, on average, when half the shelf has gone.
+        let weeks = way.weeks + 0.5 * s.want as f64 / (s.sells as f64).max(s.want as f64 / WEEKS_IN_YEAR);
+        let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, s.good);
+        let lacks = s.want as f64 - self.lies(look, i) - s.road;
+        Some(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
     }
 
     /// Is a good bought at another desk of this house for less than it fetches here, the way

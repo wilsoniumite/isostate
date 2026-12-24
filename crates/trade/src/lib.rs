@@ -36,6 +36,7 @@ mod common;
 mod fares;
 mod flows;
 mod founding;
+mod gaps;
 mod given;
 mod house;
 mod legs;
@@ -47,6 +48,7 @@ mod sending;
 mod stalls;
 mod thieves;
 
+pub use gaps::{Between, Kind, Says};
 pub use given::GIVENS;
 
 use base::keep::Unreadable;

@@ -1,0 +1,220 @@
+//! Where a good is dearer in one town than carrying it there from another would make it, and what
+//! each merchant with a desk in one of the two says to that. For `iso-run gaps` and for the page of
+//! a good: nobody decides anything by it. The answers come from the sums by which merchants act
+//! ([`crate::looking`], [`crate::sack`]), so what is told here is what kept them.
+
+use crate::Trade;
+use crate::common::{Common, WEEKS_IN_MONTH, alive, line, wage};
+use crate::given::*;
+use crate::house::House;
+use crate::looking::closes;
+use crate::sack::{counter, keeping};
+use base::*;
+use board::{Look, WareLine};
+use facts::Ware;
+use market::Habit;
+
+/// What a merchant says to a gap in prices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Says {
+    /// He has some lying where it is cheap, and it goes on the next cart; or a cart went lately.
+    Sends,
+    /// He would begin to deal in it when he next looks round.
+    Begins,
+    /// He has three better things to begin.
+    Busy,
+    /// He has as much there, or on the road, as he sells there in some weeks.
+    ShelfFull,
+    /// What others have on the road fills it.
+    OthersAtIt,
+    /// By what he expects it to fetch when it comes it does not pay.
+    WontLast,
+    /// He bids for it and gets none.
+    Outbid,
+    /// Nobody offers any where it is cheap, or nobody asks for it where it is dear.
+    NoneOffered,
+    NoPrice,
+    NoCoin,
+    WaitsForCarter,
+    /// His part of it would not pay for the waybill.
+    TooLittle,
+    /// His desk there is not open yet.
+    NoDesk,
+    /// He deals in other things.
+    OtherTrade,
+    /// He has a desk in one of the two, and his home is neither; or he does not keep an eye on the other.
+    LooksElsewhere,
+    NoWay,
+    MayNot,
+}
+
+/// What the two prices are worth.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    /// Paid in both towns in the last month.
+    Paid,
+    /// Nothing was sold for a month in the dear town: a price that nobody pays.
+    NotThere,
+    /// Nothing was sold for a month in the cheap one.
+    NotHere,
+    /// Paid, but in one of the two for less than a cartload in a month.
+    Crumb,
+}
+
+/// A good that is dearer in one town than bringing it from another would make it.
+#[derive(Clone, Debug)]
+pub struct Between {
+    pub good: GoodId,
+    pub from: TownId,
+    pub to: TownId,
+    pub kind: Kind,
+    /// Pounds for one measure in the cheap town and in the dear one.
+    pub here: f64,
+    pub there: f64,
+    /// Pounds for one measure: freight without tolls, tolls, what spoils and is stolen, the wait for the
+    /// coin and the room, and the work of a merchant and his shop.
+    pub way: [f64; 5],
+    pub km: f64,
+    /// What is left of the price there when all that is paid.
+    pub left: f64,
+    /// Measures a week: what is offered in the cheap town, and what would bring the two prices together.
+    pub had: f64,
+    pub taken: f64,
+    /// On the road to the dear town already, in anybody's cart.
+    pub road: f64,
+    /// Each house with a desk in one of the two: who, where its home is, what it says, and how much of
+    /// this good it sells there in a week.
+    pub says: Vec<(MerchantId, TownId, Says, f64)>,
+}
+
+impl Between {
+    /// Pounds a week that are lost by it.
+    pub fn worth(&self) -> f64 { self.left * self.had.min(self.taken) }
+}
+
+impl Trade {
+    /// Every gap between neighbouring towns that is left when the way is paid, `least` being the part
+    /// of the price there that has to be left over. In the order of goods and towns.
+    pub fn gaps(&self, look: &Look, least: f64) -> Vec<Between> {
+        let mut out = Vec::new();
+        let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
+        let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
+        for good in look.facts.goods.ids().filter(|g| self.common.deals_in(*g)) {
+            for &from in &towns {
+                for to in neighbours(&self.common, look, from) {
+                    let Some(mut b) = between(look, &self.common, &usual, good, from, to) else { continue };
+                    if b.left <= least * b.there { continue; }
+                    b.says = self.houses.iter().filter(|h| h.gone.is_none()).filter_map(|h| h.says(look, &self.common, &b)).collect();
+                    out.push(b);
+                }
+            }
+        }
+        out
+    }
+
+    /// The same for one good and two towns, whether anything is left over or not.
+    pub fn gap_between(&self, look: &Look, good: GoodId, from: TownId, to: TownId) -> Option<Between> {
+        let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
+        let mut b = between(look, &self.common, &usual, good, from, to)?;
+        b.says = self.houses.iter().filter(|h| h.gone.is_none()).filter_map(|h| h.says(look, &self.common, &b)).collect();
+        Some(b)
+    }
+}
+
+/// The towns that merchants of a town keep an eye on.
+pub(crate) fn neighbours(common: &Common, look: &Look, home: TownId) -> Vec<TownId> {
+    let mut near: Vec<TownId> = common.legs.get(home).map_or(Vec::new(), |l| l.iter().map(|l| TownId(l.to)).filter(|t| alive(look, *t) && *t != home).collect());
+    near.sort();
+    near.dedup();
+    near
+}
+
+/// What the last month paid; what was paid of late, or is asked or offered in vain, where it paid nothing.
+fn goes_by(l: &WareLine, there: bool) -> Option<f64> {
+    let quoted = if there { l.price.or(l.turned_away).or(l.slow) } else { l.price.or(l.next).or(l.slow) };
+    l.going.or(quoted).map(Price::to_f64).filter(|p| *p > 0.0)
+}
+
+fn between(look: &Look, common: &Common, usual: &Habit, good: GoodId, from: TownId, to: TownId) -> Option<Between> {
+    let ware = look.facts.ware(Ware::Good(good));
+    let (h, t) = (line(look, from, ware), line(look, to, ware));
+    let (here, there) = (goes_by(&h, false)?, goes_by(&t, true)?);
+    let leg = common.goes(look, from, to, good)?;
+    let way = common.way(look, from, to, good)?;
+    let g = &look.facts.goods[good];
+    let cartload = |l: &WareLine| l.sold.to_f64() * g.weight_t >= 0.5 || l.sold.to_f64() * there >= 5.0;
+    let kind = match (h.going, t.going) {
+        (Some(_), Some(_)) if cartload(&h) && cartload(&t) => Kind::Paid,
+        (Some(_), Some(_)) => Kind::Crumb,
+        (_, None) => Kind::NotThere,
+        (None, _) => Kind::NotHere,
+    };
+    let toll = leg.toll as f64 * common.pays_t[good] as f64;
+    let weeks = way.weeks + look.given(&SAFETY);
+    let laid_out = here + way.pounds;
+    let keeps = keeping(look, common, usual, to, good, there) * weeks;
+    let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / crate::common::WEEKS_IN_YEAR) * weeks;
+    let shop = counter(look, common, to, good);
+    let had = h.offered.to_f64() / WEEKS_IN_MONTH;
+    let before = there - laid_out * (1.0 + keeps) - shop;
+    let taken = if before > 0.0 { closes(look, before, there, &t, here, &h) } else { 0.0 };
+    // Each load has its waybill, and goes when there is some weeks' worth of it.
+    let a_load = (had.min(taken) * (2.0 + look.given(&SAFETY))).max(1e-9);
+    let papers = look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load;
+    let left = before - papers;
+    Some(Between {
+        good, from, to, kind, here, there,
+        way: [way.pounds - toll, toll, laid_out * spoils, laid_out * (keeps - spoils), shop + papers],
+        km: leg.km as f64,
+        left, had, taken,
+        road: common.crowd(to, good).road,
+        says: Vec::new(),
+    })
+}
+
+impl House {
+    /// What this house says to a gap. None if it has no desk in either town.
+    fn says(&self, look: &Look, common: &Common, b: &Between) -> Option<(MerchantId, TownId, Says, f64)> {
+        let (from, to) = (self.desk_in(b.from), self.desk_in(b.to));
+        if from.is_none() && to.is_none() { return None; }
+        let sells = to.and_then(|d| self.find(b.good, d as u8).ok()).map_or(0.0, |s| self.shelves[s].sells as f64);
+        Some((self.id, self.home(), self.why_not(look, common, b, from, to), sells))
+    }
+
+    fn why_not(&self, look: &Look, common: &Common, b: &Between, from: Option<usize>, to: Option<usize>) -> Says {
+        let home = self.home();
+        let other = if home == b.from { b.to } else { b.from };
+        if home != b.from && home != b.to { return Says::LooksElsewhere; }
+        if common.is_forbidden(b.from, b.good) || common.is_forbidden(b.to, b.good) { return Says::MayNot; }
+        let ware = look.facts.ware(Ware::Good(b.good));
+        let (here, there) = (line(look, b.from, ware), line(look, b.to, ware));
+        let shelf = |d: Option<usize>| d.and_then(|d| self.find(b.good, d as u8).ok());
+        let Some(sells) = shelf(to).filter(|s| self.shelves[*s].sells > 0.0) else {
+            // He does not bring it there yet.
+            if !self.families.iter().any(|f| common.families.get(*f as usize).is_some_and(|f| f.goods.contains(&b.good))) { return Says::OtherTrade; }
+            if !neighbours(common, look, home).contains(&other) { return Says::LooksElsewhere; }
+            return match self.gap(look, common, b.good, b.from, &here, b.to, &there) {
+                Err(why) => why,
+                Ok(g) => {
+                    let (worth, coin) = self.first_weeks(&g, look, common);
+                    if worth >= 1.0 && coin < 0.1 { Says::NoCoin } else if worth * coin < 1.0 { Says::TooLittle } else { Says::Begins }
+                }
+            };
+        };
+        let (Some(f), Some(t)) = (from, to) else { return Says::NoDesk };
+        if self.desks[f].open().is_none() || self.desks[t].open().is_none() { return Says::NoDesk }
+        let Some(way) = common.way(look, b.from, b.to, b.good) else { return Says::NoWay };
+        if way.waits > look.given(&CLEARS_DAYS) { return Says::WaitsForCarter; }
+        let Some(p) = self.pull(sells, b.from, look, common) else { return Says::NoWay };
+        if p.lacks <= 0.5 * p.lot || p.lacks <= 0.0 { return Says::ShelfFull; }
+        let Some(buys) = shelf(from) else { return Says::NoDesk };
+        let s = &self.shelves[buys];
+        let Some(costs) = here.price.or(here.next).map(Price::to_f64) else { return Says::NoneOffered };
+        if self.lies(look, buys) > 0.0 && p.top > 0.0 { return Says::Sends; }
+        if p.top <= costs { return Says::WontLast; }
+        if !here.offered.is_some() { return Says::NoneOffered; }
+        let coin = self.spare(look, f).to_f64() * look.given(&ONE_DAY);
+        if coin < 0.25 * p.lacks.min(p.lot.max(1e-9)) * costs && !self.trust.a_month.is_some() { return Says::NoCoin; }
+        if look.day - s.stirred <= 21 { Says::Sends } else { Says::Outbid }
+    }
+}
