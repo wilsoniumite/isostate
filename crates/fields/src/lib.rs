@@ -30,6 +30,7 @@
 //! | `estates` | farmland that is sold and mortgaged |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
+//! | `afield` | who is at work where today, for the picture |
 //!
 //! # A day here
 //!
@@ -54,6 +55,7 @@
 //! grow no faster than they breed; a field hires only as long as the hand brings in more than
 //! the wage; no two promises of work run out together.
 
+mod afield;
 mod choose;
 mod dairy;
 mod estates;
@@ -139,6 +141,8 @@ pub struct Fields {
     pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
     pub(crate) again: Vec<u32>,
+    /// What was felled and cleared lately, by tract, for whoever draws it.
+    pub(crate) lately: Vec<afield::Lately>,
     /// Who does what of the new things in each town, counted once a month, and the day of that.
     pub(crate) uses: Vec<(Day, Vec<board::UseLine>)>,
     #[serde(skip)]
@@ -315,6 +319,7 @@ impl Part for Fields {
         self.wake(look);
         rivers::let_down(self, look);
         ground::look_again(self, look, tray);
+        afield::fade(self);
         let sky = sky::today(look, self.lay.skies.len());
         town::hands(self, look, tray);
         {
@@ -403,7 +408,10 @@ impl Part for Fields {
         }
     }
 
-    fn post(&self, night: &Night, board: &mut Board) { show::post(self, night, board); }
+    fn post(&self, night: &Night, board: &mut Board) {
+        show::post(self, night, board);
+        afield::post(self, night, board);
+    }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
         self.wake(look);

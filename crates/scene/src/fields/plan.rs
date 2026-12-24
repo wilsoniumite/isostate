@@ -86,8 +86,13 @@ pub(crate) struct Lot {
     pub key: Key,
     pub m2: f64,
     pub middle: [f64; 2],
-    /// Its place among the ploughed ground of the tract, 0 to 1: decides its crop.
+    /// Its place among the ploughed or the mown ground of the tract, 0 to 1: decides its crop, and
+    /// when its turn comes.
     pub place: f64,
+    /// How far it reaches in the directions of the tract: from the least `u` and `v` to the most.
+    pub reach: [f64; 4],
+    /// The last ground that was taken under the plough here, or laid down to grass.
+    pub newest: bool,
     /// An open field is ploughed in strips, each with a crop of its own: where the first
     /// begins, how wide they are.
     pub strips: Option<[f64; 2]>,
@@ -120,6 +125,16 @@ pub(crate) struct Plan {
 type Corner = [f64; 4];
 
 impl Plan {
+    /// Its fields under the plough and its meadows, each with its place in the order of the tract and
+    /// how much of that ground it is.
+    pub fn order(&self) -> [super::crops::Order; 2] {
+        [Use::Plough, Use::Meadow].map(|what| {
+            let list: Vec<&Lot> = self.lots.iter().filter(|l| l.what == what).collect();
+            let all = list.iter().map(|l| l.m2).sum::<f64>().max(1.0);
+            list.iter().map(|l| (l.at(), (l.m2 / all) as f32)).collect()
+        })
+    }
+
     pub fn of(sight: &Sight, relief: &Relief, id: TractId, when: When) -> Option<Plan> {
         let land = &*sight.land;
         let t = land.tracts.get(id)?;
@@ -306,7 +321,9 @@ impl Plan {
         // The same whim over a stretch of country, so that like comes to lie by like.
         let (woods, country) = (key_of("woods"), key_of("how land is taken"));
         let held = |u: Use| t.m2_of(u) as f64;
-        const ORDER: [Use; 9] = [Use::Town, Use::Orchard, Use::Meadow, Use::Plough, Use::Common, Use::Pasture, Use::Planted, Use::Wood, Use::Idle];
+        // The wood comes first among what grows: it stood there before anybody ploughed, and it stays
+        // where it is when a farmer lays a field down to grass.
+        const ORDER: [Use; 9] = [Use::Town, Use::Wood, Use::Orchard, Use::Meadow, Use::Plough, Use::Common, Use::Pasture, Use::Planted, Use::Idle];
         let wants: f64 = ORDER.iter().map(|u| held(*u)).sum::<f64>() + held(Use::Wild);
         let there: f64 = self.lots.iter().map(|l| l.lies.free).sum();
         let fits = if wants > 0.0 { (there / wants).min(1.5) } else { 1.0 };
@@ -345,6 +362,7 @@ impl Plan {
                 taken += 1;
                 if need <= 0.0 { break; }
             }
+            if matches!(what, Use::Plough | Use::Pasture) && taken > 0 { self.lots[left[taken - 1]].newest = true; }
             left.drain(..taken);
         }
         // Whatever is over is open country, or belongs to the largest use there is.
@@ -353,15 +371,18 @@ impl Plan {
     }
 
     fn finish(&mut self, sight: &Sight, t: &Tract, ways: &Ways, when: When) {
-        // The order of the ploughland among its crops is drawn once for good.
-        let mut plough: Vec<usize> = (0..self.lots.len()).filter(|i| self.lots[*i].what == Use::Plough).collect();
-        plough.sort_by_key(|i| self.lots[*i].key.and(30));
-        let all: f64 = plough.iter().map(|i| self.lots[*i].m2).sum();
-        let mut gone = 0.0;
-        for i in plough {
-            let l = &mut self.lots[i];
-            l.place = ((gone + l.m2 / 2.0) / all.max(1.0)).clamp(0.0, 0.9999);
-            gone += l.m2;
+        // The order of the ploughland among its crops is drawn once for good, and that in which the
+        // meadows are mown.
+        for what in [Use::Plough, Use::Meadow] {
+            let mut list: Vec<usize> = (0..self.lots.len()).filter(|i| self.lots[*i].what == what).collect();
+            list.sort_by_key(|i| self.lots[*i].key.and(30));
+            let all: f64 = list.iter().map(|i| self.lots[*i].m2).sum();
+            let mut gone = 0.0;
+            for i in list {
+                let l = &mut self.lots[i];
+                l.place = ((gone + l.m2 / 2.0) / all.max(1.0)).clamp(0.0, 0.9999);
+                gone += l.m2;
+            }
         }
         let town = sight.board.towns.iter().filter(|(_, o)| o.gone.is_none()).map(|(_, o)| (o.middle.far(t.middle), o)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|o| o.1);
         let fences = Fences::of(sight, t, ways.size_ha, ways.farmed, self.stock.open, when);
@@ -427,8 +448,31 @@ impl Ways {
 }
 
 impl Lot {
+    /// Its place in the order of the tract, as the ground and the hands on it know it.
+    pub fn at(&self) -> u16 { (self.place * 65535.0) as u16 }
+    /// Into how many bands the work divides it, one beside the other across its rows: about so many
+    /// metres each. An open field has its strips.
+    pub fn bands(&self, each_m: f64) -> usize {
+        let deep = self.reach[3] - self.reach[1];
+        match self.strips { Some([_, wide]) => (deep / wide).ceil().max(1.0) as usize, None => ((deep / each_m).round() as usize).clamp(1, 12) }
+    }
+    /// The strip of an open field at this `v`, if somebody has another crop on it than the rest of the
+    /// field: where that crop stands among those of the tract.
+    pub fn odd(&self, v: f64) -> Option<f64> {
+        // The last ground that was won goes to nobody by himself yet: its trees are still burning.
+        let [from, wide] = self.strips.filter(|_| !self.newest)?;
+        let key = self.key.and(900).and(((v - from) / wide).floor() as i64 as u64);
+        (unit(key, 1) < 0.14).then(|| unit(key, 2))
+    }
+    /// How far through the field the work has come when it is at this `v`: in half of the fields it
+    /// begins at the other side.
+    pub fn within(&self, v: f64) -> f64 {
+        let on = ((v - self.reach[1]) / (self.reach[3] - self.reach[1]).max(1.0)).clamp(0.0, 1.0);
+        if unit(self.key, 44) < 0.5 { 1.0 - on } else { on }
+    }
+
     fn bare(key: Key, mine: &[Corner]) -> Lot {
-        Lot { what: Use::Wild, key, m2: area(mine, 2), middle: heart(mine), place: 0.0, strips: None, fence: Fence::None, range_m2: 0.0, outer: 1.0, tone: [0; 2], lies: Lies::default() }
+        Lot { what: Use::Wild, key, m2: area(mine, 2), middle: heart(mine), place: 0.0, reach: reach(mine), newest: false, strips: None, fence: Fence::None, range_m2: 0.0, outer: 1.0, tone: [0; 2], lies: Lies::default() }
     }
 }
 
@@ -445,6 +489,9 @@ fn area(ring: &[Corner], k: usize) -> f64 {
     }
     (twice / 2.0).max(0.0)
 }
+
+/// From the least to the most of both directions of the tract.
+fn reach(ring: &[Corner]) -> [f64; 4] { ring.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, c| [b[0].min(c[0]), b[1].min(c[1]), b[2].max(c[0]), b[3].max(c[1])]) }
 
 /// The middle of its ground, on the sheet.
 fn heart(ring: &[Corner]) -> [f64; 2] {

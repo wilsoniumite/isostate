@@ -420,7 +420,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                     let uv = if fruit && set.strays > 0.0 { let k = lot.key.and(set_at[0] as i64 as u64).and(set_at[1] as i64 as u64); [uv[0] + (unit(k, 7) - 0.5) * 2.0 * set.strays, uv[1] + (unit(k, 8) - 0.5) * 2.0 * set.strays] } else { uv };
                     if plan.lot(uv).is_none_or(|l| l.key != lot.key) { continue; }
                     let at = plan.sheet(uv, natural);
-                    if !scope.is_mine(at) || !scope.is_free(at, 3.0) { continue; }
+                    if !scope.is_mine(at) || !scope.is_free(at, 3.0) || !scope.is_of(at, *id) { continue; }
                     let key = lot.key.and(uv[0] as i64 as u64).and(uv[1] as i64 as u64);
                     if unit(key, 1) < if fruit { set.gaps } else { 0.03 } { continue; }
                     if lot.what == Use::Planted {

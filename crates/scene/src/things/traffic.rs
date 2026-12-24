@@ -148,7 +148,7 @@ fn pace(v: VehicleWhat) -> f64 {
         VehicleWhat::Sailer | VehicleWhat::Trawler | VehicleWhat::Tug => 5.0,
         VehicleWhat::Steamer | VehicleWhat::Ferry => 7.0,
         VehicleWhat::MotorShip | VehicleWhat::Tanker | VehicleWhat::ContainerShip => 9.0,
-        VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine => 4.0,
+        VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine | VehicleWhat::OxPlough | VehicleWhat::Drill | VehicleWhat::HarvestWagon | VehicleWhat::Thresher | VehicleWhat::Sprayer => 4.0,
         // They are seen on the ground only.
         VehicleWhat::Aeroplane => 5.0,
     }
@@ -189,7 +189,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
             let line = path(b, course, from, to, off);
             let pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, of: Thing::Link(id) });
+            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), of: Thing::Link(id) });
         }
         return;
     }
@@ -221,7 +221,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
                 if !seen_from_afar(own.nth(p as i64)) { continue; }
                 let pieces = pieces(b, here, s, way, own);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, of: Thing::Link(id) });
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), of: Thing::Link(id) });
             }
         }
     }
@@ -257,29 +257,34 @@ fn lane(course: &Course, kind: &WayKind, half: f64, tracks: usize, one_track: bo
     }
 }
 
+/// A spot on a way or beside it, so many metres along, as high as whoever goes there is drawn.
+pub(super) fn stands(b: &Bench, course: &Course, m: f64, at: Spot) -> [f32; 3] {
+    let land = &b.sight.land;
+    let level = course.level(m);
+    let up = match course.medium {
+        // Water is as high as it is drawn, and a boat floats on it.
+        Medium::Canal => level,
+        Medium::Sea => level.max(0.0),
+        // The ways know the height of the banks; the water stands a little below it.
+        Medium::River => (level - 0.45).max(0.0),
+        Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
+        _ => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.12 } else { level + 0.1 },
+    };
+    at_level(b, at, up)
+}
+
 /// The line a vehicle takes. It lies on the way's own height, over bridges and through
 /// tunnels, and on a road that follows the land it lies on the land.
 fn path(b: &Bench, course: &Course, from: f64, to: f64, off_m: f64) -> Arc<Vec<[f32; 3]>> {
     let step = if course.medium == Medium::Sea { 300.0 } else { 16.0 };
     let n = (((to - from).abs() / step).ceil() as usize).clamp(1, 600);
-    let land = &b.sight.land;
     Arc::new(
         (0..=n)
             .map(|k| {
                 let m = from + (to - from) * k as f64 / n as f64;
                 let (at, angle) = course.at(m);
                 let at = at.step(angle + QUARTER, off_m);
-                let level = course.level(m);
-                let up = match course.medium {
-                    // Water is as high as it is drawn, and a boat floats on it.
-                    Medium::Canal => level,
-                    Medium::Sea => level.max(0.0),
-                    // The ways know the height of the banks; the water stands a little below it.
-                    Medium::River => (level - 0.45).max(0.0),
-                    Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
-                    _ => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.12 } else { level + 0.1 },
-                };
-                at_level(b, at, up)
+                stands(b, course, m, at)
             })
             .collect(),
     )

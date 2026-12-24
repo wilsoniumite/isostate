@@ -13,11 +13,12 @@ use bytemuck::{Pod, Zeroable};
 use kit::{Dye, Ink};
 use scene::GroundInk;
 
-pub(crate) const GROUND_INKS: usize = 56;
+pub(crate) const GROUND_INKS: usize = 64;
 pub(crate) const PIECE_INKS: usize = 56;
 
 /// Winter, spring, summer, autumn; in a drought; how well snow lies on it; and for pieces
-/// how it takes the light: below nought it glows, above it gleams.
+/// how it takes the light: below nought it glows, above it gleams. Of ground it is how deep the
+/// rows of a field are seen in it.
 struct Shades { year: [u32; 4], dry: u32, snow: f32, light: f32 }
 
 const fn plain(ink: u32) -> Shades { Shades { year: [ink; 4], dry: ink, snow: 1.0, light: 0.0 } }
@@ -25,6 +26,7 @@ const fn bare(ink: u32, snow: f32) -> Shades { Shades { year: [ink; 4], dry: ink
 const fn alive(winter: u32, spring: u32, summer: u32, autumn: u32, dry: u32) -> Shades {
     Shades { year: [winter, spring, summer, autumn], dry, snow: 1.0, light: 0.0 }
 }
+const fn rows(of: Shades, deep: f32) -> Shades { Shades { light: deep, ..of } }
 const fn gleams(ink: u32, light: f32) -> Shades { Shades { year: [ink; 4], dry: ink, snow: 0.4, light } }
 const fn glows(ink: u32, light: f32) -> Shades { Shades { year: [ink; 4], dry: ink, snow: 0.0, light: -light } }
 
@@ -43,11 +45,25 @@ fn ground(ink: GroundInk) -> Shades {
         Scree => bare(0xBDB4A2, 0.85),
         Salt => bare(0xF0EBDF, 1.0),
         // Fields. They keep their shapes in every climate and take their colours from it.
-        Ploughed => bare(0xC6997A, 0.95),
-        Sown => alive(0xC2A074, 0xBDB277, 0xB5B974, 0xBFA374, 0xCDAE7C),
-        Green => alive(0xA6BC74, 0xA0CB70, 0x9DC66B, 0xA8BE70, 0xC3C27C),
-        Ripe => bare(0xDEC776, 1.0),
-        Stubble => bare(0xDDCB90, 1.0),
+        Ploughed => rows(bare(0xB98C6B, 0.95), 0.085),
+        Sown => rows(bare(0xC4A27C, 0.95), 0.05),
+        Green => rows(alive(0x92B468, 0x86BE60, 0x84BA5E, 0x97B264, 0xB8BC74), 0.045),
+        Ripe => rows(bare(0xE2C062, 1.0), 0.05),
+        Stubble => rows(bare(0xE3D3A0, 1.0), 0.075),
+        // More weeks of a field. Weeds and thin grass on ground at rest; corn that lets the soil through
+        // and corn that begins to turn; dark leaves in rows; and hay.
+        Furrow => rows(bare(0x93694D, 0.85), 0.13),
+        Fallow => alive(0xB9AC83, 0xB4B27E, 0xBCB781, 0xC0B181, 0xD0BF8A),
+        Blades => rows(alive(0x9DB565, 0x9AC567, 0x97C565, 0xA3B768, 0xBDBB74), 0.11),
+        Turning => rows(bare(0xC6CA6C, 1.0), 0.045),
+        Roots => rows(alive(0x8CA765, 0x7FAE5B, 0x78A856, 0x8FA35C, 0xA5A867), 0.14),
+        Bloom => rows(bare(0x9FB4D6, 1.0), 0.03),
+        Clover => alive(0x9DB26F, 0x8FC069, 0x94BC72, 0xA2B26F, 0xBDB87A),
+        Paddy => bare(0x8FBFA6, 0.8),
+        Cotton => rows(bare(0xD9D8BE, 1.0), 0.1),
+        HayGrass => alive(0x9DB676, 0xA2C76C, 0xAEC26A, 0xAABB6E, 0xC7BE77),
+        Swath => rows(bare(0xCFCB82, 1.0), 0.17),
+        Mown => rows(alive(0xB0BA7A, 0xB5CB7B, 0xBBCB7C, 0xB4BD78, 0xCFC582), 0.04),
         Meadow => alive(0x9DB676, 0x97CB6C, 0x92C567, 0xA0BA6E, 0xC4BF7A),
         Garden => alive(0x95AC6A, 0x86C05E, 0x7FB858, 0x98AE61, 0xB2B26E),
         Yard => bare(0xD5C6A7, 0.8),
@@ -149,13 +165,14 @@ fn piece(ink: Ink) -> Shades {
     }
 }
 
-const GROUND: [GroundInk; 51] = {
+const GROUND: [GroundInk; 63] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
         Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh, Roofs,
         Town, Woods, TownGreen,
+        Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown,
     ]
 };
 const PIECES: [Ink; 52] = {
