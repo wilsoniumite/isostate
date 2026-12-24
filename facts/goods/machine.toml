@@ -3274,7 +3274,7 @@ minding = { tending = 1 }
 life_hours = 70000
 power_kwh = 1
 upkeep_share = 0.6
-knows = ["spinning_mule", "machine_shop", "power_loom"]
+knows = ["spinning_mule", "machine_shop", "iron_power_loom"]
 mark = "unchecked"
 source = "from memory: Roberts's mule of 1825, 135 hours for the same hundred pounds; it had no idea of its own and is tied to his loom"
 
