@@ -17,7 +17,7 @@ use crate::names::Named;
 use crate::project::{Also, Reckons};
 use crate::traffic::{self, Case, Goes, Takings, Waiting};
 use crate::water::{self, Feeds};
-use crate::{Building, begin, given, prices, roads, stretch};
+use crate::{Building, begin, given, prices, roads, round, stretch};
 use base::*;
 use board::{Gains, Look, Plan, ProjectWhat, WorkSort};
 use facts::{Medium, Travels, WayKind};
@@ -668,6 +668,13 @@ impl Building {
             let (rest_km, tolls) = if is_road { (self.as_good(look, kind, ends[0], ends[1]).map_or(0.0, |g| g.1), [0.0; 2]) } else { rest_of_the_way(look, k, &line, spots) };
             let mut new = traffic::with_ends(look, town, &rate, k.medium, line.length_m / 1000.0 + rest_km, climb, hour, last);
             for i in 0..2 { new.pays[i] += tolls[i]; }
+            // A new road goes in between the houses at both of its ends, like the one that is there.
+            if is_road && !roads::is_fenced(k) {
+                let among_km = round::houses_along(look, &line.line, line.length_m).iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0;
+                let held = rate.among(hour);
+                for i in 0..2 { new.pays[i] += held[i] * among_km; }
+                new.hours += rate.hours_among * among_km;
+            }
             draw_up(line, new, also)
         });
         let leaves = |l: &Leg| self.hope(look, town, l.a_year, l.weeks).worth() - l.cost;
@@ -699,8 +706,10 @@ impl Building {
             let old = roads::over(&was, km, climb, case.hour);
             let then = roads::over(rate, km, climb, case.hour);
             let slow = ways::Ways::slowed(look.ways.full_as(*id, kind, l.lanes, rate.carrier));
-            hours += rate.hours_km * km * slow - was.hours_km * km * l.felt as f64;
-            for i in 0..2 { if old[i].is_finite() && then[i].is_finite() { new[i] += then[i] * slow - old[i] * l.felt as f64; } }
+            // Between houses he goes no faster on the new one, and that is in what the journey costs now.
+            let (held, was_held) = (rate.among(case.hour), was.among(case.hour));
+            hours += rate.hours_km * km * slow - was.hours_km * km * l.felt as f64 + (rate.hours_among - was.hours_among) * l.among_km();
+            for i in 0..2 { if old[i].is_finite() && then[i].is_finite() { new[i] += then[i] * slow - old[i] * l.felt as f64 + (held[i] - was_held[i]) * l.among_km(); } }
         }
         Some((line, Goes { pays: new.map(|x| x.max(0.0)), hours: hours.max(0.0) }))
     }

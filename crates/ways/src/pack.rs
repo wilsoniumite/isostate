@@ -93,7 +93,7 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
         felt: (km * l.felt as f64 + waits) as f32,
         up,
         down,
-        among: l.among.iter().map(|p| p[1] - p[0]).sum::<f32>() / 1000.0,
+        among: l.among_km() as f32,
         toll: [(l.toll[0].to_f64() * km) as f32, (l.toll[1].to_f64() * km) as f32],
     }
 }

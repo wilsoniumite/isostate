@@ -150,6 +150,8 @@ pub(crate) fn share_climb(whole: [f32; 2], parts: &[&Strip]) -> Vec<[f32; 2]> {
 }
 
 impl Link {
+    /// Kilometres of it that run between houses.
+    pub fn among_km(&self) -> f64 { self.among.iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0 }
     pub(crate) fn strip(&self) -> Strip {
         Strip { line: self.line.0.clone(), level: self.level_m.clone(), pieces: self.pieces.clone() }
     }

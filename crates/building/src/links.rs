@@ -294,7 +294,8 @@ impl Building {
             _ => (0.0, [0.0; 2]),
         };
         let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, case.hour, [Some(1.0); 2]);
-        for i in 0..2 { own.pays[i] += tolls[i]; }
+        let (among_km, held) = (all.iter().map(|l| l.among_km()).sum::<f64>(), rate.among(case.hour));
+        for i in 0..2 { own.pays[i] += tolls[i] + held[i] * among_km; }
         let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
         let routes = look.board.routes.get(a);
         // Those from further off count as well, for whom it is only a part of the way.
@@ -497,6 +498,10 @@ impl Building {
         let mean = |of: &dyn Fn(LinkId, &Link) -> f64| links.iter().map(|(id, l)| of(*id, l) * l.length_m).sum::<f64>() / metres.max(1.0);
         let hour = roads::travellers_hour(look, town);
         let rate = roads::rate(look, town, l.kind)?;
+        // Between the houses nobody gets on any faster for a better surface.
+        let among_km = links.iter().map(|(_, l)| l.among_km()).sum::<f64>();
+        let street = |r: &ways::Rate| (r.among(hour).map(|x| x * among_km), r.hours_among * among_km);
+        let (held, held_hours) = street(&rate);
         let now = roads::over(&rate, km, climb, hour);
         // Where no goods go at all yet (a path), they go on somebody's back. And nobody pays more on
         // a road that is choked than it takes to go beside it, over open ground.
@@ -509,8 +514,8 @@ impl Building {
             tonnes: mean(&|_, l| (l.tonnes[0] + l.tonnes[1]) as f64) * 365.0,
             people: mean(&|_, l| (l.people[0] + l.people[1]) as f64) * 365.0,
             worth_t: now[0] * 4.0,
-            now: [0, 1].map(|i| (now[i] * slow).min(beside[i].max(now[i]))),
-            hours: rate.hours_km * km * slow,
+            now: [0, 1].map(|i| (now[i] * slow + held[i]).min(beside[i].max(now[i] + held[i]))),
+            hours: rate.hours_km * km * slow + held_hours,
             hour,
         };
         let waits = look.given(&cost::WAITING);
@@ -528,7 +533,8 @@ impl Building {
             let Some(rate) = roads::rate(look, town, to) else { continue };
             let then = ways::Ways::slowed(mean(&|id, _| look.ways.full_as(id, to, l.lanes, rate.carrier)));
             let new = roads::over(&rate, km, climb, hour);
-            let goes = Goes { pays: [0, 1].map(|i| (new[i] * then).min(beside[i].max(new[i]))), hours: rate.hours_km * km * then };
+            let (held, held_hours) = street(&rate);
+            let goes = Goes { pays: [0, 1].map(|i| (new[i] * then + held[i]).min(beside[i].max(new[i] + held[i]))), hours: rate.hours_km * km * then + held_hours };
             let t = traffic::takings(look, &case, goes, km, &|_| 0.0);
             if t.saves <= 0.0 { continue; }
             let Some(cost) = surface(look, town, k, Some(old), metres, l.lanes) else { continue };
@@ -543,7 +549,7 @@ impl Building {
             if let Some(cost) = surface(look, town, old, None, metres, 1) {
                 // With another lane beside it nobody waits so long for the one in front.
                 let then = ways::Ways::slowed(mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes + 1, rate.carrier)));
-                let goes = Goes { pays: [0, 1].map(|i| (now[i] * then).min(beside[i].max(now[i]))), hours: rate.hours_km * km * then };
+                let goes = Goes { pays: [0, 1].map(|i| (now[i] * then + held[i]).min(beside[i].max(now[i] + held[i]))), hours: rate.hours_km * km * then + held_hours };
                 let t = traffic::takings(look, &case, goes, km, &|_| 0.0);
                 let more = if old.worn { 0.0 } else { keeps(old) };
                 let (saves, tolls) = (t.saves - more, t.tolls - more);
