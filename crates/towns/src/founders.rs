@@ -79,10 +79,11 @@ impl Towns {
         own / look.given(&HEADS_A_HAND) + near
     }
 
-    /// Merchants who have a store in a town, its carriers not counted among them.
+    /// Merchants with something to sell in a town, its carriers not counted among them. An empty store says
+    /// nothing: a house that has once had a desk in a town keeps the room for as long as it trades anywhere.
     pub(crate) fn dealers(look: &Look, id: TownId) -> usize {
         let carries = look.board.carters.get(id).and_then(|c| c.purse).and_then(|p| look.books.get_purse(p)).map(|p| p.owner);
-        look.books.stores().filter(|(_, s)| s.town == id && matches!(s.owner, Party::Merchant(_)) && Some(s.owner) != carries).count()
+        look.books.stores().filter(|(_, s)| s.town == id && !s.goods.is_empty() && matches!(s.owner, Party::Merchant(_)) && Some(s.owner) != carries).count()
     }
 
     /// Hands without whom such a market is not held. Whoever has one keeps it until half of them have gone.
