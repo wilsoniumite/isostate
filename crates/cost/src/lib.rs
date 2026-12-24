@@ -526,11 +526,10 @@ pub fn fear_for(look: &Look, bank: BankId) -> f64 {
 }
 
 /// Whoever has a bank's notes in his purse, and hears bad things of that bank, takes them there and wants
-/// coin. Asked once a week by whoever keeps a purse; `who` is his name for good.
-pub fn wants_coin(look: &Look, who: Key, purse: PurseId) -> Option<books::BookAct> {
-    let paper = &look.books.get_purse(purse)?.paper;
-    let most: Coin = paper.iter().filter(|(bank, _)| look.luck(who, "is its paper good").nth(bank.0 as i64).happens(fear_for(look, *bank))).map(|p| p.1).sum();
-    most.is_some().then_some(books::BookAct::Cash { purse, most })
+/// coin. Asked once a week by whoever keeps a purse; `who` is his name for good. One errand for each such bank.
+pub fn wants_coin<'a>(look: &'a Look, who: Key, purse: PurseId) -> impl Iterator<Item = books::BookAct> + 'a {
+    let paper = look.books.get_purse(purse).map_or(&[][..], |p| &p.paper);
+    paper.iter().filter(move |(bank, _)| look.luck(who, "is its paper good").nth(bank.0 as i64).happens(fear_for(look, *bank))).map(move |(bank, much)| books::BookAct::Cash { purse, of: Some(*bank), most: *much })
 }
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {

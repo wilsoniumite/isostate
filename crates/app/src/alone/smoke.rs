@@ -88,7 +88,7 @@ fn notes_go_round() -> Result<String, String> {
             3 => BookAct::Agree(deal(Terms::Savings { owed: much })),
             4 => BookAct::Agree(deal(Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin::NONE, owed: Coin::NONE, rate: Price(ONE / 20), days: 300, against: Pledge::Taxes })),
             5 if !deals.is_empty() => BookAct::Settle { deal: deals[some("which", deals.len())], coin: if some("back", 2) == 0 { much } else { -much } },
-            6 => BookAct::Cash { purse, most: much },
+            6 => BookAct::Cash { purse, of: if some("of one", 2) == 0 { Some(bank) } else { None }, most: much },
             _ => BookAct::Pay { from: till, to: purse, most: much, why: Why::Interest },
         };
         match b.act(act, today) {

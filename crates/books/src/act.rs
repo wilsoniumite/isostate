@@ -49,11 +49,12 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
             (paper.till, paper.most, paper.passes) = (Some(till), Coin(most.0.max(0)), passes);
             BookDone::Done
         }
-        BookAct::Cash { purse, most } => {
+        BookAct::Cash { purse, of, most } => {
             if !stands(b, purse) { return BookDone::Refused; }
-            let got = notes::cash(b, purse, most.0);
+            let got = notes::cash(b, purse, of, most.0);
             let mut left = most.0 - got;
             for (bank, there) in b.purses[purse].paper.clone() {
+                if of.is_some_and(|only| only != bank) { continue; }
                 let sent_away = left.min(there.0).max(0);
                 b.paper[bank].refused.0 += sent_away;
                 left -= sent_away;

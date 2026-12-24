@@ -155,7 +155,7 @@ pub(crate) fn hand(b: &mut Books, from: PurseId, to: PurseId, coin: i64) {
         let takes = |bank: BankId| into == Party::Bank(bank) || b.paper[bank].passes.contains(&home);
         let good: i64 = b.purses[from].paper.iter().filter(|p| takes(p.0)).map(|p| p.1.0).sum();
         let lacks = coin - good - b.purses[from].metal().0;
-        if lacks > 0 { cash(b, from, lacks); }
+        if lacks > 0 { cash(b, from, None, lacks); }
     }
     let (written, home) = {
         let Books { purses, paper, .. } = b;
@@ -170,10 +170,11 @@ pub(crate) fn hand(b: &mut Books, from: PurseId, to: PurseId, coin: i64) {
     if home > 0 && let Party::Bank(bank) = b.purses[to].owner { b.paper[bank].out.0 -= home; }
 }
 
-/// Takes notes to the banks that wrote them and brings home coin, up to so much, as far as they have any.
-pub(crate) fn cash(b: &mut Books, purse: PurseId, most: i64) -> i64 {
+/// Takes notes to the banks that wrote them, or to one of them, and brings home coin, up to so much, as far as they have any.
+pub(crate) fn cash(b: &mut Books, purse: PurseId, of: Option<BankId>, most: i64) -> i64 {
     let mut got = 0;
     for (bank, there) in b.purses[purse].paper.clone() {
+        if of.is_some_and(|only| only != bank) { continue; }
         let Some(till) = b.paper[bank].till.filter(|t| *t != purse) else { continue };
         let much = there.0.min(most - got).min(b.purses[till].metal().0);
         if much <= 0 { continue; }

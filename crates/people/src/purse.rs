@@ -65,7 +65,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                 {
                     // And no paper of that house, but coin.
                     tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -owed });
-                    tray.book(who, TAG_BANK, BookAct::Cash { purse, most: owed });
+                    tray.book(who, TAG_BANK, BookAct::Cash { purse, of: Some(bank), most: owed });
                 }
             }
             Terms::Lease { what, .. } => {
@@ -86,7 +86,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
     }
     // Notes in the purse are a promise of the same house.
-    if let Some(act) = cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
+    for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
     for id in books.owes(who) {
         let deal = books.deal(id);
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {

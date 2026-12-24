@@ -293,8 +293,9 @@ pub enum BookAct {
     /// which towns people take them. Refused for a purse that is not its own, and while its doors are shut.
     Paper { bank: BankId, till: PurseId, most: Coin, passes: Vec<TownId> },
     /// Takes the notes in a purse to the banks that wrote them, and brings home coin for them, up to so
-    /// much and as far as those banks have any.
-    Cash { purse: PurseId, most: Coin },
+    /// much and as far as those banks have any. Or only those of one bank: whoever has heard bad things of
+    /// one house does not empty the till of another.
+    Cash { purse: PurseId, of: Option<BankId>, most: Coin },
     /// A bank shuts its doors. Its notes pass nowhere any more: each becomes a claim of whoever has it,
     /// beside those of the savers. Nobody can draw or put in. Tells how much of its paper was out.
     Shut { bank: BankId },

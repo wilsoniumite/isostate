@@ -422,7 +422,7 @@ impl House {
             self.reckon(look, common, out);
             // A merchant hears first which bank is talked about, and has most of its paper.
             for purse in self.desks.iter().filter_map(|d| d.purse) {
-                if let Some(act) = cost::wants_coin(look, self.key, purse) { out.tray.book(self.party(), 0, act); }
+                for act in cost::wants_coin(look, self.key, purse) { out.tray.book(self.party(), 0, act); }
             }
         }
         if turns[0].is(self.key) {

@@ -436,7 +436,7 @@ impl Bank {
         // The paper of other houses that has come in goes home to them, for coin.
         if let Some(purse) = self.purse {
             let paper: Coin = look.books.get_purse(purse).map_or(Coin::NONE, |p| p.paper.iter().map(|n| n.1).sum());
-            if paper.is_some() { tray.book(Party::Bank(me), 0, BookAct::Cash { purse, most: paper }); }
+            if paper.is_some() { tray.book(Party::Bank(me), 0, BookAct::Cash { purse, of: None, most: paper }); }
         }
         if self.door == Door::Shut { return self.fetch(look, me, c.to_banks, tray); }
         let week = Coin::from_f64(c.on_demand().to_f64() * maths::sqrt(self.unrest));
