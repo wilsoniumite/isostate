@@ -58,6 +58,8 @@ People without a voice strike, riot or leave, and that costs those who have one.
 
 So a school act comes where many live in towns and a child's wage is worth less to a family than schooling. A region of scattered farms may never pass one. A law can be undone in the same way.
 
+A school act is in force on the day on which it is passed, and a school of bricks takes years. Until there are desks the children are taught in the church,† by teachers whom everybody pays.
+
 ## Towns
 
 A town large enough to pay for one has a council.† It takes a rate on ground and houses, and sees to streets, water, drains, lamps, the market hall and the poor.
@@ -69,6 +71,8 @@ Whoever leads a railway through a town has to buy the houses in the way ([8](08-
 New land begins without one. Nobody mends the paths. Families teach their own children. In a hungry year nobody is fed, and people leave. A field belongs to whoever works it.†
 
 A government can also fail.† One that cannot raise its taxes cannot pay its teachers, judges and road menders. Schools close, roads wash out, and a law nobody is paid to uphold stops working.
+
+Each law says who upholds it:† the clerks of a town, its constables, or the judges at the seat of the government. People count on them more slowly than they come and go. A town with half of the constables that it should have sees about half of those laws kept, and which of them go first differs from town to town. Taxes and pensions go as far as the government's own clerks do. New land has a government when its towns have put together what a chamber of clerks costs until the first taxes are in.†
 
 ## What is left out
 
