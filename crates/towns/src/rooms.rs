@@ -139,7 +139,9 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
                     Row { houses: h, rooms_each, free: 0.0, keep, warm, cost }
                 })
                 .collect();
-            let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.count as f64).sum();
+            // Where the owner lives himself nobody looks for a room.
+            let his_own: f64 = rows.iter().map(|r| r.rooms_each * r.houses.own as f64).sum();
+            let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.for_others() as f64).sum();
             let let_out = taken.get(sid).copied().unwrap_or(0.0).min(rooms);
             let free = rooms - let_out;
             // The pace is that of the whole market; but whose street is emptier than the others has
@@ -148,7 +150,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             let beside = if t.empty > 0.0 && t.rooms > 0.0 && rooms > 0.0 { (free / rooms) / (t.empty as f64 / t.rooms as f64) } else { 1.0 };
             let home_weeks = (home_weeks * beside).min(52.0);
             let walks = a.village.and_then(|v| me.villages.get(v)).map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
-            let mut told = Told { rooms: rooms as f32, let_out: let_out as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
+            let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
             if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
                 if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
             }
@@ -179,12 +181,12 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             rows.sort_by(|x, y| (y.warm + y.keep).total_cmp(&(x.warm + x.keep)).then(x.houses.built.cmp(&y.houses.built)).then(x.houses.build.cmp(&y.houses.build)));
             let mut left = (free - kept_back).max(0.0);
             for r in &mut rows {
-                r.free = left.min(r.rooms_each * r.houses.count as f64);
+                r.free = left.min(r.rooms_each * r.houses.for_others() as f64);
                 left -= r.free;
             }
             // A house that is nearly down is no room to let, and nobody counts on it.
             let unfit: f64 = rows.iter().map(|r| r.free - r.fit()).sum();
-            out.rooms.push((rooms - unfit, (free - unfit).max(0.0)));
+            out.rooms.push((rooms + his_own - unfit, (free - unfit).max(0.0)));
             for r in &rows {
                 // For the picture: whole houses with nobody in them.
                 let whole = (r.free / r.rooms_each.max(0.1)).floor() as u32;
@@ -276,7 +278,7 @@ impl Towns {
         if let Some((rooms, empty)) = l.town { (t.rooms, t.empty) = (rooms, empty); }
         if let Some(h) = l.housed {
             (t.out, t.counted) = (h.out, true);
-            for (v, people) in h.villages { self.villages[v].people = people; }
+            for (v, people) in h.villages { (self.villages[v].people, self.villages[v].on_farms, self.villages[v].roofless) = people.into(); }
         }
     }
 }

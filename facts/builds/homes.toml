@@ -64,6 +64,7 @@ rooms = 2
 storeys = [1, 1]
 leaks_warmth = 1.2
 mark = "unchecked"
+own_hands = true
 source = "From memory: 45 logs, each a foot thick, notched at the corners by a few neighbours in a week or two."
 
 [[build]]
@@ -89,7 +90,93 @@ rooms = 1
 storeys = [1, 1]
 leaks_warmth = 1.1
 mark = "unchecked"
+own_hands = true
 source = "From memory: turf cut on the spot, two or three weeks for two people. The walls are hours and nothing else."
+
+# What a family puts up by itself in the first weeks on its ground: one room, an earth floor, a
+# hole or a hood for the smoke. Of what lies there (logs, clay, stones, straw, turf) the goods say how
+# much, and the hours of winning it come on top (`towns`, WINS_WOOD and WINS_EARTH). The door
+# and the nails can be bought; whoever has no coin hangs a hide and uses pegs.
+
+[[build]]
+key = "first_cabin"
+kind = "home"
+size_is = "one cabin of one room"
+parts = [
+  { key = "walls", goods = { timber = 6.5, clay = 0.8 }, grows = "volume", years = 30 },
+  { key = "roof frame", goods = { timber = 0.8 }, grows = "volume", years = 40 },
+  { key = "roof cover", goods = { bark = 0.4, timber = 0.4 }, grows = "volume", years = 12 },
+  { key = "hearth and hood", goods = { building_stone = 0.4, clay = 0.6 }, grows = "volume", years = 20 },
+  { key = "door and shutter", goods = { doors_windows = 0.05, nails_screws = 0.005 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 90, tending = 110 }
+craft = "labourer"
+floor_m2 = 20
+yard_m2 = 400
+steepest = 0.25
+weighs_t_m2 = 0.5
+months = 0.7
+sizes = [1, 1]
+rooms = 1
+storeys = [1, 1]
+leaks_warmth = 1.7
+own_hands = true
+for_oneself = true
+mark = "unchecked"
+source = "From memory: sixteen feet by fourteen, some thirty round logs with clay in the chinks, bark and split boards on the roof; two people fell and notch for two or three weeks, and the neighbours come for a day to raise it."
+
+[[build]]
+key = "clay_cabin"
+kind = "home"
+size_is = "one cabin of one room"
+parts = [
+  { key = "walls", goods = { clay = 24, straw = 0.4 }, grows = "volume", years = 40 },
+  { key = "roof frame", goods = { timber = 0.7 }, grows = "volume", years = 50 },
+  { key = "roof cover", goods = { straw = 1.2 }, grows = "volume", years = 15 },
+  { key = "hearth and hood", goods = { building_stone = 0.2, clay = 0.6 }, grows = "volume", years = 20 },
+  { key = "door and shutter", goods = { doors_windows = 0.05, nails_screws = 0.003 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 60, tending = 190 }
+craft = "labourer"
+floor_m2 = 20
+yard_m2 = 300
+steepest = 0.2
+weighs_t_m2 = 1.4
+months = 1.2
+sizes = [1, 1]
+rooms = 1
+storeys = [1, 1]
+leaks_warmth = 1.3
+own_hands = true
+for_oneself = true
+mark = "unchecked"
+source = "From memory of the mud cabins of Ireland and the mud-and-stud of the Solway: eighteen metres of wall, as high as a man and half a metre thick, trodden with straw and laid in lifts that have to dry."
+
+[[build]]
+key = "stone_cabin"
+kind = "home"
+size_is = "one cabin of one room"
+parts = [
+  { key = "walls", goods = { building_stone = 36, clay = 4 }, grows = "volume", years = 90 },
+  { key = "roof frame", goods = { timber = 0.7 }, grows = "volume", years = 50 },
+  { key = "roof cover", goods = { straw = 1.2 }, grows = "volume", years = 12 },
+  { key = "door and shutter", goods = { doors_windows = 0.05, nails_screws = 0.003 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 60, tending = 230 }
+craft = "labourer"
+floor_m2 = 20
+yard_m2 = 300
+steepest = 0.3
+weighs_t_m2 = 2
+months = 1.4
+sizes = [1, 1]
+rooms = 1
+storeys = [1, 1]
+leaks_warmth = 1.4
+own_hands = true
+for_oneself = true
+mark = "unchecked"
+source = "From memory of the black houses of the Hebrides: walls of loose stones with earth between them, two feet and more thick, a fire in the middle and turf or straw on the roof."
 
 [[build]]
 key = "cottage"

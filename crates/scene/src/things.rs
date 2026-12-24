@@ -375,6 +375,7 @@ fn farmland(here: &Here, bounds: &Bounds, n: &mut Number) {
         if many == 0 { continue; }
         n.id(id);
         n.put(many as u64);
+        for x in farms::houses_told(t) { n.put(x); }
         for ha in farms::worked_ha(t) { n.put(ha.to_bits()); }
         n.add(farms::first_worked(t));
         n.steps(line.hands as f64);

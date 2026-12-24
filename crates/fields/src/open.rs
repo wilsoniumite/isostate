@@ -514,6 +514,11 @@ impl Country {
 /// So many times as much, or so small a part of it, is thought of at one time when more or less is wanted.
 const AT_ONCE: f64 = 4.0;
 
+/// Hectares of a crop, about a square centimetre, that are no field any more. Of two crops that give the same the dearer
+/// was once wanted on 5e-320 of a hectare. A part of that is nothing at all, and nothing divided by nothing went
+/// through the whole plan: no price was left in a country of 1990.
+const A_PATCH: f64 = 1e-8;
+
 /// Turns what each farmer thought best for himself into what the country lives on. The fields go to
 /// the crops by how many hectares of each are wanted, to each farm those that bear best there; if
 /// there is not ground enough for all, each has so much less. Of every herd that grazes there are so
@@ -556,7 +561,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         let least = same.iter().map(|c| to_sow[*c]).fold(f64::INFINITY, f64::min);
         let part = |c: usize| maths::pow(least / to_sow[c], 4.0);
         let all: f64 = same.iter().map(|c| part(*c)).sum();
-        for (c, n) in same.iter().map(|c| (*c, to_sow[*c] * part(*c) / all)).collect::<Vec<_>>() { to_sow[c] = n; }
+        for (c, n) in same.iter().map(|c| (*c, to_sow[*c] * part(*c) / all)).collect::<Vec<_>>() { to_sow[c] = if n > A_PATCH { n } else { 0.0 }; }
     }
     // So much on the best of the land. But where nearly all of it is sown the poor land is too, so each
     // crop takes as many fields as it needs at what those bear on the whole.
@@ -594,7 +599,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             let (v, y) = (&minds[*n], &yields[*n]);
             let field = ha(v);
             if field <= 0.0 { continue; }
-            let mut best: Vec<(f64, usize)> = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && left[*c] > 0.0 && y[*c] > 0.0).map(|c| (left[c] * maths::pow(y[c] / usual[c], 2.0), c)).collect();
+            let mut best: Vec<(f64, usize)> = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && left[*c] > A_PATCH && y[*c] > 0.0).map(|c| (left[c] * maths::pow(y[c] / usual[c], 2.0), c)).collect();
             best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             best.truncate(FIELDS_KEPT);
             let all: f64 = best.iter().map(|b| b.0).sum();

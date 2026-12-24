@@ -247,6 +247,7 @@ impl Maker<'_> {
             by_sea: false,
             old_land,
             held,
+            homes: Vec::new(),
             from: None,
             since: LONG_AGO,
             into: Vec::new(),

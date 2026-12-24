@@ -114,6 +114,14 @@ pub struct Board {
     /// that stands there. All tracts of a town together are its [`TownLine::country`]. Whoever
     /// asks who would come along with a piece of land asks this. By `towns`.
     pub live: Table<TractId, [f32; 2]>,
+    /// What a family could put up with its own hands on the land of each town, where its people hold
+    /// ground and houses are lacking, the best first; and the houses that stand on its farms. By `towns`.
+    pub cabins: Table<TownId, Vec<CabinLine>>,
+    pub farm_homes: Table<TownId, FarmHomes>,
+    /// Rooms and houses in streets and lanes in which the group that owns them lives itself, and what
+    /// landlords would sell. By `towns`.
+    pub at_home: Table<GroupId, [f32; 2]>,
+    pub houses_for_sale: Table<TownId, Vec<HouseLine>>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
     /// Who went from town to town, on his feet or in a seat, sorted by from, then to. By `trade`.
@@ -349,8 +357,12 @@ pub struct VillageLine {
     pub town: Option<TownId>,
     /// The market that is held here. It is a town or a post then, and no village.
     pub market: Option<TownId>,
-    /// Those who rent in its lanes. While a market is held here they are the town's.
+    /// Those who live in its lanes. While a market is held here they are the town's.
     pub people: u32,
+    /// Those who live in houses of their own on the farms round it, and those on that land who have no
+    /// roof at all.
+    pub on_farms: u32,
+    pub roofless: u32,
     pub began: Day,
     pub gone: Option<Day>,
     /// What a market here would save everybody round about in a year, and what it would take to
@@ -362,6 +374,8 @@ pub struct VillageLine {
 impl VillageLine {
     /// Is it a village today, neither a market nor a ruin?
     pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
+    /// All who belong to it: in its lanes, on the farms round it, and those out there without a roof.
+    pub fn everybody(&self) -> u32 { self.people + self.on_farms + self.roofless }
 }
 
 /// One ware in one town. The most read line in the game.
@@ -651,8 +665,17 @@ pub struct GroupLine {
     pub looking: u32,
     pub school_years: f32,
     pub skill: f32,
-    /// All rooms of the group together, not rooms a head.
+    /// All rooms of the group together, not rooms a head; those of them in houses on farms, and those
+    /// in houses of its own, on a farm or in a street.
     pub rooms: f32,
+    pub farm_rooms: f32,
+    pub own_rooms: f32,
+    /// Hearths: households that live and eat together. A couple keeps one, with its children, its old and
+    /// whoever is not married yet.
+    pub hearths: f32,
+    /// Those of its people who have no roof over them, and since when some of them have had none.
+    pub roofless: u32,
+    pub roofless_since: Option<Day>,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],
@@ -668,6 +691,63 @@ pub struct GroupLine {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
+}
+
+/// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a
+/// joiner.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CabinLine {
+    pub build: BuildId,
+    /// What its walls are of, and a tract on which such ones are lacking.
+    pub material: Option<MaterialId>,
+    pub tract: TractId,
+    pub rooms: f32,
+    /// Hours to win the stuff and to put it up, and those that keep it up for a year.
+    pub hours: f32,
+    pub keep: f32,
+    /// What of it is made in a shop. Whoever cannot buy it does without.
+    pub buys: Vec<(GoodId, f32)>,
+    /// Pounds a year that it costs to keep a room of it warm in winter and bearable in summer, and what that
+    /// is more than in a cottage.
+    pub warm: f32,
+    pub colder: f32,
+    /// Years that it stands if it is kept up.
+    pub years: f32,
+    /// It is laid of earth, which nobody digs in a frost.
+    pub of_earth: bool,
+    /// Pounds for one that is had from a mason and a joiner, and those that keep it up for a year. Nought for
+    /// what a family puts up by itself: that costs it hours.
+    pub coin: f32,
+    pub keep_coin: f32,
+    pub storeys: u8,
+}
+
+/// Houses that stand on the farms of a town.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct FarmHomes {
+    pub houses: f32,
+    pub rooms: f32,
+    /// Those of them in which nobody lives and somebody could.
+    pub empty: f32,
+    pub empty_rooms: f32,
+}
+
+/// Houses of one row that their landlord would sell to somebody who means to live in them.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HouseLine {
+    pub street: StreetId,
+    pub row: land::Row,
+    /// Those of them that stand empty. The others only their tenant buys.
+    pub count: u32,
+    pub empty: u32,
+    /// Pounds for one of them, its rooms, and pounds a year that it takes to keep one up.
+    pub price: f32,
+    pub rooms: f32,
+    pub keep: f32,
+    /// Pounds a year that one of its rooms is better to live in than the usual one.
+    pub better: f32,
+    /// Where its owner is paid.
+    pub purse: PurseId,
 }
 
 /// The part of a town's fields that one group holds and works for itself: its families' own,
@@ -739,7 +819,7 @@ pub const WEDDINGS: usize = 8;
 /// What people die of (`people::dying`). `small`, `sickness` and `age` are the dangers of a good life
 /// in open country in 1750, less what medicine has taken off them; the others are what a hard life
 /// adds.
-pub const DIES_OF: [&str; 13] = ["small", "sickness", "age", "thin", "hunger", "cold", "crowd", "water", "smoke", "fever", "childbed", "work", "tobacco"];
+pub const DIES_OF: [&str; 14] = ["small", "sickness", "age", "thin", "hunger", "cold", "crowd", "water", "smoke", "fever", "childbed", "work", "tobacco", "no_roof"];
 
 /// Who lives with whom in a town, and how many children they have (`people::couples`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -797,6 +877,11 @@ pub struct LivingLine {
     pub good_life: f32,
     /// Those who for some weeks have eaten clearly less than a body needs.
     pub hungry: u32,
+    /// Those who have no roof over them. And of all who have one, the part who live in a house of their
+    /// own, and the part who live out on a farm, in one that goes with the ground.
+    pub roofless: u32,
+    pub own_roof: f32,
+    pub on_farms: f32,
     /// Share of the grown people who can read.
     pub schooled: f32,
     /// Students who live here, and children of this town who study elsewhere.

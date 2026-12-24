@@ -58,6 +58,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
     Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
+    Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
@@ -792,6 +793,36 @@ fn a_net() -> Result<String, String> {
     if joined > line.reach[0].max(line.reach[1]) { return Err(format!("{:.0} in a hundred homes are joined, and it lies before {:?} of them", joined * 100.0, line.reach)); }
     let all = world.land().streets.iter().filter(|(_, s)| s.town == town && s.gone.is_none()).count();
     Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.3}% of all homes joined after forty days", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
+}
+
+/// Twice as many people as there are rooms for land in April. By July most of them live in houses that they put up
+/// themselves, the land's book has as many of those as the people say they live in, and the count of who
+/// lives where comes to everybody.
+fn own_roofs() -> Result<String, String> {
+    let setup = common()?.starting(Start::NewLand);
+    let mut world = begun(&setup)?;
+    live(&mut world, 90, &setup)?;
+    let (town, rooms) = world.board().towns_alive().next().map(|(id, t)| (id, t.rooms)).ok_or("no town stands")?;
+    let day = world.today() + 1;
+    world.day(&[Edit { day, what: EditWhat::People { town, people: rooms as i32 * 9 }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 14, &setup)?;
+    let none = |w: &World| w.board().groups_alive().map(|(_, g)| g.roofless as f64).sum::<f64>();
+    let built = |w: &World| w.land().tracts.iter().flat_map(|(_, t)| &t.homes).map(|h| h.count).sum::<u32>() + w.land().streets.iter().flat_map(|(_, s)| &s.houses).filter(|h| setup.facts.builds[h.build].for_oneself).map(|h| h.count).sum::<u32>();
+    let (at_first, before) = (none(&world), built(&world));
+    live(&mut world, 100, &setup)?;
+    let (at_last, after) = (none(&world), built(&world));
+    if at_first < 100.0 { return Err(format!("{at_first:.0} people have no roof where {rooms} rooms are there for nine times as many")); }
+    if after <= before || at_last >= at_first { return Err(format!("{at_first:.0} had no roof and {at_last:.0} have none a hundred days later; {before} and {after} houses of their own")); }
+    let board = world.board();
+    // Never more in a room than can lie down there, but for those who are told to have no roof or to lodge.
+    let (farm, there) = (board.groups_alive().filter(|(_, g)| g.town == town).map(|(_, g)| g.farm_rooms as f64).sum::<f64>(), board.farm_homes.get(town).map_or(0.0, |f| f.rooms as f64));
+    if farm > there * 1.1 + 60.0 { return Err(format!("people say they live in {farm:.0} rooms on the farms, and the land has {there:.0}")); }
+    let all: u32 = board.groups_alive().filter(|(_, g)| g.town == town).map(|(_, g)| g.women + g.men + g.children).sum();
+    let line = &board.towns[town];
+    let out: u32 = board.villages.iter().filter(|(_, v)| v.stands() && v.town == Some(town)).map(|(_, v)| v.people + v.on_farms + v.roofless).sum();
+    if (line.people + out).abs_diff(all) > all / 8 + 50 { return Err(format!("{} live in the town and {out} in its country, and there are {all}", line.people)); }
+    let died: f32 = board.living[town].dead_of[board::DIES_OF.iter().position(|d| *d == "no_roof").ok_or("nobody can die of that")?];
+    Ok(format!("{at_first:.0} people had no roof in April and {at_last:.0} in July; {} houses put up by hand; {died:.0} died of the want of one", after - before))
 }
 
 /// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so

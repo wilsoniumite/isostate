@@ -369,7 +369,7 @@ fn concern(world: &World, setup: &Setup, first: &First) {
     for (id, p) in board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)) {
         use board::ProjectWhat as What;
         let build = match &p.what {
-            What::Plant { build, .. } | What::Homes { build, .. } | What::Public { build, .. } | What::Ground { build, .. } | What::Dam { build, .. } | What::Net { build, .. } => facts.builds[*build].name.clone(),
+            What::Plant { build, .. } | What::Homes { build, .. } | What::Farmhouse { build, .. } | What::Public { build, .. } | What::Ground { build, .. } | What::Dam { build, .. } | What::Net { build, .. } => facts.builds[*build].name.clone(),
             What::Way { .. } => "way".to_string(),
             What::Bore { .. } => "bore".to_string(),
         };
