@@ -47,6 +47,8 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             spare_hours: 0.0,
             hour: 0.0,
             rest: 0.0,
+            temper: Default::default(),
+            loses: [0.0; 3],
         };
         board.groups.grow_to(me.places.len(), blank);
     }
@@ -121,6 +123,8 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
         spare_hours: idle,
         hour: g.own.hour,
         rest: crate::working::rest(rest, g) as f32,
+        temper: g.temper,
+        loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
     }
 }
 
@@ -338,6 +342,8 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(number("people.card.ground_feeds", g.own.food as f64, Unit::Share));
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
+
+    blocks.extend(crate::placed::card(ctx, g));
 
     if g.wed() > 0 {
         let women = g.women().max(1) as f64;
@@ -718,6 +724,14 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("own.brings".into(), look.board.holds(g.id).map_or(0.0, |h| h.brings as f64)),
         ("own.asks".into(), look.board.holds(g.id).map_or(0.0, |h| h.asks() as f64)),
         ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
+        ("patience".into(), g.temper.patience()),
+        ("bold".into(), g.temper.bold),
+        ("out".into(), g.placed.iter().map(|p| p.coin.to_f64()).sum()),
+        ("out.shares".into(), g.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| p.coin.to_f64()).sum()),
+        ("lost.shares".into(), g.lived.lost(look.givens, look.day, judging::On::Share)),
+        ("fears.safe".into(), g.fears(look.givens, look.day, judging::On::Safe)),
+        ("fears.venture".into(), g.fears(look.givens, look.day, judging::On::Venture)),
+        ("fears.share".into(), g.fears(look.givens, look.day, judging::On::Share)),
         ("rest".into(), crate::working::rest(town.times.rest, g)),
         ("rests".into(), g.rests as f64),
         ("bench.hours".into(), g.at_benches()),

@@ -9,7 +9,8 @@
 //!
 //! * A **carrier** who has more coin in his purse than his yard needs puts it in himself, and the house belongs to whoever owns the yard.
 //! * A **drover** sets up where beasts are cheap, and takes them to the dear town on their own feet.
-//! * A **clerk** or a son of the old house has no coin and asks the town for it, like whoever founds a works.
+//! * A **clerk** or a son of the old house has no coin and asks the town for it, like whoever founds a works, and does not begin where the town
+//!   wants more for its coin than he could leave on it ([`cost::partners_ask`]).
 //!
 //! A house of another town needs none of this: it opens a shelf here when it next looks round.
 //!
@@ -62,6 +63,8 @@ impl Trade {
         if earns <= new.habit.patience.max(0.0) * coin { return None; }
         let rich = self.carriers.iter().any(|c| c.town == town && c.stands() && c.spare as f64 >= coin);
         let who = if rich { Founder::Carrier } else if from == town && look.facts.goods[good].travels == Travels::OnFoot { Founder::Drover } else { Founder::Clerk };
+        // Whoever has to ask for the coin has to leave more on it than those want who might give it.
+        if who != Founder::Carrier && earns <= cost::partners_ask(look, town) * coin { return None; }
         Some(Thought { town, family, key, best: good, from, to, venture: Venture { coin: coin as f32, earns: (earns / coin) as f32, who } })
     }
 

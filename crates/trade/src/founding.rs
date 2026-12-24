@@ -310,7 +310,7 @@ impl Trade {
         if let Some(purse) = desks[0].purse {
             let others: Vec<PurseId> = desks[1..].iter().filter_map(|d| d.purse).collect();
             let over = clear(look, me, purse, &others, tray);
-            pay_owners(look, me, purse, over, tray);
+            pay_owners(look, me, purse, over, Why::WoundUp, tray);
         }
         for (n, d) in desks.iter().enumerate() {
             let (Some((_, store)), Some(heir)) = (d.open(), heir) else { continue };
@@ -481,7 +481,7 @@ impl House {
         let had = look.books.coin(purse).is_some() || others.iter().any(|p| look.books.coin(*p).is_some());
         let over = clear(look, me, purse, &others, &mut out.tray);
         if !look.books.owners(me).is_empty() {
-            pay_owners(look, me, purse, over, &mut out.tray);
+            pay_owners(look, me, purse, over, Why::WoundUp, &mut out.tray);
         } else if let Some(h) = find_owner(look, common, me, self.key, self.home(), purse).filter(|_| over.is_some()) {
             out.tray.book(me, 0, BookAct::Pay { from: purse, to: h.to_purse, most: over, why: Why::WoundUp });
         }

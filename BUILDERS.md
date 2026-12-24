@@ -14,7 +14,8 @@ work, and they have been type-checked. Everything behind a door is yours.
 base  facts            numbers, names, chance / what can be made of what
 matter  planet         worked out before a game begins
 land  ways  books      three ledgers: ground, ways, coin and goods and promises
-market  board  cost    how a price comes about / what all can see / what a thing costs
+market  judging        how a price comes about / how people judge: tempers, what was lost, shared questions
+board  cost            what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
 world  record  game    a day / what has happened / histories, undo, saving
 kit  drawn  scene  draw   pieces / how they look / what stands where / the graphics card

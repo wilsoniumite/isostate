@@ -172,6 +172,12 @@ fn goes<'a>(usual: Option<&'a Table<TownId, Option<Route>>>, today: Option<&'a [
 }
 
 impl Board {
+    /// What somebody is like who has it written on his line: a family, for whoever founds, lets or bores in its name.
+    pub fn temper(&self, who: Party) -> Option<judging::Temper> {
+        let Party::Group(id) = who else { return None };
+        // A line that nobody has written yet has no name on it either.
+        self.groups.get(id).filter(|g| g.key != Key::default()).map(|g| g.temper)
+    }
     /// How a load goes from town to town today. None where nobody can go until the thaw.
     pub fn load_goes(&self, from: TownId, to: TownId) -> Option<&Route> { goes(self.routes.get(from).map(|r| &r.loads), self.detours.get(from).map(|d| &d.loads[..]), to) }
     /// How a traveller does.
@@ -440,35 +446,27 @@ impl WareLine {
     /// straight line by ratio. What was lacking at a penny is not lacking at a pound.
     pub fn lacking_at(&self, lacking: Amount, pounds: f64, costs: Option<f64>) -> f64 {
         let all = lacking.to_f64();
-        let [was, most] = [self.was(costs), self.turned_away.map(Price::to_f64)].map(|p| p.filter(|p| *p > 0.0));
+        let [was, most] = [self.has_cost(costs), self.turned_away.map(Price::to_f64)].map(|p| p.filter(|p| *p > 0.0));
         let Some(was) = was.or(most) else { return all };
         if pounds <= was { return all; }
         let Some(most) = most.filter(|m| *m >= pounds) else { return 0.0 };
         all * maths::lerp(1.0, market::IN_EARNEST, maths::ln(pounds / was) / maths::ln(most / was).max(1e-9))
     }
-    /// What it has cost here, or costs to make by now if that is more: nobody will sell it for less than that again,
+    /// What it has cost here for years, or costs to make by now if that is more: nobody will sell it for less than that again,
     /// whatever people remember.
-    fn was(&self, costs: Option<f64>) -> Option<f64> {
+    fn has_cost(&self, costs: Option<f64>) -> Option<f64> {
         let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
         let costs = costs.filter(|c| *c > 0.0);
         pounds(self.slow).map(|s| costs.map_or(s, |c| c.max(s))).or(costs).or(pounds(self.price.or(self.next)))
     }
 
-    /// What those would give who go without: pounds for a measure, and the part of them that would take it
-    /// at that. Everybody who thinks of making it asks here, at a bench or for a works.
-    ///
-    /// Their offers run from what a tenth of them would give ([`WareLine::turned_away`]) down to what it has
-    /// cost here, or `costs` to make if that is more, at which all of them would buy. Whoever thinks
-    /// of making it reckons with the middle of that. Where neither is known only a tenth is sure to buy.
-    pub fn would_pay(&self, costs: Option<f64>) -> Option<(f64, f64)> {
-        const SURE: f64 = market::IN_EARNEST;
+    /// What it has cost here, or `costs` to make where that is more: at that all who go without would buy.
+    pub fn was(&self, costs: Option<f64>) -> Option<f64> {
         let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
-        let was = pounds(self.price.or(self.next)).or(self.was(costs));
-        match (pounds(self.turned_away), was) {
-            (Some(most), Some(was)) if was < most => Some((maths::sqrt(was * most), (SURE + 1.0) / 2.0)),
-            (most, was) => most.or(was).map(|p| (p, SURE)),
-        }
+        pounds(self.price.or(self.next)).or(self.has_cost(costs))
     }
+    /// What a tenth of those who go without would give, the keenest of them.
+    pub fn keenest(&self) -> Option<f64> { self.turned_away.map(Price::to_f64).filter(|p| *p > 0.0) }
 }
 
 /// What a good costs to make in a town by the cheapest way known there. None where it
@@ -691,6 +689,11 @@ pub struct GroupLine {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
+    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
+    pub temper: judging::Temper,
+    /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through: lent safely,
+    /// lent on a venture, and put into shares ([`judging::On`]).
+    pub loses: [f32; 3],
 }
 
 /// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a
@@ -882,6 +885,9 @@ pub struct LivingLine {
     pub roofless: u32,
     pub own_roof: f32,
     pub on_farms: f32,
+    /// What they ask for a year of a pound that they put into somebody's venture, those with much coin before the others:
+    /// their patience, and what such ventures have taught them to fear ([`judging::asks`]). Nought where nobody has any.
+    pub partners_ask: f32,
     /// Share of the grown people who can read.
     pub schooled: f32,
     /// Students who live here, and children of this town who study elsewhere.

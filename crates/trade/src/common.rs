@@ -335,7 +335,7 @@ pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
 /// all, whatever people remember of one.
 pub(crate) fn goes_for(look: &Look, town: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
     if l.price.is_some() { return l.going.or(l.price).map(Price::to_f64); }
-    if l.turned_away.is_some() { return l.would_pay(cost::to_have(look, town, good)).map(|w| w.0); }
+    if l.turned_away.is_some() { return judging::would_pay(l.keenest(), l.was(cost::to_have(look, town, good))).map(|w| w.0); }
     l.going.map(Price::to_f64)
 }
 pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {

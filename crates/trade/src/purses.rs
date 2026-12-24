@@ -104,7 +104,7 @@ impl House {
             // What stands out with others is his, but it is no coin that he could give anybody.
             let over = ((worth - own.max(stock) - needs) * look.given(&PAYS_OUT)).min(left - keeps - (owes_for_goods - owed).max(0.0));
             if over > 0.0 {
-                let paid = pay_owners(look, me, home, Coin::from_f64(over), &mut out.tray);
+                let paid = pay_owners(look, me, home, Coin::from_f64(over), Why::Share, &mut out.tray);
                 self.paid_out += paid.to_f64() as f32;
             }
         }
@@ -287,7 +287,7 @@ impl House {
 ///
 /// The books pay a share out of the purse that is named in it. Coin that lies in another goes
 /// there first; and if the house no longer has that purse, the share is written down anew.
-pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, tray: &mut Tray) -> Coin {
+pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, why: Why, tray: &mut Tray) -> Coin {
     let owners = look.books.owners(me);
     let shares = share_out(coin.0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
     let mut paid = Coin::NONE;
@@ -304,7 +304,7 @@ pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, tray
             if deal.from_purse != from {
                 tray.book(me, 0, BookAct::Pay { from, to: deal.from_purse, most, why: Why::Moved });
             }
-            tray.book(me, 0, BookAct::Settle { deal: id, coin: most });
+            tray.book(me, 0, if why == Why::Share { BookAct::Settle { deal: id, coin: most } } else { BookAct::Pay { from: deal.from_purse, to: deal.to_purse, most, why } });
             paid += most;
         }
     }
