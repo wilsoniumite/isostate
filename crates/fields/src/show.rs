@@ -13,6 +13,7 @@ use crate::soil::SoilRules;
 use crate::winter;
 use crate::tools::*;
 use base::*;
+use facts::Strays;
 use board::{Block, Board, Card, Fact, Look, Night, Thing, TractLine, Value};
 use rayon::prelude::*;
 
@@ -220,6 +221,13 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         if fallow > 0.05 { crops.push((Said::new("fields.fallow"), fallow)); }
         out.push(Block::Shares { term: "fields.crops".into(), parts: crops });
         out.push(number("fields.harvest", harvest(f, lay, look.day, i), Unit::Ratio));
+        // What the season has done to the largest field of it, if it has done harm.
+        let most = f.slots[i][..FIELDS_KEPT].iter().filter(|s| matches!(s.stage, Stage::Growing | Stage::Ripe) && s.days > 20).max_by(|a, b| a.ha.total_cmp(&b.ha).then(b.crop.cmp(&a.crop)));
+        let worst = most.and_then(|s| Some((s, grow::served(lay, look.day, i, farm.works(tilled(g))[1], s)?.worst?)));
+        if let Some((s, (side, left))) = worst {
+            let said = Said::new(match side { Strays::Dry => "fields.harmed.dry", Strays::Wet => "fields.harmed.wet", Strays::Cold => "fields.harmed.cold", Strays::Warm => "fields.harmed.hot" }).with(Arg::Phrase(named("crop", &all.crops[lay.crops[s.crop as usize].id].name).word)).with(Arg::Number(1.0 - left, Unit::Share));
+            out.push(Block::Fact(Fact { term: "fields.harmed".into(), value: Value::Said(said), parts: Vec::new(), measure: None }));
+        }
     }
     let herds: Vec<Block> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| Block::Fact(Fact { term: format!("herd.{}", all.herds[lay.herds[h.kind as usize].id].name).into(), value: Value::Number(h.heads.round() as f64, Unit::Count), parts: Vec::new(), measure: None })).collect();
     if !herds.is_empty() {
@@ -419,7 +427,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     }
     let s = &tf.small;
     let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
-    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
+    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("sown", s.held.iter().map(|h| h.ha * h.sown).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6)), ("sown_least", s.held.iter().filter(|h| h.ha > 1.0).map(|h| h.sown).fold(1.0, f32::min)), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
         out.push((format!("small.{n}"), x as f64));
     }
     // Dry tonnes of grass that beasts could eat in a year on the pastures and commons of the town, and
