@@ -48,13 +48,16 @@ not right yet:
 ## Running it
 
 It needs [Rust](https://rustup.rs) and a graphics card. Run it from this folder. The first
-build fetches other people's libraries and takes several minutes. Play with `--release`:
-without it the years pass many times slower.
+build fetches other people's libraries and takes several minutes. Play with `--profile shipped`, which is
+the program as it is handed out:
 
 ```
-cargo run --release --bin isolated-state      the game
-cargo run --release --bin iso-run -- help     the game without a person
+cargo run --profile shipped --bin isolated-state      the game
+cargo run --profile shipped --bin iso-run -- help     the game without a person
 ```
+
+`--release` is for whoever changes something: it builds anew in seconds and runs a seventh slower. Without either
+word the years pass many times slower.
 
 `iso-run` begins a game from given settings, lives it to a year, prints its figures, takes
 pictures of it and tries single parts alone. Each command explains itself with `--help`.

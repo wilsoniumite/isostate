@@ -96,7 +96,8 @@ another piece of the program is compiled anew. Seconds of the processors, all th
   `--profile shipped`: each of them is another set of everything, compiled from the start.
 * **Leave `target` where it is** while your piece is not in. What saves the work lies in `target/release/incremental` (some 4 GB).
   After `cargo clean` all of it is built again.
-* **Merge main once an hour and not every time somebody is done.** What others changed has to be compiled in your copy too.
+* **Merge main once an hour and not every time somebody is done.** What others changed has to be compiled in your copy too, and
+  after an evening's work of others that is nearly everything: 950 and 1,270 seconds for two merges of 24 December.
 * **`iso-run check --all` costs as much as four builds** (1,000 seconds of the processors). While you work run `--only WORD`, and all of them before you hand in.
 * **What is dear is a new field** in anything that `World` holds, since all that hold a world are compiled anew
   with it (`world`, `game`, `screens`, `app`). So put the fields that a piece needs in together, and fill them afterwards.

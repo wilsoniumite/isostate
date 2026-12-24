@@ -228,6 +228,11 @@ What each mender said of their own work, before anything had been run. Check in 
 
 **planet, land and ways**
 * A new line is held against the outlines of yards with its whole width and a margin. Only along an old track is it not: a yard whose wall stands within half a road's width of one can still be refused at the staking, since the new road is 7 to 9 m wide and the track 5 m. Houses along a street are still looked at by the middle of the line, every fifteen metres.
+* **What still keeps a village without a lane** (24 December, first morning of the small regions: 3 of 634 villages of planet 7, 49 of 944 of planet 5, `ways/line/level.rs`). Some ten lanes, and all villages beyond
+  them. (a) In half of these cases a public house of the parish stands so near to the village's own spot that the lane, once its corners are rounded, comes nearer to its wall than half its width and two metres. Nobody sells such a yard, so there is no lane at
+  all, though a cart would pass along the wall. (b) The others are coasts of planet 5 where the land falls by forty to eighty in a hundred down to the water, and the search from afar still lands a boat there. It looks at the ground every 75 m, and
+  where a boat could land better a kilometre on it does not see that it should.
+* **A steep lane costs a cart only its climb.** Where the land leaves no other way a lane goes up as much as 28 in a hundred (12 of 3,300 km on planet 5), for a team that takes half its load and goes twice. Nobody pays for the second turn (`trade`, `Rate::tonne_m_up`).
 * A turnpike along old tracks now costs its ground, so fewer will pay than before. That is the true bill, but the numbers for tolls and parish purses were guessed without it.
 
 **books, market and banks**
