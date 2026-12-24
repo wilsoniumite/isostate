@@ -52,7 +52,7 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
 }
 
 /// What the head of a card has said already from the board. A fact is told in one place.
-const TOLD: [&str; 16] = [
+const TOLD: [&str; 18] = [
     "works.hands",
     "works.busy",
     "works.owners",
@@ -60,6 +60,8 @@ const TOLD: [&str; 16] = [
     "knowing.idea.state",
     "towns.card.town",
     "towns.card.by_kind",
+    "towns.card.laid",
+    "towns.card.landlords",
     "towns.card.founded",
     "towns.card.why",
     "towns.card.people",
@@ -71,11 +73,28 @@ const TOLD: [&str; 16] = [
     "banks.card.till",
 ];
 
+/// What a part tells under one of these headings stands near the top of the card, by [`section`].
+const ON_TOP: [&str; 1] = ["towns.card.who"];
+
+/// What the part says of it under one heading.
+pub(crate) fn section(c: &Ctx, t: Thing, heading: &str) -> Option<El<Act>> {
+    let mut card = (*c.run.player.card(t)?).clone();
+    let from = card.blocks.iter().position(|b| matches!(b, Block::Heading(w) if w.0 == heading))?;
+    let to = card.blocks[from + 1..].iter().position(|b| matches!(b, Block::Heading(_))).map_or(card.blocks.len(), |n| from + 1 + n);
+    card.blocks = card.blocks[from..to].to_vec();
+    Some(blocks(c, &card))
+}
+
 /// What the part says of it, or a line that says it has been asked.
 pub(crate) fn from_its_part(c: &Ctx, t: Thing) -> El<Act> {
     match c.run.player.card(t) {
         Some(card) => {
             let mut card = (*card).clone();
+            let mut on_top = false;
+            card.blocks.retain(|b| {
+                if let Block::Heading(w) = b { on_top = ON_TOP.contains(&&*w.0); }
+                !on_top
+            });
             card.blocks.retain(|b| !matches!(b, Block::Fact(Fact { term: w, .. }) | Block::Shares { term: w, .. } | Block::Links { term: w, .. } if TOLD.contains(&&*w.0)));
             // A heading with nothing left under it goes as well.
             let empty: Vec<bool> = card.blocks.iter().enumerate().map(|(n, b)| matches!(b, Block::Heading(_)) && card.blocks.get(n + 1).is_none_or(|next| matches!(next, Block::Heading(_)))).collect();
@@ -228,7 +247,10 @@ fn links(c: &Ctx, w: &Word, to: &[(Thing, Option<Said>)]) -> El<Act> {
 /// The happenings that name it, newest first, each with its reason where one was told.
 pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     let all = c.record.about(of);
-    if all.is_empty() { return El::Nothing; }
+    // On an earlier day only that is told which had happened by then. What came afterwards is a
+    // click away, for whoever wants to know how it went on.
+    let (all, later): (Vec<_>, Vec<_>) = all.into_iter().partition(|h| c.earlier().is_none() || h.day <= c.day());
+    if all.is_empty() && later.is_empty() { return El::Nothing; }
     let line = |h: &board::Happening| {
         let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year").said(Said::new("a.name").with(Arg::Day(h.day)))) }, fill(small(c.say(&h.said)))])];
         if let Some(b) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(b)))])); }
@@ -239,6 +261,10 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     if all.len() > many {
         let rest = all.iter().rev().skip(many).take(80).map(|h| line(h)).collect();
         out.push(fold(&format!("story {of:?}"), faint(c.say(&Said::new("and_more").with(Arg::Number((all.len() - many) as f64, Unit::Count)))), false, column(3.0, rest)));
+    }
+    if !later.is_empty() {
+        let rest = later.iter().take(80).map(|h| line(h)).collect();
+        out.push(fold(&format!("later {of:?}"), faint(c.say(&Said::new("card.story.later").with(Arg::Number(later.len() as f64, Unit::Count)))), false, column(3.0, rest)));
     }
     column(4.0, out)
 }

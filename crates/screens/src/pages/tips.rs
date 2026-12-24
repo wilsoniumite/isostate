@@ -28,7 +28,7 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
     let figure = tip.figure.and_then(figures::unpack);
     let value = match (&tip.value, figure, &ctx) {
         (Some(said), _, _) => Some(say(said)),
-        (None, Some(f), Some(c)) => c.line(f).iter().rev().find_map(|p| p.1).map(|v| c.num(f64::from(v), f.measure.unit_at(f.at, c.facts()))),
+        (None, Some(f), Some(c)) => c.value(f).map(|v| c.num(v, f.measure.unit_at(f.at, c.facts()))),
         _ => None,
     };
     // The thing itself before its name, if it is one that has a picture: a good, a trade, a law.
@@ -53,6 +53,14 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
             let label = if st.words.has(&format!("tip.{}", word.0)) { term(name, TextLook::Small, parts_tip(word)) } else { small(name) };
             out.push(pair(label, small(st.words.number(*n, *unit))));
         }
+    }
+
+    // Of which day the figure is, where that is not today.
+    if let Some(c) = ctx.as_ref().filter(|_| tip.value.is_some() || figure.is_some())
+        && let Some(e) = c.earlier()
+    {
+        let of_year = figure.is_some() && e.by_year;
+        out.push(faint(if of_year { e.month.year().to_string() } else { c.month(if figure.is_some() { e.month } else { e.state }) }));
     }
 
     let own = format!("tip.{}", tip.term.0);

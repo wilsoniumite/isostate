@@ -24,15 +24,27 @@ pub(crate) fn first(r: &Record) -> Option<Day> {
 
 pub(crate) fn last(r: &Record) -> Option<Day> { [r.months.last(), r.years.last()].into_iter().flatten().map(|p| p.day).max() }
 
-/// The pages a line goes through: years, and from where there are months, those.
-pub(crate) fn pages(r: &Record) -> Vec<&Page> {
+/// The pages that are kept: years, and from where there are months, those.
+fn kept(r: &Record) -> Vec<&Page> {
     let from = r.months.first().map_or(Day(i32::MAX), |p| p.day);
     r.years.iter().take_while(|p| p.day < from).chain(&r.months).collect()
+}
+
+/// The pages a line goes through: those that are kept, and between them months that were lived again.
+pub(crate) fn pages(r: &Record) -> Vec<&Page> {
+    let mut all = kept(r);
+    if r.again.is_empty() { return all; }
+    // The last month of a year and the year itself end on one day, and there the year stands.
+    all.extend(r.again.iter().filter(|p| !p.day.is_year_end()));
+    all.sort_by_key(|p| p.day);
+    all.dedup_by_key(|p| p.day);
+    all
 }
 
 /// The page that tells of a day: its month, or its year where the months are gone. After
 /// the last page, the last one.
 pub(crate) fn page_of(r: &Record, day: Day) -> Option<&Page> {
+    if let Some(p) = r.again.iter().find(|p| p.day.month_count() == day.month_count()) { return Some(p); }
     let in_months = r.months.first().is_some_and(|p| begins(p) <= day);
     let list = if in_months || r.years.is_empty() { &r.months } else { &r.years };
     list.get(list.partition_point(|p| p.day < day)).or(list.last())
@@ -58,6 +70,7 @@ pub(crate) fn until(r: &Record, day: Day) -> Record {
         family: r.family.until(day),
         edits: r.edits.iter().copied().filter(|d| *d <= day).collect(),
         months: upto(&r.months),
+        again: upto(&r.again),
         lately: r.lately.clone(),
     }
 }
@@ -209,7 +222,7 @@ pub(crate) fn line(r: &Record, f: Figure) -> Vec<(Day, Option<f32>)> {
 }
 
 pub(crate) fn yearly(r: &Record, f: Figure) -> Vec<(i32, Option<f32>)> {
-    let mut line = figures(r, f, &pages(r)).into_iter();
+    let mut line = figures(r, f, &kept(r)).into_iter();
     let mut out: Vec<(i32, Option<f32>)> = Vec::with_capacity(r.years.len() + 1);
     // The years that have lost their months come first in the line; the others have a page
     // of their own as well.

@@ -190,7 +190,7 @@ impl Shown {
 
 /// What was asked, on which day of which history.
 #[derive(Clone, PartialEq)]
-struct Question { chosen: Chosen, view: &'static str, history: u64, other: Option<u64>, day: Day, seen: Day }
+struct Question { chosen: Chosen, view: &'static str, history: u64, other: Option<u64>, day: Day, seen: Day, told: Day }
 
 /// The last few answers. The pointer asks at every picture for what the map asked once.
 static ANSWERS: Mutex<Vec<(Question, Arc<Shown>)>> = Mutex::new(Vec::new());
@@ -204,6 +204,8 @@ pub(crate) fn shown(asked: &Asked, view: &View) -> Option<Arc<Shown>> {
         other: asked.other.filter(|_| asked.chosen.against).map(|o| ends::history_until(o.1, asked.day)),
         day: asked.day,
         seen: asked.sight.day,
+        // The same day may first be told from the year's end and then from its own month.
+        told: asked.sight.board.day,
     };
     if let Ok(kept) = ANSWERS.lock() {
         if let Some(known) = kept.iter().find(|a| a.0 == question) { return Some(known.1.clone()); }

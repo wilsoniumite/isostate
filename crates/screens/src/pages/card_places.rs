@@ -33,17 +33,17 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
         Thing::Link(id) => link(c, id, &mut out),
         Thing::Tract(id) => tract(c, id, &mut out),
         Thing::Bed(_) => out.push(head(c, t, Vec::new())),
-        Thing::Street(id) => street(c, id, &mut out),
+        Thing::Street(id) => super::card_street::card(c, id, &mut out),
         Thing::Site(id) => site(c, id, &mut out),
         Thing::Project(id) => project(c, id, &mut out),
         Thing::Reach(id) => reach(c, id, &mut out),
         Thing::Lake(id) => lake(c, id, &mut out),
         _ => out.push(head(c, t, Vec::new())),
     }
-    let has_a_part = !matches!(t, Thing::Reach(_) | Thing::Lake(_) | Thing::Region);
+    let has_a_part = !matches!(t, Thing::Reach(_) | Thing::Lake(_) | Thing::Region | Thing::Link(_));
     if has_a_part { out.push(from_its_part(c, t)); }
     // Where the part tells no story of its own the happenings stand here.
-    if matches!(t, Thing::Link(_) | Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
+    if matches!(t, Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
     column(5.0, out)
 }
 
@@ -71,6 +71,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         out.push(line(c, "term.real_wage", c.num(f64::from(l.real_wage), Unit::Ratio), figures::REAL_WAGE, At::Town(id)));
         out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
+        if l.hungry > 0 { out.extend(hungry_since(c, id)); }
         if !l.moved_to.is_empty() {
             out.push(faint(c.w("town.moved_to")));
             out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*n) * MONTHS).round(), Unit::Count)))).collect()));
@@ -83,12 +84,13 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         let word = if key == "rings" { "town.rings" } else { key };
         pictured(c.icon(key), c.w(word), false, act, Some(tip(word)))
     };
-    out.push(lines_of(5.0, 3, vec![
+    out.push(lines_of(5.0, 4, vec![
         to("page.goods", Act::Open(crate::Page::Goods)),
         to("page.people", Act::Open(crate::Page::People)),
         to("page.ideas", Act::Open(crate::Page::Ideas)),
         to("making", Act::Show(Side::Making(Some(id)))),
         to("story", Act::Show(Side::Story(Thing::Town(id)))),
+        to("film", Act::Film),
         to("rings", Act::Put("town.outward".to_string(), if c.st.put("town.outward") == "on" { String::new() } else { "on".to_string() })),
     ]));
     if c.st.put("town.outward") == "on" { out.push(super::graphs::outward(c, id)); }
@@ -105,6 +107,15 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
             column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(pictured::build(c, c.facts(), *build, 17.0, El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }), faint(year.to_string()))).collect()),
         ])));
     }
+}
+
+/// Since when a town goes hungry, and why, as it was told when that began.
+fn hungry_since(c: &Ctx, id: TownId) -> Option<El<Act>> {
+    let so_far = c.so_far();
+    let told = so_far.about(Thing::Town(id));
+    let h = told.iter().rev().take_while(|h| c.day() - h.day < 2 * calendar::DAYS_IN_YEAR).find(|h| h.what == board::What::Hunger && !h.said.word.0.starts_with("record.died"))?;
+    let day = El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) };
+    Some(row(8.0, vec![faint(c.w("hungry.told")), day, fill(h.because.as_ref().map_or(El::Nothing, |b| small(c.say(b))))]))
 }
 
 /// What it sells and buys, with whom, and what carriage and merchants take in between.
@@ -130,7 +141,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
             rows.push(row(6.0, vec![
                 fill(pictured::good(c, *g)),
                 most.map_or(El::Nothing, |t| thing_link(c, Thing::Town(t))),
-                wide(44.0, row(0.0, vec![spring(), small(share)])),
+                wide(58.0, row(0.0, vec![spring(), small(share)])),
             ]));
         }
         column(2.0, rows)
@@ -183,7 +194,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
     let state = state_word(w.state);
     out.push(row(8.0, vec![term(c.w(state), if gone { TextLook::Bad } else { TextLook::Body }, tip(state)), if w.how_many > 1 { small(c.say(&Said::new("works.together").with(Arg::Number(f64::from(w.how_many), Unit::Count)))) } else { El::Nothing }]));
     // A thing that has just closed answers as well: when, and why.
-    if gone && let Some(h) = c.record.about(Thing::Works(id)).into_iter().rev().find(|h| h.what == board::What::WorksClosed) {
+    if gone && let Some(h) = c.so_far().about(Thing::Works(id)).into_iter().rev().find(|h| h.what == board::What::WorksClosed) {
         out.push(El::Text { text: c.say(&Said::new("works.closed_on").with(Arg::Day(h.day))), look: TextLook::Bad });
         if let Some(why) = &h.because { out.push(body(c.say(why))); }
     }
@@ -233,11 +244,30 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
 
 // ---------------------------------------------------------------- ways
 
+/// What a way is laid on where it cannot lie on the ground, and its words.
+pub(crate) const PIECES: [(ways::PieceWhat, &str); 8] = [(ways::PieceWhat::Bridge, "ways.piece.bridge"), (ways::PieceWhat::Viaduct, "ways.piece.viaduct"), (ways::PieceWhat::Tunnel, "ways.piece.tunnel"), (ways::PieceWhat::Lock, "ways.piece.lock"), (ways::PieceWhat::Cutting, "ways.piece.cutting"), (ways::PieceWhat::Bank, "ways.piece.bank"), (ways::PieceWhat::Ferry, "ways.piece.ferry"), (ways::PieceWhat::Ford, "ways.piece.ford")];
+
+/// A road from town to town as one thing, and under it the stretch that was clicked. A lane that no
+/// trade between towns goes by has only itself to tell of.
 fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
+    if !super::card_way::whole(c, id, out) {
+        stretch(c, id, true, out);
+        out.push(from_its_part(c, Thing::Link(id)));
+        out.push(story(c, Thing::Link(id), 10));
+        return;
+    }
+    let mut here = Vec::new();
+    stretch(c, id, false, &mut here);
+    here.push(from_its_part(c, Thing::Link(id)));
+    here.push(story(c, Thing::Link(id), 10));
+    out.push(fold("way.stretch", term(c.w("way.stretch"), TextLook::Heading, tip("way.stretch")), false, column(5.0, here)));
+}
+
+fn stretch(c: &Ctx, id: LinkId, alone: bool, out: &mut Vec<El<Act>>) {
     let ways = &c.sight.ways;
     let Some(l) = ways.links.get(id) else { return };
     let kind = ways.kind_on(id, c.day()).unwrap_or(l.kind);
-    out.push(head(c, Thing::Link(id), vec![thing_link(c, Thing::WayKind(kind))]));
+    if alone { out.push(head(c, Thing::Link(id), vec![thing_link(c, Thing::WayKind(kind))])); } else { out.push(thing_link(c, Thing::WayKind(kind))); }
     if let Some(d) = l.closed { out.push(El::Text { text: c.say(&Said::new("way.closed_on").with(Arg::Day(d))), look: TextLook::Bad }); }
     out.push(pair(small(c.w("way.length")), small(c.num(l.length_m / 1000.0, Unit::Kilometres))));
     if !ways.is_natural(id) {
@@ -257,10 +287,10 @@ fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
     let full = ways.full_by(id, &c.board().rates);
     out.push(pair(term(c.w("way.full"), TextLook::Body, tip("way.full").figure(c.figure(figures::FULL, At::Link(id)))), row(6.0, vec![wide(90.0, gauge(full, if full > 0.9 { inks::falls() } else { inks::navy() }, 7.0)), small(c.num(full, Unit::Share))])));
     if l.toll[0].0 > 0 { out.push(pair(term(c.w("way.toll"), TextLook::Body, tip("way.toll")), small(c.num(l.toll[0].to_f64(), Unit::PoundsATonneKm)))); }
-    out.push(saves(c, id));
+    if alone { out.push(saves(c, id)); }
     let bridges = |w: ways::PieceWhat| l.pieces.iter().filter(move |p| p.what == w).count();
     let mut pieces = Vec::new();
-    for (what, word) in [(ways::PieceWhat::Bridge, "ways.piece.bridge"), (ways::PieceWhat::Viaduct, "ways.piece.viaduct"), (ways::PieceWhat::Tunnel, "ways.piece.tunnel"), (ways::PieceWhat::Lock, "ways.piece.lock"), (ways::PieceWhat::Cutting, "ways.piece.cutting"), (ways::PieceWhat::Bank, "ways.piece.bank"), (ways::PieceWhat::Ferry, "ways.piece.ferry"), (ways::PieceWhat::Ford, "ways.piece.ford")] {
+    for (what, word) in PIECES {
         let n = bridges(what);
         if n == 0 { continue; }
         let long: f64 = l.pieces.iter().filter(|p| p.what == what).map(|p| f64::from(p.to_m - p.from_m)).sum();
@@ -272,12 +302,11 @@ fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
         out.push(faint(c.w("way.was")));
         out.push(column(1.0, l.was.iter().map(|(until, kind)| pair(thing_link(c, Thing::WayKind(*kind)), faint(c.say(&Said::new("way.until").with(Arg::Year(until.year())))))).collect()));
     }
-    out.push(loads(c, id));
+    if alone { out.push(loads(c, id)); }
 }
 
-/// What it saves against the next best way: the cheapest route between the towns at its ends
-/// over open ground and other kinds of way is not kept, so the comparison is with a cart
-/// over open ground, which is always there.
+/// What a lane saves that joins no two towns: beside a pack horse over open ground, which is always
+/// possible. A way between towns is set beside the way that would be taken without it (`card_way`).
 fn saves(c: &Ctx, id: LinkId) -> El<Act> {
     let rates = &c.board().rates;
     let Some(l) = c.sight.ways.links.get(id) else { return El::Nothing };
@@ -370,9 +399,9 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
         land::Use::Way => "use.way",
         land::Use::Water => "use.water",
     };
-    // The country it lies in, and the island if it is one.
+    // The summit that stands on it, the country it lies in, and the island if it is one.
     let names = land.names();
-    for lie in [names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(lie.name.clone(), TextLook::Small, lie_tip(c, lie)))); }
+    for lie in [names.point(land, id), names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(c.names.lie(&lie.name), TextLook::Small, lie_tip(c, lie)))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));
@@ -409,24 +438,6 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     if !beds.is_empty() { out.push(faint(c.w("tract.below"))); out.push(column(1.0, beds)); }
 }
 
-fn street(c: &Ctx, id: StreetId, out: &mut Vec<El<Act>>) {
-    let Some(s) = c.sight.land.streets.get(id) else { return };
-    out.push(head(c, Thing::Street(id), vec![thing_link(c, Thing::Town(s.town))]));
-    // What one sees standing there: each row of houses with its year and its height.
-    out.extend(s.houses.iter().filter(|h| h.count > 0).take(8).map(|h| {
-        let build = &c.facts().builds[h.build];
-        pair(
-            term(c.arg(Arg::Build(h.build)), TextLook::Body, tip(format!("build.{}", build.name)).part("street.storeys", f64::from(h.storeys), Unit::Count).part("street.empty", f64::from(h.empty), Unit::Count)),
-            small(c.say(&Said::new("street.houses").with(Arg::Number(f64::from(h.count), Unit::Count)).with(Arg::Year(h.built)))),
-        )
-    }));
-    // Who lives in the town by what they live on: a street has no list of its own.
-    let mut lives = [0.0f64; crate::naming::LIVINGS.len()];
-    for g in c.board().groups.rows().iter().filter(|g| g.town == s.town && g.gone.is_none()) { lives[g.lives_on as usize] += f64::from(g.women + g.men + g.children); }
-    out.push(term(c.w("street.lives"), TextLook::Faint, tip("street.lives")));
-    out.push(bar(crate::naming::LIVINGS.iter().enumerate().map(|(i, l)| (lives[i], inks::part(i), Some(tip(crate::naming::lives_on(*l))))).collect(), 9.0));
-}
-
 fn site(c: &Ctx, id: SiteId, out: &mut Vec<El<Act>>) {
     let Some(s) = c.sight.land.sites.get(id) else { return };
     out.push(head(c, Thing::Site(id), s.town.map_or(Vec::new(), |t| vec![thing_link(c, Thing::Town(t))])));
@@ -455,14 +466,14 @@ fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
 /// What a name on the land stands for, and how large or how high it is.
 pub(crate) fn lie_tip(c: &Ctx, lie: &land::name::Lie) -> ui::Tip {
     use land::name::LieKind::*;
-    let about = tip(lie.kind.word()).title(Arg::Name(lie.name.clone()));
+    let about = tip(lie.kind.word()).title(Arg::Name(c.names.lie(&lie.name)));
     match lie.kind {
         River => about.number(lie.km, Unit::Kilometres),
         Summit => about.number(f64::from(lie.high_m), Unit::Metres),
         Head => about,
         _ => about.number(lie.km * lie.km, Unit::SquareKm),
     }
-    .says(Said::new(if lie.kind == River { "land.named.river" } else { "land.named" }).with(Arg::Name(c.sight.land.names().region.clone())))
+    .says(Said::new(if lie.kind == River { "land.named.river" } else { "land.named" }).with(Arg::Name(c.names.lie(&c.sight.land.names().region))))
 }
 
 fn reach(c: &Ctx, id: ReachId, out: &mut Vec<El<Act>>) {

@@ -105,7 +105,7 @@ pub(crate) fn begin(game: &Game, waiting: &dyn Waiting) -> Result<World, Stopped
 
 /// A part that breaks down in the middle of a day stops the world as books do that do not
 /// balance: on that day, saying what is known of it.
-fn guard<T>(day: Day, work: impl FnOnce() -> Result<T, Stopped>) -> Result<T, Stopped> {
+pub(crate) fn guard<T>(day: Day, work: impl FnOnce() -> Result<T, Stopped>) -> Result<T, Stopped> {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|broke| Err(Stopped { day, faults: Vec::new(), others: vec![what_it_said(&*broke)] }))
 }
 

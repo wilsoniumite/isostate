@@ -31,11 +31,11 @@ pub(super) const LIST: &[Measure] = &[
     // Pounds a hectare a year.
     Measure::new("rent", Unit::PoundsAHectare, Tracts, Scale::Ratio, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| Some(l.rent))),
     Measure::new("soil", Unit::Share, Tracts, Scale::Even, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| (l.soil > 0.0).then_some(l.soil))).grain(SHARE),
-    // Beside a usual year, which is 1.
+    // Beside a usual year, which is 1. Some garden in a good year bears five times as much.
     Measure::new("harvest", Unit::Ratio, Tracts, Scale::Sides, Mean, WeighedBy("field_land"), |s, put| {
         farmed(s, put, |l| (!l.crops.is_empty()).then_some(l.harvest));
     })
-    .grain(Steps(0.01)),
+    .grain(Steps(0.02)),
     // Hectares that bear a crop: what a harvest is weighed by.
     Measure::new("field_land", Unit::Hectares, Tracts, Scale::Ratio, Mean, Add, |s, put| {
         farmed(s, put, |l| {

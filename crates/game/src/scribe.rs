@@ -79,7 +79,7 @@ fn write(inside: &Inside, mut record: Record, from: Receiver<Leaf>) {
             for day in leaf.edited { record.edited(day); }
             if !leaf.happenings.is_empty() { record.tell(leaf.happenings); }
             if let Some(s) = leaf.sight {
-                if leaf.month_end { record.take(&s); }
+                if leaf.month_end { record.take(&s); } else { record.take_so_far(&s); }
                 sight = Some(s);
             }
             answers.extend(leaf.answer);

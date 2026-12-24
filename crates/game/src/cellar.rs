@@ -181,6 +181,11 @@ impl Cellar {
         self.heap.labels().into_iter().filter(|l| l.what != What::Record && l.lived >= day && l.course == history.course(root, l.lived)).min_by_key(|l| (l.lived, l.what))
     }
 
+    /// The last kept state of a history up to a day.
+    pub fn before(&self, root: u64, history: &History, day: Day) -> Option<Label> {
+        self.heap.labels().into_iter().filter(|l| l.what != What::Record && l.lived <= day && l.course == history.course(root, l.lived)).max_by_key(|l| (l.lived, l.what))
+    }
+
     pub fn world(&self, label: &Label) -> Result<World, Unreadable> {
         let ground = self.ground().ok_or_else(|| paper::cannot(&self.folder.join("ground"), "not there"))?;
         World::fetch_year(&ground, &self.heap.get(label)?)

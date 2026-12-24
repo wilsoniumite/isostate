@@ -185,6 +185,9 @@
 
 "people.learns" = "Learning: {0}"
 "people.at_school" = "At school"
+"people.card.sent" = "What became of their children"
+"tip.people.card.sent" = "Those who have left home since the game began, by the work they took up, here or in another town."
+"people.sent.else" = "Something else than a trade"
 "people.card.children" = "The children"
 "tip.people.card.children" = "At fourteen, or when school is over, a child takes up a trade. The family looks at what each will pay once it has been learnt, and counts those already learning it."
 "people.card.school_to" = "School until the age of"
