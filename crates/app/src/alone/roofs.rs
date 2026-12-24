@@ -29,6 +29,8 @@ are; and how many died in the last year because they had no roof.
   --kinds             a line for each way of living
   --give GOOD:N,...   puts so much of a good into every town each month, as the player could: to see what
                       a thing that nobody makes holds up
+  --people N --on DAY so many people more come to the largest town on that day, as the player could let
+                      them: to see what becomes of those for whom there is no room
   --where N           at the end, N places with the most cabins built since the first day, and N with the
                       most old farmhouses, in kilometres from the middle as `iso-run view --at` takes them
 ",
@@ -44,6 +46,8 @@ are; and how many died in the last year because they had no roof.
             let (good, n) = x.split_once(':').ok_or_else(|| format!("{x} is not GOOD:N"))?;
             Ok((setup.facts.good(good).ok_or_else(|| format!("there is no good {good}"))?, n.parse().map_err(|_| format!("{n} is no number"))?))
         }).collect::<Result<_, String>>()?;
+        let people: i32 = args.number("people", 0)?;
+        let on = args.text("on")?.map(|t| names::day(&t)).transpose()?;
         args.done()?;
         let mut world = run::begin(&setup)?;
         let from = (world.today() + 1).year();
@@ -51,7 +55,8 @@ are; and how many died in the last year because they had no roof.
         let mut months = 0;
         while world.today() + 1 < to {
             let day = world.today() + 1;
-            let gives: Vec<Edit> = if world.today().is_month_end() { world.board().towns_alive().flat_map(|(town, _)| given.iter().map(move |(good, n)| Edit { day, what: EditWhat::GiveGoods { town, good: *good, amount: Amount::from_f64(*n) }, off: false })).collect() } else { Vec::new() };
+            let mut gives: Vec<Edit> = if world.today().is_month_end() { world.board().towns_alive().flat_map(|(town, _)| given.iter().map(move |(good, n)| Edit { day, what: EditWhat::GiveGoods { town, good: *good, amount: Amount::from_f64(*n) }, off: false })).collect() } else { Vec::new() };
+            if on == Some(day) && let Some(town) = world.board().towns_alive().max_by_key(|(id, t)| (t.everybody(), std::cmp::Reverse(*id))).map(|t| t.0) { gives.push(Edit { day, what: EditWhat::People { town, people }, off: false }); }
             world.day(&gives).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
             if !world.today().is_month_end() { continue; }
             months += 1;
@@ -109,7 +114,8 @@ fn count(world: &World, facts: &facts::Catalogue, since_year: i32, towns: bool, 
     let died = |id: TownId, what: &str| board.living.get(id).map_or(0.0, |l| l.dead_of[DIES_OF.iter().position(|d| *d == what).unwrap_or(0)] as f64);
     let dead: f64 = board.towns_alive().map(|(t, _)| died(t, "no_roof")).sum();
     let cold: f64 = board.towns_alive().map(|(t, _)| died(t, "cold")).sum();
-    println!("    died within a year for want of a roof {dead:.0}, of cold {cold:.0}");
+    let all: f64 = board.towns_alive().filter_map(|(t, _)| board.living.get(t)).map(|l| l.dead_of.iter().map(|n| *n as f64).sum::<f64>()).sum();
+    println!("    died within a year for want of a roof {dead:.0}, of cold {cold:.0}, of everything {all:.0}");
     // What stands on houses that somebody bought to live in, and how it is paid off.
     let books = world.books();
     let (mut many, mut owed, mut behind) = (0, 0.0, 0);

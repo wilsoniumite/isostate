@@ -565,6 +565,7 @@ impl People {
             }
             crate::cures::blend(&mut g.healed, &old.healed, part);
             for (mine, theirs) in g.smoked.iter_mut().zip(old.smoked) { blend(mine, theirs, part); }
+            blend(&mut g.roofs.froze, old.roofs.froze, part);
             g.smokes += old.smokes;
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);

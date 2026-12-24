@@ -65,6 +65,9 @@ pub(crate) struct Roofs {
     pub lodged: f32,
     pub out: f32,
     pub since: Option<Day>,
+    /// The frost that they have slept out since the dead were last counted: a rate of dying in a year
+    /// ([`freezes`]) times the part of a year for which it held.
+    pub froze: f32,
 }
 
 impl Roofs {
@@ -296,6 +299,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let over = (sleeps(ctx, g) - g.rooms as f64 * ctx.given(&LIE_IN_A_ROOM)).max(0.0);
     g.roofs.lodged = (over * town.farms.lodging as f64) as f32;
     g.roofs.out = (over as f32 - g.roofs.lodged).max(0.0);
+    // The dead are counted once in two months, and by then most have a roof again. What the nights did stays.
+    g.roofs.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
     if g.roofs.out < 1.0 { (g.roofs.out, g.roofs.since) = (0.0, None); } else if g.roofs.since.is_none() { g.roofs.since = Some(ctx.day); }
 
     house_in_the_street(ctx, town, g, homes, tray);
