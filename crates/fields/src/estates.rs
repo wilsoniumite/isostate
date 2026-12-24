@@ -232,7 +232,7 @@ pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, [(by, to_purse
             Party::Group(g) => Said::new("fields.land.taken_of").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)).with(Arg::Group(g)),
             _ => Said::new("fields.land.taken").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)),
         },
-        because: Some(Said::new("fields.because.debt")),
+        because: Some(Said::new(if matches!(from, Party::Group(_)) { "fields.because.debt_of_family" } else { "fields.because.debt" })),
         weight: (ha / tf.farmed_ha.max(1.0) as f64 * 50.0).min(3.0) as f32,
     });
 }

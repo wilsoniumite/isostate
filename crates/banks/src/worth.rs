@@ -296,16 +296,24 @@ fn ground(look: &Look, tract: TractId, who: Party) -> f64 {
     by_rent(look, ground_rent(look, tract, who) * town.map_or(0.0, |t| tilled(look, t)), FOR_EVER)
 }
 
-/// The fields that a family has of its own, at what fields let for round its town.
-fn family_fields(look: &Look, id: GroupId) -> f64 {
-    let (Some(h), Some(g)) = (look.board.holds(id), look.board.groups.get(id)) else { return 0.0 };
-    if h.owned <= 0.0 { return 0.0; }
+/// Pounds a year that a hectare of fields lets for round each town that somebody has asked about this evening. All land of the region
+/// has to be looked through for one, and half of the families have a field: so it is looked up once for all of them.
+pub(crate) type Lets = BTreeMap<TownId, f64>;
+
+fn a_hectare(look: &Look, town: TownId) -> f64 {
     let (mut rent, mut ha) = (0.0, 0.0);
-    for t in look.board.tracts.rows().iter().filter(|t| t.market == Some(g.town)) {
+    for t in look.board.tracts.rows().iter().filter(|t| t.market == Some(town)) {
         let here: f64 = t.crops.iter().map(|c| c.1.max(0.0) as f64).sum();
         (rent, ha) = (rent + here * t.rent.max(0.0) as f64, ha + here);
     }
-    if ha > 0.0 { by_rent(look, h.owned as f64 * rent / ha * tilled(look, g.town), FOR_EVER) } else { 0.0 }
+    if ha > 0.0 { rent / ha * tilled(look, town) } else { 0.0 }
+}
+
+/// The fields that a family has of its own, at what fields let for round its town.
+fn family_fields(look: &Look, id: GroupId, lets: &mut Lets) -> f64 {
+    let (Some(h), Some(g)) = (look.board.holds(id), look.board.groups.get(id)) else { return 0.0 };
+    if h.owned <= 0.0 { return 0.0; }
+    by_rent(look, h.owned as f64 * *lets.entry(g.town).or_insert_with(|| a_hectare(look, g.town)), FOR_EVER)
 }
 
 /// The part of the land of a town for which there are hands. What a field would bring with somebody
@@ -404,7 +412,7 @@ pub(crate) fn pledge(look: &Look, against: Pledge, who: Party, paid: Option<f64>
         }
         Pledge::Works(id) => (works(look, id, paid, patience), look.board.works.get(id).map_or(1.0, |w| lent_on(look, w.town, w.plant))),
         // The land's book has all fields in the name of the farms. Which of them is a family's own says the board.
-        Pledge::Ground(tract) => (if let Party::Group(id) = who { family_fields(look, id) } else { ground(look, tract, who) }, haste(look, &given::HASTE_GROUND)),
+        Pledge::Ground(tract) => (if let Party::Group(id) = who { family_fields(look, id, &mut Lets::new()) } else { ground(look, tract, who) }, haste(look, &given::HASTE_GROUND)),
         Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_WAY)),
         Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_HOUSES)),
         Pledge::Taxes => (taxes(look, who), 0.0),
@@ -456,8 +464,8 @@ impl Has {
     }
 }
 
-/// Everything somebody has.
-pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
+/// Everything somebody has. `lets` is what has been found out already about the land.
+pub(crate) fn has(look: &Look, who: Party, patience: f64, lets: &mut Lets) -> Has {
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
     let claims: f64 = look.books.is_owed(who).into_iter().map(|d| match look.books.deal(d).terms {
         Terms::Loan { owed, .. } => owed.to_f64(),
@@ -484,7 +492,7 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
             let mut kinds = BTreeMap::new();
             let homes: f64 = look.land.houses_of(who).into_iter().filter(|id| Some(look.land.streets[*id].town) == town).map(|id| houses_like(look, id, who, &mut kinds)).sum();
             all.add(homes, haste(look, &given::HASTE_HOUSES));
-            all.add(family_fields(look, id), haste(look, &given::HASTE_GROUND));
+            all.add(family_fields(look, id, lets), haste(look, &given::HASTE_GROUND));
         }
         _ => {}
     }

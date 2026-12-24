@@ -3,8 +3,9 @@
 //! What it cannot do without it has first at the shop, on the slate until the harvest (`trust`). A baker lets that run for some
 //! months and for a neighbour's worth of bread. Beyond that a family that has ground of its own has something that a lender
 //! takes: it asks for what it will want until its corn is in, and pays when it has sold some. That is how most
-//! smallholders came through a bad spring, and how a second bad year made labourers of them: whoever lent has as much of the
-//! field as the debt was short by (`banks`, `Call::GroundTaken`), and they work it on as his tenants (`fields`).
+//! smallholders came through a bad spring, and how a second bad year made labourers of them. It is paid in one sum when some of the corn is sold
+//! (`world`, market_day.rs). Whoever cannot is given time, and if that goes by as well whoever lent has as much of the
+//! field as the debt comes to (`banks`, fail.rs, `Call::GroundTaken`), and they work it on as his tenants (`fields`).
 //!
 //! Whoever still has something in his purse does not go to a lender, and nobody has two such loans at once. Whoever has a house of his
 //! own in a street borrows on that ([`crate::roofs::borrow_on_them`]).

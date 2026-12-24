@@ -467,7 +467,13 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
             };
             (QUARTER, Terms::Lease { what, a_month: Coin(p.price.of(p.amount).0 / 12) })
         }
-        Ware::Loan(kind) => (MONTH, loan(kind, Coin(p.amount.0), p.price, p.bid.days, p.bid.pledge?)),
+        Ware::Loan(kind) => {
+            let against = p.bid.pledge?;
+            // A family that borrows on its field until its corn is sold has nothing to pay with before: it pays in one sum on the last
+            // day. By the month it would bring back in spring the coin that was to feed it until the harvest.
+            let every = if matches!((p.bid.who, against), (Party::Group(_), Pledge::Ground(_))) { p.bid.days.max(1) } else { MONTH };
+            (every, loan(kind, Coin(p.amount.0), p.price, p.bid.days, against))
+        }
         // Paid for in one sum on the last day.
         Ware::Good(good) => (MONTH, Terms::Trust { owed: Coin(p.amount.0), good, backs: Vec::new() }),
     };
