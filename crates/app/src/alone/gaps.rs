@@ -274,7 +274,7 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
     }
     let h = world.houses();
     println!("  merchant houses: {} there and {} ended since the first day; set up on his own by a clerk {}, a carrier {}, a drover {}; a family of goods has one seller in {} cases and more in {}", h.there, h.ended, h.clerks, h.carriers, h.drovers, h.alone, h.shared);
-    if !asked.watch.is_empty() { println!("  made, offered, sold and asked for in vain in these weeks, and the mean price:"); }
+    if !asked.watch.is_empty() { println!("  made, offered, sold and asked for in vain in these weeks, and the mean price (what is not sold is offered again every week, and the farms offer their own teams too, at what those save them):"); }
     for g in &asked.watch {
         let rows: Vec<(TownId, [f64; 6])> = sum.watched.iter().filter(|r| r.0.0 == *g).map(|r| (r.0.1, *r.1)).collect();
         let all = |n: usize| rows.iter().map(|r| r.1[n]).sum::<f64>();

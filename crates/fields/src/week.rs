@@ -648,7 +648,7 @@ fn keep_teams(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, yards: Lo
     }
 }
 /// The part of the beasts still missing that is sent for each week.
-const TEAMS_A_WEEK: f32 = 0.1;
+pub(crate) const TEAMS_A_WEEK: f32 = 0.1;
 
 /// So many times what a farmer expects to pay he gives for feed when beasts stand hungry,
 /// and for a little more than that he lets go of what he has.

@@ -101,10 +101,12 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         let good = lay.goods[herd.good as usize];
         let price = prices::now(look, lay, town, tf, herd.good);
         let takes = prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / 365.0) + look.given(&YOKE_HOURS) * tf.wage as f64;
-        let own = tf.wants.iter().find(|w| w.good == good).map_or(0.0, |w| if w.worth as f64 > takes { w.amount as f64 - tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) } else { 0.0 });
+        // For themselves the farms buy a part of what they lack each week, but it is all of it that is wanted by the end of the winter.
+        let has = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
+        let own = tf.wants.iter().find(|w| w.good == good && w.worth as f64 > takes).map_or(0.0, |w| (w.amount as f64 - has) / crate::week::TEAMS_A_WEEK as f64);
         let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short.max(Amount(l.unmet.0 / 2)), price, None)].map(|n| n * 7.0 / 30.0);
         let [sells, lacks] = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).filter(|_| price > takes).map_or([0.0; 2], |l| a_week(&l));
-        let unsold = (tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - tf.hold[herd.good as usize] as f64).max(0.0);
+        let unsold = (has - tf.hold[herd.good as usize] as f64).max(0.0);
         let sold = (sells * look.given(&YOKE_DAYS) / 7.0 + lacks - unsold).max(0.0);
         let at = tf.yokes.iter().position(|y| y.into == herd.good).unwrap_or_else(|| { tf.yokes.push(Yoke { from: herd.broken, into: herd.good, ..Yoke::default() }); tf.yokes.len() - 1 });
         let y = &mut tf.yokes[at];
