@@ -1,6 +1,6 @@
 //! What a promise asks for, and when. Only reckoning; nothing moves here.
 
-use crate::{Deal, Rank, Terms, WORKING_DAYS, Why};
+use crate::{Deal, Rank, Terms, WORKING_DAYS, Why, trust};
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 
@@ -8,7 +8,7 @@ pub(crate) fn rank(terms: &Terms) -> Rank {
     match terms {
         Terms::Job { .. } => Rank::Wages,
         Terms::Lease { .. } | Terms::Dues { .. } => Rank::RentAndTax,
-        Terms::Loan { .. } | Terms::Supply { .. } => Rank::Lenders,
+        Terms::Loan { .. } | Terms::Supply { .. } | Terms::Trust { .. } => Rank::Lenders,
         Terms::Savings { .. } => Rank::Savers,
         Terms::Owned { .. } => Rank::Owners,
     }
@@ -20,6 +20,7 @@ pub(crate) fn why(terms: &Terms) -> Why {
         Terms::Lease { .. } => Why::Rent,
         Terms::Loan { .. } => Why::Repaid,
         Terms::Supply { .. } => Why::Sold,
+        Terms::Trust { .. } => Why::OnTrust,
         Terms::Savings { .. } => Why::Drawn,
         Terms::Owned { .. } => Why::Share,
         Terms::Dues { why, .. } => *why,
@@ -38,6 +39,7 @@ pub(crate) fn a_year(deal: &Deal) -> f64 {
             let payment = level(lent.0 + interest(lent.0, rate, every), rate, every, payments);
             Coin(payment).to_f64() * (year as f64 / every as f64).min(payments as f64)
         }
+        Terms::Trust { owed, .. } => owed.to_f64(),
         _ => Coin(deal.asks(year)).to_f64(),
     }
 }
@@ -81,6 +83,11 @@ impl Deal {
             // Asked for in vain: tried again every morning.
             Terms::Savings { .. } => (self.behind.0 > 0).then(|| after + 1),
             Terms::Owned { .. } => self.until.map(|u| u.max(after + 1)),
+            // Nothing before its day, and then every month until it is paid.
+            Terms::Trust { .. } => {
+                let last = self.until.unwrap_or(self.since);
+                Some(if last > after { last } else { last + ((after - last) / trust::AGAIN + 1) * trust::AGAIN })
+            }
             _ => {
                 let every = self.every.max(1);
                 let gone = (after - self.since).max(0) / every;
@@ -124,7 +131,7 @@ impl Deal {
                 (a_month.0.max(0) as i128 * 12 * days / DAYS_IN_YEAR as i128) as i64
             }
             Terms::Supply { price, .. } => price.of(self.brings(days as i32)).0,
-            Terms::Loan { .. } | Terms::Savings { .. } | Terms::Owned { .. } => 0,
+            Terms::Loan { .. } | Terms::Savings { .. } | Terms::Owned { .. } | Terms::Trust { .. } => 0,
         }
     }
 

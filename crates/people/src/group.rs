@@ -295,6 +295,9 @@ pub(crate) struct Group {
     /// The town to which some of them mean to go for work ([`crate::season`]).
     pub away: Option<crate::season::Away>,
     pub bench: Option<Bench>,
+    /// How the bench stands with those who sell it stuff, and how much coin is due to them within the month.
+    pub trust: board::TrustLine,
+    pub bound: f32,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
     /// What it does on ground of its own, and has from there.
@@ -407,6 +410,8 @@ impl Group {
             idle_weeks: 0.0,
             away: None,
             bench: None,
+            trust: Default::default(),
+            bound: 0.0,
             bench_hour: 0.0,
             own: Own::default(),
             spared: 0.0,

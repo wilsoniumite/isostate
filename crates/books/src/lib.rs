@@ -36,6 +36,9 @@
 //!   hand to hand ([`Paper`]). Whoever asks what somebody has ([`Books::coin`]) hears of both together, and that is
 //!   right for all but banks and mints. A bank's own till can pay more than lies in it, by
 //!   the notes it may still write ([`Books::can_pay`]).
+//! * **Goods had on trust** ([`Terms::Trust`]) are paid for in one sum on the last day, and tried again every month
+//!   after it. How somebody has kept such promises is written down here ([`Books::name`], [`Books::known`]), and a
+//!   promise can be passed on ([`BookAct::HandOn`]). See [`trust`].
 //! * **A promise that has ended keeps its place for [`RESTS`] days** and then gives it to
 //!   a new one. A region makes some hundred thousand promises a year, and nobody asks in
 //!   1950 about a job of 1812. Its `key` tells it from the one that comes after.
@@ -49,10 +52,12 @@ mod index;
 mod notes;
 mod stock;
 mod together;
+pub mod trust;
 
 pub use together::Batch;
 
 pub use notes::Paper;
+pub use trust::{Known, Name};
 
 use base::*;
 use facts::Catalogue;
@@ -79,6 +84,8 @@ pub struct Books {
     pub(crate) deals: Table<DealId, Deal>,
     /// The notes of each bank.
     pub(crate) paper: Table<BankId, Paper>,
+    /// How people have paid for what they had on trust.
+    pub(crate) trust: trust::Names,
     pub(crate) tally: Tally,
     /// The last day on which anything was entered.
     pub(crate) morning: Day,
@@ -94,6 +101,7 @@ struct Written {
     stores: Table<StoreId, Store>,
     deals: Table<DealId, Deal>,
     paper: Table<BankId, Paper>,
+    trust: trust::Names,
     tally: Tally,
     morning: Day,
 }
@@ -101,7 +109,9 @@ struct Written {
 impl From<Written> for Books {
     fn from(w: Written) -> Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, tally: w.tally, morning: w.morning, index }
+        let mut trust = w.trust;
+        trust.find_sellers();
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, morning: w.morning, index }
     }
 }
 
@@ -149,6 +159,8 @@ pub enum Why {
     Toll, Freight, Compensation, Inherited, Moved, Founded, WoundUp, ByHand,
     /// Whoever owned a thing that failed is called on for what it could not pay.
     Called,
+    /// What was had on trust some months ago is paid for.
+    OnTrust,
     // Goods. `Built` is also said of coin that was spent on building and mending, where
     // somebody adds up what they spent.
     Grown, Dug, Made, UsedUp, Eaten, Burnt, Built, Spoiled, Lost, Shipped, Sold, Scrapped,
@@ -196,6 +208,10 @@ pub enum Terms {
     /// Goods brought at an agreed price, out of the store of whoever is paid into the
     /// store of whoever pays, both in the payer's town. Only what is brought is paid.
     Supply { good: GoodId, a_week: Amount, price: Price },
+    /// Goods that somebody has had and not paid for yet, all he fetched there in one month together: `good` is the
+    /// first of them. All of it is due on the last day, without interest. `backs` has
+    /// passed the promise on, the last of them last, and is good for it if it is not paid.
+    Trust { owed: Coin, good: GoodId, backs: Vec<Party> },
     /// So many parts in a thousand of what is left over. Never falls due by itself: whoever
     /// runs the thing works out what is left and pays each owner by [`BookAct::Settle`].
     Owned { of: Party, parts: u32 },
@@ -208,7 +224,12 @@ pub enum Leased { Rooms { street: StreetId, rooms: u32 }, Site(SiteId), Farm { t
 
 /// What a lender can take if a loan is not paid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Pledge { Goods(StoreId), Works(WorksId), Ground(TractId), Link(LinkId), Houses(StreetId), Taxes, Project(ProjectId) }
+pub enum Pledge {
+    Goods(StoreId), Works(WorksId), Ground(TractId), Link(LinkId), Houses(StreetId), Taxes, Project(ProjectId),
+    /// What others owe him for goods. No loan comes of it: whoever lends on it has that promise from then on, and gives less for
+    /// it than will be paid on its day.
+    Promise(DealId),
+}
 
 /// Who comes first when a purse cannot pay all it owes on one day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -265,7 +286,7 @@ pub enum BookAct {
     /// savings stays what it is, whatever the new terms say: that changes only by coin
     /// ([`BookAct::Settle`]) or by a loss ([`BookAct::WriteOff`]). A loan agreed anew has
     /// nothing behind: what was missed is part of what is owed, and with a last day it is all
-    /// paid back in even payments from now on. Refused for a job that is over.
+    /// paid back in even payments from now on. For goods had on trust it gives time: only the day is another. Refused for a job that is over.
     Alter { deal: DealId, terms: Terms, until: Option<Day> },
     /// Ends it. Wages, rents and dues are paid up to today first, as far as the purse
     /// goes. Wages that are still behind then stay owed, and fall due every week until they
@@ -290,6 +311,18 @@ pub enum BookAct {
     /// long. Paid from `purse`, which has to be theirs. Not for what somebody was lent, or has
     /// saved or put in: that was given to them and to nobody else.
     TakeOver { deal: DealId, by: Party, purse: PurseId },
+    /// Whoever has a promise for goods had on trust passes it on, or so much of it, to the owner of `purse`, and
+    /// is good for it from then on. What he gets for it is an act of its own. If it is the word of that same
+    /// owner, it is kept with that. Tells which promise the other has now. Refused for one that is behind.
+    HandOn { deal: DealId, purse: PurseId, much: Coin },
+    /// Pays what was had on trust with a promise of others, or as much of it as is needed: each pound of that is taken for `worth`, since
+    /// it is paid later. Tells how much of the debt is gone. Refused if whoever is to take it is not the one who is owed.
+    PayWith { debt: DealId, with: DealId, worth: Price },
+    /// Whoever has such a promise goes back with it to the last who passed it on, and has his word for it from
+    /// now on; that one has the claim on the debtor again. Happens by itself a month after a day on which nobody paid.
+    GoesBack { deal: DealId },
+    /// Somebody else keeps this shop now. What was said of how the last one paid is forgotten.
+    Anew { who: Party },
     /// By the player, or silver from a mine to the mint. Counted apart.
     Coin { purse: PurseId, coin: Coin },
     /// A bank says from which purse its notes are paid, how much it means to have out of them, and in
@@ -371,6 +404,17 @@ impl Books {
         self.index.of(owner)?.stores.iter().copied().find(|s| self.stores[*s].town == town)
     }
     pub fn has(&self, id: StoreId, good: GoodId) -> Amount { self.stores.get(id).map_or(Amount::NONE, |s| stock::has(&s.goods, good)) }
+    /// What people say of how somebody pays for what he has on trust. None of whoever never had anything so.
+    pub fn name(&self, who: Party) -> Option<&Name> { self.trust.name(who) }
+    /// What a seller let buyers of the same kind as this one have in the last years, and what of that he never saw again.
+    pub fn with_such(&self, seller: Party, buyer: Party) -> [Coin; 2] { self.trust.with_such(seller, buyer) }
+    /// On the first day of an old country: these two have done business for years. So many promises were kept, each as large as this one,
+    /// that was given on that day.
+    pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) { self.trust.old_custom(seller, buyer, kept, much, since); }
+    /// Everybody of whom anything is said, in the order of their names.
+    pub fn names(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.trust.all() }
+    /// What a seller has seen of a buyer himself.
+    pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.trust.known(seller, buyer) }
     /// For an id out of the books themselves, as with [`Books::purse`].
     pub fn deal(&self, id: DealId) -> &Deal { &self.deals[id] }
     pub fn get_deal(&self, id: DealId) -> Option<&Deal> { self.deals.get(id) }

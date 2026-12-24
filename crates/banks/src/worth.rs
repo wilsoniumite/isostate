@@ -233,7 +233,7 @@ pub(crate) fn at_work(look: &Look, against: Pledge, who: Party) -> bool {
         Pledge::Houses(street) => look.land.streets.get(street).is_some_and(|s| s.gone.is_none() && s.houses.iter().any(|h| h.owner == who && h.empty < h.count)),
         Pledge::Link(link) => way(look, link) > 0.0,
         Pledge::Project(id) => look.board.projects.get(id).is_some_and(|p| p.state == ProjectState::Finished),
-        Pledge::Goods(_) | Pledge::Ground(_) | Pledge::Taxes => true,
+        Pledge::Goods(_) | Pledge::Ground(_) | Pledge::Taxes | Pledge::Promise(_) => true,
     }
 }
 
@@ -393,6 +393,7 @@ pub(crate) fn pledge(look: &Look, against: Pledge, who: Party, paid: Option<f64>
         Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_WAY)),
         Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_HOUSES)),
         Pledge::Taxes => (taxes(look, who), 0.0),
+        Pledge::Promise(id) => (look.books.get_deal(id).map_or(0.0, |d| if let Terms::Trust { owed, .. } = d.terms { owed.to_f64() } else { 0.0 }), 0.0),
         // Finished, and of a kind that is no works, street or way: worth what was paid. What was
         // given up half built stands in the rain, and nobody lends on it.
         Pledge::Project(id) if at_work(look, against, who) => (paid.unwrap_or(0.0), look.board.projects.get(id).map_or(1.0, |l| plan_haste(look, l))),
@@ -445,6 +446,8 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
     let claims: f64 = look.books.is_owed(who).into_iter().map(|d| match look.books.deal(d).terms {
         Terms::Loan { owed, .. } => owed.to_f64(),
+        // Goods that others had and will pay for. Of one who is behind already nobody expects anything.
+        Terms::Trust { owed, .. } => if look.books.deal(d).behind.is_some() { 0.0 } else { owed.to_f64() },
         // What lies at a house that is shut comes back in part, some day.
         Terms::Savings { owed } => if matches!(look.books.deal(d).from, Party::Bank(b) if look.books.is_shut(b)) { 0.0 } else { owed.to_f64() },
         _ => 0.0,
@@ -480,14 +483,14 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
     all
 }
 
-/// What somebody owes: all their loans, and what they are behind with on everything that
+/// What somebody owes: all their loans and what they had on trust, and what they are behind with on everything that
 /// comes before a lender.
 pub(crate) fn owes(look: &Look, who: Party) -> (Vec<(DealId, Coin)>, f64) {
     let (mut loans, mut first) = (Vec::new(), 0.0);
     for id in look.books.owes(who) {
         let deal = look.books.deal(id);
         match deal.terms {
-            Terms::Loan { owed, .. } => loans.push((id, owed)),
+            Terms::Loan { owed, .. } | Terms::Trust { owed, .. } => loans.push((id, owed)),
             Terms::Savings { .. } | Terms::Owned { .. } => {}
             _ => first += deal.behind.to_f64(),
         }

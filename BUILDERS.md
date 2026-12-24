@@ -121,7 +121,7 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
 
 | Ware | Amount 1 is | Price is | What a trade becomes |
 |---|---|---|---|
-| `Good` | one measure | pounds each | goods and coin change hands at once |
+| `Good` | one measure | pounds each | goods change hands at once, and coin with them or a promise of it in some months (`Terms::Trust`) |
 | `Hours` | one hour a day, every working day | pounds an hour | a `Job`, paid weekly |
 | `Room` | one room | pounds a month | a `Lease`, paid monthly |
 | `Ground` | one square metre | pounds a year | a `Lease`, paid by the quarter |

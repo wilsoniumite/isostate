@@ -120,9 +120,11 @@ impl Works {
         if !look.turn(f.key, 30, "anything left") || coin.is_some() { return; }
         let stands = |d: &DealId| {
             let deal = look.books.deal(*d);
-            deal.behind.is_some() || matches!(deal.terms, Terms::Loan { owed, .. } if owed.is_some())
+            deal.behind.is_some() || matches!(deal.terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some())
         };
         if look.books.owes(who).iter().any(stands) { return; }
+        // And customers who have still to pay for what they had.
+        if look.books.is_owed(who).iter().any(|d| matches!(look.books.deal(*d).terms, Terms::Trust { owed, .. } if owed.is_some())) { return; }
         if goods {
             // Nobody wants it at half its price, and nobody has a claim on it. Whoever owns most
             // of the firm may keep it. Where nobody does, owners are found first.
@@ -155,7 +157,10 @@ impl Works {
         self.owned_by.push((id, to));
         let ids = self.firms[id].works.clone();
         for w in &ids {
+            // Whoever has it now is a new face to those who let the last one have goods.
+            tray.book(Party::Works(*w), 0, BookAct::Anew { who: Party::Works(*w) });
             let w = &mut self.works[*w];
+            w.tab.line.since = look.day;
             w.short = 0;
             w.touched = look.day;
         }

@@ -278,10 +278,11 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // takes it up.
     let dry = wish > 0.0 && runs * out * (ONE as f64) < 1.0 && w.free(look) < wish * gross;
     let notice = look.given(&NOTICE);
-    let waits = w.is_half_done();
+    let (waits, small) = (w.is_half_done(), w.small);
     let line = &mut w.lines[n];
     if wish > 1e-9 {
-        line.fed += (fed - line.fed) * notice;
+        // In a small shop everybody sees on the same morning that there is no leather (`market_day::hands`).
+        line.fed += (fed - line.fed) * if small && fed < line.fed { 1.0 } else { notice };
         line.able += ((runs / wish).min(1.0) - line.able) * notice;
     }
     line.poor = if (brings < gross || dry) && !waits { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
