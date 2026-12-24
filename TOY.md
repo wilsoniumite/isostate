@@ -174,16 +174,40 @@ is not as in life says which of these it is, and how that was tried:†
 | **hard ground** | this planet or this region is so: hills too steep, an ore that is not there | the same rules bring it about elsewhere | nothing, it is the story of the place. The page on which a region is chosen says it beforehand. (Stella thought of richer ore in very high hills: that would be a line on the list) |
 | **not there yet** | something people do in life has no place in the game | nobody in the game could want it | built, or left out on purpose |
 
-**A first sorting,**† from what was known on 24 December 2026; none of it has been tried by the tests above:
+**The goal, and when to be suspicious** (Stella, the same evening): "our goal is that all the technologies do get discovered in the realistic mode on a nice, sensible
+region." On hard ground nobody has to die, and yet it may be "a really boring game". So one can also be suspicious without reason: "you run such a game out to 2000 and you're
+like, huh, it didn't discover 90% of technologies. That sounds like a fault, but it may not be a fault, right?" So the ground is looked at first:
+
+| Mark of a risky region | Sensible ground, about† |
+|---|---|
+| little dry land | 15,000 km² and more, eight parts in ten of the piece |
+| rough | most of it under some 500 m, with level ground for lines and fields |
+| ores | coal that gives coke, iron, limestone and fireclay within reach |
+| goods that can never be made there | ten or fewer |
+| poor soil and sky | four parts in ten temperate, and corn that bears |
+
+`iso-run look` says all of it, with a `!` before what is risky. The page on which a region is chosen says it too, in part; a sentence such as "Rough ground and no coal: industry will hardly come here" is
+wanted there. A fault in how a country grows counts only when it shows on sensible ground; what kills people counts anywhere.
+
+**Our own test ground was a risky one.** Nearly everything until 24 December 2026 was tried on planet 7, `--quick --cut 120,160`: half of it sea, 9,792 km² of land, no black coal, no
+coke, no peat, no fireclay, 21 goods that can never be made, thirteenth of nineteen such pieces. The best of them is **planet 5** (`--quick --number 5 --cut 120,160`): 17,088 km²
+of land, coal with coke, iron under a tenth of it, limestone, fireclay, 8 goods. Its whole region is the best of the nineteen as well. Whatever is said about works, ways and ideas is tried there from now on, and on 7 as the
+hard ground beside it.
+
+**The first fault that was sorted by a trial:** the hunger. With people really eating (`piece/feeds-itself`) this many are left after two years, 1750 and 1751:
+planet 5, 295,000 to 248,500 and 226,400 (two kinds of luck); planet 3, 372,400 to 298,800; planet 9, 364,000 to 299,900; planet 2, 342,400 to 310,100; planet 7, 189,400 to 150,000 to 162,500. A tenth to a quarter die
+on every ground. So it is broken, and neither small nor hard ground.
+
+**A first sorting,**† from what was known on 24 December 2026; but for the hunger none of it has been tried by the tests above:
 
 | | Bucket |
 |---|---|
-| People starve once they really eat what they eat | broken |
-| Small shops close within weeks; doctors die out; clerks are learnt four times over | broken |
+| People starve once they really eat what they eat | broken: tried on five planets |
+| Small shops close within weeks; doctors die out; clerks are learnt four times over | broken, but only planet 7 was looked at |
 | No airfield in 1990 | small, and not there yet: nobody travels for pleasure or beyond the edge |
 | Nearly every town of 1950 gets an acid or cement works of its own that runs at one or two in a hundred: the smallest there is makes fifty times what a town uses | small, and broken: one works for the region would do |
 | The price of a thing leaps a hundredfold for one market day | broken, and perhaps small: few towns and few sellers make thin markets |
-| Hardly a railway lives past 1950 or so | not known: the hours of a lorry are in doubt |
+| Hardly a railway lives past 1950 or so | not known: seen on planet 7, which has no coal to carry; the hours of a lorry are in doubt as well |
 | No limestone, and with it no steel or cement | hard ground |
 | Roads round towns lie empty after some decades | not known |
 
