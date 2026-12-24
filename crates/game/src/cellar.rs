@@ -81,6 +81,23 @@ pub(crate) struct Sheet {
     pub compared_since: Option<Day>,
 }
 
+impl Sheet {
+    /// A game that was kept before one could open in another year than 1750 says nothing of a year.
+    pub fn read(bytes: &[u8]) -> Result<Sheet, Unreadable> {
+        #[derive(Deserialize)]
+        struct Begun { start: board::Start, full: f64, settlers: bool, seed: u64, years_before: i32 }
+        #[derive(Deserialize)]
+        struct Before { region: Region, beginning: Begun, givens: Givens, notes: Vec<Note>, histories: Vec<History>, played: HistoryId, left: Vec<(HistoryId, Day)>, compared_since: Option<Day> }
+        // Read as one of today such a sheet has something in the place of the year that is none.
+        let sound = |s: &Sheet| (calendar::FIRST_YEAR..calendar::FIRST_YEAR + 1000).contains(&s.beginning.year);
+        let now = from_bytes::<Sheet>(bytes);
+        if now.as_ref().is_ok_and(sound) { return now; }
+        let Ok(b) = from_bytes::<Before>(bytes) else { return Err(now.err().unwrap_or(Unreadable("it opens in no year".to_string()))) };
+        let beginning = Beginning { start: b.beginning.start, full: b.beginning.full, settlers: b.beginning.settlers, seed: b.beginning.seed, years_before: b.beginning.years_before, year: calendar::FIRST_YEAR };
+        Ok(Sheet { region: b.region, beginning, givens: b.givens, notes: b.notes, histories: b.histories, played: b.played, left: b.left, compared_since: b.compared_since })
+    }
+}
+
 /// Something for the thread that writes.
 pub(crate) enum Job {
     State(Label, Vec<u8>),
@@ -170,15 +187,15 @@ impl Cellar {
     }
 
     /// The latest state on the way of a history that is not later than a day, with the
-    /// record that belongs to it. None if the history has to be begun from the beginning.
-    pub fn start(&self, root: u64, history: &History, by: Day, told: &[Told]) -> Option<Start> {
+    /// record that belongs to it. `first` is the first day of the game. None if the history has to be begun from the beginning.
+    pub fn start(&self, root: u64, first: Day, history: &History, by: Day, told: &[Told]) -> Option<Start> {
         self.settle();
         let mut labels: Vec<Label> = self.heap.labels();
         labels.retain(|l| l.what != What::Record && l.lived <= by && l.course == history.course(root, l.lived));
         labels.sort_by_key(|l| Reverse((l.lived, l.what)));
         labels.dedup_by_key(|l| l.lived);
         let found = labels.iter().find_map(|l| {
-            let record = self.record(root, l, told)?;
+            let record = self.record(root, first, l, told)?;
             let world = self.world(l).ok()?;
             Some(Start { world, record, lived: l.lived })
         });
@@ -197,8 +214,8 @@ impl Cellar {
 
     /// What had happened until a state: cut from the record of any history that passed
     /// through it, at hand or on disc.
-    fn record(&self, root: u64, state: &Label, told: &[Told]) -> Option<Record> {
-        if state.lived < Day::FIRST { return Some(Record::default()); }
+    fn record(&self, root: u64, first: Day, state: &Label, told: &[Told]) -> Option<Record> {
+        if state.lived < first { return Some(Record::default()); }
         let passes = |h: &History| h.course(root, state.lived) == state.course;
         if let Some(t) = told.iter().find(|t| t.until >= state.lived && passes(&t.history)) { return Some(t.record.until(state.lived)); }
         let labels = self.heap.labels();
@@ -280,7 +297,7 @@ fn keep_planet(folder: &Path, planet: &Planet) -> io::Result<u64> {
 /// Reads a game back: what the player made, where it was left, and its planet and facts.
 pub(crate) fn read(folder: &Path) -> Result<(Game, Sheet, u64), Unreadable> {
     let (front, body) = paper::read::<Front>(&folder.join(shelf::SHEET), Kind::Game)?;
-    let sheet: Sheet = from_bytes(&body)?;
+    let sheet = Sheet::read(&body)?;
     let (planet, all) = rayon::join(
         || paper::read::<shelf::PlanetFront>(&folder.join("planet"), Kind::Planet).and_then(|(_, b)| from_bytes::<Planet>(&b)),
         || paper::read::<()>(&folder.join("facts"), Kind::Facts).and_then(|(_, b)| from_bytes::<Catalogue>(&b)),

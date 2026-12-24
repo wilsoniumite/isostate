@@ -38,12 +38,15 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     let ages = Ages::new(look.givens);
     {
         let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
+        let by_age = self::ages(look, opening);
         for (i, first) in opening.towns.iter().enumerate() {
             let id = TownId::new(i);
             let key = key_of(&first.name).and(first.at.x as i64 as u64).and(first.at.y as i64 as u64);
             let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
             let mut town = Town::plain(&ctx, id, key, warmth);
-            if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &mut town, &mut me.places, tray); }
+            if opening.past.lives > 0.0 { town.expected_to_live = opening.past.lives; }
+            if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &by_age, &mut town, &mut me.places, tray); }
+            for g in &mut town.groups { g.plans = opening.past.plans as f32; }
             me.towns.push(town);
         }
     }
@@ -51,14 +54,13 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     me
 }
 
-fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places: &mut Table<GroupId, Place>, tray: &mut Tray) {
+fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mut Town, places: &mut Table<GroupId, Place>, tray: &mut Tray) {
     let people = first.people + first.country_people;
     if people == 0 {
         return;
     }
-    let ages = ages(ctx);
     let this_year = year_of(ctx.day).floor() as i16;
-    let by_age = share_out(people as i64, &ages);
+    let by_age = share_out(people as i64, ages);
     // Those who have a household of their own.
     let grown = |age: usize, n: i64| (n as f64 * maths::ease(14.0, 27.0, age as f64)).round() as i64;
     let mut decades: Vec<(i16, i64)> = Vec::new();
@@ -161,6 +163,9 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
         // What it lives on until it has seen a few weeks of its own.
         for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (if kind.lives == LivesOn::Property { RENTS } else { SHARES }, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
         g.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
+        for (n, gate) in ctx.kit.gates.iter().enumerate() {
+            if let crate::kit::Gate::Joined(h) = gate { g.gates[n] = way.folk.joined.iter().find(|j| j.0 == ctx.kit.goods[*h as usize].good).map_or(0.0, |j| j.1) as f32; }
+        }
         let new_land = year.new_land;
         g.fed_first = new_land;
         // No two larders are equally full, or everybody would be back at the market in the same week.
@@ -339,19 +344,9 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town, left: &[f64]) {
     town.groups = groups;
 }
 
-/// How many are left alive at each age where dangers are those of 1750 and there are a few
-/// more births than deaths.
-pub(crate) fn ages(ctx: &Ctx) -> Vec<f64> {
-    let danger = [1.35, 1.2, 1.3];
-    let mut alive = 1.0;
-    let mut list = Vec::with_capacity(ctx.ages.young.len());
-    for age in 0..ctx.ages.young.len() {
-        list.push(alive * maths::exp(-0.003 * age as f64));
-        let risk = ctx.ages.young[age] * danger[0] + ctx.ages.grown * danger[1] + ctx.ages.old[age] * danger[2];
-        alive *= (1.0 - risk / (1.0 + 0.5 * risk)).max(0.0);
-    }
-    list
-}
+/// How many there are of each age: in a later year as births and deaths since have left them
+/// ([`crate::Cohorts`]), else as the calendar begins.
+pub(crate) fn ages(look: &Look, opening: &Opening) -> Vec<f64> { if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens).ages() } else { opening.past.ages.clone() } }
 
 /// By what the people of a town live, as the plan has it. `decades` are the grown people by when they
 /// were born, the youngest first.
@@ -411,7 +406,7 @@ pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, we
     let cold = warmth.iter().copied().fold(f32::MAX, f32::min) as f64;
     let warm = warmth.iter().copied().fold(f32::MIN, f32::max) as f64;
     let mut found: Vec<(GoodId, f64)> = Vec::new();
-    for (_, c) in look.facts.crops.iter().filter(|(_, c)| c.knows.is_empty()) {
+    for (_, c) in look.facts.crops.iter().filter(|(_, c)| c.knows.iter().all(|i| look.board.knows(TownId(0), *i))) {
         let [a, b] = c.limits.coldest_month_c;
         let [x, y] = c.limits.warmest_month_c;
         if cold < a || cold > b || warm < x || warm > y {
@@ -421,7 +416,7 @@ pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, we
             // As it is, or as hands can make it eatable: grain into flour.
             let made = look.facts.find.used_by.get(grown).into_iter().flatten().filter_map(|r| {
                 let r = &look.facts.recipes[*r];
-                (r.at_home && r.knows.is_empty() && r.makes.len() == 1 && r.takes.len() == 1).then(|| r.main())
+                (r.at_home && r.knows.iter().all(|i| look.board.knows(TownId(0), *i)) && r.makes.len() == 1 && r.takes.len() == 1).then(|| r.main())
             });
             for good in std::iter::once(grown).chain(made) {
                 let Some(h) = kit.place(good) else { continue };

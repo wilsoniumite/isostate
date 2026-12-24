@@ -146,6 +146,8 @@ impl World {
 
     /// The plan of the first day, town by town. Empty in a game that was put away since.
     pub fn planned(&self) -> &[board::TownYear] { &self.bench.planned }
+    /// What was reckoned to have come about before the first day.
+    pub fn past(&self) -> &board::Past { &self.bench.past }
 
     /// Hours of a full day of work, by custom: what one pair of hands offers.
     pub fn usual_day(&self) -> f64 { cost::usual_day(&self.givens, &self.board) }

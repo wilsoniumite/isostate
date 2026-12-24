@@ -212,8 +212,8 @@ pub(crate) fn knows(look: &Look, town: TownId, idea: IdeaId) -> bool {
 /// Homes of a year before there was any price, reckoned in hours of work by what was known
 /// then. Whatever the rock under the tract gives needs no cart. `close` says that they stand side
 /// by side, as in a town.
-pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: &Sky, close: bool, g: &Givens) -> Vec<Home> {
-    let known = |ideas: &[IdeaId]| ideas.iter().all(|i| all.ideas[*i].year <= year);
+pub(crate) fn of_old(all: &Catalogue, hours: &[f64], knew: &dyn Fn(IdeaId) -> bool, t: &Tract, sky: &Sky, close: bool, g: &Givens) -> Vec<Home> {
+    let known = |ideas: &[IdeaId]| ideas.iter().all(|i| knew(*i));
     let near = all.rocks.get(t.rock).and_then(|r| r.good);
     // Beside its making a tonne has to be brought from some miles away.
     let brought = g.get(&CART_HOURS) * 8.0;

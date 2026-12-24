@@ -315,6 +315,10 @@ impl Building {
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
+        // From the end of a road behind a fence carts find their way into the town.
+        if roads::is_fenced(kind) && !line.in_place {
+            for (node, town) in p.nodes.iter().zip(towns.into_iter().flatten()) { if let Some(node) = node { self.join(look.day, Place::Node(*node), Place::Town(town), 1.0); } }
+        }
         // Nobody comes to a tram by train: it has no station, and begins in the market place. One that a
         // player draws to another town is a railway in the road.
         let in_town = links::town_near(look, ends[0]) == links::town_near(look, ends[1]);

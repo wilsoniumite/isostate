@@ -148,7 +148,7 @@ impl Life {
             old.settle();
             old.let_go();
         }
-        self.line = match inside.cellar.start(inside.root, &history, to, &inside.told()) {
+        self.line = match inside.cellar.start(inside.root, inside.first_day(), &history, to, &inside.told()) {
             Some(start) => Some(Line::go_on(&inside, history, start)),
             None => self.begin(history),
         };
@@ -162,7 +162,7 @@ impl Life {
     }
 
     /// The last day there is, or will be once everything has been lived again.
-    pub(crate) fn present(&self) -> Day { self.again.map(|a| a.to).or(self.line.as_ref().map(|l| l.lived)).unwrap_or(Day::FIRST) }
+    pub(crate) fn present(&self) -> Day { self.again.map(|a| a.to).or(self.line.as_ref().map(|l| l.lived)).unwrap_or(self.inside.first_day()) }
 
     /// How the time stands, for whoever asks.
     fn tell(&self) {
