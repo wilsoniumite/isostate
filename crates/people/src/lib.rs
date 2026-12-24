@@ -73,6 +73,7 @@ mod studies;
 mod taking;
 mod telling;
 mod town;
+mod trust;
 mod usual;
 mod using;
 mod servants;
@@ -468,6 +469,10 @@ impl Part for People {
             town.as_ever(&ctx);
             opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
+            for g in &mut town.groups {
+                crate::trust::trades(&ctx, g, tray);
+                g.trust.since = crate::trust::since_grown(&ctx, g);
+            }
         }
     }
 

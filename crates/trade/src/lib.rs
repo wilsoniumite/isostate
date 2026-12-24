@@ -403,7 +403,10 @@ impl Trade {
                 match (self.seats.get(id).copied(), ware) {
                     (Some(Seat::House(at)), Ware::Good(good)) => {
                         let counter = self.common.counter_h[good];
-                        self.houses[at as usize].sold(look, t.town, good, t.amount, if matches!(t.buyer, Party::Group(_)) { counter } else { 0.0 });
+                        let h = &mut self.houses[at as usize];
+                        h.owed += t.later.to_f64() as f32;
+                        h.trust.lets = (h.trust.lets - t.later).at_least_none();
+                        h.sold(look, t.town, good, t.amount, if matches!(t.buyer, Party::Group(_)) { counter } else { 0.0 });
                     }
                     (Some(Seat::Carrier(at)), Ware::Good(good)) if Some(good) == self.common.journeys => {
                         self.carriers[at as usize].sold += t.amount.to_f64() as f32;
@@ -422,7 +425,7 @@ impl Trade {
                             None => h.bought(look, t.town, good, t.amount, t.coin),
                         }
                     }
-                    (Some(Seat::House(at)), Ware::Loan(_), Some(deal)) => self.houses[at as usize].loans.push(deal),
+                    (Some(Seat::House(at)), Ware::Loan(_), Some(deal)) if matches!(look.books.deal(deal).terms, books::Terms::Loan { .. }) => self.houses[at as usize].loans.push(deal),
                     (Some(Seat::House(at)), Ware::Room(_), Some(deal)) => {
                         let h = &mut self.houses[at as usize];
                         if let Some(d) = h.desk_in(t.town) {
@@ -562,6 +565,10 @@ impl Part for Trade {
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
         let carts = fares::usual_carts(look);
         for c in &self.carriers { c.keeps(look, opening, &carts, tray); }
+        for h in self.houses.iter_mut().filter(|h| h.gone.is_none()) {
+            h.trades(look, tray);
+            h.trust.since = cost::stood_since(look, h.key);
+        }
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
@@ -629,6 +636,9 @@ impl Part for Trade {
     fn post(&self, night: &Night, board: &mut Board) {
         let _ = night;
         board.rates = self.common.rates.clone();
+        board.trust.retain(|l| !matches!(l.0, Party::Merchant(_)));
+        board.trust.extend(self.houses.iter().filter(|h| h.gone.is_none() && h.trust.days > 0).map(|h| (h.party(), h.trust)));
+        board.trust.sort_unstable_by_key(|l| l.0);
         let towns = self.fresh.routes.iter().map(|r| r.0.index() + 1).max().unwrap_or(0).max(board.towns.len());
         board.routes.grow_to(towns, Arc::new(RoutesFrom::default()));
         for (town, routes) in &self.fresh.routes {

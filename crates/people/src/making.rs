@@ -201,6 +201,21 @@ impl Bench {
     fn stuff(&self, ctx: &Ctx, town: &Town) -> f64 {
         self.needs.iter().map(|&(good, much)| much * price_of(ctx, town.id, good).unwrap_or(0.0)).sum()
     }
+    /// Measures of each stuff that it takes in a month at its pace.
+    pub fn uses_a_month(&self) -> impl Iterator<Item = (GoodId, f64)> + '_ {
+        let runs = if self.run_hours > 0.0 { self.hours.max(self.lot) / self.run_hours } else { 0.0 };
+        self.needs.iter().map(move |n| (n.0, n.1 * runs * 365.0 / 7.0 / 12.0))
+    }
+    /// Pounds of stuff that it takes in a month at its pace, and what stuff and finished things lie there now.
+    pub fn in_trade(&self, ctx: &Ctx, town: TownId, store: StoreId) -> (f64, f64) {
+        let runs = if self.run_hours > 0.0 { self.hours.max(self.lot) / self.run_hours } else { 0.0 };
+        let has = |good: GoodId| ctx.look.books.has(store, good).to_f64();
+        let price = |good: GoodId| price_of(ctx, town, good).unwrap_or(0.0);
+        let a_week: f64 = self.needs.iter().map(|n| n.1 * runs * price(n.0)).sum();
+        let stuff: f64 = self.needs.iter().map(|n| has(n.0) * price(n.0)).sum();
+        let made: f64 = self.outs.iter().map(|o| o.stock.to_f64().min(has(o.good)) * o.ask.to_f64()).sum();
+        (a_week * 365.0 / 7.0 / 12.0, stuff + made)
+    }
     /// Is this what they dig for sale?
     pub fn digs(&self, good: GoodId) -> bool { self.steps.first().is_some_and(|s| s.digs.is_some() && s.gives.iter().any(|g| g.0 == good)) }
     /// Pounds that an hour of it has brought.
@@ -786,9 +801,13 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
                 continue;
             }
             let left = left.get_or_insert_with(|| ctx.look.books.coin(purse).to_f64());
+            // What the bench cannot pay for today it may have on trust. Bread comes first, so its coin stays in the purse as long
+            // as somebody trusts it.
+            let trusted = g.trust.a_month.is_some() && g.trust.slate > 0;
+            let free = (*left - g.bound as f64).max(0.0);
             // Half of what is in the purse at the most: the family eats first.
-            let spend = f64::min(*left * 0.5, want * price * 1.7);
-            if spend <= 0.0 {
+            let spend = f64::min(free * 0.5, want * price * 1.7);
+            if spend <= 0.0 && !trusted {
                 continue;
             }
             *left -= f64::min(spend, want * price);
@@ -799,7 +818,7 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
             }
             let step = |times: f64, share: f64| (Price::from_f64((price * times * stair).min(most)), Amount::from_f64(want * share));
             let steps = [step(1.7, 0.3), step(1.4, 0.3), step(1.19, 0.4), step(0.8, 0.3)];
-            tray.bid(town.id, ware, Bid { who: g.party(), purse, store: Some(store), steps, spend: Coin::from_f64(spend), days: 0, pledge: None });
+            tray.bid(town.id, ware, Bid { who: g.party(), purse, store: Some(store), steps, spend: Coin::from_f64(spend), days: if trusted { market::TRUST_FIRST } else { market::NO_TRUST }, pledge: None });
         }
     }
 }

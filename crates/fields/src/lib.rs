@@ -356,6 +356,7 @@ impl Part for Fields {
         week::rounds(self, look, tray, false);
         taking::count(self, look);
         for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, t)| t.alive) { forest::tell(look, TownId(t as u32), &mut tf.kept_ha, tray); }
+        for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, tf)| tf.alive && (tf.key.0 >> 8) % 7 == look.day.of_week() as u64) { sell::stand(look, TownId(t as u32), tf, tray); }
         sell::markets(self, look, tray);
     }
 
@@ -441,10 +442,16 @@ impl Part for Fields {
         };
     }
 
-    fn engage(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { sell::keeps(self, look, tray); }
+    fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
+        sell::keeps(self, look, tray);
+        sell::trades(self, look, opening, tray);
+    }
 
     fn post(&self, night: &Night, board: &mut Board) {
         show::post(self, night, board);
+        board.trust.retain(|l| !matches!(l.0, Party::Farms(_)));
+        board.trust.extend(self.towns.iter().enumerate().filter(|(_, tf)| tf.alive && tf.trust.days > 0).map(|(t, tf)| (Party::Farms(TownId(t as u32)), tf.trust)));
+        board.trust.sort_unstable_by_key(|l| l.0);
         afield::post(self, night, board);
     }
 

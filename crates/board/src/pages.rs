@@ -102,6 +102,9 @@ pub struct Board {
     pub flows: Vec<Flow>,
     /// Who carries between each town and its villages, and for how much.
     pub carters: Table<TownId, CarterLine>,
+    /// Whoever buys or sells on trust, in the order of their names: works by `works`, merchants by `trade`, the farms of a town by
+    /// `fields`, and families, who only buy so, by `people`.
+    pub trust: Vec<(Party, TrustLine)>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
     /// By `state`.
@@ -1133,6 +1136,35 @@ pub struct BankLine {
 impl BankLine {
     /// Can somebody go there today with their savings, or for a loan?
     pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
+}
+
+/// How somebody stands in trade, for whoever thinks of letting him have goods on trust, and for whoever would have some
+/// from him.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TrustLine {
+    /// Since when it has been in the same hands, and the town it is at home in.
+    pub since: Day,
+    pub town: TownId,
+    /// What it owes for goods, and what of that it could not pay on the day; and what others owe it.
+    pub owes: Coin,
+    pub late: Coin,
+    pub owed: Coin,
+    /// Pounds of goods that it buys in a usual month, to work them up or to sell them on.
+    pub a_month: Coin,
+    /// What it has beside what it owes: coin, stock, claims, and what its plant would fetch; of a family, what it earns until it pays.
+    pub worth: Coin,
+    /// A family pays when it has coin again, on pay day or after the harvest: so many days from now. Nought for a trade, which
+    /// keeps to whatever is the custom of the house it buys from.
+    pub slate: i32,
+    /// How long it lets people wait, what it asks for a year of that, and how much more it would let stand out today.
+    pub days: i32,
+    pub asks: f32,
+    pub lets: Coin,
+}
+
+impl Default for TrustLine {
+    /// Of somebody in no trade. He buys nothing, lets nobody have anything, and is trusted by nobody.
+    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: Coin::NONE, worth: Coin::NONE, slate: 0, days: 0, asks: 0.0, lets: Coin::NONE } }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

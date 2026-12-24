@@ -1,0 +1,276 @@
+//! Goods had on trust: taken home today, and paid for in some months.
+//!
+//! A tanner lets a shoemaker have hides and writes it in his book. That is a promise like others
+//! ([`Terms::Trust`]): all of it falls due on one day, and it bears no interest, since whoever let him wait
+//! asked for the wait in the price. Three things are kept here that no other promise needs.
+//!
+//! * **What is known of whom.** Whoever sells on trust looks at how somebody has paid before: himself
+//!   ([`Known`]), and others as far as it is talked about ([`Name`]). Both are written down when a promise falls
+//!   due and not when somebody asks, and old stories count for less every year.
+//! * **It can be passed on** ([`BookAct::HandOn`](crate::BookAct::HandOn)), whole or a part of it: a merchant pays
+//!   with it, a bank gives coin for it. Whoever passes it on puts his name on its back and is good for it.
+//! * **It goes back the way it came.** If it is not paid a month after its day, whoever has it goes to the last who passed it on.
+//!   He owes it now, has the claim on the one before him again, and has a month to find the coin. So a house that never sold
+//!   anything to a bankrupt can be brought down by his promises, and nobody loses a penny twice.
+
+use crate::act::{finish, link, unlink};
+use crate::{Books, Deal, Terms};
+use base::*;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Days between two attempts on a promise that was not paid on its day.
+pub(crate) const AGAIN: i32 = 30;
+/// What somebody fetched in the course of a month stands on one bill.
+const ONE_BILL: i32 = 30;
+/// Days after which a story counts for half.
+const HALF: i32 = 730;
+
+/// What people say of somebody in trade. In pounds, those long ago counting for less.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Name {
+    /// The first time that anybody let him have something on trust.
+    pub since: Day,
+    /// Promises of his that were paid on their day, and that were not.
+    pub kept: Coin,
+    pub late: Coin,
+    /// The last day on which he could not pay what was due.
+    pub failed_on: Option<Day>,
+    /// What he let others have himself, and what of that he never saw again.
+    pub gave: Coin,
+    pub lost: Coin,
+    /// The last day on which this was written on.
+    on: Day,
+}
+
+/// What a seller has seen of one buyer himself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Known {
+    pub since: Day,
+    /// How many promises he kept on their day, and how many he did not, since the last of the other kind.
+    pub kept: u16,
+    pub late: u16,
+}
+
+/// All of it, by whom it is about. Whoever has none has never had anything on trust.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Names {
+    names: BTreeMap<Party, Name>,
+    /// By seller, then buyer; and the same pairs by buyer, then seller, so that whoever is no more is forgotten without going through
+    /// everybody. The second follows from the first and is made again when a game is read.
+    pairs: BTreeMap<(Party, Party), Known>,
+    #[serde(skip)]
+    sellers: BTreeSet<(Party, Party)>,
+    /// What each seller let buyers of a kind have (families, works, merchants), and never saw again. Families may pay worse than shops, and
+    /// whoever has learnt that asks more of them and not of the others.
+    kinds: BTreeMap<(Party, u8), Sold>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct Sold { gave: Coin, lost: Coin, on: Day }
+
+impl Name {
+    /// Old stories fade before a new one is told.
+    fn fade(&mut self, day: Day) {
+        let days = (day - self.on).max(0);
+        self.on = day;
+        if days == 0 { return; }
+        let left = |c: &mut Coin| c.0 = (c.0 as i128 * HALF as i128 / (HALF + days) as i128) as i64;
+        for c in [&mut self.kept, &mut self.late, &mut self.gave, &mut self.lost] { left(c); }
+    }
+}
+
+impl Names {
+    fn of(&mut self, who: Party, day: Day) -> &mut Name {
+        let name = self.names.entry(who).or_insert(Name { since: day, on: day, ..Name::default() });
+        name.fade(day);
+        name
+    }
+    pub fn all(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.names.iter().map(|(who, n)| (*who, n)) }
+    pub fn name(&self, who: Party) -> Option<&Name> { self.names.get(&who) }
+    pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.pairs.get(&(seller, buyer)) }
+
+    /// What these two know of each other, as strangers if they never met.
+    fn pair(&mut self, seller: Party, buyer: Party, since: Day) -> &mut Known {
+        self.pairs.entry((seller, buyer)).or_insert_with(|| {
+            self.sellers.insert((buyer, seller));
+            Known { since, ..Known::default() }
+        })
+    }
+    /// A game was read, and holds only the first of the two lists.
+    pub fn find_sellers(&mut self) { self.sellers = self.pairs.keys().map(|(seller, buyer)| (*buyer, *seller)).collect(); }
+
+    /// Somebody let somebody else have so much.
+    pub fn gives(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
+        self.of(seller, day).gave += much;
+        self.sold(seller, buyer, day).gave += much;
+        self.of(buyer, day);
+        self.pair(seller, buyer, day);
+    }
+
+    /// The day had come. `first` is true if it is the first time that this one falls due.
+    fn due(&mut self, seller: Party, buyer: Party, due: Coin, paid: Coin, first: bool, day: Day) {
+        let name = self.of(buyer, day);
+        if paid >= due {
+            if first { name.kept += due; }
+        } else {
+            if first { name.late += due - paid; }
+            name.failed_on = Some(day);
+        }
+        if !first { return; }
+        let known = self.pair(seller, buyer, day);
+        if paid >= due { (known.kept, known.late) = (known.kept.saturating_add(1), 0) } else { known.late = known.late.saturating_add(1); known.kept /= 2; }
+    }
+
+    pub fn loses(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
+        self.of(seller, day).lost += much;
+        self.sold(seller, buyer, day).lost += much;
+    }
+
+    fn sold(&mut self, seller: Party, buyer: Party, day: Day) -> &mut Sold {
+        let sold = self.kinds.entry((seller, crate::index::place(buyer).0 as u8)).or_insert(Sold { on: day, ..Sold::default() });
+        let days = (day - sold.on).max(0);
+        sold.on = day;
+        for c in [&mut sold.gave, &mut sold.lost] { c.0 = (c.0 as i128 * HALF as i128 / (HALF + days) as i128) as i64; }
+        sold
+    }
+    /// What a seller let buyers of the same kind have, and what of that he lost.
+    pub fn with_such(&self, seller: Party, buyer: Party) -> [Coin; 2] { self.kinds.get(&(seller, crate::index::place(buyer).0 as u8)).map_or([Coin::NONE; 2], |s| [s.gave, s.lost]) }
+
+    /// Somebody else has the shop now, and what was said of the last one is no story about him.
+    pub fn anew(&mut self, who: Party) {
+        self.names.remove(&who);
+        for seller in others(self.sellers.range((who, Party::Nobody)..), who) {
+            self.sellers.remove(&(who, seller));
+            self.pairs.remove(&(seller, who));
+        }
+    }
+
+    pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) {
+        let known = self.pair(seller, buyer, since);
+        known.kept = known.kept.max(kept);
+        if let Some(name) = self.names.get_mut(&buyer) { name.kept += much.times(kept as f64); }
+    }
+
+    /// Whoever is no more is forgotten.
+    pub fn forget(&mut self, who: Party) {
+        self.anew(who);
+        for buyer in others(self.pairs.range((who, Party::Nobody)..).map(|p| p.0), who) {
+            self.pairs.remove(&(who, buyer));
+            self.sellers.remove(&(buyer, who));
+        }
+        let kinds: Vec<u8> = self.kinds.range((who, 0)..).map(|k| k.0).take_while(|k| k.0 == who).map(|k| k.1).collect();
+        for kind in kinds { self.kinds.remove(&(who, kind)); }
+    }
+}
+
+/// Everybody who stands beside somebody in a list of pairs that begins with him.
+fn others<'a>(from_him: impl Iterator<Item = &'a (Party, Party)>, who: Party) -> Vec<Party> { from_him.take_while(|p| p.0 == who).map(|p| p.1).collect() }
+
+/// The bill on which so much more could be written: agreed between the same two, out of the same purses, in the last
+/// month, and not passed on to anybody.
+pub(crate) fn open_bill(b: &Books, deal: &Deal, day: Day) -> Option<DealId> {
+    let Terms::Trust { .. } = deal.terms else { return None };
+    b.index.of(deal.from)?.owes.iter().copied().find(|id| {
+        let d = &b.deals[*id];
+        let plain = matches!(&d.terms, Terms::Trust { backs, .. } if backs.is_empty());
+        plain && d.to == deal.to && d.from_purse == deal.from_purse && d.to_purse == deal.to_purse && (deal.since - d.since).abs() < ONE_BILL && d.until.is_some_and(|u| u > day + ONE_BILL / 2) && d.behind.is_none()
+    })
+}
+
+/// A promise fell due this morning, and so much was paid on it.
+pub(crate) fn fell_due(b: &mut Books, id: DealId, due: Coin, paid: Coin, on: Day) {
+    let d = &b.deals[id];
+    let (seller, buyer, first) = (d.to, d.from, d.until == Some(on));
+    b.trust.due(seller, buyer, due, paid, first, on);
+    if paid < due && !first { send_back(b, id, on); }
+}
+
+/// Somebody brings what he owes before anybody asks for it. That is as good as on the day.
+pub(crate) fn paid_before(b: &mut Books, id: DealId, paid: Coin, day: Day) {
+    let d = &b.deals[id];
+    let (seller, buyer) = (d.to, d.from);
+    if d.until.is_none_or(|u| day <= u) && paid.is_some() { b.trust.due(seller, buyer, paid, paid, true, day); }
+}
+
+/// Nobody paid it, a month after its day. Whoever has it goes to the one from whom he got it.
+pub(crate) fn send_back(b: &mut Books, id: DealId, on: Day) {
+    let holder = (b.deals[id].to, b.deals[id].to_purse);
+    let Terms::Trust { owed, good, backs } = &mut b.deals[id].terms else { return };
+    let (owed, good) = (*owed, *good);
+    // One who is no more is good for nothing, and the one before him is asked.
+    let last = loop {
+        let Some(last) = backs.pop() else { return };
+        if last != holder.0 && b.index.of(last).is_some_and(|o| !o.purses.is_empty()) { break last; }
+    };
+    let rest = backs.clone();
+    let town = b.purses[holder.1].home;
+    let Some(purse) = b.purse_at(last, town).or_else(|| b.purses_of(last).first().copied()) else { return };
+    unlink(b, id);
+    (b.deals[id].to, b.deals[id].to_purse) = (last, purse);
+    link(b, id);
+    let deal = Deal {
+        key: b.deals[id].key.and(on.0 as i64 as u64),
+        from: last,
+        from_purse: purse,
+        to: holder.0,
+        to_purse: holder.1,
+        terms: Terms::Trust { owed, good, backs: rest },
+        since: on,
+        until: Some(on + AGAIN),
+        every: AGAIN,
+        behind: Coin::NONE,
+        missed: 0,
+        ended: None,
+    };
+    crate::act::write(b, deal, on);
+}
+
+/// Pays a debt with somebody else's promise. The two have to be between the same people: he who owes the one has the other.
+pub(crate) fn pay_with(b: &mut Books, debt: DealId, with: DealId, worth: Price, day: Day) -> Option<Coin> {
+    let stands = |id: DealId| b.deals.get(id).filter(|d| d.ended.is_none());
+    let (owes, has) = (stands(debt)?, stands(with)?);
+    let (Terms::Trust { owed: due, .. }, Terms::Trust { owed: there, .. }) = (&owes.terms, &has.terms) else { return None };
+    if debt == with || owes.from != has.to || has.behind.is_some() || worth.0 <= 0 || worth.0 > ONE { return None; }
+    let (due, purse) = (*due, owes.to_purse);
+    // As many pounds of the promise as make up the debt, in whole coins; whoever takes it gives nothing for the rounding.
+    let needs = Coin(((due.0 as i128 * ONE as i128 + worth.0 as i128 - 1) / worth.0 as i128) as i64);
+    let much = needs.min(*there);
+    let off = Coin((much.0 as i128 * worth.0 as i128 / ONE as i128) as i64).min(due);
+    if !off.is_some() { return None; }
+    hand_on(b, with, purse, much, day)?;
+    crate::act::owe(b, debt, -off.0);
+    paid_before(b, debt, off, day);
+    if crate::act::owed(&b.deals[debt]) == 0 { finish(b, debt, day); }
+    Some(off)
+}
+
+/// Passes a promise on, or so much of it. The rest stays with whoever has it. Tells which promise the other has now.
+pub(crate) fn hand_on(b: &mut Books, id: DealId, purse: PurseId, much: Coin, day: Day) -> Option<DealId> {
+    let to = b.purses.get(purse).filter(|p| !p.closed)?.owner;
+    let d = b.deals.get(id).filter(|d| d.ended.is_none() && d.behind.is_none() && d.to != to)?;
+    let Terms::Trust { owed, good, backs } = &d.terms else { return None };
+    let much = much.min(*owed);
+    if !much.is_some() { return None; }
+    let mut with = backs.clone();
+    with.push(d.to);
+    let deal = Deal { key: d.key.and(much.0 as u64), to, to_purse: purse, terms: Terms::Trust { owed: much, good: *good, backs: with }, ..d.clone() };
+    // Whoever is paid with his own promise has kept it.
+    let (own, all) = (d.from == to, much >= *owed);
+    if own { b.trust.of(to, day).kept += much; }
+    if all {
+        if own {
+            crate::act::owe(b, id, -much.0);
+            finish(b, id, day);
+            return Some(id);
+        }
+        unlink(b, id);
+        let d = &mut b.deals[id];
+        (d.to, d.to_purse, d.terms) = (deal.to, deal.to_purse, deal.terms);
+        link(b, id);
+        return Some(id);
+    }
+    crate::act::owe(b, id, -much.0);
+    if own { return Some(id); }
+    Some(crate::act::write(b, deal, day))
+}

@@ -220,7 +220,8 @@ impl Works {
         // Wages that were never paid come before lenders and owners, also those of hands who
         // have been sent home since.
         let first = unpaid(look, who);
-        let over = free - keeps - first - mending - machine::to_pay(w, look);
+        // Nor is it the owners' as long as somebody waits for the price of what was worked up.
+        let over = free - keeps - first - mending - machine::to_pay(w, look) - w.tab.net();
         let has = (look.books.coin(up) - firm.pledged).to_f64().max(0.0);
         let cold = w.is_cold();
         if over > keeps * look.given(&OVER_FROM) + 1.0 {
@@ -245,14 +246,14 @@ impl Works {
             // The walls stand there and earn nothing, and what is owed on them falls due all
             // the same. With too little for both the wages would take what was meant for the
             // lenders, so it is sent for both.
-            let loans: f64 = w.loans.iter().map(|d| look.books.deal(*d)).filter(|d| d.ended.is_none()).map(|d| d.behind.to_f64() + d.a_year() / 12.0).sum();
+            let loans: f64 = w.loans.iter().map(|d| look.books.deal(*d)).filter(|d| d.ended.is_none()).map(|d| d.behind.to_f64() + d.a_year() / 12.0).sum::<f64>() + w.tab.soon;
             let lacks = (first + loans - free).min(has);
             if lacks > 0.0 {
                 tray.book(Party::Firm(w.firm), 0, BookAct::Pay { from: up, to: purse, most: Coin::from_f64(lacks), why: Why::Moved });
                 firm.quarter -= lacks;
             }
-        } else if free < keeps * look.given(&HELPED_FROM) && w.accounts.earns() > -w.standing() * w.mind.patience {
-            let lacks = (keeps * look.given(&HELPED_TO) - free).min(has * look.given(&HELPS_WITH));
+        } else if free - w.tab.bound() < keeps * look.given(&HELPED_FROM) && w.accounts.earns() > -w.standing() * w.mind.patience {
+            let lacks = (keeps * look.given(&HELPED_TO) - free + w.tab.bound()).min(has * look.given(&HELPS_WITH));
             if lacks > 1.0 {
                 tray.book(Party::Firm(w.firm), 0, BookAct::Pay { from: up, to: purse, most: Coin::from_f64(lacks), why: Why::Moved });
                 firm.quarter -= lacks;

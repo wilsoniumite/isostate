@@ -158,6 +158,9 @@ impl Group {
         (self.ln_worth, self.poor, self.mouths, self.taken) = (was.ln_worth, was.poor, was.mouths, was.taken * share as f32);
         (self.able, self.other, self.hers, self.idle_weeks) = (was.able, was.other, was.hers, was.idle_weeks);
         (self.rests, self.spends) = (was.rests, was.spends);
+        // What was bought on trust is owed by those who stay, and so much coin was left with them. But
+        // everybody knows how long these have been in trade.
+        self.trust.since = was.trust.since;
         (self.bench, self.bench_hour, self.own, self.spared) = (was.bench, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
         (self.rooms, self.lasting) = (was.rooms, was.lasting);
