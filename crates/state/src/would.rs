@@ -269,16 +269,16 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
         moves += pass(&mut pays, seen.held_back.iter().sum(), &seen.owns, &seen.held_back);
     }
     if !kept.is_empty() {
-        let (gets, less, costs) = taken(look, kept);
+        let Taken { gets, less, costs, misses } = taken(look, kept);
         let (gets_all, less_all): (f64, f64) = (gets.iter().sum(), less.iter().sum());
         // The hands who would do it again get their wage, those who mind the machines lose theirs, and whoever buys the
-        // thing pays the difference and no longer pays for the machine.
+        // thing pays the difference and no longer pays for the machine. What he goes without is lost to him as well.
         for k in 0..KINDS { pays[k] += gets[k] - less[k]; }
         let buys = parts(&seen.buys);
-        for k in 0..KINDS { pays[k] -= (gets_all - less_all - costs) * buys[k]; }
+        for k in 0..KINDS { pays[k] -= (gets_all - less_all - costs + misses) * buys[k]; }
         let owns = parts(&seen.owns);
         for k in 0..KINDS { pays[k] -= costs * owns[k]; }
-        moves += gets_all;
+        moves += gets_all + misses;
     }
     if about("law.interest_most") && sets("law.interest_most") > 0.0 {
         let (much, from, to) = above(look, seen, sets("law.interest_most"));
@@ -385,10 +385,24 @@ fn on_homes(look: &Look, seen: &Seen) -> (f64, [f64; KINDS]) {
     (all, to)
 }
 
-/// What machines did last year of the trades and tasks that a law would keep for people: what hands would have been paid for it, what
-/// those who mind the machines were paid, by way of living, and what the machines themselves cost.
-fn taken(look: &Look, kept: &[&str]) -> ([f64; KINDS], [f64; KINDS], f64) {
-    let (mut gets, mut less, mut costs) = ([0.0; KINDS], [0.0; KINDS], 0.0);
+/// What machines did last year of the trades and tasks that a law would keep for people.
+struct Taken {
+    /// What hands would have been paid for it, and what those who mind the machines were paid, by way of living.
+    gets: [f64; KINDS],
+    less: [f64; KINDS],
+    /// What the machines themselves cost, and what those had of it who own them.
+    costs: f64,
+    /// What people would go without, at the prices of today. Nobody buys as much cloth at fifty times the hours: he spends
+    /// what he spent and has the fiftieth part of it.
+    misses: f64,
+}
+
+/// So much is paid for a thing today, and so much it would cost by hand: what hands would have of it, and what of the thing its buyers
+/// would go without.
+fn done_by_hand(paid: f64, costs: f64) -> (f64, f64) { if costs > paid { (paid, paid * (1.0 - paid / costs)) } else { (costs, 0.0) } }
+
+fn taken(look: &Look, kept: &[&str]) -> Taken {
+    let (mut gets, mut less, mut costs, mut misses) = ([0.0; KINDS], [0.0; KINDS], 0.0, 0.0);
     let keeps = |t: TradeId, task: Option<Task>| kept.iter().any(|k| *k == look.facts.trades[t].name || task.is_some_and(|x| x.name() == *k));
     // Mills that do without the trade altogether.
     for (_, w) in look.board.works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.a_month > 0.0)) {
@@ -404,12 +418,13 @@ fn taken(look: &Look, kept: &[&str]) -> ([f64; KINDS], [f64; KINDS], f64) {
             let made = m.a_month as f64 * 12.0;
             let who = lives_by(look, trade);
             let minds: f64 = r.hours.iter().map(|h| made / r.makes[0].1 * h.hours * cost::wage(look, w.town, h.trade)).sum();
-            // Nobody buys as much cloth at fifty times the hours. Where hands would cost more than all that is paid for the thing, they have
-            // that, people go with fewer shirts, and those who own the mills go without the rest.
-            let sold = made * crate::hall::price(look, w.town, r.main()).unwrap_or(0.0);
-            let pays = made * hours * cost::wage(look, w.town, trade);
-            if pays > sold { costs += (sold - minds).max(0.0); }
-            let pays = if pays > sold { sold.max(minds) } else { pays };
+            // What is paid for the work of it: the price without the wool.
+            let price = |g: GoodId| crate::hall::price(look, w.town, g).unwrap_or(0.0);
+            let sold = (made * price(r.main()) - r.takes.iter().map(|(g, n)| made / r.makes[0].1 * n * price(*g)).sum::<f64>()).max(minds);
+            let (pays, without) = done_by_hand(sold, made * hours * cost::wage(look, w.town, trade));
+            misses += without;
+            // Of what is paid today those who own the mills have the rest.
+            costs += sold - minds;
             for k in 0..KINDS { gets[k] += pays * who[k]; }
             less[LivesOn::Shopwork as usize] += minds;
         }
@@ -424,14 +439,18 @@ fn taken(look: &Look, kept: &[&str]) -> ([f64; KINDS], [f64; KINDS], f64) {
                 if hour.helper.is_none() || hour.hands >= 1.0 || hour.hands <= 0.0 { continue; }
                 let at_work: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.trade == Some(t)).map(|(_, g)| g.at_work as f64).sum();
                 let wage = cost::wage(look, town, t);
-                let hours = at_work * cost::year_hours(look, town) * (1.0 / hour.hands - 1.0);
+                // So much work is done, in hours of bare hands.
+                let work = at_work * cost::year_hours(look, town) / hour.hands;
+                let helper = (hour.cost - hour.hands * wage).max(0.0);
+                let (pays, without) = done_by_hand(work * (hour.hands * wage + helper), work * wage);
                 let who = lives_by(look, t);
-                for k in 0..KINDS { gets[k] += hours * wage * who[k]; }
-                costs += at_work * cost::year_hours(look, town) / hour.hands * (hour.cost - hour.hands * wage).max(0.0);
+                for k in 0..KINDS { gets[k] += (pays - work * hour.hands * wage).max(0.0) * who[k]; }
+                misses += without;
+                costs += work * helper;
             }
         }
     }
-    (gets, less, costs)
+    Taken { gets, less, costs, misses }
 }
 
 /// How those live who have learnt a trade, by their heads.
