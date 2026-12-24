@@ -304,8 +304,11 @@ impl House {
         // Never dearer than what it sells for itself on the same day.
         let below = if have > 0.0 { tag.to_f64() * 0.98 } else { f64::INFINITY };
         let market = line.price.map(Price::to_f64);
+        // While he is pressed for coin he leaves alone what would bring him little on it.
+        let pinch = 1.0 + self.pinch.max(0.0) as f64;
         lists.retain_mut(|p| {
             p.top = p.top.min(below);
+            if market.is_some_and(|m| p.top < m * pinch) && pinch > 1.01 { return false; }
             // A bid far under the price only takes up the list.
             p.lacks > 0.0 && market.is_none_or(|m| p.top > 0.6 * m)
         });
@@ -315,7 +318,8 @@ impl House {
         let at_price = |p: f64| market.map_or(p, |m| m.min(p));
         let coin = lists.iter().map(|p| p.lacks * at_price(p.top)).sum::<f64>();
         let gain = first.top / at_price(first.top).max(1e-9) - 1.0;
-        let finds = coin.min(line.offered.to_f64() / WEEKS_IN_MONTH * at_price(first.top));
+        // What nobody will sell him for what he offers takes no coin either.
+        let finds = if market.is_none_or(|m| first.top >= m) { coin.min(line.offered.to_f64() / WEEKS_IN_MONTH * at_price(first.top)) } else { 0.0 };
         Some(Wish { desk: s.desk, ware, steps, coin, finds, gain })
     }
 

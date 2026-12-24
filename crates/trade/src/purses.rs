@@ -68,6 +68,11 @@ impl House {
         let needs: f64 = self.desks.iter().map(|d| d.outlay as f64 * weeks).sum::<f64>() + bound;
         let stock = self.stock(look);
         let owes = self.debts(look, left - keeps, out);
+        // With less coin than he has use for, he looks at what each thing would bring him, and leaves alone what brings
+        // least; and comes back to it when coin lies idle. Without that whatever meets on a Monday would have his coin, and
+        // the cattle on Friday that sell for ten times as much in the next town would find an empty purse.
+        let pressed = maths::ln(needs.max(1.0) / whole.max(1.0)).clamp(-1.0, 1.0);
+        self.pinch = if pressed > 0.0 { self.pinch + (self.habit.step.max(0.0) * pressed) as f32 } else { self.pinch * (1.0 - look.given(&FOLLOWS) as f32) };
         // Borrow what is short, on goods that are there; never in place of the owners' part.
         self.borrows = ((needs - whole).min(look.given(&LEND_ON) * stock - owes)).max(0.0) as f32;
         let worth = whole + stock + owed - owes - owes_for_goods;

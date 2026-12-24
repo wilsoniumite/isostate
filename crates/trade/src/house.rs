@@ -55,6 +55,9 @@ pub(crate) struct House {
     pub owed: f32,
     /// Pounds that it would still borrow, by its last reckoning.
     pub borrows: f32,
+    /// What a pound has to bring before he lays it out, beside his usual margin. Nought while there is coin for
+    /// everything he has a use for.
+    pub pinch: f32,
     /// What it had when it last counted, and what it has paid out since; a year's gain,
     /// gliding.
     pub worth: f32,
@@ -222,6 +225,7 @@ impl House {
             owes: 0.0,
             owed: 0.0,
             borrows: 0.0,
+            pinch: 0.0,
             worth: 0.0,
             paid_out: 0.0,
             gains: 0.0,
