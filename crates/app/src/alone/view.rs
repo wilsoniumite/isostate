@@ -349,6 +349,8 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
     stage.finish();
     let laid = begun.elapsed();
 
+    if camera.fields { who_is_there(stage, &eye); }
+
     let record = player.record();
     let chosen: Vec<Chosen> = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<_, _>>()?;
     let metres_a_point = 2.0 * eye.far * f64::from((Eye::FIELD / 2.0).tan()) / f64::from(high.max(1));
@@ -387,6 +389,42 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
         eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
     }
     Ok(picture)
+}
+
+/// How many people, beasts and vehicles are drawn, and where the nearest of each kind of them is that
+/// has to do with the land: for whoever wants to go and look.
+fn who_is_there(stage: &Stage, eye: &Eye) {
+    use kit::PieceWhat;
+    let mut near: std::collections::BTreeMap<String, (usize, f64, [f64; 2])> = Default::default();
+    let mut see = |piece: u32, patch: &scene::Patch, at: [f32; 3], moves: bool| {
+        let name = match stage.pieces().get(piece as usize).map(|p| &p.what) {
+            Some(PieceWhat::Person { state, .. }) => format!("person {state:?}"),
+            Some(PieceWhat::Vehicle(v)) => format!("vehicle {:?}{}", v.what, if v.load == kit::Load::Empty { "" } else { ", loaded" }),
+            Some(PieceWhat::Animal { .. }) => "animal".to_string(),
+            Some(PieceWhat::Farm(kit::FarmPart::Rick)) => "rick".to_string(),
+            Some(PieceWhat::Field(f @ (kit::FieldPart::Stook | kit::FieldPart::HayCock | kit::FieldPart::Bale))) => format!("{f:?}"),
+            _ => return,
+        };
+        let at = [patch.from[0] + at[0] as f64, patch.from[1] - at[2] as f64];
+        let far = (at[0] - eye.at[0]).hypot(at[1] - eye.at[1]);
+        let n = near.entry(if moves { format!("{name}, on the move") } else { name }).or_insert((0, f64::MAX, at));
+        n.0 += 1;
+        if far < n.1 { (n.1, n.2) = (far, at); }
+    };
+    for p in stage.patches() {
+        for x in &p.placed { see(x.piece, p, x.at, false); }
+        // Where it is after the seconds that the picture is taken at.
+        for m in &p.movers {
+            let long: Vec<f64> = m.line.windows(2).map(|w| ((w[1][0] - w[0][0]) as f64).hypot((w[1][2] - w[0][2]) as f64)).collect();
+            let whole = long.iter().sum::<f64>().max(1.0);
+            let round = if m.back { whole * 2.0 } else { whole };
+            let on = (m.begins as f64 * whole + m.metres_a_second as f64 * 40.0).rem_euclid(round);
+            let mut left = if on > whole { round - on } else { on };
+            let k = long.iter().position(|l| { let here = left <= *l; if !here { left -= l; } here }).unwrap_or(0);
+            for piece in &m.pieces { see(*piece, p, m.line[k], true); }
+        }
+    }
+    for (name, (n, far, [x, y])) in near { eprintln!("   {n} x {name}, the nearest {far:.0} m off at {:.3},{:.3}", x / 1000.0, y / 1000.0); }
 }
 
 /// The same through the screens themselves, as a player would see it: with a page open, with

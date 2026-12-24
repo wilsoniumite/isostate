@@ -72,6 +72,8 @@ pub(crate) struct Stead {
     /// Farmsteads on the tract.
     pub many: usize,
     pub at: Spot,
+    /// The middle of the rick yard.
+    pub stacks: Spot,
     /// Places for ricks, and the way they lie.
     pub ricks: Vec<(At, f32)>,
     /// Before the barn door: where they thresh.
@@ -93,30 +95,33 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
     // Fields reach over the edge of the patch, so what stands there is looked up as well.
     let taken = Taken::over(taken, scope.from, [-400.0, -side - 400.0, side + 400.0, 400.0]);
     let free = |at: [f64; 2], room: f64| !taken.near(scope.local(at), room) && !scope.is_wet(at) && scope.courses.bank(at).is_none_or(|b| b.off > room + 1.0);
-    // A way over open ground in short steps, if nothing is in it but for its two ends.
-    let way = |a: [f64; 2], b: [f64; 2]| -> Option<Arc<Vec<At>>> {
-        let long = maths::hypot(b[0] - a[0], b[1] - a[1]);
+    // A way over open ground in short steps, if nothing is in it. It ends before the yard and not
+    // in the middle of it.
+    let way = |a: [f64; 2], b: [f64; 2], before: f64| -> Option<Arc<Vec<At>>> {
+        let whole = maths::hypot(b[0] - a[0], b[1] - a[1]);
+        let long = whole - before;
+        let b = [maths::lerp(a[0], b[0], long / whole.max(1.0)), maths::lerp(a[1], b[1], long / whole.max(1.0))];
         if !(30.0..1100.0).contains(&long) { return None; }
         let n = (long / 14.0).ceil() as usize;
         let mut line = Vec::with_capacity(n + 1);
         for i in 0..=n {
             let t = i as f64 / n as f64;
             let at = [maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t)];
-            if long * (1.0 - t) > 75.0 && !free(at, 2.0) { return None; }
+            if long * (1.0 - t) > 8.0 && !free(at, 2.0) { return None; }
             line.push(scope.stand(at, 0.05));
         }
         Some(Arc::new(line))
     };
     for (id, plan) in &scope.plans {
         let t = &scope.sight.land.tracts[*id];
-        let near = |p: [f64; 2]| steads.iter().filter(|s| s.tract == *id).map(|s| { let (x, y) = s.at.m(); ([x, y], maths::hypot(x - p[0], y - p[1])) }).min_by(|a, b| a.1.total_cmp(&b.1)).map(|s| s.0);
+        let near = |p: [f64; 2]| steads.iter().filter(|s| s.tract == *id).map(|s| { let (x, y) = s.stacks.m(); ([x, y], maths::hypot(x - p[0], y - p[1])) }).min_by(|a, b| a.1.total_cmp(&b.1)).map(|s| s.0);
         for lot in &plan.lots {
             if !scope.is_mine(lot.middle) || lot.m2 < 1200.0 || !matches!(lot.what, Use::Plough | Use::Meadow) { continue; }
             let (rows, odd) = rows(scope, plan, lot, &free);
             if rows.len() < 2 { continue; }
             let won = if lot.newest { t.held.iter().filter(|h| h.what == Use::Plough).map(|h| h.since).max().filter(|d| d.year() > 1750) } else { None };
             let stumps = if won.is_some() { stumps(scope, plan, lot, &free) } else { Vec::new() };
-            let home = near(lot.middle).and_then(|s| way(lot.middle, s));
+            let home = near(lot.middle).and_then(|s| way(lot.middle, s, 42.0));
             out.acres.push(Acre { tract: *id, what: lot.what, place: lot.at(), key: lot.key, m2: lot.m2, rows, odd, home, won, stumps });
         }
         posts(scope, *id, plan, &free, out);
@@ -125,7 +130,7 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
         let Some(plan) = scope.plans.get(&s.tract) else { continue };
         let (x, y) = s.at.m();
         let grass = plan.lots.iter().filter(|l| matches!(l.what, Use::Pasture | Use::Common | Use::Meadow)).map(|l| (maths::hypot(l.middle[0] - x, l.middle[1] - y) * if l.what == Use::Meadow { 2.0 } else { 1.0 }, l.middle)).min_by(|a, b| a.0.total_cmp(&b.0));
-        s.lane = grass.and_then(|g| way(g.1, [x, y]));
+        s.lane = grass.and_then(|g| way(g.1, [x, y], 46.0));
     }
     // Those beyond the edge were only asked for the way to them.
     steads.retain(|s| { let (x, y) = s.at.m(); scope.is_mine([x, y]) });
@@ -397,12 +402,16 @@ impl Crew<'_> {
     #[allow(clippy::too_many_arguments)]
     fn bring_in(&mut self, acre: &Acre, here: &Here, w: AtWork, team: Option<VehicleWhat>, band: usize, key: Key, of: Thing) {
         let gangs = here.gangs as f32;
-        let behind = band.saturating_sub(1);
+        // They walk where it has just been cut, along what is still standing.
+        let middle = (acre.rows[band].0 + acre.rows[band + 1].0) / 2.0;
+        let begun = band > 0 || here.gone >= middle;
+        let edge = if here.gone >= middle { band } else { band.saturating_sub(1) };
+        let along_it = if begun { [0.7, 0.93] } else { [0.0, 0.12] };
         let mut hands = w.hands / gangs;
         if let Some(team) = team {
             let n = (w.teams / gangs).ceil().min(3.0) as usize;
             let v = self.vehicle(team, Load::Empty);
-            self.file(v, n, &Self::lane(acre, band, 0.2, 0.8), TEAM, 40.0, key, of);
+            self.file(v, n, &Self::lane(acre, edge, along_it[0], along_it[1]), TEAM, 40.0, key, of);
             hands -= w.teams / gangs;
         }
         let state = if matches!(w.kind, FarmWork::Lift | FarmWork::Pick) { PersonState::Digging } else { PersonState::Reaping };
@@ -410,7 +419,7 @@ impl Crew<'_> {
         if state == PersonState::Digging { return self.abreast(acre, band, state, n, key, of); }
         // An even one has the scythe and an odd one the rake.
         let (cut, gather) = if team.is_some() { (0, n) } else { (n.div_ceil(2), n / 2) };
-        for (many, odd, band, from, to, apart) in [(cut, 0, band, 0.06, 0.6, 7.5), (gather, 1, behind, 0.3, 0.9, 9.0)] {
+        for (many, odd, band, from, to, apart) in [(cut, 0, edge, along_it[0], along_it[1], 7.5), (gather, 1, edge, if begun { 0.2 } else { 0.0 }, if begun { 0.5 } else { 0.1 }, 9.0)] {
             let line = Self::lane(acre, band, from, to);
             let (long, begins) = (Self::long(&line), 0.35 + 0.3 * unit(key, 1));
             for i in 0..many {

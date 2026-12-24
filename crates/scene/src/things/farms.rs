@@ -192,7 +192,7 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     let beasts = line.herds.iter().map(|h| seen::steps(h.1 as f64)).sum::<f64>() / many as f64;
     // Corn and hay lie in ricks behind the barn, threshed and fed through the winter. How many stand
     // there in this week, and who threshes, is `fields::work`'s to say.
-    let mut stead = Stead { tract: id, town: line.market, key, many, at, ricks: Vec::new(), floor: b.place(f.spot(2.0 * larger, (yard.v1 - 26.0) * larger), 0.05), turn: (front - QUARTER) as f32, lane: None };
+    let mut stead = Stead { tract: id, town: line.market, key, many, at, stacks: at, ricks: Vec::new(), floor: b.place(f.spot(2.0 * larger, (yard.v1 - 26.0) * larger), 0.05), turn: (front - QUARTER) as f32, lane: None };
     if tilled + grazed > 5.0 && larger <= 1.0 {
         let around = Around::of(here, &Bounds::of(&[at]).grown(150.0));
         const EACH: [f64; 2] = [23.0, 14.5];
@@ -202,6 +202,7 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
         let sides = [[yard.u1 + wide[0] / 2.0 + 1.0, 2.0], [yard.u0 - wide[0] / 2.0 - 1.0, 2.0], [0.0, yard.v1 + wide[1] / 2.0 + 1.0]];
         if let Some([u, v]) = sides.into_iter().find(|[u, v]| around.is_free_ring(sight, &f.ring(Oblong::about(*u, *v, wide[0], wide[1])), &all_of)) {
             b.taken.push((f.ring(Oblong::about(u, v, wide[0], wide[1])), GroundInk::Dirt));
+            stead.stacks = f.spot(u, v);
             for i in 0..2 * rows {
                 let (column, row) = (i / rows, i % rows);
                 let spot = f.spot(u + (column as f64 - 0.5) * EACH[0], v + (row as f64 - (rows - 1) as f64 / 2.0) * EACH[1]);

@@ -321,7 +321,9 @@ impl Plan {
         // The same whim over a stretch of country, so that like comes to lie by like.
         let (woods, country) = (key_of("woods"), key_of("how land is taken"));
         let held = |u: Use| t.m2_of(u) as f64;
-        const ORDER: [Use; 9] = [Use::Town, Use::Orchard, Use::Meadow, Use::Plough, Use::Common, Use::Pasture, Use::Planted, Use::Wood, Use::Idle];
+        // The wood comes first among what grows: it stood there before anybody ploughed, and it stays
+        // where it is when a farmer lays a field down to grass.
+        const ORDER: [Use; 9] = [Use::Town, Use::Wood, Use::Orchard, Use::Meadow, Use::Plough, Use::Common, Use::Pasture, Use::Planted, Use::Idle];
         let wants: f64 = ORDER.iter().map(|u| held(*u)).sum::<f64>() + held(Use::Wild);
         let there: f64 = self.lots.iter().map(|l| l.lies.free).sum();
         let fits = if wants > 0.0 { (there / wants).min(1.5) } else { 1.0 };
