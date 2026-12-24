@@ -35,6 +35,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 | | Gap | Brief | State |
 |---|---|---|---|
 | 0 | Most of what is meant to be sown is not: three hectares in ten of the spring crops in 1750, half in the years after (seen by drawing it). Hands, teams, seed, or a plan that asks too much: nobody knows yet | with `harvests` and `first_morning`, which read it in `OPEN.md`; if neither has it, the next piece of all | open |
+| 0b | The country leaves the plan of its first day within a quarter: 40 in 100 of what the plan uses is used at the end of March, and hands clear wild ground while fields lie unsown. The rules of the days and those of the plan part somewhere | `leaves_its_plan` | when `harvests`, `households` and `on_credit` are in |
 | A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | next |
 | B | Markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | next |
 | B2 | Small works die out: nothing brings a shop its hides once it has neither hides nor coin. Goods on credit between trades, which no page of the design names | `on_credit` | being built at once, as the price of having merged `money` |
