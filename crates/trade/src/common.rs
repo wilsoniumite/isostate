@@ -66,8 +66,9 @@ pub(crate) struct Common {
     pub crowd: Cross<TownId, GoodId, Crowd>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
-    /// Days that a load waits in a town, by the kind of way on which it goes.
-    pub waits: Table<TownId, Vec<f32>>,
+    /// Days that a load waits in a town, by the kind of way on which it goes, and hands' hours of loads that the
+    /// carriers would still take on for it.
+    pub waits: Table<TownId, Vec<[f32; 2]>>,
     pub haulers: Table<TownId, Option<Hauler>>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,

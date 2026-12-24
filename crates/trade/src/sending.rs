@@ -38,6 +38,8 @@ impl House {
             if amount < 0.25 * p.lot.min(p.lacks) || amount <= 0.0 {
                 continue;
             }
+            // And no more than he has carts for.
+            amount = amount.min(way.room);
             let mut freight = way.pounds * amount;
             if freight > coin {
                 // The carter is paid before the cart leaves.

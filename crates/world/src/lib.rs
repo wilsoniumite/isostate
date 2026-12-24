@@ -107,7 +107,7 @@ pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
 pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
-pub use trade::{Between, Kind as PriceKind, Says};
+pub use trade::{Between, Kind as PriceKind, Says, Yard};
 pub use works::{Usual, of_an_age};
 /// The rule by which a new way is taken up, for whoever tries it alone (`iso-run taking`).
 pub mod taking {
@@ -236,6 +236,8 @@ impl World {
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
     /// Where a good is dearer in one town than bringing it from the next would make it, and what the merchants say.
     pub fn gaps(&self, least: f64) -> Vec<trade::Between> { self.parts.trade.gaps(&look!(self), least) }
+    /// What the carriers of each town do on each kind of way, and what they lack.
+    pub fn yards(&self) -> Vec<Yard> { self.parts.trade.yards(&look!(self)) }
     pub fn gap_between(&self, good: GoodId, from: TownId, to: TownId) -> Option<trade::Between> { self.parts.trade.gap_between(&look!(self), good, from, to) }
     /// Pounds for an hour of a kind of work in a town, done as it is cheapest there and as the law
     /// allows, and how much of that hour is still done by hands.

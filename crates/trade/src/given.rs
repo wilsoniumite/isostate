@@ -112,6 +112,8 @@ base::givens! { pub GIVENS:
     FEED_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// A carrier hires so as to clear what waits within so many days.
     CLEARS_DAYS = 14.0, "days", Chosen, "a guess";
+    /// Of what a carrier can still take on within those days, how much he promises to one who comes.
+    ONE_SENDER = 0.25, "share", Chosen, "a guess: a few merchants come to him on one day";
     /// What a carrier asks more for each week that loads have to wait.
     RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.

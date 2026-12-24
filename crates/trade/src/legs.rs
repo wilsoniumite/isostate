@@ -42,6 +42,8 @@ pub(crate) struct Way {
     pub waits: f64,
     /// The town whose carriers take it: that from which it goes, or that to which it goes.
     pub by: TownId,
+    /// How many measures they would promise somebody today.
+    pub room: f64,
 }
 
 impl Common {
@@ -90,10 +92,12 @@ impl Common {
         // It waits where most is waiting on its way. Cattle wait for a drover.
         let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
         let hauler = self.hauler(by)?;
-        let wait = match self.waits.get(by).filter(|_| !on_foot) {
-            Some(waits) => leg.on.iter().filter_map(|on| waits.get(on.0.index())).fold(0.0, |m: f64, w| m.max(*w as f64)),
-            None => hauler.drove_days as f64,
+        let (wait, room_h) = match self.waits.get(by).filter(|_| !on_foot) {
+            Some(waits) => leg.on.iter().filter_map(|on| waits.get(on.0.index())).fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w[0] as f64), m.1.min(w[1] as f64))),
+            None => (hauler.drove_days as f64, f64::INFINITY),
         };
+        // Whoever comes to the inn is not the only one that day.
+        let room = look.given(&ONE_SENDER) * room_h / (leg.hours as f64 * self.load_t[good] as f64).max(1e-9);
         let rush = look.given(&RUSH) * wait / 7.0;
         let pays = self.pays_t[good] as f64;
         let days = if on_foot {
@@ -103,7 +107,7 @@ impl Common {
             leg.days as f64
         };
         let comes = if by == from { 0.0 } else { leg.days as f64 };
-        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by })
+        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, room })
     }
 }
 

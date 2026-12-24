@@ -11,7 +11,7 @@
 //! carriers hire more. The two pull against each other and meet.
 
 use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
-use crate::fares::{first_rounds, Fare, NOBODY, Sees, fares, kilometre, loader, seen_from, worn_road};
+use crate::fares::{first_rounds, Fare, NO_WAY, NOBODY, Sees, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Out, RUN};
 use crate::legs::{Leg, person_toll, rides};
@@ -93,6 +93,10 @@ pub(crate) struct Work {
     /// Which part of the horses and vehicles for it stands in the yard. Nought: not one of the
     /// vehicles.
     pub sound: f32,
+    /// How many times its cost he asks there, at least once. More loads than carts, and those go to whom it is worth most.
+    pub dear: f32,
+    /// Hands' hours of loads that he would still promise today to take within [`CLEARS_DAYS`].
+    pub room_h: f32,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -129,7 +133,7 @@ impl Carrier {
             from: None,
             fares: Vec::new(),
             repriced: false,
-            work: vec![Work { sound: 1.0, ..Work::default() }; kinds],
+            work: vec![Work { sound: 1.0, dear: 1.0, ..Work::default() }; kinds],
             today: vec![Work::default(); kinds],
             week: vec![Work::default(); kinds],
             walks: [0.0; 2],
@@ -197,11 +201,13 @@ impl Carrier {
 
     /// What a tonne costs between the town and its villages, over the mean of the way. Asked
     /// anew each day: while loads wait it is dearer, up to a week of them. Beyond that whoever
-    /// has a cart goes himself, and his own time costs him about as much.
+    /// has a cart goes himself, and his own time costs him about as much. So what merchants give
+    /// in a hurry is not asked of villagers.
     fn round_costs(&self, look: &Look) -> f64 {
-        let Some((_, f)) = self.track(look) else { return 0.0 };
+        let Some((k, f)) = self.track(look) else { return 0.0 };
         let km = look.board.towns.get(self.town).map_or(0.0, |t| t.way_km as f64);
-        (f.rate.tonne_km * km + 2.0 * f.rate.tonne_load) * (1.0 + look.given(&RUSH) * (self.round_waits as f64 / 7.0).min(1.0))
+        let own = f.rate.tonne_km / (self.work[k].dear as f64).max(1.0);
+        (own * km + 2.0 * f.rate.tonne_load) * (1.0 + look.given(&RUSH) * (self.round_waits as f64 / 7.0).min(1.0))
     }
 
     /// Villagers have paid for what was brought out to them and taken to town. What they paid
@@ -239,11 +245,15 @@ impl Carrier {
             let usual = self.fares.get(k).map_or(0.0, |f| w.km as f64 * f.hours_km as f64 + w.loads as f64 * f.hours_load as f64);
             let by_carts = if w.sound > 0.0 && w.sound < 1.0 && usual > 0.0 { w.waits_h as f64 / (w.sound.max(0.02) as f64 * usual) } else { 0.0 };
             let days = (whole / able).max(by_carts);
+            w.room_h = (w.waits_h as f64 / days.max(1e-9) * (look.given(&CLEARS_DAYS) - days).max(0.0)) as f32;
             w.waits_h = (w.waits_h as f64 * (1.0 - (1.0 / days.max(1e-9)).min(1.0))) as f32;
             w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
         }
         self.waits_h = (self.work.iter().map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64) as f32;
         self.wait_days = (self.waits_h as f64 / self.able(look, self.fed as f64)) as f32;
+        // Where nothing waits: what the hands that are there, or those carts, can do in as many days.
+        let free = (self.able(look, self.fed as f64) * rest - carts / look.given(&CLEARS_DAYS)).max(0.0) * look.given(&CLEARS_DAYS);
+        for w in self.work.iter_mut().filter(|w| w.waits_h <= 0.0) { w.room_h = free as f32; }
         for k in 0..self.work.len() {
             let t = std::mem::take(&mut self.today[k]);
             let (w, week) = (&mut self.work[k], &mut self.week[k]);
@@ -264,6 +274,12 @@ impl Carrier {
         } else if here && look.day.of_week() as u8 == self.reckons {
             // Between two reckonings he goes on asking the same, unless what he has to pay himself has moved
             // too far: oats in a dear spring, or hands at harvest.
+            // And while more is brought to him than his carts can take he asks more from week to week, until those
+            // stay at home whom it would hardly pay; and less again when they stand idle.
+            for w in &mut self.work {
+                let weeks = w.wait_days as f64 / 7.0;
+                w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(look.given(&CLEARS_DAYS) / 7.0))).max(1.0) as f32;
+            }
             let now = self.fares_now(look, common);
             let used = self.work.iter().map(|w| w.km > 0.0 || w.people > 0.0);
             let far = |a: f64, b: f64| (a - b).abs() > self.habit.holds * b;
@@ -319,7 +335,12 @@ impl Carrier {
     fn fares_now(&self, look: &Look, common: &Common) -> Vec<Fare> {
         let store = self.store;
         let has = |g: GoodId| store.is_some_and(|s| look.books.has(s, g).is_some());
-        seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, |sees| fares(sees, look.facts))
+        let mut fares = seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, |sees| fares(sees, look.facts));
+        for (f, w) in fares.iter_mut().zip(&self.work).filter(|(f, _)| f.rate.tonne_km < NO_WAY) {
+            f.rate.tonne_km *= (w.dear as f64).max(1.0);
+            f.rate.tonne_m_up *= (w.dear as f64).max(1.0);
+        }
+        fares
     }
 
     /// Which of the facts' carriers it sends on a kind of way, for loads or for people.
@@ -666,6 +687,12 @@ impl Carrier {
             };
             self.work[k].sound = sound as f32;
         }
+    }
+
+    /// Hours of hands a day that it has, and that its work wants.
+    pub fn hands(&self, look: &Look, common: &Common) -> (f64, f64) {
+        let wants: f64 = self.needs(look, common).hours.iter().map(|h| h.1).sum::<f64>() / look.given(&UNDER_WAY);
+        (self.jobs.iter().map(|j| j.hours as f64).sum(), wants)
     }
 
     /// Has it a purse and a yard to work with?

@@ -92,7 +92,41 @@ impl Between {
     pub fn worth(&self) -> f64 { self.left * self.had.min(self.taken) }
 }
 
+/// How the carriers of a town stand to one kind of way.
+#[derive(Clone, Copy, Debug)]
+pub struct Yard {
+    pub town: TownId,
+    pub way: WayKindId,
+    /// Tonne-kilometres a day, by the month's mean, and pounds for one of them.
+    pub km: f64,
+    pub asks: f64,
+    /// Days that a load waits, and that a drove does.
+    pub waits: f64,
+    pub drove_waits: f64,
+    /// Which part of the vehicles and beasts it needs stands in the yard, and of the feed.
+    pub sound: f64,
+    pub fed: f64,
+    /// Hours of hands a day that are hired and that it would have, and coin in the purse.
+    pub hired: f64,
+    pub wants: f64,
+    pub coin: f64,
+}
+
 impl Trade {
+    /// What each town's carriers are doing and what they lack.
+    pub fn yards(&self, look: &Look) -> Vec<Yard> {
+        let mut out = Vec::new();
+        for c in self.carriers.iter().filter(|c| c.stands()) {
+            let (hired, wants) = c.hands(look, &self.common);
+            let coin = c.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+            for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.5) {
+                let asks = c.fares.get(k).map_or(0.0, |f| f.rate.tonne_km);
+                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, hired, wants, coin });
+            }
+        }
+        out
+    }
+
     /// Every gap between neighbouring towns that is left when the way is paid, `least` being the part
     /// of the price there that has to be left over. In the order of goods and towns.
     pub fn gaps(&self, look: &Look, least: f64) -> Vec<Between> {
