@@ -57,9 +57,12 @@ pub struct LaidOut {
     /// Of ground that is settled as closely as can be and is not under the plough, so large a part
     /// bears trees, vines or cane, where any that are asked for grow.
     pub planted: f64,
+    /// Of the ground that is good enough for the plough and settled that closely, the part that is under
+    /// it, with its fallow. On the rest grass grows, and beasts stand on it.
+    pub tilled: f64,
 }
 
-impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0, planted: 0.02 } } }
+impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0, planted: 0.02, tilled: 1.0 } } }
 
 /// So much of each good and so many hours of each trade, in a year.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
