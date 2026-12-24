@@ -204,7 +204,9 @@ impl Bank {
         // Builders are paid in notes as readily as in coin. A house that is shut pays nobody but its creditors.
         let open = self.door == Door::Open;
         let has = self.purse.map_or(Coin::NONE, |p| look.books.can_pay(p));
-        let mut till = if open { (has - self.counted.claims).at_least_none() } else { Coin::NONE };
+        // What savers and bearers of notes may well come for within the month stays where it is: builders can wait, and
+        // they cannot. A bank that paid out its last coin on Saturday for somebody's roof has shut its doors by Monday.
+        let mut till = if open { (has - self.counted.claims - Coin::from_f64(self.restless())).at_least_none() } else { Coin::NONE };
         let mut soon = Coin::NONE;
         let mut rising: Vec<(Day, DealId)> = self.loans.iter().filter(|(_, n)| n.project.is_some()).map(|(id, _)| (look.books.deal(*id).since, *id)).collect();
         rising.sort_unstable();
