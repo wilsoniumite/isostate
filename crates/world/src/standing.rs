@@ -1,4 +1,4 @@
-//! The bargains that an old country opens with (design page 15; `TREATIES.md`, 100).
+//! The bargains that an old country opens with (design page 15; `TREATIES.md`, 102).
 //!
 //! On the first morning of a country that has stood for centuries nobody goes from door to door for
 //! work: a farm has its servants by the year and its threshers for the winter, a mill its miller's

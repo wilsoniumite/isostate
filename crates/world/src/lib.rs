@@ -101,6 +101,10 @@ pub use hands::Hands;
 pub use kept::{FORM, Ground};
 pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use works::{Usual, of_an_age};
+/// The rule by which a new way is taken up, for whoever tries it alone (`iso-run taking`).
+pub mod taking {
+    pub use cost::{Gain, draws, pace_with, takes_to_it};
+}
 
 use base::*;
 use board::{Beginning, Board, Card, Edit, Happening, Thing};

@@ -215,7 +215,7 @@ pub trait Part: Send + Sync {
     /// place first. What else lies on the tray is carried
     /// out on the same evening. The price is the one that the bid names, the
     /// bargains are of all ages, and everybody hears of them as of any other day's
-    /// (`TREATIES.md`, 100).
+    /// (`TREATIES.md`, 102).
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) { let _ = (look, opening, tray); }
 
     /// A change by the player. True if it was this part's to make.

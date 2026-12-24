@@ -233,6 +233,32 @@ well:
 * The region of planet 7 that was looked at has no frost. Snow on roofs and slush in the streets
   were looked at before the last merge only.
 
+## What is new, and who goes by it
+
+* **trade, building, towns, state** use what their town knows from the first day on: a carrier takes the
+  first lorry as soon as it pays, builders hire every machine there is, houses and schools are built in the
+  newest way known. The rule they could ask stands in `cost` (`pace`, `takes_to_it`), and the board has a
+  kind for their users to be added to (`board::Users`).
+* **people**: what has to have a wire or a pipe comes at a pace of its own (`JOINS_YEARS`), and founders
+  reckon with `FILLS`. Both are straight lines over years and could follow the same S.
+* **works**: a machine does as much in one works as in the next (`cost::Sheet::does` goes by the town),
+  while hands differ (`Workplace::knack`).
+* **fields**: a farm of a hundred hectares and one of a thousand are one size, and all farms under the plough
+  of families are taken to have ten hectares (`USUAL_SMALL`).
+* **Machines go by their good.** A works that has looms of the first kind has iron ones on the day on which it
+  takes to them, for nothing, and so with a reaper that binds or a tractor on air tyres. Only the pulled combine
+  is a good of its own.
+* **Hands at a bench** are never asked whether a machine would pay them: the card says that it would not.
+* **What an idea would bring a town** (`knowing/gain.rs`) is reckoned for a shop that runs a machine all year.
+  So the iron loom paid 3 to 88 times over in eleven towns, sellers went there at full speed, and no shop in
+  them was large enough to have one.
+* **Farms of the old country** begin without the drills that some of them are taken to have, and few are made:
+  of the sowing between a tenth and a fifth was done by drill, up and down for fifty years, and no S.
+* **Large before small** shows in the trial alone. In the region works, farms and tracts of all sizes stood
+  within a few hundredths of each other.
+* No region has lived long enough to show a whole S of a machine. `iso-run taking` shows the rule alone beside
+  what was counted, and `iso-run run --ideas` who goes by what in a region.
+
 ## Numbers to look up or fit when tuning begins
 
 * **The land** (planet, 23 December 2026). The causes are real, the sizes were chosen by trying

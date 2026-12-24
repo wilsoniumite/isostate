@@ -788,7 +788,7 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
             continue;
         };
         let size = match place { Place::Home => 1.0, Place::Plant(b) | Place::Yard(b) => 1.0f64.clamp(facts.builds[b].sizes[0], facts.builds[b].sizes[1].max(facts.builds[b].sizes[0])) };
-        let ask = cost::RunAsk { recipe: *id, town, runs_a_year: 0.0, size, skill: None, patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
+        let ask = cost::RunAsk { recipe: *id, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
         let Some(run) = cost::run(look, &ask) else { continue };
         let mut each = run.each;
         if place == Place::Home {
@@ -803,8 +803,27 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
     out.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
     let Some(least) = out.first().map(|w| w.each) else { return out };
     for w in &mut out { w.share = maths::pow(least / w.each, look.given(&SHARPLY)); }
+    new_and_plain(look, town, &mut out);
     out.retain(|w| w.share >= look.given(&HARDLY));
     out
+}
+
+/// What is new has not reached everybody: a part of all is still made as it always was, by those who
+/// have not heard of the new way or have their old plant yet (`taking`).
+fn new_and_plain(look: &Look, town: TownId, ways: &mut [Way]) {
+    let ideas = |w: &Way| crate::taking::ideas_of(look, w.recipe, match w.place { Place::Home => None, Place::Plant(b) | Place::Yard(b) => Some(b) });
+    let new: Vec<Vec<IdeaId>> = ways.iter().map(ideas).collect();
+    // The cheapest stands first.
+    let plain = ways.iter().zip(&new).find(|w| w.1.is_empty()).map(|w| w.0.each);
+    if plain.is_none() || new.iter().all(|i| i.is_empty()) { return; }
+    let all: f64 = ways.iter().map(|w| w.share).sum();
+    let of_plain: f64 = ways.iter().zip(&new).filter(|w| w.1.is_empty()).map(|w| w.0.share).sum();
+    let mut left = 1.0;
+    for (w, ideas) in ways.iter_mut().zip(&new).filter(|w| !w.1.is_empty()) {
+        w.share *= crate::taking::gone_over(look, town, ideas, plain, w.each) / all;
+        left -= w.share;
+    }
+    for (w, _) in ways.iter_mut().zip(&new).filter(|w| w.1.is_empty()) { w.share *= left / of_plain.max(1e-12); }
 }
 
 /// Every outcrop of a good in the old country with the way that wins it for least.
@@ -815,17 +834,23 @@ fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop]) -> Vec<Pit> {
         let town = TownId::new(s.town);
         let ore = look.land.beds[s.bed].bed.ore;
         let ways = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].digs == Some(ore) && suits(&facts.recipes[**r], s.lode.depth_m as f64, s.lode.grade as f64));
-        let (each, recipe, build, run) = ways
+        let mut ways: Vec<(f64, RecipeId, BuildId, cost::RunCost)> = ways
             .filter_map(|r| {
                 let recipe = &facts.recipes[*r];
                 if !known(look, town, &recipe.knows) { return None; }
                 let build = plant_of(look, *r).filter(|b| known(look, town, &facts.builds[*b].knows))?;
                 let size = 1.0f64.clamp(facts.builds[build].sizes[0], facts.builds[build].sizes[1].max(facts.builds[build].sizes[0]));
-                let ask = cost::RunAsk { recipe: *r, town, runs_a_year: 0.0, size, skill: None, patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
+                let ask = cost::RunAsk { recipe: *r, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
                 let run = cost::run(look, &ask)?;
                 run.each.is_finite().then_some((run.each, *r, build, run))
             })
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
+            .collect();
+        ways.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        // Every pit is dug in one way, the old or the new.
+        let ideas = |w: &(f64, RecipeId, BuildId, cost::RunCost)| crate::taking::ideas_of(look, w.1, Some(w.2));
+        let plain = ways.iter().find(|w| ideas(w).is_empty()).map(|w| w.0);
+        let luck = look.chance.who(look.land.beds[s.bed].bed.key).why("the old way or the new on the first day").unit();
+        let (each, recipe, build, run) = ways.into_iter().find(|w| luck < crate::taking::gone_over(look, town, &ideas(w), plain, w.0) || ideas(w).is_empty())?;
         let could = crate::prospect::ore_near(look, &s.lode) / look.given(&HORIZON) / tonne;
         Some(Pit { at: *s, recipe, build, takes: run.takes, hours: run.hands, each, could })
     };
