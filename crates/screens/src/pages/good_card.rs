@@ -275,10 +275,20 @@ fn from_where(c: &Ctx, mark: Mark, told: u32) -> El<Act> {
     let word = super::rules::mark_word(mark);
     let mut about = tip(word);
     if let Some(t) = c.facts().told.get(told as usize) {
-        if !t.source.is_empty() { about = about.says(Said::new("recipe.source").with(Arg::Name(t.source.clone()))); }
+        if let Some(text) = says_more(c, word, &t.source) { about = about.says(Said::new("recipe.source").with(Arg::Name(text))); }
         for (field, mark) in &t.surer { about = about.says(surer(c, field, *mark)); }
     }
     term(c.w(word), TextLook::Faint, about)
+}
+
+/// The note of whoever wrote an entry, as a sentence begins. None where it says no more than the mark
+/// does.
+fn says_more(c: &Ctx, mark: &str, source: &str) -> Option<String> {
+    let text = source.trim().trim_end_matches('.');
+    let mut letters = text.chars();
+    let first = letters.next()?;
+    let same = text.to_lowercase() == c.w(mark).to_lowercase();
+    (!same).then(|| first.to_uppercase().chain(letters).collect())
 }
 
 /// "Hours: read for the earlier version". A field may name one line of a list: "takes.charcoal".
@@ -299,7 +309,7 @@ fn numbers(c: &Ctx, r: &facts::Recipe) -> El<Act> {
         let word = super::rules::mark_word(mark);
         rows.push(term(c.w(word), TextLook::Small, tip(word)));
         let Some(t) = f.told.get(told as usize) else { continue };
-        if !t.source.is_empty() { rows.push(faint(t.source.clone())); }
+        if let Some(text) = says_more(c, word, &t.source) { rows.push(faint(format!("{text}."))); }
         rows.extend(t.surer.iter().map(|(field, mark)| small(c.say(&surer(c, field, *mark)))));
     }
     column(2.0, rows)
