@@ -160,7 +160,7 @@ impl House {
             // And whoever sold all that he put out has not seen that he would sell no more, though it was little
             // because the rest is on the road still. Else a shelf that has just been begun would be given up
             // before the first cart has come.
-            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold >= 0.9 * s.put);
+            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 s.sold.max(s.sells) as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others

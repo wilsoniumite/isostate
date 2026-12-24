@@ -77,6 +77,7 @@ fn count(world: &World, all: bool) {
     let d = world.today().date();
     println!("{}-{:02}-{:02}: {} towns, {} posts, {} villages; {:.0} people, {:.0}% of them in towns", d.year, d.month.0 + 1, d.day, of(Market::Town).count(), of(Market::Post).count(), tally.towns.iter().map(|t| t.villages).sum::<u32>(), people, 100.0 * in_towns / people.max(1.0) + 0.0);
     println!("  to market: {:.1} km with the bends of a road, {:.1} km by the ways there are", mean(&|t| Some(t.way_km)), mean(&|t| t.road_km));
+    who_goes_further(world);
     let km2: f64 = tally.towns.iter().map(|t| t.km2).sum();
     let country_of = |what: Market| {
         let (n, km2, people) = of(what).fold((0.0f64, 0.0, 0.0), |s, t| (s.0 + 1.0, s.1 + t.km2, s.2 + (t.people + t.country) as f64));
@@ -113,6 +114,30 @@ fn count(world: &World, all: bool) {
         println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), format!("{:>5.0} {:>6}  {}", t.keepers, t.dealers, fate(t)));
     }
     seldom(world);
+}
+
+/// How far it would be if everybody went to the nearest market, and to which towns those come who do not.
+fn who_goes_further(world: &World) {
+    let board = world.board();
+    let (mut all, mut near_km, mut past, mut past_km) = (0.0, 0.0, 0.0, 0.0);
+    let mut to: std::collections::BTreeMap<TownId, f64> = Default::default();
+    for (id, l) in board.tracts.iter() {
+        let (Some(market), Some(r)) = (l.market, board.reach.get(id)) else { continue };
+        let Some((near, _)) = r.near else { continue };
+        let heads = board.live.get(id).map_or(0.0, |l| (l[0] + l[1]) as f64);
+        if heads <= 0.0 { continue; }
+        (all, near_km) = (all + heads, near_km + heads * r.km as f64);
+        if market != near {
+            past += heads;
+            past_km += heads * (board.towns[market].middle.far(board.towns[near].middle) / 1000.0);
+            *to.entry(market).or_default() += heads;
+        }
+    }
+    if all <= 0.0 { return; }
+    let mut to: Vec<_> = to.into_iter().collect();
+    to.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let list: Vec<String> = to.iter().take(5).map(|(t, n)| format!("{} {:.0}", board.towns[*t].name, n)).collect();
+    println!("  the nearest market is {:.1} km away by the road; {:.0} in 100 go past it, to one that lies {:.0} km from it: {}", near_km / all, 100.0 * past / all, past_km / past.max(1.0), list.join(", "));
 }
 
 /// What is bought once a year or once in a life: how much of it each town sells, and where its people go for it.

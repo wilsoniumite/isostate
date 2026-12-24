@@ -273,9 +273,6 @@ impl House {
     }
 }
 
-/// By how many times a way has to be longer than the straight line before it is said to go round something.
-const GOES_ROUND: f64 = 1.8;
-
 impl Trade {
     /// Why a good costs what it does in each town that sells it: what it costs in the town from which it
     /// could be had for least, and what stands between. For the page of the good.
@@ -312,15 +309,16 @@ impl Trade {
             let leg = self.common.goes(look, b.from, b.to, b.good);
             let by_sea = leg.is_some_and(|l| l.on.iter().any(|on| look.facts.way_kinds[on.0].medium == facts::Medium::Sea));
             let dear = self.asked_over(b);
-            return if spoils > 0.4 * whole {
+            let most = look.given(&MOST_OF_THE_WAY);
+            return if spoils > most * whole {
                 costs("merchant.why.spoils").with(km)
-            } else if toll > 0.4 * whole {
+            } else if toll > most * whole {
                 costs("merchant.why.toll").with(km)
-            } else if freight > 0.4 * whole && dear > 1.5 {
+            } else if freight > most * whole && dear > 1.5 {
                 costs("merchant.why.carts").with(km).with(Arg::Number(dear, Unit::Ratio))
-            } else if freight > 0.4 * whole && by_sea {
+            } else if freight > most * whole && by_sea {
                 costs("merchant.why.sea").with(km)
-            } else if freight > 0.4 * whole && b.km > GOES_ROUND * straight {
+            } else if freight > most * whole && b.km > look.given(&GOES_ROUND) * straight {
                 costs("merchant.why.round").with(km).with(Arg::Number(straight, Unit::Kilometres))
             } else {
                 costs("merchant.why.way").with(km)

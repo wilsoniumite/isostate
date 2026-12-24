@@ -233,10 +233,10 @@ impl Carrier {
         // half of a usual day's work gets away by water, and the carts go on as they did.
         //
         // Droves go first, for beasts that wait eat all the same: they need nobody's cart, only hands, and
-        // get up to half of them while carts are waiting too.
+        // get up to so many of them while carts are waiting too.
         let hands = self.able(look, 1.0);
         let carts = self.work.iter().map(|w| w.waits_h as f64).sum::<f64>();
-        let walks = (self.drove_h as f64).min(if carts > 0.0 { 0.5 * hands } else { hands });
+        let walks = (self.drove_h as f64).min(if carts > 0.0 { look.given(&DROVERS) * hands } else { hands });
         self.drove_days = if self.drove_h > 0.0 { (self.drove_h as f64 / walks.max(1e-9) - 1.0).max(0.0) as f32 } else { 0.0 };
         self.drove_h = (self.drove_h as f64 - walks).max(0.0) as f32;
         let rest = 1.0 - walks / hands;
@@ -417,7 +417,7 @@ impl Carrier {
         let under_way = look.given(&UNDER_WAY);
         // More than the month's mean while loads are waiting for hands. Where they wait for a
         // cart, more hands would only stand beside it.
-        let for_hands = self.work.iter().filter(|w| w.sound <= 0.0 || w.sound >= 0.9).map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64;
+        let for_hands = self.work.iter().filter(|w| w.sound <= 0.0 || w.sound as f64 >= look.given(&AS_GOOD_AS_ALL)).map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64;
         let catch = 1.0 + for_hands / self.able(look, 1.0) / look.given(&CLEARS_DAYS);
         let family = look.given(&FAMILY_HOURS) * under_way;
         let hired = (1.0 - family / (whole * catch).max(1e-9)).max(0.0);
