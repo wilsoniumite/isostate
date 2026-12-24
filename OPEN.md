@@ -24,15 +24,16 @@ each in the code first: some were done by their owner in the same hour.
   nothing of its own breaks when it is a millionth of a pound short.
 * **Banks, notes and prices** (24 December, by whoever built them). (a) In a country that shrinks by two or three in a
   hundred a year no bank lives long: it lends on houses and mills that nobody needs three years later, its partners pay in for
-  a while, and then its doors shut. With the usual givens that took six to eight years. Whether banks hold in a country that
-  lives could not be seen. (b) An attorney who becomes a banker has not been seen in an ordinary run; there was never enough
-  lent in one town for it (from £5,000 to £20,000 are needed). (c) Savings can be put only into the bank of one's own town, though its
+  a while, and then its doors shut. With the usual givens that took two to six years. Whether banks hold in a country that
+  lives could not be seen. (b) An attorney who becomes a banker was seen only when a clerk
+  was made to cost a tenth (`HOUSE_HOURS=200`): in ordinary runs there was never enough lent in one town for it (from £5,000 to £20,000). (c) Savings can be put only into the bank of one's own town, though its
   notes pass in towns round about. (d) Only families, merchants and works bring notes back when a bank is talked about; farms,
   councils, builders and the government keep them until the doors are shut. (e) Whoever is called on for the debts of what
   he owned pays out of his purse, month by month for six years. His houses and his land are not sold for it. (f) Where the
   law lets lenders ask owners for as much again as they put in, what was put into a firm is guessed (`Called`, half of what was
   lost), since nobody writes it down; for banks it is known. (g) A maker looks at the mean price of his town, not at each of his rivals'
-  doors, so in a town with two very unlike sellers the dear one learns slowly. (h) With one bank in a region it has nobody to keep
+  doors, so in a town with two very unlike sellers the dear one learns slowly. (h) A house that opens its doors again
+  has little of its own and may shut them within weeks (seen once, 35 days). With one bank in a region it has nobody to keep
   a balance with, and most of the region's coin comes to lie in its till: £64,000 of £150,000 that it had in one run. (i) One price that
   farmers cannot get rid of: oats at some £1,700 a tonne were seen in one town for months before raw goods answered the heap
   (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off.
