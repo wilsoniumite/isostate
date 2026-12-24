@@ -111,8 +111,6 @@ impl House {
         // A new house has nothing to show but what its founder thinks.
         if self.venture.is_some() && !look.books.owners(me).is_empty() { self.venture = None; }
         if let Some(v) = self.venture {
-            // Whoever has asked the whole town in vain, gives it up.
-            if look.day - self.since > look.given(&STAKE_DAYS) as i32 + 14 { return out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.no_partners") }); }
             let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: v.coin as f64, gains: (v.coin * v.earns) as f64 };
             return seek_owners(look, common, &asks, &mut self.asked, out);
         }

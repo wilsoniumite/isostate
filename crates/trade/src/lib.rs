@@ -552,7 +552,10 @@ impl House {
         if turns[0].is(self.key) {
             self.look_round(look, common, out);
         }
-        if turns[1].is(self.key) {
+        // Last of all, for whoever gives up puts up no shelf after that. Somebody who has asked the whole town for partners in vain gives up too.
+        if self.venture.is_some() && look.day - self.since > look.given(&given::STAKE_DAYS) as i32 + 14 {
+            out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.no_partners") });
+        } else if turns[1].is(self.key) {
             self.stock_taking(look, common, out);
         }
     }
