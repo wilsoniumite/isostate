@@ -307,8 +307,9 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug });
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
-    // Bought today and spoiled within days: which group, which good, how much, one line for each seller.
-    let mut fresh: Vec<(usize, usize, Amount)> = Vec::new();
+    // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
+    // much coin, one line for each seller.
+    let mut baskets: Vec<(usize, GoodId, Amount, Coin)> = Vec::new();
     for t in trades {
         let t = &done.trades[*t as usize];
         let ware = look.facts.wares[t.ware];
@@ -334,7 +335,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             match ware {
                 Ware::Good(good) => {
                     if let Some(h) = kit.place(good) { g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32; }
-                    if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) { fresh.push((n, h, t.amount)); }
+                    if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.benches.iter().any(|b| b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
                 }
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
@@ -387,16 +388,19 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             }
         }
     }
-    // It is eaten at once, but for what somebody needs at the bench: whoever cooks for strangers does not
+    // What spoils is eaten at once, but for what somebody needs at the bench: whoever cooks for strangers does not
     // eat their meat on the way home from the market. What came from several sellers, some of it for the
     // table and some for the bench, lies in one basket and is parted once.
-    fresh.sort_by_key(|x| (x.0, x.1));
-    for basket in fresh.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
-        let (g, h) = (&mut groups[basket[0].0], basket[0].1);
-        let good = kit.goods[h].good;
+    baskets.sort_by_key(|x| (x.0, x.1));
+    for basket in baskets.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
+        let (g, good) = (&mut groups[basket[0].0], basket[0].1);
         let bought = basket.iter().map(|x| x.2).sum::<Amount>().to_f64();
-        let there = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
-        let kept = g.benches.iter().map(|b| b.keeps_fresh(good, there - bought, bought)).sum::<f64>().min(bought);
+        let before = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - bought;
+        let fresh = kit.place(good).filter(|h| kit.goods[*h].fresh);
+        let kept = g.benches.iter().map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
+        let kept = if fresh.is_some() { kept } else { (kept - before.max(0.0)).max(0.0) }.min(bought);
+        if bought > 0.0 { g.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
+        let Some(h) = fresh else { continue };
         let eaten = Amount::from_f64(bought - kept);
         enjoy(kit, g, h, eaten.to_f64(), shelf.beyond_walking(kit, h));
         if let Some(store) = g.store.filter(|_| eaten.is_some()) {

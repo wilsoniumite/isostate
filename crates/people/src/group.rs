@@ -159,6 +159,9 @@ pub(crate) struct Held {
 pub(crate) struct Week {
     /// By where it came from, in the order of the board's `income`.
     pub came: [Coin; 5],
+    /// What was paid for stuff that is worked up at their benches. It comes off what the finished things have
+    /// brought: whoever strains oil for lamps takes ten pounds for it and has one.
+    pub stuff: Coin,
     pub rent: Coin,
     /// Taxes, and help for kin.
     pub gave: Coin,
@@ -169,6 +172,7 @@ impl Week {
         for (mine, theirs) in self.came.iter_mut().zip(other.came) {
             *mine += theirs;
         }
+        self.stuff += other.stuff;
         self.rent += other.rent;
         self.gave += other.gave;
     }

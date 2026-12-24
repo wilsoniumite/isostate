@@ -13,7 +13,7 @@
 //! so nothing has to be corrected by hand and no error adds up.
 
 use crate::given::*;
-use crate::group::{Group, Held, RELIEF, SHARES, WAGES, WantNow};
+use crate::group::{Group, Held, RELIEF, SALES, SHARES, WAGES, WantNow};
 use crate::kit::{LEVELS, WantKit};
 use crate::town::{Ctx, Town};
 use crate::working;
@@ -131,9 +131,14 @@ pub(crate) fn accounts(ctx: &Ctx, g: &mut Group) {
     let slow = ctx.given(&INCOME_WEEKS);
     let mut week = std::mem::take(&mut g.week);
     week.came[SHARES] += Coin::from_f64(g.lends as f64 / WEEKS);
+    // Counted whole, what makers take would be a quarter more than all of them have, and they would lay out as
+    // much, and pay taxes on their yarn.
+    week.came[SALES] = week.came[SALES] - week.stuff;
     for (year, came) in g.income.iter_mut().zip(week.came) {
         Group::glide(year, came.to_f64() * WEEKS, slow);
     }
+    // Who has laid in more than he sold this quarter has earned nothing by it yet.
+    g.income[SALES] = g.income[SALES].max(0.0);
     Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS, slow);
     Group::glide(&mut g.rent, week.rent.to_f64() * WEEKS, slow);
     // What an hour at its benches has brought, by the hours that went into each.

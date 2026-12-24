@@ -194,8 +194,10 @@ impl Bench {
         let between = if self.steps.iter().skip(1).any(|s| s.gives.iter().any(|g| g.0 == good)) { there } else { 0.0 };
         (out + stuff + between).min(there)
     }
+    /// Does it take this for what it makes?
+    pub fn works_up(&self, good: GoodId) -> bool { !self.steps.is_empty() && self.needs.iter().any(|n| n.0 == good) }
     /// Stuff of a kind that it means to have beside it.
-    fn keeps_of(&self, good: GoodId) -> f64 {
+    pub fn keeps_of(&self, good: GoodId) -> f64 {
         let runs = self.runs_a_week();
         self.needs.iter().find(|n| n.0 == good).map_or(0.0, |n| n.1 * runs * LAY_IN)
     }
@@ -232,6 +234,10 @@ impl Bench {
         }
         self.took = Coin::from_f64(sum);
         self.took
+    }
+    /// Pounds a week that it pays for its stuff at its pace, but for what meets on a day that is still to `come`.
+    pub fn pays_for_stuff(&self, ctx: &Ctx, town: &Town, come: impl Fn(GoodId) -> bool) -> f64 {
+        self.runs_a_week() * self.needs.iter().filter(|n| !come(n.0)).map(|&(good, much)| much * costs_here(ctx, town.id, good).unwrap_or(0.0)).sum::<f64>()
     }
     /// Runs of the first step in a week as it has worked or as it sells, whichever is more, and at first a small lot. In a
     /// week in which the shelf is full nothing is made, and next week again as much as ever: whoever bought no

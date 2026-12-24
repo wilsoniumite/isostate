@@ -256,14 +256,16 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     let visit = making::days_to(ctx, g);
     let before = 1.0 - visit as f64 / 7.0;
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
-    let sales: f64 = g.benches.iter().map(|b| b.a_week()).sum();
+    let come = |good: GoodId| (1..visit).any(|n| town.shelf.weekday[ctx.look.facts.ware(facts::Ware::Good(good)).index()] as i32 == (ctx.day + n).of_week());
+    let sales: f64 = g.benches.iter().map(|b| b.a_week() - b.pays_for_stuff(ctx, town, |_| false)).sum();
     for (kind, came) in g.week.came.iter_mut().enumerate() {
         let a_week = g.income[kind] as f64 / weeks;
         // What a bench sells comes on the market days of its goods, and the rest on any day.
         *came += Coin::from_f64((a_week - if kind == SALES { sales } else { 0.0 }).max(0.0) * before);
     }
     for b in &mut g.benches {
-        g.week.came[SALES] += b.sold_last_week(|good| (1..visit).any(|n| town.shelf.weekday[ctx.look.facts.ware(facts::Ware::Good(good)).index()] as i32 == (ctx.day + n).of_week()));
+        g.week.came[SALES] += b.sold_last_week(come);
+        g.week.stuff += Coin::from_f64(b.pays_for_stuff(ctx, town, come));
     }
 }
 
