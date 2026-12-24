@@ -103,6 +103,8 @@ pub struct State {
     /// it has borrowed for them and not handed on yet, which is held in the chest.
     pub(crate) to_lend: f64,
     pub(crate) for_towns: f64,
+    /// Pounds that are struck today and in its chest tomorrow.
+    pub(crate) at_mint: f64,
     pub(crate) told: told::Told,
     /// Since when nobody has sat at the desks of the government.
     pub(crate) empty: Option<Day>,
@@ -213,6 +215,7 @@ impl State {
 
     /// What was asked for on the tray, and what came of it.
     fn answers(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        self.at_mint = 0.0;
         for (_, tag, answer) in done.book.iter().filter(|a| public(a.0) && a.1 != NO_ANSWER) {
             match (self.slips.answer(*tag), answer) {
                 (Some(Asked::ForAll(share)), BookDone::Paid(coin)) => self.pot += coin.share(share as f64),

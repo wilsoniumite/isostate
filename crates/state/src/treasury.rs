@@ -181,7 +181,7 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // What does not come in is not counted on.
     let laid = sums::laid(&s.sums, force, &s.wide).map(|(base, rate)| (base * s.hall.comes_in(), rate));
     // The chest is filled up, or run down, within about a year.
-    let chest = needs / 12.0 * look.given(&IN_HAND) - s.hall.at_hand(look);
+    let chest = needs / 12.0 * look.given(&IN_HAND) - chest(s, look);
     let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), sums::level(look, &laid, needs + chest));
     s.level += (wants - s.level) * look.given(&MOVES);
     let p = sums::promised(look, &s.sums, force, &s.wide);
@@ -273,14 +273,14 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
     let (Some(town), Some(purse)) = (s.hall.town, s.hall.purse) else { return };
     let month = goes_out(s, look) / 12.0;
     // What is held for the schools of the law is not there to pay lenders with.
-    let coin = s.hall.at_hand(look);
+    let coin = chest(s, look);
     let hand = look.given(&IN_HAND);
     if coin > month * (hand + 2.0) && s.to_lend <= 0.0 {
         // One loan at a time, the oldest first, and not every day.
         if !look.day.is_turn_of(look.chance.who(s.hall.key), MONTH, "pays back") { return; }
         if let Some(d) = s.hall.loans(look.books).first() {
             if let Terms::Loan { owed, .. } = look.books.deal(*d).terms {
-                let back = Coin::from_f64(coin - month * (hand + 1.0)).min(owed);
+                let back = Coin::from_f64((coin - month * (hand + 1.0)).min(s.hall.at_hand(look) - month)).at_least_none().min(owed);
                 if back.is_some() { tray.book(Party::State, NO_ANSWER, BookAct::Settle { deal: *d, coin: back }); }
             }
         }
@@ -344,11 +344,19 @@ pub(crate) fn pays_in_full(s: &State, look: &Look, tray: &mut Tray, t: &board::T
     tray.book(Party::State, NO_ANSWER, BookAct::Pay { from: chest, to, most: lacks, why: Why::Bought(t.ware) });
 }
 
+/// What the government has for the needs of the day, with the silver that it bought and will have back as coin the day after
+/// tomorrow. Else its chest is empty on one day and full on the next, and with it go the taxes.
+fn chest(s: &State, look: &Look) -> f64 {
+    let lies = s.hall.store.zip(look.facts.good(services::SILVER)).map_or(0.0, |(store, silver)| look.books.has(store, silver).to_f64() * coin_in(look, silver));
+    s.hall.at_hand(look) + s.at_mint + lies
+}
+
 /// The silver is melted: now there is that much more coin in the region.
-pub(crate) fn struck(s: &State, look: &Look, tray: &mut Tray, silver: Amount, share: f64) {
+pub(crate) fn struck(s: &mut State, look: &Look, tray: &mut Tray, silver: Amount, share: f64) {
     let (Some(purse), Some(good)) = (s.hall.purse, look.facts.good(services::SILVER)) else { return };
     let coin = Coin::from_f64(coin_in(look, good) * silver.to_f64() * share);
     if coin.is_some() { tray.book(Party::State, NO_ANSWER, BookAct::Coin { purse, coin }); }
+    s.at_mint += coin.to_f64();
 }
 
 /// Told once when the money ends, and not again until it has been enough in between.
