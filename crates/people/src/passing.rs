@@ -48,6 +48,8 @@ pub(crate) struct Pass {
     pub houses: Vec<SomeHouses>,
     /// Agreements for the rooms they live in, where these come under another town with them.
     pub homes: Vec<DealId>,
+    /// The part of the ground their group holds that goes with them.
+    pub ground: f32,
     /// Pounds a year they are used to live on, by where it came from, and to pay for rooms.
     /// They reckon with it until they have seen what they get where they go.
     pub income: [f32; 5],
@@ -92,6 +94,7 @@ impl Pass {
             deals: Vec::new(),
             houses: Vec::new(),
             homes: Vec::new(),
+            ground: 0.0,
             income: [0.0; 5],
             rent: 0.0,
             why,
@@ -140,11 +143,12 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     let deals: Vec<DealId> = owned.into_iter().enumerate().filter(|(i, _)| luck.nth(*i as i64).happens(died)).map(|(_, id)| id).collect();
     let coin = g.last_coin.at_least_none().share(died);
     let houses = some_houses(ctx, g, died, luck);
-    if coin.is_none() && deals.is_empty() && houses.is_empty() {
+    let ground = if ctx.look.board.holds(g.id).is_some() { died as f32 } else { 0.0 };
+    if coin.is_none() && deals.is_empty() && houses.is_empty() && ground <= 0.0 {
         return;
     }
     let heirs = Kind { born: g.kind.born + GENERATION_DECADES, ..g.kind };
-    out.passes.push(Pass { coin, deals, houses, ..Pass::from(g, heirs, PassWhy::Inherits) });
+    out.passes.push(Pass { coin, deals, houses, ground, ..Pass::from(g, heirs, PassWhy::Inherits) });
 }
 
 /// So large a part of the houses a group owns, each whole. They are found by the rooms let in
@@ -308,6 +312,7 @@ impl People {
     pub(crate) fn settle(&mut self, look: &Look, kit: &Kit, outs: Vec<Out>, tray: &mut Tray) {
         for (n, out) in outs.into_iter().enumerate() {
             self.towns[n].counted.left += out.sailed as f64;
+            self.towns[n].counted.to_sea += out.sailed as f64;
             tray.join(out.tray);
             for p in out.passes {
                 self.pass(look, kit, p, tray);
@@ -352,6 +357,7 @@ impl People {
             self.towns[into.index()].counted.came += n;
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
+        if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
         if to != p.from && (p.coin.is_some() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
             let why = match p.why {
                 PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
@@ -492,6 +498,7 @@ impl People {
         tray.book(from, TAG_PASS, BookAct::PassOn { from, to, home });
         tray.ground(from, TAG_PASS, GroundAct::PassOn { from, to });
         tray.way(from, TAG_PASS, WayAct::PassOn { from, to });
+        tray.call(Call::Ground { from: id, to: into, share: 1.0 });
         self.closing.push((id, look.day + 2));
     }
 
@@ -641,6 +648,7 @@ impl People {
                 deals: Vec::new(),
                 houses: Vec::new(),
                 homes: Vec::new(),
+                ground: 0.0,
                 income,
                 rent: 0.0,
                 why: PassWhy::MovedAway,

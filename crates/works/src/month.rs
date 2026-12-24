@@ -70,7 +70,10 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
                     of: vec![Thing::Works(id), Thing::Town(w.town)],
                     at: Some(w.at),
                     said: Said::new("works.slack").with(Arg::Works(id)).with(Arg::Number(busy, Unit::Share)),
-                    because: w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                    because: match w.lines.iter().find(|l| l.cold.is_none() && !may_run(look, w.town, l.recipe)) {
+                        Some(l) => Some(Said::new("works.why.barred").with(Arg::Good(l.main(look.facts)))),
+                        None => w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                    },
                     weight: 0.5,
                 });
             }

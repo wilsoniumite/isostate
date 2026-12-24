@@ -145,12 +145,28 @@ base::givens! { pub GIVENS:
     FIRST_LOT = 0.25, "share", Chosen, "a guess: nobody makes a year's stock of what may not sell";
 
     // Free land
-    /// Hours to fell, stump and break a hectare that nobody has used.
-    CLEARING_HOURS = 700.0, "hours", Unchecked, "from memory: an acre and a half a winter for one man in Ontario, and the first turning of the sod";
+    /// Standing timber on a hectare that is woods from side to side.
+    THICK_WOOD = 200.0, "m3/ha", Unchecked, "a grown natural wood has 200 to 400";
     /// What such ground bears beside the fields of the same tract, which were taken first.
     LEFT_OVER = 0.7, "share", Chosen, "a guess: the best ground goes first";
     /// How much likelier a child is born where free land offers it a place.
     LAND_CALLS = 0.25, "share", Chosen, "a guess; design page 14: people marry younger while there is free land";
+
+    // Ground of one's own
+    /// Weeks of idle hands after which a family looks for ground to clear.
+    LOOKS_FOR_GROUND = 6.0, "weeks", Chosen, "a guess: it is no light thing to go";
+    /// Years for which somebody has to have food who goes out to clear ground.
+    FED_UNTIL = 0.5, "years", Read, "first returns came after 6 to 18 months (comparison/reading/holdings.md); the shorter, since they go while they can still get back";
+    /// Days from the first ripe field until there is new flour in the house.
+    NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
+    /// So many times what it will eat until the next harvest a family keeps.
+    KEEPS_BY = 1.1, "ratio", Chosen, "a guess: the next harvest may be late";
+    /// What a family eats that has enough of its own in the barn, beside the least.
+    EATS_ITS_FILL = 1.3, "ratio", Chosen, "a guess: some 2,700 kilocalories a day, about what farm people of the time are said to have eaten";
+    /// Weeks over which it takes to market what is over.
+    SELLS_WEEKS = 8.0, "weeks", Chosen, "a guess: a cartload now and then through the winter";
+    /// The most of a day's food that people care to have of one thing that will not keep.
+    OF_ONE_THING = 0.4, "share", Chosen, "a guess: milk in the porridge and a bowl beside it";
 
     // Learning
     /// The age at which a child takes up a trade, unless school keeps it longer.
@@ -159,8 +175,6 @@ base::givens! { pub GIVENS:
     SCHOOL_FROM = 6.0, "years", Unchecked, "from memory";
     /// The age from which somebody has to teach a child who went to a high school himself.
     HIGH_FROM = 12.0, "years", Unchecked, "from memory: the usual end of the first school, in most countries and centuries";
-    /// Rooms that a student has. Most share one.
-    STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
     /// How many times as long a learned trade takes beside a master as at a university.
     BY_A_MASTER = 2.0, "ratio", Chosen, "a guess: surgeons were bound for seven years where a doctor of medicine studied for three or four";
     /// How much more the town where somebody has studied, or grew up, draws him than any other where he would live as well.
@@ -193,6 +207,15 @@ base::givens! { pub GIVENS:
     LIVES_WELL = 1.5, "ratio", Chosen, "a guess";
     /// Years of school that a year with parents who can read is worth.
     HOME_TEACHES = 0.15, "share", Chosen, "a guess";
+    /// The same in a town with books enough to lend, beside what such parents teach.
+    LIBRARY_TEACHES = 0.1, "share", Chosen, "a guess: two thirds of what the parents do";
+    /// How much sooner a trade is learnt where whoever learns it can read about it in a library.
+    LIBRARY_HELPS = 0.1, "share", Chosen, "a guess; the mechanics' libraries of the 1820s were founded for this";
+    /// What a town gives for nothing, in evenings out a year for each grown person: a park large
+    /// enough for all, seats in church, and books to borrow.
+    PARK_EVENINGS = 9.0, "evenings a year", Chosen, "a guess: a walk every other Sunday, worth a third of an evening out";
+    CHURCH_EVENINGS = 10.0, "evenings a year", Unchecked, "from memory: the count of 1851 found four in ten there on a Sunday; at half an evening each that is ten a year";
+    LIBRARY_EVENINGS = 5.0, "evenings a year", Chosen, "a guess: one reader in ten, a book a week";
     /// How much more a trade is worth to a child who grew up beside it.
     FOLLOWS = 0.35, "share", Chosen, "a guess: half learnt, tools in the house, known to whoever hires";
     /// What a trade is worth to somebody whom its members would rather not admit.
@@ -309,8 +332,6 @@ base::givens! { pub GIVENS:
     FEVER_TRAVELS = 0.35, "a week", Chosen, "a guess";
     /// How much likelier people die while the worst of it lasts.
     FEVER_KILLS = 2.5, "share", Chosen, "a guess: a bad year then has half as many deaths again";
-    /// Years over which a town forgets a fever.
-    IMMUNE_YEARS = 9.0, "years", Chosen, "a guess: until many have been born who never had it";
     /// The part of a town that goes hungry before it is told as news.
     HUNGER_TOLD = 0.08, "share", Chosen, "a guess";
 
@@ -380,6 +401,8 @@ base::givens! { pub GIVENS:
     LARDERS_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, everybody would come back to market in the same week";
     /// The part of the country people who live from the land itself.
     FIRST_ON_LAND = 0.42, "share", ReadBefore, "36.8 in 100 of all who worked in Britain in 1759 did so in farming (S. Broadberry, B. Campbell, A. Klein, M. Overton and B. van Leeuwen 2013, table 7B), and all of them lived in the country, which holds 88 in 100 here (towns::given::IN_TOWNS): 0.368 / 0.88. The others in the villages span, wove, smithed, dug and served";
+    /// Of those, the ones who have ground enough to live from.
+    FIRST_FARMERS = 0.35, "share", Read, "the middle of readings from England, Saxony, Artois and Sweden that lie between 10 and 80 in a hundred (comparison/reading/holdings.md)";
     /// Landlords and those who live like them.
     FIRST_OWNERS = 0.025, "share", Unchecked, "from memory of King's and Massie's tables: one family in thirty or forty";
     /// Degrees outside below which a home is heated.

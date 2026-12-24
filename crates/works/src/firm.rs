@@ -4,13 +4,46 @@ use crate::Works;
 use crate::begin::own_deal;
 use crate::given::*;
 use crate::market_day::{owed, unpaid};
+use crate::memory::WEEKS_IN_YEAR;
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{LivesOn, Look, Tray};
 use books::{BookAct, Terms};
 use cost::Hope;
 
+/// Leases, partnerships, yearly accounts.
+const LAW: &str = "law_accounts";
+
 impl Works {
+    /// Firms have their papers written: so many hours for each works and each partner, bought in the
+    /// town where the firm sits from whoever keeps chambers there. A small shop has none. Nothing
+    /// waits for it: a firm that finds no lawyer writes its lease itself.
+    pub(crate) fn have_papers_written(&self, look: &Look, tray: &mut Tray) {
+        let (Some(good), Some(manager)) = (look.facts.good(LAW), look.facts.trade("manager")) else { return };
+        let ware = look.facts.ware(facts::Ware::Good(good));
+        let open: Vec<bool> = look.board.towns.ids().map(|t| look.meets(t, ware)).collect();
+        for (id, f) in self.firms.iter().filter(|(_, f)| f.gone.is_none() && open.get(f.home.index()).copied().unwrap_or(false)) {
+            let large = f.works.iter().filter(|w| self.works.get(**w).is_some_and(|w| w.has_ground() && w.stands())).count();
+            let Some(purse) = f.purse.filter(|_| large > 0) else { continue };
+            let Some(store) = look.books.store_at(Party::Firm(id), f.home) else { continue };
+            let week = (large as f64 * look.given(&PAPERS_A_WORKS) + f.owners.len() as f64 * look.given(&PAPERS_AN_OWNER)) / WEEKS_IN_YEAR;
+            // An hour of somebody who knows the law is worth no less than an overseer's.
+            let line = &look.board.wares[(f.home, ware)];
+            let worth = line.price.or(line.slow).unwrap_or_else(|| Price::from_f64(cost::wage(look, f.home, manager)));
+            let spend = (worth.to_f64() * 2.0 * week).min((look.books.coin(purse) - f.pledged).to_f64() / WEEKS_IN_YEAR);
+            if spend <= 0.0 { continue; }
+            tray.bid(f.home, ware, market::Bid {
+                who: Party::Firm(id),
+                purse,
+                store: Some(store),
+                steps: market::steps(worth, Amount::from_f64(week), 0.5),
+                spend: Coin::from_f64(spend),
+                days: 0,
+                pledge: None,
+            });
+        }
+    }
+
     /// Once a quarter, each on its own day: the owners are looked up, a part of what came
     /// in is kept for plans and for lenders who wait, and the rest is shared out. Lenders come
     /// before owners (design page 11): a firm that has nothing more to run pays them off with

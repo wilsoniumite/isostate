@@ -74,7 +74,7 @@ impl Program {
         let mut sound = Sound::new(&carried::sounds());
         sound.loud(&settings.loud);
         Program {
-            screens: Screens::new(shelf, settings.clone(), words.clone()),
+            screens: Screens::new(shelf, settings.clone(), words.clone(), carried::TONGUES),
             painter: None,
             window: None,
             sound,
@@ -179,12 +179,17 @@ impl Program {
 
     /// Carries out what was changed on the page of settings, or by a key.
     fn follow_settings(&mut self) {
-        if kept::same(self.screens.settings(), &self.settings) { return; }
+        if *self.screens.settings() == self.settings { return; }
         let new = self.screens.settings().clone();
         if new.full_screen != self.settings.full_screen && let Some(window) = &self.window {
             window.set_fullscreen(new.full_screen.then_some(Fullscreen::Borderless(None)));
         }
-        if (new.quality != self.settings.quality || new.at_most != self.settings.at_most) && let Some(painter) = &mut self.painter { painter.quality(quality(&new)); }
+        let finer = quality(&new) != quality(&self.settings);
+        if finer && let Some(painter) = &mut self.painter { painter.quality(quality(&new)); }
+        if new.language != self.settings.language && let Ok(words) = carried::words_of(&new.language, &self.folder) {
+            if let Some(window) = &self.window { window.set_title(words.get("app.title")); }
+            self.words = words;
+        }
         if new.loud != self.settings.loud { self.sound.loud(&new.loud); }
         self.settings = new;
         self.unkept = Some(now());
@@ -327,8 +332,8 @@ impl ApplicationHandler for Program {
 pub fn quality(settings: &Settings) -> Quality {
     let at_most = settings.at_most;
     match settings.quality.as_str() {
-        "plain" => Quality { shadows: 1024, smooth_edges: 1, at_most, narrow_focus: false, grass_and_people: false },
-        "fine" => Quality { shadows: 4096, smooth_edges: 4, at_most, narrow_focus: false, grass_and_people: true },
-        _ => Quality { shadows: 2048, smooth_edges: 4, at_most, narrow_focus: false, grass_and_people: true },
+        "plain" => Quality { shadows: 1024, smooth_edges: 1, at_most, narrow_focus: settings.narrow_focus, grass_and_people: false },
+        "fine" => Quality { shadows: 4096, smooth_edges: 4, at_most, narrow_focus: settings.narrow_focus, grass_and_people: true },
+        _ => Quality { shadows: 2048, smooth_edges: 4, at_most, narrow_focus: settings.narrow_focus, grass_and_people: true },
     }
 }

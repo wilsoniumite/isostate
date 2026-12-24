@@ -383,7 +383,7 @@ fn keep_shop(all: &Catalogue, board: &mut Board, id: TownId, shops: f64) {
 fn lamp(all: &Catalogue, year: i32) -> Option<GoodId> {
     let by = match year { ..1760 => return None, 1760..1822 => None, 1822..1908 => Some(Travels::Pipe), _ => Some(Travels::Wire) };
     let light = all.want("light")?;
-    all.goods.iter().filter(|(_, g)| g.serves.iter().any(|s| s.0 == light)).find(|(_, g)| match by { Some(t) => g.uses.iter().any(|u| all.goods[u.0].travels == t), None => g.uses.is_empty() }).map(|g| g.0)
+    all.goods.iter().filter(|(_, g)| g.serves.iter().any(|s| s.0 == light)).find(|(_, g)| match by { Some(t) => g.travels == t || g.uses.iter().any(|u| all.goods[u.0].travels == t), None => g.uses.is_empty() && !matches!(g.travels, Travels::Pipe | Travels::Wire) }).map(|g| g.0)
 }
 
 /// As many cars as people had: they are counted by how many were sold.

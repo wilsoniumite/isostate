@@ -37,7 +37,13 @@ impl Named for Names<'_> {
             Arg::Tract(t) => {
                 let t = self.sight?.land.tracts.get(*t)?;
                 let water: i64 = t.held.iter().filter(|h| h.what == land::Use::Water).map(|h| h.m2).sum();
-                self.near(if water * 2 > t.area_m2 { "name.water" } else { "name.tract" }, t.middle)
+                let wet = water * 2 > t.area_m2;
+                let land = &self.sight?.land;
+                // On a moor or in a wood that has a name one says which, and near which town.
+                match land.names().country(land, id_of(arg)?).filter(|_| !wet) {
+                    Some(l) => self.near_in("name.tract.in", t.middle, &l.name),
+                    None => self.near(if wet { "name.water" } else { "name.tract" }, t.middle),
+                }
             }
             Arg::Site(s) => self.site(*s)?,
             Arg::Bed(b) => {
@@ -233,6 +239,13 @@ impl<'a> Names<'a> {
         }
     }
 
+    fn near_in(&self, key: &'static str, at: Spot, country: &str) -> String {
+        match self.nearest(at) {
+            Some(t) => self.say(Said::new(key).with(Arg::Name(country.to_string())).with(Arg::Town(t))),
+            None => country.to_string(),
+        }
+    }
+
     pub fn thing(&self, thing: Thing) -> String {
         let named = match thing {
             Thing::Region => Some(self.word("name.region")),
@@ -243,9 +256,11 @@ impl<'a> Names<'a> {
                 Some(self.say(Said::new("name.street").with(Arg::Town(s.town)).with(Arg::Year(s.laid.year()))))
             }),
             Thing::Reach(r) => self.sight.and_then(|x| {
+                if let Some(river) = x.land.names().river(r) { return Some(river.name.clone()); }
                 let r = x.land.reaches.get(r)?;
                 Some(self.near("name.river", r.line.0.get(r.line.0.len() / 2).copied()?))
             }),
+            Thing::Lake(l) if let Some(lake) = self.sight.and_then(|x| x.land.names().lake(l)) => Some(lake.name.clone()),
             Thing::Lake(l) => self.sight.and_then(|x| Some(self.near("name.lake", x.land.lakes.get(l)?.edge.middle()))),
             Thing::Plant(p) => self.facts.and_then(|f| Some(self.key("plant", &f.plants.get(p)?.name))),
             Thing::Animal(a) => self.facts.and_then(|f| Some(self.key("animal", &f.animals.get(a)?.name))),
@@ -254,6 +269,8 @@ impl<'a> Names<'a> {
         named.unwrap_or_else(|| self.word("name.unknown"))
     }
 }
+
+fn id_of(arg: &Arg) -> Option<TractId> { if let Arg::Tract(t) = arg { Some(*t) } else { None } }
 
 /// What a thing is called by in a phrase. Rivers, streets, trees and animals are not named
 /// by phrases.

@@ -133,7 +133,7 @@ impl Letters {
 
     pub(crate) fn ruler(&mut self) -> Ruler {
         let mut wide = BTreeMap::new();
-        for look in [TextLook::Title, TextLook::Heading, TextLook::Body, TextLook::Small, TextLook::Faint, TextLook::Number] {
+        for look in [TextLook::Title, TextLook::Heading, TextLook::Body, TextLook::Small, TextLook::Faint, TextLook::Number, TextLook::OnLand, TextLook::OnWater] {
             // Between two others, because a blank at the end of a line has no width of its own.
             let around = self.shape("nn", look, Fit::Free).wide;
             for c in Ruler::LETTERS.chars() {

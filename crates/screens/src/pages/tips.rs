@@ -31,9 +31,12 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
         (None, Some(f), Some(c)) => c.line(f).iter().rev().find_map(|p| p.1).map(|v| c.num(f64::from(v), f.measure.unit_at(f.at, c.facts()))),
         _ => None,
     };
+    // The thing itself before its name, if it is one that has a picture: a good, a trade, a law.
+    let icon = Some(st.icons.find(&tip.term.0)).filter(|i| tip.term.0.contains('.') && st.icons.is_picture(*i));
+    let name = match icon { Some(icon) => row(6.0, vec![El::Icon { icon, size: 24.0, tip: None, act: None }, fill(heading(term_name))]), None => heading(term_name) };
     let mut out = vec![match value {
-        Some(v) => row(10.0, vec![fill(heading(term_name)), El::Text { text: v, look: TextLook::Number }]),
-        None => heading(term_name),
+        Some(v) => row(10.0, vec![fill(name), El::Text { text: v, look: TextLook::Number }]),
+        None => name,
     }];
 
     // Its line, with the same thing in the whole region faint behind it.

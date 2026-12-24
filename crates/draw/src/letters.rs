@@ -1,4 +1,5 @@
-//! Letters and small pictures on the card, all on one sheet that grows downward.
+//! Letters and small pictures on the card, each kind on one sheet that grows downward. There
+//! are two such sheets: one of ink alone, and one in colour.
 
 use crate::card::Card;
 use crate::hand::Inked;
@@ -8,13 +9,26 @@ const WIDE: u32 = 2048;
 const FIRST: u32 = 512;
 const TALLEST: u32 = 4096;
 
+/// The small pictures of things are kept under numbers that no other picture can have.
+pub(crate) const PAINTED: u64 = 1 << 49;
+
 struct Kept { wide: u32, high: u32, dots: Vec<u8>, place: Option<[u32; 2]> }
 
 /// Where a letter lies on the sheet, in dots.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Found { pub at: [f32; 2], pub size: [f32; 2] }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Dots { Ink, Colour }
+
+impl Dots {
+    /// Bytes for each dot.
+    fn long(self) -> u32 { match self { Dots::Ink => 1, Dots::Colour => 4 } }
+    fn format(self) -> wgpu::TextureFormat { match self { Dots::Ink => wgpu::TextureFormat::R8Unorm, Dots::Colour => wgpu::TextureFormat::Rgba8Unorm } }
+}
+
 pub(crate) struct Letters {
+    dots: Dots,
     texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     kept: BTreeMap<u64, Kept>,
@@ -28,22 +42,22 @@ pub(crate) struct Letters {
     pub version: u64,
 }
 
-fn sheet(card: &Card, high: u32) -> (wgpu::Texture, wgpu::TextureView) {
+fn sheet(card: &Card, dots: Dots, high: u32) -> (wgpu::Texture, wgpu::TextureView) {
     let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
-    let texture = card.texture("letters", [WIDE, high], 1, 1, wgpu::TextureFormat::R8Unorm, usage);
+    let texture = card.texture("letters", [WIDE, high], 1, 1, dots.format(), usage);
     let view = texture.create_view(&Default::default());
     (texture, view)
 }
 
 impl Letters {
-    pub fn new(card: &Card) -> Letters {
-        let (texture, view) = sheet(card, FIRST);
-        Letters { texture, view, kept: BTreeMap::new(), corners: BTreeMap::new(), next: [1, 1], row: 0, full: false, version: 0 }
+    pub fn new(card: &Card, dots: Dots) -> Letters {
+        let (texture, view) = sheet(card, dots, FIRST);
+        Letters { dots, texture, view, kept: BTreeMap::new(), corners: BTreeMap::new(), next: [1, 1], row: 0, full: false, version: 0 }
     }
 
     /// The same letters on another card, when the first one went away.
     pub fn moved(self, card: &Card) -> Letters {
-        let mut new = Letters::new(card);
+        let mut new = Letters::new(card, self.dots);
         new.kept = self.kept;
         new.corners = self.corners;
         for k in new.kept.values_mut() { k.place = None; }
@@ -52,7 +66,7 @@ impl Letters {
     }
 
     pub fn keep(&mut self, id: u64, wide: u32, high: u32, dots: Vec<u8>) {
-        if dots.len() < (wide * high) as usize { return; }
+        if dots.len() < (wide * high * self.dots.long()) as usize { return; }
         self.kept.insert(id, Kept { wide, high, dots, place: None });
     }
     pub fn corner(&self, id: u64) -> Option<[i32; 2]> { self.corners.get(&id).copied() }
@@ -98,8 +112,8 @@ impl Letters {
         k.place = Some(place);
         card.queue.write_texture(
             wgpu::TexelCopyTextureInfo { texture: &self.texture, mip_level: 0, origin: wgpu::Origin3d { x: place[0], y: place[1], z: 0 }, aspect: wgpu::TextureAspect::All },
-            &k.dots[..(wide * high) as usize],
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(wide), rows_per_image: Some(high) },
+            &k.dots[..(wide * high * self.dots.long()) as usize],
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(wide * self.dots.long()), rows_per_image: Some(high) },
             wgpu::Extent3d { width: wide, height: high, depth_or_array_layers: 1 },
         );
         Some(place)
@@ -107,7 +121,7 @@ impl Letters {
 
     /// What lies on the sheet keeps its place.
     fn grow(&mut self, card: &Card, high: u32) {
-        let (texture, view) = sheet(card, high);
+        let (texture, view) = sheet(card, self.dots, high);
         let mut words = card.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("more room for letters") });
         words.copy_texture_to_texture(
             self.texture.as_image_copy(),

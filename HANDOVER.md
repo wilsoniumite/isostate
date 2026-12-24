@@ -25,9 +25,14 @@ with `{ which: ["water_and_wires", ...] }`, after a look at the gap table for wh
 builders and readers reported is in `.claude/reports/`.
 
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
-done their branch is merged into `merge-1` (the worktree `.claude/worktrees/merge`), built there,
+done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
 the smoke tests are run (`iso-run check --all`), pictures are looked at, and `main` is moved up
-to it. Then the copy is removed (each is some 2 GB) and its branch kept.
+to it. Then the copy is removed (each is some 3 GB) and its branch kept.
+
+**Work on drive D.** Stella said so on 24 December 2026: it is large and quick, and C is nearly full.
+Copies are in `D:/WS/isostate-work/copies/`, scratch files in `D:/WS/isostate-work/scratch/`; the
+workflow sees to both. The builders who began before that still have theirs in `.claude/worktrees/`.
+`D:/Temp/isostate` is older work of somebody else's: leave it.
 
 The entries for saltpetre and explosives in `facts/` were filled in by Stella herself after a
 safety filter stopped a builder. Claude does not write, rework or explain them; they are used like

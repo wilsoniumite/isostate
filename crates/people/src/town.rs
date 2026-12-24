@@ -14,9 +14,9 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
-use crate::{buying, cures, life, making, purse, rooms, sickness, stakes, using, working};
+use crate::{buying, cures, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
-use board::{LivingLine, Look, Tray};
+use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
 
 /// Everything a group may look at on a day.
@@ -33,13 +33,12 @@ pub(crate) struct Ctx<'a> {
     pub now: f64,
     /// The month whose middle is past, and how far it is to the middle of the next.
     pub month: (usize, f64),
-    pub sea_open: bool,
     /// Where one can study, and who does.
     pub studies: &'a Studies,
 }
 
 impl<'a> Ctx<'a> {
-    pub fn new(look: Look<'a>, kit: &'a Kit, faces: &'a [Face], free: &'a [Free], ages: &'a Ages, sea_open: bool) -> Ctx<'a> {
+    pub fn new(look: Look<'a>, kit: &'a Kit, faces: &'a [Face], free: &'a [Free], ages: &'a Ages) -> Ctx<'a> {
         let (month, through) = (look.day.month().0 as usize, look.day.through_month());
         Ctx {
             look,
@@ -50,7 +49,6 @@ impl<'a> Ctx<'a> {
             day: look.day,
             now: year_of(look.day),
             month: if through >= 0.5 { (month, through - 0.5) } else { ((month + 11) % 12, through + 0.5) },
-            sea_open,
             studies: &studies::NOWHERE,
         }
     }
@@ -214,6 +212,8 @@ pub(crate) struct Face {
     pub life: f64,
     pub fever: f64,
     pub fevers: Vec<Fever>,
+    /// What the council keeps for everybody, as a share of a living.
+    pub kept: f64,
 }
 
 /// People who came and went over the last month, gliding.
@@ -224,6 +224,8 @@ pub(crate) struct Counted {
     pub came: f64,
     pub left: f64,
     pub from_sea: f64,
+    /// Those of `left` who took ship because there was nothing to live on.
+    pub to_sea: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -253,6 +255,12 @@ pub(crate) struct Town {
     /// What everything that heals leaves of deaths and births here where it is had, by place in
     /// `Kit::heals`.
     pub cures: Vec<cures::Leaves>,
+    /// Evenings a year that the town gives each of its people for nothing, in its park, its church
+    /// and its library; whether there are books enough; and what all of it is worth, as a share
+    /// of a living.
+    pub treats: f64,
+    pub library: f64,
+    pub kept: f64,
     pub schools: f64,
     pub bank: Option<(BankId, PurseId)>,
     /// By their place in the facts.
@@ -268,6 +276,8 @@ pub(crate) struct Town {
     pub living: Living,
     pub hungry_since: Option<Day>,
     pub line: LivingLine,
+    /// What its homes would give for what they cannot have yet.
+    pub wishes: Vec<WishLine>,
     pub face: Face,
     pub touched: Day,
 }
@@ -316,6 +326,9 @@ impl Town {
             water: 0.0,
             drains: 0.0,
             cures: Vec::new(),
+            treats: 0.0,
+            library: 0.0,
+            kept: 0.0,
             schools: 0.0,
             bank: None,
             fevers: Vec::new(),
@@ -327,6 +340,7 @@ impl Town {
             living: Living::default(),
             hungry_since: None,
             line: LivingLine::default(),
+            wishes: Vec::new(),
             face: Face::default(),
             touched: ctx.day,
         }
@@ -356,6 +370,9 @@ impl Town {
             self.own_day(ctx, &groups, &mut out);
         }
         for g in &mut groups {
+            if ctx.look.board.holds(g.id).is_some() {
+                own::fresh(ctx, g, &mut out.tray);
+            }
             if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 {
                 self.week_of(ctx, g, &mut out);
             }
@@ -364,6 +381,7 @@ impl Town {
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
+        own::sell(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
     }
@@ -378,6 +396,7 @@ impl Town {
         purse::promises(ctx, g, &mut out.tray);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);
+        own::week(ctx, self, g, &mut out.tray);
         working::week(ctx, self, g, &mut out.tray);
         making::week(ctx, self, g, &mut out.tray);
         rooms::week(ctx, g, &mut out.tray);
@@ -393,7 +412,9 @@ impl Town {
         if ctx.due(g.key, g.looked_round, ctx.given(&LOOKS_ROUND_DAYS), "look round") {
             crate::moving::look_round(ctx, self, g, out);
         }
-        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS), "think ahead") {
+        // Whoever goes hungry does not wait a year to think of something else.
+        let soon = if g.hungry_months > 0.5 { 0.2 } else { 1.0 };
+        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS) * soon, "think ahead") {
             crate::learning::think_ahead(ctx, self, g, out);
         }
         g.touched = ctx.day;
@@ -403,7 +424,7 @@ impl Town {
     fn fade(&mut self) {
         let keep = 1.0 - 1.0 / 30.0;
         let c = &mut self.counted;
-        for x in [&mut c.born, &mut c.died, &mut c.came, &mut c.left, &mut c.from_sea] {
+        for x in [&mut c.born, &mut c.died, &mut c.came, &mut c.left, &mut c.from_sea, &mut c.to_sea] {
             *x *= keep;
         }
         for (_, n) in &mut self.went_to {
@@ -423,6 +444,13 @@ impl Town {
         let of = |x: f32| (x as f64).clamp(0.0, 1.0);
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
+        (self.treats, self.library, self.kept) = match board.councils.get(self.id) {
+            Some(c) => {
+                let evenings = [(&PARK_EVENINGS, c.park), (&CHURCH_EVENINGS, c.church), (&LIBRARY_EVENINGS, c.library)];
+                (evenings.iter().map(|(g, share)| ctx.given(g) * *share as f64).sum(), c.library as f64, c.worth as f64)
+            }
+            None => (0.0, 0.0, 0.0),
+        };
         self.bank = board
             .banks
             .iter()
@@ -432,15 +460,31 @@ impl Town {
                 purses.into_iter().find(|p| ctx.look.books.purse(*p).home == self.id).map(|p| (id, p))
             });
         self.parts_of_the_purse(ctx, groups);
+        self.shelf.hour = working::common_hour(ctx, self) * ctx.given(&HOME_HOUR);
         let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
+        self.wishes = self.wish_for(ctx, groups);
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
         sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
         self.add_up(ctx, groups, out);
         self.touched = ctx.day;
+    }
+
+    /// What the homes here would give for everything that somebody could make, or bring, and that
+    /// they cannot have or cannot use (`Shelf::wish`). Nobody dreams of what nobody knows how to
+    /// make: that has no cost here.
+    fn wish_for(&self, ctx: &Ctx, groups: &[Group]) -> Vec<WishLine> {
+        let goods = 0..ctx.kit.goods.len();
+        let mut out: Vec<WishLine> = goods
+            .filter(|h| self.shelf.offers[*h].sure <= 0.0 && (ctx.kit.goods[*h].cure.is_some() || !ctx.kit.goods[*h].serves.is_empty()))
+            .filter(|h| cost::to_have(&ctx.look, self.id, ctx.kit.goods[*h].good).is_some())
+            .filter_map(|h| if ctx.kit.goods[h].cure.is_some() { cures::wish(ctx, groups, h) } else { self.shelf.wish(ctx, groups, h) })
+            .collect();
+        out.sort_by_key(|w| w.good);
+        out
     }
 
     /// Which share of what is spent here goes to which want, and what a living costs by it.
@@ -499,6 +543,7 @@ impl Town {
             came: self.counted.came as f32,
             left: self.counted.left as f32,
             from_sea: self.counted.from_sea as f32,
+            to_sea: self.counted.to_sea as f32,
             ages,
             lives_to: life::lives_to(ctx, self.risk) as f32,
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
@@ -530,6 +575,7 @@ impl Town {
             life,
             fever: self.fevers.iter().map(|f| f.now).fold(0.0, f64::max),
             fevers: self.fevers.clone(),
+            kept: self.kept,
         };
         sickness::hunger_news(ctx, self, groups, out);
     }

@@ -24,12 +24,10 @@
 
 use crate::Hired;
 use crate::given::YEAR_HOURS;
-use crate::packed::Kind;
 use crate::power::Wheels;
 use crate::sum::{Sum, gather};
 use crate::town::{Reckon, Shelf as _};
 use base::*;
-use facts::Task;
 
 /// An hour's worth of one kind of work, the best mixture.
 #[derive(Clone, Copy, Debug, Default)]
@@ -71,7 +69,11 @@ fn machine(by: &Reckon, n: u16, work: f64, wheels: Option<&Wheels>) -> Option<Su
         ..Sum::default()
     };
     for (good, amount) in &h.burns {
-        cost.fuel += amount * by.town.had(*good).each / does;
+        // What runs on current does nothing where none is sold. Whoever counted on it would wait
+        // for a wire with the hands standing by (the same rule as for a motor, `power`).
+        let by_wire = by.town.facts().goods[*good].travels == facts::Travels::Wire;
+        let each = if by_wire { by.town.price(*good)? } else { by.town.had(*good).each };
+        cost.fuel += amount * each / does;
     }
     if h.power_kwh > 0.0 {
         cost += wheels?.cost.times(h.power_kwh / does);
@@ -89,11 +91,12 @@ fn gives_way(cost: &Sum, wage: f64) -> Option<f64> {
 
 /// The best mixture where so many hours of this work are done in a year. `used` hears of
 /// each machine, the share it takes, and what an hour's worth of it costs.
-pub(crate) fn mix(by: &Reckon, kind: &Kind, a_year: f64, wheels: Option<&Wheels>, mut used: impl FnMut(u16, f64, &Sum)) -> Mix {
+pub(crate) fn mix(by: &Reckon, kind: u32, a_year: f64, wheels: Option<&Wheels>, mut used: impl FnMut(u16, f64, &Sum)) -> Mix {
     let sheet = by.town.sheet;
+    let barred = sheet.kept[kind as usize];
+    let kind = &by.town.packed.kinds[kind as usize];
     let wage = by.town.wage(kind.trade);
     let mut mix = Mix { left: 1.0, ..Mix::default() };
-    let barred = kind.task == Task::BeingThere && sheet.kept_work;
     if !barred && kind.helps.iter().any(|n| sheet.does[*n as usize] > 0.0) {
         let helpers = &by.town.facts().helpers;
         let known = kind.helps.iter().copied().filter(|n| sheet.does[*n as usize] > 0.0 && helpers[*n as usize].share > 0.0);
@@ -143,7 +146,7 @@ pub(crate) fn mix(by: &Reckon, kind: &Kind, a_year: f64, wheels: Option<&Wheels>
 /// An hour of a kind of work where a machine is only paid for while it is wanted.
 pub(crate) fn hired(by: &Reckon, kind: u32) -> f64 {
     let town = by.town;
-    mix(by, &town.packed.kinds[kind as usize], f64::INFINITY, town.wheels(), |_, _, _| {}).cost.total()
+    mix(by, kind, f64::INFINITY, town.wheels(), |_, _, _| {}).cost.total()
 }
 
 /// All the work of one run or one building, done as it would be here: what it costs, whose
@@ -167,9 +170,9 @@ impl Crew {
         let helpers = &town.facts().helpers;
         let mut crew = Crew::default();
         for (kind, hours) in work.iter().filter(|w| w.1 > 0.0) {
-            let kind = &town.packed.kinds[*kind as usize];
+            let trade = town.packed.kinds[*kind as usize].trade;
             let (goods, hands, hired) = (&mut crew.goods, &mut crew.hands, &mut crew.hired);
-            let mix = mix(by, kind, hours * times, wheels, |n, share, cost| {
+            let mix = mix(by, *kind, hours * times, wheels, |n, share, cost| {
                 let h = &helpers[n as usize];
                 let does = town.sheet.does[n as usize];
                 let runs = hours * share / does;
@@ -181,11 +184,11 @@ impl Crew {
                     // What drives it is hired as well, and stands on a line of its own.
                     let driven = wheels.map_or(0.0, |w| (w.cost.wear + w.cost.waiting) * h.power_kwh / does);
                     let coin = hours * share * (cost.wear + cost.waiting - driven).max(0.0);
-                    hired.push(Hired { machine: h.good, worn, coin, instead: (kind.trade, hours * share) });
+                    hired.push(Hired { machine: h.good, worn, coin, instead: (trade, hours * share) });
                 }
             });
             crew.cost += mix.cost.times(*hours);
-            crew.hands.push((kind.trade, hours * mix.left));
+            crew.hands.push((trade, hours * mix.left));
             crew.kwh += hours * mix.kwh;
         }
         crew

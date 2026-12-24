@@ -13,41 +13,52 @@ use std::f64::consts::{PI, TAU};
 
 /// How far the planet leans. The one people know from Earth; the picture needs no better.
 const LEAN: f64 = 23.4;
-/// The light is always that of a day, in the middle of its afternoon: high enough to show
-/// everything, and from one side, so that every hill and house throws a shadow one can see.
-const HOUR: f64 = 38.0;
+/// Unless another hour is asked for, the light is that of the middle of an afternoon: high
+/// enough to show everything, and from one side, so that every hill and house throws a shadow
+/// one can see. Hours after noon, of which each turns the planet by 15 degrees.
+const AFTERNOON: f64 = 38.0 / 15.0;
 /// In a polar winter the sun would not rise. The picture lets it stand this high, or there
-/// would be nothing to look at.
+/// would be nothing to look at. Where the player has picked an hour it may stand lower, but
+/// never so low that a shadow has no end.
 const LOWEST: f64 = 0.26;
+const LOWEST_BY_THE_HOUR: f64 = 0.085;
+/// How high the sun stands, by the sine of it, when it begins to grow dark, and when it is
+/// night: some three degrees above the edge of the land and nine below it.
+const DUSK: [f64; 2] = [0.05, -0.16];
 
 /// How far north the sun stands overhead at a time of the year, in radians.
 fn leaning(season: f64) -> f64 { -(LEAN * PI / 180.0) * (TAU * (season + 10.0 / 365.0)).cos() }
 
 impl Sun {
     /// The sun over a place, `latitude` in degrees, north above nought. `season` is the share
-    /// of the year gone since the first of January. The air is that of a fair day; whoever
-    /// knows the month's weather puts it in afterwards.
-    pub fn over(latitude: f64, season: f32, night: bool) -> Sun {
-        let south = if latitude < 0.0 { -1.0 } else { 1.0 };
-        if night {
-            // A moon that lights the land from the other side, high and cool.
-            let from = vec3(0.42, 0.74, 0.5 * south as f32).normalize();
-            return Sun { from: from.to_array(), warm: 0.0, haze: 0.35, rain: 0.0, snow: 0.0 };
-        }
-        let (lat, lean, hour) = (latitude * PI / 180.0, leaning(season as f64), HOUR * PI / 180.0);
+    /// of the year gone since the first of January. `at` is the hour of the day, noon being 12;
+    /// None is the light of an afternoon. The air is that of a fair day; whoever knows the
+    /// month's weather puts it in afterwards.
+    pub fn over(latitude: f64, season: f32, at: Option<f32>) -> Sun {
+        let after_noon = at.map_or(AFTERNOON, |h| h.rem_euclid(24.0) as f64 - 12.0);
+        let (lat, lean, hour) = (latitude * PI / 180.0, leaning(season as f64), after_noon * PI / 12.0);
         let mut from = DVec3::new(
             -lean.cos() * hour.sin(),
             lat.sin() * lean.sin() + lat.cos() * lean.cos() * hour.cos(),
             lat.sin() * lean.cos() * hour.cos() - lat.cos() * lean.sin(),
         );
-        if from.y < LOWEST {
+        let dark = if at.is_some() { smooth(((DUSK[0] - from.y) / (DUSK[0] - DUSK[1])) as f32) } else { 0.0 };
+        let up = at.map_or(1.0, up_at);
+        if dark > 0.5 {
+            // A moon that lights the land from the other side, high and cool.
+            let south = if latitude < 0.0 { -1.0 } else { 1.0 };
+            let from = vec3(0.42, 0.74, 0.5 * south).normalize();
+            return Sun { from: from.to_array(), warm: 1.0, haze: 0.75 - 0.4 * dark, rain: 0.0, snow: 0.0, dark, up, latitude: latitude as f32 };
+        }
+        let lowest = if at.is_some() { LOWEST_BY_THE_HOUR } else { LOWEST };
+        if from.y < lowest {
             let flat = (from.x * from.x + from.z * from.z).sqrt().max(1e-6);
-            let along = (1.0 - LOWEST * LOWEST).sqrt() / flat;
-            from = DVec3::new(from.x * along, LOWEST, from.z * along);
+            let along = (1.0 - lowest * lowest).sqrt() / flat;
+            from = DVec3::new(from.x * along, lowest, from.z * along);
         }
         let from = from.normalize().as_vec3();
         let low = 1.0 - (from.y / 0.8).clamp(0.0, 1.0);
-        Sun { from: from.to_array(), warm: 0.5 + 0.5 * low, haze: 0.4 + 0.35 * low, rain: 0.0, snow: 0.0 }
+        Sun { from: from.to_array(), warm: 0.5 + 0.5 * low, haze: 0.4 + 0.35 * low, rain: 0.0, snow: 0.0, dark, up, latitude: latitude as f32 }
     }
 
     /// The same sky in a month with so many millimetres of rain and so many degrees. Below 25 mm
@@ -73,20 +84,24 @@ impl Sun {
     }
 
     /// The season as this place has it, 0 the first of a northern January, and how far its
-    /// winter and summer are apart. Read back from how high the sun stands, because that is
-    /// all the drawing is told of where on the planet the region lies.
-    pub(crate) fn year_here(&self, season: f32, night: bool) -> (f32, f32) {
-        if night {
-            // The moon says only on which half of the planet it shines.
-            return if self.from[2] >= 0.0 { (season, 0.8) } else { ((season + 0.5).fract(), 0.8) };
-        }
-        let lean = leaning(season as f64);
-        let (a, b) = (lean.sin(), lean.cos() * (HOUR * PI / 180.0).cos());
-        let latitude = ((self.from[2] as f64).atan2(self.from[1] as f64) + a.atan2(b)) as f32;
-        let t = ((latitude.abs() - 0.26) / 0.44).clamp(0.0, 1.0);
-        let strong = t * t * (3.0 - 2.0 * t);
-        if latitude >= 0.0 { (season, strong) } else { ((season + 0.5).fract(), strong) }
+    /// winter and summer are apart.
+    pub(crate) fn year_here(&self, season: f32) -> (f32, f32) {
+        let strong = smooth((self.latitude.abs().to_radians() - 0.26) / 0.44);
+        if self.latitude >= 0.0 { (season, strong) } else { ((season + 0.5).fract(), strong) }
     }
+}
+
+fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How many are up at an hour, beside the evening: nearly nobody at three, and at six the
+/// first fires are lit.
+fn up_at(hour: f32) -> f32 {
+    const ROUND: [(f32, f32); 7] = [(0.0, 0.42), (2.0, 0.12), (4.0, 0.12), (6.5, 0.75), (8.0, 1.0), (21.5, 1.0), (24.0, 0.42)];
+    let h = hour.rem_euclid(24.0);
+    ROUND.windows(2).find(|w| h <= w[1].0).map_or(1.0, |w| w[0].1 + (w[1].1 - w[0].1) * (h - w[0].0) / (w[1].0 - w[0].0))
 }
 
 /// Amounts of light, red, green and blue. Level ground in full sun gives back just the
@@ -104,18 +119,35 @@ pub(crate) struct Light {
     pub clouds: f32,
 }
 
-pub(crate) fn light(sun: &Sun, night: bool) -> Light {
-    let (warm, wet) = (sun.warm.clamp(0.0, 1.0), sun.rain.max(sun.snow * 0.7).clamp(0.0, 1.0));
-    if night {
-        return Light {
-            sun: vec3(0.20, 0.26, 0.42),
-            sky: vec3(0.075, 0.105, 0.195),
-            bounce: vec3(0.05, 0.06, 0.10),
-            haze: vec3(0.035, 0.05, 0.10),
-            dark: 0.85,
-            clouds: 0.2,
-        };
+pub(crate) fn light(sun: &Sun) -> Light {
+    if sun.dark <= 0.0 { return by_day(sun); }
+    let (day, night) = (by_day(sun), NIGHT);
+    let k = sun.dark.clamp(0.0, 1.0);
+    // The sun fades out before the moon comes up, so that no shadow leaps from one side to the
+    // other. Between them all light comes from the sky, which is red low down.
+    let clear = (2.0 * k - 1.0).abs();
+    let glow = (1.0 - clear) * (1.0 - sun.rain.max(sun.snow).clamp(0.0, 1.0) * 0.8);
+    Light {
+        sun: if k < 0.5 { day.sun.lerp(vec3(1.05, 0.52, 0.26) * day.sun.x, 0.7 * glow) * clear } else { night.sun * clear },
+        sky: day.sky.lerp(night.sky, k) + vec3(0.05, 0.025, 0.035) * glow,
+        bounce: day.bounce.lerp(night.bounce, k),
+        haze: day.haze.lerp(night.haze, k).lerp(vec3(0.62, 0.33, 0.24), 0.6 * glow),
+        dark: if k < 0.5 { day.dark } else { night.dark },
+        clouds: day.clouds + (night.clouds - day.clouds) * k,
     }
+}
+
+const NIGHT: Light = Light {
+    sun: vec3(0.20, 0.26, 0.42),
+    sky: vec3(0.075, 0.105, 0.195),
+    bounce: vec3(0.05, 0.06, 0.10),
+    haze: vec3(0.035, 0.05, 0.10),
+    dark: 0.85,
+    clouds: 0.2,
+};
+
+fn by_day(sun: &Sun) -> Light {
+    let (warm, wet) = (sun.warm.clamp(0.0, 1.0), sun.rain.max(sun.snow * 0.7).clamp(0.0, 1.0));
     let mut sky = vec3(0.60, 0.70, 0.86) * 0.52;
     let high = sun.way().y.max(0.42);
     let tint = vec3(1.0, 0.97, 0.91).lerp(vec3(1.0, 0.87, 0.67), warm);

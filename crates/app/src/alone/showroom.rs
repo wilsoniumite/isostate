@@ -12,6 +12,7 @@ use super::planet::save;
 use base::key_of;
 use glam::Vec3;
 use super::sheets::{self, Air};
+use super::small;
 use kit::{AnimalState, WayPart, Detail, Kit, Mesh, Piece, PieceWhat, Plain, State, TreeState};
 use std::fmt::Write;
 use std::path::Path;
@@ -43,6 +44,9 @@ iso-run showroom: one of every piece that can be drawn, each beside the same ter
   --tip DEGREES    seen from so far above (default 38)
   --wide METRES    how much of the table one row takes (default: by what is on it)
   --dots N         how wide a .png is (default 2000)
+  --pictures       the small pictures of the pages instead, three sizes of each on light and
+                   on dark; says what the facts name and nobody has drawn. --only WORD takes
+                   the keys with it in them
   --count          writes no sheet, and lists how many triangles each piece has near, at the
                    usual height and far away, and what each weighs on the card
 ",
@@ -62,6 +66,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let painted = !out.ends_with(".svg");
     let detail = args.text("detail")?;
     let count = args.flag("count");
+    let small = args.flag("pictures");
     let kit: Arc<dyn Kit> = if args.flag("plain") { Arc::new(Plain) } else { Arc::new(drawn::Drawn) };
     let air = Air {
         season: args.number("season", 0.45)?,
@@ -74,6 +79,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let wide = args.text("wide")?.map(|w| w.parse::<f32>().map_err(|_| format!("--wide {w}: that is no number"))).transpose()?;
     let dots = args.number("dots", 2000u32)?;
     args.done()?;
+    if small { return small_ones(&only, Path::new(&out)); }
     let mut all = kit::showroom();
     living(&mut all);
     let names: Vec<&str> = all.iter().map(|g| g.0).collect();
@@ -123,6 +129,26 @@ fn run(args: &mut Args) -> Result<(), String> {
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {wide:.0} {y:.0}\" width=\"{wide:.0}\" height=\"{y:.0}\">\n<style>text{{font:11px sans-serif;fill:#4a3b30}}.h{{font-size:19px;font-weight:bold}}polygon{{stroke-width:.35;stroke-linejoin:round}}</style>\n<rect width=\"100%\" height=\"100%\" fill=\"#efe6d2\"/>\n{body}</svg>\n"
     );
     save(Path::new(&out), svg.as_bytes())
+}
+
+/// The small pictures of the pages on as many sheets as it takes.
+fn small_ones(only: &[String], out: &Path) -> Result<(), String> {
+    let physics = matter::earth().map_err(|t| format!("{t:?}"))?;
+    let facts = matter::work_out(&physics, &matter::Here::default()).map_err(|t| format!("{t:?}"))?.catalogue;
+    let mut keys: Vec<String> = small::asked(&facts);
+    // What else the table has: branches of what is known, groups of people.
+    let more: Vec<String> = scene::pictures::keys().into_iter().map(str::to_string).filter(|k| !keys.contains(k)).collect();
+    keys.extend(more);
+    keys.retain(|k| only.is_empty() || only.iter().any(|t| k.contains(t.as_str())));
+    for (n, some) in keys.chunks(100).enumerate() {
+        let (dots, size, words) = small::sheet(some);
+        let stem = out.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+        let file = if keys.len() <= 100 { out.to_path_buf() } else { out.with_file_name(format!("{stem}-{}.png", n + 1)) };
+        save(&file, &draw::written(&dots, size))?;
+        for line in words { println!("  {line}"); }
+    }
+    for line in small::faults(&facts) { println!("{line}"); }
+    Ok(())
 }
 
 /// The house at the left, the piece at the right, on one ground and to one scale. Seen from

@@ -51,9 +51,11 @@ mod cut;
 mod drain;
 mod finder;
 mod fit;
+mod power;
 mod given;
 mod kept;
 mod mesh;
+pub mod name;
 mod pieces;
 mod plots;
 mod rivers;
@@ -101,6 +103,9 @@ pub struct Land {
     /// For finding things by place. Kept up by every act; built again by [`Land::wake`].
     #[serde(skip)]
     pub(crate) near: cells::Near,
+    /// What the rivers and hills are called. Worked out when somebody first asks.
+    #[serde(skip)]
+    pub(crate) named: std::sync::Arc<std::sync::OnceLock<name::Named>>,
 }
 
 /// The surface as the planet left it: a net of points joined into triangles, finer
@@ -454,6 +459,11 @@ impl Land {
     pub fn keep_year(&self, first: &Land) -> Vec<u8> { kept::keep(self, first) }
     /// The land of a year, from the land as it was cut and what was kept. Awake.
     pub fn fetch_year(first: &Land, bytes: &[u8]) -> Result<Land, base::keep::Unreadable> { kept::fetch(first, bytes) }
+
+    /// What the rivers, hills, bays and woods are called, and the region itself. The first
+    /// question takes a second or less, and every later one nothing: it is the same for every
+    /// year and every copy of a land.
+    pub fn names(&self) -> &name::Named { self.named.get_or_init(|| name::all(self)) }
 
     pub fn under(&self, at: Spot) -> Option<Under> { ask::under(self, at) }
     /// Only whether it is dry, and what water lies there if it is not: a quarter of the trouble,

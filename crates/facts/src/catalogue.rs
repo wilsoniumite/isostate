@@ -205,6 +205,9 @@ pub struct Recipe {
     pub knows: Vec<IdeaId>,
     pub at_home: bool,
     pub joins: bool,
+    pub sky: Option<crate::raw::BySky>,
+    /// Trades whose work it does without. A law may keep that work for them.
+    pub spares: Vec<TradeId>,
     /// For a mine: which ore it wants under it.
     pub digs: Option<OreId>,
     /// And how deep that lies, and how rich it is. One way of digging is written out for
@@ -427,6 +430,7 @@ pub struct Carrier {
     pub km_an_hour: f64,
     pub hours_a_day: f64,
     pub crew: Vec<(TradeId, f64)>,
+    pub spares: Vec<TradeId>,
     pub burns: Vec<(GoodId, f64)>,
     pub climb: f64,
     pub load_hours_t: f64,

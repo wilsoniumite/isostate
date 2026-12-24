@@ -214,7 +214,7 @@ pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide:
     }
     out.from_state = force.care_paid.clamp(0.0, 1.0) * bought[1];
     // Whom the law sends to a university it feeds there as well.
-    if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * grant(look, there.bare + there.room * STUDENTS_ROOM) * heads * month; }
+    if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, there.bare, there.room) * heads * month; }
     match force.relief_to {
         // Made up to a share of a bare living, where it is hungry and a parish is there.
         1 if hungry && there.parish => out.from_town = (force.relief * there.bare - income).max(0.0) * heads * month,
@@ -289,18 +289,13 @@ pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wi
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Promised { pub pensions: f64, pub relief: f64, pub care: f64, pub grants: f64 }
 
-/// What a student is given to live on for a year, where the law pays for all of it.
-fn grant(look: &Look, bare: f64) -> f64 { bare * look.given(&GRANT) }
-/// Most students share a room (`people` has the same).
-const STUDENTS_ROOM: f64 = 0.6;
-
 pub(crate) fn promised(look: &Look, sums: &Sums, force: &InForce, wide: &Wide) -> Promised {
     let old: f64 = if force.pension > 0.0 && force.pension_age > 0.0 { sums.kinds.iter().map(|k| k.older(force.pension_age)).sum() } else { 0.0 };
     Promised {
         pensions: old * force.pension * wide.labourer,
         relief: if force.relief_to == 3 { sums.heads() * force.relief * wide.bare } else { 0.0 },
         care: sums.kinds.iter().map(|k| k.care).sum::<f64>() * force.care_paid.clamp(0.0, 1.0),
-        grants: sums.kinds[LivesOn::Study as usize].heads * force.university_paid.clamp(0.0, 1.0) * grant(look, wide.bare),
+        grants: sums.kinds[LivesOn::Study as usize].heads * force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, wide.bare, 0.0),
     }
 }
 

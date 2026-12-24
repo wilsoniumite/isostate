@@ -41,6 +41,10 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --news X            tells what happened, from this weight up (1 is ordinary)
   --books             at the end: coin, the largest payments, goods made and used
   --limits            at the end: every limit that decided something, and how often
+  --first GOOD,GOOD   at the end, for each town that has none: what somebody would come to who
+                      thought of being the first to make it there. With --wishes, also what the
+                      homes of each town would give for what they cannot have
+  --wishes
   --towns             at the end: every town
   --stopwatch         how long each step of a day took, how often it was taken and how often
                       it asked for memory, for every year that is printed and for the mean of
@@ -107,6 +111,8 @@ struct Asked {
     news: Option<f32>,
     books: bool,
     limits: bool,
+    first: Vec<GoodId>,
+    wishes: bool,
     towns: bool,
     stopwatch: bool,
 }
@@ -127,6 +133,10 @@ impl Asked {
             news: args.text("news")?.map(|t| t.parse::<f32>().map_err(|e| format!("--news {t}: {e}"))).transpose()?,
             books: args.flag("books"),
             limits: args.flag("limits"),
+            first: args.text("first")?.map_or(Ok(Vec::new()), |t| {
+                t.split(',').map(|n| facts.good(n.trim()).ok_or_else(|| super::names::unknown("good", n, facts.find.good.keys().cloned()))).collect::<Result<_, _>>()
+            })?,
+            wishes: args.flag("wishes"),
             towns: args.flag("towns"),
             stopwatch: args.flag("stopwatch"),
         })
@@ -205,6 +215,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     if asked.towns { towns(world.board()); }
     if asked.books { books(&world, &setup); }
     if asked.limits { limits(); }
+    for good in &asked.first { first(&world, *good); }
+    if asked.wishes { wishes(&world); }
     match stopped {
         None => Ok(()),
         Some(why) => Err(why_stopped(&why, &setup, world.board())),
@@ -337,6 +349,28 @@ fn books(world: &World, setup: &Setup) {
 
 /// All that was bought is one line, whatever the good: `Bought(WareId(17))` is "Bought".
 fn why_of(why: &str) -> &str { why.split('(').next().unwrap_or(why) }
+
+/// Whether somebody would be the first to make a good, town by town.
+fn first(world: &World, good: GoodId) {
+    println!("\nBeing the first to make {}", world.facts().goods[good].name);
+    for (town, t) in world.board().towns_alive() {
+        let line = &world.board().wares[(town, world.facts().find.good_ware[good])];
+        println!("  {} ({} people): {}", t.name, t.everybody(), if line.price.or(line.next).is_some() { format!("sold there at {}, {} a month", line.price.or(line.next).unwrap_or_default().to_f64(), line.sold.to_f64()) } else { "nobody sells it".to_string() });
+        for l in world.first(town, good) { println!("      {l}"); }
+    }
+}
+
+/// What the homes of each town would give for what they cannot have.
+fn wishes(world: &World) {
+    println!("\nWhat homes would give, by the year, for what they cannot have: pounds and how many");
+    for (town, t) in world.board().towns_alive() {
+        println!("  {} ({} people)", t.name, t.everybody());
+        for w in world.board().wishes(town) {
+            let steps: Vec<String> = w.steps.iter().map(|s| format!("{:.3}: {:.1}", s.pounds, s.many)).collect();
+            println!("    {:<20} {}", world.facts().goods[w.good].name, steps.join("  "));
+        }
+    }
+}
 
 fn limits() {
     let mut hits = limit::hits();

@@ -13,7 +13,7 @@
 //! so nothing has to be corrected by hand and no error adds up.
 
 use crate::given::*;
-use crate::group::{Group, Held, RELIEF, SHARES, WantNow};
+use crate::group::{Group, Held, RELIEF, SHARES, WAGES, WantNow};
 use crate::kit::{LEVELS, WantKit};
 use crate::town::{Ctx, Town};
 use crate::working;
@@ -45,7 +45,12 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         match deal.terms {
             // Over: only old wages are still to come, and the books see to them.
             Terms::Job { hours_a_day, .. } if hours_a_day.is_none() => {}
-            Terms::Job { trade, hours_a_day, wage } => g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: wage.to_f64() as f32 }),
+            Terms::Job { trade, hours_a_day, wage } => {
+                // A part of it may be paid in corn, and lies in the larder already.
+                let corn = ctx.look.board.in_corn(id);
+                g.week.came[WAGES] += Coin::from_f64(corn * hours_a_day.to_f64() * books::WORKING_DAYS as f64);
+                g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn) as f32 });
+            }
             Terms::Savings { owed } => {
                 g.savings.push(id);
                 g.saved += owed;

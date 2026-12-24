@@ -16,10 +16,11 @@
 
 use crate::given::*;
 use crate::group::Group;
-use crate::kit::Kit;
+use crate::kit::{HomeGood, Kit};
 use crate::shelf::Steps;
 use crate::town::{Ctx, Town};
 use base::*;
+use board::{WISH_STEPS, WishLine, WishStep};
 use serde::{Deserialize, Serialize};
 
 const WEEK: f64 = 7.0 / 365.0;
@@ -88,20 +89,49 @@ pub(crate) fn hours_of_care(ctx: &Ctx, g: &Group) -> f64 {
     kit.heals.iter().zip(&g.healed).filter(|(h, _)| kit.goods[**h as usize].cure.is_none()).map(|(h, had)| had.had as f64 * kit.goods[*h as usize].heals_by).sum()
 }
 
-/// How much of a cure a group takes home at each of four prices.
+/// How much of a cure a group would like, or like to have in the house, where a measure costs so
+/// many pounds, or a year with one.
 ///
-/// It would like as much as everybody in it needs, and buys the part of that which the want for
-/// care would fill at such a price if there were nothing else: all of what is cheap for what it
-/// does, and little of what is dear beside bread.
+/// As much as everybody in it needs, for as far as the want for care would be filled at such a price
+/// if there were nothing else: all of what is cheap for what it does, and little of what is dear
+/// beside bread.
+fn likes(kit: &Kit, g: &Group, k: &HomeGood, pounds: f64) -> f64 {
+    let (Some(c), Some(w)) = (&k.cure, kit.care) else { return 0.0 };
+    let want = &kit.wants[w];
+    c.a_head * g.wants[w].heads as f64 * want.share(g.ln_worth + maths::ln((pounds / k.heals_by.max(1e-12)).max(1e-12)) + want.scale)
+}
+
+/// What the homes of a town would give for a cure that they cannot have ([`crate::shelf::Shelf::wish`]
+/// says it of everything else). Without this nobody would ever make the first.
+pub(crate) fn wish(ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
+    let (kit, k) = (ctx.kit, &ctx.kit.goods[h]);
+    let (c, w) = (k.cure.as_ref()?, kit.care?);
+    let there = || groups.iter().filter(|g| g.ln_worth != 0.0);
+    let homes: f64 = there().map(|g| g.homes()).sum();
+    if homes <= 0.0 { return None; }
+    // From a price at which only the well off would have it, down to one that keeps nobody away.
+    let coin = there().map(|g| g.ln_worth * g.homes()).sum::<f64>() / homes;
+    let mut pounds = 8.0 * k.heals_by * maths::exp(-coin - kit.wants[w].scale);
+    let mut line = WishLine { good: k.good, want: WantId::new(w), steps: [WishStep::default(); WISH_STEPS] };
+    for step in &mut line.steps {
+        let (mut many, mut in_homes) = (0.0, 0.0);
+        for g in there() {
+            let much = likes(kit, g, k, pounds);
+            many += much;
+            in_homes += g.homes() * much / (c.a_head * g.wants[w].heads as f64).max(1e-12);
+        }
+        *step = WishStep { pounds: pounds as f32, many: many as f32, homes: in_homes as f32 };
+        pounds /= 2.0;
+    }
+    (line.steps[WISH_STEPS - 1].many > 0.0).then_some(line)
+}
+
+/// How much of a cure a group takes home at each of four prices.
 pub(crate) fn wanted(ctx: &Ctx, g: &Group, h: usize, steps: &Steps, every_years: f64, have: f64) -> [f64; 4] {
     let k = &ctx.kit.goods[h];
-    let (Some(c), Some(w)) = (&k.cure, ctx.kit.care) else { return [0.0; 4] };
-    let want = &ctx.kit.wants[w];
-    let need = c.a_head * g.wants[w].heads as f64;
     let mut take = [0.0; 4];
     for (n, take) in take.iter_mut().enumerate() {
-        let a_unit = if k.lasts > 0.0 { steps.price[n] * (1.0 / k.lasts + ctx.given(&cost::WAITING)) } else { steps.price[n] } / k.heals_by.max(1e-12);
-        let wish = need * want.share(g.ln_worth + maths::ln(a_unit.max(1e-12)) + want.scale);
+        let wish = likes(ctx.kit, g, k, if k.lasts > 0.0 { steps.price[n] * (1.0 / k.lasts + ctx.given(&cost::WAITING)) } else { steps.price[n] });
         *take = steps.memory
             * if k.lasts > 0.0 {
                 let gap = wish - have;

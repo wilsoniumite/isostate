@@ -104,6 +104,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("markets", F::Land, D::Borders).whole(drawn!(country::markets)).says(country::says_market).empty("view.empty.no_markets"),
     view("reach", F::Land, D::Ground).of("reach").ink(5).empty("view.empty.no_markets"),
     view("owners", F::Land, D::Borders).whole(drawn!(country::owners)).says(country::says_owner).empty("view.empty.no_owners"),
+    view("holders", F::Land, D::Ground).of("own_ground").ink(4).even().empty("view.empty.no_fields"),
     view("pale", F::Land, D::Land).whole(drawn!(country::pale)),
     view("relief", F::Land, D::Land).whole(drawn!(country::relief)),
     // People.
@@ -133,6 +134,8 @@ pub(crate) static VIEWS: &[View] = &[
     view("snow", F::Water, D::Ground).of("snow").ink(1).even().empty("view.empty.no_snow"),
     view("rivers", F::Water, D::Flows).whole(drawn!(below::rivers)).says(below::says_river).empty("view.empty.no_rivers"),
     view("river_power", F::Water, D::Flows).ink(2).whole(drawn!(below::river_power)).says(below::says_river_power).empty("view.empty.no_rivers"),
+    view("sun_power", F::Water, D::Ground).own(below::sun_power).ink(2).even(),
+    view("wind_power", F::Water, D::Ground).own(below::wind_power).ink(1).even(),
     // The ground.
     view("height", F::Ground, D::Contours).whole(drawn!(below::height)).says(below::says_height),
     view("slope", F::Ground, D::Ground).own(below::slope).ink(5).even(),
@@ -180,7 +183,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("left", &["ore_dug"]),
     ("known", &["skill", "towns_that_know"]),
     ("taught", &["taught_by"]),
-    ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains"]),
+    ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains", "watch", "public_worth"]),
 ];
 
 pub(crate) fn view_of(measure: MeasureId) -> Option<ViewId> {

@@ -44,6 +44,7 @@ mod wild;
 mod woods;
 
 pub use ball::Ball;
+pub use drawn::pictures;
 pub use layer::*;
 pub use things::GIVENS;
 
@@ -92,7 +93,10 @@ pub struct When {
     pub day: Day,
     /// Share of the year gone, 0 to 1: nought is the first of January.
     pub season: f32,
-    pub night: bool,
+    /// The hour of the day the light is of, 0 to 24. None is the light of an afternoon, as it
+    /// is as long as nobody asks for another: a day is too short to be seen at the speed of the
+    /// calendar (design page 16).
+    pub hour: Option<f32>,
 }
 
 /// Everything standing in one patch.
@@ -227,7 +231,15 @@ pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32 }
 /// A name on the map. `at` is metres east and north on the region's sheet, and up, as tall
 /// as life. The heaviest come first.
 #[derive(Clone, Debug)]
-pub struct Label { pub at: [f64; 3], pub text: String, pub of: Thing, pub weight: f32, pub under: Option<String> }
+pub struct Label {
+    pub at: [f64; 3],
+    pub text: String,
+    pub of: Thing,
+    pub weight: f32,
+    pub under: Option<String>,
+    /// A river, a range, a bay: written on the land itself, and not on paper over it.
+    pub lie: Option<land::name::LieKind>,
+}
 
 /// Keeps the patches round the eye and makes new ones as things change.
 pub struct Stage {

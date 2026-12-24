@@ -33,6 +33,11 @@ base::givens! { pub GIVENS:
     /// the day is held against this one ([`crate::day_by_law`]). The mean day of the year is
     /// shorter, since there are days on which nobody is hired.
     WORKED_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
+    /// Rooms that a student has. Most share one.
+    STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
+    /// What a student lives on beside the least a body can live on. The law gives as much where it
+    /// pays for everything, and a family sends it where the law does not.
+    STUDENT_LIVES = 1.3, "ratio", Chosen, "a guess: plainly, and warm";
     /// Hands that one overseer can mind, and overseers that one manager can.
     SPAN = 12.0, "hands", Unchecked, "from memory: foremen of the nineteenth century had ten to twenty";
     /// Clerk's hours for each load that comes in or goes out.
@@ -106,6 +111,17 @@ base::givens! { pub GIVENS:
     /// How thick a retaining wall is, over its whole height, beside that height.
     WALL_THICK = 0.33, "ratio", Unchecked, "the old rule of thumb: a third";
 
+    // Wild ground. `people` reckons with it when they think of going, `fields` when it is done.
+    /// Hours to fell the trees of a hectare, burn them where they lie and fence it. Corn is sown
+    /// among the stumps.
+    CLEAR_FOREST = 420.0, "h/ha", Read, "some 17 days an acre: Strickland's and Danhof's prices, Upper Canada and the United States, 1820 to 1860 (comparison/reading/holdings.md)";
+    /// Hours to grub the stumps out when they have rotted.
+    CLEAR_STUMPS = 450.0, "h/ha", Read, "what Primack's 32 days an acre leave over (the same page)";
+    /// Years until then.
+    STUMPS_ROT = 9.0, "years", Read, "seven to twelve (the same page)";
+    /// Hours to break and fence a hectare of open grass, the team hired.
+    CLEAR_GRASS = 130.0, "h/ha", Read, "Primack: 12 to 40 for the first turning of the sod, 60 to 120 for the fence (the same page)";
+
     /// How many hands find work at once on so much ground: this times the hours of the
     /// whole job to the two thirds.
     GANG = 0.1, "hands", Chosen, "a hundred hours are two hands for a week, a million a thousand hands for four months";
@@ -135,4 +151,7 @@ base::givens! { pub GIVENS:
     PLOT_DEEP = 40.0, "m", Unchecked, "a plot of a terrace is some 25 to 40 m deep; as in land";
     /// Metres of new course for a road or railway that has to make room.
     NEW_COURSE = 300.0, "m", Chosen, "round a plot of a hectare or two, with the bends";
+    /// Of what a pledge fetches in a hurry, the part that a lender never sees where no court makes
+    /// anybody hand it over.
+    NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
 }

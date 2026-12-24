@@ -90,6 +90,9 @@ pub(crate) struct Common {
     pub shop_room: Option<WareId>,
     pub safe_loan: Option<WareId>,
 
+    /// Those in each town who have not enough to eat, and how badly, as of last week.
+    pub hungry: Table<TownId, Vec<(GroupId, f64)>>,
+
     /// Set when somebody has no owner; then the people who might be one are looked up, and
     /// remembered until somebody asks again.
     pub seeks_owners: bool,
@@ -184,6 +187,7 @@ impl Common {
             }
         }
         self.seasons.day(look);
+        crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
             self.owners = owners(look);
             self.seeks_owners = false;

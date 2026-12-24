@@ -5,6 +5,7 @@
 use crate::cures::Healed;
 use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
+use crate::own::Own;
 use base::*;
 use board::LivesOn;
 use market::Habit;
@@ -93,6 +94,9 @@ pub(crate) struct Slot {
     pub fed: f32,
     /// Bought and used on the spot since the last week was added up.
     pub got: f32,
+    /// Pounds that a measure of it is worth for what the things that run on it give. Without end
+    /// where nothing shows what that is.
+    pub bears: f32,
 }
 
 /// Hours hired out under one promise.
@@ -229,6 +233,8 @@ pub(crate) struct Group {
     pub bench: Option<Bench>,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
+    /// What it does on ground of its own, and has from there.
+    pub own: Own,
     /// Hours of housework a day that things and services give back.
     pub spared: f32,
 
@@ -313,6 +319,7 @@ impl Group {
             idle_weeks: 0.0,
             bench: None,
             bench_hour: 0.0,
+            own: Own::default(),
             spared: 0.0,
             body: 1.4,
             hungry_months: 0.0,

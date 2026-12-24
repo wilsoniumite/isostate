@@ -4,7 +4,7 @@
 
 use super::goods::{head, spare};
 use super::timeline::{Wanted, graph};
-use super::{Ctx, cards};
+use super::{Ctx, cards, pictured};
 use crate::act::Act;
 use crate::figures;
 use crate::held::{self, Rank};
@@ -120,6 +120,9 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
 // ---------------------------------------------------------------- groups
 
+/// The name of a way of living with a picture before it.
+fn same_wide(icon: ui::Icon) -> impl FnOnce(El<Act>) -> El<Act> { move |name| row(5.0, vec![pictured::plain(icon, 19.0), fill(name)]) }
+
 fn kind_name(c: &Ctx, k: &Kind) -> String { k.trade.map_or_else(|| c.w(lives_on(k.lives)), |t| c.thing(Thing::Trade(t))) }
 
 fn groups(c: &Ctx, f: &Folk) -> El<Act> {
@@ -175,12 +178,12 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             TableRow {
                 key,
                 cells: vec![
-                    El::Term {
+                    k.trade.map_or_else(|| same_wide(c.icon(lives_on(k.lives))), |t| same_wide(c.icon(&format!("trade.{}", c.facts().trades[t].name))))(El::Term {
                         text: if twice(k.trade) { format!("{} · {}", kind_name(c, k), c.w(&format!("{word}.short"))) } else { kind_name(c, k) },
                         look: TextLook::Body,
                         tip: about.part("group.school", k.school, Unit::Years).part("group.coin", k.coin, Unit::Pounds).see(word),
                         act: k.trade.map(|t| Act::Choose(Thing::Trade(t))),
-                    },
+                    }),
                     body(c.st.words.short(k.heads, Unit::Count)),
                     small(k.trade.and_then(|t| wage(c, t)).map_or_else(dash, |w| c.st.words.short(w, Unit::PoundsAnHour))),
                     small(buys(k).map_or_else(dash, |b| c.num(b, Unit::Ratio))),
@@ -213,19 +216,19 @@ fn wants(c: &Ctx, f: &Folk) -> El<Act> {
     for (w, want) in c.facts().wants.iter() {
         let met = f.met.get(w.index()).copied().unwrap_or_default();
         let name = El::Term { text: c.thing(Thing::Want(w)), look: TextLook::Body, tip: tip(format!("want.{}", want.name)), act: Some(Act::Choose(Thing::Want(w))) };
-        let mut kids = vec![wide(110.0, name)];
+        let mut kids = vec![wide(110.0, pictured::filled(c, Thing::Want(w), 19.0, name))];
         // Nothing stands under a way of living that nobody here has, and less than one in a
         // hundred is as good as nothing.
         kids.extend(met.iter().zip(LIVINGS).map(|(m, l)| {
             if !f.kinds.iter().any(|k| k.lives == l) { return wide(cell, El::Nothing); }
             let said = if *m < 0.005 { "0%".to_string() } else { c.num((m * 100.0).round() / 100.0, Unit::Share) };
-            wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(said)]))
+            wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::falls() } else { inks::part(2) }, 7.0), faint(said)]))
         }));
         out.push(row(6.0, kids));
     }
     if let Some(figure) = c.figure(figures::HUNGRY, c.town().map_or(At::Region, At::Town)) {
         out.push(term(c.w("term.hungry"), TextLook::Heading, tip("term.hungry")));
-        out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.hungry"), figure, ink: inks::FALLS, behind: false }], c.run.span, false), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+        out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.hungry"), figure, ink: inks::falls(), behind: false }], c.run.span, false), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     column(5.0, out)
 }
@@ -245,7 +248,7 @@ fn ages(c: &Ctx, f: &Folk) -> El<Act> {
     for (word, names) in [("term.lives_to", figures::LIVES_TO), ("term.schooled", figures::SCHOOLED)] {
         if let Some(figure) = c.figure(names, at) {
             out.push(term(c.w(word), TextLook::Heading, tip(word)));
-            out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w(word), figure, ink: inks::NAVY, behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+            out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w(word), figure, ink: inks::navy(), behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
         }
     }
     column(2.0, out)
@@ -254,7 +257,7 @@ fn ages(c: &Ctx, f: &Folk) -> El<Act> {
 /// A bar that grows to the left.
 fn back(share: f64, ink: inks::Ink) -> El<Act> {
     let s = share.clamp(0.0, 1.0) as f32;
-    El::Bar { parts: vec![(1.0 - s, inks::PALE, None), (s, ink, None)], high: 9.0 }
+    El::Bar { parts: vec![(1.0 - s, inks::pale(), None), (s, ink, None)], high: 9.0 }
 }
 
 // ---------------------------------------------------------------- machines
@@ -304,7 +307,8 @@ fn machines_for(c: &Ctx, town: TownId, only: Option<TradeId>) -> Vec<Machine> {
         for (t, trade) in f.trades.iter().filter(|(t, _)| only.is_none_or(|o| o == *t)) {
             let named = h.trades.contains(&t);
             let any = h.trades.is_empty() && h.recipes.is_empty() && trade.usual_for.contains(&h.task);
-            if !named && !any { continue; }
+            // What the law keeps for people no machine is near to taking.
+            if (!named && !any) || c.board().effects.keeps(town, &trade.name, Some(h.task)) { continue; }
             let Some(wage) = tool::hour(c.sight, town, t) else { continue };
             let better = best.get(&t).is_none_or(|b| costs / wage < b.costs / b.wage);
             if better { best.insert(t, Machine { helper: n, trade: t, costs, wage, known, does }); }
@@ -353,7 +357,7 @@ pub(crate) fn machine_line(c: &Ctx, m: &Machine) -> El<Act> {
             cards::thing_link(c, Thing::Good(h.good)),
             wide(44.0, El::Text { text: c.num(near, Unit::Ratio), look: if near < 1.0 && m.known { TextLook::Bad } else { TextLook::Number } }),
         ]),
-        gauge(1.0 / near.max(1.0), if near < 1.0 { inks::FALLS } else { inks::NAVY }, 5.0),
+        gauge(1.0 / near.max(1.0), if near < 1.0 { inks::falls() } else { inks::navy() }, 5.0),
     ])
 }
 

@@ -193,7 +193,7 @@ impl Towns {
         let mut key = crate::first::key_of_town(land, at);
         // A second market at the same place is another town.
         if times > 0 { key = key.and(times as u64); }
-        let why = site.cause.said();
+        let why = site.cause.said_at(land, at);
         let id = self.towns.add(Town::new(key, name, at, look.day, why.clone(), site.what, site.village, place::has_landing(land, at)));
         let v = &mut self.villages[site.village];
         v.market = Some(id);

@@ -1,14 +1,16 @@
-//! What a town builds for all, as far as it was drawn before: the church, the market, the
-//! university of three ages, the bank, the shed of shops in a sea of cars and the decks to park on.
+//! What a town builds for all, as far as it was drawn before: the church, the market, the bank and
+//! the shed of shops in a sea of cars. What it never had is in `civic`.
 
+use crate::hand::Hand;
 use crate::houses::level;
+use crate::old::colour::shade;
 use crate::old::forms::offices::{self, Bank};
-use crate::old::forms::sheds::{self, Deck, RetailShed};
+use crate::old::forms::sheds::{self, RetailShed};
 use crate::old::town::church::{Church, NAVE_WIDTH, church};
-use crate::old::town::{campus, market};
-use crate::old::{Greenery, MeshBuf, Model, Palette, Seed, Site};
+use crate::old::town::market;
+use crate::old::{Greenery, MeshBuf, Palette, Seed, Site};
 use crate::stuff::palette;
-use crate::taken::{METRE, Taking, centred, marks, units};
+use crate::taken::{METRE, Taking, centred, marks};
 use glam::Vec3;
 use kit::{Detail, Mesh, Public};
 use std::f32::consts::PI;
@@ -32,7 +34,6 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
     let mut b = MeshBuf::default();
     let mut to = Taking::front();
     match p {
-        Public::Cross => { market::market_cross(&mut b, &site, lod, pal); }
         Public::MarketHall => { market::market_hall(&mut b, &site, lod, pal); to = to.scaled(1.45); }
         Public::Church { wide, spire } => {
             let told = if *wide > 0 { f32::from(*wide) / 10.0 } else { 9.0 };
@@ -44,13 +45,6 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
             // cathedral.
             let k = told / nave / METRE;
             to.scale = [METRE * k, METRE * k.min(1.0) * if big { 0.85 } else { 1.0 }];
-        }
-        Public::University { decade } => {
-            // Courts side by side, each with its gate to the front.
-            let year = i32::from(*decade) * 10 + 5;
-            for (i, (x, z)) in [(-1.0, 0.5), (0.0, 0.5), (1.0, 0.5), (-1.0, -0.5), (0.0, -0.5), (1.0, -0.5)].into_iter().enumerate() {
-                campus::quad(&mut b, &site, (x * (campus::QUAD + 0.006), z * (campus::QUAD + 0.006)), 0, year, lod, without_its_yard(), seed.pick(i as i32));
-            }
         }
         Public::Bank => { offices::bank(&mut b, &site, &Bank { detail: lod, seed }, pal); }
         Public::ShoppingCentre => {
@@ -69,12 +63,7 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
                 b.col.append(&mut hall.col);
             }
         }
-        Public::CarPark => {
-            let mut m = Model::default();
-            sheds::deck(&mut m, &site, &Deck { w: units(50.0), d: units(32.0), decks: 4, full: 0.6, detail: lod, seed }, pal);
-            b = m.solid;
-        }
-        // A school, a hospital, a town hall, a home for the old and the rest were never drawn.
+        // The rest is new, and stands in `civic`.
         _ => return None,
     }
     let mut drawn = Mesh::default();
@@ -82,8 +71,43 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
         // About the middle of what is left when the yard is gone.
         to.plain(&b, &mut drawn);
         crate::taken::to_the_middle(&mut drawn);
+        if *p == Public::ShoppingCentre { arcade(&mut drawn, turn, detail); }
     } else {
         centred(&b, to)?.plain(&b, &mut drawn);
     }
     Some(drawn)
+}
+
+/// What makes one place of four halls: a street under glass between them with a door at either end,
+/// what cools them on the roofs, and a sign that is read from the road.
+fn arcade(m: &mut Mesh, turn: u8, detail: Detail) {
+    let reach = |k: usize| m.points.iter().map(|p| p[k]).fold(0.0f32, f32::max);
+    let (w, d, high) = (reach(0) * 2.0, reach(2) * 2.0, reach(1));
+    let mut h = Hand::new(turn, detail);
+    let glass = shade(*h.pal.modern.curtain_glass, 1.5);
+    let (frame, sign) = (*h.pal.modern.concrete, h.bright()[usize::from(turn) % 4]);
+    // The street runs from the front to the back.
+    let arch = |x: f32| (0..=6).map(|i| { let a = PI * i as f32 / 6.0; [x + a.cos() * 4.2, high - 0.6 + a.sin() * 3.6] }).collect::<Vec<[f32; 2]>>();
+    h.cut(&arch(0.0), -d * 0.5 - 1.2, d * 0.5 + 1.2, glass, glass);
+    if !h.far() {
+        let bays = h.by(12, 7, 0);
+        for i in 0..=bays { let z = -d * 0.5 + d * i as f32 / bays as f32; h.block([0.0, high + 2.9, z], [1.2, 0.3, 0.25], frame); }
+        for s in [-1.0f32, 1.0] {
+            h.block([0.0, 0.0, s * (d * 0.5 + 0.6)], [8.4, 1.4, high - 0.6], glass);
+            h.block([0.0, 3.4, s * (d * 0.5 + 2.4)], [11.0, 4.0, 0.4], frame);
+            for x in [-4.6, 4.6] { h.block([x, 0.0, s * (d * 0.5 + 3.8)], [0.4, 0.4, 3.4], frame); }
+        }
+        for (x, z) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            h.plant(x * w * 0.27, high - 0.5, z * d * 0.25, [w * 0.26, d * 0.24], 5, frame);
+            for k in [-1.0f32, 1.0] { h.block([x * w * 0.27 + k * w * 0.13, high - 0.5, z * d * 0.25], [1.6, d * 0.3, 0.5], glass); }
+        }
+    }
+    h.block([w * 0.5 + 2.0, 0.0, d * 0.5 + 2.0], [1.0, 1.0, high + 7.0], frame);
+    h.block([w * 0.5 + 2.0, high + 3.0, d * 0.5 + 2.0], [5.4, 1.2, 4.0], sign);
+    let Some(more) = h.done() else { return };
+    let first = m.points.len() as u32;
+    m.points.extend(more.points);
+    m.faces.extend(more.faces);
+    m.dyes.extend(more.dyes);
+    m.corners.extend(more.corners.iter().map(|c| c + first));
 }

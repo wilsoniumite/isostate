@@ -43,6 +43,9 @@ impl Aim {
         Some(([(x + 1.0) / 2.0, (1.0 - y) / 2.0], deep))
     }
 
+    /// How much farther a corner of the window may lie than it lies ahead.
+    pub fn slant(&self) -> f64 { (1.0 + self.half[0] * self.half[0] + self.half[1] * self.half[1]).sqrt() }
+
     /// The four sides of what is seen, facing inward.
     pub fn sides(&self) -> [DVec3; 4] {
         let (r, u) = (self.right / self.half[0], self.up / self.half[1]);

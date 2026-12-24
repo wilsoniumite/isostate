@@ -22,7 +22,7 @@ use crate::{GroundInk, Placed};
 use crate::inner::{Bench, Tree};
 use base::*;
 use board::{Power, ProjectWhat, SentBy, Thing, WorksLine, WorksState};
-use facts::BuildKind;
+use facts::{BuildKind, Good};
 use kit::{Detail, Ink, Load, PersonState, Piece, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
 use land::{Site, Wet};
 
@@ -176,7 +176,9 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     // An outline with hardly anything in it, like a field of panels, has no wall.
     // Whoever writes and sells has a door on the street and no wall.
     let houses = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
-    if !open && !houses { m.wall(&wings, id, gate_m, runs); }
+    // A country mill stands by its stream or on its hill, and there is no wall round it either.
+    let mill = !m.stood.is_empty() && m.stood.iter().all(|s| matches!(s.what, PlantWhat::Watermill | PlantWhat::Windmill));
+    if !open && !houses && !mill { m.wall(&wings, id, gate_m, runs); }
     if m.b.size <= 2 && !houses { m.green(open, runs); }
     if runs && m.b.detail == Detail::Near && hands > 10.0 {
         let gate = m.yard.frame.spot(0.0, turn_m * 0.6);
@@ -233,7 +235,8 @@ impl Making<'_, '_, '_> {
                     let real = (w.size / size).ceil().max(1.0);
                     let most = match step.what { PlantWhat::PanelRow => 400.0, PlantWhat::Turbine => 120.0, _ => 20.0 };
                     let count = (real / LARGE).ceil().clamp(1.0, most) as usize;
-                    self.vessels(w, step, count, [wide, deep], near, luck);
+                    // What is the whole of its works, like a mill, takes most of the ground there is.
+                    self.vessels(w, step, count, [wide, deep], near, luck, if plan.len() == 1 { 0.8 } else { 0.45 });
                 }
             }
         }
@@ -244,7 +247,7 @@ impl Making<'_, '_, '_> {
     fn great_shop(&mut self, w: &Wing, v: f64) -> bool {
         let cars = self.site.town.and_then(|t| self.here.face(t)).map_or(0.0, |f| f.cars);
         let by_car = w.year >= 1955 && cars > 0.15;
-        let what = PieceWhat::Public(if by_car { Public::ShoppingCentre } else { Public::DepartmentStore });
+        let what = PieceWhat::Public(if by_car { Public::ShoppingCentre } else { Public::DepartmentStore { decade: decade(w.year) } });
         let [wide, deep] = takes(self.b, &what);
         // It has one shape, so a small one is the same one smaller.
         let share = if by_car { 0.5 } else { 0.85 };
@@ -266,11 +269,13 @@ impl Making<'_, '_, '_> {
         let has = |plan: &[Step], what: PlantWhat| plan.iter().any(|s| s.what == what);
         let vessel = |what, wide, deep, tall, burns| Step { what, much: Much::Each { size: 1.0e9, wide, deep }, tall, burns };
         match works.power {
-            Power::Water if !has(plan, PlantWhat::Dam) => plan.push(vessel(PlantWhat::WaterWheel, 1.8, 6.0, 6.0, false)),
+            Power::Water if !has(plan, PlantWhat::Dam) && !has(plan, PlantWhat::Watermill) => plan.push(vessel(PlantWhat::WaterWheel, 1.8, 6.0, 6.0, false)),
             Power::Wind if !has(plan, PlantWhat::Windmill) => plan.push(vessel(PlantWhat::Windmill, 6.0, 6.0, 11.0, false)),
             Power::Steam => {
                 if !has(plan, PlantWhat::EngineHouse) && !has(plan, PlantWhat::BoilerHouse) { plan.push(vessel(PlantWhat::EngineHouse, 7.0, 6.0, 8.0, false)); }
                 if !has(plan, PlantWhat::Chimney) { plan.push(vessel(PlantWhat::Chimney, 3.0, 3.0, 26.0, true)); }
+                // Boilers of a size want more water than a pump brings when it is wanted.
+                if (1875..1965).contains(&w.year) && w.size >= 4.0 { plan.push(vessel(PlantWhat::WaterTower, 6.0, 6.0, 19.0, false)); }
             }
             Power::Wire if w.year >= 1910 && w.size >= 1.0 && !has(plan, PlantWhat::Transformers) => plan.push(vessel(PlantWhat::Transformers, 6.0, 4.0, 3.5, false)),
             _ => {}
@@ -325,11 +330,13 @@ impl Making<'_, '_, '_> {
     }
 
     /// Vessels stand in rows, as whoever laid their pipes would have them.
-    fn vessels(&mut self, w: &Wing, step: &Step, count: usize, size: [f64; 2], near: [f64; 2], luck: Chance) {
-        // In a small works everything that comes in one piece is smaller too.
+    #[allow(clippy::too_many_arguments)]
+    fn vessels(&mut self, w: &Wing, step: &Step, count: usize, size: [f64; 2], near: [f64; 2], luck: Chance, share: f64) {
+        // In a small works everything that comes in one piece is smaller too: no wider than this share
+        // of the yard.
         let small = self.whole.wide().min(self.whole.deep());
-        let fit = (small * 0.45 / (size[0].min(size[1]) * LARGE)).min(self.whole.wide().max(self.whole.deep()) * 0.8 / (size[0].max(size[1]) * LARGE)).min(1.0);
-        if fit < 0.25 { return; }
+        let fit = (small * share / (size[0].min(size[1]) * LARGE)).min(self.whole.wide().max(self.whole.deep()) * 0.8 / (size[0].max(size[1]) * LARGE)).min(1.0);
+        if fit < 0.18 { return; }
         let [wide, deep] = [size[0] * fit, size[1] * fit];
         let tall = if step.what == PlantWhat::Chimney { step.tall * (0.65 + 0.35 * w.size.max(0.1).cbrt()).min(1.6) } else { step.tall } * fit.max(0.6);
         // From afar the small ones are left out, but they keep their places: nothing moves
@@ -337,17 +344,31 @@ impl Making<'_, '_, '_> {
         let seen = self.b.detail != Detail::Far || wide.max(deep).max(tall) >= 7.0;
         // A wheel stands in the water; a chimney and an engine house beside what they serve.
         let near = match step.what {
-            PlantWhat::WaterWheel | PlantWhat::Slipway => self.water_side().unwrap_or(near),
+            PlantWhat::WaterWheel | PlantWhat::Watermill | PlantWhat::Slipway => self.water_side().unwrap_or(near),
             PlantWhat::Chimney | PlantWhat::BoilerHouse | PlantWhat::EngineHouse => self.beside(near),
             _ => near,
         };
-        let air = 1.2;
+        // What stands alone needs no way round it.
+        let air = if share > 0.5 { 0.3 } else { 1.2 };
         let (cw, cd) = (wide * LARGE + 2.0 * air, deep * LARGE + 2.0 * air);
         // As many to a row as makes the block about twice as wide as deep.
         let across = ((count as f64 * 1.8 * cd / cw).sqrt().ceil() as usize).clamp(1, count);
         let rows = count.div_ceil(across);
         let mut spots: Vec<(Oblong, bool)> = Vec::new();
-        if count > 1 {
+        if step.what == PlantWhat::Turbine {
+            // A turbine has a small foot and a great reach. In life there are fields between them; here as
+            // many stand as can turn in this yard without striking one another.
+            let rotor = tall * 0.66 * LARGE;
+            let places = |m: f64| 1 + ((m - cw).max(0.0) / rotor) as usize;
+            let place = |k: usize, n: usize, from: f64, to: f64| if n > 1 { from + cw / 2.0 + (to - from - cw) * k as f64 / (n - 1) as f64 } else { (from + to) / 2.0 };
+            let (along, back) = (places(self.whole.wide()), places(self.whole.deep()));
+            for i in 0..count.min(along * back) {
+                let want = [place(i % along, along, self.whole.u0, self.whole.u1), place(i / along, back, self.whole.v0, self.whole.v1)];
+                let Some(o) = self.yard.take(wide * LARGE, deep * LARGE, want, air) else { break };
+                let clear = |s: &(Oblong, bool)| { let (a, b) = (s.0.middle(), o.middle()); maths::hypot(a[0] - b[0], a[1] - b[1]) > rotor * 0.95 };
+                if spots.iter().all(clear) { spots.push((o, false)); }
+            }
+        } else if count > 1 {
             if let Some((all, turned)) = self.yard.take_either(cw * across as f64, cd * rows as f64, near, 0.5) {
                 let (sw, sd) = if turned { (cd, cw) } else { (cw, cd) };
                 for i in 0..count {
@@ -362,6 +383,9 @@ impl Making<'_, '_, '_> {
                 spots.push(s);
             }
         }
+        // By its gasholder one knows a gasworks. Where the halls have left too little room it is a smaller
+        // one, and not none.
+        if spots.is_empty() && share > 0.2 { return self.vessels(w, step, count, size, near, luck, share * 0.85); }
         let wall = self.wall_of(step.what, w.year, luck);
         let what = PieceWhat::Plant(PlantPart { what: step.what, decade: decade(w.year), wide: dm(wide, 0.2), deep: dm(deep, 0.2), tall: dm(tall, 1.0), wall, state: w.state });
         for (i, (block, turned)) in spots.into_iter().enumerate() {
@@ -441,8 +465,10 @@ impl Making<'_, '_, '_> {
     fn green(&mut self, open: bool, runs: bool) {
         let frame = self.yard.frame;
         let own = luck(self.site.key, "open ground in a yard");
+        // Panels lie in the open in grass, and nobody plants a tree that would stand in their light.
+        let panels = self.stood.iter().any(|s| s.what == PlantWhat::PanelRow);
         if open {
-            let blocks: Vec<Oblong> = self.stood.iter().map(|s| s.block).collect();
+            let blocks: Vec<Oblong> = self.stood.iter().filter(|s| s.what != PlantWhat::PanelRow).map(|s| s.block).collect();
             for (i, o) in blocks.iter().enumerate() {
                 let [u, v] = o.middle();
                 let round = Oblong { u0: o.u0 - 6.0, v0: o.v0 - 6.0, u1: o.u1 + 6.0, v1: o.v1 + 6.0 };
@@ -469,7 +495,7 @@ impl Making<'_, '_, '_> {
             return;
         }
         let whole = self.whole;
-        self.plant(whole, own, 260.0);
+        if !panels { self.plant(whole, own, 260.0); }
     }
 
     /// Trees on so much ground, one to so many square metres, where nothing stands.
@@ -548,6 +574,13 @@ impl Making<'_, '_, '_> {
             let full = luck(self.site.key, "a wagon").nth(i as i64).happens(0.6);
             Item::new(wagon(if full { load } else { Load::Empty }), at, angle, of).level(level).put(self.b);
         }
+        // A works of a size has an engine of its own to push them about.
+        let hands = lines.iter().map(|w| seen::steps(w.hands as f64)).sum::<f64>();
+        if runs && hands > 300.0 && (1850..1985).contains(&year) && many > 3 {
+            let along = -run / 2.0 + 2.0 + each * (many.min(9) as f64 + 0.3);
+            let engine = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::PitEngine, decade: decade(year - 15), load: Load::Empty });
+            if along < run / 2.0 - 4.0 { Item::new(engine, if turned { self.yard.frame.spot(u, v + along) } else { self.yard.frame.spot(u + along, v) }, angle, of).turn(turn_of(luck(self.site.key, "the works' own engine"))).level(level).put(self.b); }
+        }
         let end = if turned { self.yard.frame.spot(u, o.v1 - 1.0) } else { self.yard.frame.spot(o.u1 - 1.0, v) };
         Item::new(PieceWhat::Way(WayPart::BufferStop), end, angle + maths::PI, of).level(level).put(self.b);
     }
@@ -576,10 +609,17 @@ impl Making<'_, '_, '_> {
         let all = &self.here.sight.facts;
         for w in lines {
             let takes: Vec<GoodId> = w.makes.iter().filter_map(|m| all.recipes.get(m.recipe)).flat_map(|r| r.takes.iter().map(|t| t.0).chain(r.fuels.iter().copied())).collect();
-            let mut piles: Vec<(f64, Ink, bool, u64)> = w.heap.iter().filter_map(|(g, n)| { let good = all.goods.get(*g)?; Some((seen::steps(*n as f64) * good.bulk_m3.max(good.weight_t * 0.5), inks::heap(good)?, takes.contains(g), good.key.0)) }).filter(|p| p.0 > 2.0).collect();
+            let much = |g: &Good, n: f32| seen::steps(n as f64) * g.bulk_m3.max(g.weight_t * 0.5);
+            let mut piles: Vec<(f64, Ink, bool, u64)> = w.heap.iter().filter(|h| all.goods.get(h.0).is_none_or(|g| inks::stacked(g, self.year()).is_none())).filter_map(|(g, n)| { let good = all.goods.get(*g)?; Some((seen::steps(*n as f64) * good.bulk_m3.max(good.weight_t * 0.5), inks::heap(good)?, takes.contains(g), good.key.0)) }).filter(|p| p.0 > 2.0).collect();
             piles.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
             for (m3, ink, comes, key) in piles.into_iter().take(if self.b.detail == Detail::Far { 2 } else { 7 }) {
                 self.pile(m3, ink, comes, luck(self.site.key, "a heap").who(Key(key)), id);
+            }
+            // What is not poured out is stacked, each as such things are.
+            let mut stacks: Vec<(f64, Ink, bool, u64)> = w.heap.iter().filter_map(|(g, n)| { let good = all.goods.get(*g)?; Some((much(good, *n), inks::stacked(good, self.year())?, takes.contains(g), good.key.0)) }).filter(|p| p.0 > 2.0).collect();
+            stacks.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
+            for (m3, ink, comes, key) in stacks.into_iter().take(if self.b.detail == Detail::Far { 1 } else { 6 }) {
+                self.stack(m3, ink, comes, luck(self.site.key, "goods in the open").who(Key(key)), id);
             }
         }
     }
@@ -603,6 +643,29 @@ impl Making<'_, '_, '_> {
         }
     }
 
+    /// Boards, bales, barrels, ingots: in rows about as high as a man reaches, under the open sky.
+    fn stack(&mut self, m3: f64, ink: Ink, comes: bool, luck: Chance, id: SiteId) {
+        let tall = if matches!(ink, Ink::Paint1 | Ink::Paint2) { 1.8 } else { 2.2 };
+        // Half of the ground between them is air and a way through.
+        let whole = m3 / (tall * 0.5);
+        const LARGEST_M2: f64 = 40.0;
+        let count = (whole / LARGEST_M2).ceil().clamp(1.0, 5.0);
+        let each = (whole / count).min(LARGEST_M2).max(4.0);
+        let (mut wide, mut deep) = ((each * 1.7).sqrt(), (each / 1.7).sqrt());
+        let u = if comes { self.whole.u0 + self.whole.wide() * 0.14 } else { self.whole.u1 - self.whole.wide() * 0.16 };
+        for i in 0..count as usize {
+            let v = self.whole.v0 + self.whole.deep() * luck.nth(i as i64).between(0.25, 0.8);
+            let found = loop {
+                if let Some(o) = self.yard.take_either(wide * LARGE, deep * LARGE, [u, v], 0.8) { break Some(o); }
+                (wide, deep) = (wide * 0.75, deep * 0.75);
+                if deep < 1.3 { break None; }
+            };
+            let Some((o, turned)) = found else { return };
+            let part = PlantPart { what: PlantWhat::Stacks, decade: decade(self.year()), wide: dm(wide, 0.5), deep: dm(deep, 0.5), tall: dm(tall, 0.1), wall: ink, state: State::InUse };
+            self.piece(PieceWhat::Plant(part), o, turned, Thing::Site(id), turn_of(luck.nth(i as i64)), 1.0);
+        }
+    }
+
     /// Carts, lorries or boats that are being loaded.
     fn sending(&mut self, lines: &[&WorksLine], id: SiteId) {
         let sight = self.here.sight;
@@ -615,6 +678,8 @@ impl Making<'_, '_, '_> {
             let tonnes = seen::steps(first.a_month as f64) * good.weight_t;
             let load = inks::load(all, recipe.main(), year);
             let (what, carries) = match first.sent {
+                // What a works sends in small lots goes out by the van.
+                SentBy::Lorry if tonnes < 60.0 && matches!(load, Load::Crates | Load::Sacks) => (VehicleWhat::Van, 1.0),
                 SentBy::Lorry => (VehicleWhat::Lorry, if year < 1955 { 4.0 } else { 14.0 }),
                 SentBy::Cart => (if year < 1790 { VehicleWhat::Cart } else { VehicleWhat::Wagon }, if year < 1790 { 0.5 } else { 2.0 }),
                 SentBy::Boat => { self.wharf(load, id); continue; }
@@ -642,7 +707,8 @@ impl Making<'_, '_, '_> {
         let edge = self.yard.frame.spot(near[0], near[1]);
         let out = toward(self.site.edge.middle(), edge);
         if let Some(o) = self.yard.take(12.0, 8.0, near, 0.0) {
-            self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 10) }), o, false, of, 0, 1.0);
+            // The great crane for steel boxes belongs to a port and to no works.
+            self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 10).min(1960)) }), o, false, of, 0, 1.0);
         }
         // The boat lies along the bank, in water and nowhere else.
         for m in 1..14 {

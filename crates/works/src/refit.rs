@@ -146,7 +146,7 @@ impl Works {
             weight: weight(b.prospect.hands),
         });
         b.prospect.ground = 0.0;
-        self.call_builders(b, (had - asked).at_least_none(), from, tray);
+        self.call_builders(b, (had - asked).at_least_none(), from, look, tray);
     }
 
     /// A works comes under another firm.

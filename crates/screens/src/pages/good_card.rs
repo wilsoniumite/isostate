@@ -4,7 +4,7 @@
 
 use super::goods::MONTHS;
 use super::timeline::{Wanted, graph, since};
-use super::{Ctx, cards, tips};
+use super::{Ctx, cards, pictured, tips};
 use crate::act::Act;
 use crate::figures;
 use crate::inks;
@@ -102,6 +102,7 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     let starred = c.st.kept.stars.contains(&g.name);
     let mut out = vec![
         row(8.0, vec![
+            pictured::of(c, Thing::Good(good)).map_or(El::Nothing, |icon| pictured::plain(icon, 44.0)),
             fill(El::Term { text: name, look: TextLook::Title, tip: tips::good(c, good), act: None }),
             mark(c.icon(if starred { "star" } else { "star.off" }), 16.0, Act::Star(good), tip("goods.star")),
             mark(c.icon("pin"), 16.0, Act::Pin(Thing::Good(good)), tip("graph.pin")),
@@ -127,8 +128,8 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         pictured(c.icon("map"), c.w(&v.view().name().0), on.is_some(), on.map_or(Act::View(chosen), Act::Unview), Some(tip(v.view().name()).says(Said::new(v.view().question()))))
     }).collect()));
     if let Some(figure) = c.good_figure(figures::PRICE, good, town) {
-        let mut wanted = vec![Wanted { name: c.w("term.price"), figure, ink: inks::NAVY, behind: false }];
-        if town.is_some() && let Some(r) = c.good_figure(figures::PRICE, good, None) { wanted.push(Wanted { name: c.w("name.region"), figure: r, ink: inks::FAINT, behind: true }); }
+        let mut wanted = vec![Wanted { name: c.w("term.price"), figure, ink: inks::navy(), behind: false }];
+        if town.is_some() && let Some(r) = c.good_figure(figures::PRICE, good, None) { wanted.push(Wanted { name: c.w("name.region"), figure: r, ink: inks::grey(), behind: true }); }
         out.push(El::Graph { graph: graph(c, wanted, c.run.span, c.run.by_ratio), high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
 
@@ -293,7 +294,7 @@ fn steps(c: &Ctx, good: GoodId, o: &OfGood) -> El<Act> {
     });
     let worth: f64 = from.iter().map(|x| x.1 * x.2.unwrap_or(0.0)).sum();
     let step = |g: GoodId, share: Option<f64>| {
-        pair(El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Body, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) }, share.map_or(El::Nothing, |s| small(c.num(s, Unit::Share))))
+        pair(pictured::good(c, g), share.map_or(El::Nothing, |s| small(c.num(s, Unit::Share))))
     };
     let mut left = vec![term(c.w("good.from"), TextLook::Heading, tip("good.from"))];
     left.extend(from.iter().map(|(g, n, p)| step(*g, p.map(|p| if worth > 0.0 { n * p / worth } else { 0.0 }))));
@@ -318,7 +319,7 @@ fn steps(c: &Ctx, good: GoodId, o: &OfGood) -> El<Act> {
         right.extend(could.into_iter().take(8).map(|g| step(g, None)));
     }
     for (w, _) in f.goods[good].serves.iter().take(3) {
-        right.push(El::Term { text: c.thing(Thing::Want(*w)), look: TextLook::Small, tip: tip(format!("want.{}", f.wants[*w].name)), act: Some(Act::Choose(Thing::Want(*w))) });
+        right.push(pictured::before(c, Thing::Want(*w), 17.0, El::Term { text: c.thing(Thing::Want(*w)), look: TextLook::Small, tip: tip(format!("want.{}", f.wants[*w].name)), act: Some(Act::Choose(Thing::Want(*w))) }));
     }
     column(4.0, vec![El::Rule, row(14.0, vec![fill(column(3.0, left)), fill(column(3.0, right))])])
 }
@@ -331,14 +332,14 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
     let main = r.main();
     let mut out = vec![
         title(c.thing(Thing::Recipe(id))),
-        row(6.0, vec![small(c.w("recipe.makes")), El::Term { text: c.thing(Thing::Good(main)), look: TextLook::Body, tip: tips::good(c, main), act: Some(Act::ChooseGood(main)) }]),
+        row(6.0, vec![small(c.w("recipe.makes")), pictured::good(c, main)]),
     ];
     if r.forbidden { out.push(El::Text { text: c.w("recipe.forbidden"), look: TextLook::Bad }); }
     let each = r.makes[0].1.max(1e-9);
     let goods = |word: &'static str, list: &[(GoodId, f64)]| -> El<Act> {
         if list.is_empty() { return El::Nothing; }
         let mut rows = vec![term(c.w(word), TextLook::Faint, tip(word))];
-        rows.extend(list.iter().map(|(g, n)| pair(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }, small(c.names.amount(*g, n / each)))));
+        rows.extend(list.iter().map(|(g, n)| pair(pictured::good(c, *g), small(c.names.amount(*g, n / each)))));
         column(2.0, rows)
     };
     let by_piece = matches!(f.goods[main].measure, facts::Measure::Piece);
@@ -349,19 +350,19 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
     out.push(goods("recipe.wears", &r.wears));
     if !r.hours.is_empty() {
         let mut rows = vec![term(c.w("recipe.hours"), TextLook::Faint, tip("recipe.hours"))];
-        rows.extend(r.hours.iter().map(|h| pair(El::Term { text: c.thing(Thing::Trade(h.trade)), look: TextLook::Body, tip: tip(format!("trade.{}", f.trades[h.trade].name)), act: Some(Act::Choose(Thing::Trade(h.trade))) }, small(c.num(h.hours / each, Unit::Hours)))));
+        rows.extend(r.hours.iter().map(|h| pair(pictured::before(c, Thing::Trade(h.trade), 17.0, El::Term { text: c.thing(Thing::Trade(h.trade)), look: TextLook::Body, tip: tip(format!("trade.{}", f.trades[h.trade].name)), act: Some(Act::Choose(Thing::Trade(h.trade))) }), small(c.num(h.hours / each, Unit::Hours)))));
         out.push(column(2.0, rows));
     }
     let mut facts = Vec::new();
     if r.heat_mj > 0.0 { facts.push(pair(term(c.w("recipe.heat"), TextLook::Small, tip("recipe.heat")), small(c.num(r.heat_c, Unit::Degrees)))); }
     if r.power_kwh + r.electric_kwh > 0.0 { facts.push(pair(term(c.w("recipe.power"), TextLook::Small, tip("recipe.power")), small(c.say(&Said::new("recipe.kwh").with(Arg::Number((r.power_kwh + r.electric_kwh) / each, Unit::OfGood)))))); }
     if r.water_m3 > 0.0 { facts.push(pair(term(c.w("recipe.water"), TextLook::Small, tip("recipe.water")), small(c.num(r.water_m3 / each, Unit::CubicMetres)))); }
-    if let Some(p) = r.plant { facts.push(pair(term(c.w("recipe.plant"), TextLook::Small, tip("recipe.plant")), term(c.arg(Arg::Build(p)), TextLook::Small, tip(format!("build.{}", f.builds[p].name))))); }
+    if let Some(p) = r.plant { facts.push(pair(term(c.w("recipe.plant"), TextLook::Small, tip("recipe.plant")), pictured::build(c, f, p, 17.0, term(c.arg(Arg::Build(p)), TextLook::Small, tip(format!("build.{}", f.builds[p].name)))))); }
     if let Some(o) = r.digs { facts.push(pair(small(c.w("recipe.digs")), term(c.arg(Arg::Ore(o)), TextLook::Small, tip(format!("ore.{}", f.ores[o].name))))); }
     out.push(column(3.0, facts));
     if !r.knows.is_empty() {
         out.push(term(c.w("recipe.knows"), TextLook::Faint, tip("recipe.knows")));
-        out.push(column(2.0, r.knows.iter().map(|i| pair(El::Term { text: c.thing(Thing::Idea(*i)), look: TextLook::Body, tip: tips::idea(c, *i), act: Some(Act::ChooseIdea(*i)) }, faint(known_in(c, *i)))).collect()));
+        out.push(column(2.0, r.knows.iter().map(|i| pair(pictured::before(c, Thing::Idea(*i), 17.0, El::Term { text: c.thing(Thing::Idea(*i)), look: TextLook::Body, tip: tips::idea(c, *i), act: Some(Act::ChooseIdea(*i)) }), faint(known_in(c, *i)))).collect()));
     }
     let users: Vec<El<Act>> = c.board().works.iter().filter(|(_, w)| w.site.is_some() && w.makes.iter().any(|m| m.recipe == id)).take(8).map(|(w, _)| super::maps::place_link(c, Thing::Works(w))).collect();
     if !users.is_empty() { out.push(faint(c.w("recipe.used_by"))); out.push(column(2.0, users)); }

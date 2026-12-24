@@ -66,13 +66,13 @@ pub(crate) fn fold(name: &str, head: E, open_at_first: bool, kid: E) -> E {
 /// Parts of a whole as one bar, in their inks.
 pub(crate) fn bar(parts: Vec<(f64, Ink, Option<Tip>)>, high: f32) -> E {
     let whole: f64 = parts.iter().map(|p| p.0.max(0.0)).sum();
-    if whole <= 0.0 { return El::Bar { parts: vec![(1.0, inks::PALE, None)], high }; }
+    if whole <= 0.0 { return El::Bar { parts: vec![(1.0, inks::pale(), None)], high }; }
     El::Bar { parts: parts.into_iter().filter(|p| p.0 > 0.0).map(|(n, ink, tip)| ((n / whole) as f32, ink, tip)).collect(), high }
 }
 /// How far something is along, from nothing to all of it.
 pub(crate) fn gauge(share: f64, ink: Ink, high: f32) -> E {
     let s = share.clamp(0.0, 1.0) as f32;
-    El::Bar { parts: vec![(s, ink, None), (1.0 - s, inks::PALE, None)], high }
+    El::Bar { parts: vec![(s, ink, None), (1.0 - s, inks::pale(), None)], high }
 }
 
 /// Rows of boxes that go on in the next line when one is full.

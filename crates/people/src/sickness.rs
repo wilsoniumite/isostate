@@ -80,13 +80,15 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
         f.immune *= 1.0 - 7.0 / (365.0 * s.safe_years.max(0.1));
         f.held = if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 };
         let about = goes_about(ctx, town, s.by_water);
-        if f.now <= 0.0 {
+        // What another town sent is here already ([`travels`]).
+        let came = f.now > 0.0;
+        if !came {
             // The more people, the likelier that it begins among them.
             let a_year = ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * f.open();
             if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
-            if !f.told { out.tray.tell(news(ctx, town, s, f.now, people)); }
+            if !f.told { out.tray.tell(news(ctx, town, s, f.now, people, came)); }
             f.told = true;
             travels(ctx, town, n, s, f.now, out);
             // It finds fewer every week who have not had it.
@@ -112,8 +114,8 @@ fn travels(ctx: &Ctx, town: &Town, n: usize, s: &facts::Sickness, now: f64, out:
     }
 }
 
-fn news(ctx: &Ctx, town: &Town, s: &facts::Sickness, now: f64, people: f64) -> Happening {
-    let why = if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else { "people.sickness.crowded" };
+fn news(ctx: &Ctx, town: &Town, s: &facts::Sickness, now: f64, people: f64, came: bool) -> Happening {
+    let why = if s.by_water > 0.5 && town.water.min(town.drains) < 0.3 { "people.sickness.water" } else if came { "people.sickness.crowded" } else { "people.sickness.began" };
     Happening {
         day: ctx.day,
         what: What::Sickness,
@@ -156,7 +158,7 @@ pub(crate) fn hunger_news(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mu
             Some((ware, times, _)) if times > 1.25 => Some(Said::new("people.hunger.dear").with(Arg::Ware(ware)).with(Arg::Number(times, Unit::Ratio))),
             Some(_) => {
                 let able: f64 = groups.iter().map(|g| (g.able.own + g.able.other) as f64).sum();
-                let free: f64 = groups.iter().map(|g| (g.free()[0] + g.free()[1]) as f64).sum();
+                let free: f64 = groups.iter().map(|g| g.idle()).sum();
                 (able > 0.0 && free / able > 0.15).then(|| Said::new("people.hunger.no_work").with(Arg::Number(free / able, Unit::Share)))
             }
             None => Some(Said::new("people.hunger.no_food")),

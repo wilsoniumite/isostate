@@ -54,6 +54,8 @@ pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
         number("state.place.built", p.built as f64, Unit::Year),
         number("state.place.upkeep", p.upkeep, Unit::PoundsAYear),
     ];
+    // What the people of the place have of it, in words.
+    blocks.push(fact("state.place.gives", Value::Said(Said::new(format!("state.gives.{}", crate::services::SERVICES[p.service as usize].key)))));
     if build.rooms > 0.0 { blocks.push(number("state.place.rooms", p.size * build.rooms, Unit::Count)); }
     if p.cost > 0.0 { blocks.push(number("state.place.cost", p.cost, Unit::Pounds)); }
     match hall.chores.iter().find(|c| c.what == Doing::Place(p.site)) {

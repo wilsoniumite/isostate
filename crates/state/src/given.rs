@@ -53,8 +53,11 @@ base::givens! { pub GIVENS:
     /// Hours of judges for each place in a court house in a year.
     JUDGING_A_SEAT = 200.0, "hours", Chosen, "a guess: three judges to a court of thirty";
 
-    /// What the law gives a student to live on where it pays for all, in bare livings.
-    GRANT = 1.3, "ratio", Chosen, "a guess: what `people` reckons a student needs (PLAIN_LIVING)";
+    /// How many more hours a clerk needs who has no desk in a hall, and carries his books from
+    /// house to house.
+    NO_DESK = 0.25, "share", Chosen, "a guess";
+    /// Years over which people learn to count on a court, and forget it.
+    COURT_YEARS = 3.0, "years", Chosen, "a guess: the length of a few suits";
 
     // How much of it a thousand people use
     BEDS = 3.0, "a thousand", Unchecked, "from memory: Britain had five in 1900 and three in 2000";

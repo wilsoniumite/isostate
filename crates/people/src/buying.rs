@@ -14,7 +14,6 @@ use crate::given::*;
 use crate::group::Group;
 use crate::kit::{comes, haggles};
 use crate::making;
-use crate::purse::units;
 use crate::shelf::{Steps, UP_TO, cube};
 use crate::town::{Ctx, Town};
 use base::*;
@@ -102,16 +101,13 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64)
     if steps.serves && let Some((w, gives)) = shelf.main(kit, h) {
         let (want, now, aisle) = (&kit.wants[w], &g.wants[w], &shelf.aisles[w]);
         let open = g.open_for(&k.gates);
-        let ln_dear = if now.miss > 0.0 { maths::ln((now.dear as f64).max(1e-6)) } else { 0.0 };
         // Whoever has had less than the least it planned for reaches for whatever there is.
         let weeks = if k.fresh || k.lasts > 0.0 { 0.0 } else { larder_weeks(ctx, town, g, h) };
         let short = if want.least > 0.0 && now.plan > 0.0 { (1.0 - (now.had / now.plan) as f64).clamp(0.0, 1.0) } else { 0.0 };
         for n in 0..4 {
-            let needed = shelf.needs(kit, w, steps.least[n]);
-            let (least, more) = units(want, now, g.ln_worth, g.poor, needed, steps.least[n] * now.dear.max(1.0) as f64, steps.ln_more[n] + ln_dear);
-            let of_least = steps.share_least(n, open, now.miss_least as f64);
-            let of_more = steps.share(n, open, now.miss as f64);
-            let a_year = (least * of_least + more * of_more) * (1.0 + short) / gives;
+            // What lies in the larder from their own ground they need not buy.
+            let bought = if Some(w) == kit.food { 1.0 - g.own.food as f64 } else { 1.0 };
+            let a_year = shelf.a_year(kit, g, (w, gives), &steps.at[n], open).0 * (1.0 + short) * bought;
             let much = if k.lasts > 0.0 {
                 // What lasts: as many as it would like to have, less those it has. A stove
                 // is wanted by every home whose fires it would make so much cheaper.
@@ -132,16 +128,19 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64)
     }
 
     // For what the things at home use up, and for school. Nobody lets a horse starve because
-    // hay is dear, so this hardly moves with the price.
-    let need = match k.slot {
-        Some(slot) => g.slots[slot as usize].need as f64,
-        None => kit.level(h).map_or(0.0, |level| g.school_need[level] as f64),
+    // hay is a little dear, so this hardly moves with the price, up to what the horse is worth:
+    // where the line costs more than the telephone gives, the telephone falls silent.
+    let (need, bears) = match k.slot {
+        Some(slot) => (g.slots[slot as usize].need as f64, g.slots[slot as usize].bears as f64),
+        None => kit.level(h).map_or((0.0, 0.0), |level| (g.school_need[level] as f64, f64::INFINITY)),
     };
     if need > 0.0 {
         let spare = if k.fresh { 0.0 } else { (have - need * WEEK * 2.0).max(0.0) };
         let much = (need * every - spare).max(0.0) * steps.memory;
-        for (t, bends) in take.iter_mut().zip([0.6, 0.9, 1.0, 1.1]) {
-            *t += much * bends;
+        for ((t, bends), price) in take.iter_mut().zip([0.6, 0.9, 1.0, 1.1]).zip(steps.price) {
+            // Homes differ in what they get out of a thing, so they give it up one after another.
+            let keep = if price > bears { cube(bears / price) } else { 1.0 };
+            *t += much * bends * keep;
         }
     }
     // More at a lower price, always.

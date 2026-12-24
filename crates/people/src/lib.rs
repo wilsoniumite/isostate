@@ -19,7 +19,7 @@
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
-//! | `working`, `making` | hours for hire, and hours at one's own bench |
+//! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving` | what becomes of people |
 //! | `cures`, `sickness` | what keeps them alive, and what goes about from town to town |
@@ -48,6 +48,7 @@ mod living;
 mod making;
 mod moving;
 mod opening;
+mod own;
 mod passing;
 mod purse;
 mod rooms;
@@ -183,7 +184,7 @@ impl People {
 
     /// Towns that have come onto the board since yesterday.
     fn meet_new_towns(&mut self, look: &Look, kit: &Kit, ages: &Ages) {
-        let ctx = Ctx::new(*look, kit, &[], &[], ages, false);
+        let ctx = Ctx::new(*look, kit, &[], &[], ages);
         while self.towns.len() < look.board.towns.len() {
             let id = TownId::new(self.towns.len());
             let mut town = Town::new(&ctx, id);
@@ -322,8 +323,12 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         // agreed or what the trade pays.
                         let hours = t.amount.to_f64();
                         let wage = if t.coin.is_some() && hours > 0.0 { t.coin.to_f64() / hours } else { work[trade.index()].hour };
+                        // A place for one in a hundred is no comfort to the other ninety-nine.
+                        let part = (hours / g.idle().max(hours).max(1e-9)) as f32;
                         g.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
-                        g.idle_weeks *= 0.8;
+                        g.idle_weeks *= 1.0 - part;
+                        // So that nobody counts on those hours for their own ground tonight.
+                        g.touched = look.day;
                     }
                 }
                 Ware::Good(good) => {
@@ -385,7 +390,7 @@ impl Part for People {
         self.free.day(look, &kit, &self.towns);
         self.studies.look_about(look, &kit, &self.faces);
         let outs = {
-            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages, self.sea.open).with(&self.studies);
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies);
             // Towns do not touch one another, so each can have a thread of its own. What
             // they leave to be done is joined in the order of the towns.
             self.towns.par_iter_mut().map(|t| t.day(&ctx)).collect::<Vec<_>>()

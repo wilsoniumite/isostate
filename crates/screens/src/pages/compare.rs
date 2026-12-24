@@ -121,7 +121,7 @@ pub(crate) fn card(c: &Ctx) -> El<Act> {
     }
     if let Some(day) = told.filter(|d| c.day() - *d > 31) { out.push(term(c.say(&Said::new("compare.as_of").with(Arg::Year(day.year()))), TextLook::Faint, tip("compare.behind"))); }
     out.extend(body);
-    if let Some((name, figure)) = first { out.push(El::Graph { graph: graph(c, vec![Wanted { name, figure, ink: inks::NAVY, behind: false }], None, false), high: 150.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    if let Some((name, figure)) = first { out.push(El::Graph { graph: graph(c, vec![Wanted { name, figure, ink: inks::navy(), behind: false }], None, false), high: 150.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
     out.push(faint(c.w("compare.how_to_read")));
     let on_map = views::find("other").map(|v| tipped(c.w("compare.on_map"), Act::View(c.run.plain(v)), tip("compare.on_map")));
     out.push(row(6.0, vec![on_map.unwrap_or(El::Nothing), tipped(c.w("maps.beside.history"), Act::BesideHistory, tip("maps.beside")), button(c.w("compare.stop"), Act::Order(Order::StopComparing))]));

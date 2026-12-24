@@ -4,7 +4,7 @@
 
 use super::money::why;
 use super::timeline::{Wanted, graph};
-use super::{Ctx, cards};
+use super::{Ctx, cards, pictured};
 use crate::act::Act;
 use crate::figures;
 use crate::inks;
@@ -68,6 +68,7 @@ fn laws(c: &Ctx) -> El<Act> {
         let wanted = best.filter(|b| b.0[0] > b.0[1]);
         let head = column(1.0, vec![
             row(8.0, vec![
+                pictured::of(c, Thing::Law(id)).map_or(El::Nothing, |icon| pictured::plain(icon, 20.0)),
                 fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
                 faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
             ]),
@@ -101,10 +102,10 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
             let [gain, lose] = sides(w, heads);
             // Who gains from the left, who loses from the right, and in between those to
             // whom it is the same.
-            kids.push(El::Bar { parts: vec![(gain as f32, inks::RISES, Some(tip("law.gain").number(gain, Unit::Share))), ((1.0 - gain - lose).max(0.0) as f32, inks::PALE, Some(tip("law.same"))), (lose as f32, inks::FALLS, Some(tip("law.lose").number(lose, Unit::Share)))], high: 9.0 });
+            kids.push(El::Bar { parts: vec![(gain as f32, inks::rises(), Some(tip("law.gain").number(gain, Unit::Share))), ((1.0 - gain - lose).max(0.0) as f32, inks::pale(), Some(tip("law.same"))), (lose as f32, inks::falls(), Some(tip("law.lose").number(lose, Unit::Share)))], high: 9.0 });
             for (l, x) in LIVINGS.iter().zip(w) {
                 let look = if x.abs() < 0.004 { TextLook::Faint } else if *x > 0.0 { TextLook::Good } else { TextLook::Bad };
-                let half = |s: f32| El::Bar { parts: if s >= 0.0 { vec![(0.5, inks::NONE, None), (s * 0.5, inks::RISES, None), (0.5 - s * 0.5, inks::NONE, None)] } else { vec![(0.5 + s * 0.5, inks::NONE, None), (-s * 0.5, inks::FALLS, None), (0.5, inks::NONE, None)] }, high: 6.0 };
+                let half = |s: f32| El::Bar { parts: if s >= 0.0 { vec![(0.5, inks::NONE, None), (s * 0.5, inks::rises(), None), (0.5 - s * 0.5, inks::NONE, None)] } else { vec![(0.5 + s * 0.5, inks::NONE, None), (-s * 0.5, inks::falls(), None), (0.5, inks::NONE, None)] }, high: 6.0 };
                 kids.push(row(8.0, vec![
                     wide(130.0, term(c.w(lives_on(*l)), TextLook::Small, tip(lives_on(*l)))),
                     fill(half((x / most).clamp(-1.0, 1.0))),
@@ -162,7 +163,7 @@ fn coin(c: &Ctx) -> El<Act> {
         side("government.took", took),
         side("government.spent", spent),
     ];
-    let lines: Vec<Wanted> = [("government.took", figures::TAXES, inks::RISES), ("government.spent", figures::STATE_SPENDS, inks::FALLS)]
+    let lines: Vec<Wanted> = [("government.took", figures::TAXES, inks::rises()), ("government.spent", figures::STATE_SPENDS, inks::falls())]
         .into_iter()
         .filter_map(|(w, names, ink)| Some(Wanted { name: c.w(w), figure: c.figure(names, At::Region)?, ink, behind: false }))
         .collect();
@@ -183,7 +184,7 @@ fn councils(c: &Ctx) -> El<Act> {
     let mut out = vec![row(6.0, heads)];
     for (t, x) in list.into_iter().take(80) {
         let mut kids = vec![wide(120.0, cards::thing_link(c, Thing::Town(t))), wide(50.0, small(c.num(f64::from(x.rate), Unit::Share)))];
-        kids.extend([x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::PALE, None)], high: 8.0 })));
+        kids.extend([x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
         out.push(row(6.0, kids));
     }
     column(4.0, out)

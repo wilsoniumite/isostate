@@ -33,6 +33,8 @@ pub(crate) const SOMEBODY_IN: u32 = 1 << 25;
 pub(crate) const LIT_BY: u32 = 26;
 /// A tree, which makes way for a map view when it is seen from so far that it stands for a wood.
 pub(crate) const OF_A_WOOD: u32 = 1 << 28;
+/// A works whose fires may not go out: its windows are lit all night.
+pub(crate) const AT_WORK_ALL_NIGHT: u32 = 1 << 29;
 /// Higher than anything is built.
 pub(crate) const NO_TOP: f32 = 1e6;
 
@@ -350,7 +352,7 @@ pub(crate) fn grows_with_hills(piece: &Piece) -> bool {
     matches!(
         &piece.what,
         PieceWhat::Way(
-            WayPart::StoneArch { .. } | WayPart::TimberBridge { .. } | WayPart::IronBridge { .. } | WayPart::Truss { .. } | WayPart::ConcreteBridge { .. }
+            WayPart::StoneArch { .. } | WayPart::TimberBridge { .. } | WayPart::IronBridge { .. } | WayPart::Truss { .. } | WayPart::ConcreteBridge { .. } | WayPart::Cable { .. }
                 | WayPart::Pier { .. } | WayPart::Lock { .. }
         )
     )
@@ -362,7 +364,19 @@ pub(crate) fn is_lived_in(piece: &Piece) -> bool {
         PieceWhat::House(h) => h.state == State::InUse,
         PieceWhat::Plant(p) => p.state == State::InUse,
         PieceWhat::Public(_) | PieceWhat::Farm(_) => true,
-        PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::SignalBox | WayPart::LockCottage | WayPart::TollHouse | WayPart::PetrolStation | WayPart::Lighthouse),
+        PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::SignalBox | WayPart::LockCottage | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::Lighthouse),
+        _ => false,
+    }
+}
+
+/// Does it hold a fire that takes days to bring to heat, or turn out what cannot wait for the
+/// morning? Such works go on through the night, whatever there is to see by.
+pub(crate) fn never_rests(piece: &Piece) -> bool {
+    use kit::PlantWhat::*;
+    match &piece.what {
+        PieceWhat::Plant(p) if p.state == State::InUse => {
+            matches!(p.what, BlastFurnace | BottleKiln | RoundKiln | LongKiln | CokeOvens | Converter | ArcFurnace | Flare | Gasholder | Column | CoolingTower | Reactor)
+        }
         _ => false,
     }
 }

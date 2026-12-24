@@ -41,7 +41,21 @@ pub(crate) struct Council {
 
 /// How well the town is served, 1 being all it needs.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Shown { pub water: f32, pub drains: f32, pub schools: f32, pub beds: f32, pub poor_beds: f32, pub parks_m2: i64 }
+pub(crate) struct Shown {
+    pub water: f32,
+    pub drains: f32,
+    pub schools: f32,
+    pub beds: f32,
+    pub poor_beds: f32,
+    pub parks_m2: i64,
+    pub watch: f32,
+    pub lit: f32,
+    pub market: f32,
+    pub church: f32,
+    pub park: f32,
+    pub library: f32,
+    pub worth: f32,
+}
 
 impl Council {
     pub fn new(look: &Look, t: TownId) -> Council {
@@ -62,6 +76,13 @@ impl Council {
             schools: self.shown.schools,
             beds: self.shown.beds,
             parks_m2: self.shown.parks_m2,
+            watch: self.shown.watch,
+            lit: self.shown.lit,
+            market: self.shown.market,
+            church: self.shown.church,
+            park: self.shown.park,
+            library: self.shown.library,
+            worth: self.shown.worth,
             public: self.hall.places.iter().map(|p| (p.build, p.site, p.built)).collect(),
         }
     }
@@ -258,5 +279,13 @@ fn show(c: &mut Council, look: &Look, force: &InForce, reach: &Reach) {
         beds: met("hospital"),
         poor_beds: met("workhouse"),
         parks_m2: parks as i64,
+        watch: c.hall.share_of(hall::Doing::Watch) as f32,
+        lit: met("lamps"),
+        market: met("market"),
+        church: met("church"),
+        park: met("park"),
+        library: met("library"),
+        // By the same figures by which the hall chose what to build.
+        worth: services::SERVICES.iter().filter(|s| s.whose == services::Whose::Town).filter_map(|s| Some(look.given(s.worth?) as f32 * met(s.key))).sum(),
     };
 }

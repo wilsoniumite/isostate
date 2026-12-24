@@ -2258,7 +2258,7 @@ source = "Spanish America: ore mud trodden by mules with salt, copper salt and q
 
 [[recipe]]
 key = "silver.leached"
-makes = { silver = 1.0, gold = 0.004, lead = 0.2 }
+makes = { silver = 1.0, gold = 0.0016, lead = 0.2 }
 takes = { argentite = 1.8, ammonia = 0.5, soda_potash = 1.2, zinc = 0.8, lime = 3.0 }
 hours = { hauling = 20.0, tending = 260.0, judging = 40.0 }
 craft = "chemist"
@@ -2271,7 +2271,7 @@ water_m3 = 400
 days = 6
 knows = ["gold_leaching"]
 mark = "unchecked"
-source = "dissolved out of the ground ore in tanks and thrown down with zinc, 1890 on"
+source = "dissolved out of the ground ore in tanks and thrown down with zinc, 1890 on. One part of gold in some six hundred of silver, nearly all that the ore holds"
 
 [[recipe]]
 key = "gold.home"
@@ -2302,7 +2302,7 @@ source = "caught on copper plates wet with mercury, which is boiled off"
 
 [[recipe]]
 key = "platinum.refined"
-makes = { platinum = 1.0, chromium = 0.01, gold = 0.01 }
+makes = { platinum = 1.0, chromium = 0.01 }
 takes = { platinum_sand = 1.25, hydrochloric_acid = 9.0, saltpetre = 4.0, ammonia = 1.5 }
 hours = { hauling = 40.0, tending = 4000.0, judging = 900.0 }
 craft = "chemist"
@@ -2772,6 +2772,7 @@ electric_kwh = 19000
 plant = "aluminium_works"
 runs_a_year = 6000
 wears = { firebrick = 0.03, natural_rubber = 0.002, steel = 0.015 }
+instead = { natural_rubber = { takes = { firebrick = 0.02, coal_tar = 0.004 } } } # tanks of acid-proof brick laid in pitch, as before anybody lined them with rubber
 water_m3 = 25
 days = 8
 knows = ["aluminium_electric", "contact_acid"]
@@ -2908,7 +2909,7 @@ source = "smelted and blown like copper, then parted from it by melting with sod
 
 [[recipe]]
 key = "nickel.refined"
-makes = { nickel = 1.0, copper = 0.15, cobalt = 0.02, platinum = 0.00006, sulphuric_acid = 4.2, slag = 2.6 }
+makes = { nickel = 1.0, copper = 0.15, cobalt = 0.02, platinum = 0.000045, sulphuric_acid = 4.2, slag = 2.6 }
 takes = { pentlandite = 4.5, quartz_sand = 0.8 }
 hours = { hauling = 1.0, tending = 16.0, judging = 2.5 }
 moves = [{ tonnes = 9, along_m = 80, up_m = 8 }]
@@ -2924,7 +2925,7 @@ water_m3 = 25
 days = 20
 knows = ["electric_refining", "contact_acid", "flash_smelting"]
 mark = "unchecked"
-source = "smelted in a flash, parted by froth and current; platinum and its kin are in the last mud, 60 grams a tonne. The acid's weight is mostly air and water"
+source = "smelted in a flash, parted by froth and current; platinum and its kin are in the last mud, 45 grams a tonne. The acid's weight is mostly air and water"
 
 [[recipe]]
 key = "nickel.laterite"
@@ -3085,6 +3086,7 @@ electric_kwh = 9000
 plant = "rare_metal_works"
 runs_a_year = 500
 wears = { natural_rubber = 0.02, carbon_electrodes = 0.05 }
+instead = { natural_rubber = { takes = { firebrick = 0.2, coal_tar = 0.04 } } } # acid-proof brick laid in pitch
 water_m3 = 120
 days = 40
 knows = ["contact_acid", "solvent_leaching"]
@@ -3199,20 +3201,24 @@ source = "zinc.electrolytic_parted seen from the other side: a kilogram of indiu
 
 [[recipe]]
 key = "gallium.from_bauxite"
-makes = { gallium = 0.001 }
-takes = { bauxite = 0.05, soda_potash = 0.01, hydrochloric_acid = 0.01 }
-hours = { tending = 2.5, judging = 0.6 }
-craft = "chemist"
-heat_mj = 300
-heat_c = 200
-electric_kwh = 60
-plant = "rare_metal_works"
-runs_a_year = 20000
-water_m3 = 0.5
+makes = { gallium = 0.001, aluminium = 8.0 }
+takes = { bauxite = 33.6, soda_potash = 0.75, lime = 0.48, carbon_electrodes = 3.44, hydrofluoric_acid = 0.144, hydrochloric_acid = 0.01 }
+hours = { hauling = 3.2, tending = 50.5, judging = 5.4 }
+moves = [{ tonnes = 56, along_m = 150, up_m = 10 }]
+craft = "machine_hand"
+heat_mj = 184300
+heat_c = 1100
+power_kwh = 4400
+electric_kwh = 116060
+plant = "aluminium_works"
+runs_a_year = 1500
+wears = { firebrick = 0.08, steel = 0.032 }
+water_m3 = 40
 days = 6
-knows = ["aluminium_electric", "transistor"]
+knows = ["aluminium_electric", "transistor", "numbered_tools"]
+joins = true
 mark = "unchecked"
-source = "caught on resin from the lye of the alumina works, which goes back: 50 grams lie in a tonne of bauxite, so only part of the bauxite's worth is charged here"
+source = "aluminium.electric_large seen from the other side: some 40 grams lie in a tonne of bauxite, and resin catches most of it from the lye. So a kilogram has to pay for the parting of 8 t of aluminium"
 
 # ================================================================ rails, beams, sheet
 
@@ -3700,6 +3706,7 @@ takes = { wrought_iron = 1.12 }
 hours = { hauling = 3.0, tending = 42.0, judging = 0.6 }
 moves = [{ tonnes = 2.6, along_m = 40, up_m = 1 }]
 craft = "machine_hand"
+spares = ["smith"]
 heat_mj = 5000
 heat_c = 700
 power_kwh = 90
@@ -3718,6 +3725,7 @@ takes = { iron_wire = 1.03 }
 hours = { hauling = 0.8, tending = 9.0, judging = 0.2 }
 moves = [{ tonnes = 2.4, along_m = 40, up_m = 1 }]
 craft = "machine_hand"
+spares = ["smith"]
 power_kwh = 70
 plant = "wire_works"
 runs_a_year = 1500
@@ -3734,6 +3742,7 @@ takes = { iron_wire = 1.02, zinc = 0.005 }
 hours = { hauling = 0.1, tending = 2.4, judging = 0.1 }
 moves = [{ tonnes = 2.3, along_m = 80, up_m = 1 }]
 craft = "machine_hand"
+spares = ["smith"]
 power_kwh = 160
 plant = "wire_works"
 runs_a_year = 6000
@@ -3980,6 +3989,23 @@ days = 6
 knows = ["neodymium_magnet"]
 mark = "unchecked"
 source = "melted, broken up with hydrogen, ground, pressed in a field, baked, sawn and plated. A quarter is lost as dust. Borax gives the one part of boron"
+
+[[recipe]]
+key = "neodymium_magnets.with_cobalt"
+makes = { neodymium_magnets = 1.0 }
+takes = { rare_earths = 0.46, cobalt = 0.86 }
+hours = { hauling = 3.0, tending = 190.0, judging = 18.0 }
+craft = "machine_hand"
+power_kwh = 4500
+electric_kwh = 8000
+plant = "magnet_works"
+runs_a_year = 350
+wears = { steel = 0.02, carbide = 0.0008 }
+water_m3 = 20
+days = 6
+knows = ["neodymium_magnet"]
+mark = "unchecked"
+source = "samarium and cobalt, about 1970, before anybody had thought of neodymium: a third rare earth and two thirds cobalt, a quarter lost as dust. A little weaker and several times as dear, for a region without borax. Brittle, so the grinding takes longer"
 
 # ================================================================ ores, and the digging of them
 

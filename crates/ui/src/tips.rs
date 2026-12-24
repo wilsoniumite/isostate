@@ -160,8 +160,8 @@ impl<Act: Clone> Show<'_, Act> {
             t.at = rect(x, y, wide, high);
 
             let (level, depth) = (std::mem::replace(&mut self.level, n + 1), std::mem::replace(&mut self.depth, 1));
-            self.pen.raised(t.at, Look::CREAM, Look::ROUND * z, Look::SHADOW * 1.4 * z);
-            self.pen.frame(t.at, with_alpha(Look::CREAM, 0.0), Look::ROUND * z, self.pen.hair(), Look::EDGE);
+            self.pen.raised(t.at, Look::cream(), Look::ROUND * z, Look::SHADOW * 1.4 * z);
+            self.pen.frame(t.at, with_alpha(Look::cream(), 0.0), Look::ROUND * z, self.pen.hair(), Look::edge());
             self.zone(mix(t.id, 0x71), t.at, Does::Stops, None);
             self.pen.on_paper(t.at, n + 1);
             self.ring(t.ring, [x + wide - 9.0 * z, y + 9.0 * z]);
@@ -176,10 +176,10 @@ impl<Act: Clone> Show<'_, Act> {
     fn ring(&mut self, full: f32, middle: [f32; 2]) {
         let z = self.z;
         if full < 1.0 {
-            self.pen.circle(middle, 9.0 * z, 1.6 * z, Look::HAIR);
-            self.pen.arc(middle, 7.4 * z, full, 1.6 * z, Look::ORANGE);
+            self.pen.circle(middle, 9.0 * z, 1.6 * z, Look::hair());
+            self.pen.arc(middle, 7.4 * z, full, 1.6 * z, Look::orange());
         } else {
-            self.pen.disc(middle, 4.0 * z, Look::EDGE);
+            self.pen.disc(middle, 4.0 * z, Look::edge());
         }
     }
 }

@@ -147,6 +147,25 @@ impl Works {
 
     pub(crate) fn works_in(&self, town: TownId) -> &[WorksId] { self.by_town.get(town.index()).map_or(&[], |v| v.as_slice()) }
 
+    /// What somebody in a town would come to who thought of being the first to make a good there, in
+    /// plain lines: for `iso-run run --first`.
+    pub fn first(&self, look: &Look, town: TownId, good: GoodId) -> Vec<String> {
+        let name = |g: GoodId| look.facts.goods[g].name.as_str();
+        let mut out = Vec::new();
+        for t in found::first(self, look, town, good) {
+            let b = &t.buyers;
+            let sake = b.for_the_sake.map_or(String::new(), |(g, homes)| format!(", for the sake of {} in {homes:.0} homes", name(g)));
+            let with = b.with.map_or(String::new(), |(g, n)| format!(", with {n:.3} of {} made along", name(g)));
+            let least = t.each.iter().flatten().fold(f64::INFINITY, |a, x| a.min(*x));
+            let plan = t.plan.map_or_else(|why| format!("{why:?}"), |p| {
+                let steps: Vec<String> = p.before.iter().map(|s| format!("{} of size {:.3}", look.facts.builds[s.build].name, s.size)).collect();
+                format!("PAYS: {} of size {:.3}, {:.1} a year at {:.3} for {:.3}, bill {:.0}, back {:.3}, after {:.0} months, {:.0} hands{}", look.facts.builds[p.build].name, p.size, p.makes, p.price_left, p.each, p.outlay(), p.back, p.months, p.hands, if steps.is_empty() { String::new() } else { format!(", and {}", steps.join(", ")) })
+            });
+            out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
+        }
+        out
+    }
+
     fn sort_by_town(&mut self, towns: usize) {
         for list in &mut self.by_town { list.clear(); }
         let most = self.works.rows().iter().map(|w| w.town.index() + 1).max().unwrap_or(0).max(towns);
@@ -332,6 +351,7 @@ impl Part for Works {
 
         self.go_on(look, tray);
         self.settle_owners(look, tray);
+        self.have_papers_written(look, tray);
         self.fence_commons(look, tray);
         self.see_off(look, tray);
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();

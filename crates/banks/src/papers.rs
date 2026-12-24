@@ -98,7 +98,7 @@ impl Bank {
                     worth::taxes(look, line.for_whom) - promised
                 } else {
                     note.paid = Some(line.bill.to_f64());
-                    plan_worth(look, line, patience) * (1.0 - look.given(&given::HASTE_PLANT))
+                    plan_worth(look, line, patience) * (1.0 - worth::haste(look, &given::HASTE_PLANT))
                 }
             }
             borrower => {
@@ -197,7 +197,7 @@ impl Bank {
             // Interest on a thing that is rising is lent like the rest. When the debt has come up
             // to all the thing will be worth, there is nothing left to lend it on: the bank will
             // never see more, so it stops counting, as banks do with a debt gone bad.
-            let worth = note.most.to_f64() / (1.0 - look.given(&given::HASTE_PLANT)).max(0.1);
+            let worth = note.most.to_f64() / (1.0 - worth::haste(look, &given::HASTE_PLANT)).max(0.1);
             if let Terms::Loan { kind, lent, owed, rate, days, against } = deal.terms.clone()
                 && rate.0 > 0 && owed.to_f64() >= worth.max(lent.to_f64()) {
                 tray.book(who, 0, BookAct::Alter { deal: id, terms: Terms::Loan { kind, lent, owed, rate: Price(0), days, against }, until: deal.until });
@@ -245,7 +245,7 @@ impl Bank {
         }
         // Bricks that turned out dearer are shared: the bank lends its part of the new bill.
         note.paid = Some(line.bill.to_f64());
-        let bears = plan_worth(look, line, patience) * (1.0 - look.given(&given::HASTE_PLANT));
+        let bears = plan_worth(look, line, patience) * (1.0 - worth::haste(look, &given::HASTE_PLANT));
         note.most = note.most.max(Coin::from_f64(bears));
         if for_itself(line) {
             return;

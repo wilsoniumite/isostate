@@ -31,7 +31,7 @@ pub(crate) fn of(c: &Ctx, of: Thing) -> El<Act> {
         g.unit = Some(line_unit(of));
         // Its own turning points are the ticks here.
         g.ticks = story.turns.iter().map(|t| Tick { day: t.day, what: c.say(&t.said), edit: false }).collect();
-        g.lines = vec![GraphLine { name: c.thing(of), points: story.line.clone(), colour: inks::NAVY, dashed: false, faint: false, wide: 2.4 }];
+        g.lines = vec![GraphLine { name: c.thing(of), points: story.line.clone(), colour: inks::navy(), dashed: false, faint: false, wide: 2.4 }];
         out.push(El::Graph { graph: g, high: 170.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     if story.turns.is_empty() { out.push(small(c.w("story.none"))); }
@@ -110,7 +110,7 @@ pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
 
     let mut g = graph(c, Vec::new(), None, false);
     g.unit = Some(Unit::Count);
-    g.lines = vec![GraphLine { name: c.w("measure.all_people"), points: all.line.clone(), colour: inks::NAVY, dashed: false, faint: false, wide: 2.4 }];
+    g.lines = vec![GraphLine { name: c.w("measure.all_people"), points: all.line.clone(), colour: inks::navy(), dashed: false, faint: false, wide: 2.4 }];
     out.push(El::Graph { graph: g, high: 150.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     out.push(row(6.0, vec![tipped(c.w("making"), Act::Show(Side::Making(None)), tip("making")), tipped(c.w("graphs"), Act::Show(Side::Graphs), tip("graphs")), button(c.w("page.news"), Act::Open(crate::Page::News))]));
 

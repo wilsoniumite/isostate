@@ -277,8 +277,6 @@
 
 # ------------------------------------------------------------------ goods: services
 
-"good.building_work" = "Building work"
-"tip.good.building_work" = "Hours of masons, carpenters and labourers, used where the house stands."
 "good.repair" = "Repair"
 "tip.good.repair" = "A thing mended is a thing not bought. It fades when new things cost less than an hour's work."
 "good.shopkeeping" = "Shopkeeping"
@@ -311,8 +309,6 @@
 "tip.good.care" = "One old or sick person looked after for a month. No machine does it, so it rises with wages."
 "good.passenger_travel" = "Passenger travel"
 "tip.good.passenger_travel" = "One person carried one kilometre."
-"good.carriage" = "Carriage of goods"
-"tip.good.carriage" = "One tonne carried one kilometre."
 "good.post_telegrams" = "Post"
 "tip.good.post_telegrams" = "A thousand letters. Before the penny post whoever got a letter paid for it, by distance."
 "good.theatre_cinema" = "Theatre and cinema"
@@ -599,7 +595,6 @@
 
 # ------------------------------------------------------------------ ways of serving
 
-"recipe.building_work.hands" = "By hands"
 "recipe.repair.tinker" = "By a tinker"
 "recipe.repair.workshop" = "In a workshop"
 "recipe.household_service.servant" = "By a servant"
@@ -648,10 +643,6 @@
 "recipe.passenger_travel.diesel_bus" = "By diesel bus"
 "recipe.passenger_travel.electric_bus" = "By electric bus"
 "recipe.passenger_travel.driverless" = "By a car without a driver"
-"recipe.carriage.cart" = "By cart"
-"recipe.carriage.lorry" = "By lorry"
-"recipe.carriage.diesel_lorry" = "By diesel lorry"
-"recipe.carriage.electric_lorry" = "By electric lorry"
 "recipe.post_telegrams.rider" = "By riders"
 "recipe.post_telegrams.penny" = "Penny post"
 "recipe.post_telegrams.telegraph" = "By telegraph"

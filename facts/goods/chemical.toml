@@ -1527,6 +1527,7 @@ makes = { surgical_tools = 1.0 }
 takes = { stainless_steel = 0.85, glass = 0.12, polyethylene = 0.15 }
 hours = { hauling = 3.0, tending = 1400.0, judging = 90.0 }
 craft = "fitter"
+spares = ["smith"]
 heat_mj = 25000
 heat_c = 1000
 power_kwh = 5000
