@@ -324,6 +324,16 @@ fn owners(look: &Look) -> Table<TownId, Vec<(GroupId, f64)>> {
 pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
     if town.index() < look.board.wares.rows() && ware.index() < look.board.wares.columns() { look.board.wares[(town, ware)] } else { WareLine::default() }
 }
+/// The same in another town, as a merchant who is at home here has heard of it: the last market of which a letter has
+/// come (`board::Hearing`). Where he has a desk his man there goes by what he sees himself.
+pub(crate) fn heard(look: &Look, home: TownId, there: TownId, ware: WareId) -> WareLine { look.board.ware_heard(home, LivesOn::Business, there, ware) }
+
+/// Weeks until a letter from one town is in the other, the shorter the more go to and fro, and nought by a wire. Where no news
+/// goes at all it is as long as a letter ever took.
+pub(crate) fn letter_weeks(look: &Look, from: TownId, to: TownId) -> f64 {
+    look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.hearing.oldest()) / 7.0
+}
+
 /// What a merchant takes a thing to be worth in a town: what was paid there in the last month. Where the last
 /// market had none he hears what those offered who went home without, and reckons with the middle of it like everybody
 /// ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at

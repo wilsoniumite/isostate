@@ -9,10 +9,9 @@ year = 1837
 after = ["voltaic_battery"]
 in_use = [["copper_wire", "iron_wire", "copper"]]
 craft = "wires"
-effects = [{ what = "stores.weeks", times = 0.9 }]
 wikipedia = "Electrical telegraph"
-mark = "chosen"
-source = "From memory: Cooke and Wheatstone, and Morse, 1837. Effects a guess."
+mark = "unchecked"
+source = "From memory: Cooke and Wheatstone, and Morse, 1837."
 
 [[idea]]
 key = "penny_post"

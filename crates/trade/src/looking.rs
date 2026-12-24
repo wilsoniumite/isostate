@@ -1,6 +1,9 @@
 //! Looking round: once a month, on a day of their own, a merchant compares prices at home
 //! with those in the towns near by, and begins to deal where a gap is worth the way.
 //!
+//! Of the other town he knows what the last letter told, and that is days or weeks old (design page 22). So a gap between two
+//! towns stays open longer where news is slow, and a cart may come too late.
+//!
 //! A gap in prices is seen by everybody. So each reckons how much more would close it, takes
 //! off what is on the road already, and goes for a share: one of all who deal in it there,
 //! themselves included. Those who look a week later see the shelves of those who looked first.
@@ -13,7 +16,7 @@
 //! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
 //! country begins stand for all the merchants of a town in one kind of goods.
 
-use crate::common::{Common, WEEKS_IN_MONTH, goes_for, line, price_of};
+use crate::common::{Common, WEEKS_IN_MONTH, goes_for, heard, line, price_of};
 use crate::gaps::{Says, neighbours};
 use crate::given::*;
 use crate::house::{Desk, House, Out};
@@ -84,7 +87,8 @@ impl House {
         let s = self.shelves[at];
         if s.sells <= 0.0 { return; }
         let to = self.desks[s.desk as usize].town;
-        let price = |t: TownId| line(look, t, look.facts.ware(Ware::Good(s.good)));
+        let home = self.home();
+        let price = |t: TownId| heard(look, home, t, look.facts.ware(Ware::Good(s.good)));
         let there = price(to);
         let from: Vec<TownId> = self.shelves[self.of(s.good)].iter().filter(|o| o.buys && o.desk != s.desk && (o.desk == 0 || s.desk == 0)).map(|o| self.desks[o.desk as usize].town).collect();
         let best = from.into_iter().filter_map(|f| self.gap(look, common, s.good, f, &price(f), to, &there).ok()).max_by(|a, b| a.gains.total_cmp(&b.gains).then(b.from.cmp(&a.from)));
@@ -108,7 +112,7 @@ impl House {
                 if common.is_forbidden(there, good) {
                     continue;
                 }
-                let away = line(look, there, ware);
+                let away = heard(look, home, there, ware);
                 if !self.brings(good, home, there) { found.extend(self.gap(look, common, good, home, &here, there, &away).ok()); }
                 if !self.brings(good, there, home) { found.extend(self.gap(look, common, good, there, &away, home, &here).ok()); }
             }
@@ -192,11 +196,13 @@ impl House {
         s.sells += a_week as f32;
         s.worth = c.fetches as f32;
         s.want += (a_week * weeks) as f32;
+        s.asked += a_week * weeks;
         s.lead = s.lead.max((c.weeks + 1.0 / 7.0) as f32);
         if s.paid <= 0.0 {
             s.paid = c.lands_at as f32;
         }
         s.stirred = look.day;
+        s.is_meant(look.day);
         // The desk that buys has to have coin before its first market day.
         self.desks[from].outlay += (a_week * c.lands_at) as f32;
         a_week * weeks * c.lands_at
@@ -240,7 +246,7 @@ impl House {
             .filter_map(|f| common.families.get(*f as usize))
             .flat_map(|f| f.goods.iter().copied())
             .filter(|g| common.stirs[*g] && !look.facts.goods[*g].serves.is_empty() && !common.is_forbidden(home, *g) && !common.is_forbidden(there, *g))
-            .filter(|g| price_of(look, there, *g).is_none())
+            .filter(|g| heard(look, home, there, look.facts.ware(Ware::Good(*g))).price.is_none())
             .filter_map(|g| Some((g, price_of(look, home, g)?)))
             .collect();
         if goods.is_empty() {

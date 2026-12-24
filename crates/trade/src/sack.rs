@@ -20,7 +20,7 @@
 //! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
 //!   seldom and by the cartload.
 
-use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, line, price_of, wage};
+use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, letter_weeks, line, price_of, wage};
 use crate::given::*;
 use crate::house::{House, Out};
 use crate::seasons::lasting;
@@ -90,7 +90,7 @@ impl House {
         for i in self.of(here.good) {
             let s = &self.shelves[i];
             // Only one of the two may be away from home.
-            if i == at || (here.desk != 0 && s.desk != 0) || s.want <= 0.0 || s.worth <= 0.0 {
+            if i == at || (here.desk != 0 && s.desk != 0) {
                 continue;
             }
             let desk = &self.desks[s.desk as usize];
@@ -104,20 +104,25 @@ impl House {
         pulls
     }
 
-    /// What a sack in another town is worth because this shelf could sell it, and how much is missing here.
+    /// What a sack in another town is worth because this shelf could sell it, and how much is missing here: by the last
+    /// letter that has come from there, and what has been sent since it was written. If the price has fallen meanwhile,
+    /// the cart comes to a market that no longer wants it.
     pub fn pull(&self, i: usize, from: TownId, look: &Look, common: &Common) -> Option<Pull> {
-        let s = &self.shelves[i];
-        let town = self.desks[s.desk as usize].town;
-        let way = common.way(look, from, town, s.good)?;
+        let shelf = &self.shelves[i];
+        let town = self.desks[shelf.desk as usize].town;
+        let s = shelf.as_told(look.day, letter_weeks(look, town, from));
+        if s.want <= 0.0 || s.worth <= 0.0 { return None; }
+        let good = shelf.good;
+        let way = common.way(look, from, town, good)?;
         let worth = s.worth as f64;
-        let keeps = keeping(look, common, &self.habit, town, s.good, worth);
+        let keeps = keeping(look, common, &self.habit, town, good, worth);
         // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
         // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
-        let shelf = (s.want - s.laid).max(0.0) as f64;
-        let weeks = way.weeks + 0.5 * shelf / (s.sells as f64).max(shelf / WEEKS_IN_YEAR).max(1.0e-9);
-        let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, s.good);
-        let lacks = s.want as f64 - self.lies(look, i) - s.road;
-        Some(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
+        let usual = (s.want - s.laid).max(0.0) as f64;
+        let weeks = way.weeks + 0.5 * usual / (s.sells as f64).max(usual / WEEKS_IN_YEAR).max(1.0e-9);
+        let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, good);
+        let lacks = s.want as f64 + (shelf.asked - s.asked).max(0.0) - s.has as f64 - (shelf.sent - s.sent).max(0.0);
+        Some(Pull { desk: shelf.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
     }
 
     /// From which other desk of this house a good comes here cheapest: that town, and what a measure costs
@@ -217,7 +222,10 @@ impl House {
         // even at this many weeks (Harris 1913).
         let lot = if a_week > 0.0 { maths::sqrt(2.0 * look.given(&LOT_HOURS) * hour / (a_week * keeps.max(1e-6))) } else { 0.0 };
         let safety = look.given(&SAFETY) * common.store_weeks.get(town).copied().unwrap_or(1.0) as f64;
-        let every_day = s.lead as f64 + 1.0 + safety;
+        // What lies here has to last until more is here: until they have read there that it runs low, and until the cart
+        // has come. A wire takes the first away.
+        let writes = self.comes_from(at, look, common).map_or(0.0, |c| letter_weeks(look, town, c.0));
+        let every_day = writes + s.lead as f64 + 1.0 + safety;
         let shelf_weeks = lasting(look, every_day + lot, keeps);
         // And where it is bought from those who make it, how long it is until more is made. A
         // town that is served from another keeps no corn for the spring: that lies where it was
@@ -246,6 +254,7 @@ impl House {
         s.laid = (s.sells as f64 * winter_weeks) as f32;
         s.want = ((s.sells as f64 * shelf_weeks + (s.sells as f64 + goes_on) * season_weeks) * more) as f32 + s.laid;
         s.lot = (s.sells as f64 * lot) as f32;
+        s.writes(look.day, have + s.road);
         self.shelves[at] = s;
 
         let pulls = self.pulls(at, look, common);
