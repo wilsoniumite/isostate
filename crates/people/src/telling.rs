@@ -185,6 +185,7 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
     let year = cost::year(&ctx.look, id);
     blocks.push(Block::Heading(Word::new("people.card.year")));
     blocks.push(number("people.card.worked_day", year.hours as f64, Unit::Hours));
+    blocks.push(Block::Fact(Fact { term: Word::new("measure.work_hours"), value: Value::Number(year.all(), Unit::Hours), parts: Vec::new(), measure: Some(Word::new("work_hours")) }));
     let sundays = calendar::DAYS_IN_YEAR as f64 - cost::WORK_DAYS;
     let days = [("people.year.worked", year.days()), ("people.year.sundays", sundays), ("people.year.church", year.church as f64), ("people.year.mondays", year.mondays as f64), ("people.year.saturdays", year.saturdays as f64), ("people.year.holidays", year.holidays as f64)];
     blocks.push(Block::Shares { term: Word::new("people.card.days"), parts: days.into_iter().filter(|p| p.1 > 0.0).map(|(w, n)| (Said::new(w), n)).collect() });

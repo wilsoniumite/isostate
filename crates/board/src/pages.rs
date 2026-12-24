@@ -572,8 +572,9 @@ impl YearOfWork {
 /// The people of a town all together.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LivingLine {
-    /// Their year of work, by custom.
+    /// Their year of work, by custom; and as it is with the law on top.
     pub year: YearOfWork,
+    pub works: YearOfWork,
     pub born: f32,
     pub died: f32,
     pub came: f32,

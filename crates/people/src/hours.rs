@@ -252,13 +252,32 @@ fn wishes(ctx: &Ctx, pay: f64) -> f64 {
 /// Once a week the custom of a town goes a little way towards what those who work there would like.
 pub(crate) fn custom(ctx: &Ctx, town: &Town, groups: &[Group]) -> YearOfWork {
     let mut year = town.custom;
+    if let Some(wish) = all_would(ctx, town, groups) { moves(ctx, &mut year, wish, town.times.union >= 1.0); }
+    year
+}
+
+/// Hours a year that the people of a town would like to work, on the mean of their hands.
+fn all_would(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<f64> {
     let (mut sum, mut hands) = (0.0, 0.0);
     for g in groups {
         if let Some(hours) = would_work(ctx, town, g) { (sum, hands) = (sum + hours * g.able.hands as f64, hands + g.able.hands as f64); }
     }
-    if hands <= 0.0 { return year; }
-    moves(ctx, &mut year, sum / hands, town.times.union >= 1.0);
-    year
+    (hands > 0.0).then(|| sum / hands)
+}
+
+/// An old country that opens later than 1750 has kept its customs for as long, and they have gone where
+/// its people would have them; they may have agreed on the day for as long as the law has let them.
+pub(crate) fn settle(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
+    let Some(wish) = all_would(ctx, town, groups) else { return };
+    town.settled = true;
+    let years = ctx.now - calendar::FIRST_YEAR as f64;
+    let union = town.times.union;
+    let since = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers).filter(|a| a.effects.iter().any(|e| e.what == "law.union" && e.to == Some(union))).filter_map(|a| a.year).min();
+    let agreed = if union >= 1.0 { ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64 } else { 0.0 };
+    let weeks = |years: f64| (years * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
+    let mut year = town.custom;
+    for left in (0..weeks(years)).rev() { moves(ctx, &mut year, wish, left < weeks(agreed)); }
+    town.custom = year;
 }
 
 /// A week in the life of a custom: people would like to work so many hours in a year, and they may agree

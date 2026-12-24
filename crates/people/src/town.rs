@@ -266,6 +266,8 @@ pub(crate) struct Town {
     pub times: Times,
     /// The year of work as people here keep it, before the law.
     pub custom: YearOfWork,
+    /// That it is what an old country has come to by its own rule, and not what stood in 1750.
+    pub settled: bool,
     /// How far women are let do what men do, 0 to 1. It follows the law over a generation.
     pub open: f32,
     pub trades: Vec<TradeNow>,
@@ -349,6 +351,7 @@ impl Town {
             warmth,
             times: Times::read(ctx, id),
             custom: cost::usual_year(ctx.look.givens),
+            settled: false,
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
             hand: Vec::new(),
@@ -386,7 +389,7 @@ impl Town {
     /// same measure, and parents expect of their children's lives what they have seen there.
     pub fn follow(&mut self, old: &Town) {
         self.living = old.living.clone();
-        (self.custom, self.open) = (old.custom, old.open);
+        (self.custom, self.settled, self.open) = (old.custom, old.settled, old.open);
         (self.expected_to_live, self.risk) = (old.expected_to_live, old.risk);
     }
 
@@ -478,6 +481,7 @@ impl Town {
     /// What everybody in the town knows is added up once a week.
     fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         self.times = Times::read(ctx, self.id);
+        if !self.settled { crate::hours::settle(ctx, self, groups); }
         self.custom = crate::hours::custom(ctx, self, groups);
         Group::glide(&mut self.open, if self.times.trade_open { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
         let board = ctx.look.board;
@@ -584,6 +588,7 @@ impl Town {
         let [born, died, came, left, from_sea, to_sea] = self.counted.month.map(|n| n as f32);
         self.line = LivingLine {
             year: self.custom,
+            works: cost::year(&ctx.look, self.id),
             born,
             died,
             came,

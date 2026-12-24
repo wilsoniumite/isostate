@@ -40,6 +40,13 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("lives_to", Unit::Years, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.lives_to))),
     // What a labourer's day buys.
     Measure::new("real_wage", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.real_wage))),
+    // The year of work: its hours, and what its days are.
+    Measure::new("work_hours", Unit::Hours, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.works.all() as f32))),
+    Measure::new("worked_days", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.works.days() as f32))),
+    Measure::new("holy_days", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.works.hours > 0.0).then_some(l.works.church as f64))),
+    Measure::new("mondays_off", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.works.hours > 0.0).then_some(l.works.mondays as f64))),
+    Measure::new("saturdays_off", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.works.hours > 0.0).then_some(l.works.saturdays as f64))),
+    Measure::new("holidays_off", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.works.hours > 0.0).then_some(l.works.holidays as f64))),
     // How well a living here compares with elsewhere: what people move by.
     Measure::new("good_life", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.good_life))),
     Measure::new("hungry", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| (l.hungry > 0).then_some(l.hungry as f64))).nought(),
