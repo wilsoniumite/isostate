@@ -386,20 +386,23 @@ fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, 
         let mut lacks = if first { *gets } else { *gets - with_coin };
         *gets -= lacks;
         if lacks <= 0 || pairs.is_empty() { continue; }
-        // The keenest steps are paid with coin. Of the rest he wants no more than he would have at the dearer price.
-        for (at, (_, _, ask)) in sources.iter().enumerate() {
-            if lacks <= 0 { break; }
+        // The keenest steps are paid with coin. Of the rest he wants no more than he would have at the dearer price, in all and not at each
+        // door; and nobody sells below his own ask because he trusts somebody.
+        let mut had = *gets;
+        for (at, (least, _, ask)) in sources.iter().enumerate() {
+            if lacks <= 0 || *least > price { break; }
             let Ok(n) = pairs.binary_search_by_key(&(*ask as usize), |t| t.ask) else { continue };
             let dear = pairs[n].price(price);
             let would: i64 = bids[*bid as usize].steps.iter().filter(|(p, a)| p.0 >= dear && a.0 > 0).fold(0, |s, x| s.saturating_add(x.1.0));
             let room = pairs[n].most.0.min(lets[*ask as usize]);
-            let amount = lacks.min(would - *gets).min(left[at]);
+            let amount = lacks.min(would - had).min(left[at]);
             let amount = within(amount.max(0), room, dear);
             if amount <= 0 || costs(amount, dear) < crate::LEAST_BILL.0 { continue; }
             trades.push(Trade { ask: *ask as usize, bid: *bid as usize, amount: Amount(amount), price: Price(dear), later: true });
             lets[*ask as usize] -= costs(amount, dear);
             left[at] -= amount;
             lacks -= amount;
+            had += amount;
             sold += amount;
         }
         // What nobody would let him have he pays for after all.
