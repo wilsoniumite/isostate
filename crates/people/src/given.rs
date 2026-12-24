@@ -187,6 +187,8 @@ base::givens! { pub GIVENS:
     /// The part of its income that a household gives for servants who live in: wages, and their board
     /// at the family's table, which is paid here with the wage.
     SERVANTS_COST = 0.21, "share", Unchecked, "wages of 7 in 100 of an income of 150 to 700 pounds, 1888 to 1905 (comparison/reading/spending.md, checked), and twice as much again for their keep, from memory";
+    /// The part of its income that a rich house gives for study: a scholar in the house, a laboratory.
+    PATRONS_GIVE = 0.02, "share", Chosen, "a guess: a landlord of 2,000 pounds a year paid a tutor or a librarian 30 to 60 (from memory)";
     /// Of the day of one servant, so much has to be wanted and paid for before a household takes on any.
     TAKES_ON = 0.5, "share", Chosen, "a guess: two houses may share a girl";
 

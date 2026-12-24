@@ -52,6 +52,16 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         }));
     }
 
+    if let Some((trade, wants)) = w.studies {
+        let has: f64 = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().min(wants);
+        out.push(Block::Fact(Fact {
+            term: Word::new("works.studies"),
+            value: Value::Thing(Thing::Trade(trade)),
+            parts: vec![(Word::new("works.hours_wanted"), wants), (Word::new("works.hours_had"), has)],
+            measure: None,
+        }));
+    }
+
     // What a measure of the main product brings and takes today, in the plant that makes
     // most of it.
     let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).max_by(|a, b| a.runs.total_cmp(&b.runs));

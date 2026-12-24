@@ -70,7 +70,14 @@ impl Seen {
         }
         let heads = self.heads.get(t).copied().unwrap_or_default();
         let gentlemen = heads.free as f64 * look.given(&GENTLEMEN);
-        self.study[t] = (heads.learned as f64 + gentlemen + scholars(look, t)) as f32;
+        self.study[t] = (heads.learned as f64 + gentlemen + scholars(look, t) + spare_time(look, t)) as f32;
+    }
+
+    /// How many are paid to study in a town or live from what they own and study for pleasure, how many
+    /// scholars its university has, and what the spare hours of everybody else come to: for the card.
+    pub fn who_studies(&self, look: &Look, t: TownId) -> [f64; 4] {
+        let heads = self.heads.get(t).copied().unwrap_or_default();
+        [heads.learned as f64, heads.free as f64 * look.given(&GENTLEMEN), scholars(look, t), spare_time(look, t)]
     }
 
     /// A thirtieth of all groups each day. After thirty days the new count stands.
@@ -117,6 +124,17 @@ impl Seen {
     pub fn turnover(&self, t: TownId) -> f64 { self.turnover.get(t).copied().unwrap_or(0.0) as f64 }
     pub fn study(&self, t: TownId) -> f64 { self.study.get(t).copied().unwrap_or(0.0) as f64 }
     pub fn study_in_all(&self) -> f64 { self.study.rows().iter().map(|s| *s as f64).sum() }
+}
+
+/// What those who can read do in the hours in which they do not work, in scholars who do nothing else. A
+/// country that works 1,600 hours a year has more than twice the evenings of one that works 3,000, and
+/// everybody in it reads.
+fn spare_time(look: &Look, t: TownId) -> f64 {
+    let Some(l) = look.board.living.get(t) else { return 0.0 };
+    // From about fifteen years on.
+    let grown: f64 = l.ages.iter().skip(3).flatten().map(|n| *n as f64).sum();
+    let free = (look.given(&AWAKE) - cost::year_hours(look, t)).max(0.0);
+    grown * l.schooled as f64 * free * look.given(&SPARE_STUDY) / look.given(&SCHOLARS_YEAR)
 }
 
 /// Scholars at the universities of a town: their size is read from the ground they take.

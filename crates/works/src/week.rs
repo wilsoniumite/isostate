@@ -33,6 +33,7 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
         trades.extend(m.hours.iter().map(|h| h.0));
     }
     trades.extend(w.jobs.iter().map(|j| j.trade));
+    trades.extend(w.studies.map(|s| s.0));
     // Whatever still lies in the store is sold from it.
     if let Some(store) = w.store { goods.extend(look.books.store(store).goods.iter().map(|g| g.0)); }
     goods.sort_unstable();
@@ -133,6 +134,11 @@ pub fn count(w: &mut Workplace, look: &Look) {
             let (trade, hours) = w.mends[m].hours[h];
             if let Some(p) = w.post(trade) { w.posts[p].want += hours * (1.0 - w.mends[m].done).max(0.0) / mending / DAYS; }
         }
+    }
+    if let Some((trade, hours)) = w.studies
+        && let Some(p) = w.post(trade)
+    {
+        w.posts[p].want += hours;
     }
     for j in 0..w.jobs.len() {
         if let Some(p) = w.post(w.jobs[j].trade) { w.posts[p].have += w.jobs[j].hours; }
@@ -345,6 +351,7 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
 /// So many runs of a plant were really done this week.
 pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     let facts = look.facts;
+    let study = crate::study::does(w, look);
     let Some(line) = w.lines.get_mut(n) else { return };
     let recipe = &facts.recipes[line.recipe];
     let could = (line.full(facts) / WEEKS_IN_YEAR).max(1e-9);
@@ -355,9 +362,10 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     machine::wear(line, runs);
     // Learning by doing: what is still to be learnt shrinks with every week at work. But one works
     // does not learn a new trade to its end alone: it gets a little ahead of the others in its
-    // town, and goes on when they have come after (`knowing::skill`).
-    let ahead = town_skill(look, w.town, line.recipe) + look.given(&AHEAD);
-    line.skill += (ahead.min(1.0) as f32 - line.skill).max(0.0) * (busy / WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
+    // town, and goes on when they have come after (`knowing::skill`). Whom it keeps to study its work
+    // take it further, and sooner.
+    let ahead = town_skill(look, w.town, line.recipe) + look.given(&AHEAD) * (1.0 + study);
+    line.skill += (ahead.min(1.0) as f32 - line.skill).max(0.0) * ((1.0 + study) * busy / WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
     if recipe.days >= 7.0 && runs > 0.0 {
         line.ripening.push((look.day + recipe.days as i32, runs));
     }

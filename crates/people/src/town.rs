@@ -360,6 +360,8 @@ pub(crate) struct Town {
     /// that over a generation.
     pub open: f32,
     pub trades: Vec<TradeNow>,
+    /// The learned trade in which a rich house here would keep somebody ([`crate::patrons`]).
+    pub scholar: Option<TradeId>,
     /// Who is asked this week to grow into a trade that nobody left here has learnt.
     pub called: Vec<working::Called>,
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
@@ -466,6 +468,7 @@ impl Town {
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
             called: Vec::new(),
+            scholar: None,
             hand: Vec::new(),
             crafts: Vec::new(),
             digs: Vec::new(),
@@ -555,6 +558,7 @@ impl Town {
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
+        crate::patrons::hire(ctx, self, &mut groups, &mut out.tray);
         season::offer(ctx, &groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
@@ -676,6 +680,7 @@ impl Town {
         making::reckon(ctx, self, groups);
         working::town_trades(ctx, self, groups);
         self.called = working::calls(ctx, self, groups);
+        self.scholar = crate::patrons::scholar(ctx, self);
         sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
         self.add_up(ctx, groups, out);

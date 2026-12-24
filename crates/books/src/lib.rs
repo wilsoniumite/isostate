@@ -287,6 +287,9 @@ pub enum BookAct {
     /// long. Paid from `purse`, which has to be theirs. Not for what somebody was lent, or has
     /// saved or put in: that was given to them and to nobody else.
     TakeOver { deal: DealId, by: Party, purse: PurseId },
+    /// What somebody was lent is owed to somebody else from now on, on the same terms: a deed that an heir
+    /// finds in the drawer. Paid into `purse`, which has to be the heir's. Whoever owes it is not asked.
+    HandOn { deal: DealId, to: Party, purse: PurseId },
     /// By the player, or silver from a mine to the mint. Counted apart.
     Coin { purse: PurseId, coin: Coin },
     /// A bank says from which purse its notes are paid, how much it means to have out of them, and in

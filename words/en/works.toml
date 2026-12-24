@@ -72,6 +72,8 @@
 "works.hours_wanted" = "Hours a day wanted"
 "works.hours_had" = "Hours a day hired"
 "works.skill" = "Skill"
+"works.studies" = "Keeps, to study its work"
+"tip.works.studies" = "People who went to a university, paid to find out how the work here could be done better. A large works keeps some as long as what they save is worth more than their pay. What they learn gets about in the town after some years, and with every one of them the next idea comes a little sooner."
 "tip.works.skill" = "How good its people are at this way of making. The first works of a kind is slow and wasteful, and gets better with everything it makes. Some have more of a gift for it than others, and the worst of them close."
 "works.new" = "New ways"
 "tip.works.new" = "What somebody in the town knows that could change the work here. Once a year each works thinks of what it does not use yet, and takes it up if it pays."

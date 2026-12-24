@@ -73,6 +73,7 @@ mod telling;
 mod town;
 mod usual;
 mod using;
+mod patrons;
 mod servants;
 mod working;
 

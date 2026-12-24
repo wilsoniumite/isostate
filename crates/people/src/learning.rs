@@ -33,7 +33,7 @@ use books::Terms;
 
 /// The share of a pupil's school that somebody else pays for. A council counts only places
 /// that all pay for, as a share of the children there are.
-fn paid(town: &Town, age: f64) -> f64 { if age < town.times.school_to { town.schools } else { 0.0 } }
+pub(crate) fn paid(town: &Town, age: f64) -> f64 { if age < town.times.school_to { town.schools } else { 0.0 } }
 
 /// Which school a child of this age goes to.
 fn level(ctx: &Ctx, age: f64) -> usize { if age < ctx.given(&HIGH_FROM) { FIRST } else { HIGH_SCHOOL } }
@@ -166,7 +166,7 @@ fn worth(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64)
 
 /// Pounds a year that a group could spare for schools of all kinds, from what it really buys beside
 /// a bare living and beside what its people had as children.
-fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
+pub(crate) fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
     g.net() * (1.0 - 1.0 / (g.life as f64).max(1.0)) * ctx.given(&SCHOOL_SHARE) * maths::pow(g.better(), ctx.given(&HOPE_BENDS))
 }
 
@@ -485,9 +485,7 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
     if !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) {
         return false;
     }
-    // What others owe them cannot be handed on, so the interest on it stays with the rest.
-    let lends = g.lends.min(g.income[SHARES]);
-    let owned = (g.income[RENTS] + g.income[SHARES] - lends) as f64;
+    let owned = (g.income[RENTS] + g.income[SHARES]) as f64;
     let Some(t) = g.kind.trade else { return false };
     // A living clearly better than the trade gives, for so many homes.
     let each = f64::max(couple(ctx, town, t.index()) * ctx.given(&LIVES_WELL), town.plain_living() * ctx.given(&HOME_EATS) * 2.0).max(1e-9);
@@ -519,9 +517,7 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
     let coin = g.last_coin.at_least_none().share(part);
     g.last_coin -= coin;
     // All that is owned goes with them, and no wage.
-    let mut income = g.part_income(&[RENTS, SHARES], 1.0);
-    income[SHARES] -= lends;
-    g.income[SHARES] += lends;
+    let income = g.part_income(&[RENTS, SHARES], 1.0);
     g.part_income(&[WAGES, SALES], part);
     let rent = g.rent * part as f32;
     let to = Kind { lives, trade: None, ..g.kind };

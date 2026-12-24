@@ -61,6 +61,8 @@ pub struct Workplace {
     pub took: Vec<Took>,
     /// Machines that would pay it and that it has not got, and what one would be worth to it.
     pub would_have: Vec<(GoodId, f64, f64)>,
+    /// Whom it keeps to study its own work, by the last sum it made: a learned trade, and hours a day.
+    pub studies: Option<(TradeId, f64)>,
     /// How much better or worse it is at its trade than others with the same practice, for life:
     /// added to its skill. What a master sees and another does not.
     pub knack: f32,

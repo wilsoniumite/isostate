@@ -58,6 +58,8 @@ pub(crate) struct Kit {
     pub schools: [Option<u16>; LEVELS],
     /// Places in `goods` of everything that heals: hours of whoever does, and cures.
     pub heals: Vec<u16>,
+    /// The trades for which one goes to a university, and the ways of making that ask for each.
+    pub learned: Vec<(TradeId, Vec<RecipeId>)>,
     /// Whoever is hired to carry and dig: the work anybody can do.
     pub common: Option<TradeId>,
     /// Work on the land.
@@ -472,6 +474,7 @@ impl Kit {
             grown,
             crafts,
             digs,
+            learned: all.trades.iter().filter(|(_, t)| t.study_years > 0.0).map(|(t, _)| (t, all.recipes.iter().filter(|(_, r)| r.hours.iter().any(|h| h.trade == t)).map(|(id, _)| id).collect())).collect(),
             common,
             field,
             plans: all.ideas.iter().filter(|(_, i)| i.effects.iter().any(|e| e.what == cost::PLANNED)).map(|(id, _)| id).collect(),
