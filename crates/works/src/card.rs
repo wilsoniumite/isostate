@@ -292,6 +292,10 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
         ];
         for (k, x) in figures { out.push((format!("{name}.{k}"), x)); }
         for (g, x) in &l.sum.takes { out.push((format!("{name}.takes.{}", look.facts.goods[*g].name), x * l.sum.at.iter().find(|a| a.0 == *g).map_or(0.0, |a| a.1))); }
+        for h in &l.sum.helps {
+            let has = l.machines.iter().find(|m| m.good == h.good).map_or(0.0, |m| m.count);
+            for (k, x) in [("has", has), ("wants", h.wants)] { out.push((format!("{name}.{k}.{}", look.facts.goods[h.good].name), x)); }
+        }
     }
     for s in &w.shelves {
         let name = &look.facts.goods[s.good].name;
