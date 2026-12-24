@@ -537,11 +537,11 @@ impl Carrier {
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
     }
 
-    /// The cars that run along the streets of the town. Who rides is counted by `building`
+    /// The trams and buses that run along the streets of the town. Who rides is counted by `building`
     /// (`Board::trams`), and the riders pay by the week what a kilometre in a car costs. The crews are
     /// hired and the cars bought with everything else that this yard needs.
     fn trams(&mut self, look: &Look, store: StoreId, out: &mut Out) {
-        for t in look.board.trams.iter().filter(|t| t.town == self.town && t.km > 0.0) {
+        for t in look.board.trams.iter().chain(&look.board.buses).filter(|t| t.town == self.town && t.km > 0.0) {
             let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
             let Some(c) = self.sends(look, k, true) else { continue };
             self.today[k].people += t.km;

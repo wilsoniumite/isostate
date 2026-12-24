@@ -218,6 +218,8 @@ base::givens! { pub GIVENS:
     TRAM_ALL_KM = 2.5, "km", Chosen, "a guess: more than half an hour on foot";
     /// Of what a ride saves in time, what is asked for it.
     TRAM_FARE = 0.5, "share", Chosen, "a guess: half for the council, half for the rider, when the carriers have been paid for the car";
+    /// Of the seats of one bus that goes up and down all day, those that have to be taken before anybody runs it.
+    BUS_FILLS = 0.3, "share", Unchecked, "from memory: town buses run a quarter to a third full over the day";
     /// The shortest line that is worth laying.
     TRAM_LEAST_M = 1200.0, "m", Chosen, "a quarter of an hour on foot";
 

@@ -52,6 +52,7 @@ mod account;
 mod begin;
 mod bill;
 mod buying;
+mod buses;
 mod cards;
 mod company;
 mod ending;
@@ -136,6 +137,8 @@ pub struct Building {
     stops: Vec<Stop>,
     nets: Vec<Net>,
     trams: Vec<trams::Tram>,
+    /// The roads of each town on which buses run, one by one.
+    buses: Vec<trams::Tram>,
     /// Lakes that keep water for the fields below.
     dams: Vec<water::FieldDam>,
     /// And those that keep it for the water works of a town, with the cubic metres in them.
@@ -344,6 +347,7 @@ impl Part for Building {
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
         self.run_trams(look, tray);
+        self.run_buses(look, tray);
         {
             let _step = watch!("act/building/water for the fields");
             self.dams_for_fields(look, tray);

@@ -140,7 +140,8 @@ impl crate::Building {
     }
 
     /// A town whose water works stands on a river that has grown too small for it, or that never had enough in
-    /// August, looks for a valley once a year. What the lake is worth is the water that nobody could sell.
+    /// August, looks for a valley once a year. Water at the tap is worth to it what it was when it built the
+    /// works, and what is lacking is that part of it for as long as the streams are low.
     pub(crate) fn lakes_for_towns(&mut self, look: &Look, tray: &mut board::Tray) {
         let Some(reservoir) = Named::of(look.facts).reservoir else { return };
         let Some((works, lifts)) = look.facts.builds.iter().filter(|(_, b)| b.kind == BuildKind::Public).map(|(id, _)| (id, cost::lifts_m3_s(look, id, 1.0))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > 0.0) else { return };
@@ -153,19 +154,16 @@ impl crate::Building {
             let has = cost::town_drinks(look, town).counts_on();
             if needs <= 0.0 || has >= needs * 0.95 || self.live.iter().any(|p| p.plan.for_whom == who && matches!(p.plan.what, board::ProjectWhat::Dam { .. })) { continue; }
             let Some(purse) = crate::prices::purse_of(look.books, who, town) else { continue };
-            // What a cubic metre brings, by the good that is lifted there.
-            let price = |g: GoodId| crate::prices::line(look, town, look.facts.ware(facts::Ware::Good(g))).and_then(|l| l.going.or(l.price)).map_or(0.0, Price::to_f64);
-            let brings = look.facts.recipes.iter().filter(|(_, r)| r.plant == Some(works) && r.water_m3 > 0.0).map(|(_, r)| r.makes[0].1 * price(r.makes[0].0) / r.water_m3).fold(0.0, f64::max);
+            let worth = look.board.councils.get(town).map_or(0.0, |c| c.water_worth as f64);
             let m3 = (needs - has) * look.given(&given::DRY_DAYS) * 86_400.0;
-            if brings <= 0.0 { continue; }
-            let Some(d) = cost::best_dam(look, town, line.middle, look.given(&given::LAKE_WITHIN_M), None, DamFor::Water { m3 }, who) else { if std::env::var("TMP_W").is_ok() { eprintln!("lake for {}: no valley for {m3:.0}", line.name); } continue };
+            if worth <= 0.0 { continue; }
+            let Some(d) = cost::best_dam(look, town, line.middle, look.given(&given::LAKE_WITHIN_M), None, DamFor::Water { m3 }, who) else { continue };
             let main_m = (d.lake.gate.far(line.middle) * look.given(&given::WINDS)) as f32;
             let what = board::ProjectWhat::Dam { build: reservoir, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32, main_m };
             let why = Said::new("building.dam.town").with(Arg::Town(town)).with(Arg::Number(has / needs, Unit::Share));
             let mut plan = board::Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
             let Some((costs, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { continue };
-            let a_year = m3 * brings - upkeep;
-            if std::env::var("TMP_W").is_ok() { eprintln!("lake for {}: needs {needs:.4} has {has:.4} m3 {m3:.0} high {:.0} holds {:.0} brings {brings:.6} main {main_m:.0} costs {costs:.0} a_year {a_year:.1} purse {:.0}", line.name, d.high_m, d.lake.m3, look.books.coin(purse).to_f64()); }
+            let a_year = worth * (1.0 - has / needs) * look.given(&given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64 - upkeep;
             if a_year * maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS)) < costs { continue; }
             let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
             if own < costs * look.given(&given::WALL_LEAST) { continue; }

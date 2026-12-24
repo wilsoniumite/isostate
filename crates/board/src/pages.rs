@@ -59,6 +59,8 @@ pub struct Board {
     pub nets: Vec<NetLine>,
     /// Rails in the streets, with people on them.
     pub trams: Vec<TramLine>,
+    /// The same for buses, on the roads of a town: each road on which they run.
+    pub buses: Vec<TramLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
     /// What is being done on the land today, and what the farms of each town have in their yards.
@@ -1238,6 +1240,8 @@ pub struct CouncilLine {
     pub library: f32,
     /// What all that it keeps is worth to those who live there, as a share of a living.
     pub worth: f32,
+    /// Pounds a year that water at every tap, all the year round, is worth to them.
+    pub water_worth: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
 }
 

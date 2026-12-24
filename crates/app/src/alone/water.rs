@@ -244,6 +244,11 @@ fn nets(world: &World) {
     println!("\nWhat is there for everybody: {}", public.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));
     let bridges: BTreeMap<&str, usize> = world.ways().links.iter().filter(|(_, l)| l.closed.is_none()).flat_map(|(_, l)| l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Bridge).filter_map(|p| p.by.or(facts.way_kinds[l.kind].bridge))).fold(BTreeMap::new(), |mut all, b| { *all.entry(facts.builds[b].name.as_str()).or_default() += 1; all });
     println!("Bridges: {}", bridges.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));
+    for (what, lines) in [("trams", &board.trams), ("buses", &board.buses)] {
+        let mut by_town: BTreeMap<TownId, (usize, f64)> = BTreeMap::new();
+        for l in lines { let t = by_town.entry(l.town).or_default(); (t.0, t.1) = (t.0 + 1, t.1 + f64::from(l.km)); }
+        println!("By {what}: {}", if by_town.is_empty() { "nobody".to_string() } else { by_town.iter().map(|(t, (n, km))| format!("{} {km:.0} km a day on {n} ways", board.towns[*t].name)).collect::<Vec<_>>().join(", ") });
+    }
     println!("\nWhat lies in the streets");
     if board.nets.is_empty() { println!("  nothing"); }
     for n in &board.nets {

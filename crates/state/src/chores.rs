@@ -309,7 +309,9 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
     let s = &SERVICES[n];
     let enough = enough(look, hall, s, force, reach);
     if enough <= 0.0 { return 0.0; }
-    let works = (hall.at_work(n) / enough).min(1.0);
+    // In a dry month pumps lift what there is.
+    let river = hall.town.and_then(|t| Some(river_has(look, hall, hall.places.iter().find(|p| p.service as usize == n)?, t))).unwrap_or(1.0);
+    let works = (hall.at_work(n) * river / enough).min(1.0);
     match s.net.and_then(|b| look.facts.build(b)) {
         // Water is for the streets that have a main under them.
         Some(pipes) => works.min(hall.town.map_or(0.0, |t| crate::build::lies_before(look, t, pipes))),

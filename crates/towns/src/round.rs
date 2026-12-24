@@ -98,6 +98,8 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         let Some(r) = look.board.rates.by_kind.get(link.kind) else { continue };
         let carries = look.facts.way_kinds[link.kind].carriers.iter().any(|c| c.seats > 0.0);
         if !carries || r.hours_km <= 0.0 { continue; }
+        // On a road one gets on by a bus, where one runs. Without that it is his own feet or wheels.
+        if look.facts.way_kinds[link.kind].medium == facts::Medium::Road && !look.board.buses.iter().any(|b| b.link == l) { continue; }
         let a_km = r.person(cost::travel_hour(look, hour));
         // A stop is not at everybody's door: a part of every way is still walked.
         let beside = (a_km / walk.max(1e-9) + g.get(&STILL_WALKED)).min(1.0) as f32;
