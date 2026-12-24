@@ -255,6 +255,15 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
             out.push(number("fields.winter_has", has, Unit::Tonnes));
         }
         if f.lives[i].away > 0.05 { out.push(number("fields.away", f.lives[i].away as f64, Unit::Share)); }
+        // What becomes of the young of the largest herd, and why.
+        let most = f.lives[i].herds.iter().filter(|h| h.kind != NONE && !lay.herds[h.kind as usize].shed && h.heads >= 0.5).max_by(|a, b| (a.heads * lay.herds[a.kind as usize].weight).total_cmp(&(b.heads * lay.herds[b.kind as usize].weight)).then(b.kind.cmp(&a.kind)));
+        if let Some((h, b)) = most.and_then(|h| Some((&lay.herds[h.kind as usize], tf.breed.get(h.kind as usize)?))).filter(|x| x.1.worth > 0.0) {
+            let word = if b.sells > 0.7 { "fields.breeds.sells" } else if b.sells < 0.3 { "fields.breeds.keeps" } else { "fields.breeds.some" };
+            let said = Said::new(word).with(Arg::Good(lay.goods[h.good as usize])).with(Arg::Price(Price::from_f64(tf.price(h.good)))).with(Arg::Price(Price::from_f64(b.worth as f64)));
+            let parts = vec![(Word::new("fields.breeds.part"), b.sells as f64)];
+            out.push(Block::Fact(Fact { term: "fields.breeds".into(), value: Value::Said(said), parts, measure: None }));
+            out.push(number("fields.breeds.costs", b.costs as f64, Unit::Pounds));
+        }
         // What the two best paid beasts would leave here.
         if !f.lay.place.is_empty() {
             let mut each: Vec<(usize, crate::choose::Beast)> = crate::choose::beasts(f, look, i).into_iter().filter(|(h, _)| !lay.herds[*h].shed).collect();
