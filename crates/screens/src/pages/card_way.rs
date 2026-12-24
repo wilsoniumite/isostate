@@ -151,7 +151,7 @@ pub(crate) fn whole(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) -> bool {
     match c.run.worked.saving.get(c, id) {
         None => out.push(pair(term(c.w("way.saves"), TextLook::Body, tip("way.saves")), faint(c.w("card.asked")))),
         Some(Some(s)) if s.without > s.with => {
-            let about = tip("way.saves").part("way.saves.here", s.with, Unit::Pounds).part("way.saves.without", s.without, Unit::Pounds);
+            let about = tip("way.saves").part("way.saves.here", s.with, Unit::Pounds).part("way.saves.without", s.without, Unit::Pounds).part("way.saves.hours", s.hours[0], Unit::Hours).part("way.saves.hours_without", s.hours[1], Unit::Hours);
             out.push(pair(term(c.w("way.saves"), TextLook::Body, about), El::Text { text: c.num((s.without - s.with) * tonnes, Unit::PoundsAYear), look: TextLook::Number }));
             out.push(small(c.say(&Said::new("way.saves.each").with(Arg::Number(s.with, Unit::Pounds)).with(Arg::Number(s.without, Unit::Pounds)).with(Arg::Number(s.km[1], Unit::Kilometres)))));
         }

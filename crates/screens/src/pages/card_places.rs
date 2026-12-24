@@ -71,6 +71,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         out.push(line(c, "term.real_wage", c.num(f64::from(l.real_wage), Unit::Ratio), figures::REAL_WAGE, At::Town(id)));
         out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
+        if l.hungry > 0 { out.extend(hungry_since(c, id)); }
         if !l.moved_to.is_empty() {
             out.push(faint(c.w("town.moved_to")));
             out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*n) * MONTHS).round(), Unit::Count)))).collect()));
@@ -106,6 +107,15 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
             column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(pictured::build(c, c.facts(), *build, 17.0, El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }), faint(year.to_string()))).collect()),
         ])));
     }
+}
+
+/// Since when a town goes hungry, and why, as it was told when that began.
+fn hungry_since(c: &Ctx, id: TownId) -> Option<El<Act>> {
+    let so_far = c.so_far();
+    let told = so_far.about(Thing::Town(id));
+    let h = told.iter().rev().take_while(|h| c.day() - h.day < 2 * calendar::DAYS_IN_YEAR).find(|h| h.what == board::What::Hunger && !h.said.word.0.starts_with("record.died"))?;
+    let day = El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) };
+    Some(row(8.0, vec![faint(c.w("hungry.told")), day, fill(h.because.as_ref().map_or(El::Nothing, |b| small(c.say(b))))]))
 }
 
 /// What it sells and buys, with whom, and what carriage and merchants take in between.

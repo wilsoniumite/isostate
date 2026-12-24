@@ -85,7 +85,9 @@ fn reason(c: &Ctx, b: &Said) -> El<Act> {
 pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
     let told_of = c.run.worked.chronicle.get(c.number, 0, || c.so_far().chronicle(c.sight));
     let Some(all) = &*told_of else { return column(8.0, vec![heading(c.w("chronicle")), small(c.w("chronicle.not_yet"))]) };
-    let years = Said::new("chronicle.years").with(Arg::Year(all.from.year())).with(Arg::Year(all.to.year()));
+    // The first years are told by their months.
+    let name = |d: Day| if all.to - all.from < 2 * calendar::DAYS_IN_YEAR { c.month(d) } else { d.year().to_string() };
+    let years = Said::new("chronicle.years").with(Arg::Name(name(all.from))).with(Arg::Name(name(all.to)));
     let mut out = vec![
         title(c.run.game.name.clone()),
         row(8.0, vec![fill(small(c.say(&years))), tipped(c.w("maps.picture"), Act::PicturePage, tip("chronicle.picture")), tipped(c.w("chronicle.sheet"), Act::PictureSheet, tip("chronicle.sheet"))]),
@@ -94,7 +96,7 @@ pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
     // Then and now, side by side.
     let col = 84.0;
     let right = |el: El<Act>| wide(col, row(0.0, vec![spring(), el]));
-    out.push(row(6.0, vec![fill(El::Nothing), right(faint(all.from.year().to_string())), right(faint(all.to.year().to_string()))]));
+    out.push(row(6.0, vec![fill(El::Nothing), right(faint(name(all.from))), right(faint(name(all.to)))]));
     for b in &all.beside {
         let unit = b.measure.unit_at(b.at, c.facts());
         // Beside one another these want fuller names than each has on a page of its own.
