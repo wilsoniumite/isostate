@@ -60,8 +60,9 @@ pub(crate) struct Acre {
     rows: Vec<Row>,
     /// Between which two of them the ground is somebody else's strip, with another crop.
     odd: Vec<bool>,
-    /// By which way a wagon goes from here to the nearest farmstead.
-    home: Option<Arc<Vec<At>>>,
+    /// By which way a wagon goes from here to the nearest farmstead, and over which other fields under
+    /// the plough.
+    home: Option<(Arc<Vec<At>>, Vec<u16>)>,
     /// Of the last ground that was won here: where its stumps stand.
     stumps: Vec<At>,
 }
@@ -136,6 +137,8 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
             let t = i as f64 / n as f64;
             let at = [maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t)];
             if long * (1.0 - t) > 8.0 && !free(at, 2.0) { return None; }
+            // Nobody drives through a wood or an orchard.
+            if scope.lot_at(at).is_some_and(|l| matches!(l.1.what, Use::Wood | Use::Planted | Use::Orchard)) { return None; }
             line.push(scope.stand(at, 0.05));
         }
         Some(Arc::new(line))
@@ -147,7 +150,11 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
             let (rows, odd) = rows(scope, plan, lot, &free);
             if rows.len() < 2 { continue; }
             let stumps = if lot.newest { stumps(scope, plan, lot, &free) } else { Vec::new() };
-            let home = near(lot.middle).and_then(|s| way(lot.middle, s, 42.0));
+            let home = near(lot.middle).and_then(|s| Some((s, way(lot.middle, s, 42.0)?))).map(|(s, line)| {
+                let mut over: Vec<u16> = (1..24).filter_map(|k| scope.lot_at([maths::lerp(lot.middle[0], s[0], k as f64 / 24.0), maths::lerp(lot.middle[1], s[1], k as f64 / 24.0)])).filter(|l| l.0.tract == *id && l.1.what == Use::Plough && l.1.key != lot.key).map(|l| l.1.at()).collect();
+                over.dedup();
+                (line, over)
+            });
             out.acres.push(Acre { tract: *id, what: lot.what, place: lot.at(), key: lot.key, m2: lot.m2, rows, odd, home, stumps });
         }
         clearings.extend(posts(scope, *id, plan, &free, out));
@@ -361,7 +368,8 @@ impl Crew<'_> {
     // ------------------------------------------------------------ on a field
 
     /// Those who are on this field today, if the work of the tract has come to it.
-    fn field(&mut self, acre: &Acre, here: &Here, s: &Standing, yard: Option<&YardLine>, day: Day, snow: f32) {
+    #[allow(clippy::too_many_arguments)]
+    fn field(&mut self, acre: &Acre, here: &Here, s: &Standing, year: &Year, yard: Option<&YardLine>, day: Day, snow: f32) {
         let of = Thing::Tract(acre.tract);
         let with = |kind: FarmWork| yard.and_then(|y| y.with[kind as usize]);
         let key = acre.key.and(0xf1e1d).and(here.crop as u64);
@@ -412,7 +420,7 @@ impl Crew<'_> {
                 let team = self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.005);
                 if is_on {
                     self.mark(band as u64 ^ 0x9e);
-                    self.bring_in(acre, here, w, team, band, key, of);
+                    self.bring_in(acre, here, year, w, team, band, key, of);
                 }
                 self.left_over(acre, here, team, w.kind, key, of);
             }
@@ -440,7 +448,7 @@ impl Crew<'_> {
     /// Mowers in a slanting line with those who gather and bind behind them, or a machine; and the
     /// wagon.
     #[allow(clippy::too_many_arguments)]
-    fn bring_in(&mut self, acre: &Acre, here: &Here, w: AtWork, team: Option<VehicleWhat>, band: usize, key: Key, of: Thing) {
+    fn bring_in(&mut self, acre: &Acre, here: &Here, year: &Year, w: AtWork, team: Option<VehicleWhat>, band: usize, key: Key, of: Thing) {
         let gangs = here.gangs as f32;
         // They walk where it has just been cut, along what is still standing.
         let middle = acre.middle(band);
@@ -469,8 +477,9 @@ impl Crew<'_> {
                 self.go(vec![piece], line.clone(), MOWS, begins - i as f64 * apart / long - odd as f64 * 0.03, false, Vec::new(), of);
             }
         }
-        // One wagon goes to and fro as long as something lies there.
-        if let Some(line) = acre.home.clone().filter(|_| here.gone * here.days > 0.6) {
+        // One wagon goes to and fro as long as something lies there. While corn stands in its way it is
+        // only loaded.
+        if here.gone * here.days > 0.6 {
             let (full, empty) = if self.year >= 1935 && team.is_some_and(|t| matches!(t, VehicleWhat::Combine | VehicleWhat::Tractor)) {
                 (self.vehicle(VehicleWhat::Lorry, Load::Sacks), self.vehicle(VehicleWhat::Lorry, Load::Empty))
             } else {
@@ -478,7 +487,15 @@ impl Crew<'_> {
             };
             let turn = (unit(key, 8) * 8.0) as u8;
             let (full, empty) = (self.row(full, turn), self.row(empty, turn));
-            self.go(vec![full], line, TEAM, unit(key, 9), true, vec![empty], of);
+            let open = |home: &&(Arc<Vec<At>>, Vec<u16>)| here.gone > 0.55 && home.1.iter().all(|p| year.ploughland(*p, 0.5).high < 0.5);
+            match acre.home.as_ref().filter(open) {
+                Some((line, _)) => self.go(vec![full], line.clone(), TEAM, unit(key, 9), true, vec![empty], of),
+                None => {
+                    let (a, b) = acre.band(edge.saturating_sub(1));
+                    let at = lerp(along(a, 0.2 + 0.6 * unit(key, 9) as f32), along(b, 0.2 + 0.6 * unit(key, 9) as f32), 0.5);
+                    if begun { self.out.placed.push(Placed { piece: full, at, turn: way_of(a) - std::f32::consts::FRAC_PI_2, size: [LARGER; 3], of, risen: 1.0, lit: Lit::default() }); }
+                }
+            }
         }
     }
 
@@ -668,7 +685,7 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
             }
             continue;
         };
-        if let Some(s) = year.state(here.crop) { crew.field(acre, &here, s, yard_of(acre.tract), when.day, snow); }
+        if let Some(s) = year.state(here.crop) { crew.field(acre, &here, s, year, yard_of(acre.tract), when.day, snow); }
     }
     // Whoever digs drains, a ditch or the steps of a hillside is at it on one field of the tract after
     // the other.
