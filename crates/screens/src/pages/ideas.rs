@@ -306,8 +306,8 @@ pub(crate) fn card(c: &Ctx, id: IdeaId) -> El<Act> {
         if rows.is_empty() { rows.push(small(c.w("idea.changes"))); }
         out.push(lines_of(10.0, 2, rows));
     }
-    // The two maps of an idea: when each town learnt it, and from whom.
-    let maps = ["known", "taught"].iter().filter_map(|k| views::find(k)).map(|v| {
+    // The maps of an idea: when each town learnt it, how many go by it, and who had it from whom.
+    let maps = ["known", "used", "taught"].iter().filter_map(|k| views::find(k)).map(|v| {
         let chosen = views::Chosen { idea: Some(id), ..c.run.plain(v) };
         toggle(c.w(&v.view().name().0), c.run.views.contains(&chosen), Act::View(chosen), Some(tip(v.view().name())))
     });
