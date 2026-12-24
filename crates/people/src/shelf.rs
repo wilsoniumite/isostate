@@ -455,7 +455,7 @@ impl Shelf {
         if own <= 0.0 {
             return Some(yearly / much);
         }
-        let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum::<f64>() * self.beyond_walking(ctx.kit, h);
+        let all: f64 = ctx.kit.goods[h].serves.iter().filter(|s| Some(s.0) != ctx.kit.room).map(|&(b, n)| n * self.aisles[b].more).sum::<f64>() * self.beyond_walking(ctx.kit, h);
         // Where bacon fills for less than bread does, its taste is had for next to nothing, and not for
         // nothing: people would eat it alone.
         (all > 0.0).then(|| yearly * (own / all).max(ctx.given(&NEXT_TO_NOTHING) / much))
@@ -578,6 +578,11 @@ impl Shelf {
 
     /// Lamp oil gives light and heat. It is bought for whichever would cost more to have another way,
     /// and the habit changes only when that is plain.
+    ///
+    /// Never for the room in it: a night at an inn is no home, and whoever is away pays his rent all the
+    /// same. Where rooms were dear the inn's bed was once what people went there for, so every room that
+    /// anybody rented was thought to come with a dinner, and a country meant to eat a fifth of what a
+    /// body needs.
     fn bought_for(&mut self, ctx: &Ctx, h: usize) {
         let g = &ctx.kit.goods[h];
         if g.always { return; }
@@ -591,7 +596,7 @@ impl Shelf {
         let unit = |w: usize| if self.aisles[w].open() || Some(w) == ctx.kit.room { self.aisles[w].more } else { Some(alone(w)).filter(|x| x.is_finite()).unwrap_or(0.0) };
         let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * unit(w));
         let now = self.offers[h].main as usize;
-        if let Some(best) = (0..g.serves.len()).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
+        if let Some(best) = (0..g.serves.len()).filter(|n| Some(g.serves[*n].0) != ctx.kit.room).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
             && worth(best) > 1.5 * worth(now)
         {
             self.offers[h].main = best as u8;

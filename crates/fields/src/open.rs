@@ -488,6 +488,9 @@ impl Country {
     }
 }
 
+/// So many times as much, or so small a part of it, is thought of at one time when more or less is wanted.
+const AT_ONCE: f64 = 4.0;
+
 /// Turns what each farmer thought best for himself into what the country lives on. The fields go to
 /// the crops by how many hectares of each are wanted, to each farm those that bear best there; if
 /// there is not ground enough for all, each has so much less. Of every herd that grazes there are so
@@ -540,6 +543,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     };
     let takes = |cover: usize, to_sow: &[f64]| (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == cover).map(|c| to_sow[c] * whole(c)).sum::<f64>();
     let fields = takes(PLOUGH, &to_sow);
+    let would_take = fields;
     // Of the ploughland so much can be sown as the farmers' own rule lets them: the more is hoed, the
     // less has to rest.
     let ploughed: f64 = minds.iter().map(ha).sum();
@@ -593,6 +597,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     let part_of_it = grows(&left).clamp(0.01, 1.0);
     let sown: f64 = minds.iter().zip(&all_sown).map(|(v, plan)| plan.iter().map(|p| p.1 as f64).sum::<f64>() * ha(v)).sum();
     let less = if sown > NEARLY_ALL * may { part_of_it } else { 1.0 };
+    let far_too_few = sown >= NEARLY_ALL * may && would_take > AT_ONCE * ploughed;
     let (mut lo, mut full) = (0.0, most);
     if less >= 1.0 {
         for _ in 0..8 {
@@ -666,7 +671,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         }
         // The grass comes first: until the last round what sties give is not counted for the herds.
         let last = round + 1 == FITTED;
-        let lacks: Vec<f64> = want.iter().zip(has.iter().zip(&of_sheds)).map(|(w, (h, s))| (w / if last { *h } else { (h - s).max(1e-9) }).clamp(0.25, 4.0)).collect();
+        let lacks: Vec<f64> = want.iter().zip(has.iter().zip(&of_sheds)).map(|(w, (h, s))| (w / if last { *h } else { (h - s).max(1e-9) }).clamp(1.0 / AT_ONCE, AT_ONCE)).collect();
         // Of a crop by its main thing, of a herd by all that it gives, each by what it is worth.
         let of_crop: Vec<f64> = lay.crops.iter().map(|c| lacks[c.gives[0].0 as usize]).collect();
         let of_herd: Vec<f64> = lay
@@ -688,6 +693,11 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             // the best land would take for it would say too little where the poor land is sown as well.
             let sown = |v: &choose::Verdict| -> f64 { v.plan.iter().filter(|p| p.0 != NONE).map(|p| p.1 as f64 * of_crop[p.0 as usize]).sum::<f64>() * ha(v) };
             let fields: f64 = minds.iter().map(sown).sum();
+            // Where hardly anything lies under the plough there is nothing to go by, and a country without a
+            // field would seem to have as many as it wants: 480,000 people of 1900 once began so, and nine in
+            // ten of their crops were not there. Then it is what the crops would take on the best land. But not
+            // where fields lie unsown: what is short there is a crop that no ground suits.
+            let fields = if far_too_few { would_take } else { fields };
             let of = |cover: usize| minds.iter().map(|v| f.ground[v.tract][cover] as f64).sum::<f64>();
             let trees = of(ORCHARD);
             taken = Taken { may, fields, there: may + there + trees, wanted: fields + eaten + trees_wanted, mown: of(MEADOW), trees, trees_wanted };

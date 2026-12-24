@@ -101,6 +101,7 @@ dependencies = [
  "base",
  "board",
  "books",
+ "cost",
  "draw",
  "drawn",
  "facts",
