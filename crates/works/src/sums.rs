@@ -301,7 +301,7 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
         .sum()
 }
 
-/// Has a running plant sold nothing of what it makes for half a year, though none of it is
+/// Has a running plant sold nothing of what it makes for half a year in which it had some for sale, though none of it is
 /// used under this roof? Then it reckons with nothing, whatever the good should fetch.
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
     line.cold.is_none()

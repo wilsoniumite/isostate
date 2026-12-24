@@ -5,7 +5,7 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
-pub use cost::given::{CARRIER_KEEPS as KEEPS, UNDER_WAY};
+pub use cost::given::{CARRIER_KEEPS as KEEPS, UNDER_WAY, YOKE_DAYS, YOKE_HOURS};
 
 base::givens! { pub GIVENS:
     // ---------------------------------------------------------------- merchants
@@ -57,6 +57,10 @@ base::givens! { pub GIVENS:
     SETS_UP = 0.25, "share", Chosen, "a guess";
     /// Days for which a house or a carrier without an owner waits for partners.
     STAKE_DAYS = 60.0, "days", Chosen, "a guess: long enough for everybody in a town to have thought about it";
+    /// How often somebody in a town asks himself whether another shop for one kind of goods would feed him.
+    RIVALS_DAYS = 91.0, "days", Chosen, "a guess: whoever is behind the counter sees every day what it earns, and one in a season dares";
+    /// Which part of a common family's living a house has to bring where others deal in the same, or it is given up.
+    LIVES_ON = 0.5, "share", Chosen, "a guess: the wife's garden and a room that is let make up for the rest";
     /// Towns a house keeps an eye on: the nearest, and beyond them the largest for their distance.
     NEAR_TOWNS = 4.0, "count", Chosen, "a guess: a small view (design page 2), of towns 45 km apart (TOY.md)";
     FAR_TOWNS = 3.0, "count", Chosen, "a guess: a small view (design page 2), of a dozen or two towns (TOY.md)";
@@ -100,8 +104,8 @@ base::givens! { pub GIVENS:
     SHORT_OF_HANDS = 0.2, "share", Chosen, "a guess";
     /// Hands beside what the work wants, beyond which some are let go.
     LAYS_OFF = 1.25, "ratio", Chosen, "a guess: nobody is sent home for one slow week";
-    /// The part of the vehicles it lacks that a carrier buys in a week.
-    YARD_GROWS = 0.25, "a week", Chosen, "a guess: a month to double a yard";
+    /// For how long a carrier thinks that freight will stay as dear as it is when carts are short.
+    DEAR_LASTS = 120.0, "days", Chosen, "a guess: a cart is two months in the making, and he who makes it has to hear of it first";
     /// How much more feed or fuel is worth to a carrier who has none of it.
     EMPTY_MANGER = 0.5, "share", Chosen, "a guess";
     /// Seats made ready beside those that were sold in other weeks.
@@ -110,11 +114,8 @@ base::givens! { pub GIVENS:
     JOB_DAYS = 120.0, "days", Chosen, "a guess: a season";
     /// Tonnes of hay that do as much for a horse as one of oats.
     HAY_FOR_OATS = 2.0, "ratio", Unchecked, "from memory of feeding tables: a pound of oats is worth two of hay";
-    /// Oxen, buffaloes or steers broken to the yoke that do the work of one horse before a cart.
-    OXEN_FOR_HORSE = 2.0, "count", Unchecked, "from memory: an ox draws nearly as much at two thirds of the pace and for fewer hours";
-    /// Corn is what bears less than so much on a hectare, and spoils more slowly than this.
-    WATERY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots, as in fields";
-    KEEPS_AS_FEED = 0.02, "a day", Chosen, "half gone in five weeks, as in fields";
+    /// What goes faster than this over the day goes at a trot, and nobody puts oxen before it.
+    WALKS_BEFORE_A_CART = 5.5, "km an hour", Unchecked, "from memory: a horse walks five to six kilometres an hour, and a coach changes horses to go faster";
     /// Weeks of feed and fuel in a carrier's yard.
     FEED_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// A carrier hires so as to clear what waits within so many days.
@@ -123,10 +124,23 @@ base::givens! { pub GIVENS:
     DROVERS = 0.5, "share", Chosen, "a guess: beasts that wait eat, and sacks do not";
     /// From this part on a shelf is as good as sold out, and a yard as good as whole.
     AS_GOOD_AS_ALL = 0.9, "share", Chosen, "a guess";
+    /// A load smaller than this is none: whoever has no more room than that has none.
+    HANDFUL_T = 0.05, "tonnes", Chosen, "a sack";
     /// Of what a carrier can still take on within those days, how much he promises to one who comes.
     ONE_SENDER = 0.25, "share", Chosen, "a guess: a few merchants come to him on one day";
-    /// What a carrier asks more for each week that loads have to wait.
+    /// What somebody gives more who gets his goods a week earlier, whatever they are; and what villagers are asked beside
+    /// the usual while loads have to wait.
     RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
+    /// What is given for a better place on the cart, as times of the fare, from the last but one to the first.
+    PLACE_SECOND = 1.15, "times", Chosen, "a guess: the first step is small, so that whoever loses a little more than others can say so";
+    PLACE_THIRD = 1.4, "times", Chosen, "a guess, as the line above";
+    PLACE_FOURTH = 1.8, "times", Chosen, "a guess, as the line above";
+    PLACE_FIRST = 2.5, "times", Chosen, "a guess: for so much a cart of his own would come for it";
+    /// How much of the way home a cart has room for beside each tonne that it brought out. A load out, and home half empty, is what every
+    /// carrier of facts/ways.toml counts on; so the other half of the cart is what he can let go for less.
+    GOES_HOME_EMPTY = 0.5, "share", WorkedOut, "the head of facts/ways.toml: a full load out and half a load home is three quarters of a load on the mean";
+    /// What a loaded cart takes more than an empty one on the same way: feed, and a slower pace. For less than that no carter takes a load home.
+    LADEN = 0.2, "share", Unchecked, "from memory: a horse before an empty cart eats and walks nearly as much";
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.
     FIRST_JOURNEYS = 0.05, "km", Chosen, "a guess: one short coach journey in some years";
 

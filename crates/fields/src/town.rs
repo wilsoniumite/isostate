@@ -76,10 +76,14 @@ pub struct TownFarm {
     pub lent: f32,
     /// By herd that lives on corn: the part of it that is worth its feed at today's prices.
     pub pays: Vec<f32>,
-    /// By herd: is a beast worth more killed in the yard than on its feet?
-    pub kill: Vec<bool>,
+    /// By herd: which part of the beasts that are parted with goes to market on its feet. The others are killed in the yard.
+    pub on_foot: Vec<f32>,
     /// By herd: the part of the young that is brought up and not killed in its first weeks.
     pub rears: Vec<f32>,
+    /// By herd: what a grown one is worth in the herd, and which part of the young is sold though there is grass for more.
+    pub breed: Vec<crate::breed::Breed>,
+    /// Steers that are being broken to the yoke.
+    pub yokes: Vec<crate::breed::Yoke>,
     /// What the herds live on while no grass grows.
     pub winters: crate::winter::Winters,
     /// The part of each thing that would spoil which the farms make up themselves, by its place in
@@ -161,10 +165,9 @@ pub struct TownFarm {
     pub villagers: f32,
     pub heads: Vec<f32>,
     /// Beasts parted with and not yet sold or put to another flock; those that farmers would put on
-    /// their grass and have not got; and pounds that one of them leaves in a year.
+    /// their grass and have not got.
     pub pens: Vec<f32>,
     pub short: Vec<f32>,
-    pub earns: Vec<f32>,
     pub restock: Vec<f32>,
     /// Dry tonnes of what would have spoiled that lie in the troughs.
     pub slops: f32,
@@ -174,6 +177,8 @@ pub struct TownFarm {
     pub corn_a_day: f32,
     /// Cubic metres felled, tonnes of firewood cut in the woods and of game shot in a day.
     pub felling: f32,
+    /// Pounds that an hour of this week's felling brings, the way to town paid.
+    pub fell_pays: f32,
     pub cords: f32,
     pub game: f32,
     /// Pounds that this week's felling leaves in the state's forests, and hectares that the state has
@@ -271,8 +276,9 @@ impl TownFarm {
             gate: vec![0.0; lay.goods.len()],
             went: vec![[0.0; 2]; lay.goods.len()],
             villagers: 1.0,
-            kill: vec![false; lay.herds.len()],
+            on_foot: vec![1.0; lay.herds.len()],
             rears: lay.herds.iter().map(|h| h.reared).collect(),
+            breed: vec![crate::breed::Breed::default(); lay.herds.len()],
             churned: vec![0.0; lay.churns.len()],
             made_worth: vec![0.0; lay.churns.len()],
             fleet: vec![0.0; lay.tool_goods.len()],
@@ -285,7 +291,6 @@ impl TownFarm {
             heads: vec![0.0; lay.herds.len()],
             pens: vec![0.0; lay.herds.len()],
             short: vec![0.0; lay.herds.len()],
-            earns: vec![0.0; lay.herds.len()],
             restock: vec![0.0; lay.herds.len()],
             ripe: vec![0.0; lay.crops.len()],
             ricks: vec![0.0; lay.crops.len()],
@@ -380,7 +385,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let flail = |need: f32, level: f32, bread: f32| if need > 0.0 { bread.min(need) * crate::week::by_hand(lay, tf, THRESHING, level / need) } else { 0.0 };
             let bread = [flail(tf.need[THRESHING], tf.level[THRESHING], tf.bread).min(left[0]), flail(tf.small.need[THRESHING], tf.small.level[THRESHING], tf.small.bread).min(left[1])];
             for (left, bread) in left.iter_mut().zip(bread) { *left -= bread; }
-            let mut asked = [0.0f32; 2];
+            let (mut asked, mut in_the_woods) = ([0.0f32; 2], 0.0);
             // A team and a machine work as long as whoever minds them.
             let day_hours = (cost::day_hours(look, TownId(t as u32)) * cost::by_daylight(look)) as f32;
             let mut machines: Vec<f32> = tf.fleet.iter().map(|n| n * day_hours).collect();
@@ -388,7 +393,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             // What is to be sown the teams do not get either.
             let seeds: Vec<f32> = (0..lay.goods.len() as u16).map(|k| crate::seed::in_barn(lay, tf, k)).collect();
             let seed = |g: GoodId| lay.good(g).map_or(0.0, |k| seeds[k as usize]);
-            for job in FIRST {
+            for job in order(tf.fell_pays, tf.small.hour.max(tf.wage)) {
                 if job == THRESHING { for (left, bread) in left.iter_mut().zip(bread) { *left += bread; } }
                 let both = [tf.need[job], tf.small.need[job]];
                 let need = both[0] + both[1];
@@ -451,6 +456,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     left[side] = (left[side] - hand).max(0.0);
                 }
                 asked[(job == BEASTS) as usize] += hand * theirs;
+                if job == FELLING { in_the_woods = hand * theirs; }
                 (tf.got[job], tf.small.got[job]) = (got[0], got[1]);
                 // So much of the work with teams was done, for the one and for the other.
                 let [ours, own] = [got[0] * (1.0 - theirs), got[1] * theirs];
@@ -477,7 +483,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     used.add(lay.tool_goods[h.good as usize], hours * (1.0 + h.upkeep) / h.life);
                 }
             }
-            held::keeps(look, &mut tf.small, asked);
+            held::keeps(look, &mut tf.small, asked, in_the_woods);
             let (wants, done) = IN_SEASON.iter().fold((0.0, 0.0), |a, j| (a.0 + tf.need[*j], a.1 + tf.need[*j] * tf.got[*j]));
             if wants > 1.0 { tf.kept += (done / wants - tf.kept) / look.given(&CARE_DAYS) as f32; }
             tf.idle = if whole > 0.0 { left[0] / whole } else { 0.0 };
@@ -608,25 +614,54 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             tf.pens[o] -= takes;
             tf.pens[h] += takes;
         }
-        // New flocks are made up from what others part with, and bought where that is not
-        // enough.
+        // Whoever has grass for more makes up new flocks from what his neighbours part with, and buys where that is not enough: as long as one
+        // is worth more to breed from than it costs.
         let lacks = d.short[h] - tf.pens[h];
-        if lacks > 0.0 {
-            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good);
+        if lacks > 0.0 && tf.breed[h].buys() {
+            // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
+            // the grass the next morning, to be a mare, while the team was sent for again at any price.
+            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize];
             let takes = there.min(lacks).max(0.0);
             eaten.add(good, takes);
             tf.pens[h] += takes;
         }
-        tf.restock[h] = if d.short[h] > 0.0 { (tf.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
+        tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(d.short[h]) / d.short[h] * 0.1 } else { 0.0 };
         let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
         tf.pens[h] -= sold;
-        let sold = sold * tf.meat[h];
-        if tf.kill[h] {
-            work(tf, BEASTS, sold * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
-            for (k, n) in &herd.killed { comes[*k as usize] += sold * n; }
-        } else {
-            comes[herd.good as usize] += sold;
+        let sold = sold + d.sale[h];
+        // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]).
+        let mut sold = sold * tf.meat[h];
+        for y in tf.yokes.iter_mut().filter(|y| y.from == herd.good) {
+            let led = y.wants.min(sold);
+            sold -= led;
+            y.wants -= led;
+            y.learns += led;
         }
+        comes[herd.good as usize] += sold * tf.on_foot[h];
+        let killed = sold * (1.0 - tf.on_foot[h]) + d.aged[h];
+        if killed > 0.0 {
+            work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
+            for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }
+        }
+    }
+    for n in 0..tf.yokes.len() {
+        let y = &mut tf.yokes[n];
+        let done = y.learns / look.given(&YOKE_DAYS) as f32;
+        y.learns -= done;
+        comes[y.into as usize] += done;
+        work(tf, BEASTS, done * look.given(&YOKE_HOURS) as f32, 0.0);
+    }
+    // And beasts that stand in the yard for sale and bring less there than under the knife are killed after all. Nobody lets
+    // eight hundred cattle stand there for a year because nobody gives anything for them alive.
+    for (h, herd) in lay.herds.iter().enumerate() {
+        let good = lay.goods[herd.good as usize];
+        if tf.wants.iter().any(|w| w.good == good) { continue; }
+        let spare = (look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize]).max(0.0);
+        let killed = spare / look.given(&KILLED_OFF_DAYS) as f32 * (1.0 - tf.on_foot[h]) * tf.got[BEASTS];
+        if killed <= 0.0 { continue; }
+        eaten.add(good, killed);
+        work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
+        for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }
     }
     if all <= 0.0 { tf.fed = [1.0; 2]; }
     if let Some(k) = lay.ids.manure.filter(|k| tf.price(*k) > tf.road as f64) { comes[k as usize] += d.dung; }

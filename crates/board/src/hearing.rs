@@ -103,6 +103,9 @@ pub struct Quote {
     offered: f32,
     went: f32,
     used: f32,
+    /// What merchants carried off or would have: whoever hears of a want from afar has to know that it is somebody else who means to bring it on.
+    carried: f32,
+    to_carry: f32,
     raw: bool,
 }
 
@@ -123,6 +126,8 @@ impl Quote {
             offered: a(l.offered),
             went: a(l.went),
             used: a(l.used),
+            carried: a(l.carried),
+            to_carry: a(l.to_carry),
             raw: l.raw,
         }
     }
@@ -144,6 +149,8 @@ impl Quote {
             offered: a(self.offered),
             went: a(self.went),
             used: a(self.used),
+            carried: a(self.carried),
+            to_carry: a(self.to_carry),
             raw: self.raw,
             met: day,
             ..WareLine::default()

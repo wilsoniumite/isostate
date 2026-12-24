@@ -128,11 +128,11 @@ impl House {
         // It has to be for sale here, not only quoted. Where nobody has bought any yet it can
         // be had for what the first who sells it asks.
         let costs = here.told.or(here.price).or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some()).ok_or(Says::NoneOffered)?.to_f64();
-        let fetches = goes_for(there).ok_or(Says::NoPrice)?;
+        let fetches = goes_for(look, self.home(), good, there).ok_or(Says::NoPrice)?;
         if fetches <= costs || costs <= 0.0 {
             return Err(Says::WontLast);
         }
-        let way = common.way(look, from, to, good).ok_or(Says::NoWay)?;
+        let way = common.way(look, from, to, good, fetches).ok_or(Says::NoWay)?;
         let keeps = keeping(look, common, &self.habit, to, good, fetches);
         let lands_at = (costs + way.pounds) * (1.0 + keeps * (way.weeks + look.given(&SAFETY))) + counter(look, common, to, good);
         let asks = lands_at * (1.0 + self.habit.margin.max(0.0));
@@ -140,7 +140,8 @@ impl House {
         if gap <= 0.0 {
             return Err(Says::WontLast);
         }
-        let closes = closes(look, gap, fetches, common.wanted(to, good, there), costs, common.wanted(from, good, here), here.offered);
+        // Those who go without over there would buy at what he will ask.
+        let closes = closes(look, gap, fetches, common.wanted(there, asks), costs, common.wanted(here, costs), here.offered);
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
         let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
@@ -255,10 +256,10 @@ impl House {
             return;
         }
         let (good, costs) = goods[luck.nth(2).below(goods.len() as u64) as usize];
-        // Nor where no cart is to be had for weeks: nothing would leave ([`House::send`]). The freight goes by how long one waits, and a
-        // carrier who has not used a way for years says a million years, and in the end one without end. That stood on the new
+        // Nor where no cart is to be had for weeks: nothing would leave ([`House::send_on`]). The freight went by how long one waits, and a
+        // carrier who had not used a way for years said a million years, and in the end one without end. That stood on the new
         // shelf as what the thing had cost, and the world stopped.
-        let Some(way) = common.way(look, home, there, good).filter(|w| w.waits <= look.given(&CLEARS_DAYS)) else { return };
+        let Some(way) = common.way(look, home, there, good, costs).filter(|w| w.waits <= look.given(&CLEARS_DAYS)) else { return };
         let lands_at = costs + way.pounds + counter(look, common, there, good);
         let coin = self.coin(look).to_f64() * look.given(&TRIAL);
         let weeks = 2.0 + look.given(&SAFETY);

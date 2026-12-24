@@ -67,6 +67,7 @@ a key that stands twice.
 | a trade | `killed` | killed at it in a year, of a thousand. Left out: as many as in most work |
 | a sickness | `by_water`, `by_hunger` | how far it goes by the pump, and how far it is a sickness of those who starve, 0 to 1 |
 | a trade | `study_years` | how many of its years at school are at a university |
+| a good | `fodder` | that it is nothing but feed, and how much of its weight counts as dry hay (`rough`) or as dry corn (`corn`). Crops that people eat need no line: beasts eat whatever of them keeps |
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
@@ -80,6 +81,8 @@ a key that stands twice.
 | a build | `for_oneself` | nobody builds it for others to live in |
 | a build | `high_m` | how high a bridge stands or a lock lifts |
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
+| a herd | `draught` | that its beasts go before a cart: how much one pulls, how fast it goes and for how long in a day, each beside a horse. How many it takes for a horse's work, their feed and what the butcher gives for them in the end follow from that and from `eats_t`, `grass` and `killed` |
+| a herd | `broken_from` | the living good whose beasts can be broken to the same work in a winter |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
 | an ore | `royalty` | the share of the price at the pit that whoever holds the ground gets, where this ore has a custom of its own |
 | an ask | `held_m`, `still`, `dug` in its `size` | a wall that floors hold upright, so many metres apart; a rope that never runs; a basin in the ground, whose walls stand by their weight |

@@ -108,6 +108,12 @@ impl House {
                 self.paid_out += paid.to_f64() as f32;
             }
         }
+        // A new house has nothing to show but what its founder thinks.
+        if self.venture.is_some() && !look.books.owners(me).is_empty() { self.venture = None; }
+        if let Some(v) = self.venture {
+            let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: v.coin as f64, gains: (v.coin * v.earns) as f64 };
+            return seek_owners(look, common, &asks, &mut self.asked, out);
+        }
         let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: own, gains: self.gains as f64 };
         seek_owners(look, common, &asks, &mut self.asked, out);
         self.rooms(look);
@@ -378,7 +384,7 @@ pub(crate) fn seek_owners(look: &Look, common: &Common, it: &Partners, asked: &m
         earns: it.gains.max(0.0) / it.wants,
         parts: 1000,
         until,
-        why: Said::new("merchant.why.partners").with(Arg::Town(it.town)),
+        why: Said::new(if look.day - it.since < 2 * look.given(&STAKE_DAYS) as i32 { "merchant.why.second" } else { "merchant.why.partners" }).with(Arg::Town(it.town)),
         gains: None,
     });
 }
