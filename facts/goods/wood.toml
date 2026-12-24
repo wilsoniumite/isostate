@@ -230,6 +230,7 @@ wears = { tool_steel = 0.0001 }
 days = 5
 joins = true
 knows = ["plywood", "machine_shop"]
+instead = { milk = { takes = { glue = 0.03 } } }
 mark = "unchecked"
 source = "sheets turned off a steamed log and glued crosswise with the curd of milk; from memory of about 1920"
 
@@ -388,6 +389,7 @@ craft = "carpenter"
 plant = "workshop"
 runs_a_year = 10
 wears = { tools = 0.004, vegetable_oil = 0.01 }
+instead = { hides = { takes = { glue = 0.009 } } }
 mark = "unchecked"
 source = "a rush chair in six hours, a chest of drawers of 45 kg in fifty; the hides are boiled to glue. Wood machines are a helper to this trade"
 
@@ -557,8 +559,9 @@ water_m3 = 60
 days = 1
 joins = true
 knows = ["wood_pulp", "high_pressure_engine", "induction_motor", "stainless_steel"]
+instead = { stainless_steel = { takes = { steel = 0.0005 } } }
 mark = "unchecked"
-source = "strong brown pulp for sacks and boxes; the spent liquor is burnt, which gives back the soda and most of the heat. From memory of about 1970"
+source = "strong brown pulp for sacks and boxes; the spent liquor is burnt, which gives back the soda and most of the heat. From memory of about 1970. Boilers of plain steel did as well until about 1960 and were eaten away twice as fast"
 
 [[recipe]]
 key = "wood_pulp.straw"
@@ -608,6 +611,7 @@ runs_a_year = 22
 wears = { woollen_cloth = 0.01, copper = 0.0005 }
 water_m3 = 300
 days = 40
+instead = { hides = { takes = { glue = 0.027 } } }
 mark = "unchecked"
 source = "one vat with a dozen people, women sorting rags among them: 70 to 80 kg a day. The hides are boiled to size"
 
@@ -626,6 +630,7 @@ runs_a_year = 20
 wears = { woollen_cloth = 0.01, copper = 0.0005, lime = 0.1 }
 water_m3 = 320
 days = 40
+instead = { hides = { takes = { glue = 0.027 } } }
 mark = "unchecked"
 source = "as paper.vat, from new hemp and tow where rags run short"
 

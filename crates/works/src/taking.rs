@@ -427,9 +427,30 @@ pub fn not_thought_of(look: &Look, town: TownId, luck: Chance) -> Vec<IdeaId> {
     look.facts.ideas.ids().filter(|i| look.board.knows(town, *i) && !cost::has_thought_of(look, town, *i, luck)).collect()
 }
 
+/// Of ways that differ only in what they do without, the one that is fed for least in a town. Whoever
+/// knows of a way knows what does in the place of a thing that is not to be had, and does not take that
+/// for eight ways.
+pub fn one_of_each(look: &Look, town: TownId, ways: &mut Vec<(RecipeId, BuildId)>) {
+    let facts = look.facts;
+    if !ways.iter().any(|w| facts.recipes[w.0].name.contains("+without_")) { return; }
+    let feeds = |id: RecipeId| -> f64 {
+        let r = &facts.recipes[id];
+        let goods: f64 = r.takes.iter().chain(&r.wears).map(|(g, n)| cost::to_have(look, town, *g).map_or(f64::INFINITY, |p| p * n)).sum();
+        goods + r.hours.iter().map(|h| h.hours * cost::wage(look, town, h.trade)).sum::<f64>()
+    };
+    let mut best: std::collections::BTreeMap<String, (f64, RecipeId)> = std::collections::BTreeMap::new();
+    for (id, _) in ways.iter() {
+        let costs = feeds(*id);
+        let one = best.entry(facts::load::kind_name(&facts.recipes[*id].name)).or_insert((costs, *id));
+        if costs < one.0 { *one = (costs, *id); }
+    }
+    ways.retain(|w| best.values().any(|b| b.1 == w.0));
+}
+
 /// Of some ways to make a good, those that somebody has in mind who has not thought of some ideas.
 /// Where nobody could make it otherwise, every one of them.
-pub fn in_mind(look: &Look, ways: &mut Vec<(RecipeId, BuildId)>, unheard: &[IdeaId]) {
+pub fn in_mind(look: &Look, town: TownId, ways: &mut Vec<(RecipeId, BuildId)>, unheard: &[IdeaId]) {
+    one_of_each(look, town, ways);
     if unheard.is_empty() { return; }
     let new = |w: &(RecipeId, BuildId)| newest(look.facts, &ideas_of(look, w.0, Some(w.1))).is_some_and(|i| unheard.contains(&i));
     let hands = |w: &(RecipeId, BuildId)| look.facts.find.made_by[look.facts.recipes[w.0].main()].iter().any(|r| look.facts.recipes[*r].at_home && look.facts.recipes[*r].knows.is_empty());

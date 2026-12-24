@@ -246,7 +246,6 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // What the scarcest input allows. Worn tools hold back nothing until they have been put
     // off for too long.
     w.lacks = None;
-    let mut crank = 0.0f64;
     let mut fed = 1.0f64;
     let line = &w.lines[n];
     for (good, amount) in &line.sum.takes {
@@ -254,9 +253,8 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         if *amount <= 0.0 || amount * wish * (ONE as f64) < 1.0 { continue; }
         let Some(k) = w.shelf(*good) else { continue };
         let shelf = &w.shelves[k];
-        if is_feed(look, line.recipe, *good) {
-            let there = look.books.has(store, *good).to_f64();
-            if there < amount * runs { crank = crank.max(1.0 - there / (amount * runs).max(1e-12)); }
+        if only_drives(look, line.recipe, *good) {
+            // Further down, when it is known for how much there is everything else.
         } else if needed(look, line.recipe, *good) {
             let at_hand = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
             fed = fed.min((at_hand / (amount * wish)).max(0.0));
@@ -270,7 +268,33 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         }
     }
 
-    if crank > 0.0 { runs *= by_the_crank(look, line, crank); }
+    // And what the things allow that the work is done with. A new hall waits for its first servers.
+    if let Some((most, good)) = machine::allows(line, look).filter(|a| a.0 < wish) {
+        fed = fed.min(most / wish);
+        if most < runs { (runs, w.lacks) = (most, Some(good)); }
+    }
+    let line = &w.lines[n];
+
+    // What stands still for want of current or hay is done by hands, and takes longer. As much as there is
+    // current for is done with it all the same: a mill that gets three quarters of its current grinds
+    // three quarters of its corn, and only the last quarter is turned by hand.
+    let (mut by_hands, mut still, mut lacks) = (0.0f64, 0.0f64, None);
+    for (good, amount) in &line.sum.takes {
+        if *amount <= 0.0 || amount * runs * (ONE as f64) < 1.0 || !only_drives(look, line.recipe, *good) { continue; }
+        let Some(k) = w.shelf(*good) else { continue };
+        let there = w.shelves[k].drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
+        let short = 1.0 - there / (amount * runs);
+        if short <= 0.0 { continue; }
+        by_hands += by_hand(look, line, *good, short);
+        if short > still { (still, lacks) = (short, Some(*good)); }
+    }
+    if still > 0.0 {
+        let slow = slower(line, by_hands / still);
+        runs *= 1.0 - still + still * slow;
+        // Nobody is kept at the crank whose wage is more than what he turns out is worth.
+        if (brings - (gross - line.sum.wages)) * slow < line.sum.wages { fed = fed.min(1.0 - still); }
+        w.lacks = w.lacks.or(lacks);
+    }
 
     // How it has gone of late, for its own plans and for whoever counts it as a rival. A week
     // in which it could not have paid for what it wished to do is a poor one too, however
@@ -324,12 +348,13 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let wants = amount * runs;
         let has = look.books.has(store, good).to_f64();
         let hard = needed(look, w.lines[n].recipe, good);
+        let drives = only_drives(look, w.lines[n].recipe, good);
         let shelf = &mut w.shelves[k];
         // What was drawn on the day it was bought has left the store already.
         let from_vat = wants.min(shelf.drawn);
         shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
         let rest = wants - from_vat;
-        let take = if hard && !is_feed(look, w.lines[n].recipe, good) {
+        let take = if hard && !drives {
             rest
         } else if hard {
             // What the horse has not had today it does not want tomorrow as well.

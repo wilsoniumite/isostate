@@ -1,7 +1,11 @@
 //! What every good costs to make in one town, for the board. Once a week for each town.
 //!
 //! What is sold here goes in at its price, and what can be fetched at its price elsewhere
-//! with the way. What nobody sells goes in at its own cost, and that is found from below,
+//! with the way. An ore that lies under another town and that nobody sells there yet goes in at
+//! what digging it would cost there, by that town's own page of last week, and the way; it comes
+//! out of the ground there and not out of this sum, so it holds nothing up that has lost its
+//! ground: when that pit is empty its cost is gone within the week. Anything else that nobody
+//! sells goes in at its own cost, and that is found from below,
 //! each time afresh: first what land and hands give, then what can be made of it, and so
 //! on, until nothing gets cheaper any more. So nothing ever has a cost because it had one
 //! last week. When a pit is empty and no town within reach sells ore, iron stops having a
@@ -10,7 +14,7 @@
 //! Two goods that go into each other cannot hold each other up either. Costs begin at
 //! "cannot be had" and only sink, so one of the two has to be begun without the other.
 //!
-//! Last week's costs are read in one place only: for machines and what drives them. Hands
+//! Last week's costs of this town are read in one place only: for machines and what drives them. Hands
 //! can always do without, so the worst that can come of it is a week too long of counting
 //! on a loom.
 //!
@@ -139,6 +143,8 @@ impl<'c> Closing<'c> {
         let lately: Vec<f64> = facts.goods.ids().map(|g| town.lately(g).unwrap_or(NEVER)).collect();
         let fetched = |g: GoodId| {
             let mut brought = town.brought(g);
+            let dug = town.dug_elsewhere(g);
+            if dug.each < brought.each { brought = dug; }
             if let Some(asked) = town.offered(g).filter(|a| *a < brought.each) { brought = Had::here(asked); }
             if brought.can() && lately[g.index()] < brought.each { Had::here(lately[g.index()]) } else { brought }
         };

@@ -33,7 +33,7 @@
 
 use crate::{Terms, spine::hands};
 use base::*;
-use facts::{Catalogue, Crop, FarmWork, FieldWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Measure, Task, TurnsBy, YEAR_HOURS, load};
+use facts::{Catalogue, Crop, FarmWork, FieldWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Task, TurnsBy, YEAR_HOURS, load};
 use std::collections::BTreeMap;
 
 base::givens! { pub(crate) GIVENS:
@@ -465,7 +465,7 @@ impl<'a> Book<'a> {
             // waiting, and the feed of idle days, over fewer.
             let year = if t.year_hours > 0.0 { t.year_hours } else { at_work };
             let feed: Vec<GoodId> = if t.feed.is_empty() && t.uses > 0.0 {
-                all.goods.iter().filter(|(_, g)| g.burns.is_some() && g.measure != Measure::Mwh).map(|(id, _)| id).collect()
+                all.goods.iter().filter(|(_, g)| g.burns.is_some() && !g.is_current()).map(|(id, _)| id).collect()
             } else {
                 t.feed.clone()
             };
@@ -479,7 +479,7 @@ impl<'a> Book<'a> {
             });
         }
 
-        let current = all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect();
+        let current = all.goods.iter().filter(|(_, g)| g.is_current()).map(|(id, _)| id).collect();
         let kinds = kinds.kinds;
         let none = Table::filled(all.goods.len(), false);
         let set = Table::filled(all.goods.len(), None);

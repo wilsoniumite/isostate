@@ -5,8 +5,8 @@
 use super::hands::{Crew, Hands};
 use crate::inner::Choice;
 use base::Mark;
-use facts::{load, raw};
-use std::collections::BTreeSet;
+use facts::{Told, load, raw};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const NATURE: usize = 0;
 pub(crate) const PROPERTY: usize = 1;
@@ -54,6 +54,8 @@ pub(crate) struct Draft {
     pub lasts: f64,
     pub lasts_bare: f64,
     pub mark: Mark,
+    /// What whoever wrote it says of its numbers.
+    pub told: Told,
 }
 
 /// The name under which a thing asked for by its property is a step like any other.
@@ -101,6 +103,7 @@ impl Draft {
             spares: r.spares.clone(),
             sky: r.sky,
             mark: load::honest(r.mark, &r.source),
+            told: told(&r.source, &r.marks),
             ..Default::default()
         }
     }
@@ -140,6 +143,11 @@ impl Draft {
     pub fn uses_of(&self, key: &str) -> f64 {
         self.takes.get(key).copied().unwrap_or(0.0) + self.wears.get(key).copied().unwrap_or(0.0)
     }
+}
+
+/// Where the numbers of an entry come from, as its page tells it.
+pub(crate) fn told(source: &str, marks: &BTreeMap<String, Mark>) -> Told {
+    Told { source: source.to_string(), surer: marks.iter().map(|(field, mark)| (field.clone(), load::honest(*mark, source))).collect() }
 }
 
 pub(crate) fn add(bill: &mut raw::Bill, key: &str, amount: f64) {

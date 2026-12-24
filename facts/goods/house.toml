@@ -368,7 +368,7 @@ hours = { tending = 95, judging = 1 }
 craft = "founder"
 heat_mj = 3500
 heat_c = 1300
-fuels = ["coke"]
+fuels = ["coke", "charcoal"]
 plant = "machine_shop"
 runs_a_year = 1000
 wears = { tools = 0.0004, sand_gravel = 0.2 }
@@ -858,6 +858,7 @@ hours = { tending = 1500 }
 craft = "carpenter"
 wears = { tools = 0.007 }
 at_home = true
+instead = { linen = { takes = { cotton_cloth = 0.02 } } }
 mark = "unchecked"
 source = "from memory: carved on winter evenings"
 
@@ -1094,8 +1095,9 @@ runs_a_year = 36000
 wears = { tools = 0.00021 }
 days = 1
 knows = ["washing_machine", "plastics", "moving_line", "microprocessor", "stainless_steel"]
+instead = { stainless_steel = { takes = { sheet_tinplate = 0.009, glass = 0.0006 } } }
 mark = "unchecked"
-source = "from memory: a block of concrete keeps it from walking"
+source = "from memory: a block of concrete keeps it from walking. Where there is no stainless steel the drum is enamelled, as in the cheap machines of the 1960s"
 
 [[good]]
 key = "microwave"
