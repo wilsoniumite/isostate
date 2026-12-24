@@ -123,7 +123,9 @@ impl Bank {
         if self.gone.is_some() || self.purse.is_none() || look.board.towns.get(self.town).is_none() {
             return;
         }
-        let counts = look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32;
+        // Its first coin is put into the till on the evening of the first day. A bank that counted that morning found nothing,
+        // owed everybody everything, and shut its doors before it had opened them: one in seven did.
+        let counts = look.day - self.since > 1 && look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32;
         let month = look.turn(self.key, 30, "closes the month");
         if counts {
             self.count(look, me);

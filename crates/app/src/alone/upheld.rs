@@ -218,10 +218,21 @@ fn fullest(world: &World, setup: &Setup) {
     };
     for (coin, who) in all.iter().take(25) { println!("{:>10.0}  {who:?}  {}", coin.to_f64(), what(*who)); }
     let (mut holds, mut wants, mut many) = (0.0, 0.0, 0);
+    // By what is built and how it stands: how many, what they hold and want, and the days since they were begun.
+    let mut kinds: std::collections::BTreeMap<String, [f64; 4]> = std::collections::BTreeMap::new();
     for (id, p) in board.projects_alive() {
         let coin: f64 = world.books().purses_of(Party::Project(id)).into_iter().map(|x| world.books().coin(x).to_f64()).sum();
-        (holds, wants, many) = (holds + coin, wants + (p.bill - p.spent).to_f64().max(0.0), many + 1);
+        let want = (p.bill - p.spent).to_f64().max(0.0);
+        (holds, wants, many) = (holds + coin, wants + want, many + 1);
+        let of = what(Party::Project(id));
+        let key = of.split(" bill").next().unwrap_or_default().to_string();
+        let k = kinds.entry(key).or_default();
+        for (sum, x) in k.iter_mut().zip([1.0, coin, want, (world.today() - p.since) as f64]) { *sum += x; }
     }
+    let mut kinds: Vec<(String, [f64; 4])> = kinds.into_iter().collect();
+    kinds.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
+    println!("What is being built, by kind and state: how many, pounds they hold, pounds still wanted, days since they were begun on the mean");
+    for (k, x) in kinds.iter().take(18) { println!("  {k:<44}{:>7.0}{:>10.0}{:>10.0}{:>7.0}", x[0], x[1], x[2], x[3] / x[0]); }
     println!("{many} things are being built. They hold {holds:.0} and still want {wants:.0} by their bills");
     let banks: f64 = all.iter().filter(|x| matches!(x.1, Party::Bank(_))).map(|x| x.0.to_f64()).sum();
     println!("The banks hold {banks:.0}");
