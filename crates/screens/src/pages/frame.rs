@@ -455,6 +455,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
         .part("way.climb", f64::from(s.line.climb_m[0]), Unit::Metres)
         .part("way.bridges", of(&[ways::PieceWhat::Bridge, ways::PieceWhat::Viaduct]), Unit::Count)
         .part("way.tunnels", of(&[ways::PieceWhat::Tunnel]), Unit::Count)
+        .part("way.ropes", of(&[ways::PieceWhat::Rope]), Unit::Count)
         .part("way.locks", of(&[ways::PieceWhat::Lock]), Unit::Count)
         .part("way.takes", s.weeks / 52.0, Unit::Years);
     let cost = tip("way.costs")

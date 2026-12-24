@@ -68,7 +68,7 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::food_in;
 pub use given::{BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
-pub use line::{Prices, bridge_for};
+pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
@@ -172,6 +172,11 @@ pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
 /// house at the edge of a town.
 pub fn travel_hour(look: &Look, wage: f64) -> f64 { wage * look.given(&given::HOUR_RIDING) }
 pub fn weary(givens: &Givens) -> f64 { givens.get(&given::HOUR_WALKING) / givens.get(&given::HOUR_RIDING).max(1e-6) }
+
+/// Hours more that a kilometre between houses takes somebody who makes so many kilometres an hour between
+/// the fields. A cart and a walker go no slower there, so before there were motors nobody lost anything by
+/// going through a town.
+pub fn slower_among(givens: &Givens, km_an_hour: f64) -> f64 { (1.0 / givens.get(&given::STREET_KMH).max(0.1) - 1.0 / km_an_hour.max(0.1)).max(0.0) }
 
 /// Hours a year for which people are out of the house on the way to somewhere, by whatever they go: to work,
 /// to market, to school, to their kin and for pleasure. When ways become faster they go further, and are

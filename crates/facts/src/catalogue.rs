@@ -457,6 +457,7 @@ pub struct WayKind {
     pub tunnel: Option<BuildId>,
     pub lock: Option<BuildId>,
     pub ferry: Option<BuildId>,
+    pub rope: Option<BuildId>,
     pub deepest_cut_m: f64,
     pub carriers: Vec<Carrier>,
     pub worn: bool,

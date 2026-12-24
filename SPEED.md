@@ -2,6 +2,18 @@
 
 Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in; and once more by a second pair of eyes that morning, with lives, harvests and households in as well. The first two parts are for Stella, the rest is for builders.
 
+## Measured on 24 December 2026, by thread time
+
+The first year of the small region (planet 7, `--quick --cut 120,160 --before 0`), one thread, `--stopwatch --work`, five programs of that day side
+by side. All that is done in the act: 21.4 seconds in 0.12.1, 24.6 with the plan of the first day and many benches to a family, 26.0 after ice, ditches and
+buses, 25.8 with a second way for every need, 26.0 with what was left of the ways. So a year costs a fifth more than in the morning.
+
+* **Lanes to the villages** take 11.5 of those 26 seconds, 800 searches of 14 milliseconds each, and took 10.3 in 0.12.1. They are looked for in the first
+  year, one or two a day, on one thread. A lane of a few kilometres does not need the search that lays a railway, and an old country could have its lanes
+  before the first day, on all threads at once.
+* **People** went from 3.4 to 5.1 seconds, for up to eight benches a group.
+* To begin a country takes 28.7 seconds on one thread, 17.8 of them for the plan of the first day.
+
 ## In short
 
 - **A year of a whole region takes 14 to 20 seconds** on eight threads that nobody disturbs, and 23 to 37 without the cuts of this night. That is 1.2 million people in 26 towns. What happens in it is the same to the last bit.

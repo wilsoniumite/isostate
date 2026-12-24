@@ -1002,6 +1002,7 @@
 "build.pipeline_metre" = "Pipeline"
 "build.station" = "Station"
 "build.goods_yard" = "Goods yard"
+"build.rope_incline" = "Rope incline"
 "build.cliff_crane" = "Cliff crane"
 "build.airfield" = "Airfield"
 "build.car_park" = "Car park"

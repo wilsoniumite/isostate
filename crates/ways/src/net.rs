@@ -151,6 +151,8 @@ pub(crate) fn share_climb(whole: [f32; 2], parts: &[&Strip]) -> Vec<[f32; 2]> {
 }
 
 impl Link {
+    /// Kilometres of it that run between houses.
+    pub fn among_km(&self) -> f64 { self.among.iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0 }
     pub(crate) fn strip(&self) -> Strip {
         Strip { line: self.line.0.clone(), level: self.level_m.clone(), pieces: self.pieces.clone() }
     }
@@ -265,6 +267,7 @@ impl Ways {
             top_water,
             felt: 1.0,
             now: 1.0,
+            among: Vec::new(),
             became: None,
             was: Vec::new(),
             passed: [0.0; 4],
@@ -304,10 +307,18 @@ impl Ways {
         let far_end = new.ends[1];
         new.key = new.key.and(at.x as i64 as u64).and(at.y as i64 as u64);
         new.ends = [node, far_end];
+        let part = |from: f64, to: f64| -> Vec<[f32; 2]> {
+            let cut = |p: &[f32; 2]| [(p[0] as f64).max(from) - from, (p[1] as f64).min(to) - from];
+            self.links[id].among.iter().map(cut).filter(|p| p[1] - p[0] > 1.0).map(|p| [p[0] as f32, p[1] as f32]).collect()
+        };
+        let among = [part(0.0, along), part(along, long)];
+        let [first_among, second_among] = among;
+        new.among = second_among;
         new.lay(second, climb[1]);
         self.nodes[far_end].links.retain(|l| *l != id);
         let old = &mut self.links[id];
         old.ends[1] = node;
+        old.among = first_among;
         old.lay(first, climb[0]);
         self.nodes[node].links.push(id);
         let new = self.add_link(new);

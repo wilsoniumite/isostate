@@ -65,6 +65,8 @@ pub(crate) struct Sees<'a> {
     pub time: f64,
     pub weary: f64,
     pub change_hours: f64,
+    /// Hours more that a kilometre between houses takes at some pace.
+    pub among: &'a dyn Fn(f64) -> f64,
 }
 
 /// A vehicle's kilometre, taken apart. For the fare and for the card.
@@ -133,6 +135,9 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
         }
         let k = kilometre(sees, c);
         let speed = c.km_an_hour.max(0.01);
+        // Between houses the hands and the coin in the vehicle are out for longer.
+        let longer = if kind.medium == Medium::Road { (sees.among)(speed) } else { 0.0 };
+        let slower = (k.hands + k.waiting) * speed * longer * (1.0 + sees.keeps);
         // Whoever cannot get what it takes is chosen only where nobody can.
         let far = if k.sure { 0.0 } else { NO_WAY };
         if c.carries_t > 0.0 {
@@ -147,6 +152,7 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
                 best.rate.tonne_km = tonne_km;
                 best.rate.tonne_m_up = tonne_km * c.climb.max(0.0) / 1000.0;
                 best.rate.tonne_load = load;
+                best.rate.tonne_among = slower / c.carries_t;
                 best.sure = k.sure;
                 best.km_day = (speed * c.hours_a_day.max(0.1)) as f32;
                 best.climb = c.climb.max(0.0) as f32;
@@ -164,6 +170,7 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
                 quickest = asks;
                 best.rate.person_km = person_km;
                 best.rate.hours_km = 1.0 / speed;
+                (best.rate.hours_among, best.rate.person_among) = (longer, if on_foot { 0.0 } else { slower / c.seats });
                 best.rate.weary = if on_foot { sees.weary } else { 1.0 };
                 // On foot one is already there.
                 best.rate.hours_load = if on_foot { 0.0 } else { sees.change_hours };
@@ -214,6 +221,7 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         time: cost::travel_hour(look, hour),
         weary: cost::weary(look.givens),
         change_hours: look.given(&CHANGE_HOURS),
+        among: &|kmh| cost::slower_among(look.givens, kmh),
     })
 }
 
@@ -236,6 +244,7 @@ pub(crate) fn first(look: &Look) -> Rates {
         time: cost::travel_hour(look, hour),
         weary: cost::weary(look.givens),
         change_hours: look.given(&CHANGE_HOURS),
+        among: &|kmh| cost::slower_among(look.givens, kmh),
     };
     let fares = fares(&sees, look.facts);
     rates(look, fares.iter().map(|f| f.rate).collect())
@@ -266,6 +275,7 @@ pub(crate) fn usual_carts(look: &Look) -> Takes {
         time: cost::travel_hour(look, hour),
         weary: cost::weary(look.givens),
         change_hours: look.given(&CHANGE_HOURS),
+        among: &|kmh| cost::slower_among(look.givens, kmh),
     };
     let kinds = look.facts.way_kinds.rows();
     let fares = fares(&sees, look.facts);
@@ -328,8 +338,11 @@ pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier]) -> Rates
                 mean.hours_km += w * r.hours_km;
                 mean.hours_load += w * r.hours_load;
                 mean.weary += w * r.weary.max(1.0);
+                mean.tonne_among += w * r.tonne_among;
+                mean.person_among += w * r.person_among;
+                mean.hours_among += w * r.hours_among;
             }
-            for part in [&mut mean.tonne_km, &mut mean.tonne_m_up, &mut mean.tonne_load, &mut mean.person_km, &mut mean.hours_km, &mut mean.hours_load, &mut mean.weary] {
+            for part in [&mut mean.tonne_km, &mut mean.tonne_m_up, &mut mean.tonne_load, &mut mean.person_km, &mut mean.hours_km, &mut mean.hours_load, &mut mean.weary, &mut mean.tonne_among, &mut mean.person_among, &mut mean.hours_among] {
                 *part /= whole.max(1e-9);
             }
             mean
@@ -379,7 +392,7 @@ fn rates(look: &Look, mut kinds: Vec<Rate>) -> Rates {
     if let Some(on_path) = path.and_then(|p| kinds.get(p.index()).copied()) {
         for (r, k) in kinds.iter_mut().zip(look.facts.way_kinds.rows()) {
             let walked = k.medium == Medium::Road && k.carriers.iter().any(|c| c.vehicle.is_none() && c.carries_t <= 0.0);
-            if walked && on_path.tonne_km < r.tonne_km { (r.tonne_km, r.tonne_m_up) = (on_path.tonne_km, on_path.tonne_m_up); }
+            if walked && on_path.tonne_km < r.tonne_km { (r.tonne_km, r.tonne_m_up, r.tonne_among) = (on_path.tonne_km, on_path.tonne_m_up, on_path.tonne_among); }
         }
     }
     let harder = look.given(&OPEN_HARDER);

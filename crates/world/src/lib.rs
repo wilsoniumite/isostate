@@ -284,6 +284,16 @@ impl World {
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }
 
     /// Every line that somebody in a town would think of today, and what speaks against it.
+    pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.parts.building.why_laid(link) }
+    /// Tonnes a year in and out at the gate of a works, and what a tonne costs it to the middle of its town
+    /// and by which links, by the best way there is today.
+    pub fn by_the_gate(&self, works: WorksId) -> Option<(f64, ways::Route)> {
+        let look = look!(self);
+        let w = self.board.works.get(works)?;
+        let gate = w.site.and_then(|s| self.land.sites.get(s))?.gate;
+        let middle = self.board.towns.get(w.town)?.middle;
+        Some((building::by_the_gate(&look, w)?[0], self.ways.route(&self.land, gate, middle, &self.board.rates, facts::Travels::Loose, &self.facts)?))
+    }
     pub fn thoughts_of_ways(&self, town: TownId) -> Vec<Thought> { self.parts.building.thoughts(&look!(self), town) }
 
     /// Everything, to be read back exactly as it was. The planet is kept by the game.

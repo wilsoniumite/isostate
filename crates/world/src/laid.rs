@@ -23,7 +23,14 @@ impl World {
         let mut news = std::mem::take(&mut self.before);
         // What was looked at last: the year, and what lay there.
         let mut seen = None;
+        let mut looked_at = 0;
         for _ in 0..ROUNDS {
+            // Where a road runs between houses a motor goes no faster than a cart.
+            for id in (looked_at..self.ways.links.len()).map(LinkId::new) {
+                let parts = building::among_houses(&look!(self), &self.ways.links[id]);
+                if !parts.is_empty() { let _ = self.ways.act(ways::WayAct::Among { link: id, parts }, self.day); }
+            }
+            looked_at = self.ways.links.len();
             // The houses go up tomorrow, when it can be seen whose they are. Whoever looks for a place for a
             // station goes by how far the town reached in his year.
             for (t, line) in opening.towns.iter().zip(self.board.towns.rows_mut()) {
@@ -37,7 +44,7 @@ impl World {
             // year. So before each choice the carriers have a look, and the board is written.
             let now = (since.year, self.lies_there());
             let looks = seen != Some(now) && !self.parts.building.is_laying();
-            let all = self.known_by(since.year);
+            let all = self.known_by(since.year, looks);
             let more = {
                 let look = look!(self);
                 if looks {
@@ -53,8 +60,8 @@ impl World {
             if !more { break; }
             // What goes there now goes by what lies there now.
             let passes = self.parts.trade.usual_passing(&look!(self), &opening.year, since.scale());
-            for (_, l) in self.ways.links.iter_mut() { (l.tonnes, l.people) = ([0.0; 2], [0.0; 2]); }
-            for (id, tonnes, people) in passes { if let Some(l) = self.ways.links.get_mut(id) { (l.tonnes, l.people) = (tonnes, people); } }
+            for (_, l) in self.ways.links.iter_mut() { l.carries([0.0; 2], [0.0; 2]); }
+            for (id, tonnes, people) in passes { if let Some(l) = self.ways.links.get_mut(id) { l.carries(tonnes, people); } }
         }
         let mut trays = std::mem::take(&mut self.carried);
         trays.push(Tray::new());
@@ -62,21 +69,46 @@ impl World {
         self.parts.building.settle_since(&look!(self), &since, &opening.towns, &mut trays[last]);
         self.quiet_evening(trays, since.year, &mut news);
         self.before = news;
+        self.overgrown();
+    }
+
+    /// A path along a dead line stays for as long as somebody goes there. The weather has had years to
+    /// close the others.
+    fn overgrown(&mut self) {
+        let first = Day::of(calendar::FIRST_YEAR, Month(0), 1);
+        let gone = |l: &ways::Link| {
+            let Some(k) = self.facts.way_kinds.get(l.kind).filter(|k| k.worn) else { return false };
+            let [tonnes, people] = l.a_day();
+            l.closed.is_none() && l.opened >= first && self.day.years_since(l.opened) > k.fades_years / 2.0 && tonnes + people * 0.1 < 0.05
+        };
+        let all: Vec<LinkId> = self.ways.links.iter().filter(|(_, l)| gone(l)).map(|l| l.0).collect();
+        for link in all { let _ = self.ways.act(ways::WayAct::Close { link }, self.day); }
     }
 
     /// Something that is another when a way was laid, bettered or closed.
-    fn lies_there(&self) -> [usize; 3] {
+    fn lies_there(&self) -> [usize; 4] {
         let links = &self.ways.links;
-        [links.len(), links.iter().filter(|(_, l)| l.closed.is_some()).count(), links.iter().map(|(_, l)| l.was.len()).sum()]
+        [links.len(), links.iter().filter(|(_, l)| l.closed.is_some()).count(), links.iter().map(|(_, l)| l.was.len()).sum(), links.iter().map(|(_, l)| (l.toll[0].0 as usize).wrapping_add((l.toll[1].0 as usize).wrapping_mul(7))).fold(0, usize::wrapping_add)]
     }
 
     /// Leaves on the board only what each town had heard of by the end of a year, and gives back the whole:
     /// whoever thought of a railway in 1840 did not reckon with lorries.
-    fn known_by(&mut self, year: i32) -> Cross<TownId, IdeaId, board::Known> {
+    ///
+    /// When the carriers look, what goes on a way is older than that. A line is laid as soon as somebody knows
+    /// how, and has its engines with it. But between the first motor and the day on which one goes on every
+    /// road lies half a lifetime, and for so long the trains are full.
+    fn known_by(&mut self, year: i32, carriers: bool) -> Cross<TownId, IdeaId, board::Known> {
         let all = self.board.known.clone();
         let next = Day::of(year + 1, Month(0), 1);
+        let everywhere = Day::of(year + 1 - self.givens.get(&knowing::GOES_EVERYWHERE).round() as i32, Month(0), 1);
+        let mut late = vec![false; self.facts.ideas.len()];
+        if carriers {
+            let kinds = self.facts.way_kinds.rows();
+            for i in kinds.iter().flat_map(|k| &k.carriers).flat_map(|c| &c.knows) { late[i.index()] = true; }
+            for i in kinds.iter().flat_map(|k| &k.knows) { late[i.index()] = false; }
+        }
         for t in (0..all.rows()).map(TownId::new) {
-            for k in self.board.known.row_mut(t) { if k.since >= next { *k = board::Known::default(); } }
+            for (k, late) in self.board.known.row_mut(t).iter_mut().zip(&late) { if k.since >= if *late { everywhere } else { next } { *k = board::Known::default(); } }
         }
         all
     }
@@ -88,6 +120,7 @@ impl World {
         let links = self.ways.links.len();
         let sites = self.land.sites.len();
         let was: Vec<usize> = self.ways.links.iter().map(|(_, l)| l.was.len()).collect();
+        let stood: Vec<bool> = self.ways.links.iter().map(|(_, l)| l.closed.is_none()).collect();
         let mut tomorrow = Vec::new();
         take_calls(&mut trays, &mut tomorrow);
         let day = Day::of(year, Month(0), 1) + Chance::new(self.seed).why("the day on which a way was opened").nth(links as i64).below(calendar::DAYS_IN_YEAR as u64) as i32;
@@ -96,9 +129,14 @@ impl World {
         trays.iter_mut().for_each(|t| told(t, news));
         let mut done = Done { calls: std::mem::take(&mut self.calls), ..Done::default() };
         self.carry_out(&mut trays, &mut done);
+        let closes = self.ways.links.iter().enumerate().any(|(n, (_, l))| l.closed == Some(self.day) && l.became.is_none() && stood.get(n).is_some_and(|s| *s));
         for (n, (_, l)) in self.ways.links.iter_mut().enumerate() {
             let worn = self.facts.way_kinds.get(l.kind).is_some_and(|k| k.worn);
-            if n >= links && l.opened == self.day { l.opened = if worn { Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1 } else { day }; }
+            // Carts have worn the roads of old, and feet the path along a line that was given up.
+            let of_old = worn && !closes;
+            if n >= links && l.opened == self.day { l.opened = if of_old { Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1 } else { day }; }
+            // One that was cut in two and closed on the same evening as well.
+            if l.closed == Some(self.day) && stood.get(n).is_none_or(|s| *s) { l.closed = Some(day); }
             if l.was.len() > was.get(n).copied().unwrap_or(0) && let Some(last) = l.was.last_mut() && last.0 == self.day { last.0 = day; }
         }
         for (_, s) in self.land.sites.iter_mut().skip(sites) { if s.since == self.day && matches!(s.what, SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir | SiteUse::Way(_)) { s.since = day; } }

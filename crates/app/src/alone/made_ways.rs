@@ -47,7 +47,8 @@ that somebody there would think of, with the sum and what speaks against it.
   --between A,B       the two towns (default: two large ones at a middling distance)
   --camera \"NAME WORDS\"   a picture of the last day, or with --yearly of the end of every year: a
                       name and the words of `view` from --at to --pace. Can be given several times.
-                      \"--at way\" looks at the longest way that somebody laid
+                      \"--at way\" looks at the longest way that somebody laid, \"--at way:canal\" at
+                      the longest of that kind and \"--at end:airway\" at where that begins
   --out FOLDER        where the pictures go (default: here)
   --stall GOOD,TOWN   what this good did at its stall there every week it met
   --draw KIND,A,B     on the last day: the line that the player would be shown between two towns, with
@@ -148,19 +149,25 @@ fn run(args: &mut Args) -> Result<(), String> {
 /// What goes from town to town, what it costs, and by what it goes.
 fn loads(world: &World, setup: &Setup) {
     let board = world.board();
-    println!("\nWhat went from town to town in the last month, and what a tonne costs on the way with its tolls");
-    println!("{:<16}{:<16}{:>12}{:>9}{:>8}  by", "from", "to", "t a month", "pounds", "km");
+    println!("\nWhat went from town to town in the last month, and what a tonne costs on the way with its tolls; and who went, and what that costs him with his hours");
+    println!("{:<16}{:<16}{:>12}{:>9}{:>8}  {:<58}{:>10}{:>9}  by", "from", "to", "t a month", "pounds", "km", "by", "people", "pounds");
     for (a, from) in board.towns_alive() {
         for (b, to) in board.towns_alive().filter(|t| t.0 != a) {
             let Some(route) = board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
             let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum::<f64>().max(0.0);
-            let mut by: Vec<(WayKindId, f64)> = Vec::new();
-            for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
-                match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
-            }
-            by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-            let by: Vec<String> = by.iter().take(3).map(|(k, m)| format!("{} {:.0} km", setup.facts.way_kinds[*k].name, m / 1000.0)).collect();
-            println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {}", from.name, to.name, route.tonne, route.km, if by.is_empty() { "open ground".to_string() } else { by.join(", ") });
+            let by = |route: &ways::Route| {
+                let mut by: Vec<(WayKindId, f64)> = Vec::new();
+                for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
+                    match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
+                }
+                by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                let by: Vec<String> = by.iter().take(3).map(|(k, m)| format!("{} {:.0} km", setup.facts.way_kinds[*k].name, m / 1000.0)).collect();
+                if by.is_empty() { "open ground".to_string() } else { by.join(", ") }
+            };
+            // Those who set out from the one for the other. They come home by the same way.
+            let people: f32 = board.travels.iter().filter(|t| t.from == a && t.to == b).map(|t| t.a_month).sum();
+            let goes = board.routes.get(a).and_then(|r| r.people.get(b)).and_then(Option::as_ref);
+            println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {:<58}{people:>10.1}{:>9.3}  {}", from.name, to.name, route.tonne, route.km, by(route), goes.map_or(0.0, |r| r.tonne), goes.map_or(String::new(), by));
         }
     }
 }
@@ -211,10 +218,22 @@ fn pictures(world: &World, cameras: &[String], out: &std::path::Path) -> Result<
     let sight = std::sync::Arc::new(super::run::sight(world));
     let mut painter = draw::Painter::without_window(super::planet::fine()).map_err(|e| e.0)?;
     let mut stage = scene::Stage::usual();
-    // The way that is looked at when none is named: the longest there is.
-    let longest = made(world).filter(|(_, l)| l.closed.is_none()).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).and_then(|(_, l)| l.line.at(l.length_m / 2.0)).map(|s| s.0.km());
+    // The way that is looked at: the longest there is, of the kind that is named.
+    let longest = |kind: Option<&str>, middle: bool| {
+        let is = |l: &ways::Link| kind.is_none_or(|k| world.facts().way_kinds[l.kind].name == k);
+        let (_, l) = made(world).filter(|(_, l)| l.closed.is_none() && is(l)).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m))?;
+        l.line.at(if middle { l.length_m / 2.0 } else { 0.0 }).map(|s| s.0.km())
+    };
     for line in cameras {
-        let line = match longest { Some((x, y)) => line.replace("--at way", &format!("--at {x},{y}")), None => line.replace("--at way", "") };
+        let line: String = line
+            .split(' ')
+            .map(|word| {
+                let (what, kind) = word.split_once(':').map_or((word, None), |(w, k)| (w, Some(k)));
+                if !matches!((what, kind), ("way", _) | ("end", Some(_))) { return word.to_string(); }
+                longest(kind, what == "way").map_or("0,0".to_string(), |(x, y)| format!("{x},{y}"))
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
         let camera = super::view::of_line(&line)?;
         let file = out.join(format!("{}-{}.png", camera.name, world.today().year()));
         super::planet::save(&file, &super::view::photograph(&mut painter, &mut stage, &record::Record::default(), &sight, &camera, [1600, 900])?)?;
@@ -311,7 +330,7 @@ const COIN_STATE: f64 = 100_000.0;
 fn needed(facts: &Catalogue, kind: WayKindId) -> Vec<IdeaId> {
     let k = &facts.way_kinds[kind];
     let mut all: Vec<IdeaId> = k.knows.clone();
-    let builds = k.metre.iter().map(|m| m.0).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten());
+    let builds = k.metre.iter().map(|m| m.0).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry, k.rope].into_iter().flatten());
     let stops = facts.builds.iter().filter(|(_, b)| k.medium == Medium::Rail && b.kind == facts::BuildKind::WayPiece && b.knows == k.knows).map(|b| b.0);
     for b in builds.chain(stops) { all.extend(&facts.builds[b].knows); }
     let year = |i: &IdeaId| facts.ideas[*i].year;
@@ -485,20 +504,21 @@ fn given_up(world: &World, names: &Plain, id: ProjectId) -> String {
 /// Every way that was made and not worn.
 pub(crate) fn made<'a>(world: &'a World) -> impl Iterator<Item = (LinkId, &'a ways::Link)> + 'a {
     let kinds = &world.facts().way_kinds;
-    world.ways().links.iter().filter(move |(id, l)| !world.ways().is_natural(*id) && kinds.get(l.kind).is_some_and(|k| !k.worn))
+    world.ways().links.iter().filter(move |(id, l)| kinds.get(l.kind).is_some_and(|k| k.medium == facts::Medium::Air || !world.ways().is_natural(*id) && !k.worn))
 }
 
 /// The whole net, by kind: links and kilometres, and how many links are of each length.
 fn lie(world: &World, setup: &Setup) {
     const UP_TO: [f64; 6] = [50.0, 200.0, 1000.0, 5000.0, 20_000.0, f64::INFINITY];
-    let mut by: BTreeMap<WayKindId, (usize, f64, [usize; 6])> = BTreeMap::new();
+    let mut by: BTreeMap<WayKindId, (usize, f64, [usize; 6], f64)> = BTreeMap::new();
     for (_, l) in world.ways().links.iter().filter(|(_, l)| l.closed.is_none()) {
         let row = by.entry(l.kind).or_default();
         (row.0, row.1) = (row.0 + 1, row.1 + l.length_m / 1000.0);
         row.2[UP_TO.iter().position(|m| l.length_m <= *m).unwrap_or(5)] += 1;
+        row.3 += l.among_km();
     }
-    println!("\nEvery way that lies there on {}, by length: up to 50 m, 200 m, 1 km, 5 km, 20 km, and longer", written(world.today()));
-    for (kind, (many, km, lengths)) in by { println!("  {:<16} {many:>6} links {km:>8.0} km   {lengths:?}", setup.facts.way_kinds[kind].name); }
+    println!("\nEvery way that lies there on {}, by length: up to 50 m, 200 m, 1 km, 5 km, 20 km, and longer; and how much of it runs between houses", written(world.today()));
+    for (kind, (many, km, lengths, among)) in by { println!("  {:<16} {many:>6} links {km:>8.0} km   {lengths:?} {among:>6.1} km", setup.facts.way_kinds[kind].name); }
 }
 
 fn standing(world: &World, setup: &Setup) {
@@ -512,13 +532,27 @@ fn standing(world: &World, setup: &Setup) {
                 let by_road = |l: &LinkId| { let l = &world.ways().links[*l]; l.closed.is_none() && world.facts().way_kinds[l.kind].medium == Medium::Road };
                 let stops = matches!(other, ways::NodeWhat::Station(_) | ways::NodeWhat::Quay(_));
                 let alone = if stops && !world.ways().nodes[n].links.iter().any(by_road) { ", to which no road leads" } else { "" };
-                format!("{other:?}{alone}").to_lowercase()
+                // Whose yard it runs into, what goes in and out there, and whether that goes by this line.
+                let yard = match other {
+                    ways::NodeWhat::Gate(site) => world.board().works.iter().find(|(_, w)| w.site == Some(site)).map(|(w, line)| match world.by_the_gate(w) {
+                        Some((t, r)) => format!(" of W{} {} ({:.1} t a day{})", w.0, line.name, t / 365.0, if r.links.iter().any(|x| x.0 == id) { ", by it" } else { ", by another way" }),
+                        None => format!(" of W{} {} (at rest)", w.0, line.name),
+                    }),
+                    _ => None,
+                };
+                format!("{}{alone}{}", format!("{other:?}").to_lowercase(), yard.unwrap_or_default())
             }
         };
         let per_day = |x: [f32; 2]| x[0] + x[1];
         let closed = l.closed.map(|d| format!(", closed {}{}", written(d), l.became.map_or(String::new(), |b| format!(" and became L{}", b.0)))).unwrap_or_default();
+        // What is more than a line from town to town says so, and where it is.
+        let names = Plain { board: Some(world.board()), ..setup.names() };
+        let at = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |s| s.0.km());
+        let why = world.why_laid(id).map(|w| if w.word == Word::new("building.line.between") { format!("; at {:.2},{:.2}", at.0, at.1) } else { format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
+        let ropes: Vec<String> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Rope).map(|p| { let at = l.line.at((p.from_m + p.to_m) as f64 / 2.0).map_or((0.0, 0.0), |s| s.0.km()); format!("; a rope of {:.0} m, {:.0} m up, at {:.2},{:.2}", p.to_m - p.from_m, p.high_m, at.0, at.1) }).collect();
+        let why = format!("{}{why}", ropes.concat());
         println!(
-            "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}",
+            "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}{why}",
             written(world.today()), id.0, l.length_m / 1000.0, end(l.ends[0]), end(l.ends[1]), super::follow::called(world, setup, l.owner), written(l.opened),
             per_day(l.tonnes), per_day(l.people), l.toll[0].to_f64(), l.toll[1].to_f64(), l.sound, l.lanes, world.ways().full(id, &setup.facts)
         );
@@ -540,7 +574,7 @@ fn thoughts(world: &World, setup: &Setup, why: Option<&str>) -> Result<(), Strin
         all.sort_by(|a, b| (b.brings / b.cost.max(1.0)).total_cmp(&(a.brings / a.cost.max(1.0))));
         if only.is_none() { all.truncate(2); }
         for t in &all {
-            let to = t.works.map_or_else(|| board.towns[t.towns[1]].name.clone(), |w| format!("W{} {}", w.0, board.works[w].name));
+            let to = t.works.map_or_else(|| if t.towns[0] == t.towns[1] { "round it".to_string() } else { board.towns[t.towns[1]].name.clone() }, |w| format!("W{} {}", w.0, board.works[w].name));
             let n = |x: f64| if x.is_finite() { figures::short(Some(x as f32)) } else { "-".to_string() };
             println!(
                 "{:<14} {:<14} {:<16} {:>6.1} {:>9} {:>9} {:>8} {:>8} {:>7} {:>7} {:>10} {:>11} {:>11}  {:?}{}",

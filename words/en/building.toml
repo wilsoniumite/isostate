@@ -9,6 +9,7 @@
 "building.line.to_works" = "{0} from {1} to {2}, which sends and takes {3} a year; tolls should bring {4} a year"
 "building.line.lane" = "{0} and {1} have no good road between them. One would save {2} a year in carting"
 "building.line.bridge" = "A bridge for the {0}, where {1} travellers a day and {2} of goods a year wait at the water"
+"building.line.round" = "A {0} round {1}, where {2} and {3} travellers a day only pass through"
 "building.line.better" = "A {0} here would save {1} a year"
 "building.line.wider" = "The {0} is full. Another beside it would save {1} a year"
 "building.quay.saves" = "{0} a year come over the open bank. A quay would save {1} a year in loading"

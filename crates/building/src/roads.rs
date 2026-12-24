@@ -90,6 +90,8 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
     for (i, c) in kind.carriers.iter().enumerate() {
         if !prices::knows(look, town, &c.knows) || !cost::may_spare(look, town, &c.spares) { continue; }
         let Some(km) = a_km(look, town, c) else { continue };
+        let longer = if kind.medium == Medium::Road { cost::slower_among(look.givens, c.km_an_hour) } else { 0.0 };
+        let slower = c.crew.iter().map(|(t, n)| n * prices::wage(look, town, *t)).sum::<f64>() * longer;
         if c.carries_t > 0.0 {
             let tonne = km / c.carries_t;
             if best.tonne_km <= 0.0 || tonne < best.tonne_km {
@@ -97,13 +99,14 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
                 best.tonne_km = tonne;
                 best.tonne_m_up = tonne / 1000.0 * c.climb;
                 best.tonne_load = c.load_hours_t * labour;
+                best.tonne_among = slower / c.carries_t;
                 best.hours_load = c.load_hours_t / c.carries_t.max(1.0);
             }
         }
         if c.seats > 0.0 {
             let hour = cost::travel_hour(look, labour);
             let on_foot = c.vehicle.is_none();
-            let new = Rate { person_km: km / c.seats, hours_km: 1.0 / c.km_an_hour.max(0.5), weary: if on_foot { cost::weary(look.givens) } else { 1.0 }, ..best };
+            let new = Rate { person_km: km / c.seats, hours_km: 1.0 / c.km_an_hour.max(0.5), weary: if on_foot { cost::weary(look.givens) } else { 1.0 }, hours_among: longer, person_among: slower / c.seats, ..best };
             if best.hours_km <= 0.0 || new.person(hour) < best.person(hour) {
                 best = new;
             }

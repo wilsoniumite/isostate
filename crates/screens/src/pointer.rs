@@ -500,6 +500,7 @@ impl State {
                         let (colour, dash) = match piece.what {
                             ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct | ways::PieceWhat::Ferry => (inks::light(), 0.0),
                             ways::PieceWhat::Tunnel => (inks::brown(), 5.0),
+                            ways::PieceWhat::Rope => (inks::light(), 5.0),
                             _ => continue,
                         };
                         let (from, to) = (f64::from(piece.from_m), f64::from(piece.to_m));
