@@ -58,6 +58,8 @@ pub struct Outlet {
     /// and what was lacking, at the old cost before a shortage drove the price up.
     pub wants: f64,
     pub at: f64,
+    /// Where nobody sells it there are no more buyers at any price than have asked.
+    pub all: f64,
     /// Works there, and those on the way: pounds a run costs them for a measure, and
     /// measures a month they could make.
     pub makers: Vec<(f64, f64)>,
@@ -71,7 +73,7 @@ impl Outlet {
     /// Measures a month that would be bought if one cost so much there.
     fn wanted(&self, there: f64, bends: f64) -> f64 {
         let now = if self.wants > 0.0 { self.wants * maths::pow(there / self.at.max(1e-9), -bends) } else { 0.0 };
-        now + self.wishes.iter().map(|c| c.at(there)).sum::<f64>()
+        now.min(self.all) + self.wishes.iter().map(|c| c.at(there)).sum::<f64>()
     }
 }
 
@@ -214,11 +216,12 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
         // What is paid these weeks, and not at the last stall of the last market: a mill stands for
         // thirty years.
         let going = market::Seen { last: line.going.or(line.price), ..line.seen() };
-        let asked = match mind.expects(&going, None).map(Price::to_f64).filter(|p| *p > 0.0) {
-            Some(p) if line.price.is_some() => p,
-            // Nobody sells it, but somebody stood there and asked for it.
-            _ if lacking > 0.0 => line.turned_away.map_or(0.0, Price::to_f64),
-            _ => 0.0,
+        let (asked, part) = match mind.expects(&going, None).map(Price::to_f64).filter(|p| *p > 0.0) {
+            Some(p) if line.price.is_some() => (p, 1.0),
+            // Nobody sells it, but somebody stood there and asked for it. Not all of them would give what the
+            // keenest offered.
+            _ if lacking > 0.0 && line.turned_away.is_some() => line.would_pay(cost::to_have(look, *town, good)).unwrap_or_default(),
+            _ => (0.0, 1.0),
         };
         let mut wishes: Vec<Curve> = Vec::new();
         // Where it is on the shelf nobody has to guess.
@@ -245,8 +248,9 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
         let made: f64 = made_there(all, look, *town, good);
         let from_home = if n == 0 { 0.0 } else { sent(look, good, home, *town) };
         let used = (line.sold - line.went).to_f64().max(0.0);
-        coin += at * (used + lacking);
-        out.outlets.push(Outlet { town: *town, price, way, wants: used + lacking, at, makers, others: (used - made - from_home).max(0.0), wishes });
+        coin += at * (used + lacking * part);
+        let all = if line.price.is_some() { f64::INFINITY } else { used + lacking };
+        out.outlets.push(Outlet { town: *town, price, way, wants: used + lacking * part, at, all, makers, others: (used - made - from_home).max(0.0), wishes });
     }
     if new_coin > 0.0 { out.waits = look.given(&FILLS) * 12.0 / 2.0 * new_coin / (new_coin + coin); }
     out.for_the_sake = sakes.into_iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|s| (s.0, s.2));
@@ -636,7 +640,7 @@ fn takes_work(look: &Look, towns: &[TownId], good: GoodId) -> Option<Buyers> {
         let price = lines().map(|m| m.many as f64 * m.pounds as f64).sum::<f64>() / many;
         let way = if n == 0 { 0.0 } else { let Some(way) = cost::carriage(look, towns[0], *t, good) else { continue }; way };
         let month = lines().map(|m| a_year_of(look, *t, m)).sum::<f64>() / 12.0 + lacking(look, &good_line(look, *t, good), good);
-        if price > way && month > 0.0 { out.outlets.push(Outlet { town: *t, price, way, wants: month, at: price, makers: Vec::new(), others: 0.0, wishes: Vec::new() }); }
+        if price > way && month > 0.0 { out.outlets.push(Outlet { town: *t, price, way, wants: month, at: price, all: f64::INFINITY, makers: Vec::new(), others: 0.0, wishes: Vec::new() }); }
     }
     (!out.outlets.is_empty()).then_some(out)
 }
@@ -644,7 +648,7 @@ fn takes_work(look: &Look, towns: &[TownId], good: GoodId) -> Option<Buyers> {
 /// Buyers by a guess of one's own: so many measures a month at a price.
 pub fn new_buyers(look: &Look, town: TownId, price: f64, month: f64) -> Buyers {
     Buyers {
-        outlets: vec![Outlet { town, price, way: 0.0, wants: month, at: price, makers: Vec::new(), others: 0.0, wishes: Vec::new() }],
+        outlets: vec![Outlet { town, price, way: 0.0, wants: month, at: price, all: f64::INFINITY, makers: Vec::new(), others: 0.0, wishes: Vec::new() }],
         bends: look.given(&BENDS),
         others_bend: look.given(&OTHERS_BEND),
         ..Buyers::default()
