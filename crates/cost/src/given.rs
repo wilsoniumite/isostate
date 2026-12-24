@@ -330,4 +330,18 @@ base::givens! { pub GIVENS:
     LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
     /// How much longer a line is than the straight way.
     WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
+
+    // Whose the houses of the first day are
+    /// Of the houses of the first day in its streets and lanes, those in which the owner lives himself, by what
+    /// he lives from: work on the land for hire; work in a shop; a desk; a business; savings.
+    OWN_LAND = 0.12, "share", Chosen, "from memory: Gregory King counted some 180,000 families of freeholders among 1.36 million in 1688, most of them farmers; of cottagers some had their house free or by copy, or had put it up on the waste overnight";
+    OWN_SHOP = 0.15, "share", Chosen, "the same, for smiths and weavers";
+    OWN_DESK = 0.25, "share", Chosen, "a guess";
+    OWN_BUSINESS = 0.5, "share", Chosen, "a guess: a master lives over his shop, and half of them bought or built it";
+    OWN_OLD = 0.25, "share", Chosen, "a guess: who has savings has mostly put some of them into his roof";
+    /// Of the price of a house, what has to be paid on the day where nobody lends more.
+    ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
 }
+
+/// Some of every kind of people move about, and rent however easily a house is had.
+pub const MOST_OWN: f64 = 0.8;

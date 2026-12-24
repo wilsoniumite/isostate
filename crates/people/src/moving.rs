@@ -151,7 +151,12 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
         let friends = maths::sqrt(kin(town, id) / ctx.given(&KIN_ENOUGH)).min(1.0);
         let known = ctx.given(&STRANGER) + (1.0 - ctx.given(&STRANGER)) * friends;
         let lodged = ctx.given(&NO_ROOMS);
-        let rooms = lodged + (1.0 - lodged) * maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), face.empty);
+        // Whoever goes for ground of his own can put a house on it, if there is time before the frost.
+        let builds = (g.kind.lives == LivesOn::Land && face.builds) as u8 as f64;
+        let empty = maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), face.empty);
+        let rooms = lodged + (1.0 - lodged) * empty.max(builds);
+        // Whoever has no roof here thinks of a place where rooms are to be had, and most of all when it freezes.
+        let gain = gain + g.roofs.out as f64 / g.heads().max(1) as f64 * empty * ctx.given(&A_ROOF_DRAWS);
         let pull = gain * known * rooms * well(ctx, face);
         if gain > 0.0 && best.is_none_or(|b| pull > b.1) {
             best = Some((id, pull));
@@ -209,6 +214,8 @@ fn home_again(ctx: &Ctx, town: &Town, g: &mut Group, rooted: f64, years: f64, ou
     // Of all who would go to one of these towns, as many as it is well spoken of.
     let well = draws.iter().sum::<f64>() / came;
     let a_year = ctx.given(&TURNS_BACK) * from_there * well * (1.0 + idle) * rooted * years;
+    // Whoever came out to clear ground and has no house on it by the first frost goes back for the winter.
+    let a_year = a_year + ctx.given(&WINTERS_AT_HOME) * crate::roofs::winter_finds(ctx, town, g) * from_there * well * years;
     go(ctx, g, town.roots[i].0, |_| a_year / (1.0 + a_year), PassWhy::WentHome, "goes home", out);
 }
 

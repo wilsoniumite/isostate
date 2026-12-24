@@ -275,8 +275,10 @@ pub(crate) struct Face {
     pub room: f64,
     /// Pounds for a unit of each want, as people here buy it. Nought where it cannot be had.
     pub more: Vec<f64>,
-    /// Rooms standing empty, beside all there are.
+    /// Rooms standing empty, beside all there are; and whether whoever comes for ground could put up a house
+    /// before the frost.
     pub empty: f64,
+    pub builds: bool,
     pub hungry: f64,
     pub life: f64,
     pub fever: f64,
@@ -295,12 +297,12 @@ const TURNS: usize = board::TURNS;
 
 /// What somebody died of, in the order of [`board::DIES_OF`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Cause { Small, Sickness, Age, Thin, Hunger, Cold, Crowd, Water, Smoke, Fever, Childbed, Work, Tobacco }
+pub(crate) enum Cause { Small, Sickness, Age, Thin, Hunger, Cold, Crowd, Water, Smoke, Fever, Childbed, Work, Tobacco, NoRoof }
 
 impl Cause {
     pub const ALL: usize = board::DIES_OF.len();
     pub const EACH: [Cause; Cause::ALL] = [
-        Cause::Small, Cause::Sickness, Cause::Age, Cause::Thin, Cause::Hunger, Cause::Cold, Cause::Crowd, Cause::Water, Cause::Smoke, Cause::Fever, Cause::Childbed, Cause::Work, Cause::Tobacco,
+        Cause::Small, Cause::Sickness, Cause::Age, Cause::Thin, Cause::Hunger, Cause::Cold, Cause::Crowd, Cause::Water, Cause::Smoke, Cause::Fever, Cause::Childbed, Cause::Work, Cause::Tobacco, Cause::NoRoof,
     ];
 }
 
@@ -362,6 +364,8 @@ pub(crate) struct Town {
     pub gone: bool,
     pub groups: Vec<Group>,
     pub shelf: Shelf,
+    /// Houses on its farms, and who has none ([`crate::roofs`]).
+    pub farms: crate::roofs::Farms,
     pub warmth: [f32; 12],
     pub times: Times,
     /// The year of work as people here keep it, before the law.
@@ -474,6 +478,7 @@ impl Town {
     /// A town before anybody has moved in.
     pub fn plain(ctx: &Ctx, id: TownId, key: Key, warmth: [f32; 12]) -> Town {
         Town {
+            farms: Default::default(),
             id,
             key,
             gone: false,
@@ -563,6 +568,7 @@ impl Town {
         // The groups are taken out for the day, so that each can be changed while the rest
         // of the town is looked at.
         let mut groups = std::mem::take(&mut self.groups);
+        crate::roofs::day(ctx, self, &mut groups, &mut out);
         if !board.floods.is_empty() { using::wet_larders(ctx, self.id, &groups, &mut out.tray); }
         if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
             self.own_day(ctx, &groups, &mut out);
@@ -578,6 +584,7 @@ impl Town {
         buying::goods(ctx, self, &groups, &mut out.tray);
         crate::journeys::buy(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
+        crate::roofs::buys_for_it(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         crate::patrons::hire(ctx, self, &mut groups, &mut out.tray);
@@ -585,6 +592,7 @@ impl Town {
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
         lends::offer(ctx, self, &groups, &mut out.tray);
+        crate::roofs::borrow_on_them(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
     }
@@ -612,13 +620,15 @@ impl Town {
         purse::promises(ctx, g, &mut out.tray);
         crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
+        // Whose roof is over whom comes before everything that is done in a week: who has none builds.
+        rooms::week(ctx, g, &mut out.tray);
+        crate::roofs::week(ctx, self, g, &mut out.tray);
         using::week(ctx, self, g, &mut out.tray);
         own::week(ctx, self, g, &mut out.tray);
         working::week(ctx, self, g, &mut out.tray);
         crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
         making::week(ctx, self, g, &mut out.tray);
-        rooms::week(ctx, g, &mut out.tray);
         // Not before its first coin is there: it would take itself for poor.
         let there = g.coin_comes.is_none_or(|day| ctx.day > day);
         if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {
@@ -631,7 +641,7 @@ impl Town {
         }
         // Whoever goes hungry does not wait half a year to look for bread, nor a year to think of
         // something else.
-        let soon = if g.hungry_months > 0.5 { 0.2 } else { 1.0 };
+        let soon = if g.hungry_months > 0.5 || g.roofed() < 0.7 { 0.2 } else { 1.0 };
         if ctx.due(g.key, g.looked_round, ctx.given(&LOOKS_ROUND_DAYS) * soon, "look round") {
             crate::moving::look_round(ctx, self, g, out);
         }
@@ -785,6 +795,11 @@ impl Town {
         let [born, died, came, left, from_sea, to_sea] = std::array::from_fn(|n| month[n]);
         let year = self.counted.in_a_year(ctx.day);
         let homes = couples::told(ctx, self, groups);
+        // Of those who have rooms, the part of them that is of one kind, by heads.
+        let beside = |of: fn(&Group) -> f32| {
+            let all: f32 = groups.iter().map(|g| g.heads() as f32 - g.roofs.out).sum();
+            groups.iter().filter(|g| g.rooms > 0.0).map(|g| (g.heads() as f32 - g.roofs.out) * (of(g) / g.rooms).min(1.0)).sum::<f32>() / all.max(1.0)
+        };
         self.line = LivingLine {
             year: self.custom,
             works: cost::year(&ctx.look, self.id),
@@ -802,6 +817,9 @@ impl Town {
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
             hungry,
+            roofless: groups.iter().map(|g| g.roofs.out).sum::<f32>().round() as u32,
+            own_roof: beside(|g| g.roofs.rooms()),
+            on_farms: beside(|g| g.roofs.farm[0]),
             schooled: if grown > 0.0 { (schooled / grown) as f32 } else { 0.0 },
             students,
             away,
@@ -832,6 +850,7 @@ impl Town {
             bare: (self.shelf.bare - least_room).max(0.0),
             room,
             more: self.shelf.aisles.iter().map(|a| a.more).collect(),
+            builds: crate::roofs::by_hand(ctx, self),
             empty: if town.rooms > 0 { town.rooms_empty as f64 / town.rooms as f64 } else { 0.0 },
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,

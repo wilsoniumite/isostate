@@ -185,6 +185,25 @@ base::givens! { pub GIVENS:
     /// Years after which a house counts as old before the law.
     OLD_YEARS = 100.0, "years", Chosen, "what most countries protect is older than living memory";
 
+    // Houses on the farms, and those that people put up by themselves
+    /// Hours to fell a tonne of wood, trim it and drag it some hundred metres.
+    WINS_WOOD = 14.0, "h/t", Unchecked, "from memory: a man with an axe fells and cuts some three tonnes of green wood in four days, and an ox or his sons drag it";
+    /// Hours to dig a tonne of clay or turf, or to gather one of loose stones, and to bring it to the wall.
+    WINS_EARTH = 5.0, "h/t", Unchecked, "from memory: a man digs and barrows some two tonnes of clay a day over a short way; stones off a field are no quicker";
+    /// Rock that comes out in pieces to lay a wall of: hours to dig a cubic metre.
+    HARD_ROCK = 4.0, "h/m3", Chosen, "facts/nature/rocks.toml: what is softer than sandstone crumbles";
+    /// Ground through which water runs quicker than this holds no wall together.
+    EARTH_BINDS = 0.35, "share", Chosen, "facts/nature/rocks.toml, `leaks`: loess and till stand, sand and gravel do not";
+    /// Wood on a piece of ground from which some cabins can be built.
+    TREES_FOR_CABINS = 100.0, "m3", Chosen, "a guess: some ten cabins of eight tonnes";
+    /// Of the farmhouses of an old country, the part that are large ones with six rooms or more. The others are
+    /// cottages by a holding.
+    LARGE_FARMHOUSES = 0.25, "share", Chosen, "so many that there are four rooms to a farmer's household of five, which is from memory";
+    /// The oldest farmhouses that stand on the first day.
+    FARMHOUSE_YEARS = 160.0, "years", Unchecked, "from memory: most of rural England was built anew between 1570 and 1700";
+    /// Of the houses that are let or stand empty, those that their landlord would sell in some quarter of a year.
+    SELLS_A_QUARTER = 0.05, "share", Chosen, "a guess: a house changes hands once in some ten to twenty years, when somebody dies or needs the coin";
+
     // Streets
     /// The shortest street anybody lays out.
     STREET_LEAST_M = 55.0, "m", Chosen, "four or five houses on each side past the corner";

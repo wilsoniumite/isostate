@@ -15,6 +15,7 @@ mod figures;
 mod follow;
 mod founding;
 mod gaps;
+mod roofs;
 mod harvests;
 mod hears;
 mod landscapes;
@@ -68,6 +69,7 @@ static COMMANDS: &[Command] = &[
     follow::FOLLOW,
     founding::FOUNDING,
     gaps::GAPS,
+    roofs::ROOFS,
     harvests::HARVESTS,
     hears::HEARS,
     same::SAME,

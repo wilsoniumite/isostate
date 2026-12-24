@@ -96,6 +96,43 @@ base::givens! { pub GIVENS:
     LEASES_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, a town would look for rooms in one month of every second year";
     /// Days before an agreement runs out that a family looks for the next.
     LOOKS_AHEAD_DAYS = 30.0, "days", Chosen, "a month's notice";
+    /// People who can lie down in one room, and no more.
+    LIE_IN_A_ROOM = 8.0, "heads", Unchecked, "from memory: seven and eight to a room were counted in the worst closes of Glasgow and Edinburgh in 1861 and in the one-room cabins of Ireland in 1841, seldom more";
+    /// Up to so many to a room, others are taken in.
+    TAKES_IN = 4.0, "heads", Chosen, "a guess: a family of five in a room and a half finds a corner for a cousin and not for a household";
+    /// Weeks within which a family without a house means to have one.
+    RAISES_WEEKS = 4.0, "weeks", Unchecked, "from memory: a first cabin stood three to six weeks after the first tree was felled";
+    /// Of the hours that they could give to anything, those that go to it while they have no roof.
+    ROOF_FIRST = 0.6, "share", Chosen, "a guess: the rest goes to what has to be sown and to the pot";
+    /// Hours a year with which people keep up a house that they put up themselves, where nobody says it better.
+    KEEPS_UP = 30.0, "hours", Unchecked, "from memory: some days of thatching and daubing before the winter";
+    /// What a house of one's own is worth beyond the sum: nobody can put its people out in a bad year, nor tell
+    /// them what to plant behind it. As a share of the rent.
+    OWN_MASTER = 0.15, "share", Chosen, "a guess: rents were behind in one year of six or so, and whoever is put out loses about the rent of a year";
+    /// What people would give for a room with boards, a pane and a chimney beside one of logs or clay with a hole
+    /// for the smoke, as a part of the rent of the first.
+    CABINS_ARE_WORSE = 0.4, "share", Chosen, "a guess: whoever could left the cabin within ten to twenty years";
+    /// Years of bare living for which somebody in need borrows on his house.
+    BORROWS_YEARS = 0.5, "years", Chosen, "a guess: until the next harvest";
+    /// Months without a payment after which whoever lent on a house has it.
+    HOUSE_WAITED_FOR = 12.0, "months", Chosen, "from memory: the day in the deed was half a year off, and the court gave the debtor another half year; then the lender had the whole house, whatever it was worth";
+    /// Years over which the rest is paid off.
+    PAID_OFF_YEARS = 14.0, "years", Unchecked, "from memory: the first building societies wound up when every member had his house, after some ten to fifteen years";
+    /// Years that a tenant can count on ground that he has let to him.
+    LEASE_LEFT = 6.0, "years", Chosen, "a guess: a sixth of the leases end in a year (LEASES_END in fields)";
+    /// Of the homes that would be better off with a house of their own, those that come to it within a year.
+    BUILDS_A_YEAR = 0.25, "share", Chosen, "a guess: it takes some years to have the coin, the weeks and the mind for it together";
+    /// Warmer than this in the mean of a month nobody dies of sleeping in the open.
+    NO_ROOF_FROM = 12.0, "°C", Chosen, "a guess: nights are some five degrees colder than the mean";
+    /// And for every ten degrees below that: deaths in a year of those who are twenty-five.
+    NO_ROOF_KILLS = 0.12, "a year", Unchecked, "from memory: of some 8,000 who wintered by the Missouri in 1846 in tents, wagons and dugouts one in ten to fifteen died in five months at five below freezing; the small and the old were most of them";
+    /// How much oftener a fever strikes those who lie in the wet.
+    WET_WEAKENS = 1.8, "ratio", Chosen, "a guess, from what is told of camps";
+    /// Of those who came from elsewhere and have no roof when it freezes, how many go home within the year at that
+    /// pace.
+    WINTERS_AT_HOME = 4.0, "a year", Chosen, "a guess: most of them within a quarter";
+    /// How strongly a town with empty rooms draws those who have no roof, as a gain in what they live on.
+    A_ROOF_DRAWS = 1.5, "share", Chosen, "a guess: nobody winters in the open for the sake of a better wage";
     /// The part of its income that a family will not go beyond for rent.
     RENT_AT_MOST = 0.5, "share", Chosen, "a guess; the worth of a coin nearly always decides sooner";
 
