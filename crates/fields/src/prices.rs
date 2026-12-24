@@ -36,6 +36,8 @@ pub fn habit(look: &Look, who: Key, patience: f64) -> Habit { Habit::draw(look.g
 /// Nobody changes his mind altogether in a week: so much of the way goes a farmer when he
 /// sees something new.
 pub const A_WEEK: f32 = 0.35;
+/// A few always go to market, or nobody would ever hear that somebody buys them again.
+const A_FEW: f64 = 0.05;
 
 /// What a measure would bring this week: what he believes and what the last market said, in
 /// equal parts by ratio. For whatever cannot wait a season to see whether a price lasts.
@@ -129,10 +131,12 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
     for (h, herd) in lay.herds.iter().enumerate() {
         let hours = herd.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;
-        // What one brings alive if it is sold: of those that stand at the market only so many are.
+        // On its feet one brings the price, if somebody takes it: when more stand at the market than are sold, fewer are driven there next week and
+        // the others are killed at home; and more again when all of them went. Where the knife makes more of it all but a few are killed.
         let line = line(look, town, all.ware(Ware::Good(lay.goods[herd.good as usize])));
         let goes = line.filter(|l| l.offered.is_some()).map_or(1.0, |l| (l.sold.to_f64() / l.offered.to_f64()).min(1.0));
-        tf.kill[h] = !herd.killed.is_empty() && yard > tf.price(herd.good) * goes;
+        let would = if herd.killed.is_empty() { 1.0 } else if yard > tf.price(herd.good) { A_FEW } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(A_FEW, 1.0) };
+        tf.on_foot[h] += (would as f32 - tf.on_foot[h]) * A_WEEK;
     }
     if monthly { learn(look, lay, town, tf); }
 }

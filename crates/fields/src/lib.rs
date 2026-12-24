@@ -239,7 +239,7 @@ impl Fields {
             tf.prices = old.prices.clone();
             tf.comes = old.comes.clone();
             tf.pays = old.pays.clone();
-            tf.kill = old.kill.clone();
+            tf.on_foot = old.on_foot.clone();
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());
             (tf.rears, tf.churned, tf.land_rent, tf.land_years) = (old.rears.clone(), old.churned.clone(), old.land_rent, old.land_years);

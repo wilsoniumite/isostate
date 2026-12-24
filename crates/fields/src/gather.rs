@@ -49,19 +49,23 @@ pub fn nearest_first(sources: &mut [Source], price: f64, want: f64) -> Vec<(usiz
 
 /// How much of a good a town would take in a day beyond what comes in by itself: what it
 /// bought and what it lacked, and enough to keep some weeks' worth lying ready.
-pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId) -> f64 {
+pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, price: f64) -> f64 {
     let days = look.given(&STOCK_DAYS);
     let there = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
     let Some(l) = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))) else { return 0.0 };
     // What was lacking at the old cost, before the price climbed. Where nobody sold any there
     // was no price, and what people say they would have given is a guess: a part is believed.
-    let sales = (l.sold.to_f64() + l.short.to_f64().max(0.5 * l.unmet.to_f64())) / 30.0;
+    // But not more of it than would still be bought at what it costs by now ([`board::WareLine::lacking_at`]).
+    let lacks = l.lacking_at(l.short.max(Amount(l.unmet.0 / 2)), price, None);
+    let sales = (l.sold.to_f64() + lacks) / 30.0;
     (sales + (sales * days - there) / days).max(0.0)
 }
 
 pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], changes: &mut Vec<Change>) {
     let lay = rows.lay;
     (tf.felling, tf.cords) = (0.0, 0.0);
+    // Pounds that what is felled brings when the way to town is paid, and hours that it takes.
+    let mut pays = [0.0f64; 2];
     let Some(timber) = lay.ids.timber else { return };
     let good = lay.goods[timber as usize];
     let weight = look.facts.goods[good].weight_t;
@@ -69,7 +73,7 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     // What is felled this week is sold next week, so he goes by what is paid now as much as by what it has cost for years. By the second alone nobody
     // took an axe to a wood while timber fetched thirty times what it used to, for he waited three years to believe it.
     let price = prices::now(look, lay, town, tf, timber);
-    let want = wanted_a_day(look, town, tf, good) * 7.0;
+    let want = wanted_a_day(look, town, tf, good, price) * 7.0;
     if want <= 0.0 && lay.ids.firewood.is_none() { return; }
 
     // The village fetches its own from the nearest wood.
@@ -94,23 +98,30 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     // Pounds that this week's felling leaves in the state's forests.
     let mut stumpage = 0.0;
     // Last week's hands say how much of a plan is really felled.
-    let done = tf.got[FELLING].clamp(0.05, 1.0) as f64;
+    let [ours, theirs] = felled(tf).map(f64::from);
+    let done = (ours + theirs).max(0.05);
+    // What the farms hold back of it for whoever's wood it is.
+    let paid = ours.max(0.05) + theirs * look.given(&STUMPAGE);
     for (n, takes) in nearest_first(&mut stems, price, want) {
         let s = &stems[n];
         let (planted, age) = (s.part >= 16, (s.part % 16) as usize);
         changes.push(Change::Fell { tract: s.tract, rows: planted, age, ha: (takes * done / per_ha(rows, s.tract, planted, age).max(1e-6)) as f32 });
         got += takes;
-        if of_state(rows, s.tract, planted) { stumpage += takes * done * (price - s.cost).max(0.0); }
+        pays = [pays[0] + takes * (price - s.cost), pays[1] + takes * look.given(&FELL_HOURS)];
+        if of_state(rows, s.tract, planted) { stumpage += takes * paid * (price - s.cost).max(0.0); }
     }
     tf.felling = (got / 7.0) as f32;
 
     // Firewood that coppices and branches do not give is cut in the woods, from trees of
     // any size but the smallest. A hearth does not mind.
     tf.stumpage = stumpage as f32;
+    // An hour in the woods brings its wage and what is left over. Whoever hires for it goes by the same sum by which the trees were chosen.
+    let an_hour = |pays: [f64; 2]| if pays[1] > 0.0 { (hour + pays[0] / pays[1]) as f32 } else { 0.0 };
+    tf.fell_pays = an_hour(pays);
     let Some(fire) = lay.ids.firewood else { return };
-    let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize]) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
-    if want <= 0.0 { return; }
     let price = prices::now(look, lay, town, tf, fire);
+    let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize], price) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
+    if want <= 0.0 { return; }
     let goes = 1.0 - tf.stays(fire as usize);
     let mut cords: Vec<Source> = Vec::new();
     for i in list {
@@ -135,15 +146,27 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     for (n, takes) in nearest_first(&mut cords, price, want) {
         let s = &cords[n];
         got += takes;
+        pays = [pays[0] + takes * (price - s.cost), pays[1] + takes * look.given(&CORD_HOURS)];
         let (planted, age) = (s.part & 16 > 0, (s.part & 15) as usize);
-        if of_state(rows, s.tract, planted) { stumpage += takes * done * (price - s.cost).max(0.0); }
+        if of_state(rows, s.tract, planted) { stumpage += takes * paid * (price - s.cost).max(0.0); }
         if s.part >= THINS { continue; }
         let t_ha = per_ha(rows, s.tract, planted, age) * weight;
         changes.push(Change::Fell { tract: s.tract, rows: planted, age, ha: (takes * done / t_ha.max(1e-6)) as f32 });
     }
     tf.cords = (got / 7.0) as f32;
+    tf.fell_pays = an_hour(pays);
     tf.stumpage = stumpage as f32;
 }
+/// Which part of what was marked in the woods the farms' own hands have felled, and which the families, who take what is left standing: whoever has
+/// no work on a morning goes to the wood with his axe, sells what he fells and owes a part of it to whoever holds the wood.
+///
+/// Only hired hands felled once. When the farms had no coin for wages, from the first autumn on, not a tree fell in a town of forty thousand with a quarter of its
+/// hours idle; timber cost a hundred times what it used to, and with it went charcoal, iron, and every cart.
+pub fn felled(tf: &TownFarm) -> [f32; 2] {
+    let ours = tf.got[FELLING].clamp(0.0, 1.0);
+    [ours, if tf.small.shared { (1.0 - ours) * tf.small.got[FELLING].clamp(0.0, 1.0) } else { 0.0 }]
+}
+
 /// Marks what is thinned out of a stand and not felled with it.
 const THINS: u8 = 32;
 
@@ -205,7 +228,7 @@ pub fn game(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
         let there = rows.farms[k].area_ha as f64 / 100.0 * look.given(&GAME_T_KM2) * (wild - left);
         herds.push(Source { cost: look_for / wild + road, tract: *i, there, part: 0 });
     }
-    let want = wanted_a_day(look, town, tf, rows.lay.goods[meat as usize]) * 7.0;
+    let want = wanted_a_day(look, town, tf, rows.lay.goods[meat as usize], tf.price(meat)) * 7.0;
     let done = if tf.small.shared { tf.small.got[OTHER] } else { tf.got[OTHER] }.clamp(0.05, 1.0) as f64;
     let mut got = 0.0;
     for (n, takes) in nearest_first(&mut herds, price, want) {

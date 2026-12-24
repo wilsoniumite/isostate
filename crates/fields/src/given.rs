@@ -273,6 +273,8 @@ base::givens! { pub GIVENS:
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
     /// How many times as many beasts are bought when they cost half: at 1 people spend the same on them.
     BEASTS_BEND = 1.0, "ratio", Chosen, "a guess between bread and cloth: whoever has no horse ploughs with oxen or goes on foot";
+    /// When so large a part of the beasts at a market finds a buyer, as many are driven there next week.
+    MOST_GO = 0.8, "share", Chosen, "a guess: some always go home again";
     /// Between which prices beside what a beast is worth in the herd some farmers sell it and others keep it, as a logarithm.
     BREEDERS_DIFFER = 0.4, "ratio", Chosen, "a guess: half as dear again, and all but a few sell; a third cheaper, and hardly anybody does";
     /// Days in which beasts go to the butcher that eat more than they bring.
@@ -304,6 +306,8 @@ base::givens! { pub GIVENS:
     PLANT_HOURS = 100.0, "h/ha", Unchecked, "";
     /// What the owner of an estate asks for a year's waiting for his woods.
     ESTATE_WAITS = 0.04, "a year", Read, "design page 11: from 1750 to 1900 safe loans in Britain paid three to five";
+    /// What whoever holds a wood has of the timber that others fell there, beside the pay for felling and carting it.
+    STUMPAGE = 0.5, "share", Chosen, "a guess: half of what is left over";
     /// Share of a young stand that is taken out in a year so that the rest has light.
     THINNED = 0.012, "a year", Unchecked, "a stand loses some two fifths of all it ever grows to thinnings, from yield tables as remembered";
     /// Hours a year of a forester for each hectare that he keeps.

@@ -278,6 +278,8 @@ impl Kit {
         let mut grown = vec![false; all.goods.len()];
         for (g, _) in all.crops.iter().flat_map(|(_, c)| &c.gives).chain(all.herds.iter().flat_map(|(_, h)| h.gives.iter().chain(&h.killed))) { grown[g.index()] = true; }
         for (_, h) in all.herds.iter() { grown[h.good.index()] = true; }
+        // And what families bring out of the woods.
+        for g in [facts::load::TIMBER, "firewood", "bark"].iter().filter_map(|name| all.good(name)) { grown[g.index()] = true; }
         for (id, g) in all.goods.iter() {
             if g.serves.is_empty() && !schools.contains(&Some(id)) && ground[id.index()].is_none() {
                 continue;
