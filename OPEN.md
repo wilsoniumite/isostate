@@ -102,7 +102,8 @@ What each mender said of their own work, before anything had been run. Check in 
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
 * A railway between towns has a station at both ends. Roads to a works are laid. A branch of rails into its yard is reckoned
-  without a cart at that end since the night of 24 December, and companies were seen to begin two; none was seen open.
+  without a cart at that end since the night of 24 December. At the end of one trial two towns would have begun such a branch
+  (`iso-run ways`, the list of thoughts); none was seen laid.
 * A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
   canal or a railway was not watched so long.
 * Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
