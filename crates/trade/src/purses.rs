@@ -362,9 +362,13 @@ pub(crate) fn for_a_road(houses: &[House], look: &Look, list: &List, gains: &boa
         // Those who hold the ground are asked for the rest.
         let his = list.coin * part * along.trade / (along.trade + along.land);
         let wants = cost::would_put_in(along.trade * part, list.earns, h.habit.patience.max(0.01)).min(his + gave) - gave;
-        let most = look.books.can_pay(purse).to_f64() * look.given(&FOR_ONE_ROAD);
-        let parts = (wants.min(most) / a_part.max(1e-9)).floor().max(0.0) as u32;
-        if parts == 0 { continue; }
+        let has = look.books.can_pay(purse).to_f64();
+        // Whole shares, the odd one by luck. A share is a thousandth of the whole line and more than most
+        // merchants would give, and so none of them ever gave anything.
+        let shares = (wants.min(has * look.given(&FOR_ONE_ROAD)) / a_part.max(1e-9)).max(0.0);
+        let odd = look.luck(h.key.and(books::key_of_party(list.by).0), "the odd share in a road").happens(shares - shares.floor()) as u32;
+        let parts = shares as u32 + odd;
+        if parts == 0 || parts as f64 * a_part > has { continue; }
         tray.book(me, 0, BookAct::Pay { from: purse, to: list.purse, most: Coin::from_f64(parts as f64 * a_part), why: Why::Founded });
         tray.book(me, 0, BookAct::Agree(own_deal(h.key.and(books::key_of_party(list.by).0).and(look.day.0 as i64 as u64), list.by, list.purse, me, purse, parts, look.day)));
     }
