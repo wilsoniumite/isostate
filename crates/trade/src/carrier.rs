@@ -102,7 +102,8 @@ pub(crate) struct Work {
     /// Which part of the horses and vehicles for it stands in the yard. Nought: not one of the
     /// vehicles.
     pub sound: f32,
-    /// Hands' hours a day of such loads for which it has vehicles and beasts. Nought where that is not known.
+    /// Hands' hours a day of such loads for which it has vehicles and beasts, if they all went there or on the other ways on which the same
+    /// carts go. Nought where that is not known.
     pub could_h: f32,
     /// How many times its cost he asks there, at least once. More loads than carts, and those go to whom it is worth most.
     pub dear: f32,
@@ -327,7 +328,14 @@ impl Carrier {
         // for all that stand before it, and for those that will still come and go past it. Hours that wait at each place or before it, on all ways.
         let before: [f64; PLACES] = std::array::from_fn(|n| self.work.iter().map(|w| w.queue[n..].iter().map(|q| *q as f64).sum::<f64>()).sum());
         let passes: [f64; PLACES] = std::array::from_fn(|n| self.work.iter().map(|w| w.comes[n + 1..].iter().map(|c| *c as f64).sum::<f64>()).sum());
-        for (w, able) in self.work.iter_mut().zip(able) {
+        // The same carts go on the path as on the road, wherever loads wait. When each way had only as much of them as it had been used of late, the
+        // last sacks for a path that nobody had taken for some months waited for millions of days beside a yard full of carts, and because they did
+        // nobody ever sent anything there again.
+        let same = self.same_carts(look);
+        let on_them = |k: usize, of: &dyn Fn(&Work) -> f64| self.work.iter().zip(&same).filter(|(_, s)| **s == same[k]).map(|(w, _)| of(w)).sum::<f64>();
+        let sum = |q: &[f32]| q.iter().map(|q| *q as f64).sum::<f64>();
+        let line: Vec<[(f64, f64); PLACES]> = (0..self.work.len()).map(|k| std::array::from_fn(|n| (on_them(k, &|w| sum(&w.queue[n..])), on_them(k, &|w| sum(&w.comes[n + 1..]))))).collect();
+        for ((w, able), line) in self.work.iter_mut().zip(able).zip(line) {
             for (c, new) in w.comes.iter_mut().zip(std::mem::take(&mut w.new)) { *c += (new - *c) / 30.0; }
             // With no boat of his own a carrier hands the load to a boat of the next town.
             let could = if w.sound > 0.0 && w.could_h > 0.0 { w.could_h as f64 } else { f64::INFINITY };
@@ -335,9 +343,7 @@ impl Carrier {
             // no more than the boats or carts for this way take less what waits for them; and as much where hardly
             // anything waits as where nothing does. By the few hands that a last sack on the quay
             // has today a port would never again take a load for its ships.
-            for n in 0..PLACES {
-                let here: f64 = w.queue[n..].iter().map(|q| *q as f64).sum();
-                let ahead: f64 = w.comes[n + 1..].iter().map(|c| *c as f64).sum();
+            for (n, (here, ahead)) in line.into_iter().enumerate() {
                 let left = |does: f64, passes: f64| (does - passes).max(0.05 * does);
                 w.inn.room_h[n] = (able * clears - before[n]).min(could * clears - here).max(0.0) as f32;
                 w.inn.wait_days[n] = if here > 0.0 { ((before[n] / left(able, passes[n])).max(here / left(could, ahead)) - 1.0).max(0.0) as f32 } else { 0.0 };
@@ -346,7 +352,7 @@ impl Carrier {
                 w.wait_days = 0.0;
                 continue;
             }
-            let days = (whole / able).max(w.waits_h as f64 / could);
+            let days = (whole / able).max(line[0].0 / could);
             // The day's work, from the best place down.
             let mut goes = w.waits_h as f64 * (1.0 / days.max(1e-9)).min(1.0);
             for q in w.queue.iter_mut().rev() {
@@ -925,18 +931,26 @@ impl Carrier {
         self.fed = if all > 0.0 { (done / all) as f32 } else { 1.0 };
     }
 
+    /// For each kind of way the first on which the same vehicles go: the cart that comes home by the road takes the path tomorrow.
+    fn same_carts(&self, look: &Look) -> Vec<usize> {
+        let of: Vec<Option<GoodId>> = (0..self.work.len()).map(|k| self.sends(look, k, false).and_then(|c| c.vehicle)).collect();
+        (0..of.len()).map(|k| of[k].and_then(|v| of.iter().position(|o| *o == Some(v))).unwrap_or(k)).collect()
+    }
+
     /// Looks over the yard: which part of the horses and vehicles for each way stands there.
     fn look_over(&mut self, look: &Look, common: &Common, needs: &Needs, store: StoreId) {
         let stands = |good: GoodId| needs.goods.iter().find(|g| g.0 == good && g.2 > 0.0).map(|g| common.manger.lies(good, |g| look.books.has(store, g).to_f64()) / g.2);
+        let same = self.same_carts(look);
+        // The needs are those of the month's mean, or of the ice-free months, and of what more he would carry.
+        let usual: Vec<f64> = self.work.iter().enumerate().map(|(k, w)| maths::pow((w.dear as f64).max(1.0), look.given(&BEND)) * self.fares.get(k).map_or(0.0, |f| w.yard[0].max(w.km) as f64 * f.hours_km as f64 + w.loads as f64 * f.hours_load as f64)).collect();
         for k in 0..self.work.len() {
             let part = match self.sends(look, k, false) {
                 Some(c) => c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(stands).fold(f64::INFINITY, f64::min),
                 None => 1.0,
             };
-            // The needs are those of the month's mean, and of what more he would carry.
-            let usual = maths::pow((self.work[k].dear as f64).max(1.0), look.given(&BEND)) * self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
+            let all: f64 = usual.iter().zip(&same).filter(|u| *u.1 == same[k]).map(|u| u.0).sum();
             self.work[k].sound = part.min(1.0) as f32;
-            self.work[k].could_h = if part.is_finite() { (part * usual).min(1e9) as f32 } else { 0.0 };
+            self.work[k].could_h = if part.is_finite() { (part * all).min(1e9) as f32 } else { 0.0 };
         }
     }
 
