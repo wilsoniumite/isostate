@@ -17,7 +17,19 @@ use ways::{LinePlan, Link, NodeWhat, Piece, PieceWhat, WayAct};
 /// How the owner of a toll feels their way: a little up, and on in the same direction for
 /// as long as it brings more.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Tolling { pub brought: f32, pub down: bool, pub lean: u8 }
+pub struct Tolling {
+    pub brought: f32,
+    pub down: bool,
+    pub lean: u8,
+    /// The day on which he last asked another toll because nobody came. It takes a season until everybody
+    /// has heard of it.
+    pub asked: Option<Day>,
+}
+
+/// Days after which it can be seen whether another toll brings anybody.
+const HEARD_OF: i32 = 91;
+/// Tonnes or travellers a day at which a line is one that somebody goes on.
+const COMES: f32 = 1.0;
 
 /// Pounds a year of tolls and fares, by what passed in the last month.
 pub fn income(look: &Look, link: LinkId) -> f64 {
@@ -283,7 +295,9 @@ impl Building {
         for i in 0..2 { own.pays[i] += tolls[i]; }
         let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
         let routes = look.board.routes.get(a);
-        let come = if by_line { [l.tonnes[0] + l.tonnes[1] > 0.0, true] } else { [comes(routes.and_then(|r| r.loads.get(b))), comes(routes.and_then(|r| r.people.get(b)))] };
+        // Those from further off count as well, for whom it is only a part of the way.
+        let passes = [l.tonnes[0] + l.tonnes[1], l.people[0] + l.people[1]].map(|n| n > COMES);
+        let come = if by_line { [l.tonnes[0] + l.tonnes[1] > 0.0, true] } else { [passes[0] || comes(routes.and_then(|r| r.loads.get(b))), passes[1] || comes(routes.and_then(|r| r.people.get(b)))] };
         let best = traffic::takings(look, &case, own, km, &|p| waits.at(p)).toll;
         [0, 1].map(|i| {
             if !come[i] {
@@ -309,8 +323,9 @@ impl Building {
         let Some(([tonnes, coin], w, gate)) = served else { return none };
         let Some(middle) = look.board.towns.get(w.town).map(|t| t.middle) else { return none };
         let Some(route) = look.ways.route(look.land, gate, middle, &look.board.rates, facts::Travels::Loose, look.facts) else { return none };
-        // It comes, and its owner feels his way.
-        if route.links.iter().any(|(x, _)| line.contains(x)) { return none; }
+        // It comes, or somebody else does, and its owner feels his way.
+        let comes = l.tonnes[0] + l.tonnes[1] > COMES || route.links.iter().any(|(x, _)| line.contains(x));
+        if comes { return if l.toll[0].0 == 0 { [Some(Price::from_f64(rate.tonne_km * 0.5)), None] } else { none }; }
         let km = line.iter().filter_map(|x| look.ways.links.get(*x)).map(|l| l.length_m).sum::<f64>() / 1000.0;
         let climb = line.iter().filter_map(|x| look.ways.links.get(*x)).map(|l| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>();
         let stop = self.stops.iter().filter(|s| s.town == w.town && s.medium == k.medium && !s.at_works).map(|s| s.spot).min_by(|x, y| x.far(gate).total_cmp(&y.far(gate)));
@@ -335,8 +350,11 @@ impl Building {
         for id in &self.companies[i].links {
             let Some(l) = look.ways.links.get(*id).filter(|l| l.closed.is_none()) else { continue };
             let Some(town) = l.line.at(l.length_m / 2.0).and_then(|m| town_near(look, m.0)) else { continue };
-            let asks = self.asks_anew(look, town, *id, l);
-            self.set_toll(tray, *id, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i])));
+            let toll = best_toll(self.asks_anew(look, town, *id, l), l);
+            let t = self.tolling.entry(*id).or_default();
+            if toll == l.toll || t.asked.is_some_and(|d| look.day - d < HEARD_OF) { continue; }
+            t.asked = Some(look.day);
+            tray.way(SELF, tag::OTHER, WayAct::Toll { link: *id, toll });
         }
     }
 
