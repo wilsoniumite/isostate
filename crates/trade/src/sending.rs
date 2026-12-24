@@ -8,6 +8,15 @@ use board::Look;
 use books::{BookAct, Why};
 
 impl House {
+    /// How much of what lies at a desk is to go to a shelf that lacks it: one consignment, or all that is missing if that is
+    /// less. What is needed here stays, unless a sack is worth more there. Nought if it is not worth a cart yet.
+    pub(crate) fn consignment(&self, at: usize, p: &crate::sack::Pull, have: f64) -> f64 {
+        let here = &self.shelves[at];
+        let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
+        let amount = p.lacks.min(have - kept);
+        if amount < 0.25 * p.lot.min(p.lacks) { 0.0 } else { amount.max(0.0) }
+    }
+
     /// Sends one good from one desk to the others that lack it, the best place first. What
     /// is needed here stays, unless a sack is worth more there than here.
     pub fn send_on(&mut self, at: usize, look: &Look, common: &Common, out: &mut Out) {
@@ -32,12 +41,8 @@ impl House {
             if way.waits > look.given(&crate::given::CLEARS_DAYS) { continue; }
             // Without anybody to carry it nothing leaves.
             let Some(hauler) = common.hauler(way.by) else { continue };
-            let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
-            // One consignment, or all that is missing if that is less.
-            let mut amount = p.lacks.min(have - kept);
-            if amount < 0.25 * p.lot.min(p.lacks) || amount <= 0.0 {
-                continue;
-            }
+            let mut amount = self.consignment(at, &p, have);
+            if amount <= 0.0 { continue; }
             // And no more than he has carts for.
             amount = amount.min(way.room);
             let mut freight = way.pounds * amount;

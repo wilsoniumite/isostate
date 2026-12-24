@@ -45,13 +45,14 @@ up which answer keeps the most worth from moving.
 };
 
 /// In words, and in the order in which they are printed.
-const SAYS: [(Says, &str); 18] = [
+const SAYS: [(Says, &str); 19] = [
     (Says::OtherTrade, "nobody with a desk there deals in it"),
     (Says::LooksElsewhere, "whoever deals in it does not look at that town"),
     (Says::ShelfFull, "has as much there or on the road as he sells there"),
     (Says::WontLast, "thinks it would not pay when it comes"),
     (Says::NoCoin, "has no coin and nobody trusts him"),
     (Says::WaitsForCarter, "waits for a carter"),
+    (Says::FewCarts, "sends a part, for the carters have no room for more"),
     (Says::Outbid, "bids for it and gets none"),
     (Says::Sends, "is sending some"),
     (Says::Begins, "will begin to fetch it there when he next looks round"),
@@ -196,7 +197,7 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
 fn spread_of(world: &World, asked: &Asked) -> Vec<GoodId> {
     let Some(list) = &asked.spread else { return Vec::new() };
     if !list.is_empty() { return list.clone(); }
-    const USUAL: [&str; 10] = ["wheat", "maize", "flour", "bread", "milk", "butter", "meat", "cattle", "firewood", "iron_bar"];
+    const USUAL: [&str; 10] = ["wheat", "maize", "flour", "bread", "milk", "butter_cheese", "meat", "cattle", "firewood", "iron_bar"];
     USUAL.iter().filter_map(|n| world.facts().good(n)).collect()
 }
 

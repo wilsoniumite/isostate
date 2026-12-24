@@ -38,6 +38,8 @@ pub enum Says {
     NoPrice,
     NoCoin,
     WaitsForCarter,
+    /// He has some lying there, and the carters have room for only a part of it: less than would close the gap.
+    FewCarts,
     /// His part of it would not pay for the waybill.
     TooLittle,
     /// His desk there is not open yet.
@@ -269,7 +271,14 @@ impl House {
         if p.lacks <= 0.5 * p.lot || p.lacks <= 0.0 { return looks().map_or_else(|why| if why == Says::OthersAtIt { why } else { Says::ShelfFull }, |_| Says::Grows); }
         let s = &self.shelves[buys];
         let Some(costs) = here.price.or(here.next).map(Price::to_f64) else { return Says::NoneOffered };
-        if self.lies(look, buys) > 0.0 && p.top > 0.0 { return Says::Sends; }
+        let goes = self.consignment(buys, &p, self.lies(look, buys));
+        if goes > 0.0 && p.top > 0.0 {
+            // What `send_on` cuts a load by. It is that which keeps the gap open where what is left of the load is less than
+            // would close the gap in a week: a house may well mean to send more than anybody there would buy.
+            let as_good_as_all = goes.min(b.taken) * look.given(&AS_GOOD_AS_ALL);
+            let coin = self.desks[f].open().map_or(0.0, |(purse, _)| look.books.coin(purse).to_f64());
+            return if way.room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };
+        }
         if p.top <= costs { return Says::WontLast; }
         if !here.offered.is_some() { return Says::NoneOffered; }
         let coin = self.spare(look, f).to_f64() * look.given(&ONE_DAY);
@@ -336,7 +345,7 @@ impl Trade {
         if says(&[Says::Sends, Says::Grows, Says::ShelfFull, Says::OthersAtIt]) {
             let a_week: f64 = b.says.iter().map(|s| s.3).sum();
             costs("merchant.why.sends").with(Arg::Amount(b.good, Amount::from_f64(a_week * WEEKS_IN_MONTH)))
-        } else if says(&[Says::WaitsForCarter]) {
+        } else if says(&[Says::WaitsForCarter, Says::FewCarts]) {
             costs("merchant.why.waits")
         } else if says(&[Says::NoneOffered, Says::Outbid]) {
             costs("merchant.why.none_there")
