@@ -7,6 +7,7 @@
 //! 4. do what was clicked, and give the map what the pages did not want;
 //! 5. paint.
 
+pub(crate) mod area;
 pub(crate) mod beginning;
 pub(crate) mod card_places;
 pub(crate) mod card_street;

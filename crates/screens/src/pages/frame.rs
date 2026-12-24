@@ -132,6 +132,7 @@ fn sidebar(c: &Ctx, side: Side) -> El<Act> {
         Side::Notes => scroll("notes", pages::notes::page(c)),
         Side::Find => scroll("find.list", pages::find::page(c)),
         Side::Surprise => scroll("surprise", pages::surprise::card(c)),
+        Side::Area => scroll("area", pages::area::page(c)),
     };
     let mut kids = vec![trail(c, side)];
     kids.extend(told_from(c));
@@ -178,6 +179,7 @@ fn trail(c: &Ctx, side: Side) -> El<Act> {
         Side::Notes => add(small(c.w("page.notes"))),
         Side::Find => add(small(c.w("find"))),
         Side::Surprise => add(small(c.w("page.surprise"))),
+        Side::Area => add(small(c.w("area"))),
     }
     kids.push(spring());
     if !c.run.before.is_empty() { kids.push(mark(c.icon("back"), 16.0, Act::Back, tip("back"))); }
@@ -407,6 +409,7 @@ fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
         Placing::Public { build, .. } => Said::new("place.public").with(Arg::Build(*build)),
         Placing::Way { kind, points } if points.is_empty() => Said::new("place.way.first").with(Arg::WayKind(*kind)),
         Placing::Way { kind, .. } => Said::new("place.way.second").with(Arg::WayKind(*kind)),
+        Placing::Area { .. } => Said::new("place.area"),
         Placing::Brush { wide_m, .. } => {
             let sizes = crate::tool::BRUSHES.iter().enumerate().map(|(n, m)| (c.num(*m, Unit::Metres), Act::Brush(Some(format!("wide.{n}"))), (m - wide_m).abs() < 1.0)).collect();
             return Some(row(8.0, vec![fill(column(4.0, vec![small(c.w("place.brush")), choices("brush.wide", sizes)])), close()]));

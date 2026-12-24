@@ -309,6 +309,8 @@ impl State {
                 let same = run.tool.as_ref().is_some_and(|t| t.thing == thing && t.what == what);
                 run.tool = (!same).then(|| Tool::new(thing, what));
             },
+            Act::DrawArea => if let Some(run) = &mut self.run { run.tool = None; run.preview = None; run.placing = Some(Placing::Area { points: Vec::new() }); },
+            Act::LetGoOfArea => if let Some(run) = &mut self.run { run.area = None; if run.side == Some(Side::Area) { run.show(None); } },
             Act::CloseTool => if let Some(run) = &mut self.run { run.tool = None; run.placing = None; run.preview = None; },
             Act::Amount(written) => if let Some(t) = self.run.as_mut().and_then(|r| r.tool.as_mut()) { t.pick_amount(&written); },
             Act::Tool(pick) => self.pick(pick),

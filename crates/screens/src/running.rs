@@ -78,6 +78,8 @@ pub(crate) struct Worked {
     pub pointed: Once<Vec<String>>,
     pub saving: pages::card_way::Reckoned,
     pub gave_up: Once<Vec<record::GaveUp>>,
+    pub area: Once<[f64; crate::area::SUMS.len()]>,
+    pub area_lines: pages::area::Lines,
     pub lets: Once<Vec<pages::card_street::Lets>>,
     pub chronicle: Once<Option<record::Chronicle>>,
 }
@@ -154,6 +156,8 @@ pub(crate) struct Running {
 
     pub tool: Option<Tool>,
     pub placing: Option<Placing>,
+    /// What was drawn round on the map.
+    pub area: Option<Arc<crate::area::Area>>,
     pub preview: Option<Preview>,
     pub edit_day: Option<Day>,
 
@@ -222,6 +226,7 @@ impl Running {
             graph_out: false,
             tool: None,
             placing: None,
+            area: None,
             preview: None,
             edit_day: None,
             slides: Vec::new(),
@@ -251,6 +256,7 @@ impl Running {
             || self.preview.as_ref().is_some_and(|p| p.coming.is_some())
             || self.coming_year.is_some()
             || self.worked.saving.waits()
+            || self.worked.area_lines.waits()
             || self.standing.earlier.is_some_and(|e| e.coming.is_some())
             || self.asked_day.is_some_and(|d| (self.day() - d).abs() > calendar::DAYS_IN_YEAR)
     }

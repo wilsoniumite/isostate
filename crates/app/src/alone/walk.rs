@@ -37,6 +37,7 @@ macro_rules! steps_help {
     lock                stays until the tooltip is locked, so that the pointer can go into it
     click WHERE         and `twice`, `other` for the other button
     drag X,Y X,Y        with the left button; `pull` with the other
+    draw X,Y X,Y X,Y ...  with the left button held, from one to the next
     wheel NOTCHES       where the pointer is
     key KEY             space, escape, up, shift+right, ctrl+f, m
     type \"TEXT\"         where the pointer was last put to type
@@ -70,7 +71,7 @@ const PAGES: [(&str, Page); 9] = [
     ("rules", Page::Rules),
 ];
 /// What the panel holds beside the pages of the rail.
-const SIDES: [&str; 8] = ["story", "chronicle", "making", "graphs", "compare", "notes", "find", "surprise"];
+const SIDES: [&str; 9] = ["area", "story", "chronicle", "making", "graphs", "compare", "notes", "find", "surprise"];
 
 pub(crate) fn is_outside(page: &str) -> bool { OUTSIDE.contains(&page) }
 
@@ -202,6 +203,22 @@ impl<'a> Walk<'a> {
                     self.pass(0.1);
                 }
             }
+            "draw" => {
+                let points: Vec<[f32; 2]> = step[1..].iter().map(|w| point(&w.0)).collect::<Result<_, _>>()?;
+                let first = *points.first().ok_or("wants X,Y and more of them after it")?;
+                self.screens.hear(Doing::Move(first));
+                self.pass(0.05);
+                self.screens.hear(Doing::Press(Button::Left));
+                for w in points.windows(2) {
+                    for n in 1..=6 {
+                        let t = n as f32 / 6.0;
+                        self.screens.hear(Doing::Move([w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]));
+                        self.pass(0.05);
+                    }
+                }
+                self.screens.hear(Doing::Release(Button::Left));
+                self.settle_soon()?;
+            }
             "wheel" => {
                 let by = number(1, "notches")?;
                 self.screens.hear(Doing::Wheel(by));
@@ -314,6 +331,7 @@ impl<'a> Walk<'a> {
             "notes" => Side::Notes,
             "find" => Side::Find,
             "surprise" => Side::Surprise,
+            "area" => Side::Area,
             page => Side::Page(PAGES.iter().find(|p| p.0 == page).map_or(Page::Goods, |p| p.1)),
         };
         self.screens.act(Act::Show(side));

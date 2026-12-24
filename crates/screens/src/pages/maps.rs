@@ -4,7 +4,7 @@
 //! "there's a lot of options there, but it seems really hard to use" (Stella, 20 Dec 2026).
 
 use super::{Ctx, pictured, place};
-use crate::act::Act;
+use crate::act::{Act, Side};
 use crate::doing::safe;
 use crate::inks;
 use crate::parts::*;
@@ -22,6 +22,7 @@ pub(crate) fn column_of_maps(c: &Ctx) -> El<Act> {
     let run = c.run;
     let mut out = vec![row(6.0, vec![
         fill(term(c.w("maps"), TextLook::Heading, tip("maps"))),
+        toggle(c.w("area"), matches!(run.placing, Some(crate::tool::Placing::Area { .. })), if run.area.is_some() && run.side != Some(Side::Area) { Act::Show(Side::Area) } else { Act::DrawArea }, Some(tip("area.draw"))),
         toggle(c.w("maps.cut"), run.cut.is_some(), Act::Slice(run.cut.is_none()), Some(tip("maps.cut"))),
         mark(c.icon("hide"), 16.0, Act::HideAll(true), tip("maps.hide")),
     ])];
