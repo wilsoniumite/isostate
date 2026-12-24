@@ -178,6 +178,9 @@ impl Figures {
         cell.silent = THREE_YEARS - GUESS_HOLDS;
     }
 
+    /// Nobody goes by any price for it after all: it is not to be had here.
+    pub fn forget(&mut self, town: TownId, ware: WareId) { self.towns[town.index()].cells[ware.index()] = Default::default(); }
+
     /// Goods were made or used in a town, or came or went.
     pub fn flow(&mut self, town: TownId, good: GoodId, what: Flow, amount: i64) {
         // A town founded today has its rows from tonight.

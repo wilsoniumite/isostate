@@ -25,7 +25,8 @@
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
 //! | `passing` | who joins which group, and what they bring |
-//! | `opening`, `telling` | the first day; the board, cards and checks |
+//! | `usual`, `opening` | what the households of an old country do in a year; the first day |
+//! | `telling` | the board, cards and checks |
 //!
 //! # Who has a turn when
 //!
@@ -55,6 +56,7 @@ mod sickness;
 mod stakes;
 mod telling;
 mod town;
+mod usual;
 mod using;
 mod working;
 
@@ -73,6 +75,7 @@ use serde::{Deserialize, Serialize};
 use stakes::Asker;
 use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
+pub use usual::Folk;
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
 /// which benches are chosen.
@@ -471,7 +474,16 @@ impl Part for People {
                         && *parts > 0
                     {
                         let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, heard: look.day, until: *until });
+                    }
+                }
+                Call::GroundForSale { by, purse, town, m2, coin, a_year, until, .. } => {
+                    // In parts of a hundredth of a hectare or so: nobody buys a field by the pound.
+                    let parts = (m2 / 100).clamp(1, 100_000) as u32;
+                    if let Some(t) = self.towns.get_mut(town.index())
+                        && coin.is_some()
+                    {
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, heard: look.day, until: *until });
                     }
                 }
                 Call::TownFounded { town } => {
@@ -563,7 +575,13 @@ impl People {
             // same week.
             let differ = look.given(&given::LARDERS_DIFFER);
             let weeks = look.given(&given::FIRST_FOOD_WEEKS) * look.chance.who(g.key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
-            let gives = opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), weeks);
+            let mut gives = opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), weeks);
+            for (good, n) in std::mem::take(&mut g.given) {
+                match gives.iter_mut().find(|x| x.0 == good) {
+                    Some(x) => x.1 += n,
+                    None => gives.push((good, n)),
+                }
+            }
             if !gives.is_empty() {
                 tray.book(who, TAG_OPEN, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand });
             }

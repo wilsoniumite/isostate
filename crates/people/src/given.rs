@@ -35,6 +35,8 @@ base::givens! { pub GIVENS:
     CUSHION_YEARS = 0.5, "years", Chosen, "a guess: a winter without work";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
+    /// What people ask a year for coin that they put into farmland, beside what they ask of a venture.
+    GROUND_ASKS = 0.45, "ratio", Unchecked, "English land sold for twenty to thirty years' rent while a trader asked ten in a hundred: design page 11, what ten in a hundred does to things that last";
     /// Years over which a purse that is too full or too thin is brought back to what it should be.
     CATCH_UP_YEARS = 1.5, "years", Chosen, "a guess: quick enough to matter, slow enough not to swing";
     /// How much of the way to a new worth of a coin a group goes each time it reckons.
@@ -121,6 +123,9 @@ base::givens! { pub GIVENS:
     // The house
     /// Hours of a long day that a home takes: water, fire, bread, washing, spinning for itself.
     HOUSE_HOURS = 7.5, "hours", Unchecked, "from memory: some fifty hours a week about 1750 and still about 1900";
+    /// Rooms of a home that takes so much. One with more takes more by its rooms, to those who live
+    /// in it or to their servants.
+    HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
     /// The same for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth";
     /// The part of all this that nothing takes away.
@@ -179,6 +184,9 @@ base::givens! { pub GIVENS:
     TOO_OLD = 32.0, "years", Chosen, "a guess: a family cannot live on a learner's pay";
     /// How much of a trade a child has seen at home before it takes it up.
     WATCHED = 0.4, "share", Chosen, "a guess";
+    /// Of the time that somebody with too little school spends beside a clerk, a surgeon or a teacher
+    /// to learn the trade, so much goes into letters and sums, and counts as school.
+    LETTERS_BESIDE = 0.5, "share", Unchecked, "from memory: articled clerks and surgeons' apprentices of the 18th century served five to seven years and came with little more than reading";
     /// How quickly a trade is learnt where there is no work of the kind.
     WITHOUT_WORK = 0.2, "share", Chosen, "a guess: from a father who used to do it";
     /// The part of a year for pay that a wife works, over a life with children in it.
@@ -248,6 +256,9 @@ base::givens! { pub GIVENS:
     THIN = 0.6, "share", Chosen, "a guess: sickness finds the thin";
     /// How fast people die with nothing at all to eat. It grows by the power one and a half of what they lack.
     HUNGER_KILLS = 3.0, "a year", Chosen, "a guess: at half of the least about two in three die within a year";
+    /// Food beside the least under which people are said to go hungry. One who is a hair under it
+    /// may live to be old, and is nobody's hungry man.
+    HUNGRY_UNDER = 0.93, "share", Unchecked, "from memory: hunger is reported where people have under 1,900 kilocalories a day for long; the least of wants.toml is 2,050";
     /// Weeks over which a body forgets what it ate.
     BODY_WEEKS = 8.0, "weeks", Chosen, "a guess: two months of fat";
     /// How much likelier the young and the old die without any fire.
@@ -385,9 +396,7 @@ base::givens! { pub GIVENS:
     FIRST_FOOD_WEEKS = 16.0, "weeks", Chosen, "a guess: until the markets have found their feet, and for a first winter on new land";
     /// How much fuller or emptier than that one larder is than another.
     LARDERS_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, everybody would come back to market in the same week";
-    /// The part of the country people who live from the land itself.
-    FIRST_ON_LAND = 0.42, "share", ReadBefore, "36.8 in 100 of all who worked in Britain in 1759 did so in farming (S. Broadberry, B. Campbell, A. Klein, M. Overton and B. van Leeuwen 2013, table 7B), and all of them lived in the country, which holds 88 in 100 here (towns::given::IN_TOWNS): 0.368 / 0.88. The others in the villages span, wove, smithed, dug and served";
-    /// Of those, the ones who have ground enough to live from.
+    /// Of those who live from the land, the ones who have ground enough to live from.
     FIRST_FARMERS = 0.35, "share", Read, "the middle of readings from England, Saxony, Artois and Sweden that lie between 10 and 80 in a hundred (comparison/reading/holdings.md)";
     /// Landlords and those who live like them.
     FIRST_OWNERS = 0.025, "share", Unchecked, "from memory of King's and Massie's tables: one family in thirty or forty";
@@ -405,3 +414,6 @@ base::givens! { pub GIVENS:
     SCHOOL_DAYS = 190.0, "days", Unchecked, "as in England today, from memory";
     VILLAGE_SCHOOL_KM = 1.0, "km", Chosen, "a guess: in the same village or the next";
 }
+
+/// How well the grown people of an old country know their trade on the first day.
+pub(crate) const FIRST_SKILL: f32 = 0.9;

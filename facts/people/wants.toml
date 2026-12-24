@@ -144,15 +144,15 @@ key = "home_things"
 order = 6
 unit = "one plain thing of daily use for a year"
 least = 0.0
-enough = 250.0
+enough = 1000.0
 sates = 1.1
-weight = 12.0
+weight = 10.4
 by_cold = 0.0
 young = 0.3
 old = 0.8
 swaps = 1.5
 mark = "chosen"
-source = "Weight from the reckoning above. A pot does not stand in for a chair, so goods swap badly here."
+source = "Enough: all the housework of a head done by others, some 600 hours a year at 0.6 hours a unit (goods/house.toml); who has a large house wants more of it by its rooms (`people`, HOUSE_ROOMS). That is how page 9 has a landowner with eight servants in 1750; with 250, which stood here before, nobody could have wanted one. Weight from the reckoning above, less by what the larger `enough` adds, so that a poor household buys what it did. A pot does not stand in for a chair, so goods swap badly here."
 
 [[want]]
 key = "drink"

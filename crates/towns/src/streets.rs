@@ -275,7 +275,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
     let dug = cost::ground(look, town, &GroundWork { cut_m3: vec![(ground.rock, 100.0)], fill_m3: 100.0, carried_m: 15.0, ..GroundWork::default() }).coin / 100.0;
 
     let mut found: Option<(f64, Pick)> = None;
-    for (i, h) in t.homes.iter().enumerate() {
+    for h in &t.homes {
         let plot = h.plot_m2 as f64;
         let fits = (ground.free_m / h.front_m()).floor();
         // What needs a plot twice as deep as those of this street would stand in the next one.
@@ -283,7 +283,8 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         // A level floor on a slope: twice as wide takes eight times the earth.
         let wide = maths::sqrt(h.floor_m2 as f64 / 2.0);
         let earth = ground.slope * wide * wide * wide / 4.0 * dug;
-        let taste = luck.why("how they reckon").nth(i as i64).around(1.0, g.get(&DIFFER));
+        // Of the kind of house and not of its height: how high to build is the ground's to say.
+        let taste = luck.why("how they reckon").nth(h.build.index() as i64).around(1.0, g.get(&DIFFER));
         let outlay = h.cost as f64 * taste + earth + ground.price_m2 * plot + ground.clears * plot;
         let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
         let hope = |room: f64| Hope {

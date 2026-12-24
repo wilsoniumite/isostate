@@ -12,7 +12,7 @@ use crate::inside::{FinishRow, Inside, Last, STEP, Targets, sheet_group};
 use crate::lists::Order;
 use crate::marks::Mark;
 use crate::patches::{OnCard, SLOTS};
-use crate::pipes::Finals;
+use crate::pipes::{Finals, PUFFS};
 use crate::ready::Region;
 use crate::sun::{self, SHADES};
 use crate::{Frame, Shown};
@@ -253,11 +253,6 @@ impl Inside {
             for n in &r.orders.shade_ground[i] { self.patch(&mut run, &self.patches.on_card[*n], false); }
             run.set_pipeline(&self.pipes.shade_pieces);
             self.put_pieces(&mut run, &r.orders.shade_pieces[i]);
-            if i < 2 && r.plumes > 0 {
-                run.set_pipeline(&self.pipes.shade_smoke);
-                run.set_vertex_buffer(0, self.lump.slice(..));
-                run.draw(0..self.lump_corners, 0..r.plumes * 8);
-            }
         }
     }
 
@@ -322,15 +317,16 @@ impl Inside {
         }
         run.set_pipeline(&p.pieces);
         self.put_pieces(&mut run, &r.orders.pieces);
-        if r.plumes > 0 {
-            run.set_pipeline(&p.smoke);
-            run.set_vertex_buffer(0, self.lump.slice(..));
-            run.draw(0..self.lump_corners, 0..r.plumes * 8);
-        }
         run.set_pipeline(&p.water);
         for n in &r.orders.ground { self.patch(&mut run, &self.patches.on_card[*n], true); }
         run.set_pipeline(&p.beyond);
         run.draw(0..3, 0..1);
+        // One sees through it, so it comes after all that may lie behind it.
+        if r.plumes > 0 {
+            run.set_pipeline(&p.smoke);
+            run.set_vertex_buffer(0, self.lump.slice(..));
+            run.draw(0..self.lump_corners, 0..r.plumes * PUFFS);
+        }
 
         if r.pools > 0 {
             run.set_pipeline(&p.lamps);

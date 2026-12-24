@@ -633,10 +633,10 @@ travels = "on_foot"
 serves = { getting_about = 3.0 }
 km_an_hour = 7
 lasts_years = 15
-uses = { straw = 1.2 }
+uses = { hay = 1.5, straw = 1.5 }
 wikipedia = "Camel"
 mark = "unchecked"
-source = "Ridden seven kilometres an hour, from memory. carries 200 kg some 30 km a day, and finds most of its own food"
+source = "Ridden seven kilometres an hour, from memory. Carries 200 kg some 30 km a day, and finds most of its own food. In a stable it eats the three tonnes a year that living/herds.toml says; 1.2 of straw stood here before, two fifths of its keep"
 
 [[good]]
 key = "reindeer"
@@ -1061,38 +1061,40 @@ source = "as landed; six tenths of it is eaten, 750 kcal a kilogram of the whole
 [[recipe]]
 key = "fish.shore"
 makes = { fish = 1.0 }
-hours = { tending = 170, hauling = 40 }
+hours = { tending = 330, hauling = 70 }
 craft = "seaman"
 plant = "fish_landing"
 runs_a_year = 60
 wears = { yarn = 0.012, timber = 0.02 }
 mark = "unchecked"
-source = "traps, lines and a net drawn from the beach by hand: some 50 kg for a man and day where fish are many. A tract with fewer fish asks for more hours; that is reckoned in `fields`"
+source = "traps, lines and a net drawn from the beach by hand: 25 kg for a man and day. Nobody has found a figure for it; it is slower than from a boat (comparison/reading/herds.md). A tract with fewer fish asks for more hours; that is reckoned in `fields`"
 
 [[recipe]]
 key = "fish.boats"
 makes = { fish = 1.0 }
-hours = { tending = 75, hauling = 10 }
+hours = { tending = 270, hauling = 30 }
 moves = [{ tonnes = 1.0, along_m = 80, up_m = 3 }]
 craft = "seaman"
 plant = "fish_landing"
 runs_a_year = 200
 wears = { fishing_boat = 0.0025, yarn = 0.008, canvas = 0.0006, rope = 0.001 }
 mark = "unchecked"
-source = "a boat of four or five men landing 25 to 30 t a year from day trips and herring nights; it lasts fifteen years"
+marks = { hours = "read_before" }
+source = "a boat of four or five men landing 40 t a year from day trips and herring nights; it lasts ten to fifteen years. Hours: 230 to 500 a tonne on Dutch herring boats about 1750 (Poulsen 2008, p. 143), about the same on Grimsby smacks (Garstang 1900) and in Shetland; hours at sea are reckoned from the season (comparison/reading/herds.md)"
 
 [[recipe]]
 key = "fish.steam_trawler"
 makes = { fish = 1.0 }
-hours = { tending = 26, judging = 1.5 }
+hours = { tending = 115, judging = 5 }
 moves = [{ tonnes = 1.0, along_m = 100, up_m = 4 }]
 craft = "seaman"
 plant = "fish_landing"
 runs_a_year = 4000
-wears = { steamship = 0.00002, coal = 1.4, rope = 0.004, pond_ice = 0.6 }
+wears = { steamship = 0.00006, coal = 1.4, rope = 0.004, pond_ice = 0.6 }
 knows = ["high_pressure_engine", "iron_screw_steamer"]
 mark = "unchecked"
-source = "from about 1882: nine men landing 700 to 900 t a year, more than a tonne of coal for a tonne of fish, packed in ice. The ship's share is that of a small one"
+marks = { hours = "read_before" }
+source = "from about 1882: nine men landing 200 t a year in 1885 and 260 in 1905 (Garstang 1900; the landings of 1903 to 1905, comparison/reading/herds.md), more than a tonne of coal for a tonne of fish, packed in ice. The ship's share is that of a small one"
 
 [[recipe]]
 key = "fish.motor_trawler"

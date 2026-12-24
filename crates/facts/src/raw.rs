@@ -1085,6 +1085,12 @@ pub struct Herd {
     pub gives: Bill,
     /// And when it is killed.
     pub killed: Bill,
+    /// What one of its young gives that is not brought up but goes to the butcher in its first
+    /// weeks: veal, lamb, kid, and the skin.
+    pub calf: Bill,
+    /// Share of the young that is brought up where such beasts are kept as they always were.
+    /// Nought says all of them.
+    pub reared: f64,
     /// Tonnes of dry feed in a year; the share that grass can be.
     pub eats_t: f64,
     pub grass: f64,

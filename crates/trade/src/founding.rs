@@ -12,7 +12,7 @@
 use crate::Trade;
 use crate::carrier::Carrier;
 use crate::common::{Common, WEEKS_IN_YEAR, alive, wage};
-use crate::fares;
+use crate::fares::{self, first_rounds};
 use crate::given::*;
 use crate::house::{Desk, Event, House, Out, Seat, Shelf, days, told};
 use crate::purses::{clear, find_owner, in_debt, own_deal, pay_owners, same_owners};
@@ -33,7 +33,9 @@ impl Trade {
             let people = (plan.people + plan.country_people) as f64;
             let key = key_of(&plan.name).and(at as u64);
             let carrier = trade.new_carrier(look, town, key, Coin::from_f64(people * look.given(&FIRST_CARRIER_COIN)), None, tray);
-            trade.carriers[carrier].always = [people, plan.country_people as f64];
+            // What goes from here to other towns in a usual year, and what goes out to the villages.
+            let between = opening.year.get(at).map_or(0.0, |y| y.hauls);
+            trade.carriers[carrier].always = [between, first_rounds(look, plan.country_people as f64)];
             // A small town has a few merchants who deal in everything between them, a large
             // one has somebody for each family of goods.
             let mut families: Vec<(u8, f64)> = trade.common.families.iter().enumerate().map(|(i, f)| (i as u8, f.weight)).collect();

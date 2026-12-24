@@ -74,6 +74,8 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         w.plant = kind;
         w.rows[0] += ha;
     }
+    (f.woods[i].keeper, f.woods[i].fells) = (v.keeper, v.fells);
+    if v.kept > 0.05 { keep_wood(f, look, i, v.kept, tray); }
     if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
     f.farms[i].stumps += v.cleared * look.given(&cost::given::CLEAR_STUMPS) as f32;
     crate::held::stumps(f, look, i);
@@ -87,7 +89,8 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         t.backlog = all;
         t.won += won;
     }
-    herds(&mut f.lives[i], &v.herds);
+    let rears = f.towns.get(holds.index()).map_or(&[][..], |t| &t.rears);
+    herds(&mut f.lives[i], &v.herds, &f.lay, rears);
     standing(f, i, &v);
     if let Some(plan) = v.build {
         f.farms[i].digging = true;
@@ -141,6 +144,20 @@ pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize
     }
 }
 
+/// The state takes a wood that was nobody's into keeping.
+fn keep_wood(f: &mut Fields, look: &Look, i: usize, ha: f32, tray: &mut Tray) {
+    let tract = TractId(i as u32);
+    let Some(t) = look.land.tracts.get(tract) else { return };
+    let there: i64 = t.held.iter().filter(|h| h.what == Use::Wild && h.holder == Party::Nobody).map(|h| h.m2).sum();
+    let m2 = ((ha as f64 * M2) as i64).min(there);
+    if m2 <= 0 { return; }
+    tray.ground(Party::State, TAG_TRACT + tract.0, GroundAct::Turn { tract, from: (Use::Wild, Party::Nobody), to: (Use::Wood, Party::State), m2 });
+    let ha = (m2 as f64 / M2) as f32;
+    f.ground[i][WILD] -= ha;
+    f.ground[i][WOOD] += ha;
+    if let Some(t) = f.towns.get_mut(f.town_of[i] as usize) { (t.kept_ha, t.forest_ha) = (t.kept_ha + ha, t.forest_ha + ha); }
+}
+
 /// Fells hectares of natural wood for fields. The timber goes to the town's barn: it is the
 /// one good thing about clearing.
 fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
@@ -159,18 +176,33 @@ fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
     }
 }
 
-/// The herds a farmer wants. Kinds he has and no longer wants are sold off over some
-/// months; a new kind needs a place that is free.
-fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT]) {
+/// The herds a farmer wants. A new kind needs a place that is free.
+///
+/// Nobody drives his sheep to the butcher because cows would pay better, and then looks at an empty
+/// pasture until a cow is for sale. The old ones go as the new ones come: of a kind that he would
+/// rather not have he keeps as many as the grass feeds that the others do not eat yet.
+fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &[f32]) {
+    let eats = |kind: u16| { let k = &lay.herds[kind as usize]; k.eats_with(rears.get(kind as usize).copied().unwrap_or(k.reared)) * k.grass };
     for h in &mut live.herds { h.want = 0.0; }
+    let (mut meant, mut there) = (0.0f32, 0.0f32);
     for (kind, heads) in wants.iter().filter(|w| w.0 != NONE && w.1 > 0.05) {
+        let shed = lay.herds[*kind as usize].shed;
+        if !shed { meant += heads * eats(*kind); }
         let at = live.herds.iter().position(|h| h.kind == *kind).or_else(|| live.herds.iter().position(|h| h.kind == NONE));
         // Otherwise it waits until the last of the old kind has gone.
         let Some(at) = at else { continue };
         let h = &mut live.herds[at];
         h.kind = *kind;
+        if !shed { there += h.heads.min(*heads) * eats(*kind); }
         // Half of the way in a year at the most: the byre has to be built and the flock bred.
         h.want = if h.heads <= 0.0 { heads * 0.4 } else { h.heads + (heads - h.heads) * 0.6 };
+    }
+    let mut left = (meant - there).max(0.0);
+    for h in live.herds.iter_mut().filter(|h| h.kind != NONE && h.want <= 0.0 && !lay.herds[h.kind as usize].shed) {
+        // A few less each year all the same, or the last ewe would keep a cow from her stall.
+        h.want = (left / eats(h.kind).max(1e-3)).min(h.heads * 0.8);
+        if h.want < 0.5 { h.want = 0.0; }
+        left -= h.want * eats(h.kind);
     }
 }
 
@@ -253,7 +285,8 @@ fn of_book(t: &Tract) -> Ground {
     for h in &t.held {
         let cover = match (h.what, h.holder) {
             (Use::Wild | Use::Idle, Party::Nobody) => WILD,
-            (_, Party::Farms(_)) => match USES.iter().position(|u| *u == h.what) {
+            // The state's forests are tended by the same hands.
+            (Use::Wood | Use::Planted, Party::State) | (_, Party::Farms(_)) => match USES.iter().position(|u| *u == h.what) {
                 Some(WILD) | None => continue,
                 Some(k) => k,
             },
@@ -342,6 +375,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         let mut live = f.lives[i];
         for h in &mut live.herds { (h.heads, h.want) = (h.heads * part, h.want * part); }
         live.fish *= part;
+        live.guests *= part;
         f.lives[k] = live;
         let mut woods = f.woods[i];
         for a in woods.ages.iter_mut().chain(&mut woods.rows) { *a *= part; }

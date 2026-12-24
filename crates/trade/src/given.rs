@@ -134,8 +134,6 @@ base::givens! { pub GIVENS:
     /// Coin that merchants and carriers begin with, for each person living round a town.
     FIRST_COIN = 0.5, "pounds", Chosen, "a guess: some 15 million pounds of coin for 6 million people in 1750, a fifth of it in trade";
     FIRST_CARRIER_COIN = 0.1, "pounds", Chosen, "a guess: a fifth of the merchants'";
-    /// Tonne-kilometres between one town and the next for each head in a year, as the carriers of an old country are used to: their horses and carts stand in the yard on the first day.
-    FIRST_HAULS = 6.0, "t km a year", Unchecked, "from memory: a quarter of a tonne a head went by road from one market to another in England about 1750, over some fifteen miles";
     /// And between a town and its villages, for each head out there. Horses and carts for both stand in the yard.
     FIRST_ROUNDS = 7.5, "t km a year", WorkedOut, "0.3 t a head over 25 km (TOY.md: 0.6 t a head, half of it corn that farmers cart themselves)";
     /// People, in town and round it, who keep one merchant's family.

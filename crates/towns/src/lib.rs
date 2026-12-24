@@ -15,6 +15,7 @@
 //! | `plan` with `feeds`, `halves`, `markets` | the old country of the first day |
 //! | `ages` | the past of an old town, street by street and house by house |
 //! | `sample` | a town of any size and year, for looking at |
+//! | `premises` | in such a town, the houses of shops and offices |
 //! | `place`, `name` | what a place has to offer, and what it is called |
 //! | `homes`, `worth` | what each home costs to build, keep and warm; what being near is worth |
 //! | `round` | a town looked at afresh, four times a year |
@@ -66,6 +67,7 @@ mod memory;
 mod name;
 mod place;
 mod plan;
+mod premises;
 mod rooms;
 mod sample;
 mod round;
@@ -77,7 +79,8 @@ mod wear;
 mod worth;
 
 pub use given::GIVENS;
-pub use sample::{Sample, SampleYard, Stands, people_in, sample};
+pub use premises::Premises;
+pub use sample::{Laidout, Sample, SampleYard, Stands, people_in, sample};
 pub use tally::{Tally, TownTally};
 
 use base::keep::Unreadable;
@@ -490,6 +493,36 @@ pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, givens
     // other way on the list than those, so it has nothing to add.
     let _ = ways;
     plan::plan(land, all, givens, beginning, chance)
+}
+
+/// The towns of the plan as they stand on the board while the first prices are looked for. Once
+/// this part has opened it writes them itself.
+pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
+    let one = |f: &board::FirstTown| TownLine {
+        key: first::key_of_town(land, f.at),
+        name: f.name.clone(),
+        node: NodeId(0),
+        middle: f.at,
+        founded: Day::FIRST,
+        gone: None,
+        why_here: f.why.clone(),
+        what: f.what,
+        people: f.people,
+        country: f.country_people,
+        out: [0.0; 6],
+        way_km: 0.0,
+        journeys: 0.0,
+        kmh: 0.0,
+        area_km2: 0.0,
+        built_m2: 0,
+        streets_m: 0.0,
+        ground: [Price::default(); 2],
+        rooms: 0,
+        rooms_empty: 0,
+        harbour: place::has_landing(land, f.at),
+        seat: false,
+    };
+    opening.towns.iter().map(one).collect()
 }
 
 /// A name for a place, after the place it stands in. Never one used before.

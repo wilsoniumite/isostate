@@ -19,6 +19,8 @@ pub struct Lay {
     /// Every good that comes off the land, and the place of a good in that list.
     pub goods: Vec<GoodId>,
     pub at: Vec<u16>,
+    /// Kilometres that each makes in a day which goes on its own feet.
+    pub walks: Vec<f32>,
     /// Hours of common work in a measure of each, about, for a time before any market.
     pub hours_in: Vec<f32>,
     /// And in taking a tonne a kilometre by cart on a track that carts have worn, driver, horse
@@ -31,6 +33,8 @@ pub struct Lay {
     pub cart_way: Option<WayKindId>,
     pub crops: Vec<CropLay>,
     pub herds: Vec<HerdLay>,
+    /// By herd: is it bred for the plough and the cart?
+    pub draws: Vec<bool>,
     /// Timber on a hectare grown up, and years to get there, by plant.
     pub kinds: Vec<Option<(f32, f32)>>,
     pub helpers: Vec<HelperLay>,
@@ -38,6 +42,8 @@ pub struct Lay {
     pub tools_for: Vec<Vec<u16>>,
     pub tool_goods: Vec<GoodId>,
     pub yards: Vec<YardLay>,
+    /// What is made up at the farm because it would not keep.
+    pub churns: Vec<crate::dairy::Churn>,
     /// Goods that feed a beast in place of grass, and in place of corn, as places in
     /// `goods`, with the dry tonnes in a measure.
     pub rough: Vec<(u16, f32)>,
@@ -114,10 +120,19 @@ pub struct HerdLay {
     pub gives: Vec<(u16, f32)>,
     pub dung: f32,
     pub killed: Vec<(u16, f32)>,
-    /// Dry tonnes a year with its young, and the share that can be grass.
+    /// What one of its young gives that is killed in its first weeks. Empty: all are brought up.
+    pub calf: Vec<(u16, f32)>,
+    /// Dry tonnes a year with the young that are usually brought up, and the share that can be
+    /// grass. What it eats by itself, and as a share of that what all its young would eat.
     pub eats: f32,
+    pub own: f32,
+    pub brood: f32,
     pub grass: f32,
+    /// Young that are usually brought up in a year; all that are born, and which part of those that
+    /// is.
     pub young: f32,
+    pub born: f32,
+    pub reared: f32,
     pub life: f32,
     pub hours: f32,
     pub weight: f32,
@@ -127,6 +142,13 @@ pub struct HerdLay {
     pub milked: bool,
     /// Lives mostly on what is brought to it, so it asks for no pasture.
     pub shed: bool,
+}
+
+impl HerdLay {
+    /// Dry tonnes a year for one grown beast when so large a part of the young is brought up.
+    pub fn eats_with(&self, rears: f32) -> f32 { self.own * (1.0 + self.brood * rears) }
+    /// The part that has to be brought up to take the place of the old ones, when so many live.
+    pub fn least_reared(&self, live: f32) -> f32 { (1.0 / (self.life * self.born * live).max(1e-6)).min(1.0) }
 }
 
 #[derive(Clone, Debug)]
@@ -163,9 +185,10 @@ pub struct Place {
     pub swing: f32,
     pub under: [u16; 2],
     pub mix: f32,
-    /// Dry tonnes of grass on a hectare in a usual year, and the share of the year in which
-    /// none grows.
+    /// Dry tonnes of grass on a hectare in a usual year, the part of what sun and rain alone would
+    /// let grow there that this is, and the share of the year in which none grows.
     pub grass: f32,
+    pub grass_fed: f32,
     pub winter: f32,
     /// The tree that does best here, how much of the ground trees would take, and how well
     /// they do.
@@ -299,16 +322,22 @@ impl Lay {
                 if Some(*g) == manure { dung = *n as f32; } else { gives.push((put(self, *g), *n as f32)); }
             }
             let killed = h.killed.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
+            let calf = h.calf.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
+            let young_eat = look.given(&YOUNG_EAT);
             self.herds.push(HerdLay {
                 id,
                 good,
                 gives,
                 dung,
                 killed,
-                // Whoever keeps a grown beast keeps its young until they are grown.
-                eats: (h.eats_t * (1.0 + h.young_a_year * h.grown_years * look.given(&YOUNG_EAT))) as f32,
+                calf,
+                eats: (h.eats_t * h.mouths(h.reared, young_eat)) as f32,
+                own: h.eats_t as f32,
+                brood: (h.mouths(1.0, young_eat) - 1.0) as f32,
                 grass: h.grass as f32,
-                young: h.young_a_year as f32,
+                young: (h.young_a_year * h.reared) as f32,
+                born: h.young_a_year as f32,
+                reared: h.reared as f32,
                 life: (h.grown_years * look.given(&LIVES_TIMES) + look.given(&LIVES_YEARS)) as f32,
                 hours: h.hours_a_year as f32,
                 weight: all.goods[h.good].weight_t as f32,
@@ -334,6 +363,8 @@ impl Lay {
             self.yards.push(YardLay { recipe: id, build, lends, gives });
         }
 
+        crate::dairy::learn(self, look, put);
+
         let farmhand = all.trade("farmhand").or_else(|| all.trade("labourer"));
         self.ids = Ids {
             farmhand,
@@ -356,6 +387,7 @@ impl Lay {
             terrace: all.build(TERRACE),
             farmyard: all.build(FARMYARD),
         };
+        self.walks = (0..self.goods.len()).map(|k| self.herds.iter().find(|h| h.good as usize == k).map_or(15.0, |h| h.walks_km).max(5.0)).collect();
         self.fodder(look);
         self.first_hours(look);
         self.first_cart(all);
@@ -363,6 +395,7 @@ impl Lay {
         self.helpers = helpers;
         self.tools_for = tools_for;
         self.tool_goods = tool_goods;
+        self.draws = self.herds.iter().map(|h| self.helpers.iter().any(|t| t.burns.iter().any(|b| b.0 == self.goods[h.good as usize]))).collect();
         self.strew_skies(look);
     }
 
@@ -418,6 +451,10 @@ impl Lay {
             least(&mut self.hours_in, h.good, each / young);
             let parts = h.killed.len().max(1) as f32;
             for (k, n) in &h.killed { least(&mut self.hours_in, *k, each / young / parts / n.max(1e-6)); }
+        }
+        for c in &self.churns {
+            let work = c.each * self.hours_in[c.from as usize] + c.hours;
+            least(&mut self.hours_in, c.gives[0].0, work / c.gives[0].1.max(1e-6));
         }
         for y in &self.yards {
             let r = &all.recipes[y.recipe];
@@ -574,7 +611,15 @@ impl Lay {
             if (g as f64) < look.given(&GRASS_STOPS) { idle += 1; }
             grass += g as f64 * Month(m as u8).days() as f64;
         }
-        place.grass = (grass * look.given(&GRASS_BEST) * (0.5 + 0.7 * t.soil as f64) * (1.0 - maths::ease(0.4, 1.6, t.slope as f64))) as f32;
+        // Grass eats too. Where it could grow all the year round it is soon through with what the
+        // ground gives back in a year, and stands short and yellow in the sun: a pasture without
+        // winter that nobody feeds bears half as much again as an English one, and not three times.
+        // The law of the minimum, as for a crop (`soil::feeds`).
+        let could = grass * look.given(&GRASS_BEST);
+        let fed = look.given(&GRASS_GROUND_FEEDS);
+        let x = maths::pow(could / fed.max(0.1), 4.0);
+        place.grass_fed = maths::pow(1.0 + x, -0.25) as f32;
+        place.grass = (could * place.grass_fed as f64 * (0.5 + 0.7 * t.soil as f64) * (1.0 - maths::ease(0.4, 1.6, t.slope as f64))) as f32;
         place.winter = idle as f32 / 12.0;
 
         // The tree that makes most timber in a year here; and how much of the ground trees

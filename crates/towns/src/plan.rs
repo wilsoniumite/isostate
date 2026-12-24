@@ -101,6 +101,7 @@ fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, new_land: b
         t.streets = grown.streets;
         t.kept = grown.kept.into_iter().map(|k| k.1).collect();
         t.reach_m = grown.reach_m;
+        t.bridges = grown.bridges;
     }
 }
 
@@ -211,6 +212,7 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
             streets: Vec::new(),
             kept: Vec::new(),
             reach_m: 0.0,
+            bridges: Vec::new(),
         });
     }
 }
@@ -270,5 +272,6 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
         streets: Vec::new(),
         kept: Vec::new(),
         reach_m: 0.0,
+        bridges: Vec::new(),
     });
 }

@@ -14,14 +14,19 @@
 //! the ground is of all of it. What a road does for his neighbour he leaves to his neighbour.
 //!
 //! What was put in is no loss of income. It comes back as shares, and those are income.
+//!
+//! **Farmland** is offered in the same way ([`board::Call::GroundForSale`]). It cannot burn or fail,
+//! so people ask far less of it than of a mill: a farmer who has done well, a merchant who has made
+//! his fortune and a widow with some coin buy ground, and live from its rent.
 
 use crate::TAG_STAKE;
 use crate::given::*;
 use crate::group::{Group, whole};
 use crate::town::{Ctx, Town};
 use base::*;
-use board::Tray;
+use board::{Call, Tray};
 use books::{BookAct, Deal, Terms, Why};
+use facts::{GroundKind, Ware};
 use serde::{Deserialize, Serialize};
 
 /// Somebody who asks this town for coin.
@@ -38,6 +43,8 @@ pub(crate) struct Asker {
     pub along: f64,
     /// Parts in the thing for all that coin.
     pub parts: u32,
+    /// Square metres of farmland, if that is what is for sale.
+    pub m2: i64,
     pub heard: Day,
     pub until: Day,
 }
@@ -85,6 +92,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         }
         // Heard on one evening, thought about on one of the seven days after it.
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
+        // Ground is as safe as anything there is.
+        let asks = if a.m2 > 0 { asks * ctx.given(&GROUND_ASKS) } else { asks };
         if !theirs || a.parts == 0 || a.by == g.party() || (a.earns <= asks && ground * a.along <= 0.0) {
             continue;
         }
@@ -108,6 +117,17 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         let parts = Some(whole(wants, luck.nth(1000 + n as i64))).filter(|p| costs(*p) <= most).unwrap_or(wants as u32);
         let pays = costs(parts);
         if parts == 0 || pays > most {
+            continue;
+        }
+        if a.m2 > 0 {
+            let farmland = ctx.look.facts.ware(Ware::Ground(GroundKind::Farm));
+            tray.book(g.party(), TAG_STAKE, BookAct::Pay { from: purse, to: a.purse, most: pays, why: Why::Bought(farmland) });
+            let m2 = (a.m2 as i128 * parts as i128 / a.parts as i128) as i64;
+            tray.call(Call::GroundSold { by: a.by, to: g.party(), to_purse: purse, town: town.id, m2, coin: pays });
+            a.lacks -= pays;
+            g.last_coin -= pays;
+            has -= pays;
+            spare -= pays.to_f64();
             continue;
         }
         tray.book(g.party(), TAG_STAKE, BookAct::Pay { from: purse, to: a.purse, most: pays, why: Why::Founded });

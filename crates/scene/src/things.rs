@@ -2,7 +2,7 @@
 //!
 //! | | |
 //! |---|---|
-//! | `places` | which spot each house of the books has, near by and from afar |
+//! | `places`, `afar` | which spot each house of the books has; a town as one sees it from afar |
 //! | `streets`, `houses` | a street with its paving, yards and gardens; each house |
 //! | `works`, `steps`, `yard` | a works laid out along the way of its goods; what each plant is made of; finding room |
 //! | `mines`, `ruins` | shafts, wells, pits in steps, tips; and what is left of them |
@@ -28,6 +28,7 @@
 //! In [`Bench::taken`] and wherever two outlines share ground the later one lies on top, so
 //! yards come first, then streets, then rails, then roads.
 
+mod afar;
 mod around;
 mod bridges;
 mod course;
@@ -54,11 +55,11 @@ mod works;
 mod yard;
 
 pub use given::GIVENS;
+pub(crate) use afar::larger;
 pub(crate) use people::dress;
-pub(crate) use places::larger;
 
 use crate::Lit;
-use crate::inner::Bench;
+use crate::inner::{Bench, Moved};
 use base::geo::Bounds;
 use base::*;
 use index::Here;
@@ -69,31 +70,35 @@ pub(crate) fn put_up(bench: &mut Bench) {
     let sight = bench.sight;
     let here = Here::of(sight, &bench.bounds);
     let b = bench;
+    // Towns that are seen from afar, and what of their yards is left.
+    let afar = if b.size >= afar::FROM_SIZE { streets::seen_from_afar(b, &here) } else { Vec::new() };
     if from_very_far(&b.bounds) {
         // A house is less than a dot here, and a farm no more. Towns, ways and works are left.
-        streets::from_very_far(b, &here);
+        streets::from_afar(b, &here, &afar);
+        yards_of(b, &here, &afar);
         return ways::put(b, &here);
     }
     ruins::put(b, &here);
-    farms::put(b, &here);
-    streets::put(b, &here);
-    public::markets(b, &here);
-    for id in sight.land.sites_in(&b.bounds, sight.day) {
-        let site = &sight.land.sites[id];
-        let (first, smoke) = (b.placed.len(), b.smoke.len());
-        match site.what {
-            SiteUse::Works => works::put(b, &here, id, site),
-            SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => mines::put(b, &here, id, site),
-            SiteUse::Public(build) => public::put(b, &here, id, site, build),
-            SiteUse::Farm => farms::site(b, &here, id, site),
-            SiteUse::Station => stations::put(b, &here, id, site),
-            SiteUse::Harbour => stations::harbour(b, &here, id, site),
-            SiteUse::Park => public::park(b, &here, id, site),
-            SiteUse::Reservoir => public::dam(b, &here, id, site),
-            // Its rails or its tar are drawn from the way itself.
-            SiteUse::Way(_) => {}
+    if afar.is_empty() && b.size < afar::FROM_SIZE {
+        farms::put(b, &here);
+        streets::put(b, &here);
+        public::markets(b, &here);
+        for id in sight.land.sites_in(&b.bounds, sight.day) { yard(b, &here, id); }
+    } else {
+        streets::from_afar(b, &here, &afar);
+        farms::put(b, &here);
+        yards_of(b, &here, &afar);
+        let larger = afar::larger(b.size);
+        for id in sight.land.sites_in(&b.bounds.grown(300.0), sight.day) {
+            if afar.iter().any(|(_, seen)| seen.yards.contains_key(&id)) { continue; }
+            // One that lies by itself in the country grows where it is.
+            let site = &sight.land.sites[id];
+            let middle = site.edge.middle();
+            if b.size > 4 && !matches!(site.what, SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir) && site.edge.area_m2() < if b.size > 5 { 60_000.0 } else { 15_000.0 } { continue; }
+            b.moved = Some(Moved { from: middle, apart: 1.0 + (larger - 1.0) * 0.55, larger });
+            a_yard_from_afar(b, &here, id);
         }
-        works::from_afar(b, first, smoke, site.edge.middle());
+        b.moved = None;
     }
     ways::put(b, &here);
     ways::being_built(b, &here);
@@ -102,6 +107,64 @@ pub(crate) fn put_up(bench: &mut Bench) {
     let lights = lights(&here, &b.bounds);
     let from = b.from;
     for p in &mut b.placed { p.lit = lit_at(&lights, Spot::from_m(from[0] + p.at[0] as f64, from[1] - p.at[2] as f64)); }
+}
+
+/// Whatever stands on a piece of ground with an outline of its own.
+fn yard(b: &mut Bench, here: &Here, id: SiteId) {
+    let site = &here.sight.land.sites[id];
+    match site.what {
+        SiteUse::Works => works::put(b, here, id, site),
+        SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => mines::put(b, here, id, site),
+        SiteUse::Public(build) => public::put(b, here, id, site, build),
+        SiteUse::Farm => farms::site(b, here, id, site),
+        SiteUse::Station => stations::put(b, here, id, site),
+        SiteUse::Harbour => stations::harbour(b, here, id, site),
+        SiteUse::Park => public::park(b, here, id, site),
+        SiteUse::Reservoir => public::dam(b, here, id, site),
+        // Its rails or its tar are drawn from the way itself.
+        SiteUse::Way(_) => {}
+    }
+}
+
+/// The yards of towns that are seen from afar, where they are drawn.
+fn yards_of(b: &mut Bench, here: &Here, all: &[(std::sync::Arc<places::Place>, std::sync::Arc<afar::Seen>)]) {
+    for (_, seen) in all {
+        for (id, m) in &seen.yards {
+            let Some(m) = m else { continue };
+            b.moved = Some(*m);
+            a_yard_from_afar(b, here, *id);
+        }
+    }
+    b.moved = None;
+}
+
+/// Pits, tips and dams are land and keep their ground, and so does what is drawn just as it lies.
+fn a_yard_from_afar(b: &mut Bench, here: &Here, id: SiteId) {
+    let Some(m) = b.moved else { return };
+    let site = &here.sight.land.sites[id];
+    let reach = Ring(site.edge.0.iter().map(|p| m.of(*p)).collect()).bounds().grown(60.0);
+    if !reach.meets(&b.bounds) { return; }
+    if matches!(site.what, SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir | SiteUse::Mine | SiteUse::Harbour) {
+        let (first, smoke) = (b.placed.len(), b.smoke.len());
+        b.moved = None;
+        yard(b, here, id);
+        works::from_afar(b, first, smoke, afar::larger(b.size), 1.0);
+        return;
+    }
+    let (first, smoke, ground) = (b.placed.len(), b.smoke.len(), b.taken.len());
+    yard(b, here, id);
+    if afar::storeys_of_business(here, id).is_some() {
+        let taller = afar::taller(b.size);
+        for p in &mut b.placed[first..] { p.size[1] *= taller; }
+        b.taken.truncate(ground);
+        return;
+    }
+    // Its ground goes with it. From higher up only what is green is told from the town round it.
+    let green = |ink: crate::GroundInk| matches!(ink, crate::GroundInk::Grass | crate::GroundInk::Meadow | crate::GroundInk::Garden);
+    let size = b.size;
+    let rings: Vec<_> = b.taken.drain(ground..).filter(|(r, ink)| size <= 4 || (green(*ink) && r.area_m2() > 4000.0)).map(|(r, ink)| (Ring(r.0.iter().map(|p| m.of(*p)).collect()), ink)).collect();
+    b.taken.extend(rings);
+    works::from_afar(b, first, smoke, m.larger, m.larger);
 }
 
 /// Is this one of the largest patches, which are seen from a hundred kilometres and more?
@@ -133,12 +196,14 @@ fn lit_at(lights: &[(Spot, f64, Lit)], at: Spot) -> Lit {
 /// has changed enough to be seen. A new day alone is no news: the day is the sight's own.
 pub(crate) fn changed(sight: &Sight, bounds: &Bounds, _day: Day) -> u64 {
     let here = Here::of(sight, bounds);
+    // From afar a town reaches into patches that it does not touch.
+    let wide = if bounds.hi.x as i64 - bounds.lo.x as i64 > 300_000 { bounds.grown(afar::REACHES_M) } else { *bounds };
     let mut n = Number(0x9e37_79b9_7f4a_7c15);
     n.add(here.year);
-    towns(&here, bounds, &mut n);
+    towns(&here, &wide, &mut n);
     for (_, round, lit) in lights(&here, bounds) { n.put(round.to_bits() ^ lit as u64); }
-    streets_of(&here, bounds, &mut n);
-    sites(&here, bounds, &mut n);
+    streets_of(&here, &wide, &mut n);
+    sites(&here, &wide, &mut n);
     links(&here, bounds, &mut n);
     farmland(&here, bounds, &mut n);
     n.0

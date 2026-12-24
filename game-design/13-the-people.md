@@ -2,6 +2,8 @@
 
 *Written on 24 December 2026, after Stella's first evening at the table. The lines in quotes are hers, and they decide. Everything else is Claude's proposal, and every number is a first guess.*
 
+> **Since this page was written** three things on it have fallen. The five trees and their branches for life are replaced by the smaller trees on [page 16](16-what-only-you-can-see.md), which also goes through every ability and card here one by one. The six gifts have become fourteen, on the same page. And the heads of the other houses have no gift ([21](21-the-others-and-losing.md)). The five numbers, the understudy, what she learns by, and the traits stand.
+
 **What it would change.** [Page 11](11-the-rules.md) has not been touched yet. This page rewrites rules 22, 25 and 29, takes the small kindness out of 28, and ends ten of the sixteen gifts behind 23 ([wording](#for-page-11)). In one town a card may stretch rules 3, 6, 9 to 17, 20, 21, 24, 27, 34 to 36, 43 and 45 to 47. None touches 18, and none switches 34 to 39 off, because without those it would pay to break your word and to plunder the company.
 
 **What it overturns.** Difference 3 on [page 12](12-where-we-went-another-way.md), "a gift and a habit, not a row of numbers", falls, and with it the line on [page 2](02-the-house.md) that points which only go up get dull. I argued for both. You played one evening and asked for dozens. Page 2 also says that a girl may not learn beside a chief until the law changes. You always play a girl, so that goes too.

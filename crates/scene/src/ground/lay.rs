@@ -17,7 +17,7 @@ use crate::fields::{On, Seasonal};
 use crate::fields::fence::Fence;
 use crate::fields::plan::{Lot, Path, Plan, shade};
 use crate::inner::Bench;
-use crate::water::FREEZES_C;
+use crate::water::{FREEZES_C, SHELVES_M};
 use crate::woods::Costume;
 use crate::{GroundInk, GroundMesh, Mover, Patch, PatchKey, Weather};
 use base::*;
@@ -149,7 +149,75 @@ struct Cutting<'a, 's> {
     flat: Flat,
     /// The tract under its middle, for whatever lies in none.
     tract: TractId,
+    coast: &'a Coast,
 }
+
+/// Where the sea and the lakes of a patch end, as it is drawn: what is told how far off it lies has to
+/// be told the same by every triangle, or the rim of foam has teeth.
+struct Coast { parts: Vec<([f64; 2], [f64; 2])>, near: Near }
+
+impl Coast {
+    fn of(scope: &Scope, net: &Net, traits: &[Traits], lines: &Lines) -> Coast {
+        let side = side_m(scope.size);
+        let mut coast = Coast { parts: Vec::new(), near: Near::over([0.0, -side, side, 0.0], (side / 48.0).max(16.0)) };
+        // From higher up no foam is seen.
+        if scope.size > net::LAST_FINE { return coast; }
+        for f in &net.facets {
+            let k = f.knots.map(|k| &net.knots[k as usize]);
+            let at = k.map(|k| scope.local(k.at));
+            let bank = f.knots.map(|k| traits[k as usize].score[BANK]);
+            let around = super::around(&at);
+            if let Some(w) = f.water {
+                // Where a river comes down into it there is no shore, but its mouth.
+                coast.level(&at, k.map(|k| k.up), w.level, |t| of_three(bank, t) < 0.0 && of_three(k.map(|k| k.natural), t) > w.level);
+            }
+            for (level, ring) in &lines.ponds {
+                if near::meet(around, ring.around) { coast.level(&at, k.map(|k| k.up), *level, |_| false); }
+            }
+        }
+        coast
+    }
+
+    /// The line on which a triangle of the land comes out of water so high.
+    fn level(&mut self, at: &[[f64; 2]; 3], up: [f64; 3], level: f64, is_mouth: impl Fn([f64; 3]) -> bool) {
+        let mut ends: Vec<[f64; 3]> = Vec::with_capacity(2);
+        for (i, j) in [(0, 1), (1, 2), (2, 0)] {
+            if (up[i] >= level) == (up[j] >= level) { continue; }
+            let t = (level - up[i]) / (up[j] - up[i]);
+            let mut share = [0.0; 3];
+            (share[i], share[j]) = (1.0 - t, t);
+            ends.push(share);
+        }
+        let [a, b] = ends[..] else { return };
+        let along = |t: f64| [0, 1, 2].map(|i| maths::lerp(a[i], b[i], t));
+        let spot = |s: [f64; 3]| [of_three(at.map(|p| p[0]), s), of_three(at.map(|p| p[1]), s)];
+        const PARTS: usize = 4;
+        for n in 0..PARTS {
+            let (from, to) = (n as f64 / PARTS as f64, (n + 1) as f64 / PARTS as f64);
+            if is_mouth(along((from + to) / 2.0)) { continue; }
+            let (p, q) = (spot(along(from)), spot(along(to)));
+            self.near.put(round(p, q, 0.1), self.parts.len() as u32);
+            self.parts.push((p, q));
+        }
+    }
+
+    /// Metres from a spot in the water to the shore, and as far as the tone can say if there is none.
+    fn off(&self, at: [f64; 2]) -> f64 {
+        const FURTHEST_M: f64 = 255.0;
+        let mut best = FURTHEST_M;
+        for reach in [24.0, FURTHEST_M] {
+            for i in self.near.meeting(round(at, at, reach)) {
+                let (a, b) = self.parts[i as usize];
+                best = best.min(near::off_stretch(a, b, at).0);
+            }
+            if best <= reach { break; }
+        }
+        best
+    }
+}
+
+/// Between the three corners of a triangle, by the share of each.
+fn of_three(v: [f64; 3], share: [f64; 3]) -> f64 { v[0] * share[0] + v[1] * share[1] + v[2] * share[2] }
 
 /// Everything one cuts along, in the patch's own metres.
 struct Lines {
@@ -169,6 +237,7 @@ pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
     let net = net::net(scope);
     let traits = traits(scope, &net);
     let lines = Lines::of(scope, bench);
+    let coast = Coast::of(scope, &net, &traits, &lines);
     let mut runs = Vec::new();
     for k in &net.knots {
         let t = &mut out.patch.tall_m;
@@ -195,6 +264,7 @@ pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
             spread: Spread::over(facet, flat, &traits),
             flat,
             tract,
+            coast: &coast,
         };
         cutting.take_apart(Poly::of(&corners), &lines, out, &mut runs);
     }
@@ -324,6 +394,7 @@ impl Cutting<'_, '_> {
         }
         // Rivers
         ground = self.rivers(ground, out);
+        self.sea_wall(&ground, out);
 
         // What people have dug, heaped up and built on
         if let Some(near) = &lines.works_near {
@@ -385,7 +456,22 @@ impl Cutting<'_, '_> {
         let mut dry = Vec::new();
         // How deep it is; where people have dug or filled, as they left it.
         let deep = Lean::even(water.level).less(self.up);
+        // Where a river has cut down through dry land to this level the water is still the river's.
+        let natural = self.flat.lean(self.facet.knots.map(|k| self.net.knots[k as usize].natural));
+        let bank = self.spread.lean(BANK);
+        // Toward the mouth of a river its water carries the foam away.
+        let off = |c: [f64; 2]| self.coast.off(c) + 14.0 * (1.0 - maths::ease(3.0, 26.0, bank.at(c)));
+        let mut sea = Vec::with_capacity(pieces.len());
         for p in pieces {
+            if !p.corners().iter().any(|c| bank.at(*c) < 0.0) { sea.push(p); continue; }
+            let (above, below) = p.cut(&natural.plus(-water.level), Side::Shore);
+            sea.extend(below);
+            let Some(above) = above else { continue };
+            let (beside, river) = above.cut(&bank, Side::Shore);
+            sea.extend(beside);
+            dry.extend(river);
+        }
+        for p in sea {
             let (over, under) = p.cut(&deep.times(-1.0), Side::Shore);
             dry.extend(over);
             let Some(wet) = under else { continue };
@@ -395,7 +481,7 @@ impl Cutting<'_, '_> {
             let level = Lean::even(water.level);
             if water.lake.is_some() {
                 let cloth = out.cloth(Cloth::Lake { tract });
-                self.put_water(&wet, &level, &|c| deep.at(c), cloth, tract, out);
+                self.put_water(&wet, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
                 continue;
             }
             // Where the sea may freeze, what lies along the shore does so first.
@@ -404,7 +490,7 @@ impl Cutting<'_, '_> {
             for (p, open) in [(near, false), (open, true)] {
                 let Some(p) = p else { continue };
                 let cloth = out.cloth(Cloth::Sea { tract, open });
-                self.put_water(&p, &level, &|c| deep.at(c), cloth, tract, out);
+                self.put_water(&p, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
             }
         }
         dry
@@ -414,6 +500,7 @@ impl Cutting<'_, '_> {
         let knots = self.facet.knots.map(|k| &self.net.knots[k as usize]);
         let bank = self.spread.lean(BANK);
         if !pieces.iter().any(|p| p.corners().iter().any(|c| bank.at(*c) < 12.0)) { return pieces; }
+        let natural = self.flat.lean(knots.map(|k| k.natural));
         let nearest = knots.iter().filter_map(|k| self.scope.courses.bank(k.at)).min_by(|a, b| a.off.total_cmp(&b.off));
         let Some(nearest) = nearest else { return pieces };
         let course = &self.scope.courses.list[nearest.course];
@@ -431,14 +518,57 @@ impl Cutting<'_, '_> {
                 let mud = out.cloth(Cloth::Plain(GroundInk::Mud));
                 flat(Sheet::Ground, &bed, &self.up.plus(-out_of_it - 0.2), &|p| self.looks_at(p), mud, &|_| [0; 2], self.tract, out);
                 // A brook is as pale as its bed, and a river only along its edge; and where it runs
-                // into the sea its water becomes the sea's.
+                // into the sea its water becomes the sea's, over some lengths of its own width.
                 let mouth = course.into.and(course.line.last()).map(|m| self.scope.local(*m));
-                let own = |c: [f64; 2]| mouth.map_or(1.0, |m| ((maths::hypot(c[0] - m[0], c[1] - m[1]) - course.half) / (course.half * 5.0).max(60.0)).clamp(0.0, 1.0));
-                self.put_water(&bed, &level, &|c| -bank.at(c) * 0.12 * own(c), water, self.tract, out);
+                // Where the land was hardly above the sea before the river cut it, it is the sea's already.
+                let low = |c: [f64; 2]| course.into.map_or(0.0, |l| 1.0 - maths::ease(0.0, SHELVES_M, natural.at(c) - l));
+                let joins = |c: [f64; 2]| if course.out_there { 1.0 } else { mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1]))).max(low(c)) };
+                self.put_water(&bed, &level, &|c| {
+                    let share = joins(c);
+                    let river = -bank.at(c) * 0.12;
+                    // As deep as the sea it meets, and along its banks as even as a river.
+                    let real = (level.at(c) - self.up.at(c)).max(0.0);
+                    GroundMesh::joins(maths::lerp(maths::lerp(river, real.min(river.max(0.0)), share), real, low(c)), share, course.into_lake)
+                }, water, self.tract, out);
             }
             dry.extend(land);
         }
         dry
+    }
+
+    /// Is this the ground of a town, whose shore is a wall?
+    fn in_a_town(&self, p: [f64; 2]) -> bool { self.scope.fronts.iter().any(|r| r.holds(p)) }
+
+    /// The wall that holds the land of a town against the water, wherever it has no quay.
+    fn sea_wall(&self, pieces: &[Poly], out: &mut Laid) {
+        /// How thick it is, how high it stands over the land behind it, and how far down it goes.
+        const THICK_M: f64 = 1.5;
+        const OVER_M: f64 = 1.0;
+        const FOOT_M: f64 = 5.0;
+        if self.scope.fronts.is_empty() || self.scope.size > 3 { return; }
+        let mut cloth = None;
+        for (a, b, made) in pieces.iter().flat_map(|p| p.edges()) {
+            if made != Side::Shore { continue; }
+            let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            // A brook runs through a town in its own bed.
+            let at = self.scope.sheet(m);
+            if self.scope.courses.bank(at).is_some_and(|k| k.off < 3.0 && self.scope.courses.list[k.course].half < 9.0) { continue; }
+            if !self.in_a_town(m) || self.scope.quays.iter().any(|r| r.holds(m)) { continue; }
+            let Some(inward) = Lean::left_of(a, b) else { continue };
+            let cloth = *cloth.get_or_insert_with(|| out.cloth(Cloth::Plain(GroundInk::Masonry)));
+            let n = [inward.east, inward.north];
+            let back = |p: [f64; 2]| [p[0] + n[0] * THICK_M, p[1] + n[1] * THICK_M];
+            let top = |p: [f64; 2]| self.up.at(p).max(self.up.at(back(p))) + OVER_M;
+            let tract = self.tract;
+            let mut face = |corners: [([f64; 2], f64); 4], looks: [f32; 3]| {
+                let c = corners.map(|(p, up)| out.corner(Sheet::Ground, [p[0] as f32, up as f32, -p[1] as f32], looks, cloth, [0; 2], tract));
+                out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
+            };
+            let (out_of, into) = ([-n[0] as f32, 0.0, n[1] as f32], [n[0] as f32, 0.0, -n[1] as f32]);
+            face([(b, self.up.at(b) - FOOT_M), (a, self.up.at(a) - FOOT_M), (a, top(a)), (b, top(b))], out_of);
+            face([(a, top(a)), (back(a), top(a)), (back(b), top(b)), (b, top(b))], [0.0, 1.0, 0.0]);
+            face([(back(a), self.up.at(a) - 0.5), (back(b), self.up.at(b) - 0.5), (back(b), top(b)), (back(a), top(a))], into);
+        }
     }
 
     /// A strip of bare gravel or lush grass at the water's edge, where nobody has paved it.
@@ -453,7 +583,7 @@ impl Cutting<'_, '_> {
         let mut dry = Vec::new();
         for p in pieces {
             let (land, strip) = p.cut(&bank.plus(-rim), Side::Zone);
-            if let Some(s) = strip { self.put(&s, cloth, self.tract, out); }
+            if let Some(s) = strip { let own = if half > 6.0 && self.in_a_town(s.middle()) { Cloth::Plain(GroundInk::Paving) } else { cloth }; self.put(&s, own, self.tract, out); }
             dry.extend(land);
         }
         dry
@@ -470,6 +600,13 @@ impl Cutting<'_, '_> {
             let (land, rim) = p.cut(&off.plus(-reach), Side::Zone);
             dry.extend(land);
             let Some(rim) = rim else { continue };
+            // Behind a sea wall one walks on stones, and further in is somebody's green.
+            if self.in_a_town(rim.middle()) {
+                let (green, paved) = rim.cut(&off.plus(-9.0), Side::Zone);
+                if let Some(p) = paved { self.put(&p, Cloth::Plain(GroundInk::Paving), self.tract, out); }
+                if let Some(p) = green { self.put(&p, Cloth::Plain(GroundInk::Grass), self.tract, out); }
+                continue;
+            }
             let (rock, sand) = rim.cut(&bare, Side::Zone);
             if let Some(r) = rock { self.put(&r, Cloth::Plain(self.spread.rock()), self.tract, out); }
             if let Some(s) = sand { self.put(&s, Cloth::Plain(GroundInk::Beach), self.tract, out); }
@@ -481,7 +618,10 @@ impl Cutting<'_, '_> {
 
     fn open(&self, piece: Poly, woods: Option<Lean>, tract: TractId, out: &mut Laid) {
         let own = out.tone;
+        let from_afar = self.scope.size > net::LAST_FINE;
         self.spread.open(piece, woods, &mut |p, ink| {
+            // From so high no ground shows between the trees of a wood.
+            let ink = if from_afar && ink == GroundInk::ForestFloor { GroundInk::Woods } else { ink };
             // Open country is not of one shade from hill to hill. Somebody's pasture is.
             let varies = own == [0; 2] && matches!(ink, GroundInk::Grass | GroundInk::DryGrass | GroundInk::Heath | GroundInk::Tundra | GroundInk::Sand | GroundInk::RedEarth);
             if !varies { return self.put(&p, Cloth::Plain(ink), tract, out); }
@@ -573,8 +713,8 @@ impl Cutting<'_, '_> {
             Use::Pasture => self.open(p, None, tract, out),
             Use::Wood => self.open(p, self.spread.kept_woods(plan.stock.held as f64), tract, out),
             // Yards, gardens and streets have ground of their own (`things::streets`). What is left
-            // of a town's ground is its crofts and greens.
-            Use::Town => if lot.outer < 0.3 { self.put(&p, Cloth::Plain(GroundInk::Yard), tract, out) } else { self.open(p, None, tract, out) },
+            // of a town's ground is its crofts and greens, drained long ago however wet it was.
+            Use::Town => self.put(&p, Cloth::Plain(if lot.outer < 0.12 { GroundInk::Yard } else { GroundInk::Grass }), tract, out),
             Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water => self.open(p, self.spread.wild_woods(), tract, out),
         }
         out.tone = [0; 2];
@@ -656,8 +796,8 @@ impl Cutting<'_, '_> {
         }
     }
 
-    fn put_water(&self, piece: &Poly, level: &Lean, deep: &dyn Fn([f64; 2]) -> f64, cloth: u32, tract: TractId, out: &mut Laid) {
-        flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, &|c| GroundMesh::deep(deep(c)), tract, out);
+    fn put_water(&self, piece: &Poly, level: &Lean, tone: &dyn Fn([f64; 2]) -> [u8; 2], cloth: u32, tract: TractId, out: &mut Laid) {
+        flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, tone, tract, out);
     }
 
     /// The face of the cut round the region, down to below the sea.
