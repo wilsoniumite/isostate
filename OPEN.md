@@ -33,6 +33,9 @@ each in the code first: some were done by their owner in the same hour.
   2,100 and 10,100 (all before the mends). Nobody dries, presses, salts or churns at home with idle hours what is over. The plan of the first day knows of the rot of fruit alone.
   (c) **The plan of 1900 eats sugar and oil** and wants half of the ploughland for it (planet 7). It lives on what `held::sows_the_rest` sows beside the plan. Mills for flour are
   laid out for a country that hardly eats bread.
+  Of 474,000 and 480,000 people 468,000 and 474,000 are left at the end of 1900 and 437,000 and 459,000 a year later. In 1901 the great farms
+  mean to work with tractors and drills that nobody sells them, and petrol neither (Stenwood in June: 0.95 of the ploughing meant for them and 0.2 done, 55,000 of 59,000
+  hectares waiting), mean to sow 415,000 hectares where 163,000 were sown, and leave 220,000 of them; and hands stand idle beside it.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Only food is fetched every week.** For everything else a group of a thousand homes still comes all together or not at all.
   (f) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
