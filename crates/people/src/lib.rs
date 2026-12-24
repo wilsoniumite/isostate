@@ -425,6 +425,7 @@ impl Part for People {
         let ages = Ages::new(look.givens);
         let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
         for (town, year) in self.towns.iter_mut().zip(&opening.year) {
+            town.as_ever(&ctx);
             opening::roofs(&ctx, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
         }

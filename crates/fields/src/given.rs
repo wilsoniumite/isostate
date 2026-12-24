@@ -349,7 +349,10 @@ base::givens! { pub GIVENS:
     /// What spoils quicker than this is carried home on the day, the rest once a week.
     CARRIED_SOON = 0.05, "a day", Chosen, "milk, and nothing that keeps for a fortnight";
     /// The chance of a place for hire that farm people of the old country reckon with on the first
-    /// day. Nothing tells it yet.
+    /// day. The plan could say it, and was asked on 24 December 2026: while it has work for hardly half of
+    /// the hands an hour of a family's own is worth so little that families would hold every field, the
+    /// great farm is gone and half of the country has neither ground nor hire. So it stays a guess until
+    /// the plan has work for most.
     FIRST_PLACE = 0.7, "share", Chosen, "a guess: labourers of 1759 found some 64 in a hundred of their work on farms, which Allen assumes (comparison/reading/holdings.md), and a little elsewhere";
 
     // ------------------------------------------------ the first day

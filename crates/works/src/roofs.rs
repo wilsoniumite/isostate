@@ -1,5 +1,7 @@
 //! What stands under one roof on the first day, and what belongs to one firm.
 //!
+//! Who has a use for what is said by the plan of the first day ([`Users`]).
+//!
 //! A step of work has a works of its own where what comes out of it can be sold to many. Where
 //! only one trade has a use for it there is nobody to sell to and nobody to buy from but the one
 //! next door, and history knows such steps as parts of one works: the furnace and the finery beside
@@ -21,41 +23,56 @@ use crate::given::*;
 use base::*;
 use board::Look;
 
-/// Has a good so few users that whoever makes it has nobody to sell it to but his neighbour?
-/// Nothing that homes want is meant: that has a market everywhere.
-fn has_no_market(look: &Look, good: GoodId) -> bool {
-    let facts = look.facts;
-    if !facts.goods[good].serves.is_empty() { return false; }
-    let known = |r: &facts::Recipe| r.knows.iter().all(|i| facts.ideas[*i].year <= base::calendar::FIRST_YEAR);
-    let mut users: Vec<GoodId> = facts.find.used_by[good].iter().map(|r| &facts.recipes[*r]).filter(|r| !r.forbidden && r.plant.is_some() && of(&r.takes, good) > 0.0 && known(r)).map(|r| r.main()).collect();
-    users.sort_unstable();
-    users.dedup();
-    !users.is_empty() && users.len() as f64 <= look.given(&FEW_USERS)
-}
+/// By good: which plants of the old country use it up in a usual year, and how much of all that is used
+/// that is. What homes, farms and builders take is nobody's here.
+#[derive(Default)]
+pub(crate) struct Users { by_plant: Vec<Vec<(RecipeId, f64)>>, all: Vec<f64> }
 
-/// Does what the one makes go into the other, and nowhere else?
-fn are_steps(look: &Look, a: RecipeId, b: RecipeId) -> bool {
-    let facts = look.facts;
-    let goes = |from: RecipeId, to: RecipeId| {
-        let good = facts.recipes[from].main();
-        of(&facts.recipes[to].takes, good) > 0.0 && has_no_market(look, good)
-    };
-    goes(a, b) || goes(b, a)
+impl Users {
+    pub fn of(look: &Look, opening: &board::Opening) -> Users {
+        let goods = look.facts.goods.len();
+        let mut u = Users { by_plant: vec![Vec::new(); goods], all: vec![0.0; goods] };
+        for year in &opening.year {
+            for (g, n) in &year.uses { u.all[g.index()] += n; }
+            for w in year.work.iter().filter(|w| matches!(w.place, board::WorkPlace::Plant { .. })) {
+                for (g, n) in &w.takes {
+                    let list = &mut u.by_plant[g.index()];
+                    match list.iter_mut().find(|x| x.0 == w.recipe) { Some(x) => x.1 += n * w.runs, None => list.push((w.recipe, n * w.runs)) }
+                }
+            }
+        }
+        u
+    }
+
+    /// Does nearly all that there is of a good go into what this one plant makes?
+    fn goes_only_into(&self, look: &Look, good: GoodId, to: RecipeId) -> bool {
+        let (Some(list), Some(all)) = (self.by_plant.get(good.index()), self.all.get(good.index())) else { return false };
+        // By what is made of it: two ways of making iron are one customer.
+        let main = look.facts.recipes[to].main();
+        let takes: f64 = list.iter().filter(|x| look.facts.recipes[x.0].main() == main).map(|x| x.1).sum();
+        *all > 0.0 && list.iter().any(|x| x.0 == to) && takes >= all * (1.0 - look.given(&FEW_OTHERS))
+    }
+
+    /// Does what the one makes go into the other, and hardly anywhere else?
+    fn are_steps(&self, look: &Look, a: RecipeId, b: RecipeId) -> bool {
+        let goes = |from: RecipeId, to: RecipeId| self.goes_only_into(look, look.facts.recipes[from].main(), to);
+        goes(a, b) || goes(b, a)
+    }
 }
 
 /// The works of a town under whose roof a step belongs.
-pub(crate) fn host(all: &Works, look: &Look, town: TownId, recipe: RecipeId) -> Option<WorksId> {
+pub(crate) fn host(all: &Works, users: &Users, look: &Look, town: TownId, recipe: RecipeId) -> Option<WorksId> {
     let facts = look.facts;
     if !facts.recipes[recipe].joins || facts.recipes[recipe].digs.is_some() { return None; }
     let fits = |w: &crate::memory::Workplace| {
-        w.town == town && !w.small && w.lode.is_none() && w.lines.iter().all(|l| l.recipe != recipe) && w.lines.iter().any(|l| facts.recipes[l.recipe].joins && are_steps(look, l.recipe, recipe))
+        w.town == town && !w.small && w.lode.is_none() && w.lines.iter().all(|l| l.recipe != recipe) && w.lines.iter().any(|l| facts.recipes[l.recipe].joins && users.are_steps(look, l.recipe, recipe))
     };
     all.works.iter().find(|(_, w)| fits(w)).map(|(id, _)| id)
 }
 
 /// The firm of a town that has the step before or after this one, whether they share a roof or not.
-pub(crate) fn firm_of(all: &Works, look: &Look, town: TownId, recipe: RecipeId) -> Option<FirmId> {
-    let next = |w: &crate::memory::Workplace| w.town == town && !w.small && w.lines.iter().any(|l| are_steps(look, l.recipe, recipe));
+pub(crate) fn firm_of(all: &Works, users: &Users, look: &Look, town: TownId, recipe: RecipeId) -> Option<FirmId> {
+    let next = |w: &crate::memory::Workplace| w.town == town && !w.small && w.lines.iter().any(|l| users.are_steps(look, l.recipe, recipe));
     all.works.iter().find(|(_, w)| next(w)).map(|(_, w)| w.firm)
 }
 
@@ -71,4 +88,3 @@ pub(crate) fn add(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId
     l.skill = l.skill.max(0.8);
 }
 
-fn of(list: &[(GoodId, f64)], good: GoodId) -> f64 { list.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1) }

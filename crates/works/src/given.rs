@@ -23,7 +23,7 @@ base::givens! { pub GIVENS:
 
     /// What no more trades than this can use has no market of its own: whoever makes it has nobody
     /// to sell it to but the works next door.
-    FEW_USERS = 2.0, "trades", Chosen, "a guess: with three, one of them is always short of it";
+    FEW_OTHERS = 0.1, "share", Chosen, "a guess: a cartload now and then to somebody else keeps no market";
 
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";

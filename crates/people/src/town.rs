@@ -409,6 +409,15 @@ impl Town {
         out
     }
 
+    /// On the evening on which an old country is laid out: what everybody in the town has long known of its
+    /// shops, its trades and its crafts. What they would do about it they do on their own days.
+    pub fn as_ever(&mut self, ctx: &Ctx) {
+        self.shelf.refresh(ctx, self.id, &self.warmth);
+        let groups = std::mem::take(&mut self.groups);
+        self.own_day(ctx, &groups, &mut Out::default());
+        self.groups = groups;
+    }
+
     /// A group sits down over its own affairs, once a week.
     fn week_of(&mut self, ctx: &Ctx, g: &mut Group, out: &mut Out) {
         if g.recount {

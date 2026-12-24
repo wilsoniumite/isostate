@@ -188,11 +188,11 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
     let quick: Vec<usize> = (0..ctx.kit.trades.len()).filter(|t| ctx.kit.trades[*t].quick).collect();
     let mut open: Vec<f64> = quick.iter().map(|t| year.wanted.get(*t).copied().unwrap_or(0.0) / cost::WORK_DAYS).collect();
     let bench = |g: &Group| crate::working::at_bench(g).0;
-    let ground = |g: &Group| -> f64 {
-        if g.kind.lives != LivesOn::Land || g.kind.trade.is_some() { return 0.0; }
-        let hours = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.land) * g.heads() as f64 / cost::WORK_DAYS;
-        (hours - g.able.kitchen as f64).max(0.0)
-    };
+    // What their own ground asks for in these weeks they have looked over like every week.
+    let ground = |g: &Group| g.on_ground()[1];
+    let mut groups = std::mem::take(&mut town.groups);
+    for g in &mut groups { crate::own::week(ctx, town, g, &mut Tray::new()); }
+    town.groups = groups;
     // Those who live by such work are there already.
     for g in &town.groups {
         if let Some(n) = quick.iter().position(|t| g.kind.trade == Some(TradeId::new(*t))) { open[n] -= g.able.own as f64; }
