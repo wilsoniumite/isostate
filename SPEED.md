@@ -50,6 +50,8 @@ The mark of the first year is the same under all four, and under `shipped`, whic
 (four merges, ten new fields, fifteen changes inside a function, an hour of runs) comes to about 10,000 seconds with the profile now, 15,000 with pieces kept alone and over 30,000 as it was.
 
 * Other people's libraries take 780 more, once for each copy of the project. Copying the `target` folder of another copy along saves that, and nothing else.
+* **All smoke tests** (`iso-run check --all`) took 1,280 seconds of the processors after these cuts and take 1,000 since half of them take up one first morning, thought out by
+  whichever comes to it first, and all of them one planet. `--only WORD` thinks out its own.
 * **Compiling the screens and `app` with less care (`opt-level = 1`)** gave nothing: 496 against 512 for the field of a farm.
 * **What takes longest** (seconds of all of ours from the start): `drawn` 175, `world` 110, `planet` 100, `screens` 91, `building` and `fields` 89, `matter` 85, `scene` 83,
   `facts` and `works` 79, `app` 76, `game` 73. Half of what the compiler has to work through in `world` is writing worlds down and reading them, and
