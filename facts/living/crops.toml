@@ -5,8 +5,22 @@
 # yields   Tonnes of the main good from a hectare of good ground in a usual year, with what
 #          was known and grown in 1750. Later gains are not here: they come of ideas
 #          (`crop.yield`), of fertiliser and of rest, clover and manure in the soil.
-#          Everything that is kept back or lost before the barn door is off already,
-#          but for the seed, which stands by itself.
+#          Everything that is lost before the barn door is off already. The seed is in it.
+# seed_t_ha  What is sown on a hectare, by the good it is: so many tonnes, however much the
+#          field bears. With a quarter of the usual wheat half of it is next year's seed.
+#          Of what stands for years it is what the replanting takes in a year.
+# fears    What the season can do to it, beyond the edges of its range (`limits`). Each is a side,
+#          the months that count, and the share of the crop that is lost when in those months
+#          half of the usual rain falls (dry), half as much again (wet), or when they are two
+#          degrees colder or warmer than usual (cold, warm). A season as far to the other side
+#          gives more than usual, though not as much more. Months north of the equator; where a
+#          crop is sown or reaped at another time they move with it. What rain and warmth do not
+#          explain, rust and flies and one night's frost, is luck and stands in `fields`.
+#          For hay, wheat, barley and oats from 1893, when 53 in 100 of the usual rain fell on
+#          England and Wales from April to June and 103 in June and July (Met Office, HadEWP
+#          monthly totals, beside 1881 to 1910): old meadow gave 0.70 of usual, wheat 0.85,
+#          barley 0.88, oats 0.95 (comparison/reading/weather.md, "Hay in a drought"). For the
+#          others from memory of where they fail.
 # gives    For each tonne of the main good, what else comes off the field.
 # hours    ALL OF IT BY HAND, with spade, hoe, sickle, scythe and flail, and carrying the
 #          crop to the edge of the field. Ploughs with their teams, drills, reapers,
@@ -14,9 +28,9 @@
 #          settler with a spade can begin, and a rule needs to know nothing about 1750.
 #          Digging a hectare a spade deep takes a man 34 days of ten hours, and light
 #          ground with a hoe half of that.
-# npk      Kilograms for each tonne of the main good, straw taken off as well. Peas, beans and
-#          clover bring nitrogen out of the air: theirs is below nought, which means that
-#          the ground has more after them.
+# npk      Kilograms for each tonne of the main good, straw taken off as well. Clover brings
+#          nitrogen out of the air: its is below nought, which means that the ground has more
+#          after it. Beans fetch theirs from there too and carry nearly all of it to the barn.
 # waits    Years from planting until it bears. Nought for what is sown each year.
 #          The work of planting, spread over the life of the trees, is in `plough`, `sow`.
 # sown, reaped  Months north of the equator.
@@ -33,63 +47,68 @@ key = "wheat"
 gives = { wheat = 1.0, straw = 1.6 }
 limits = { coldest_month_c = [-20.0, 16.0], warmest_month_c = [14.0, 32.0], warm_months = 4.0, rain_mm = [300.0, 1600.0], driest_months = 6.0, wetness = [0.1, 0.65], steepest = 0.25 }
 yields_t_ha = 1.4
-seed = 0.12
+seed_t_ha = { wheat = 0.168 }
+fears = [{ side = "dry", months = [4, 5, 6], costs = 0.15 }, { side = "wet", months = [7, 8], costs = 0.05 }, { side = "wet", months = [10, 11], costs = 0.04 }]
 hours = { plough = 340.0, sow = 30.0, weed = 45.0, reap = 115.0, thresh = 75.0 }
 sown = 10
 reaped = 8
 takes_npk = [25.0, 4.4, 16.0]
 mark = "unchecked"
-marks = { "limits.rain_mm" = "read_before", yields_t_ha = "read_before" }
-source = "English wheat about 1750, 20 bushels an acre, long straw. Sickle a third of an acre a day and binding, 90 hours; carting 25; flail and winnowing 55 hours a tonne. Spring kinds are counted with it, so a hard winter does not stop it. From memory of farm accounts. Rain: 300 to 1600 mm a year, best 750 to 900, with a mean of 5 to 27 degrees over its season, best 15 to 23 (FAO EcoCrop, code 2114, in the copy of OpenCLIM). Yield: 20.8 bushels an acre in 1768 to 1771 and 19 in 1700 (G. Clark 2002, table 9, after Turner and others; R. C. Allen 2005, table 5), at 27.2 kg a bushel. Digging it with a spade took 16.5 days an acre by one count, 408 hours, and 10.7 to 20 by others (R. Jirlow and I. Whitaker 1957, pp. 71-72; A. Young 1780); 340 lies within that and stays, because every team and tractor is counted by it"
+marks = { "limits.rain_mm" = "read_before", yields_t_ha = "read_before", fears = "read_before" }
+source = "English wheat about 1750, 20 bushels an acre, long straw. Sickle a third of an acre a day and binding, 90 hours; carting 25; flail and winnowing 55 hours a tonne. Spring kinds are counted with it, so a hard winter does not stop it. From memory of farm accounts. Rain: 300 to 1600 mm a year, best 750 to 900, with a mean of 5 to 27 degrees over its season, best 15 to 23 (FAO EcoCrop, code 2114, in the copy of OpenCLIM). Yield: 20.8 bushels an acre in 1768 to 1771 and 19 in 1700 (G. Clark 2002, table 9, after Turner and others; R. C. Allen 2005, table 5), at 27.2 kg a bushel. Digging it with a spade took 16.5 days an acre by one count, 408 hours, and 10.7 to 20 by others (R. Jirlow and I. Whitaker 1957, pp. 71-72; A. Young 1780); 340 lies within that and stays, because every team and tractor is counted by it. Fears: 15 in 100 lost in the spring drought of 1893; it did better the more it rained from May to July in Scania (0.46 alike, Skoglund 2022); the wet months are from memory: a wet autumn for the sowing, a wet August for the ripe ears. Their sizes are such that rain and warmth explain about a third of how wheat swings (Ray and others 2015)"
 
 [[crop]]
 key = "barley"
 gives = { barley = 1.0, straw = 1.1 }
 limits = { coldest_month_c = [-26.0, 16.0], warmest_month_c = [11.0, 31.0], warm_months = 3.0, rain_mm = [200.0, 2000.0], driest_months = 7.0, wetness = [0.08, 0.6], steepest = 0.3 }
 yields_t_ha = 1.6
-seed = 0.1
+seed_t_ha = { barley = 0.16 }
+fears = [{ side = "dry", months = [4, 5, 6], costs = 0.12 }, { side = "wet", months = [7, 8], costs = 0.05 }]
 hours = { plough = 330.0, sow = 30.0, weed = 30.0, reap = 80.0, thresh = 70.0 }
 sown = 3
 reaped = 8
 takes_npk = [22.0, 4.0, 17.0]
 mark = "unchecked"
-marks = { "limits.rain_mm" = "read_before", yields_t_ha = "read_before" }
-source = "30 bushels an acre of 48 lb; mown with a scythe rather than reaped, so quicker than wheat. From memory. Rain: 200 to 2000 mm a year, best 500 to 1000, with a mean of 2 to 40 degrees over its season, best 15 to 20 (FAO EcoCrop, code 1232, in the copy of OpenCLIM). Yield: 29 bushels an acre of 21.8 kg are 1.56 t (R. C. Allen 2005, table 5)"
+marks = { "limits.rain_mm" = "read_before", yields_t_ha = "read_before", fears = "read_before" }
+source = "30 bushels an acre of 48 lb; mown with a scythe rather than reaped, so quicker than wheat. From memory. Rain: 200 to 2000 mm a year, best 500 to 1000, with a mean of 2 to 40 degrees over its season, best 15 to 20 (FAO EcoCrop, code 1232, in the copy of OpenCLIM). Yield: 29 bushels an acre of 21.8 kg are 1.56 t (R. C. Allen 2005, table 5). Fears: 12 in 100 lost in the spring drought of 1893, and 0.46 alike with the rain of May to July in Scania (Skoglund 2022); a wet August from memory"
 
 [[crop]]
 key = "oats"
 gives = { oats = 1.0, straw = 1.4 }
 limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [10.0, 25.5], warm_months = 3.0, rain_mm = [250.0, 1500.0], driest_months = 3.0, wetness = [0.15, 0.8], steepest = 0.35 }
 yields_t_ha = 1.4
-seed = 0.13
+seed_t_ha = { oats = 0.18 }
+fears = [{ side = "dry", months = [5, 6, 7], costs = 0.15 }, { side = "wet", months = [8, 9], costs = 0.05 }]
 hours = { plough = 300.0, sow = 30.0, weed = 15.0, reap = 75.0, thresh = 65.0 }
 sown = 3
 reaped = 9
 takes_npk = [24.0, 4.2, 21.0]
 mark = "unchecked"
-marks = { "limits.rain_mm" = "read_before" }
-source = "35 bushels an acre of 38 lb, on land that was often ploughed only once. From memory. Rain: 250 to 1500 mm a year, best 600 to 1000, with a mean of 5 to 30 degrees over its season, best 16 to 20 (FAO EcoCrop, code 481, in the copy of OpenCLIM)"
+marks = { "limits.rain_mm" = "read_before", fears = "read_before" }
+source = "35 bushels an acre of 38 lb, on land that was often ploughed only once. From memory. Rain: 250 to 1500 mm a year, best 600 to 1000, with a mean of 5 to 30 degrees over its season, best 16 to 20 (FAO EcoCrop, code 481, in the copy of OpenCLIM). Fears: of these crops the most alike with the rain of May to July in Scania (0.57, Skoglund 2022), and spared by the drought of 1893, which ended in June; a wet September from memory"
 
 [[crop]]
 key = "rye"
 gives = { rye = 1.0, straw = 2.0 }
 limits = { coldest_month_c = [-26.0, 10.0], warmest_month_c = [12.0, 26.0], warm_months = 3.0, rain_mm = [400.0, 2000.0], driest_months = 4.0, wetness = [0.05, 0.6], steepest = 0.3 }
 yields_t_ha = 1.1
-seed = 0.15
+seed_t_ha = { rye = 0.165 }
+fears = [{ side = "dry", months = [4, 5], costs = 0.10 }, { side = "wet", months = [11], costs = 0.06 }]
 hours = { plough = 280.0, sow = 30.0, weed = 20.0, reap = 105.0, thresh = 65.0 }
 sown = 9
 reaped = 8
 takes_npk = [23.0, 4.4, 20.0]
 mark = "unchecked"
-marks = { "limits.rain_mm" = "read_before" }
-source = "Sandy land in north Germany and Poland, five to seven grains for one. Nearest kin: wheat. From memory. Rain: 400 to 2000 mm a year, best 600 to 1000, with a mean of 3 to 31 degrees over its season, best 15 to 20 (FAO EcoCrop, code 1929, in the copy of OpenCLIM)"
+marks = { "limits.rain_mm" = "read_before", fears = "read_before" }
+source = "Sandy land in north Germany and Poland, five to seven grains for one. Nearest kin: wheat. From memory. Rain: 400 to 2000 mm a year, best 600 to 1000, with a mean of 3 to 31 degrees over its season, best 15 to 20 (FAO EcoCrop, code 1929, in the copy of OpenCLIM). Fears: worse the more it rained in November in Scania (-0.41, Skoglund 2022); a dry spring from memory, less than wheat, since it roots deeper and is ripe sooner"
 
 [[crop]]
 key = "maize"
 gives = { maize = 1.0, straw = 1.4 }
 limits = { coldest_month_c = [-14.0, 28.0], warmest_month_c = [18.0, 33.0], warm_months = 5.0, rain_mm = [400.0, 1800.0], driest_months = 7.0, wetness = [0.15, 0.7], steepest = 0.35 }
 yields_t_ha = 1.7
-seed = 0.02
+seed_t_ha = { maize = 0.034 }
+fears = [{ side = "dry", months = [7, 8], costs = 0.22 }, { side = "cold", months = [5, 6], costs = 0.08 }]
 hours = { plough = 240.0, sow = 40.0, weed = 140.0, reap = 90.0, thresh = 85.0 }
 sown = 5
 reaped = 10
@@ -103,7 +122,8 @@ key = "rice"
 gives = { rice = 1.0, straw = 1.6, cattle_feed = 0.12 }
 limits = { coldest_month_c = [-6.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 5.0, rain_mm = [1000.0, 4000.0], driest_months = 8.0, wetness = [0.55, 1.0], steepest = 0.05 }
 yields_t_ha = 1.7
-seed = 0.04
+seed_t_ha = { rice = 0.068 }
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.18 }, { side = "cold", months = [7, 8], costs = 0.12 }]
 hours = { plough = 450.0, sow = 380.0, weed = 280.0, reap = 240.0, thresh = 260.0, water = 280.0 }
 sown = 5
 reaped = 10
@@ -117,7 +137,8 @@ key = "millet"
 gives = { millet = 1.0, straw = 2.2 }
 limits = { coldest_month_c = [-20.0, 30.0], warmest_month_c = [21.0, 38.0], warm_months = 4.0, rain_mm = [200.0, 1700.0], driest_months = 10.0, wetness = [0.05, 0.55], steepest = 0.35 }
 yields_t_ha = 0.8
-seed = 0.02
+seed_t_ha = { millet = 0.016 }
+fears = [{ side = "dry", months = [7, 8, 9], costs = 0.15 }]
 hours = { plough = 160.0, sow = 35.0, weed = 170.0, reap = 85.0, thresh = 75.0 }
 sown = 6
 reaped = 10
@@ -133,7 +154,8 @@ key = "potatoes"
 gives = { potatoes = 1.0 }
 limits = { coldest_month_c = [-30.0, 15.0], warmest_month_c = [11.0, 25.5], warm_months = 3.0, rain_mm = [420.0, 2200.0], driest_months = 3.0, wetness = [0.15, 0.7], steepest = 0.4 }
 yields_t_ha = 11.0
-seed = 0.13
+seed_t_ha = { potatoes = 1.43 }
+fears = [{ side = "dry", months = [6, 7], costs = 0.15 }, { side = "wet", months = [8, 9], costs = 0.15 }]
 hours = { plough = 340.0, sow = 150.0, weed = 130.0, reap = 430.0, thresh = 60.0 }
 sown = 4
 reaped = 9
@@ -146,7 +168,7 @@ key = "cassava"
 gives = { potatoes = 1.0 }
 limits = { coldest_month_c = [17.0, 30.0], warmest_month_c = [21.0, 35.0], warm_months = 12.0, rain_mm = [700.0, 4500.0], driest_months = 7.0, wetness = [0.1, 0.65], steepest = 0.45 }
 yields_t_ha = 8.0
-seed = 0.0
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.08 }]
 hours = { plough = 230.0, sow = 90.0, weed = 330.0, reap = 260.0, thresh = 120.0 }
 sown = 4
 reaped = 2
@@ -159,33 +181,36 @@ key = "vegetables"
 gives = { vegetables = 1.0 }
 limits = { coldest_month_c = [-16.0, 29.0], warmest_month_c = [12.0, 32.0], warm_months = 4.0, rain_mm = [380.0, 3500.0], driest_months = 8.0, wetness = [0.2, 0.75], steepest = 0.3 }
 yields_t_ha = 18.0
-seed = 0.003
+seed_t_ha = { vegetables = 0.005 }
+fears = [{ side = "dry", months = [5, 6, 7, 8], costs = 0.12 }, { side = "cold", months = [3, 4], costs = 0.06 }]
 hours = { plough = 500.0, sow = 350.0, weed = 750.0, reap = 800.0, water = 300.0 }
 sown = 3
 reaped = 9
 takes_npk = [3.5, 0.6, 4.5]
 mark = "unchecked"
-source = "Market gardens round London and Paris, dug and dunged by hand, two or three crops in a year: four or five people to a hectare in the season. Cabbages, onions, carrots, peas together. Where the dry season is long they are watered (`water`). From memory"
+source = "Market gardens round London and Paris, dug and dunged by hand, two or three crops in a year: four or five people to a hectare in the season. Cabbages, onions, carrots, peas together. Where the dry season is long they are watered (`water`). A few kilograms of seed. From memory"
 
 [[crop]]
 key = "field_beans"
 gives = { cattle_feed = 1.0, straw = 1.2 }
 limits = { coldest_month_c = [-12.0, 20.0], warmest_month_c = [13.0, 30.0], warm_months = 4.0, rain_mm = [400.0, 1500.0], driest_months = 4.0, wetness = [0.2, 0.7], steepest = 0.25 }
 yields_t_ha = 1.3
-seed = 0.16
+seed_t_ha = { cattle_feed = 0.21 }
+fears = [{ side = "dry", months = [5, 6, 7], costs = 0.20 }, { side = "wet", months = [8, 9], costs = 0.06 }]
 hours = { plough = 330.0, sow = 50.0, weed = 90.0, reap = 90.0, thresh = 55.0 }
 sown = 3
 reaped = 9
-takes_npk = [-20.0, 6.0, 20.0]
+takes_npk = [0.0, 6.0, 20.0]
 mark = "unchecked"
-source = "Horse beans and field peas, 20 bushels an acre. Leaves some 25 kg of nitrogen a hectare behind. From memory"
+marks = { takes_npk = "read_before" }
+source = "Horse beans and field peas, 20 bushels an acre. From memory. Nitrogen: wheat after beans was 2 to 11 in 100 worse than after fallow in Agdell field, Rothamsted, 8 crops of 1855 to 1899 (A. D. Hall 1905, table LXVII; comparison/reading/herds.md). They help the corn after them because they are none"
 
 [[crop]]
 key = "orchard_fruit"
 gives = { fruit = 1.0 }
 limits = { coldest_month_c = [-15.0, 9.0], warmest_month_c = [14.0, 28.0], warm_months = 4.0, rain_mm = [450.0, 1700.0], driest_months = 4.0, wetness = [0.15, 0.6], steepest = 0.4 }
 yields_t_ha = 7.0
-seed = 0.0
+fears = [{ side = "cold", months = [4, 5], costs = 0.25 }, { side = "dry", months = [6, 7, 8], costs = 0.08 }]
 hours = { plough = 40.0, sow = 10.0, weed = 220.0, reap = 260.0 }
 sown = 11
 reaped = 9
@@ -199,7 +224,7 @@ key = "oranges"
 gives = { fruit = 1.0 }
 limits = { coldest_month_c = [6.0, 21.0], warmest_month_c = [19.0, 33.0], warm_months = 9.0, rain_mm = [450.0, 2200.0], driest_months = 6.0, wetness = [0.2, 0.6], steepest = 0.35 }
 yields_t_ha = 8.0
-seed = 0.0
+fears = [{ side = "cold", months = [12, 1], costs = 0.20 }, { side = "dry", months = [6, 7, 8], costs = 0.10 }]
 hours = { plough = 50.0, sow = 10.0, weed = 260.0, reap = 280.0, water = 120.0 }
 sown = 3
 reaped = 12
@@ -213,7 +238,7 @@ key = "bananas"
 gives = { fruit = 1.0 }
 limits = { coldest_month_c = [16.0, 30.0], warmest_month_c = [21.0, 35.0], warm_months = 12.0, rain_mm = [1200.0, 6000.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.45 }
 yields_t_ha = 11.0
-seed = 0.0
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.12 }]
 hours = { plough = 60.0, sow = 40.0, weed = 420.0, reap = 240.0 }
 sown = 4
 reaped = 12
@@ -227,7 +252,7 @@ key = "dates"
 gives = { fruit = 1.0 }
 limits = { coldest_month_c = [7.0, 25.0], warmest_month_c = [28.0, 43.0], warm_months = 10.0, rain_mm = [0.0, 350.0], driest_months = 12.0, wetness = [0.4, 0.95], steepest = 0.1, bears_salt = true }
 yields_t_ha = 4.0
-seed = 0.0
+fears = [{ side = "wet", months = [8, 9], costs = 0.12 }]
 hours = { plough = 40.0, sow = 20.0, weed = 200.0, reap = 260.0, water = 500.0 }
 sown = 3
 reaped = 10
@@ -241,7 +266,7 @@ key = "vines"
 gives = { fruit = 1.0 }
 limits = { coldest_month_c = [-3.0, 14.0], warmest_month_c = [18.5, 31.0], warm_months = 6.0, rain_mm = [300.0, 1100.0], driest_months = 7.0, wetness = [0.03, 0.45], steepest = 0.7 }
 yields_t_ha = 4.5
-seed = 0.0
+fears = [{ side = "cold", months = [5, 6], costs = 0.15 }, { side = "wet", months = [8, 9], costs = 0.12 }]
 hours = { plough = 60.0, sow = 40.0, weed = 900.0, reap = 240.0 }
 sown = 3
 reaped = 9
@@ -257,7 +282,7 @@ key = "olives"
 gives = { vegetable_oil = 1.0, cattle_feed = 1.4 }
 limits = { coldest_month_c = [4.0, 15.0], warmest_month_c = [20.0, 33.0], warm_months = 8.0, rain_mm = [280.0, 950.0], driest_months = 8.0, wetness = [0.02, 0.4], steepest = 0.7 }
 yields_t_ha = 0.22
-seed = 0.0
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.12 }, { side = "cold", months = [1, 2], costs = 0.10 }]
 hours = { plough = 60.0, sow = 5.0, weed = 90.0, reap = 200.0, thresh = 70.0 }
 sown = 11
 reaped = 12
@@ -271,7 +296,7 @@ key = "oil_palm"
 gives = { vegetable_oil = 1.0, cattle_feed = 0.3 }
 limits = { coldest_month_c = [20.0, 30.0], warmest_month_c = [23.0, 33.0], warm_months = 12.0, rain_mm = [1300.0, 5500.0], driest_months = 4.0, wetness = [0.25, 0.8], steepest = 0.3 }
 yields_t_ha = 0.5
-seed = 0.0
+fears = [{ side = "dry", months = [10, 11, 12], costs = 0.15 }]
 hours = { plough = 40.0, sow = 10.0, weed = 130.0, reap = 140.0, thresh = 260.0 }
 sown = 5
 reaped = 3
@@ -285,7 +310,8 @@ key = "rape"
 gives = { oilseed = 1.0, straw = 1.6 }
 limits = { coldest_month_c = [-9.0, 12.0], warmest_month_c = [13.0, 25.0], warm_months = 4.0, rain_mm = [420.0, 1300.0], driest_months = 3.0, wetness = [0.15, 0.6], steepest = 0.25 }
 yields_t_ha = 1.0
-seed = 0.01
+seed_t_ha = { oilseed = 0.01 }
+fears = [{ side = "dry", months = [4, 5], costs = 0.12 }, { side = "cold", months = [1, 2], costs = 0.12 }]
 hours = { plough = 340.0, sow = 20.0, weed = 60.0, reap = 90.0, thresh = 60.0 }
 sown = 8
 reaped = 7
@@ -298,7 +324,8 @@ key = "sunflowers"
 gives = { oilseed = 1.0, straw = 1.8 }
 limits = { coldest_month_c = [-26.0, 18.0], warmest_month_c = [18.0, 31.0], warm_months = 5.0, rain_mm = [300.0, 1000.0], driest_months = 5.0, wetness = [0.08, 0.5], steepest = 0.25 }
 yields_t_ha = 0.8
-seed = 0.02
+seed_t_ha = { oilseed = 0.016 }
+fears = [{ side = "dry", months = [6, 7], costs = 0.10 }, { side = "wet", months = [8, 9], costs = 0.10 }]
 hours = { plough = 260.0, sow = 25.0, weed = 90.0, reap = 90.0, thresh = 60.0 }
 sown = 4
 reaped = 9
@@ -311,7 +338,8 @@ key = "groundnuts"
 gives = { oilseed = 1.0, hay = 1.2 }
 limits = { coldest_month_c = [4.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 6.0, rain_mm = [450.0, 1600.0], driest_months = 9.0, wetness = [0.08, 0.5], steepest = 0.3 }
 yields_t_ha = 0.7
-seed = 0.09
+seed_t_ha = { oilseed = 0.063 }
+fears = [{ side = "dry", months = [7, 8], costs = 0.20 }]
 hours = { plough = 180.0, sow = 60.0, weed = 200.0, reap = 170.0, thresh = 170.0 }
 sown = 6
 reaped = 10
@@ -324,7 +352,8 @@ key = "sugar_cane"
 gives = { sugar_cane = 1.0 }
 limits = { coldest_month_c = [14.0, 30.0], warmest_month_c = [21.0, 35.0], warm_months = 11.0, rain_mm = [1000.0, 4500.0], driest_months = 5.0, wetness = [0.3, 0.8], steepest = 0.25 }
 yields_t_ha = 45.0
-seed = 0.06
+seed_t_ha = { sugar_cane = 2.7 }
+fears = [{ side = "dry", months = [6, 7, 8, 9], costs = 0.15 }]
 hours = { plough = 700.0, sow = 160.0, weed = 650.0, reap = 800.0 }
 sown = 10
 reaped = 2
@@ -338,7 +367,8 @@ key = "sugar_beet"
 gives = { sugar_beet = 1.0, clover_roots = 0.08 }
 limits = { coldest_month_c = [-22.0, 11.0], warmest_month_c = [15.0, 26.0], warm_months = 4.0, rain_mm = [430.0, 1200.0], driest_months = 3.0, wetness = [0.2, 0.6], steepest = 0.15 }
 yields_t_ha = 18.0
-seed = 0.001
+seed_t_ha = { sugar_beet = 0.018 }
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.18 }, { side = "cold", months = [4, 5], costs = 0.06 }]
 hours = { plough = 380.0, sow = 40.0, weed = 420.0, reap = 340.0 }
 sown = 4
 reaped = 10
@@ -353,21 +383,23 @@ key = "flax"
 gives = { flax = 1.0, oilseed = 0.9 }
 limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [13.0, 25.0], warm_months = 3.0, rain_mm = [250.0, 1300.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.25 }
 yields_t_ha = 0.4
-seed = 0.3
+seed_t_ha = { oilseed = 0.12 }
+fears = [{ side = "dry", months = [5, 6], costs = 0.15 }]
 hours = { plough = 340.0, sow = 30.0, weed = 200.0, reap = 330.0, thresh = 550.0 }
 sown = 4
 reaped = 8
 takes_npk = [90.0, 16.0, 90.0]
 mark = "unchecked"
 marks = { "limits.rain_mm" = "read_before" }
-source = "Counted as scutched fibre. Pulled by hand, rippled, retted in a pond (`reap`), then broken and scutched, some 1,400 hours a tonne (`thresh`). Seed of the seed kept back and not of the fibre. From memory. Rain: 250 to 1300 mm a year, best 500 to 800, with a mean of 5 to 30 degrees over its season, best 16 to 24 (FAO EcoCrop, code 7336, in the copy of OpenCLIM)"
+source = "Counted as scutched fibre. Pulled by hand, rippled, retted in a pond (`reap`), then broken and scutched, some 1,400 hours a tonne (`thresh`). Two bushels of linseed go on an acre, and what is reaped gives three times that. From memory. Rain: 250 to 1300 mm a year, best 500 to 800, with a mean of 5 to 30 degrees over its season, best 16 to 24 (FAO EcoCrop, code 7336, in the copy of OpenCLIM)"
 
 [[crop]]
 key = "hemp"
 gives = { hemp = 1.0, oilseed = 0.5 }
 limits = { coldest_month_c = [-26.0, 18.0], warmest_month_c = [14.0, 29.0], warm_months = 4.0, rain_mm = [350.0, 4000.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.25 }
 yields_t_ha = 0.6
-seed = 0.2
+seed_t_ha = { oilseed = 0.08 }
+fears = [{ side = "dry", months = [5, 6, 7], costs = 0.14 }]
 hours = { plough = 340.0, sow = 25.0, weed = 10.0, reap = 280.0, thresh = 500.0 }
 sown = 4
 reaped = 8
@@ -381,7 +413,8 @@ key = "cotton"
 gives = { seed_cotton = 1.0 }
 limits = { coldest_month_c = [2.0, 28.0], warmest_month_c = [23.0, 37.0], warm_months = 7.0, rain_mm = [450.0, 1500.0], driest_months = 9.0, wetness = [0.1, 0.55], steepest = 0.25 }
 yields_t_ha = 0.55
-seed = 0.05
+seed_t_ha = { seed_cotton = 0.028 }
+fears = [{ side = "dry", months = [6, 7], costs = 0.12 }, { side = "wet", months = [8, 9], costs = 0.10 }]
 hours = { plough = 220.0, sow = 40.0, weed = 330.0, reap = 260.0 }
 sown = 4
 reaped = 10
@@ -395,7 +428,7 @@ key = "mulberry_silk"
 gives = { raw_silk = 1.0 }
 limits = { coldest_month_c = [-6.0, 24.0], warmest_month_c = [20.0, 33.0], warm_months = 6.0, rain_mm = [500.0, 2500.0], driest_months = 5.0, wetness = [0.2, 0.7], steepest = 0.4 }
 yields_t_ha = 0.04
-seed = 0.0
+fears = [{ side = "cold", months = [4], costs = 0.15 }]
 hours = { plough = 150.0, sow = 20.0, weed = 330.0, reap = 3200.0, thresh = 900.0 }
 sown = 3
 reaped = 6
@@ -409,7 +442,7 @@ key = "madder"
 gives = { plant_dyes = 1.0 }
 limits = { coldest_month_c = [-9.0, 14.0], warmest_month_c = [16.0, 30.0], warm_months = 5.0, rain_mm = [400.0, 1200.0], driest_months = 5.0, wetness = [0.15, 0.6], steepest = 0.2 }
 yields_t_ha = 0.1
-seed = 0.0
+fears = [{ side = "dry", months = [5, 6, 7], costs = 0.08 }]
 hours = { plough = 300.0, sow = 80.0, weed = 250.0, reap = 250.0, thresh = 120.0 }
 sown = 4
 reaped = 10
@@ -423,7 +456,8 @@ key = "indigo"
 gives = { plant_dyes = 1.0 }
 limits = { coldest_month_c = [10.0, 29.0], warmest_month_c = [23.0, 36.0], warm_months = 8.0, rain_mm = [700.0, 2800.0], driest_months = 7.0, wetness = [0.2, 0.7], steepest = 0.2 }
 yields_t_ha = 0.09
-seed = 0.1
+seed_t_ha = { plant_dyes = 0.009 }
+fears = [{ side = "dry", months = [5, 6], costs = 0.12 }]
 hours = { plough = 200.0, sow = 40.0, weed = 250.0, reap = 200.0, thresh = 300.0 }
 sown = 4
 reaped = 8
@@ -438,7 +472,7 @@ key = "tea"
 gives = { tea_coffee = 1.0 }
 limits = { coldest_month_c = [2.0, 21.0], warmest_month_c = [18.0, 30.0], warm_months = 7.0, rain_mm = [1200.0, 6000.0], driest_months = 4.0, wetness = [0.25, 0.7], steepest = 0.9 }
 yields_t_ha = 0.35
-seed = 0.0
+fears = [{ side = "dry", months = [3, 4], costs = 0.12 }, { side = "cold", months = [3, 4], costs = 0.06 }]
 hours = { plough = 60.0, sow = 30.0, weed = 450.0, reap = 1500.0, thresh = 500.0 }
 sown = 3
 reaped = 5
@@ -452,7 +486,7 @@ key = "coffee"
 gives = { tea_coffee = 1.0 }
 limits = { coldest_month_c = [12.0, 25.0], warmest_month_c = [17.0, 28.0], warm_months = 12.0, rain_mm = [1000.0, 3000.0], driest_months = 5.0, wetness = [0.2, 0.6], steepest = 0.7 }
 yields_t_ha = 0.45
-seed = 0.0
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.15 }]
 hours = { plough = 40.0, sow = 20.0, weed = 420.0, reap = 480.0, thresh = 200.0 }
 sown = 4
 reaped = 11
@@ -466,7 +500,7 @@ key = "tobacco"
 gives = { tobacco = 1.0 }
 limits = { coldest_month_c = [-10.0, 28.0], warmest_month_c = [19.0, 33.0], warm_months = 5.0, rain_mm = [500.0, 2000.0], driest_months = 7.0, wetness = [0.15, 0.55], steepest = 0.3 }
 yields_t_ha = 0.8
-seed = 0.0
+fears = [{ side = "dry", months = [6, 7], costs = 0.12 }, { side = "wet", months = [8, 9], costs = 0.08 }]
 hours = { plough = 260.0, sow = 180.0, weed = 420.0, reap = 200.0, thresh = 300.0 }
 sown = 5
 reaped = 9
@@ -479,7 +513,7 @@ key = "rubber"
 gives = { natural_rubber = 1.0 }
 limits = { coldest_month_c = [20.0, 30.0], warmest_month_c = [23.0, 33.0], warm_months = 12.0, rain_mm = [1500.0, 5500.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.4 }
 yields_t_ha = 0.35
-seed = 0.0
+fears = [{ side = "dry", months = [8, 9, 10], costs = 0.06 }]
 hours = { plough = 30.0, sow = 20.0, weed = 130.0, reap = 420.0, thresh = 80.0 }
 sown = 5
 reaped = 12
@@ -495,14 +529,15 @@ key = "clover"
 gives = { clover_roots = 1.0 }
 limits = { coldest_month_c = [-20.0, 14.0], warmest_month_c = [12.0, 27.0], warm_months = 3.0, rain_mm = [450.0, 2000.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.35 }
 yields_t_ha = 4.5
-seed = 0.0025
+seed_t_ha = { clover_roots = 0.011 }
+fears = [{ side = "dry", months = [4, 5, 6], costs = 0.20 }]
 hours = { sow = 8.0, hay = 85.0 }
 sown = 4
 reaped = 7
 takes_npk = [-12.0, 2.2, 16.0]
 knows = ["clover_turnips"]
 mark = "unchecked"
-marks = { yields_t_ha = "read_before", seed = "read_before" }
+marks = { yields_t_ha = "read_before", seed_t_ha = "read_before" }
 source = "Counted as hay, two cuts; sown under barley, so the ground needs no digging. Leaves about 50 kg of nitrogen a hectare. From memory. Two loads of hay an acre (R. C. Allen 2004, p. 17), a load being 36 trusses of 56 lb, from memory; 10 lb of seed an acre (A. Young, The Farmer's Tour through the East of England, 1771, vol. 2, p. 4)"
 
 [[crop]]
@@ -510,7 +545,8 @@ key = "turnips"
 gives = { clover_roots = 1.0 }
 limits = { coldest_month_c = [-20.0, 11.0], warmest_month_c = [11.0, 23.0], warm_months = 3.0, rain_mm = [480.0, 2000.0], driest_months = 2.0, wetness = [0.15, 0.65], steepest = 0.3 }
 yields_t_ha = 2.8
-seed = 0.001
+seed_t_ha = { clover_roots = 0.003 }
+fears = [{ side = "dry", months = [6, 7, 8], costs = 0.20 }]
 hours = { plough = 340.0, sow = 15.0, weed = 150.0, reap = 170.0 }
 sown = 6
 reaped = 11
@@ -524,20 +560,20 @@ key = "meadow_hay"
 gives = { hay = 1.0 }
 limits = { coldest_month_c = [-45.0, 20.0], warmest_month_c = [9.0, 27.0], warm_months = 2.0, rain_mm = [230.0, 3500.0], driest_months = 4.0, wetness = [0.3, 0.98], steepest = 0.4 }
 yields_t_ha = 2.6
-seed = 0.0
+fears = [{ side = "dry", months = [4, 5, 6], costs = 0.30 }, { side = "wet", months = [7], costs = 0.06 }]
 hours = { hay = 72.0 }
 sown = 4
 reaped = 7
 takes_npk = [15.0, 2.5, 16.0]
 mark = "unchecked"
-source = "A ton an acre from an old meadow, mown at an acre a day, turned, cocked, carted and stacked. Not sown: the grass is there. From memory"
+marks = { fears = "read_before" }
+source = "A ton an acre from an old meadow, mown at an acre a day, turned, cocked, carted and stacked. Not sown: the grass is there. From memory. Fears: 30 in 100 lost in the spring drought of 1893; rain on the swath from memory"
 
 [[crop]]
 key = "coppice"
 gives = { firewood = 1.0, bark = 0.04 }
 limits = { coldest_month_c = [-18.0, 28.0], warmest_month_c = [13.0, 33.0], warm_months = 4.0, rain_mm = [380.0, 4000.0], driest_months = 7.0, wetness = [0.15, 0.95], steepest = 0.7 }
 yields_t_ha = 3.0
-seed = 0.0
 hours = { sow = 1.0, weed = 2.0, reap = 24.0 }
 sown = 1
 reaped = 1

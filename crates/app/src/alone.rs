@@ -12,6 +12,7 @@ mod counts;
 mod edits;
 mod figures;
 mod follow;
+mod harvests;
 mod landscapes;
 mod made_ways;
 mod market;
@@ -59,6 +60,7 @@ static COMMANDS: &[Command] = &[
     morning::MORNING,
     purse::PURSE,
     follow::FOLLOW,
+    harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,
     lives::LIVES,

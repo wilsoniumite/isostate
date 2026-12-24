@@ -1083,8 +1083,10 @@ pub struct Crop {
     pub limits: Limits,
     /// Tonnes a hectare of the main good on good ground in 1750.
     pub yields_t_ha: f64,
-    /// Seed kept back for each tonne reaped.
-    pub seed: f64,
+    /// Tonnes that are sown on a hectare, by the good, whatever the field bears.
+    pub seed_t_ha: Bill,
+    /// What a season can do to it.
+    pub fears: Vec<Fear>,
     /// Hours for a hectare in each part of the year's work.
     pub hours: BTreeMap<FieldWork, f64>,
     /// Months north of the equator (1 to 12); turned round in the south.
@@ -1100,6 +1102,21 @@ pub struct Crop {
     pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
+
+/// A way in which a season harms a crop: the side to which it strays, in which months, and the
+/// share of the crop that this takes when it strays by a half of the usual rain, or two degrees.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Fear {
+    pub side: Strays,
+    /// Months north of the equator, one after another.
+    pub months: Vec<u8>,
+    pub costs: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Strays { #[default] Dry, Wet, Cold, Warm }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

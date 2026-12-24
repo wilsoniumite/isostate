@@ -10,12 +10,13 @@
 //! (`TownFarm::got`). Too few at harvest, and the corn stands and sheds.
 
 use crate::Fields;
-use crate::afield::{heavy, reaps_a_day, sows_a_day};
+use crate::afield::{heavy, reaps_a_day, sown_by};
 use crate::given::*;
 use crate::held;
 use crate::lay::*;
 use crate::plot::*;
-use crate::sky::Sky;
+use crate::season;
+use crate::sky;
 use crate::soil::{self, SoilRules};
 use crate::tools::*;
 use crate::town::TownFarm;
@@ -63,13 +64,20 @@ pub struct Side {
     pub winter: [f32; 2],
     /// Harvest of today and what it would have been in a usual year, in pounds.
     pub harvest: [f32; 2],
+    /// By crop: tonnes of seed that went into the ground today, and tonnes that the fields still want
+    /// which are to be sown before that crop is reaped again. Hectares sown today, and all that are
+    /// ever sown.
+    pub seed: Vec<f32>,
+    pub sows: Vec<f32>,
+    pub sown_ha: f32,
+    pub sown_all: f32,
 }
 
 impl TownDay {
     fn of(town: u32, lay: &Lay) -> Self {
         let herds = || vec![0.0; lay.herds.len()];
         let crops = || vec![0.0; lay.crops.len()];
-        let side = || Side { reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), calves: herds(), ..Side::default() };
+        let side = || Side { reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), calves: herds(), seed: crops(), sows: crops(), ..Side::default() };
         Self { town, sides: [side(), side()] }
     }
     /// `own` is the families' part of it, in hours of a great farm; `more` how many it takes them.
@@ -97,6 +105,10 @@ impl Side {
         sum(&mut self.placed, &o.placed);
         sum(&mut self.calves, &o.calves);
         sum(&mut self.harvest, &o.harvest);
+        sum(&mut self.seed, &o.seed);
+        sum(&mut self.sows, &o.sows);
+        self.sown_ha += o.sown_ha;
+        self.sown_all += o.sown_all;
         self.lacked += o.lacked;
         for k in 0..2 { self.winter[k] += o.winter[k]; }
         self.spare += o.spare;
@@ -114,9 +126,9 @@ impl Side {
 struct Rules {
     soil: SoilRules,
     sow_days: i32,
+    ahead: i32,
     reap_days: f32,
     sheds: f32,
-    warmth: f32,
     scrub: f32,
     grass: f32,
     wilts: f32,
@@ -139,6 +151,7 @@ struct Rules {
     snow_mm: f32,
     melts: f32,
     more: f32,
+    fallow: f32,
 }
 
 impl Rules {
@@ -147,9 +160,9 @@ impl Rules {
         Self {
             soil: SoilRules::of(look.givens),
             sow_days: look.given(&SOW_DAYS) as i32,
+            ahead: look.given(&OPENS_AHEAD) as i32,
             reap_days: g(&REAP_DAYS),
             sheds: g(&SHEDS),
-            warmth: g(&SKY_WARMTH),
             scrub: g(&SCRUB_YEARS),
             grass: g(&GRASS_BEST),
             wilts: g(&GRASS_WILTS),
@@ -172,41 +185,39 @@ impl Rules {
             snow_mm: g(&SNOW_MM),
             melts: g(&SNOW_MELTS),
             more: 1.0 + g(&SMALL_HOURS),
+            fallow: g(&FALLOW_HOURS),
         }
     }
-}
-
-/// How this weather serves a crop beside a usual year, 1 being usual. `rain` is a share of
-/// the usual, `warm` degrees over it.
-pub fn weather(rules: &SoilRules, limits: &facts::Limits, p: &Place, rain: f64, warm: f64, watered: f64) -> f64 {
-    let usual = rain_fit(limits, p.rain_year as f64).max(0.03);
-    let edge = (rain_fit(limits, p.rain_year as f64 * rain) / usual).min(1.0 / usual);
-    let far = rain - 1.0;
-    // Even in the middle of its range a crop is grown for the weather it usually gets.
-    let strays = maths::exp(-rules.strays * far * far);
-    let by_rain = maths::lerp(edge * strays, 1.0, watered);
-    let heat = warm_fit(limits, (p.warmest as f64) + warm) / warm_fit(limits, p.warmest as f64).max(0.03);
-    by_rain * heat.min(1.5)
 }
 
 /// What stands on a slot, in tonnes a hectare, if the rest of its season is usual.
 ///
 /// Gives also what a usual year would have made of it.
-pub fn stands_for(rules: &SoilRules, lay: &Lay, tract: usize, works: [f64; 3], soil: &Soil, s: &Slot, tf: &TownFarm, share: f32) -> (f64, f64) {
+#[allow(clippy::too_many_arguments)]
+pub fn stands_for(rules: &SoilRules, lay: &Lay, day: Day, tract: usize, works: [f64; 3], soil: &Soil, s: &Slot, tf: &TownFarm, share: f32) -> (f64, f64) {
     let c = s.crop as usize;
     let crop = &lay.crops[c];
     let b = soil::bears(rules, lay, tract, works, soil, c, tf.yields.get(c).copied().unwrap_or(1.0) as f64);
     let n = s.days.max(1) as f64;
-    let sky = weather(rules, &crop.limits, &lay.place[tract], s.rain as f64 / n, s.warm as f64 / n, works[1]);
+    let sky = served(lay, day, tract, works[1], s).map_or(1.0, |x| x.sky);
     let tended = 1.0 - rules.weeds * (1.0 - s.care as f64 / n).clamp(0.0, 1.0);
     let again = if crop.cover == PLOUGH { 1.0 - rules.again * share as f64 } else { 1.0 };
     let usual = b.tonnes * again * s.bears as f64;
     (usual * sky * tended, usual)
 }
 
-pub(crate) fn day(f: &mut Fields, look: &Look, sky: &Sky) -> Vec<TownDay> {
+/// How the season has served so far what stands on a slot. None for a field that is not sown.
+pub fn served(lay: &Lay, day: Day, tract: usize, watered: f64, s: &Slot) -> Option<season::Served> {
+    if matches!(s.stage, Stage::Bare | Stage::Sowing) { return None; }
+    let reaped = season::reaping(day, s);
+    // When it is ripe its season is over.
+    let known = if reaped <= day.month_count() as i64 { reaped as f64 + 1.0 } else { season::known(day) };
+    Some(season::served(lay, tract, s.crop as usize, reaped, known, watered))
+}
+
+pub(crate) fn day(f: &mut Fields, look: &Look) -> Vec<TownDay> {
     let rules = Rules::read(look);
-    let today = look.day.of_year();
+    let sky = sky::Today::of(look.day);
     let Fields { farms, town_of, ground, soils, slots, lives, woods, towns, lay, .. } = f;
     let (farms, town_of, ground, towns, lay) = (&*farms, &*town_of, &*ground, &*towns, &*lay);
 
@@ -227,15 +238,8 @@ pub(crate) fn day(f: &mut Fields, look: &Look, sky: &Sky) -> Vec<TownDay> {
                     live.fish += there * rules.fish / DAYS as f32 * (1.0 - live.fish / p.fish);
                 }
                 if p.water || farms[i].gone { continue; }
-                let (strays, warm) = sky.over(p.under, p.mix);
-                let now = Today {
-                    rain: (1.0 + p.swing * strays).max(0.05),
-                    warm: warm * rules.warmth,
-                    c: sky.of_month(&lay.warmth[i]) + warm * rules.warmth,
-                    mm: 0.0,
-                    day: today,
-                };
-                let now = Today { mm: sky.of_month(&lay.rain[i]) * now.rain, ..now };
+                let (rain, warm) = sky.over(&lay.sky, p);
+                let now = Today { rain, c: sky.of_month(&lay.warmth[i]) + warm, mm: sky.of_month(&lay.rain[i]) * rain, day: look.day };
                 let g = &ground[i];
                 snow(&rules, live, &now);
                 trees(&rules, lay, p, g, &mut woods[n], towns.get(town_of[i] as usize));
@@ -253,7 +257,7 @@ pub(crate) fn day(f: &mut Fields, look: &Look, sky: &Sky) -> Vec<TownDay> {
                 };
                 let sum = &mut sums[at];
                 let both = Both::of(tf, farms[i].own, g, on_common[t as usize]);
-                rests(&rules, p, g, tf, &mut soils[n]);
+                rests(&rules, p, g, tf, &mut soils[n], now.rain);
                 crops(&rules, lay, i, &farms[i], g, &both, &mut soils[n], &mut slots[n], &now, sum);
                 beasts(&rules, lay, p, g, &both, &mut soils[n], &slots[n], live, &now, sum);
             }
@@ -293,12 +297,11 @@ impl<'a> Both<'a> {
 /// The weather over one tract today.
 #[derive(Clone, Copy)]
 struct Today {
-    /// Rain beside the usual, degrees over the usual, warmth, and rain at a month's pace.
+    /// Rain beside the usual, warmth, and rain at a month's pace.
     rain: f32,
-    warm: f32,
     c: f32,
     mm: f32,
-    day: i32,
+    day: Day,
 }
 
 fn snow(r: &Rules, live: &mut Live, now: &Today) {
@@ -339,8 +342,9 @@ fn wild(r: &Rules, g: &Ground, area_ha: f32, live: &mut Live) {
     live.wild = (live.wild + r.wild / DAYS as f32 * there * (1.0 - there / room.max(0.005))).clamp(0.0, 1.0);
 }
 
-/// What the ground gives back, and what the rain washes out.
-fn rests(r: &Rules, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil) {
+/// What the ground gives back, and what the rain washes out: nitrogen by as much as falls, so that a
+/// field that rests has gained more after a dry autumn than after a wet one.
+fn rests(r: &Rules, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil, rain: f32) {
     let ha = tilled(g) as f64;
     let year = DAYS as f64;
     let good = 0.35 + 1.1 * p.good as f64;
@@ -349,8 +353,10 @@ fn rests(r: &Rules, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil) {
         // Clover comes into an old meadow by itself.
         if j == 0 && ha > 0.0 { back += r.grass_fixes * g[MEADOW] as f64 / ha; }
         let pool = soil.food[j] as f64;
-        soil.food[j] = (pool + (back - pool * r.soil.lost[j]) / year).max(0.0) as f32;
+        let falls = if j == 0 { rain as f64 } else { 1.0 };
+        soil.food[j] = (pool + (back - pool * r.soil.lost[j] * falls) / year).max(0.0) as f32;
     }
+    soil::frees(&r.soil, soil, 1.0 / year);
     if p.limy { soil.sweet = 1.0; } else { soil.sweet = (soil.sweet - soil.sweet / (r.sours * DAYS as f32)).max(0.0); }
 }
 
@@ -360,43 +366,83 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
     let tf = both.tf;
     let mut used: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let ha_fed = tilled(g).max(0.1);
+    let today = now.day.of_year();
+    let (mut corn, mut cleans) = (0.0f32, 0.0f32);
     for n in 0..SLOTS {
-        // Coppice stands in the great farm's woods.
-        let own = if n == COPPICE { 0.0 } else { both.own };
         let s = &mut slots[n];
         if s.is_free() { continue; }
-        let crop = &lay.crops[s.crop as usize];
+        let c = s.crop as usize;
+        let crop = &lay.crops[c];
         let yearly = n < FIELDS_KEPT;
+        // Coppice stands in the great farm's woods.
+        let own = if n == COPPICE { 0.0 } else { s.families(yearly, both.own) };
+        if yearly {
+            sum.part(both.own, s.ha, |x| &mut x.sown_all);
+            // By what is meant for the year, and less where it was not sown.
+            let ha = if matches!(s.stage, Stage::Growing | Stage::Ripe) { s.stands } else { s.ha };
+            if crop.rests { cleans += ha; } else { corn += ha; }
+        }
         match s.stage {
             Stage::Bare => {
                 // Ground is opened from some weeks before its day to some weeks after.
-                let since = (now.day - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
-                if since >= r.sow_days / 2 || s.ha <= 0.01 { continue; }
+                let since = (today - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
+                if since >= r.sow_days / 2 || s.ha <= 0.01 {
+                    // It wants seed if it comes to be sown before there is new corn.
+                    if (s.sow as i32 - today).rem_euclid(DAYS) < (s.reap as i32 - today).rem_euclid(DAYS) { sum.part(own, s.ha.max(0.0) * crop.seed.1, |x| &mut x.sows[c]); }
+                    // Until then the ground is opened for it, a little each day, where nothing stands on
+                    // it and it is not frozen.
+                    let waits = DAYS - since;
+                    if waits <= r.ahead && now.c > 0.0 && crop.hours[PLOUGHING] > 0.0 {
+                        let ha = s.ha.min(g[PLOUGH] - used).max(0.0);
+                        for (n, (part, more)) in [(1.0 - own, 1.0), (own, r.more)].into_iter().enumerate() {
+                            let pace = (ha * part - s.opened[n]).max(0.0) / waits as f32;
+                            sum.sides[n].work(PLOUGHING, crop.hours[PLOUGHING] * pace * more, p.level);
+                            s.opened[n] += pace * [&tf.got, &tf.small.got][n][PLOUGHING];
+                        }
+                    }
+                    continue;
+                }
                 let ha = s.ha.min(g[PLOUGH] - used);
                 if ha <= 0.01 { continue; }
                 used += ha;
-                *s = Slot { stage: Stage::Sowing, todo: ha, stands: 0.0, rain: 0.0, warm: 0.0, care: 0.0, days: 0, bears: 1.0, gives: 0.0, ..*s };
+                *s = Slot { stage: Stage::Sowing, todo: ha, stands: 0.0, sky: 1.0, theirs: own, care: 0.0, days: 0, bears: 1.0, gives: 0.0, ..*s };
+                sum.part(own, ha * crop.seed.1, |x| &mut x.sows[c]);
             }
             Stage::Sowing => {
-                let since = (now.day - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
+                let since = (today - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
                 // A quarter quicker than it has to be, so that a wet week can be made up.
-                let pace = sows_a_day(s, r.sow_days as f32);
-                sum.work(PLOUGHING, crop.hours[PLOUGHING] * pace, p.level, own, r.more);
-                sum.work(SOWING, crop.hours[SOWING] * pace, p.level, own, r.more);
+                // Each as far as its hands and its seed reach.
+                let own = both.own;
+                let mut done = sown_by(s, tf, r.sow_days as f32, own);
+                // What was opened ahead only wants its seed.
+                let open = s.to_open(done);
+                for (n, more) in [1.0, r.more].into_iter().enumerate() {
+                    sum.sides[n].work(PLOUGHING, crop.hours[PLOUGHING] * open[n] * more, p.level);
+                    sum.sides[n].work(SOWING, crop.hours[SOWING] * done[n] * more, p.level);
+                }
                 let ploughs = crop.hours[PLOUGHING] > 0.0;
-                let done = pace * if ploughs { both.got[PLOUGHING].min(both.got[SOWING]) } else { both.got[SOWING] };
+                for (n, got) in [&tf.got, &tf.small.got].into_iter().enumerate() {
+                    let ready = (done[n] - open[n]) * got[SOWING];
+                    s.opened[n] -= ready;
+                    done[n] = ready + open[n] * if ploughs { got[PLOUGHING].min(got[SOWING]) } else { got[SOWING] };
+                    sum.sides[n].seed[c] += done[n] * crop.seed.1;
+                    sum.sides[n].sown_ha += done[n];
+                }
+                let [ours, theirs] = done;
+                let done = ours + theirs;
+                s.theirs = if s.stands + done > 0.0 { (s.theirs * s.stands + theirs) / (s.stands + done) } else { own };
                 s.todo -= done;
                 s.stands += done;
+                sum.part(own, s.todo.max(0.0) * crop.seed.1, |x| &mut x.sows[c]);
                 if s.todo <= 0.01 || since >= r.sow_days {
                     // What was not sown in its weeks is not sown this year.
                     s.todo = 0.0;
+                    s.opened = [0.0; 2];
                     s.stage = if s.stands > 0.01 { Stage::Growing } else { Stage::Bare };
                 }
             }
             Stage::Growing => {
                 s.days = s.days.saturating_add(1);
-                s.rain += now.rain;
-                s.warm += now.warm;
                 if !yearly && s.bears < 1.0 { s.bears = (s.bears + 1.0 / (crop.waits.max(0.5) * DAYS as f32)).min(1.0); }
                 let long = days_between(s.sow, s.reap) as f32;
                 let upkeep = if yearly { 0.0 } else { (crop.hours[PLOUGHING] + crop.hours[SOWING]) / DAYS as f32 };
@@ -404,17 +450,19 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 sum.work(WEEDING, weed * s.stands, p.level, own, r.more);
                 sum.work(WATERING, water * s.stands, p.level, own, r.more);
                 s.care += if weed + water > 0.0 { (weed * both.got[WEEDING] + water * both.got[WATERING]) / (weed + water) } else { 1.0 };
-                let since = (now.day - s.reap as i32).rem_euclid(DAYS);
-                if since < 45 && s.days >= if yearly { 30 } else { 60 } {
+                let since = (today - s.reap as i32).rem_euclid(DAYS);
+                if since < 45 && s.days >= 30 {
                     let share = if yearly { s.stands / g[PLOUGH].max(0.1) } else { 0.0 };
-                    let (tonnes, _) = stands_for(&r.soil, lay, i, farm.works(tilled(g)), soil, s, tf, share);
+                    let works = farm.works(tilled(g));
+                    let (tonnes, _) = stands_for(&r.soil, lay, now.day, i, works, soil, s, tf, share);
                     s.gives = tonnes as f32;
+                    s.sky = served(lay, now.day, i, works[1], s).map_or(1.0, |x| x.sky) as f32;
                     s.todo = s.stands;
                     s.stage = Stage::Ripe;
                 }
             }
             Stage::Ripe => {
-                let since = (now.day - s.reap as i32).rem_euclid(DAYS);
+                let since = (today - s.reap as i32).rem_euclid(DAYS);
                 let pace = reaps_a_day(s, r.reap_days);
                 // A thin crop is sooner cut, and asks for fewer hands.
                 let heavy = heavy(s, crop);
@@ -434,14 +482,16 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     // Only what was sown on fed ground is taken from it; a wood feeds itself.
                     if n != COPPICE { soil.food[j] = (soil.food[j] - tonnes * crop.npk[j] / ha_fed).max(0.0); }
                 }
-                let c = s.crop as usize;
-                sum.part(own, tonnes * (1.0 - crop.seed), |x| &mut x.reaped[c]);
+                // What is sown each year has its seed taken out of the barn. A plantation is made good
+                // out of what it bears.
+                let seed = if yearly { 0.0 } else { done * crop.seed_of_main() };
+                sum.part(own, (tonnes - seed).max(0.0), |x| &mut x.reaped[c]);
                 let price = tf.prices.get(crop.gives[0].0 as usize).copied().unwrap_or(0.0);
-                let usual = tonnes as f64 / weather(&r.soil, &crop.limits, p, s.rain as f64 / s.days.max(1) as f64, s.warm as f64 / s.days.max(1) as f64, farm.works(tilled(g))[1]).max(0.05);
                 sum.part(own, tonnes * price, |x| &mut x.harvest[0]);
-                sum.part(own, usual as f32 * price, |x| &mut x.harvest[1]);
-                // Every day it stands it sheds, and in a wet week it sprouts and rots.
-                s.gives *= 1.0 - r.sheds * (0.4 + 0.6 * now.rain * now.rain);
+                sum.part(own, tonnes / s.sky.max(0.05) * price, |x| &mut x.harvest[1]);
+                // Every day it stands it sheds, and in a wet week it sprouts and rots. In the mean of all
+                // months the square of the rain is as much more than 1 as rain strays.
+                s.gives *= 1.0 - r.sheds * (0.4 + 0.6 * now.rain * now.rain / (1.0 + p.swing * p.swing));
                 if s.todo <= 0.01 || since > 75 {
                     s.todo = 0.0;
                     s.days = if yearly { s.days } else { 0 };
@@ -449,19 +499,29 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     if yearly {
                         s.stands = 0.0;
                     } else {
-                        (s.rain, s.warm, s.care) = (0.0, 0.0, 0.0);
+                        s.care = 0.0;
                         s.stands = s.ha;
                     }
                 }
             }
         }
         // What stands ready is as good as in the rick to whoever reckons how long it must last.
-        if s.stage == Stage::Ripe {
-            let c = s.crop as usize;
-            sum.part(own, s.todo * s.gives * (1.0 - crop.seed), |x| &mut x.ripe[c]);
-        }
+        if s.stage == Stage::Ripe { sum.part(own, s.todo * s.gives, |x| &mut x.ripe[c]); }
     }
+    if g[PLOUGH] < 0.1 { return; }
+    // What lies at rest is ploughed again and again while weeds grow, so that they do not seed.
+    let bare = (g[PLOUGH] - corn - cleans).max(0.0);
+    if now.c >= STIRS_C && bare > 0.05 {
+        let days = (p.warm_months * 30.4).max(60.0);
+        sum.work(PLOUGHING, r.fallow * bare / days, p.level, both.own, r.more);
+        soil.stirred += (both.got[PLOUGHING] - soil.stirred) / days;
+    }
+    let share = |ha: f32| (ha / g[PLOUGH]) as f64;
+    soil::weeds(&r.soil, tf.rest as f64, soil, share(cleans), share(corn + cleans), 1.0 / DAYS as f64);
 }
+/// Weeds grow, and so does most of what is sown, in months as warm as this. `Place::warm_months`
+/// counts them.
+pub const STIRS_C: f32 = 10.0;
 
 #[allow(clippy::too_many_arguments)]
 fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut Soil, slots: &[Slot; SLOTS], live: &mut Live, now: &Today, sum: &mut TownDay) {
@@ -565,7 +625,7 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
     }
     let fields = tilled(g);
     if fields > 0.5 {
-        for j in 0..3 { soil.food[j] += dung * r.dung[j] / fields; }
+        soil::dungs(&r.soil, soil, r.dung.map(|kg| (dung * kg / fields) as f64));
     } else {
         sum.sides[0].dung += dung;
     }

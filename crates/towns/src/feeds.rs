@@ -15,8 +15,7 @@ pub(crate) fn staples(all: &Catalogue) -> Vec<(CropId, f64)> {
         .iter()
         .filter(|(_, c)| c.knows.is_empty())
         .filter_map(|(id, c)| {
-            let each: f64 = c.gives.iter().filter(|g| keeps(g.0)).map(|g| food[g.0.index()] * g.1).sum();
-            let ha = each * (c.yields_t_ha - c.seed).max(0.0);
+            let ha: f64 = c.leaves(c.yields_t_ha).iter().filter(|g| keeps(g.0)).map(|g| food[g.0.index()] * g.1).sum();
             (ha > 0.0).then_some((id, ha))
         })
         .collect()
