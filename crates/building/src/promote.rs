@@ -780,7 +780,7 @@ impl Building {
 }
 
 /// Does a way on the ground run through a yard, and not only along its edge?
-fn is_crossed(look: &Look, yard: &Ring) -> bool {
+pub fn is_crossed(look: &Look, yard: &Ring) -> bool {
     const EACH_M: f64 = 25.0;
     const INSIDE_M: f64 = 100.0;
     let round = yard.bounds();
