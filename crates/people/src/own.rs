@@ -35,8 +35,10 @@ pub(crate) struct Own {
     pub misses: f32,
     /// The part of all it eats that lies in its larder or its ricks until there is new corn.
     pub food: f32,
-    /// Million kilocalories that it has beyond that and could sell.
+    /// Million kilocalories that it has beyond that and could sell; and beyond what it eats until the harvest, of which it
+    /// keeps some lest that fails ([`crate::stores`]).
     pub over: f32,
+    pub beyond: f32,
     /// Pounds that one hour more of its work would bring, wherever that is.
     pub hour: f32,
 }
@@ -101,7 +103,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     g.own.work = work;
     // Corn that was a wage feeds them as well as corn they grew.
     let corn = g.jobs.iter().any(|j| ctx.look.board.in_corn(j.deal) > 0.0);
-    (g.own.food, g.own.over) = if hold.is_some() || corn { in_store(ctx, town, g, hold.as_ref()) } else { (0.0, 0.0) };
+    (g.own.food, g.own.beyond, g.own.over) = if hold.is_some() || corn { in_store(ctx, town, g, hold.as_ref()) } else { (0.0, 0.0, 0.0) };
 
     // What an hour brings that is not taken up yet: hire if a place is to be had, or the bench;
     // and next to nothing where many of them are idle.
@@ -125,9 +127,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 }
 
 /// How long what is in the house and in the ricks will last: the part of all that it eats until
-/// new corn is threshed, and million kilocalories beyond that.
-fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f32) {
-    let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return (0.0, 0.0) };
+/// new corn is threshed, million kilocalories beyond that, and what of those it does not keep lest the harvest fails.
+fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f32, f32) {
+    let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return (0.0, 0.0, 0.0) };
     let mut there = 0.0;
     for &(good, amount) in &ctx.look.books.store(store).goods {
         let Some(k) = ctx.kit.place(good).map(|k| &ctx.kit.goods[k]).filter(|k| k.lasts <= 0.0 && !k.fresh) else { continue };
@@ -145,8 +147,9 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
     let due = h.map_or(0.0, |h| h.due as f64);
     // In the first weeks after the harvest it lies in the ricks and not in the bin.
     let lasts = ((there + due) / (a_day * days)).min(there / (a_day * 14.0));
-    let over = (there + due - a_day * days * ctx.given(&KEEPS_BY)).min(there - a_day * 28.0);
-    (lasts.clamp(0.0, 1.0) as f32, over.max(0.0) as f32)
+    let beyond = (there + due - a_day * days).max(0.0);
+    let over = (beyond - a_day * 7.0 * crate::stores::beyond_the_harvest(ctx, town, g)).min(there - a_day * 28.0);
+    (lasts.clamp(0.0, 1.0) as f32, beyond as f32, over.max(0.0) as f32)
 }
 
 /// Million kilocalories a year with which a family is well fed. Whoever has it in the barn eats so

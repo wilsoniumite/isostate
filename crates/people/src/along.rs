@@ -127,7 +127,7 @@ impl Group {
         for w in &mut self.own.work { w.1 *= by; }
         let a = &mut self.able;
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
-        for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends] { *x *= by; }
+        for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends, &mut self.drawer, &mut self.own.beyond] { *x *= by; }
         for x in self.school_need.iter_mut().chain(&mut self.school_had) { *x *= by; }
         for b in &mut self.benches { b.keeps_part(share); }
     }
@@ -143,7 +143,7 @@ impl Group {
                 for (x, y) in [(&mut mine.heads, theirs.heads), (&mut mine.plan, theirs.plan), (&mut mine.base, theirs.base), (&mut mine.least, theirs.least), (&mut mine.aside, theirs.aside), (&mut mine.free, theirs.free), (&mut mine.had, theirs.had), (&mut mine.fresh, theirs.fresh), (&mut mine.coin, theirs.coin)] { *x += y; }
             }
             for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
-            for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends)] { *x += y; }
+            for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends), (&mut self.drawer, was.drawer), (&mut self.own.beyond, was.own.beyond)] { *x += y; }
             // They sit down beside whoever does the same, or bring their own bench ([`crate::making::BENCHES`] are cleared
             // up when somebody next looks round).
             for theirs in was.benches {

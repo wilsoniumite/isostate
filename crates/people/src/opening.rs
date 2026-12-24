@@ -443,14 +443,16 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     out
 }
 
-/// What lies in the house on the first day of what is used up, by what is used in a year: enough for the week that has
-/// begun, for it has gone to market last week as well, and beyond that what a household keeps at other times
-/// ([`crate::stores`]) that has only heard of shortages. What is eaten within days is bought when it is wanted.
+/// What lies in the house on the first day of what is used up, by what is used in a year: enough until it goes to market
+/// again, which it does for each thing on days of its own and seldom for what takes little of the purse
+/// ([`crate::shelf::every`]); and beyond that what a household keeps at other times ([`crate::stores`]) that has only
+/// heard of shortages. What is eaten within days is bought when it is wanted.
 /// Those who begin on new land have their food with them ([`larder`]).
 pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, f64)> {
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
     let price = |good: GoodId| look.board.wares.row(town).get(look.facts.ware(facts::Ware::Good(good)).index()).and_then(|l| l.price).map_or(0.0, Price::to_f64);
-    let want = |good: GoodId| kit.place(good).and_then(|h| kit.goods[h].serves.first()).map(|s| s.0);
+    // The want for which it is bought: sugar for the table, though it fills as well.
+    let want = |good: GoodId| kit.place(good).and_then(|h| kit.goods[h].serves.get(kit.goods[h].first as usize)).map(|s| s.0);
     let bill = |of: &dyn Fn(GoodId) -> bool| uses.iter().filter(|u| of(u.0)).map(|u| u.1 * price(u.0)).sum::<f64>();
     let all = bill(&|_| true).max(1e-9);
     let one = |(good, a_year): &(GoodId, f64)| {
@@ -458,7 +460,9 @@ pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64
         let food = kit.food.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
         if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || food && new_land { return None; }
         let part = bill(&|g| want(g) == want(*good)) / all;
-        Some((*good, a_year * (1.0 + crate::stores::at_first(look, kit, town, *good, want(*good)?, part, price(*good))) / weeks))
+        // On the middle it is half way between two journeys, with the week of the journey still to go.
+        let trip = 0.5 * (1.0 + crate::shelf::every(look.givens, a_year * price(*good) / all));
+        Some((*good, a_year * (trip + crate::stores::at_first(look, kit, town, *good, want(*good)?, part, price(*good))) / weeks))
     };
     uses.iter().filter_map(one).collect()
 }

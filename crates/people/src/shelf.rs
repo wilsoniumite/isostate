@@ -46,6 +46,12 @@ use board::{Look, WISH_STEPS, WishLine, WishStep};
 use facts::Ware;
 use serde::{Deserialize, Serialize};
 
+/// A household comes for something once in so many weeks that takes so large a part of its purse.
+pub(crate) fn every(givens: &Givens, part: f64) -> f64 {
+    let trips = givens.get(&TRIPS);
+    if part * trips * SELDOM > 1.0 { (1.0 / (trips * part)).round().max(1.0) } else { SELDOM }
+}
+
 /// Prices for which a buyer works out what it would take, beside the last price seen. Each
 /// stands to the next as the root of two, about.
 pub(crate) const RUNGS: [f64; 4] = [1.97, 1.39, 0.98, 0.69];
@@ -657,7 +663,6 @@ impl Shelf {
     /// `each_home` holds the units of every want that a usual home here has in a year.
     pub fn weekly(&mut self, ctx: &Ctx, each_home: &[f64]) {
         let kit = ctx.kit;
-        let trips = ctx.given(&TRIPS);
         for h in 0..self.offers.len() {
             let g = &kit.goods[h];
             self.bought_for(ctx, h);
@@ -668,9 +673,7 @@ impl Shelf {
                 let own = if o.sure > 0.0 { o.asked } else if a.pull > 0.0 { (o.pull / (a.pull + o.pull)).min(1.0) } else { 1.0 } * o.unit;
                 let all = a.cost.max(own * o.sure);
                 let part = if all > 0.0 { a.part * (own / all).min(1.0) } else { a.part };
-                if part * trips * SELDOM > 1.0 {
-                    every = (1.0 / (trips * part)).round().max(1.0);
-                }
+                every = crate::shelf::every(ctx.look.givens, part);
             }
             // What runs a lamp or a horse, and a school, is paid for by the month.
             if g.slot.is_some() || kit.level(h).is_some() {

@@ -16,7 +16,7 @@ use crate::memory::*;
 use crate::memory::Line;
 use crate::sums::*;
 use base::*;
-use board::Look;
+use board::{Block, Fact, Look, Value};
 use judging::{Costs, Lacks, Need, REMEMBERS, divides, keeps_at};
 
 /// How a works thinks of one thing that it keeps.
@@ -127,3 +127,35 @@ pub fn thinks(w: &Workplace, look: &Look) -> Vec<(String, f64)> {
     }
     out
 }
+
+/// What a card says of it, each in a sentence: the few things without which it would lose most, and its coin.
+pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
+    let outlay = w.outlay().max(w.wages());
+    if outlay <= 0.0 || !w.stands() { return Vec::new(); }
+    let weeks_of = |x: f64| Arg::Number(x.round(), Unit::Weeks);
+    let mut told: Vec<(f64, Said, f64)> = Vec::new();
+    for (n, s) in w.shelves.iter().enumerate() {
+        let need = s.need - w.makes_a_week(s.good, look.facts);
+        if need <= 0.0 || s.usual <= 0.0 || quick(&look.facts.goods[s.good]) { continue; }
+        let weeks = stands(w, n, s.usual, look).weeks(1.0);
+        if weeks < 1.0 { continue; }
+        let said = match s.short.since() {
+            Some(day) => Said::new("works.keeps.since").with(Arg::Good(s.good)).with(weeks_of(weeks)).with(Arg::Year(day.year())),
+            None => Said::new("works.keeps.heard").with(Arg::Good(s.good)).with(weeks_of(weeks)),
+        };
+        let lies = w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64());
+        told.push(((s.hurt - 1.0) * need * s.usual, said, lies / need));
+    }
+    told.sort_by(|a, b| b.0.total_cmp(&a.0));
+    told.truncate(TOLD);
+    if w.purse_weeks >= 1.0 {
+        let said = match w.broke.since() {
+            Some(day) => Said::new("works.keeps.coin_since").with(weeks_of(w.purse_weeks)).with(Arg::Year(day.year())),
+            None => Said::new("works.keeps.coin").with(weeks_of(w.purse_weeks)),
+        };
+        told.push((0.0, said, w.spare(look) / outlay));
+    }
+    told.into_iter().map(|(_, said, there)| Block::Fact(Fact { term: Word::new("works.keeps"), value: Value::Said(said), parts: vec![(Word::new("works.keeps.there"), there)], measure: None })).collect()
+}
+/// So many of the things that it keeps a card names, beside its coin.
+const TOLD: usize = 3;

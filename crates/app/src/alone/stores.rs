@@ -24,7 +24,8 @@ price, and what a year's waiting and a year's waste of it cost. Then who holds a
 
   --days LIST         looks after so many days (default 0)
   --least N           only goods of which a week's use costs N pounds in all (default 5)
-  --food              only who holds the food, one line for each day
+  --food              only who holds the food, one line for each day, and what corn costs beside the mean of some years
+  --every N           every so many days up to the last one of the list
 ",
         setup_help!()
     ),
@@ -42,11 +43,15 @@ fn run(args: &mut Args) -> Result<(), String> {
     let days = args.text("days")?.unwrap_or_else(|| "0".to_string());
     let days: Vec<i32> = days.split(',').map(|d| d.trim().parse::<i32>().map_err(|e| format!("--days {d}: {e}"))).collect::<Result<_, _>>()?;
     let least: f64 = args.number("least", 5.0)?;
+    let every: i32 = args.number("every", 0)?;
+    let days = if every > 0 { (0..=days.last().copied().unwrap_or(0)).step_by(every as usize).collect() } else { days };
     let food = args.flag("food");
     args.done()?;
     let mut world = begin(&setup)?;
     let begun = world.today();
-    if food { println!("\nMillion kilocalories a head: {}", HOLDERS.map(|h| format!("{h:>12}")).concat()); }
+    if food { println!("\nMillion kilocalories a head: {}   corn beside its usual price", HOLDERS.map(|h| format!("{h:>12}")).concat()); }
+    // By the corn that keeps, whatever it is eaten as.
+    let mut swings: Vec<f64> = Vec::new();
     for day in days {
         while world.today() - begun < day {
             world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
@@ -56,9 +61,30 @@ fn run(args: &mut Args) -> Result<(), String> {
             println!("\nDay {day}, {people:.0} people");
             keeps(&world, least);
         }
-        holds(&world, day, people, food);
+        holds(&world, day, people, food, &mut swings);
+    }
+    if food && swings.len() > 1 {
+        let (mean, n) = (swings.iter().sum::<f64>() / swings.len() as f64, swings.len() as f64);
+        println!("corn stands at {:.2} times its usual price on the mean, and swings by {:.2} (the spread of its logarithm); from one look to the next by {:.2}", mean.exp(), (swings.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt(), (swings.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>() / (n - 1.0)).sqrt());
     }
     Ok(())
+}
+
+/// What corn costs at the last market beside the mean of some years, over all towns and kinds, by what was sold; as a logarithm.
+fn dear(world: &World, food: &[f64]) -> Option<f64> {
+    let (mut sum, mut sold) = (0.0, 0.0);
+    for (good, g) in world.facts().goods.iter().filter(|(id, g)| food[id.index()] > 1.5 && g.spoils_a_day < 0.001 && world.facts().find.raw[*id]) {
+        let _ = g;
+        for (town, _) in world.board().towns_alive() {
+            let line = &world.board().wares[(town, world.facts().ware(facts::Ware::Good(good)))];
+            let (Some(now), Some(slow)) = (line.price, line.slow) else { continue };
+            if now.0 <= 0 || slow.0 <= 0 { continue; }
+            let much = line.sold.to_f64() * slow.to_f64();
+            sum += much * (now.to_f64() / slow.to_f64()).ln();
+            sold += much;
+        }
+    }
+    (sold > 0.0).then(|| sum / sold)
 }
 
 /// Everybody who may keep something.
@@ -122,7 +148,7 @@ fn keeps(world: &World, least: f64) {
 const HOLDERS: [&str; 9] = ["fields own", "crafts", "well-off", "others", "farms", "merchants", "works", "rest", "all"];
 
 /// Who has what can be eaten, and what of it is made up for the table.
-fn holds(world: &World, day: i32, people: f64, short: bool) {
+fn holds(world: &World, day: i32, people: f64, short: bool, swings: &mut Vec<f64>) {
     let food = cost::food_in(world.facts());
     let mut sums = [0.0f64; 9];
     let mut goods: Vec<[f64; 9]> = vec![[0.0; 9]; food.len()];
@@ -145,7 +171,12 @@ fn holds(world: &World, day: i32, people: f64, short: bool) {
         }
     }
     let each = |x: &[f64; 9]| x.map(|x| format!("{:>12.3}", x / people.max(1.0))).concat();
-    if short { println!("day {day:>4}, {people:>7.0} people {}", each(&sums)); return; }
+    if short {
+        let dear = dear(world, &food);
+        swings.extend(dear);
+        println!("day {day:>4}, {people:>7.0} people {}{}", each(&sums), dear.map_or(String::new(), |d| format!("{:>12.2}", d.exp())));
+        return;
+    }
     println!("\nWho holds what can be eaten, million kilocalories a head (a grown person needs 0.71 a year at the least)\n{:<18}{}", "", HOLDERS.map(|h| format!("{h:>12}")).concat());
     println!("{:<18}{}", "all of it", each(&sums));
     let mut order: Vec<usize> = (0..goods.len()).filter(|g| goods[*g][8] > 0.004 * sums[8]).collect();

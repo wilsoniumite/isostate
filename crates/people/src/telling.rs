@@ -332,6 +332,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
 
+    blocks.extend(crate::stores::card(ctx, town, g));
     blocks.extend(crate::placed::card(ctx, g));
 
     if g.wed() > 0 {

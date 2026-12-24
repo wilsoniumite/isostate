@@ -139,8 +139,9 @@ impl Short {
 
     /// Weeks for which it has been short now.
     pub fn lasts(&self) -> f64 { self.now as f64 }
-    /// The day on which the longest shortage began that he still thinks of, if it is one to be spoken of.
-    pub fn since(&self) -> Option<Day> { (self.worst >= 2.0).then_some(self.since) }
+    /// The day on which the longest shortage began that he still thinks of, if it is one to be spoken of: a month of it, at
+    /// the least.
+    pub fn since(&self) -> Option<Day> { (self.worst >= 4.0).then_some(self.since) }
 }
 
 /// What it costs for a year to have a thing lying, as a part of what it usually costs.

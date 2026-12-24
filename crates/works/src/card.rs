@@ -90,6 +90,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
             }));
         }
     }
+    out.extend(crate::stores::card(w, look));
     // What is new in its trade: what it goes by, what it tries, and what keeps it from the rest.
     let new: Vec<(Thing, Option<Said>)> = w
         .took

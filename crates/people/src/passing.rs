@@ -205,6 +205,8 @@ struct Like {
     fresh: f32,
     lives: LivesOn,
     lived: judging::Lived,
+    tight: f32,
+    drawer: f32,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -285,6 +287,8 @@ impl People {
             lives: f.kind.lives,
             // What they ran short of goes along with everybody, and children have a part of it from home.
             lived: if p.why == PassWhy::LeftHome { f.lived.told(look.given(&TOLD_AT_HOME)) } else { f.lived.told(1.0) },
+            tight: f.tight,
+            drawer: f.drawer,
         });
         // In the country they have not met what goes about in streets, and beyond the sea it is
         // another country's. So whoever lived in a village and now lives in a town is new to it, whether he
@@ -319,6 +323,7 @@ impl People {
             if old <= 0.0 {
                 (g.usual, g.wish, g.child_costs) = (like.usual, like.wish, like.child_costs);
                 (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
+                (g.tight, g.drawer) = (like.tight, like.drawer * new / (like.heads + new).max(1.0));
                 (g.school_to, g.school_got, g.gates, g.other, g.hers) = (like.school_to, like.school_got, like.gates, like.other, like.hers);
                 // Whoever leaves home knows how it was there. The rest know as much of their
                 // childhood as before.
@@ -605,6 +610,7 @@ impl People {
         g.places += old.places;
         g.owns |= old.owns;
         g.lived.joins(look.givens, &old.lived);
+        g.drawer += old.drawer;
         g.put_in.extend(old.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
         g.put_in.extend(old.put_in);
         g.recount = true;

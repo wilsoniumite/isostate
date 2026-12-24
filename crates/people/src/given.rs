@@ -218,8 +218,6 @@ base::givens! { pub GIVENS:
     FED_UNTIL = 0.5, "years", Read, "first returns came after 6 to 18 months (comparison/reading/holdings.md); the shorter, since they go while they can still get back";
     /// Days from the first ripe field until there is new flour in the house.
     NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
-    /// So many times what it will eat until the next harvest a family keeps.
-    KEEPS_BY = 1.1, "ratio", Chosen, "a guess: the next harvest may be late";
     /// What a family eats that has enough of its own in the barn, beside the least.
     EATS_ITS_FILL = 1.3, "ratio", Chosen, "a guess: some 2,700 kilocalories a day, about what farm people of the time are said to have eaten";
     /// Weeks over which it takes to market what is over.
