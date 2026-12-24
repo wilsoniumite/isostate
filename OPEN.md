@@ -278,7 +278,10 @@ What each mender said of their own work, before anything had been run. Check in 
   the want of carts looked cured. Named by itself (`Says::FewCarts`) it keeps 2 to 69 in 100 of the worth from moving, by luck and year (small region, four lucks, 1750 to
   1754), and 2 to 49 when dung is left out (two lucks). On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung is half to nine tenths of these pounds in 1750
   and 1751** in three lucks of four: in `fields/week.rs`, `spread`, the farms bid a quarter more than last week's price for what they lack, every week, with no regard to what it adds to a harvest, so
-  it climbs from a penny to 60 to 500 pounds a tonne (it costs 0.07 to make), and families laid out 70,000 pounds a year on it in Torhaven alone. Until that is mended read `iso-run gaps` with `--good`. In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
+  it climbs from a penny to 60 to 500 pounds a tonne (it costs 0.07 to make), and families laid out 70,000 pounds a year on it in Torhaven alone. Until that is mended read `iso-run gaps` with `--good`.
+  **And second the merchants' own price** (`Says::ShelfFull`, 28 to 87 gaps at a time and up to 36 in 100 of the worth): the goods lie in the dear town, and whoever has them asks the going price and no less.
+  In 1751 a house of Longworth had 100 to 165 cattle standing in Stenwood that had cost it 1.2 pounds, asked 2 to 3 and sold 7 to 30 a week. That gap stood over 43 weeks on end in the program first
+  handed in and over 130 after the second look, 92 in main. He is alone with them there, and nobody undercuts him (e). In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
   (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
   a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
   half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,

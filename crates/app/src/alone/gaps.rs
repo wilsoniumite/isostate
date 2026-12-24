@@ -48,7 +48,7 @@ up which answer keeps the most worth from moving.
 const SAYS: [(Says, &str); 19] = [
     (Says::OtherTrade, "nobody with a desk there deals in it"),
     (Says::LooksElsewhere, "whoever deals in it does not look at that town"),
-    (Says::ShelfFull, "has as much there or on the road as he sells there"),
+    (Says::ShelfFull, "has as much there or on the road as he sells at his price"),
     (Says::WontLast, "thinks it would not pay when it comes"),
     (Says::NoCoin, "has no coin and nobody trusts him"),
     (Says::WaitsForCarter, "waits for a carter"),

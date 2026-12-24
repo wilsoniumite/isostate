@@ -25,7 +25,7 @@ pub enum Says {
     Grows,
     /// He has better things to begin, as many as he can see to in a month.
     Busy,
-    /// He has as much there, or on the road, as he sells there in some weeks.
+    /// He has as much there, or on the road, as he sells there in some weeks at what he asks.
     ShelfFull,
     /// What others have on the road fills it.
     OthersAtIt,
@@ -268,6 +268,8 @@ impl House {
         let Some(way) = common.way(look, b.from, b.to, b.good) else { return Says::NoWay };
         if way.waits > look.given(&CLEARS_DAYS) { return Says::WaitsForCarter; }
         let Some(p) = self.pull(sells, b.from, look, common) else { return Says::NoWay };
+        // A shelf that is full there says more than what he means to do: he has it, and asks what the others ask.
+        if self.lies(look, sells) >= look.given(&AS_GOOD_AS_ALL) * self.shelves[sells].want.max(1e-9) as f64 { return Says::ShelfFull; }
         if p.lacks <= 0.5 * p.lot || p.lacks <= 0.0 { return looks().map_or_else(|why| if why == Says::OthersAtIt { why } else { Says::ShelfFull }, |_| Says::Grows); }
         let s = &self.shelves[buys];
         let Some(costs) = here.price.or(here.next).map(Price::to_f64) else { return Says::NoneOffered };
@@ -342,9 +344,11 @@ impl Trade {
         }
         // Something would be left over. Whoever is nearest to doing it speaks for all.
         let says = |of: &[Says]| b.says.iter().any(|s| of.contains(&s.2));
-        if says(&[Says::Sends, Says::Grows, Says::ShelfFull, Says::OthersAtIt]) {
-            let a_week: f64 = b.says.iter().map(|s| s.3).sum();
-            costs("merchant.why.sends").with(Arg::Amount(b.good, Amount::from_f64(a_week * WEEKS_IN_MONTH)))
+        let a_month = Arg::Amount(b.good, Amount::from_f64(b.says.iter().map(|s| s.3).sum::<f64>() * WEEKS_IN_MONTH));
+        if says(&[Says::Sends, Says::Grows, Says::OthersAtIt]) {
+            costs("merchant.why.sends").with(a_month)
+        } else if says(&[Says::ShelfFull]) {
+            costs("merchant.why.asks").with(a_month)
         } else if says(&[Says::WaitsForCarter, Says::FewCarts]) {
             costs("merchant.why.waits")
         } else if says(&[Says::NoneOffered, Says::Outbid]) {

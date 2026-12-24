@@ -43,6 +43,7 @@
 "merchant.why.spoils" = "In {0} it costs {1}, but it does not keep for the {2} between"
 "merchant.why.carts" = "In {0} it costs {1}. Carts are short: for the {2} between, carriers ask {3} times what it costs them"
 "merchant.why.sends" = "In {0} it costs {1}. Merchants are bringing more of it, {2} a month so far"
+"merchant.why.asks" = "In {0} it costs {1}. Merchants have plenty of it here, sell {2} a month at this price and ask no less"
 "merchant.why.waits" = "In {0} it costs {1}. Merchants would bring it and wait for a cart"
 "merchant.why.none_there" = "In {0} it costs {1}, but there is none to be had for more people"
 "merchant.why.begins" = "In {0} it costs {1}. Merchants have seen it and are about to bring some"
