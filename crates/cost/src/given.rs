@@ -194,4 +194,43 @@ base::givens! { pub GIVENS:
     /// Of what a pledge fetches in a hurry, the part that a lender never sees where no court makes
     /// anybody hand it over.
     NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
+
+    // Getting about
+    /// How fast people walk on a dirt road, and in a street.
+    WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
+    /// Journeys to work, market and school in a year, for each head in a town.
+    TOWN_TRIPS = 300.0, "journeys a head a year", Unchecked, "most days one, there and back";
+
+    // Pipes and wires
+    /// Of its income, what the home in the middle would give for being joined to a pipe or a wire,
+    /// beside what comes through it.
+    JOINED_FOR = 0.015, "share", Chosen, "a guess: five days' pay a year, the rent of a meter and of the pipe to the door";
+
+    // Dams
+    /// Days in a year in which the streams have nothing to spare, and whoever needs water lives by what
+    /// a lake has kept: canals, towns and fields.
+    DRY_DAYS = 100.0, "days", Unchecked, "from memory: May to August; canals of the English midlands stored for some three to four months";
+    /// Of the power of falling water, what comes out at the shaft of a turbine.
+    TURBINE = 0.88, "share", Unchecked, "from memory: 0.85 to 0.93 for large ones";
+    /// Cubic metres of bank or concrete that the bill of a dam has at size one, a lake of a million cubic
+    /// metres or ten megawatts. It grows with the two thirds power of the size.
+    DAM_HAS_M3 = 40_000.0, "m3", WorkedOut, "said with `dam_power` in the facts; and in `reservoir_dam` 150,000 hours of hauling, four to a cubic metre dug, carted and placed by hand";
+    /// Of what a year brings down a stream, what a lake can hope to catch.
+    LAKE_FILLS = 0.6, "share", Chosen, "a guess: the rest runs over in the wet months, or the river has to have it";
+
+    // Rivers over their banks
+    /// Of what a house costs to build, what has to be made good after a metre of water: floors,
+    /// plaster, doors, the oven.
+    HOUSE_WET = 0.16, "a metre", Unchecked, "from memory of tables that insurers use: a tenth to a quarter of the building at one metre";
+    /// The most of a house that is left to be mended before it is pulled down.
+    HOUSE_WET_MOST = 0.5, "share", Chosen, "what is half gone is built anew";
+    /// Metres of water in which half of the houses fall.
+    HOUSE_FALLS_M = 3.5, "m", Chosen, "a guess for walls of clay, thin brick and timber; stone stands more";
+    /// How far from a river its water comes at all.
+    FLOOD_PLAIN_M = 1200.0, "m", Chosen, "beyond it lies another valley, or the water has thinned out";
+    /// How much lower the water stands for each metre away from the river.
+    FLOOD_FALLS = 0.0002, "ratio", Chosen, "a guess: a hand's breadth on half a kilometre of grass";
+    /// What a bridge loses to each metre of water over the bank: ice, trees and whole haystacks
+    /// come down against its piers.
+    BRIDGE_HURT = 0.2, "a metre", Unchecked, "from memory: the flood of 1771 took all but one bridge on the Tyne with some four metres";
 }

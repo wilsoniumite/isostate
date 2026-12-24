@@ -1,5 +1,7 @@
 //! What is given about building, keeping up, and the companies that lay ways.
 
+pub use cost::given::{DRY_DAYS, TOWN_TRIPS, WALKS_KMH};
+
 base::givens! { pub GIVENS:
     // At work. Days in a week are the books' to say, and hours in a year `cost`'s.
     /// How long hands are taken on for.
@@ -165,8 +167,66 @@ base::givens! { pub GIVENS:
     // Water for canals
     /// Water let down each time a boat passes a lock.
     LOCKFUL_M3 = 280.0, "m3", WorkedOut, "a chamber of 25 by 4.5 m and a rise of 2.5 m";
-    /// Days in a year when the streams at the top give nothing to spare.
-    DRY_DAYS = 100.0, "days", Unchecked, "from memory: canals of the English midlands stored for some three to four months";
+
+    // Pipes and wires in the streets
+    /// Grown people to a home: two and two, and some alone.
+    GROWN_A_HOME = 1.8, "people", Chosen, "as `people` counts homes";
+    /// Of the homes before whose door a pipe is laid, those that whoever lays the first one
+    /// expects to be joined.
+    NET_JOIN = 0.3, "share", Unchecked, "from memory: gas was in a quarter to a third of the houses along its mains for decades, and in most only when meters with a slot came";
+    /// How far from his works he looks for streets.
+    NET_FAR_M = 5000.0, "m", Chosen, "a guess: villages further out are reached by a line of their own or not at all";
+    /// Years before he goes by how many have really come.
+    NET_SEEN = 3.0, "years", Chosen, "a guess";
+    /// What the owner of a net asks above what it costs him in a year, his waiting counted.
+    NET_GAINS = 0.3, "share", Chosen, "a guess: nobody else digs in the same street, and the English law on gasworks of 1847 let them pay their owners ten in a hundred and no more";
+    /// Of what a works sells through its pipes, the lack at which it lays no more of them.
+    NET_SHORT = 0.1, "share", Chosen, "a guess: it needs another retort first";
+    /// Of a purse, what goes into one stretch of pipes; and of its cost, the least that the owner
+    /// has himself.
+    NET_PUTS = 0.3, "share", Chosen, "a guess: the works has to run meanwhile";
+    /// The least part of a stretch that its owner has himself.
+    NET_LEAST = 0.4, "share", Chosen, "a guess: what a lender leaves to whoever digs in other people's streets";
+    /// Years without repair after which a pipe or a wire is none any more.
+    NET_ROTS = 25.0, "years", Chosen, "a guess: joints, then rust; poles go sooner and cast iron much later";
+
+    // Trams
+    /// How far people walk to a tram.
+    TRAM_NEAR_M = 450.0, "m", Unchecked, "five or six minutes, as planners reckon";
+    /// The most of those who live near a line and far out who take it.
+    TRAM_MOST = 0.6, "share", Chosen, "a guess: the rest walk to save the penny, or work round the corner";
+    /// Nearer to the middle than this everybody walks, and further out than that as many ride as ever will.
+    TRAM_FROM_KM = 0.4, "km", Chosen, "a guess: five minutes on foot, which is what one waits for a car";
+    TRAM_ALL_KM = 2.5, "km", Chosen, "a guess: more than half an hour on foot";
+    /// Of what a ride saves in time, what is asked for it.
+    TRAM_FARE = 0.5, "share", Chosen, "a guess: half for the council, half for the rider, when the carriers have been paid for the car";
+    /// The shortest line that is worth laying.
+    TRAM_LEAST_M = 1200.0, "m", Chosen, "a quarter of an hour on foot";
+
+    // Walls along rivers
+    /// Years over which people spread what a flood has cost, and after which they begin to forget it.
+    FLOOD_YEARS = 15.0, "years", Chosen, "design page 4: people build there all the same, because the last flood was long ago; how long is a guess";
+    /// How much higher than the highest water that anybody remembers a wall is made.
+    WALL_OVER = 0.25, "share", Chosen, "a guess: a foot on a yard";
+    /// The lowest bank that is worth carting clay for.
+    WALL_LEAST_M = 1.0, "m", Chosen, "a guess: anything less is a hedge bank";
+    /// Metres beyond the last house at which a bank turns away from the river, and beyond the last street
+    /// at which it closes where there is no high ground to turn to.
+    WALL_TURNS_M = 150.0, "m", Chosen, "a guess";
+    /// Of a purse, what goes into a river wall.
+    WALL_PUTS = 0.4, "share", Chosen, "a guess, as for a quay";
+    /// The least part of it that the builders have themselves.
+    WALL_LEAST = 0.3, "share", Chosen, "a guess, as for a quay: the rest is lent";
+    /// Years without repair after which a bank is no bank any more.
+    WALL_ROTS = 12.0, "years", Chosen, "a guess: moles, cattle and willows";
+
+    // Water for towns and fields
+    /// How near a river has to run for a town to drink from it.
+    WATER_NEAR_M = 4000.0, "m", Chosen, "an hour's leat or a wheel and a pipe";
+    /// Of what a river carries in its driest month, what a town may lead off.
+    WATER_TAKES = 0.3, "share", Chosen, "a guess: the mills and the people below were there first";
+    /// How far from a town, or from the fields, the valley of a lake may lie.
+    LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
 
     /// Years for which somebody waits with a plan for a thing that nobody makes yet.
     ORDER_WAITS = 2.0, "years", Chosen, "a guess: a kiln or a foundry is built in one, once somebody has seen the order";

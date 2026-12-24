@@ -402,7 +402,9 @@ impl Bank {
             at: look.board.towns.get(self.town).map(|t| t.middle),
             said: Said::new("banks.shut").with(Arg::Town(self.town)).with(Arg::Coin(claims)).with(Arg::Number(lose, Unit::Share)),
             because: Some(because),
-            weight: 5.0 + 5.0 * lose as f32,
+            // It is news by what lay there: beside a pound for everybody in the town. A bank with nothing of its own and
+            // next to nothing of others is a crumb short now and then, and nobody but its clerk would ever hear of it.
+            weight: ((5.0 + 5.0 * lose) * claims.to_f64() / (claims.to_f64() + look.board.towns.get(self.town).map_or(1.0, |t| t.people as f64).max(1.0))) as f32,
         });
     }
 

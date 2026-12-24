@@ -22,6 +22,8 @@ base::givens! { pub GIVENS:
     ASKS_DAYS = 60.0, "days", Chosen, "a guess: subscriptions for a country bank or a turnpike lay open for a month or two";
     /// With this share of what was asked for a bank opens. With less everybody gets theirs back.
     OPENS_WITH = 0.5, "share", Chosen, "a guess: every pound is of use to a bank, but half a banker keeps no clerk";
+    /// Of what a bank owes, the part that is notes, for somebody who has never seen one.
+    IN_NOTES = 0.36, "share", ReadBefore, "comparison/reading/banks.md: over half at Lincoln in 1808 to 1815, never more than 22 in a hundred at Bristol (Gent); the middle of the two";
     /// What an attorney takes for finding a lender and writing the papers.
     PAPERS = 0.0025, "of a loan", Unchecked, "from memory: the act of 1713 that capped interest allowed five shillings for a hundred pounds";
 

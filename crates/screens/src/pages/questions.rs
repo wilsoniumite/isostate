@@ -29,13 +29,14 @@ pub(crate) fn card(c: &Ctx, room: Rect) -> Place<Act> {
     let mut asked: Vec<(String, Act)> = Vec::new();
     let mut ask = |said: Said, act: Act| asked.push((c.say(&said), act));
     if let Some((_, t)) = towns.first() { ask(Said::new("questions.why_here").with(Arg::Town(*t)), Act::GoTo(Thing::Town(*t))); }
-    // What most coin goes for, and what it costs from town to town.
+    // What most coin goes for, and what it costs from town to town. On the first morning nobody has
+    // bought anything yet: then it is what most is laid in of, by its worth, or it is not asked yet.
     let known: Vec<TownId> = towns.iter().map(|t| t.1).filter(|t| t.index() < b.wares.rows()).collect();
-    let spent = |g: GoodId| -> (usize, f64) {
+    let worth = |g: GoodId| -> (usize, f64, f64) {
         let w = c.facts().find.good_ware[g];
-        known.iter().filter_map(|t| { let l = &b.wares[(*t, w)]; Some(l.sold.to_f64() * l.price?.to_f64()) }).fold((0, 0.0), |s, v| (s.0 + 1, s.1 + v))
+        known.iter().filter_map(|t| { let l = &b.wares[(*t, w)]; let p = l.price?.to_f64(); Some((l.sold.to_f64() * p, l.stored.to_f64() * p)) }).fold((0, 0.0, 0.0), |s, v| (s.0 + 1, s.1 + v.0, s.2 + v.1))
     };
-    let largest = c.facts().goods.ids().map(|g| (spent(g), g)).filter(|s| s.0.0 > 1).map(|(s, g)| (s.1, g)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+    let largest = c.facts().goods.ids().map(|g| (worth(g), g)).filter(|((towns, sold, stored), _)| *towns > 1 && sold + stored > 0.0).max_by(|(a, g), (b, h)| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)).then(h.cmp(g)));
     if let (Some((_, good)), Some(view)) = (largest, views::find("price")) {
         let mut chosen = c.run.plain(view);
         chosen.ware = Some(c.facts().find.good_ware[good]);

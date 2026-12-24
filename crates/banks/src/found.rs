@@ -120,7 +120,11 @@ impl Banks {
             earns += much * (rate - loses[i]);
         }
         let own = own.max(1.0);
-        let costs = look.given(&given::SAVERS_ASK) * (lent - own).max(0.0) + look.given(&given::HOUSE_HOURS) * cost::wage(look, b.town, clerk);
+        // A part of what he lends would be his own paper, on which nobody asks interest. How much of it people take he
+        // sees from the banks he knows of, or has read of.
+        let (notes, savers) = look.board.banks.iter().filter(|(_, b)| b.serves()).fold((0.0, 0.0), |s, (_, b)| (s.0 + b.notes.to_f64(), s.1 + b.owes_savers.to_f64()));
+        let paper = if notes + savers > 0.0 { notes / (notes + savers) } else { look.given(&given::IN_NOTES) };
+        let costs = look.given(&given::SAVERS_ASK) * (lent - own).max(0.0) * (1.0 - paper) + look.given(&given::HOUSE_HOURS) * cost::wage(look, b.town, clerk);
         Some((Coin::from_f64(own), (earns - costs) / own))
     }
 
