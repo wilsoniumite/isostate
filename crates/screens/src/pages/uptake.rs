@@ -69,11 +69,14 @@ pub(crate) fn blocks(c: &Ctx, id: IdeaId) -> Vec<El<Act>> {
     out
 }
 
+/// A share in whole hundredths: nobody wants to read that one hand in 4,400 has it.
+fn whole(c: &Ctx, share: f64) -> String { c.num((share * 100.0).round() / 100.0, Unit::Share) }
+
 /// A name, a bar as long as the share that goes by it, and the share.
 fn line(c: &Ctx, word: &'static str, share: f64, hands: f64, many: Option<(f64, f64)>) -> El<Act> {
     let mut about = tip(word).number(share, Unit::Share).part("uptake.hands", hands, Unit::Count);
     if let Some((takers, all)) = many { about = about.part("uptake.takers", takers, Unit::Count).part("uptake.of", all, Unit::Count); }
-    row(8.0, vec![wide(150.0, term(c.w(word), TextLook::Small, about)), fill(gauge(share, inks::part(3), 9.0)), right(44.0, El::Text { text: c.num(share, Unit::Share), look: TextLook::Number })])
+    row(8.0, vec![wide(150.0, term(c.w(word), TextLook::Small, about)), fill(gauge(share, inks::part(3), 9.0)), right(44.0, El::Text { text: whole(c, share), look: TextLook::Number })])
 }
 
 /// Two lines over time: of all towns those that know it, and of all the work that it could change the
@@ -114,7 +117,7 @@ fn by_town(c: &Ctx, id: IdeaId, towns: &[TownId]) -> El<Act> {
     let rows = all.iter().take(20).map(|(t, since, share)| {
         let name = wide(150.0, super::cards::thing_link(c, Thing::Town(*t)));
         match since {
-            Some(year) => row(8.0, vec![name, fill(gauge(*share, inks::part(3), 7.0)), right(44.0, small(c.num(*share, Unit::Share))), right(70.0, faint(c.say(&Said::new("uptake.since").with(Arg::Year(*year)))))]),
+            Some(year) => row(8.0, vec![name, fill(gauge(*share, inks::part(3), 7.0)), right(44.0, small(whole(c, *share))), right(70.0, faint(c.say(&Said::new("uptake.since").with(Arg::Year(*year)))))]),
             None => row(8.0, vec![name, spring(), faint(c.w("uptake.unknown"))]),
         }
     });
