@@ -26,6 +26,9 @@ The briefs for every missing piece are in `.claude/workflows/missing-pieces.js`:
 with `{ which: ["water_and_wires", ...] }`, after a look at the gap table for what is done. What the
 builders and readers reported is in `.claude/reports/`.
 
+Each time you merge, look for commits that builders have tagged as ready by themselves (`bash D:/WS/isostate-work/scratch/manager/ready.sh`),
+cherry-pick them, and hold their histories against the old ones with `alike.sh OLD NEW` beside it (`run --marks`, six countries side by side, two minutes).
+
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
 the smoke tests are run (`iso-run check --all`), pictures are looked at, and `main` is moved up
@@ -53,7 +56,7 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-the-country` | `piece/feeds-the-country` | builder, from 18:50, on main and `0b022cb4`. Why they starve is known: `.claude/reports/why_they_starve.md` |
 | carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
-| less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | builder, from 18:15; its commits may come in one by one |
+| less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | second reader; the commit that makes builds cheaper is in `main` already, the rest comes with the branch |
 | laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
 | why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators to 00:15, a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
 | one rule for what is kept | `.../copies/one-store` | `piece/one-store` | second reader, on top of `piece/learned-losses` and the mended dinner |

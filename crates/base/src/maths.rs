@@ -11,7 +11,13 @@ pub use std::f64::consts::{PI, TAU};
 /// Every processor rounds a root the one right way, as the standard for such numbers asks,
 /// so this one may be left to it: four times as quick as `libm`, and the same to the bit.
 /// Only what is no root of anything (below nought, not a number) still goes to `libm`.
-#[inline] pub fn sqrt(x: f64) -> f64 { if x > 0.0 { x.sqrt() } else { libm::sqrt(x) } }
+#[inline] pub fn sqrt(x: f64) -> f64 { if x > 0.0 { x.sqrt() } else { no_root(x) } }
+/// Apart, because it is a piece of assembly. The compiler writes down with each copy of one where it stands
+/// among all the files it has read, so a hundred pieces of the program that only wanted a distance were
+/// compiled anew whenever a file grew that has nothing to do with them.
+#[cold]
+#[inline(never)]
+fn no_root(x: f64) -> f64 { libm::sqrt(x) }
 #[inline] pub fn cbrt(x: f64) -> f64 { libm::cbrt(x) }
 #[inline] pub fn sin(x: f64) -> f64 { libm::sin(x) }
 #[inline] pub fn cos(x: f64) -> f64 { libm::cos(x) }
