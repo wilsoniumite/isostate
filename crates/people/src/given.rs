@@ -395,4 +395,13 @@ base::givens! { pub GIVENS:
     WARM_FROM = 18.0, "degrees", Unchecked, "from memory: the usual base of heating days";
     /// Mean degrees below that in the cool country for which the wants were written.
     USUAL_COLD = 8.3, "degrees", Unchecked, "from memory: some 3,000 heating degree days in northern England";
+
+    // Getting about. How many hours it takes, how fast feet are and what an hour is worth: `cost`.
+    /// How much longer a way through streets is than a straight line.
+    STREETS_WIND = 1.25, "ratio", WorkedOut, "a net of square streets makes a way 1.27 times as long in the mean of all directions (4 over pi)";
+    /// Ways to the shops in a year, there and back, for each who lives in a town.
+    SHOPS_A_YEAR = 87.0, "journeys a head a year", ReadBefore, "174 journeys to shops, each way counted by itself, England 2014 (National Travel Survey, in comparison/reading/ways.md)";
+    /// Days of school in a year, and how far the nearest school is where no town is.
+    SCHOOL_DAYS = 190.0, "days", Unchecked, "as in England today, from memory";
+    VILLAGE_SCHOOL_KM = 1.0, "km", Chosen, "a guess: in the same village or the next";
 }

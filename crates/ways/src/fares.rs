@@ -72,7 +72,7 @@ impl Fares {
 
     pub fn for_people(rates: &Rates, hour: f64, all: &Catalogue) -> Fares {
         let person = |r: &Rate, climb: f64, medium: Medium| {
-            let km = r.person_km + hour * r.hours_km;
+            let km = r.person(hour);
             Fare {
                 km,
                 up: km / 1000.0 * climb,

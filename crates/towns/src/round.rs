@@ -88,7 +88,8 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
 
     // What a kilometre costs in each direction
     let winds = g.get(&WINDS);
-    let walk = hour * g.get(&HOUR_WORTH) / g.get(&WALKS_KMH);
+    // Whoever has a bicycle or a car of his own goes by that, wherever the street leads.
+    let walk = cost::about_km(look, id, hour);
     let mut pace = [1.0f32; SECTORS];
     let round_m = (extent_m * 2.0).clamp(3000.0, 30_000.0);
     for l in look.ways.links_in(&Bounds::of(&[t.at]).grown(round_m), look.day) {
@@ -97,7 +98,7 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         let Some(r) = look.board.rates.by_kind.get(link.kind) else { continue };
         let carries = look.facts.way_kinds[link.kind].carriers.iter().any(|c| c.seats > 0.0);
         if !carries || r.hours_km <= 0.0 { continue; }
-        let a_km = r.person_km + r.hours_km * hour * g.get(&HOUR_WORTH);
+        let a_km = r.person(cost::travel_hour(look, hour));
         // A stop is not at everybody's door: a part of every way is still walked.
         let beside = (a_km / walk.max(1e-9) + g.get(&STILL_WALKED)).min(1.0) as f32;
         for s in &link.line.0 {
@@ -270,6 +271,7 @@ impl Towns {
         t.streets_m = r.streets_m;
         t.harbour = r.harbour;
         if let Some(w) = r.way { (t.way_km, t.trips) = w; }
+        t.kmh = look.board.living.get(id).map_or(0.0, |l| l.about.kmh);
         t.looked = Some(look.day);
     }
 }

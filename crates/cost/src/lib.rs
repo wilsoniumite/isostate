@@ -49,7 +49,7 @@ mod whole;
 mod worth;
 
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, HOURS_OUT, HOUR_RIDING, HOUR_WALKING, WALKS_KMH, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;
@@ -143,6 +143,24 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     with(look, town, |t| t.wage(trade))
+}
+
+/// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
+/// times as much one on foot. There is one answer, for whoever sells a seat, lays a line or lets a
+/// house at the edge of a town.
+pub fn travel_hour(look: &Look, wage: f64) -> f64 { wage * look.given(&given::HOUR_RIDING) }
+pub fn weary(givens: &Givens) -> f64 { givens.get(&given::HOUR_WALKING) / givens.get(&given::HOUR_RIDING).max(1e-6) }
+
+/// Pounds that a kilometre costs whoever goes about in a town and its country, to somebody who earns
+/// so much in an hour: his time and what he gives for it, as people there really go, some on foot and
+/// some on wheels ([`board::About`]).
+pub fn about_km(look: &Look, town: TownId, wage: f64) -> f64 {
+    let about = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0);
+    let on_foot = look.given(&given::HOUR_WALKING) / look.given(&given::WALKS_KMH).max(0.1) * wage;
+    let Some(a) = about else { return on_foot };
+    let hour = maths::lerp(look.given(&given::HOUR_WALKING), look.given(&given::HOUR_RIDING), a.rides as f64);
+    // Nobody has to take a seat.
+    (hour * wage / a.kmh as f64 + a.pays as f64).min(on_foot)
 }
 
 /// Days on which people work in a year, by custom: a price for hours is paid on six days of
@@ -483,6 +501,21 @@ pub fn fear_for(look: &Look, bank: BankId) -> f64 {
     let Some(b) = look.board.banks.get(bank).filter(|b| b.gone.is_none() && b.owes_savers.is_some()) else { return 0.0 };
     if !b.own.is_some() { return 1.0; }
     maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64())
+}
+/// Is a work of so many pounds one whose bill can go far wrong, for all that nobody sees when it is
+/// drawn up? Large is what ten pairs of hands would be at for a year; into a mine nobody can look
+/// at all.
+pub fn is_large(look: &Look, town: TownId, coin: f64) -> bool {
+    let common = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0);
+    let year = common.map_or(0.0, |t| wage(look, town, t)) * look.given(&YEAR_HOURS);
+    year > 0.0 && coin >= 10.0 * year
+}
+/// How many times its bill a plan for a mine or a works is expected to come to, by whoever puts
+/// coin into one here: what the last ones came to.
+pub fn comes_to(look: &Look, town: TownId, mine: bool, coin: f64) -> f64 {
+    let sort = if mine { board::WorkSort::Mine } else { board::WorkSort::Works };
+    let times = look.board.came_to(sort);
+    if times <= 1.0 || !(mine || is_large(look, town, coin)) { 1.0 } else { times }
 }
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {

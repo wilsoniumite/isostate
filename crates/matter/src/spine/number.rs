@@ -220,6 +220,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),
         novelty: g.novelty,
+        km_an_hour: g.km_an_hour,
         burns: burning::burns(g),
         turns: g.turns.as_ref().map(|t| Turns {
             by: t.by,
@@ -484,6 +485,7 @@ fn want(w: &raw::Want) -> Want {
         young: w.young,
         old: w.old,
         swaps: w.swaps,
+        hours: w.hours,
     }
 }
 

@@ -58,6 +58,7 @@ fn matters(what: What) -> (f32, f32) {
         // Something that was not built changes nothing one could see. Only the largest, such as a
         // tunnel given up half way, is a piece of news.
         ProjectStopped => (0.15, 0.0),
+        CostsMore => (0.2, 0.0),
         MineSunk => (0.6, 1.2),
         MineSpent => (0.8, 0.0),
         OreFound => (0.7, 0.0),

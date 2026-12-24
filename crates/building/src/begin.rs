@@ -292,6 +292,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         made_of: drawn.made_of,
         rather: drawn.rather,
         spent: Coin::NONE,
+        unforeseen: Default::default(),
         paid_in: Coin::NONE,
         low_since: None,
         used: Vec::new(),
@@ -446,6 +447,7 @@ impl Building {
         match make(look, id, key, plan, extra) {
             Ok(mut p) => {
                 if let Some(at) = ruin { self.take_on(look, &mut p, at, tray); }
+                p.unforeseen.unsure = self.unsure(look, &p);
                 p.ask_for_purse(look.day, tray);
                 self.live.push(p);
                 Some(id)

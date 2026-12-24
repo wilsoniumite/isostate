@@ -98,7 +98,7 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
     // Where nothing leads, over open ground with a pack animal.
     let open = &look.board.rates.open;
     let now_t = loads.map_or(open.tonne_km * km + 2.0 * open.tonne_load, |r| r.tonne);
-    let now_p = people.map_or((open.person_km + open.hours_km * hour) * km, |r| r.tonne);
+    let now_p = people.map_or(open.person(hour) * km, |r| r.tonne);
     // What passes all along the present way, wherever it comes from, is what the quietest
     // stretch of it sees, but for the carts that go to market there. Those are on every stretch,
     // and nowhere the same ones.

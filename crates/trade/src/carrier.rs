@@ -14,7 +14,7 @@ use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
 use crate::fares::{Fare, NOBODY, Sees, fares, first_hauls, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Out, RUN};
-use crate::legs::{Leg, person_toll};
+use crate::legs::{Leg, person_toll, rides};
 use crate::purses::{Partners, pay_owners, seek_owners};
 use base::*;
 use board::Look;
@@ -66,6 +66,8 @@ pub(crate) struct Carrier {
     /// Passenger-kilometres sold in a week, gliding, and since the last market.
     pub journeys: f32,
     pub sold: f32,
+    /// Kilometres in an hour that somebody comes who buys a seat here, waiting counted.
+    pub pace: f32,
     pub reckons: u8,
     /// Until when it waits for partners, if it has asked for some.
     pub asked: Option<Day>,
@@ -140,6 +142,7 @@ impl Carrier {
             round_waits: 0.0,
             rounds: [0.0; 2],
             journeys: 0.0,
+            pace: 0.0,
             sold: 0.0,
             reckons: (key.0 % 7) as u8,
             asked: None,
@@ -466,30 +469,21 @@ impl Carrier {
     }
 
     /// Coaches, trains and buses for whoever wants to travel. The seats are made ready on the
-    /// morning of the market day and gone by night, sold or not.
+    /// morning of the market day and gone by night, sold or not. Whoever buys one goes to the towns
+    /// that people here go to, by whatever leads there: a part of the way by coach, and the rest by
+    /// rail where there are rails. So a seat costs what all of that costs for a kilometre.
     fn coaches(&mut self, look: &Look, common: &Common, purse: PurseId, store: StoreId, out: &mut Out) {
         let Some(good) = common.journeys else { return };
         let ware = look.facts.ware(Ware::Good(good));
         if !look.meets(self.town, ware) {
             return;
         }
-        let Some(town) = look.board.towns.get(self.town) else { return };
-        let Some(node) = look.ways.nodes.get(town.node) else { return };
-        // The best of the ways that leave the town.
-        let hour = wage(look, common, self.town, common.labourer) * look.given(&TIME);
-        let mut best: Option<(f64, usize)> = None;
-        for id in &node.links {
-            let Some(link) = look.ways.links.get(*id).filter(|l| l.closed.is_none()) else { continue };
-            let k = link.kind.index();
-            let Some(f) = self.fares.get(k).filter(|f| f.rider != NOBODY) else { continue };
-            let costs = f.rate.person_km + f.rate.hours_km * hour;
-            if best.is_none_or(|b| costs < b.0) {
-                best = Some((costs, k));
-            }
-        }
-        let Some((_, k)) = best else { return };
-        let Some(c) = self.sends(look, k, true) else { return };
-
+        let Some(ride) = rides(look, common, self.town, &self.fares) else {
+            self.pace = 0.0;
+            return;
+        };
+        // From door to door: whoever is put down at the coaching inn has waited for the coach.
+        self.pace = ride.kmh as f32;
         let l = line(look, self.town, ware);
         if self.journeys <= 0.0 {
             self.journeys = (heads(look, self.town) * look.given(&FIRST_JOURNEYS)) as f32;
@@ -503,17 +497,19 @@ impl Carrier {
             return;
         }
         let km = self.journeys as f64 * look.given(&SPARE_SEATS);
-        let drives = km / c.seats.max(1e-6);
-        self.today[k].people += km as f32;
-        let mut takes: Vec<(GoodId, Amount)> = c.burns.iter().map(|(g, n)| (*g, Amount::from_f64(n * drives))).collect();
-        if let Some(v) = c.vehicle {
-            add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0)));
+        let mut takes: Vec<(GoodId, Amount)> = Vec::new();
+        for (k, part) in &ride.on {
+            let Some(c) = self.sends(look, *k, true) else { continue };
+            let drives = km * part / c.seats.max(1e-6);
+            self.today[*k].people += (km * part) as f32;
+            for (g, n) in &c.burns { add(&mut takes, *g, Amount::from_f64(n * drives)); }
+            if let Some(v) = c.vehicle { add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0))); }
         }
         takes.retain(|t| t.1.is_some());
         let seats = Amount::from_f64(km);
         out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives: vec![(good, seats)], why: Why::Made });
         // Whoever rides pays the tolls of the ways he is likely to take, as a load does.
-        let least = Price::from_f64(self.fares[k].rate.person_km + person_toll(look, common, self.town));
+        let least = Price::from_f64(ride.pays + person_toll(look, common, self.town));
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, what: None });
     }
 

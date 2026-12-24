@@ -81,7 +81,7 @@ impl Building {
             if let Some(p) = self.project_mut(*id) {
                 if *which == tag::USE {
                     let ran = if let BookDone::Ran(share) = answer { *share } else { 0.0 };
-                    p.did(look.day, ran);
+                    p.did(look, tray, ran);
                 }
                 if *which == tag::OWN {
                     if let BookDone::Paid(coin) = answer { p.paid_in += *coin; }
@@ -285,6 +285,7 @@ impl Building {
                 weight: p.weight(look),
             });
         }
+        self.talked_of(look, &p, true);
         self.past.insert(p.id, Account::of(&p, ProjectState::Finished, look.day, None));
     }
 
@@ -335,6 +336,7 @@ impl Building {
         self.leave_standing(look, &mut p, why.clone(), tray);
         self.closing.push(p.id);
         self.fresh.push(p.id);
+        self.talked_of(look, &p, false);
         self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));
         // A plan that never left the paper is nobody's news.
         if p.share_done() > 0.02 {

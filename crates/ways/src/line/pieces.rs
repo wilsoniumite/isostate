@@ -118,9 +118,9 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     }
     work.walls_m.sort_by(|a, b| a.0.total_cmp(&b.0));
     work.cut_m3 = cut.into_iter().collect();
-    let laid = dug.min(work.fill_m3);
     let (tipped, brought) = haul.end();
-    work.carried_m = if laid > 0.0 { haul.carried / laid } else { 0.0 };
+    let used = (dug - tipped).min(work.fill_m3 - brought);
+    work.carried_m = if used > 1e-6 { haul.carried / used } else { 0.0 };
     work.over_t = (tipped + brought) * land::FILL_T_M3.value;
     work.level_m = (levels.iter().sum::<f64>() / n as f64) as f32;
     // A bank that no cutting feeds is brought.

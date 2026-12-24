@@ -16,7 +16,11 @@
 #   home_things    one plain thing of daily use (a chair, a pot) for a year. What lasts
 #                  counts again each year. A washing machine is worth many chairs.
 #   drink          a hundred litres of beer, or of anything liked as well.
-#   getting_about  a thousand kilometres, one person.
+#   getting_about  a thousand kilometres further than one's feet would have led in the same hours.
+#                  It is hours that people give to it, about one a day and no more when ways become
+#                  faster (`hours`); what they give coin for is to come further in them. A good says
+#                  how many thousand kilometres it carries somebody (`serves`) and how fast
+#                  (`km_an_hour`), and `people` take off what one would have walked meanwhile.
 #   news_company   a hundred hours of news, talk or voices from elsewhere.
 #   care           an hour of a nurse or a doctor.
 #   pleasure       an evening out, or what gives as much.
@@ -168,9 +172,10 @@ source = "Enough: a litre and a half a day. Weight from the reckoning above."
 [[want]]
 key = "getting_about"
 order = 8
-unit = "a thousand kilometres, one person"
+unit = "a thousand kilometres beyond what one would have walked"
 least = 0.0
-enough = 40.0
+hours = 361
+enough = 14.5
 sates = 1.1
 weight = 16.0
 by_cold = 0.0
@@ -178,7 +183,8 @@ young = 0.4
 old = 0.5
 swaps = 4.0
 mark = "chosen"
-source = "Enough: three times what a Briton travelled in 2010, flights left out, from memory. Weight from the reckoning above."
+marks = { hours = "read_before", enough = "worked_out" }
+source = "Hours: 353 in Britain in 1972, 361 in England in 2014, for 4,476 and 6,488 miles (National Travel Survey 2014, comparison/reading/ways.md). Enough: all of them in a car of today at 45 kilometres an hour, less the 1,730 kilometres that feet would do; where only slower things are to be had it is less in proportion. Weight from the reckoning above."
 
 [[want]]
 key = "news_company"

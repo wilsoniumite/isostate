@@ -363,11 +363,15 @@ impl Trade {
     /// tells of him. But the roads bear him, the inns see him, and whoever thinks of a coach or a
     /// railway counts him: he is who would ride. One town in seven each day, for its week.
     fn on_foot(&self, look: &Look, weekday: u32, passing: &mut Passing) {
-        let rides: Vec<(TownId, f64)> = self.carriers.iter().filter(|c| c.sold > 0.0).map(|c| (c.town, c.sold as f64)).collect();
+        let rides: Vec<(TownId, f64)> = self.carriers.iter().filter(|c| c.sold > 0.0 && c.pace > 0.0).map(|c| (c.town, c.sold as f64 / c.pace as f64)).collect();
         for (town, _) in look.board.towns_alive().filter(|(t, _)| t.0 % 7 == weekday) {
             let Some(routes) = look.board.routes.get(town) else { continue };
             let ridden = rides.iter().filter(|r| r.0 == town).map(|r| r.1).sum::<f64>();
-            let km = (common::heads(look, town) * look.given(&given::ON_FOOT_KM) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
+            let free = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
+            // It is the hours that are given to it. Whoever has spent them in a coach has been further, and
+            // does not go again on foot.
+            let hours = (common::heads(look, town) * look.given(&cost::HOURS_OUT) * free * look.given(&given::FAR_PART) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
+            let km = hours * look.given(&cost::WALKS_KMH);
             for (there, a_km) in legs::journeys(look, &self.common, town) {
                 let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
                 // Where the best way is by rail or by water he has to buy a seat.
@@ -551,7 +555,7 @@ impl Part for Trade {
             // Nobody waits longer than from one round to the next. While the carriers are further
             // behind than that, villagers go with a cart of their own.
             let comes = c.round_waits <= 7.0;
-            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0 }; }
+            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0, seat_kmh: c.pace }; }
         }
     }
 

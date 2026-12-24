@@ -401,7 +401,7 @@ impl Watched {
         let names = Plain { board: Some(board), ..setup.names() };
         let day = world.today();
         for h in told {
-            let ways = matches!(h.what, What::WayOpened | What::WayBettered | What::WayClosed) || h.what == What::ProjectStopped && h.of.iter().any(|t| matches!(t, Thing::Project(p) if board.projects.get(*p).is_some_and(is_way)));
+            let ways = matches!(h.what, What::WayOpened | What::WayBettered | What::WayClosed) || matches!(h.what, What::ProjectStopped | What::CostsMore) && h.of.iter().any(|t| matches!(t, Thing::Project(p) if board.projects.get(*p).is_some_and(is_way)));
             let ours = self.only.is_none_or(|k| h.said.args.iter().any(|a| *a == Arg::WayKind(k)));
             if !ways || !ours { continue; }
             if aloud {

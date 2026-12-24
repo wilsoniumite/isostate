@@ -209,7 +209,7 @@ pub(crate) fn of_old(all: &Catalogue, hours: &[f64], year: i32, t: &Tract, sky: 
         let own = hours[good.index()];
         n * if Some(good) == near { own } else { own + brought * all.goods[good].weight_t }
     };
-    let comfort = Comfort { gj: hours_for_heat(all, hours), hot: g.get(&HOT_HOURS) * g.get(&HOUR_WORTH), hour: 1.0 };
+    let comfort = Comfort { gj: hours_for_heat(all, hours), hot: g.get(&HOT_HOURS) * g.get(&CHORE_WORTH), hour: 1.0 };
     let mut out = Vec::new();
     for (id, b) in all.builds.iter().filter(|(_, b)| is_home(b) && known(&b.knows)) {
         let (mut cost, mut keep) = (b.hours.iter().map(|h| h.hours).sum::<f64>(), 0.0);
@@ -259,6 +259,6 @@ pub(crate) fn comfort(look: &Look, town: TownId, hour: f64) -> Comfort {
         if let Some(p) = seen.slow.or(seen.last) { gj = gj.min(p.to_f64() / warms); }
     }
     // Where no fuel is sold people fetch it from the woods with their own hands.
-    let own = look.given(&FETCHED_HOURS) * hour * look.given(&HOUR_WORTH);
-    Comfort { gj: gj.min(own), hot: look.given(&HOT_HOURS) * hour * look.given(&HOUR_WORTH), hour }
+    let own = look.given(&FETCHED_HOURS) * hour * look.given(&CHORE_WORTH);
+    Comfort { gj: gj.min(own), hot: look.given(&HOT_HOURS) * hour * look.given(&CHORE_WORTH), hour }
 }

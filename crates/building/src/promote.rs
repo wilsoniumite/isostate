@@ -19,7 +19,7 @@ use crate::traffic::{self, Case, Takings, Waiting};
 use crate::water::{self, Feeds};
 use crate::{Building, begin, given, prices, roads, stretch};
 use base::*;
-use board::{Look, Plan, ProjectWhat};
+use board::{Look, Plan, ProjectWhat, WorkSort};
 use facts::{Medium, Travels, WayKind};
 use land::SiteUse;
 use serde::{Deserialize, Serialize};
@@ -159,6 +159,9 @@ pub enum EndOfIt {
     Closed,
     /// It was drawn up and does not bring what it costs.
     NotWorthIt,
+    /// It would pay as it was drawn up. But the last ones came to so much more than their bills that
+    /// nobody believes this one.
+    NotBelieved,
     /// Somebody begins it.
     Begun,
 }
@@ -335,7 +338,14 @@ impl Building {
             let whole_way = if matches!(payer, Payer::State) { through.saves } else { through.tolls };
             let a_year: f64 = legs.iter().map(|l| l.a_year).sum::<f64>() + whole_way;
             end(idea, EndOfIt::NotWorthIt, Some([a_year, cost, bears]), None);
-            if self.hope(look, town, a_year, weeks).worth() < cost { continue; }
+            let worth = self.hope(look, town, a_year, weeks).worth();
+            if worth < cost { continue; }
+            // Who puts coin in has heard what the last ones came to.
+            let came_to = look.board.came_to(WorkSort::Way(idea.kind));
+            if worth < cost * came_to {
+                end(idea, EndOfIt::NotBelieved, Some([a_year, cost * came_to, bears]), None);
+                continue;
+            }
             // The piece that carries most for its cost comes first, if it is at one end: the
             // others have to be able to follow on from it.
             let last = legs.len() - 1;
@@ -520,7 +530,7 @@ impl Building {
                 from: spots[0],
                 via: Vec::new(),
                 to: spots[1],
-                use_km: (tonnes * rate.tonne_km + people * (rate.person_km + rate.hours_km * hour)) * years,
+                use_km: (tonnes * rate.tonne_km + people * rate.person(hour)) * years,
                 use_m_up: tonnes * rate.tonne_m_up * years,
                 reuse: k.medium == Medium::Road,
                 most,
@@ -657,7 +667,7 @@ impl Building {
         }
         let cart = roads::cart_kind(look).and_then(|k| roads::rate(look, end.town, k)).unwrap_or_default();
         let hour = roads::travellers_hour(look, end.town);
-        let far_costs = (cart.tonne_km * tonnes + (cart.person_km + cart.hours_km * hour) * people) * years / 1000.0;
+        let far_costs = (cart.tonne_km * tonnes + cart.person(hour) * people) * years / 1000.0;
         let within = begin::radius_m(look, end.town) + 1200.0;
         let key = look.board.towns.get(end.town)?.key;
         let mut out: Vec<Also> = Vec::new();

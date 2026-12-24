@@ -28,8 +28,6 @@ base::givens! { pub GIVENS:
     /// The same two for whoever lives from a works or a pit, and buys all their bread.
     WORKS_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
     WORKS_TONNES = 1.0, "t a year", Unchecked, "half a tonne of food, the rest fuel, beer, cloth and iron";
-    /// How fast people walk on a dirt road.
-    WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
     /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
     CART_HOURS = 1.6, "h/t km", WorkedOut, "what `trade` makes of facts/ways.toml on the first day: three quarters of a carter to 0.4 t at 2.9 km an hour, paid for idle days as well, 1.1; the rest is the horse, the cart and his keep";
     /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
@@ -42,8 +40,9 @@ base::givens! { pub GIVENS:
     /// Of that, how near a better market has to be before a post gives way to it. What was
     /// founded because nobody could reach another is not given up for a bend less in the road.
     GIVES_WAY = 0.9, "share", Chosen, "roads to one place differ by about a tenth in length, and from year to year another of them is the cheapest";
-    /// What an hour on the way is worth beside an hour's pay.
-    HOUR_WORTH = 0.4, "ratio", Unchecked, "transport studies put it between a third and a half";
+    /// What an hour of one's own at the hearth or the well is worth, beside an hour's pay. What an
+    /// hour on the way is worth stands in `cost`.
+    CHORE_WORTH = 0.4, "ratio", Chosen, "a guess: less than an hour in the field, since it falls between other work";
     /// People who live from the work of one pair of hands.
     HEADS_A_HAND = 2.2, "heads", Unchecked, "nine in twenty people worked for a living in England about 1800";
     /// Years over which a market town that is no longer worth its keep is waited for.

@@ -8,6 +8,7 @@ year = 1794
 in_use = [["cast_iron", "wrought_iron"], ["books_newspapers"]]
 craft = "schooling"
 effects = [
+  { what = "plan.error", times = 0.9 },
   { what = "learn.speed", of = "engineer", times = 1.25 },
   { what = "learn.speed", of = "chemist", times = 1.15 },
   { what = "idea.spread", times = 1.05 },

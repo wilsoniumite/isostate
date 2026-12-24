@@ -36,6 +36,8 @@ pub struct Stage {
     pub by_hand: Vec<(TradeId, f64)>,
     /// Which part of the machines' work falls to hands, as last looked at.
     pub lacks: f64,
+    /// By how much it has turned out larger than it was drawn. All that stands above has it in it.
+    pub more: f64,
 }
 
 impl Stage {
@@ -54,7 +56,7 @@ impl Stage {
             }
         }
         let by_hand = by_hand(look, town, &bill.hired);
-        Stage { name: name.to_string(), goods: keep(&goods), hours: keep(&bill.hours), weeks: weeks.max(1.0), done: 0.0, wear: keep(&wear), by_hand, lacks: 0.0 }
+        Stage { name: name.to_string(), goods: keep(&goods), hours: keep(&bill.hours), weeks: weeks.max(1.0), done: 0.0, wear: keep(&wear), by_hand, lacks: 0.0, more: 0.0 }
     }
     fn is_empty(&self) -> bool { self.goods.is_empty() && self.hours.is_empty() }
 

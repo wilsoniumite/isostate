@@ -319,7 +319,7 @@ impl Town<'_> {
         let a_head = (past.rooms_a_head)(year);
         let wanted = (past.people)(year) * a_head * (1.0 + g.get(&EMPTY_USUAL));
         // An hour is worth an hour here: nothing has a price.
-        let a_km = if self.heart.market { g.get(&TOWN_TRIPS) * 2.0 * g.get(&HOUR_WORTH) / g.get(&WALKS_KMH) / a_head * (past.pace)(year) } else { 0.0 };
+        let a_km = if self.heart.market { g.get(&TOWN_TRIPS) * 2.0 * g.get(&cost::HOUR_WALKING) / g.get(&cost::WALKS_KMH) / a_head * (past.pace)(year) } else { 0.0 };
         let round_km = (maths::sqrt(wanted / g.get(&ROOMS_A_HA) / 100.0 / maths::PI)).max(self.reach_m(0.9) / 1000.0);
         let far = a_km * round_km * g.get(&WINDS);
         let curve = Curve::of(&homes, rate, far, g.get(&FIELD_HOURS), g);

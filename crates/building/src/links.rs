@@ -362,7 +362,7 @@ impl Building {
         // Where no goods go at all yet (a path), they go on somebody's back. And nobody pays more on
         // a road that is choked than it takes to go beside it, over open ground.
         let open = &look.board.rates.open;
-        let beside = [open.tonne_km * km + open.tonne_m_up * climb, (open.person_km + open.hours_km * hour) * km];
+        let beside = [open.tonne_km * km + open.tonne_m_up * climb, open.person(hour) * km];
         let now = [0, 1].map(|i| now[i].min(beside[i]));
         let full = mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes, rate.carrier));
         let slow = ways::Ways::slowed(full);

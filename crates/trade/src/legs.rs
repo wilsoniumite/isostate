@@ -2,7 +2,7 @@
 //! its own; what a merchant keeps of them is a short list of towns worth thinking about.
 
 use crate::common::{Common, alive, heads, wage};
-use crate::fares::{Fare, NO_WAY, from_elsewhere};
+use crate::fares::{Fare, NOBODY, NO_WAY, from_elsewhere};
 use crate::given::*;
 use base::*;
 use board::Look;
@@ -93,7 +93,7 @@ pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Tr
     towns
         .par_iter()
         .map(|town| {
-            let hour = wage(look, common, *town, common.labourer) * look.given(&TIME);
+            let hour = cost::travel_hour(look, wage(look, common, *town, common.labourer));
             let found = look.ways.routes_from(nodes[town.index()], &nodes, &common.rates, travels, hour, look.facts);
             (*town, Arc::new(found))
         })
@@ -218,6 +218,47 @@ pub(crate) fn journeys(look: &Look, common: &Common, town: TownId) -> Vec<(TownI
         return Vec::new();
     }
     to.into_iter().map(|(there, km, pull)| (there, pull / whole / km / 2.0)).collect()
+}
+
+/// How somebody who pays for a seat gets about from a town.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Ride {
+    /// Of each kilometre, how much goes over each kind of way.
+    pub on: Vec<(usize, f64)>,
+    /// Pounds for a kilometre, tolls left out, and kilometres in an hour from door to door.
+    pub pays: f64,
+    pub kmh: f64,
+}
+
+/// By the ways on which people here go to other towns. None where no seat is to be had on any of
+/// them, or only one that is slower than one's feet.
+pub(crate) fn rides(look: &Look, common: &Common, town: TownId, fares: &[Fare]) -> Option<Ride> {
+    let routes = look.board.routes.get(town)?;
+    let mut on: Vec<(usize, f64)> = Vec::new();
+    let (mut km, mut pays, mut hours) = (0.0, 0.0, 0.0);
+    for (there, people) in journeys(look, common, town) {
+        let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
+        let links: Vec<&ways::Link> = route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)).collect();
+        // Nobody rides half of the way and walks the other half between two towns.
+        let seat = |l: &ways::Link| fares.get(l.kind.index()).filter(|f| f.rider != NOBODY);
+        if links.is_empty() || !links.iter().all(|l| seat(l).is_some()) { continue; }
+        for l in &links {
+            let Some(f) = seat(l) else { continue };
+            let far = l.length_m / 1000.0 * people;
+            km += far;
+            pays += far * f.seat_km as f64;
+            hours += far * f.seat_hours as f64;
+            match on.iter_mut().find(|o| o.0 == l.kind.index()) {
+                Some(o) => o.1 += far,
+                None => on.push((l.kind.index(), far)),
+            }
+        }
+        hours += people * look.given(&CHANGE_HOURS);
+    }
+    if km <= 0.0 || hours <= 0.0 { return None; }
+    on.iter_mut().for_each(|o| o.1 /= km);
+    let ride = Ride { on, pays: pays / km, kmh: km / hours };
+    (ride.kmh > look.given(&cost::WALKS_KMH)).then_some(ride)
 }
 
 /// What the owners of the ways on those journeys ask, for each kilometre of travel sold. The

@@ -18,6 +18,7 @@
 use crate::bill::{self, CRUMB, Stage, UNIT, put};
 use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
 use crate::ground::{Ground, Stake};
+use crate::unforeseen::Unforeseen;
 use crate::{given, prices};
 use base::*;
 use board::{Look, Plan, ProjectState, ProjectWhat, Tray};
@@ -133,6 +134,8 @@ pub struct Project {
     pub upkeep: f64,
     pub years: f64,
     pub spent: Coin,
+    /// What nobody knew when it was drawn up.
+    pub unforeseen: Unforeseen,
     /// What its owner has put in so far.
     pub paid_in: Coin,
     /// Since when its purse has been low.
@@ -660,23 +663,24 @@ impl Project {
             .filter(|t| t.1.is_some())
             .collect();
         if takes.is_empty() {
-            self.did(look.day, 1.0);
+            self.did(look, tray, 1.0);
         } else {
             tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built });
         }
     }
 
     /// The books have said which share of the week's goods really went in.
-    pub fn did(&mut self, day: Day, ran: f64) {
+    pub fn did(&mut self, look: &Look, tray: &mut Tray, ran: f64) {
         for (i, share) in std::mem::take(&mut self.doing) {
             let Some(stage) = self.stages.get_mut(i as usize) else { continue };
             let share = share * ran;
             if share <= 0.0 { continue; }
             stage.done = (stage.done + share).min(1.0);
             for (g, n) in &stage.goods { put(&mut self.used, *g, n * share); }
-            self.moved = day;
+            self.moved = look.day;
         }
         self.fresh = true;
+        self.meets_hidden(look, tray);
         if self.is_done() { self.phase = Phase::Ending(0); }
     }
 
@@ -752,7 +756,10 @@ impl Project {
             let old = &mut self.stages[i];
             if old.is_done() || old.name != new.name { continue; }
             if new.goods.iter().any(|(g, _)| !old.goods.iter().any(|o| o.0 == *g)) { others.push(i); }
-            *old = Stage { done: old.done, lacks: old.lacks, ..new };
+            // What came to light in it since is there whatever it is built of.
+            let more = old.more;
+            *old = Stage { done: old.done * (1.0 + more), lacks: old.lacks, ..new };
+            if more != 0.0 { old.grow(more); }
         }
         let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth(look);
         for i in others {

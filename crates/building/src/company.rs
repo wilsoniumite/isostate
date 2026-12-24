@@ -18,7 +18,7 @@
 use crate::project::{Also, Phase, Project, Reckons, tag};
 use crate::{Building, begin, bill, given, links, prices, promote};
 use base::*;
-use board::{Call, Done, Look, Plan, ProjectWhat, Tray};
+use board::{Call, Done, Look, Plan, ProjectWhat, Tray, WorkSort};
 use books::{BookAct, Deal, Terms, Why};
 use facts::{LoanKind, Medium, Ware};
 use market::Habit;
@@ -324,7 +324,11 @@ impl Building {
         // is what no bank here has.
         let could = lent_here(look, v.home) / v.leg.cost.max(1.0);
         let least = least.max(1.0 + look.given(&given::DEARER) - could).min(1.0);
-        let own = (look.given(&given::OWNERS_PUT) + least - least_ever(look)).max(least).min(1.0);
+        // What the last lines came to beyond their bills is what this one is asked to have in hand,
+        // or in the hands of those who own it. No lender gives it.
+        let came_to = look.board.came_to(WorkSort::Way(v.leg.line.kind));
+        let least = least + came_to - 1.0;
+        let own = (look.given(&given::OWNERS_PUT) + least - least_ever(look)).max(least).min(came_to);
         // Where a lender asks more for a pound than the line will earn on it, each pound that is lent
         // is paid for out of the owners' part. Then they put up all of it, or leave it.
         let hope = cost::Hope {
@@ -335,9 +339,9 @@ impl Building {
             scrap: 0.0,
             patience: v.leg.reckons.patience,
         };
-        let earns = hope.earns_on(v.leg.cost);
+        let earns = hope.earns_on(v.leg.cost * came_to);
         let too_dear = lenders_ask(look, v.home).is_some_and(|asks| asks >= earns);
-        let (least, own) = if too_dear { (1.0, 1.0 + look.given(&given::DEARER)) } else { (least, own) };
+        let (least, own) = if too_dear { (came_to, came_to + look.given(&given::DEARER)) } else { (least, own) };
         let (put, need) = (v.leg.cost * own, v.leg.cost * least);
         let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
         let near = |c: &Company| c.town == v.home || v.leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| v.leg.towns.contains(t)));
@@ -534,6 +538,7 @@ impl Building {
         let Some(mut wants) = short_by(look, p) else { return };
         let (project, on_paper, earns) = (p.id, p.phase == Phase::Gathering, p.return_on_rest(look));
         let bill = p.bill;
+        let came_out = p.unforeseen.came_out.last().map(|c| c.day);
         let free = c.free(look, self.upkeep_of(c));
         // Work that has begun asks its company by itself when it runs low. A plan does not, so
         // what its company has earned meanwhile goes to it here, before anybody is asked.
@@ -541,7 +546,9 @@ impl Building {
         let c = &self.companies[i];
         // Whoever is asked for the last few planks of a line that is all but there is asked at once.
         let crumb = !on_paper && wants <= bill * look.given(&given::DEARER);
-        if !crumb && look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
+        // And whoever has struck water since they were last asked need not wait to say so.
+        let news = came_out.is_some_and(|d| d > c.asked);
+        if !crumb && !news && look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
         if on_paper { wants -= free; }
         // What stood still for want of coin turns out dearer once more.
         wants *= 1.0 + look.given(&given::DEARER);

@@ -34,6 +34,7 @@
 //! months), looks at other towns (about twice a year) and thinks ahead (about yearly), each
 //! drawn afresh. To market it goes when a good meets there and its turn has come for it.
 
+mod about;
 mod buying;
 mod frontier;
 mod given;
@@ -292,7 +293,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             match ware {
                 Ware::Good(good) => {
                     if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) {
-                        enjoy(kit, g, h, t.amount.to_f64());
+                        enjoy(kit, g, h, t.amount.to_f64(), shelf.beyond_walking(kit, h));
                         if let Some(store) = g.store {
                             tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(good, t.amount)], gives: Vec::new(), why: Why::Eaten });
                         }
@@ -347,7 +348,10 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
 }
 
 /// Something that would be spoiled by the end of the week is eaten or enjoyed at once.
-fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
+///
+/// `gives` says how much of what stands in the facts it is worth here: a seat in a slow coach is
+/// little more than a walk.
+fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
     let k = &kit.goods[h];
     let used = k.slot.map_or(0.0, |s| {
         // What runs a lamp or a set serves through it. Only the rest serves by itself.
@@ -357,7 +361,7 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
         runs
     });
     for &(w, n) in &k.serves {
-        g.wants[w].fresh += ((much - used) * n) as f32;
+        g.wants[w].fresh += ((much - used) * n * gives) as f32;
         if k.spares && Some(w) == kit.home_things {
             g.helped += ((much - used) * n) as f32;
         }

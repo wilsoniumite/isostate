@@ -976,6 +976,7 @@ palerock = "#c4bba8"
 # ------------------------------------------------------------------ ideas: mines
 "idea.steam_winder" = "= good.winding_engine"
 "idea.safety_lamp" = "= good.safety_lamp"
+"idea.contour_maps" = "= view.height"
 "idea.strata_reasoning" = "strata"
 "idea.wire_rope" = "rope #9aa3ab #7d868e"
 "idea.steam_shovel" = "= good.steam_shovel"

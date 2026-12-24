@@ -103,7 +103,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     let by_line = matches!(k.medium, facts::Medium::Pipe | facts::Medium::Wire);
     let case = case.map(|c| if by_line { Waiting::for_line(look, &traffic, town, other, k.medium, &c) } else { (c, Waiting::between(look, town, other, k.medium, c.now[0])) });
     let (use_km, use_m_up) = match (&case, &rate) {
-        (Some((c, _)), Some(r)) => ((c.tonnes * r.tonne_km + c.people * (r.person_km + r.hours_km * c.hour)) * years, c.tonnes * r.tonne_m_up * years),
+        (Some((c, _)), Some(r)) => ((c.tonnes * r.tonne_km + c.people * r.person(c.hour)) * years, c.tonnes * r.tonne_m_up * years),
         _ => (0.0, 0.0),
     };
     // In a town it ends where such a line would end: at a station, a basin or the edge of the town,

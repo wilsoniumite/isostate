@@ -53,6 +53,17 @@ base::givens! { pub GIVENS:
     /// the day is held against this one ([`crate::day_by_law`]). The mean day of the year is
     /// shorter, since there are days on which nobody is hired.
     WORKED_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
+    /// What an hour on the way is worth to whoever sits in a seat, beside an hour's pay. Trade,
+    /// building, people and towns all ask for it here ([`crate::travel_hour`]).
+    HOUR_RIDING = 0.45, "share", ReadBefore, "0.46 of what is taken home, used for the railways of 1865 and 1912 and taken over from British transport studies of today (Leunig 2005, tables 10 and 13, in comparison/reading/ways.md)";
+    /// The same on foot: nobody can sew or sleep meanwhile, and the shoes wear.
+    HOUR_WALKING = 0.9, "share", ReadBefore, "0.92 in the same tables";
+    /// How fast somebody goes who has to use his feet.
+    WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
+    /// Hours that somebody is out of the house on the way to somewhere in a year, by whatever he goes:
+    /// to work, to market, to school, to his kin and for pleasure. When ways become faster people go
+    /// further, and are not home any sooner.
+    HOURS_OUT = 361.0, "hours a year", ReadBefore, "353 in Britain in 1972, 361 in England in 2014, while the distance rose from 4,476 miles to 6,488 (National Travel Survey 2014, in comparison/reading/ways.md)";
     /// Hands that one overseer can mind, and overseers that one manager can.
     SPAN = 12.0, "hands", Unchecked, "from memory: foremen of the nineteenth century had ten to twenty";
     /// Clerk's hours for each load that comes in or goes out.

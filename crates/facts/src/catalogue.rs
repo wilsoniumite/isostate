@@ -118,6 +118,8 @@ pub struct Good {
     pub spoils_a_day: f64,
     pub travels: Travels,
     pub serves: Vec<(WantId, f64)>,
+    /// Of what carries people, from door to door.
+    pub km_an_hour: f64,
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
@@ -332,6 +334,8 @@ pub struct Want {
     pub young: f64,
     pub old: f64,
     pub swaps: f64,
+    /// Hours a year that are given to it, if it is a want for hours.
+    pub hours: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

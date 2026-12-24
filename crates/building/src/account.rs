@@ -3,6 +3,7 @@
 //! board, and no more, since there will be tens of thousands.
 
 use crate::project::Project;
+use crate::unforeseen::CameOut;
 use base::*;
 use board::{ProjectLine, ProjectState, ProjectWhat};
 use serde::{Deserialize, Serialize};
@@ -18,7 +19,10 @@ pub struct Account {
     pub since: Day,
     pub ended: Day,
     pub state: ProjectState,
-    /// What it was to cost, and what it did.
+    /// What it was to cost when the first spade went in, and what came to light since.
+    pub thought: Coin,
+    pub came_out: Vec<CameOut>,
+    /// What it was to cost by the last reckoning, and what it did.
     pub bill: Coin,
     pub cost: Coin,
     pub upkeep: f32,
@@ -47,6 +51,8 @@ impl Account {
             since: p.since,
             ended: day,
             state,
+            thought: Coin::from_f64(p.unforeseen.thought),
+            came_out: p.unforeseen.came_out.clone(),
             bill: Coin::from_f64(p.bill),
             cost: p.spent,
             upkeep: p.upkeep as f32,
@@ -71,6 +77,8 @@ impl Account {
             since: day,
             ended: day,
             state: ProjectState::GivenUp,
+            thought: Coin::NONE,
+            came_out: Vec::new(),
             bill: Coin::NONE,
             cost: Coin::NONE,
             upkeep: 0.0,

@@ -161,7 +161,7 @@ pub fn take_free_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, rec
     // An old mine has its hole and its tip there already.
     let ground = (b.yard_m2 * size).max(w.lode.map_or(0.0, |l| mine::takes_m2(&l, look)));
     // A pit is where the ore comes up, and a mile off it lies deep.
-    let far = look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size));
+    let far = crate::prospect::hands_come_from(look, w.town).max(4.0 * maths::sqrt((b.floor_m2 + b.yard_m2) * size));
     let at_the_ore = 4.0 * maths::sqrt(b.floor_m2 * size + ground);
     let want = |within_m: f64| PlotWant {
         floor_m2: b.floor_m2 * size,
