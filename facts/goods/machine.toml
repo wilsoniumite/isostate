@@ -3012,7 +3012,7 @@ source = "from memory: Nasmyth's figure for heavy forgings was larger; small wor
 key = "automatic_tools"
 good = "automatic_tools"
 task = "tending"
-at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
 share = 0.58
 does_hours = 14
 minding = { tending = 0.35, judging = 0.03 }
@@ -3027,7 +3027,7 @@ source = "from memory: one hand to three machines, each cutting twice as fast as
 key = "numbered_tools"
 good = "automatic_tools"
 task = "tending"
-at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
 share = 0.68
 does_hours = 26
 minding = { tending = 0.25, judging = 0.08 }
@@ -3042,7 +3042,7 @@ source = "from memory: a machining centre with carbide edges"
 key = "assembly_line"
 good = "assembly_line"
 task = "tending"
-at = ["house", "message", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "tractor.petrol", "tractor.diesel", "tractor.diesel_oil_rubber", "combine.works", "combine.oil_rubber", "petrol_engine.series", "diesel_engine.series", "sewing_machine.treadle", "sewing_machine.electric", "typewriter.works", "adding_machine.works", "electric_motor.wound", "electric_motor.magnet"]
+at = ["house", "message", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "electric_car.works", "electric_car.wound_motor", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "tractor.petrol", "tractor.diesel", "tractor.diesel_oil_rubber", "combine.works", "combine.oil_rubber", "petrol_engine.series", "diesel_engine.series", "sewing_machine.treadle", "sewing_machine.electric", "typewriter.works", "adding_machine.works", "electric_motor.wound", "electric_motor.magnet"]
 share = 0.74
 does_hours = 900
 minding = { tending = 240, judging = 6 }

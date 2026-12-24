@@ -498,7 +498,6 @@
 "recipe.line_built_car.line" = "On natural rubber"
 "recipe.line_built_car.oil_rubber" = "On rubber from oil"
 "recipe.modern_car.works" = "With a catalyst"
-"recipe.modern_car.no_platinum" = "Without platinum"
 "recipe.electric_car.works" = "With a magnet motor"
 "recipe.electric_car.wound_motor" = "With a wound motor"
 "recipe.lorry.fitted" = "Filed to fit"

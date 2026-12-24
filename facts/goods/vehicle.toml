@@ -752,25 +752,6 @@ instead = { platinum = {} }
 mark = "unchecked"
 source = "from memory: more parts than the older car, and about 100 hours in the end with all helpers. The platinum cleans what comes out of the engine. Where there is none the car runs without, as all did before 1975, and the street breathes it"
 
-[[recipe]]
-key = "modern_car.no_platinum"
-makes = { modern_car = 1 }
-takes = { steel = 0.78, aluminium = 0.1, synthetic_rubber = 0.06, glass = 0.035, polyethylene = 0.11, pvc = 0.02, polyester = 0.02, petrol_engine = 1, lead_battery = 1, copper_wire = 0.02, electric_motor = 0.3, microprocessor = 25, integrated_circuit = 150, paint = 0.012 }
-asks = { spring_vehicle = 4, edge_fast = 1 }
-hours = { tending = 980, judging = 22 }
-craft = "machine_hand"
-moves = [{ tonnes = 1.4, along_m = 600, up_m = 6 }]
-heat_mj = 3000
-heat_c = 180
-electric_kwh = 1500
-plant = "car_factory"
-runs_a_year = 3000
-wears = { tools = 0.003 }
-days = 2
-knows = ["motor_vehicle", "moving_line", "microprocessor", "synthetic_rubber", "plastics"]
-mark = "chosen"
-source = "the second way, without the platinum that cleans its smoke"
-
 [[good]]
 key = "electric_car"
 family = "vehicle"
