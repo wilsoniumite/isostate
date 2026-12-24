@@ -2,15 +2,16 @@
 
 # {0} is who failed, {1} the town, {2} what was owed, {3} what the bank lost.
 "banks.failed.borrower" = "{0} cannot pay {2}. The bank of {1} loses {3}"
+"banks.failed.neighbour" = "{0} cannot pay {2}. Neighbours round {1} who had lent it lose {3}"
+"banks.shut.by_hand" = "You had it closed, and there was no other bank to take it over"
+"banks.shut.town_gone" = "Its town is no more, and there was no other bank to take it over"
 "banks.who.farms" = "The farms"
 "banks.who.state" = "The state"
 "banks.who.merchant" = "A merchant"
 # {0} is what they had, {1} what they owed.
 "banks.failed.owes_more" = "They had missed a payment, and all they had was worth {0} against debts of {1}"
 # {0} is the town, {1} the share savers lose.
-"banks.failed.bank" = "The bank of {0} fails. Its savers lose {1}"
 # {0} is how much more it owed than it had, {1} what it lost in the last month.
-"banks.failed.lost_on_loans" = "It owed {0} more than it had, after losing {1} in a month on loans and at other banks"
 # A month's look through the ledger. {0} is the town, {1} what was lost, {2} what the bank has left of its own.
 "banks.lost" = "The bank of {0} gives up {1} for lost. It has {2} left of its own"
 # {0} is who owes most of it, {1} how much of it.
@@ -18,7 +19,7 @@
 # {0} is the town, {1} what savers asked for in vain.
 "banks.short" = "Savers wait for {1} at the bank of {0}"
 # {0} is the town.
-"banks.stake.own" = "The bank of {0} wants coin of its own, so that it can lend"
+"banks.stake.own" = "The bank of {0} has lost much of its own and looks for partners"
 # {0} is what is lent, {1} what is in the till.
 "banks.short.lent_out" = "{0} is lent out, and {1} was in the till"
 
@@ -27,6 +28,19 @@
 # {0} is the return on what is still to be paid.
 "banks.halt.go_on" = "The bank pays again: what is left to build would now earn {0}"
 
+"banks.shut" = "The bank of {0} shuts its doors. It owes {1} to savers and to whoever has its notes, and {2} of that is not there"
+"banks.shut.lost_on_loans" = "It owed {0} more than it had, after losing {1} in a month on loans and at other banks"
+"banks.shut.worn_down" = "It owed {0} more than it had. What its partners once put in had gone little by little, on bad loans and clerks, and they had no more to give"
+"banks.shut.no_coin" = "People came for {0} and there were {1} in the till"
+"banks.partners_pay" = "The partners of the bank of {0} put {1} into it, for it owed more than it had"
+"banks.opens_again" = "The bank of {0} opens its doors again"
+"banks.first_dividend" = "The bank of {0}, whose doors are shut, pays {1} of what it owes"
+"banks.wound_up" = "The bank of {0} is wound up. Its creditors have had {1} of what it owed them"
+"banks.wound_up.took" = "Its doors were shut in {0}. What it was owed has been called in or sold"
+"banks.stake.begins" = "An attorney of {0} means to open a bank and looks for partners"
+"banks.opens" = "A bank opens in {0} with {1} of its partners' money"
+"banks.opens.much_is_lent" = "So much is lent and borrowed there that it feeds one"
+"banks.halt.stood_too_long" = "It has stood still for more than a year, and nobody who lent on it waits longer"
 "banks.card.lends" = "Lending"
 "banks.card.coin_is" = "Where its coin is"
 "tip.banks.card.coin_is" = "Everything the bank holds or is owed. The same sum is what it owes its savers and what belongs to its owners."
@@ -40,8 +54,12 @@
 "tip.banks.card.doubt" = "Owed to the bank by people who do not pay, or lent on something that stands idle and would not bring in as much. The bank looks through its ledger once a month and takes such a loss at once. If they pay after all, it has gained it back."
 "banks.card.asks_safe" = "Asks for a safe loan"
 "banks.card.asks_venture" = "Asks for a venture loan"
-"tip.banks.card.asks_safe" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. What is paid in the end is settled on market day."
-"tip.banks.card.asks_venture" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. What is paid in the end is settled on market day."
+"tip.banks.card.asks_safe" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. Borrowers pay that rate. When the bank has lent more it asks more of the next one."
+"tip.banks.card.asks_venture" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. Borrowers pay that rate. When the bank has lent more it asks more of the next one."
+"banks.card.lends_no_safe" = "Makes no safe loans: it would have to ask"
+"tip.banks.card.lends_no_safe" = "More than the law allows, or than any sound borrower would pay. It has too little of its own beside what it has lent, or has lost too much."
+"banks.card.lends_no_venture" = "Lends on no plans: it would have to ask"
+"tip.banks.card.lends_no_venture" = "More than the law allows, or than any sound borrower would pay. It has too little of its own beside what it has lent, or has lost too much."
 "banks.card.to_savers" = "Savers"
 "tip.banks.card.to_savers" = "What savers want for their part of the pound, or what it would earn at another bank."
 "banks.card.to_owners" = "Owners"
@@ -50,8 +68,27 @@
 "tip.banks.card.for_losses" = "What the bank expects to lose in a year on such loans, going by its own last ten years."
 "banks.card.for_clerks" = "Clerks"
 "banks.card.empty_till" = "Empty till"
-"tip.banks.card.empty_till" = "The fear of being short when savers come. Next to nothing while the till is full."
+"tip.banks.card.empty_till" = "The fear of being short when people come for their savings or bring notes. Next to nothing while a tenth of what they could ask for is ready."
 "banks.card.in_all" = "In all"
+"banks.card.attorney" = "An attorney"
+"tip.banks.card.attorney" = "He knows who has coin to spare and who wants some, writes the papers for them and minds them. He takes in no savings and lends nothing himself. Where much is lent he may become a banker."
+"banks.card.minds" = "Lent through this office"
+"tip.banks.card.minds" = "What people of the town have lent one another on papers that lie here."
+"banks.card.minds_many" = "Loans it minds"
+"banks.card.shut" = "Its doors are shut"
+"tip.banks.card.shut" = "It owed more than it had, or had no coin for those who came. What it is owed is called in and shared out among all who have a claim. That takes years."
+"banks.card.claims" = "Owed when the doors shut"
+"banks.card.paid_out" = "Paid out since"
+"banks.card.called" = "Paid up by its owners"
+"tip.banks.card.called" = "Until a law says otherwise the owners of a bank answer for its debts with all they have."
+"banks.card.notes" = "Its notes in people's purses"
+"tip.banks.card.notes" = "Paper on which the bank promises coin to whoever brings it. People pay one another with it as long as they believe that. The bank owes all of it."
+"banks.card.metal" = "Coin in the till"
+"banks.card.passes" = "Towns where its notes are taken"
+"banks.card.lends_safe" = "Lends on a pledge, of the usual"
+"tip.banks.card.lends_safe" = "It can take no more interest, by law or because no sound borrower would pay it. So it lends less on each thing, until even that rate pays for the risk."
+"banks.card.lends_venture" = "Lends on a plan, of the usual"
+"tip.banks.card.lends_venture" = "It can take no more interest, by law or because no sound borrower would pay it. So it lends less on each thing, until even that rate pays for the risk."
 "banks.card.promised" = "Promised to plants that are rising"
 "tip.banks.card.promised" = "Still to be paid out for things being built. It is paid as the work goes on."
 "banks.card.asked_in_vain" = "Asked for in vain"

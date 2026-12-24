@@ -92,6 +92,8 @@ pub(crate) struct Shelf {
     pub sold: f32,
     /// What a sack is thought to fetch here, by the last market day.
     pub worth: f32,
+    /// The price that is written on the door, for what has one (`market::Habit::tag`).
+    pub tag: Price,
     /// How much there ought to be, and how much is fetched at one time.
     pub want: f32,
     pub lot: f32,
@@ -170,6 +172,7 @@ impl Shelf {
             sells: 0.0,
             sold: 0.0,
             worth: 0.0,
+            tag: Price(0),
             want: 0.0,
             lot: 0.0,
             paid: 0.0,

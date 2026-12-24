@@ -5,9 +5,9 @@ pub use cost::given::{TOWN_TRIPS, WALKS_KMH};
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a
     // town and ends one.
-    /// Hands for each good that a full market deals in. A price needs two who compete for the
-    /// sale; between them they keep a boy.
-    HANDS_A_GOOD = 3.0, "hands", Chosen, "TOY.md: two rivals and a boy; a trade directory of one old county town would check it";
+    /// Hands for each trade that a full market has. In a small town there is one seller of a thing. Where a full
+    /// market is there are two who compete, each with a hand beside him, and between them they keep a boy.
+    HANDS_A_TRADE = 5.0, "hands", WorkedOut, "comparison/reading/markets.md: two hands to a shop (a shop to 43 people in 1759, 17 to 23 people to a dealing hand), and a second doctor or druggist where 2,000 people buy, four times as many as keep the first (Bresnahan and Reiss 1991), of whom a full market has 15,000. A real town had 50 to 120 trades (Gloucester 1791)";
     /// Hands that a full market needs beside its dealers: weights, council, court, bank, post
     /// and inns.
     HALL_HANDS = 70.0, "hands", Chosen, "TOY.md: a guess";

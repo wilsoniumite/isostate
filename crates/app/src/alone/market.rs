@@ -3,14 +3,15 @@
 //!
 //! What it is for stands in `market`'s own door, under "What to measure first": how often
 //! the price is a scarcity, how far it moves from week to week, whether it swings by itself,
-//! and how it comes to rest after a shock. The people here are drawn with the same habits as
+//! and how it comes to rest after a shock. It is tried in two ways: everybody lined up and one price for all,
+//! as corn is sold, and each maker with a price on the door, as pots are. The people here are drawn with the same habits as
 //! those of the game and meet by the same rule; only who they are is made up.
 
 use super::Command;
 use super::args::Args;
 use super::figures::short;
 use base::*;
-use market::{Ask, Bid, Habit, Meeting, Seen, meet, pace, steps};
+use market::{Ask, Bid, Habit, Meeting, Seen, meet, pace, posted, steps};
 
 pub(crate) const MARKET: Command = Command {
     name: "market",
@@ -32,6 +33,10 @@ one good. Ambry makes it cheaply, Bexley at a middling cost, Corrow dearly.
   --spare X        how much more the makers could make than is wanted (default 0.15)
   --carriage X     pounds to bring one to the next town (default 0.25)
   --alone          no carriers: three towns that know nothing of one another
+  --only WAY       crowd (one price for all, of the day) or door (each maker's own, which stands
+                   until it is a tenth off). Without it both are tried, on the same luck
+  --raw            instead: which goods of the facts are sold in a crowd, and which with a price on
+                   the door
   --shock KIND     none (the default), harvest (Ambry makes a third for half a year),
                    crowd (Corrow wants half as much again from then on), dear (making costs
                    half as much again everywhere)
@@ -46,13 +51,17 @@ one good. Ambry makes it cheaply, Bexley at a middling cost, Corrow dearly.
 const COSTS: [f64; 3] = [1.0, 1.25, 1.6];
 const NAMES: [&str; 3] = ["Ambry", "Bexley", "Corrow"];
 const YEAR: usize = 52;
+/// Weeks of sales on a maker's shelf.
+const COVER: f64 = 3.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Shock { None, Harvest, Crowd, Dear }
 
-struct Trial { makers: usize, buyers: usize, bends: f64, spread: f64, spare: f64, carriage: f64, carriers: bool, shock: Shock, at: usize, luck: Chance, givens: Givens }
+struct Trial { makers: usize, buyers: usize, bends: f64, spread: f64, spare: f64, carriage: f64, carriers: bool, shock: Shock, at: usize, luck: Chance, givens: Givens, door: bool }
 
-struct Maker { habit: Habit, cost: f64, a_week: f64, shelf: Amount, ask: Price }
+/// Reckons as a works does (`works/market_day.rs`): `flow` is what is asked for in a usual week, `fair` its
+/// cost and a margin when it last thought about it.
+struct Maker { habit: Habit, cost: f64, a_week: f64, shelf: Amount, ask: Price, tag: Price, flow: f64, fair: f64 }
 struct Buyer { habit: Habit, wants: f64, spends: f64 }
 struct Town { makers: Vec<Maker>, buyers: Vec<Buyer>, prices: Vec<Option<Price>>, slow: Option<f64>, weeks: Vec<Week> }
 /// Buys in one town and has it in the next a week later.
@@ -62,6 +71,15 @@ struct Carrier { habit: Habit, from: usize, to: usize, there: Amount, on_the_way
 struct Week { price: Option<f64>, sold: f64, unmet: f64, short: f64, scarce: bool, came: f64 }
 
 fn try_it(args: &mut Args) -> Result<(), String> {
+    if args.flag("raw") {
+        let facts = super::setup::work_out(args)?.catalogue;
+        args.done()?;
+        for (raw, how) in [(true, "In a crowd, at the price of the day"), (false, "With a price on the door")] {
+            let names: Vec<&str> = facts.goods.iter().filter(|(id, _)| facts.find.raw[*id] == raw).map(|(_, g)| g.name.as_str()).collect();
+            println!("{how}, {} goods:\n  {}\n", names.len(), names.join(", "));
+        }
+        return Ok(());
+    }
     let weeks = args.number("weeks", 520usize)?.max(2);
     let every = args.number("every", 26usize)?.max(1);
     let shock = match args.text("shock")?.as_deref() {
@@ -71,7 +89,14 @@ fn try_it(args: &mut Args) -> Result<(), String> {
         Some("dear") => Shock::Dear,
         Some(other) => return Err(format!("--shock {other}: there is none, harvest, crowd and dear")),
     };
-    let trial = Trial {
+    let ways: &[bool] = match args.text("only")?.as_deref() {
+        None => &[false, true],
+        Some("crowd") => &[false],
+        Some("door") => &[true],
+        Some(other) => return Err(format!("--only {other}: there is crowd and door")),
+    };
+    let mut trial = Trial {
+        door: false,
         makers: args.number("makers", 5usize)?.max(1),
         buyers: args.number("buyers", 60usize)?.max(1),
         bends: args.number("bends", 0.7)?,
@@ -85,12 +110,22 @@ fn try_it(args: &mut Args) -> Result<(), String> {
         givens: super::setup::givens(args)?,
     };
     args.done()?;
+    for (n, door) in ways.iter().enumerate() {
+        trial.door = *door;
+        if n > 0 { println!(); }
+        println!("{}", if *door { "WITH A PRICE ON EVERY DOOR" } else { "ONE PRICE FOR ALL, OF THE DAY" });
+        one_way(&trial, weeks, every);
+    }
+    Ok(())
+}
 
-    let mut towns: Vec<Town> = (0..3).map(|t| town(&trial, t)).collect();
-    let mut carriers = if trial.carriers { carriers(&trial) } else { Vec::new() };
+fn one_way(trial: &Trial, weeks: usize, every: usize) {
+    let shock = trial.shock;
+    let mut towns: Vec<Town> = (0..3).map(|t| town(trial, t)).collect();
+    let mut carriers = if trial.carriers { carriers(trial) } else { Vec::new() };
     println!("{:>5}  {}", "week", NAMES.map(|n| format!("{n:>9} {:>7} {:>7}", "sold", "short")).join("   "));
     for week in 0..weeks {
-        live(&trial, &mut towns, &mut carriers, week);
+        live(trial, &mut towns, &mut carriers, week);
         if week % every == 0 || (week == trial.at && shock != Shock::None) {
             let row = towns.iter().map(|t| {
                 let w = t.weeks[week];
@@ -99,8 +134,7 @@ fn try_it(args: &mut Args) -> Result<(), String> {
             println!("{week:>5}  {}{}", row.collect::<Vec<_>>().join("   "), if week == trial.at && shock != Shock::None { "   the shock" } else { "" });
         }
     }
-    for (t, town) in towns.iter().enumerate() { study(&trial, t, town); }
-    Ok(())
+    for (t, town) in towns.iter().enumerate() { study(trial, t, town); }
 }
 
 fn who(town: usize, kind: &str, n: usize) -> Key { key_of(kind).and(town as u64).and(n as u64) }
@@ -115,7 +149,7 @@ fn town(trial: &Trial, t: usize) -> Town {
             let cost = luck.why("cost").around(COSTS[t], 0.06);
             let habit = Habit::draw(&trial.givens, luck, patience, trial.spread);
             let a_week = wanted * (1.0 + trial.spare) / trial.makers as f64;
-            Maker { habit, cost, a_week, shelf: Amount::from_f64(a_week * 2.0), ask: Price::from_f64(cost * (1.0 + habit.margin)) }
+            Maker { habit, cost, a_week, shelf: Amount::from_f64(a_week * 2.0), ask: Price::from_f64(cost * (1.0 + habit.margin)), tag: Price(0), flow: wanted / trial.makers as f64, fair: 0.0 }
         })
         .collect();
     let buyers = (0..trial.buyers)
@@ -144,10 +178,10 @@ fn carriers(trial: &Trial) -> Vec<Carrier> {
 }
 
 impl Town {
-    fn seen(&self) -> Seen {
+    fn seen(&self, raw: bool) -> Seen {
         let last = self.prices.iter().rev().take(8).find_map(|p| *p);
         let year_ago = self.prices.len().checked_sub(YEAR).and_then(|w| self.prices[w]);
-        Seen { last, slow: self.slow.map(Price::from_f64), year_ago }
+        Seen { last, slow: self.slow.map(Price::from_f64), year_ago, raw }
     }
 }
 
@@ -155,7 +189,7 @@ impl Town {
 fn live(trial: &Trial, towns: &mut [Town], carriers: &mut [Carrier], week: usize) {
     let day = Day(week as i32 * 7);
     let struck = trial.shock != Shock::None && week >= trial.at;
-    let seen: Vec<Seen> = towns.iter().map(Town::seen).collect();
+    let seen: Vec<Seen> = towns.iter().map(|t| t.seen(!trial.door)).collect();
     for c in carriers.iter_mut() { c.there += std::mem::take(&mut c.on_the_way); }
 
     for (t, town) in towns.iter_mut().enumerate() {
@@ -164,12 +198,31 @@ fn live(trial: &Trial, towns: &mut [Town], carriers: &mut [Carrier], week: usize
             let cost = m.cost * if struck && trial.shock == Shock::Dear { 1.5 } else { 1.0 };
             let poor = struck && trial.shock == Shock::Harvest && t == 0 && week < trial.at + YEAR / 2;
             let could = m.a_week * if poor { 0.33 } else { 1.0 };
-            // Nobody bakes for a shelf that is full, or at a price that does not pay.
+            // He makes what is asked for in a week, and what puts his shelf right within some weeks; and
+            // nothing at a price that does not pay.
             let expects = m.habit.expects(&seen[t], Some(Price::from_f64(cost))).map_or(cost, Price::to_f64);
-            let room = (3.0 - m.shelf.to_f64() / m.a_week).clamp(0.0, 1.0);
-            if expects >= cost * 0.95 { m.shelf += Amount::from_f64(could * room); }
-            m.ask = m.habit.next_ask(m.ask, Price::from_f64(cost), m.shelf.to_f64() / m.a_week, 2.0);
-            asks.push(ask(who(t, "maker", n), pace(m.shelf, 14.0, 7.0), m.ask));
+            let wishes = (m.flow + (COVER * m.flow - m.shelf.to_f64()) / 6.0).clamp(0.0, could);
+            // Whoever writes his own price writes one that pays; whether it sells is another thing.
+            if trial.door || expects >= cost * 0.95 { m.shelf += Amount::from_f64(wishes); }
+            // With more on the shelf than he likes he thinks of what it cost him.
+            let fair = cost * (1.0 + m.habit.margin);
+            m.ask = m.habit.passes_on(m.ask, m.fair, fair);
+            m.fair = fair;
+            let weeks = m.shelf.to_f64() / m.flow.max(1e-9);
+            let over = ((weeks - COVER) / (weeks + COVER)).max(0.0);
+            if m.ask.to_f64() > fair { m.ask = m.ask.times(maths::pow(fair / m.ask.to_f64(), m.habit.made.cost * over)); }
+            m.ask = if trial.door {
+                let vain = town.weeks.last().map_or(0.0, |w| w.short / (w.sold + w.short).max(1e-9));
+                m.habit.next_among(m.ask, Price::from_f64(cost), weeks, COVER, seen[t].last, vain)
+            } else {
+                m.habit.next_ask(m.ask, Price::from_f64(cost), weeks, COVER)
+            };
+            if trial.door {
+                m.tag = m.habit.tag(m.tag, m.ask, Price::from_f64(cost));
+                asks.push(ask(who(t, "maker", n), m.shelf, m.tag));
+            } else {
+                asks.push(ask(who(t, "maker", n), pace(m.shelf, COVER * 7.0, 7.0), m.ask));
+            }
         }
         for (n, b) in town.buyers.iter().enumerate() {
             // Two weeks in three, each in weeks of their own.
@@ -202,15 +255,24 @@ fn live(trial: &Trial, towns: &mut [Town], carriers: &mut [Carrier], week: usize
                 takers.push(n);
             }
         }
-        let met = meet(&asks, &bids, trial.luck.who(who(t, "town", 0)).on(day));
+        let luck = trial.luck.who(who(t, "town", 0)).on(day);
+        let met = if trial.door { posted(&asks, &bids, luck) } else { meet(&asks, &bids, luck) };
+        let had: Vec<f64> = town.makers.iter().map(|m| m.shelf.to_f64()).collect();
         settle(town, carriers, &met, at_the_end, &sellers, &takers);
+        // Whoever sold out would have sold more: his part of what was lacking, or a fifth.
+        for (n, m) in town.makers.iter_mut().enumerate() {
+            let (sold, brought) = (had[n] - m.shelf.to_f64(), asks[n].amount.to_f64());
+            let share = brought / asks.iter().map(|a| a.amount.to_f64()).sum::<f64>().max(1e-9);
+            let orders = if sold >= 0.97 * brought { sold + (met.short.to_f64() * share).max(0.2 * sold) } else { sold };
+            m.flow += (orders - m.flow) * 0.25;
+        }
     }
 }
 
 fn ask(who: Key, amount: Amount, least: Price) -> Ask {
     // Purses and stores have no number here: nothing is entered in any books.
     let n = (who.0 >> 32) as u32;
-    Ask { who: Party::Hand, purse: PurseId(n), store: Some(StoreId(n)), amount, least, what: None }
+    Ask { who: Party::Hand, purse: PurseId(n), store: Some(StoreId(n)), amount, least, each: None, what: None }
 }
 fn bid(who: Key, steps: [(Price, Amount); 4], spend: f64) -> Bid {
     let n = (who.0 >> 32) as u32;
@@ -232,7 +294,7 @@ fn settle(town: &mut Town, carriers: &mut [Carrier], met: &Meeting, [asks, bids]
         if trade.bid >= bids {
             let c = &mut carriers[takers[trade.bid - bids]];
             c.on_the_way += trade.amount;
-            c.paid = price.unwrap_or(c.paid);
+            c.paid = trade.price.to_f64();
         }
     }
     // Scarcity: everything on offer was sold, and the price stands above every ask.

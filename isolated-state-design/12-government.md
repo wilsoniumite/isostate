@@ -36,6 +36,8 @@ The laws are one list of questions. Each has a few answers, and one is in force.
 | The old | Their families; a pension at seventy; at sixty-five |
 | The sick† | Their families; insurance out of pay; the state |
 | Work kept for people | None; the crafts; clerking, judging, driving, teaching and care |
+| The most a lender may take | Five in a hundred; as agreed; ten |
+| What owners answer with when a firm fails | All they have; as much again as they put in; their part only |
 | A firm with no rival† | Left alone; its price set; bought by the state |
 | Old buildings† | Pulled down like any other; protected |
 | Roads | Nobody's; toll companies'; the county's |
