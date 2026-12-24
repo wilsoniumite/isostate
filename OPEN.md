@@ -19,7 +19,15 @@ each in the code first: some were done by their owner in the same hour.
 * **A country that feeds itself** (24 December, `feeds_itself`; the search before it is `.claude/reports/why_they_starve.md`). People live from 1750
   on now on sensible ground (planet 5: 294,600 at first, 305,500 after five years), on hard ground (planet 7: 187,700 and 195,900), on planet 3 (365,000 and 360,600) and for two years in a cool country where
   hardly any groundnuts grow (planet 5, `--region 48,-20,120,160`: 385,100 and 384,100, where 335,300 were left before; 369,300 after the third). What is open:
-  (a) **A dearth comes in the third to seventh year, after the cheap ones.** It was looked into and left alone. The first two harvests are more than anybody buys: corn
+  A second look the same night found the old without children dying beside full stalls with coin in their purse, and mended two causes: they paid on for houses that they
+  had ordered in better days, and whoever starved did not buy when the corn of the week was dearer than that of the week before. With that, and with who hears whom from main: planet 5
+  313,900 and 311,100 at the end of 1754 (lucks 1 and 2; 300,600 and 307,100 before), planet 7 195,300 and 195,600 (196,300 and 196,000), planet 3 364,600 and 367,100 (lucks 1 and 6; 372,100 and 354,000),
+  the cool country 368,400 and 367,000 at the end of 1752 (lucks 2 and 6; 361,900 and 347,600), and from 1900 on 433,200 and 417,100 at the end of 1901 (435,800 and 444,900).
+  Alive is not well fed: at the end of 1754 between 28,000 and 78,000 of the 360,000 of planet 3 were hungry, and 100,000 to 190,000 of 430,000 at the end of 1901.
+  (a) **A dearth comes in the third to seventh year, after the cheap ones.** It was looked into and left alone. The first morning has a part in it: `held::sows_the_rest`
+  is a rule of that morning alone, the farmers drop those fields within the year, and part of what it saves in the first two years dies in the third. Without it
+  354,100 and 348,900 were left in the cool country (luck 6) at the end of 1751 and 1752, with it 388,100 and 347,600; on planet 5 (luck 1) 296,500 at the end of 1751 and 304,300 at the end of 1754, with it 300,200 and 300,600. The
+  country of 1900 cannot do without it yet: 373,400 of 474,400 were left after one year, and 466,800 with it, for the plan of that year has no bread in it (c). The first two harvests are more than anybody buys: corn
   falls from 1.3 pounds for a million kilocalories to 0.3 to 0.7 within the first year, a third of what it costs. So the great farms leave it, each by the price of
   the spring. In the cool country (luck 6) maize, wheat, barley, millet and rye stood on 114,000 hectares on the first morning and on 60,000 at the end of 1752, coppice on none and
   then on 43,000, orchards on 3,500 and 37,000, tobacco on 600 and 36,000. A tonne of firewood cost as much as one of wheat by then (3.2 and 3.1 pounds in 1751; in
@@ -41,8 +49,7 @@ each in the code first: some were done by their owner in the same hour.
   hectares waiting), mean to sow 415,000 hectares where 163,000 were sown, and leave 220,000 of them; and hands stand idle beside it.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
-  there. Whoever has begun to build or to found something goes on paying for it while he is fed by the parish. The road to another town, kin
-  and begging are what is left without the law, and begging brings nobody a penny: it is only told.
+  there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
 * **Towns lose people to the land** (seen on whole regions while 0.11.0 was made ready: Taronmeet from 17,938 to 8,781 by June 1750).
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
