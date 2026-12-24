@@ -83,7 +83,8 @@ fn kept(scope: &Scope, out: &mut Laid) {
         let whole = grass(on);
         if whole < 1000.0 { continue; }
         // Some of the small ones are out on the ploughland that rests (`fields::work`).
-        let rests = crate::fields::work::REST_GRASS * crate::fields::work::resting_m2(scope.sight, *id);
+        let ploughed = scope.sight.land.tracts.get(*id).map_or(0.0, |t| t.m2_of(Use::Plough) as f64);
+        let rests = crate::fields::work::REST_GRASS * ploughed * crate::fields::work::resting_eighths(scope.sight, *id) as f64 / 8.0;
         for (h, (herd, heads)) in line.herds.iter().enumerate() {
             let Some(kind) = all.herds.get(*herd) else { continue };
             let weight = all.goods.get(kind.good).map_or(0.2, |g| g.weight_t);

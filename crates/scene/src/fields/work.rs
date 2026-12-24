@@ -51,6 +51,9 @@ const MOWS: f32 = 0.45;
 
 /// A field on which somebody may be seen.
 pub(crate) struct Acre {
+/// So many small beasts have somebody with them. His place is looked out for some fewer, since a patch
+/// is not laid anew for every lamb (`stage::marks`).
+const A_FLOCK: f32 = 25.0;
     pub tract: TractId,
     what: Use,
     place: u16,
@@ -256,7 +259,7 @@ fn posts(scope: &Scope, id: TractId, plan: &Plan, free: &dyn Fn([f64; 2], f64) -
     let Some(line) = scope.line(id) else { return clearing };
     let all = &scope.sight.facts;
     // Small beasts that live on grass have somebody with them; cattle find their way.
-    let flock = line.herds.iter().filter(|(h, heads)| *heads >= 25.0 && all.herds.get(*h).is_some_and(|k| k.grass > 0.4 && all.goods.get(k.good).is_some_and(|g| (0.01..0.2).contains(&g.weight_t)))).max_by(|a, b| a.1.total_cmp(&b.1));
+    let flock = line.herds.iter().filter(|(h, heads)| *heads >= A_FLOCK - 5.0 && all.herds.get(*h).is_some_and(|k| is_minded(all, k))).max_by(|a, b| a.1.total_cmp(&b.1));
     let kind = flock.and_then(|f| all.herds.get(f.0)).map_or(Key(0), |k| k.key);
     let field = crate::wild::grazed(plan, &[Use::Pasture, Use::Common], kind, scope.sight.day).first().copied();
     if let (Some((herd, _)), Some(lot)) = (flock, field) {
@@ -717,8 +720,7 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
                 if l.felled > 0.01 { crew.fells(*at, *key, *tract, yard.felling.hands * l.felled / yard.felled_ha.max(l.felled), when.day); }
             }
             Post::Flock { tract, at, key, herd } => {
-                if snow(*tract) > 0.4 || !board.tracts.get(*tract).is_some_and(|l| l.herds.iter().any(|h| h.0 == *herd && h.1 >= 25.0)) { continue; }
-                crew.mark(key.0);
+                if snow(*tract) > 0.4 || !board.tracts.get(*tract).is_some_and(|l| l.herds.iter().any(|h| h.0 == *herd && h.1 >= A_FLOCK)) { continue; }
                 crew.put(crew.person(PersonState::Herding), (unit(*key, 91) * 8.0) as u8, *at, (unit(*key, 92) * 6.28) as f32, Thing::Tract(*tract));
             }
         }
@@ -739,5 +741,15 @@ pub(crate) fn resting_m2(sight: &Sight, tract: TractId) -> f64 {
 /// The small beasts that live on the grass of a tract, if it has any.
 fn grazes(sight: &Sight, tract: TractId) -> Option<(Key, f64)> {
     let all = &sight.facts;
-    sight.board.tracts.get(tract)?.herds.iter().filter_map(|(h, heads)| all.herds.get(*h).filter(|k| k.grass > 0.4 && all.goods.get(k.good).is_some_and(|g| (0.01..0.2).contains(&g.weight_t))).map(|k| (k.key, *heads as f64))).max_by(|a, b| a.1.total_cmp(&b.1))
+    sight.board.tracts.get(tract)?.herds.iter().filter_map(|(h, heads)| all.herds.get(*h).filter(|k| is_minded(all, k)).map(|k| (k.key, *heads as f64))).max_by(|a, b| a.1.total_cmp(&b.1))
 }
+/// The same in eighths of the ploughland, for what is only laid anew when it has changed by a step.
+pub(crate) fn resting_eighths(sight: &Sight, tract: TractId) -> u8 {
+    let whole = sight.land.tracts.get(tract).map_or(0.0, |t| t.m2_of(Use::Plough) as f64);
+    if whole > 0.0 { (resting_m2(sight, tract) / whole * 8.0).round() as u8 } else { 0 }
+}
+
+/// Sheep, goats and their like: small beasts that live on grass and go over it on their own feet. Bees
+/// live on what grows there as well.
+fn is_minded(all: &Catalogue, k: &facts::Herd) -> bool { k.grass > 0.4 && k.walks_km > 0.0 && all.goods.get(k.good).is_some_and(|g| (0.01..0.2).contains(&g.weight_t)) }
+
