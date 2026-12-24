@@ -23,8 +23,8 @@ each in the code first: some were done by their owner in the same hour.
 * **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
   (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
   asked for every good and town it would take a tenth of a day. (b) A pit or a mill that was closed since the news left is not
-  counted as standing any more by founders elsewhere, though they cannot know: only what was begun since is hidden from them. (c) Who does not pay is known everywhere
-  at once (`Books::name`), and so are a university's fees and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`). (d) A telephone or telegraph
+  counted as standing any more by founders elsewhere, though they cannot know: only what was begun since is hidden from them. (c) That somebody could not pay is heard elsewhere as late as other news, but only the last
+  time counts for that (`cost::trust`, `believed_by`), and that he is behind today everybody sees at once. So are a university's fees seen and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`). (d) A telephone or telegraph
   needs an office or a set at both ends and no line between the towns: nobody pays for one but by the wear of the wire. (e) Homes of 1900 hardly buy telegrams (0.01 a head
   in a year, where Britain sent two), so news is older there than in the region of 1850, where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`,
   `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND` and `afar` in the facts. `HEARS_IT` and what a letter costs are worked out. (g) Works and offices buy no telegrams and no
