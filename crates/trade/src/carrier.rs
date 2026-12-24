@@ -56,6 +56,10 @@ pub(crate) struct Carrier {
     /// and on all of them together by the hours that go into each.
     pub fed_on: Vec<f32>,
     pub fed: f32,
+    /// Sails, ropes and tyres that ought to have been renewed: goods, and how much of each. And how well it goes on
+    /// each kind of way with what is worn: 1 for half a year, and then less.
+    pub owed: Vec<(GoodId, f32)>,
+    pub worn_on: Vec<f32>,
     /// Owed to the owners of ways.
     pub tolls: Vec<(LinkId, f32)>,
     /// The round through the villages: pounds for a tonne, days that something waits before it is
@@ -149,6 +153,8 @@ impl Carrier {
             drove_days: 0.0,
             fed_on: vec![1.0; kinds],
             fed: 1.0,
+            owed: Vec::new(),
+            worn_on: vec![1.0; kinds],
             tolls: Vec::new(),
             round: 0.0,
             round_waits: 0.0,
@@ -493,7 +499,8 @@ impl Carrier {
             let used = a_day * 7.0;
             // Nobody can lay in current.
             let weeks = if keeps(look, good) { weeks } else { 1.0 };
-            let target = if *stands > 0.0 { has.min(*stands) + (stands - has).max(0.0) * look.given(&YARD_GROWS) + used } else { used * weeks };
+            let owed = self.owed.iter().find(|o| o.0 == *needed).map_or(0.0, |o| o.1 as f64);
+            let target = if *stands > 0.0 { has.min(*stands) + (stands - has).max(0.0) * look.given(&YARD_GROWS) + used } else { used * weeks + owed };
             let lacks = target - has;
             if lacks <= 0.0 {
                 continue;
@@ -618,7 +625,7 @@ impl Carrier {
             let Some(c) = self.sends(look, *k, true) else { continue };
             let drives = km * part / c.seats.max(1e-6);
             self.today[*k].people += (km * part) as f32;
-            for (g, n) in used_up(look, common, store, c, drives) { add(&mut takes, g, n); }
+            for (g, n) in used_up(look, common, store, c, drives, &mut self.owed) { add(&mut takes, g, n); }
         }
         takes.retain(|t| t.1.is_some());
         let seats = Amount::from_f64(km);
@@ -636,7 +643,7 @@ impl Carrier {
             let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
             let Some(c) = self.sends(look, k, true) else { continue };
             self.today[k].people += t.km;
-            let takes = used_up(look, common, store, c, t.km as f64 / c.seats.max(1e-6));
+            let takes = used_up(look, common, store, c, t.km as f64 / c.seats.max(1e-6), &mut self.owed);
             if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
         }
     }
@@ -650,7 +657,11 @@ impl Carrier {
             let Some(c) = self.sends(look, k, false).filter(|_| w.km > 0.0) else { continue };
             // That went with the boats of another town.
             if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
-            let takes = used_up(look, common, store, c, w.km as f64 / c.carries_t.max(1e-6));
+            let drives = w.km as f64 / c.carries_t.max(1e-6);
+            let takes = used_up(look, common, store, c, drives, &mut self.owed);
+            // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`).
+            let late = |(g, n): &(GoodId, f64)| self.owed.iter().any(|o| o.0 == *g && o.1 as f64 > n * drives * look.given(&cost::PUT_OFF));
+            self.worn_on[k] = if c.burns.iter().any(late) { look.given(&cost::BLUNT) as f32 } else { 1.0 };
             if !takes.is_empty() {
                 out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
             }
@@ -697,8 +708,9 @@ impl Carrier {
 
     /// How much of last week's work on one kind of way had all it takes.
     pub fn ran(&mut self, kind: usize, share: f64) {
+        let share = share.clamp(0.0, 1.0) * self.worn_on.get(kind).copied().unwrap_or(1.0) as f64;
         let Some(on) = self.fed_on.get_mut(kind) else { return };
-        *on += ((share.clamp(0.0, 1.0) - *on as f64) * 0.3) as f32;
+        *on += ((share - *on as f64) * 0.3) as f32;
         let hours = |k: usize| self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
         let (all, done) = (0..self.work.len()).fold((0.0, 0.0), |s, k| (s.0 + hours(k), s.1 + hours(k) * self.fed_on[k] as f64));
         self.fed = if all > 0.0 { (done / all) as f32 } else { 1.0 };
@@ -774,10 +786,19 @@ impl Needs {
 fn keeps(look: &Look, good: GoodId) -> bool { look.facts.goods[good].spoils_a_day <= 0.5 }
 
 /// What so many kilometres of a vehicle take out of the yard. Current is not in it: it was bought for
-/// the week and has gone through the wire by the next morning, so nothing waits for it here.
-fn used_up(look: &Look, common: &Common, store: StoreId, c: &Kind, drives: f64) -> Vec<(GoodId, Amount)> {
+/// the week and has gone through the wire by the next morning, so nothing waits for it here. What only wears is made good
+/// when there is some (`owed`), and no boat stays in port for want of a new sail.
+fn used_up(look: &Look, common: &Common, store: StoreId, c: &Kind, drives: f64, owed: &mut Vec<(GoodId, f32)>) -> Vec<(GoodId, Amount)> {
     let mut takes: Vec<(GoodId, Amount)> = Vec::new();
     for (g, n) in c.burns.iter().filter(|b| keeps(look, b.0)) {
+        if look.facts.goods[*g].burns.is_none() && common.manger.instead(*g).len() == 1 {
+            let at = owed.iter().position(|o| o.0 == *g).unwrap_or_else(|| { owed.push((*g, 0.0)); owed.len() - 1 });
+            let all = n * drives + owed[at].1 as f64;
+            let now = all.min(look.books.has(store, *g).to_f64()).max(0.0);
+            owed[at].1 = (all - now) as f32;
+            add(&mut takes, *g, Amount::from_f64(now));
+            continue;
+        }
         // Hay that does for oats is not there for the hay a second time.
         let has = |g: GoodId| (look.books.has(store, g) - takes.iter().find(|t| t.0 == g).map_or(Amount::NONE, |t| t.1)).at_least_none().to_f64();
         for (g, n) in common.manger.takes(*g, n * drives, has) { add(&mut takes, g, n); }
