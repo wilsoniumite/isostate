@@ -89,6 +89,9 @@ fn matters(what: What) -> (f32, f32) {
     }
 }
 
+/// Told when a parish feeds many (`state::relief`).
+const FED: &str = "state.poor.fed";
+
 /// How many people a thing touches, and how hard it is on them, 1 being hunger. None where whoever
 /// told it did not say, and where it cannot be said: a law, an idea.
 fn touches(h: &Happening) -> Option<(f64, f64)> {
@@ -102,6 +105,8 @@ fn touches(h: &Happening) -> Option<(f64, f64)> {
     let hands = || (h.weight as f64).powi(2) * 20.0 * A_FAMILY;
     Some(match h.what {
         Hunger | Sickness if word.starts_with("record.died") => (first? * A_FAMILY, 1.3),
+        // Whoever is given bread goes hungry no more, and has to ask for it.
+        Hunger if word == FED => (first?, 0.2),
         Hunger => (first?, 1.0),
         // One in five thousand is what its teller calls ordinary.
         Sickness => (h.weight as f64 * 5000.0, 0.7),
@@ -223,9 +228,10 @@ fn great_ones(r: &Record, from: i32, to: i32) -> BTreeSet<u32> {
 
 /// How many headlines there are for a kind of thing. More than one where it happens often,
 /// so that a paper read for an hour does not repeat itself.
-fn heads(what: What) -> Option<(&'static str, u64)> {
+fn heads(h: &Happening) -> Option<(&'static str, u64)> {
     use What::*;
-    Some(match what {
+    Some(match h.what {
+        Hunger if &*h.said.word.0 == FED => ("news.head.poor_fed", 1),
         TownFounded => ("news.head.town_founded", 3),
         TownGone => ("news.head.town_gone", 2),
         WorksOpened => ("news.head.works_opened", 3),
@@ -307,7 +313,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
 fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: bool) -> Item {
     // What the record tells of deaths is a headline as it stands.
     let as_it_stands = h.said.word.0.starts_with("record.died");
-    let own = match (heads(h.what).filter(|_| !as_it_stands), head_args(h)) {
+    let own = match (heads(h).filter(|_| !as_it_stands), head_args(h)) {
         // The first of its kind has a headline of its own where that is worth one.
         (Some(_), Some(args)) if first && matches!(h.what, What::WayOpened | What::WayBettered) => Some(Said { word: Word::new("news.head.way_first"), args }),
         (Some(_), Some(args)) if first && h.what == What::PublicOpened => Some(Said { word: Word::new("news.head.public_first"), args }),

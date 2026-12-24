@@ -72,6 +72,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
         if l.hungry > 0 { out.extend(hungry_since(c, id)); }
+        if let Some(p) = b.councils.get(id).map(|x| x.poor).filter(|p| p.lacks >= 1.0) { out.extend(poor(c, &p)); }
         if let Some((to, share)) = l.goes_to {
             out.push(pair(term(c.w("town.goes_to"), TextLook::Body, tip("town.goes_to")), row(8.0, vec![thing_link(c, Thing::Town(to)), small(c.num(f64::from(share), Unit::Share))])));
         }
@@ -110,6 +111,18 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
             column(1.0, council.public.iter().take(10).map(|(build, site, year)| pair(pictured::build(c, c.facts(), *build, 17.0, El::Term { text: c.arg(Arg::Build(*build)), look: TextLook::Small, tip: tip(format!("build.{}", c.facts().builds[*build].name)), act: Some(Act::GoTo(Thing::Site(*site))) }), faint(year.to_string()))).collect()),
         ])));
     }
+}
+
+/// Those who cannot buy their bread this week, who feeds them and what it costs the others.
+fn poor(c: &Ctx, p: &board::PoorLine) -> Vec<El<Act>> {
+    let without = pair(term(c.w("town.no_bread"), TextLook::Body, tip("town.no_bread")), El::Text { text: c.num(f64::from(p.lacks), Unit::Count), look: TextLook::Number });
+    let fed = if p.fed >= 1.0 {
+        let of = Said::new("town.fed.of").with(Arg::Number(f64::from(p.fed.min(p.lacks)), Unit::Count)).with(Arg::Number(p.gives.to_f64(), Unit::Pounds)).with(Arg::Number(f64::from(p.rate), Unit::Share));
+        small(c.say(&of))
+    } else {
+        El::Text { text: c.w("town.fed.nobody"), look: TextLook::Bad }
+    };
+    vec![without, pair(term(c.w("town.fed"), TextLook::Body, tip("town.fed")), fed)]
 }
 
 /// Since when a town goes hungry, and why, as it was told when that began.

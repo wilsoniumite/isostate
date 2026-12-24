@@ -23,6 +23,13 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         fact("state.law.since", Value::Said(Said::new(if line.by_hand { "state.law.by_hand" } else { "state.law.in_its_year" }).with(Arg::Year(line.since.year())))),
     ];
     if crate::laws::waits_for_politics(law) { blocks.push(fact("state.law.does", Value::Said(Said::new("state.law.nothing_yet")))); }
+    if law.answers.iter().any(|a| a.effects.iter().any(|e| e.what == "law.relief.to")) {
+        let lines = || s.poor.rows().iter().map(|p| p.line);
+        let people: f64 = look.board.towns_alive().map(|t| t.1.everybody() as f64).sum();
+        blocks.push(number("state.law.poor.lacks", lines().map(|p| p.lacks as f64).sum(), Unit::Count));
+        blocks.push(number("state.law.poor.fed", lines().map(|p| p.fed as f64).sum(), Unit::Count));
+        blocks.push(number("state.law.poor.gives", lines().map(|p| p.gives.to_f64()).sum::<f64>() * 52.0 / people.max(1.0), Unit::PoundsAYear));
+    }
     let heads = s.sums.heads();
     for (a, would) in line.would.iter().enumerate() {
         blocks.push(Block::Heading(Word::from(format!("law.{}.{}", law.name, law.answers[a].name))));
@@ -86,7 +93,8 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         Party::State if s.stands => (&s.hall, vec![("level", s.level), ("able", s.able)]),
         Party::Council(t) => {
             let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
-            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim)])
+            let p = s.poor.get(t).map(|p| p.line).unwrap_or_default();
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64()), ("poor.bread", p.bread as f64)])
         }
         _ => return Vec::new(),
     };

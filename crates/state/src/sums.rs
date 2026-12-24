@@ -169,8 +169,6 @@ pub(crate) struct Due {
     pub pension: f64,
     /// From the government: care paid back, and a living by head.
     pub from_state: f64,
-    /// From the parish or the workhouse.
-    pub from_town: f64,
     /// For the count, by the year.
     pub taxed_wages: f64,
     pub short: f64,
@@ -183,9 +181,6 @@ pub(crate) struct There {
     pub bare: f64,
     pub room: f64,
     pub rate: f64,
-    /// Does a council stand, and how much of those who need a workhouse find a bed.
-    pub parish: bool,
-    pub beds: f64,
 }
 
 pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
@@ -215,15 +210,8 @@ pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide:
     out.from_state = force.care_paid.clamp(0.0, 1.0) * bought[1];
     // Whom the law sends to a university it feeds there as well.
     if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, there.bare, there.room) * heads * month; }
-    match force.relief_to {
-        // Made up to a share of a bare living, where it is hungry and a parish is there.
-        1 if hungry && there.parish => out.from_town = (force.relief * there.bare - income).max(0.0) * heads * month,
-        2 if hungry && there.parish => {
-            out.from_town = force.relief * there.bare * heads * month * look.given(&ENTERS) * there.beds.clamp(0.0, 1.0);
-        }
-        3 => out.from_state += force.relief * wide.bare * heads * month,
-        _ => {}
-    }
+    // The parish and the workhouse go by the week and by what is in the purse ([`crate::relief`]).
+    if force.relief_to == 3 { out.from_state += force.relief * wide.bare * heads * month; }
     out
 }
 

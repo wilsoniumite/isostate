@@ -152,6 +152,8 @@ impl World {
 
     /// Million kilocalories that a measure of each good comes to on a table, wheat as flour.
     pub fn food_in(&self) -> Vec<f64> { cost::food_in(&self.facts) }
+    /// The same of what a kitchen can use, without a press or a sugar house.
+    pub fn eaten_at_home(&self) -> Vec<f64> { cost::eaten_at_home(&self.facts) }
 
     /// The plan of the first day, town by town. Empty in a game that was put away since.
     pub fn planned(&self) -> &[board::TownYear] { &self.bench.planned }

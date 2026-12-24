@@ -53,6 +53,9 @@ pub(super) const LIST: &[Measure] = &[
     // ------------------------------------------------------------ councils
     // What a council takes of the rent of the ground.
     Measure::new("council_rate", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.rate as f64)),
+    Measure::new("poor_rate", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| towns(s, put, |t, _| s.board.councils.get(t).map(|c| c.poor.rate as f64))),
+    Measure::new("no_bread", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| towns(s, put, |t, _| s.board.councils.get(t).map(|c| c.poor.lacks as f64))),
+    Measure::new("fed_by_parish", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| towns(s, put, |t, _| s.board.councils.get(t).map(|c| c.poor.fed as f64))),
     Measure::new("council_coin", Unit::Pounds, Towns, Scale::Ratio, Last, Add, |s, put| councils(s, put, |c| c.coin.to_f64())),
     // The share of people who have it.
     Measure::new("piped_water", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.water as f64)),

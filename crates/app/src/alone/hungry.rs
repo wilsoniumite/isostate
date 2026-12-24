@@ -75,7 +75,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut bodies = [0.0f64; 11];
     let mut markets: BTreeMap<TownId, Stalls> = BTreeMap::new();
     let mut thin: std::collections::BTreeSet<u32> = Default::default();
-    let on_table = world.food_in();
+    let (on_table, at_home) = (world.food_in(), world.eaten_at_home());
+    let mut parish: BTreeMap<TownId, [f64; 4]> = BTreeMap::new();
     while world.today() + 1 < Day::of(to, Month(0), 1) {
         world.day(&[]).map_err(|why| super::run::why_stopped(&why, &setup, world.board()))?;
         for (what, of, list) in base::toll::take() {
@@ -90,20 +91,20 @@ fn run(args: &mut Args) -> Result<(), String> {
         if world.today().0 % 7 == 0 || since == 0 {
             let groups: Vec<GroupId> = world.board().groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(id, _)| id).collect();
             thin = groups.iter().filter(|g| world.thinks(Party::Group(**g)).iter().any(|t| t.0 == "body" && t.1 < 1.0)).map(|g| g.0).collect();
-            let eaten: Vec<WareId> = setup.facts.goods.iter().filter(|(g, x)| on_table[g.index()] > 0.0 && as_it_is(&setup.facts, *g) && x.lasts_years <= 0.0).map(|(g, _)| setup.facts.ware(Ware::Good(g))).collect();
+            let eaten: Vec<WareId> = setup.facts.goods.iter().filter(|(g, x)| on_table[g.index()] > 0.0 && at_home[g.index()] > 0.0 && x.lasts_years <= 0.0).map(|(g, _)| setup.facts.ware(Ware::Good(g))).collect();
             let booths = world.board().towns_alive().flat_map(|(t, _)| eaten.iter().map(move |w| (t, *w))).collect();
             world.listen(Some(Ear::new(groups.into_iter().map(Party::Group).collect(), booths)));
         }
         let heard = world.heard();
         for (town, ware, a) in &heard.asks {
             let Ware::Good(g) = setup.facts.wares[*ware] else { continue };
-            if !as_it_is(&setup.facts, g) || on_table[g.index()] <= 0.0 { continue; }
+            if at_home[g.index()] <= 0.0 || on_table[g.index()] <= 0.0 { continue; }
             let each = a.least.to_f64() / on_table[g.index()];
             markets.entry(*town).or_default().unsold[TIERS.iter().position(|t| each <= *t).unwrap_or(4)] += a.amount.to_f64() * on_table[g.index()];
         }
         for t in &heard.trades {
             let Ware::Good(g) = setup.facts.wares[t.ware] else { continue };
-            let food = as_it_is(&setup.facts, g) && on_table[g.index()] > 0.0;
+            let food = at_home[g.index()] > 0.0 && on_table[g.index()] > 0.0;
             let m = markets.entry(t.town).or_default();
             if food { m.sold += t.amount.to_f64() * on_table[g.index()]; }
             if let Party::Group(who) = t.buyer && thin.contains(&who.0) {
@@ -111,6 +112,11 @@ fn run(args: &mut Args) -> Result<(), String> {
             }
         }
         markets.values_mut().for_each(|m| m.days += 1.0);
+        for (t, _) in world.board().towns_alive() {
+            let Some(p) = world.board().councils.get(t).map(|c| c.poor) else { continue };
+            let sum = parish.entry(t).or_default();
+            for (a, b) in sum.iter_mut().zip([1.0, p.lacks as f64, p.fed as f64, p.gives.to_f64() / 7.0]) { *a += b; }
+        }
         since += 1;
         if world.today().is_year_end() {
             println!("{}  the dead of the year: {}", written(world.today()), DIES_OF.iter().zip(year).map(|(w, n)| format!("{w} {n:.0}")).collect::<Vec<_>>().join(", "));
@@ -123,18 +129,15 @@ fn run(args: &mut Args) -> Result<(), String> {
         let of = |s: [f64; 3]| format!("{:.0} (it means to come once in {:.1} weeks)", s[1] / s[0].max(1e-9) * 100.0, s[2] / s[0].max(1e-9));
         println!("      of 100 stalls with food that lasts somebody who starved stood at {}, and of 100 with fresh food at {}", of(stalls[0]), of(stalls[1]));
         (fresh, stalls) = ([0.0; 2], [[0.0; 3]; 2]);
-        tell(&world, &setup, &std::mem::take(&mut dead), worst, &std::mem::take(&mut markets));
+        tell(&world, &setup, &std::mem::take(&mut dead), worst, &std::mem::take(&mut markets), &std::mem::take(&mut parish));
     }
     Ok(())
 }
 
-/// What somebody can eat as it is, or grind at home; the rest has to be slaughtered, pressed or boiled first.
-fn as_it_is(facts: &facts::Catalogue, g: GoodId) -> bool { facts.want("food").is_some_and(|food| facts.goods[g].serves.iter().any(|s| s.0 == food)) || matches!(facts.goods[g].name.as_str(), "wheat" | "rye" | "rice") }
-
-fn tell(world: &World, setup: &Setup, dead: &BTreeMap<u32, (f64, f64)>, worst: i32, markets: &BTreeMap<TownId, Stalls>) {
+fn tell(world: &World, setup: &Setup, dead: &BTreeMap<u32, (f64, f64)>, worst: i32, markets: &BTreeMap<TownId, Stalls>, parish: &BTreeMap<TownId, [f64; 4]>) {
     let (board, facts, books) = (world.board(), &setup.facts, world.books());
-    let on_table = world.food_in();
-    let as_it_is = |g: GoodId| as_it_is(facts, g);
+    let (on_table, at_home) = (world.food_in(), world.eaten_at_home());
+    let as_it_is = |g: GoodId| at_home[g.index()] > 0.0;
     let (mut by, mut towns, mut lots): (BTreeMap<String, Row>, BTreeMap<TownId, Row>, Vec<(f64, f64, Row)>) = Default::default();
     let mut all = Row::default();
     for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
@@ -200,6 +203,9 @@ fn tell(world: &World, setup: &Setup, dead: &BTreeMap<u32, (f64, f64)>, worst: i
             let mut on: Vec<_> = m.else_on.iter().collect();
             on.sort_by(|a, b| b.1.total_cmp(a.1));
             println!("          in weeks of the least of the town, a week: sold {:.2}; offered at up to 2, 5, 10, 20 pounds a Mkcal and above: {}. Those who starve laid out {:.0} pounds on {:.0} Mkcal and {:.0} on other things ({})", m.sold * per, m.unsold.map(|x| format!("{:.2}", x * per)).join(" "), m.on_food, m.got, m.on_else, on.iter().take(5).map(|(g, x)| format!("{} {x:.0}", facts.goods[**g].name)).collect::<Vec<_>>().join(", "));
+        }
+        if let Some([days, lacks, fed, gave]) = parish.get(id) {
+            println!("          the overseers found {:.0} without bread and fed {:.0}, on the mean of the time, for {:.3} pounds a head of the town and year; the rate is {:.1} in 100", lacks / days, fed / days, gave / days * 365.0 / row.heads.max(1.0), board.councils[*id].poor.rate * 100.0);
         }
         println!("          {whose}\n          pounds a Mkcal (weeks of all food sold in a week): {}", dear.iter().filter(|d| d.2 > 0.001).take(16).map(|d| format!("{} {:.2} ({:.2})", d.1, d.0, d.2)).collect::<Vec<_>>().join(", "));
     }
