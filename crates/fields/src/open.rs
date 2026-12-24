@@ -529,34 +529,62 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     let hoed: f64 = (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == PLOUGH && lay.crops[*c].rests).map(|c| to_sow[c] * whole(c)).sum();
     let hoed = hoed / fields.max(ploughed).max(1e-9);
     let may: f64 = minds.iter().map(|v| ha(v) * (1.0 - choose::lies_fallow(look, &f.towns[v.town], hoed, (fields / ploughed.max(1e-9)).min(1.0)))).sum();
-    let less = (may / fields.max(1e-9)).min(1.0);
     // Trees have ground of their own, of which more or less is planted before anybody is asked again.
     let trees_wanted: f64 = (0..crops).filter(|c| lay.crops[*c].cover == ORCHARD).map(|c| to_sow[c]).sum();
-    for c in 0..crops { if lay.crops[c].cover == PLOUGH { to_sow[c] *= less; } }
-    let full = fields.min(may) / ploughed.max(1e-9);
     let mut order: Vec<usize> = (0..minds.len()).collect();
     order.sort_by_key(|n| (look.chance.who(key_of("old fields")).nth(minds[*n].tract as i64).draw(), *n));
-    for n in order {
-        let (v, y) = (&mut minds[n], &yields[n]);
+    // One kind of tree to a farm, and it stands for a lifetime.
+    for n in &order {
+        let (v, y) = (&mut minds[*n], &yields[*n]);
         let calls = |c: usize| to_sow[c] * maths::pow(y[c] / usual[c].max(1e-9), 2.0);
-        // One kind of tree to a farm, and it stands for a lifetime.
         let orchard = f.ground[v.tract][ORCHARD] as f64;
         let tree = (0..crops).filter(|c| orchard > 0.0 && lay.crops[*c].cover == ORCHARD && calls(*c) > 0.0).max_by(|a, b| calls(*a).total_cmp(&calls(*b)).then(b.cmp(a)));
         v.trees = tree.map(|c| c as u16);
         if let Some(c) = tree { to_sow[c] = (to_sow[c] - orchard * y[c] / usual[c]).max(0.0); }
-        let field = ha(v);
-        if field <= 0.0 { continue; }
-        let mut best: Vec<(f64, usize)> = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && to_sow[*c] > 0.0 && y[*c] > 0.0).map(|c| (to_sow[c] * maths::pow(y[c] / usual[c], 2.0), c)).collect();
-        best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        best.truncate(FIELDS_KEPT);
-        let all: f64 = best.iter().map(|b| b.0).sum();
-        v.plan = [(NONE, 0.0); FIELDS_KEPT];
-        for (slot, (part, c)) in v.plan.iter_mut().zip(best) {
-            let share = part / all * full;
-            *slot = (c as u16, share as f32);
-            to_sow[c] = (to_sow[c] - share * field * y[c] / usual[c]).max(0.0);
+    }
+    // The fields, each farm so large a part of its ploughland: the crops that are still wanted most and
+    // bear best there. Tells what of each is left unsown.
+    type Sown = Vec<[(u16, f32); FIELDS_KEPT]>;
+    let share_out = |full: f64, less: f64| -> (Sown, Vec<f64>) {
+        let mut left: Vec<f64> = to_sow.iter().map(|n| n * less).collect();
+        let mut plans: Sown = vec![[(NONE, 0.0); FIELDS_KEPT]; minds.len()];
+        for n in &order {
+            let (v, y) = (&minds[*n], &yields[*n]);
+            let field = ha(v);
+            if field <= 0.0 { continue; }
+            let mut best: Vec<(f64, usize)> = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && left[*c] > 0.0 && y[*c] > 0.0).map(|c| (left[c] * maths::pow(y[c] / usual[c], 2.0), c)).collect();
+            best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            best.truncate(FIELDS_KEPT);
+            let all: f64 = best.iter().map(|b| b.0).sum();
+            for (slot, (part, c)) in plans[*n].iter_mut().zip(best) {
+                // No more than is still wanted of it.
+                let share = (part / all * full).min(left[c] * usual[c] / (field * y[c]));
+                *slot = (c as u16, share as f32);
+                left[c] = (left[c] - share * field * y[c] / usual[c]).max(0.0);
+            }
+        }
+        (plans, left)
+    };
+    // How large a part that has to be is found by trying: each crop goes to the ground where it bears
+    // best, so no mean over all fields says beforehand how many hectares it takes. If all that may be sown
+    // is sown and does not bear enough, each crop has so much less. What finds no ground that suits it is
+    // short by itself, and nobody sows less wheat because there is no rice.
+    let most = may / ploughed.max(1e-9);
+    let whole: f64 = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH).map(|c| to_sow[c]).sum();
+    let grows = |left: &[f64]| 1.0 - (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH).map(|c| left[c]).sum::<f64>() / whole.max(1e-9);
+    let (all_sown, left) = share_out(most, 1.0);
+    let part_of_it = grows(&left).clamp(0.01, 1.0);
+    let sown: f64 = minds.iter().zip(&all_sown).map(|(v, plan)| plan.iter().map(|p| p.1 as f64).sum::<f64>() * ha(v)).sum();
+    let less = if sown > NEARLY_ALL * may { part_of_it } else { 1.0 };
+    let (mut lo, mut full) = (0.0, most);
+    if less >= 1.0 {
+        for _ in 0..8 {
+            let middle = 0.5 * (lo + full);
+            if grows(&share_out(middle, 1.0).1) >= NEARLY_ALL * part_of_it { full = middle } else { lo = middle }
         }
     }
+    let plans = share_out(full, less).0;
+    for (v, plan) in minds.iter_mut().zip(plans) { v.plan = plan; }
     // Herds that nobody thought of, on the farms with grass for them.
     let gives = |herd: &HerdLay| -> Vec<(usize, f64)> {
         let grown = herd.young as f64 * live;
@@ -647,6 +675,9 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     }
     (taken, usual.iter().enumerate().filter(|u| *u.1 > 0.0).map(|(c, t)| (lay.crops[c].id, t / (1.0 - lay.crops[c].seed as f64))).collect())
 }
+/// As much of all that is wanted from the plough is as good as all of it: the last hundredth of a rare
+/// crop finds no field that suits it.
+const NEARLY_ALL: f64 = 0.97;
 /// Rounds in which the farms of a country come to what is wanted of them.
 const FITTED: usize = 12;
 /// One farmer in so many keeps a kind of beast that no other thought of.
@@ -900,8 +931,13 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     }
     // Somebody has bought what is in the larders, as it is or ground.
     let mut taken = Load::default();
+    // Of what others send to this town the larders were filled out of their barns.
+    let ours = |good: GoodId| year.map_or(1.0, |y| {
+        let of = |list: &[(GoodId, f64)]| list.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
+        (of(&y.makes) / of(&y.uses).max(1e-9)).min(1.0)
+    });
     for (good, each) in year.into_iter().flat_map(|y| &y.larder) {
-        let much = each * people as f64;
+        let much = each * people as f64 * ours(*good);
         if lay.good(*good).is_some() {
             taken.add(*good, much as f32);
             continue;
