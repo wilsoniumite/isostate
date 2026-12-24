@@ -707,14 +707,15 @@ impl Town {
         out
     }
 
-    /// Which share of what is spent here goes to which want, and what a living costs by it.
+    /// Which share of what is spent here goes to which want, and what a living costs by it. What people
+    /// would buy and cannot have is not spent.
     fn parts_of_the_purse(&mut self, ctx: &Ctx, groups: &[Group]) {
         let spent: Vec<f64> = self
             .shelf
             .aisles
             .iter()
             .enumerate()
-            .map(|(w, a)| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() * a.more)
+            .map(|(w, a)| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() * a.more * if Some(w) == ctx.kit.room { 1.0 } else { a.units.min(1.0) })
             .collect();
         let all: f64 = spent.iter().sum();
         if all > 0.0 {
