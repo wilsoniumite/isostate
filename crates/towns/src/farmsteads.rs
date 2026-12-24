@@ -126,6 +126,7 @@ fn on_tract(look: &Look, town: TownId, tract: TractId, id: BuildId, b: &Build, c
         hours: hours as f32,
         keep: keep as f32,
         buys,
+        warm: warm(b.leaks_warmth, b.weighs_t_m2) as f32,
         colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
         years: years as f32,
         of_earth: of_earth || of_turf,
@@ -161,7 +162,7 @@ pub(crate) fn farm_homes(me: &Towns, land: &Land, all: &facts::Catalogue) -> Tab
 /// How many houses each tract of a town lacks: as many families live from its fields as fall to it of
 /// all who hold ground there, and so many houses stand on it. Below nought: more than it needs.
 fn lacks(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<(f64, TractId)> {
-    let homes: f64 = today.groups_of(id).filter(|g| look.board.holds(*g).is_some_and(|h| h.ha > 0.0) && look.board.groups[*g].lives_on == board::LivesOn::Land).map(|g| couples(&look.board.groups[g])).sum();
+    let homes: f64 = today.groups_of(id).filter(|g| look.board.holds(*g).is_some_and(|h| h.ha > 0.0) && look.board.groups[*g].lives_on == board::LivesOn::Land).map(|g| look.board.groups[g].hearths as f64).sum();
     let ha = |t: TractId| look.board.tracts.get(t).map_or(0.0, |l| l.own as f64) * look.land.tracts[t].farmed_m2() as f64 / 10_000.0;
     let tracts: Vec<(f64, TractId)> = me.towns[id].tracts.iter().filter(|t| look.land.tracts[**t].into.is_empty()).map(|t| (ha(*t), *t)).collect();
     let all: f64 = tracts.iter().map(|t| t.0).sum();
@@ -171,10 +172,6 @@ fn lacks(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<(f64, TractI
         .map(|(ha, t)| (homes * ha / all.max(1e-9) - stand(look.facts, &look.land.tracts[t]).houses as f64, t))
         .collect()
 }
-
-/// Homes of a group, about: a couple to most of them.
-pub(crate) fn couples(g: &board::GroupLine) -> f64 { (g.women + g.men) as f64 / GROWN_IN_A_HOME }
-const GROWN_IN_A_HOME: f64 = 1.8;
 
 /// Where one more house is lacking most in a town, and what those who hold the ground could put up there by
 /// themselves.
@@ -294,7 +291,7 @@ pub(crate) fn first_farms(me: &mut Towns, look: &Look, today: &Today, tray: &mut
     for (n, two) in kinds.into_iter().enumerate() {
         let (id, Some(two)) = (TownId::new(n), two) else { continue };
         // Those who live from a farm; whoever hires himself out has his cottage in the village.
-        let homes: f64 = today.groups_of(id).map(|g| &look.board.groups[g]).filter(|g| g.lives_on == board::LivesOn::Land && g.trade.is_none()).map(couples).sum();
+        let homes: f64 = today.groups_of(id).map(|g| &look.board.groups[g]).filter(|g| g.lives_on == board::LivesOn::Land && g.trade.is_none()).map(|g| g.hearths as f64).sum();
         let own = |t: &TractId| look.board.tracts.get(*t).map_or(0.0, |l| l.own as f64) * look.land.tracts[*t].farmed_m2() as f64;
         let tracts = &me.towns[id].tracts;
         let weights: Vec<f64> = tracts.iter().map(own).collect();

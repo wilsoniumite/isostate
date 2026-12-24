@@ -12,7 +12,6 @@
 //! stands empty, and `towns` writes the row anew.
 
 use crate::Towns;
-use crate::farmsteads::couples;
 use crate::given::*;
 use crate::homes;
 use crate::memory::*;
@@ -47,7 +46,7 @@ impl Dwellers {
     /// One row of houses of the first day, if it belongs to those who live in it.
     pub fn has_his_own(&mut self, look: &Look, today: &Today, town: TownId, f: &Houses, luck: Chance) -> Option<Houses> {
         let (share, who) = self.of.entry(town).or_insert_with(|| {
-            let all: Vec<(GroupId, f64, f64)> = today.groups_of(town).map(|g| { let l = &look.board.groups[g]; (g, couples(l), owns_first(look, l)) }).filter(|x| x.2 > 0.0).collect();
+            let all: Vec<(GroupId, f64, f64)> = today.groups_of(town).map(|g| { let l = &look.board.groups[g]; (g, l.hearths as f64, owns_first(look, l)) }).filter(|x| x.2 > 0.0).collect();
             let homes: f64 = all.iter().map(|x| x.1).sum();
             let own: f64 = all.iter().map(|x| x.1 * x.2).sum();
             (own / homes.max(1.0), all.into_iter().map(|x| (x.0, x.1 * x.2)).collect())

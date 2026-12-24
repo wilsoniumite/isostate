@@ -109,6 +109,8 @@ base::givens! { pub GIVENS:
     /// What a house of one's own is worth beyond the sum: nobody can put its people out in a bad year, nor tell
     /// them what to plant behind it. As a share of the rent.
     OWN_MASTER = 0.15, "share", Chosen, "a guess: rents were behind in one year of six or so, and whoever is put out loses about the rent of a year";
+    /// Years that a tenant can count on ground that he has let to him.
+    LEASE_LEFT = 6.0, "years", Chosen, "a guess: a sixth of the leases end in a year (LEASES_END in fields)";
     /// Of the homes that would be better off with a house of their own, those that come to it within a year.
     BUILDS_A_YEAR = 0.25, "share", Chosen, "a guess: it takes some years to have the coin, the weeks and the mind for it together";
     /// Warmer than this in the mean of a month nobody dies of sleeping in the open.

@@ -593,6 +593,9 @@ pub struct GroupLine {
     pub rooms: f32,
     pub farm_rooms: f32,
     pub own_rooms: f32,
+    /// Hearths: households that live and eat together. A couple keeps one, with its children, its old and
+    /// whoever is not married yet.
+    pub hearths: f32,
     /// Those of its people who have no roof over them, and since when some of them have had none.
     pub roofless: u32,
     pub roofless_since: Option<Day>,
@@ -626,7 +629,9 @@ pub struct CabinLine {
     pub keep: f32,
     /// What of it is made in a shop. Whoever cannot buy it does without.
     pub buys: Vec<(GoodId, f32)>,
-    /// Pounds a year that a room of it costs to warm beyond the usual room of the town.
+    /// Pounds a year that it costs to keep a room of it warm in winter and bearable in summer, and what that
+    /// is more than in a cottage.
+    pub warm: f32,
     pub colder: f32,
     /// Years that it stands if it is kept up.
     pub years: f32,
