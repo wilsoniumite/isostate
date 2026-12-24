@@ -143,18 +143,19 @@ fn fill(list: &mut [One]) -> Filled {
 
 /// Which part of a want each of some goods gives, where all of them can be had: by its pull and the
 /// most that can come of it.
-pub(crate) fn parts(goods: &[(f64, f64)]) -> Vec<f64> {
-    let mut parts = vec![0.0; goods.len()];
-    let mut order: Vec<usize> = (0..goods.len()).filter(|n| goods[*n].0 > 0.0).collect();
-    let strong = |n: usize| goods[n].0 / goods[n].1.max(1e-9);
-    order.sort_by(|a, b| strong(*b).total_cmp(&strong(*a)).then(a.cmp(b)));
+pub(crate) fn parts(goods: &[(f64, f64)], order: &mut Vec<(f64, usize)>, parts: &mut Vec<f64>) {
+    parts.clear();
+    parts.resize(goods.len(), 0.0);
+    order.clear();
+    order.extend(goods.iter().enumerate().filter(|g| g.1.0 > 0.0).map(|(n, g)| (g.0 / g.1.max(1e-9), n)));
+    order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut left = 1.0f64;
-    for (at, &n) in order.iter().enumerate() {
-        let pool: f64 = order[at..].iter().map(|m| goods[*m].0).sum();
+    for (at, &(_, n)) in order.iter().enumerate() {
+        if left <= 0.0 { break; }
+        let pool: f64 = order[at..].iter().map(|m| goods[m.1].0).sum();
         parts[n] = (left * goods[n].0 / pool.max(f64::MIN_POSITIVE)).min(goods[n].1);
         left = (left - parts[n]).max(0.0);
     }
-    parts
 }
 
 /// What comes off the fields is there at the harvest, and whoever wants it later has to have kept it. For
@@ -193,6 +194,20 @@ pub(crate) fn over_the_year(keeps: &[f64; 12], swaps: f64) -> (f64, f64) {
     let pulls: f64 = keeps.iter().map(|k| maths::pow(*k, -swaps)).sum();
     let costs: f64 = keeps.iter().map(|k| maths::pow(*k, 1.0 - swaps)).sum();
     (pulls / 12.0, costs / pulls)
+}
+
+/// The same for a good and the want for which it is bought, worked out once for all who ask: how many of it
+/// were laid in for one that is left, month by month, how strongly it pulls then, and over the whole year.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Wanes { pub takes: [f64; 12], pub pulls: [f64; 12], pub year: f64 }
+
+/// For every good of a home on a town's shelf.
+pub(crate) fn wanes(kit: &Kit, shelf: &Shelf, keeps: &[Keeps]) -> Vec<Option<Wanes>> {
+    let one = |(h, k): (usize, &Keeps)| {
+        let (takes, swaps) = ((*k)?, kit.wants[shelf.main(kit, h)?.0].swaps);
+        Some(Wanes { takes, pulls: takes.map(|k| maths::pow(k, -swaps)), year: over_the_year(&takes, swaps).0 })
+    };
+    keeps.iter().enumerate().map(one).collect()
 }
 
 /// Everything that serves one want.
