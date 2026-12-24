@@ -55,14 +55,14 @@ kilometre in 1750.
 
 | Whole region of planet 7, towns and posts | first day | after 1 year | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
-| before | 22, 4 | 25, 4 | 28, 4 | 34, 3 | 37, 3 | 39, 3 |
-| now | 20, 4 | 20, 4 | 20, 4 | 21, 3 | 21, 3 | 21, 3 |
+| before | 22, 4 | 26, 4 | 29, 3 | 35, 3 | 39, 3 | 41, 3 |
+| now | 20, 4 | 20, 4 | 20, 4 | 21, 4 | 21, 4 | 21, 4 |
 
-In the small region (120 by 160 km) five towns stay five, with a post on new land, for twenty years, where they were twelve.
-Nothing in the code says how many. What holds the number: from the second year on the sum says of some twenty villages of
-the whole region that a market would pay there, nearly all of them on new land. In about half of those too few
-live who do not farm, and in most of the others nobody of their town has the coin for a hall. In the old country it says so of none,
-because carting no longer grows dearer by the sum when wages fall.
+In the small region (120 by 160 km) five towns stay five, with one post more, for twenty years, where they were twelve.
+Nothing in the code says how many. What holds the number: after five years the sum says of 26 villages of the whole region
+that a market would pay there; the 12 that `iso-run towns` lists have hardly anybody in them and lie 60 km from any. In 11 of them too few live who do not farm, and
+in 7 nobody of their town has the coin for a hall. Nobody has looked at what keeps the other 8 from beginning, and
+only one run of luck was counted for so long.
 
 **What is bought once a year.** People go to a larger town for a clock, a coat or a plough, if that saves them more
 in a year than the journey costs (`people/journeys.rs`). Those who spend much go first.

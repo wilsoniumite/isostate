@@ -198,14 +198,18 @@ What each mender said of their own work, before anything had been run. Check in 
   (c) Those who go to a larger town for what is bought seldom are up to nine homes in ten in some years, since after the first year
   many towns lack pottery, lamps, bottles or cloth altogether; which town they go to changes from year to year with
   what is on its stalls, and not always with its size. Their hours on the way are in their sum and are not taken off their day.
-  (d) A works that lacks hands is rare while a third of all hands are idle. Cottages were seen only for works that were set
-  down by hand (58 for a weaving shed with 356 of 412 posts empty). (e) Of rows given up half built 3 of 130 were
+  (d) Cottages for a works are rare. Left alone the small region had no works that asked for them in five years. With 106 weaving
+  sheds set down by hand in the country in four trials 11 works asked, and one had a row ordered: 58 houses for 731 pounds, for
+  422 empty posts of 471 with the nearest rooms 23.7 km away. That row was never seen finished, and nobody has looked at why others that
+  lay as far out were refused, among them one of 370 empty posts at 21 km. (e) Of rows given up half built 3 of 130 were
   taken on in four years: with a third of all rooms empty the rest is not worth its cost. (f) People who come along
   with their land keep their kin on the list of the old town. (g) When a merchant follows his customers his stock follows by cart
   within a week or two; until then the stalls are empty and people live from their larders.
-  (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
-  only a town without any takes the old ones over. (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
-  coin with them.
+  (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
+  coin with them. (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
+  only a town without any takes the old ones over. (j) People who move into a post bring nothing to eat: at Winterham
+  up to 81 of 5,500 were hungry in its first year, 72 of them such newcomers. (k) A hall may stand unfinished for years, for want of timber or
+  because the rest is not worth its cost. The market goes on beside it.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
