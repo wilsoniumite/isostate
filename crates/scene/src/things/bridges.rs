@@ -229,7 +229,7 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
         }
     }
     let piece = b.pieces.row(Piece { what: boat, turn: 0 });
-    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, of });
+    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), of });
 }
 
 // ---------------------------------------------------------------- beside

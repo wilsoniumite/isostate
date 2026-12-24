@@ -2,7 +2,8 @@
 //! and drought. Everything keeps its place.
 
 use crate::fields::On;
-use crate::fields::crops;
+use crate::fields::crops::{self, Year, is_today};
+use crate::fields::work::{self, Work};
 use crate::ground::lay::{Cloth, Laid};
 use crate::ground::sky::blend;
 use crate::inner::Made;
@@ -12,11 +13,15 @@ use base::*;
 use kit::Piece;
 use land::Tract;
 use record::Sight;
+use std::collections::BTreeMap;
 
 /// What a patch wears in a month. Two that are alike have the same mark.
 pub(crate) struct Clothes {
     inks: Vec<GroundInk>,
+    /// How high each of them stands over the ground, as drawn.
+    highs: Vec<f32>,
     pieces: Vec<Piece>,
+    work: Work,
     seasonal: Vec<bool>,
     roaming: Vec<bool>,
     weather: Weather,
@@ -25,12 +30,6 @@ pub(crate) struct Clothes {
 
 /// Adds something to a mark.
 pub(crate) fn stir(mark: u64, with: u64) -> u64 { Key(mark).and(with).0 }
-
-/// Is the season to be drawn the one of the day itself, and not one held still?
-fn is_today(sight: &Sight, when: When) -> bool {
-    let off = (sight.day.of_year() as f32 / 365.0 - when.season).abs();
-    off.min(1.0 - off) < 0.04
-}
 
 /// Snow on a tract, 0 to 1. The land's own figure on its own day; in a season held still
 /// what a usual year has then.
@@ -52,13 +51,29 @@ fn drought(t: &Tract, when: When) -> f32 {
 /// In steps, so that a patch is not dressed anew for a snowflake.
 fn stepped(x: f32) -> f32 { (x * 24.0).round() / 24.0 }
 
-fn ink_of(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
+/// The land is drawn taller than life and people larger, and corn has to reach up to their chests.
+/// This is what is left to do where the hills are drawn as they usually are.
+const CORN_TALLER: f32 = crate::LARGER / 1.6;
+
+/// The fields of the tracts of a patch on a day.
+type Years<'a> = BTreeMap<TractId, Option<Year<'a>>>;
+
+fn ink_of(sight: &Sight, cloth: &Cloth, when: When, years: &Years) -> crops::Field {
+    let of = |t: TractId| years.get(&t).and_then(|y| y.as_ref());
+    let ink = match *cloth {
+        Cloth::Plough { tract, place, within } => return of(tract).map_or(crops::Field { ink: GroundInk::Fallow, high: 0.0 }, |y| y.ploughland(place, within as f64 / 255.0)),
+        Cloth::Meadow { tract, place, within } => return of(tract).map_or(crops::Field { ink: GroundInk::Meadow, high: 0.0 }, |y| y.grass(place, within as f64 / 255.0)),
+        _ => plain(sight, cloth, when),
+    };
+    crops::Field { ink, high: 0.0 }
+}
+
+fn plain(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
     // Water follows the air by some weeks.
     let warmth = |t: TractId| sight.land.tracts.get(t).map_or(10.0, |t| by_month(&t.warmth_c, when.season * 12.0 - 0.6));
     match *cloth {
         Cloth::Plain(ink) => ink,
-        Cloth::Plough { tract, place } => crops::plough(sight, tract, place as f64 / 65535.0, when).ink,
-        Cloth::Meadow { tract } => crops::meadow(sight, tract, when).ink,
+        Cloth::Plough { .. } | Cloth::Meadow { .. } => GroundInk::Meadow,
         Cloth::River { reach, tract } => match sight.land.reaches.get(reach) {
             Some(r) if frozen(warmth(tract), r.wide_m, false) => GroundInk::Ice,
             Some(r) if dry(r, when.season * 12.0) => GroundInk::Sand,
@@ -72,8 +87,6 @@ fn ink_of(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
 fn is_out(sight: &Sight, on: On, when: When) -> bool {
     match on {
         On::Always => true,
-        On::Reaped { tract, place, months } => crops::plough(sight, tract, place, when).reaped.is_some_and(|r| r < months),
-        On::Mown { tract } => crops::meadow(sight, tract, when).reaped.is_some_and(|r| r < 0.7),
         On::Out { tract } => sight.land.tracts.get(tract).is_some_and(|t| snow(sight, tract, t, when) < 0.4),
         On::Blooms { tract, month } => sight.land.tracts.get(tract).is_some_and(|t| {
             let now = when.season * 12.0 + if crops::is_south(t) { 6.0 } else { 0.0 };
@@ -120,17 +133,30 @@ fn weather(laid: &Laid, sight: &Sight, when: When) -> Weather {
 }
 
 pub(crate) fn clothes(laid: &Laid, sight: &Sight, when: When) -> Clothes {
-    let inks: Vec<GroundInk> = laid.cloths.iter().map(|c| ink_of(sight, c, when)).collect();
+    let mut years: Years = BTreeMap::new();
+    for t in laid.cloths.iter().filter_map(|c| match c { Cloth::Plough { tract, .. } | Cloth::Meadow { tract, .. } => Some(*tract), _ => None }).chain(laid.acres.iter().map(|a| a.tract)) {
+        years.entry(t).or_insert_with(|| Year::of(sight, t, when, laid.order.get(&t)).map(|y| y.won(laid.newest.get(&t).copied())));
+    }
+    let fields: Vec<crops::Field> = laid.cloths.iter().map(|c| ink_of(sight, c, when, &years)).collect();
+    // Short blades lie under the snow, and only what is tall looks out.
+    let mut white: BTreeMap<TractId, bool> = BTreeMap::new();
+    let mut under_snow = |c: &Cloth| match c {
+        Cloth::Plough { tract, .. } | Cloth::Meadow { tract, .. } => *white.entry(*tract).or_insert_with(|| sight.land.tracts.get(*tract).is_some_and(|t| snow(sight, *tract, t, when) > 0.3)),
+        _ => false,
+    };
+    let (inks, highs): (Vec<GroundInk>, Vec<f32>) = fields.into_iter().zip(&laid.cloths).map(|(f, c)| (f.ink, if f.high < 0.45 && under_snow(c) { 0.0 } else { f.high * CORN_TALLER })).unzip();
     let pieces: Vec<Piece> = laid.pieces.iter().map(|c| c.on(sight, when)).collect();
     let seasonal = all_out(sight, laid.seasonal.iter().map(|s| s.on), when);
     let roaming = all_out(sight, laid.roaming.iter().map(|r| r.1), when);
     let weather = weather(laid, sight, when);
-    let mut mark = 0x5ce2e;
-    for i in &inks { mark = stir(mark, *i as u64); }
+    let snows = |id: TractId| sight.land.tracts.get(id).map_or(0.0, |t| snow(sight, id, t, when));
+    let work = work::hands(laid, sight, when, &years, &snows);
+    let mut mark = stir(0x5ce2e, work.mark());
+    for (i, h) in inks.iter().zip(&highs) { mark = stir(mark, *i as u64 | (h.to_bits() as u64) << 8); }
     for (p, c) in pieces.iter().zip(&laid.pieces) { mark = stir(mark, state_of(p, c)); }
     for s in seasonal.iter().chain(&roaming) { mark = stir(mark, *s as u64); }
     for w in weather.snow.iter().chain(&weather.dry) { mark = stir(mark, w.to_bits() as u64); }
-    Clothes { inks, pieces, seasonal, roaming, weather, mark }
+    Clothes { inks, highs, pieces, work, seasonal, roaming, weather, mark }
 }
 
 /// The part of a piece that a month can change.
@@ -151,19 +177,23 @@ fn mesh(of: &GroundMesh, cloth: &[u32], inks: &[GroundInk]) -> GroundMesh {
 /// goes with it.
 pub(crate) fn dress(laid: &Laid, c: Clothes) -> Made {
     let p = &laid.patch;
-    let placed = p.placed.iter().copied().chain(laid.seasonal.iter().zip(&c.seasonal).filter(|s| *s.1).map(|s| s.0.placed)).collect();
-    let movers = p.movers.iter().cloned().chain(laid.roaming.iter().zip(&c.roaming).filter(|r| *r.1).map(|r| r.0.0.clone())).collect();
+    let placed = p.placed.iter().copied().chain(laid.seasonal.iter().zip(&c.seasonal).filter(|s| *s.1).map(|s| s.0.placed)).chain(c.work.placed).collect();
+    let movers = p.movers.iter().cloned().chain(laid.roaming.iter().zip(&c.roaming).filter(|r| *r.1).map(|r| r.0.0.clone())).chain(c.work.movers).collect();
+    let mut ground = mesh(&p.ground, &laid.ground_cloth, &c.inks);
+    for ((at, cloth), lift) in ground.points.iter_mut().zip(&laid.ground_cloth).zip(&laid.lifts) { if *lift > 0 { at[1] += c.highs[*cloth as usize]; } }
+    let mut pieces = c.pieces;
+    pieces.extend(c.work.pieces);
     let patch = Patch {
         key: p.key,
         from: p.from,
-        ground: mesh(&p.ground, &laid.ground_cloth, &c.inks),
+        ground,
         water: mesh(&p.water, &laid.water_cloth, &c.inks),
         placed,
         movers,
-        smoke: p.smoke.clone(),
+        smoke: p.smoke.iter().copied().chain(c.work.smoke).collect(),
         wide_m: p.wide_m,
         tall_m: p.tall_m,
         weather: c.weather,
     };
-    Made { patch, pieces: c.pieces }
+    Made { patch, pieces }
 }

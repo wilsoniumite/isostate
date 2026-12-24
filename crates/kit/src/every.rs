@@ -194,6 +194,7 @@ fn vehicles() -> Vec<Piece> {
         (Truck, 190, Load::Animals), (Truck, 192, Load::Timber), (Truck, 196, Load::Liquid), (Truck, 199, Load::Containers), (Carriage, 185, Load::Empty), (Carriage, 199, Load::Empty),
         (Rowboat, 176, Load::Empty), (Barge, 182, Load::Coal), (Barge, 198, Load::Ore), (Smack, 180, Load::Empty), (Sailer, 180, Load::Empty), (Steamer, 188, Load::Timber),
         (MotorShip, 195, Load::Crates), (MotorShip, 197, Load::Liquid), (ContainerShip, 199, Load::Containers), (Ferry, 198, Load::Cars), (Plough, 178, Load::Empty), (Reaper, 187, Load::Empty),
+        (OxPlough, 176, Load::Empty), (Drill, 184, Load::Empty), (HarvestWagon, 178, Load::Sacks), (HarvestWagon, 178, Load::Empty), (Thresher, 186, Load::Empty), (Sprayer, 197, Load::Empty),
         (Tractor, 192, Load::Empty), (Tractor, 197, Load::Empty), (Tractor, 204, Load::Empty), (Combine, 197, Load::Empty), (Combine, 204, Load::Empty),
         (Aeroplane, 192, Load::Empty), (Aeroplane, 194, Load::Empty), (Aeroplane, 200, Load::Empty), (Car, 193, Load::Empty), (Lorry, 193, Load::Coal), (Lorry, 198, Load::Liquid),
         (SteamEngine, 183, Load::Empty), (SteamEngine, 188, Load::Empty), (SteamEngine, 193, Load::Empty), (DieselEngine, 196, Load::Empty), (DieselEngine, 200, Load::Empty),
@@ -229,7 +230,7 @@ fn people() -> Vec<Piece> {
     let mut all = Vec::new();
     use PersonState::*;
     for dress in 0..4 {
-        for (n, state) in [Walking, Walking, Carrying, Carrying, Carrying, Carrying, Working, Digging, Barrow, Reaping, Reaping, Selling, Playing, Playing, Waiting, Waiting].into_iter().enumerate() {
+        for (n, state) in [Walking, Walking, Carrying, Carrying, Carrying, Carrying, Working, Digging, Barrow, Reaping, Reaping, Selling, Playing, Playing, Waiting, Waiting, Sowing, Hoeing, Flailing, Herding, Felling].into_iter().enumerate() {
             all.push(piece(PieceWhat::Person { dress, state }, ((n * 3 + usize::from(dress)) % 8) as u8));
         }
     }

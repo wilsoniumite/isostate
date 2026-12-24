@@ -82,7 +82,16 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --out FILE        (default view.png)
   --sound           writes beside the picture what is heard there, twenty seconds of it as a
                     wav file, and prints of how much of each thing it is mixed
+  --as-if YEAR,HELPER,...
+                    the same land in another year, as if its farms had these helpers of the facts:
+                    1890,self_binder,threshing_steam. For looking at machines that no game has come
+                    to yet. Nothing else about the land is as it would be then
+  --fields          prints what the farms say of the land there today: each crop, how far it is, who
+                    was at work on it, and what lies in the yards
   --pace            tells how long one picture of the view takes once everything is there
+  --through DAYS,STEP
+                    the same pictures again every STEP days, for so many DAYS: a valley through its
+                    year. Each has its day in its name. For pictures of the land only
   --cameras FILE    many pictures of one game: a line for each, its name and then the words
                     above from --at to --pace. --out is then a folder
 ",
@@ -93,7 +102,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, as_if: Option<String>, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -135,6 +144,8 @@ impl Camera {
             text: args.number("text", 1.0)?,
             check: args.flag("check"),
             pace: args.flag("pace"),
+            fields: args.flag("fields"),
+            as_if: args.text("as-if")?,
             sound: args.flag("sound"),
             cut: Self::cut_open(args)?,
         })
@@ -152,6 +163,12 @@ fn run(args: &mut Args) -> Result<(), String> {
     let size = args.numbers("size")?.unwrap_or(vec![1600.0, 900.0]);
     let [wide, high] = size[..] else { return Err("--size wants WIDE,HIGH".to_string()) };
     let out = args.text("out")?;
+    let through = args.numbers("through")?;
+    let (days, step) = match through.as_deref() {
+        None => (0, 1),
+        Some([days, step]) if *step >= 1.0 => (*days as i32, *step as i32),
+        Some(_) => return Err("--through wants DAYS,STEP".to_string()),
+    };
     let mut cameras = match args.text("cameras")? {
         None => vec![Camera::from(String::new(), args)?],
         Some(file) => cameras(Path::new(&file))?,
@@ -160,7 +177,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (asked, site, luck) = (args.text("town")?, args.text("site")?, args.number("town-luck", 1)?);
     let a_town = asked.map(|t| a_town::Asked::from(&t, site, luck)).transpose()?;
     let size = [wide as u32, high as u32];
-    let many = cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\')) || cameras.iter().any(|c| c.script.is_some());
+    let many = days > 0 || cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\')) || cameras.iter().any(|c| c.script.is_some());
     let file_of = |name: &str| match (&out, many) {
         (Some(folder), true) if !name.is_empty() => PathBuf::from(folder).join(format!("{name}.png")),
         (Some(folder), true) => PathBuf::from(folder).join("view.png"),
@@ -203,8 +220,14 @@ fn run(args: &mut Args) -> Result<(), String> {
     // The screens take the game over for good, so theirs come last.
     let (of_pages, of_the_land): (Vec<&Camera>, Vec<&Camera>) = cameras.iter().partition(|c| c.is_of_pages());
     let mut stage = Stage::usual();
-    for camera in of_the_land {
-        let file = file_of(&camera.name);
+    let first = sight.day;
+    for (n, camera) in (0..=days / step).flat_map(|n| of_the_land.iter().map(move |c| (n, *c))) {
+        let day = first + n * step;
+        if sight.day < day {
+            // Forward, or on through a year that has been lived already.
+            sight = bring_to(&player, Some(day), &edits)?;
+        }
+        let file = if days == 0 { file_of(&camera.name) } else { file_of(&format!("{}-{}", if camera.name.is_empty() { "view" } else { &camera.name }, written(sight.day))) };
         save(&file, &photograph(&mut painter, &mut stage, &player.record(), &sight, camera, size)?)?;
         if camera.sound { super::sounds::at_a_view(&stage.heard(&sight, &eye_of(&sight, camera, size)?), &sight.facts, &file.with_extension("wav"))?; }
     }
@@ -315,9 +338,21 @@ pub(crate) fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Op
 fn eye_of(sight: &Sight, camera: &Camera, size: [u32; 2]) -> Result<Eye, String> { walk::eye_at(sight, camera.at.as_deref(), camera.far, camera.turn, camera.tip, size) }
 
 pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Record, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
+    let changed = camera.as_if.as_deref().map(|to| as_if(sight, to)).transpose()?;
+    let sight = changed.as_ref().unwrap_or(sight);
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: camera.hour };
 
+    if camera.fields {
+        let at = Spot::from_m(eye.at[0], eye.at[1]);
+        if let Some(t) = sight.land.tract_at(at) {
+            let l = &sight.board.tracts[t];
+            let a = &sight.board.afield[t];
+            eprintln!("{} tract {} held {:?} hands {} herds {:?}", written(sight.day), t.0, sight.land.tracts[t].held.iter().map(|h| (h.what, h.m2 / 10_000)).collect::<Vec<_>>(), l.hands, l.herds.iter().map(|h| (sight.facts.herds[h.0].name.clone(), h.1)).collect::<Vec<_>>());
+            for s in &a.crops { eprintln!("   {} {:?} ha {:.1} stands {:.2} done {:.2} season {:.2} sow {} reap {} work {:?}", sight.facts.crops[s.crop].name, s.growth, s.ha, s.stands, s.done, s.season, s.sow, s.reap, s.work); }
+            eprintln!("   felled {:.2} cleared {:.2} yard {:?}", a.felled, a.cleared, l.market.map(|m| &sight.board.yards[m]));
+        }
+    }
     painter.quality(draw::Quality { narrow_focus: camera.focus, ..fine() });
     let begun = now();
     stage.hills(camera.hills);
@@ -325,6 +360,16 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
     // Nobody is waiting in front of a screen, so everything may be there first.
     stage.finish();
     let laid = begun.elapsed();
+
+    if camera.fields {
+        who_is_there(stage, &eye);
+        for (what, of) in [("felled", (|l| l.felled) as fn(&board::AfieldLine) -> f32), ("made into fields", |l| l.cleared)] {
+            if let Some((t, l)) = sight.board.afield.iter().max_by(|a, b| of(a.1).total_cmp(&of(b.1))).filter(|t| of(t.1) > 0.0) {
+                let (x, y) = sight.land.tracts[t].middle.km();
+                eprintln!("   most ground was {what} lately at {x:.2},{y:.2}: {:.2} ha in a month", of(l));
+            }
+        }
+    }
 
     let chosen: Vec<Chosen> = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<_, _>>()?;
     let metres_a_point = 2.0 * eye.far * f64::from((Eye::FIELD / 2.0).tan()) / f64::from(high.max(1));
@@ -363,6 +408,73 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
         eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
     }
     Ok(picture)
+}
+
+/// The land as it stands, in another year and with other things in the yards of its farms.
+fn as_if(sight: &Arc<Sight>, to: &str) -> Result<Arc<Sight>, String> {
+    let mut words = to.split(',');
+    let year: i32 = words.next().and_then(|y| y.trim().parse().ok()).ok_or("--as-if begins with a year")?;
+    let all = &sight.facts;
+    let mut board = (*sight.board).clone();
+    for name in words {
+        let n = all.helpers.iter().position(|h| h.name == name.trim()).ok_or_else(|| unknown("helper", name, all.helpers.iter().filter(|h| !h.does.is_empty()).map(|h| h.name.clone())))?;
+        let h = &all.helpers[n];
+        let minds: f64 = h.minding.iter().map(|m| m.hours).sum();
+        // The hours that hands have put in, done by such machines.
+        let turned = |w: &mut board::AtWork| {
+            if !h.does.contains(&w.kind) { return; }
+            w.teams = (w.hands / h.does_hours as f32).max(0.3);
+            w.hands = w.hands * (1.0 - h.share as f32) + w.teams * minds as f32;
+        };
+        for y in board.yards.rows_mut() {
+            for w in &h.does { y.with[*w as usize] = Some(n as u16); }
+            // One for every three farms or so.
+            y.owns.push((h.good, y.tilled_ha / 90.0));
+            for w in [&mut y.threshing, &mut y.beasts, &mut y.felling] { turned(w); }
+        }
+        for l in board.afield.rows_mut() { for w in l.crops.iter_mut().flat_map(|s| s.work.iter_mut().flatten()) { turned(w); } }
+    }
+    let day = Day::of(year, sight.day.month(), sight.day.date().day);
+    // The board has to be that day's, or the fields would be drawn as a usual year has them.
+    board.day = day;
+    Ok(Arc::new(Sight { day, board: Arc::new(board), ..(**sight).clone() }))
+}
+
+/// How many people, beasts and vehicles are drawn, and where the nearest of each kind of them is that
+/// has to do with the land: for whoever wants to go and look.
+fn who_is_there(stage: &Stage, eye: &Eye) {
+    use kit::PieceWhat;
+    let mut near: std::collections::BTreeMap<String, (usize, f64, [f64; 2])> = Default::default();
+    let mut see = |piece: u32, patch: &scene::Patch, at: [f32; 3], moves: bool| {
+        let name = match stage.pieces().get(piece as usize).map(|p| &p.what) {
+            Some(PieceWhat::Person { state, .. }) => format!("person {state:?}"),
+            Some(PieceWhat::Vehicle(v)) => format!("vehicle {:?}{}", v.what, if v.load == kit::Load::Empty { "" } else { ", loaded" }),
+            Some(PieceWhat::Animal { .. }) => "animal".to_string(),
+            Some(PieceWhat::Heap { ink: kit::Ink::DarkTimber, .. }) => "burning brush".to_string(),
+            Some(PieceWhat::Farm(kit::FarmPart::Rick)) => "rick".to_string(),
+            Some(PieceWhat::Field(f @ (kit::FieldPart::Stook | kit::FieldPart::HayCock | kit::FieldPart::Bale))) => format!("{f:?}"),
+            _ => return,
+        };
+        let at = [patch.from[0] + at[0] as f64, patch.from[1] - at[2] as f64];
+        let far = (at[0] - eye.at[0]).hypot(at[1] - eye.at[1]);
+        let n = near.entry(if moves { format!("{name}, on the move") } else { name }).or_insert((0, f64::MAX, at));
+        n.0 += 1;
+        if far < n.1 { (n.1, n.2) = (far, at); }
+    };
+    for p in stage.patches() {
+        for x in &p.placed { see(x.piece, p, x.at, false); }
+        // Where it is after the seconds that the picture is taken at.
+        for m in &p.movers {
+            let long: Vec<f64> = m.line.windows(2).map(|w| ((w[1][0] - w[0][0]) as f64).hypot((w[1][2] - w[0][2]) as f64)).collect();
+            let whole = long.iter().sum::<f64>().max(1.0);
+            let round = if m.back { whole * 2.0 } else { whole };
+            let on = (m.begins as f64 * whole + m.metres_a_second as f64 * 40.0).rem_euclid(round);
+            let mut left = if on > whole { round - on } else { on };
+            let k = long.iter().position(|l| { let here = left <= *l; if !here { left -= l; } here }).unwrap_or(0);
+            for piece in &m.pieces { see(*piece, p, m.line[k], true); }
+        }
+    }
+    for (name, (n, far, [x, y])) in near { eprintln!("   {n} x {name}, the nearest {far:.0} m off at {:.3},{:.3}", x / 1000.0, y / 1000.0); }
 }
 
 /// The same through the screens themselves, as a player would see it: with a page open, with

@@ -14,6 +14,7 @@ use super::yard::Yard;
 use super::{given, inks, people, seen};
 use crate::GroundInk;
 use crate::fields::plan::field_ha;
+use crate::fields::work::Stead;
 use crate::inner::Bench;
 use base::geo::Bounds;
 use base::*;
@@ -158,7 +159,6 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
         _ => if town.as_ref().is_some_and(|f| f.slates) { Ink::Slate } else if built < 1800 && own.why("thatched").happens(0.4) { Ink::Thatch } else { Ink::RedTile },
     };
     let hands = seen::steps(line.hands as f64);
-    let machines = seen::share(line.machines);
     let empty = hands < 0.3;
     let storeys = if matches!(style, Style::Farmhouse) { 2 } else { 1 };
     let house = House { style, decade: decade(built), wide: 0, deep: 0, storeys, wall, roof, joined: [false; 2], shop: false, state: if empty { State::Empty } else { State::InUse } };
@@ -189,11 +189,33 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     if b.detail == Detail::Far { return; }
     // Later ages put their own beside what stands.
     let beasts = line.herds.iter().map(|h| seen::steps(h.1 as f64)).sum::<f64>() / many as f64;
-    if tilled > 5.0 && machines < 0.55 && year < 1945 {
-        // Corn and hay in ricks, threshed and fed through the winter; some always stand.
-        let ricks = (tilled / many as f64 / 18.0).ceil().min(4.0) as usize;
-        for i in 0..ricks { stands(b, PieceWhat::Farm(FarmPart::Rick), yard.u1 - 8.0, yard.v0 + 8.0 + 11.5 * i as f64, f.angle + maths::PI, 5 + i as i64); }
+    // Corn and hay lie in ricks behind the barn, threshed and fed through the winter. How many stand
+    // there in this week, and who threshes, is `fields::work`'s to say.
+    let mut stead = Stead { tract: id, town: line.market, key, many, at, stacks: at, ricks: Vec::new(), floor: b.place(f.spot(2.0 * larger, (yard.v1 - 26.0) * larger), 0.05), beside: b.place(at, 0.05), turn: (front - QUARTER) as f32, cart: b.place(f.spot(-yard.u1 * 0.45, 3.0), 0.0), lane: None };
+    let mut stacks: Option<Oblong> = None;
+    if tilled + grazed > 5.0 && larger <= 1.0 {
+        let around = Around::of(here, &Bounds::of(&[at]).grown(150.0));
+        const EACH: [f64; 2] = [23.0, 14.5];
+        let rows = if farm_ha > 45.0 { 4 } else { 3 };
+        // And room beside them for the threshing machine and its engine.
+        const SET_M: f64 = 17.0;
+        let wide = [EACH[0] * 2.0 + 5.0, EACH[1] * rows as f64 + 3.0 + SET_M];
+        // On whichever side nothing is in the way.
+        let sides = [[yard.u1 + wide[0] / 2.0 + 1.0, 2.0], [yard.u0 - wide[0] / 2.0 - 1.0, 2.0], [0.0, yard.v1 + wide[1] / 2.0 + 1.0]];
+        if let Some([u, v]) = sides.into_iter().find(|[u, v]| around.is_free_ring(sight, &f.ring(Oblong::about(*u, *v, wide[0], wide[1])), &all_of)) {
+            let ring = Oblong::about(u, v, wide[0], wide[1]);
+            b.taken.push((f.ring(ring), GroundInk::Dirt));
+            stacks = Some(ring);
+            stead.stacks = f.spot(u, v);
+            stead.beside = b.place(f.spot(u, v + (wide[1] - SET_M) / 2.0), 0.05);
+            for i in 0..2 * rows {
+                let (column, row) = (i / rows, i % rows);
+                let spot = f.spot(u + (column as f64 - 0.5) * EACH[0], v - SET_M / 2.0 + (row as f64 - (rows - 1) as f64 / 2.0) * EACH[1]);
+                stead.ricks.push((b.place(spot, 0.0), f.angle as f32));
+            }
+        }
     }
+    if larger <= 1.0 { b.steads.push(stead); }
     // They stand outside the old yard, wherever no road or stream is in the way.
     let mut wanted: Vec<(FarmPart, [f64; 2], [f64; 2], f64)> = Vec::new();
     if (1885..1985).contains(&year) && farm_ha > 15.0 && !range { wanted.push((FarmPart::DutchBarn, [yard.u1 - 12.0, yard.v1 + 13.0], [48.0, 24.0], front)); }
@@ -207,7 +229,9 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     if !wanted.is_empty() {
         let around = Around::of(here, &Bounds::of(&[at]).grown(150.0));
         for (n, (part, [u, v], [w, d], faces)) in wanted.into_iter().enumerate() {
-            let ring = f.ring(Oblong::about(u, v, w, d));
+            let own = Oblong::about(u, v, w, d);
+            if stacks.is_some_and(|s| own.u0 < s.u1 && s.u0 < own.u1 && own.v0 < s.v1 && s.v0 < own.v1) { continue; }
+            let ring = f.ring(own);
             if !around.is_free_ring(sight, &ring, &all_of) { continue; }
             b.taken.push((ring, GroundInk::Yard));
             stands(b, PieceWhat::Farm(part), u, v, faces, 20 + n as i64);
@@ -219,17 +243,11 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     if year >= 2008 && tilled / many as f64 > 60.0 { stands(b, PieceWhat::Farm(FarmPart::Mast), yard.u1 - 5.0, yard.v1 - 5.0, front, 17); }
     if year >= 1955 && beasts > 30.0 { stands(b, PieceWhat::Farm(FarmPart::Silo { decade: decade(year - 8) }), yard.u0 + 8.0, yard.v1 - 8.0, front, 12); }
     if empty { return; }
-    // What stands in the yard: a cart, a plough, a tractor, or the engine that has come to thresh.
-    let whim = own.why("what stands in the yard").unit();
-    let machine = match year {
-        1915.. if machines > 0.45 => if year >= 1950 && tilled > grazed && whim < 0.3 { VehicleWhat::Combine } else { VehicleWhat::Tractor },
-        1850..1935 if tilled > 60.0 && whim < 0.25 => VehicleWhat::PortableEngine,
-        1865..1950 if tilled > 25.0 && whim < 0.5 => VehicleWhat::Reaper,
-        ..1940 if tilled > 5.0 && whim > 0.78 => VehicleWhat::Plough,
-        _ => VehicleWhat::Cart,
-    };
-    let vehicle = Vehicle { what: machine, decade: decade(year - own.why("how old the machine is").below(15) as i32), load: if machine == VehicleWhat::Cart && own.why("loaded").happens(0.5) { Load::Sacks } else { Load::Empty } };
-    stands(b, PieceWhat::Vehicle(vehicle), -yard.u1 * 0.45, 3.0, f.angle, 15);
+    // Near by a cart stands in the yard, or whatever machine the farm has: `fields::work` knows which.
+    if b.size > crate::fields::work::SEEN {
+        let cart = Vehicle { what: if year < 1935 { VehicleWhat::Cart } else { VehicleWhat::Tractor }, decade: decade(year - 5), load: Load::Empty };
+        stands(b, PieceWhat::Vehicle(cart), -yard.u1 * 0.45, 3.0, f.angle, 15);
+    }
     if b.detail != Detail::Near { return; }
     if year < 1930 { stands(b, PieceWhat::Farm(FarmPart::Privy), yard.u0 + 5.0, yard.v0 + 5.0, front, 16); }
     people::about(b, f.spot(4.0, 0.0), 1.0, 7.0, (hands / many as f64).round().clamp(1.0, 3.0) as usize, PersonState::Carrying, key, None, of);

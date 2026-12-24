@@ -58,6 +58,11 @@ pub(crate) fn size(v: &Vehicle) -> [f32; 3] {
         VehicleWhat::Ferry => [18.0, 90.0, 20.0],
         VehicleWhat::Plough => [1.6, 6.0, 1.7],
         VehicleWhat::Reaper => [3.4, 6.0, 1.9],
+        VehicleWhat::OxPlough => [2.4, 9.4, 1.8],
+        VehicleWhat::Drill => [2.3, 5.4, 1.8],
+        VehicleWhat::HarvestWagon => [2.9, 8.8, 3.6],
+        VehicleWhat::Thresher => [2.0, 9.0, 3.3],
+        VehicleWhat::Sprayer => [13.0, 5.2, 2.7],
         VehicleWhat::Tractor => if late { [2.5, 4.8, 3.0] } else { [1.9, 3.4, 2.0] },
         VehicleWhat::Combine => [6.0, 8.5, 3.9],
         VehicleWhat::Aeroplane => match v.decade {
