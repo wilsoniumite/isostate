@@ -22,12 +22,14 @@ use ui::{El, GraphLine, TextLook};
 #[derive(Default)]
 pub(crate) struct Lines(RefCell<Inner>);
 #[derive(Default)]
-struct Inner { there: Option<(u64, Option<Day>, Arc<Vec<Points>>)>, coming: Option<(u64, Option<Day>, Later<Vec<Points>>)> }
+struct Inner { there: Option<(u64, Upto, Arc<Vec<Points>>)>, coming: Option<(u64, Upto, Later<Vec<Points>>)> }
+/// How far the record went out of which they were made, and the last month in it that was lived again.
+type Upto = [Option<Day>; 2];
 
 impl Lines {
     pub fn waits(&self) -> bool { self.0.borrow().coming.is_some() }
     fn get(&self, c: &Ctx, area: &Arc<Area>) -> Option<Arc<Vec<Points>>> {
-        let last = c.record.last();
+        let last = [c.record.last(), c.record.last_again()];
         let mut inner = self.0.borrow_mut();
         if let Some((number, to, later)) = &inner.coming {
             let (number, to) = (*number, *to);
@@ -39,8 +41,8 @@ impl Lines {
         }
         let fresh = inner.there.as_ref().is_some_and(|t| t.0 == area.number && t.1 == last);
         if !fresh && inner.coming.is_none() {
-            let (area, sight, record) = (area.clone(), c.sight.clone(), Arc::new(c.record.clone()));
-            inner.coming = Some((area.number, last, Later::start(move || area.lines(&sight, &record))));
+            let (area, present, record) = (area.clone(), c.present(), Arc::new(c.record.clone()));
+            inner.coming = Some((area.number, last, Later::start(move || area.lines(&present, &record))));
         }
         inner.there.as_ref().filter(|t| t.0 == area.number).map(|t| t.2.clone())
     }
@@ -49,8 +51,8 @@ impl Lines {
 pub(crate) fn page(c: &Ctx) -> El<Act> {
     let Some(area) = &c.run.area else { return column(8.0, vec![heading(c.w("area")), small(c.w("area.none")), tipped(c.w("area.draw"), Act::DrawArea, tip("area.draw"))]) };
     let b = c.board();
-    let km2: f64 = area.tracts.iter().map(|t| c.sight.land.tracts[*t].area_m2 as f64 / 1.0e6).sum();
-    let sums = c.run.worked.area.get(c.number, area.number, || area.sums(c.sight, c.record, c.day()));
+    let km2 = area.km2();
+    let sums = c.run.worked.area.get(c.number, area.number, || area.sums(&c.present(), c.record, c.day()));
     let mut out = vec![
         row(8.0, vec![fill(title(c.say(&Said::new("area.of").with(Arg::Number(km2, Unit::SquareKm))))), tipped(c.w("area.draw_again"), Act::DrawArea, tip("area.draw")), button(c.w("place.let_go"), Act::LetGoOfArea)]),
     ];

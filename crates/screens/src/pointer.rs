@@ -311,9 +311,9 @@ impl State {
     /// again.
     fn shut_in(&mut self) {
         let Some(run) = &mut self.run else { return };
-        let Some(sight) = run.sight.clone() else { return };
+        let Some(present) = run.player.present().or(run.sight.clone()) else { return };
         let Some(Placing::Area { points }) = &mut run.placing else { return };
-        let area = crate::area::Area::of(points, &sight);
+        let area = crate::area::Area::of(points, &present);
         points.clear();
         let Some(area) = area else { return };
         run.area = Some(std::sync::Arc::new(area));

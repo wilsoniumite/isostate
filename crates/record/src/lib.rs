@@ -173,6 +173,8 @@ impl Record {
     pub fn told_on(&self, day: Day) -> Option<Day> { ask::page_of(self, day).map(|p| p.day) }
     /// Is the month a day lies in written down by itself, and not only as a part of its year?
     pub fn has_month(&self, day: Day) -> bool { ask::page_of(self, day).is_some_and(|p| !p.year && p.day.month_count() == day.month_count()) }
+    /// The last of the months in it that were lived again, if there are any.
+    pub fn last_again(&self) -> Option<Day> { self.again.last().map(|p| p.day) }
     /// The same record with the months that another one had lived again.
     pub fn with_months_of(&self, other: &Record) -> Record { Record { again: other.again.clone(), ..self.clone() } }
     /// A figure in the month a day lies in, or in its year where the months are gone. In a

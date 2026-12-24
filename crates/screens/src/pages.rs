@@ -614,6 +614,8 @@ impl<'a> Ctx<'a> {
         let end = Day::of_month_count(self.day().month_count() + 1) - 1;
         self.run.worked.so_far.get(self.number, 0, || self.record.until(end)).clone()
     }
+    /// The region today, whichever day is on show: it knows where everything stands that ever stood.
+    pub fn present(&self) -> Arc<Sight> { self.run.player.present().unwrap_or_else(|| Arc::new(self.sight.clone())) }
     /// A figure on the day on show.
     pub fn value(&self, figure: Figure) -> Option<f64> {
         let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
