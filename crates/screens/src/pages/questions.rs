@@ -30,7 +30,7 @@ pub(crate) fn card(c: &Ctx, room: Rect) -> Place<Act> {
     let mut ask = |said: Said, act: Act| asked.push((c.say(&said), act));
     if let Some((_, t)) = towns.first() { ask(Said::new("questions.why_here").with(Arg::Town(*t)), Act::GoTo(Thing::Town(*t))); }
     // What most coin goes for, and what it costs from town to town. On the first morning nobody has
-    // bought anything yet: then it is what most is laid in of, by its worth.
+    // bought anything yet: then it is what most is laid in of, by its worth, or it is not asked yet.
     let known: Vec<TownId> = towns.iter().map(|t| t.1).filter(|t| t.index() < b.wares.rows()).collect();
     let worth = |g: GoodId| -> (usize, f64, f64) {
         let w = c.facts().find.good_ware[g];
