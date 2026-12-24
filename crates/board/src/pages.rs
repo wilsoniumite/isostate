@@ -222,9 +222,9 @@ pub struct TownLine {
     /// many journeys there they make in a year, all together.
     pub way_km: f32,
     pub journeys: f32,
-    /// Kilometres in an hour that its people come, all their ways together ([`About`]), as `towns`
-    /// last looked at it.
-    pub kmh: f32,
+    /// How many times as far as on foot its people come in an hour, all their ways together ([`About`]), as
+    /// `towns` last looked at it. 1 where everybody walks.
+    pub reach: f32,
     /// Square kilometres that sell here, and square metres built over in the town itself.
     pub area_km2: f32,
     pub built_m2: i64,
@@ -243,7 +243,7 @@ impl TownLine {
     pub fn is_town(&self) -> bool { self.what == Market::Town }
     /// Is a spot so far from its last houses that whoever works there lives there too?
     /// Half an hour's walk is far for every morning, and with a bicycle or a tram it is not.
-    pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > goes_to_work_m(self.kmh as f64) + maths::sqrt(self.built_m2.max(0) as f64) }
+    pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > goes_to_work_m(self.reach as f64) + maths::sqrt(self.built_m2.max(0) as f64) }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
     /// Of what is made or dug out there for sale, the part that goes to the market place. The
@@ -253,10 +253,8 @@ impl TownLine {
 }
 
 /// Metres beyond the last houses from which hands still come home at night, where people come so many
-/// kilometres in an hour.
-pub fn goes_to_work_m(kmh: f64) -> f64 { 2500.0 * (kmh / FEET_KMH).max(1.0) }
-/// The pace of whoever walks, by which those 2,500 metres were taken.
-const FEET_KMH: f64 = 4.8;
+/// times as far in an hour as on foot.
+pub fn goes_to_work_m(reach: f64) -> f64 { 2500.0 * reach.max(1.0) }
 
 /// A place on a town's land where people live together. It has a name, lanes and perhaps a
 /// church, and no prices of its own: it trades at the town's, less or more by the carriage. A

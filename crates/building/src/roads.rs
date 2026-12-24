@@ -1,7 +1,7 @@
 //! Looks at the kinds of way: which hold their ground, which are known, what moving a load
 //! on them costs, and whose business roads are by law.
 
-use crate::{given, prices};
+use crate::prices;
 use base::*;
 use board::Look;
 use facts::{BuildKind, Carrier, Medium, Travels, WayKind};

@@ -376,7 +376,7 @@ impl Trade {
             let free = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
             // It is the hours that are given to it. Whoever has spent them in a coach has been further, and
             // does not go again on foot.
-            let hours = (common::heads(look, town) * look.given(&cost::HOURS_OUT) * free * look.given(&given::FAR_PART) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
+            let hours = (common::heads(look, town) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
             let km = hours * look.given(&cost::WALKS_KMH);
             for (there, a_km) in legs::journeys(look, &self.common, town) {
                 let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };

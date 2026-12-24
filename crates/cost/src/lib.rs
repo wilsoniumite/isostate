@@ -61,7 +61,7 @@ pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, HOURS_OUT, HOUR_RIDING, HOUR_WALKING, WALKS_KMH, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, WALKS_KMH, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 pub use taking::{Gain, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 
@@ -163,6 +163,11 @@ pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
 /// house at the edge of a town.
 pub fn travel_hour(look: &Look, wage: f64) -> f64 { wage * look.given(&given::HOUR_RIDING) }
 pub fn weary(givens: &Givens) -> f64 { givens.get(&given::HOUR_WALKING) / givens.get(&given::HOUR_RIDING).max(1e-6) }
+
+/// Hours a year for which people are out of the house on the way to somewhere, by whatever they go: to work,
+/// to market, to school, to their kin and for pleasure. When ways become faster they go further, and are
+/// not home any sooner. The number stands with the other wants in the facts.
+pub fn hours_out(all: &Catalogue) -> f64 { all.wants.iter().map(|(_, w)| w.hours).fold(0.0, f64::max) }
 
 /// Pounds that a kilometre costs whoever goes about in a town and its country, to somebody who earns
 /// so much in an hour: his time and what he gives for it, as people there really go, some on foot and
@@ -518,20 +523,29 @@ pub fn fear_for(look: &Look, bank: BankId) -> f64 {
     if !b.own.is_some() { return 1.0; }
     maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64())
 }
-/// Is a work of so many pounds one whose bill can go far wrong, for all that nobody sees when it is
-/// drawn up? Large is what ten pairs of hands would be at for a year; into a mine nobody can look
-/// at all.
-pub fn is_large(look: &Look, town: TownId, coin: f64) -> bool {
+/// Years that one pair of hands would be at a work of so many pounds, at the wage of whoever carries and
+/// digs. Nought where nobody can say.
+pub fn years_work(look: &Look, town: TownId, coin: f64) -> f64 {
     let common = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0);
     let year = common.map_or(0.0, |t| wage(look, town, t)) * look.given(&YEAR_HOURS);
-    year > 0.0 && coin >= 10.0 * year
+    if year > 0.0 { coin / year } else { 0.0 }
 }
-/// How many times its bill a plan for a mine or a works is expected to come to, by whoever puts
-/// coin into one here: what the last ones came to.
-pub fn comes_to(look: &Look, town: TownId, mine: bool, coin: f64) -> f64 {
-    let sort = if mine { board::WorkSort::Mine } else { board::WorkSort::Works };
-    let times = look.board.came_to(sort);
-    if times <= 1.0 || !(mine || is_large(look, town, coin)) { 1.0 } else { times }
+/// Years of one pair of hands from which a mill or a hall is a large one, whose bill can go far wrong for
+/// all that nobody sees when it is drawn up.
+pub const LARGE: f64 = 10.0;
+/// Of which sort is a mine or a works for so many pounds, if it is one whose bill can go far wrong? Into the
+/// ground nobody can look at all: a mine that goes down into it is one from a year's work on, and what is
+/// less than that is a hole in a field. `anew` is false for what is only set into walls that stand.
+pub fn unsure_plant(look: &Look, town: TownId, build: BuildId, deep_m: f64, anew: bool, coin: f64) -> Option<board::WorkSort> {
+    let years = years_work(look, town, coin);
+    let mine = anew && look.facts.builds.get(build).is_some_and(|b| b.kind == facts::BuildKind::Mine);
+    if mine && (years >= LARGE || deep_m > 0.0 && years >= 1.0) { return Some(board::WorkSort::Mine); }
+    (years >= LARGE).then_some(board::WorkSort::Works)
+}
+/// How many times its bill a new mine or works is expected to come to, by whoever puts coin into one here:
+/// what the last ones came to.
+pub fn comes_to(look: &Look, town: TownId, build: BuildId, deep_m: f64, coin: f64) -> f64 {
+    unsure_plant(look, town, build, deep_m, true, coin).map_or(1.0, |sort| look.board.came_to(sort))
 }
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {

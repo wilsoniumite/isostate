@@ -1,6 +1,6 @@
 //! What is given about towns, streets and houses and does not follow from anything else.
 
-pub use cost::given::{TOWN_TRIPS, WALKS_KMH};
+pub use cost::given::TOWN_TRIPS;
 
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a

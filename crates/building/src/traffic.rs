@@ -143,7 +143,7 @@ impl Takings {
 ///
 /// Travellers have the hours of the day and no more. A journey that takes a third of the time is
 /// made three times as often at the most: whoever is there sooner goes again, or further, and is
-/// not away from home for longer than before (`cost::HOURS_OUT`). That is what the first railways saw,
+/// not away from home for longer than before (`cost::hours_out`). That is what the first railways saw,
 /// two and a half to four times as many as had gone by coach.
 pub fn takings(look: &Look, case: &Case, new: Goes, km: f64, more: &dyn Fn(f64) -> f64) -> Takings {
     let (new, hours) = (new.pays, new.hours);

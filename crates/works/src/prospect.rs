@@ -79,8 +79,7 @@ impl Place {
 
 /// Metres from a town to which hands go to work: a walk, or further where they have wheels.
 pub fn hands_come_from(look: &Look, town: TownId) -> f64 {
-    let kmh = look.board.towns.get(town).map_or(0.0, |t| t.kmh as f64);
-    look.given(&PLOT_WITHIN) * (kmh / look.given(&cost::WALKS_KMH)).max(1.0)
+    look.given(&PLOT_WITHIN) * look.board.towns.get(town).map_or(1.0, |t| t.reach.max(1.0) as f64)
 }
 
 /// A step before the main one, or beside it, begun with it because nobody sells what it makes.
@@ -377,7 +376,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
-        wary: cost::comes_to(look, place.town, look.facts.builds[build].kind == BuildKind::Mine, bill.coin),
+        wary: cost::comes_to(look, place.town, build, place.lode.map_or(0.0, |l| l.depth_m as f64), bill.coin),
         without: eye.unheard.clone(),
     };
     p.weigh_again();

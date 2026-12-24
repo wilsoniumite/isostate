@@ -19,7 +19,6 @@ use crate::project::Project;
 use crate::{Building, given, prices};
 use base::*;
 use board::{CameTo, Happening, Look, ProjectWhat, Thing, Tray, What, WorkSort};
-use facts::BuildKind;
 use serde::{Deserialize, Serialize};
 
 /// Something in the work that its plan knows nothing of.
@@ -71,6 +70,8 @@ pub struct CameOut { pub day: Day, pub what: Trouble, pub coin: Coin }
 /// One project's own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Unforeseen {
+    /// What it is one of, if its bill can go far wrong.
+    pub sort: Option<WorkSort>,
     /// How much of the usual error is left to whoever planned this, 0 for what is routine.
     pub unsure: f64,
     drawn: bool,
@@ -106,21 +107,16 @@ impl Memory {
     }
 }
 
-/// The weight of what one pair of hands is at for a year. Below that a pit is a hole in a field, and a
-/// road the way to a gate.
-const A_YEARS_WORK: f64 = 0.316;
-
-/// Of which sort is this, if it is one whose bill can go far wrong?
-pub fn sort_of(look: &Look, what: &ProjectWhat, weight: f64) -> Option<WorkSort> {
-    let large = weight >= 1.0;
+/// Of which sort is this, if it is one whose bill can go far wrong? Founders ask the same of a plant
+/// before they begin one.
+fn sort_of(look: &Look, town: TownId, what: &ProjectWhat, bill: f64) -> Option<WorkSort> {
+    let years = cost::years_work(look, town, bill);
     match what {
-        // Where it lies already everybody has seen the ground.
-        ProjectWhat::Way { line, .. } => (!line.in_place && weight >= A_YEARS_WORK).then_some(WorkSort::Way(line.kind)),
-        ProjectWhat::Plant { build, deep_m, onto, .. } => {
-            let is_mine = look.facts.builds.get(*build).is_some_and(|b| b.kind == BuildKind::Mine);
-            if is_mine && onto.is_none() && (large || *deep_m > 0.0 && weight >= A_YEARS_WORK) { Some(WorkSort::Mine) } else { large.then_some(WorkSort::Works) }
-        }
-        ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => large.then_some(WorkSort::Works),
+        // Where it lies already everybody has seen the ground, and below a year's work a road is the way to
+        // a gate.
+        ProjectWhat::Way { line, .. } => (!line.in_place && years >= 1.0).then_some(WorkSort::Way(line.kind)),
+        ProjectWhat::Plant { build, deep_m, onto, .. } => cost::unsure_plant(look, town, *build, *deep_m as f64, onto.is_none(), bill),
+        ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => (years >= cost::LARGE).then_some(WorkSort::Works),
         ProjectWhat::Homes { .. } | ProjectWhat::Ground { .. } | ProjectWhat::Net { .. } | ProjectWhat::Bore { .. } => None,
     }
 }
@@ -144,21 +140,18 @@ impl Stage {
 }
 
 impl Building {
-    /// How unsure whoever begins this is of its bill, beside somebody who begins the first of its
-    /// sort. Nought for what is built every day.
-    pub(crate) fn unsure(&self, look: &Look, p: &Project) -> f64 {
-        let Some(sort) = sort_of(look, &p.plan.what, p.weight(look) as f64) else { return 0.0 };
+    /// Of which sort this is, and how unsure whoever begins it is of its bill, beside somebody who begins the
+    /// first of that sort. Nought for what is built every day.
+    pub(crate) fn unsure(&self, look: &Look, p: &Project) -> (Option<WorkSort>, f64) {
+        let Some(sort) = sort_of(look, p.town, &p.plan.what, p.bill) else { return (None, 0.0) };
         let there = self.memory.get(&sort).map_or(0, |m| m.built) as f64;
-        // The same people do not dig the same hole twice.
-        let own = |a: &&crate::account::Account| {
-            a.for_whom == p.plan.for_whom && a.state == board::ProjectState::Finished && sort_of(look, &a.what, 1.0) == Some(sort)
-        };
-        let own = self.past.values().filter(own).count() as f64;
+        // The same people do not dig the same hole twice. A shed teaches nobody how to build a mill.
+        let own = self.past.values().filter(|a| a.for_whom == p.plan.for_whom && a.state == board::ProjectState::Finished && a.sort == Some(sort)).count() as f64;
         let practised = maths::pow(1.0 + there + own * look.given(&given::OWN_LINES), -look.given(&given::PRACTISED));
         let of = match sort { WorkSort::Way(_) => "ways", WorkSort::Mine => "mines", WorkSort::Works => "works" };
         let known = look.board.effects.times(Some(p.town), "plan.error", Some(of));
-        let sort = if sort == WorkSort::Works { look.given(&given::MILLS_SURER) } else { 1.0 };
-        practised * known * sort
+        let seen = if sort == WorkSort::Works { look.given(&given::MILLS_SURER) } else { 1.0 };
+        (Some(sort), practised * known * seen)
     }
 
     /// It has ended, one way or the other, and people talk of what it came to: of how much more there
@@ -166,8 +159,8 @@ impl Building {
     /// without it. Of a large one they talk more than of a small one.
     pub(crate) fn talked_of(&mut self, look: &Look, p: &Project, finished: bool) {
         let u = &p.unforeseen;
-        if u.unsure <= 0.0 || u.thought <= 0.0 { return; }
-        let Some(sort) = sort_of(look, &p.plan.what, 1.0) else { return };
+        if u.thought <= 0.0 { return; }
+        let Some(sort) = u.sort else { return };
         let (mut came, mut drawn) = (0.0, 0.0);
         for s in &p.stages {
             let coin = s.coin(look, p.town);

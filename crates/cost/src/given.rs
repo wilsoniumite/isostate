@@ -63,10 +63,6 @@ base::givens! { pub GIVENS:
     HOUR_WALKING = 0.9, "share", ReadBefore, "0.92 in the same tables";
     /// How fast somebody goes who has to use his feet.
     WALKS_KMH = 4.8, "km an hour", ReadBefore, "0.92 miles in 18 minutes, 4.9 km an hour (National Travel Survey 2015, as in facts/ways.toml), a little less for a road that is not paved";
-    /// Hours that somebody is out of the house on the way to somewhere in a year, by whatever he goes:
-    /// to work, to market, to school, to his kin and for pleasure. When ways become faster people go
-    /// further, and are not home any sooner.
-    HOURS_OUT = 361.0, "hours a year", ReadBefore, "353 in Britain in 1972, 361 in England in 2014, while the distance rose from 4,476 miles to 6,488 (National Travel Survey 2014, in comparison/reading/ways.md)";
     /// Rooms that a student has. Most share one.
     STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
     /// What a student lives on beside the least a body can live on. The law gives as much where it

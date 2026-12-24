@@ -5,7 +5,7 @@
 use crate::project::Project;
 use crate::unforeseen::CameOut;
 use base::*;
-use board::{ProjectLine, ProjectState, ProjectWhat};
+use board::{ProjectLine, ProjectState, ProjectWhat, WorkSort};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -19,6 +19,8 @@ pub struct Account {
     pub since: Day,
     pub ended: Day,
     pub state: ProjectState,
+    /// What it was one of, if its bill could have gone far wrong.
+    pub sort: Option<WorkSort>,
     /// What it was to cost when the first spade went in, and what came to light since.
     pub thought: Coin,
     pub came_out: Vec<CameOut>,
@@ -51,6 +53,7 @@ impl Account {
             since: p.since,
             ended: day,
             state,
+            sort: p.unforeseen.sort,
             thought: Coin::from_f64(p.unforeseen.thought),
             came_out: p.unforeseen.came_out.clone(),
             bill: Coin::from_f64(p.bill),
@@ -77,6 +80,7 @@ impl Account {
             since: day,
             ended: day,
             state: ProjectState::GivenUp,
+            sort: None,
             thought: Coin::NONE,
             came_out: Vec::new(),
             bill: Coin::NONE,

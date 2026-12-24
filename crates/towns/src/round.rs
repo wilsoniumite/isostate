@@ -271,7 +271,7 @@ impl Towns {
         t.streets_m = r.streets_m;
         t.harbour = r.harbour;
         if let Some(w) = r.way { (t.way_km, t.trips) = w; }
-        t.kmh = look.board.living.get(id).map_or(0.0, |l| l.about.kmh);
+        t.reach = look.board.living.get(id).map_or(1.0, |l| (l.about.kmh as f64 / look.given(&cost::WALKS_KMH)).max(1.0) as f32);
         t.looked = Some(look.day);
     }
 }
