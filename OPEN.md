@@ -251,10 +251,11 @@ What each mender said of their own work, before anything had been run. Check in 
   (`iso-run ways --trial railway`). Works change what they do and rest often: one of the four carried half a tonne a day,
   since its works had come to rest before it opened, another 126.
 * **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
-* A canal and a railway were seen to be given up, six and a half and seven years after they opened. Neither ever had traffic worth
-  the name: the quay of the canal had no road (mended since), and the railway was reckoned to bring £53,141 a year and brought £23.
-  Why the sum was so wrong nobody has looked. A line that lived and then lost its traffic has only been seen to close in the years before a later first day.
-* **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 500 m long at the least. No company has
+* A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
+  because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
+  400 people a day that the trial sends, and those were taken away four weeks after it opened, on the first day of 1755 (`--stops 1755`).
+  From then on it brought £23 a year, and it was closed in November 1761.
+* **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 120 m long at the least. No company has
   been seen to choose one by itself: the usual planet has no pit on such a slope. One was watched on a hill that was put
   there by hand (`shape`, then `way`), and one stands among the twelve small landscapes. What goes up it counts it as four kilometres; in the picture there is the engine house, and no rope and no wagon that hangs on one.
 * **Whoever raises the land leaves the roads where they were**: a road through a new hill of 200 m lies in a trench as deep (`shape` in
@@ -765,8 +766,10 @@ well:
   a plan is thrown away now, and there is no canal there; a flight of locks would be right.
 * Canals and railways of the years before may run through streets that were built after them: a town grows without looking what lies in its way.
 * A road round a town that was laid in 1910 can lie empty in 1950, when a motorway has taken the traffic.
-* **Hardly anybody flies.** Three airways of a country opened in 1990 carry 0, 0 and 27 people a day, where the sums for such
-  pairs of towns have 4,000 to 136,000 a year. The sum counts all who travel between two towns, and on the day they go by road. Nobody has looked further.
+* **Nobody lays an airfield on a region of this size.** Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
+  the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
+  the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
+  Really people fly further than the ground reaches, and nobody here travels beyond its edge.
 * Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
   of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
