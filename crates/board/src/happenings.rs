@@ -26,6 +26,8 @@ pub enum What {
     WorksOpened, WorksGrew, WorksChanged, WorksSlack, WorksClosed, WorksSold, WorksReopened,
     MineSunk, MineSpent, OreFound, HoleDry,
     WayOpened, WayBettered, WayClosed, HousesBuilt, HousesFell, PublicOpened, ProjectStopped,
+    /// A line, a mine or a large works that is being built will cost more than was thought.
+    CostsMore,
     IdeaFirst, IdeaSpread, IdeaForgotten,
     HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Flood, Hunger, Sickness, Settlers, Graduates,
     PriceRan, GoodFirst, GoodGone,

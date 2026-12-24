@@ -10,6 +10,7 @@ use board::{Board, Night, ProjectLine, ProjectState, ProjectWhat};
 
 impl Building {
     pub(crate) fn write_lines(&self, night: &Night, board: &mut Board) {
+        board.came_to = self.tell_what_came(night.day, night.givens.get(&crate::given::TALKED_OF));
         let there = board.projects.len();
         let all = self.next.max(1) as usize;
         if there < all { board.projects.grow_to(all, blank()); }

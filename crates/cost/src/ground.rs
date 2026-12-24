@@ -53,9 +53,14 @@ pub(crate) fn dig_m3(town: &Town, rock: RockId) -> f64 {
 
 /// To bring a cubic metre of filling from a pit beside the line, and ram it.
 pub(crate) fn fill_m3(town: &Town) -> f64 {
-    let loosest = town.facts().rocks.rows().iter().map(|r| r.dig_hours_m3.max(0.1)).fold(f64::INFINITY, f64::min);
-    let dig = if loosest.is_finite() { loosest } else { 0.0 };
-    earth_hour(town) * (dig + land::carry_hours(town.look.givens, NEAR_M) + town.look.given(&land::FILL_HOURS))
+    earth_hour(town) * (loosest(town) + land::carry_hours(town.look.givens, NEAR_M) + town.look.given(&land::FILL_HOURS))
+}
+
+/// Hours to dig a cubic metre of the loosest ground there is: whoever needs filling and has none
+/// looks for that.
+fn loosest(town: &Town) -> f64 {
+    let hours = town.facts().rocks.rows().iter().map(|r| r.dig_hours_m3.max(0.1)).fold(f64::INFINITY, f64::min);
+    if hours.is_finite() { hours } else { 0.0 }
 }
 
 fn earth_hour(town: &Town) -> f64 {
@@ -75,8 +80,13 @@ pub(crate) fn ready(town: &Town, work: &GroundWork) -> Bill {
         powder += blast * m3;
         cut += m3;
     }
+    // What was tipped and what was brought stand together in `over_t`. What is left of cut and fill
+    // went from the one to the other, and only the rest of the bank had to be dug somewhere else.
+    let over_m3 = work.over_t / look.given(&land::FILL_T_M3).max(0.1);
+    let used = ((cut + work.fill_m3 - over_m3) / 2.0).clamp(0.0, cut.min(work.fill_m3));
     earth += work.fill_m3 * look.given(&land::FILL_HOURS);
-    earth += cut.min(work.fill_m3) * land::carry_hours(look.givens, work.carried_m);
+    earth += used * land::carry_hours(look.givens, work.carried_m);
+    earth += (work.fill_m3 - used) * loosest(town);
     earth += work.over_t * look.given(&OVER_HOURS);
     earth += work.drained_m2 * look.given(&DRAIN_HOURS);
     if powder > 0.0

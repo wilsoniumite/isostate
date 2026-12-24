@@ -140,7 +140,47 @@ fn run(args: &mut Args) -> Result<(), String> {
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
+    loads(&world, &setup);
+    about(&world, &setup);
     stopped.map_or(Ok(()), Err)
+}
+
+/// What goes from town to town, what it costs, and by what it goes.
+fn loads(world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("\nWhat went from town to town in the last month, and what a tonne costs on the way with its tolls");
+    println!("{:<16}{:<16}{:>12}{:>9}{:>8}  by", "from", "to", "t a month", "pounds", "km");
+    for (a, from) in board.towns_alive() {
+        for (b, to) in board.towns_alive().filter(|t| t.0 != a) {
+            let Some(route) = board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
+            let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum::<f64>().max(0.0);
+            let mut by: Vec<(WayKindId, f64)> = Vec::new();
+            for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
+                match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
+            }
+            by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let by: Vec<String> = by.iter().take(3).map(|(k, m)| format!("{} {:.0} km", setup.facts.way_kinds[*k].name, m / 1000.0)).collect();
+            println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {}", from.name, to.name, route.tonne, route.km, if by.is_empty() { "open ground".to_string() } else { by.join(", ") });
+        }
+    }
+}
+
+/// How people get about, and what everybody says that a line, a mine or a large works comes to.
+fn about(world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("\nHow people get about: kilometres an hour over all their ways, the share they ride, kilometres a head in a year, pounds for a kilometre, and where the hours go");
+    println!("{:<16}{:>8}{:>8}{:>10}{:>9}{:>11}{:>8}{:>8}{:>8}{:>9}{:>10}", "", "people", "km/h", "rides", "km", "pounds", "work", "market", "school", "the rest", "seat km/h");
+    for (id, t) in board.towns_alive() {
+        let a = board.living.get(id).map(|l| l.about).unwrap_or_default();
+        let seat = board.carters.get(id).map_or(0.0, |c| c.seat_kmh);
+        println!("{:<16}{:>8}{:>8.2}{:>10.4}{:>9.0}{:>11.6}{:>8.2}{:>8.2}{:>8.2}{:>9.2}{:>10.1}", t.name, t.everybody(), a.kmh, a.rides, a.km, a.pays, a.goes[0], a.goes[1], a.goes[2], a.goes[3], seat);
+    }
+    if board.came_to.is_empty() { return; }
+    println!("\nWhat people say that a bill comes to, and how many were ever finished");
+    for c in &board.came_to {
+        let name = match c.sort { board::WorkSort::Way(k) => setup.facts.way_kinds[k].name.clone(), board::WorkSort::Mine => "mine".to_string(), board::WorkSort::Works => "large works".to_string() };
+        println!("  {name:<18}{:>6.2} times{:>5}", c.times, c.built);
+    }
 }
 
 /// What the screens would show of a way between two towns.
@@ -401,7 +441,7 @@ impl Watched {
         let names = Plain { board: Some(board), ..setup.names() };
         let day = world.today();
         for h in told {
-            let ways = matches!(h.what, What::WayOpened | What::WayBettered | What::WayClosed) || h.what == What::ProjectStopped && h.of.iter().any(|t| matches!(t, Thing::Project(p) if board.projects.get(*p).is_some_and(is_way)));
+            let ways = matches!(h.what, What::WayOpened | What::WayBettered | What::WayClosed) || matches!(h.what, What::ProjectStopped | What::CostsMore) && h.of.iter().any(|t| matches!(t, Thing::Project(p) if board.projects.get(*p).is_some_and(is_way)));
             let ours = self.only.is_none_or(|k| h.said.args.iter().any(|a| *a == Arg::WayKind(k)));
             if !ways || !ours { continue; }
             if aloud {

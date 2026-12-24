@@ -192,6 +192,14 @@ pub struct Rate {
     pub person_km: f64,
     pub hours_km: f64,
     pub hours_load: f64,
+    /// How many times as much an hour on it counts for as one in a seat: nought or 1 for whoever is
+    /// carried, more for whoever goes on his own feet.
+    pub weary: f64,
+}
+
+impl Rate {
+    /// Pounds for a traveller's kilometre, to whom an hour in a seat is worth `hour`.
+    pub fn person(&self, hour: f64) -> f64 { self.person_km + self.hours_km * self.weary.max(1.0) * hour }
 }
 
 /// How to get from one place to another, by the cheapest way for a kind of load.

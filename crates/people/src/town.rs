@@ -14,7 +14,7 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
-use crate::{buying, cures, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
+use crate::{about, buying, cures, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
@@ -270,6 +270,8 @@ pub(crate) struct Town {
     pub land: OwnLand,
     /// Those who ask for coin to begin something with.
     pub askers: Vec<Asker>,
+    /// Who holds the fields, as it was when somebody last asked for coin for a line that they would gain by.
+    pub ground: cost::Ground,
     /// People to a square kilometre of built ground, and how much of it has a main and a drain.
     pub crowd: f64,
     pub water: f64,
@@ -346,6 +348,7 @@ impl Town {
             untried: Vec::new(),
             land: OwnLand::default(),
             askers: Vec::new(),
+            ground: cost::Ground::default(),
             crowd: 0.0,
             water: 0.0,
             drains: 0.0,
@@ -418,8 +421,9 @@ impl Town {
         if g.recount {
             g.recount = false;
             working::hands(ctx, self, g);
-            purse::heads(ctx, self, g);
         }
+        // How much they want hangs on what is to be had here too, and that changes by the week.
+        purse::heads(ctx, self, g);
         purse::promises(ctx, g, &mut out.tray);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);
@@ -587,6 +591,7 @@ impl Town {
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
                 self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
             },
+            about: about::of(ctx, self, groups, &ages),
             joined: joined(ctx, groups),
         };
         self.kin.retain(|(_, n)| *n >= 1.0);

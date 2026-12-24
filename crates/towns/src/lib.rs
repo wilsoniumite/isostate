@@ -465,6 +465,7 @@ impl Part for Towns {
                     out: [0.0; board::LIVINGS.len()],
                     way_km: 0.0,
                     journeys: 0.0,
+                    reach: 1.0,
                     area_km2: 0.0,
                     built_m2: 0,
                     streets_m: 0.0,
@@ -485,6 +486,7 @@ impl Part for Towns {
             (line.people, line.country) = if t.stands() { (t.own(), t.country) } else { (0, 0) };
             line.out = t.out;
             (line.way_km, line.journeys) = (t.way_km, t.trips * line.country as f32);
+            line.reach = t.reach;
             line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
             line.built_m2 = t.built_m2;
             line.streets_m = t.streets_m;
@@ -573,6 +575,7 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         out: [0.0; board::LIVINGS.len()],
         way_km: 0.0,
         journeys: 0.0,
+        reach: 1.0,
         area_km2: 0.0,
         built_m2: 0,
         streets_m: 0.0,

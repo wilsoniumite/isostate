@@ -216,6 +216,7 @@ impl Building {
             later: Vec::new(),
             under_way: None,
             links: Vec::new(),
+            gains: None,
             laid_out: 0.0,
             why: Said::new("building.line.between").with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year))),
             first: ProjectWhat::Way { line: Box::new(leg.line.clone()), lanes: leg.lanes, ends: leg.ends },

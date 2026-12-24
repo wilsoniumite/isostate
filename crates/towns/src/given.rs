@@ -1,6 +1,6 @@
 //! What is given about towns, streets and houses and does not follow from anything else.
 
-pub use cost::given::{TOWN_TRIPS, WALKS_KMH};
+pub use cost::given::TOWN_TRIPS;
 
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a
@@ -42,8 +42,9 @@ base::givens! { pub GIVENS:
     /// Of that, how near a better market has to be before a post gives way to it. What was
     /// founded because nobody could reach another is not given up for a bend less in the road.
     GIVES_WAY = 0.9, "share", Chosen, "roads to one place differ by about a tenth in length, and from year to year another of them is the cheapest";
-    /// What an hour on the way is worth beside an hour's pay.
-    HOUR_WORTH = 0.4, "ratio", Unchecked, "transport studies put it between a third and a half";
+    /// What an hour of one's own at the hearth or the well is worth, beside an hour's pay. What an
+    /// hour on the way is worth stands in `cost`.
+    CHORE_WORTH = 0.4, "ratio", Chosen, "a guess: less than an hour in the field, since it falls between other work";
     /// People who live from the work of one pair of hands.
     HEADS_A_HAND = 2.2, "heads", Unchecked, "nine in twenty people worked for a living in England about 1800";
     /// Years over which a market town that is no longer worth its keep is waited for.

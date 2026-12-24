@@ -35,9 +35,13 @@ pub(crate) struct Fare {
     /// it off.
     pub hours_km: f32,
     pub hours_load: f32,
-    /// Which of the kind's carriers takes people, and how many.
+    /// Which of the kind's carriers takes people who pay for a seat, and how many; pounds and hours
+    /// for a kilometre in it. The rate above is for whoever does what costs him least, and that may
+    /// be to walk.
     pub rider: u8,
     pub seats: f32,
+    pub seat_km: f32,
+    pub seat_hours: f32,
 }
 
 /// What somebody reckoning a fare can see.
@@ -57,7 +61,9 @@ pub(crate) struct Sees<'a> {
     pub under_way: f64,
     pub keeps: f64,
     pub haul_km: f64,
+    /// What an hour in a seat is worth to a traveller, and how many times that one on foot.
     pub time: f64,
+    pub weary: f64,
     pub change_hours: f64,
 }
 
@@ -120,6 +126,7 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
     let mut best = Fare { rate: Rate { tonne_km: NO_WAY, person_km: NO_WAY, hours_km: 1.0, ..Rate::default() }, rider: NOBODY, km_day: 10.0, carries_t: 1.0, ..Fare::default() };
     let mut least = f64::INFINITY;
     let mut quickest = f64::INFINITY;
+    let mut seated = f64::INFINITY;
     for (at, c) in kind.carriers.iter().enumerate() {
         if !c.knows.iter().all(|i| (sees.knows)(*i)) || !(sees.may)(&c.spares) {
             continue;
@@ -149,17 +156,24 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
             }
         }
         if c.seats > 0.0 {
-            // On foot costs nothing but time, and everybody can.
-            let person_km = if c.vehicle.is_none() { 0.0 } else { k.whole() / c.seats };
-            let asks = far + person_km + sees.time / speed;
+            // On foot costs nothing but time, and everybody can. But an hour of it is a longer hour.
+            let on_foot = c.vehicle.is_none();
+            let person_km = if on_foot { 0.0 } else { k.whole() / c.seats };
+            let asks = far + person_km + sees.time / speed * if on_foot { sees.weary } else { 1.0 };
             if asks < quickest {
                 quickest = asks;
                 best.rate.person_km = person_km;
                 best.rate.hours_km = 1.0 / speed;
+                best.rate.weary = if on_foot { sees.weary } else { 1.0 };
                 // On foot one is already there.
-                best.rate.hours_load = if c.vehicle.is_some() { sees.change_hours } else { 0.0 };
-                best.rider = if c.vehicle.is_some() { at as u8 } else { NOBODY };
+                best.rate.hours_load = if on_foot { 0.0 } else { sees.change_hours };
+            }
+            // Somebody with more coin than time takes a seat where others walk.
+            if !on_foot && asks < seated {
+                seated = asks;
+                best.rider = at as u8;
                 best.seats = c.seats as f32;
+                (best.seat_km, best.seat_hours) = (person_km as f32, (1.0 / speed) as f32);
             }
         }
     }
@@ -197,7 +211,8 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         under_way: look.given(&UNDER_WAY),
         keeps: look.given(&KEEPS),
         haul_km: look.given(&HAUL_KM),
-        time: hour * look.given(&TIME),
+        time: cost::travel_hour(look, hour),
+        weary: cost::weary(look.givens),
         change_hours: look.given(&CHANGE_HOURS),
     })
 }
@@ -218,7 +233,8 @@ pub(crate) fn first(look: &Look) -> Rates {
         under_way: look.given(&UNDER_WAY),
         keeps: look.given(&KEEPS),
         haul_km: look.given(&HAUL_KM),
-        time: hour * look.given(&TIME),
+        time: cost::travel_hour(look, hour),
+        weary: cost::weary(look.givens),
         change_hours: look.given(&CHANGE_HOURS),
     };
     let fares = fares(&sees, look.facts);
@@ -247,7 +263,8 @@ pub(crate) fn usual_carts(look: &Look) -> Takes {
         under_way: look.given(&UNDER_WAY),
         keeps: look.given(&KEEPS),
         haul_km: look.given(&HAUL_KM),
-        time: hour * look.given(&TIME),
+        time: cost::travel_hour(look, hour),
+        weary: cost::weary(look.givens),
         change_hours: look.given(&CHANGE_HOURS),
     };
     let kinds = look.facts.way_kinds.rows();
@@ -310,8 +327,9 @@ pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier]) -> Rates
                 mean.person_km += w * r.person_km;
                 mean.hours_km += w * r.hours_km;
                 mean.hours_load += w * r.hours_load;
+                mean.weary += w * r.weary.max(1.0);
             }
-            for part in [&mut mean.tonne_km, &mut mean.tonne_m_up, &mut mean.tonne_load, &mut mean.person_km, &mut mean.hours_km, &mut mean.hours_load] {
+            for part in [&mut mean.tonne_km, &mut mean.tonne_m_up, &mut mean.tonne_load, &mut mean.person_km, &mut mean.hours_km, &mut mean.hours_load, &mut mean.weary] {
                 *part /= whole.max(1e-9);
             }
             mean
@@ -339,6 +357,7 @@ pub(crate) fn from_elsewhere(look: &Look, rate: Rate, kind: WayKindId) -> Fare {
         hours_load: c.load_hours_t as f32,
         rider: NOBODY,
         seats: c.seats as f32,
+        ..Fare::default()
     }
 }
 
@@ -356,7 +375,7 @@ fn rates(look: &Look, mut kinds: Vec<Rate>) -> Rates {
         .filter(|(_, k)| k.worn && k.medium == Medium::Road)
         .min_by(|a, b| a.1.wide_m.total_cmp(&b.1.wide_m).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id);
-    let mut open = path.and_then(|p| kinds.get(p.index()).copied()).unwrap_or(Rate { tonne_km: 1.0, person_km: 0.0, hours_km: 0.25, ..Rate::default() });
+    let mut open = path.and_then(|p| kinds.get(p.index()).copied()).unwrap_or(Rate { tonne_km: 1.0, person_km: 0.0, hours_km: 0.25, weary: cost::weary(look.givens), ..Rate::default() });
     if let Some(on_path) = path.and_then(|p| kinds.get(p.index()).copied()) {
         for (r, k) in kinds.iter_mut().zip(look.facts.way_kinds.rows()) {
             let walked = k.medium == Medium::Road && k.carriers.iter().any(|c| c.vehicle.is_none() && c.carries_t <= 0.0);
