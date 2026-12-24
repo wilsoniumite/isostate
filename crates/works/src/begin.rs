@@ -538,6 +538,7 @@ impl Works {
             coming: Vec::new(),
             took: Vec::new(),
             would_have: Vec::new(),
+            studies: None,
             // Of many small ones that are counted together the good and the bad are one.
             knack: if small { 0.0 } else { (luck.why("how good it is at its trade").bell() * look.given(&KNACKS)) as f32 },
             later: Vec::new(),

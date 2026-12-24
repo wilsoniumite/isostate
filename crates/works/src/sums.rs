@@ -305,14 +305,9 @@ pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
         })
 }
 
-/// Is this something a run cannot go without? What only wears out can be put off for a
-/// while: an old saw still cuts. Whole things that the work is done with stand apart, among the
-/// machines ([`crate::machine::kept`]).
-pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
-    let r = &look.facts.recipes[recipe];
-    let g = &look.facts.goods[good];
-    g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good)
-}
+/// Is this something a run cannot go without ([`cost::needed`])? Whole things that the work is done with
+/// stand apart, among the machines ([`crate::machine::kept`]).
+pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool { cost::needed(look.facts, recipe, good) }
 
 /// Is this only fodder for whatever beast turns the windlass here? A day without hay does not
 /// stop a pit: hands go to the crank (design page 10: "When only the current fails, its machines

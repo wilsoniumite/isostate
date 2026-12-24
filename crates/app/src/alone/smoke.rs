@@ -52,7 +52,10 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
     Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
+    Smoke { name: "a law sends children to school, and the school finds its teachers", run: a_school },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
+    Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
+    Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
@@ -500,6 +503,20 @@ fn begun(setup: &Setup) -> Result<World, String> {
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &Quiet).map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &board::Board::default())))
 }
 
+/// How many of its people a country could feed by what the plan of its first day has its fields bear, each
+/// with the least that a body needs. One of 1900 once began without a field, and a month did not show it.
+fn fed_by_its_fields(world: &World, setup: &Setup) -> Result<f64, String> {
+    let food = cost::food_in(&setup.facts);
+    let sown: Vec<bool> = setup.facts.goods.iter().map(|(id, _)| setup.facts.crops.iter().any(|(_, c)| c.gives.iter().any(|g| g.0 == id))).collect();
+    let bear: f64 = world.planned().iter().flat_map(|y| &y.makes).filter(|m| sown[m.0.index()]).map(|(g, n)| n * food[g.index()]).sum();
+    let people: f64 = world.board().towns_alive().map(|(_, t)| (t.people + t.country) as f64).sum();
+    let fed = bear / (people * LEAST_A_HEAD).max(1e-9);
+    if fed < 1.0 { return Err(format!("the fields of the first day bear food for {:.0} in 100 of its people", fed * 100.0)); }
+    Ok(fed)
+}
+/// Million kilocalories a year, by `facts/people/wants.toml`.
+const LEAST_A_HEAD: f64 = 0.75;
+
 fn live(world: &mut World, days: i32, setup: &Setup) -> Result<(), String> {
     for _ in 0..days { world.day(&[]).map_err(|why| why_stopped(&why, setup, world.board()))?; }
     Ok(())
@@ -539,6 +556,8 @@ fn a_planet() -> Result<String, String> {
 fn lives(start: Start) -> Result<String, String> {
     let setup = common()?.starting(start);
     let mut world = begun(&setup)?;
+    // Whoever lands on new land has brought what a year takes, and has no field yet.
+    if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; }
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
@@ -551,6 +570,7 @@ fn later() -> Result<String, String> {
     let mut setup = common()?.starting(Start::HalfSettled);
     setup.beginning.year = YEAR;
     let mut world = begun(&setup)?;
+    let fed = fed_by_its_fields(&world, &setup)?;
     if world.today() + 1 != Day::of(YEAR, Month(0), 1) { return Err(format!("it stands on {}", written(world.today()))); }
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
     if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
@@ -562,7 +582,7 @@ fn later() -> Result<String, String> {
     live(&mut world, 3, &setup)?;
     live(&mut again, 3, &setup)?;
     alike(&world, &again)?;
-    Ok(format!("{} towns, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 fn ways_by_hand() -> Result<String, String> {
@@ -762,8 +782,85 @@ fn a_tram() -> Result<String, String> {
     Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
 }
 
+/// A school stands and the law sends children to it, in a country that has hardly anybody who could teach
+/// there. Its council takes on whoever reads best, so that more teach there than before, and there are places
+/// that all pay for. How many children come is not asked.
+fn a_school() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let facts = setup.facts.clone();
+    let (town, at) = world.board().towns_alive().max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|(id, t)| (id, t.middle)).ok_or("no town stands")?;
+    let teacher = facts.trade("teacher").ok_or("nobody can teach")?;
+    let build = facts.build("school").ok_or("nobody can build a school")?;
+    let law = facts.find.law.get("school").copied().ok_or("no law speaks of schools")?;
+    let free = |a: &facts::LawAnswer| ["law.school_to_age", "law.school_paid"].iter().all(|what| a.effects.iter().any(|e| e.what == *what && e.to.is_some_and(|x| x >= 1.0)));
+    let answer = facts.laws[law].answers.iter().position(free).ok_or("no law sends anybody to school")? as u8;
+    let teach = |w: &World| w.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == town && g.trade == Some(teacher)).map(|(_, g)| g.women + g.men).sum::<u32>();
+    let before = teach(&world);
+    let day = world.today() + 1;
+    let give = |to: Party, pounds: f64| EditWhat::GiveCoin { to, coin: Coin::from_f64(pounds) };
+    let edits = [EditWhat::Law { law, answer }, EditWhat::Public { at, build, size: 4.0 }, give(Party::State, 100_000.0), give(Party::Council(town), 20_000.0)];
+    world.day(&edits.map(|what| Edit { day, what, off: false })).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    let mut most = 0.0f32;
+    for _ in 0..24 {
+        live(&mut world, 10, &setup)?;
+        most = most.max(world.board().councils.get(town).map_or(0.0, |c| c.schools));
+        if most > 0.02 && teach(&world) > before { return Ok(format!("{:.0} in 100 children have a place that all pay for by {}; {before} people taught there before, and {} do now", 100.0 * most, written(world.today()), teach(&world))); }
+    }
+    Err(format!("eight months later {:.1} in 100 children have a place; {} teachers live there, {before} did before", 100.0 * most, teach(&world)))
+}
+
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
 /// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
+/// A cold corner of the same planet, with a river that carries boats.
+const COLD: (f64, f64) = (50.0, 80.0);
+
+fn a_frost() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    setup.region = Region::rectangle(planet::LatLon { lat: COLD.0, lon: COLD.1 }, SMALL.0, SMALL.1);
+    let mut world = begun(&setup)?;
+    let waters = |w: &World, shut: bool| w.ways().links.iter().filter(|(_, l)| l.closed.is_none() && l.water.is_some_and(|w| (w.today == 0) == shut)).count();
+    let (mut most, mut round, mut dear) = (0, 0, 0);
+    for month in 0..8 {
+        live(&mut world, 30, &setup)?;
+        let (board, ways) = (world.board(), world.ways());
+        // Nobody sends anything over ice, a week after it came.
+        let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).collect();
+        for (a, b) in towns.iter().flat_map(|a| towns.iter().map(move |b| (*a, *b))) {
+            let Some(route) = board.load_goes(a, b) else { continue };
+            if route.links.iter().any(|(l, _)| ways.links[*l].water.is_some_and(|w| w.shut.is_some_and(|d| world.today() - d > 7))) { return Err(format!("on {} the way from {} to {} leads over ice", written(world.today()), board.towns[a].name, board.towns[b].name)); }
+        }
+        most = most.max(waters(&world, true));
+        round = round.max(board.detours.rows().iter().map(|d| d.loads.len()).sum::<usize>());
+        dear = dear.max(board.ahead.len());
+        if month > 2 && waters(&world, true) == 0 {
+            if most == 0 { return Err("nothing froze in a cold country".to_string()); }
+            if round == 0 { return Err(format!("{most} waters froze, and everybody went as ever")); }
+            return Ok(format!("{most} waters shut, {round} ways from town to town that were not the usual ones, {dear} goods dear in some months; open again by {}", written(world.today())));
+        }
+    }
+    Err(format!("{} waters are still under ice on {}", waters(&world, true), written(world.today())))
+}
+
+/// What people have dug in centuries lies there on the first evening, and those who fish find buyers.
+fn old_waters() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let dug = |w: &World, what: &str| w.board().towns_alive().map(|(t, _)| w.thinks(Party::Farms(t)).iter().filter(|x| x.0 == what).map(|x| x.1).sum::<f64>()).sum::<f64>();
+    let (dry, wet) = (dug(&world, "ground.drained"), dug(&world, "ground.watered"));
+    if dry + wet <= 0.0 { return Err("nobody has ever dug a ditch".to_string()); }
+    live(&mut world, 60, &setup)?;
+    let board = world.board();
+    let villages: Vec<VillageId> = board.villages_alive().map(|v| v.0).collect();
+    let wells = board.wells.as_ref().ok_or("nobody has looked for wells")?.len();
+    if wells == 0 && !villages.is_empty() { return Err(format!("{} old villages, and none has a well", villages.len())); }
+    let fish = setup.facts.good("fish").map(|g| setup.facts.ware(facts::Ware::Good(g))).ok_or("there is no fish")?;
+    let sold: Vec<(TownId, f64)> = board.towns_alive().map(|(t, _)| (t, &board.wares[(t, fish)])).filter(|l| l.1.going.is_some()).map(|(t, l)| (t, l.sold.to_f64())).filter(|l| l.1 > 0.0).collect();
+    if sold.is_empty() { return Err("no fish is sold in any town".to_string()); }
+    Ok(format!("{dry:.0} ha drained and {wet:.0} watered; {wells} wells for {} villages; {:.0} t of fish sold in a month in {} towns", villages.len(), sold.iter().map(|s| s.1).sum::<f64>(), sold.len()))
+}
+
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
     for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.2), ("cost::given::HOUSE_WET", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
@@ -821,6 +918,9 @@ fn a_dam() -> Result<String, String> {
             if kw == 0 { return Err("the power dam has a lake and no works".to_string()); }
             // A month's end, so that the ledgers of the ground are looked through.
             live(&mut world, 35, &setup)?;
+            // The council's lake lets water down to its works in the dry months.
+            let kept = world.board().town_lakes.iter().map(|l| f64::from(l.1)).sum::<f64>();
+            if kept <= 0.0 { return Err("a council has a lake, and no water works counts on it".to_string()); }
             return Ok(format!("lakes of {} ha", lakes(&world).iter().map(|ha| format!("{ha:.1}")).collect::<Vec<_>>().join(" and ")));
         }
     }

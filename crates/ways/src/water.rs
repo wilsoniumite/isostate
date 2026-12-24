@@ -6,11 +6,12 @@
 //! boat takes follows from the water of each month and from the ice.
 
 use crate::given::*;
-use crate::ground::{Ground, deep_at, open_months, usual_deep};
+use crate::ground::{Ground, deep_at, usual_deep};
+use crate::ice::{Still, open_months, sky_over};
 use crate::lanes::{Port, landings_on_coast, landings_on_lake, lay_lanes};
 use crate::net::{Strip, alongs};
 use crate::relief::{LAKE, Relief, SEA};
-use crate::{NodeWhat, Ways, kinds};
+use crate::{NodeWhat, Water, Ways, kinds};
 use base::*;
 use facts::{Catalogue, Medium, WayKind};
 use land::{Land, Reach, ReachEnd, Wet};
@@ -34,32 +35,37 @@ pub(crate) fn from_water(land: &Land, all: &Catalogue) -> Ways {
         for (id, pond) in land.lakes.iter() {
             let mut ports = lake_ports.remove(&id).unwrap_or_default();
             landings_on_lake(&mut w, &relief, pond, &mut ports);
-            let open = land.tract_at(pond.edge.middle()).or_else(|| land.tract_at(pond.edge.0.first().copied().unwrap_or_default()));
-            let boats = open.map_or([255; 12], |t| open_months(&land.tracts[t].warmth_c, pond.salt));
-            lay_lanes(&mut w, &relief, kind, &ports, LAKE, |_| boats);
+            let open = sky_over(land, &[pond.edge.middle()]).or_else(|| sky_over(land, &pond.edge.0));
+            let deep_m = Still::Lake.deep_m();
+            let open = open.map_or([255; 12], |t| open_months(&land.tracts[t].warmth_c, deep_m, pond.salt));
+            lay_lanes(&mut w, &relief, kind, &ports, LAKE, |_| still(open, deep_m, pond.salt));
         }
     }
     if let Some(kind) = wild(Medium::Sea, false) {
         landings_on_coast(&mut w, &relief, &mut sea_ports);
-        let ice = |at: Spot| land.tract_at(at).map_or([255; 12], |t| open_months(&land.tracts[t].warmth_c, true));
+        let deep_m = Still::Sea.deep_m();
+        let ice = |at: Spot| still(sky_over(land, &[at]).map_or([255; 12], |t| open_months(&land.tracts[t].warmth_c, deep_m, true)), deep_m, true);
         lay_lanes(&mut w, &relief, kind, &sea_ports, SEA, ice);
     }
     fords(&mut w, land);
     w
 }
 
-/// Which part of a full load boats take on a stretch in each month, in 255ths.
-fn boats_on(land: &Land, r: &Reach, laden_m: f64) -> [u8; 12] {
-    let middle = r.line.0.get(r.line.0.len() / 2).copied().unwrap_or_default();
-    let open = land.tract_at(middle).map_or([255; 12], |t| open_months(&land.tracts[t].warmth_c, r.salt));
-    let mut out = [0u8; 12];
-    for (m, share) in out.iter_mut().enumerate() {
-        // Where the tide comes in there is water every day.
-        let deep = if r.tidal { r.deep_m as f64 } else { deep_at(r, r.flow[m] as f64) };
-        let load = ((deep - FLOATS_M.value) / (laden_m - FLOATS_M.value).max(0.05)).clamp(0.0, 1.0);
-        *share = (load * open[m] as f64).round() as u8;
-    }
-    out
+/// Water that stands at one height all the year.
+fn still(open: [u8; 12], deep_m: f64, salt: bool) -> Water { Water { reach: None, salt, deep_m: deep_m as f32, open, loads: [255; 12], today: 255, shut: None } }
+
+/// Which part of a full load a boat takes on a stretch that carries so much water. Where the tide comes
+/// in there is water every day.
+pub(crate) fn load(r: &Reach, flow: f64) -> f64 {
+    let deep = if r.tidal { r.deep_m as f64 } else { deep_at(r, flow) };
+    ((deep - FLOATS_M.value) / (land::BOATS_DEEP_M.value - FLOATS_M.value).max(0.05)).clamp(0.0, 1.0)
+}
+
+/// The water of a stretch of river, month by month.
+fn water_of(land: &Land, id: ReachId, r: &Reach) -> Water {
+    let open = sky_over(land, &r.line.0).map_or([255; 12], |t| open_months(&land.tracts[t].warmth_c, r.deep_m as f64, r.salt));
+    let loads = r.flow.map(|flow| Water::loads_at(r, flow as f64));
+    Water { reach: Some(id), salt: r.salt, deep_m: r.deep_m, open, loads, today: 255, shut: None }
 }
 
 /// How high the water stands along a stretch. The ground beside a bed is higher than the
@@ -107,12 +113,12 @@ fn calm(along: &[f64], level: &[f64], steepest: f64) -> Vec<(usize, usize)> {
 }
 
 fn rivers(w: &mut Ways, land: &Land, kind: WayKindId, k: &WayKind, lakes: &mut BTreeMap<LakeId, Vec<Port>>, sea: &mut Vec<Port>) {
-    let (laden, wide) = (land::BOATS_DEEP_M.value, land::BOATS_WIDE_M.value);
+    let wide = land::BOATS_WIDE_M.value;
     let mut heads: BTreeMap<ReachId, NodeId> = BTreeMap::new();
     for (id, r) in land.reaches.iter() {
         if (r.wide_m as f64) < wide || r.line.0.len() < 2 { continue; }
-        let boats = boats_on(land, r, laden);
-        let share = boats.iter().map(|b| *b as f64).sum::<f64>() / (12.0 * 255.0);
+        let water = water_of(land, id, r);
+        let share = water.open.iter().zip(&water.loads).map(|(o, l)| *o as f64 * *l as f64).sum::<f64>() / (12.0 * 255.0 * 255.0);
         if share < BOAT_LEAST.value { continue; }
         let line = &r.line.0;
         let along = alongs(line);
@@ -162,7 +168,7 @@ fn rivers(w: &mut Ways, land: &Land, kind: WayKindId, k: &WayKind, lakes: &mut B
                 strip.reach(w.nodes[to].at, false);
                 let fall = (level[c[0]] - level[c[1]]).max(0.0) as f32;
                 let mut link = w.new_link(kind, [from, to], strip, [0.0, fall], Party::Nobody, lanes, LONG_AGO);
-                link.boats = boats;
+                link.lies_on(water);
                 w.add_link(link);
                 from = to;
             }

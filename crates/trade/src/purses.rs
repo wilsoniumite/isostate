@@ -113,10 +113,11 @@ impl House {
         self.shelves
             .iter()
             .map(|s| {
+                let each = if s.paid > 0.0 { s.paid } else { s.worth };
                 let flows: f64 = if s.buys && s.desk == 0 { self.of(s.good).map(|i| self.shelves[i].sells as f64).sum() } else { s.sells as f64 };
                 let season = if s.buys { lasting(look, common.seasons.peak(s.good), self.habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * look.facts.goods[s.good].spoils_a_day) } else { 0.0 };
-                let held = (s.want as f64).max(flows * season);
-                let each = if s.paid > 0.0 { s.paid } else { s.worth };
+                // What is laid in for a winter comes in autumn, and the coin for it has to be there by then.
+                let held = (s.want as f64).max(flows * season).max(s.sells as f64 * s.comes.map_or(0.0, |from| crate::ice::shut_weeks(common, from, self.desks[s.desk as usize].town)));
                 held * each as f64
             })
             .sum()

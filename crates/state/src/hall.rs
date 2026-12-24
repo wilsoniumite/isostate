@@ -31,6 +31,10 @@ pub(crate) struct Hall {
     pub posts: Vec<Post>,
     pub wish: Option<Wish>,
     pub rising: Option<(Wish, Day)>,
+    /// Pounds in the chest that are laid by for what it wishes for or has rising; and of the government, for
+    /// the houses that the law has ordered of the towns ([`crate::council::Council::claim`]). Nobody is hired
+    /// with them, they lower no rate and no tax, and no loan is paid back with them.
+    pub laid_by: f64,
     /// What it sold in the last thirty days, gliding.
     pub sold: Vec<(GoodId, f64)>,
     /// What was paid into its purse and out of it, by whom and why as the world noted it.
@@ -98,6 +102,8 @@ pub(crate) struct Wish { pub what: Wished, pub cost: f64, pub paid: f64, pub sin
 pub(crate) enum Wished {
     House { service: u8, build: BuildId, size: f64 },
     Net { service: u8, build: BuildId, metres: f64 },
+    /// A lake in the hills for a water works whose river has too little in summer, and the pipe from there.
+    Lake { service: u8, build: BuildId, reach: ReachId, along_m: f64, high_m: f64, main_m: f64, has: f64 },
 }
 
 /// Pounds by reason over the last year, gliding, so that no January empties it.
@@ -133,7 +139,16 @@ pub(crate) fn market_day(look: &Look, town: TownId, ware: WareId) -> i32 {
 
 /// What a year of somebody's work costs in a town, for whoever usually does a task.
 pub(crate) fn a_year_of(look: &Look, town: TownId, task: Task) -> Option<f64> {
-    crate::services::usual(look.facts, task).map(|who| cost::wage(look, town, who) * cost::year_hours(look, town))
+    crate::services::usual(look.facts, task).map(|who| usual_wage(look, town, who) * cost::year_hours(look, town))
+}
+
+/// What a hall reckons with for an hour of somebody: what the trade has gone for in these years, and not what
+/// the last market made of it. Of clerks and teachers a hall is often most of the market, and the last price
+/// was its own last bid. If it went by that and offered a little more each week in which nobody came,
+/// an hour of a clerk would cost a hundred times the usual within the year, and did.
+pub(crate) fn usual_wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
+    let slow = crate::ware(look, town, look.facts.find.trade_ware[trade]).and_then(|w| w.slow).map(Price::to_f64);
+    slow.filter(|p| *p > 0.0).unwrap_or_else(|| cost::wage(look, town, trade))
 }
 
 /// What a measure of a good costs in a town, bought or made.
@@ -157,6 +172,8 @@ impl Hall {
     }
 
     pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
+    /// What of it is there for the needs of the day.
+    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by).max(0.0) }
     /// Its debts, the oldest first: what it borrowed itself, and what came to it with a house
     /// that was built on credit.
     pub fn loans(&self, books: &Books) -> Vec<DealId> {
@@ -270,32 +287,43 @@ impl Hall {
         if look.turn(self.key, 30, "what came in elsewhere") { self.send_home(look, tray, purse); }
         self.still_here(look, today);
         // Nobody is promised a wage that is not in the chest for the next weeks.
-        let coin = self.coin(look);
+        let coin = self.at_hand(look);
         let weeks_of_wages = cost::WORK_DAYS / 12.0 * look.given(&IN_HAND) / 2.0;
-        let paid_a_day: f64 = self.posts.iter().map(|p| p.hours * p.wage).sum();
-        let mut free_a_day = (coin / weeks_of_wages - paid_a_day).max(0.0);
+        let a_day = coin / weeks_of_wages;
+        // The trades stand in the order of the chores: clerks, the watch, what the law asks for, and then what
+        // the town likes to have. Whoever is hired for the more pressing work is not turned away
+        // because the gardeners of the park are paid already, or a poor town would have a park and no
+        // teacher.
+        let mut spoken_for = 0.0;
         for i in 0..self.hands.len() {
             let want = self.hands[i];
+            spoken_for += self.posts.iter().filter(|p| p.trade == want.trade).map(|p| p.hours * p.wage).sum::<f64>();
+            let free_a_day = (a_day - spoken_for).max(0.0);
             if want.on != today { continue; }
             let has = self.hired(want.trade);
             self.let_go(look, tray, want, has);
             let gap = want.hours - has;
             // Less than an hour a week is not worth asking for.
             if gap < 1.0 / 6.0 { continue; }
-            let worth = cost::wage(look, town, want.trade) * (1.0 + want.keen as f64);
+            let worth = usual_wage(look, town, want.trade) * (1.0 + want.keen as f64);
+            // A hall says what it pays for a post, and pays nobody more. Where it is the only one who asks
+            // for teachers a list of what it would give for the first of them would be the price of them all:
+            // it bid against itself, four times its own last wage and four times that.
+            let steps = [(Price::from_f64(worth), Amount::from_f64(gap)), (Price::default(), Amount::NONE), (Price::default(), Amount::NONE), (Price::default(), Amount::NONE)];
             let days = look.luck(self.key, "how long a post").who(look.facts.trades[want.trade].key).around(look.given(&POST_DAYS), 0.3);
             tray.bid(town, look.facts.find.trade_ware[want.trade], Bid {
                 who: self.who,
                 purse,
                 store: None,
-                steps: market::steps(Price::from_f64(worth), Amount::from_f64(gap), 1.0),
+                steps,
                 spend: Coin::from_f64(free_a_day),
                 days: days as i32,
                 pledge: None,
             });
-            // Whether it was taken shows in what is hired next week.
-            self.hands[i].keen += look.given(&KEENER) as f32;
-            free_a_day = (free_a_day - gap * worth).max(0.0);
+            // Whether it was taken shows in what is hired next week. If nobody came because there was no coin
+            // to pay him with, more of what is not there will bring nobody either.
+            if free_a_day >= worth { self.hands[i].keen += look.given(&KEENER) as f32; }
+            spoken_for += gap * worth;
         }
         let Some(store) = self.store else { return };
         let mut spend = coin / 4.0;

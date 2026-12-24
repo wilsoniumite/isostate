@@ -75,9 +75,10 @@ Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_
 `semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house` `flats_in_old_walls`
 Public: `church` `market_hall` `school` `high_school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`
-`gas_main_metre` `heat_main_metre` `sewer_metre` `street_wire_metre` `telephone_line_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
-`tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one)
-Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a hectare) `river_wall_metre` `borehole_metre`
+`gas_main_metre` `heat_main_metre` `sewer_metre` `street_wire_metre` `telephone_line_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `great_bridge_metre` `rail_bridge_metre` `viaduct_metre`
+`tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one) `car_park`(a hundred cars)
+A bridge says by `span_m` how far one of its spans reaches. The crossings of a way (`ways.toml`) name its usual `bridge` and may name a `wider_bridge` and a `great_bridge`: which is built goes by what the piers in the water cost.
+Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a hectare) `field_ditch`(a hectare) `fen_windmill`(a hectare) `fen_pumps`(a hectare) `field_canal_metre` `well_shaft`(one) `river_wall_metre` `borehole_metre`
 
 ## Ideas, by craft (design page 13 has the years)
 

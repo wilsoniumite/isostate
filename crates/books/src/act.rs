@@ -96,6 +96,7 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
             BookDone::Done
         }
         BookAct::TakeOver { deal, by, purse } => if take_over(b, deal, by, purse) { BookDone::Done } else { BookDone::Refused },
+        BookAct::Bequeath { deal, to, purse } => if bequeath(b, deal, to, purse) { BookDone::Done } else { BookDone::Refused },
     }
 }
 
@@ -247,6 +248,16 @@ fn take_over(b: &mut Books, id: DealId, by: Party, purse: PurseId) -> bool {
     unlink(b, id);
     let deal = &mut b.deals[id];
     (deal.from, deal.from_purse) = (by, purse);
+    link(b, id);
+    true
+}
+
+fn bequeath(b: &mut Books, id: DealId, to: Party, purse: PurseId) -> bool {
+    if !deal_stands(b, id) || !stands(b, purse) || b.purses[purse].owner != to { return false; }
+    if !matches!(b.deals[id].terms, Terms::Loan { .. }) || b.deals[id].from == to { return false; }
+    unlink(b, id);
+    let deal = &mut b.deals[id];
+    (deal.to, deal.to_purse) = (to, purse);
     link(b, id);
     true
 }

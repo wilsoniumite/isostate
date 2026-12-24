@@ -30,6 +30,8 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     }
     held::post(f, board);
     board.floods.clone_from(&f.floods);
+    board.carries.clone_from(&f.carries);
+    board.ice = f.river_frost.iter().map(|c| c.map_or(0.0, |c| c.0.min(0.0).abs())).collect();
     board.thirst = crate::rivers::thirst(f, night.givens);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
@@ -300,7 +302,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     out.push(number("fields.mould", (s.mould * tilled(g)) as f64 / 1000.0, Unit::Tonnes));
     if g[PLOUGH] > 0.05 { out.push(number("fields.foul", s.foul as f64, Unit::Share)); }
     out.push(number("fields.sweet", s.sweet as f64, Unit::Share));
-    for (term, ha) in [("fields.drained", farm.drained), ("fields.watered", farm.watered), ("fields.stepped", farm.stepped)] {
+    for (term, ha) in [("fields.drained", farm.drained), ("fields.pumped", farm.pumped), ("fields.watered", farm.watered), ("fields.stepped", farm.stepped)] {
         if ha > 0.0 { out.push(number(term, ha as f64, Unit::Hectares)); }
     }
 
@@ -483,6 +485,10 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         let [ricks, ripe] = tf.to_come(lay, k as u16);
         if ricks > 0.0 { out.push((format!("ricks.{name}"), ricks)); }
         if ripe > 0.0 { out.push((format!("ripe.{name}"), ripe)); }
+        // What families have of it, in their barns and in their own ricks.
+        let stacks: f32 = lay.crops.iter().zip(&s.ricks).map(|(c, n)| c.gives.iter().filter(|g| g.0 == k as u16).map(|g| g.1 * n).sum::<f32>()).sum();
+        let theirs = s.barn.iter().map(|b| b[k]).sum::<f32>() + stacks;
+        if theirs > 0.0 { out.push((format!("small.has.{name}"), theirs as f64)); }
     }
     // The herds of the great farm and of the families, and what one beast of each kind would bring and cost in a year on the tract that
     // has most grass.
@@ -500,9 +506,15 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     }
     let sum = |of: &dyn Fn(usize) -> f32| (0..f.town_of.len()).filter(|i| f.town_of[*i] == town.0).map(|i| of(i) as f64).sum::<f64>();
     out.extend([
+        ("ground.ploughed", sum(&|i| f.ground[i][PLOUGH])),
         ("ground.drained", sum(&|i| f.farms[i].drained)),
         ("ground.watered", sum(&|i| f.farms[i].watered)),
         ("ground.stepped", sum(&|i| f.farms[i].stepped)),
+        ("ground.pumped", sum(&|i| f.farms[i].pumped)),
+        ("ground.wet", sum(&|i| if lay.place[i].wet > 0.45 { f.farms[i].area_ha } else { 0.0 })),
+        ("ground.low", sum(&|i| if lay.place[i].low { f.farms[i].area_ha } else { 0.0 })),
+        ("ground.low_drained", sum(&|i| if lay.place[i].low { f.farms[i].drained } else { 0.0 })),
+        ("ground.led_far", sum(&|i| if lay.place[i].river.is_none() { f.farms[i].watered } else { 0.0 })),
         ("ground.digging", sum(&|i| f.farms[i].digging as u8 as f32)),
         ("ground.wet_tilled", sum(&|i| if lay.place[i].wet > 0.45 { tilled(&f.ground[i]) } else { 0.0 })),
         ("ground.sweet", sum(&|i| f.soils[i].sweet * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),

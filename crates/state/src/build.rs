@@ -66,7 +66,18 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
         // Somebody pays for pupils only where the law says so.
         if enough <= 0.0 || (paid <= 0.0 && s.worth.is_none()) { continue; }
         let why = if s.healthy { 1.0 + look.given(&KNOWS_WHY) * reach.know_why } else { 1.0 };
-        let whole_worth = s.worth.map_or(0.0, |w| look.given(w)) * reach.income * why;
+        let whole_worth = s.is_worth(look, town, reach) * why;
+
+        // A works on a river that has too little for it in the dry months wants a lake above the town. What is
+        // lacking is that part of what water is worth, for as long as the streams are low.
+        let lifts = cost::lifts_m3_s(look, build, hall.has(n));
+        let drinks = if lifts > 0.0 { cost::town_drinks(look, town).counts_on() } else { f64::INFINITY };
+        if drinks < lifts * 0.95 && let Some(l) = cost::town_lake(look, town, hall.who, lifts - drinks) {
+            let worth = whole_worth * (1.0 - drinks / lifts) * look.given(&cost::given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64;
+            let times = worth / (by_the_year(look, l.coin) + l.upkeep).max(1e-9);
+            let what = Wished::Lake { service: n as u8, build: l.build, reach: l.site.reach, along_m: l.site.along_m, high_m: l.site.high_m, main_m: l.main_m, has: drinks / lifts };
+            if times > 1.0 { offer(times, Wish { what, cost: l.coin, paid, since: look.day }); }
+        }
 
         // Pipes first, where the works could feed more streets than it reaches.
         let pipes = s.net.and_then(|p| look.facts.build(p)).filter(|p| known(look, town, *p));
@@ -117,33 +128,87 @@ pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
     put_up / look.given(&SAVES_FOR).max(0.1)
 }
 
-/// Is there enough in the chest to begin? Then a place is found and the work is handed on.
-pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InForce, reach: &Reach) {
-    let (Some(town), Some(purse)) = (hall.town, hall.purse) else { return };
-    let Some(wish) = hall.wish.clone().filter(|_| hall.rising.is_none()) else { return };
-    // What the next weeks need stays in the chest.
-    let spare = hall.coin(look) - hall.need / 12.0 * look.given(&IN_HAND) / 2.0;
-    if spare < wish.cost * look.given(&PUT_UP) { return; }
+/// A law that is no more pays for nothing that was ordered while it stood: what is only wished for is wished for no
+/// more, unless it is worth its cost, and what is going up is the town's own to finish.
+pub(crate) fn as_the_law_stands(hall: &mut Hall, force: &InForce) {
+    let of = |w: &Wish| &SERVICES[match w.what { Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => service } as usize];
+    for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).paid(force)); }
+    if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).worth.is_none()) { hall.wish = None; }
+}
+
+/// What the law asks for whole and nobody can pay for whole is begun with a half of it: when half of the years
+/// have gone by in which the coin for it should have come together and it is not there, a school for
+/// half as many children is wished for, and the rest when that one stands.
+pub(crate) fn asks_for_less(hall: &mut Hall, look: &Look, held: f64) {
+    let Some(town) = hall.town else { return };
+    let Some(w) = hall.wish.as_mut().filter(|w| w.paid > 0.0 && held < w.cost * look.given(&PUT_UP) && look.day.years_since(w.since) > look.given(&SAVES_FOR) / 2.0) else { return };
+    let Wished::House { build, size, .. } = &mut w.what else { return };
+    let least = look.facts.builds[*build].sizes[0];
+    if *size <= least { return; }
+    let half = (*size / 2.0).max(least);
+    let Some(bill) = bill(look, town, *build, half) else { return };
+    *size = half;
+    (w.cost, w.since) = (bill.coin, look.day);
+}
+
+/// What is still wanting for a house that the law has ordered and that is going up: pounds beyond what has
+/// been paid for it and what lies in the builders' own purse, and which project it is. Its bill was drawn
+/// up when it was begun, and by now it may be another.
+pub(crate) fn wanting(hall: &Hall, look: &Look) -> Option<(ProjectId, f64)> {
+    let (wish, _) = hall.rising.as_ref().filter(|r| r.0.paid > 0.0)?;
+    let Wished::House { build, .. } = wish.what else { return None };
+    let ours = |p: &board::ProjectLine| {
+        p.for_whom == hall.who
+            && matches!(p.state, board::ProjectState::Waiting | board::ProjectState::Rising | board::ProjectState::Stopped)
+            && matches!(p.what, ProjectWhat::Public { build: b, .. } if b == build)
+    };
+    let (id, line) = look.board.projects.iter().find(|p| ours(p.1))?;
+    let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
+    Some((id, (line.bill.to_f64() - line.spent.to_f64() - has).max(0.0)))
+}
+
+/// Is there enough in the chest to begin, with what the government holds ready for it (`held`)? Then a place is
+/// found and the work is handed on.
+pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InForce, reach: &Reach, held: f64) -> bool {
+    let (Some(town), Some(purse)) = (hall.town, hall.purse) else { return false };
+    let Some(wish) = hall.wish.clone().filter(|_| hall.rising.is_none()) else { return false };
+    // What the next weeks need stays in the chest, but for what was laid by for this. What the government has
+    // laid by is for the houses that the law has ordered of the towns, and not for one of its own.
+    let weeks = hall.need / 12.0 * look.given(&IN_HAND) / 2.0;
+    let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (hall.coin(look) - weeks).max(hall.laid_by.min(hall.coin(look))) };
+    let spare = there.max(0.0) + held;
+    if spare < wish.cost * look.given(&PUT_UP) { return false; }
     let (what, plot, cost, why) = match wish.what {
         Wished::House { service, build, size } => {
-            let Some((plot, ground)) = ground_for(hall, look, town, build, size, force) else { return };
-            let Some(bill) = bill(look, town, build, size) else { return };
+            let Some((plot, ground)) = ground_for(hall, look, town, build, size, force) else { return false };
+            let Some(bill) = bill(look, town, build, size) else { return false };
             let s = &SERVICES[service as usize];
             let met = (hall.has(service as usize) / chores::enough(look, hall, s, force, reach).max(1e-9)).min(1.0);
             let why = Said::new(if wish.paid > 0.0 { "state.why.law" } else { "state.why.worth" }).with(Arg::Build(build)).with(Arg::Number(met, Unit::Share));
             (ProjectWhat::Public { build, size: size as f32 }, Some(plot), bill.coin + ground, why)
         }
         Wished::Net { build, metres, .. } => {
-            let Some(bill) = bill(look, town, build, metres) else { return };
+            let Some(bill) = bill(look, town, build, metres) else { return false };
             (ProjectWhat::Net { build, km: (metres / 1000.0) as f32, streets: Vec::new() }, None, bill.coin, Said::new("state.why.pipes").with(Arg::Build(build)))
+        }
+        Wished::Lake { build, reach, along_m, high_m, main_m, has, .. } => {
+            let what = ProjectWhat::Dam { build, reach, along_m: along_m as f32, high_m: high_m as f32, main_m: main_m as f32 };
+            (what, None, wish.cost, Said::new("state.why.lake").with(Arg::Build(build)).with(Arg::Number(has, Unit::Share)))
         }
     };
     // Dearer than it was thought to be: then it has to save on, with the true sum in mind.
     if spare < cost * look.given(&PUT_UP) {
         if let Some(w) = &mut hall.wish { w.cost = cost; }
-        return;
+        return false;
     }
     let own = spare.min(cost);
+    let runs = match wish.what {
+        Wished::House { service, build, size } if wish.paid > 0.0 => {
+            let house = Place { service, build, site: SiteId(u32::MAX), size, built: look.day.year() as i16, cost, upkeep: 0.0, recipe: chores::way_known(look, town, build) };
+            chores::place(look, hall, usize::MAX, &house, town, force, reach).cost
+        }
+        _ => 0.0,
+    };
     tray.call(Call::Build(Box::new(Plan {
         for_whom: hall.who,
         purse,
@@ -151,13 +216,16 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         what,
         plot,
         cost: Coin::from_f64(cost),
-        // What the rate, or the law, sets aside for it each year from now on.
-        a_year: Coin::from_f64(by_the_year(look, cost)),
+        // What the rate, or the law, sets aside for it each year from now on. The law pays its teachers too, so
+        // to those who wrote it a week without the house is worth a week of all of that.
+        a_year: Coin::from_f64(by_the_year(look, cost) + runs),
         own: Coin::from_f64(own),
         why,
     })));
     hall.rising = Some((Wish { cost, ..wish }, look.day));
     hall.wish = None;
+    if hall.who != Party::State { hall.laid_by = 0.0; }
+    true
 }
 
 /// Plots for a public building, looked for close to the middle first and further out only where
@@ -262,8 +330,8 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
 /// Lets go of what this hall is waiting for, if that is what is spoken of. It can be a road as
 /// well, or something that the player put there.
 fn no_longer_waits(hall: &mut Hall, what: &ProjectWhat) {
-    let (ProjectWhat::Public { build: of, .. } | ProjectWhat::Net { build: of, .. }) = what else { return };
-    let waited = hall.rising.as_ref().is_some_and(|r| matches!(r.0.what, Wished::House { build, .. } | Wished::Net { build, .. } if build == *of));
+    let (ProjectWhat::Public { build: of, .. } | ProjectWhat::Net { build: of, .. } | ProjectWhat::Dam { build: of, .. }) = what else { return };
+    let waited = hall.rising.as_ref().is_some_and(|r| matches!(r.0.what, Wished::House { build, .. } | Wished::Net { build, .. } | Wished::Lake { build, .. } if build == *of));
     if waited { hall.rising = None; }
 }
 

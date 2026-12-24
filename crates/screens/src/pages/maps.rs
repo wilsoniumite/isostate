@@ -18,6 +18,9 @@ use std::path::{Path, PathBuf};
 use ui::{El, Place, TextLook, Words};
 use views::{Asked, Chosen, Drawn, Fold, KeyCard, Needs, Range, ViewId};
 
+/// An ink of which red, green and blue are all above this cannot be told from the paper beside it.
+const PALE: f32 = 0.6;
+
 pub(crate) fn column_of_maps(c: &Ctx) -> El<Act> {
     let run = c.run;
     let mut out = vec![row(6.0, vec![
@@ -150,7 +153,10 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
     if !k.kinds.is_empty() {
         let kinds = k.kinds.iter().map(|(said, ink)| {
             let text = c.say(said);
-            (format!("{text}---"), row(4.0, vec![wide(12.0, El::Bar { parts: vec![(1.0, *ink, None)], high: 10.0 }), small(text)]))
+            // Ice is as pale as the paper of the key: it has an edge on either side.
+            let edge = if ink[..3].iter().all(|x| *x > PALE) { 0.1 } else { 0.0 };
+            let parts = [(edge, inks::grey()), (1.0 - 2.0 * edge, *ink), (edge, inks::grey())].into_iter().filter(|p| p.0 > 0.0).map(|(part, ink)| (part, ink, None)).collect();
+            (format!("{text}---"), row(4.0, vec![wide(12.0, El::Bar { parts, high: 10.0 }), small(text)]))
         });
         out.push(flowing(8.0, 38, kinds.collect()));
     }

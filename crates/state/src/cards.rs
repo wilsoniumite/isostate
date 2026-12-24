@@ -56,6 +56,10 @@ pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
     ];
     // What the people of the place have of it, in words.
     blocks.push(fact("state.place.gives", Value::Said(Said::new(format!("state.gives.{}", crate::services::SERVICES[p.service as usize].key)))));
+    if let (Some(t), true) = (hall.town, cost::lifts_m3_s(look, p.build, p.size) > 0.0) {
+        let d = cost::town_drinks(look, t);
+        blocks.push(Block::Fact(Fact { term: Word::new("state.place.river"), value: Value::Number(crate::chores::river_has(look, hall, p, t), Unit::Share), parts: vec![(Word::new("state.place.river.now"), d.today), (Word::new("state.place.river.lakes"), d.lakes), (Word::new("state.place.river.wells"), d.wells), (Word::new("state.place.river.lifts"), cost::lifts_m3_s(look, p.build, hall.has(p.service as usize)))], measure: None }));
+    }
     if build.rooms > 0.0 { blocks.push(number("state.place.rooms", p.size * build.rooms, Unit::Count)); }
     if p.cost > 0.0 { blocks.push(number("state.place.cost", p.cost, Unit::Pounds)); }
     match hall.chores.iter().find(|c| c.what == Doing::Place(p.site)) {
@@ -74,4 +78,37 @@ pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
     if let Some(t) = hall.town { blocks.push(fact("state.place.belongs", Value::Thing(Thing::Town(t)))); }
     blocks.push(Block::Story);
     Some(Card { of: Thing::Site(id), blocks })
+}
+
+/// What a hall has in mind, figure by figure, for whoever follows it (`iso-run follow --thinks`).
+pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
+    let (hall, more) = match who {
+        Party::State if s.stands => (&s.hall, vec![("level", s.level), ("able", s.able)]),
+        Party::Council(t) => {
+            let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim)])
+        }
+        _ => return Vec::new(),
+    };
+    let mut out: Vec<(String, f64)> = more.into_iter().map(|(n, x)| (n.to_string(), x)).collect();
+    let mut put = |name: &str, x: f64| out.push((name.to_string(), x));
+    put("coin", hall.coin(look));
+    put("laid_by", hall.laid_by);
+    put("need", hall.need);
+    put("of_law", hall.of_law);
+    put("mending", hall.mending(look));
+    put("cut", hall.cut as f64);
+    if let Some(w) = &hall.wish { put("wish.costs", w.cost); put("wish.days", (look.day - w.since) as f64); }
+    if let Some((w, since)) = &hall.rising { put("rising.costs", w.cost); put("rising.days", (look.day - *since) as f64); }
+    for p in &hall.places {
+        let key = crate::services::SERVICES[p.service as usize].key;
+        put(&format!("{key}.size"), p.size);
+        put(&format!("{key}.does"), hall.share_of(crate::hall::Doing::Place(p.site)));
+    }
+    for h in &hall.hands {
+        let trade = &look.facts.trades[h.trade].name;
+        put(&format!("wants.{trade}"), h.hours);
+        put(&format!("has.{trade}"), hall.hired(h.trade));
+    }
+    out
 }

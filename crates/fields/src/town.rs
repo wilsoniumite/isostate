@@ -133,6 +133,9 @@ pub struct TownFarm {
     // From day to day
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
+    /// Hours of the threshing among them that cannot wait: the corn of these days, if what lies in the ricks is to
+    /// last until there is new.
+    pub bread: f32,
     /// Share of each job that is done, and what teams and machines did of it.
     pub got: [f32; JOBS],
     pub teams: [crate::afield::Teams; JOBS],
@@ -372,6 +375,11 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             tf.small.hands = held::hands(look, &mut tf.small, wants);
             let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { tf.small.hands * WORKING }];
             let whole = left[0];
+            // Nobody ploughs in April for next year's bread while this year's lies in the ricks and his children cry
+            // for it. So much of the threshing comes before everything else, and only the rest of it waits for a wet day.
+            let flail = |need: f32, level: f32, bread: f32| if need > 0.0 { bread.min(need) * crate::week::by_hand(lay, tf, THRESHING, level / need) } else { 0.0 };
+            let bread = [flail(tf.need[THRESHING], tf.level[THRESHING], tf.bread).min(left[0]), flail(tf.small.need[THRESHING], tf.small.level[THRESHING], tf.small.bread).min(left[1])];
+            for (left, bread) in left.iter_mut().zip(bread) { *left -= bread; }
             let mut asked = [0.0f32; 2];
             // A team and a machine work as long as whoever minds them.
             let day_hours = (cost::day_hours(look, TownId(t as u32)) * cost::by_daylight(look)) as f32;
@@ -381,6 +389,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let seeds: Vec<f32> = (0..lay.goods.len() as u16).map(|k| crate::seed::in_barn(lay, tf, k)).collect();
             let seed = |g: GoodId| lay.good(g).map_or(0.0, |k| seeds[k as usize]);
             for job in FIRST {
+                if job == THRESHING { for (left, bread) in left.iter_mut().zip(bread) { *left += bread; } }
                 let both = [tf.need[job], tf.small.need[job]];
                 let need = both[0] + both[1];
                 if need <= 1e-4 {
@@ -492,6 +501,12 @@ pub(crate) fn barns(f: &mut Fields, look: &Look, days: Vec<TownDay>, tray: &mut 
     for t in trays { tray.join(t); }
 }
 
+/// Days until a good comes in anew, and some weeks more until it is dry and threshed.
+pub(crate) fn until_new(comes: &[u16], good: u16, today: Day) -> f32 {
+    let day = comes.get(good as usize).copied().filter(|d| *d != u16::MAX);
+    day.map_or(0, |d| (d as i32 - today.of_year()).rem_euclid(calendar::DAYS_IN_YEAR)) as f32 + 30.0
+}
+
 fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> Tray {
     let mut out = Tray::new();
     let [d, small]: [Side; 2] = d.sides;
@@ -507,6 +522,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let mut comes = vec![0.0f32; lay.goods.len()];
 
     // Ricks are threshed through the winter, so most in the weeks after the harvest.
+    tf.bread = 0.0;
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
     for (c, crop) in lay.crops.iter().enumerate() {
         tf.ricks[c] += d.reaped[c];
@@ -516,6 +532,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             let pace = tf.ricks[c] / thresh_days + 0.01f32.min(tf.ricks[c]);
             let pace = pace.min(tf.ricks[c]);
             work(tf, THRESHING, pace * hours_t, 1.0);
+            tf.bread += tf.ricks[c] / until_new(&tf.comes, crop.gives[0].0, look.day) * hours_t;
             pace * tf.got[THRESHING]
         } else {
             tf.ricks[c]
@@ -683,7 +700,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
     let gives = brought.whole();
     if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown }); }
-    crate::yards::run(lay, town, tf, store, &mut out);
+    crate::yards::run(look, lay, town, tf, store, &mut out);
     out
 }
 

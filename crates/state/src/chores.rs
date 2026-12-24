@@ -30,6 +30,8 @@ pub(crate) struct Reach {
     pub older: f64,
     pub students: f64,
     pub paupers: f64,
+    /// Cars that belong to people of the town itself.
+    pub cars: f64,
     pub streets_m: f64,
     /// Dues asked for and paid out in a year. Only the government's clerks see to those.
     pub dues: f64,
@@ -44,6 +46,7 @@ pub(crate) fn enough(look: &Look, hall: &Hall, s: &Service, force: &InForce, rea
     let one = if build.rooms > 0.0 { build.rooms } else { 1.0 };
     match s.size {
         Size::Heads(each) => look.given(each) * reach.people / 1000.0 / one,
+        Size::Cars(part) => look.given(part) * reach.cars / 100.0,
         Size::Streets(each) => look.given(each) * reach.streets_m / 1000.0,
         Size::Clerks => services::usual(look.facts, Task::Clerking).map_or(0.0, |t| hall.hired(t)) / cost::usual_day(look.givens, look.board) / one,
         Size::Pupils => reach.pupils * force.school_paid.clamp(0.0, 1.0) / one,
@@ -101,6 +104,13 @@ pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cos
     })
 }
 
+/// Of the water that the works of a town could lift, the part that there is: all works drink of one river.
+pub(crate) fn river_has(look: &Look, hall: &Hall, p: &Place, town: TownId) -> f64 {
+    let lifts = cost::lifts_m3_s(look, p.build, hall.has(p.service as usize));
+    if lifts <= 0.0 { return 1.0; }
+    (cost::town_drinks(look, town).has() / lifts).min(1.0)
+}
+
 /// How much of what a place could do is asked for.
 fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
     if a_month <= 0.0 { return 0.0; }
@@ -118,7 +128,8 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     ((sold * MORE + lacking) / a_month).clamp(LEAST, 1.0)
 }
 
-fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
+/// What there is to do in one house, and what a year of it costs.
+pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
     let s = &SERVICES[p.service as usize];
     let build = &look.facts.builds[p.build];
     let mut hands = Vec::new();
@@ -135,9 +146,10 @@ fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &In
         // What serves a want is sold in the market. The rest is for whoever it is meant for.
         // A place at a university is for whoever pays for it.
         let sells = !look.facts.goods[good].serves.is_empty() || matches!(s.size, Size::Students);
-        let could = r.runs_a_year * size / 12.0;
+        // Pumps lift no more than the river has today, and the lake.
+        let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
-        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize));
+        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize).max(size));
         for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
@@ -206,7 +218,7 @@ pub(crate) fn lamp_light(look: &Look, town: TownId, tens: f64) -> Option<(GoodId
 
 /// Pounds a year for the hands and goods of a chore.
 fn price_of(look: &Look, town: TownId, c: &Chore) -> f64 {
-    let hands: f64 = c.hands.iter().map(|(t, h)| h * cost::wage(look, town, *t)).sum();
+    let hands: f64 = c.hands.iter().map(|(t, h)| h * hall::usual_wage(look, town, *t)).sum();
     let goods: f64 = c.goods.iter().map(|(g, a)| a * hall::price(look, town, *g).unwrap_or(0.0)).sum();
     hands * cost::WORK_DAYS + goods * 12.0
 }
@@ -298,7 +310,9 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
     let s = &SERVICES[n];
     let enough = enough(look, hall, s, force, reach);
     if enough <= 0.0 { return 0.0; }
-    let works = (hall.at_work(n) / enough).min(1.0);
+    // In a dry month pumps lift what there is.
+    let river = hall.town.and_then(|t| Some(river_has(look, hall, hall.places.iter().find(|p| p.service as usize == n)?, t))).unwrap_or(1.0);
+    let works = (hall.at_work(n) * river / enough).min(1.0);
     match s.net.and_then(|b| look.facts.build(b)) {
         // Water is for the streets that have a main under them.
         Some(pipes) => works.min(hall.town.map_or(0.0, |t| crate::build::lies_before(look, t, pipes))),

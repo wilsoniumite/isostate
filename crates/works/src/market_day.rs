@@ -155,6 +155,8 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     // Of all who came to this town for it, the part that went home without.
     let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
     let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + mind.margin.max(0.0) * adds_alone(w, s, look));
+    // Measures that its plants could make in a week.
+    let could: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let shelf = &mut w.shelves[s];
     // Dearer wool is passed on, and cheaper wool too, as far as he goes by what things cost him.
     if shelf.made && fair > 0.0 {
@@ -170,6 +172,10 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
         // a week's bad trade; but when wheat has fallen to a third, a miller who only took off
         // pennies would sit on dear flour for half a year, his mill standing still.
         let over = if has + likes > 0.0 { ((has - likes) / (has + likes)).max(0.0) } else { 0.0 };
+        // And he need not look at his shelf for that: an oil mill that stands idle four days in the week, at twenty pounds
+        // for what costs it nine, has oil to sell as well. It makes no more than it sells, so its shelf never says so.
+        let idle = if could > 0.0 && !gone { (1.0 - usual / could).clamp(0.0, 1.0) } else { 0.0 };
+        let over = f64::max(over, idle);
         if !raw && fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.made.cost * over)); }
         shelf.ask = if raw {
             let worth = mind.expects(&line.seen(), None).unwrap_or(shelf.ask);
@@ -222,9 +228,10 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
         // Nobody buys further ahead than a year, and the market meets once a week.
         let lot = if safe > 0.0 { 1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR) } else { 1.0 };
         let has = lies + shelf.drawn + shelf.drawing;
-        if has >= need * (1.0 + safe) + once && shelf.owed <= shelf.need { return; }
+        let laid = laid_in(w, good, usual, look);
+        if has >= need * (1.0 + safe + laid) + once && shelf.owed <= shelf.need { return; }
         let now = (need + once - has).max(0.0);
-        let much = need * (safe + lot) + once + shelf.owed;
+        let much = need * (safe + lot + laid) + once + shelf.owed;
         (now, (much - has - now).max(0.0))
     };
     if now + soon <= 0.0 { return; }
@@ -250,6 +257,16 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let much = (now + soon) * if trusted { hands } else { 1.0 };
     let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, much), spend, days: how, pledge: None };
     tray.bid(w.town, w.shelves[s].ware, bid);
+}
+
+/// Weeks' use of something that ought to lie in the yard before ice or low water stop the boats that bring
+/// it (`Board::ahead`). The merchants lay it in as well, and theirs will be dearer in the winter by what it
+/// cost them to have it lying; whoever waits more cheaply than they do buys in October.
+fn laid_in(w: &Workplace, good: GoodId, usual: f64, look: &Look) -> f64 {
+    let Some(l) = look.board.dear_ahead(w.town, good) else { return 0.0 };
+    // As much dearer as the part of the town's supply is that has to come another way.
+    let by_month = l.by_month.map(|m| m * l.part);
+    cost::lays_in(look, &by_month, (l.today * l.part) as f64, usual, w.mind.patience.max(0.0) / WEEKS_IN_YEAR + lost_in_a_week(&look.facts.goods[good]))
 }
 
 /// Of the work it would like to do in a week, the part for which it has hands in its pay, or coin to hire them ([`hands`]).

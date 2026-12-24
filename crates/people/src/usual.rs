@@ -9,7 +9,7 @@ use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening;
 use crate::purse::{heads, last_and_next, lays_out, mouths, set_worth, units};
-use crate::shelf::{cube, parts};
+use crate::shelf::{Keeps, cube, keeps, over_the_year, parts};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
@@ -17,6 +17,9 @@ use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start};
 
 /// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
 const HEADS_A_HOME: f64 = 3.2;
+
+/// How often a household is asked at the most until what it buys comes to what it has.
+const SETTLES: usize = 16;
 
 /// People in the middling crowd that is asked instead of a town's own.
 const CROWD: i64 = 20_000;
@@ -29,6 +32,8 @@ pub struct Folk {
     /// Years at school of everybody grown, whatever they live by.
     schooled: f64,
     towns: Vec<Town>,
+    /// By town and good of a home: how what was reaped keeps until the next harvest.
+    keeps: Vec<Vec<Keeps>>,
     /// Nobody has lived there before, and everybody has brought food for the first winter.
     new_land: bool,
 }
@@ -37,7 +42,7 @@ impl Folk {
     pub fn of(look: &Look, opening: &Opening) -> Folk {
         let kit = Kit::new(look.facts, look.givens);
         let ages = Ages::new(look.givens);
-        let towns = {
+        let (towns, keeps) = {
             let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
             let rent = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
             opening
@@ -48,12 +53,13 @@ impl Folk {
                     let id = TownId::new(n);
                     let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
                     let mut town = Town::plain(&ctx, id, key_of(&first.name), warmth);
-                    town.shelf.at_first(&ctx, id, &warmth, rent);
-                    town
+                    let keeps = keeps(&ctx, &warmth);
+                    town.shelf.at_first(&ctx, id, &warmth, rent, &keeps);
+                    (town, keeps)
                 })
-                .collect()
+                .unzip()
         };
-        Folk { kit, ages, by_age: opening::ages(look, opening), schooled: opening.past.schooled, towns, new_land: opening.beginning.start == Start::NewLand }
+        Folk { keeps, kit, ages, by_age: opening::ages(look, opening), schooled: opening.past.schooled, towns, new_land: opening.beginning.start == Start::NewLand }
     }
 
     /// The same for the towns that stand today, by the prices on the board, for whoever asks how a purse
@@ -61,7 +67,7 @@ impl Folk {
     pub fn today(look: &Look) -> Folk {
         let kit = Kit::new(look.facts, look.givens);
         let ages = Ages::new(look.givens);
-        let towns = {
+        let towns: Vec<Town> = {
             let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
             let first = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
             look.board.towns.ids().map(|id| {
@@ -69,12 +75,12 @@ impl Folk {
                 let warmth = town.warmth;
                 let line = &look.board.wares[(id, kit.rooms)];
                 let rent = line.price.or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0).unwrap_or(first);
-                town.shelf.at_first(&ctx, id, &warmth, rent);
+                town.shelf.at_first(&ctx, id, &warmth, rent, &[]);
                 town
             }).collect()
         };
         let by_age = crate::Cohorts::begin(look.givens).ages();
-        Folk { kit, ages, by_age, schooled: 0.0, towns, new_land: false }
+        Folk { keeps: vec![Vec::new(); towns.len()], kit, ages, by_age, schooled: 0.0, towns, new_land: false }
     }
 
     /// How people who live so lay out a purse of so many pounds a head: by want, what a unit costs, how
@@ -136,11 +142,15 @@ impl Folk {
         let mut g = self.crowd(&ctx, town, lives, trade, school);
         let n = g.heads().max(1) as f64;
         let income = pounds.max(0.0) * n;
-        g.income[crate::group::SALES] = income as f32;
-        // Those who are of an age to learn, for as long as their parents did.
-        let pupils: f64 = g.kids.iter().filter(|k| (ctx.given(&SCHOOL_FROM)..g.school_to as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum();
-        let lessons = kit.schools[crate::kit::FIRST].map(|h| (h as usize, pupils * ctx.given(&SCHOOL_MONTHS))).filter(|s| shelf.price(s.0).is_some());
-        let fees = lessons.map_or(0.0, |(h, months)| months * shelf.price(h).unwrap_or(0.0));
+        // Whoever owns has it without working, and what he need not put by for his old age he spends.
+        g.income[if trade.is_none() && matches!(lives, LivesOn::Property | LivesOn::Business) { crate::group::RENTS } else { crate::group::SALES }] = income as f32;
+        // Those who are of an age to learn, for as long as their parents did: the small ones with a dame, and
+        // a surgeon's son of thirteen with a tutor.
+        let high = ctx.given(&HIGH_FROM);
+        let pupils = |from: f64, to: f64| g.kids.iter().filter(|k| (from..to).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>();
+        let levels = [(crate::kit::FIRST, pupils(ctx.given(&SCHOOL_FROM), high.min(g.school_to as f64))), (crate::kit::HIGH_SCHOOL, pupils(high, g.school_to as f64))];
+        let lessons: Vec<(usize, f64)> = levels.into_iter().filter_map(|(level, n)| Some((kit.schools[level]? as usize, n * ctx.given(&SCHOOL_MONTHS)))).filter(|s| s.1 > 0.0 && shelf.price(s.0).is_some()).collect();
+        let fees: f64 = lessons.iter().map(|&(h, months)| months * shelf.price(h).unwrap_or(0.0)).sum();
 
         let mut out = Basket::default();
         let mut spend = income;
@@ -150,7 +160,7 @@ impl Folk {
         // Things that last are weighed by what they wear and by the waiting for the coin in them,
         // and only the first of the two is paid every year. Whoever reckons so has something left,
         // and buys for that as well. And a stove opens the way to other fuels.
-        for _ in 0..6 {
+        for _ in 0..SETTLES {
             for (at, gate) in kit.gates.iter().enumerate() {
                 let Gate::Own(h) = gate else { continue };
                 let have = out.stands.iter().find(|s| s.0 == kit.goods[*h as usize].good).map_or(0.0, |s| s.1);
@@ -159,16 +169,17 @@ impl Folk {
             set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
             join(&ctx, town.id, &mut g);
             out = self.bought(town, &g, n);
-            if let Some((h, months)) = lessons {
-                out.uses.push((kit.goods[h].good, months / n));
-                out.costs += fees / n;
-            }
+            out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
+            out.costs += fees / n;
             g.rent = (out.rent * n) as f32;
             g.rooms = (out.rooms * n) as f32;
             heads(&ctx, town, &mut g);
             if out.costs <= 0.0 { break; }
-            spend *= (income / (out.costs * n)).clamp(0.5, 2.0);
+            let over = income / (out.costs * n);
+            if (over - 1.0).abs() < 0.005 { break; }
+            spend *= over.clamp(0.5, 2.0);
         }
+        out.rest = town.times.rest * maths::exp(-g.ln_worth);
         out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
     }
@@ -208,12 +219,21 @@ impl Folk {
                 })
                 .collect();
             let most = |h: usize| kit.goods[h].at_most;
-            let liked = parts(&pulls.iter().map(|p| (p.1, most(p.0))).collect::<Vec<_>>());
-            let plain = parts(&pulls.iter().map(|p| (cube(p.1), most(p.0))).collect::<Vec<_>>());
-            for (n, (h, _, gives)) in pulls.into_iter().enumerate() {
-                let much = (more * liked[n] + least * plain[n]) * now.to_buy(kit) / gives;
-                if much > 0.0 { put(h, much, &mut run); }
+            // Month by month, since in spring there is nobody who still has apples: other things have to
+            // do for that then, and of what is kept so much more is laid in as goes bad.
+            let year = |h: usize| self.keeps[town.id.index()].get(h).copied().flatten();
+            let shifts = pulls.iter().any(|p| year(p.0).is_some());
+            let at_harvest: Vec<f64> = pulls.iter().map(|p| p.1 / year(p.0).map_or(1.0, |k| over_the_year(&k, want.swaps).0)).collect();
+            let mut much = vec![0.0f64; pulls.len()];
+            let months = if shifts { 12 } else { 1 };
+            for m in 0..months {
+                let takes = |h: usize| year(h).map_or(1.0, |k| k[m]);
+                let pull = |n: usize| at_harvest[n] * maths::pow(takes(pulls[n].0), -want.swaps);
+                let of = |form: fn(f64) -> f64| parts(&(0..pulls.len()).map(|n| (form(pull(n)), most(pulls[n].0))).collect::<Vec<_>>());
+                let (liked, plain) = (of(|p| p), of(cube));
+                for (n, (h, _, gives)) in pulls.iter().enumerate() { much[n] += (more * liked[n] + least * plain[n]) * now.to_buy(kit) / gives * takes(*h) / months as f64; }
             }
+            for (n, (h, ..)) in pulls.into_iter().enumerate() { if much[n] > 0.0 { put(h, much[n], &mut run); } }
         }
         for (slot, much) in run.into_iter().enumerate().filter(|r| r.1 > 0.0) {
             let h = kit.slots[slot] as usize;
@@ -249,6 +269,16 @@ impl Households for Folk {
         let each = cost::WORK_DAYS / g.heads().max(1) as f64;
         HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each, house: g.able.house as f64 * each }
     }
+    fn offers(&self, look: &Look, hours: HandHours, pays: [f64; 3], rest: f64) -> HandHours {
+        // As busy as rest lets them be, and no more: the less of it is left the more an hour of it is worth
+        // ([`crate::hours::rest`]). The best paid hours first.
+        let all = hours.own + hours.other + hours.kitchen;
+        let busy = |pays: f64| if rest > 0.0 { maths::pow((pays / rest).max(0.0), 1.0 / look.given(&REST_BENDS)).min(1.0) * all } else { all };
+        let own = hours.own.min(busy(pays[0]));
+        let other = hours.other.min((busy(pays[1]) - own).max(0.0));
+        let kitchen = hours.kitchen.min((busy(pays[2]) - own - other).max(0.0));
+        HandHours { own, other, kitchen, house: hours.house }
+    }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
     fn farmers(&self, look: &Look) -> f64 {
         // Whoever has come to new land has come for a farm. Nobody there has had time to be anybody's hand.
@@ -267,6 +297,11 @@ impl Households for Folk {
     fn slowness(&self, trade: TradeId) -> Option<f64> {
         let t = self.kit.trade(trade);
         (t.quick || t.at_home).then(|| 1.0 + t.work * 0.5)
+    }
+    fn by_one(&self, hours: &[(TradeId, f64)]) -> Vec<(TradeId, f64)> {
+        let Some(main) = hours.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|h| h.0) else { return Vec::new() };
+        let slow = |k: TradeId| if k == main { 1.0 } else { self.slowness(k).unwrap_or(1.0 + self.kit.trade(k).work) };
+        vec![(main, hours.iter().map(|(k, h)| h * slow(*k)).sum())]
     }
     fn at_a_bench(&self, recipe: RecipeId) -> bool { self.kit.crafts.binary_search(&recipe).is_ok() }
     fn larder(&self, look: &Look, town: TownId) -> Vec<(GoodId, f64)> {

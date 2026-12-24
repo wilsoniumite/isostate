@@ -278,6 +278,7 @@ fn stretch(c: &Ctx, id: LinkId, alone: bool, out: &mut Vec<El<Act>>) {
         out.push(pair(small(c.w("way.owner")), thing_of_party(l.owner).map_or_else(|| small(c.say(&party(l.owner))), |t| thing_link(c, t))));
         out.push(pair(term(c.w("way.sound"), TextLook::Small, tip("way.sound")), wide(90.0, gauge(f64::from(l.sound), inks::part(2), 6.0))));
     }
+    if let Some(w) = l.water { boats(c, &w, out); }
     // What passes, each way.
     let end = |n: usize| ways.nodes.get(l.ends[n]).and_then(|n| crate::naming::nearest_town(c.sight, n.at));
     for (n, to) in [(0, end(1)), (1, end(0))] {
@@ -306,6 +307,21 @@ fn stretch(c: &Ctx, id: LinkId, alone: bool, out: &mut Vec<El<Act>>) {
         out.push(column(1.0, l.was.iter().map(|(until, kind)| pair(thing_link(c, Thing::WayKind(*kind)), faint(c.say(&Said::new("way.until").with(Arg::Year(until.year())))))).collect()));
     }
     if alone { out.push(loads(c, id)); }
+}
+
+/// What boats find there today, and in which months of a usual year ice stops them.
+fn boats(c: &Ctx, w: &ways::Water, out: &mut Vec<El<Act>>) {
+    let month = |m: usize| c.names.words.month(Month(m as u8)).to_string();
+    let look = tip("way.boats");
+    if let Some(since) = w.shut {
+        out.push(El::Text { text: c.say(&Said::new("way.ice.since").with(Arg::Day(since))), look: TextLook::Bad });
+    } else {
+        out.push(pair(term(c.w("way.boats"), TextLook::Body, look), small(c.num(f64::from(w.today) / 255.0, Unit::Share))));
+    }
+    // Shut for most of a month, from the first such month to the last, over the turn of the year.
+    let shut: Vec<bool> = w.open.iter().map(|m| *m < 128).collect();
+    let (Some(first), Some(last)) = ((0..12).find(|m| shut[*m] && !shut[(*m + 11) % 12]), (0..12).find(|m| shut[*m] && !shut[(*m + 1) % 12])) else { return };
+    out.push(pair(term(c.w("way.ice"), TextLook::Body, tip("way.ice")), small(if first == last { month(first) } else { format!("{} \u{2013} {}", month(first), month(last)) })));
 }
 
 /// What a lane saves that joins no two towns: beside a pack horse over open ground, which is always
@@ -345,7 +361,7 @@ fn passing<'a>(c: &Ctx<'a>, id: LinkId, forth: Option<bool>) -> Vec<(&'a board::
     b.flows
         .iter()
         .filter_map(|f| {
-            let route = b.routes.get(f.from)?.loads.get(f.to)?.as_ref()?;
+            let route = b.load_goes(f.from, f.to)?;
             let (_, way) = route.links.iter().find(|l| l.0 == id)?;
             if forth.is_some_and(|x| x != *way) { return None; }
             Some((f, *way, f.a_month.to_f64() * MONTHS * c.facts().goods[f.good].weight_t))

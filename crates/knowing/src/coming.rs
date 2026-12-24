@@ -45,15 +45,19 @@ pub(crate) fn waits_for(k: &Knowing, look: &Look, id: IdeaId) -> Vec<Waits> {
     out
 }
 
+/// How many times as often ideas come for so many who study among so many people. By the root: the second
+/// laboratory finds much of what the first did.
+pub(crate) fn by_study(look: &Look, study: f64, people: f64) -> f64 {
+    maths::sqrt(1.0 + study / people.max(1.0) * 1000.0 / look.given(&STUDY_DOUBLES).max(1e-9) * 3.0)
+}
+
 /// How often in a year an idea for which nothing is missing comes to this region.
 pub(crate) fn how_often(k: &Knowing, look: &Look, branch: &str) -> f64 {
     let people: f64 = look.board.towns_alive().map(|(_, t)| t.everybody() as f64).sum();
     if people <= 0.0 { return 0.0; }
-    let study = k.seen.study_in_all() / people * 1000.0;
     look.given(&COMES)
         * maths::sqrt(people / look.given(&TINKERERS).max(1.0))
-        // Study counts by its root: the second laboratory finds much of what the first did.
-        * maths::sqrt(1.0 + study / look.given(&STUDY_DOUBLES).max(1e-9) * 3.0)
+        * by_study(look, k.seen.study_in_all(), people)
         * look.board.effects.times(None, "idea.pace", Some(branch))
 }
 

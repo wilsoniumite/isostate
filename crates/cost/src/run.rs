@@ -275,3 +275,13 @@ pub(crate) fn by_sky(town: &Town, recipe: RecipeId) -> f64 {
     if town.facts().recipes[recipe].sky.is_none() { return 1.0; }
     town.look.board.towns.get(town.id).map_or(1.0, |t| crate::by_sky(&town.look, t.middle, recipe)).max(1e-3)
 }
+
+/// Gone by the next morning: an hour's service, a kilowatt hour.
+pub fn fleeting(good: &facts::Good) -> bool { good.spoils_a_day > 0.5 }
+
+/// Is this something a run cannot go without? What only wears out can be put off for a while
+/// ([`PUT_OFF`]): an old saw still cuts, and an old net still fishes.
+pub fn needed(all: &facts::Catalogue, recipe: RecipeId, good: GoodId) -> bool {
+    let (r, g) = (&all.recipes[recipe], &all.goods[good]);
+    g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good)
+}

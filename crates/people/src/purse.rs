@@ -13,7 +13,7 @@
 //! so nothing has to be corrected by hand and no error adds up.
 
 use crate::given::*;
-use crate::group::{Group, Held, RELIEF, SHARES, WAGES, WantNow};
+use crate::group::{Group, Held, RELIEF, SALES, SHARES, WAGES, WantNow};
 use crate::kit::{LEVELS, WantKit};
 use crate::town::{Ctx, Town};
 use crate::working;
@@ -108,8 +108,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     {
         tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight });
     }
-    // Not theirs is what they owe for stuff that is worked up and sold.
-    g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound as f64)).at_least_none();
+    // Not theirs is what they owe for stuff that is worked up and sold, nor what new stuff costs for it.
+    g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound.max(g.turns) as f64)).at_least_none();
     // Rents from houses in other towns come into purses there. They are sent home.
     for other in books.purses_of(who) {
         let most = books.coin(other);
@@ -131,17 +131,21 @@ pub(crate) fn accounts(ctx: &Ctx, g: &mut Group) {
     let slow = ctx.given(&INCOME_WEEKS);
     let mut week = std::mem::take(&mut g.week);
     week.came[SHARES] += Coin::from_f64(g.lends as f64 / WEEKS);
+    // Counted whole, what makers take would be a quarter more than all of them have, and they would lay out as
+    // much, and pay taxes on their yarn.
+    week.came[SALES] = week.came[SALES] - week.stuff;
     for (year, came) in g.income.iter_mut().zip(week.came) {
         Group::glide(year, came.to_f64() * WEEKS, slow);
     }
+    // Who has laid in more than he sold this quarter has earned nothing by it yet.
+    g.income[SALES] = g.income[SALES].max(0.0);
     Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS, slow);
     Group::glide(&mut g.rent, week.rent.to_f64() * WEEKS, slow);
-    if let Some(b) = &mut g.bench {
-        b.weigh(week.sold);
-        Group::glide(&mut g.bench_hour, b.an_hour(), slow);
-    } else {
-        g.bench_hour *= (1.0 - 1.0 / slow) as f32;
-    }
+    // What an hour at its benches has brought, by the hours that went into each.
+    g.benches.iter_mut().for_each(|b| b.weigh());
+    let hours: f64 = g.at_benches();
+    let brings = if hours > 0.5 { g.benches.iter().map(|b| b.an_hour() * b.hours).sum::<f64>() / hours } else { 0.0 };
+    Group::glide(&mut g.bench_hour, brings, slow);
 }
 
 /// How many grown people would want as much as this group does, want by want. Counted anew
@@ -214,7 +218,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // has nothing at fifty does not go hungry to have it at fifty-two.
         const GROWN: f64 = 18.0;
         let put_by = kept - coming * ctx.given(&PURSE_YEARS);
-        let wish = coming * ease * ctx.given(&SAVES_YEARS) * maths::ease(GROWN, 60.0, age);
+        let wish = coming * ease * ctx.given(&SAVES_YEARS) * maths::ease(GROWN, 60.0, age) * stops(g);
         let soon = ctx.given(&CATCH_UP_YEARS);
         let a_life = (ctx.given(&RESTS_FROM) - GROWN).max(soon);
         coming + put_by.min(0.0) / soon + if put_by > wish { (put_by - wish) / soon } else { (put_by.max(0.0) - wish) / a_life }
@@ -383,17 +387,29 @@ fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ln_worth: f64) {
 /// for what the bacon has filled already. Only as far as the bacon really came these last weeks: whoever
 /// means to have some and cannot get it needs his bread all the same. Some times round, since what need
 /// not be bought brings nothing along.
+///
+/// One want is settled after the other, each by what the others are bought for by now. Settled all at once
+/// they would pass one another by where meat fills as cheaply as bread: no bread because of the bacon and no
+/// bacon because of the bread, and nobody would buy either.
 pub(crate) fn comes_along(ctx: &Ctx, town: &Town, g: &mut Group) {
     g.wants.iter_mut().for_each(|w| w.aside = 0.0);
-    for _ in 0..3 {
-        let mut aside = vec![0.0f32; g.wants.len()];
-        for x in &town.shelf.along {
-            let w = &g.wants[x.with as usize];
-            aside[x.of as usize] += (came(ctx, g, x.with as usize) * w.to_buy(ctx.kit)) as f32 * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked);
+    // What each brings if all of it is bought.
+    let brings: Vec<(usize, usize, f64)> = town.shelf.along.iter().map(|x| {
+        let w = &g.wants[x.with as usize];
+        (x.with as usize, x.of as usize, came(ctx, g, x.with as usize) * (w.base * x.plain + (w.plan - w.base).max(0.0) * x.liked) as f64)
+    }).collect();
+    for _ in 0..ROUND {
+        let mut still = false;
+        for of in 0..g.wants.len() {
+            let aside: f64 = brings.iter().filter(|b| b.1 == of).map(|b| b.2 * g.wants[b.0].to_buy(ctx.kit)).sum();
+            still |= (aside - g.wants[of].aside as f64).abs() > 0.001 * g.wants[of].plan as f64;
+            g.wants[of].aside = aside as f32;
         }
-        for (now, n) in g.wants.iter_mut().zip(aside) { now.aside = n; }
+        if !still { break; }
     }
 }
+/// So often at the most the wants are gone through until none changes any more what the others need.
+const ROUND: usize = 8;
 
 /// How much of what it means to have of a want has really come to a group these last weeks, 0 to 1.
 /// Somebody who has only just sat down here has had nothing yet, and counts on what he means to buy.
@@ -410,14 +426,20 @@ fn came(ctx: &Ctx, g: &Group, w: usize) -> f64 {
 ///
 /// What is put by beyond a purse for bad weeks is for the years when the strength is gone, and those are
 /// far off. An hour is worth what comes in in one. Whoever has the rents of a village buys an hour of his own
-/// with a hundred of the hired man's, so a pound put by is worth little to him, and he spends.
+/// with a hundred of the hired man's, so a pound put by is worth little to him, and he spends. And as far as
+/// it comes in without his working it goes on when he is old ([`stops`]).
 fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let own = g.net() / (g.grown_ups().max(1) as f64 * working::year(town).max(1.0));
     let hour = f64::max(working::common_hour(ctx, town), own);
     let years = g.last_coin.to_f64().max(0.0) / g.net().max(1e-6);
     let far = maths::pow(1.0 + ctx.given(&cost::WAITING), -ctx.given(&LATER));
-    maths::ln(town.times.rest * ctx.given(&TOIL) * far / hour) - maths::ln(1.0 + years)
+    maths::ln(town.times.rest * ctx.given(&TOIL) * far * stops(g).max(1e-3) / hour) - maths::ln(1.0 + years)
 }
+
+/// The part of what comes in that stops when the strength is gone. Rents, shares and a pension go on: whoever
+/// lives from them has nothing to save for. Landlords who put by a third of their rents like a careful
+/// weaver were what left the hands idle that would have worked for them.
+fn stops(g: &Group) -> f64 { (1.0 - g.unearned() / g.yearly().max(1e-9)).clamp(0.0, 1.0) }
 
 /// Coin beyond some weeks' needs goes to the bank, and comes back when the purse is thin.
 fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {

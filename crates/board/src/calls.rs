@@ -134,7 +134,15 @@ pub struct RowToMend { pub row: land::Row, pub work: f64, pub by: [i32; 2] }
 
 /// What is to become of a project. The words that go with it are for people only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Halt { Stop, GoOn, GiveUp }
+pub enum Halt {
+    Stop,
+    GoOn,
+    GiveUp,
+    /// A law wants it. It goes on, and nobody asks whether it is worth what it costs: whoever pays for it
+    /// finds more, or it is drawn up again of what is cheaper. Said again each month for as long as the law
+    /// stands; when nobody has said it for two months it is weighed like anything else.
+    Must,
+}
 
 /// Something somebody has decided to have built.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -164,7 +172,7 @@ pub enum ProjectWhat {
     /// Drains, ditches, terraces, walls along a river.
     Ground { build: BuildId, tract: TractId, m2: i64 },
     /// Across a river, so many metres along its line as it is written.
-    Dam { build: BuildId, reach: ReachId, along_m: f32, high_m: f32 },
+    Dam { build: BuildId, reach: ReachId, along_m: f32, high_m: f32, main_m: f32 },
     /// Pipes or wires along a town's streets. Whoever only knows how much of it is wanted leaves the
     /// streets out, and `building` looks for them: those next to where it lies already, and first
     /// where most people live.

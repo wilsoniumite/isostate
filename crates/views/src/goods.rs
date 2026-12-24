@@ -106,7 +106,7 @@ pub(crate) fn on_ways(asked: &Asked, rows: &[Sent]) -> OnWays {
     let (ways, board) = (&asked.sight.ways, &asked.sight.board);
     let mut out = OnWays { by_link: vec![[0.0; 2]; ways.links.len()], direct: Vec::new(), all_km: 0.0 };
     for (a, b, v) in rows {
-        let route = board.routes.get(*a).and_then(|r| r.loads.get(*b)).and_then(|r| r.as_ref()).filter(|r| !r.links.is_empty());
+        let route = board.load_goes(*a, *b).filter(|r| !r.links.is_empty());
         let Some(route) = route else {
             out.direct.push((*a, *b, *v));
             continue;

@@ -118,10 +118,19 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
         Some(r) if !r.links.is_empty() => least(&r.links, of) as f64 * turns,
         _ => 0.0,
     };
-    let tonnes = passes(loads, |l| (l.tonnes[0] + l.tonnes[1] - l.near[0]).max(0.0)).max(pair.tonnes as f64);
-    let people = passes(people, |l| (l.people[0] + l.people[1] - l.near[1]).max(0.0));
+    let tonnes = passes(loads, |l| l.through_a_day()[0] as f32).max(pair.tonnes as f64);
+    let people = passes(people, |l| l.through_a_day()[1] as f32);
     let worth_t = if pair.tonnes > 0.0 { (pair.coin / pair.tonnes) as f64 } else { now_t };
+    // What is used while ice has shut the way was brought before, and has lain for half of that time.
+    let shut = loads.map_or(0.0, |r| shut_a_year(look, r));
+    let now_t = now_t + shut * shut / 2.0 * worth_t * look.given(&cost::WAITING);
     (now_t > 0.0 || now_p > 0.0).then_some(Case { tonnes, people, worth_t, now: [now_t, now_p], hours, hour })
+}
+
+/// Which part of a usual year boats cannot go on this way.
+fn shut_a_year(look: &Look, route: &ways::Route) -> f64 {
+    let waters = || route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)?.water);
+    (0..12).map(|m| 1.0 - waters().map(|w| w.open[m] as f64 / 255.0).fold(1.0, f64::min)).sum::<f64>() / 12.0
 }
 
 impl Case {

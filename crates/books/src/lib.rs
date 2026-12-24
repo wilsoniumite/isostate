@@ -68,6 +68,11 @@ use serde::{Deserialize, Serialize};
 /// day, so a week's wage is six of them. Custom and law change how long a day is, not how
 /// many there are.
 pub const WORKING_DAYS: i64 = 6;
+/// What loses more than this in a day does not keep from one market to the next, and what loses more than the
+/// second is gone by the evening: a service.
+pub const FRESH: [f64; 2] = [0.09, 0.5];
+/// Does something of which so much is lost in a day go bad within days ([`Books::sour`])?
+pub fn sours(a_day: f64) -> bool { a_day > FRESH[0] && a_day <= FRESH[1] }
 
 /// Days for which a promise that has ended can still be looked up. Longer than the longest
 /// time between two payments, a quarter, so whoever waits for one has noticed by then.
@@ -311,6 +316,9 @@ pub enum BookAct {
     /// long. Paid from `purse`, which has to be theirs. Not for what somebody was lent, or has
     /// saved or put in: that was given to them and to nobody else.
     TakeOver { deal: DealId, by: Party, purse: PurseId },
+    /// What somebody was lent is owed to somebody else from now on, on the same terms: a deed that an heir
+    /// finds in the drawer. Paid into `purse`, which has to be the heir's. Whoever owes it is not asked.
+    Bequeath { deal: DealId, to: Party, purse: PurseId },
     /// Whoever has a promise for goods had on trust passes it on, or so much of it, to the owner of `purse`, and
     /// is good for it from then on. What he gets for it is an act of its own. If it is the word of that same
     /// owner, it is kept with that. Tells which promise the other has now. Refused for one that is behind.
@@ -462,8 +470,15 @@ impl Books {
     /// what it had this morning, so what it is paid today it can spend today and not owe
     /// before. In the order of the purses that pay.
     pub fn fall_due(&mut self, day: Day) -> Vec<Kept> { due::fall_due(self, day) }
-    /// A day's spoiling in every store.
-    pub fn spoil(&mut self, all: &Catalogue, day: Day) { stock::spoil(self, all, day) }
+    /// A day's spoiling in every store, of all but what goes bad within days ([`FRESH`]).
+    pub fn spoil(&mut self, all: &Catalogue) { stock::spoil(self, all) }
+    /// What goes bad within days does so on the evening of its market, for the whole week. It is milked, landed and
+    /// killed for each morning's stalls, and fetched from there each morning, and the books enter a week of that on one
+    /// day. If it soured from day to day, a town could buy the milk of one morning in seven, and a dairymaid who sits
+    /// down on Friday would find Monday's milk gone. So what somebody has had for longer than today loses a
+    /// week's worth, and what he `bought` today is good until the next market. `met` says what met where today, and
+    /// `bought` is in the order of buyers, towns and goods.
+    pub fn sour(&mut self, all: &Catalogue, met: &(dyn Fn(TownId, GoodId) -> bool + Sync), bought: &[(Party, TownId, GoodId, Amount)]) { stock::sour(self, all, met, bought) }
     pub fn tally(&self) -> &Tally { &self.tally }
     /// Rows for purses, stores and promises, with those that are closed or have ended: what
     /// whoever goes through all of them goes through.

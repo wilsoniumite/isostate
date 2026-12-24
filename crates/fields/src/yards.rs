@@ -30,22 +30,47 @@ pub struct Yard {
     /// What a run takes here: goods, and hours of each trade.
     pub takes: Vec<(GoodId, f32)>,
     pub hours: Vec<(TradeId, f32)>,
+    /// What nets and boats have worn beyond what could be made good.
+    pub owed: Vec<(GoodId, f32)>,
     /// Pounds that a run costs and brings this week, and runs a day that are wanted: why it goes or
     /// does not.
     #[serde(skip)]
     pub why: Vec<(&'static str, f32)>,
 }
 
-/// A day's runs. What is missing from the barn makes the run smaller; the books see to it.
-pub fn run(lay: &Lay, town: TownId, tf: &TownFarm, store: StoreId, out: &mut Tray) {
-    for y in tf.yards.iter().filter(|y| y.runs > 0.0) {
-        let kind = &lay.yards[y.kind as usize];
-        let runs = y.runs * at_hand(tf, y);
+/// A day's runs. What a run cannot go without makes it smaller, and the books see to it. Nets, ropes and
+/// boats only wear: one goes out with the old ones, and what they have lost by it is made good as soon as
+/// there are new ones. After half a year of that they hold only half as well.
+pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: StoreId, out: &mut Tray) {
+    for i in 0..tf.yards.len() {
+        let kind = &lay.yards[tf.yards[i].kind as usize];
+        let runs = tf.yards[i].runs.max(0.0) * at_hand(tf, &tf.yards[i]) * tf.yards[i].blunt(look);
         if runs <= 0.0 { continue; }
+        let y = &mut tf.yards[i];
         let whole = |n: f32| Amount::from_f64((n * runs) as f64);
-        let takes = y.takes.iter().map(|(g, n)| (*g, whole(*n))).filter(|t| t.1.is_some()).collect();
+        let mut takes: Vec<(GoodId, Amount)> = Vec::with_capacity(y.takes.len());
+        for (g, n) in &y.takes {
+            if cost::needed(look.facts, kind.recipe, *g) { takes.push((*g, whole(*n))); continue; }
+            let k = y.owed.iter().position(|o| o.0 == *g).unwrap_or_else(|| { y.owed.push((*g, 0.0)); y.owed.len() - 1 });
+            let all = (*n * runs + y.owed[k].1) as f64;
+            let now = all.min(look.books.has(store, *g).to_f64()).max(0.0);
+            y.owed[k].1 = (all - now) as f32;
+            takes.push((*g, Amount::from_f64(now)));
+        }
+        takes.retain(|t| t.1.is_some());
         let gives = kind.gives.iter().map(|(k, n)| (lay.goods[*k as usize], whole(*n))).filter(|t| t.1.is_some()).collect();
         out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes, gives, why: Why::Made });
+    }
+}
+
+impl Yard {
+    /// How well it goes with worn gear.
+    fn blunt(&self, look: &Look) -> f32 {
+        let late = |(g, owed): &(GoodId, f32)| {
+            let a_week = self.takes.iter().find(|t| t.0 == *g).map_or(0.0, |t| t.1 * self.runs * 7.0);
+            a_week > 0.0 && *owed > a_week * look.given(&cost::PUT_OFF) as f32
+        };
+        if self.owed.iter().any(late) { look.given(&cost::BLUNT) as f32 } else { 1.0 }
     }
 }
 
@@ -157,17 +182,21 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
                 // `beside` is already off the whole; it is counted in what the run brings.
                 let whole = (c.whole + c.beside) * harder;
                 y.why = vec![("costs", whole as f32), ("brings", brings as f32), ("wanted", wants as f32), ("harder", harder as f32)];
-                if whole < brings {
+                // One boat takes twice what the next one does. On a poor week the best still go out, and on a
+                // good one the worst stay in.
+                let pays = goes_out(brings / whole.max(1e-9), look.given(&YARDS_DIFFER));
+                if pays > 0.05 {
                     let most = size * recipe.runs_a_year / if yard.lends == Lends::Frost { 60.0 } else { 300.0 };
-                    let mut runs = most.min(wants);
+                    let mut runs = most.min(wants) * pays;
                     if yard.lends == Lends::Fish { runs = limit::hold("fields: fish taken in a day", runs, 0.0, there * 0.02 / main.1.max(1e-6) as f64); }
                     y.runs = runs as f32;
                     y.takes = c.takes.iter().map(|(g, a)| (*g, *a as f32)).collect();
                     y.hours = c.hands.iter().map(|(t, h)| (*t, (h * harder) as f32)).collect();
-                    let hours: f64 = c.hands.iter().map(|h| h.1).sum();
-                    offers = brings / whole.max(1e-9);
-                    let pays = (c.parts.wages as f64 / hours.max(1e-6) * offers) as f32;
+                    offers = (brings / whole.max(1e-9)).max(1.0);
                     for (t, h) in &y.hours {
+                        // Each trade by its own wage. With one wage for all, whoever keeps the accounts of
+                        // twenty boats was offered a deckhand's, never came, and not one boat went out.
+                        let pays = (cost::wage(look, town, *t) * offers) as f32;
                         match asked.iter_mut().find(|a| a.0 == *t) {
                             Some(a) => (a.1, a.2) = (a.1 + h * y.runs, a.2.max(pays)),
                             None => asked.push((*t, h * y.runs, pays)),
@@ -185,7 +214,8 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
             }
             for (g, n) in tf.yards[n].takes.clone() {
                 let price = cost::to_have(look, town, g).unwrap_or(0.0);
-                let amount = n * tf.yards.iter().find(|y| y.kind == kind as u16).map_or(0.0, |y| y.runs) * 30.0;
+                let y = tf.yards.iter().find(|y| y.kind == kind as u16);
+                let amount = n * y.map_or(0.0, |y| y.runs) * 30.0 + y.and_then(|y| y.owed.iter().find(|o| o.0 == g)).map_or(0.0, |o| o.1);
                 // What the farms grow themselves is in the barn already.
                 if amount > 0.0 && price > 0.0 && lay.good(g).is_none() { tf.wants.push(Want { good: g, amount, worth: (price * offers) as f32, day: 0 }); }
             }
@@ -207,6 +237,13 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
             None => tf.hire.push(mine),
         }
     }
+}
+
+/// Of those who fish or keep a pond, the part for whom it pays when it brings so many times what it costs the
+/// middling one.
+fn goes_out(times: f64, differ: f64) -> f64 {
+    let x = maths::pow(times.max(0.0), 1.0 / differ.max(0.02));
+    if x.is_finite() { x / (1.0 + x) } else { 1.0 }
 }
 
 /// Would one more yard of this kind pay, with its building, for what is wanted in vain?

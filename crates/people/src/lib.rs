@@ -27,7 +27,7 @@
 //! | `life`, `learning`, `moving` | what becomes of people |
 //! | `couples` | who lives with whom, and how many children they have |
 //! | `dying`, `cures`, `sickness` | what they die of, what keeps them alive, and what goes about from town to town |
-//! | `studies` | going away to a university, and where they settle afterwards |
+//! | `studies`, `patrons` | going away to a university, and where they settle afterwards; a scholar in a rich house |
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
 //! | `passing` | who joins which group, and what they bring |
@@ -76,6 +76,7 @@ mod town;
 mod trust;
 mod usual;
 mod using;
+mod patrons;
 mod servants;
 mod working;
 
@@ -283,11 +284,11 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     }
     for (who, tag, share) in ran {
         let Some(n) = place_of(groups, *who) else { continue };
-        let Some(bench) = &mut groups[n].bench else { continue };
-        let Some(step) = bench.steps.get_mut((*tag - TAG_MAKE) as usize) else { continue };
+        let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) else { continue };
+        let Some(step) = bench.steps.get_mut(at) else { continue };
         let runs = std::mem::take(&mut step.pending) * share;
         // Only what the first step makes is for sale; the rest goes into it.
-        if *tag == TAG_MAKE {
+        if at == 0 {
             for (good, much) in &step.gives {
                 if let Some(o) = bench.outs.iter_mut().find(|o| o.good == *good) {
                     o.stock += Amount::from_f64(much * runs * 0.999);
@@ -298,7 +299,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     for (who, tag, tonnes) in found {
         let Some(n) = place_of(groups, *who) else { continue };
         let Some(store) = groups[n].store else { continue };
-        let Some(step) = groups[n].bench.as_mut().and_then(|b| b.steps.get_mut((*tag - TAG_MAKE) as usize)) else { continue };
+        let Some(step) = making::step_of(&mut groups[n].benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
         let Some(dig) = step.digs else { continue };
         step.pending = tonnes / step.tonnes.max(1e-12);
         if *tonnes <= 0.0 { continue; }
@@ -307,8 +308,9 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug });
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
-    // Bought today and spoiled within days: which group, which good, how much, one line for each seller.
-    let mut fresh: Vec<(usize, usize, Amount)> = Vec::new();
+    // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
+    // much coin, one line for each seller.
+    let mut baskets: Vec<(usize, GoodId, Amount, Coin)> = Vec::new();
     for t in trades {
         let t = &done.trades[*t as usize];
         let ware = look.facts.wares[t.ware];
@@ -322,7 +324,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 let Party::Group(g) = who else { continue };
                 let Some(at) = place_of(groups, g) else { continue };
                 // Whoever has dug it went to town with it himself, and his hours are in its price.
-                if who == t.seller && groups[at].bench.as_ref().is_some_and(|b| b.digs(good)) { continue; }
+                if who == t.seller && groups[at].benches.iter().any(|b| b.digs(good)) { continue; }
                 groups[at].carried_t += tonnes as f32;
             }
             if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
@@ -334,7 +336,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             match ware {
                 Ware::Good(good) => {
                     if let Some(h) = kit.place(good) { g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32; }
-                    if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) { fresh.push((n, h, t.amount)); }
+                    if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.benches.iter().any(|b| b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
                 }
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
@@ -369,11 +371,13 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     }
                 }
                 Ware::Good(good) => {
-                    g.week.sold += t.coin;
-                    let Some(bench) = &mut g.bench else { continue };
+                    // Two benches may have some of it. Whichever has most has sold it.
+                    let has = |b: &making::Bench| b.outs.iter().find(|o| o.good == good).map_or(Amount(-1), |o| o.stock);
+                    let Some(bench) = g.benches.iter_mut().max_by_key(|b| has(b)) else { continue };
                     if let Some(o) = bench.outs.iter_mut().find(|o| o.good == good) {
                         o.stock = (o.stock - t.amount).at_least_none();
                         o.sold += t.amount;
+                        bench.took += t.coin;
                     }
                     if bench.trial && bench.steps.first().is_some_and(|s| s.gives[0].0 == good) {
                         bench.trial = false;
@@ -385,16 +389,19 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             }
         }
     }
-    // It is eaten at once, but for what somebody needs at the bench: whoever cooks for strangers does not
+    // What spoils is eaten at once, but for what somebody needs at the bench: whoever cooks for strangers does not
     // eat their meat on the way home from the market. What came from several sellers, some of it for the
     // table and some for the bench, lies in one basket and is parted once.
-    fresh.sort_by_key(|x| (x.0, x.1));
-    for basket in fresh.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
-        let (g, h) = (&mut groups[basket[0].0], basket[0].1);
-        let good = kit.goods[h].good;
+    baskets.sort_by_key(|x| (x.0, x.1));
+    for basket in baskets.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
+        let (g, good) = (&mut groups[basket[0].0], basket[0].1);
         let bought = basket.iter().map(|x| x.2).sum::<Amount>().to_f64();
-        let there = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
-        let kept = g.bench.as_ref().map_or(0.0, |b| b.keeps_fresh(good, there - bought, bought));
+        let before = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - bought;
+        let fresh = kit.place(good).filter(|h| kit.goods[*h].fresh);
+        let kept = g.benches.iter().map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
+        let kept = if fresh.is_some() { kept } else { (kept - before.max(0.0)).max(0.0) }.min(bought);
+        if bought > 0.0 { g.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
+        let Some(h) = fresh else { continue };
         let eaten = Amount::from_f64(bought - kept);
         enjoy(kit, g, h, eaten.to_f64(), shelf.beyond_walking(kit, h));
         if let Some(store) = g.store.filter(|_| eaten.is_some()) {
@@ -471,10 +478,13 @@ impl Part for People {
             town.as_ever(&ctx);
             opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
-            for g in &mut town.groups {
+            let mut groups = std::mem::take(&mut town.groups);
+            for g in &mut groups {
+                opening::last_week(&ctx, town, year, g, tray);
                 crate::trust::trades(&ctx, g, tray);
                 g.trust.since = crate::trust::since_grown(&ctx, g);
             }
+            town.groups = groups;
         }
     }
 

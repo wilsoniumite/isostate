@@ -237,6 +237,7 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
     let opens_ahead = look.given(&OPENS_AHEAD) as i32;
     let months_ahead = (opens_ahead / 30).max(1);
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
+    let keeps = crate::digs::Keeps::of(look.givens);
     for i in list {
         let i = *i as usize;
         let level = lay.place[i].level;
@@ -318,6 +319,20 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
                 w.coming.push((pays, hours / ahead * ours));
                 if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
             }
+        }
+        // Ditches are cleared and water is lifted out of the fens all the year round, before the corn is lost.
+        let [scours, lifts] = keeps.hours(&rows.farms[i], lay.place[i].low);
+        if scours + lifts > 0.0 {
+            let own = rows.farms[i].own;
+            let hands = scours + lifts * by_hand(lay, tf, WATERING, 1.0);
+            for m in 0..12 {
+                w.year[WATERING][m] += lifts / 12.0;
+                w.hands[m] += hands / 12.0 * (1.0 - own);
+            }
+            w.small_year += hands * own * more;
+            let pays = corn_worth as f32 / hands.max(1.0);
+            w.coming.push((pays, hands / DAYS as f32 * (1.0 - own)));
+            if own > 0.0 { w.small.push((pays / more, hands / DAYS as f32 * own * more)); }
         }
         // The ground at rest, in the months in which weeds grow. An hour there is worth what they would
         // take from the corn of the years to come.

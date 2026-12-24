@@ -31,6 +31,8 @@ can bring, and which prices have left their first value.
   --land              what the land is used for each time: crops, beasts, and grass for them
   --plan              first the plan of the first day: who lives by what, what a head uses in a
                       year, who makes it and where, and whether hours wanted and hours had meet
+  --streams           each time what was made, used and worked since the last one beside the plan: by whom
+                      each good is used and made, and where the hours of a head go
 ",
         setup_help!()
     ),
@@ -45,18 +47,30 @@ fn run(args: &mut Args) -> Result<(), String> {
     };
     let all = args.flag("all");
     let (shows_plan, shows_land) = (args.flag("plan"), args.flag("land"));
+    let streams = args.flag("streams");
     args.done()?;
     let mut world = begin(&setup)?;
     if shows_plan && setup.beginning.is_later() { between(&world, &setup, all); }
     if shows_plan { plan(&world, &setup, all); }
     let first = First::of(&world);
     let begun = world.today();
+    if streams { super::streams::begin(&mut world); }
+    let mut told = 0;
     for day in days {
         while world.today() - begun < day {
             world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         }
         tell(&world, &setup, &first, all);
         holds(&world, &setup, day, all);
+        if streams {
+            super::streams::of_hands(&world);
+            super::streams::purses(&world, &setup, &first.price);
+            super::streams::between(&world, &setup, &first.price);
+            super::streams::lasts(&world, &setup, &first.price);
+            super::streams::houses(&world, &setup, &first.price);
+        }
+        if streams && day > told { super::streams::tell(&mut world, &setup, &first.price, f64::from(day - told), all); }
+        told = day;
         if shows_land { land(&world, &setup); }
     }
     Ok(())
@@ -73,7 +87,7 @@ impl First {
 }
 
 #[derive(Default)]
-struct Hands { heads: f64, work: f64, looking: f64, open: f64, offered: f64, ratio: (f64, f64) }
+struct Hands { heads: f64, work: f64, looking: f64, open: f64, offered: f64, ratio: (f64, f64), coin: f64 }
 
 fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     let (board, facts) = (world.board(), &setup.facts);
@@ -85,6 +99,7 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
         row.heads += f64::from(g.women + g.men + g.children);
         row.work += f64::from(g.at_work);
         row.looking += f64::from(g.looking);
+        row.coin += g.coin.to_f64();
     }
     for (id, t) in facts.trades.iter() {
         let ware = facts.ware(Ware::Hours(id));
@@ -103,12 +118,12 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     let sum = |f: fn(&Hands) -> f64| trades.values().map(f).sum::<f64>();
     let (heads, work, looking, open) = (sum(|r| r.heads), sum(|r| r.work), sum(|r| r.looking), sum(|r| r.open));
     println!("\n{}  {} people; at work {}, looking {} ({:.0} in 100); posts open {}", written(world.today()), n(heads), n(work), n(looking), 100.0 * looking / (work + looking).max(1.0), n(open));
-    println!("  {:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  wage x", "lives by", "heads", "at work", "looking", "open", "offered");
+    println!("  {:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  wage x   pounds a head in the purse", "lives by", "heads", "at work", "looking", "open", "offered");
     let mut rows: Vec<_> = trades.iter().filter(|r| r.1.heads > 0.0 || r.1.open > 0.5).collect();
     rows.sort_by(|a, b| (b.1.looking + b.1.open).total_cmp(&(a.1.looking + a.1.open)).then(a.0.cmp(b.0)));
     for (name, r) in rows.iter().take(if all { usize::MAX } else { 32 }) {
         let wage = if r.ratio.1 > 0.0 { format!("{:.2}", maths::exp(r.ratio.0 / r.ratio.1)) } else { "-".to_string() };
-        println!("  {name:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  {wage}", n(r.heads), n(r.work), n(r.looking), n(r.open), n(r.offered));
+        println!("  {name:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  {wage:<7}  {:.2}", n(r.heads), n(r.work), n(r.looking), n(r.open), n(r.offered), r.coin / r.heads.max(1.0));
     }
 
     // Works: which stand still or nearly so, by what they make.
@@ -292,6 +307,14 @@ fn plan(world: &World, setup: &Setup, all: bool) {
     }
     let (there, asked) = (0..uses.len()).filter(|g| uses[*g] > 0.0).fold((0.0, 0.0), |s, g| (s.0 + worth[g] * (makes[g] / uses[g]).min(1.0), s.1 + worth[g]));
     println!("  of all that is used the plan has {:.0} in 100, by worth", 100.0 * there / asked.max(1.0));
+    if let Some(food) = facts.want("food") {
+        let of = |g: GoodId| facts.goods[g].serves.iter().filter(|s| s.0 == food).map(|s| s.1).sum::<f64>();
+        let (eats, has): (f64, f64) = facts.goods.ids().filter(|g| of(*g) > 0.0).map(|g| (own[g.index()] * of(g), own[g.index()] * of(g) * (makes[g.index()] / uses[g.index()].max(1e-9)).min(1.0))).fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1));
+        let mut of_it: Vec<(GoodId, f64)> = facts.goods.ids().map(|g| (g, own[g.index()] * of(g) / whole)).filter(|x| x.1 > 0.0).collect();
+        of_it.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let most: Vec<String> = of_it.iter().take(12).map(|(g, n)| format!("{} {n:.3} at {:.3}", facts.goods[*g].name, worth[g.index()] / uses[g.index()].max(1e-9) / of(*g))).collect();
+        println!("  a head means to eat {:.2} million kilocalories a year, and {:.2} of it are there; by good, and pounds for a million: {}", eats / whole, has / whole, most.join(", "));
+    }
     println!("  what a head uses in a year (of that at home), what it is worth, who makes it (in how many places), share brought from other towns:");
     let mut list: Vec<GoodId> = facts.goods.ids().filter(|g| uses[g.index()] > 0.0).collect();
     list.sort_by(|a, b| worth[b.index()].total_cmp(&worth[a.index()]).then(a.cmp(b)));
@@ -340,9 +363,27 @@ fn concern(world: &World, setup: &Setup, first: &First) {
     }
     let rooms = board.towns.iter().fold([0.0; 2], |s, (_, t)| [s[0] + f64::from(t.rooms), s[1] + f64::from(t.rooms_empty)]);
     println!("\n{}  rooms {}, empty {} ({:.0} in 100); projects under way {}", written(world.today()), n(rooms[0]), n(rooms[1]), 100.0 * rooms[1] / rooms[0].max(1.0), board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)).count());
+    // Where the coin of the builders lies: what is being built for whom, how many, what the bills come to, what is spent, and
+    // the coin that waits in their purses.
+    let mut rising: BTreeMap<String, [f64; 5]> = BTreeMap::new();
+    for (id, p) in board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)) {
+        use board::ProjectWhat as What;
+        let build = match &p.what {
+            What::Plant { build, .. } | What::Homes { build, .. } | What::Public { build, .. } | What::Ground { build, .. } | What::Dam { build, .. } | What::Net { build, .. } => facts.builds[*build].name.clone(),
+            What::Way { .. } => "way".to_string(),
+            What::Bore { .. } => "bore".to_string(),
+        };
+        let row = rising.entry(format!("{build} for {}", world::kind(p.for_whom))).or_default();
+        let lies: f64 = world.books().purses_of(Party::Project(id)).into_iter().map(|q| world.books().coin(q).to_f64()).sum();
+        for (a, x) in row.iter_mut().zip([1.0, p.bill.to_f64(), p.spent.to_f64(), lies, f64::from(p.hands)]) { *a += x; }
+    }
+    let mut rising: Vec<_> = rising.into_iter().collect();
+    rising.sort_by(|a, b| b.1[3].total_cmp(&a.1[3]).then(a.0.cmp(&b.0)));
+    println!("  being built (how many, bills, spent, coin that waits, hands): {}", rising.iter().take(14).map(|(k, [a, b, c, d, e])| format!("{k} {a:.0} {} {} {} {e:.0}", n(*b), n(*c), n(*d))).collect::<Vec<_>>().join("; "));
     println!("  {:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "hands", "coin", "stock", "owe", "rent a year");
     // What households have in a year, a head, by how they live.
     let mut lives: BTreeMap<String, ([f64; 5], f64, f64)> = BTreeMap::new();
+    let mut coin: BTreeMap<String, f64> = BTreeMap::new();
     for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
         let name = if g.lives_on == board::LivesOn::Land { if g.trade.is_some() { "land, for hire" } else { "land, a farm" }.to_string() } else { format!("{:?}", g.lives_on).to_lowercase() };
         let heads = f64::from(g.women + g.men + g.children);
@@ -350,7 +391,9 @@ fn concern(world: &World, setup: &Setup, first: &First) {
         for (a, x) in row.0.iter_mut().zip(g.income) { *a += f64::from(x) * heads; }
         row.1 += heads;
         row.2 += f64::from(g.rooms);
+        *coin.entry(if g.lives_on == board::LivesOn::Land && g.trade.is_none() { "land, a farm".to_string() } else { format!("{:?}", g.lives_on).to_lowercase() }).or_default() += g.coin.to_f64();
     }
+    println!("  pounds in the purses of all of them: {}", coin.iter().map(|(k, x)| format!("{k} {}", n(*x))).collect::<Vec<_>>().join("; "));
     println!("  pounds a head and year (wages, sales, rents, shares, relief): {}", lives.iter().map(|(k, (i, n, _))| format!("{k} {}", i.iter().map(|x| format!("{:.2}", x / n.max(1.0))).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join("; "));
     for (who, r) in rows { println!("  {who:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", n(r[0] / world.usual_day()), n(r[1]), n(r[2]), n(r[3]), n(r[4])); }
 }

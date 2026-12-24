@@ -10,7 +10,7 @@ use facts::Task;
 use market::Seen;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use ways::{Rates, RoutesFrom};
+use ways::{Detours, Rates, Route, RoutesFrom};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Board {
@@ -61,6 +61,8 @@ pub struct Board {
     pub nets: Vec<NetLine>,
     /// Rails in the streets, with people on them.
     pub trams: Vec<TramLine>,
+    /// The same for buses, on the roads of a town: each road on which they run.
+    pub buses: Vec<TramLine>,
     /// By `fields`.
     pub tracts: Table<TractId, TractLine>,
     /// What is being done on the land today, and what the farms of each town have in their yards.
@@ -80,16 +82,30 @@ pub struct Board {
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
+    /// Centimetres of ice on each stretch of river. By [`ReachId`], by `fields`.
+    pub ice: Vec<f32>,
+    /// Cubic metres a second that each stretch of river carries today. By [`ReachId`], by `fields`.
+    pub carries: Vec<f32>,
     /// Rivers that stand over their banks, and those that did until this week. By `fields`.
     pub floods: Vec<FloodLine>,
+    /// Villages with a well of their own, in the order of their ids. By `building`; None until it has looked.
+    pub wells: Option<Vec<VillageId>>,
     /// Walls along rivers, and lakes that keep water for the fields below, by `building`.
     pub walls: Vec<WallLine>,
     pub dams: Vec<DamLine>,
+    /// Lakes that a town has for its water works, and cubic metres in each. By `building`.
+    pub town_lakes: Vec<(TownId, f32)>,
     /// What farmers would lead to their fields if the river had it in summer. By `fields`.
     pub thirst: Vec<ThirstLine>,
     /// By `trade`.
     pub rates: Rates,
+    /// How one goes from town to town in the mean of a usual year: for whoever builds, moves or plans.
+    /// Whoever sends something today, or wants to see it on its way, asks [`Board::load_goes`].
     pub routes: Table<TownId, Arc<RoutesFrom>>,
+    /// And where ice or low water make it another way today, or a dearer one.
+    pub detours: Table<TownId, Arc<Detours>>,
+    /// What comes to a town by water and will not for some weeks of a usual year. By town and good.
+    pub ahead: Vec<AheadLine>,
     /// The two nearest markets of every tract. Swept afresh now and then; each farm reads
     /// it on its own day.
     pub reach: Arc<Table<TractId, ways::Reaching>>,
@@ -139,7 +155,20 @@ impl ProjectLine {
     pub fn is_over(&self) -> bool { matches!(self.state, ProjectState::Finished | ProjectState::GivenUp) }
 }
 
+/// Today's way where it is another than the usual one.
+fn goes<'a>(usual: Option<&'a Table<TownId, Option<Route>>>, today: Option<&'a [(TownId, Option<Route>)]>, to: TownId) -> Option<&'a Route> {
+    if let Some(today) = today && let Ok(i) = today.binary_search_by_key(&to, |t| t.0) { return today[i].1.as_ref(); }
+    usual?.get(to)?.as_ref()
+}
+
 impl Board {
+    /// How a load goes from town to town today. None where nobody can go until the thaw.
+    pub fn load_goes(&self, from: TownId, to: TownId) -> Option<&Route> { goes(self.routes.get(from).map(|r| &r.loads), self.detours.get(from).map(|d| &d.loads[..]), to) }
+    /// How a traveller does.
+    pub fn person_goes(&self, from: TownId, to: TownId) -> Option<&Route> { goes(self.routes.get(from).map(|r| &r.people), self.detours.get(from).map(|d| &d.people[..]), to) }
+    /// What will be dear to bring to a town by water soon.
+    pub fn dear_ahead(&self, town: TownId, good: GoodId) -> Option<&AheadLine> { self.ahead.binary_search_by_key(&(town, good), |l| (l.town, l.good)).ok().map(|i| &self.ahead[i]) }
+
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
@@ -969,6 +998,19 @@ pub struct TramLine {
 /// All nets of one kind in one town, as a home there sees them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Led { pub reach: [f32; 2], pub charge: f32, pub owner: Party }
+
+/// Something that comes to a town by a river, a canal or the sea, and will have to come another way or not
+/// at all for some weeks, as in every usual year: whoever needs it then lays it in before.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AheadLine {
+    pub town: TownId,
+    pub good: GoodId,
+    /// Pounds to bring one measure in each month of a usual year, and today.
+    pub by_month: [f32; 12],
+    pub today: f32,
+    /// The part of what is sold there that comes that way.
+    pub part: f32,
+}
 
 /// A stretch of river that has come over its banks.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

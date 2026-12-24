@@ -141,7 +141,7 @@ fn set_taxes(s: &mut State, look: &Look, force: &InForce) {
     let needs = needs(s, look, force);
     let laid = sums::laid(&s.sums, force, &s.wide);
     // The chest is filled up, or run down, within about a year.
-    let chest = needs / 12.0 * look.given(&IN_HAND) - s.hall.coin(look);
+    let chest = needs / 12.0 * look.given(&IN_HAND) - s.hall.at_hand(look);
     let wants = sums::level(look, &laid, needs + chest);
     s.level += (wants - s.level) * look.given(&MOVES);
     // What cannot be had at any height is not paid out: everybody it was promised to gets
@@ -167,7 +167,9 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // clerks nothing comes in at all.
     let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
     chores::plan(&mut s.hall, look, force, &reach, &Mending::default(), could);
-    build::start(&mut s.hall, look, tray, force, &reach);
+    build::start(&mut s.hall, look, tray, force, &reach, 0.0);
+    // What it holds ready for the towns is not for its own clerks.
+    s.hall.laid_by = look.board.towns_alive().filter_map(|(t, _)| s.councils.get(t)).map(|c| c.claim).sum();
 
     let short = s.able < 0.98;
     if short != s.short {
@@ -181,7 +183,8 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
 fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
     let (Some(town), Some(purse)) = (s.hall.town, s.hall.purse) else { return };
     let month = goes_out(s, look) / 12.0;
-    let coin = s.hall.coin(look);
+    // What is held for the schools of the law is not there to pay lenders with.
+    let coin = s.hall.at_hand(look);
     let hand = look.given(&IN_HAND);
     if coin > month * (hand + 2.0) {
         // One loan at a time, the oldest first, and not every day.

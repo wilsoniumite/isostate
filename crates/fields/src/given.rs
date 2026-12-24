@@ -75,6 +75,11 @@ base::givens! { pub GIVENS:
     /// What is left of that one stretch further down.
     PUSHED_LEFT = 0.7, "share", Chosen, "a guess: it spreads over the next open meadows";
 
+    /// How far the warmth of a week strays from that of its month.
+    WEEKS_STRAY_C = 2.5, "°C", Unchecked, "from memory: days of an English January stray by about 3.5 degrees from its mean and hang together for four or five of them, which leaves some 2.5 for a week";
+    /// A change in what a boat can load that is worth a word along the river.
+    TELLS_WATER = 0.05, "share", Chosen, "a hand's breadth on the gauge";
+
     // ------------------------------------------------ ground
     /// Up to this slope machines do all they can do.
     LEVEL_TO = 0.05, "ratio", Chosen, "one in twenty";
@@ -153,6 +158,26 @@ base::givens! { pub GIVENS:
     DRAINED_WET = 0.45, "share", Chosen, "moist";
     /// How wet watered ground is.
     WATERED_WET = 0.6, "share", Chosen, "wet enough for rice, not too wet for corn";
+    /// How high the top of a river's bank stands over its water in a usual month.
+    BANK_OVER_M = 0.8, "m", Chosen, "a guess: a cow can drink, and a wet month does not flood";
+    /// Metres that wet ground has to lie over the water beside it for a ditch to run into it.
+    FALLS_AWAY_M = 1.0, "m", Chosen, "a ditch as deep as a spade is long, and a hand's breadth of fall";
+    /// How far farmers lead water, and how much longer the ditch is than the line across.
+    LEADS_KM = 5.0, "km", Chosen, "a guess: a day's walk along it and back to see that it holds";
+    LEADS_ROUND = 1.2, "ratio", Chosen, "it follows the slope";
+    /// Hours a year to clear the ditches of a hectare.
+    SCOURS_HOURS = 8.0, "h/ha a year", WorkedOut, "120 hours of digging that last fifteen years (facts/builds/ground.toml, field_ditch)";
+    /// Hours with a farm's own pump by hand that it is worth to mind the pump house of a fen, for each hectare.
+    LIFTS_HOURS = 45.0, "h/ha a year", WorkedOut, "three thousand cubic metres that fall and seep in, lifted by a metre and a half: 450 hours by hand, for a man lifts 5 cubic metres an hour by two metres (facts/living/herds.toml, water_pump). A pump house does ten times as much for each man in it as a farm's engine does: eighty horse power and two or three men for 2,500 hectares (facts/builds/ground.toml, fen_pumps)";
+    /// Hours a year of the miller who lives in a drainage mill, for a hectare that it keeps dry.
+    MILL_MINDS_HOURS = 13.0, "h/ha a year", WorkedOut, "one man all the year to some 150 hectares (facts/builds/ground.toml, fen_windmill)";
+    /// What lies beside the field that is dug, clay, stone and wood, as hours beside the digging.
+    GOT_BESIDE = 0.3, "share", Chosen, "a guess";
+    /// What those who dug an old country asked for waiting, a year.
+    OLD_PATIENCE = 0.05, "a year", Unchecked, "from memory: land was bought at twenty years' rent and more";
+    /// What a hectare of usual grass leaves beside one of corn, and dry tonnes on it.
+    GRASS_BESIDE = 0.6, "share", Unchecked, "from memory: pasture was let for somewhat less than arable in most of England about 1750";
+    GRASS_USUAL = 3.0, "t/ha", Unchecked, "what an unfed English pasture bears in a year";
     /// Water led to a hectare in the dry months.
     WATER_L_S_HA = 0.7, "l/s a ha", Unchecked, "0.5 to 1 in ditches without lining";
     /// Slope that a crop feels on a terrace, beside the hill's.
@@ -248,6 +273,8 @@ base::givens! { pub GIVENS:
     SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
     /// Feed that falls off a hectare of ploughland for pigs and hens.
     SCRAPS_T = 0.05, "t/ha", Unchecked, "gleanings, whey, peelings, acorns";
+    /// How far apart the costs of pigs and hens lie from yard to yard, on either side of the middle one.
+    SHEDS_DIFFER = 0.15, "share", Chosen, "a guess: by so much some farmers feed a pig for less than others";
     /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
     /// Days in which beasts go to the butcher that eat more than they bring.
@@ -444,10 +471,12 @@ base::givens! { pub GIVENS:
     FEEDS_BY_PRICE = 7.0, "power", Chosen, "a guess: no two farmers have the same in the bin";
     /// Hectares of ploughland for each plough and team.
     HA_A_PLOUGH = 22.0, "ha", Unchecked, "";
+    /// How far boats, and ponds, of one harbour differ in what they bring for the same work.
+    YARDS_DIFFER = 0.25, "share", Chosen, "a guess: the best skippers of a harbour land twice what the poorest do";
     /// Fish landed for each person of a town by the water.
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
-    /// Coin in the farms' purse for each hectare they farm.
-    FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+    /// For so long the farms' purse can pay their hands on the first day.
+    FIRST_COIN = 0.5, "years", Chosen, "a guess: what a farm pays its hands from one sale of corn to the next, and with it the rent of a quarter";
 
     // ------------------------------------------------ who has something new first
     /// Farms that keep a machine between them, or have it from whoever goes with one from farm to

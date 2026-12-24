@@ -36,6 +36,8 @@ pub enum Step {
     Mend,
     /// How far it is now with everything new that it could go by.
     Takes(Vec<Took>, Vec<(GoodId, f64, f64)>),
+    /// Whom it keeps from now on to study its own work.
+    Studies(Option<(TradeId, f64)>),
     Cold { line: usize, why: Said },
     Light { line: usize },
     /// Pulled down for what is in it.
@@ -73,6 +75,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     steps.push(Step::Mend);
     let (took, would_have) = taking::think(all, look, id);
     steps.push(Step::Takes(took, would_have));
+    steps.push(Step::Studies(crate::study::keeps(w, look)));
 
     // Plant by plant: does a run pay, and has it long enough?
     let light = look.given(&LIGHT_AGAIN);
@@ -462,6 +465,12 @@ impl Works {
                     mine::wider(id, w, look, tray);
                 }
                 Step::Takes(took, would_have) => (self.works[id].took, self.works[id].would_have) = (took, would_have),
+                Step::Studies(who) => {
+                    let w = &mut self.works[id];
+                    let other = who.map(|s| s.0) != w.studies.map(|s| s.0);
+                    w.studies = who;
+                    if other { week::set_out(w, look) } else { week::count(w, look) }
+                }
                 Step::Cold { line, .. } => {
                     let w = &mut self.works[id];
                     let l = &mut w.lines[line];

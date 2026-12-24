@@ -360,6 +360,10 @@ pub(crate) struct Town {
     /// that over a generation.
     pub open: f32,
     pub trades: Vec<TradeNow>,
+    /// The learned trade in which a rich house here would keep somebody ([`crate::patrons`]).
+    pub scholar: Option<TradeId>,
+    /// Who is asked this week to grow into a trade that nobody left here has learnt.
+    pub called: Vec<working::Called>,
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
     pub hand: Vec<HandWay>,
     pub crafts: Vec<Craft>,
@@ -383,6 +387,8 @@ pub(crate) struct Town {
     /// and its library; whether there are books enough; and what all of it is worth, as a share
     /// of a living.
     pub treats: f64,
+    /// Of those who live in its villages, the share whose village has no well.
+    pub no_well: f64,
     pub library: f64,
     pub kept: f64,
     pub schools: f64,
@@ -465,6 +471,8 @@ impl Town {
             settled: false,
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
+            called: Vec::new(),
+            scholar: None,
             hand: Vec::new(),
             crafts: Vec::new(),
             digs: Vec::new(),
@@ -477,6 +485,7 @@ impl Town {
             drains: 0.0,
             cures: Vec::new(),
             treats: 0.0,
+            no_well: 0.0,
             library: 0.0,
             kept: 0.0,
             schools: 0.0,
@@ -556,6 +565,7 @@ impl Town {
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
+        crate::patrons::hire(ctx, self, &mut groups, &mut out.tray);
         season::offer(ctx, &groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
@@ -599,6 +609,7 @@ impl Town {
         if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {
             purse::reckon(ctx, self, g, &mut out.tray);
         }
+        crate::learning::called(ctx, self, g, out);
         stakes::week(ctx, self, g, &mut out.tray);
         if ctx.due(g.key, g.counted, ctx.given(&COUNTS_DAYS), "count") {
             life::count(ctx, self, g, out);
@@ -659,6 +670,8 @@ impl Town {
             }
             None => (0.0, 0.0, 0.0),
         };
+        let (all, without) = board.villages_alive().filter(|(_, v)| v.town == Some(self.id)).fold((0.0, 0.0), |s, (id, v)| (s.0 + v.people as f64, s.1 + if board.wells.as_ref().is_none_or(|w| w.binary_search(&id).is_ok()) { 0.0 } else { v.people as f64 }));
+        self.no_well = if all > 0.0 { without / all } else { 0.0 };
         self.bank = board
             .banks
             .iter()
@@ -675,8 +688,10 @@ impl Town {
         self.wishes = self.wish_for(ctx, groups);
         self.fair = crate::journeys::plan(ctx, self, groups);
         if ctx.day - self.uses.0 >= 28 || self.uses.1.is_empty() { self.uses = (ctx.day, crate::taking::lines(ctx, self, groups)); }
-        making::reckon(ctx, self);
+        making::reckon(ctx, self, groups);
         working::town_trades(ctx, self, groups);
+        self.called = working::calls(ctx, self, groups);
+        self.scholar = crate::patrons::scholar(ctx, self);
         sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
         self.add_up(ctx, groups, out);

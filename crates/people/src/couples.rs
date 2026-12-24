@@ -147,7 +147,7 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
         .map(|(level, a, b)| {
             let years = (school_to.min(b) - a).max(0.0);
             let free = ((town.times.school_to.min(school_to).min(b) - a).max(0.0) * town.schools).min(years);
-            (years - free) * ctx.given(&SCHOOL_MONTHS) * ctx.kit.schools[level].and_then(|h| shelf.price(h as usize)).unwrap_or(0.0)
+            (years - free) * ctx.given(&SCHOOL_MONTHS) * shelf.school(ctx.kit, level).unwrap_or(0.0)
         })
         .sum::<f64>()
         / GROWN;
@@ -176,7 +176,7 @@ fn finds_work(g: &Group) -> f64 {
 /// Of the hours a group works, those for hire away from the house and the field.
 fn out_for_hire(ctx: &Ctx, g: &Group) -> f64 {
     let hired: f64 = g.jobs.iter().filter(|j| Some(j.trade) != ctx.kit.field).map(|j| j.hours as f64).sum();
-    let all = g.jobs.iter().map(|j| j.hours as f64).sum::<f64>() + g.bench.as_ref().map_or(0.0, |b| b.hours / books::WORKING_DAYS as f64) + g.on_ground().iter().sum::<f64>();
+    let all = g.jobs.iter().map(|j| j.hours as f64).sum::<f64>() + g.at_benches() / books::WORKING_DAYS as f64 + g.on_ground().iter().sum::<f64>();
     if all > 0.0 { hired / all } else { 0.0 }
 }
 

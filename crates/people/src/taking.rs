@@ -58,7 +58,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
     };
     for (h, k) in kit.goods.iter().enumerate().filter(|(_, k)| k.lasts > 0.0) {
         let Some(idea) = k.new.filter(|i| board.knows(town.id, *i)) else { continue };
-        let steps = town.shelf.steps(ctx, h);
+        let steps = town.shelf.steps(ctx, town.id, h);
         let on_sale = town.shelf.offers[h].sure > 0.0;
         for g in groups {
             let homes = g.homes();
@@ -89,8 +89,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
         for g in groups { enter(*idea, g.wed() as f64, g.plans as f64, WhyNot::NotThought); }
     }
     // Whoever makes at home what a works makes by something new.
-    for g in groups {
-        let Some((bench, step)) = g.bench.as_ref().and_then(|b| Some((b, b.steps.first()?))) else { continue };
+    for (bench, step) in groups.iter().flat_map(|g| &g.benches).filter_map(|b| Some((b, b.steps.first()?))) {
         let hands = bench.hours / (books::WORKING_DAYS as f64 * cost::day_hours(&ctx.look, town.id));
         let own = &facts.recipes[step.recipe];
         let mut ideas: Vec<IdeaId> = Vec::new();

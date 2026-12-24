@@ -305,6 +305,7 @@
 "view.kind.saved" = "Saved"
 "view.kind.water" = "Water"
 "view.kind.boats" = "Boats can load"
+"view.kind.ice" = "Shut by ice"
 "view.kind.power_used" = "Used by mills: {0} of all"
 "view.kind.ore" = "{0}"
 "view.kind.other_ore" = "Other ores"

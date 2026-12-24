@@ -149,6 +149,7 @@ struct Rules {
     scraps: f32,
     killed_off: f32,
     snow_mm: f32,
+    keeps: crate::digs::Keeps,
     melts: f32,
     more: f32,
     fallow: f32,
@@ -183,6 +184,7 @@ impl Rules {
             scraps: g(&SCRAPS_T),
             killed_off: g(&KILLED_OFF_DAYS).max(1.0),
             snow_mm: g(&SNOW_MM),
+            keeps: crate::digs::Keeps::of(look.givens),
             melts: g(&SNOW_MELTS),
             more: 1.0 + g(&SMALL_HOURS),
             fallow: g(&FALLOW_HOURS),
@@ -367,6 +369,10 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
     let mut used: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let ha_fed = tilled(g).max(0.1);
     let today = now.day.of_year();
+    // Ditches silt up and fens fill, whatever grows there.
+    let [spade, lifts] = r.keeps.hours(farm, p.low);
+    if spade > 0.0 { sum.work(OTHER, spade / DAYS as f32, 1.0, both.own, r.more); }
+    if lifts > 0.0 { sum.work(WATERING, lifts / DAYS as f32, 1.0, both.own, r.more); }
     let (mut corn, mut cleans) = (0.0f32, 0.0f32);
     for n in 0..SLOTS {
         let s = &mut slots[n];

@@ -46,14 +46,13 @@ const LET_FOR: f64 = 20.0;
 const A_STEP: f64 = 2.2;
 const STEPS: usize = 9;
 /// How often households, makers and farmers are asked at the most what they would use and grow. It ends
-/// when three times running there was as much ground as is wanted, but for so small a part of it. And
+/// when three times running there was as much ploughland as is wanted and as much of all else that the land
+/// gives, but for so small a part of it. And
 /// how far what ground is let for goes at once to where that is so, and how far what is wanted goes to
 /// the last answer.
 const TRIED: usize = 40;
 const CLOSE: f64 = 0.05;
 const TOWARDS: f64 = 0.3;
-/// And how far the plough goes, which is the other half of it.
-const CLEARED: f64 = 0.5;
 const LAST: f64 = 0.6;
 /// How far the price of something of which there is only so much goes at once to where as much of
 /// it is wanted as there is.
@@ -149,17 +148,17 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         // need hardly a hand, and everybody would be sent to town. Then the towns are drawn, and the plan goes on
         // for those from where it stood.
         let half = maths::lerp(PRICES as f64, OPENING as f64, 0.4) as f32;
-        let (year, laid_out, found) = world.think_out(&opening, None, [PRICES, half], &told)?;
-        (opening.year, opening.laid_out) = (year, laid_out);
+        let (year, holds, found) = world.think_out(&opening, None, [PRICES, half], &told)?;
+        (opening.year, opening.holds) = (year, holds);
         told.laying(Said::new("world.begin.moving"), half)?;
         let (in_towns, pits) = world.who_goes_to_town(&opening);
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
         world.draw_towns(&mut opening);
-        (opening.year, opening.laid_out, _) = world.think_out(&opening, Some(found), [half, OPENING], &told)?;
+        (opening.year, opening.holds, _) = world.think_out(&opening, Some(found), [half, OPENING], &told)?;
     } else {
         world.draw_towns(&mut opening);
-        (opening.year, opening.laid_out, _) = world.think_out(&opening, None, [PRICES, OPENING], &told)?;
+        (opening.year, opening.holds, _) = world.think_out(&opening, None, [PRICES, OPENING], &told)?;
     }
 
     told.laying(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
@@ -239,7 +238,7 @@ impl World {
     ///
     /// `from` is where the plan stood when it was thought out before the people were parted between the
     /// towns and the land.
-    fn think_out(&mut self, opening: &Opening, from: Option<Found>, bar: [f32; 2], told: &Told) -> Result<(Vec<board::TownYear>, board::LaidOut, Found), Stopped> {
+    fn think_out(&mut self, opening: &Opening, from: Option<Found>, bar: [f32; 2], told: &Told) -> Result<(Vec<board::TownYear>, Vec<(TractId, [f32; 5])>, Found), Stopped> {
         told.laying(Said::new("world.begin.prices"), bar[0])?;
         let _step = watch!("first day thought out");
         let goods = self.facts.goods.len();
@@ -274,6 +273,18 @@ impl World {
         // sorted out of.
         let ores = year.ores(&look!(self));
         for r in here.recipes.rows_mut() { if r.digs.is_some_and(|ore| !ores[ore.index()]) { r.forbidden = true; } }
+        // Yarn that is spun between meals fetches what those hours are worth and not a day's wage. At that a
+        // weaver would spin his own, and no spinner found a buyer from the first market day on.
+        let at_home = {
+            let look = look!(self);
+            year.at_home(&look, &people::Folk::of(&look, opening))
+        };
+        for (r, trade, hours) in at_home {
+            let list = &mut here.recipes[r].hours;
+            list.retain(|h| h.trade == trade);
+            if let Some(h) = list.first_mut() { h.hours = hours; }
+            list.truncate(1);
+        }
         self.put_worth(&here, &lets, &never, &fetch);
         // What hangs from something that is not to be had is not to be had either.
         loop {
@@ -299,12 +310,22 @@ impl World {
             let last = if tried == 0 && !known { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             let hour = self.givens.get(&cost::FIRST_WAGE);
-            for (g, over) in year.wanted_over(&asks.with(), &country.beside(&self.facts), &caught) {
+            let (mut lacks, mut worth) = (0.0, 0.0);
+            for (g, over) in year.wanted_over(&asks.with(), &country.by_the_ground(), &caught) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
                 if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }
+                // And wood that stands in anybody's way no less than the axe.
+                let axe = asks.land.first().and_then(|l| l.felled.iter().find(|f| f.0 == g)).map_or(0.0, |f| f.1);
                 let least = at_the_pit[g.index()].max(alone[g.index()]);
-                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x > least); }
+                (lacks, worth) = (lacks + now * wanted[g.index()] * maths::ln(over.max(1.0)).min(1.0), worth + now * wanted[g.index()]);
+                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
+            }
+            // A beast is worth no less than its meat and its hide.
+            let mean = |g: GoodId| (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
+            for (g, hours) in country.killed_for(&look!(self), &|g| fetch[g.index()].unwrap_or_else(|| mean(g)), 1.0) {
+                if fetch[g.index()].is_none() { alone[g.index()] = mean(g); }
+                fetch[g.index()] = Some(hours).filter(|h| *h > alone[g.index()]);
             }
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
@@ -316,14 +337,13 @@ impl World {
             // anybody has asked for corn. A country whose fields bear not even half of what it eats is
             // not through.
             let feeds = grown.iter().sum::<f64>() * 2.0 > eaten.iter().sum::<f64>();
-            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE { closed + 1 } else { 0 };
+            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth { closed + 1 } else { 0 };
             if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
             // Far at first and less far each time, or the plough and the rent would chase each other.
             let calm = maths::pow(GROUND_CALMS, (tried as f64 - BOLD).max(0.0));
             let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS * calm;
-            country.clear(CLEARED * calm);
             let next: Vec<f64> = country.next_worth(&worth, &grown, &eaten, 0.3).into_iter().map(|hours| back(&corn, hours)).collect();
             // How the towns stand to one another is one thing, and what all of them lack another: whoever
             // is cheaper because his neighbour is does not make the whole country cheaper.
@@ -341,7 +361,7 @@ impl World {
         let asks = self.asks(opening, &mut country, &wanted);
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
-        Ok((year.write(&look, opening, &asks.with()), country.laid_out(), Found { lets, fetch, alone, wanted }))
+        Ok((year.write(&look, opening, &asks.with()), country.holds(), Found { lets, fetch, alone, wanted }))
     }
 
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The

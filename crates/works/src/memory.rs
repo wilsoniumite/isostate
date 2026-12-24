@@ -64,6 +64,8 @@ pub struct Workplace {
     pub took: Vec<Took>,
     /// Machines that would pay it and that it has not got, and what one would be worth to it.
     pub would_have: Vec<(GoodId, f64, f64)>,
+    /// Whom it keeps to study its own work, by the last sum it made: a learned trade, and hours a day.
+    pub studies: Option<(TradeId, f64)>,
     /// How much better or worse it is at its trade than others with the same practice, for life:
     /// added to its skill. What a master sees and another does not.
     pub knack: f32,
@@ -422,10 +424,7 @@ pub struct Firm {
 
 // ---------------------------------------------------------------- goods that do not keep
 
-/// Gone by the next morning: an hour's service, a kilowatt hour.
-pub fn fleeting(good: &Good) -> bool {
-    good.spoils_a_day > 0.5
-}
+pub use cost::fleeting;
 /// So soon spoiled that it is worked up on the day it comes: milk, fresh fish.
 pub fn quick(good: &Good) -> bool {
     // Half of it gone within a week.
@@ -439,6 +438,14 @@ pub fn lost_in_a_week(good: &Good) -> f64 {
 // ---------------------------------------------------------------- asking a works about itself
 
 impl Line {
+    /// What it began in the weeks before the first morning and is not ready yet: hides in the pits, beer in the cellar, hams in the
+    /// smoke. Without them a country that has tanned for ages had no leather for a year, and no bacon until the middle of
+    /// February.
+    pub fn lies_in(&mut self, facts: &Catalogue, today: Day) {
+        let days = facts.recipes[self.recipe].days as i32;
+        if days < 7 || self.wished <= 0.0 { return; }
+        self.ripening = (0..days).step_by(7).map(|ago| (today + days - ago, self.wished)).rev().collect();
+    }
     /// `lasts` is the life of each part of the build in years ([`crate::mend::lasts_of`]).
     pub fn new(recipe: RecipeId, build: BuildId, size: f64, count: u32, year: i32, paid: f64, skill: f64, lasts: Vec<f32>) -> Line {
         Line {

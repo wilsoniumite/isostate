@@ -125,8 +125,8 @@ base::givens! { pub GIVENS:
     KEPT_DOWN = 0.25, "share", Chosen, "the other half of the same 0.60. Girls of the mills of 1833 earned what boys did until about sixteen, and women of thirty 0.43 of a man; the middle pay of all women stood at 0.51 of the men's in 1886, 0.47 in 1938 and 0.54 in 1970, and only then rose, to 0.81 in 2010 (the same page)";
     /// What somebody does who has only begun to learn a trade, beside one who knows it.
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
-    /// Years of work over which half of those in a trade and more leave it.
-    WORKING_LIFE = 28.0, "years", Chosen, "a guess at the mean time that somebody stays in a trade";
+    /// Of those who are lacking in a trade that is learnt at school, the part that is taken on in a week as beginners.
+    CALLED_A_WEEK = 0.25, "share", Chosen, "a guess: most of them within two months";
     /// Weeks without work in which two in three have come down to what they would take at worst.
     HOLDS_WEEKS = 20.0, "weeks", Chosen, "a guess; design page 10 leaves open how readily a wage falls";
     /// How far under the going wage somebody goes who has long been without work.
@@ -191,6 +191,8 @@ base::givens! { pub GIVENS:
     /// The part of its income that a household gives for servants who live in: wages, and their board
     /// at the family's table, which is paid here with the wage.
     SERVANTS_COST = 0.21, "share", Unchecked, "wages of 7 in 100 of an income of 150 to 700 pounds, 1888 to 1905 (comparison/reading/spending.md, checked), and twice as much again for their keep, from memory";
+    /// The part of its income that a rich house gives for study: a scholar in the house, a laboratory.
+    PATRONS_GIVE = 0.02, "share", Chosen, "a guess: a landlord of 2,000 pounds a year paid a tutor or a librarian 30 to 60 (from memory)";
     /// Of the day of one servant, so much has to be wanted and paid for before a household takes on any.
     TAKES_ON = 0.5, "share", Chosen, "a guess: two houses may share a girl";
 
@@ -199,6 +201,8 @@ base::givens! { pub GIVENS:
     HOME_HOUR = 0.6, "ratio", Chosen, "a guess: hours between meals, in one's own house";
     /// Weeks between two looks at other work for the bench.
     BENCH_WEEKS = 13.0, "weeks", Chosen, "a guess: a few times a year";
+    /// Of those of a group who sit at one bench and hear of something better, the part that goes there at once.
+    LEAVE_A_BENCH = 0.25, "share", Chosen, "a guess: neighbours follow each other within a year or two and not in a week";
     /// How often somebody who looks for work for the bench tries a thing nobody here sells.
     TRIES = 0.06, "share", Chosen, "a guess: some town tries most things within a few years";
     /// The part of the spare hours that goes into a first lot.
@@ -258,7 +262,8 @@ base::givens! { pub GIVENS:
     NEW_LEARNER = 0.1, "share", Chosen, "a guess";
     /// The age from which people begin to stop working for want of strength. Hardly anybody of eighty works.
     TIRES_FROM = 54.0, "years", Chosen, "a guess";
-    /// The part of their own years at school that parents see to for their children, whatever it brings.
+    /// The part of their own years at school that parents see to for their children, whatever it brings, where they
+    /// cannot spare what as many would cost. The others give as much as they had.
     AS_PARENTS = 0.9, "share", Chosen, "a guess; design page 9: seldom less than the parents had";
     /// Bare livings that the old must have from what they own and have saved before they rest as they like.
     RESTS_ON = 1.5, "ratio", Chosen, "a guess: somewhat above the least";

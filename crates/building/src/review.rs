@@ -2,6 +2,9 @@
 //! been spent. Bricks that were dear are laid and gone; the question is only whether the
 //! rest is worth its cost. So a work that is nearly done is nearly always finished, and
 //! one that has hardly begun stops first when coin gets dear.
+//!
+//! What a law has ordered is not weighed so (`Halt::Must`). When it turns out dearer it is drawn up again
+//! of whatever is cheapest now, and what that still costs more is set aside for it by whoever pays.
 
 use crate::project::{Over, Phase, Project};
 use crate::{begin, given};
@@ -26,7 +29,7 @@ impl Project {
         let rest = self.still_to_pay(look);
         self.bill = self.spent.to_f64() + rest;
         self.fresh = true;
-        let pays = self.worth_to_owners(look) >= rest;
+        let pays = self.worth_to_owners(look) >= rest || self.is_ordered(look) && self.costs_more(look);
         match (self.phase, pays) {
             (Phase::Gathering, false) => {
                 self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
@@ -50,12 +53,35 @@ impl Project {
         }
     }
 
+    /// Does a law want it? Whoever pays for it says so every month for as long as that law stands.
+    pub(crate) fn is_ordered(&self, look: &Look) -> bool {
+        const TWO_MONTHS: i32 = 62;
+        self.must.is_some_and(|day| look.day - day <= TWO_MONTHS)
+    }
+
+    /// Of what a law wants: the cheapest plan of today, and a larger sum for it each year if that is not
+    /// enough. Lenders read there what stands behind their loan.
+    fn costs_more(&mut self, look: &Look) -> bool {
+        self.draw_again(look);
+        self.sets_aside(self.still_to_pay(look) / self.worth_to_owners(look).max(1e-9));
+        self.bill = self.spent.to_f64() + self.still_to_pay(look);
+        true
+    }
+
+    /// So many times what was meant to be laid by for it a year, if that is more.
+    pub(crate) fn sets_aside(&mut self, times: f64) {
+        if times > 1.0 && times.is_finite() { self.plan.a_year = Coin::from_f64(self.plan.a_year.to_f64() * times).max(self.plan.a_year); }
+    }
+
     /// Somebody who has a say wants it stopped, or taken up again, or given up. What they
     /// want stands in `how`; the words are for people.
     pub fn halt(&mut self, look: &Look, tray: &mut Tray, how: Halt, why: Said) {
         if matches!(self.phase, Phase::Ending(_)) { return; }
+        if how == Halt::Must { self.must = Some(look.day); }
         match (how, self.phase) {
-            (Halt::GoOn, _) => {
+            // It may wait for nails or for coin. It does not wait for being worth it.
+            (Halt::Must, _) if !self.halted => {}
+            (Halt::GoOn | Halt::Must, _) => {
                 self.halted = false;
                 self.moved = look.day;
                 if self.phase == Phase::Stopped { self.phase = Phase::Rising; }
