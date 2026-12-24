@@ -523,8 +523,7 @@ impl Works {
             posts: Vec::new(),
             jobs: Vec::new(),
             loans: Vec::new(),
-            // In an old country nobody remembers when most shops began.
-            tab: crate::trust::Tab { line: board::TrustLine { since: if look.day.0 < 0 { look.day + -(luck.why("how long it has stood").between(0.0, 30.0) * 365.0) as i32 } else { look.day }, ..Default::default() }, ..Default::default() },
+            tab: crate::trust::Tab { line: board::TrustLine { since: look.day, ..Default::default() }, ..Default::default() },
             mind,
             cover: luck.why("how full a shelf").around(look.given(&COVER), look.given(&HABIT_SPREAD)),
             lean: None,

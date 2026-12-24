@@ -378,6 +378,8 @@ impl Part for Works {
     fn engage(&mut self, look: &Look, _opening: &board::Opening, tray: &mut Tray) {
         for (id, w) in self.works.iter() { market_day::keeps(id, w, look, tray); }
         for (id, w) in self.works.iter() { market_day::trades(id, w, look, tray); }
+        // In an old country nobody remembers when most shops began.
+        for w in self.works.rows_mut() { w.tab.line.since = cost::stood_since(look, w.key); }
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {

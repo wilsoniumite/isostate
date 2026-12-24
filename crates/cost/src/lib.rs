@@ -67,7 +67,7 @@ pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, L
 pub use line::Prices;
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
-pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, card_on_trust, in_trade, pays_late, stand, takes_word, turns_to_coin, waits};
+pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, card_on_trust, in_trade, pays_late, stand, stood_since, takes_word, turns_to_coin, waits};
 
 use base::*;
 use board::{CostLine, CostParts, Look};

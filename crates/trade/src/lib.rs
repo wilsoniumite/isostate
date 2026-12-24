@@ -539,7 +539,10 @@ impl Part for Trade {
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
         let carts = fares::usual_carts(look);
         for c in &self.carriers { c.keeps(look, opening, &carts, tray); }
-        for h in self.houses.iter().filter(|h| h.gone.is_none()) { h.trades(look, tray); }
+        for h in self.houses.iter_mut().filter(|h| h.gone.is_none()) {
+            h.trades(look, tray);
+            h.trust.since = cost::stood_since(look, h.key);
+        }
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {

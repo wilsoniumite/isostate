@@ -190,6 +190,9 @@ pub struct InHand {
     pub slate: i32,
 }
 
+/// Since when a shop or a house has stood that is there on the evening on which an old country is laid out, in whatever year.
+pub fn stood_since(look: &Look, key: Key) -> Day { look.day - (look.chance.who(key).why("how long it has stood").between(0.0, 30.0) * 365.0) as i32 }
+
 /// How somebody stands in trade, once a week: what he says on the board, and what he owes and is owed ([`both_ways`]). One sum for
 /// all who sell on trust.
 ///

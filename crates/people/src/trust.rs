@@ -24,14 +24,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let slate = pays_in(ctx, g);
     // What comes in until then, and the part of it that shops count on.
     let earns = g.net() * slate as f64 / 365.0 * ctx.given(&ON_THE_SLATE);
-    let since = if g.trust.since != Day::default() {
-        g.trust.since
-    } else if g.since.0 <= 0 {
-        // In an old country everybody has known everybody since they were grown.
-        look.day - ((g.mean_age(ctx.now) - 18.0).max(0.0) * 365.0) as i32 - 1
-    } else {
-        look.day
-    };
+    let since = if g.trust.since != Day::default() { g.trust.since } else { g.since };
     let (line, [owes, _, _, comes]) = cost::stand(look, g.party(), cost::InHand {
         key: g.key,
         since,
@@ -50,6 +43,9 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     g.bound = (owes - comes).max(0.0) as f32;
     for act in cost::pays_late(look, g.party(), look.books.can_pay(purse).to_f64() / 2.0) { tray.book(g.party(), 0, act); }
 }
+
+/// In an old country everybody has known everybody since they were grown.
+pub(crate) fn since_grown(ctx: &Ctx, g: &Group) -> Day { ctx.look.day - ((g.mean_age(ctx.now) - 18.0).max(0.0) * 365.0) as i32 - 1 }
 
 /// Days until a family has coin again: a month, for whoever is paid by the week and has rent to find; and for whoever lives from the
 /// land until most of the corn is threshed. In the weeks before the harvest that is soon, and in October it is a long time.

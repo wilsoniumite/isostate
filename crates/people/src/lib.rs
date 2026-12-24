@@ -467,7 +467,10 @@ impl Part for People {
             town.as_ever(&ctx);
             opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
-            for g in &town.groups { crate::trust::trades(&ctx, g, tray); }
+            for g in &mut town.groups {
+                crate::trust::trades(&ctx, g, tray);
+                g.trust.since = crate::trust::since_grown(&ctx, g);
+            }
         }
     }
 

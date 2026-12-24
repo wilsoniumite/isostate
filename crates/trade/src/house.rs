@@ -211,8 +211,7 @@ impl House {
             first_coin: Coin::NONE,
             first_stock: Vec::new(),
             from: None,
-            // In an old country nobody remembers when most houses began.
-            trust: TrustLine { since: if look.day.0 < 0 { look.day + -(look.chance.who(key).why("how long it has stood").between(0.0, 30.0) * 365.0) as i32 } else { look.day }, ..TrustLine::default() },
+            trust: TrustLine { since: look.day, ..TrustLine::default() },
             owes: 0.0,
             owed: 0.0,
             borrows: 0.0,
