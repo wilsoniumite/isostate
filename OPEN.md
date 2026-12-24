@@ -22,7 +22,8 @@ each in the code first: some were done by their owner in the same hour.
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
 * **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Eleven guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
   `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each) gave way to one sum and nine givens of its own, four of what one has heard of shortages in general,
-  three of a hunger. Left in one go against main with people really eating, alive at the end of 1751: planet 7, eight kinds of luck, 165,300 without and 170,400 with it;
+  three of a hunger. Left in one go against main with people really eating, alive at the end of 1751: planet 7, eight kinds of luck, 165,300 without and 169,600 with it, and nearly all of that
+  from two of the eight (the other six lie between 2,400 fewer and 2,300 more);
   planet 5, two kinds, 260,100 and 263,800; 1900 on planet 7 after two years 336,500 and 363,400. After ten years nothing is left of that: what starves people
   is that they have no coin for the corn beside them. The price of corn swings less by it (over four years by 0.43 and 0.41 where it was 0.79 and 0.54, two kinds
   of luck: a glut no longer makes it worth a fifth), and in the judge's trial country, where the hungry are fed, 190,000 become 218,000 in twelve years without one bad year. What is weak: (a) *Homes would have
