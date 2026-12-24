@@ -274,14 +274,14 @@ measure = "tonne"
 weight_kg = 0.01
 bulk_m3 = 1
 half_spoiled_days = 1
-travels = "pipe"
+travels = "never"
 serves = { warmth = 0.16 }
 needs_at_home = ["radiators"]
 laid_as = "heat_main_metre"
 common = 1960
 wikipedia = "District heating"
 mark = "worked_out"
-source = "a tonne of water that comes at 95 C and goes back at 50 leaves 0.19 gigajoules. The water itself goes round, so hardly anything of it is weighed. One part in eight is lost in the ground, from memory; what is left gives the rooms as much for a gigajoule as natural gas does through a boiler"
+source = "a tonne of water that comes at 95 C and goes back at 50 leaves 0.19 gigajoules. The water itself goes round, so hardly anything of it is weighed. It goes round one town and never on to the next. One part in eight is lost in the ground, from memory; what is left gives the rooms as much for a gigajoule as natural gas does through a boiler"
 
 [[recipe]]
 key = "town_gas.retort"
