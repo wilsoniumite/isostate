@@ -393,6 +393,10 @@ pub struct WareLine {
     pub used: Amount,
     pub came: Amount,
     pub went: Amount,
+    /// Of what was sold and of what was lacking, the part that merchants bought or asked for to carry it to another
+    /// town (`trade`).
+    pub carried: Amount,
+    pub to_carry: Amount,
     /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
@@ -410,18 +414,42 @@ impl WareLine {
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
     /// all that was asked for where nobody did. Whoever asks whether more is wanted here
     /// asks this.
+    ///
+    /// Merchants who would carry it away are among them: for whoever makes it here they are customers like others. Whoever
+    /// looks at several towns together asks [`WareLine::lacking_here`], for he sees in the other town what they want it for.
     pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
+    /// What those went without who would have used it here.
+    pub fn lacking_here(&self) -> Amount { (self.lacking() - self.to_carry).at_least_none() }
+
+    /// How much of `lacking` would still be bought if it cost so many pounds: all of it at what it has cost here, or
+    /// `costs` to make, the tenth of it at what the keenest offered, and nothing above that. Between the two on a
+    /// straight line by ratio. What was lacking at a penny is not lacking at a pound.
+    pub fn lacking_at(&self, lacking: Amount, pounds: f64, costs: Option<f64>) -> f64 {
+        let all = lacking.to_f64();
+        let [was, most] = [self.was(costs), self.turned_away.map(Price::to_f64)].map(|p| p.filter(|p| *p > 0.0));
+        let Some(was) = was.or(most) else { return all };
+        if pounds <= was { return all; }
+        let Some(most) = most.filter(|m| *m >= pounds) else { return 0.0 };
+        all * maths::lerp(1.0, market::IN_EARNEST, maths::ln(pounds / was) / maths::ln(most / was).max(1e-9))
+    }
+    /// What it has cost here, or costs to make by now if that is more: nobody will sell it for less than that again,
+    /// whatever people remember.
+    fn was(&self, costs: Option<f64>) -> Option<f64> {
+        let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
+        let costs = costs.filter(|c| *c > 0.0);
+        pounds(self.slow).map(|s| costs.map_or(s, |c| c.max(s))).or(costs).or(pounds(self.price.or(self.next)))
+    }
 
     /// What those would give who go without: pounds for a measure, and the part of them that would take it
     /// at that. Everybody who thinks of making it asks here, at a bench or for a works.
     ///
     /// Their offers run from what a tenth of them would give ([`WareLine::turned_away`]) down to what it has
-    /// cost here, or `costs` to make where it was never sold, at which all of them would buy. Whoever thinks
+    /// cost here, or `costs` to make if that is more, at which all of them would buy. Whoever thinks
     /// of making it reckons with the middle of that. Where neither is known only a tenth is sure to buy.
     pub fn would_pay(&self, costs: Option<f64>) -> Option<(f64, f64)> {
         const SURE: f64 = market::IN_EARNEST;
         let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
-        let was = pounds(self.price.or(self.next)).or(pounds(self.slow)).or(costs.filter(|c| *c > 0.0));
+        let was = pounds(self.price.or(self.next)).or(self.was(costs));
         match (pounds(self.turned_away), was) {
             (Some(most), Some(was)) if was < most => Some((maths::sqrt(was * most), (SURE + 1.0) / 2.0)),
             (most, was) => most.or(was).map(|p| (p, SURE)),

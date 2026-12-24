@@ -641,6 +641,7 @@ impl Part for Trade {
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
         self.hear_trades(look, done, &mut passing, tray);
+        self.common.stalls_close(look);
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses
@@ -682,6 +683,14 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
+        // How much of what is sold and asked for is only on its way to another town.
+        for town in (0..board.wares.rows().min(self.common.crowd.rows())).map(TownId::new) {
+            for (good, ware) in night.facts.find.good_ware.iter() {
+                let c = self.common.crowd(town, good);
+                let l = &mut board.wares[(town, *ware)];
+                (l.carried, l.to_carry) = (Amount::from_f64(c.takes as f64).min(l.sold), Amount::from_f64(c.vain as f64).min(l.short.max(l.unmet)));
+            }
+        }
         board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));
         board.carters.grow_to(board.towns.len(), CarterLine::default());

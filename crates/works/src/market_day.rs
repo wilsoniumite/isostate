@@ -193,7 +193,11 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
 /// He had nothing to sell. Those who came for it in vain tell him as much as an emptied shelf would, and what he makes
 /// next is dearer, up to what they would have given. Without this a shoemaker who had run out of leather still had last
 /// year's price on his door when half the town stood before it, and never earned enough on the few pairs he made to buy more.
+///
+/// And an empty shelf does not say that nobody buys ([`is_unsold`]). A cart shop that had got no iron for half a year took it for that, reckoned
+/// with nothing for a cart, and never made one again, though carts fetched three times their cost and hundreds were asked for in vain.
 fn had_none(w: &mut Workplace, s: usize, look: &Look) {
+    if w.shelves[s].made { w.shelves[s].last = look.day; }
     let shelf = &w.shelves[s];
     // What comes out of the ground has the price of the day, whoever asks it.
     if !shelf.made || shelf.ask.0 <= 0 || look.facts.find.raw[shelf.good] { return; }
@@ -202,7 +206,9 @@ fn had_none(w: &mut Workplace, s: usize, look: &Look) {
     let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
     let weeks = w.cover_of(shelf.good, look);
     let would = w.mind.next_among(shelf.ask, floor(w, shelf.good, look).max(Price(1)), 0.0, weeks, line.price, vain);
-    w.shelves[s].ask = would.min(would_give).max(shelf.ask);
+    let ask = would.min(would_give).max(shelf.ask);
+    // Nobody has seen another price on the door since there was something behind it.
+    (w.shelves[s].ask, w.shelves[s].tag) = (ask, ask);
 }
 
 // ---------------------------------------------------------------- buying

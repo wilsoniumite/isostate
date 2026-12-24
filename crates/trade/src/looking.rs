@@ -124,7 +124,7 @@ impl House {
         // It has to be for sale here, not only quoted. Where nobody has bought any yet it can
         // be had for what the first who sells it asks.
         let costs = here.told.or(here.price).or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some()).ok_or(Says::NoneOffered)?.to_f64();
-        let fetches = goes_for(there).ok_or(Says::NoPrice)?;
+        let fetches = goes_for(look, to, good, there).ok_or(Says::NoPrice)?;
         if fetches <= costs || costs <= 0.0 {
             return Err(Says::WontLast);
         }
@@ -136,7 +136,8 @@ impl House {
         if gap <= 0.0 {
             return Err(Says::WontLast);
         }
-        let closes = closes(look, gap, fetches, common.wanted(to, good, there), costs, common.wanted(from, good, here), here.offered);
+        // Those who go without over there would buy at what he will ask.
+        let closes = closes(look, gap, fetches, common.wanted(there, asks), costs, common.wanted(here, costs), here.offered);
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
         let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);

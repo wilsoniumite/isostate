@@ -180,7 +180,8 @@ impl House {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 // They come again every week, and are the same who came last week. Whoever added them each time to what he
                 // believes already would after half a year of an empty shelf mean to sell a thousand times what the town uses.
-                (s.sold as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
+                let asks = if s.tag.0 > 0 { s.tag.to_f64() } else { s.worth as f64 };
+                (s.sold as f64 + common.wanted(&line, asks)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
             } else {
                 s.sold as f64
             };
@@ -202,7 +203,7 @@ impl House {
         let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
         let worth = match (line.price, line.turned_away) {
             // Nobody sold it here, and somebody would have given so much for it.
-            (None, Some(_)) => goes_for(&line),
+            (None, Some(_)) => goes_for(look, town, s.good, &line),
             (Some(price), _) => thinks.or(Some(price.to_f64())),
             // Or it is new here, and somebody asks so much for the first of it.
             (None, None) => thinks.or(line.next.map(Price::to_f64)),

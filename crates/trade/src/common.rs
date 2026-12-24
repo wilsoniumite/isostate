@@ -210,8 +210,18 @@ impl Common {
                 });
             }
         }
-        // What merchants themselves asked for goes into the month on the next market day, as all that was sold did last week.
-        for (town, _) in look.board.towns_alive() {
+        self.seasons.day(look);
+        crate::thieves::look_for_hungry(look, self);
+        if self.seeks_owners {
+            self.owners = owners(look);
+            self.seeks_owners = false;
+        }
+    }
+
+    /// In the evening: what merchants themselves bought and asked for at the stalls that stood today goes into the month, as
+    /// all that was sold there does on the board.
+    pub fn stalls_close(&mut self, look: &Look) {
+        for (town, _) in look.board.towns_alive().filter(|t| t.0.index() < self.crowd.rows()).collect::<Vec<_>>() {
             for good in look.facts.goods.ids() {
                 let c = &mut self.crowd[(town, good)];
                 if (c.takes > 0.0 || c.vain > 0.0 || c.new != [0.0; 2]) && look.meets(town, look.facts.ware(Ware::Good(good))) {
@@ -221,26 +231,17 @@ impl Common {
                 }
             }
         }
-        self.seasons.day(look);
-        crate::thieves::look_for_hungry(look, self);
-        if self.seeks_owners {
-            self.owners = owners(look);
-            self.seeks_owners = false;
-        }
     }
 
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
     }
     /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
-    /// without. A merchant is no customer to another merchant: if each took the bids of all others for people who go
-    /// without, a hundred of them would buy up a heap of dung from one another that nobody has a field for.
-    pub fn wanted(&self, town: TownId, good: GoodId, l: &WareLine) -> [f64; 2] {
-        let c = self.crowd(town, good);
-        // Where nobody sells any, not all who ask would give what a merchant reckons with ([`goes_for`]): only that part of them
-        // is wanted there, as founders count it.
-        let part = if l.price.is_some() { 1.0 } else { l.would_pay(None).map_or(0.0, |w| w.1) };
-        [l.used.to_f64().max(l.sold.to_f64() - c.takes as f64).max(0.0), (l.lacking().to_f64() - c.vain as f64).max(0.0) * part]
+    /// without and would buy at so many pounds. A merchant is no customer to another merchant: if each took the bids of all others for people who go
+    /// without, a hundred of them would buy up a heap of dung from one another that nobody has a field for. And who wanted a sack of
+    /// something at a penny is no customer for it at a pound: everybody reads that on the board alike ([`WareLine::lacking_at`]).
+    pub fn wanted(&self, l: &WareLine, at: f64) -> [f64; 2] {
+        [l.used.to_f64().max((l.sold - l.carried).to_f64()).max(0.0), l.lacking_at(l.lacking_here(), at, None)]
     }
     pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
         self.crowd.grow_to(town.index() + 1);
@@ -325,12 +326,12 @@ pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
     if town.index() < look.board.wares.rows() && ware.index() < look.board.wares.columns() { look.board.wares[(town, ware)] } else { WareLine::default() }
 }
 /// What a merchant takes a thing to be worth in a town: what was paid there in the last month. Where the last
-/// market had none he hears what those offered who went home without, and reckons with the middle of it like everybody
-/// ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at
+/// market had none he hears what those offered who went home without, and reckons with the middle between that and what it
+/// costs to have by now, like everybody ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at
 /// all, whatever people remember of one.
-pub(crate) fn goes_for(l: &WareLine) -> Option<f64> {
+pub(crate) fn goes_for(look: &Look, town: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
     if l.price.is_some() { return l.going.or(l.price).map(Price::to_f64); }
-    if l.turned_away.is_some() { return l.would_pay(None).map(|w| w.0); }
+    if l.turned_away.is_some() { return l.would_pay(cost::to_have(look, town, good)).map(|w| w.0); }
     l.going.map(Price::to_f64)
 }
 pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {

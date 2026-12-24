@@ -36,6 +36,8 @@ up which answer keeps the most worth from moving.
   --good LIST         only these goods
   --line GOOD,TOWN,TOWN
                       a line a week for one good between two towns, bought in the first
+  --watch LIST        these goods by the year and town: how many were made, came to market, were sold
+                      and asked for in vain, and what one went for (default: cart,horses,oxen,cattle)
   --spread LIST       how far the prices of these goods lie apart in the towns, each year (default: ten
                       that most towns sell); `none` leaves it out
 ",
@@ -93,9 +95,11 @@ struct Sum {
     apart: BTreeMap<GoodId, (f64, f64, f64, f64)>,
     /// Weeks, tonne-kilometres, fare, waiting, waiting of droves, sound, fed, hired, wanted, coin and how many times the cost, of each yard.
     yards: BTreeMap<(TownId, WayKindId), [f64; 11]>,
+    /// Weeks with a price, that price, and measures in a week made, offered, sold and lacking, by good and town.
+    watched: BTreeMap<(GoodId, TownId), [f64; 6]>,
 }
 
-struct Asked { good: Vec<GoodId>, spread: Option<Vec<GoodId>>, least: f64, top: usize, says: bool, line: Option<(GoodId, TownId, TownId)> }
+struct Asked { good: Vec<GoodId>, watch: Vec<GoodId>, spread: Option<Vec<GoodId>>, least: f64, top: usize, says: bool, line: Option<(GoodId, TownId, TownId)> }
 
 fn run(args: &mut super::args::Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
@@ -111,9 +115,11 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let to: i32 = args.number("to", 1752)?;
     let days: Option<i32> = args.text("days")?.map(|t| t.parse().map_err(|e| format!("--days {t}: {e}"))).transpose()?;
     let spread = args.text("spread")?;
+    let watch = args.text("watch")?.unwrap_or_else(|| "cart,horses,oxen,cattle".to_string());
     let line = args.text("line")?;
     let mut asked = Asked {
         good: goods(args.text("good")?)?,
+        watch: if watch == "none" { Vec::new() } else { goods(Some(watch))? },
         spread: if spread.as_deref() == Some("none") { None } else { Some(goods(spread)?) },
         least: args.number("least", 0.15)?,
         top: args.number("top", 12)?,
@@ -185,6 +191,15 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
         let row = sum.yards.entry((y.town, y.way)).or_default();
         for (sum, x) in row.iter_mut().zip([1.0, y.km, y.asks, y.waits, y.drove_waits, y.sound, y.fed, y.hired, y.wants, y.coin, y.dear]) { *sum += x; }
     }
+    for g in &asked.watch {
+        for (t, _) in board.towns_alive() {
+            let l = &board.wares[(t, facts.ware(Ware::Good(*g)))];
+            let row = sum.watched.entry((*g, t)).or_default();
+            if let Some(p) = l.going { (row[0], row[1]) = (row[0] + 1.0, row[1] + p.to_f64()); }
+            // The board counts by the month of thirty days.
+            for (sum, x) in row[2..].iter_mut().zip([l.made, l.offered, l.sold, l.lacking_here()]) { *sum += x.to_f64() * 7.0 / 30.0; }
+        }
+    }
     for g in spread_of(world, asked) {
         if let Some((far, spread)) = apart(board, facts, g) {
             let a = sum.apart.entry(g).or_default();
@@ -244,6 +259,13 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
         let lacks = today.iter().find(|t| (t.town, t.way) == (*town, *way)).and_then(|t| t.lacks).map_or("", |g| facts.goods[g].name.as_str());
         let m = |n: usize| y[n] / y[0];
         println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}  {lacks}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
+    }
+    if !asked.watch.is_empty() { println!("  made, offered, sold and asked for in vain in these weeks, and the mean price:"); }
+    for g in &asked.watch {
+        let rows: Vec<(TownId, [f64; 6])> = sum.watched.iter().filter(|r| r.0.0 == *g).map(|r| (r.0.1, *r.1)).collect();
+        let all = |n: usize| rows.iter().map(|r| r.1[n]).sum::<f64>();
+        println!("    {:<14} {:>9.1} {:>9.1} {:>9.1} {:>9.1}", facts.goods[*g].name, all(2), all(3), all(4), all(5));
+        for (t, r) in &rows { println!("      {:<14} {:>7.1} {:>9.1} {:>9.1} {:>9.1}  {:>10.3}", world.board().towns[*t].name, r[2], r[3], r[4], r[5], r[1] / r[0].max(1.0)); }
     }
 
     let mut now: Vec<Between> = world.gaps(asked.least).into_iter().filter(|b| asked.good.is_empty() || asked.good.contains(&b.good)).filter(|b| !matches!(b.kind, PriceKind::NotHere | PriceKind::NotThere)).collect();

@@ -79,7 +79,7 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
         let (mut lacking, mut given) = (0.0, None::<Price>);
         for (t, _) in look.board.towns_alive() {
             let Some(w) = crate::row(&look.board.wares, t).get(ware.index()) else { continue };
-            lacking += w.lacking().to_f64();
+            lacking += w.lacking_here().to_f64();
             given = given.max(w.turned_away);
         }
         let need = same(&dug) + lacking * 12.0 * weight;
