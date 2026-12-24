@@ -16,6 +16,28 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **A country that feeds itself** (24 December, `feeds_itself`; the search before it is `.claude/reports/why_they_starve.md`). People live from 1750
+  on now on sensible ground (planet 5: 294,600 at first, 307,700 after five years), on hard ground (planet 7: 187,700 and 196,600) and in a cool country without groundnuts
+  (planet 5, `--region 48,-20,120,160`: 385,100 and 383,600 after two years, where 335,300 were left before). What is open:
+  (a) **A dearth comes between the fourth and the seventh year of cheap corn**, on planets 3 and 5. It was looked into and left alone. Corn is cheap from
+  the summer of 1750 to 1753 (0.4 to 0.6 pounds for a million kilocalories), and the great farms leave it. On planet 3 corn and groundnuts stood on 84,000
+  hectares at the end of 1751 and on 61,000 four years later, while coppice went from 4,000 to 55,000 (a wood stays for decades), oats from
+  8,000 to 37,000 and clover from 13,000 to 25,000. On planet 5 the great farms reaped 113 thousand million kilocalories in 1750 and 20 in 1754, and coffee, tea, fruit and hay stood in
+  the fields. Meanwhile pigs that live on corn went from 17,000 to 81,000 on planet 3, and beasts ate 16 of 378 reaped in the first year and 122 of 263 in
+  the fourth, more than the people did. Nobody keeps corn over: the farms' barns held 64.6 at the end of 1750, 7.2 a year later, 2.6, 0.5 and 0.4. They were
+  sold and fed in 1751 at 0.4 to 1.2 pounds. So it is less that people grow careless than that each farmer goes by the price of the
+  year, and what he plants for it stays. Month by month: `iso-run food --number 3 --luck 6 --months 72`.
+  (b) **What rots.** A fifth of what the land gives: 60 to 64 thousand million kilocalories of some 300 a year on planet 7, 35 to 38 of it in homes and 17 to 19 in
+  the farms' barns. Of 26.4 of fruit picked 16 rotted, of 11.7 of sugar beet 9.6; of milk, meat, butter and tallow 15 in 1750 and 39 in 1751. If nothing rotted 6,500 more
+  of 189,000 people would have lived through 1750 and 21,900 more through 1751; if fruit and roots kept, 2,800 and 13,800; if meat and milk did,
+  2,100 and 10,100 (all before the mends). Nobody dries, presses, salts or churns at home with idle hours what is over. The plan of the first day knows of the rot of fruit alone.
+  (c) **The plan of 1900 eats sugar and oil** and wants half of the ploughland for it (planet 7). It lives on what `held::sows_the_rest` sows beside the plan. Mills for flour are
+  laid out for a country that hardly eats bread.
+  (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
+  (e) **Only food is fetched every week.** For everything else a group of a thousand homes still comes all together or not at all.
+  (f) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
+  there. Whoever has begun to build or to found something goes on paying for it while he is fed by the parish. The road to another town, kin
+  and begging are what is left without the law, and begging brings nobody a penny: it is only told.
 * **Towns lose people to the land** (seen on whole regions while 0.11.0 was made ready: Taronmeet from 17,938 to 8,781 by June 1750).
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
