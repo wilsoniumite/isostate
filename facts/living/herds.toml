@@ -17,6 +17,8 @@
 #          hay can be. What is left has to be grain, roots or bought feed.
 # hours_a_year  Herding, feeding, mucking out, milking and shearing for one grown animal in a
 #          herd of the usual size of 1750.
+# draught  For a beast that is put before a cart: how much it pulls, how fast it goes and for how long
+#          in a day, each beside a horse. `trade` reckons the hands, the carts and the days from it.
 # limits   Read as in plants.toml. They say where a herd thrives without a warm shed.
 
 [[herd]]
@@ -48,8 +50,9 @@ grown_years = 4.0
 hours_a_year = 14.0
 limits = { coldest_month_c = [-26.0, 28.0], warmest_month_c = [9.0, 35.0], warm_months = 2.0, rain_mm = [230.0, 3500.0], driest_months = 9.0, wetness = [0.05, 0.85], steepest = 0.6 }
 walks_km = 20.0
+draught = { pull = 0.62, pace = 0.67, hours = 0.75 }
 mark = "unchecked"
-source = "Hill and range cattle that live out: one herder to 150 or 200 head. Drovers made 12 to 15 miles a day. From memory"
+source = "Hill and range cattle that live out: one herder to 150 or 200 head. Drovers made 12 to 15 miles a day. From memory. As draught: a steer can be broken to the yoke in a winter; pull by its weight as with the ox, and a shorter day because it is young: from memory"
 
 [[herd]]
 key = "oxen"
@@ -63,8 +66,9 @@ grown_years = 4.0
 hours_a_year = 60.0
 limits = { coldest_month_c = [-22.0, 28.0], warmest_month_c = [9.0, 35.0], warm_months = 2.0, rain_mm = [300.0, 3500.0], driest_months = 9.0, wetness = [0.05, 0.9], steepest = 0.5 }
 walks_km = 18.0
+draught = { pull = 0.78, pace = 0.67, hours = 0.84 }
 mark = "unchecked"
-source = "Cows kept to breed steers, and the steers broken to the yoke at three. Fewer young than other cattle because half of them are heifers. Nearest kin: beef cattle. From memory"
+source = "Cows kept to breed steers, and the steers broken to the yoke at three. Fewer young than other cattle because half of them are heifers. Nearest kin: beef cattle. From memory. As draught, E. J. T. Collins, The latter-day history of the draught ox in England, Agricultural History Review 58 (2010), pp. 205 and 211 to 212: both pull an eighth of their weight, a horse weighs a quarter to a third more and works one or two hours longer, and an ox goes one to two miles an hour. That a horse with a cart goes half as fast again is from memory"
 
 [[herd]]
 key = "horses"
@@ -78,9 +82,10 @@ grown_years = 4.0
 hours_a_year = 127.0
 limits = { coldest_month_c = [-28.0, 20.0], warmest_month_c = [9.0, 32.0], warm_months = 2.0, rain_mm = [200.0, 2500.0], driest_months = 7.0, wetness = [0.03, 0.75], steepest = 0.5 }
 walks_km = 35.0
+draught = { pull = 1.0, pace = 1.0, hours = 1.0 }
 mark = "unchecked"
 marks = { hours_a_year = "read_before" }
-source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans. The carcass is boiled for the dogs, counted dry. From memory. Hours: feeding, care and cleaning on 27 farms of New York in 1911 to 1914 (USDA Bulletin 560, table 7)"
+source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans. The carcass is boiled for the dogs, counted dry. From memory. Hours: feeding, care and cleaning on 27 farms of New York in 1911 to 1914 (USDA Bulletin 560, table 7). As draught the others are read beside it; what it does with a cart stands in facts/ways.toml"
 
 [[herd]]
 key = "sheep"
@@ -158,8 +163,9 @@ grown_years = 5.0
 hours_a_year = 45.0
 limits = { coldest_month_c = [-20.0, 28.0], warmest_month_c = [21.0, 42.0], warm_months = 5.0, rain_mm = [15.0, 550.0], driest_months = 12.0, wetness = [0.0, 0.4], steepest = 0.4 }
 walks_km = 35.0
+draught = { pull = 0.8, pace = 0.9, hours = 1.0 }
 mark = "unchecked"
-source = "Dromedaries, and the two-humped kind where winters are hard. A herder to 25 or 30, moving after the rains. From memory"
+source = "Dromedaries, and the two-humped kind where winters are hard. A herder to 25 or 30, moving after the rains. From memory. As draught, from memory of the camel carts of Sindh"
 
 [[herd]]
 key = "reindeer"
@@ -190,8 +196,9 @@ grown_years = 4.0
 hours_a_year = 110.0
 limits = { coldest_month_c = [8.0, 29.0], warmest_month_c = [21.0, 36.0], warm_months = 10.0, rain_mm = [800.0, 6000.0], driest_months = 8.0, wetness = [0.35, 1.0], steepest = 0.3 }
 walks_km = 14.0
+draught = { pull = 0.8, pace = 0.55, hours = 0.65 }
 mark = "unchecked"
-source = "The ox and the cow of the wet rice lands in one. Nearest kin: oxen and dairy cows. From memory"
+source = "The ox and the cow of the wet rice lands in one. Nearest kin: oxen and dairy cows. From memory. As draught, from memory: two to two and a half kilometres an hour for five or six hours, since it has to lie in water when it is hot"
 
 [[herd]]
 key = "bees"

@@ -2104,6 +2104,7 @@ source = "a kilogram fills 400 pipes, a moderate smoker's year, and is set equal
 [[good]]
 key = "hay"
 family = "food"
+fodder = { rough = 1.0 }
 weight_kg = 1000
 bulk_m3 = 9.0
 half_spoiled_days = 700
@@ -2115,6 +2116,7 @@ source = "loose on a cart 110 kg a cubic metre, in a stack more"
 [[good]]
 key = "straw"
 family = "food"
+fodder = { rough = 0.45 }
 weight_kg = 1000
 bulk_m3 = 12.0
 half_spoiled_days = 900
@@ -2122,11 +2124,12 @@ travels = "loose"
 wikipedia = "Straw"
 burns = { mj = 14000, reaches_c = 850, smoke = 0.4 }
 mark = "unchecked"
-source = "bedding, thatch, packing, paper. As a fuel, from memory: its ash melts and chokes the grate"
+source = "bedding, thatch, packing, paper. As a fuel, from memory: its ash melts and chokes the grate. As feed it does as much as 0.45 of hay: from memory of feeding tables"
 
 [[good]]
 key = "cattle_feed"
 family = "food"
+fodder = { corn = 1.0 }
 weight_kg = 1000
 bulk_m3 = 1.8
 half_spoiled_days = 500
@@ -2139,6 +2142,7 @@ source = "bran, beans, oil cake, dried pulp and brewers' grains, ground corn: wh
 [[good]]
 key = "clover_roots"
 family = "food"
+fodder = { rough = 1.0 }
 weight_kg = 1000
 bulk_m3 = 7.0
 half_spoiled_days = 250

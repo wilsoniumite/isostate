@@ -340,6 +340,8 @@ pub struct Good {
     pub burns: Option<Burns>,
     /// How it turns a wheel, if it does.
     pub turns: Option<Turns>,
+    /// For hay, straw and cake: what a beast has of it. What people eat too needs no word here (`cost::feed`).
+    pub fodder: Option<Fodder>,
     /// For what is picked up when other things are worn out: of what, and how much of it.
     pub left_of: Option<LeftOf>,
     /// For what heals, or keeps somebody from falling ill, and is no hour of anybody's.
@@ -1190,12 +1192,30 @@ pub struct Herd {
     pub limits: Limits,
     /// Kilometres a day on its own feet to market.
     pub walks_km: f64,
+    /// How it draws, for a beast that is put before a cart.
+    pub draught: Option<Draught>,
     pub knows: Vec<String>,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
+
+/// A beast before a cart. The figures are read beside one another, and those of a horse are 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Draught {
+    /// What it pulls, how fast it goes, and how many hours a day it can.
+    pub pull: f64,
+    pub pace: f64,
+    pub hours: f64,
+}
+
+/// What a good that is nothing but feed counts for in a manger, tonne for tonne of dry feed: in place of grass and hay, or
+/// in place of corn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Fodder { pub rough: f64, pub corn: f64 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

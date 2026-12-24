@@ -186,6 +186,7 @@ impl Common {
 
     /// Every morning.
     pub fn wake(&mut self, look: &Look) {
+        if !self.manger.is_ready() { self.manger = crate::manger::Manger::new(look); }
         let towns = look.board.towns.len();
         self.crowd.grow_to(towns);
         self.legs.grow_to(towns, Vec::new());

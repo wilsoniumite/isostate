@@ -478,25 +478,13 @@ impl Lay {
         crate::taking::learn(self, all);
     }
 
-    /// What a beast eats beside standing grass. Hay, straw and clover fill it as grass
-    /// does; whatever people could eat too, and what is sold as feed, stands in for corn.
+    /// What a beast eats beside standing grass, by the one list that everybody has ([`cost::feed`]).
     fn fodder(&mut self, look: &Look) {
         let all = look.facts;
-        let (heavy, roots, soon) = (look.given(&HEAVY_T_HA) as f32, look.given(&ROOTS_DRY), look.given(&SPOILS_SOON));
-        for (key, dry) in [("hay", 1.0), ("clover_roots", 1.0), ("straw", look.given(&STRAW_FEEDS))] {
-            if let Some(k) = all.good(key).and_then(|g| self.good(g)) { self.rough.push((k, dry as f32)); }
-        }
-        if let Some(k) = all.good("cattle_feed").and_then(|g| self.good(g)) { self.corn.push((k, 1.0)); }
-        for c in &self.crops {
-            let (k, _) = c.gives[0];
-            let g = &all.goods[self.goods[k as usize]];
-            let eaten = c.cover == PLOUGH && g.family == "food" && g.weight_t > 0.0;
-            let known = self.rough.iter().chain(&self.corn).any(|(o, _)| *o == k);
-            if !eaten || known { continue; }
-            // What weighs many tonnes a hectare is mostly water.
-            let dry = if c.yields > heavy { roots } else { 1.0 };
-            if g.spoils_a_day < soon { self.corn.push((k, (dry * g.weight_t) as f32)); }
-        }
+        let soon = look.given(&SPOILS_SOON);
+        let feed = cost::feed(all, look.givens);
+        let ours = |list: &[(GoodId, f64)]| list.iter().filter_map(|(g, dry)| Some((self.good(*g)?, *dry as f32))).collect::<Vec<_>>();
+        (self.rough, self.corn) = (ours(&feed.rough), ours(&feed.corn));
         // By what there is to live on in it, beside the best corn that they are fed.
         let food = cost::food_in(all);
         let of = |k: u16| food[self.goods[k as usize].index()];

@@ -100,8 +100,6 @@ base::givens! { pub GIVENS:
     SHORT_OF_HANDS = 0.2, "share", Chosen, "a guess";
     /// Hands beside what the work wants, beyond which some are let go.
     LAYS_OFF = 1.25, "ratio", Chosen, "a guess: nobody is sent home for one slow week";
-    /// The part of the vehicles it lacks that a carrier buys in a week.
-    YARD_GROWS = 0.25, "a week", Chosen, "a guess: a month to double a yard";
     /// How much more feed or fuel is worth to a carrier who has none of it.
     EMPTY_MANGER = 0.5, "share", Chosen, "a guess";
     /// Seats made ready beside those that were sold in other weeks.
@@ -110,11 +108,8 @@ base::givens! { pub GIVENS:
     JOB_DAYS = 120.0, "days", Chosen, "a guess: a season";
     /// Tonnes of hay that do as much for a horse as one of oats.
     HAY_FOR_OATS = 2.0, "ratio", Unchecked, "from memory of feeding tables: a pound of oats is worth two of hay";
-    /// Oxen, buffaloes or steers broken to the yoke that do the work of one horse before a cart.
-    OXEN_FOR_HORSE = 2.0, "count", Unchecked, "from memory: an ox draws nearly as much at two thirds of the pace and for fewer hours";
-    /// Corn is what bears less than so much on a hectare, and spoils more slowly than this.
-    WATERY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots, as in fields";
-    KEEPS_AS_FEED = 0.02, "a day", Chosen, "half gone in five weeks, as in fields";
+    /// What goes faster than this over the day goes at a trot, and nobody puts oxen before it.
+    WALKS_BEFORE_A_CART = 5.5, "km an hour", Unchecked, "from memory: a horse walks five to six kilometres an hour, and a coach changes horses to go faster";
     /// Weeks of feed and fuel in a carrier's yard.
     FEED_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// A carrier hires so as to clear what waits within so many days.

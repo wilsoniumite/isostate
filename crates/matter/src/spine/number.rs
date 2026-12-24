@@ -249,6 +249,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
             minding: t.minding,
             upkeep_share: t.upkeep_share,
         }),
+        fodder: g.fodder,
         left_of: g.left_of.as_ref().map(|l| (keys.good_list(&l.of), l.saved.clamp(0.0, 1.0))),
         cure: g.cure.as_ref().map(|c| Cure { a_head: c.a_head, by: c.by.as_ref().and_then(|key| Some((*keys.goods.get(key)?, c.by_a_head))), keeps_years: c.keeps_years }),
         smoked: g.smoked,
@@ -674,6 +675,7 @@ fn herd(h: &raw::Herd, keys: &Keys) -> Herd {
         hours_a_year: h.hours_a_year,
         limits: h.limits,
         walks_km: h.walks_km,
+        draught: h.draught.filter(|d| d.pull > 0.0 && d.pace > 0.0 && d.hours > 0.0),
         knows: keys.idea_list(&h.knows),
     }
 }

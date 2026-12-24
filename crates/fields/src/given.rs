@@ -4,6 +4,8 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
+pub use cost::given::{HEAVY_T_HA, SPOILS_SOON};
+
 base::givens! { pub GIVENS:
     // ------------------------------------------------ the sky
     /// Kilometres between the middles of two districts that have weather of their own.
@@ -215,8 +217,6 @@ base::givens! { pub GIVENS:
     /// Years in which corn that is never given a rest fills its field with weeds, or a field that rests
     /// is clean again.
     FOULS_YEARS = 3.0, "years", Chosen, "a guess: Broadbalk at Rothamsted sank within a few years of 1914, when hands for the weeds were short, and recovered once parts of it lay fallow (comparison/reading/herds.md)";
-    /// A crop heavier than this is dug or lifted and not reaped.
-    HEAVY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots";
 
     // ------------------------------------------------ grass and beasts
     /// Dry grass that grows on a good hectare on its best day.
@@ -265,12 +265,6 @@ base::givens! { pub GIVENS:
     MILKING = 0.7, "share", Unchecked, "from memory of English dairies: two milkings of ten minutes a day are 120 hours of a cow's 170 (facts/living/herds.toml)";
     /// Hours to rear a beast for a year, beside those a grown one takes.
     REAR_HOURS = 0.25, "share", Unchecked, "young stock run on the rough grass and are fed once a day in winter";
-    /// How far straw goes as feed beside hay.
-    STRAW_FEEDS = 0.45, "share", Unchecked, "feeding tables";
-    /// Dry feed in a tonne of roots.
-    ROOTS_DRY = 0.23, "share", Unchecked, "potatoes";
-    /// What spoils quicker than this is no winter feed.
-    SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
     /// Feed that falls off a hectare of ploughland for pigs and hens.
     SCRAPS_T = 0.05, "t/ha", Unchecked, "gleanings, whey, peelings, acorns";
     /// How far apart the costs of pigs and hens lie from yard to yard, on either side of the middle one.
