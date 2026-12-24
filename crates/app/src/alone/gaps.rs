@@ -236,6 +236,7 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
     let far: Vec<String> = sum.apart.iter().map(|(g, a)| format!("{} {:.2} ({:.1}, at most {:.1})", facts.goods[*g].name, a.2 / a.0, a.1 / a.0, a.3)).collect();
     if !far.is_empty() { println!("  how far prices lie apart, spread of their logarithm (dearest over cheapest):\n    {}", far.join("\n    ")); }
 
+    sent(world);
     println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>5} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7}  lacks today", "town", "way", "t km/day", "GBP/t km", "times", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin");
     let today = world.yards();
     for ((town, way), y) in &sum.yards {
@@ -254,6 +255,30 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
         if asked.says { println!("        freight {:.4}, tolls {:.4}, waste {:.4}, waiting {:.4}, work {:.4}; {:.2} on the road", b.way[0], b.way[1], b.way[2], b.way[3], b.way[4], b.road); }
         if asked.says { for (house, home, says, sells) in b.says.iter().filter(|s| !matches!(s.2, Says::OtherTrade | Says::LooksElsewhere)) { println!("        M{} of {}: {}{}", house.0, name(*home), in_words(*says), if *sells > 0.0 { format!(", sells {sells:.2} there in a week") } else { String::new() }); } }
     }
+}
+
+/// What goes from town to town this month: how much dearer it is where it goes, and how it thins out with the way. For
+/// laying beside `comparison/reading/markets.md`.
+fn sent(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let (mut there, mut here) = (0.0, 0.0);
+    let mut pairs: BTreeMap<(TownId, TownId), f64> = BTreeMap::new();
+    for f in &board.flows {
+        let line = |t: TownId| board.wares[(t, facts.ware(Ware::Good(f.good)))].going.map(Price::to_f64);
+        *pairs.entry((f.from.min(f.to), f.from.max(f.to))).or_default() += f.a_month.to_f64() * facts.goods[f.good].weight_t;
+        if let (Some(a), Some(b)) = (line(f.from), line(f.to)) { (here, there) = (here + a * f.a_month.to_f64(), there + b * f.a_month.to_f64()); }
+    }
+    // Tonnes over the people at both ends against the way, by ratio.
+    let points: Vec<(f64, f64)> = pairs.iter().filter_map(|((a, b), tonnes)| {
+        let km = board.routes.get(*a)?.loads.get(*b)?.as_ref()?.km as f64;
+        let people = |t: TownId| board.towns[t].everybody().max(1) as f64;
+        (km > 1.0 && *tonnes > 0.0).then(|| (km.ln(), (tonnes / people(*a) / people(*b)).ln()))
+    }).collect();
+    let n = points.len() as f64;
+    let (x, y) = points.iter().fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
+    let (xy, xx) = points.iter().fold((0.0, 0.0), |s, p| (s.0 + (p.0 - x) * (p.1 - y), s.1 + (p.0 - x) * (p.0 - x)));
+    let tonnes: f64 = pairs.values().sum();
+    println!("  sent this month: {tonnes:.0} t between {} pairs of towns. Of what it fetches there {:.0} in 100 is more than it costs where it is bought. One in a hundred further, {:.1} in a hundred fewer tonnes", points.len(), 100.0 * (1.0 - here / there.max(1e-9)), -xy / xx.max(1e-9));
 }
 
 fn one_line(world: &World, (good, from, to): (GoodId, TownId, TownId)) {
