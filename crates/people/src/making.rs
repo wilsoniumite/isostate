@@ -123,6 +123,9 @@ pub(crate) struct Step {
     /// Hours that these hands need for a run.
     pub hours: f64,
     pub takes: Vec<(GoodId, f64)>,
+    /// What wears in a run: a hundredth of a loom, the milk in which linen is bleached. It is bought and
+    /// used up as far as it is to be had, and holds up nothing (treaty 39): the old one is mended once more.
+    pub wears: Vec<(GoodId, f64)>,
     pub gives: Vec<(GoodId, f64)>,
     /// Tonnes of what it is there to make, in one run.
     pub tonnes: f64,
@@ -432,7 +435,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             left -= can * s.hours;
             used += can * s.hours;
             let price = price_of(ctx, town.id, s.gives[0].0);
-            run(g.id, store, s, can, TAG_MAKE + n as u32, tray);
+            run(books, g.id, store, s, can, TAG_MAKE + n as u32, tray);
             if let (Some(dig), Some(purse)) = (&s.digs, g.purse) {
                 let due = Coin::from_f64(dues(ctx, dig, s.gives[0].1 * can, price));
                 if due.is_some() && dig.owner != Party::Group(g.id)
@@ -453,7 +456,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
 const WEEKS_WANTED: f64 = 3.0;
 
-fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &mut Tray) {
+fn run(books: &books::Books, who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &mut Tray) {
     let times = |list: &[(GoodId, f64)]| list.iter().map(|&(g, n)| (g, Amount::from_f64(n * runs))).filter(|x| x.1.is_some()).collect::<Vec<_>>();
     s.pending = runs;
     if let Some(dig) = &s.digs {
@@ -463,7 +466,16 @@ fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &m
         tray.ground(Party::Group(who), tag, land::GroundAct::Dig { bed: dig.bed, tonnes });
         return;
     }
-    tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made });
+    let mut takes = times(&s.takes);
+    for (good, much) in times(&s.wears) {
+        // What the same thing is taken for besides comes first.
+        let there = books.has(store, good) - takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum::<Amount>();
+        let much = much.min(there.at_least_none());
+        if much.is_none() { continue; }
+        match takes.iter_mut().find(|t| t.0 == good) { Some(t) => t.1 += much, None => takes.push((good, much)) }
+    }
+    takes.sort_by_key(|t| t.0);
+    tray.book(Party::Group(who), tag, BookAct::Run { store, takes, gives: times(&s.gives), why: Why::Made });
 }
 
 /// Hours a week that nobody pays for and the house does not take.
@@ -612,13 +624,13 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
         }
         let r = &all.recipes[id];
         let mut takes: Vec<(GoodId, f64)> = r.takes.clone();
-        takes.extend(r.wears.iter().filter(|(good, _)| price(*good).is_some()));
+        let wears: Vec<(GoodId, f64)> = r.wears.iter().copied().filter(|(good, _)| price(*good).is_some()).collect();
         if r.heat_mj > 0.0 {
             takes.push(fuel_for(ctx, id, &had)?.0);
         }
         takes.sort_by_key(|t| t.0);
         takes.dedup_by(|a, b| if a.0 == b.0 { b.1 += a.1; true } else { false });
-        for &(good, much) in &takes {
+        for &(good, much) in takes.iter().chain(&wears) {
             if let Some(p) = price(good) {
                 stuff += p * much * per;
                 match needs.iter_mut().find(|n| n.0 == good) {
@@ -638,7 +650,7 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
         let at_home = ctx.look.board.towns.get(town.id).map_or(0.0, |t| 1.0 - t.out[g.kind.lives as usize] as f64);
         let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, if id == recipe { d.sent } else { at_home }, an_hour));
         stuff += per * digs.map_or(0.0, |d| dues(ctx, &d, r.makes[0].1, price(r.main())));
-        steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
+        steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, wears, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
     }
     let run_hours: f64 = steps.iter().map(|s| s.per * s.hours).sum();
     let first = &all.recipes[recipe];
@@ -685,7 +697,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
                 if runs <= 0.0 || !runs.is_finite() {
                     continue;
                 }
-                run(g.id, store, s, runs, TAG_SERVE, tray);
+                run(ctx.look.books, g.id, store, s, runs, TAG_SERVE, tray);
                 b.used += runs * stuff;
                 b.hours += (runs * b.run_hours - b.hours) / 4.0;
                 amount = Amount::from_f64(runs * gives);
