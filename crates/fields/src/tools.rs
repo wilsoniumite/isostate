@@ -47,6 +47,12 @@ pub const JOB_NAMES: [&str; JOBS] = board::LAND_JOBS;
 /// In which order hands are put to it when there are not enough of them: living things
 /// first, then what is ripe, then what has its week, then what can wait.
 pub const FIRST: [usize; JOBS] = [BEASTS, REAPING, LIFTING, PICKING, HAYING, SOWING, PLOUGHING, WATERING, CARTING, THRESHING, WEEDING, FELLING, OTHER];
+/// The same while an hour in the woods brings more than one in the fields does. A tree can wait for years, and so it stood at the end of the line. But
+/// where a town cries for timber at a hundred times its old price nobody goes on hoeing until there is not a weed left.
+const WOODS_FIRST: [usize; JOBS] = [BEASTS, REAPING, LIFTING, PICKING, HAYING, SOWING, FELLING, PLOUGHING, WATERING, CARTING, THRESHING, WEEDING, OTHER];
+
+/// The order for a town whose felling brings so many pounds an hour, and its fields so many.
+pub fn order(woods: f32, fields: f32) -> [usize; JOBS] { if woods > fields && fields > 0.0 { WOODS_FIRST } else { FIRST } }
 
 /// The work that a field and a herd cannot do without in its season.
 pub const IN_SEASON: [usize; 9] = [BEASTS, PLOUGHING, SOWING, WEEDING, WATERING, REAPING, LIFTING, PICKING, HAYING];

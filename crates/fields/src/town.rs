@@ -393,7 +393,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             // What is to be sown the teams do not get either.
             let seeds: Vec<f32> = (0..lay.goods.len() as u16).map(|k| crate::seed::in_barn(lay, tf, k)).collect();
             let seed = |g: GoodId| lay.good(g).map_or(0.0, |k| seeds[k as usize]);
-            for job in FIRST {
+            for job in order(tf.fell_pays, tf.small.hour.max(tf.wage)) {
                 if job == THRESHING { for (left, bread) in left.iter_mut().zip(bread) { *left += bread; } }
                 let both = [tf.need[job], tf.small.need[job]];
                 let need = both[0] + both[1];
