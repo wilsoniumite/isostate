@@ -158,6 +158,8 @@ well:
   reckoned. A game founds them in `works`, and nobody has seen the middle of a city grow in one.
 * **Carts drive on over the water beside the ferry** where a road crosses a bay (`traffic`; Cypresshaven,
   planet 7, 120 by 160 km, at the mouth of its river).
+* **A town at the edge of the region is laid out beyond it**: a house and a tree of Windstrand stand in
+  the water past the cut (planet 7, 120 by 160 km; `towns::layout` or `scene::places`).
 * **Few works have a siding**: eight in twelve towns of 20,000 in 1900, and five of the twelve have any.
 * **A great pit is a bare sheet from afar.** At a kilometre across, with one road round it, it looks
   like a missing tile beside a town of 1750 (Stratcreek and Ulfkopje on planet 7). It is laid by `mines`.
