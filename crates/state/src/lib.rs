@@ -223,7 +223,11 @@ impl State {
             // Coin that comes from nobody is silver that was struck.
             let why = if r.from == Party::Nobody { silver.map_or(r.why, Why::Bought) } else { r.why };
             if let Some(h) = self.hall_of(r.to) { h.took.add(why, pounds); }
-            if let Some(h) = self.hall_of(r.from) { h.spent.add(why, pounds); }
+            if let Some(h) = self.hall_of(r.from) {
+                h.spent.add(why, pounds);
+                // What it puts into its own building comes out of what was laid by for that.
+                if why == Why::Founded { h.laid_by = (h.laid_by - pounds).max(0.0); }
+            }
         }
     }
 

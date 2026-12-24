@@ -167,7 +167,9 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // clerks nothing comes in at all.
     let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
     chores::plan(&mut s.hall, look, force, &reach, &Mending::default(), could);
-    build::start(&mut s.hall, look, tray, force, &reach);
+    build::start(&mut s.hall, look, tray, force, &reach, 0.0);
+    // What it holds ready for the towns is not for its own clerks.
+    s.hall.laid_by = s.councils.rows().iter().map(|c| c.claim).sum();
 
     let short = s.able < 0.98;
     if short != s.short {

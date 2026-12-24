@@ -152,6 +152,8 @@ pub struct Project {
     /// Why it stands still, and whether its owner said so.
     pub why: Option<Said>,
     pub halted: bool,
+    /// A law has ordered it, so nobody asks whether it is worth its cost ([`board::Halt::Must`]).
+    pub must: bool,
 
     // For a way
     pub nodes: [Option<NodeId>; 2],
@@ -494,6 +496,7 @@ impl Project {
     /// its own accord; other lenders would add it for ever while the house stands still.)
     fn count_debts(&mut self, look: &Look) {
         let owes = self.debts(look);
+        if self.must { self.sets_aside(owes / self.worth(look).max(1e-9)); }
         if self.over.is_none() && owes > self.worth(look) {
             self.over = Some(Over::GivenUp(Said::new("building.why.owes_too_much").with(Arg::Coin(Coin::from_f64(owes)))));
         }

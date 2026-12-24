@@ -82,13 +82,14 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         Party::State if s.stands => (&s.hall, vec![("level", s.level), ("able", s.able)]),
         Party::Council(t) => {
             let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
-            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant)])
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim)])
         }
         _ => return Vec::new(),
     };
     let mut out: Vec<(String, f64)> = more.into_iter().map(|(n, x)| (n.to_string(), x)).collect();
     let mut put = |name: &str, x: f64| out.push((name.to_string(), x));
     put("coin", hall.coin(look));
+    put("laid_by", hall.laid_by);
     put("need", hall.need);
     put("of_law", hall.of_law);
     put("mending", hall.mending(look));

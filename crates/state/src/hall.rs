@@ -31,6 +31,9 @@ pub(crate) struct Hall {
     pub posts: Vec<Post>,
     pub wish: Option<Wish>,
     pub rising: Option<(Wish, Day)>,
+    /// Pounds in the chest that are laid by for what it wishes for or has rising. Nobody is hired with
+    /// them, and they lower no rate.
+    pub laid_by: f64,
     /// What it sold in the last thirty days, gliding.
     pub sold: Vec<(GoodId, f64)>,
     /// What was paid into its purse and out of it, by whom and why as the world noted it.
@@ -157,6 +160,8 @@ impl Hall {
     }
 
     pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
+    /// What of it is there for the needs of the day.
+    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by).max(0.0) }
     /// Its debts, the oldest first: what it borrowed itself, and what came to it with a house
     /// that was built on credit.
     pub fn loans(&self, books: &Books) -> Vec<DealId> {
@@ -270,7 +275,7 @@ impl Hall {
         if look.turn(self.key, 30, "what came in elsewhere") { self.send_home(look, tray, purse); }
         self.still_here(look, today);
         // Nobody is promised a wage that is not in the chest for the next weeks.
-        let coin = self.coin(look);
+        let coin = self.at_hand(look);
         let weeks_of_wages = cost::WORK_DAYS / 12.0 * look.given(&IN_HAND) / 2.0;
         let paid_a_day: f64 = self.posts.iter().map(|p| p.hours * p.wage).sum();
         let mut free_a_day = (coin / weeks_of_wages - paid_a_day).max(0.0);
