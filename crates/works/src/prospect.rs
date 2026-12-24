@@ -12,7 +12,8 @@
 //! takes that price as given never builds a furnace, and nobody digs more because there is no furnace. So he weighs three things:
 //!
 //! 1. **He makes it himself.** Of the one or two things that cost him most he asks what they would cost him from a pit or a shop
-//!    of his own, just as large as he needs it ([`otherwise`]). He begins both where that pays and he has the coin for both.
+//!    of his own, just as large as he needs it ([`otherwise`]). He begins both where that brings more for a pound than buying, and he
+//!    has the coin for both.
 //! 2. **He counts on others.** Now and then somebody sees far ([`SEES_FAR`]): it is dear only because so little of it
 //!    is made, and whoever sees a furnace rise will dig. He builds the furnace alone. Whether anybody digs he learns later.
 //! 3. **He is simply wrong** ([`Eye::hopes`]), and opens a pit that ought not to pay. It loses his coin, and the next one finds coal
@@ -355,7 +356,9 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
         }
         plans.extend(best.map(|p| (p, many)));
     }
-    plans.sort_by(|a, b| b.0.worth.total_cmp(&a.0.worth).then(a.1.cmp(&b.1)));
+    // Coin is what he is short of, so he begins with whatever brings most for a pound. A step of his own that only adds to a works that pays
+    // without it he can add when that stands (`year::plans`): two plants half built bring nothing.
+    plans.sort_by(|a, b| b.0.back.total_cmp(&a.0.back).then(a.1.cmp(&b.1)));
     let mut whole = Err(why);
     for (p, many) in plans {
         let plan = whole_plan(eye, place, buyers, p, &otherwise[..many], cartage);
