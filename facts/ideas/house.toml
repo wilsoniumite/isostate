@@ -122,6 +122,17 @@ mark = "unchecked"
 source = "From memory: Webber's cellar, about 1948."
 
 [[idea]]
+key = "district_heating"
+branch = "house"
+year = 1930
+after = ["high_pressure_engine"]
+in_use = [["pipes", "cast_iron"], ["coal", "firewood", "town_gas", "fuel_oil", "natural_gas"]]
+craft = "gas"
+wikipedia = "District heating"
+mark = "worked_out"
+source = "Hot water in place of steam: usual from the 1930s on (Wikipedia, 'District heating', and a table of Aalborg University that puts it from 1930 to 1980, both looked up 24 December 2026). Steam went from house to house long before, first at Lockport, New York, in 1877 (American Society of Mechanical Engineers, read the same day), but at 200 degrees in concrete ducts it lost much and was dangerous, and it is not what is written here."
+
+[[idea]]
 key = "microwave"
 branch = "house"
 year = 1967

@@ -193,8 +193,9 @@ wears = { stainless_steel = 0.001, cobalt = 0.00005 }
 water_m3 = 60
 days = 5
 knows = ["nylon", "oil_cracking"]
+instead = { stainless_steel = { takes = { steel = 0.002, silver = 0.00001 } } }
 mark = "unchecked"
-source = "benzene from light oil to its two halves, joined, melted and drawn. The nitrogen comes in as ammonia. Hours as remembered of works about 1970; Du Pont's first took five times as many"
+source = "benzene from light oil to its two halves, joined, melted and drawn. The nitrogen comes in as ammonia. Hours as remembered of works about 1970; Du Pont's first took five times as many. What touches the melt in vessels of steel without chromium is lined with silver, which the first patents name beside it, and the rest with glass: from memory"
 
 [[recipe]]
 key = "nylon.coal_tar"
@@ -212,8 +213,9 @@ wears = { stainless_steel = 0.002 }
 water_m3 = 120
 days = 8
 knows = ["nylon"]
+instead = { stainless_steel = { takes = { steel = 0.004, silver = 0.00002 } } }
 mark = "unchecked"
-source = "the first way, 1940: phenol and benzene out of coal tar, of which they are a fifth. What is left is pitch"
+source = "the first way, 1940: phenol and benzene out of coal tar, of which they are a fifth. What is left is pitch. What touches the melt in vessels of steel without chromium is lined with silver, which the first patents name beside it, and the rest with glass: from memory"
 
 [[recipe]]
 key = "polyester.oil"
@@ -231,8 +233,9 @@ wears = { stainless_steel = 0.0007, antimony = 0.0003, cobalt = 0.00003 }
 water_m3 = 25
 days = 3
 knows = ["polyester"]
+instead = { stainless_steel = { takes = { steel = 0.0014, silver = 0.00001 } } }
 mark = "unchecked"
-source = "0.86 t of terephthalic acid and 0.34 of glycol, which between them hold 0.4 t of oxygen from the air and give off some water. From memory of about 1990"
+source = "0.86 t of terephthalic acid and 0.34 of glycol, which between them hold 0.4 t of oxygen from the air and give off some water. From memory of about 1990. What touches the melt in vessels of steel without chromium is lined with silver, which the first patents name beside it, and the rest with glass: from memory"
 
 [[recipe]]
 key = "polyester.again"
@@ -250,8 +253,9 @@ wears = { stainless_steel = 0.0007 }
 water_m3 = 8
 days = 2
 knows = ["polyester", "computer_works", "industrial_robot"]
+instead = { stainless_steel = { takes = { steel = 0.0014, silver = 0.00001 } } }
 mark = "chosen"
-source = "old clothes and bottles sorted by machine, taken apart and spun again. A guess: hardly done yet, and it waits on cheap sorting more than on chemistry"
+source = "old clothes and bottles sorted by machine, taken apart and spun again. A guess: hardly done yet, and it waits on cheap sorting more than on chemistry. What touches the melt in vessels of steel without chromium is lined with silver, which the first patents name beside it, and the rest with glass: from memory"
 
 # ================================================================ yarn
 
@@ -682,6 +686,19 @@ wikipedia = "Natural dye"
 mark = "unchecked"
 source = "madder, weld, woad and indigo, counted as strong extract; from the farm (living/crops.toml)"
 
+[[recipe]]
+key = "plant_dyes.gathered"
+makes = { plant_dyes = 1.0 }
+takes = { bark = 5.0 }
+hours = { tending = 1600, hauling = 250 }
+heat_mj = 15000
+heat_c = 95
+at_home = true
+water_m3 = 20
+days = 10
+mark = "chosen"
+source = "lichens scraped off rocks, alder and oak bark, wild weld and berries, boiled down: browns, yellows and a purple, for a land too cold for madder and indigo. A gatherer brings home some ten kilograms of lichen in a day; the rest of the sum is a guess"
+
 [[good]]
 key = "coal_tar_dyes"
 family = "cloth"
@@ -729,8 +746,9 @@ wears = { stainless_steel = 0.002 }
 water_m3 = 120
 days = 10
 knows = ["coal_tar_dyes", "oil_cracking", "contact_acid"]
+instead = { stainless_steel = { takes = { cast_iron = 0.005, lead = 0.001 } } }
 mark = "unchecked"
-source = "the same colours from oil, about 1970; nearest kin: coal_tar_dyes.tar"
+source = "the same colours from oil, about 1970; nearest kin: coal_tar_dyes.tar. Where there is no stainless steel it is done in cast iron and lead, as with coal tar"
 
 # ================================================================ cloth
 
@@ -1201,6 +1219,17 @@ water_m3 = 20
 days = 15
 mark = "unchecked"
 source = "a bolt of 38 yards and 20 kg in two and a half long days, with the warping"
+
+[[recipe]]
+key = "canvas.cotton_hand_loom"
+makes = { canvas = 1.0 }
+takes = { cotton_yarn = 1.05 }
+hours = { tending = 2600, hauling = 100 }
+craft = "weaver"
+at_home = true
+wears = { hand_loom = 0.022, flour = 0.05 }
+mark = "unchecked"
+source = "sails of cotton, as on the ships of India and Arabia and later on American schooners: for a land too warm for flax. From memory; nearest kin: canvas.hand_loom"
 
 [[recipe]]
 key = "canvas.power_loom"
@@ -1981,7 +2010,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 5500 }, grows = "skin", years = 50 },
   { key = "roof", asks = { roof_hall = 15000 }, goods = { sheet_tinplate = 150 }, grows = "volume", years = 40 },
   { key = "beams", asks = { beam_hall = 160 }, grows = "volume", years = 60 },
-  { key = "tanks and columns", asks = { vessel_tank = 1600 }, goods = { stainless_steel = 320, steel = 700, pipes = 260 }, grows = "volume", years = 20 },
+  { key = "tanks and columns", asks = { vessel_tank = 1600 }, goods = { stainless_steel = 320, steel = 700, pipes = 260 }, instead = { stainless_steel = { takes = { steel = 440, glass = 20, silver = 0.6 } } }, grows = "volume", years = 20 },
   { key = "spinning heads and winders", goods = { machinery = 950, copper_wire = 14 }, grows = "volume", years = 16 },
 ]
 hours = { tending = 130000, judging = 30000 }
@@ -1996,4 +2025,4 @@ crew = { tending = 60000, judging = 45000 }
 knows = ["nylon"]
 storeys = [1, 4]
 mark = "unchecked"
-source = "a guess from remembered costs, some 3,000 pounds a tonne of yearly thread in 1970; nearest kin: a plastics works"
+source = "a guess from remembered costs, some 3,000 pounds a tonne of yearly thread in 1970; nearest kin: a plastics works. What touches the melt in vessels of steel without chromium is lined with silver, which the first patents name beside it, and the rest with glass: from memory"

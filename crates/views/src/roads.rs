@@ -187,8 +187,8 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
 /// What lies in the streets of the towns: one line beside the other in each of them.
 pub(crate) fn in_the_streets(asked: &Asked) -> Laid {
     let sight = asked.sight;
-    // Flame, spark, voice, water, and what comes after it.
-    const INKS: [u32; 6] = [0xd9772b, 0xe2b714, 0x8a5aa5, 0x3f77b5, 0x7a5a3c, 0x2b2724];
+    // Flame, spark, voice, water, what comes after it, and warmth.
+    const INKS: [u32; 7] = [0xd9772b, 0xe2b714, 0x8a5aa5, 0x3f77b5, 0x7a5a3c, 0x2b2724, 0xb03a48];
     let mut builds: Vec<BuildId> = sight.board.nets.iter().map(|n| n.build).collect();
     builds.sort_unstable();
     builds.dedup();
@@ -197,6 +197,7 @@ pub(crate) fn in_the_streets(asked: &Asked) -> Laid {
         let of = match good.map(|g| g.travels) {
             Some(facts::Travels::Pipe) => 0,
             Some(facts::Travels::Wire) => 1,
+            Some(facts::Travels::Never) => 6,
             Some(_) => 2,
             // What nobody buys by the home, the council has laid: first what comes, then what goes.
             None => 3 + builds.iter().filter(|b| !sight.facts.goods.iter().any(|(_, g)| g.laid_as == Some(**b))).position(|b| *b == build).unwrap_or(0).min(2),

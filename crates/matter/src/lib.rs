@@ -293,7 +293,14 @@ pub struct Terms {
 /// Which goods a region can never make, given the ores under it and the crops that
 /// grow on it, and the thing each one lacks. For the card of a region.
 pub fn never_made(all: &Catalogue, ores: &[OreId], crops: &[CropId]) -> Vec<(GoodId, Said)> {
-    lacking::never_made(all, ores, crops)
+    lacking::never_made(all, ores, crops, &|_| true)
+}
+
+/// The same as long as no more is known than this. What a land goes without in 1750 is another
+/// question than what it goes without for ever: a later way round is no help to the baker of
+/// today.
+pub fn not_made_yet(all: &Catalogue, ores: &[OreId], crops: &[CropId], known: &dyn Fn(IdeaId) -> bool) -> Vec<(GoodId, Said)> {
+    lacking::never_made(all, ores, crops, known)
 }
 
 /// A small trial for the physics screen and for checking against real things: how is

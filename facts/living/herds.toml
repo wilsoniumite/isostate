@@ -7,7 +7,8 @@
 #          them as teams (the helpers at the end of this file).
 # killed   What one beast gives a farm that kills it in its own yard. A slaughterhouse has
 #          recipes of its own in goods/food.toml, which take the living animal. The two
-#          agree by weight. Lard, suet and dripping all stand as tallow.
+#          agree by weight. Lard, suet and dripping all stand as tallow. Of the bones only those of the head
+#          and the feet are left over: the rest is sold in the meat.
 # calf     What one of the young gives that is not brought up: it drinks for some weeks and goes to
 #          the butcher. `reared` is the share of the young that was brought up in 1750. A farmer
 #          brings up more of them when a grown beast fetches more than its keep, and never fewer
@@ -22,7 +23,7 @@
 key = "dairy_cows"
 good = "cattle"
 gives = { milk = 1.3, manure = 5.0 }
-killed = { meat = 0.19, hides = 0.028, tallow = 0.022 }
+killed = { meat = 0.19, hides = 0.028, tallow = 0.022, bones = 0.02 }
 calf = { meat = 0.03, hides = 0.004 }
 reared = 0.5
 eats_t = 3.4
@@ -39,7 +40,7 @@ source = "Some 280 gallons a cow a year above what the calf takes; two milkings 
 key = "beef_cattle"
 good = "cattle"
 gives = { manure = 1.5 }
-killed = { meat = 0.2, hides = 0.029, tallow = 0.03 }
+killed = { meat = 0.2, hides = 0.029, tallow = 0.03, bones = 0.02 }
 eats_t = 2.7
 grass = 1.0
 young_a_year = 0.75
@@ -54,7 +55,7 @@ source = "Hill and range cattle that live out: one herder to 150 or 200 head. Dr
 key = "oxen"
 good = "oxen"
 gives = { manure = 4.0 }
-killed = { meat = 0.24, hides = 0.036, tallow = 0.028 }
+killed = { meat = 0.24, hides = 0.036, tallow = 0.028, bones = 0.024 }
 eats_t = 4.0
 grass = 0.88
 young_a_year = 0.4
@@ -69,7 +70,7 @@ source = "Cows kept to breed steers, and the steers broken to the yoke at three.
 key = "horses"
 good = "horses"
 gives = { manure = 5.0 }
-killed = { hides = 0.028, tallow = 0.008, cattle_feed = 0.05 }
+killed = { hides = 0.028, tallow = 0.008, cattle_feed = 0.05, bones = 0.045 }
 eats_t = 4.4
 grass = 0.65
 young_a_year = 0.5
@@ -85,7 +86,7 @@ source = "A mare in two has a foal; a working horse needs a third of its feed as
 key = "sheep"
 good = "sheep"
 gives = { wool = 0.0021, manure = 0.25 }
-killed = { meat = 0.018, hides = 0.0032, tallow = 0.0025 }
+killed = { meat = 0.018, hides = 0.0032, tallow = 0.0025, bones = 0.0016 }
 calf = { meat = 0.008, hides = 0.0015 }
 reared = 0.85
 eats_t = 0.45
@@ -102,7 +103,7 @@ source = "Wool in the grease, 4 to 5 lb a fleece. A shepherd and his dog mind 40
 key = "goats"
 good = "goats"
 gives = { milk = 0.13, wool = 0.0003, manure = 0.2 }
-killed = { meat = 0.015, hides = 0.0026, tallow = 0.0012 }
+killed = { meat = 0.015, hides = 0.0026, tallow = 0.0012, bones = 0.0014 }
 calf = { meat = 0.005, hides = 0.0008 }
 reared = 0.5
 eats_t = 0.42
@@ -119,7 +120,7 @@ source = "Goats live on thorn and scrub where a cow would starve. Milked by hand
 key = "pigs"
 good = "pigs"
 gives = { manure = 0.9 }
-killed = { meat = 0.064, tallow = 0.01, hides = 0.002 }
+killed = { meat = 0.064, tallow = 0.01, hides = 0.002, bones = 0.002 }
 eats_t = 0.65
 grass = 0.15
 young_a_year = 4.0
@@ -149,7 +150,7 @@ source = "Hens, ducks and geese of a yard: some 80 eggs a year of 53 grams; a th
 key = "camels"
 good = "camels"
 gives = { milk = 0.5, wool = 0.002, manure = 1.0 }
-killed = { meat = 0.2, hides = 0.03, tallow = 0.03 }
+killed = { meat = 0.2, hides = 0.03, tallow = 0.03, bones = 0.022 }
 eats_t = 3.0
 grass = 1.0
 young_a_year = 0.4
@@ -164,7 +165,7 @@ source = "Dromedaries, and the two-humped kind where winters are hard. A herder 
 key = "reindeer"
 good = "reindeer"
 gives = { milk = 0.02 }
-killed = { meat = 0.045, hides = 0.006, tallow = 0.003 }
+killed = { meat = 0.045, hides = 0.006, tallow = 0.003, bones = 0.005 }
 eats_t = 0.9
 grass = 1.0
 young_a_year = 0.6
@@ -179,7 +180,7 @@ source = "A family with 200 to 300 head, moving with them from the woods to the 
 key = "water_buffalo"
 good = "buffaloes"
 gives = { milk = 0.6, manure = 5.0 }
-killed = { meat = 0.2, hides = 0.045, tallow = 0.025 }
+killed = { meat = 0.2, hides = 0.045, tallow = 0.025, bones = 0.023 }
 calf = { meat = 0.03, hides = 0.005 }
 reared = 0.8
 eats_t = 4.0

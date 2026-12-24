@@ -47,15 +47,15 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), and ice, ditches, lakes, buses and fish. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, and a second way for every need. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 14:52 |
+| Piece | Copy | Branch | State at 15:44 |
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | three investigators, a builder after them |
 | merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
 | ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
-| no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
+| whoever loses learns, and the home of judgements | `.../copies/learned-losses` | `piece/learned-losses` | builder |
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
 (tag `v0.12.1`, 24 December) followed it as a pre-release. Pushing `main` and putting out releases needs no asking any more (Stella, 24
@@ -71,7 +71,7 @@ every smoke test and starved a country of 1900, since the test lives a month.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
 zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `feeds_itself`, then `who_hears` (page 22 of the design), then `one_store` and `bold_founders`, which need it (Stella's order); `own_masters` (same files as `feeds_itself`), `coin_at_work` (B8 of `ROADMAP.md`), `gaps_close`,
-`every_need`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
+`ways_rest`, `law_and_offices`, `said_once`, `one_holder`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.

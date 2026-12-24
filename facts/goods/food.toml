@@ -720,6 +720,16 @@ mark = "unchecked"
 source = "suet, lard and dripping, rendered; 8,800 kcal a kilogram, and half of it fit for the table"
 
 [[good]]
+key = "bones"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.2
+travels = "loose"
+wikipedia = "Bone"
+mark = "unchecked"
+source = "heads and feet from the slaughter, scraped and dried; once dry they keep for years. A hundred parts leave 55 of ash, four fifths of it phosphate of lime (W. T. Brannt, Glue, Gelatine, Animal Charcoal, Phosphorous, 1905, chapter on phosphorus, gutenberg.org/ebooks/53363, read 24 December 2026). That is some 22 in 100 of phosphoric acid, where good rock has 31"
+
+[[good]]
 key = "beeswax"
 family = "food"
 weight_kg = 1000
@@ -742,18 +752,18 @@ source = "farmyard dung with its straw, about 6 kg of nitrogen a tonne, which it
 
 [[recipe]]
 key = "meat.cattle_yard"
-makes = { meat = 1.0, hides = 0.145, tallow = 0.12, manure = 0.25 }
+makes = { meat = 1.0, hides = 0.145, tallow = 0.12, bones = 0.1, manure = 0.25 }
 takes = { cattle = 5.1 }
 hours = { tending = 52, hauling = 6 }
 craft = "cook"
 at_home = true
 wears = { tools = 0.0001 }
 mark = "unchecked"
-source = "a beast of 400 kg: 196 kg on the bone, 28 of hide, 24 of fat; killed, flayed and cut by two in half a day. Blood and guts go on the dung, bones are lost"
+source = "a beast of 400 kg: 196 kg on the bone, 28 of hide, 24 of fat; killed, flayed and cut by two in half a day. Blood and guts go on the dung. Of the bones only those of the head and the feet are left in the yard, some 20 kg; the rest is sold in the meat, and lost to the trade in the kitchens"
 
 [[recipe]]
 key = "meat.sheep_yard"
-makes = { meat = 1.0, hides = 0.175, tallow = 0.135, manure = 0.2 }
+makes = { meat = 1.0, hides = 0.175, tallow = 0.135, bones = 0.09, manure = 0.2 }
 takes = { sheep = 55 }
 hours = { tending = 62, hauling = 3 }
 craft = "cook"
@@ -764,7 +774,7 @@ source = "18 kg on the bone from 38 alive, 3.2 of skin; a little over an hour ea
 
 [[recipe]]
 key = "meat.pigs_yard"
-makes = { meat = 1.0, tallow = 0.155, hides = 0.03, manure = 0.15 }
+makes = { meat = 1.0, tallow = 0.155, hides = 0.03, bones = 0.03, manure = 0.15 }
 takes = { pigs = 15.5 }
 hours = { tending = 50, hauling = 5 }
 craft = "cook"
@@ -788,7 +798,7 @@ source = "1.2 kg drawn from 1.8 alive; plucked and drawn by hand, a quarter of a
 
 [[recipe]]
 key = "meat.goats_yard"
-makes = { meat = 1.0, hides = 0.17, tallow = 0.08, manure = 0.2 }
+makes = { meat = 1.0, hides = 0.17, tallow = 0.08, bones = 0.09, manure = 0.2 }
 takes = { goats = 66 }
 hours = { tending = 68, hauling = 3 }
 craft = "cook"
@@ -799,7 +809,7 @@ source = "nearest kin: meat.sheep_yard"
 
 [[recipe]]
 key = "meat.oxen_yard"
-makes = { meat = 1.0, hides = 0.15, tallow = 0.115, manure = 0.25 }
+makes = { meat = 1.0, hides = 0.15, tallow = 0.115, bones = 0.1, manure = 0.25 }
 takes = { oxen = 4.2 }
 hours = { tending = 50, hauling = 6 }
 craft = "cook"
@@ -810,7 +820,7 @@ source = "a steer sold fat at the end of its working years; nearest kin: meat.ca
 
 [[recipe]]
 key = "meat.camels_yard"
-makes = { meat = 1.0, hides = 0.15, tallow = 0.15, manure = 0.25 }
+makes = { meat = 1.0, hides = 0.15, tallow = 0.15, bones = 0.11, manure = 0.25 }
 takes = { camels = 5.0 }
 hours = { tending = 55, hauling = 6 }
 craft = "cook"
@@ -821,7 +831,7 @@ source = "nearest kin: meat.cattle_yard; the hump is fat"
 
 [[recipe]]
 key = "meat.reindeer_yard"
-makes = { meat = 1.0, hides = 0.13, tallow = 0.065, manure = 0.15 }
+makes = { meat = 1.0, hides = 0.13, tallow = 0.065, bones = 0.11, manure = 0.15 }
 takes = { reindeer = 22 }
 hours = { tending = 50, hauling = 3 }
 craft = "cook"
@@ -832,7 +842,7 @@ source = "45 kg on the bone from 95 alive"
 
 [[recipe]]
 key = "meat.buffaloes_yard"
-makes = { meat = 1.0, hides = 0.22, tallow = 0.12, manure = 0.25 }
+makes = { meat = 1.0, hides = 0.22, tallow = 0.12, bones = 0.115, manure = 0.25 }
 takes = { buffaloes = 5.0 }
 hours = { tending = 54, hauling = 6 }
 craft = "cook"
@@ -843,7 +853,7 @@ source = "nearest kin: meat.cattle_yard; the hide is heavier"
 
 [[recipe]]
 key = "cattle_feed.knacker"
-makes = { cattle_feed = 1.8, hides = 1.0, tallow = 0.28, manure = 4.0 }
+makes = { cattle_feed = 1.8, hides = 1.0, tallow = 0.28, bones = 1.6, manure = 2.4 }
 takes = { horses = 36 }
 hours = { tending = 150, hauling = 20 }
 craft = "cook"
@@ -853,11 +863,11 @@ at_home = true
 wears = { tools = 0.0004 }
 water_m3 = 3
 mark = "unchecked"
-source = "old horses: 28 kg of hide each, the flesh boiled and dried for dogs and hens, bones and the rest to the fields; four or five hours each"
+source = "old horses: 28 kg of hide each, the flesh boiled off the bones and dried for dogs and hens, 45 kg of bones sold to whoever boils glue or feeds fields with them, the rest to the fields; four or five hours each"
 
 [[recipe]]
 key = "meat.cattle_hall"
-makes = { meat = 1.0, hides = 0.145, tallow = 0.135, cattle_feed = 0.04, manure = 0.2 }
+makes = { meat = 1.0, hides = 0.145, tallow = 0.135, cattle_feed = 0.04, bones = 0.1, manure = 0.2 }
 takes = { cattle = 5.0 }
 hours = { tending = 15, judging = 0.6 }
 moves = [{ tonnes = 2.0, along_m = 40, up_m = 3 }]
@@ -870,11 +880,11 @@ wears = { tools = 0.0001, salt = 0.02 }
 water_m3 = 6
 joins = true
 mark = "unchecked"
-source = "a town's slaughterhouse: hung on hooks, each man at one part of the work, three hours a beast; blood and bones dried for feed and dung"
+source = "a town's slaughterhouse: hung on hooks, each man at one part of the work, three hours a beast; blood dried for feed and dung"
 
 [[recipe]]
 key = "meat.sheep_hall"
-makes = { meat = 1.0, hides = 0.175, tallow = 0.14, cattle_feed = 0.03, manure = 0.18 }
+makes = { meat = 1.0, hides = 0.175, tallow = 0.14, cattle_feed = 0.03, bones = 0.09, manure = 0.18 }
 takes = { sheep = 54.5 }
 hours = { tending = 22, judging = 0.6 }
 moves = [{ tonnes = 2.0, along_m = 40, up_m = 2 }]
@@ -891,7 +901,7 @@ source = "25 minutes each; nearest kin: meat.cattle_hall"
 
 [[recipe]]
 key = "meat.pigs_hall"
-makes = { meat = 1.0, tallow = 0.16, hides = 0.03, cattle_feed = 0.03, manure = 0.12 }
+makes = { meat = 1.0, tallow = 0.16, hides = 0.03, cattle_feed = 0.03, bones = 0.03, manure = 0.12 }
 takes = { pigs = 15.3 }
 hours = { tending = 14, judging = 0.6 }
 moves = [{ tonnes = 1.5, along_m = 40, up_m = 2 }]
@@ -908,7 +918,7 @@ source = "Cincinnati about 1850: a hog passed from man to man on a rail, under a
 
 [[recipe]]
 key = "meat.cattle_line"
-makes = { meat = 1.0, hides = 0.145, tallow = 0.15, cattle_feed = 0.08, manure = 0.1 }
+makes = { meat = 1.0, hides = 0.145, tallow = 0.15, cattle_feed = 0.08, bones = 0.1, manure = 0.1 }
 takes = { cattle = 4.9 }
 hours = { tending = 6.5, judging = 0.25 }
 moves = [{ tonnes = 2.0, along_m = 80, up_m = 2 }]
@@ -927,7 +937,7 @@ source = "moving chain, power saws, chilled and boxed; about an hour a beast in 
 
 [[recipe]]
 key = "meat.pigs_line"
-makes = { meat = 1.0, tallow = 0.16, hides = 0.03, cattle_feed = 0.06, manure = 0.05 }
+makes = { meat = 1.0, tallow = 0.16, hides = 0.03, cattle_feed = 0.06, bones = 0.03, manure = 0.05 }
 takes = { pigs = 15.0 }
 hours = { tending = 5.5, judging = 0.25 }
 moves = [{ tonnes = 1.5, along_m = 80, up_m = 2 }]
@@ -2277,7 +2287,7 @@ parts = [
   { key = "walls", asks = { wall_cottage = 100 }, grows = "skin", years = 100 },
   { key = "roof", asks = { roof_house = 55 }, goods = { roof_tiles = 3 }, grows = "volume", years = 50 },
   { key = "windows", asks = { window_house = 5 }, grows = "volume", years = 40 },
-  { key = "oven", goods = { bricks = 14, lime = 1.0, sand_gravel = 2.5, wrought_iron = 0.08 }, asks = { lining_kiln = 9 }, grows = "volume", years = 20 },
+  { key = "oven", goods = { bricks = 14, lime = 1.0, sand_gravel = 2.5, wrought_iron = 0.08 }, asks = { lining_oven = 9 }, grows = "volume", years = 20 },
   { key = "troughs and tables", goods = { sawn_timber = 1.0, tools = 0.05 }, grows = "volume", years = 15 },
 ]
 hours = { tending = 420 }
@@ -2290,7 +2300,7 @@ months = 3
 sizes = [0.4, 8]
 storeys = [1, 2]
 mark = "unchecked"
-source = "a town baker's back room with a brick oven of 4 square metres"
+source = "a town baker's back room with a brick oven of 4 square metres. A wood fire is lit in it, raked out, and the bread baked in what heat is left, some 300 C: common brick lines it"
 
 [[build]]
 key = "bread_factory"

@@ -705,8 +705,9 @@ hours = { tending = 0.17 }
 craft = "carter"
 wears = { coach = 0.000009, horses = 0.00018 }
 at_home = true
+instead = { oats = { takes = { cattle_feed = 0.0015 } } }
 mark = "worked_out"
-source = "one kilometre of the coach in facts/ways.toml"
+source = "one kilometre of the coach in facts/ways.toml. Where no oats grow the horses get beans, bran or another corn"
 
 [[recipe]]
 key = "passenger_travel.tram"
@@ -795,8 +796,9 @@ hours = { hauling = 65, clerking = 35, judging = 1 }
 craft = "carter"
 wears = { horses = 0.004 }
 at_home = true
+instead = { oats = { takes = { cattle_feed = 0.054 } } }
 mark = "unchecked"
-source = "from memory: carried by riders and foot posts and paid for by whoever gets them, each entered in a book"
+source = "from memory: carried by riders and foot posts and paid for by whoever gets them, each entered in a book. Where no oats grow the horses get beans, bran or another corn"
 
 [[recipe]]
 key = "post_telegrams.penny"
@@ -1184,6 +1186,45 @@ wears = { ai_accelerator = 0.0038, server = 0.0006, network_gear = 0.0004 }
 knows = ["ai_models"]
 mark = "chosen"
 source = "a guess: nine seconds of an accelerator for each minute of a clerk, 40,000 hours to its life, 1.2 kW with its cooling; judging is the making of the models shared out. Off by ten either way"
+
+[[recipe]]
+key = "ai_work.long_tasks"
+makes = { ai_work = 1000 }
+hours = { judging = 5, tending = 0.2 }
+craft = "programmer"
+electric_kwh = 110
+plant = "data_hall"
+runs_a_year = 73000
+wears = { ai_accelerator = 0.0022, server = 0.0004, network_gear = 0.0003 }
+knows = ["ai_long_tasks"]
+mark = "chosen"
+source = "nobody has seen it: a guess. What a given answer costs fell by some 47 in 100 a quarter from 2023 to 2026, thirteen times in a year, and by 4.7 times a year once a thing had been possible for two years (Epoch AI, The plunging price of thought, read 24 December 2026). But whoever can have better work for the same coin takes the better work, so an hour of it is taken to need little more than half of what it does with ai_work.models"
+
+[[recipe]]
+key = "ai_work.every_trade"
+makes = { ai_work = 1000 }
+hours = { judging = 2, tending = 0.1 }
+craft = "programmer"
+electric_kwh = 45
+plant = "data_hall"
+runs_a_year = 180000
+wears = { ai_accelerator = 0.0009, server = 0.0002, network_gear = 0.00015 }
+knows = ["ai_every_trade"]
+mark = "chosen"
+source = "nobody has seen it: a guess, two fifths of ai_work.long_tasks, five years on"
+
+[[recipe]]
+key = "ai_work.own_research"
+makes = { ai_work = 1000 }
+hours = { judging = 0.5, tending = 0.05 }
+craft = "programmer"
+electric_kwh = 18
+plant = "data_hall"
+runs_a_year = 450000
+wears = { ai_accelerator = 0.00035, server = 0.0001, network_gear = 0.0001 }
+knows = ["ai_own_research"]
+mark = "chosen"
+source = "nobody has seen it: a guess, two fifths of ai_work.every_trade, seven years on. The models draw their own chips and write themselves, with a few people looking on"
 
 # ================================================================ work by wire
 #

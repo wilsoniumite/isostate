@@ -213,7 +213,8 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         let mut all: Option<(RunCost, Vec<Help>)> = None;
         for (but, part) in parts {
             let sum = run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true)?;
-            let helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
+            let mut helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
+            helps.extend(machine::outfit(look, w.town, line.recipe, &sum));
             if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
             all = Some(joined(all, (sum, helps), part));
         }
@@ -297,13 +298,15 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
     line.cold.is_none()
         && !w.is_half_done()
+        && !machine::waits_for_all(line)
         && w.shelf(line.main(look.facts)).is_some_and(|s| {
             let shelf = &w.shelves[s];
             shelf.need <= 0.0 && look.day - shelf.last > SILENT_DAYS
         })
 }
 
-/// Is this something a run cannot go without ([`cost::needed`])?
+/// Is this something a run cannot go without ([`cost::needed`])? Whole things that the work is done with
+/// stand apart, among the machines ([`crate::machine::kept`]).
 pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool { cost::needed(look.facts, recipe, good) }
 
 /// Is this only fodder for whatever beast turns the windlass here? A day without hay does not
@@ -317,11 +320,35 @@ pub fn is_feed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
         && look.facts.goods.rows().iter().any(|g| g.turns.as_ref().is_some_and(|t| t.by == TurnsBy::Beast) && g.uses.iter().any(|u| u.0 == good))
 }
 
-/// How much of the pace is left where hands have to turn a share of what beasts should have.
-pub fn by_the_crank(look: &Look, line: &Line, share: f64) -> f64 {
+/// Does this do nothing here but turn wheels and feed machines? Then a week without it does not stop
+/// the works: "when only the current fails, its machines stop and its hands go on with what hands can
+/// do" (design page 10). Not so where the work itself is done by current, as in a bath of aluminium or
+/// a picture house, or where the same coal is under the kiln.
+pub fn only_drives(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
+    if is_feed(look, recipe, good) { return true; }
+    let (r, g) = (&look.facts.recipes[recipe], &look.facts.goods[good]);
+    let current = g.travels == Travels::Wire;
+    (current && r.electric_kwh <= 0.0 || !current && g.burns.is_some()) && !r.fuels.contains(&good) && !r.takes.iter().chain(&r.wears).any(|t| t.0 == good)
+}
+
+/// Hours that hands have to put into a run for a part of what a good should have driven: the turning of
+/// the wheels, and the work of the machines that stand still.
+pub fn by_hand(look: &Look, line: &Line, good: GoodId, share: f64) -> f64 {
+    let current = look.facts.goods[good].travels == Travels::Wire;
+    let turns = is_feed(look, line.recipe, good) || match line.sum.power {
+        board::Power::Wire => current,
+        board::Power::Water | board::Power::Wind => false,
+        _ => !current && look.facts.goods[good].burns.is_some(),
+    };
+    let crank = if turns { look.facts.recipes[line.recipe].power_kwh / look.given(&facts::HAND_KW) } else { 0.0 };
+    let machines: f64 = line.sum.helps.iter().filter(|h| !h.must && of(&h.burns, good) > 0.0).map(|h| h.instead.1 * h.there).sum();
+    (crank + machines) * share.clamp(0.0, 1.0)
+}
+
+/// How much of the pace is left when the same hands have so many hours more to do in each run.
+pub fn slower(line: &Line, more: f64) -> f64 {
     let hours: f64 = line.sum.hands.iter().map(|h| h.1).sum();
-    let crank = look.facts.recipes[line.recipe].power_kwh / look.given(&facts::HAND_KW) * share.clamp(0.0, 1.0);
-    if hours + crank > 0.0 { hours / (hours + crank) } else { 1.0 }
+    if hours + more > 0.0 { hours / (hours + more) } else { 1.0 }
 }
 
 /// How far somebody goes over the usual price who could bear more: all the way for what is
