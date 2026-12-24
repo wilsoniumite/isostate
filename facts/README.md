@@ -163,7 +163,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `plan.error` (how wrong whoever plans is about its bill) | `ways`, `mines`, `works` | building |
 | `idea.pace`, `idea.spread` | branch | knowing |
 | `office.hours` (clerking) | | cost |
-| `stores.weeks` | | trade |
+| `stores.weeks` | | trade, works |
 | `carry.load_hours` | medium | trade |
 | `law.rent_to_all` (share), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
 | `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |

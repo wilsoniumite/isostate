@@ -540,6 +540,7 @@ impl Works {
             purse_weeks: 0.0,
             broke: Default::default(),
             tight: 0.0,
+            by_plan: 1.0,
             lean: None,
             coming: Vec::new(),
             took: Vec::new(),

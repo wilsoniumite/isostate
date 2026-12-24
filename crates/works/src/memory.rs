@@ -63,6 +63,8 @@ pub struct Workplace {
     pub purse_weeks: f64,
     pub broke: Short,
     pub tight: f64,
+    /// Weeks of stuff that lie there beside what its people would have kept before they knew better ways of ordering it.
+    pub by_plan: f64,
     /// Put by to live on while people come round to what it is the first to sell.
     pub lean: Option<Lean>,
     /// Plants on their way.

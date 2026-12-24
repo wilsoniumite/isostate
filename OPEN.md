@@ -20,6 +20,20 @@ each in the code first: some were done by their owner in the same hour.
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Eleven guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
+  `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each) gave way to one sum and nine givens of its own, four of what one has heard of shortages in general,
+  three of a hunger. Left in one go against main with people really eating, alive at the end of 1751: planet 7, eight kinds of luck, 165,300 without and 170,400 with it;
+  planet 5, two kinds, 260,100 and 263,800; 1900 on planet 7 after two years 336,500 and 363,400. After ten years nothing is left of that: what starves people
+  is that they have no coin for the corn beside them. The price of corn swings less by it (over three and a half years by 0.30 and 0.37 where it was 0.65 and 0.56,
+  two kinds of luck), and in the judge's trial country, where the hungry are fed, 190,000 become 218,000 in twelve years without one bad year. What is weak: (a) *Homes would have
+  eight to fourteen weeks of corn and have two or three*: there is none to be had at the usual price. When new corn comes in the region holds six to seventeen weeks of the least, seed and
+  the beasts' corn among them; Saxony had one, England one to three. It was no less before. (b) *What is remembered* is what the market gave (`cost::runs_short`), and short is less than three quarters
+  (`ENOUGH`): a price that hops over that line counts as many short shortages, so a hunger of half a year is remembered as one of thirteen weeks, twice.
+  (c) *The hurt of a dear week* goes by the part of the purse that a want takes. Corn is only 13 to 20 in 100 of what homes lay out here, so doubling it hurts 2.7 to 5 times, and near 2.2 nobody keeps any.
+  (d) *What the usual price is* follows the last three years, so in a dearth of some months the dear price becomes the usual one and the store is filled at it. (e) *A works* thinks of
+  everything it takes as if it alone could fail, and of a lost week as lost, though a mill that stands idle two days in five could make it up. (f) *A house or a mill* that could be sold does not count
+  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) *Farms* sell their corn by the calendar, as before (`sell.rs`): of what lies in their barns in summer nine tenths of the food is oil seed that
+  nobody presses. (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It takes `people` 2 to 3 milliseconds more a day on one thread (9.7 to 12.5).
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun

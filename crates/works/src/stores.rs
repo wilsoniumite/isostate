@@ -20,11 +20,11 @@ use board::{Block, Fact, Look, Thing, Value};
 use judging::{Costs, Lacks, Need, REMEMBERS, divides, keeps_at};
 
 /// How a works thinks of one thing that it keeps.
-pub struct Stands { pub lacks: Lacks, pub hurt: f64, pub costs: Costs }
+pub struct Stands { pub lacks: Lacks, pub hurt: f64, pub costs: Costs, by_plan: f64 }
 
 impl Stands {
     /// Weeks' use that it would have beyond the next market at a price so many times the usual.
-    pub fn weeks(&self, price: f64) -> f64 { keeps_at(&self.lacks, self.hurt, self.costs, price) }
+    pub fn weeks(&self, price: f64) -> f64 { keeps_at(&self.lacks, self.hurt, self.costs, price) * self.by_plan }
 }
 
 /// Pounds that a run adds to what goes into it, in usual times: what is left for the owner, and the wages. A mill pays
@@ -59,12 +59,15 @@ pub fn stands(w: &Workplace, s: usize, usual: f64, look: &Look) -> Stands {
         lacks: shelf.short.expects(look.givens, &Lacks::of_anything(look.givens)),
         hurt: shelf.hurt,
         costs: Costs { waits: w.mind.patience.max(0.0) + w.tight, wastes: cost::wastes(look, w.town, shelf.good, usual) },
+        by_plan: w.by_plan,
     }
 }
 
 /// Thinks over all of it, when its plants or its sums have changed: what a week without each thing would cost, how
 /// many weeks of its outlay stay in the purse, and what a pound more would save it, if it has not enough for all.
 pub fn reckon(w: &mut Workplace, look: &Look) {
+    // Where the next cart is told of the day before it is needed, less lies there for the same luck.
+    w.by_plan = look.board.effects.times(Some(w.town), "stores.weeks", None);
     let loses: Vec<f64> = w.lines.iter().map(|l| if l.cold.is_none() { lost(w, l, look) } else { 0.0 }).collect();
     for s in 0..w.shelves.len() { w.shelves[s].hurt = hurts(w, &loses, w.shelves[s].good, look); }
     let outlay = w.outlay().max(w.wages());
