@@ -146,15 +146,17 @@ fn paint(in: GroundOut) -> Painted {
     if (in.weather.w > 0.0) {
         let own = in.weather.w - 0.5;
         col = col * vec3<f32>(1.0 + 0.24 * own, 1.0 + 0.07 * own, 1.0 - 0.10 * own);
-        let sown = in.inks.x >= 10u && in.inks.x <= 14u;
+        let deep = palette.ground[in.inks.x].dry.w;
         let plain = 1.0 - smoothstep(1.2, 3.4, dot_m);
-        if (sown && plain > 0.0) {
+        if (deep > 0.0 && plain > 0.0) {
             let way = in.weather.z * 3.14159265;
             // From east round to north, while z runs south. A whole number of rows to the 1024 m
             // after which `p` begins anew, or they would jump whenever the eye goes so far.
             let across = dot(p, round(vec2<f32>(sin(way), cos(way)) * 1024.0 / ROW_M)) / 1024.0;
-            let deep = select(0.045, 0.085, in.inks.x == 10u);
-            col = col * (1.0 + sin(across * 6.2831853) * deep * plain);
+            // From close by each of them is three furrows.
+            let close = 1.0 - smoothstep(0.22, 0.8, dot_m);
+            let wave = mix(sin(across * 6.2831853), sin(across * 18.8495559), close * 0.65);
+            col = col * (1.0 + wave * deep * plain * (1.0 + 0.5 * close));
         }
     }
     // Rain darkens the ground.

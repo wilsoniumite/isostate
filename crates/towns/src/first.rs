@@ -208,7 +208,7 @@ pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
                 let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
                 let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64).round();
                 if rooms < 1.0 { continue; }
-                tray.ask(id, ware, market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
+                tray.ask(id, ware, market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
             }
         }
     }

@@ -20,6 +20,7 @@
 //! month by month; map views, graphs and cards read either. A figure that is not on
 //! the board does not exist.
 
+pub mod afield;
 pub mod calls;
 pub mod cards;
 pub mod edits;
@@ -27,6 +28,7 @@ pub mod happenings;
 pub mod opening;
 pub mod pages;
 
+pub use afield::*;
 pub use calls::*;
 pub use cards::*;
 pub use edits::*;
@@ -215,7 +217,7 @@ pub trait Part: Send + Sync {
     /// place first. What else lies on the tray is carried
     /// out on the same evening. The price is the one that the bid names, the
     /// bargains are of all ages, and everybody hears of them as of any other day's
-    /// (`TREATIES.md`, 102).
+    /// (`TREATIES.md`, 112).
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) { let _ = (look, opening, tray); }
 
     /// A change by the player. True if it was this part's to make.

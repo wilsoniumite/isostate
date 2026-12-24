@@ -1,0 +1,55 @@
+//! Coin lent from one neighbour to another, before there is a bank and beside it.
+//!
+//! In 1750 a widow with two hundred pounds had them out at interest: on a farm, on a row of cottages, on a
+//! turnpike. The attorney of the town had found her the borrower and kept the deed (`banks`). It paid
+//! her more than nothing, and she could not have it back tomorrow.
+//!
+//! So a family that has more than it wants for a winter without work goes to him now and then with a part of what
+//! is over. What it asks is made of three things:
+//!
+//! * what savers ask for coin that they can have back on any day, or what a bank here would pay;
+//! * what a year's waiting is worth to these people, for the part of all they have that would be out of
+//!   reach. The first ten pounds are easily missed. Whoever has everything out asks as much as somebody who
+//!   builds a mill;
+//! * what is lost on such loans in a usual year.
+//!
+//! Where a bank is open most of it goes there, since that is safer and nearer. Whoever has a good deal more than the
+//! bank pays for goes to the attorney all the same.
+
+use crate::given::*;
+use crate::group::Group;
+use crate::town::{Ctx, Town};
+use base::*;
+use board::Tray;
+use facts::{LoanKind, Ware};
+use market::Ask;
+
+/// On the days on which loans meet in the town.
+pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
+    let look = &ctx.look;
+    for kind in Ware::LOANS {
+        let ware = look.facts.ware(Ware::Loan(kind));
+        if !look.meets(town.id, ware) { continue; }
+        let pays = town.bank.and_then(|b| look.board.banks.get(b.0)).map_or(0.0, |b| b.pays as f64);
+        let loses = match kind {
+            LoanKind::Safe => ctx.given(&cost::LOSES_SAFE),
+            LoanKind::Venture => ctx.given(&cost::LOSES_VENTURE),
+        };
+        for g in groups {
+            let Some(purse) = g.purse else { continue };
+            // Nobody goes to the attorney every week, and nobody lends on both sorts of paper on one day.
+            let luck = ctx.luck(g.key, "goes to the attorney");
+            if !luck.happens(ctx.given(&LENDS_OFTEN) * 7.0 / 365.0) || luck.why("on what").happens(0.5) != (kind == LoanKind::Safe) { continue; }
+            let coin = look.books.coin(purse).to_f64();
+            let spare = coin.min(g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS));
+            let some = Coin::from_f64(spare * ctx.given(&INTO_ONE));
+            if some.to_f64() < ctx.given(&cost::LEAST_LOAN) { continue; }
+            // Of all they have, what would be out of reach.
+            let has = (g.last_coin + g.lent).to_f64().max(1.0);
+            let tied = ((g.lent + some).to_f64() / has).clamp(0.0, 1.0);
+            let easy = (ctx.given(&cost::SAVERS_ASK) * g.habit.patience / ctx.given(&cost::WAITING)).max(pays);
+            let asks = maths::lerp(easy, g.habit.patience.max(easy), tied) + loses;
+            tray.ask(town.id, ware, Ask { who: g.party(), purse, store: None, amount: Amount(some.0), least: Price::from_f64(asks), each: Some([Amount::from_f64(ctx.given(&cost::LEAST_LOAN)), Amount(some.0)]), what: None });
+        }
+    }
+}

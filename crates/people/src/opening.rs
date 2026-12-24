@@ -215,7 +215,7 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
             let (Some(trade), amount) = (trade, Amount::from_f64(hours)) else { continue };
             if hours < 1.0 { continue; }
             let least = Price::from_f64(cost::wage(&ctx.look, town.id, trade));
-            tray.ask(town.id, ctx.kit.trade(trade).ware, market::Ask { who: g.party(), purse, store: None, amount, least, what: None });
+            tray.ask(town.id, ctx.kit.trade(trade).ware, market::Ask { who: g.party(), purse, store: None, amount, least, each: None, what: None });
         }
     }
 }

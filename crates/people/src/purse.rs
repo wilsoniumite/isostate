@@ -38,7 +38,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     g.servants.clear();
     g.savings.clear();
     g.lets.clear();
-    (g.saved, g.lends, g.owns) = (Coin::NONE, 0.0, false);
+    (g.saved, g.lends, g.lent, g.owns) = (Coin::NONE, 0.0, Coin::NONE, false);
     for id in books.is_owed(who) {
         let deal = books.deal(id);
         if deal.ended.is_some() {
@@ -53,6 +53,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                 g.week.came[WAGES] += Coin::from_f64(corn * hours_a_day.to_f64() * books::WORKING_DAYS as f64);
                 g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn) as f32 });
             }
+            // Behind doors that are shut lies nothing that anybody could spend. What comes of it comes as coin.
+            Terms::Savings { .. } if matches!(deal.from, Party::Bank(bank) if books.is_shut(bank)) => {}
             Terms::Savings { owed } => {
                 g.savings.push(id);
                 g.saved += owed;
@@ -62,7 +64,9 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                     && owed.is_some()
                     && ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank))
                 {
+                    // And no paper of that house, but coin.
                     tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -owed });
+                    tray.book(who, TAG_BANK, BookAct::Cash { purse, of: Some(bank), most: owed });
                 }
             }
             Terms::Lease { what, .. } => {
@@ -75,10 +79,15 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             }
             Terms::Owned { .. } => g.owns = true,
             // A debtor who is behind brings no interest.
-            Terms::Loan { owed, rate, .. } if deal.behind.is_none() => g.lends += (owed.to_f64() * rate.to_f64()) as f32,
+            Terms::Loan { owed, rate, .. } if deal.behind.is_none() => {
+                g.lends += (owed.to_f64() * rate.to_f64()) as f32;
+                g.lent += owed;
+            }
             Terms::Loan { .. } | Terms::Supply { .. } | Terms::Dues { .. } => {}
         }
     }
+    // Notes in the purse are a promise of the same house.
+    for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
     for id in books.owes(who) {
         let deal = books.deal(id);
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {

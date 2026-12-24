@@ -124,6 +124,14 @@ base::givens! { pub GIVENS:
     IDLE_MANY = 0.4, "share", Chosen, "a guess";
     IDLE_FEW = 0.2, "share", Chosen, "a guess: a shop has quiet days in a good year too";
     IDLE_GO = 0.4, "share a year", Chosen, "a guess: owners hold on for some years";
+    /// Of a trade of small ones, so many places are given up in a year for reasons of their own: a death without
+    /// an heir, a marriage, a better wage elsewhere. In good years too.
+    GIVES_UP = 0.05, "share a year", ReadBefore, "comparison/reading/markets.md: 7 in 100 firms closed in America in 1952, 2 to 4 in 100 shop houses stopped being shops in Preston in the 1860s (Lawson); the page takes 4 to 7";
+    /// And so many of those who own a part of a small trade hand it on to somebody else.
+    HANDS_ON = 0.09, "share a year", ReadBefore, "comparison/reading/markets.md: 12 to 14 in 100 shopkeepers left each year in Preston, less those whose shop went with them; 9 in 100 firms were sold in America in 1952";
+    /// A works with ground of its own ends so in one year out of a hundred: its owner has died, and nobody wants
+    /// to go on with it.
+    GIVES_UP_LARGE = 0.01, "share a year", ReadBefore, "comparison/reading/markets.md: of firms with 20 to 99 hands 1.7 in 100 ended in 2000 and 0.9 with 100 to 499, for all reasons together (Census, bds2023_fz)";
     /// A new plant, or one that is lit again, begins with sales of this share of what it
     /// could make.
     FIRST_SALES = 0.4, "share", Chosen, "a guess: a founder has talked to buyers before the roof is on";

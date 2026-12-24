@@ -301,6 +301,7 @@ impl Works {
                 mend::week(id, w, look, tray);
                 machine::put_up(id, w, look, tray);
                 road::tell(id, w, look, tray);
+                for act in w.purse.into_iter().flat_map(|p| cost::wants_coin(look, w.key, p)) { tray.book(Party::Works(id), 0, act); }
             }
         }
         // A plant whose run has never been reckoned, as on the first day, does it at once.
@@ -377,6 +378,8 @@ impl Part for Works {
         self.have_papers_written(look, tray);
         self.fence_commons(look, tray);
         self.see_off(look, tray);
+        self.hand_on(look, tray);
+        self.sold_out_of_it(look, tray);
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
         for id in due { self.share_out(id, look, tray); }
     }

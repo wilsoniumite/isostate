@@ -447,7 +447,7 @@ impl Carrier {
             }
             if let Some(p) = line(look, self.town, ware).price {
                 // Half worn, at half the price.
-                out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: *amount, least: p.times(0.5), what: None });
+                out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: *amount, least: p.times(0.5), each: None, what: None });
             }
         }
     }
@@ -530,7 +530,7 @@ impl Carrier {
         out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives: vec![(good, seats)], why: Why::Made });
         // Whoever rides pays the tolls of the ways he is likely to take, as a load does.
         let least = Price::from_f64(self.fares[k].rate.person_km + person_toll(look, common, self.town));
-        out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, what: None });
+        out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
     }
 
     /// The cars that run along the streets of the town. Who rides is counted by `building`

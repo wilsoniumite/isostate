@@ -14,7 +14,7 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
-use crate::{buying, cures, life, making, own, purse, rooms, sickness, stakes, using, working};
+use crate::{buying, cures, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
@@ -409,6 +409,7 @@ impl Town {
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
+        lends::offer(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
     }
@@ -490,7 +491,7 @@ impl Town {
         self.bank = board
             .banks
             .iter()
-            .find(|(_, b)| b.town == self.id && b.gone.is_none() && !b.stopped)
+            .find(|(_, b)| b.town == self.id && b.serves())
             .and_then(|(id, _)| {
                 let purses = ctx.look.books.purses_of(Party::Bank(id));
                 purses.into_iter().find(|p| ctx.look.books.purse(*p).home == self.id).map(|p| (id, p))

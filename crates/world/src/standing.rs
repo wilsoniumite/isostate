@@ -1,4 +1,4 @@
-//! The bargains that an old country opens with (design page 15; `TREATIES.md`, 102).
+//! The bargains that an old country opens with (design page 15; `TREATIES.md`, 112).
 //!
 //! On the first morning of a country that has stood for centuries nobody goes from door to door for
 //! work: a farm has its servants by the year and its threshers for the winter, a mill its miller's
@@ -77,6 +77,7 @@ impl World {
                 let sold = (used - if off_the_land[g] { own[g].min(used) } else { 0.0 } + went[g]).max(0.0);
                 let ware = self.facts.find.good_ware[GoodId::new(g)];
                 let line = &mut self.board.wares[(town, ware)];
+                line.raw = self.facts.find.raw[GoodId::new(g)];
                 self.figures.stands_good(line, town, ware, sold, [makes[g], used, came[g], went[g]], self.day);
             }
         }

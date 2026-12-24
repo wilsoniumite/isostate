@@ -24,10 +24,23 @@ struct Slate {
     gets: Vec<(u32, i64)>,
     /// Prices at which somebody changes their mind.
     marks: Vec<i64>,
+    /// What is left behind each door, and what each buyer has bought so far and has left to spend.
+    left: Vec<i64>,
+    got: Vec<(i64, i64)>,
+    /// Who goes when: how keen, whose turn among equals, which buyer, and for how much if not for all.
+    errands: Vec<(i64, u32, u32, Option<i64>)>,
 }
 
 thread_local! {
     static SLATE: RefCell<Slate> = RefCell::new(Slate::default());
+}
+
+pub(crate) fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
+    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, luck, None))
+}
+
+pub(crate) fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting {
+    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, luck, Some((most, likes))))
 }
 
 pub(crate) fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
@@ -320,7 +333,7 @@ fn pair_up(slate: &Slate, asks: &[Ask], bids: &[Bid], price: i64, trades: &mut V
                 break;
             }
             let ask = slate.sources[at].2;
-            trades.push(Trade { ask: ask as usize, bid: *bid as usize, amount: Amount(amount) });
+            trades.push(Trade { ask: ask as usize, bid: *bid as usize, amount: Amount(amount), price: Price(price) });
             touched = true;
             sold += amount;
             coin -= cost;
@@ -335,4 +348,141 @@ fn pair_up(slate: &Slate, asks: &[Ask], bids: &[Bid], price: i64, trades: &mut V
     }
     let next = slate.sources.get(if touched { at + 1 } else { at }).map(|s| s.0);
     (sold, next)
+}
+
+// ---------------------------------------------------------------- prices on the door
+
+/// Buyers go from door to door, the cheapest first. With `by`, one after another in the order in which the seller likes
+/// them; and else by how much each part of what they came for matters to them. Whoever has no bread in the house
+/// stands there at dawn, and whoever fills his larder comes in the afternoon.
+fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: Option<(Price, &[f64])>) -> Meeting {
+    let law = by;
+    let mut out = Meeting::default();
+    let offered = line_up(slate, asks, luck.why("among sellers"));
+    if let Some((most, _)) = law { slate.sources.retain(|s| s.0 <= most.0); }
+    out.left = Amount(offered);
+    if slate.sources.is_empty() {
+        out.unmet = Amount(bids.iter().fold(0i64, |sum, b| sum.saturating_add(wish(b))));
+        out.short = out.unmet;
+        out.turned_away = in_earnest(bids, i64::MAX);
+        out.next = slate.levels.first().map(|l| Price(l.0));
+        return out;
+    }
+
+    slate.buyers.clear();
+    let among = luck.why("among buyers");
+    slate.buyers.extend(bids.iter().enumerate().map(|(i, bid)| (among.who(books::key_of_party(bid.who)).draw(), i as u32)));
+    slate.buyers.sort_unstable();
+    if let Some((_, likes)) = law {
+        // The luck of the draw only among those he likes equally well.
+        let like = |i: u32| likes.get(i as usize).copied().unwrap_or(0.0);
+        slate.buyers.sort_by(|a, b| like(b.1).total_cmp(&like(a.1)));
+    }
+
+    // Each errand is one buyer and the most he would give: for all he wants where the seller chooses, and else for one
+    // step of his list, the keenest steps of all buyers first.
+    slate.errands.clear();
+    match law {
+        Some(_) => slate.errands.extend(slate.buyers.iter().enumerate().map(|(n, b)| (n as i64, 0, b.1, None))),
+        None => {
+            for (n, (_, i)) in slate.buyers.iter().enumerate() {
+                slate.errands.extend(bids[*i as usize].steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0).map(|s| (-s.0.0, n as u32, *i, Some(s.1.0))));
+            }
+            slate.errands.sort_unstable();
+        }
+    }
+    slate.left.clear();
+    slate.left.extend(slate.sources.iter().map(|s| asks[s.2 as usize].amount.0));
+    slate.got.clear();
+    slate.got.extend(bids.iter().map(|b| (0i64, b.spend.0.max(0))));
+    let mut at = 0;
+    let (mut sold, mut paid) = (0i64, 0i128);
+    // The dearest door at which anybody bought, and how many doors anybody has been to.
+    let (mut last, mut opened) = (0, 0);
+    for n in 0..slate.errands.len() {
+        let (keen, _, i, step) = slate.errands[n];
+        let bid = &bids[i as usize];
+        let (mut got, mut coin) = slate.got[i as usize];
+        let mut here = 0i64;
+        while at < slate.left.len() && slate.left[at] == 0 { at += 1; }
+        let mut door = at;
+        while let Some(&(price, _, ask)) = slate.sources.get(door) {
+            if slate.left[door] == 0 {
+                door += 1;
+                continue;
+            }
+            let wishes = match step {
+                // This step, if the price is one he would give for it.
+                Some(much) => if price <= -keen { much - here } else { 0 },
+                // What he would have in all at this price, less what he has bought cheaper.
+                None => bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0i64, |s, x| s.saturating_add(x.1.0)) - got,
+            };
+            let more = within(wishes.max(0), coin, price);
+            if more <= 0 { break; }
+            let [least, most] = asks[ask as usize].each.map_or([0, i64::MAX], |e| [e[0].0, e[1].0]);
+            if more < least {
+                door += 1;
+                continue;
+            }
+            let mut amount = more.min(slate.left[door]).min(most);
+            if costs(amount, price) > coin { amount = buys(coin, price).min(amount); }
+            if amount <= 0 {
+                if most <= 0 { door += 1; continue; }
+                break;
+            }
+            let cost = costs(amount, price);
+            out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(price) });
+            (sold, paid, last, opened) = (sold + amount, paid + cost as i128, last.max(price), opened.max(door + 1));
+            coin -= cost;
+            got += amount;
+            here += amount;
+            slate.left[door] -= amount;
+            // On to the next door where this one is empty, or lets nobody have more.
+            if slate.left[door] > 0 && amount < most { break; }
+            door += 1;
+        }
+        slate.got[i as usize] = (got, coin);
+    }
+    slate.gets.clear();
+    slate.gets.extend(slate.buyers.iter().map(|b| (b.1, slate.got[b.1 as usize].0)));
+    // What one buyer had of one seller in several steps is one sale.
+    out.trades.sort_by_key(|t| (t.bid, t.ask));
+    out.trades.dedup_by(|b, a| {
+        let same = (a.bid, a.ask) == (b.bid, b.ask);
+        if same { a.amount += b.amount; }
+        same
+    });
+    out.sold = Amount(sold);
+    out.left = Amount(offered - sold);
+    out.next = slate.sources.get(opened).map(|s| Price(s.0));
+    if sold <= 0 {
+        out.turned_away = in_earnest(bids, i64::MAX);
+        return out;
+    }
+    out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));
+    if slate.left.iter().all(|l| *l == 0) {
+        // The shelves are empty. Whoever came too late would have bought so much more at the last door.
+        let lacks = slate.gets.iter().fold(0i64, |sum, (i, got)| sum.saturating_add((want(&bids[*i as usize], last) - got).max(0)));
+        (out.unmet, out.short) = (Amount(lacks), Amount(lacks));
+    }
+    out.turned_away = went_without(slate, bids);
+    out
+}
+
+/// The same as [`in_earnest`], for those parts of the lists that were not filled: what they had is
+/// taken off from the keenest step down.
+fn went_without(slate: &Slate, bids: &[Bid]) -> Option<Price> {
+    let mut offers: Vec<(i64, i64)> = Vec::new();
+    for (i, got) in &slate.gets {
+        let mut had = *got;
+        for (most, more) in bids[*i as usize].steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
+            let rest = more.0 - had.min(more.0);
+            had -= had.min(more.0);
+            if rest > 0 { offers.push((most.0, rest)); }
+        }
+    }
+    offers.sort_unstable_by(|a, b| b.cmp(a));
+    let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
+    let mut so_far = 0.0;
+    offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
 }

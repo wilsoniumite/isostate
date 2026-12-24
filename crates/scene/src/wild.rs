@@ -61,7 +61,7 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
             p = [p[0] + maths::cos(angle) * 9.0, p[1] + maths::sin(angle) * 9.0];
         }
         if line.len() > 1 {
-            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, of: b.of };
+            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, home: Vec::new(), of: b.of };
             return out.roaming.push((mover, if b.kept { On::Out { tract: b.tract } } else { On::Always }));
         }
     }
@@ -80,19 +80,20 @@ fn kept(scope: &Scope, out: &mut Laid) {
         // They stand on the pasture and the common, and on the meadow where there is neither.
         let grass = |u: &[Use]| plan.lots.iter().filter(|l| u.contains(&l.what)).map(|l| l.m2).sum::<f64>();
         let on: &[Use] = if grass(&[Use::Pasture, Use::Common]) > 2000.0 { &[Use::Pasture, Use::Common] } else { &[Use::Meadow] };
-        if grass(on) < 1000.0 { continue; }
+        let whole = grass(on);
+        if whole < 1000.0 { continue; }
+        // Some of the small ones are out on the ploughland that rests (`fields::work`).
+        let ploughed = scope.sight.land.tracts.get(*id).map_or(0.0, |t| t.m2_of(Use::Plough) as f64);
+        let rests = crate::fields::work::REST_GRASS * ploughed * crate::fields::work::resting_eighths(scope.sight, *id) as f64 / 8.0;
         for (h, (herd, heads)) in line.herds.iter().enumerate() {
             let Some(kind) = all.herds.get(*herd) else { continue };
             let weight = all.goods.get(kind.good).map_or(0.2, |g| g.weight_t);
-            // Hens and what lives in sheds are not out on the grass.
-            if weight < 0.01 || kind.grass < 0.4 { continue; }
+            // Hens and what lives in sheds are not out on the grass, and a hive has no legs.
+            if weight < 0.01 || kind.grass < 0.4 || kind.walks_km <= 0.0 { continue; }
             let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
-            // A herd is together, in one field or a few of them, and the next month in others: the
-            // grass has to rest. A cow in every field would be nobody's herd.
-            let key = kind.key.and(scope.sight.day.month().0 as u64);
-            let mut lots: Vec<_> = plan.lots.iter().filter(|l| on.contains(&l.what)).collect();
-            lots.sort_by(|a, b| unit(a.key.and(key.0), 0).total_cmp(&unit(b.key.and(key.0), 0)));
-            let many = *heads as f64 / stands_for;
+            let lots = grazed(plan, on, kind.key, scope.sight.day);
+            let here = if weight > 0.2 { 1.0 } else { whole / (whole + rests) };
+            let many = *heads as f64 * here / stands_for;
             let mut left = (many.floor() + (unit(plan.lots[0].key.and(700 + h as u64), 0) < many.fract()) as i32 as f64) as u64;
             for lot in lots {
                 if left == 0 { break; }
@@ -104,6 +105,16 @@ fn kept(scope: &Scope, out: &mut Laid) {
     }
 }
 
+/// The fields on which the beasts of one kind are this month, the first of them first. A herd is
+/// together, in one field or a few of them, and the next month in others: the grass has to rest. A cow
+/// in every field would be nobody's herd.
+pub(crate) fn grazed<'a>(plan: &'a Plan, on: &[Use], kind: Key, day: Day) -> Vec<&'a crate::fields::plan::Lot> {
+    let key = kind.and(day.month().0 as u64);
+    let mut lots: Vec<_> = plan.lots.iter().filter(|l| on.contains(&l.what)).collect();
+    lots.sort_by(|a, b| unit(a.key.and(key.0), 0).total_cmp(&unit(b.key.and(key.0), 0)));
+    lots
+}
+
 #[allow(clippy::too_many_arguments)]
 fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2], wide: f64, n: u64, kind: Key, key: Key, out: &mut Laid) {
     for i in 0..n {
@@ -111,7 +122,7 @@ fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2
         // Near each other, but not in rows.
         let (angle, far) = (unit(own, 20) * maths::TAU, maths::sqrt(unit(own, 21)) * wide);
         let at = [middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far];
-        if !scope.is_mine(at) || !scope.is_free(at, 3.0) { continue; }
+        if !scope.is_mine(at) || !scope.is_free(at, 3.0) || !scope.is_of(at, tract) { continue; }
         let Some((_, natural)) = scope.natural(at) else { continue };
         if plan.lot(plan.uv(at, natural)).is_none_or(|l| l.key != lot) { continue; }
         let wanders = scope.size == 0 && unit(own, 22) < 0.35;
@@ -228,7 +239,7 @@ fn overhead(scope: &Scope, out: &mut Laid) {
                 let turn = (unit(own, 1) * 8.0) as u8;
                 let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Animal { key: a.key, male: false, state: AnimalState::Flying }, turn }));
                 let behind = rank as f64 * 2.6 * ALOFT * LARGER as f64 / (maths::TAU * far);
-                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, of: Thing::Animal(id) };
+                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, home: Vec::new(), of: Thing::Animal(id) };
                 out.roaming.push((mover, On::Always));
             }
         }

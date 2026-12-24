@@ -211,7 +211,10 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
     for (n, town) in hears(look, towns, good).iter().enumerate() {
         let line = good_line(look, *town, good);
         let lacking = lacking(look, &line, good);
-        let asked = match expects(look, mind, *town, good, None) {
+        // What is paid these weeks, and not at the last stall of the last market: a mill stands for
+        // thirty years.
+        let going = market::Seen { last: line.going.or(line.price), ..line.seen() };
+        let asked = match mind.expects(&going, None).map(Price::to_f64).filter(|p| *p > 0.0) {
             Some(p) if line.price.is_some() => p,
             // Nobody sells it, but somebody stood there and asked for it.
             _ if lacking > 0.0 => line.turned_away.map_or(0.0, Price::to_f64),
@@ -282,7 +285,7 @@ fn wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: TownId
 /// What a part of a whole costs, and whether somebody would have to begin making it first.
 fn part_costs(all: &Works, look: &Look, towns: &[TownId], town: TownId, good: GoodId) -> Option<(f64, bool)> {
     let line = good_line(look, town, good);
-    if let Some(p) = line.price.or(line.next) { return Some((p.to_f64(), false)); }
+    if let Some(p) = line.price.and(line.going).or(line.price).or(line.next) { return Some((p.to_f64(), false)); }
     let each = cost::to_have(look, town, good)?;
     // Kitchens and yards make it as soon as somebody asks.
     let by_hand = || look.facts.find.made_by[good].iter().any(|r| { let r = &look.facts.recipes[*r]; r.at_home && r.main() == good && r.digs.is_none() && known(look, town, &r.knows) });

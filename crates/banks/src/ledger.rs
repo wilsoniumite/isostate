@@ -68,6 +68,7 @@ impl Bank {
         for (id, note) in &self.loans {
             let deal = look.books.deal(*id);
             if let Terms::Loan { kind, owed, .. } = deal.terms
+                && !note.minded
                 && deal.ended.is_none()
                 && deal.key == note.key
             {
@@ -128,7 +129,8 @@ impl Bank {
         let now = self.counted.own();
         let lost = (had - now).to_f64();
         let share = lost / had.to_f64().max(1.0);
-        if lost <= 0.0 || share < look.given(&given::TOLD_FROM) { return; }
+        // Of a house whose doors are shut nobody expects anything else.
+        if self.door != board::Door::Open || lost <= 0.0 || share < look.given(&given::TOLD_FROM) { return; }
         fell.sort_by(|a, b| a.1.cmp(&b.1));
         fell.dedup_by(|b, a| {
             let same = a.1 == b.1;

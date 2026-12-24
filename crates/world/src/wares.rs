@@ -16,6 +16,10 @@
 //!   remembers (`TREATIES.md`, 32); of as many as there were, while there are fewer. It
 //!   outlasts weeks without a sale. After three years without one there is nothing left to be
 //!   the mean of, and it is gone.
+//! * **The going price** is the mean of the markets of the last thirty days, each weighed by what
+//!   was sold there. Where less was sold in them than is usual, what is missing counts at the slow
+//!   price. The last mark alone would do for whoever buys a loaf today; whoever adds up what a mill will cost
+//!   goes by this one.
 //! * **A new town** goes by the prices of the town that most of its land came from, the last
 //!   ones and the remembered ones, until its own markets have met (`TREATIES.md`, 35).
 //! * **A year ago** is what the *coming* market cost fifty-two markets ago, because the line
@@ -78,6 +82,8 @@ struct Cell {
     /// Markets that the slow price is made of, and markets since there last was a price.
     markets: u8,
     silent: u8,
+    /// Pounds that were paid for it by the month, gliding like the figures on the line.
+    month: f32,
     /// Its price has run up and was told of, and has not come down again.
     ran: bool,
     /// Markets since each figure by the month last had something new.
@@ -159,12 +165,12 @@ impl Figures {
     /// goods, work, rooms and ground alike, and its people remember what they paid there.
     /// What was sold, made and carried stays with the old one. Both have to have their rows.
     pub fn go_by(&mut self, lines: &mut Cross<TownId, WareId, WareLine>, new: TownId, old: TownId) {
-        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, slow: l.slow, year_ago: l.year_ago, met: l.met, ..WareLine::default() }).collect();
+        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, going: l.going, told: l.told, slow: l.slow, year_ago: l.year_ago, met: l.met, raw: l.raw, ..WareLine::default() }).collect();
         lines.row_mut(new).copy_from_slice(&row);
         let theirs = &self.towns[old.index()];
         let ours = OfTown {
             // How large a market is here has yet to be seen.
-            cells: theirs.cells.iter().map(|c| Cell { usual: 0.0, quiet: [0; MONTHLY], ..*c }).collect(),
+            cells: theirs.cells.iter().map(|c| Cell { usual: 0.0, month: 0.0, quiet: [0; MONTHLY], ..*c }).collect(),
             since: vec![Since::default(); theirs.since.len()],
             year: theirs.year.clone(),
             prices: theirs.prices.clone(),
@@ -192,6 +198,8 @@ impl Figures {
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
         (cell.markets, cell.silent, cell.usual) = (PLANNED, 0, m.sold.to_f64() as f32);
+        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
     }
 
     /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
@@ -204,6 +212,8 @@ impl Figures {
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
         (cell.markets, cell.silent, cell.usual) = (PLANNED, 0, sold as f32);
+        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
         // On the evening of the next market every figure lets go of a week of it.
         cell.quiet = [0; MONTHLY];
     }
@@ -245,7 +255,8 @@ impl Figures {
                         _ => None,
                     };
                     let line = &mut row[ware.index()];
-                    let slow_was = memory.write(line, *ware, good, m, day);
+                    let raw = good.is_some_and(|g| all.find.raw[g]);
+                    let slow_was = memory.write(line, *ware, good, raw, m, day);
                     let Some(good) = good else { continue };
                     if memory.runs(line, *ware, slow_was, ran, matters) {
                         told.push(price_ran(TownId::new(town), good, line, slow_was, day));
@@ -291,8 +302,9 @@ impl Figures {
 
 impl OfTown {
     /// One line, on the evening of its market. Gives back the slow price as it was before.
-    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, m: &Met, day: Day) -> Option<Price> {
+    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, raw: bool, m: &Met, day: Day) -> Option<Price> {
         let cell = &mut self.cells[ware.index()];
+        line.raw = raw;
         let since = good.map(|g| std::mem::take(&mut self.since[g.index()])).unwrap_or_default();
         let slow_was = line.slow;
         line.met = day;
@@ -321,6 +333,21 @@ impl OfTown {
             }
         }
         line.slow = (cell.markets > 0).then(|| Price::from_f64(cell.slow as f64).max(Price(1)));
+
+        // The coin of the month glides as the amounts do, and is gone when they are.
+        let (sold, now) = (line.sold.to_f64(), m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));
+        cell.month = if line.sold.is_some() { cell.month * (1.0 - 7.0 / 30.0) + now as f32 } else { 0.0 };
+        line.going = line.sold.is_some().then(|| {
+            let slow = line.slow.map_or(0.0, Price::to_f64);
+            // Of this market's own size there was nothing to compare with the first time.
+            let missing = if slow > 0.0 { (cell.usual as f64 * 30.0 / 7.0 - sold).max(0.0) } else { 0.0 };
+            Price::from_f64((cell.month as f64 + slow * missing) / (sold + missing)).max(Price(1))
+        });
+        line.told = m.price.map(|p| {
+            let (now, sold) = (p.to_f64(), m.sold.to_f64());
+            let missing = line.going.map_or(0.0, |_| (cell.usual as f64 - sold).max(0.0));
+            if sold + missing > 0.0 { Price::from_f64((now * sold + line.going.map_or(now, Price::to_f64) * missing) / (sold + missing)).max(Price(1)) } else { p }
+        });
 
         let at = &mut self.year[ware.index()];
         if *at == 0 && m.price.is_some() {

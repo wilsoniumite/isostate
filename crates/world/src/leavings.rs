@@ -88,7 +88,7 @@ pub(crate) fn offer(world: &mut World) -> Tray {
             continue;
         }
         let Some(purse) = look.books.purse_at(who, town) else { continue };
-        tray.ask(town, look.facts.find.good_ware[good], Ask { who, purse, store: Some(store), amount, least, what: None });
+        tray.ask(town, look.facts.find.good_ware[good], Ask { who, purse, store: Some(store), amount, least, each: None, what: None });
     }
     for heap in gone { world.heaps.remove(&heap); }
     world.heaps.extend(moved);

@@ -151,8 +151,9 @@ pub(super) struct Face {
     pub people: u32,
     /// Shops along each street, the nearest to the market first.
     pub shops: BTreeMap<StreetId, u32>,
-    /// Cars to a head.
+    /// Cars to a head, and what people have of their own that goes behind horses.
     pub cars: f32,
+    pub coaches: f32,
     /// What its streets are laid with: the same as the best road that comes to it.
     pub paving: GroundInk,
     pub lamp: Option<u8>,
@@ -218,16 +219,19 @@ impl<'a> Here<'a> {
             left -= n;
         }
 
-        // Cars that people bought in the years a car lasts.
-        let mut cars = 0.0;
+        // Cars that people bought in the years a car lasts, and coaches: what wears out beasts is none
+        // that wants a car park, tar and petrol.
+        let (mut cars, mut coaches) = (0.0, 0.0);
         for (g, good) in all.goods.iter() {
             if good.family != "vehicle" || good.serves.is_empty() || good.uses.is_empty() || good.lasts_years <= 0.0 { continue; }
             let Some(ware) = all.find.good_ware.get(g) else { continue };
-            if id.index() < board.wares.rows() { cars += board.wares[(id, *ware)].sold.to_f64() * 12.0 * good.lasts_years; }
+            if id.index() >= board.wares.rows() { continue; }
+            let by_beasts = good.uses.iter().any(|u| all.herds.iter().any(|(_, h)| h.good == u.0));
+            *if by_beasts { &mut coaches } else { &mut cars } += board.wares[(id, *ware)].sold.to_f64() * 12.0 * good.lasts_years;
         }
         // Whoever lives on the land buys in the town as well.
         let people = seen::steps((t.people + t.country) as f64);
-        let cars = seen::steps(cars / people.max(1.0)).min(0.7) as f32;
+        let [cars, coaches] = [cars, coaches].map(|n| seen::steps(n / people.max(1.0)).min(0.7) as f32);
 
         let mut paving = GroundInk::Dirt;
         if let Some(node) = sight.ways.nodes.get(t.node) {
@@ -267,6 +271,6 @@ impl<'a> Here<'a> {
             Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
             other => other,
         };
-        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
+        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
     }
 }
