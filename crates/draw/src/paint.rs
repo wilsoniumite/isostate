@@ -16,7 +16,6 @@ use crate::pipes::{Finals, PUFFS};
 use crate::ready::Region;
 use crate::sun::{self, SHADES};
 use crate::{Frame, Shown};
-use glam::Vec3;
 use std::time::{Duration, Instant};
 
 /// The camera, the shadows, then the maps from above.
@@ -96,9 +95,8 @@ impl Inside {
         // shapes are made at once, and the first picture of a town wants hundreds.
         for _ in 0..200 {
             let (view, _) = self.bring(frame, dots, true);
-            if let (Some(view), Shown::Region { chosen, .. }) = (&view, &frame.what) {
-                let sun = Vec3::Y;
-                let shades = sun::shades(view, sun, self.shades.dots);
+            if let (Some(view), Shown::Region { chosen, sun, .. }) = (&view, &frame.what) {
+                let shades = sun::shades(view, sun.way(), self.patches.lowest(view), self.shades.dots);
                 self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), &self.quality, frame.seconds as f64, *chosen, self.count);
             }
             if !self.pieces.is_waiting() { break; }
@@ -113,6 +111,31 @@ impl Inside {
         self.compose(frame, view, &marks, &targets, &onto, PICTURE, true);
         self.last = None;
         crate::shot::png(&self.card, &paper, size)
+    }
+
+    /// One picture as the window would show it, on a sheet nobody sees. Thousandths of a second to
+    /// hand the card what is new, to tell it what to draw, and for the card to have done it.
+    pub fn one(&mut self, frame: &Frame, wide: u32, high: u32) -> [f32; 3] {
+        let size = [wide.max(1), high.max(1)];
+        let dots = size.map(|v| v as f32);
+        let onto = self.card.texture("one", size, 1, 1, PICTURE, wgpu::TextureUsages::RENDER_ATTACHMENT).create_view(&Default::default());
+        let targets = match self.targets.take() {
+            Some(t) if t.size == size => t,
+            _ => self.make_targets(size),
+        };
+        let mut at = Instant::now();
+        let mut lap = || { let ms = at.elapsed().as_secs_f32() * 1000.0; at = Instant::now(); ms };
+        self.letters.begin();
+        self.pictures.begin();
+        let (view, _) = self.bring(frame, dots, false);
+        let (marks, _) = self.lay_sheet(frame, view.as_ref(), dots, false);
+        let brought = lap();
+        self.compose(frame, view, &marks, &targets, &onto, PICTURE, false);
+        let told = lap();
+        let _ = self.card.device.poll(wgpu::PollType::wait_indefinitely());
+        let drawn = lap();
+        self.targets = Some(targets);
+        [brought, told, drawn]
     }
 
     pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) {

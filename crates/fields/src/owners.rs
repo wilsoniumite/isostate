@@ -146,7 +146,8 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     let bought: f64 = tf.wants.iter().map(|w| (w.amount * w.worth) as f64 * 0.1).sum();
     let outlay = wages + rents / 4.35 + bought.min(wages);
     tf.outlay = if tf.outlay <= 0.0 { outlay as f32 } else { tf.outlay + (outlay as f32 - tf.outlay) * 0.3 };
-    let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS);
+    // What is due for goods that were had on trust is not theirs to share out.
+    let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64;
 
     // Who cannot pay next month's hands lets some of them go now, the last hired first.
     if wages > 0.0 && coin < wages * 2.0 {

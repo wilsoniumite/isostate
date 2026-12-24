@@ -3,6 +3,7 @@
 use crate::begin::Later;
 use crate::given::*;
 use crate::taking::Took;
+use crate::trust::Tab;
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{CostParts, Look, Power, SentBy, WorksState};
@@ -49,6 +50,8 @@ pub struct Workplace {
     pub posts: Vec<Post>,
     pub jobs: Vec<Job>,
     pub loans: Vec<DealId>,
+    /// What it owes and is owed for goods had on trust, and how it stands in trade.
+    pub tab: Tab,
     /// How its owner reckons, for life.
     pub mind: Habit,
     /// Weeks of sales it likes to have on the shelf.
@@ -558,6 +561,9 @@ impl Workplace {
     pub fn free(&self, look: &Look) -> f64 {
         self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
     }
+
+    /// The part of it that can be laid out: not what has to go to others within the month for goods that were had on trust.
+    pub fn spare(&self, look: &Look) -> f64 { (self.free(look) - self.tab.bound()).max(0.0) }
 
     pub fn change(&mut self, to: WorksState, day: Day) {
         if self.state != to {

@@ -28,6 +28,7 @@ use base::*;
 use board::{Call, Door, Halt, Look, ProjectLine, ProjectState, ProjectWhat, Tray};
 use books::{BookAct, Pledge, Terms};
 use cost::Hope;
+use facts::LoanKind;
 
 /// What somebody hopes a plan will bring, seen by a lender.
 fn hope(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> Hope {
@@ -73,10 +74,17 @@ impl Bank {
     /// Notes down a loan that was agreed today and reads the papers.
     pub fn lent(&mut self, look: &Look, me: BankId, id: DealId, tray: &mut Tray) {
         let deal = look.books.deal(id);
-        let Terms::Loan { rate, .. } = deal.terms else { return };
         if deal.to != Party::Bank(me) {
             return;
         }
+        let Terms::Loan { rate, .. } = deal.terms else {
+            // Somebody's promise, bought for less than it says. What was asked for a year of that is what it earns.
+            if let Terms::Trust { owed, .. } = deal.terms {
+                let agreed = Price::from_f64(self.asks[at(LoanKind::Safe)]);
+                self.loans.insert(id, Note { key: deal.key, agreed, read: true, most: owed, looked: look.day, ..Note::default() });
+            }
+            return;
+        };
         self.loans.insert(id, Note { key: deal.key, agreed: rate, looked: look.day, ..Note::default() });
         self.read_papers(look, me, id, tray);
     }

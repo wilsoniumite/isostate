@@ -523,6 +523,7 @@ impl Works {
             posts: Vec::new(),
             jobs: Vec::new(),
             loans: Vec::new(),
+            tab: crate::trust::Tab { line: board::TrustLine { since: look.day, ..Default::default() }, ..Default::default() },
             mind,
             cover: luck.why("how full a shelf").around(look.given(&COVER), look.given(&HABIT_SPREAD)),
             lean: None,

@@ -115,9 +115,12 @@ impl Building {
     /// cart comes along where others go too. A village that begins later wears one likewise.
     ///
     /// Nobody pays for a lane, and it lasts as long as somebody goes there.
-    pub(crate) fn village_lanes(&mut self, look: &Look, tray: &mut Tray) {
+    ///
+    /// Gives what has to be looked for. That takes a while, and nothing else that builders do on a day
+    /// has to wait for it.
+    pub(crate) fn village_lanes(&mut self, look: &Look) -> Vec<Lane> {
         let villages = &look.board.villages;
-        if self.old_towns > 0 || look.day < self.lanes_from || self.lanes_to as usize >= villages.len() { return; }
+        if self.old_towns > 0 || look.day < self.lanes_from || self.lanes_to as usize >= villages.len() { return Vec::new(); }
         let mut node: BTreeMap<VillageId, NodeId> = BTreeMap::new();
         for (id, n) in look.ways.nodes.iter() { if let (NodeWhat::Village(v), None) = (n.what, n.gone) { node.insert(v, id); } }
         // The villages of each town by how far they are from it, the town before them all.
@@ -131,10 +134,9 @@ impl Building {
         // One whose place on the ways is asked for today gets its lane tomorrow.
         let waits = (self.lanes_to as usize..villages.len()).map(VillageId::new).find(|v| villages[*v].stands() && !node.contains_key(v) && look.day - villages[*v].began < 7 && look.day > villages[*v].began);
         self.lanes_to = waits.map_or(villages.len() as u32, |v| v.0);
-        let lanes: Vec<Option<(LinePlan, [NodeId; 2])>> = new
-            .par_iter()
+        new.iter()
             .filter(|(v, _)| v.0 < self.lanes_to && villages[*v].stands())
-            .map(|(v, n)| {
+            .filter_map(|(v, n)| {
                 let v = &villages[*v];
                 let list = of_town.get(&v.town?)?;
                 let own = v.at.far(list[0].1);
@@ -144,13 +146,24 @@ impl Building {
                     .filter(|(far, at, _)| *at != v.at && own - far >= 0.5 * v.at.far(*at))
                     .map(|(_, at, n)| (v.at.far(*at), *n, *at))
                     .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
-                if next.0 > LANE_M || next.1 == *n { return None; }
-                let _step = watch!("act/building/lanes to the villages/one of them");
-                Some((track(look, v.at, next.2)?, [*n, next.1]))
+                (next.0 <= LANE_M && next.1 != *n).then_some(Lane { from: v.at, to: next.2, ends: [*n, next.1] })
             })
-            .collect();
-        for (plan, ends) in lanes.into_iter().flatten() {
-            tray.way(SELF, tag::OTHER, WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 });
-        }
+            .collect()
     }
+}
+
+/// A lane that a village wants, and the nodes it would tie.
+pub(crate) struct Lane { from: Spot, to: Spot, ends: [NodeId; 2] }
+
+/// Looks for all of them, each for itself. In their order, those that were found.
+pub(crate) fn find_lanes(look: &Look, lanes: &[Lane]) -> Vec<WayAct> {
+    let found: Vec<Option<LinePlan>> = lanes
+        .par_iter()
+        .map(|l| {
+            let _step = watch!("act/building/lanes to the villages/one of them");
+            track(look, l.from, l.to)
+        })
+        .collect();
+    let open = |(l, plan): (&Lane, Option<LinePlan>)| Some(WayAct::Open { plan: Box::new(plan?), ends: l.ends, owner: Party::Nobody, lanes: 1 });
+    lanes.iter().zip(found).filter_map(open).collect()
 }

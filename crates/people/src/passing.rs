@@ -462,7 +462,7 @@ impl People {
                 }
                 // A share is written anew in the name of the heir. A loan is not: it would be called in.
                 if matches!(deal.terms, Terms::Loan { .. }) {
-                    tray.book(Party::Group(w.from), TAG_PASS, BookAct::HandOn { deal: id, to: Party::Group(w.to), purse: to });
+                    tray.book(Party::Group(w.from), TAG_PASS, BookAct::Bequeath { deal: id, to: Party::Group(w.to), purse: to });
                     continue;
                 }
                 let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };

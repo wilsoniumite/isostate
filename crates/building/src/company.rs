@@ -188,7 +188,7 @@ pub fn builds_in(look: &Look, towns: [TownId; 2]) -> TownId {
 pub fn savings(look: &Look) -> BTreeMap<TownId, f64> {
     let joins = look.given(&given::WOULD_JOIN);
     let mut out: BTreeMap<TownId, f64> = BTreeMap::new();
-    for (_, g) in look.board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+    for (_, g) in look.board.groups_alive().filter(|(_, g)| g.gone.is_none()) {
         *out.entry(g.town).or_default() += to_spare(look, g) * joins;
     }
     out
@@ -211,7 +211,7 @@ fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64) -> f6
     let merchants = cost::would_put_in(a.trade, earns, asks).min(wants * a.trade / (a.land + a.trade));
     if a.land <= 0.0 { return merchants; }
     let ground = cost::Ground::of(look, town);
-    let landed = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(id, g)| {
+    let landed = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(id, g)| {
         let part = ground.part(look, id);
         if part <= 0.0 { 0.0 } else { cost::would_put_in(part * a.land, earns, asks).min(part * wants).min(to_spare(look, g)) }
     });

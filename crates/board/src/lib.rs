@@ -72,6 +72,12 @@ impl Look<'_> {
     pub fn meets(&self, town: TownId, ware: WareId) -> bool { self.day.of_week() == self.market_day(town, ware) }
     /// The weekday on which a ware meets in a town, 0 to 6.
     pub fn market_day(&self, town: TownId, ware: WareId) -> i32 {
+        match self.board.weekdays.get(town.index()).and_then(|t| t.get(ware.index())) {
+            Some(day) => *day as i32,
+            None => self.draw_market_day(town, ware),
+        }
+    }
+    fn draw_market_day(&self, town: TownId, ware: WareId) -> i32 {
         let by_wire = matches!(self.facts.wares[ware], facts::Ware::Good(g)
             if matches!(self.facts.goods[g].travels, facts::Travels::Wire | facts::Travels::Pipe | facts::Travels::Signal));
         // Joined towns are one market for what goes by wire or pipe, and all of them for what is
@@ -185,8 +191,11 @@ pub struct TradeDone {
     pub buyer: Party,
     pub seller: Party,
     pub amount: Amount,
+    /// All that was agreed for it.
     pub coin: Coin,
-    /// For hours, rooms, ground and loans: the promise that came of it.
+    /// So much of that will be paid in some months, by the promise in `deal`: goods had on trust.
+    pub later: Coin,
+    /// For hours, rooms, ground and loans, and for goods had on trust: the promise that came of it.
     pub deal: Option<DealId>,
 }
 

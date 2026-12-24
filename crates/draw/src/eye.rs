@@ -81,6 +81,14 @@ impl View {
         self.ahead.dot(middle) + round > self.near && self.sides.iter().all(|s| s.dot(middle) + round > 0.0)
     }
 
+    /// Could its shadow fall on anything in view? A shadow goes straight away from the sun (`sun` points
+    /// to it). So whatever lies beyond one side of the view, and has its shadow going away from that side
+    /// as well, darkens nothing one sees.
+    pub fn sees_shadow(&self, middle: Vec3, round: f32, sun: Vec3) -> bool {
+        let beyond = |side: Vec3, from: f32| side.dot(middle) + round <= from && side.dot(sun) >= 0.0;
+        !beyond(self.ahead, self.near) && !self.sides.iter().any(|s| beyond(*s, 0.0))
+    }
+
     /// Dots across that a metre takes up at this distance.
     pub fn dots_a_metre(&self, distance: f32) -> f32 {
         self.dots[1] / (2.0 * self.half[1] * distance.max(self.near))

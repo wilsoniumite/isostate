@@ -44,6 +44,7 @@
 "works.closed.price_fell" = "{0} fell to {1}, less than a run costs"
 "works.closed.input_dear" = "{1} got too dear to make {0} from"
 "works.closed.wages" = "Wages rose above what {0} would bear"
+"works.closed.too_many" = "There were more of them than the town has custom for"
 "works.closed.no_heir" = "Its owner has died or has had enough of it, and nobody wants to go on with it"
 "works.stake.handed_on" = "An owner of {0} wants to be out of it and sells his part"
 "works.closed.no_pay" = "For most of a year a run of {0} cost more than it brought in"

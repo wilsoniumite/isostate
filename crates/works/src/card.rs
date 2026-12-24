@@ -134,6 +134,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         });
         if a.lenders > 0.0 { out.push(number("works.year.lenders", a.lenders, Unit::PoundsAYear)); }
     }
+    out.extend(cost::card_on_trust(look, Party::Works(id)));
     if let Some((reach, kw)) = w.river
         && kw > 0.0
         && let Some(m) = look.board.mills.get(reach)
@@ -260,6 +261,8 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     out.push(number("works.firm.earned", f.earned, Unit::PoundsAYear));
     out.push(number("works.firm.worth", f.worth, Unit::Pounds));
     out.push(number("works.firm.owes", f.owes, Unit::Pounds));
+    // What stands with its works stands on their cards.
+    out.extend(cost::card_on_trust(look, Party::Firm(id)));
     if f.saving > 1.0 { out.push(number("works.firm.saving", f.saving, Unit::Pounds)); }
     out.push(number("works.patience", f.patience, Unit::ShareAYear));
     let running: Vec<(Thing, Option<Said>)> = f

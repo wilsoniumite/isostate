@@ -152,6 +152,9 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         {
             let amount = t.amount.to_f64();
             w.accounts.month.sales += t.coin.to_f64();
+            // What was let go on trust stands out now, until the master looks into his book again.
+            w.tab.owed += t.later.to_f64();
+            w.tab.line.lets = (w.tab.line.lets - t.later).at_least_none();
             road::passes(w, good, amount, true, t.buyer, look);
             if let Some(s) = w.shelf(good)
                 && amount > 0.0
@@ -166,6 +169,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             Ware::Good(good) => {
                 let amount = t.amount.to_f64();
                 w.accounts.month.goods += t.coin.to_f64();
+                w.tab.owes += t.later.to_f64();
                 road::passes(w, good, amount, false, t.seller, look);
                 let Some(s) = w.shelf(good) else { continue };
                 let shelf = &mut w.shelves[s];
@@ -202,7 +206,8 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     w.posts[p].vain = 0;
                 }
             }
-            Ware::Loan(_) => w.loans.extend(t.deal),
+            // For a promise of others that he passed on he owes nothing.
+            Ware::Loan(_) => w.loans.extend(t.deal.filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. }))),
             Ware::Room(_) | Ware::Ground(_) => {}
         }
     }
@@ -309,6 +314,10 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::Dug { town, bed, tonnes, barren_t } => all.dug_by_hand(*town, *bed, *tonnes, *barren_t, look),
         Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
+        // What was entered as sold brought nothing after all.
+        Call::NotPaid { to: Party::Works(id), lost, .. } => {
+            if let Some(w) = all.works.get_mut(*id) { w.accounts.month.dues += lost.to_f64(); }
+        }
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),
         _ => {}
     }

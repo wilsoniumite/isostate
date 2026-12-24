@@ -92,6 +92,7 @@ impl World {
             self.parts.engage(&look, opening, &mut trays);
         }
         let stalls = self.stalls(&trays);
+        self.old_debts(&trays);
         let luck = Chance::new(self.seed).on(self.day).why("who works for whom");
         let mut trades = Vec::new();
         for s in stalls {
@@ -164,7 +165,7 @@ impl World {
             ended: None,
         };
         let BookDone::Agreed(id) = self.books.act(BookAct::Agree(deal), self.day) else { return None };
-        Some(TradeDone { town: one.town, ware: one.ware, buyer: one.bid.who, seller: one.ask.who, amount: one.much, coin: one.price.of(one.much), deal: Some(id) })
+        Some(TradeDone { town: one.town, ware: one.ware, buyer: one.bid.who, seller: one.ask.who, amount: one.much, coin: one.price.of(one.much), later: Coin::NONE, deal: Some(id) })
     }
 }
 

@@ -42,14 +42,25 @@ each in the code first: some were done by their owner in the same hour.
   540 to 750 in the purse, so none of them ever has any to lend. What neighbours lend one another (17,000 pounds in the region) they lend in the two towns with a bank.
   Who saves, and how much, is for `households`. (k) Where no other bank has the coin for its ledger a dead bank is wound up for as long as its borrowers pay:
   one that shut in May 1755 was still not done at the end of 1763.
-* **Small works end faster than they did** (24 December, from the new prices, and not solved). In the
-  middle of planet 7 (`--cut 80,100 --before 0`) works go from 254 at the end of 1750 to 186, 162, 145 and 112 at the end of the next four years, and then stay between 76 and 145 until 1763; with the
-  program before they went from 285 to 252 and then up to 342. Tried one by one, one run each, to the end of 1751 (180 with all of it): nobody gives up for reasons of his own
-  211, prices on the door that change every week 181, the old weights 185, a margin of three tenths 168, a bank in every town 186. It is not that a price on the door does not
-  pay for idle hours. Of the small shops of fourteen years, counted once a year each, 1,680 stood idle for more than nine tenths of their time; 1,086 had none of the goods they work up, 835 had less than a quarter of the coin they mean to keep (many had
-  neither), and for 76 a run did not pay. The old line-up paid whoever had anything to sell what the most hurried buyer would give, and that was the coin
-  with which a shop bought its next hides. Now it has to come from somewhere else. A shop without coin has nothing to pledge, its firm helps it by what it spends, which is nothing, and nobody orders
-  a pair of shoes and pays half of it beforehand. That last one is how it was done, and what I would try first.
+* **Small works: what they end of** (24 December, `on_credit`; looked at in the middle of planet 7, `--cut 80,100 --before 0 --luck 1` to `4`, with
+  `iso-run run --works`, which says how works stand and counts what every one of them ended of). Goods on trust did not keep more of them: 107 stand after five years with it, 111 without it
+  (`--given cost::given::STANDS_OUT=0`) and 100 by the program before it, the mean of four runs each (from run to run it is 75 to 145). In the larger region (`--cut 120,160`) they go from 337 at the end of 1750 to 201, 189 and 257 at the end of 1752, 1755 and 1759. Fewer shops close (484 against 585 in all), above all fewer for want of something to work up (119 against 207), and fewer are opened. What had emptied their purses was something else. Shoemakers had paid
+  1.4 times what they sold for to hands who sat there, while thread, tools or leather were not to be had. Small shops pay by the piece now. Of the shops that ended 40 in 100 had ended for want of coin; it was 18 with that alone changed, and 5 when only those are
+  counted so who still meant to make something. Of the rest 35 in 100 find nobody to buy what they make, 25 look for something for months in vain, and 25 have an owner
+  who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench makes it, though thousands of hours are idle. (b) What nobody buys is mostly made at home for less:
+  shoes from a bench sell at 0.04 to 0.06 where a shop needs 0.09, because hands at home reckon their hours at next to nothing. (c) A shop has no master who works in it himself: all its hands are hired and paid every Saturday. In 1750 he and his sons sat
+  at the bench and ate from what was sold.
+  **Counted again by the second reader** on the same region, with later beginnings and the mends below merged in, four runs each: 154, 118, 100, 94, 116 works at the end of 1750 to 1754
+  with trust and 153, 124, 107, 94, 98 without; 524 shops closed with it and 474 without, 138 and 103 of them for want of something to work up. That is the other way round than above, so neither the number of works nor of
+  what they end can be laid to trust by four runs. Nor to pay by the piece: with small shops keeping their hands as mills do (one trial, four runs) 93 works stood in place of 92, and 28 shops closed for want of coin in place of 11, of some 500.
+* **Goods on trust, what is weak** (24 December). (a) Families are bad payers: they pay some 67 in 100 pounds on the day, works 99, merchants 81 to 84, and farms lose 9 to 12 in 100 of what they let out, where books of the time say one to three
+  (from memory). Some are benches that buy something large (meat on the hoof, tallow, timber) and have eaten the coin when the bill comes, but the largest bills that stand unpaid are for fuel and light on the slate, of labourers and servants with an empty purse. A seller remembers it and asks more of families for it, and sells them nearly as much all the same: a bench pays the dearer price as long as it leaves something. (b) Whoever has been given time and still has things
+  worth more than he owes is given time again and again; nobody takes goods in place of coin. (c) Of small works' coin, stock and claims some 7 to 18 in 100 is owed to them, against 37 to 47 around 1700 (`comparison/reading/trust.md`).
+  They sell mostly to families, who pay on the day unless the purse is empty. (d) Builders, councils, carriers and the government buy nothing on trust, and a timber merchant of 1750 lived by builders who did. (e) Bills are passed on only
+  above the smallest loan (5 pounds) and only where a bank or a neighbour with coin is. (f) Nobody draws a bill on a house in another town. (g) With more to buy with, prices of corn could be driven up in a lean year; four pairs of runs showed no such thing beyond the
+  noise, which is large: the hungry of one year go from 30 to 14,000. (h) Nobody remembers a loss longer than the debt: once it is written off, or the shop has its next owner, the same sellers let the same shop have goods again next week, a fifth of what an old
+  customer gets. One firm failed fourteen times in five years, seven times since a works fetches on trust only what it has hands for. (i) A seller takes half of what the plant cost for something that he could hold on to; the bank reckons what the same works would bring, often
+  a few pounds. (k) Merchants pay 53 to 81 in 100 on the day, and a merchant whose load does not sell leaves thousands of pounds behind. (l) Bills are hardly ever passed on: 170, 0, 6 and 155 pounds stood so after five years. (m) A bill runs 60 to 180 days in 1990 as in 1750.
 * **What a family asks for the corn it sells (24 December, for whoever merges `harvests`).** Watched with `iso-run ways --quick
   --number 7 --cut 120,160 --before 0 --to 1751 --quiet --stall maize,Stenwood` after `money`: 5.93 pounds a tonne on 4 January, 1.53 on the
   25th, 0.25 in May, with 5,760 t offered and 160 sold in the month. `people/own.rs` `sell` asks parts of the last price. `harvests`
@@ -564,17 +575,20 @@ well:
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
 * **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
   first day, and what is left is the making of the planet, the first time only (one and a half to three
-  minutes), and one plan for the region (half a minute to a minute for a million people; both on ten
-  threads or fewer of a crowded computer). What would help most: a packed copy brings each ready planet with a region already
+  minutes), and one plan for the region (some 18 seconds for a million people on eight threads that are not
+  disturbed). What would help most: a packed copy brings each ready planet with a region already
   begun, kept as a game of 1 January 1750.
 * With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
   had nobody left on 1 January 1750 on the 24th of December, before the plan of the first day was in.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
   September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
   looked into: `iso-run run --number 21 --days 1`.
-* A world gets no quicker beyond eight threads (15 seconds for a year of 120 by 160 km on 8, 16 on 47),
-  and takes up to four times as long on 47 when others are at work on the computer. The game still
-  takes all but one (`game/src/inside.rs`).
+* A world gets no quicker beyond sixteen threads, and the game gives it no more (`game/src/inside.rs`,
+  `MOST`). What holds them up is in SPEED.md: a few long chains in `building`, `towns` and `fields`, and
+  what one thread alone writes and sorts.
+* On the day in January 1750 on which the lanes to the villages are laid a whole region stands still for some
+  seconds: four thousand lanes are looked for at once. They could come a hundred a day, but then the carts
+  of the first months find other roads, so it is another history.
 * What happens hangs on what towns are called: `people`, `banks`, `trade` and `fields` draw their luck
   by a key made of a town's name (`key_of(&first.name)`). Another word in the list of names is another
   history. A key made of the place would not be.

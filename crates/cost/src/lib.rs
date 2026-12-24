@@ -54,6 +54,7 @@ mod run;
 mod sum;
 mod taking;
 mod town;
+mod trust;
 mod whole;
 mod worth;
 mod year;
@@ -62,10 +63,11 @@ pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
+pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, card_on_trust, in_trade, pays_late, stand, stood_since, takes_word, turns_to_coin, waits};
 
 use base::*;
 use board::{CostLine, CostParts, Look};
@@ -157,7 +159,7 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 /// one; and where nobody anywhere was ever hired for it, a labourer's hour here and what
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
-    with(look, town, |t| t.wage(trade))
+    page::of(look).sheet(look, town).wages[trade.index()]
 }
 
 /// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
@@ -654,6 +656,13 @@ impl Hope {
     /// The yearly return on so much laid out, as a share. Below nought where the outlay
     /// does not come back.
     pub fn earns_on(&self, outlay: f64) -> f64 { self.returns(outlay) }
+    /// The lesser of that and another rate. Closing in on a return takes some fifty sums, and whether
+    /// it is above a rate takes one: what is still to come would be worth more than the outlay
+    /// even to whoever asks that rate.
+    pub fn earns_or(&self, outlay: f64, rate: f64) -> f64 {
+        let hope = Hope { patience: rate * (1.0 + 1.0e-6), ..*self };
+        if rate > 0.0 && rate < 1.0e8 && self.a_year > 0.0 && self.scrap >= 0.0 && hope.worth() > outlay.max(1.0) * (1.0 + 1.0e-9) { rate } else { self.returns(outlay).min(rate) }
+    }
 }
 /// What a thing is worth to a lender: the least of what was paid, what it would cost to
 /// build again as worn as it is, and what it will earn.

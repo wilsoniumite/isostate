@@ -84,8 +84,19 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
             BookDone::Done
         }
         BookAct::WriteOff { deal, coin } => write_off(b, deal, coin, day),
+        BookAct::HandOn { deal, purse, much } => crate::trust::hand_on(b, deal, purse, much, day).map_or(BookDone::Refused, BookDone::Agreed),
+        BookAct::PayWith { debt, with, worth } => crate::trust::pay_with(b, debt, with, worth, day).map_or(BookDone::Refused, BookDone::Paid),
+        BookAct::GoesBack { deal } => {
+            if !deal_stands(b, deal) { return BookDone::Refused; }
+            crate::trust::send_back(b, deal, day);
+            BookDone::Done
+        }
+        BookAct::Anew { who } => {
+            b.trust.anew(who);
+            BookDone::Done
+        }
         BookAct::TakeOver { deal, by, purse } => if take_over(b, deal, by, purse) { BookDone::Done } else { BookDone::Refused },
-        BookAct::HandOn { deal, to, purse } => if hand_on(b, deal, to, purse) { BookDone::Done } else { BookDone::Refused },
+        BookAct::Bequeath { deal, to, purse } => if bequeath(b, deal, to, purse) { BookDone::Done } else { BookDone::Refused },
     }
 }
 
@@ -119,7 +130,7 @@ pub(crate) fn close(b: &mut Books, owner: Party, day: Day) -> bool {
     let Some(of) = b.index.of(owner).cloned() else { return true };
     let empty = of.purses.iter().all(|p| b.purses[*p].coin.is_none()) && of.stores.iter().all(|s| b.stores[*s].goods.is_empty());
     let has_claims = of.owed.iter().any(|d| match b.deals[*d].terms {
-        Terms::Loan { owed, .. } | Terms::Savings { owed } => owed.0 > 0,
+        Terms::Loan { owed, .. } | Terms::Savings { owed } | Terms::Trust { owed, .. } => owed.0 > 0,
         Terms::Owned { of: thing, parts } => parts > 0 && thing != owner,
         _ => false,
     });
@@ -127,8 +138,13 @@ pub(crate) fn close(b: &mut Books, owner: Party, day: Day) -> bool {
         return false;
     }
     for id in of.owes.into_iter().chain(of.owed) {
+        if let Terms::Trust { owed, .. } = b.deals[id].terms {
+            let (to, from) = (b.deals[id].to, b.deals[id].from);
+            b.trust.loses(to, from, owed, day);
+        }
         finish(b, id, day);
     }
+    b.trust.forget(owner);
     for id in of.purses {
         b.purses[id].closed = true;
     }
@@ -236,7 +252,7 @@ fn take_over(b: &mut Books, id: DealId, by: Party, purse: PurseId) -> bool {
     true
 }
 
-fn hand_on(b: &mut Books, id: DealId, to: Party, purse: PurseId) -> bool {
+fn bequeath(b: &mut Books, id: DealId, to: Party, purse: PurseId) -> bool {
     if !deal_stands(b, id) || !stands(b, purse) || b.purses[purse].owner != to { return false; }
     if !matches!(b.deals[id].terms, Terms::Loan { .. }) || b.deals[id].from == to { return false; }
     unlink(b, id);
@@ -255,7 +271,7 @@ pub(crate) fn savings_into(b: &Books, purse: PurseId) -> impl Iterator<Item = De
     let owner = b.purses[purse].owner;
     let list = if matches!(owner, Party::Bank(_)) { None } else { b.index.of(owner) };
     list.into_iter()
-        .flat_map(|of| of.owed.iter().copied())
+        .flat_map(|of| of.saves.iter().copied())
         .filter(move |id| matches!(b.deals[*id].terms, Terms::Savings { .. }) && b.deals[*id].to_purse == purse && !shut(b, *id))
 }
 
@@ -321,6 +337,16 @@ fn run(b: &mut Books, store: StoreId, takes: &[(GoodId, Amount)], gives: &[(Good
     if !store_stands(b, store) || takes.iter().chain(gives).any(|g| g.0.index() >= known) {
         return BookDone::Refused;
     }
+    let (goods, tally) = (&mut b.stores[store].goods, &mut b.tally.goods);
+    BookDone::Ran(run_in(goods, takes, gives, |good, went, came| {
+        tally[good].went += went;
+        tally[good].came += came;
+    }))
+}
+
+/// The run itself, in the store where it happens. Says which share of it could be done, and tells of
+/// each good how much went and how much came.
+pub(crate) fn run_in(goods: &mut Vec<(GoodId, Amount)>, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], mut moved: impl FnMut(GoodId, Amount, Amount)) -> f64 {
     // The scarcest thing decides, as a fraction of two whole numbers: so many there of so
     // many wanted. With it nothing can come out a grain above what is there.
     let (mut there, mut wanted) = (1i64, 1i64);
@@ -332,22 +358,22 @@ fn run(b: &mut Books, store: StoreId, takes: &[(GoodId, Amount)], gives: &[(Good
         if needs <= 0 {
             continue;
         }
-        let has = stock::has(&b.stores[store].goods, *good).0.min(needs);
+        let has = stock::has(goods, *good).0.min(needs);
         if (has as i128) * (wanted as i128) < (there as i128) * (needs as i128) {
             (there, wanted) = (has, needs);
         }
     }
     let part = |amount: Amount| Amount((amount.0.max(0) as i128 * there as i128 / wanted as i128) as i64);
     for (good, amount) in takes {
-        let taken = stock::take(&mut b.stores[store].goods, *good, part(*amount));
-        b.tally.goods[*good].went += taken;
+        let taken = stock::take(goods, *good, part(*amount));
+        moved(*good, taken, Amount::NONE);
     }
     for (good, amount) in gives {
         let given = part(*amount);
-        stock::put(&mut b.stores[store].goods, *good, given);
-        b.tally.goods[*good].came += given;
+        stock::put(goods, *good, given);
+        moved(*good, Amount::NONE, given);
     }
-    BookDone::Ran(there as f64 / wanted as f64)
+    there as f64 / wanted as f64
 }
 
 // ---------------------------------------------------------------- promises
@@ -355,7 +381,7 @@ fn run(b: &mut Books, store: StoreId, takes: &[(GoodId, Amount)], gives: &[(Good
 /// What is owed on a loan or on savings; nought for the rest.
 pub(crate) fn owed(deal: &Deal) -> i64 {
     match deal.terms {
-        Terms::Loan { owed, .. } | Terms::Savings { owed } => owed.0,
+        Terms::Loan { owed, .. } | Terms::Savings { owed } | Terms::Trust { owed, .. } => owed.0,
         _ => 0,
     }
 }
@@ -365,6 +391,10 @@ pub(crate) fn owe(b: &mut Books, id: DealId, by: i64) {
     let deal = &mut b.deals[id];
     match &mut deal.terms {
         Terms::Loan { owed, .. } => owed.0 = (owed.0 + by).max(0),
+        Terms::Trust { owed, .. } => {
+            owed.0 = (owed.0 + by).max(0);
+            deal.behind = deal.behind.min(*owed);
+        }
         Terms::Savings { owed } => {
             owed.0 = (owed.0 + by).max(0);
             // Whoever stands in line for all of it and then spends some of it at the market
@@ -412,8 +442,13 @@ pub(crate) fn wait_for_wages(deal: &mut Deal) -> bool {
 
 /// The book or the shares that would make this one a second of the same.
 pub(crate) fn same(b: &Books, deal: &Deal, but: Option<DealId>) -> Option<DealId> {
-    let list = b.index.of(deal.to)?;
-    list.owed.iter().copied().filter(|id| Some(*id) != but).find(|id| {
+    // Of nothing else can two be one, and whoever lets rooms has a thousand promises to look through.
+    let list = match deal.terms {
+        Terms::Savings { .. } => &b.index.of(deal.to)?.saves,
+        Terms::Owned { .. } => &b.index.of(deal.to)?.owed,
+        _ => return None,
+    };
+    list.iter().copied().filter(|id| Some(*id) != but).find(|id| {
         let d = &b.deals[*id];
         d.from == deal.from && d.to_purse == deal.to_purse && match (&d.terms, &deal.terms) {
             (Terms::Savings { .. }, Terms::Savings { .. }) => d.from_purse == deal.from_purse,
@@ -458,6 +493,17 @@ fn agree(b: &mut Books, mut deal: Deal, day: Day) -> BookDone {
             lent.0 = lent.0.max(0);
             owed.0 = owed.0.max(0);
         }
+        Terms::Trust { owed, .. } => {
+            owed.0 = owed.0.max(0);
+            deal.every = crate::trust::AGAIN;
+            let (owed, until) = (*owed, deal.until.unwrap_or(day + crate::trust::AGAIN));
+            deal.until = Some(until);
+            b.trust.gives(deal.to, deal.from, owed, day);
+            if let Some(id) = crate::trust::open_bill(b, &deal, day) {
+                owe(b, id, owed.0);
+                return BookDone::Agreed(id);
+            }
+        }
         _ => {}
     }
     let id = match same(b, &deal, None) {
@@ -467,23 +513,26 @@ fn agree(b: &mut Books, mut deal: Deal, day: Day) -> BookDone {
             }
             id
         }
-        None => {
-            let id = match b.index.free_place(day) {
-                Some(id) => {
-                    b.deals[id] = deal;
-                    id
-                }
-                None => b.deals.add(deal),
-            };
-            link(b, id);
-            enter(b, id);
-            id
-        }
+        None => write(b, deal, day),
     };
     if first > 0 {
         settle(b, id, Coin(first), day);
     }
     BookDone::Agreed(id)
+}
+
+/// Gives a promise a place in the books.
+pub(crate) fn write(b: &mut Books, deal: Deal, day: Day) -> DealId {
+    let id = match b.index.free_place(day) {
+        Some(id) => {
+            b.deals[id] = deal;
+            id
+        }
+        None => b.deals.add(deal),
+    };
+    link(b, id);
+    enter(b, id);
+    id
 }
 
 fn alter(b: &mut Books, id: DealId, mut terms: Terms, until: Option<Day>) -> BookDone {
@@ -506,9 +555,17 @@ fn alter(b: &mut Books, id: DealId, mut terms: Terms, until: Option<Day>) -> Boo
             }
         }
         (Terms::Savings { owed }, Terms::Savings { owed: new_owed }) => *new_owed = *owed,
+        // Given time: what he owes, for what and by whose word stays as it was.
+        (Terms::Trust { .. }, Terms::Trust { .. }) => {
+            deal.behind = Coin::NONE;
+            // How often he could not pay stays written there: nobody lets him have more before this is paid.
+            deal.until = until.or(deal.until);
+            enter(b, id);
+            return BookDone::Done;
+        }
         // A debt cannot be turned into a job, nor a job into a debt: what is owed would be
         // lost, or come from nowhere.
-        (Terms::Loan { .. } | Terms::Savings { .. }, _) | (_, Terms::Loan { .. } | Terms::Savings { .. }) => return BookDone::Refused,
+        (Terms::Loan { .. } | Terms::Savings { .. } | Terms::Trust { .. }, _) | (_, Terms::Loan { .. } | Terms::Savings { .. } | Terms::Trust { .. }) => return BookDone::Refused,
         // The job is over, and only its wages are still to come. Nobody goes back to work by a
         // change of the hours.
         (Terms::Job { hours_a_day, .. }, _) if hours_a_day.is_none() => return BookDone::Refused,
@@ -527,7 +584,7 @@ fn end(b: &mut Books, id: DealId, day: Day) -> BookDone {
     let deal = &b.deals[id];
     let (from, to) = (deal.from_purse, deal.to_purse);
     match deal.terms {
-        Terms::Loan { .. } => {
+        Terms::Loan { .. } | Terms::Trust { .. } => {
             // More than anybody owes: all of it, with the interest up to today.
             let done = settle(b, id, Coin(i64::MAX / 4), day);
             if self::owed(&b.deals[id]) == 0 {
@@ -624,6 +681,14 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
             if let Terms::Loan { lent, .. } = &mut b.deals[id].terms { *lent += paid; }
             paid
         }
+        // Before its day or after it: whoever brings what he owes is rid of so much of it.
+        Terms::Trust { owed, .. } => {
+            let paid = pay(b, from, to, coin.min(owed));
+            owe(b, id, -paid.0);
+            crate::trust::paid_before(b, id, paid, day);
+            if self::owed(&b.deals[id]) == 0 { finish(b, id, day); }
+            paid
+        }
         // Nobody gets in or out while the doors are shut.
         Terms::Savings { .. } if shut(b, id) => Coin::NONE,
         Terms::Savings { .. } if coin.0 >= 0 => {
@@ -661,6 +726,14 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
 fn write_off(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
     if !deal_stands(b, id) || coin.0 < 0 {
         return BookDone::Refused;
+    }
+    if let Terms::Trust { owed, .. } = b.deals[id].terms {
+        let (lost, to) = (coin.min(owed), b.deals[id].to);
+        owe(b, id, -lost.0);
+        let from = b.deals[id].from;
+        b.trust.loses(to, from, lost, day);
+        if lost == owed { finish(b, id, day); }
+        return BookDone::Paid(lost);
     }
     let is_loan = matches!(b.deals[id].terms, Terms::Loan { .. });
     if !is_loan && !matches!(b.deals[id].terms, Terms::Savings { .. }) {

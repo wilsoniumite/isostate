@@ -77,6 +77,20 @@ impl Bank {
                         self.earned += owed.to_f64() * rate.to_f64() * days / 365.0;
                     }
                 }
+                Terms::Trust { owed, .. } => {
+                    now.lent[0] += owed;
+                    now.loans[0] += 1;
+                    let asks = Price::from_f64(self.asks[0]);
+                    let note = self.loans.entry(id).or_default();
+                    // One that came back to it with another name on it, or with a bank that has gone.
+                    if note.key != deal.key { *note = Note { key: deal.key, agreed: asks, read: true, most: owed, looked: look.day, ..Note::default() }; }
+                    now.doubt[0] += owed - note.good(owed);
+                    if note.counts.is_none() {
+                        now.brings += owed.to_f64() * note.agreed.to_f64();
+                        // What was taken off when it was bought is earned day by day until it is paid.
+                        if deal.missed == 0 { self.earned += owed.to_f64() * note.agreed.to_f64() * days / 365.0; }
+                    }
+                }
                 // What it earns there is counted when it is paid.
                 Terms::Savings { owed } => now.to_banks += owed,
                 Terms::Owned { of: Party::Bank(child), .. } => stakes.push(child),
@@ -133,7 +147,7 @@ impl Bank {
         let mut lost = Vec::new();
         for (id, note) in &self.loans {
             let deal = look.books.deal(*id);
-            if let Terms::Loan { kind, owed, .. } = deal.terms
+            if let Some((kind, owed)) = crate::ledger::lent_as(deal)
                 && deal.key == note.key
                 && deal.to == who
                 && deal.ended.is_some()
@@ -236,7 +250,7 @@ impl Bank {
         use board::LivesOn::{Business, Office, Property};
         for lives in [Office, Business, Property] {
             let (mut people, mut weights) = (Vec::new(), Vec::new());
-            for (id, g) in look.board.groups.iter().filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0) {
+            for (id, g) in look.board.groups_alive().filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0) {
                 people.push(id);
                 weights.push((g.women + g.men) as f64);
             }
@@ -284,7 +298,7 @@ impl Bank {
     fn first_owners(&self, look: &Look, me: BankId, purse: PurseId, tray: &mut Tray) {
         use board::LivesOn::{Business, Property};
         let here = |lives: board::LivesOn| -> Vec<(GroupId, f64)> {
-            look.board.groups.iter()
+            look.board.groups_alive()
                 .filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0)
                 .map(|(id, g)| (id, 1.0 + g.coin.to_f64().max(0.0)))
                 .collect()

@@ -410,8 +410,7 @@ impl Hall {
     pub fn forget_lost(&mut self, look: &Look) {
         let Some((_, since)) = &self.rising else { return };
         if look.day - *since < 60 { return; }
-        let going = |p: &board::ProjectLine| p.for_whom == self.who && !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp);
-        if !look.board.projects.rows().iter().any(going) { self.rising = None; }
+        if !look.board.projects_alive().any(|(_, p)| p.for_whom == self.who) { self.rising = None; }
     }
 
     pub fn fade(&mut self) {
