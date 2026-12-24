@@ -94,6 +94,9 @@ What each mender said of their own work, before anything had been run. Check in 
   asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
+* **More markets on the first day** (24 December 2026). An hour's walk counts for 0.9 of an hour's pay now, as was read, and not
+  for 0.4. So a market saves more: the whole region of planet 7 begins with 18 towns and 4 posts where it had 16 and 2, and the
+  mean way to market is 24.0 km and not 26.8. Whoever takes up `few_markets` begins there.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
