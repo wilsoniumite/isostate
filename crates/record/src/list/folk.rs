@@ -66,6 +66,10 @@ pub(super) const LIST: &[Measure] = &[
     // How well a living here compares with elsewhere: what people move by.
     Measure::new("good_life", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.good_life))),
     Measure::new("hungry", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| (l.hungry > 0).then_some(l.hungry as f64))).nought(),
+    // Whose roof is over them: a house of their own, on a farm or in a street; one on a farm; none.
+    Measure::new("own_roof", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.own_roof as f64))),
+    Measure::new("on_farms", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.on_farms as f64))),
+    Measure::new("roofless", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| (l.roofless > 0).then_some(l.roofless as f64))).nought(),
     // Students who live in a town, and the children of a town who study elsewhere.
     Measure::new("students", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.students as f64))).nought(),
     Measure::new("away", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.away as f64))).nought(),

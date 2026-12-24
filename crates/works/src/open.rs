@@ -507,7 +507,7 @@ impl<'a> Guess<'a> {
             }
         }
         // Houses last a lifetime or two, and somebody makes their bricks.
-        if let Some((_, home)) = f.builds.iter().filter(|(_, b)| b.kind == BuildKind::Home && b.rooms > 0.0 && self.known(&b.knows)).min_by(|a, b| (self.plant[a.0] / a.1.rooms).total_cmp(&(self.plant[b.0] / b.1.rooms)).then(a.0.cmp(&b.0))) {
+        if let Some((_, home)) = f.builds.iter().filter(|(_, b)| b.kind == BuildKind::Home && b.rooms > 0.0 && !b.for_oneself && self.known(&b.knows)).min_by(|a, b| (self.plant[a.0] / a.1.rooms).total_cmp(&(self.plant[b.0] / b.1.rooms)).then(a.0.cmp(&b.0))) {
             for part in home.parts.iter().filter(|p| p.years > 0.0) {
                 let Some(way) = part.ways.iter().min_by(|a, b| self.weight_of(a).total_cmp(&self.weight_of(b))) else { continue };
                 for (g, a) in &way.goods { wanted[*g] += a / part.years / home.rooms; }

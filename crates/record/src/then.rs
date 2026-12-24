@@ -90,6 +90,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     living("students", &|l, v| l.students = v.round() as u32);
     living("away", &|l, v| l.away = v.round() as u32);
     living("schooled", &|l, v| l.schooled = v as f32);
+    living("own_roof", &|l, v| l.own_roof = v as f32);
+    living("on_farms", &|l, v| l.on_farms = v as f32);
+    living("roofless", &|l, v| l.roofless = v.round() as u32);
 
     // ------------------------------------------------------------ groups
     // How many of a group are children, or at work, is not written down: as many of a hundred as at
@@ -325,7 +328,29 @@ fn ways_of(record: &Record, later: &Sight, day: Day) -> Ways {
         l.people = if was > 0.0 { l.people.map(|n| (f64::from(n) * is / was) as f32) } else { [(is / 2.0) as f32; 2] };
     });
     link("toll", &|l, v| l.toll[0] = Price::from_f64(v));
+    // A road into which another has run since was one then. Its other pieces tell what passed on the whole.
+    let mut knows: Vec<bool> = vec![false; ways.links.len()];
+    of.each("traffic_forth", At::Region, |at, _| if let At::Link(x) = at && let Some(k) = knows.get_mut(x.index()) { *k = true; });
+    let pieces: Vec<(LinkId, LinkId)> = ways.links.iter().filter(|(id, l)| !knows[id.index()] && l.opened <= day).filter_map(|(id, _)| Some((id, whole(&ways, id, |l| knows[l.index()])?))).collect();
+    for (piece, of) in pieces {
+        let (tonnes, people, toll) = (ways.links[of].tonnes, ways.links[of].people, ways.links[of].toll);
+        let l = &mut ways.links[piece];
+        (l.tonnes, l.people, l.toll) = (tonnes, people, toll);
+    }
     ways
+}
+
+/// The link that a piece of a road was cut from. The first part kept its name (`ways`, `cut`), so one goes back
+/// from piece to piece to one that was known.
+fn whole(ways: &Ways, piece: LinkId, known: impl Fn(LinkId) -> bool) -> Option<LinkId> {
+    let mut at = piece;
+    for _ in 0..ways.links.len() {
+        if known(at) { return Some(at); }
+        let l = ways.links.get(at)?;
+        let begins = l.ends[0];
+        at = ways.nodes.get(begins)?.links.iter().copied().find(|b| *b != at && ways.links.get(*b).is_some_and(|b| b.ends[1] == begins && b.opened == l.opened && b.kind == l.kind && b.owner == l.owner))?;
+    }
+    None
 }
 
 /// What a region that was put together like this still tells as on the later day, or nearly so. A screen may show
@@ -371,7 +396,9 @@ pub(crate) fn unlike(record: &Record, sight: &Sight, day: Day) -> Vec<(&'static 
             // One that was laid afterwards lies there in vain: a map leaves it out by its day.
             if let At::Link(l) = at && sight.ways.links.get(l).is_some_and(|l| l.opened > day) { return; }
             all += 1;
-            let there = record.value(crate::Figure { measure, at }, day);
+            let told = |at: At| record.value(crate::Figure { measure, at }, day);
+            // Of a road that has been cut in two since the record has the whole.
+            let there = told(at).or_else(|| if let At::Link(l) = at { whole(&sight.ways, l, |l| told(At::Link(l)).is_some()).and_then(|l| told(At::Link(l))) } else { None });
             if there.is_none_or(|t| (t - v).abs() > near(v) + rest(m.key, at)) && !(there.is_none() && v == 0.0) { other += 1; }
         });
         if other > 0 { out.push((m.key, all, other)); }

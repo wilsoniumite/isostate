@@ -36,7 +36,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
         let tract = look.land.tract_at(f.at).or(f.tracts.first().copied()).unwrap_or(TractId(0));
         let village = me.villages.add(Village {
             key: key_of_village(look.land.tracts[tract].key, f.at),
-            name: f.name.clone(), at: f.at, tract, began: founded, gone: None, market: Some(id), raised: 1, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: true, ready: None,
+            name: f.name.clone(), at: f.at, tract, began: founded, gone: None, market: Some(id), raised: 1, streets: Vec::new(), people: 0, on_farms: 0, roofless: 0, saves: 0.0, keep: 0.0, on_the_ways: true, ready: None,
         });
         let mut town = Town::new(key, f.name.clone(), f.at, founded, f.why.clone(), f.what, village, crate::place::has_landing(look.land, f.at));
         town.tracts = f.tracts.clone();
@@ -57,7 +57,8 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
     // The villages first, since each needs a name that no other has.
     let now = look.day.year();
     let known = Known::here(look.facts, opening, if opening.beginning.is_later() { crate::ages::steps(now - VILLAGE_YEARS, now) } else { vec![now] }.into_iter().map(|y| y - sample::behind(y) as i32));
-    let old: Vec<Old> = opening.towns.iter().map(|f| Old { look, known: &known, new_land, f }).collect();
+    let old: Vec<Old> = opening.towns.iter().enumerate().map(|(n, f)| Old { look, known: &known, new_land, f, on_farms: crate::farmsteads::on_farms(opening, n) }).collect();
+    me.first_farms = opening.towns.iter().map(|f| if new_land { None } else { crate::farmsteads::kinds_of_old(look, &known, f) }).collect();
     let found: Vec<Vec<(Spot, f64)>> = old.par_iter().map(|o| o.villages()).collect();
     let mut names: BTreeSet<String> = opening.towns.iter().map(|t| t.name.clone()).collect();
     let mut villages: Vec<(TownId, VillageId, Spot, f64)> = Vec::new();
@@ -69,7 +70,10 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
             let name = name::name(look.land, at, &|n| names.contains(n), look.chance.who(key));
             names.insert(name.clone());
             let began = if new_land { look.day } else { me.towns[town].founded };
-            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }), at, people));
+            // Of all who belong to it those are in no lane.
+            let out = old[i].on_farms;
+            let on_farms = (people * out / (1.0 - out)).round() as u32;
+            villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, on_farms, roofless: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }), at, people));
         }
     }
     me.onto_the_ways(tray);
@@ -96,7 +100,9 @@ pub(crate) fn key_of_town(land: &Land, at: Spot) -> Key {
 /// So long ago the oldest cottages of a village that still stand were built.
 const VILLAGE_YEARS: i32 = 260;
 
-struct Old<'a> { look: &'a Look<'a>, known: &'a Known, new_land: bool, f: &'a FirstTown }
+struct Old<'a> { look: &'a Look<'a>, known: &'a Known, new_land: bool, f: &'a FirstTown,
+    /// The part of its country people who live on their farms and not in a village.
+    on_farms: f64 }
 
 impl Old<'_> {
     /// The lanes of a village, with cottages that have come one by one.
@@ -153,7 +159,7 @@ impl Old<'_> {
             if let Some(i) = near { shares[i] += bears(*t); }
         }
         let whole: f64 = shares.iter().sum::<f64>().max(1e-9);
-        at.into_iter().zip(shares).map(|(s, b)| (s, f.country_people as f64 * b / whole)).filter(|v| v.1 >= 1.0).collect()
+        at.into_iter().zip(shares).map(|(s, b)| (s, f.country_people as f64 * (1.0 - self.on_farms) * b / whole)).filter(|v| v.1 >= 1.0).collect()
     }
 }
 
@@ -161,8 +167,10 @@ impl Old<'_> {
 /// board says who that is. Where nobody does they belong to the families themselves, the
 /// better off holding more of them.
 pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tray) {
+    if !me.first_farms.is_empty() { crate::farmsteads::first_farms(me, look, today, tray); }
     if me.waiting.is_empty() { return; }
     let waiting = std::mem::take(&mut me.waiting);
+    let mut dwellers = crate::sale::Dwellers::default();
     for w in waiting {
         let owners: Vec<(Party, f64)> = {
             let of = |only: bool| -> Vec<(Party, f64)> {
@@ -186,7 +194,8 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
         let weights: Vec<f64> = owners.iter().map(|o| o.1).collect();
         let owner = |i: usize| luck.nth(i as i64).pick(&weights).map_or(Party::Council(w.town), |k| owners[k].0);
         for (i, f) in w.first.iter().enumerate() {
-            let houses = Houses { owner: owner(i), ..*f };
+            // Some have belonged to whoever lives in them for as long as anybody can say.
+            let houses = dwellers.has_his_own(look, today, w.town, f, luck.nth(i as i64)).unwrap_or(Houses { owner: owner(i), ..*f });
             tray.ground(houses.owner, NO_ANSWER, GroundAct::House { street: w.street, houses });
         }
         crate::ground::take(look, tray, &w.ground, owner(0), None);
@@ -211,7 +220,7 @@ pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
         for (_, _, street) in streets {
             for h in &look.land.streets[street].houses {
                 let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
-                let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64).round();
+                let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).round();
                 if rooms < 1.0 { continue; }
                 tray.ask(id, ware, market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
             }

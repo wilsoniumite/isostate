@@ -78,7 +78,7 @@ pub(crate) fn check(land: &Land) -> Vec<String> {
     }).collect());
 
     tell(land.beds.iter().filter(|(_, l)| l.left.iter().any(|t| t.0 < 0)).map(|(id, _)| format!("land: less than nothing is left in bed {}", id.0)).collect());
-    tell(land.streets.iter().flat_map(|(_, s)| s.houses.iter()).filter(|h| h.empty > h.count).map(|h| format!("land: {} of {} houses stand empty", h.empty, h.count)).collect());
+    tell(land.streets.iter().flat_map(|(_, s)| s.houses.iter()).chain(land.tracts.iter().flat_map(|(_, t)| t.homes.iter())).filter(|h| h.empty + h.own > h.count).map(|h| format!("land: of {} houses {} stand empty and in {} their owner lives", h.count, h.empty, h.own)).collect());
     out
 }
 

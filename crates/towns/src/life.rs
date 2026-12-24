@@ -131,6 +131,8 @@ impl Towns {
         put_in(&mut t.tracts, tract);
         t.area_m2 += m2;
         self.sells[tract] = Some(to);
+        // The farmhouses are those of whoever sells here from now on, like the fields round them.
+        if !land.tracts[tract].homes.is_empty() { tray.ground(Party::Farms(to), NO_ANSWER, GroundAct::OnFarm { tract, what: land::OnFarm::To(Party::Farms(to)) }); }
         // A village goes with the ground it lies on, and all of its lanes go with it.
         let lanes: Vec<StreetId> = self.villages.iter().filter(|(_, v)| v.tract == tract && v.stands()).flat_map(|(_, v)| v.streets.iter().copied()).collect();
         for s in lanes { self.move_street(s, to, tray); }
