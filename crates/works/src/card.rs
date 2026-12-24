@@ -193,7 +193,7 @@ fn origin(o: &crate::memory::Origin) -> Vec<Block> {
     if d.against_the_sums() {
         out.push(Block::Fact(Fact { term: Word::new("works.origin.against"), value: Value::Number(-d.plain, Unit::Pounds), parts: vec![(Word::new("works.outlay"), o.outlay)], measure: None }));
     }
-    if (d.hopes - 1.0).abs() > 0.005 { out.push(number("works.origin.hopes", d.hopes, Unit::Ratio)); }
+    if (d.hopes - 1.0).abs() > 0.005 { out.push(fact("works.origin.hopes", Value::Said(Said::new("works.times").with(Arg::Number(d.hopes, Unit::Ratio))))); }
     if let Some(good) = d.counts_on { out.push(fact("works.origin.counts_on", Value::Thing(Thing::Good(good)))); }
     if d.makes_itself > 0 { out.push(number("works.origin.itself", d.makes_itself as f64, Unit::Count)); }
     if let Some(day) = o.ruined { out.push(fact("works.origin.ruined", Value::Said(Said::new("works.on_day").with(Arg::Day(day))))); }
@@ -267,7 +267,7 @@ fn in_earnest(look: &Look, towns: &[(u32, TownId)], good: GoodId) -> Vec<Block> 
     let mut out = Vec::new();
     for (_, town) in towns {
         if out.len() > TOWNS_TOLD { break; }
-        let Some(gap) = crate::found::gaps(look, *town).into_iter().find(|g| g.makes == good) else { continue };
+        let Some(gap) = crate::found::gap_of(look, *town, good) else { continue };
         if out.is_empty() { out.push(Block::Heading(Word::new("works.earnest"))); }
         out.push(Block::Fact(Fact {
             term: Word::new("works.earnest.in"),
@@ -306,7 +306,7 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     kinds.dedup();
     for kind in kinds {
         let hopes = f.temper.hopes_of(look.givens, key_of(kind));
-        if (hopes - 1.0).abs() > 0.005 { out.push(number("works.firm.hopes", hopes, Unit::Ratio)); }
+        if (hopes - 1.0).abs() > 0.005 { out.push(fact("works.firm.hopes", Value::Said(Said::new("works.firm.hopes_of").with(Arg::Phrase(Word::from(format!("family.{kind}")))).with(Arg::Number(hopes, Unit::Ratio))))); }
     }
     // What its works that stand cold have taught it.
     let fears = f.fears(look);

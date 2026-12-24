@@ -398,28 +398,29 @@ pub struct Gap {
 }
 
 /// Every such gap that somebody in a town could see, by the page of costs. It costs nothing to look.
-pub fn gaps(look: &Look, town: TownId) -> Vec<Gap> {
-    if town.index() >= look.board.costs.rows() { return Vec::new(); }
+pub fn gaps(look: &Look, town: TownId) -> Vec<Gap> { look.facts.goods.ids().filter_map(|good| gap_of(look, town, good)).collect() }
+
+/// Is there such a gap in a town for one good?
+pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
+    if town.index() >= look.board.costs.rows() { return None; }
     let (facts, costs) = (look.facts, look.board.costs.row(town));
-    let gap = |good: GoodId| {
-        let c = &costs[good.index()];
-        let (earnest, recipe) = (c.earnest?.to_f64(), c.earnest_by?);
-        let w = good_line(look, town, good);
-        let today = c.cost?.to_f64();
-        // Where nobody sells it, what those would give who asked for it in vain.
-        let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
-        let (price, part) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(today)))))?;
-        if today <= price || earnest >= price { return None; }
-        plant_for(look, town, recipe).filter(|_| facts.recipes[recipe].main() == good)?;
-        let r = &facts.recipes[recipe];
-        let out = r.makes[0].1;
-        let heat = r.fuels.iter().filter_map(|f| Some((*f, r.heat_mj / facts.goods[*f].burns?.mj))).filter(|f| f.1 > 0.0);
-        let cheaper = |(g, much): (GoodId, f64)| Some((g, much / out, much / out * (cost::to_have(look, town, g)? - costs[g.index()].earnest?.to_f64())));
-        let made = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g && plant_for(look, town, *r).is_some());
-        let (wants, each, _) = r.takes.iter().copied().chain(heat).filter_map(cheaper).filter(|x| x.2 > 0.0 && made(x.0)).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0)))?;
-        Some(Gap { makes: good, recipe, wants, each, price, today, earnest, month: w.sold.to_f64() + lacking(look, &w, good) * part })
-    };
-    facts.goods.ids().filter_map(gap).filter(|g| g.month > 0.0).collect()
+    let c = &costs[good.index()];
+    let (earnest, recipe) = (c.earnest?.to_f64(), c.earnest_by?);
+    let w = good_line(look, town, good);
+    let today = c.cost?.to_f64();
+    // Where nobody sells it, what those would give who asked for it in vain.
+    let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
+    let (price, part) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(today)))))?;
+    if today <= price || earnest >= price { return None; }
+    plant_for(look, town, recipe).filter(|_| facts.recipes[recipe].main() == good)?;
+    let r = &facts.recipes[recipe];
+    let out = r.makes[0].1;
+    let heat = r.fuels.iter().filter_map(|f| Some((*f, r.heat_mj / facts.goods[*f].burns?.mj))).filter(|f| f.1 > 0.0);
+    let cheaper = |(g, much): (GoodId, f64)| Some((g, much / out, much / out * (cost::to_have(look, town, g)? - costs[g.index()].earnest?.to_f64())));
+    let made = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g && plant_for(look, town, *r).is_some());
+    let (wants, each, _) = r.takes.iter().copied().chain(heat).filter_map(cheaper).filter(|x| x.2 > 0.0 && made(x.0)).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0)))?;
+    let month = w.sold.to_f64() + lacking(look, &w, good) * part;
+    (month > 0.0).then_some(Gap { makes: good, recipe, wants, each, price, today, earnest, month })
 }
 
 /// What somebody comes to who does not take the prices of today as given: he picks one of the gaps of his town and thinks of both ends of it.
