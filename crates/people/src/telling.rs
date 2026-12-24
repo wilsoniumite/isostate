@@ -195,7 +195,7 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         Block::Shares { term: Word::new("people.card.hours_go"), parts: shares([("people.from.hire", hired / day), ("people.from.ground", ground / day), ("people.from.bench", bench / day), ("people.from.none", idle / day)]) },
         Block::Shares { term: Word::new("people.card.comes_in"), parts: shares([("people.from.hire", wages), ("people.from.ground", fields), ("people.from.bench", made), ("people.from.rents", rents)]) },
     ];
-    blocks.extend(homes(town));
+    blocks.extend(homes(ctx, town));
     blocks.extend(deaths(town));
     blocks.extend(comings(town));
     blocks.extend(alive(ctx, town, id));
@@ -343,7 +343,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
 
 /// Who lives with whom, how many children they have, and why not more or fewer than people had when a
 /// home was set up in the ordinary run of things.
-fn homes(town: &Town) -> Vec<Block> {
+fn homes(ctx: &Ctx, town: &Town) -> Vec<Block> {
     let h = &town.line.homes;
     if h.wed <= 0.0 { return Vec::new(); }
     let share = |term: &'static str, n: f32| number(term, n as f64, Unit::Share);
@@ -352,7 +352,7 @@ fn homes(town: &Town) -> Vec<Block> {
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_wed"), value: Value::Said(why_wed(h)), parts: Vec::new(), measure: None }));
     if h.widows > 0.005 { blocks.push(share("people.card.widows", h.widows)); }
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.born"), value: Value::Number(h.born as f64, Unit::Ratio), parts: vec![(Word::new("people.card.wish"), h.wish as f64)], measure: Some(Word::new("born_to")) }));
-    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_born"), value: Value::Said(why_born(h, town.times.planned)), parts: Vec::new(), measure: None }));
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_born"), value: Value::Said(why_born(ctx, h, town.times.planned)), parts: Vec::new(), measure: None }));
     blocks.push(share("people.card.child_costs", h.child_costs));
     if h.plans > 0.005 { blocks.push(share("people.card.plans", h.plans)); }
     blocks
@@ -365,22 +365,22 @@ fn why_wed(h: &board::HomesLine) -> Said {
     Said::new(key).with(Arg::Number(h.wed_at as f64, Unit::Years))
 }
 
-/// What of all that moves births has moved them most here, beside 4.6 children to a woman.
-fn why_born(h: &board::HomesLine, known: bool) -> Said {
+/// What of all that moves births has moved them most here, beside a country in which people marry as
+/// they did about 1700 and children come as they come.
+fn why_born(ctx: &Ctx, h: &board::HomesLine, known: bool) -> Said {
+    let usual = ctx.ages.lived[20..45].iter().map(|l| l[0]).sum::<f64>() / 25.0;
     // Each as the part of the births it takes away or adds.
     let put_off = h.put_off as f64;
-    let marries = 1.0 - (h.wed as f64 / USUAL_WED).clamp(0.0, 2.0);
-    let plans = h.plans as f64 * (1.0 - h.wish as f64 / 3.0).max(0.0);
+    let marries = 1.0 - (h.wed as f64 / usual).clamp(0.0, 2.0);
+    // What the couples who plan do without, of the children that would come and live.
+    let comes: f64 = ctx.ages.natural[25..].iter().sum::<f64>() * ctx.given(&LIVED_BEFORE);
+    let plans = h.plans as f64 * (1.0 - h.wish as f64 / comes).max(0.0);
     let causes = [(put_off, "people.born.hungry"), (-put_off, "people.born.come_back"), (marries, "people.born.few_wed"), (-marries, "people.born.many_wed"), (plans, "people.born.plan")];
     match causes.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)) {
         Some((much, key)) if much > 0.07 => Said::new(key).with(Arg::Number(much, Unit::Share)),
         _ => Said::new(if known { "people.born.as_they_come_known" } else { "people.born.as_they_come" }),
     }
 }
-
-/// Women from twenty to forty-five who live with a man where they marry at twenty-five and one in
-/// seven never does (`town::Ages::lived`).
-const USUAL_WED: f64 = 0.62;
 
 /// What people die of here, by cause, and how many of a thousand a year.
 fn deaths(town: &Town) -> Vec<Block> {

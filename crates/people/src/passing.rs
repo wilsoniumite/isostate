@@ -171,9 +171,6 @@ pub(crate) fn some_houses(ctx: &Ctx, g: &Group, part: f64, luck: Chance) -> Vec<
     houses
 }
 
-/// Of the women who come over the sea, those who have a man.
-const SETTLERS_WED: f64 = 0.9;
-
 /// Thirty years between parents and children, in the tens of years that groups are cut by.
 const GENERATION_DECADES: i16 = 30;
 
@@ -675,7 +672,7 @@ impl People {
             let women = luck.nth(i as i64).how_many(n as u64, 0.45) as u32;
             // Most of the men come alone. Of the women nine in ten come with theirs, or marry on
             // the quay.
-            let cell = Cell { born, n: [women, n as u32 - women], wed: (women as f64 * SETTLERS_WED).round() as u32, widows: 0 };
+            let cell = Cell { born, n: [women, n as u32 - women], wed: (women as f64 * look.given(&SETTLERS_WED)).round() as u32, widows: 0 };
             let ten = crate::group::decade(born);
             match by_decade.iter_mut().find(|d| d.0 == ten) {
                 Some(d) => d.1.push(cell),

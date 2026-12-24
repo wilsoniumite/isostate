@@ -377,6 +377,10 @@ base::givens! { pub GIVENS:
     FEVERS = 0.12, "a year", Chosen, "a guess: one in a generation in a market town, by itself";
     /// Fevers of hunger that begin in a year among a thousand people who starve, in a town or out in its country.
     HUNGER_BREEDS = 1.0, "a year", Chosen, "a guess: hardly a district of Ireland that starved was spared";
+    /// How much faster it goes from town to town where everybody starves, for people wander.
+    HUNGER_SPREADS = 10.0, "ratio", Chosen, "a guess";
+    /// The part of a town that starves at which such a fever does not burn out.
+    HUNGER_HOLDS = 0.5, "share", Chosen, "a guess: it ended in Ireland when the hunger did";
     /// How hard such a fever strikes somebody who is fed, beside a fever that strikes all alike.
     FED_FALL_ILL = 0.25, "share", Chosen, "a guess: doctors and priests died of it too, but few";
     /// How much harder it strikes somebody with nothing to eat than somebody who is fed.
@@ -478,6 +482,8 @@ base::givens! { pub GIVENS:
 
     /// The part of the settlers from beyond the sea who are grown.
     SETTLERS_GROWN = 0.75, "share", Chosen, "a guess: young couples with a child";
+    /// Of the women among them, those who have a man, or find one on the quay.
+    SETTLERS_WED = 0.9, "share", Chosen, "a guess: most of the men come alone";
     /// How well settlers know the work they come for.
     SETTLERS_KNOW = 0.7, "share", Chosen, "a guess";
 

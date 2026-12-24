@@ -33,7 +33,7 @@ pub(crate) struct Away {
     pub least: f32,
 }
 
-/// Hours a day that people of a group are at work in other towns, and in how many of them.
+/// Hours a day that people of a group are at work in other towns.
 pub(crate) fn at_work_away(ctx: &Ctx, g: &Group) -> f64 {
     g.jobs.iter().filter(|j| ctx.look.books.get_deal(j.deal).and_then(|d| ctx.look.books.get_purse(d.to_purse)).is_some_and(|p| p.home != g.kind.town)).map(|j| j.hours as f64).sum()
 }
@@ -89,7 +89,7 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
             if gain <= 0.0 { continue; }
             let worth = gain * short.min(most) / (walks + ctx.given(&HEARD_HOURS));
             if best.is_none_or(|b| worth > b.1) {
-                best = Some((Away { town: id, trade: t, hours: most.min(hours as f64) as f32, least: (here / (1.0 - gives_up)).max(pays * 0.5) as f32 }, worth));
+                best = Some((Away { town: id, trade: t, hours: most.min(hours as f64) as f32, least: (here / (1.0 - gives_up)).max(pays * (1.0 - ctx.given(&GIVES_WAY))) as f32 }, worth));
             }
         }
     }

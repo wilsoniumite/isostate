@@ -101,13 +101,13 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
         if f.now > 0.0 {
             if !f.told { out.tray.tell(news(ctx, town, s, f.now, people, came)); }
             f.told = true;
-            travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * 10.0 * town.face.hungry), out);
+            travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * ctx.given(&HUNGER_SPREADS) * town.face.hungry), out);
             // It finds fewer every week who have not had it.
             f.immune = (f.immune + 0.12 * f.now * about.max(0.2) * (1.0 - f.held)).min(1.0);
             // While people starve there are always more whom it finds: a fever of hunger ends with
             // the hunger.
             let burns_out = 1.0 - (1.0 - f.open()) * 0.6;
-            f.now *= if s.by_hunger > 0.0 { maths::lerp(burns_out * (1.0 - 0.1 * s.by_hunger), 1.0, (s.by_hunger * town.face.hungry * 2.0).min(0.9)) } else { burns_out };
+            f.now *= maths::lerp(burns_out, 1.0, s.by_hunger * (town.face.hungry / ctx.given(&HUNGER_HOLDS)).min(1.0));
             if f.now < 0.03 { (f.now, f.told) = (0.0, false); }
         }
         town.fevers[n] = f;
