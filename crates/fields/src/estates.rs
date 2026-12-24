@@ -6,7 +6,7 @@
 //!   and no bank lends. They sell a field to somebody who has coin, and farm it on as his tenants.
 //! * **A family that is behind with what it owes**, and has a field of its own to sell. If it is one
 //!   of its neighbours who buys, he works it from then on. If it is somebody from the town the
-//!   family stays, as his tenant. (A family that goes hungry sells at any price, `held::sales`.)
+//!   family stays, as his tenant. (A family that goes hungry does not wait for a buyer: `held::sales`.)
 //! * **A landlord who lives beyond his rents.** When his purse is empty a part of the estate goes.
 //! * **A lender who has taken land for a debt.** A bank is no farmer. It has the rent until somebody
 //!   buys.

@@ -112,7 +112,9 @@ fn spare(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> [f64; 2] {
     for i in list.iter().map(|i| *i as usize) {
         let g = &rows.ground[i];
         if farmed(g) <= 0.05 { continue; }
-        let crowd = if tf.common_open { COMMON_CROWD } else { 1.0 };
+        // On the waste stand half as many again as one owner would keep there, about; the other rights
+        // on a common are counted.
+        let crowd = if tf.common_open { 1.0 + look.given(&WASTE) * 0.5 } else { 1.0 };
         let wants = wants(look, &lay.place[i], tf, grazing(g, rows.lives[i].turf, crowd));
         let plan = sown(&rows.farms[i]);
         let hay = Some(rows.slots[i][HAY].crop).filter(|c| *c != NONE);
@@ -121,8 +123,6 @@ fn spare(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> [f64; 2] {
     }
     out
 }
-/// How many times as many beasts stand on an open common as one owner would keep there, about.
-const COMMON_CROWD: f64 = 1.5;
 
 /// Once a week. `need` is what the herds would want from the barn until the next hay if they
 /// found nothing outside, and `has` what lies in it and in the ricks, both in dry tonnes. `ends` says
