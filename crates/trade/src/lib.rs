@@ -162,10 +162,11 @@ impl Trade {
     pub(crate) fn settle(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
         for e in events {
             match e {
-                Event::Sent { from, to, by, good, tonnes } => {
-                    let Some(at) = self.common.hauler(by).map(|h| h.at as usize) else { continue };
-                    if let Some(leg) = self.common.goes(look, from, to, good) {
-                        self.carriers[at].take_on(look, leg, good, tonnes);
+                Event::Sent { from, to, way, good, tonnes } => {
+                    let Some(at) = self.common.hauler(way.by).map(|h| h.at as usize) else { continue };
+                    if let Some((leg, turned)) = self.common.as_reckoned(look, from, to, way.by, good) {
+                        let there = if way.by == from { to } else { from };
+                        self.carriers[at].take_on(look, leg, turned, there, good, tonnes, way.place, way.home);
                     }
                 }
                 Event::Road { town, good, by } => {
@@ -216,9 +217,11 @@ impl Trade {
         for h in self.common.haulers.rows_mut() {
             *h = None;
         }
-        self.common.waits.grow_to(self.common.haulers.len(), Vec::new());
+        self.common.inns.grow_to(self.common.haulers.len(), Vec::new());
+        self.common.homeward.grow_to(self.common.haulers.len(), Vec::new());
         for (at, c) in self.carriers.iter().enumerate() {
-            if let (true, Some(row)) = (c.stands(), self.common.waits.get_mut(c.town)) { *row = c.work.iter().map(|w| [w.wait_days, w.room_h, w.dear]).collect(); }
+            if let (true, Some(row)) = (c.stands(), self.common.inns.get_mut(c.town)) { *row = c.work.iter().map(|w| legs::Inn { dear: w.dear, ..w.inn }).collect(); }
+            if let (true, Some(row)) = (c.stands(), self.common.homeward.get_mut(c.town)) { *row = c.homeward(look); }
             if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
                 *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, drove_days: c.drove_days });
             }

@@ -609,9 +609,10 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             tf.pens[o] -= takes;
             tf.pens[h] += takes;
         }
-        // New flocks are made up from what others part with, and bought where that is not
-        // enough.
-        let lacks = d.short[h] - tf.pens[h];
+        // Of those who have grass for more some sell their young all the same, for nobody gives as much for one to breed from as the
+        // market does. The others make up new flocks from what their neighbours part with, and buy where that is not enough.
+        let short = d.short[h] * (1.0 - tf.breed[h].sells);
+        let lacks = short - tf.pens[h];
         if lacks > 0.0 {
             // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
             // the grass the next morning, to be a mare, while the team was sent for again at any price.
@@ -620,10 +621,8 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             eaten.add(good, takes);
             tf.pens[h] += takes;
         }
-        // Some of them are sold though others have grass for them: whoever would breed from one gives less than the market.
-        let stay = 1.0 - tf.breed[h].sells;
-        tf.restock[h] = if d.short[h] > 0.0 { (tf.pens[h] * stay / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
-        let sold = (tf.pens[h] - d.short[h] * stay).max(0.0) * 0.2;
+        tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(short) / d.short[h] * 0.1 } else { 0.0 };
+        let sold = (tf.pens[h] - short).max(0.0) * 0.2;
         tf.pens[h] -= sold;
         let sold = sold * tf.meat[h];
         if tf.kill[h] {

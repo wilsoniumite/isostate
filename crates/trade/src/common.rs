@@ -2,7 +2,7 @@
 //! things come in, what is on the road already and how many deal in it.
 
 use crate::given::*;
-use crate::legs::Leg;
+use crate::legs::{Homeward, Inn, Leg};
 use crate::seasons::Seasons;
 use base::*;
 use board::{LivesOn, Look, WareLine};
@@ -82,9 +82,9 @@ pub(crate) struct Common {
     pub thaws: Option<Day>,
     /// Towns whose boats lie in the ice.
     pub iced: BTreeSet<TownId>,
-    /// Days that a load waits in a town, by the kind of way on which it goes, and hands' hours of loads that the
-    /// carriers would still take on for it, and how many times its cost they ask there.
-    pub waits: Table<TownId, Vec<[f32; 3]>>,
+    /// What the carriers of a town say at the inn, by kind of way; and what they ask in other towns for a place on a cart that goes home.
+    pub inns: Table<TownId, Vec<Inn>>,
+    pub homeward: Table<TownId, Vec<Homeward>>,
     pub haulers: Table<TownId, Option<Hauler>>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,

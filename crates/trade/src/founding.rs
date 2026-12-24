@@ -395,7 +395,8 @@ impl Trade {
         c.jobs.clear();
         c.waits_h = 0.0;
         c.drove_h = 0.0;
-        for w in &mut c.work { w.waits_h = 0.0; }
+        for w in &mut c.work { w.forget(); }
+        c.homes.clear();
     }
 
     /// Somebody could not pay. The bank has let go of what the house could not bear and names

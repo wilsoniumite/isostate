@@ -118,10 +118,18 @@ base::givens! { pub GIVENS:
     DROVERS = 0.5, "share", Chosen, "a guess: beasts that wait eat, and sacks do not";
     /// From this part on a shelf is as good as sold out, and a yard as good as whole.
     AS_GOOD_AS_ALL = 0.9, "share", Chosen, "a guess";
+    /// A load smaller than this is none: whoever has no more room than that has none.
+    HANDFUL_T = 0.05, "tonnes", Chosen, "a sack";
     /// Of what a carrier can still take on within those days, how much he promises to one who comes.
     ONE_SENDER = 0.25, "share", Chosen, "a guess: a few merchants come to him on one day";
-    /// What a carrier asks more for each week that loads have to wait.
+    /// What somebody gives more who gets his goods a week earlier, whatever they are; and what villagers are asked beside
+    /// the usual while loads have to wait.
     RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
+    /// How much of the way home a cart has room for beside each tonne that it brought out. A load out, and home half empty, is what every
+    /// carrier of facts/ways.toml counts on; so the other half of the cart is what he can let go for less.
+    GOES_HOME_EMPTY = 0.5, "share", WorkedOut, "the head of facts/ways.toml: a full load out and half a load home is three quarters of a load on the mean";
+    /// What a loaded cart takes more than an empty one on the same way: feed, and a slower pace. For less than that no carter takes a load home.
+    LADEN = 0.2, "share", Unchecked, "from memory: a horse before an empty cart eats and walks nearly as much";
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.
     FIRST_JOURNEYS = 0.05, "km", Chosen, "a guess: one short coach journey in some years";
 

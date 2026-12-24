@@ -193,7 +193,7 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let ware = look.facts.ware(Ware::Good(good));
     let (h, t) = (line(look, from, ware), line(look, to, ware));
     let leg = common.goes(look, from, to, good)?;
-    let way = common.way(look, from, to, good)?;
+    let way = common.way(look, from, to, good, there)?;
     let g = &look.facts.goods[good];
     let cartload = |l: &WareLine| l.sold.to_f64() * g.weight_t >= 0.5 || l.sold.to_f64() * there >= 5.0;
     let kind = match (h.going, t.going) {
@@ -265,7 +265,7 @@ impl House {
         };
         let (Some(f), Some(t)) = (from, to) else { return Says::NoDesk };
         if self.desks[f].open().is_none() || self.desks[t].open().is_none() { return Says::NoDesk }
-        let Some(way) = common.way(look, b.from, b.to, b.good) else { return Says::NoWay };
+        let Some(way) = common.way(look, b.from, b.to, b.good, b.there) else { return Says::NoWay };
         if way.waits > look.given(&CLEARS_DAYS) { return Says::WaitsForCarter; }
         let Some(p) = self.pull(sells, b.from, look, common) else { return Says::NoWay };
         // A shelf that is full there says more than what he means to do: he has it, and asks what the others ask.
@@ -279,7 +279,9 @@ impl House {
             // would close the gap in a week: a house may well mean to send more than anybody there would buy.
             let as_good_as_all = goes.min(b.taken) * look.given(&AS_GOOD_AS_ALL);
             let coin = self.desks[f].open().map_or(0.0, |(purse, _)| look.books.coin(purse).to_f64());
-            return if way.room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };
+            // What the first has no room for the others may take.
+            let room: f64 = common.ways(look, b.from, b.to, b.good, b.there).iter().filter(|w| w.waits <= look.given(&CLEARS_DAYS) && w.pounds - way.pounds < p.top).map(|w| w.room).sum();
+            return if room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };
         }
         if p.top <= costs { return Says::WontLast; }
         if !here.offered.is_some() { return Says::NoneOffered; }

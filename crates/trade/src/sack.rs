@@ -40,7 +40,6 @@ pub(crate) struct Pull {
     pub lacks: f64,
     /// How much is fetched there at one time.
     pub lot: f64,
-    pub weeks: f64,
 }
 
 /// Something a desk would buy today, before anybody has looked into the purse.
@@ -108,7 +107,7 @@ impl House {
     pub fn pull(&self, i: usize, from: TownId, look: &Look, common: &Common) -> Option<Pull> {
         let s = &self.shelves[i];
         let town = self.desks[s.desk as usize].town;
-        let way = common.way(look, from, town, s.good)?;
+        let way = common.way(look, from, town, s.good, s.worth as f64)?;
         let worth = s.worth as f64;
         let keeps = keeping(look, common, &self.habit, town, s.good, worth);
         // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
@@ -117,7 +116,7 @@ impl House {
         let weeks = way.weeks + 0.5 * shelf / (s.sells as f64).max(shelf / WEEKS_IN_YEAR).max(1.0e-9);
         let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, s.good);
         let lacks = s.want as f64 - self.lies(look, i) - s.road;
-        Some(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
+        Some(Pull { desk: s.desk, top, lacks, lot: s.lot as f64 })
     }
 
     /// From which other desk of this house a good comes here cheapest: that town, and what a measure costs
@@ -133,7 +132,7 @@ impl House {
             .filter_map(|i| {
                 let s = &self.shelves[i];
                 let from = self.desks[s.desk as usize].town;
-                Some((from, s.worth as f64 + common.way(look, from, to, s.good)?.pounds))
+                Some((from, s.worth as f64 + common.way(look, from, to, s.good, here.worth as f64)?.pounds))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
     }
@@ -317,7 +316,7 @@ impl House {
         if lacks > 0.5 * s.lot as f64 && lacks > 0.0 {
             let top = fetches / (1.0 + margin) / (1.0 + keeps * 0.5 * wanted) - counter(look, common, town, s.good);
             if top > 0.0 {
-                lists.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: 0.0 });
+                lists.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64 });
             }
         } else {
             // There is some to spare already, and it goes first.

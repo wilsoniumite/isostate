@@ -600,7 +600,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
 fn stock_up(look: &Look, lay: &Lay, tf: &mut TownFarm) {
     let Some(store) = tf.store else { return };
     for (h, herd) in lay.herds.iter().enumerate() {
-        let lacks = tf.short[h] - tf.pens[h];
+        let lacks = tf.short[h] * (1.0 - tf.breed[h].sells) - tf.pens[h];
         if lacks < 1.0 { continue; }
         let price = tf.price(herd.good);
         // No more than one is worth to breed from, by the same sum by which the neighbours sell or keep theirs.
@@ -624,17 +624,9 @@ fn keep_teams(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, yards: Lo
         let now = has(good);
         there = there.min(now / stands);
         tf.hold[k] += stands.min(now);
-        // What a beast saves in hands' hours before it is worn out: for that they would part
+        // What a beast saves before it is worn out, beside the hands or the other team that would do the work: for that they would part
         // with it, and they give no more for one.
-        let saves = (0..JOBS)
-            .flat_map(|job| tf.using(job))
-            .filter_map(|(tool, _)| {
-                let h = lay.helpers.get(tool.helper as usize)?;
-                let n = h.burns.iter().find(|b| b.0 == good)?.1;
-                let feed: f32 = h.burns.iter().filter(|b| b.0 != good).filter_map(|(g, n)| lay.good(*g).map(|k| tf.prices[k as usize] * n)).sum();
-                Some((((tool.does - h.mind) * tf.wage - feed) / n.max(1e-9)).max(0.0))
-            })
-            .fold(0.0, f32::max);
+        let saves = (0..JOBS).map(|job| crate::tools::beast_saves(look, lay, town, tf, job, good)).fold(0.0, f64::max) as f32;
         tf.held_at[k] = tf.held_at[k].max(saves);
         let price = lay.good(good).map(|k| tf.price(k)).filter(|p| *p > 0.0).or_else(|| cost::to_have(look, town, good)).unwrap_or(0.0);
         // Where a beast brings more than it saves here, whoever has one sells it and nobody sends for another.

@@ -123,7 +123,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 let town = h.desks[s.desk as usize].town;
                 out.push((format!("{shelf}.keeping"), crate::sack::keeping(look, &trade.common, &h.habit, town, s.good, s.worth as f64)));
                 if s.desk != 0 {
-                    if let Some(way) = trade.common.way(look, town, h.home(), s.good) { out.push((format!("{shelf}.way_home"), way.pounds)); }
+                    if let Some(way) = trade.common.way(look, town, h.home(), s.good, s.worth as f64) { out.push((format!("{shelf}.way_home"), way.pounds)); }
                 }
                 for (n, p) in h.pulls(i, look, &trade.common).iter().take(3).enumerate() {
                     out.push((format!("{shelf}.to{n}.{}.top", name(p.desk)), p.top));

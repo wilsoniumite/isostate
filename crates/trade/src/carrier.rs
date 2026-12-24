@@ -14,7 +14,7 @@ use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
 use crate::fares::{first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Out, RUN};
-use crate::legs::{Leg, person_toll, rides};
+use crate::legs::{Homeward, Inn, Leg, PLACES, person_toll, rides};
 use crate::manger::Manger;
 use crate::purses::{Partners, pay_owners, seek_owners};
 use base::*;
@@ -46,6 +46,8 @@ pub(crate) struct Carrier {
     pub week: Vec<Work>,
     /// Hours a day behind cattle, gliding, and today's.
     pub walks: [f32; 2],
+    /// Between here and each town to which its carts go: what they took out and what they brought home.
+    pub homes: Vec<Home>,
     pub jobs: Vec<Job>,
     /// Hours of work that wait, and how many days that is.
     pub waits_h: f32,
@@ -102,11 +104,30 @@ pub(crate) struct Work {
     pub could_h: f32,
     /// How many times its cost he asks there, at least once. More loads than carts, and those go to whom it is worth most.
     pub dear: f32,
-    /// Hands' hours of loads that he would still promise today to take within [`CLEARS_DAYS`].
-    pub room_h: f32,
+    /// The same hours by the place that was paid for on the cart ([`PLACES`]), what is handed in for each in a day, gliding over a month, and today's.
+    pub queue: [f32; PLACES.len()],
+    pub comes: [f32; PLACES.len()],
+    pub new: [f32; PLACES.len()],
+    /// What he tells whoever comes to him today: how long his load would wait at each place, and hands' hours of loads that he would
+    /// still promise to take within [`CLEARS_DAYS`].
+    pub inn: Inn,
     /// Tonne-kilometres and kilometres of people a day for which it keeps vehicles. Boats that lie in the
     /// ice are kept for the spring, though nothing is carried in them.
     pub yard: [f32; 2],
+}
+
+/// Carts that go to one town and come home again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Home {
+    pub town: u32,
+    /// Tonnes a day, gliding over a month, taken there and brought home beside the half load that everybody reckons with; and today's.
+    pub out: f32,
+    pub back: f32,
+    pub today: [f32; 2],
+    /// Tonnes that are promised for the way home and wait for a cart to go that way.
+    pub booked: f32,
+    /// What part of the fare for the way he asks of them.
+    pub part: f32,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -150,6 +171,7 @@ impl Carrier {
             today: vec![Work::default(); kinds],
             week: vec![Work::default(); kinds],
             walks: [0.0; 2],
+            homes: Vec::new(),
             jobs: Vec::new(),
             waits_h: 0.0,
             wait_days: 0.0,
@@ -182,8 +204,10 @@ impl Carrier {
         ((hired * fed + look.given(&FAMILY_HOURS)) * look.given(&UNDER_WAY)).max(1.0)
     }
 
-    /// Loads handed over in the town today.
-    pub fn take_on(&mut self, look: &Look, leg: &Leg, good: GoodId, tonnes: f64) {
+    /// Loads handed over today, here or in the other town: `turned` for one that comes from there. `home` is one for a cart that comes back half empty
+    /// anyhow: beside the lifting it takes only what a laden cart takes more than an empty one, and it leaves with the next.
+    #[allow(clippy::too_many_arguments)]
+    pub fn take_on(&mut self, look: &Look, leg: &Leg, turned: bool, there: TownId, good: GoodId, tonnes: f64, place: u8, home: bool) {
         let g = &look.facts.goods[good];
         if g.travels == Travels::OnFoot {
             let beasts = tonnes / g.weight_t.max(1e-6);
@@ -192,20 +216,59 @@ impl Carrier {
             self.drove_h += hours as f32;
             return;
         }
-        for (kind, km, loads) in &leg.on {
+        let (on, all_hours) = if turned { (&leg.home.on, leg.home.hours) } else { (&leg.on, leg.hours) };
+        let more = if home { look.given(&LADEN) } else { 1.0 };
+        for (kind, km, loads) in on {
             if let Some(w) = self.today.get_mut(kind.index()) {
-                w.km += (tonnes * *km as f64) as f32;
+                w.km += (tonnes * *km as f64 * more) as f32;
                 w.loads += (tonnes * *loads as f64) as f32;
             }
         }
         // The hours of the whole way fall on its kinds of way by what a tonne costs there.
-        let part = |on: &(WayKindId, f32, f32)| self.fares.get(on.0.index()).map_or(0.0, |f| on.1 as f64 * f.hours_km as f64 + on.2 as f64 * f.hours_load as f64);
-        let parts: Vec<f64> = leg.on.iter().map(part).collect();
-        let whole = parts.iter().sum::<f64>();
-        for ((kind, ..), part) in leg.on.iter().zip(parts) {
-            let hours = tonnes * leg.hours as f64 * if whole > 0.0 { part / whole } else { 1.0 / leg.on.len() as f64 };
-            if let Some(w) = self.work.get_mut(kind.index()) { w.waits_h += hours as f32; }
+        let part = |on: &(WayKindId, f32, f32), more: f64| self.fares.get(on.0.index()).map_or(0.0, |f| more * on.1 as f64 * f.hours_km as f64 + on.2 as f64 * f.hours_load as f64);
+        let parts: Vec<f64> = on.iter().map(|on| part(on, more)).collect();
+        let whole = on.iter().map(|on| part(on, 1.0)).sum::<f64>();
+        let place = if home { PLACES.len() - 1 } else { (place as usize).min(PLACES.len() - 1) };
+        for ((kind, ..), part) in on.iter().zip(parts) {
+            let hours = tonnes * all_hours as f64 * if whole > 0.0 { part / whole } else { 1.0 / on.len() as f64 };
+            if let Some(w) = self.work.get_mut(kind.index()) { w.hand_in(place, hours as f32); }
         }
+        let at = self.homes.iter().position(|h| h.town == there.0).unwrap_or_else(|| { self.homes.push(Home { town: there.0, part: 1.0, ..Home::default() }); self.homes.len() - 1 });
+        let h = &mut self.homes[at];
+        if home {
+            h.today[1] += tonnes as f32;
+            h.booked += tonnes as f32;
+        } else if !turned {
+            h.today[0] += tonnes as f32;
+        }
+    }
+
+    /// Once a day: how many of its carts come home with room on them. And once a week what is asked for that: less from week to
+    /// week while they come home half empty, down to what a load costs the horse, and more again when they are full.
+    fn go_home(&mut self, look: &Look, weekly: bool) {
+        let (half, least, step) = (look.given(&GOES_HOME_EMPTY), look.given(&LADEN), 1.0 + self.habit.step.max(0.0));
+        for h in &mut self.homes {
+            let [out, back] = std::mem::take(&mut h.today);
+            h.out += (out - h.out) / 30.0;
+            h.back += (back - h.back) / 30.0;
+            let room = h.out as f64 * half;
+            h.booked = (h.booked as f64 - room).max(0.0) as f32;
+            if weekly {
+                // More promised than goes within a week: full. Else by the room that is left.
+                let full = if h.booked as f64 > 7.0 * room { 1.0 } else if room > 0.0 { (2.0 * h.back as f64 / room - 1.0).clamp(-1.0, 1.0) } else { 1.0 };
+                h.part = (h.part as f64 * maths::pow(step, full)).clamp(least, 1.0) as f32;
+            }
+        }
+        self.homes.retain(|h| h.out > 1e-4 || h.back > 1e-4 || h.booked > 1e-4);
+    }
+
+    /// The same for the board of the inn in the other towns.
+    pub fn homeward(&self, look: &Look) -> Vec<Homeward> {
+        let (half, clears) = (look.given(&GOES_HOME_EMPTY), look.given(&CLEARS_DAYS));
+        self.homes.iter().filter(|h| h.out > 1e-3).map(|h| {
+            let room = h.out as f64 * half;
+            Homeward { from: h.town, part: h.part, room_t: (room * clears - h.booked as f64).max(0.0) as f32, wait_days: (h.booked as f64 / room) as f32 }
+        }).collect()
     }
 
     /// The track that carts have worn, and what it costs this carrier to go there.
@@ -234,7 +297,7 @@ impl Carrier {
         let km = tonnes * look.board.towns.get(self.town).map_or(0.0, |t| t.way_km as f64);
         self.today[kind].km += km as f32;
         self.today[kind].loads += (2.0 * tonnes) as f32;
-        self.work[kind].waits_h += (km * f.hours_km as f64 + 2.0 * tonnes * f.hours_load as f64) as f32;
+        self.work[kind].hand_in(0, (km * f.hours_km as f64 + 2.0 * tonnes * f.hours_load as f64) as f32);
         self.rounds[1] += tonnes as f32;
     }
 
@@ -256,20 +319,38 @@ impl Carrier {
         let whole = carts;
         let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64) * rest).collect();
         let clears = look.given(&CLEARS_DAYS);
+        // Whoever has paid for a better place goes first, today and on every day until the others are gone. So a load at the end of the line waits
+        // for all that stand before it, and for those that will still come and go past it. Hours that wait at each place or before it, on all ways.
+        let before: [f64; PLACES.len()] = std::array::from_fn(|n| self.work.iter().map(|w| w.queue[n..].iter().map(|q| *q as f64).sum::<f64>()).sum());
+        let passes: [f64; PLACES.len()] = std::array::from_fn(|n| self.work.iter().map(|w| w.comes[n + 1..].iter().map(|c| *c as f64).sum::<f64>()).sum());
         for (w, able) in self.work.iter_mut().zip(able) {
+            for (c, new) in w.comes.iter_mut().zip(std::mem::take(&mut w.new)) { *c += (new - *c) / 30.0; }
             // With no boat of his own a carrier hands the load to a boat of the next town.
             let could = if w.sound > 0.0 && w.could_h > 0.0 { w.could_h as f64 } else { f64::INFINITY };
             // Hands go where the loads are. So he can promise what all of them do in those days less all that waits, and
             // no more than the boats or carts for this way take less what waits for them; and as much where hardly
             // anything waits as where nothing does. By the few hands that a last sack on the quay
             // has today a port would never again take a load for its ships.
-            w.room_h = (able * clears - whole).min(could * clears - w.waits_h as f64).max(0.0) as f32;
+            for n in 0..PLACES.len() {
+                let here: f64 = w.queue[n..].iter().map(|q| *q as f64).sum();
+                let ahead: f64 = w.comes[n + 1..].iter().map(|c| *c as f64).sum();
+                let left = |does: f64, passes: f64| (does - passes).max(0.05 * does);
+                w.inn.room_h[n] = (able * clears - before[n]).min(could * clears - here).max(0.0) as f32;
+                w.inn.wait_days[n] = if here > 0.0 { ((before[n] / left(able, passes[n])).max(here / left(could, ahead)) - 1.0).max(0.0) as f32 } else { 0.0 };
+            }
             if w.waits_h <= 0.0 {
                 w.wait_days = 0.0;
                 continue;
             }
             let days = (whole / able).max(w.waits_h as f64 / could);
-            w.waits_h = (w.waits_h as f64 * (1.0 - (1.0 / days.max(1e-9)).min(1.0))) as f32;
+            // The day's work, from the best place down.
+            let mut goes = w.waits_h as f64 * (1.0 / days.max(1e-9)).min(1.0);
+            for q in w.queue.iter_mut().rev() {
+                let now = goes.min(*q as f64);
+                *q = (*q as f64 - now) as f32;
+                goes -= now;
+            }
+            w.waits_h = w.queue.iter().sum();
             w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
         }
         self.waits_h = (self.work.iter().map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64) as f32;
@@ -288,6 +369,8 @@ impl Carrier {
         }
         self.walks[0] += (self.walks[1] - self.walks[0]) / 30.0;
         self.walks[1] = 0.0;
+
+        self.go_home(look, look.day.of_week() as u8 == self.reckons);
 
         // On the first day of all the towns are not on the board yet.
         let here = alive(look, self.town);
@@ -840,6 +923,16 @@ impl Carrier {
 
     /// Has it a purse and a yard to work with?
     pub fn stands(&self) -> bool { self.gone.is_none() && self.purse.is_some() && self.store.is_some() }
+}
+
+impl Work {
+    /// So many hands' hours of loads more, for this place on the cart.
+    fn hand_in(&mut self, place: usize, hours: f32) {
+        self.waits_h += hours;
+        self.queue[place] += hours;
+        self.new[place] += hours;
+    }
+    pub fn forget(&mut self) { (self.waits_h, self.queue) = (0.0, Default::default()); }
 }
 
 impl Needs {

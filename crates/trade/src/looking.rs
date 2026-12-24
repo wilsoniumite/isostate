@@ -128,7 +128,7 @@ impl House {
         if fetches <= costs || costs <= 0.0 {
             return Err(Says::WontLast);
         }
-        let way = common.way(look, from, to, good).ok_or(Says::NoWay)?;
+        let way = common.way(look, from, to, good, fetches).ok_or(Says::NoWay)?;
         let keeps = keeping(look, common, &self.habit, to, good, fetches);
         let lands_at = (costs + way.pounds) * (1.0 + keeps * (way.weeks + look.given(&SAFETY))) + counter(look, common, to, good);
         let asks = lands_at * (1.0 + self.habit.margin.max(0.0));
@@ -248,7 +248,7 @@ impl House {
             return;
         }
         let (good, costs) = goods[luck.nth(2).below(goods.len() as u64) as usize];
-        let Some(way) = common.way(look, home, there, good) else { return };
+        let Some(way) = common.way(look, home, there, good, costs) else { return };
         let lands_at = costs + way.pounds + counter(look, common, there, good);
         let coin = self.coin(look).to_f64() * look.given(&TRIAL);
         let weeks = 2.0 + look.given(&SAFETY);
