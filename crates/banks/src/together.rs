@@ -7,7 +7,7 @@
 //! eyes, each has a loan of its own with the same pledge behind it, and if the thing fails they share by one share
 //! (`fail`). Nobody has to lead and nobody signs for the others.
 //!
-//! What the plan pays back is paid to him there, and comes home with him. He asks a little more than at home, for the
+//! What the plan pays back is paid to him there, and comes home with him. He asks a little more than at home, the more the further it is, for the
 //! riding and because he does not see the thing every day. What nobody wanted comes home too.
 //!
 //! A purse that a bank has in another town is all that is kept of this. Its coin counts among what is ready, like
@@ -68,7 +68,9 @@ impl Bank {
     pub fn send_agents(&mut self, look: &Look, me: BankId, large: &[Large], tray: &mut Tray) {
         let (Some(till), who) = (self.purse, Party::Bank(me)) else { return };
         let away = self.purses_away(look, me);
-        let near = |t: TownId| t != self.town && nearness(look, t, self.town).is_some_and(|n| n >= 0.5);
+        // However far it is, as long as a road leads there. A longer ride is a dearer loan ([`Bank::offer_away`]), so whoever is near
+        // is asked first.
+        let near = |t: TownId| t != self.town && nearness(look, t, self.town).is_some();
         let sound = cost::fear_for(look, me) <= 0.0;
         // Coin that is not wanted there any more, and what was paid back there.
         for (purse, town) in &away {
@@ -102,11 +104,13 @@ impl Bank {
     pub fn offer_away(&self, look: &Look, me: BankId, tray: &mut Tray) {
         let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(self.patience);
         for (purse, town) in self.purses_away(look, me) {
+            // How many times as far as where a banker is known half as well as at home.
+            let Some(rides) = nearness(look, town, self.town).map(|n| 1.0 / n.max(1e-3) - 1.0) else { continue };
             for kind in Ware::LOANS {
                 let ware = look.facts.ware(Ware::Loan(kind));
                 let has = look.books.coin(purse);
                 if !has.is_some() || self.asks[at(kind)] <= 0.0 || !look.meets(town, ware) { continue; }
-                let least = (self.asks[at(kind)] + look.given(&given::RIDES_THERE)).min(most.max(self.asks[at(kind)]));
+                let least = (self.asks[at(kind)] + look.given(&given::RIDES_THERE) * rides).min(most.max(self.asks[at(kind)]));
                 let one = Amount(Coin::from_f64(self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME)).0);
                 // He has not come for the loans of shopkeepers, which the bank of the place writes.
                 let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * 10.0));
