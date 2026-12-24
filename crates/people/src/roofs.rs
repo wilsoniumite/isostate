@@ -49,7 +49,7 @@ pub(crate) struct Roofs {
     /// Rooms on the farms and in the streets of its town, and of how many hearths they are the house.
     pub farm: [f32; 2],
     pub street: [f32; 2],
-    /// Which house it is putting up, how many more of them it means to have, hours of a working day that it
+    /// Which house it is putting up, how many rooms more it means to have, hours of a working day that it
     /// gives to them, and hours that lie in the walls so far.
     pub builds: Option<BuildId>,
     pub wants: f32,
@@ -239,9 +239,9 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let pick = |g: &Group, c: &CabinLine| { let (a, coin) = a_room(ctx, town, g, c, c.years as f64); (a, coin / c.rooms.max(0.1) as f64) };
     // The best to live in that they can pay for; in need the one that stands soonest.
     let chosen = if !builds { None } else if lack > 0.05 {
-        cabins.iter().filter(can).filter(|c| c.coin <= 0.0).min_by(|a, b| (a.hours / a.rooms).total_cmp(&(b.hours / b.rooms)).then(a.build.cmp(&b.build)))
+        cabins.iter().filter(can).filter(|c| c.coin <= 0.0).min_by(|a, b| a.hours.total_cmp(&b.hours).then(a.build.cmp(&b.build)))
     } else {
-        cabins.iter().filter(can).filter(|c| c.coin <= 0.0 && pick(g, c).1 * c.rooms as f64 * g.roofs.wants.max(1.0) as f64 <= coin * 0.5).min_by(|a, b| (pick(g, a).0 + worse(ctx, town, a)).total_cmp(&(pick(g, b).0 + worse(ctx, town, b))).then(a.build.cmp(&b.build)))
+        cabins.iter().filter(can).filter(|c| c.coin <= 0.0 && pick(g, c).1 * g.roofs.wants.max(c.rooms) as f64 <= coin * 0.5).min_by(|a, b| (pick(g, a).0 + worse(ctx, town, a)).total_cmp(&(pick(g, b).0 + worse(ctx, town, b))).then(a.build.cmp(&b.build)))
     };
     // Whoever has a roof looks once a year at all there is, what a mason would build among it.
     const GIVEN_UP: i32 = 3 * 365;
@@ -255,14 +255,14 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // The last week's work lies in the walls.
     g.roofs.put_in += g.roofs.raises * books::WORKING_DAYS as f32;
     g.roofs.raises = 0.0;
-    let mut wants = lack / chosen.map_or(1.0, |c| c.rooms.max(1.0) as f64) + g.roofs.wants as f64;
+    let mut wants = (lack + g.roofs.wants as f64) / chosen.map_or(1.0, |c| c.rooms.max(1.0) as f64);
     if let Some(c) = chosen.filter(|_| wants > 0.02) {
         let each = c.hours.max(1.0);
         let mut n = (g.roofs.put_in / each).floor();
         n = n.min(wants.ceil() as f32);
         if n >= 1.0 {
             g.roofs.put_in -= n * each;
-            g.roofs.wants = (g.roofs.wants - (n - lack as f32).max(0.0)).max(0.0);
+            g.roofs.wants = (g.roofs.wants - (n * c.rooms - lack as f32).max(0.0)).max(0.0);
             wants = (wants - n as f64).max(0.0);
             if farmer { takes(g, n * c.rooms, n); } else {
                 g.roofs.street = [g.roofs.street[0] + n * c.rooms, g.roofs.street[1] + n];
@@ -367,7 +367,7 @@ pub(crate) fn built(look: &board::Look, g: &mut Group, what: &board::ProjectWhat
     (g.rooms, g.lasting) = (g.rooms + rooms - leaves * each, g.lasting + rooms - leaves * each);
 }
 
-/// How many more houses of this kind a group would have on its ground: as many rooms as it would like at
+/// How many more rooms in houses of this kind a group would have on its ground: as many as it would like at
 /// what such a room costs it, beside those it has, and those too for which it pays a dearer rent now. A
 /// part of its homes takes such a step in one year.
 ///
@@ -396,7 +396,7 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
         let has = g.roofs.rooms() as f64 + if rent <= own { let_to_them } else { 0.0 };
         out += part * (all - has).max(0.0);
     }
-    (out / c.rooms.max(0.1) as f64).min(homes * ctx.given(&BUILDS_A_YEAR))
+    out.min(homes * ctx.given(&BUILDS_A_YEAR) * c.rooms as f64)
 }
 
 /// In a street: once a year, whether to buy the house they live in, or another that stands empty; and whether
