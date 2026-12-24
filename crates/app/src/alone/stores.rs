@@ -49,7 +49,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     args.done()?;
     let mut world = begin(&setup)?;
     let begun = world.today();
-    if food { println!("\nMillion kilocalories a head: {}   corn beside its usual price", HOLDERS.map(|h| format!("{h:>12}")).concat()); }
+    if food { world.listen(Some(world::Ear::default())); }
+    if food { println!("\nMillion kilocalories a head: {}   weeks of corn   corn beside its usual price", HOLDERS.map(|h| format!("{h:>12}")).concat()); }
     // By the corn that keeps, whatever it is eaten as.
     let mut swings: Vec<f64> = Vec::new();
     for day in days {
@@ -62,6 +63,13 @@ fn run(args: &mut Args) -> Result<(), String> {
             keeps(&world, least);
         }
         holds(&world, day, people, food, &mut swings);
+    }
+    if food {
+        let table = cost::food_in(world.facts());
+        let mut why: BTreeMap<String, f64> = BTreeMap::new();
+        for ((who, what, good), n) in world.sums() { if (who == "all" && what == "spoiled") || what == "eaten" { *why.entry(what).or_default() -= n * table[good.index()]; } }
+        let heads: f64 = world.board().towns_alive().map(|t| t.1.everybody() as f64).sum::<f64>().max(1.0) * ((world.today() - begun).max(1) as f64 / 365.0);
+        println!("a head and year, million kilocalories: {}", why.iter().map(|(what, n)| format!("{what} {:.3}", n / heads)).collect::<Vec<_>>().join(", "));
     }
     if food && swings.len() > 1 {
         let (mean, n) = (swings.iter().sum::<f64>() / swings.len() as f64, swings.len() as f64);
@@ -174,7 +182,9 @@ fn holds(world: &World, day: i32, people: f64, short: bool, swings: &mut Vec<f64
     if short {
         let dear = dear(world, &food);
         swings.extend(dear);
-        println!("day {day:>4}, {people:>7.0} people {}{}", each(&sums), dear.map_or(String::new(), |d| format!("{:>12.2}", d.exp())));
+        // Weeks for which all corn and flour would keep everybody alive who is there.
+        let corn: f64 = world.facts().goods.iter().filter(|(id, g)| food[id.index()] > 1.5 && g.spoils_a_day < 0.002 && g.serves.iter().all(|s| world.facts().wants[s.0].name == "food")).map(|(id, _)| goods[id.index()][8]).sum();
+        println!("day {day:>4}, {people:>7.0} people {}{:>12.1}{}", each(&sums), corn / people.max(1.0) / (0.71 / 52.0), dear.map_or(String::new(), |d| format!("{:>12.2}", d.exp())));
         return;
     }
     println!("\nWho holds what can be eaten, million kilocalories a head (a grown person needs 0.71 a year at the least)\n{:<18}{}", "", HOLDERS.map(|h| format!("{h:>12}")).concat());
