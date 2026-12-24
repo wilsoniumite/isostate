@@ -22,6 +22,11 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         fact("state.law.in_force", Value::Said(Said::new("state.law.is").with(phrase(line.answer as usize)))),
         fact("state.law.since", Value::Said(Said::new(if line.by_hand { "state.law.by_hand" } else { "state.law.in_its_year" }).with(Arg::Year(line.since.year())))),
     ];
+    blocks.push(fact("state.law.upheld", Value::Said(Said::new(match law.upheld_by { Some(facts::Upholds::Clerks) => "state.law.by.clerks", Some(facts::Upholds::Watch) => "state.law.by.watch", Some(facts::Upholds::Court) => "state.law.by.court", None => "state.law.by.state" }))));
+    if let Some(told) = look.board.laws.get(id) {
+        blocks.push(number("state.law.kept", told.kept as f64, Unit::Share));
+        for t in &told.loose { blocks.push(fact("state.law.loose", Value::Thing(Thing::Town(*t)))); }
+    }
     if crate::laws::waits_for_politics(law) { blocks.push(fact("state.law.does", Value::Said(Said::new("state.law.nothing_yet")))); }
     let heads = s.sums.heads();
     for (a, would) in line.would.iter().enumerate() {
@@ -38,6 +43,7 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         // What each head would have got, or paid: the parts of a sum that is nought.
         let parts: Vec<(Word, f64)> = OF_KIND.iter().zip(would).map(|(k, w)| (Word::new(*k), *w as f64)).collect();
         blocks.push(Block::Sum { term: Word::new("state.law.a_head"), lines: parts, beside: None, unit: Unit::PoundsAYear });
+        if let Some(m) = line.moves.get(a) { blocks.push(number("state.law.moves", *m as f64, Unit::PoundsAYear)); }
         if let Some(y) = law.answers[a].year { blocks.push(number("state.law.year", y as f64, Unit::Year)); }
     }
     blocks.push(Block::Story);

@@ -261,6 +261,8 @@ impl Hall {
     /// Tells how much coin that is.
     pub fn as_ever(&mut self, look: &Look, tray: &mut Tray) -> f64 {
         let (Some(town), Some(purse)) = (self.town, self.purse) else { return 0.0 };
+        // Its people have been at their work for years. From here on it goes by who is really there.
+        self.chores.iter_mut().for_each(|c| c.share = 1.0);
         self.reckon_wants(look);
         let chest = (self.need + self.mending(look)) / 12.0 * look.given(&IN_HAND);
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });

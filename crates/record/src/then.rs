@@ -255,6 +255,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     council("school_places", |l, v| l.schools = v as f32);
     council("hospital_beds", |l, v| l.beds = v as f32);
     council("watch", |l, v| l.watch = v as f32);
+    council("order", |l, v| l.order = v as f32);
     council("public_worth", |l, v| l.worth = v as f32);
     if let Some(v) = of.region("treasury") { b.treasury.coin = Coin::from_f64(v); }
     if let Some(v) = of.region("state_owes") { b.treasury.owes = Coin::from_f64(v); }
@@ -266,6 +267,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     to(&mut b.treasury.took, of.region("taxes"), |w| w == Why::Tax);
     to(&mut b.treasury.spent, of.region("state_spends"), |_| true);
     if let Some(v) = of.region("state_hands") { b.treasury.hands = v as f32; }
+    if let Some(v) = of.region("state_clerks") { b.treasury.clerks = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }
     b
 }

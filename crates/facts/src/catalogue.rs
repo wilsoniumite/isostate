@@ -5,7 +5,7 @@
 pub use crate::load::Lies;
 pub use crate::raw::{
     BuildKind, Does, Effect, FarmWork, FieldWork, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Strays, Task, Travels,
-    TurnsBy, Worked,
+    TurnsBy, Upholds, Worked,
 };
 use base::*;
 use serde::{Deserialize, Serialize};
@@ -429,6 +429,9 @@ pub struct Law {
     pub key: Key,
     pub name: String,
     pub answers: Vec<LawAnswer>,
+    /// Who upholds it, and how things are where nobody does.
+    pub upheld_by: Option<Upholds>,
+    pub without: Vec<Effect>,
     pub wikipedia: Option<String>,
 }
 

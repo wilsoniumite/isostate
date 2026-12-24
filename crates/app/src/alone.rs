@@ -29,6 +29,7 @@ mod real;
 mod run;
 mod same;
 mod schooling;
+mod upheld;
 mod setup;
 mod sheets;
 mod showroom;
@@ -72,6 +73,7 @@ static COMMANDS: &[Command] = &[
     towns::TOWNS,
     lives::LIVES,
     schooling::SCHOOLING,
+    upheld::UPHELD,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

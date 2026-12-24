@@ -6,21 +6,106 @@
 //! it. What one pays another gets, so the sums over all people come to nought, but for laws
 //! that change how much is worked.
 //!
-//! A law through which no coin passes (who may learn a trade, whether an old house may be
-//! pulled down) shows noughts. It changes much, and nobody could have said how much.
+//! Each sum is held against how things are where the law says nothing of the kind: a pension against none, a
+//! fence against open grass. Beside what each way of living pays or gets stands how much changes hands in all
+//! ([`Sum::moves`]), for some of it passes between two who live alike: a wife's wage from her husband's
+//! purse into her own is a great deal of coin and makes no way of living richer.
+//!
+//! Only who has a voice has no sum: it decides who decides, and moves no coin by itself.
 
 use crate::{State, given::*, laws::InForce, services::KINDS, sums, sums::Kind};
 use base::*;
 use board::{LivesOn, Look};
+use books::Terms;
+use facts::{Medium, Task};
 
 /// Each law once a month, on a day of its own: all its answers.
 pub(crate) fn today(s: &mut State, look: &Look) {
     if s.sums.heads() <= 0.0 { return; }
     for (id, law) in look.facts.laws.iter() {
         if !look.turn(law.key, sums::MONTH, "who would gain") { continue; }
-        let would: Vec<[f32; KINDS]> = (0..law.answers.len()).map(|a| reckon(s, look, id, a)).collect();
-        s.book.lines[id].would = would;
+        let known = Seen::of(s, look);
+        let sums: Vec<Sum> = (0..law.answers.len()).map(|a| reckon(s, look, &known, id, a)).collect();
+        s.book.lines[id].would = sums.iter().map(|x| x.a_head).collect();
+        s.book.lines[id].moves = sums.iter().map(|x| x.moves as f32).collect();
     }
+}
+
+/// What one answer comes to: pounds a head by way of living, and all that would have changed hands.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sum { a_head: [f32; KINDS], moves: f64 }
+
+/// What is known of the last year beside the count of everybody's means.
+struct Seen {
+    /// By whom what firms earn or lose is felt, who buys, and who pays the rates of the towns: pounds, by way of living.
+    owns: [f64; KINDS],
+    buys: [f64; KINDS],
+    rates: [f64; KINDS],
+    /// Wages, by whoever earns them, and of those the wages of women.
+    wages: [f64; KINDS],
+    hers: [f64; KINDS],
+    /// What women would have had beyond that at a man's pay for the same work.
+    held_back: [f64; KINDS],
+    /// What closed trades are paid beyond what the learning is worth.
+    closed: [f64; KINDS],
+}
+
+impl Seen {
+    fn of(s: &State, look: &Look) -> Seen {
+        let kinds = &s.sums.kinds;
+        let shares: f64 = kinds.iter().map(|k| k.shares).sum();
+        let mut out = Seen {
+            // Before anybody was paid a share, those who live on what they own.
+            owns: kinds.each_ref().map(|k| if shares > 0.0 { k.shares } else { k.rents }),
+            buys: kinds.each_ref().map(|k| k.bought),
+            rates: [0.0; KINDS],
+            wages: kinds.each_ref().map(|k| k.wages),
+            hers: [0.0; KINDS],
+            held_back: [0.0; KINDS],
+            closed: [0.0; KINDS],
+        };
+        let hauls = crate::services::usual(look.facts, Task::Hauling);
+        let least = look.facts.trades.rows().iter().map(|t| t.school_years + t.work_years).fold(f64::INFINITY, f64::min);
+        for (_, g) in look.board.groups_alive().filter(|(_, g)| g.gone.is_none()) {
+            let k = g.lives_on as usize;
+            out.rates[k] += g.rooms.max(0.0) as f64 * sums::room(look, g.town).unwrap_or(0.0);
+            let wages = g.income[0].max(0.0) as f64 * sums::heads(g);
+            if let Some(l) = look.board.living.get(g.town) {
+                let hers = wages * l.hers.clamp(0.0, 1.0) as f64;
+                out.hers[k] += hers;
+                if l.her_pay > 0.0 { out.held_back[k] += hers * (1.0 / l.her_pay as f64 - 1.0).max(0.0); }
+            }
+            // Trades that take years beside a master let in whom their members choose.
+            let Some(t) = g.trade.and_then(|t| Some((t, look.facts.trades.get(t)?))).filter(|t| closed(t.1)) else { continue };
+            let Some(common) = hauls.map(|h| cost::wage(look, g.town, h)) else { continue };
+            let fair = common * maths::pow(1.0 + look.given(&cost::LEARNING), t.1.school_years + t.1.work_years - least);
+            let paid = cost::wage(look, g.town, t.0);
+            if paid > fair { out.closed[k] += (wages + g.income[1].max(0.0) as f64 * sums::heads(g)) * (1.0 - fair / paid); }
+        }
+        // The farms and the works pay rates as well as the homes do.
+        let farms: f64 = s.sums.farms.rows().iter().sum();
+        let works: f64 = s.works_ground.rows().iter().sum();
+        let owned: f64 = out.owns.iter().sum::<f64>().max(1e-9);
+        for k in 0..KINDS { out.rates[k] += (farms + works) * out.owns[k] / owned; }
+        out
+    }
+}
+
+/// Is this a trade that its members can keep to themselves? What is learnt at home or in weeks is not (`people`, learning.rs).
+fn closed(t: &facts::Trade) -> bool { t.work_years >= 2.0 && !t.at_home }
+
+/// Shares of one list, for whoever pays or gets by it.
+fn parts(by: &[f64; KINDS]) -> [f64; KINDS] {
+    let all: f64 = by.iter().map(|x| x.max(0.0)).sum();
+    if all > 0.0 { by.map(|x| x.max(0.0) / all) } else { [0.0; KINDS] }
+}
+
+/// So many pounds from those to these, each by his part. Returns what changed hands.
+fn pass(pays: &mut [f64; KINDS], much: f64, from: &[f64; KINDS], to: &[f64; KINDS]) -> f64 {
+    let (from, to) = (parts(from), parts(to));
+    if much <= 0.0 || from == [0.0; KINDS] || to == [0.0; KINDS] { return 0.0; }
+    for k in 0..KINDS { pays[k] += much * (to[k] - from[k]); }
+    much
 }
 
 /// Which part of public money each kind of living pays, under these taxes.
@@ -39,16 +124,19 @@ fn bears(s: &State, force: &InForce) -> [f64; KINDS] {
     })
 }
 
-fn reckon(s: &State, look: &Look, law: LawId, answer: usize) -> [f32; KINDS] {
+fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum {
     let then = s.book.if_were(look.facts, Some((law, answer)));
     // What this question is about: whatever any of its answers sets.
     let about = |what: &str| look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what == what);
+    let sets = |what: &str| look.facts.laws[law].answers.get(answer).and_then(|a| a.effects.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back()).unwrap_or(0.0);
     let bears = bears(s, &then);
-    let mut pays = [0.0f64; KINDS];
+    let kept: Vec<&str> = look.facts.laws[law].answers.get(answer).map_or(Vec::new(), |a| a.effects.iter().filter(|e| e.what == "law.kept_work" && e.to == Some(1.0)).filter_map(|e| e.of.as_deref()).collect());
+    let (mut pays, mut moves) = between(s, look, seen, &about, &sets, &kept, &bears);
     // Someone gets it, and everybody bears it as the taxes of the day fall.
     let mut give = |gets: [f64; KINDS]| {
         let sum: f64 = gets.iter().sum();
         for i in 0..KINDS { pays[i] += gets[i] - sum * bears[i]; }
+        moves += sum;
     };
     let kinds = &s.sums.kinds;
     if about("law.pension") && then.pension_age > 0.0 {
@@ -90,11 +178,13 @@ fn reckon(s: &State, look: &Look, law: LawId, answer: usize) -> [f32; KINDS] {
         let all: f64 = kinds.iter().map(|k| k.rents).sum::<f64>() * share;
         let heads = s.sums.heads();
         for i in 0..KINDS { pays[i] += all * kinds[i].heads / heads - kinds[i].rents * share; }
+        moves += all;
     }
     if about("law.tax.sales") {
         // The same money, raised in this way.
         let need = crate::treasury::needs(s, look, &then);
         for i in 0..KINDS { pays[i] -= need * bears[i]; }
+        moves += need;
     }
     if about("law.day_hours") || about("law.free_days") {
         // Last year's pay was for the year of the law in force. Each answer is held against a
@@ -103,17 +193,218 @@ fn reckon(s: &State, look: &Look, law: LawId, answer: usize) -> [f32; KINDS] {
         let hours = |f: &InForce| cost::under_law(custom, f.day_hours, Some(f.free_days)).all();
         let paid_for = hours(&s.book.in_force(look.facts)).max(1e-9);
         let lost = (custom.all() - hours(&then)) / paid_for;
-        for i in 0..KINDS { pays[i] -= kinds[i].wages * lost; }
+        for i in 0..KINDS {
+            pays[i] -= kinds[i].wages * lost;
+            moves += kinds[i].wages * lost.abs();
+        }
     }
     if about("law.work_from_age") {
         // Children younger than about seven earn nothing anywhere.
         const EARN_FROM: f64 = 7.0;
         let years = (then.work_from.min(15.0) - EARN_FROM).max(0.0);
         for i in [LivesOn::Land as usize, LivesOn::Shopwork as usize] {
-            pays[i] -= kinds[i].children * years / 15.0 * look.given(&CHILD_EARNS) * s.wide.labourer;
+            let lost = kinds[i].children * years / 15.0 * look.given(&CHILD_EARNS) * s.wide.labourer;
+            pays[i] -= lost;
+            moves += lost;
         }
     }
-    std::array::from_fn(|i| if kinds[i].heads > 0.0 { (pays[i] / kinds[i].heads) as f32 } else { 0.0 })
+    Sum { a_head: std::array::from_fn(|i| if kinds[i].heads > 0.0 { (pays[i] / kinds[i].heads) as f32 } else { 0.0 }), moves }
+}
+
+/// The laws that order nothing of the treasury and say what people may do to one another. `sets` is what the answer
+/// asked about sets, and `bears` who pays the taxes under it.
+fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, sets: &dyn Fn(&str) -> f64, kept: &[&str], bears: &[f64; KINDS]) -> ([f64; KINDS], f64) {
+    let mut pays = [0.0f64; KINDS];
+    let mut moves = 0.0;
+    let one = |k: LivesOn| { let mut out = [0.0; KINDS]; out[k as usize] = 1.0; out };
+    if about("law.common") && sets("law.common") < 0.5 {
+        // The grass that everybody's cow stood on brings its owner a rent. Whoever had the right to graze there is given
+        // a part of the ground, and the rest is the lord's.
+        let mut graze = [0.0; KINDS];
+        for h in &look.board.holdings { if let Some(g) = look.board.groups.get(h.group) { graze[g.lives_on as usize] += h.beasts.max(0.0) as f64 * look.board.towns.get(h.town).map_or(0.0, |t| t.country as f64); } }
+        moves += pass(&mut pays, s.sums.commons * sets("law.common_to_lords"), &graze, &one(LivesOn::Property));
+    }
+    if about("law.roads") {
+        let mends: f64 = s.councils.rows().iter().filter(|c| c.stands).flat_map(|c| &c.hall.chores).filter(|c| c.what == crate::hall::Doing::Roads).map(|c| c.cost).sum();
+        let tolls = tolls(look);
+        match sets("law.roads") as u8 {
+            // The gates that stand take their toll of all that goes by, and it is in the price of everything.
+            1 => moves += mends_of(&mut pays, mends, &seen.rates) + pass(&mut pays, tolls, &seen.buys, &seen.owns),
+            2 => moves += mends_of(&mut pays, mends, bears),
+            _ => moves += mends_of(&mut pays, mends, &seen.rates),
+        }
+    }
+    if about("law.force_sale") {
+        // What was paid for houses in the way last year, or would have been. A court gives what the thing is worth and
+        // a little on top; an owner who may say no asks for more, or does not sell.
+        let (adds, holds) = (look.given(&cost::given::COURT_ADDS), look.given(&cost::given::WANTS_MORE));
+        let paid: f64 = s.passed.cleared.iter().sum();
+        let worth = paid / (1.0 + if s.book.in_force(look.facts).force_sale { adds } else { holds });
+        let part = if sets("law.force_sale") >= 1.0 { adds } else { holds };
+        moves += pass(&mut pays, worth * part, &seen.buys, &s.passed.cleared);
+    }
+    if about("law.old_buildings") && sets("law.old_buildings") >= 1.0 {
+        // What the ground is worth to whoever would build there goes on being let cheaply.
+        moves += pass(&mut pays, old_houses(look, sets("law.old_buildings")), &one(LivesOn::Property), &seen.rates);
+    }
+    if about("law.union") && sets("law.union") >= 1.0 {
+        // Members hold out for a tenth more, or twice that where nobody else is hired. Their masters pay it.
+        moves += pass(&mut pays, seen.wages.iter().sum::<f64>() * look.given(&UNION_ADDS) * sets("law.union"), &seen.owns, &seen.wages);
+    }
+    if about("law.trade_open") && sets("law.trade_open") < 0.5 {
+        // Whoever buys of a closed trade pays for the door.
+        moves += pass(&mut pays, seen.closed.iter().sum(), &seen.buys, &seen.closed);
+    }
+    // From his purse into hers, in the same house.
+    if about("law.wife_purse") && sets("law.wife_purse") > 0.5 { moves += seen.hers.iter().sum::<f64>(); }
+    if about("law.women_pay") && sets("law.women_pay") > 0.5 {
+        moves += pass(&mut pays, seen.held_back.iter().sum(), &seen.owns, &seen.held_back);
+    }
+    if !kept.is_empty() {
+        let (gets, less, costs) = taken(look, kept);
+        let (gets_all, less_all): (f64, f64) = (gets.iter().sum(), less.iter().sum());
+        // The hands who would do it again get their wage, those who mind the machines lose theirs, and whoever buys the
+        // thing pays the difference and no longer pays for the machine.
+        for k in 0..KINDS { pays[k] += gets[k] - less[k]; }
+        let buys = parts(&seen.buys);
+        for k in 0..KINDS { pays[k] -= (gets_all - less_all - costs) * buys[k]; }
+        let owns = parts(&seen.owns);
+        for k in 0..KINDS { pays[k] -= costs * owns[k]; }
+        moves += gets_all;
+    }
+    if about("law.interest_most") && sets("law.interest_most") > 0.0 {
+        let (much, from, to) = above(look, seen, sets("law.interest_most"));
+        moves += pass(&mut pays, much, &from, &to);
+    }
+    if about("law.owners_owe") {
+        // What owners were called on for, or would have been where the law lets them go.
+        let (called, lost): (f64, f64) = (s.passed.called.iter().sum(), s.passed.lost.iter().sum());
+        let to = if called > 0.0 { &s.passed.called_to } else { &s.passed.lost };
+        let part = match sets("law.owners_owe") as u8 { 0 => 1.0, 1 => 0.5, _ => 0.0 };
+        moves += pass(&mut pays, called.max(lost) * part, if called > 0.0 { &s.passed.called } else { &seen.owns }, to);
+    }
+    if about("law.rival") && sets("law.rival") >= 1.0 {
+        // What a firm without a rival earned beyond a fair return on what it is worth.
+        let firms = || look.board.firms.rows().iter().filter(|f| f.gone.is_none() && crate::firms::alone(look, f));
+        let more: f64 = firms().map(|f| (f.earned.to_f64() - f.worth.to_f64() * look.given(&cost::WAITING)).max(0.0)).sum();
+        // Where its price is set those who buy have it. Where the state buys the firm it saves everybody taxes.
+        moves += pass(&mut pays, more, &seen.owns, if sets("law.rival") >= 2.0 { bears } else { &seen.buys });
+    }
+    (pays, moves)
+}
+
+/// The same roads mended by the same men, and paid for in this way.
+fn mends_of(pays: &mut [f64; KINDS], much: f64, by: &[f64; KINDS]) -> f64 {
+    let by = parts(by);
+    for k in 0..KINDS { pays[k] -= much * by[k]; }
+    much
+}
+
+/// Pounds a year that are taken at the gates of roads that belong to somebody.
+fn tolls(look: &Look) -> f64 {
+    let ours = |l: &ways::Link| l.closed.is_none() && !matches!(l.owner, Party::Nobody | Party::State | Party::Council(_)) && look.facts.way_kinds[l.kind].medium == Medium::Road;
+    look.ways
+        .links
+        .iter()
+        .filter(|(_, l)| ours(l))
+        .map(|(_, l)| {
+            let [tonnes, people] = l.a_day();
+            (tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64()) * l.length_m / 1000.0 * calendar::DAYS_IN_YEAR as f64
+        })
+        .sum()
+}
+
+/// Pounds a year of rent that the owners of very old houses in the middle of the towns would have more if they could put
+/// up new ones there: the ground they stand on, at the price of the middle, less what it is let for with
+/// them. The towns have the sight of them.
+fn old_houses(look: &Look, from: f64) -> f64 {
+    let year = look.day.year();
+    let old = |h: &land::Houses| (year - h.built) as f64 >= from;
+    let mut sum = 0.0;
+    for (_, s) in look.land.streets.iter().filter(|(_, s)| s.gone.is_none()) {
+        let Some(t) = look.board.towns.get(s.town).filter(|t| t.gone.is_none()) else { continue };
+        let room = sums::room(look, s.town).unwrap_or(0.0);
+        for h in s.houses.iter().filter(|h| old(h)) {
+            let Some(b) = look.facts.builds.get(h.build) else { continue };
+            let new = (b.floor_m2 + b.yard_m2) * t.ground[0].to_f64();
+            // What such a house is let for, less what keeping it up takes: about the half.
+            let brings = cost::rooms_in(look.facts, h.build, h.storeys) * room * 0.5;
+            sum += (new - brings).max(0.0) * h.count.saturating_sub(h.empty) as f64;
+        }
+    }
+    sum
+}
+
+/// Interest beyond a rate, on all that is lent in the region: how much a year, who pays it and who has it.
+fn above(look: &Look, seen: &Seen, most: f64) -> (f64, [f64; KINDS], [f64; KINDS]) {
+    let owns = parts(&seen.owns);
+    let (mut all, mut from, mut to) = (0.0, [0.0; KINDS], [0.0; KINDS]);
+    let put = |list: &mut [f64; KINDS], who: Party, much: f64| match who {
+        Party::Group(g) => if let Some(g) = look.board.groups.get(g) { list[g.lives_on as usize] += much; },
+        // Whatever else borrows or lends belongs to somebody.
+        _ => for k in 0..KINDS { list[k] += much * owns[k]; },
+    };
+    for (_, d) in look.books.deals() {
+        let Terms::Loan { rate, owed, .. } = &d.terms else { continue };
+        let much = (rate.to_f64() - most).max(0.0) * owed.to_f64();
+        if much <= 0.0 { continue; }
+        all += much;
+        put(&mut from, d.from, much);
+        put(&mut to, d.to, much);
+    }
+    (all, from, to)
+}
+
+/// What machines did last year of the trades and tasks that a law would keep for people: what hands would have been paid for it, what
+/// those who mind the machines were paid, by way of living, and what the machines themselves cost.
+fn taken(look: &Look, kept: &[&str]) -> ([f64; KINDS], [f64; KINDS], f64) {
+    let (mut gets, mut less, mut costs) = ([0.0; KINDS], [0.0; KINDS], 0.0);
+    let keeps = |t: TradeId, task: Option<Task>| kept.iter().any(|k| *k == look.facts.trades[t].name || task.is_some_and(|x| x.name() == *k));
+    // Mills that do without the trade altogether.
+    for (_, w) in look.board.works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.a_month > 0.0)) {
+        for m in w.makes.iter().filter(|m| m.a_month > 0.0) {
+            let Some(r) = look.facts.recipes.get(m.recipe).filter(|r| r.spares.iter().any(|t| keeps(*t, None))) else { continue };
+            // By hand it takes as long as the quickest way that has such a trade in it.
+            let by_hand = look.facts.recipes.rows().iter().filter(|h| !h.makes.is_empty() && h.main() == r.main() && !h.forbidden).filter_map(|h| {
+                let hours: f64 = h.hours.iter().filter(|x| r.spares.contains(&x.trade)).map(|x| x.hours).sum();
+                let trade = h.hours.iter().find(|x| r.spares.contains(&x.trade))?.trade;
+                (hours > 0.0).then_some((hours / h.makes[0].1, trade))
+            });
+            let Some((hours, trade)) = by_hand.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) else { continue };
+            let made = m.a_month as f64 * 12.0;
+            let who = lives_by(look, trade);
+            let pays = made * hours * cost::wage(look, w.town, trade);
+            for k in 0..KINDS { gets[k] += pays * who[k]; }
+            for h in &r.hours { less[LivesOn::Shopwork as usize] += made / r.makes[0].1 * h.hours * cost::wage(look, w.town, h.trade); }
+        }
+    }
+    // And helpers that take a part of an hour of it, wherever somebody is hired for it.
+    for (t, trade) in look.facts.trades.iter() {
+        for (task, does) in &trade.does {
+            if *does < 1.0 || !keeps(t, Some(*task)) { continue; }
+            for (town, line) in look.board.towns_alive() {
+                if line.people == 0 { continue; }
+                let hour = cost::hour(look, town, t, *task, look.given(&cost::WAITING));
+                if hour.helper.is_none() || hour.hands >= 1.0 || hour.hands <= 0.0 { continue; }
+                let at_work: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.trade == Some(t)).map(|(_, g)| g.at_work as f64).sum();
+                let wage = cost::wage(look, town, t);
+                let hours = at_work * cost::year_hours(look, town) * (1.0 / hour.hands - 1.0);
+                let who = lives_by(look, t);
+                for k in 0..KINDS { gets[k] += hours * wage * who[k]; }
+                costs += at_work * cost::year_hours(look, town) / hour.hands * (hour.cost - hour.hands * wage).max(0.0);
+            }
+        }
+    }
+    (gets, less, costs)
+}
+
+/// How those live who have learnt a trade, by their heads.
+fn lives_by(look: &Look, trade: TradeId) -> [f64; KINDS] {
+    let mut out = [0.0; KINDS];
+    for (_, g) in look.board.groups_alive().filter(|(_, g)| g.trade == Some(trade)) { out[g.lives_on as usize] += sums::heads(g); }
+    let out = parts(&out);
+    // A trade that has died out would come back to the workshops.
+    if out == [0.0; KINDS] { let mut out = out; out[LivesOn::Shopwork as usize] = 1.0; out } else { out }
 }
 
 /// The year of work as the people of the region have it by custom, on the mean of them.

@@ -182,8 +182,6 @@ base::givens! { pub GIVENS:
     PUTS_AGAIN = 0.75, "share", Chosen, "a guess: they have the rents of the others to live on";
     /// Rooms that are being built count in full if they will be ready within so long.
     COUNTS_WITHIN = 1.0, "years", Chosen, "treaty 33: what will come within a year";
-    /// Years after which a house counts as old before the law.
-    OLD_YEARS = 100.0, "years", Chosen, "what most countries protect is older than living memory";
 
     // Streets
     /// The shortest street anybody lays out.

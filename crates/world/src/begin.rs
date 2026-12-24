@@ -502,7 +502,7 @@ impl World {
             chance: Chance::new(self.seed),
         };
         board::Part::post(&knowing, &night, &mut self.board);
-        let laws = state::laws_of(&look!(self));
+        let laws = state::laws_of(&look!(self), opening.beginning.start);
         self.board.effects.region.retain(|l| !l.0.starts_with("law."));
         self.board.effects.region.extend(laws);
         self.board.effects.region.sort_by(|a, b| a.0.cmp(&b.0));

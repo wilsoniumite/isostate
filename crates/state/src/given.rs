@@ -36,6 +36,9 @@ base::givens! { pub GIVENS:
     /// What a child who works brings home beside a labourer.
     CHILD_EARNS = 0.3, "share", Unchecked, "from memory: a third or less";
 
+    /// How much more the members of a union have than others who do the same.
+    UNION_ADDS = 0.10, "share", Unchecked, "from memory: H. G. Lewis 1963 has ten to fifteen in a hundred for the United States, less in good years than in bad";
+
     // What people get
     /// Share of those entitled who go into a workhouse to be fed.
     ENTERS = 0.3, "share", Chosen, "a guess: few go in, which is what it was for";
@@ -58,8 +61,12 @@ base::givens! { pub GIVENS:
     /// How many more hours a clerk needs who has no desk in a hall, and carries his books from
     /// house to house.
     NO_DESK = 0.25, "share", Chosen, "a guess";
-    /// Years over which people learn to count on a court, and forget it.
+    /// Years over which people learn to count on a court or a constable, and forget it.
     COURT_YEARS = 3.0, "years", Chosen, "a guess: the length of a few suits";
+    /// Of the constables, clerks or judges that there should be, the part that upholds half of the laws that hang on
+    /// them, and how far below and above that part the first and the last of these laws go.
+    HEEDED_FROM = 0.4, "share", Chosen, "a guess: one constable in two is still seen";
+    HEEDED_SPREAD = 0.3, "share", Chosen, "a guess: some laws people keep by themselves for long, others not for a week";
 
     // How much of it a thousand people use
     BEDS = 3.0, "a thousand", Unchecked, "from memory: Britain had five in 1900 and three in 2000";

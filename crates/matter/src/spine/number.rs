@@ -560,7 +560,7 @@ fn law(l: &raw::Law) -> Law {
         .iter()
         .map(|a| LawAnswer { key: key.and(key_of(&a.key).0), name: a.key.clone(), year: a.year, effects: a.effects.clone() })
         .collect();
-    Law { key, name: l.key.clone(), answers, wikipedia: l.wikipedia.clone() }
+    Law { key, name: l.key.clone(), answers, upheld_by: l.upheld_by, without: l.without.clone(), wikipedia: l.wikipedia.clone() }
 }
 
 // ---------------------------------------------------------------- ways and land

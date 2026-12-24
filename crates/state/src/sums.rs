@@ -61,6 +61,8 @@ pub(crate) struct Sums {
     pub earned: f64,
     /// Rent of the farmland that sells in each town, pounds a year.
     pub farms: Table<TownId, f64>,
+    /// What the commons would bring in rent, if they were somebody's.
+    pub commons: f64,
     /// Begun on the first day of a round, so that everybody is in it.
     pub whole: bool,
 }

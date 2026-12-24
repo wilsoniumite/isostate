@@ -736,6 +736,7 @@ impl Town {
     fn add_up(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         let mut ages = [[0u32; 2]; 20];
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
+        let (mut wages, mut hers) = (0.0, 0.0);
         for g in groups.iter() {
             let mut add = |born: i16, n: [u32; 2]| {
                 let step = step_of(ctx.day, born);
@@ -748,6 +749,9 @@ impl Town {
             heads += n as f64;
             life += g.life as f64 * n as f64;
             grown += ups;
+            let (paid, a) = (g.income[0].max(0.0) as f64, &g.able);
+            wages += paid;
+            if a.own + a.other > 0.0 { hers += paid * ((a.own * a.her_part_own + a.other * a.her_part) / (a.own + a.other)) as f64; }
             // Four years at school make somebody who reads; most of it is learnt in two.
             schooled += maths::ease(0.0, 4.0, g.school as f64) * ups;
             if g.hungry_months > 0.0 {
@@ -783,6 +787,8 @@ impl Town {
             ages,
             lives_to: dying::lives_to(ctx, self.risk) as f32,
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
+            hers: if wages > 0.0 { (hers / wages) as f32 } else { 0.0 },
+            her_pay: crate::hours::let_do(ctx, self, 30.0) as f32,
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
             hungry,
             schooled: if grown > 0.0 { (schooled / grown) as f32 } else { 0.0 },

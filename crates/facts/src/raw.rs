@@ -994,7 +994,25 @@ pub struct Law {
     pub key: String,
     /// In the order of history, the first being in force on the first day.
     pub answers: Vec<Answer>,
+    /// Who has to be there for it to be heeded. Left out where it orders only what the government pays or
+    /// takes itself.
+    pub upheld_by: Option<Upholds>,
+    /// How things are where nobody upholds any answer: what people do when nobody minds them. It stands
+    /// beside `upheld_by`.
+    pub without: Vec<Effect>,
     pub wikipedia: Option<String>,
+}
+
+/// Those by whom a law is upheld, each of them paid by somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Upholds {
+    /// The clerks of a town, who give leave and keep the lists.
+    Clerks,
+    /// Its constables.
+    Watch,
+    /// The judges at the seat of the government.
+    Court,
 }
 
 /// One answer to a question of law. Laws are dated for now (Stella, 22 Dec 2026).

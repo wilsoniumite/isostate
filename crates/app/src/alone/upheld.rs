@@ -1,0 +1,169 @@
+//! Who is paid to uphold the laws, how far they are kept, what every answer would have moved, and who buys
+//! what offices make: month by month.
+
+use super::Command;
+use super::edits::Edits;
+use super::names::written;
+use super::run::{begin, tell, why_stopped};
+use super::setup::{Setup, setup_help};
+use base::*;
+use board::LIVINGS;
+use facts::Ware;
+use world::World;
+
+pub(crate) const UPHELD: Command = Command {
+    name: "upheld",
+    short: "who upholds the laws and how far they are kept, what an answer would have moved, who buys what offices make",
+    help: concat!(
+        "
+iso-run upheld: lives a region and prints, a line for so many days each: the government with its clerks, its
+judges and its chest; the councils together, their constables, clerks and coin; and what offices make, who
+bought it and what an hour of it cost. At the end every law with the part of the people among whom
+it is kept, and for every answer what each way of living would have paid or got, a head.
+
+  iso-run upheld --quick --number 5 --cut 120,160 --before 0 --years 3
+  iso-run upheld --quick --number 5 --cut 120,160 --before 0 --from 1900 --years 1 --councils
+
+  --years N           lives so many years (default 3)
+  --every N           a line for every so many days (default 91)
+  --edits FILE        changes made on the way; `iso-run edits --help` says how they look
+  --councils          at the end: every council
+  --hall N            with each line also what is in the mind of the council of the town of this number
+  --news X            tells what happened, from this weight up, on the way
+",
+        setup_help!()
+    ),
+    run,
+};
+
+/// What offices make, and the care that belongs with them.
+const OFFICES: [&str; 6] = ["office_work", "banking_insurance", "law_accounts", "treatment", "ward_care", "books_newspapers"];
+
+fn run(args: &mut super::args::Args) -> Result<(), String> {
+    let setup = Setup::from(args)?;
+    let years: i32 = args.number("years", 3)?;
+    let every: i32 = args.number("every", 91)?.max(1);
+    let edits = Edits::from(args)?;
+    let towns = args.flag("councils");
+    let hall: i64 = args.number("hall", -1)?;
+    let news: Option<f32> = args.text("news")?.map(|t| t.parse().map_err(|_| format!("--news takes a number, and not {t}"))).transpose()?;
+    args.done()?;
+    let facts = &setup.facts;
+    let goods: Vec<GoodId> = OFFICES.iter().filter_map(|n| facts.good(n)).collect();
+    let mut world = begin(&setup)?;
+    let mut rows = vec![Row::of(&world, &goods)];
+    // Hours bought in the stretch of days, by good and by kind of buyer.
+    let mut bought = vec![[0.0f64; BUYERS.len()]; goods.len()];
+    let mut all_bought = Vec::new();
+    let stalls = |world: &World| world.board().towns.ids().flat_map(|t| goods.iter().map(move |g| (t, *g))).map(|(t, g)| (t, facts.find.good_ware[g])).collect::<Vec<_>>();
+    let mut towns_then = 0;
+    for n in 1..=years * calendar::DAYS_IN_YEAR {
+        // At the stalls of the towns that have come since as well.
+        if world.board().towns.len() != towns_then {
+            towns_then = world.board().towns.len();
+            let at = stalls(&world);
+            world.listen(Some(world::Ear::new(Vec::new(), at)));
+        }
+        let due = edits.on(world.today() + 1, &world);
+        let done = world.day(&due).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        if let Some(least) = news { tell(&done.happenings, least, &setup, world.board()); }
+        for t in &world.heard().trades {
+            let Ware::Good(g) = facts.wares[t.ware] else { continue };
+            if let Some(i) = goods.iter().position(|x| *x == g) { bought[i][buyer(t.buyer)] += t.amount.to_f64(); }
+        }
+        if n % every == 0 || n == years * calendar::DAYS_IN_YEAR {
+            rows.push(Row::of(&world, &goods));
+            all_bought.push((world.today(), std::mem::replace(&mut bought, vec![[0.0; BUYERS.len()]; goods.len()])));
+            if hall >= 0 { println!("{}  {}", written(world.today()), world.thinks(Party::Council(TownId(hall as u32))).iter().map(|x| format!("{} {:.1}", x.0, x.1)).collect::<Vec<_>>().join(", ")); }
+        }
+    }
+    println!("\nThe government: does it stand, part of its dues that clerks see to, how far people count on its judges, people it pays, pounds in its chest, what it owes, taxes and all it spent in a month. Councils that stand, their people, constables on their round and how far people count on them (both by heads), pounds in their chests, how many are short");
+    println!("{:<11}{:>8} {:>6}{:>7}{:>7}{:>7}{:>9}{:>9}{:>8}{:>8}  {:>8}{:>7}{:>7}{:>9}{:>9}", "", "people", "stands", "clerks", "judges", "hands", "chest", "owes", "taxes", "spent", "councils", "watch", "order", "chests", "hungry");
+    for r in &rows {
+        println!("{:<11}{:>8.0} {:>6}{:>7.2}{:>7.2}{:>7.0}{:>9.0}{:>9.0}{:>8.0}{:>8.0}  {:>8}{:>7.2}{:>7.2}{:>9.0}{:>9.0}", written(r.day), r.people, if r.state[0] > 0.0 { "yes" } else { "no" }, r.state[1], r.state[2], r.state[3], r.state[4], r.state[5], r.state[6], r.state[7], r.councils, r.watch, r.order, r.chests, r.hungry);
+    }
+    println!("\nWhat offices make: hours sold in thirty days, asked for in vain, and pounds for one");
+    println!("{:<11}{}", "", goods.iter().map(|g| format!("{:>30}", facts.goods[*g].name)).collect::<String>());
+    for r in &rows { println!("{:<11}{}", written(r.day), r.offices.iter().map(|o| format!("{:>12.0}{:>9.0}{:>9.4}", o[0], o[1], o[2])).collect::<String>()); }
+    println!("\nWho bought it, all measures in each stretch of days: {}", BUYERS.join(", "));
+    for (i, g) in goods.iter().enumerate() {
+        println!("  {}", facts.goods[*g].name);
+        for (day, b) in &all_bought { println!("    {:<11}{}", written(*day), b[i].iter().map(|x| format!("{x:>10.0}")).collect::<String>()); }
+    }
+    laws(&world, &setup);
+    if towns { councils(&world, &setup); }
+    Ok(())
+}
+
+const BUYERS: [&str; 8] = ["people", "works", "firms", "merchants", "banks", "councils", "the state", "others"];
+fn buyer(who: Party) -> usize {
+    match who {
+        Party::Group(_) => 0,
+        Party::Works(_) => 1,
+        Party::Firm(_) => 2,
+        Party::Merchant(_) => 3,
+        Party::Bank(_) => 4,
+        Party::Council(_) => 5,
+        Party::State => 6,
+        _ => 7,
+    }
+}
+
+struct Row { day: Day, people: f64, state: [f64; 8], councils: usize, watch: f64, order: f64, chests: f64, hungry: f64, offices: Vec<[f64; 3]> }
+
+impl Row {
+    fn of(world: &World, goods: &[GoodId]) -> Row {
+        let (board, t) = (world.board(), &world.board().treasury);
+        let month = |l: &[(books::Why, Coin)]| l.iter().map(|x| x.1.to_f64()).sum::<f64>();
+        let taxes = t.took.iter().filter(|x| x.0 == books::Why::Tax).map(|x| x.1.to_f64()).sum::<f64>();
+        let mut r = Row { day: world.today(), people: 0.0, state: [f64::from(u8::from(t.seat.is_some())), t.clerks as f64, t.court as f64, t.hands as f64, t.coin.to_f64(), t.owes.to_f64(), taxes, month(&t.spent)], councils: 0, watch: 0.0, order: 0.0, chests: 0.0, hungry: 0.0, offices: Vec::new() };
+        for (id, line) in board.towns_alive() {
+            let n = line.everybody() as f64;
+            r.people += n;
+            r.hungry += board.living.get(id).map_or(0.0, |l| l.hungry as f64);
+            let Some(c) = board.councils.get(id) else { continue };
+            r.order += n * c.order as f64;
+            if !c.stands { continue; }
+            r.councils += 1;
+            r.watch += n * c.watch as f64;
+            r.chests += c.coin.to_f64();
+        }
+        (r.watch, r.order) = (r.watch / r.people.max(1.0), r.order / r.people.max(1.0));
+        for g in goods {
+            let mut o = [0.0; 3];
+            for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
+                let line = &board.wares[(town, world.facts().find.good_ware[*g])];
+                o[0] += line.sold.to_f64();
+                o[1] += line.lacking().to_f64();
+                o[2] += line.sold.to_f64() * line.going.or(line.slow).map_or(0.0, |p| p.to_f64());
+            }
+            if o[0] > 0.0 { o[2] /= o[0]; }
+            r.offices.push(o);
+        }
+        r
+    }
+}
+
+fn laws(world: &World, setup: &Setup) {
+    println!("\nThe laws: the answer in force, the part of the people among whom it is kept, the towns where nobody upholds it");
+    println!("  and under it each answer: pounds a year that would have changed hands, and what each way of living pays (below nought) or gets, a head: {}", LIVINGS.map(|l| format!("{l:?}")).join(", "));
+    for (id, l) in setup.facts.laws.iter() {
+        let Some(line) = world.board().laws.get(id) else { continue };
+        let towns: Vec<&str> = line.loose.iter().filter_map(|t| world.board().towns.get(*t)).map(|t| t.name.as_str()).collect();
+        println!("{:<20}{:<28}{:>5.2}  {}", l.name, l.answers.get(line.answer as usize).map_or("", |a| a.name.as_str()), line.kept, towns.join(", "));
+        for (n, a) in l.answers.iter().enumerate() {
+            let heads = line.would.get(n).map_or(String::new(), |w| w.iter().map(|x| format!("{x:>9.4}")).collect::<String>());
+            println!("    {:<28}{:>12.0} {heads}", a.name, line.moves.get(n).copied().unwrap_or(0.0));
+        }
+    }
+}
+
+fn councils(world: &World, setup: &Setup) {
+    println!("\nEvery council: people of the town, rate, coin, constables, order, what is in its mind");
+    for (t, c) in world.board().councils.iter().filter(|(_, c)| c.stands) {
+        let Some(town) = world.board().towns.get(t).filter(|t| t.gone.is_none()) else { continue };
+        let thinks = world.thinks(Party::Council(t));
+        println!("{:<16}{:>7}{:>7.3}{:>9.0}{:>6.2}{:>6.2}  {}", town.name, town.people, c.rate, c.coin.to_f64(), c.watch, c.order, thinks.iter().map(|x| format!("{} {:.1}", x.0, x.1)).collect::<Vec<_>>().join(", "));
+    }
+    let _ = setup;
+}

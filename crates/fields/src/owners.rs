@@ -409,8 +409,9 @@ pub fn law_of_commons(look: &Look, town: TownId, tf: &mut TownFarm, commons_ha: 
     tf.common_open = open;
     if open || tf.farmed_ha <= 0.0 || tf.let_share <= 0.0 { return; }
     let share = (commons_ha / tf.farmed_ha).min(1.0);
-    tf.let_share += (1.0 - tf.let_share) * share * look.given(&FENCED_TO_LORDS) as f32;
+    let to_lords = look.board.effects.to(Some(town), "law.common_to_lords", None).unwrap_or(0.0).clamp(0.0, 1.0) as f32;
+    tf.let_share += (1.0 - tf.let_share) * share * to_lords;
     // Whoever had the right to graze a cow there has the rest of it, once it is hedged.
-    tf.small.awards += commons_ha * (1.0 - look.given(&FENCED_TO_LORDS)) as f32;
+    tf.small.awards += commons_ha * (1.0 - to_lords);
 }
 pub fn common_open(look: &Look, town: TownId) -> bool { look.board.effects.to(Some(town), "law.common", None).unwrap_or(1.0) > 0.5 }

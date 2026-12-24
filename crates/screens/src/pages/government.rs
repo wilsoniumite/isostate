@@ -112,10 +112,20 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
                     wide(84.0, row(0.0, vec![spring(), El::Text { text: c.st.words.change(f64::from(*x), Unit::Pounds), look }])),
                 ]));
             }
+        } else if let Some(m) = line.moves.get(n).filter(|m| **m >= 1.0) {
+            kids.push(term(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(f64::from(*m))))), TextLook::Faint, tip("law.within")));
         } else if !on {
             kids.push(faint(c.w("law.no_sum")));
         }
         out.push(column(3.0, kids));
+    }
+    // A law goes as far as somebody is paid to uphold it.
+    if line.kept < 0.995 {
+        out.push(term(if line.kept > 0.005 { c.say(&Said::new("law.kept").with(Arg::Number(f64::from(line.kept), Unit::Share))) } else { c.w("law.nobody") }, TextLook::Bad, tip("law.kept")));
+        if !line.loose.is_empty() && line.kept > 0.005 {
+            out.push(faint(c.w("law.loose")));
+            out.extend(line.loose.iter().filter(|t| c.board().towns.get(**t).is_some_and(|t| t.gone.is_none())).take(12).map(|t| cards::thing_link(c, Thing::Town(*t))));
+        }
     }
     // What brought it, as the news told it.
     let so_far = c.so_far();
@@ -179,13 +189,13 @@ fn councils(c: &Ctx) -> El<Act> {
     let mut list: Vec<(TownId, &board::CouncilLine)> = b.councils.iter().filter(|(t, x)| x.stands && b.towns.get(*t).is_some_and(|t| t.gone.is_none())).collect();
     list.sort_by_key(|(t, _)| std::cmp::Reverse(b.towns[*t].people));
     if list.is_empty() { return small(c.w("government.no_councils")); }
-    let words = ["council.water", "council.drains", "council.schools", "council.beds"];
+    let words = ["council.order", "council.water", "council.drains", "council.schools", "council.beds"];
     let mut heads = vec![wide(120.0, El::Nothing), wide(50.0, term(c.w("council.rate"), TextLook::Faint, tip("council.rate")))];
     heads.extend(words.iter().map(|w| fill(term(c.w(&format!("{w}.short")), TextLook::Faint, tip(*w)))));
     let mut out = vec![row(6.0, heads)];
     for (t, x) in list.into_iter().take(80) {
         let mut kids = vec![wide(120.0, cards::thing_link(c, Thing::Town(t))), wide(50.0, small(c.num(f64::from(x.rate), Unit::Share)))];
-        kids.extend([x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
+        kids.extend([x.order, x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
         out.push(row(6.0, kids));
     }
     column(4.0, out)

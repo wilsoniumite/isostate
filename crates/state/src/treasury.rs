@@ -72,8 +72,10 @@ fn take_seat(s: &mut State, look: &Look, tray: &mut Tray) {
     }
 }
 
-/// New land begins without a government. One comes when the taxes of the law would keep a
-/// chamber of clerks, and goes when they would not keep half of one.
+/// New land begins without a government. One comes when the taxes of the law would keep a chamber of clerks,
+/// when enough people at its seat can write to fill it, and when the councils of the towns have put together
+/// what its clerks are paid until the first taxes are in. It goes when its taxes would not keep half
+/// of the chamber, or when nobody has sat there for a year.
 fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let Some(town) = s.hall.town else { return };
     let Some(clerk) = hall::a_year_of(look, town, Task::Clerking) else { return };
@@ -81,9 +83,16 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // Before the first round of counting is over nobody can say.
     if s.sums.heads() <= 0.0 { return; }
     let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
-    let stands = could > if s.stands { least / 2.0 } else { least };
+    let stands = if s.stands {
+        let empty = s.seen_to() < A_FEW;
+        s.empty = if empty { s.empty.or(Some(look.day)) } else { None };
+        could > least / 2.0 && s.empty.is_none_or(|d| look.day.years_since(d) < 1.0)
+    } else {
+        could > least && called_for(s, look, tray, town)
+    };
     if stands == s.stands { return; }
     s.stands = stands;
+    s.empty = None;
     if !stands {
         for p in s.hall.posts.drain(..) { tray.book(Party::State, NO_ANSWER, BookAct::End { deal: p.deal }); }
         s.hall.chores.clear();
@@ -98,6 +107,31 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         because: Some(Said::new(if stands { "state.because.can_pay" } else { "state.because.cannot_pay" })),
         weight: 3.0,
     });
+}
+
+/// So small a part of the clerks that a government needs is none of them.
+const A_FEW: f64 = 0.1;
+
+/// Is there more than the hope of taxes for a government? The councils of the towns want one, for its judges and
+/// its roads, and pay for its beginning out of what lies in their chests beyond what they need themselves. True on
+/// the day on which enough of it is together and there is who could write.
+fn called_for(s: &mut State, look: &Look, tray: &mut Tray, seat: TownId) -> bool {
+    let Some(asks) = crate::order::founds(look, seat) else { return false };
+    if asks.writers < look.given(&LEAST_CLERKS) || !s.councils.rows().iter().any(|c| c.stands) { return false; }
+    s.hall.ask_for_purse(look, tray);
+    let Some(chest) = s.hall.purse else { return false };
+    let lacks = asks.chest - look.books.coin(chest).to_f64();
+    if lacks <= 0.0 { return true; }
+    let spares: Vec<(TownId, PurseId, f64)> = s
+        .councils
+        .iter()
+        .filter(|(_, c)| c.stands)
+        .filter_map(|(t, c)| Some((t, c.hall.purse?, (c.hall.at_hand(look) - c.hall.need / 12.0 * look.given(&IN_HAND)).max(0.0))))
+        .collect();
+    let all: f64 = spares.iter().map(|x| x.2).sum();
+    // Each by what it can spare, and nobody all of that at once.
+    for (t, from, spare) in spares { tray.book(Party::Council(t), NO_ANSWER, BookAct::Pay { from, to: chest, most: Coin::from_f64((spare * (lacks / all.max(1e-9)).min(1.0)).min(spare / 2.0)), why: Why::PublicPay }); }
+    false
 }
 
 /// Pounds that go out in a year, but for silver, which comes back as coin.

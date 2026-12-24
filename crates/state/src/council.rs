@@ -41,6 +41,8 @@ pub(crate) struct Council {
     pub shown: Shown,
     /// Whether it was short of money when it last met, so that it is told once.
     pub short: bool,
+    /// How far people count on its clerks and constables, and which laws nobody upholds here.
+    pub order: crate::order::Order,
 }
 
 /// How well the town is served, 1 being all it needs.
@@ -87,6 +89,7 @@ impl Council {
             park: self.shown.park,
             library: self.shown.library,
             worth: self.shown.worth,
+            order: self.order.watch as f32,
             public: self.hall.places.iter().map(|p| (p.build, p.site, p.built)).collect(),
         }
     }

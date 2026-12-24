@@ -167,13 +167,13 @@ this list does nothing: add it here together with the rule that reads it.
 | `carry.load_hours` | medium | trade |
 | `law.rent_to_all` (share), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
 | `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |
-| `law.common` (1 open), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
+| `law.common` (1 open), `law.common_to_lords` (share of a fenced common that goes to landlords), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
 | `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |
 | `law.day_hours` (the longest day), `law.free_days` (days a year that everybody has free), `law.wife_purse` (1 her own), `law.women_pay` (1 a man's pay for a man's work) | | `cost::year` asks the first two for all, people |
 | `law.pension_age`, `law.pension` (share of a labourer's pay), `law.care_paid` | | state |
 | `law.kept_work` (1 kept for people: no machine may take it) | a trade or a task | cost, trade |
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
 | `law.interest_most` (the most a year that a lender may take; 0 no limit), `law.owners_owe` (0 all they have, 1 as much again as they put in, 2 no more than their part) | | banks, cost |
-| `law.old_buildings` (1 protected), `law.force_sale` (1 a court may) | | towns, building |
+| `law.old_buildings` (protected from so many years on; 0 none is), `law.force_sale` (1 a court may) | | towns, building |
 | `law.roads` (0 nobody's, 1 toll companies', 2 the county's) | | building, state |
 | `law.voice` (0 landowners, 1 ratepayers, 2 householders, 3 every adult) | | state |

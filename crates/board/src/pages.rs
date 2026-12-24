@@ -765,6 +765,10 @@ pub struct LivingLine {
     /// What a labourer's day buys, in the basket of its own year, linked year to year, beside what it bought in the
     /// whole country in the first year of the game.
     pub real_wage: f32,
+    /// The part of all wages of the town that women earn, and what a grown woman is paid beside a man for the
+    /// same work.
+    pub hers: f32,
+    pub her_pay: f32,
     /// How well a living here compares with elsewhere, everything counted. People move by it.
     pub good_life: f32,
     /// Those who for some weeks have eaten clearly less than a body needs.
@@ -1241,6 +1245,13 @@ pub struct LawLine {
     /// For every answer, what each kind of living would have paid (below nought) or got
     /// last year, a head. The order is that of [`LivesOn`].
     pub would: Vec<[f32; LIVINGS.len()]>,
+    /// For every answer, the pounds that would have changed hands by it last year, also between two who
+    /// live in one way.
+    pub moves: Vec<f32>,
+    /// The part of the people among whom it is kept: a law goes as far as somebody is paid to uphold it. And
+    /// the towns in which nobody does.
+    pub kept: f32,
+    pub loose: Vec<TownId>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1254,6 +1265,8 @@ pub struct TreasuryLine {
     /// How far people can count on a court to make somebody pay or hand over: 1 where there are
     /// judges enough, 0 where there have been none for years.
     pub court: f32,
+    /// The part of all taxes and payments that its own clerks see to: 1 where it has as many as it needs.
+    pub clerks: f32,
 }
 
 /// `water`, `drains`, `schools` and `beds` are shares of what the town needs: 0 is none and
@@ -1280,6 +1293,9 @@ pub struct CouncilLine {
     pub library: f32,
     /// What all that it keeps is worth to those who live there, as a share of a living.
     pub worth: f32,
+    /// How far people here count on a constable to see that a law is kept, 0 to 1. `watch` is how many
+    /// of them are on their round today.
+    pub order: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
 }
 

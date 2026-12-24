@@ -64,6 +64,7 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("watch", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.watch as f64)),
     Measure::new("public_buildings", Unit::Count, Towns, Scale::Even, Last, Add, |s, put| councils(s, put, |c| c.public.len() as f64)),
     // ------------------------------------------------------------ the state
+    Measure::new("order", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.order as f64)),
     Measure::new("treasury", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.coin.to_f64() as f32)),
     Measure::new("state_owes", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.owes.to_f64() as f32)),
     // Taxes alone, and everything that went out, by the year.
@@ -72,6 +73,7 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, coin(&s.board.treasury.spent, |_| true))),
     Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
+    Measure::new("state_clerks", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.clerks)),
     Measure::new("court", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.court)),
 ];
 

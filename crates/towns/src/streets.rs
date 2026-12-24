@@ -350,12 +350,12 @@ fn buy_plots(look: &Look, s: &land::Street, who: &Builder, m2: f64, price_m2: f6
 /// and all, against what the old ones will still bring.
 #[allow(clippy::too_many_arguments)]
 fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, ground: &Ground, rent: f64, hour: f64, typical: f64, luck: Chance) -> Option<Clearing> {
-    let guarded = look.board.effects.to(Some(a.town), "law.old_buildings", None).is_some_and(|x| x >= 1.0);
+    let guarded = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0);
     let let_out = 1.0 - look.given(&EMPTY_USUAL);
     let mut best_one: Option<(f64, Clearing)> = None;
     for h in &s.houses {
         let age = look.day.year() - h.built;
-        if guarded && age as f64 >= look.given(&OLD_YEARS) { continue; }
+        if guarded.is_some_and(|years| age as f64 >= years) { continue; }
         let Some(b) = look.facts.builds.get(h.build) else { continue };
         let old = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys);
         let plot = (b.floor_m2 + b.yard_m2).max(1.0);

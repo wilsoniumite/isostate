@@ -203,6 +203,8 @@ pub(crate) struct Able {
     pub hers: f32,
     /// Of the hours in work that anybody can do (`other`), the part that is women's.
     pub her_part: f32,
+    /// The same of those in the trade of the household.
+    pub her_part_own: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -202,15 +202,18 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         ..Able::default()
     };
     let (mut mine, mut any) = (learning * day, child * day);
+    let mut her_mine = 0.0;
     for sex in [WOMEN, MEN] {
         let knows = if own.is_some() { g.learnt[sex] as f64 } else { 0.0 };
         if own.is_some() {
             mine += mine_by[sex] * day * out[sex] * knows * skill;
+            if sex == WOMEN { her_mine = mine_by[sex] * day * out[sex] * knows * skill; }
         }
         any += any_by[sex] * day * out[sex] * (1.0 - knows);
     }
     let her_any = any_by[WOMEN] * day * out[WOMEN] * (1.0 - if own.is_some() { g.learnt[WOMEN] as f64 } else { 0.0 });
     (able.own, able.other, able.her_part) = (mine as f32, any as f32, if any > 0.0 { (her_any / any) as f32 } else { 0.0 });
+    able.her_part_own = if mine > 0.0 { (her_mine / mine) as f32 } else { 0.0 };
     g.able = able;
     // A hot dinner out of what is in the house is worth something beside it, and nobody buys it.
     if let Some(t) = ctx.kit.table {
