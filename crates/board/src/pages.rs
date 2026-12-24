@@ -28,7 +28,7 @@ pub struct Board {
     /// By `knowing`.
     pub known: Cross<TownId, IdeaId, Known>,
     /// Of whom each town hears, how much and how late.
-    pub hearing: Table<TownId, crate::HearLine>,
+    pub hearing: crate::Hearing,
     /// Who takes up what is known, and why the rest do not: town by town, in the order of the ideas
     /// and then of [`Users`]. By whoever has the users: `works`, `fields`, `people`, and `knowing` for
     /// what everybody has about them.
@@ -463,8 +463,8 @@ pub struct Known {
     pub since: Day,
     /// The town it came from.
     pub from: Option<TownId>,
-    /// Of all the work here and round about that could be done by it, the share that is: what
-    /// people have before their eyes. What a town a day's travel off does counts for a third.
+    /// Of all the work here and in the towns of which people hear that could be done by it, the share that is: what
+    /// people have before their eyes, or are told of. How much each town counts stands under `hearing`.
     pub seen: f32,
     /// How many times over it would pay for itself here, as it was last reckoned: 1 only just, less
     /// than 1 not at all. None where that cannot be said, as with a cure. Also of what nobody here
@@ -778,6 +778,14 @@ pub struct LivingLine {
     pub away: u32,
     /// Where people went, most first.
     pub moved_to: Vec<(TownId, f32)>,
+    /// People of this town who live in another, and those from there who live here, within a generation: whoever
+    /// writes to somebody writes to them.
+    pub kin: Vec<(TownId, f32)>,
+    /// How many people live in each way, in the order of [`LIVINGS`], children among them.
+    pub lives: [f32; LIVINGS.len()],
+    /// Hours in a year that somebody of each of them hears others' voices by what he has bought: letters, papers,
+    /// a set. By the good, in the order of their ids.
+    pub news: Vec<(GoodId, [f32; LIVINGS.len()])>,
     /// The town to which people go from here for what is bought once a year or once in a life, and from
     /// which part of the homes somebody does.
     pub goes_to: Option<(TownId, f32)>,

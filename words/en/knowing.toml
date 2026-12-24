@@ -14,6 +14,8 @@
 "knowing.because.people" = "Many people live and try things out in {0}"
 "knowing.because.trade" = "Goods go to and fro between {0} and {1}"
 "knowing.because.movers" = "People moved from {0} to {1}"
+"knowing.because.told" = "{1} hears of {0} by {2}"
+"knowing.because.wire" = "{1} hears of {0} by wire: {2}"
 "knowing.because.road" = "{0} lies close by on the road"
 "knowing.because.works" = "A works there does it: {0}"
 "knowing.because.unused" = "Nobody had used it for a long time"

@@ -15,6 +15,7 @@ mod figures;
 mod follow;
 mod founding;
 mod harvests;
+mod hears;
 mod landscapes;
 mod made_ways;
 mod market;
@@ -66,6 +67,7 @@ static COMMANDS: &[Command] = &[
     follow::FOLLOW,
     founding::FOUNDING,
     harvests::HARVESTS,
+    hears::HEARS,
     same::SAME,
     towns::TOWNS,
     lives::LIVES,

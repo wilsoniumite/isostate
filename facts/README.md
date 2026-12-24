@@ -62,6 +62,7 @@ a key that stands twice.
 | a good | `burns` | megajoules in one measure, how hot a furnace gets with it, its soot; for a coal also what is in it. One more fuel is one more good with this line |
 | a good | `turns` | what an engine, a wheel or a beast gives at its shaft, and what it asks for that. One more engine is one more good with this line |
 | a good | `cure` | for what heals and is no hour of anybody's: measures a year for each person of which there is any use, by whose hours it is given, and for how long it holds. What it does to deaths is said by the ideas |
+| a good or a recipe | `tells` | that it brings word of others: a letter, a paper, a set. How many hours of it is what it `serves` the want for news with; this says what share of them tells of other towns (`afar`), whether it speaks `to_all` at once or goes between two who know each other, how many days until the next one goes (`waits_days`), whether it goes `by_wire` or somebody has to carry it, and whether the other end needs one too (`both`). One more way of hearing is one more good with this line. A recipe has it where what is made this way goes otherwise: a letter by telegraph |
 | a good | `smoked` | it goes up in smoke and into somebody's lungs; its dead come a generation later |
 | a trade | `killed` | killed at it in a year, of a thousand. Left out: as many as in most work |
 | a sickness | `by_water`, `by_hunger` | how far it goes by the pump, and how far it is a sickness of those who starve, 0 to 1 |

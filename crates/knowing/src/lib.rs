@@ -70,6 +70,8 @@ pub struct Knowing {
     pub(crate) came: Table<TownId, Vec<(TownId, f32)>>,
     /// The lines on who hears whom that were written today.
     pub(crate) hears: Vec<(TownId, board::HearLine)>,
+    /// Days until the first in a town have news from each other town, if nobody between them told it.
+    pub(crate) edges: Table<TownId, Vec<f32>>,
     pub(crate) said: effects::Posted,
     pub(crate) below: below::Below,
 }
@@ -229,7 +231,7 @@ impl Part for Knowing {
             gain::month(self, look, *t);
         }
         hearing::today(self, look, &today);
-        spread::today(self, look, tray);
+        spread::today(self, look, tray, &today);
         effects::region(self, look, false);
         for t in &today { effects::town(self, look, *t); }
         below::today(self, look, tray);
@@ -264,8 +266,9 @@ impl Part for Knowing {
         for t in (0..rows).map(TownId::new) {
             if t.index() >= had || self.fresh[t] >= night.day - 1i32 { board.known.row_mut(t).copy_from_slice(self.known.row(t)); }
         }
-        board.hearing.grow_to(rows, board::HearLine::default());
-        for (t, line) in &self.hears { board.hearing[*t] = line.clone(); }
+        board.hearing.towns.grow_to(rows, board::HearLine::default());
+        board.hearing.own_kind = night.givens.get(&given::OWN_KIND) as f32;
+        for (t, line) in &self.hears { board.hearing.towns[*t] = line.clone(); }
         for (t, (day, lines)) in self.lines.iter() {
             if *day >= night.day - 1i32 { board::put_uses(&mut board.uses, t, board::Users::All, lines); }
         }

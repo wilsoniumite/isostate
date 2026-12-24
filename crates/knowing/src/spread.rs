@@ -10,19 +10,22 @@ use crate::{Knowing, given::*, seen::ROUND, skill, skill::Heard};
 use base::*;
 use board::{By, Ear, Look, Tray};
 
-/// The towns that have looked round today whom they hear listen to them.
-pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
-    for (t, line) in std::mem::take(&mut k.hears) {
-        if !line.from.is_empty() { listen(k, look, tray, t, &line.from); }
-        k.hears.push((t, line));
-    }
+/// The towns whose turn it is listen to those of whom they hear.
+pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray, towns: &[TownId]) {
+    let lines = std::mem::take(&mut k.hears);
+    for (t, line) in lines.iter().filter(|l| towns.contains(&l.0) && !l.1.from.is_empty()) { listen(k, look, tray, *t, &line.from); }
+    k.hears = lines;
 }
 
-fn mostly(by: By) -> &'static str {
-    match by {
-        By::Trade => "knowing.because.trade",
-        By::Movers => "knowing.because.movers",
-        By::Road => "knowing.because.road",
+/// How a town has it from another.
+pub(crate) fn heard_by(ear: &Ear, here: TownId) -> Said {
+    let said = |word: &'static str| Said::new(word).with(Arg::Town(ear.town)).with(Arg::Town(here));
+    match ear.by {
+        By::Trade => said("knowing.because.trade"),
+        By::Movers => said("knowing.because.movers"),
+        By::Road => said("knowing.because.road"),
+        By::Told(good) => said("knowing.because.told").with(Arg::Good(good)),
+        By::Wire(good) => said("knowing.because.wire").with(Arg::Good(good)),
     }
 }
 
@@ -36,7 +39,7 @@ fn listen(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, talks: &[Ear
     let mut quicker: Vec<(&str, f64)> = Vec::new();
     for (id, idea) in look.facts.ideas.iter() {
         if k.skill(t, id) > 0.0 || k.ideas[id].towns == 0 || k.ideas[id].held { continue; }
-        let heard: Vec<f64> = talks.iter().map(|s| s.talk * k.skill(s.town, id) as f64).collect();
+        let heard: Vec<f64> = talks.iter().map(|s| s.talk as f64 * k.skill(s.town, id) as f64).collect();
         let sum: f64 = heard.iter().sum();
         if sum <= 0.0 { continue; }
         let asked = quicker.iter().find(|q| q.0 == idea.branch).map(|q| q.1);
@@ -57,7 +60,7 @@ fn listen(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, talks: &[Ear
         let luck = luck.who(idea.key);
         if !luck.happens(likely) { continue; }
         let Some(source) = luck.nth(1).pick(&heard).map(|i| talks[i]) else { continue };
-        let because = Some(Said::new(mostly(source.by)).with(Arg::Town(source.town)).with(Arg::Town(t)));
+        let because = Some(heard_by(&source, t));
         skill::learn(k, look, tray, t, id, Heard { from: Some(source.town), because, by_hand: false });
         let of_craft = &mut crafts[idea.craft as usize];
         *of_craft = of_craft.max(k.skill(t, id));

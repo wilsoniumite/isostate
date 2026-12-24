@@ -4,7 +4,7 @@
 
 pub use crate::load::Lies;
 pub use crate::raw::{
-    BuildKind, Does, Effect, FarmWork, FieldWork, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Strays, Task, Travels,
+    BuildKind, Does, Effect, FarmWork, FieldWork, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Strays, Task, Tells, Travels,
     TurnsBy, Worked,
 };
 use base::*;
@@ -146,6 +146,8 @@ pub struct Good {
     /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
     pub left_of: Option<(Vec<GoodId>, f64)>,
     pub cure: Option<Cure>,
+    /// How it brings word of others, if it does.
+    pub tells: Option<Tells>,
     /// Leaf that is smoked.
     pub smoked: bool,
     pub common: Option<i32>,
@@ -239,6 +241,8 @@ pub struct Recipe {
     pub sky: Option<crate::raw::BySky>,
     /// Trades whose work it does without. A law may keep that work for them.
     pub spares: Vec<TradeId>,
+    /// How what is made this way brings word of others, where that is not as the good says.
+    pub tells: Option<Tells>,
     /// For a mine: which ore it wants under it.
     pub digs: Option<OreId>,
     /// And how deep that lies, and how rich it is. One way of digging is written out for

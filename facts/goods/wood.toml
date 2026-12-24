@@ -499,6 +499,7 @@ weight_kg = 1000
 bulk_m3 = 1.7
 travels = "boxed"
 serves = { news_company = 300 }
+tells = { afar = 0.3, to_all = true, waits_days = 3.5 }
 novelty = true
 wikipedia = "Newspaper"
 mark = "unchecked"
@@ -834,6 +835,7 @@ runs_a_year = 3000
 wears = { lead = 0.001, coal_tar = 0.01, lubricating_oil = 0.008 }
 days = 1
 knows = ["steam_press", "paper_machine", "cheap_steel"]
+tells = { afar = 0.3, to_all = true, waits_days = 0.5 }
 mark = "unchecked"
 source = "a city newspaper about 1900: paper from the reel, printed on both sides, cut and folded; three hundred people for 3,500 t a year with reporters and typesetters"
 
@@ -851,6 +853,7 @@ runs_a_year = 9000
 wears = { aluminium = 0.002, coal_tar_dyes = 0.004, fuel_oil = 0.012, polyethylene = 0.002 }
 days = 1
 knows = ["steam_press", "paper_machine", "desk_computer", "photography"]
+tells = { afar = 0.3, to_all = true, waits_days = 0.5 }
 mark = "unchecked"
 source = "pages made up on a screen, printed in colour from thin plates; from memory of about 1995"
 
