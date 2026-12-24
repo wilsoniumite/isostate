@@ -91,7 +91,7 @@ Stella puts four of these near the end, for they are flavour and not what the ec
 
 ## Open
 
-1. **Skill** is held in three places: how far people have learnt their trade, how good a works is at its way of making, and how well a town can do what an idea says. Perhaps only people have skill. A works would then be as good as its hands and the years they have worked together, and what a town can do would be a result.†
+1. **Skill belongs to people.** "It's the people that have skill, and that always just flows up into whatever the works employs, or then whatever people live in the town. That would be the general system for skill" (Stella, 24 Dec; Claude had come to the same). A works is then as good as its hands and the years they have worked together,† and what a town can do is a result. Today all three are held apart. It is not to be chased now: its moment is when what a person carries gets one form ([23](23-how-people-judge.md)), which should have room for it.†
 2. **New land without settlers.** Whether it fills by itself depends on how many children people have where good ground is free.
 3. **The market and what a seller asks:** where exactly one ends and the other begins.
 4. **Whether anybody decides for a town as such,** or only its landlords, merchants and council.
